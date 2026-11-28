@@ -1900,10 +1900,66 @@ function simAirspeed() {
 }
 
 // 한 적분 구간(dt초)의 조종 입력 적용. simStep 안에서 불린다.
+// ══ GOD 모드 — 지형을 살펴볼 때(Cockpit 아래 ⚡ GOD 단추) ══
+//   비행 모델을 건너뛰고 조종 입력을 곧바로 움직임으로 옮긴다(관성 · 출력 · 자세 없음):
+//   · 컬렉티브(고정익은 스로틀) — 켤 때의 레버 자리가 기준, 올리면 오르고 내리면 내린다(끝까지 ±GOD_VS_FPM)
+//     · 가운데로 돌아오는 축이면 그 축 값 그대로
+//   · 사이클릭(요크) — 앞뒤로 밀면 그만큼 곧바로 앞 · 뒤로(±GOD_SPD_KT) · 좌우는 옆으로(±GOD_SIDE_KT)
+//   · 페달(러더) — 평소 페달 최대 요율(SIM_YAW_RATE)의 2배로 돈다
+//   · 땅 · 갑판 아래로는 내려가지 않는다 · 바람에 밀리지 않는다(07-sim.js 가 godN · godE 로 움직인다)
+const GOD_VS_FPM = 6000, GOD_SPD_KT = 250, GOD_SIDE_KT = 120, GOD_YAW_K = 2, GOD_DEAD = 0.05;
+let godOn = false, godN = 0, godE = 0, _godRef = null;
+function _godLever() {   // 세워 두는 레버(0 … 1)면 그 자리, 가운데로 돌아오는 축이면 null
+  try {
+    if (vStickActive()) return vStick.coll;
+    const c = (typeof joyAxes === 'object' && joyAxes) ? joyAxes.coll : null;
+    if (c && c.abs) return (joyAxRaw('coll') + 1) / 2;
+  } catch (e) { _swallow(e); }
+  return null;
+}
+function godToggle(on) {
+  const want = on === undefined ? !godOn : !!on;
+  if (want && !simModeOn) { try { toggleSimMode(true, { ground: S.alt <= simGroundFt() + 0.5 }); } catch (e) { _swallow(e); } }
+  godOn = want && simModeOn;
+  if (godOn) { _godRef = _godLever(); godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
+  else {
+    // 끄면 지금 자리 · 속도에서 비행 모델로 이어 간다(레버 · 자세를 맞춘다)
+    godN = 0; godE = 0; S.vs = 0; S.spd = Math.max(0, S.spd || 0); simLat = 0; simAcc = 0; simVsAcc = 0;
+    const gnd = simGroundFt(), onGnd = S.alt <= gnd + 0.5;
+    try {
+      if (typeof acFixedWing === 'function' && acFixedWing()) fwSimEnter(onGnd);
+      else if (onGnd) simStartGround();
+      else { S.tq = Math.max(0, Math.min(mtaNow(), tqRequired())); simTqCmd = S.tq; simTrimHoldSpeed(); }
+    } catch (e) { _swallow(e); }
+  }
+  try { if (typeof ckFixedBtnsOrder === 'function') ckFixedBtnsOrder(); } catch (e) { _swallow(e); }
+}
+function godStep(dt) {
+  const a = simModeAxes(), dz = x => Math.abs(x) <= GOD_DEAD ? 0 : Math.sign(x) * (Math.abs(x) - GOD_DEAD) / (1 - GOD_DEAD);
+  const lev = _godLever();
+  if (lev != null && _godRef == null) _godRef = lev;
+  const up = lev != null ? Math.max(-1, Math.min(1, (lev - _godRef) * 3)) : (a.coll || 0);
+  simTerrainFt();
+  const deck = simDeckFt(), gnd = deck == null ? simGroundFt() : Math.max(simGroundFt(), deck);
+  let vs = dz(up) * GOD_VS_FPM;
+  if (S.alt <= gnd + 0.5 && vs < 0) { vs = 0; S.alt = gnd; }
+  S.vs = vs;                                            // 고도는 07-sim.js 가 S.vs 로 적분한다
+  // 화면 STICK 은 평소 자세 한계(피치 ±10°)로 줄여 넘기므로, GOD 에서는 손이 민 거리(끝까지 = 1)를 그대로 쓴다
+  let cp = a.pitch || 0, cr = a.roll || 0;
+  try { if (vStickActive() && (vStick.pitch || vStick.roll)) { cp = vStick.pitch; cr = vStick.roll; } } catch (e) { _swallow(e); }
+  const fwd = dz(cp) * GOD_SPD_KT, side = dz(cr) * GOD_SIDE_KT;
+  S.hdg = ((S.hdg + dz(a.yaw || 0) * SIM_YAW_RATE * GOD_YAW_K * dt) % 360 + 360) % 360;
+  const ch = Math.cos(S.hdg * D2R), sh = Math.sin(S.hdg * D2R);
+  godN = fwd * ch - side * sh; godE = fwd * sh + side * ch;
+  S.spd = Math.abs(fwd); simLat = 0; S.pit = 0; S.bnk = 0; try { bankTarget = 0; } catch (e) { _swallow(e); }
+  try { S.tq = Math.max(0, Math.min(mtaNow(), tqRequired())); simTqCmd = S.tq; } catch (e) { _swallow(e); }
+  _simOnGnd = S.alt <= gnd + 0.5;
+}
 function simFly(dt) {
   try { gaStep(dt); } catch (e) { _swallow(e); }
   try { tdStep(dt); } catch (e) { _swallow(e); }
   if (!simModeOn || !(dt > 0)) return;
+  if (godOn) { godStep(dt); return; }                   // GOD 모드 — 비행 모델 대신 곧바로
   if (typeof acFixedWing === 'function' && acFixedWing()) { fwFly(dt); return; }   // 고정익(CN-235 · 42-cn235.js)
   const a = simModeAxes();
 
@@ -2286,5 +2342,5 @@ function simFly(dt) {
   }, 200);
 })();
 // toggleFcp3d 는 04-map.js 에 있다(그 파일은 appRegister 보다 먼저 읽혀 여기서 연결한다)
-try { appRegister({ toggleSimMode, simModeBtnPress, toggleRotorChar, setRotorDir, toggleAse, toggleRcOpt, cycleSimEng, toggleFcp3d, toggleVStick, toggleGyro, gyroAlign, gaEngage, tdownSet, tdhEngage, toggleHocas, hocasCenter, hocasDefault }); } catch (e) { _swallow(e); }
+try { appRegister({ godToggle, toggleSimMode, simModeBtnPress, toggleRotorChar, setRotorDir, toggleAse, toggleRcOpt, cycleSimEng, toggleFcp3d, toggleVStick, toggleGyro, gyroAlign, gaEngage, tdownSet, tdhEngage, toggleHocas, hocasCenter, hocasDefault }); } catch (e) { _swallow(e); }
 try { updateSimModeBtn(); } catch (e) { _swallow(e); }
