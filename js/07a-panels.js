@@ -268,8 +268,8 @@ function applyPanels() {
     const hb = document.getElementById('home-btn');
     const rb = document.getElementById('reload-btn');
     const tabs = document.getElementById(quadMode ? 'bot-tabs' : tripleMode ? 'mid-tabs' : 'page-tabs');
-    if (hb && tabs && (hb.parentElement !== tabs || hb.nextElementSibling !== rb)) tabs.appendChild(hb);   // ⌂ 처음 화면 — 새로고침 바로 앞
-    if (rb && tabs && (rb.parentElement !== tabs || rb.previousElementSibling !== hb)) tabs.appendChild(rb);
+    if (hb && tabs && (hb.parentElement !== tabs || hb.nextElementSibling !== rb)) tabs.appendChild(hb);   // (⌂ 처음 화면은 창 탭에서 뺐다 — 3D 버튼 줄 아래 고정 단추 · 15-heli3d.js)
+    if (rb && tabs && (rb.parentElement !== tabs || rb !== tabs.lastElementChild)) tabs.appendChild(rb);
   } catch (e) { _swallow(e); }
   const btn = document.getElementById('split-toggle');
   if (btn) { btn.textContent = quadMode ? '⿰ 2분할' : tripleMode ? '▦ 4분할' : '⿲ 3분할'; btn.dataset.short = btn.textContent.split(' ')[0]; }   // 좁은 탭 줄에서는 기호만(tabsFit)
@@ -842,7 +842,7 @@ function setSolo(screen) {
   // 3D Only — 'Split screen' 으로 이름을 바꿔 오른쪽 3D 버튼 묶음 맨 아래에 둔다
   try {
     const ctl = document.getElementById('ctl3d');
-    if (halfBtn && screen === 'm3d' && ctl) { ctl.appendChild(halfBtn); halfBtn.textContent = 'Split screen'; halfBtn.classList.add('sim-btn'); }
+    if (halfBtn && screen === 'm3d' && ctl) { ctl.appendChild(halfBtn); halfBtn.textContent = '분할화면'; halfBtn.title = '분할화면 — PFD · 지도 · CDU 로 나눈 화면으로 돌아간다'; halfBtn.classList.add('sim-btn'); try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }
   } catch (e) { _swallow(e); }
   // MAP 상단 툴바 버튼 라벨: 전체화면(map)일 때 HALF, 그 외 FULL
   const mapFullBtn = document.getElementById('map-full-btn');

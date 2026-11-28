@@ -1009,12 +1009,12 @@ if (MSN_ON) {
   setInterval(() => {
     const b = document.getElementById('msn-open-btn'); if (!b) return;
     const ctl = document.getElementById('ctl3d'), inCtl = !!(ctl && ctl.offsetParent);
-    if (inCtl) { if (ctl.lastElementChild !== b) ctl.appendChild(b); b.classList.add('sim-btn', 'in-ctl'); b.style.display = ''; }
+    if (inCtl) { if (b.parentElement !== ctl) ctl.appendChild(b); b.classList.add('sim-btn', 'in-ctl'); b.style.display = ''; try { if (typeof ckFixedBtnsOrder === 'function') ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }   // 자리는 아래 고정 단추 줄(15-heli3d.js)
     else { if (b.parentElement !== document.body) document.body.appendChild(b); b.classList.remove('sim-btn', 'in-ctl'); b.style.display = 'none'; }
-    const t = msnPopped() ? '🎯 Vendor 창' : '🎯 Vendor'; if (b.textContent !== t) b.textContent = t;
+    const t = msnPopped() ? '🎯 탑재장비 창' : '🎯 탑재장비'; if (b.textContent !== t) b.textContent = t;
   }, 500);
   try {
-    const b = document.createElement('button'); b.id = 'msn-open-btn'; b.type = 'button'; b.textContent = '🎯 Vendor'; b.style.display = 'none';
+    const b = document.createElement('button'); b.id = 'msn-open-btn'; b.type = 'button'; b.textContent = '🎯 탑재장비'; b.title = '탑재장비 — 흰수리 전탐석(EO/IR · SAR 레이더 · 서치라이트 · HCU · DVR)을 화면 가득'; b.style.display = 'none';
     b.addEventListener('click', () => {
       if (msnPopped() && popoutFocus('el-msn')) return;
       const R = _msnBuild(); _msnInPanel = false; R.classList.remove('in-panel'); if (R.parentElement !== document.body) document.body.appendChild(R);   // 숨은 창 안이면 화면 가득으로 꺼낸다
@@ -1032,6 +1032,6 @@ if (MSN_ON) {
     add('hcuLaser', 'LASER (누르는 동안)', 'laser'); add('hcuAux', 'AUX — 서치라이트 EO/IR 연동', 'aux', 'press');
     const s = { id: 'hcuSrch', grp: '전탐석 HCU', label: '서치라이트 ON/OFF', kind: 'press', run: () => msnAct('slon') }; JOY_ACTIONS.push(s); JOY_ACT_BY_ID[s.id] = s;
   } catch (e) { _swallow(e); }
-  try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['🎯 Vendor · 흰수리 전탐석', '흰수리면 창 위 탭(CDU · MAP · UPPER … 옆)에 Vendor 가 있다 — 누르면 그 창에 전탐석(EO/IR · SAR 레이더 · 서치라이트 · HCU 조작기 · DVR)이 뜬다. 다른 창에는 PFD · 3D 를 두고 나란히 보며 조종사와 전탐요원이 함께 훈련한다. 창 위 ⧉ POP UP 이나 전탐석 위 막대 ⧉ 새 창 으로 다른 모니터에 띄운다. Simple Mode 는 위 막대의 Vendor, Cockpit Mode 는 오른쪽 버튼 줄 맨 아래 🎯 Vendor(화면 가득 · 조종석 보기 ⤴ 로 돌아온다). 전탐석이 움직이는 EO/IR 영상은 조종석 SYSTEM 창 Video(Channel EO/IR)에도 나온다. 전탐석 위 막대 ❓ 에 조작법.']); } catch (e) { _swallow(e); }
+  try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['🎯 Vendor · 흰수리 전탐석', '흰수리면 창 위 탭(CDU · MAP · UPPER … 옆)에 Vendor 가 있다 — 누르면 그 창에 전탐석(EO/IR · SAR 레이더 · 서치라이트 · HCU 조작기 · DVR)이 뜬다. 다른 창에는 PFD · 3D 를 두고 나란히 보며 조종사와 전탐요원이 함께 훈련한다. 창 위 ⧉ POP UP 이나 전탐석 위 막대 ⧉ 새 창 으로 다른 모니터에 띄운다. Simple Mode 는 위 막대의 Vendor, Cockpit Mode 는 오른쪽 버튼 줄 아래 고정 단추 🎯 탑재장비(화면 가득 · 조종석 보기 ⤴ 로 돌아온다). 전탐석이 움직이는 EO/IR 영상은 조종석 SYSTEM 창 Video(Channel EO/IR)에도 나온다. 전탐석 위 막대 ❓ 에 조작법.']); } catch (e) { _swallow(e); }
 }
 try { appRegister({ msnShow, msnAct, msnSpawn, hcuPress, msnPanelSync }); } catch (e) { _swallow(e); }
