@@ -1881,6 +1881,7 @@ const CK_FIXED = [
   ['ck-atc-btn', 'ckAtcOpen', '📡 ATC', 'ATC 관제석 — Cockpit Mode 면 크게(팝아웃) · 분할 창이면 오른쪽 창에'],
   ['startpos3d-btn', 'startPosOpen', '✈ 시작 위치', '시작 위치 — 공항을 고르고 활주로 위 · 5NM 공중 자리 가운데에서 고른다'],
   ['ck-home-btn', 'goStartScreen', '⌂ 처음 화면', '처음 화면 — 화면(PC · Cockpit · Simple) · 기종 고르기로 돌아간다(확인 뒤)'],
+  ['ck-god-btn', 'godToggle', '⚡ GOD OFF', 'GOD 모드 — 지형 살피기: 컬렉티브(스로틀)로 곧바로 오르내림 · 사이클릭(요크)으로 곧바로 이동 · 페달 2배(14-simmode.js)'],
 ];
 function ckFixedBtnsOrder() {
   const ctl = document.getElementById('ctl3d'); if (!ctl) return;
@@ -1888,13 +1889,17 @@ function ckFixedBtnsOrder() {
     if (document.getElementById(id)) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'sim-btn ck-fixed'; b.dataset.act = act; b.textContent = txt; b.title = title; ctl.appendChild(b);
   });
+  const gb = document.getElementById('ck-god-btn');
+  if (gb) { const on = typeof godOn !== 'undefined' && godOn, t = on ? '⚡ GOD ON' : '⚡ GOD OFF'; if (gb.textContent !== t) gb.textContent = t; if (gb.classList.contains('on') !== on) gb.classList.toggle('on', on); }
   const order = ['solo-half-btn', 'msn-open-btn', ...CK_FIXED.map(x => x[0])].map(id => document.getElementById(id)).filter(b => b && b.parentElement === ctl);
   // 차례가 어긋났을 때만 옮긴다(매번 옮기면 누르는 사이 단추가 다시 그려진다)
   const tail = [...ctl.children].slice(-order.length);
   if (order.some((b, i) => tail[i] !== b)) order.forEach(b => ctl.appendChild(b));
 }
+// Cockpit Mode(3D 단독)면 크게 — 조종석 그림이 꺼졌거나(조종석 OFF) 바깥 시점(EXT)이어도. 종전에는 조종석 그림이 보일 때만
+//   팝아웃을 띄우고 그 밖에는 숨은 오른쪽 창에 열어 ATC 가 안 열린 것처럼 보였다
 function ckAtcOpen() {
-  try { if (typeof ckpitWanted === 'function' && ckpitWanted()) { toggleConsolePop('atc'); return; } } catch (e) { _swallow(e); }
+  try { if (_ck3dVisible() && _ckPopOk('atc')) { toggleConsolePop(ckConPop === 'atc' ? null : 'atc'); return; } } catch (e) { _swallow(e); }
   try { if (typeof openAtc === 'function') openAtc(); } catch (e) { _swallow(e); }
 }
 setInterval(() => { try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }, 500);

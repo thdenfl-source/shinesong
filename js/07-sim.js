@@ -530,6 +530,8 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           gsN = vT * ch - lT * sh + wEff * Math.cos(wt);
           gsE = vT * sh + lT * ch + wEff * Math.sin(wt);
         }
+        // GOD 모드(14-simmode.js) — 사이클릭이 곧바로 정한 땅에 대한 속도로(바람 · TAS 없이)
+        if (simModeOn && typeof godOn !== 'undefined' && godOn) { gsN = godN; gsE = godE; }
         const sc = 1852/3600 * dt / 111320;
         const _lat0 = S.lat, _lon0 = S.lon;
         S.lat += gsN * sc;
