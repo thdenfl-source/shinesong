@@ -17,11 +17,11 @@
      CDN 을 쓰면 한 번이라도 못 받는 순간 앱이 통째로 죽는다 — 비행 중에는
      그럴 여지를 두지 않는다. -->
 <!-- 패널 새 창(다중 모니터) — 라이브러리가 거는 이벤트까지 받아 적어야 하므로 맨 먼저 -->
-<script src="js/00-edition.js?v=776"></script>
-<script src="js/00-aircraft.js?v=776"></script>
-<script src="js/00-params.js?v=776"></script>
-<script src="js/00-sched.js?v=776"></script>
-<script src="js/00-popout.js?v=776"></script>
+<script src="js/00-edition.js?v=777"></script>
+<script src="js/00-aircraft.js?v=777"></script>
+<script src="js/00-params.js?v=777"></script>
+<script src="js/00-sched.js?v=777"></script>
+<script src="js/00-popout.js?v=777"></script>
 <link rel="stylesheet" href="vendor/leaflet.css"/>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/leaflet-velocity.min.css"/>
@@ -30,7 +30,7 @@
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
-<script src="js/00-style.js?v=776"></script>
+<script src="js/00-style.js?v=777"></script>
 </head>
 <body>
 <!-- 시작 잠금 — 비밀번호를 넣어야 시뮬을 쓸 수 있다(js/00-gate.js). 다른 무엇보다 먼저 덮는다 -->
@@ -60,7 +60,7 @@
     </div>
   </form>
 </div>
-<script src="js/00-gate.js?v=776"></script>
+<script src="js/00-gate.js?v=777"></script>
 <!-- ── 단일화면 선택 바 (기본 숨김) ── -->
 <!-- ── 시작 안내(사용법/키보드) 오버레이 ── -->
 <div id="help-overlay" style="display:none;">
@@ -113,7 +113,7 @@
             화면 가득 띄웁니다. 계기비행 연습처럼 PFD 만 크게 보거나, 지도·CDU 를 넓게 볼 때 쓰십시오.
             버튼을 <b>한 번 더 누르면</b>(또는 떠 있는 <b>✥ HALF</b> · 상단 막대의 <b>✕</b>)
             <b>들어가기 전 배치 그대로</b> 돌아옵니다. 단독 중에는 <b>상단 막대</b>에서 다른 창으로 바로 넘어갈 수 있습니다.<br>
-            <b>⛶ Cockpit</b>(오른쪽 창 탭 줄 — 2분할·3분할 모두) — 3D 조종석(3D 를 화면 가득 · 조종석 시야 · MFD · 콘솔 · CDU)으로 들어갑니다(종합판은 SIM 을 켠 채로). 빠져나갈 때는 오른쪽 위 <b>Split screen</b>.<br>
+            <b>⛶ Cockpit</b>(오른쪽 창 탭 줄 — 2분할·3분할 모두) — 3D 조종석(3D 를 화면 가득 · 조종석 시야 · MFD · 콘솔 · CDU)으로 들어갑니다(종합판은 SIM 을 켠 채로). 빠져나갈 때는 오른쪽 아래 <b>분할화면</b>.<br>
             <b>계기 크기 − / +</b>(3D 단독 화면, 계기 버튼 아래) — 왼쪽 위 PFD 계기를 60 % ~ 160 % 사이로 10 % 씩 줄이고 키웁니다(크기는 기억됩니다).<br>
             <b>LOWER</b>(UPPER 옆 탭) — 실기 <b>하부 콘솔</b>: 왼쪽 열 ⑰ AHRS · ⑯ AFCAU(AUTO TRIM · TRIM FEEL · AP1/AP2) · ⑮ 비디오 컨버터 · ⑭ 비상부주(EMERG FLOATS) ·
             ⑬ 호이스트 · ⑫ CPI CONTROLLER · ⑪ PA, 오른쪽 열 ⑥ FUEL(X-FEED · FT1/BP1 · XFER · FT2/BP2 · AUX1/F5/AUX2 XFER) · ⑦ U/VHF-AM/FM · ⑧ VHF-FM · ⑨ AVCS · ⑩ MPP ·
@@ -143,7 +143,7 @@
             활주로 좌표 자료가 없는 속초·울진은 공항 기준점 둘레(반지름 400m)를 폅니다.</li>
         <li><b>시작 비밀번호</b>: 앱을 열면 먼저 비밀번호를 묻습니다. 맞게 넣으면 그 탭에서는 다시 묻지 않고
             (새로고침해도 그대로), 앱을 새로 열면 다시 묻습니다. 화면 앞에서 막는 잠금이며 보안 장치는 아닙니다.</li>
-        <li><b>시작 화면</b>: 비밀번호를 넣으면 화면을 고릅니다 — <b>PC 모드</b>(지금처럼 PFD·지도·CDU 분할) · <b>Cockpit Mode</b>(3D 조종석 — 3D 를 화면 가득, SIM 이 꺼져 있어도 1인칭 조종석 시야에 MFD 넷 · 위아래 콘솔 · CDU. 화면을 누르면 가운데에 크게 뜨고, 오른쪽 위 <b>Split screen</b> 으로 끝냅니다 · 태블릿에 알맞습니다) · <b>Simple Mode</b>(창을 하나씩만 — 위쪽 줄의 PFD · 3D · MAP · CDU · UPPER · LOWER · SYSTEM 버튼으로 골라 보고, <b>PC 모드</b> 버튼으로 돌아갑니다) · <b>SIM Mode</b>(SIM 조종을 켜고 <b>창 배치판</b>을 띄웁니다 — PFD·FCP · 3D · MAP · CDU · UPPER · LOWER · SYSTEM 을
+        <li><b>시작 화면</b>: 비밀번호를 넣으면 화면을 고릅니다 — <b>PC 모드</b>(지금처럼 PFD·지도·CDU 분할) · <b>Cockpit Mode</b>(3D 조종석 — 3D 를 화면 가득, SIM 이 꺼져 있어도 1인칭 조종석 시야에 MFD 넷 · 위아래 콘솔 · CDU. 화면을 누르면 가운데에 크게 뜨고, 오른쪽 아래 <b>분할화면</b> 으로 끝냅니다 · 태블릿에 알맞습니다) · <b>Simple Mode</b>(창을 하나씩만 — 위쪽 줄의 PFD · 3D · MAP · CDU · UPPER · LOWER · SYSTEM 버튼으로 골라 보고, <b>PC 모드</b> 버튼으로 돌아갑니다) · <b>SIM Mode</b>(SIM 조종을 켜고 <b>창 배치판</b>을 띄웁니다 — PFD·FCP · 3D · MAP · CDU · UPPER · LOWER · SYSTEM 을
             하나씩 눌러 화면마다 새 창으로 띄워 모니터마다 따로 놓습니다. 브라우저가 한 번 누를 때 창 하나만 열어 주므로 하나씩 누르고, 떠 있는 화면은 녹색으로 표시되며
             한 번 더 누르면 본 창으로 돌아옵니다. 본 창은 시뮬을 돌리는 바탕이니 닫거나 최소화하지 마십시오. PFD 창 탭의 <b>⧉ 창 배치</b> 로 언제든 다시 엽니다).
             같은 탭에서 새로고침하면 고른 화면으로 다시 열립니다.</li>
@@ -1038,7 +1038,6 @@
       <button class="page-tab tab-act split-tab" data-short="⛶" id="cdu-solo-btn" data-act="panelSolo" data-arg='["cdu"]' title="CDU 단독 — CDU 만 화면 가득(한 번 더 누르면 원래 배치)">⛶ CDU 단독</button>
       <button class="page-tab tab-act po-btn" data-short="⧉" data-act="popoutToggle" data-arg='["right"]' title="이 패널을 새 창으로 띄운다(다중 모니터에 따로 배치)">⧉ POP UP</button>
       <button class="page-tab tab-act po-top-btn" data-short="📌" data-act="popoutTop" data-arg='["right", "$el"]' title="Top — 이 창을 다른 창들보다 늘 위에 띄운다(한 번 더 누르면 본 창으로)">📌 Top</button>
-      <button id="home-btn" class="tab-act" data-act="goStartScreen" title="처음 화면 — 화면(PC · Cockpit · Simple) · 기종 고르기로 돌아간다(확인 뒤)">⌂</button>
       <button id="reload-btn" class="tab-act" data-act="hardReload" title="새로고침(상태 초기화 · 확인 뒤)">⟳</button>
     </div>
 
@@ -1175,8 +1174,6 @@
           <button class="sim-btn sim-side-btn" id="sim3d-btn" data-act="simModeBtnPress" title="SIM 모드 켜기/끄기 — PFD 의 SIM 버튼과 같다">SIM OFF</button>
           <!-- 새로고침 — 버튼 줄 맨 아래(Cockpit Mode 에서도) · 누르면 먼저 묻는다(09-cdu.js hardReload) -->
           <button class="sim-btn" id="reload3d-btn" data-act="hardReload" title="새로고침(상태 초기화 · 확인 뒤)">⟳ 새로고침</button>
-          <!-- 시작 위치 — 처음 시작할 때처럼 공항 · 자리(활주로 위 셋 · 5NM 공중 여섯)를 고른다(09a-start.js startPosOpen) · Cockpit Mode 의 Split screen 바로 위 -->
-          <button class="sim-btn" id="startpos3d-btn" data-act="startPosOpen" title="시작 위치 — 공항을 고르고 활주로 위 · 5NM 공중 자리 가운데에서 고른다">✈ 시작 위치</button>
           </div>
         </div>
         <div id="tilt-ctrl">
@@ -1487,69 +1484,69 @@
 <!-- 앱 코드 — 클래식 스크립트(모듈 아님)라 전역 스코프를 공유한다.
      순서가 곧 실행 순서이므로 임의로 바꾸지 말 것. -->
   <!-- AIP 데이터 — 코드보다 먼저 로드한다 -->
-  <script src="js/data/terminal-fixes.js?v=776"></script>
-  <script src="js/data/ifr-fixes.js?v=776"></script>
-  <script src="js/data/ifr-procedures.js?v=776"></script>
-  <script src="js/data/airfield-info.js?v=776"></script>
-  <script src="js/data/enr-vors.js?v=776"></script>
-  <script src="js/data/loc-stations.js?v=776"></script>
-  <script src="js/data/enr-routes.js?v=776"></script>
-  <script src="js/data/airspace.js?v=776"></script>
-  <script src="js/data/runways.js?v=776"></script>
+  <script src="js/data/terminal-fixes.js?v=777"></script>
+  <script src="js/data/ifr-fixes.js?v=777"></script>
+  <script src="js/data/ifr-procedures.js?v=777"></script>
+  <script src="js/data/airfield-info.js?v=777"></script>
+  <script src="js/data/enr-vors.js?v=777"></script>
+  <script src="js/data/loc-stations.js?v=777"></script>
+  <script src="js/data/enr-routes.js?v=777"></script>
+  <script src="js/data/airspace.js?v=777"></script>
+  <script src="js/data/runways.js?v=777"></script>
   <!-- 앱 코드 -->
-  <script src="js/00-ui.js?v=776"></script>
-  <script src="js/01-state.js?v=776"></script>
-  <script src="js/02-math.js?v=776"></script>
-  <script src="js/03-pfd.js?v=776"></script>
-  <script src="js/04-map.js?v=776"></script>
-  <script src="js/05-gps.js?v=776"></script>
-  <script src="js/06-nav.js?v=776"></script>
-  <script src="js/07-sim.js?v=776"></script>
-  <script src="js/07a-panels.js?v=776"></script>
-  <script src="js/07b-fcp.js?v=776"></script>
-  <script src="js/08-ifrdb.js?v=776"></script>
-  <script src="js/09a-start.js?v=776"></script>
-  <script src="js/09-cdu.js?v=776"></script>
-  <script src="js/09b-cdu-screens.js?v=776"></script>
-  <script src="js/10-tools.js?v=776"></script>
-  <script src="js/11-charts.js?v=776"></script>
-  <script src="js/12-joystick.js?v=776"></script>
-  <script src="js/13-joyhid.js?v=776"></script>
-  <script src="js/14-simmode.js?v=776"></script>
-  <script src="js/15-heli3d.js?v=776"></script>
-  <script src="js/16-sound.js?v=776"></script>
-  <script src="js/17-upper.js?v=776"></script>
-  <script src="js/18-system.js?v=776"></script>
-  <script src="js/19-lower.js?v=776"></script>
-  <script src="js/20-navaids.js?v=776"></script>
-  <script src="js/21-c5000.js?v=776"></script>
-  <script src="js/22-npx138.js?v=776"></script>
-  <script src="js/23-afcs.js?v=776"></script>
-  <script src="js/24-sar.js?v=776"></script>
-  <script src="js/25-b206panel.js?v=776"></script>
-  <script src="js/26-b206radio.js?v=776"></script>
-  <script src="js/27-b206coll.js?v=776"></script>
-  <script src="js/28-debrief.js?v=776"></script>
-  <script src="js/29-env.js?v=776"></script>
-  <script src="js/30-scenario.js?v=776"></script>
-  <script src="js/31-ios.js?v=776"></script>
-  <script src="js/32-callout.js?v=776"></script>
-  <script src="js/33-train4.js?v=776"></script>
-  <script src="js/34-infra.js?v=776"></script>
-  <script src="js/35-kuhgrip.js?v=776"></script>
-  <script src="js/36-kuhsys.js?v=776"></script>
-  <script src="js/37-mission.js?v=776"></script>
-  <script src="js/37a-dvr.js?v=776"></script>
-  <script src="js/37b-msnview.js?v=776"></script>
-  <script src="js/38-mirror.js?v=776"></script>
-  <script src="js/39-train5.js?v=776"></script>
-  <script src="js/40-crew.js?v=776"></script>
-  <script src="js/41-atc.js?v=776"></script>
-  <script src="js/42-cn235.js?v=776"></script>
-  <script src="js/43-cn235panel.js?v=776"></script>
-  <script src="js/44-cn235sys.js?v=776"></script>
-  <script src="js/45-cn235fms.js?v=776"></script>
-  <script src="js/46-pwrcurve.js?v=776"></script>
+  <script src="js/00-ui.js?v=777"></script>
+  <script src="js/01-state.js?v=777"></script>
+  <script src="js/02-math.js?v=777"></script>
+  <script src="js/03-pfd.js?v=777"></script>
+  <script src="js/04-map.js?v=777"></script>
+  <script src="js/05-gps.js?v=777"></script>
+  <script src="js/06-nav.js?v=777"></script>
+  <script src="js/07-sim.js?v=777"></script>
+  <script src="js/07a-panels.js?v=777"></script>
+  <script src="js/07b-fcp.js?v=777"></script>
+  <script src="js/08-ifrdb.js?v=777"></script>
+  <script src="js/09a-start.js?v=777"></script>
+  <script src="js/09-cdu.js?v=777"></script>
+  <script src="js/09b-cdu-screens.js?v=777"></script>
+  <script src="js/10-tools.js?v=777"></script>
+  <script src="js/11-charts.js?v=777"></script>
+  <script src="js/12-joystick.js?v=777"></script>
+  <script src="js/13-joyhid.js?v=777"></script>
+  <script src="js/14-simmode.js?v=777"></script>
+  <script src="js/15-heli3d.js?v=777"></script>
+  <script src="js/16-sound.js?v=777"></script>
+  <script src="js/17-upper.js?v=777"></script>
+  <script src="js/18-system.js?v=777"></script>
+  <script src="js/19-lower.js?v=777"></script>
+  <script src="js/20-navaids.js?v=777"></script>
+  <script src="js/21-c5000.js?v=777"></script>
+  <script src="js/22-npx138.js?v=777"></script>
+  <script src="js/23-afcs.js?v=777"></script>
+  <script src="js/24-sar.js?v=777"></script>
+  <script src="js/25-b206panel.js?v=777"></script>
+  <script src="js/26-b206radio.js?v=777"></script>
+  <script src="js/27-b206coll.js?v=777"></script>
+  <script src="js/28-debrief.js?v=777"></script>
+  <script src="js/29-env.js?v=777"></script>
+  <script src="js/30-scenario.js?v=777"></script>
+  <script src="js/31-ios.js?v=777"></script>
+  <script src="js/32-callout.js?v=777"></script>
+  <script src="js/33-train4.js?v=777"></script>
+  <script src="js/34-infra.js?v=777"></script>
+  <script src="js/35-kuhgrip.js?v=777"></script>
+  <script src="js/36-kuhsys.js?v=777"></script>
+  <script src="js/37-mission.js?v=777"></script>
+  <script src="js/37a-dvr.js?v=777"></script>
+  <script src="js/37b-msnview.js?v=777"></script>
+  <script src="js/38-mirror.js?v=777"></script>
+  <script src="js/39-train5.js?v=777"></script>
+  <script src="js/40-crew.js?v=777"></script>
+  <script src="js/41-atc.js?v=777"></script>
+  <script src="js/42-cn235.js?v=777"></script>
+  <script src="js/43-cn235panel.js?v=777"></script>
+  <script src="js/44-cn235sys.js?v=777"></script>
+  <script src="js/45-cn235fms.js?v=777"></script>
+  <script src="js/46-pwrcurve.js?v=777"></script>
 
 <input type="file" id="zipFileInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" style="display:none" onchange="handleZipFile(this.files[0]); this.value='';"></body>
 </html>

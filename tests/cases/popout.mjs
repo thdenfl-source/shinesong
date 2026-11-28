@@ -25,7 +25,7 @@ export async function run(page, t) {
   });
   t.ok(lsys.a.join() === 'sysp,left-panel,true' && lsys.r === 'sysp' && lsys.mir && lsys.b[0] === 'pfd' && lsys.b[2] === false,
     `왼쪽 창 SYSTEM 탭 — PFD 자리에 SYSTEM(우측도 SYSTEM 이면 맞바꾸지 않고 거울 창) · PFD 탭으로 돌아온다 (${lsys.a.join(' ')} · 우측 ${lsys.r} 거울 ${lsys.mir} · ${lsys.b.join(' ')})`);
-  t.ok(tabs.M === 'CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|⛶ Cockpit|⧉ POP UP|⌂|⟳', `CDU 창 탭: CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP · 처음 화면 · 새로고침 (+ 📌 Top) — 모든 줄이 같은 차례 (${tabs.M})`);
+  t.ok(tabs.M === 'CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|⛶ Cockpit|⧉ POP UP|⟳', `CDU 창 탭: CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP · 처음 화면 · 새로고침 (+ 📌 Top) — 모든 줄이 같은 차례 (${tabs.M})`);
   t.ok(tabs.R === 'CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|⛶ Cockpit|⧉ POP UP', `MAP 창 탭: CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP (+ 📌 Top) (${tabs.R})`);
   // 모든 줄이 같은 화면 탭 차례 · 같은 색 · 이름이 잘리지 않는다(좁으면 줄임말 UPR · LWR · SYS · CTRL)
   const fit = await page.evaluate(async () => {

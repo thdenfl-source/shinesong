@@ -334,15 +334,15 @@ export async function run(page, t) {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
     msnShow(false); cockpitStart(); await w(1500);
     const b = document.getElementById('msn-open-btn'), ctl = document.getElementById('ctl3d');
-    o.ctl = !!ctl && b.parentElement === ctl && ctl.lastElementChild === b;
-    o.split = [...ctl.children].some(c => /Split screen/.test(c.textContent));
+    o.ctl = !!ctl && b.parentElement === ctl && b.nextElementSibling && b.nextElementSibling.id === 'ck-atc-btn' && /탑재장비/.test(b.textContent);
+    o.split = !!b.previousElementSibling && /분할화면/.test(b.previousElementSibling.textContent);
     b.click(); await w(200); o.open = msnOpen;
     o.pop = msnPopout(); await w(800); o.popped = msnPopped() && document.getElementById('msn-root').ownerDocument !== window.document;
     msnPopout(); await w(400); o.back = !msnPopped() && document.getElementById('msn-root').ownerDocument === window.document;
     msnShow(false); try { exitSolo(); } catch (e) { /* */ } await w(300);
     return o;
   });
-  t.ok(L.ctl && L.split && L.open, `조종석(3D) 화면 — 🎯 Vendor 가 오른쪽 버튼 줄 맨 아래(Split screen 밑) · 누르면 전탐석 (${JSON.stringify(L)})`);
+  t.ok(L.ctl && L.split && L.open, `조종석(3D) 화면 — 🎯 탑재장비가 오른쪽 아래 고정 단추(분할화면 밑 · ATC 위) · 누르면 전탐석 (${JSON.stringify(L)})`);
   t.ok(L.pop && L.popped && L.back, '전탐석 ⧉ 새 창(다른 모니터) · 다시 누르면 이 창으로');
   // ── AIS — 같은 표적을 레이더 · TGT 정보 · 항법지도 · 2D 지도에 · AIS 없는 배는 NO AIS · 요구조자는 AIS-SART ──
   const AI = await page.evaluate(async () => {

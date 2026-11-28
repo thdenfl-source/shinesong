@@ -1875,7 +1875,32 @@ function toggleCockpitView() {
   try { heli3dNoseSync(null); } catch (e) { _swallow(e); }
   ckpitSync(null);
 }
-try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale }); } catch (e) { _swallow(e); }
+// ── 3D 버튼 줄(#ctl3d) 아래 고정 단추 — 분할화면(Cockpit Mode) · 🎯 탑재장비(전탐석) · ATC · ✈ 시작 위치 · ⌂ 처음 화면 차례 ──
+//   분할화면은 07a-panels.js(3D 단독일 때) · 탑재장비는 37b-msnview.js(Cockpit Mode 에서) 가 넣고, 나머지 셋은 여기서 늘 둔다
+const CK_FIXED = [
+  ['ck-atc-btn', 'ckAtcOpen', '📡 ATC', 'ATC 관제석 — Cockpit Mode 면 크게(팝아웃) · 분할 창이면 오른쪽 창에'],
+  ['startpos3d-btn', 'startPosOpen', '✈ 시작 위치', '시작 위치 — 공항을 고르고 활주로 위 · 5NM 공중 자리 가운데에서 고른다'],
+  ['ck-home-btn', 'goStartScreen', '⌂ 처음 화면', '처음 화면 — 화면(PC · Cockpit · Simple) · 기종 고르기로 돌아간다(확인 뒤)'],
+];
+function ckFixedBtnsOrder() {
+  const ctl = document.getElementById('ctl3d'); if (!ctl) return;
+  CK_FIXED.forEach(([id, act, txt, title]) => {
+    if (document.getElementById(id)) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'sim-btn ck-fixed'; b.dataset.act = act; b.textContent = txt; b.title = title; ctl.appendChild(b);
+  });
+  const order = ['solo-half-btn', 'msn-open-btn', ...CK_FIXED.map(x => x[0])].map(id => document.getElementById(id)).filter(b => b && b.parentElement === ctl);
+  // 차례가 어긋났을 때만 옮긴다(매번 옮기면 누르는 사이 단추가 다시 그려진다)
+  const tail = [...ctl.children].slice(-order.length);
+  if (order.some((b, i) => tail[i] !== b)) order.forEach(b => ctl.appendChild(b));
+}
+function ckAtcOpen() {
+  try { if (typeof ckpitWanted === 'function' && ckpitWanted()) { toggleConsolePop('atc'); return; } } catch (e) { _swallow(e); }
+  try { if (typeof openAtc === 'function') openAtc(); } catch (e) { _swallow(e); }
+}
+setInterval(() => { try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }, 500);
+try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); }
+try { CKPIT_POP.atc = 'ATC'; CKPIT_POP_AR.atc = 1.6; } catch (e) { _swallow(e); }   // ATC 관제석도 크게(팝아웃) 띄울 수 있다
+try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen }); } catch (e) { _swallow(e); }
 
 // 화면 버튼(data-act) 연결 — 11-charts.js 보다 나중에 로드되므로 여기서 직접 등록한다
 try { appRegister({ toggleExtView, extCamHold, extCamDefault }); } catch (e) { _swallow(e); }
