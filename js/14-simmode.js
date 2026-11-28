@@ -1921,7 +1921,8 @@ function godToggle(on) {
   const want = on === undefined ? !godOn : !!on;
   if (want && !simModeOn) { try { toggleSimMode(true, { ground: S.alt <= simGroundFt() + 0.5 }); } catch (e) { _swallow(e); } }
   godOn = want && simModeOn;
-  if (godOn) { _godRef = _godLever(); godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
+  try { if (typeof setSimSpeed === 'function') setSimSpeed(godOn ? 8 : 1); } catch (e) { _swallow(e); }   // GOD — 8배속(빨리 둘러본다) · 끄면 1배속
+  if (godOn) { _godRef = _godLever(); godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
   else {
     // 끄면 지금 자리 · 속도에서 비행 모델로 이어 간다(레버 · 자세를 맞춘다)
     godN = 0; godE = 0; S.vs = 0; S.spd = Math.max(0, S.spd || 0); simLat = 0; simAcc = 0; simVsAcc = 0;
