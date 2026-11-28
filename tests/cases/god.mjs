@@ -22,7 +22,7 @@ export async function run(page, t) {
     vStickOn = true; try { syncVStick(); } catch (e) { /* */ }
     vStick.coll = 0.5; vStick.pitch = 0; vStick.roll = 0; vStick.yaw = 0;
     gb.click(); await w(600);
-    o.on = godOn && /GOD ON/.test(gb.textContent);
+    o.on = godOn && /GOD ON/.test(gb.textContent) && simSpeed === 8;
     S.running = false;                                       // 시간은 직접 흐르게(0.1초씩 10번 = 1초)
     const run = () => { for (let i = 0; i < 10; i++) { simFly(0.1); S.alt += S.vs / 60 * 0.1; } };
     const a0 = S.alt; vStick.coll = 0.85; run();
@@ -33,12 +33,12 @@ export async function run(page, t) {
     vStick.pitch = 0; const h1 = S.hdg; vStick.yaw = 1; run(); vStick.yaw = 0;
     o.yaw = ((S.hdg - h1) + 360) % 360;
     gb.click(); await w(400);
-    o.off = !godOn && /GOD OFF/.test(gb.textContent) && simModeOn;
+    o.off = !godOn && /GOD OFF/.test(gb.textContent) && simModeOn && simSpeed === 1;
     vStickOn = false; try { syncVStick(); exitSolo(); } catch (e) { /* */ }
     return o;
   });
   t.ok(r.atcOpen && r.atcClose, `Cockpit 📡 ATC — 조종석 그림을 꺼도 크게 뜨고 다시 누르면 닫힌다 (${JSON.stringify({ open: r.atcOpen, close: r.atcClose })})`);
-  t.ok(r.btnLast && r.on && r.off, `⚡ GOD 단추 — 고정 단추 맨 아래 · 켜고 끈다 (${r.btnLast} · ${r.on} · ${r.off})`);
+  t.ok(r.btnLast && r.on && r.off, `⚡ GOD 단추 — 고정 단추 맨 아래 · 켜면 8배속 · 끄면 1배속 (${r.btnLast} · ${r.on} · ${r.off})`);
   t.ok(r.up > 40 && r.vs > 1000, `컬렉티브를 올리면 곧바로 오른다 (1초에 ${Math.round(r.up)}ft · ${Math.round(r.vs)}fpm)`);
   t.ok(r.fwd > 200 && r.dirOk && r.hdgFirst, `사이클릭을 밀면 곧바로 기수 방향 앞으로 (${Math.round(r.fwd)}kt)`);
   t.ok(r.yaw > 35 && r.yaw < 70, `페달 — 평소 최대 요율의 2배로 돈다 (1초에 ${r.yaw.toFixed(0)}°)`);
