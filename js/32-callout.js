@@ -120,7 +120,7 @@ function atcTrend(ap) {                                 // + 멀어진다 · −
   if (!old) return 0;
   return distance(S.lat, S.lon, ap.lat, ap.lon) - distance(old.lat, old.lon, ap.lat, ap.lon);
 }
-function atcOnRunway() { try { const f = typeof rwyFlatAt === 'function' ? rwyFlatAt(S.lat, S.lon) : null; return !!f && f.w >= 0.99; } catch (e) { return false; } }
+function atcOnRunway() { try { const f = typeof rwyFlatAt === 'function' ? rwyFlatAt(S.lat, S.lon) : null; return !!f && f.rwyW >= 0.99; } catch (e) { return false; } }   // 활주로 면 위(공항 둘레 1NM 평탄화는 빼고)
 function atcRadial(ap) {
   let b = (Math.atan2((S.lon - ap.lon) * Math.cos(S.lat * Math.PI / 180), S.lat - ap.lat) * 180 / Math.PI + 360) % 360;
   try { if (typeof toMag === 'function') b = toMag(b); } catch (e) { _swallow(e); }

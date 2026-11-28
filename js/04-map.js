@@ -322,36 +322,42 @@ function seaFlatM(m) {
 // 바다 펴기 다음에 건다. 3D 지형(_demMake)과 SIM 의 땅(simTerrainFt)·전파고도(terrainFtAt)가
 // 같은 규칙을 쓴다 — 화면 속 활주로와 바퀴가 닿는 높이가 같다.
 const RWY_END_M = 60, RWY_SIDE_M = 30, RWY_BLEND_M = 150;
+// 공항 둘레 — 활주로 가운데에서 반경 1NM 안(유도로 · 계류장 · 격납고 등 시설)도 공항표고로 편다.
+//   그 밖 APT_BLEND_M 에 걸쳐 원래 땅으로 잇는다(언덕이 벽처럼 서지 않게 넉넉히)
+const APT_FLAT_M = 1852, APT_BLEND_M = 300;
 const RWY_MIN_Z = 12;     // 3D 지형은 이 단계부터 편다(한 칸 30m 안팎 — 그보다 성기면 활주로가 한 칸도 안 된다)
 const _rwyZones = (typeof RUNWAYS === 'undefined' ? [] : RUNWAYS).flatMap(ap => {
   const elevM = ap.elev * 0.3048;
-  const zone = (lat0, lon0, ux, uy, half, halfW, rad) => {
+  const zone = (lat0, lon0, ux, uy, half, halfW, rad, rwy, blend = RWY_BLEND_M) => {
     const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
-    const R = half + halfW + rad + RWY_BLEND_M;
-    return { elevM, lat0, lon0, kx, ky, ux, uy, half, halfW, rad,
+    const R = half + halfW + rad + blend;
+    return { elevM, lat0, lon0, kx, ky, ux, uy, half, halfW, rad, rwy, blend,
              s: lat0 - R / ky, n: lat0 + R / ky, w0: lon0 - R / kx, e: lon0 + R / kx };
   };
-  if (ap.rwys) return ap.rwys.map(r => {
+  if (ap.rwys) return ap.rwys.flatMap(r => {
     const lat0 = (r.a[0] + r.b[0]) / 2, lon0 = (r.a[1] + r.b[1]) / 2;
     const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy) || 1;
-    return zone(lat0, lon0, dx / L, dy / L, L / 2 + RWY_END_M, r.w / 2 + RWY_SIDE_M, 0);
+    return [zone(lat0, lon0, dx / L, dy / L, L / 2 + RWY_END_M, r.w / 2 + RWY_SIDE_M, 0, true),    // 활주로 면(끝 · 옆 여유)
+            zone(lat0, lon0, 1, 0, 0, 0, APT_FLAT_M, false, APT_BLEND_M)];                         // 가운데 반경 1NM
   });
   const ref = (typeof AIRPORTS_KR !== 'undefined') ? AIRPORTS_KR.find(a => a.icao === ap.apt) : null;
-  return (ap.disk && ref) ? [zone(ref.lat, ref.lon, 1, 0, 0, 0, ap.disk)] : [];
+  return (ap.disk && ref) ? [zone(ref.lat, ref.lon, 1, 0, 0, 0, ap.disk, true), zone(ref.lat, ref.lon, 1, 0, 0, 0, APT_FLAT_M, false, APT_BLEND_M)] : [];   // 활주로 자료가 없으면 기준점 둘레 + 반경 1NM
 });
-// 그 자리를 얼마나 펴는가 — { elevM(공항표고, m), w(0 … 1) } · 활주로 둘레 밖이면 null
+// 그 자리를 얼마나 펴는가 — { elevM(공항표고, m), w(0 … 1), rwyW(활주로 면만 볼 때 0 … 1) } · 둘레 밖이면 null
 function rwyFlatAt(lat, lon, zones = _rwyZones) {
-  let best = null;
+  let best = null, rwyW = 0;
   for (const z of zones) {
     if (lat < z.s || lat > z.n || lon < z.w0 || lon > z.e) continue;
     const x = (lon - z.lon0) * z.kx, y = (lat - z.lat0) * z.ky;
     const u = x * z.ux + y * z.uy, v = y * z.ux - x * z.uy;          // 활주로 방향 · 옆
     const d = Math.max(0, Math.hypot(Math.max(0, Math.abs(u) - z.half), Math.max(0, Math.abs(v) - z.halfW)) - z.rad);
-    if (d >= RWY_BLEND_M) continue;
-    const t = 1 - d / RWY_BLEND_M, w = t * t * (3 - 2 * t);
+    if (d >= z.blend) continue;
+    const t = 1 - d / z.blend, w = t * t * (3 - 2 * t);
+    if (z.rwy && w > rwyW) rwyW = w;
     if (!best || w > best.w) best = { elevM: z.elevM, w };
   }
+  if (best) best.rwyW = rwyW;
   return best;
 }
 // 지형 높이(m · 바다를 편 뒤)에 활주로 평탄화를 얹는다

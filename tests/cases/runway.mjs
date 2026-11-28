@@ -36,19 +36,21 @@ export async function run(page, t) {
     const end = [r.a[0] + (r.a[0] - r.b[0]) * 0.01, r.a[1] + (r.a[1] - r.b[1]) * 0.01];   // 끝 너머 약 35m
     const off = destPoint(mid[0], mid[1], 0, 1.5);                                     // 2.8km 밖
     const f = p => rwyFlatAt(p[0], p[1]);
-    // 옆으로 비켜 가며 — 활주로 안은 다(1), 밖으로 갈수록 줄어 150m 너머는 그대로(0)
+    // 옆으로 비켜 가며 — 활주로 가운데 반경 1NM 안은 다(1), 그 밖 300m 에 걸쳐 줄어 그 너머는 그대로(0)
     // (김포는 나란한 활주로가 옆에 있어 활주로가 하나인 군산에서 잰다)
     const one = RUNWAYS.find(x => x.apt === 'RKJK').rwys[0];
     const m1 = [(one.a[0] + one.b[0]) / 2, (one.a[1] + one.b[1]) / 2];
     const brg = (bearing(one.a[0], one.a[1], one.b[0], one.b[1]) + 90) % 360;
-    const side = [0, 80, 150, 250, 400].map(m => { const p = destPoint(m1[0], m1[1], brg, m / 1852); const v = f(p); return v ? +v.w.toFixed(3) : 0; });
-    return { elevFt: ap.elev, mid: f(mid), end: f(end), off: f(off), side };
+    const side = [0, 800, 1852 + 150, 1852 + 400, 3000].map(m => { const p = destPoint(m1[0], m1[1], brg, m / 1852); const v = f(p); return v ? +v.w.toFixed(3) : 0; });
+    const rw = [0, 80, 400].map(m => { const p = destPoint(m1[0], m1[1], brg, m / 1852); const v = f(p); return v ? +v.rwyW.toFixed(3) : 0; });   // 활주로 면만(관제 · 콜아웃)
+    return { elevFt: ap.elev, mid: f(mid), end: f(end), off: f(off), side, rw };
   });
   t.ok(at.mid && at.mid.w === 1 && Math.abs(at.mid.elevM - at.elevFt * 0.3048) < 1e-9,
     `김포 활주로 가운데는 공항표고(${at.elevFt}ft)로 편다`);
   t.ok(at.end && at.end.w === 1, '활주로 끝 너머(오버런)도 편다');
-  t.ok(at.side[0] === 1 && at.side[1] < 1 && at.side[1] > at.side[2] && at.side[3] === 0 && at.side[4] === 0 && !at.off,
-    `옆으로 벗어나면 부드럽게 원래 땅으로 잇는다 (0·80·150·250·400m → ${at.side.join(' · ')})`);
+  t.ok(at.side[0] === 1 && at.side[1] === 1 && at.side[2] < 1 && at.side[2] > 0 && at.side[3] === 0 && at.side[4] === 0 && !at.off,
+    `활주로 가운데 반경 1NM 안은 공항표고 · 그 밖은 부드럽게 원래 땅으로 (0·800·2002·2252·3000m → ${at.side.join(' · ')})`);
+  t.ok(at.rw[0] === 1 && at.rw[1] < 1 && at.rw[2] === 0, `활주로 면(관제 · 콜아웃의 '활주로 위')은 종전 그대로 (0·80·400m → ${at.rw.join(' · ')})`);
 
   // ── SIM 의 땅 · 전파고도 ──
   const gnd = await page.evaluate(() => {
@@ -74,7 +76,7 @@ export async function run(page, t) {
   const tile = await page.evaluate(async () => {
     const ap = RUNWAYS.find(r => r.apt === 'RKSS'), r = ap.rwys[0];
     const mid = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2];
-    const z = 14, n = 1 << z;
+    const z = 12, n = 1 << z;   // 타일 한 장 약 10km — 공항 둘레(반경 1NM) 밖 모서리가 있게
     const xf = (mid[1] + 180) / 360 * n, latR = mid[0] * Math.PI / 180;
     const yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
     const x = Math.floor(xf), y = Math.floor(yf);
