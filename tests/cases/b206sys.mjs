@@ -134,7 +134,7 @@ export async function run(page, t) {
     uiToast('같은 알림'); uiToast('같은 알림'); o.dup = [...document.querySelectorAll('.ui-toast')].filter(e => e.textContent === '같은 알림').length;
     ['가', '나', '다', '라'].forEach(m => uiToast(m)); await new Promise(r => setTimeout(r, 50));
     o.live = [...document.querySelectorAll('.ui-toast')].filter(e => !e._gone).length;
-    // GNS 430 CDI 감도 — ENR 2 · TERM 1 · APR 0.3
+    // GNS 430 CDI 감도 — ENR 5 · TERM 1 · APR 0.3
     const W0 = S.wps, A0 = S.awp, la = S.lat, lo = S.lon;
     S.lat = 37.0; S.lon = 127.0;
     S.wps = [{ ident: 'A', lat: 37.6, lon: 127.0 }, { ident: 'IAF', lat: 37.7, lon: 127.0, phase: 'APP' }, { ident: 'FAF', lat: 37.75, lon: 127.0, phase: 'APP' }, { ident: 'RW', lat: 37.8, lon: 127.0, phase: 'APP' }];
@@ -149,7 +149,7 @@ export async function run(page, t) {
   t.ok(X.warn && X.cut && X.blocked && X.again, '스타터 한계 — 60초 알림 · 90초면 과열로 떨어지고 60초 식혀야 다시 걸린다');
   t.ok(X.exc === 1 && /TORQUE 100%/.test(X.excTxt), `한계 넘음 기록 — ${X.excTxt} (한 번만 · 점검 필요)`);
   t.ok(X.dup === 1 && X.live <= 3, `알림 정리 — 같은 문구는 하나로 · 한꺼번에 셋까지 (${X.live})`);
-  t.ok(X.enr.mode === 'ENR' && X.enr.fs === 2 && X.term.mode === 'TERM' && X.term.fs === 1 && X.apr1.mode === 'APR' && X.apr1.fs < 1 && X.apr1.fs > 0.3 && X.apr.fs === 0.3,
+  t.ok(X.enr.mode === 'ENR' && X.enr.fs === 5 && X.term.mode === 'TERM' && X.term.fs === 1 && X.apr1.mode === 'APR' && X.apr1.fs < 1 && X.apr1.fs > 0.3 && X.apr.fs === 0.3,
     `GNS 430 CDI 감도 — ENR ${X.enr.fs} · TERM ${X.term.fs} · FAF 2NM 안 ${X.apr1.fs.toFixed(2)} · FAF 지나 APR ${X.apr.fs}NM`);
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
