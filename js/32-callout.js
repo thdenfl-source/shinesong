@@ -397,6 +397,7 @@ setInterval(() => { try { if (typeof clAutoRefresh === 'function') clAutoRefresh
 let _kuhTx = false, _kuhTxSnd = null, _kuhTxTgt = null;
 function kuhTxTarget() {
   const mic = typeof cduMic === 'function' ? cduMic() : 'COM1';
+  try { if (typeof arcTxTarget === 'function') { const a = arcTxTarget(mic); if (a) return a; } } catch (e) { _swallow(e); }   // ARC-210(49-arc210.js) — 팬더 U/VHF · CN-235 ACU TX1/TX4
   const dc = (() => { try { return typeof pwrDc === 'function' ? pwrDc() : true; } catch (e) { return true; } })();
   if (!mic || mic === 'OFF') return { name: 'OFF', ok: false, why: 'MIC 가 꺼져 있습니다(CDU AUDIO 에서 MIC 를 고르십시오)' };
   if (!dc) return { name: mic, ok: false, why: '전원(DC 버스)이 없습니다' };
