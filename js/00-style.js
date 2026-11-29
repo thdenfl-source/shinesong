@@ -2569,7 +2569,10 @@ html.ed-proc #gyro-btn, html.ed-proc #gyro-align-btn { display: none !important;
 /* Bell 206 — CDU · UPPER CONSOLE 이 없다(00-aircraft.js acScrOk) — 탭 · 단독 · 조종석 버튼을 감춘다 */
 html.ac-b206 .page-tab[data-sel="cdu"], html.ac-b206 .page-tab[data-sel="ovhd"], html.ac-b206 .page-tab[data-sel="sysp"], html.ac-b206 #cdu-solo-btn,
 html.ac-b206 #ctl3d #cduov-btn, html.ac-b206 #ctl3d #upperc-btn, html.ac-b206 #ctl3d #upperc-btn.show { display: none !important; }
-html:not(.ac-aw189):not(.ac-cn235) .page-tab.msn-tab { display: none !important; }   /* Vendor(전탐석) — 흰수리 · CN-235 */
+html:not(.ac-aw189):not(.ac-cn235) .page-tab.msn-tab { display: none !important; }
+/* AS565MB 팬더 — UPPER CONSOLE · SYSTEM(흰수리 유리 MFD 계통)이 없다(00-aircraft.js acScrOk) */
+html.ac-as565 .page-tab[data-sel="ovhd"], html.ac-as565 .page-tab[data-sel="sysp"], html.ac-as565 #ctl3d #upperc-btn, html.ac-as565 #ctl3d #upperc-btn.show { display: none !important; }
+html.ac-as565 #pfd-ov { background: transparent; border: 0; box-shadow: none; min-height: 0; min-width: min(260px, calc(100% - 120px)); }   /* Vendor(전탐석) — 흰수리 · CN-235 */
 /* CN-235 — 고정익: UPPER CONSOLE · SYSTEM(흰수리 계통) · 회전익 특성 · HOVER 단추가 없다 */
 html.ac-cn235 .page-tab[data-sel="ovhd"], html.ac-cn235 .page-tab[data-sel="sysp"], html.ac-cn235 .page-tab[data-sel="lcon"], html.ac-cn235 #ctl3d #lconc-btn, html.ac-cn235 #ctl3d #lconc-btn.show, html.ac-cn235 #ctl3d #upperc-btn, html.ac-cn235 #ctl3d #upperc-btn.show,
 html.ac-cn235 [data-act="toggleRotorChar"], html.ac-cn235 [data-act="toggleRcOpt"], html.ac-cn235 [data-act="setRotorDir"],
@@ -2646,6 +2649,35 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .b2r-gk { position: absolute; width: 56px; height: 56px; border-radius: 6px; background: #1d1f21; border: 2px solid #4a4f54; color: #ddd; font-size: 15px; font-weight: bold; }
 .b2r-gk.cflip { left: 120px; top: 60px; } .b2r-gk.vflip { left: 120px; top: 136px; } .b2r-gk.cv { left: 160px; bottom: 30px; width: 40px; height: 40px; font-size: 11px; }
 .b2r-gk.crsr { right: 160px; bottom: 30px; width: 40px; height: 40px; font-size: 10px; padding: 0; }
+/* ARC-210(49-arc210.js) — 팬더 하부 콘솔 · CN-235 V/U1 · V/U2 · 위 창 탭 */
+.arc-wrap { overflow: auto; background: #15171a; }
+.arc-host { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; justify-content: center; }
+.arc-u { width: 440px; max-width: 100%; background: #2a2d31; border: 3px solid #0d0e10; border-radius: 8px; padding: 10px 12px; color: #dfe3e6; font-family: Arial, sans-serif; box-sizing: border-box; }
+.arc-name { font-weight: bold; font-size: 15px; letter-spacing: 1px; } .arc-name small { color: #9fd; margin-left: 6px; }
+.arc-disp { margin: 8px 0; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 8px 10px; min-height: 58px; font-family: 'Courier New', monospace; color: #6dff8a; }
+.arc-disp b { display: block; font-size: 30px; letter-spacing: 2px; } .arc-disp span { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.arc-disp.off { background: #050605; } .arc-disp.edit b { color: #ffd23a; }
+.arc-row { display: flex; justify-content: space-around; align-items: flex-start; margin-top: 6px; }
+.arc-kc { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: #b9c0c6; gap: 3px; } .arc-kc b { color: #fff; font-size: 12px; min-height: 14px; }
+.arc-knob { position: relative; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f54, #0b0c0d 70%); border: 3px solid #5c6166; cursor: pointer; touch-action: none; }
+.arc-knob.big { width: 74px; height: 74px; } .arc-knob.mid { width: 60px; height: 60px; } .arc-knob.sm { width: 42px; height: 42px; }
+.arc-knob i { position: absolute; left: 50%; top: 8%; width: 4px; height: 38%; margin-left: -2px; background: #f2f2ee; border-radius: 2px; transform-origin: 50% 110%; transform: rotate(var(--a, 0deg)); }
+.arc-bt button { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; padding: 8px 18px; font-size: 13px; }
+.arc-bt button.on { background: #ffb000; color: #000; }
+/* 팬더 하부 콘솔(48-panther.js) */
+#panrad { display: flex; gap: 10px; padding: 10px; box-sizing: border-box; height: 100%; background: #3b3f44; font-family: Arial, sans-serif; color: #dfe3e6; }
+#panrad .pr-col { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#panrad .pr-u { background: #24272a; border: 3px solid #0d0e10; border-radius: 6px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#panrad .pr-u em { width: 100%; font-style: normal; font-weight: bold; font-size: 16px; letter-spacing: 1px; } #panrad .pr-u em small { color: #9fd; margin-left: 6px; font-size: 12px; }
+#panrad .pr-disp { flex: 1; min-width: 160px; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 6px 8px; font-family: 'Courier New', monospace; color: #6dff8a; font-size: 15px; min-height: 40px; }
+#panrad .pr-disp b { font-size: 24px; margin-right: 10px; } #panrad .pr-disp span { margin-right: 10px; white-space: nowrap; } #panrad .pr-disp.sm { min-height: 24px; flex: 0 0 120px; min-width: 0; }
+#panrad .pr-b { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; font-size: 14px; padding: 8px 12px; }
+#panrad .pr-b.on { background: #3cff6a; color: #000; }
+#panrad .pr-row { width: 100%; display: flex; gap: 8px; justify-content: space-around; }
+#panrad .pr-knob { position: relative; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f54, #0b0c0d 70%); border: 3px solid #5c6166; touch-action: none; cursor: pointer; }
+#panrad .pr-knob.big { width: 76px; height: 76px; } #panrad .pr-knob i { position: absolute; inset: 26%; border-radius: 50%; border: 3px solid #6d7378; background: #222; }
+#panrad .pr-arc { padding: 6px; } #panrad .pr-arc [data-arc-host] { width: 100%; } #panrad .pr-arc .arc-u { width: 100%; border: 0; padding: 4px; }
+#panrad .pr-blank { min-height: 120px; align-content: flex-start; } #panrad .pr-blank.tall { flex: 1; } #panrad .pr-blank span { color: #8a9299; font-size: 13px; }
 /* GNS 430 페이지 체계(47-gns430.js) */
 .g4-body { position: absolute; left: 10px; right: 10px; top: 8px; bottom: 26px; overflow: hidden; }
 .g4-st { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #0a1a3a; border-top: 1px solid #3ef; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 13px; }

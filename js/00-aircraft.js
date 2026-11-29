@@ -8,6 +8,9 @@
 //           이름 · 성능(00-params.js r22Perf) · 한계 · 무게 · 계기판 배치만 다르다. acIs('b206') 는 R22 에서도 참.
 //   cn235 : CN-235-220 — 고정익(쌍발 터보프롭). 호버가 없고 날개 양력 · 프로펠러 추력으로 난다(42-cn235.js).
 //           Collins EFIS(EADI · EHSI) · 엔진 계기 판 · 페데스탈(파워 · 컨디션 · 플랩 · 착륙장치). CDU · FCP 는 흰수리 것을 쓴다.
+//   as565 : AS565MB Panther(팬더) — 쌍발(Arriel 2C) · 4날개 주로터 · 페네스트론 · 접이식 바퀴 · 아날로그 계기판 + CAUTION ADVISORY PANEL 7 Alpha
+//           (48-panther.js). 비행 모델 · AFCS · 엔진 계통은 흰수리 것을 쓰고(갈래 없음 — 흰수리 기본 갈래로 간다) VNE 155kt ·
+//           계기판 · 하부 콘솔(무전 스택 · ARC-210) · 3D 모형(해경 도색)만 다르다. UPPER CONSOLE · SYSTEM(유리 MFD) · Vendor 는 없다.
 //   (흰수리 전탐석 — 따로 기종을 두지 않는다: 흰수리면 창 위 탭 'Vendor' 로 전탐석(37-mission.js)을 어느 창에나 띄운다 ·
 //    예전 기종 값 'kuhm'(LOFT) 은 흰수리로 읽는다)
 // (SHINE 저장소에서 만들어 가져왔다 — SHINE 은 b206 이 기본)
@@ -19,6 +22,7 @@ const AC_TYPES = {
   b206:  { name: 'Bell 206B-3', full: 'Bell 206B-3 JetRanger', engines: 1 },
   aw189: { name: 'KUH-1CG',     full: 'KUH-1CG (흰수리)',        engines: 2 },
   r22:   { name: 'R22',         full: 'R22 (단발 터빈 훈련기)',    engines: 1, family: 'b206' },
+  as565: { name: 'AS565MB',     full: 'AS565MB Panther (해양경찰 팬더 · 쌍발)', engines: 2 },
   cn235: { name: 'CN-235',      full: 'CN-235-220 (해양경찰 고정익 · 쌍발 터보프롭)', engines: 2, fixed: true },
 };
 const AC_PREF = 'shineAc';
@@ -37,7 +41,9 @@ function acIs(k) { return AC_TYPE === k || AC_TYPES[AC_TYPE].family === k; }
 function acExact(k) { return AC_TYPE === k; }
 function acR22() { return AC_TYPE === 'r22'; }
 // 이 기종에 있는 화면인가 — Bell 206 은 CDU(· 비행계획 창) · UPPER CONSOLE · SYSTEM 이 없다(무전 · 항법은 LOWER CONSOLE 의 항공전자 스택)
-function acScrOk(k) { if (k === 'pwr') return !acIs('cn235');   // PWR(동력-속도 곡선 · 46-pwrcurve.js) — 회전익
+function acScrOk(k) { if (k === 'pwr') return !acIs('cn235');
+  if (k === 'arc') return acIs('as565') || acIs('cn235');   // ARC-210(49-arc210.js) — 팬더 · CN-235
+  if (acIs('as565') && (k === 'ovhd' || k === 'sysp' || k === 'msn' || /^cn/.test(k))) return false;   // 팬더 — 유리 MFD 계통 · 상부 콘솔 · 전탐석이 없다   // PWR(동력-속도 곡선 · 46-pwrcurve.js) — 회전익
   if (k === 'msn') return acIs('aw189') || acIs('cn235'); if (acIs('cn235') && (k === 'ovhd' || k === 'sysp' || k === 'lcon')) return false; if (/^cn/.test(k)) return acIs('cn235'); return !(acIs('b206') && (k === 'cdu' || k === 'plan' || k === 'ovhd' || k === 'sysp')); }   // Vendor(전탐석) — 흰수리만   // SYSTEM(MFD 계통 화면)도 없다
 function acInfo() { return AC_TYPES[AC_TYPE]; }
 // 기종을 바꾼다 — 적어 두고 다시 불러온다(주소의 ?ac= 는 걷어 낸다 · 그것이 저장값을 이기므로)

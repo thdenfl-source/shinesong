@@ -30,10 +30,13 @@ const H3_SPECS = {
   //   rotor · tail 은 쓰지 않는다(프로펠러 props 로 그린다) — 치수를 읽는 곳이 있어 자리만 둔다
   cn235: { len: 21.4, fixed: true, rotor: { x: 4.75, z: 3.5, r: 1.675, blades: 4 }, tail: { x: -10.7, y: 0, z: 3.7, r: 0.01, blades: 2 }, rps: 17,
            props: [{ x: 4.75, y: -3.9, z: 3.5 }, { x: 4.75, y: 3.9, z: 3.5 }], pr: 1.675, pblades: 4 },
+  // AS565MB 팬더 — 동체 길이 12.1m · 주로터 지름 11.94m(4날개 · 349rpm) · 페네스트론(지름 약 1.1m · 날개 10 · 꼬리 핀 안 · 가운데 y = 0)
+  as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = typeof acR22 === 'function' && acR22();
 const H3_CN = typeof acIs === 'function' && acIs('cn235');
-const H3_OWN = H3_CN ? 'cn235' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
+const H3_PAN = typeof acIs === 'function' && acIs('as565');
+const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
 const HELI3D_LEN = H3_SPECS[H3_OWN].len;      // 전장(m)
 const HELI3D_ROTOR = H3_SPECS[H3_OWN].rotor;  // 주로터
 const HELI3D_TAIL  = H3_SPECS[H3_OWN].tail;   // 꼬리로터(흰수리 오른쪽 · Bell 왼쪽)
@@ -439,10 +442,108 @@ function _h3BuildProp(SP) {
   }
   return m;
 }
+// ── AS565MB 팬더(해양경찰) — 측면 · 평면 · 정면 입면도의 비율 ──
+//   원점 = 동체 길이(12.1m) 가운데 · 바닥. 기수 +6.05m · 마스트 +0.99m · 페네스트론 가운데 −5.0m(높이 1.62m)
+//   도색: 흰 동체 · 빨간 엔진 덮개(지붕 위) · 노랑 · 빨강 띠(객실 뒤) · 파란 꼬리붐 · 꼬리핀 · 수평안정판 · 빨간 페네스트론 덮개
+const H3P_FUSE = [
+  //  X      반폭   아래    위    지수
+  [ 6.05, 0.02, 0.80, 0.86, 2.0],      // 기수 끝
+  [ 5.90, 0.38, 0.55, 1.12, 2.0],
+  [ 5.55, 0.62, 0.45, 1.40, 2.2],
+  [ 5.00, 0.82, 0.42, 1.62, 2.4],      // 앞유리 아래
+  [ 4.30, 0.95, 0.40, 1.95, 2.6],
+  [ 3.40, 1.00, 0.40, 2.15, 3.0],      // 지붕
+  [ 0.50, 1.00, 0.40, 2.18, 3.2],      // 객실
+  [-0.60, 0.95, 0.45, 2.18, 3.0],
+  [-1.40, 0.72, 0.65, 2.15, 2.6],
+  [-2.20, 0.50, 0.90, 2.05, 2.4],      // 꼬리붐
+  [-3.20, 0.38, 1.10, 1.95, 2.2],
+  [-4.30, 0.28, 1.25, 1.88, 2.2],
+  [-4.60, 0.24, 1.30, 1.86, 2.2],
+];
+const H3P_COWL = [
+  [ 2.70, 0.30, 2.10, 2.20, 2.4],
+  [ 2.40, 0.62, 2.05, 2.75, 2.8],
+  [ 1.80, 0.72, 2.05, 3.05, 3.0],
+  [ 0.50, 0.75, 2.05, 3.10, 3.2],
+  [-0.40, 0.72, 2.05, 3.00, 3.0],
+  [-1.20, 0.55, 2.00, 2.65, 2.8],
+  [-2.00, 0.35, 1.95, 2.25, 2.4],
+  [-2.40, 0.10, 1.95, 2.05, 2.0],
+];
+// 단면 표에서 x 자리의 단면을 사이값으로
+function _h3SecAt(st, x) {
+  for (let i = 0; i < st.length - 1; i++) {
+    const a = st[i], b = st[i + 1];
+    if ((a[0] - x) * (b[0] - x) <= 0) { const t = (a[0] - x) / ((a[0] - b[0]) || 1); return a.map((v, k) => k === 0 ? x : v + (b[k] - v) * t); }
+  }
+  return st[st.length - 1].slice();
+}
+// x0 > x1 구간만 잘라 한 색으로
+function _h3LoftPart(m, st, x0, x1, col) {
+  const part = [_h3SecAt(st, x0), ...st.filter(s => s[0] < x0 && s[0] > x1), _h3SecAt(st, x1)];
+  _h3Loft(m, part, col, 0, false);
+}
+function _h3BuildBodyAS565(SP = H3_SPECS.as565) {
+  const m = _h3New(), R = SP.rotor, T = SP.tail;
+  // 동체 — 흰 앞 · 노랑 띠 · 빨강 띠 · 파란 꼬리붐
+  _h3LoftPart(m, H3P_FUSE, 6.06, -0.65, H3C.white);
+  _h3LoftPart(m, H3P_FUSE, -0.65, -1.05, H3C.yellow);
+  _h3LoftPart(m, H3P_FUSE, -1.05, -1.45, H3C.red);
+  _h3LoftPart(m, H3P_FUSE, -1.45, -4.61, H3C.blue);
+  // 엔진 덮개(빨강) · 좌우 엔진 배기구 둥근 덮개 · 배기 구멍
+  _h3Loft(m, H3P_COWL, H3C.red, 0, false);
+  [-1, 1].forEach(sd => {
+    _h3Pod(m, -1.10, 0.40, sd * 0.62, 2.62, 0.26, 0.28, H3C.red, 3, 2.2);
+    _h3Lathe(m, [-1.05, sd * 0.66, 2.62], H3X, [[0, 0], [0.16, 0], [0.16, -0.06], [0, -0.06]], H3C.black, 12);
+    _h3Lathe(m, [2.05, sd * 0.42, 2.80], H3X, [[0.15, 0], [0.15, 0.10], [0, 0.10]], H3C.black, 12);       // 앞 흡입구(격자)
+  });
+  _h3Lathe(m, [R.x, 0, 3.08], H3Z, [[0.22, 0], [0.16, 0.10], [0.16, R.z - 3.08 - 0.04]], H3C.dark, 14);   // 마스트
+  // 유리 — 앞유리(두 장 · 기울게) · 옆 조종석 창 · 미닫이 문 창 · 뒤 객실 창 · 기수 아래 발밑 창
+  const ws0 = [5.02, 0, 1.64], ws1 = [4.28, 0, 1.97], U = _h3Norm(_h3Sub(ws1, ws0)), L = Math.hypot(...(_h3Sub(ws1, ws0)));
+  const W = _h3Norm(_h3Cross(U, H3Y));
+  _h3Plate(m, [[0, -0.78], [L, -0.86], [L, -0.04], [0, -0.04]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
+  _h3Plate(m, [[0, 0.04], [L, 0.04], [L, 0.86], [0, 0.78]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
+  [-1, 1].forEach(sd => {
+    const y = sd * 1.005;
+    _h3Plate(m, [[4.75, 1.12], [4.30, 1.92], [3.45, 2.08], [3.45, 1.12]], [0, y * 0.97, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 조종석 문 창
+    _h3Plate(m, [[3.20, 1.20], [3.20, 2.00], [2.05, 2.00], [2.05, 1.20]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);         // 미닫이 문 창
+    _h3Plate(m, [[1.70, 1.30], [1.70, 1.95], [0.80, 1.95], [0.80, 1.30]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);         // 뒤 객실 창
+    _h3Plate(m, [[3.35, 0.45], [3.40, 0.45], [3.40, 2.12], [3.35, 2.12]], [0, y * 1.002, 0], H3X, H3Z, [0, sd, 0], 0.015, H3C.dark); // 문 틀
+    _h3Plate(m, [[0.40, 0.50], [0.45, 0.50], [0.45, 2.14], [0.40, 2.14]], [0, y * 1.002, 0], H3X, H3Z, [0, sd, 0], 0.015, H3C.dark);
+    _h3Plate(m, [[5.30, 0.62], [5.30, 1.05], [4.95, 1.10], [4.85, 0.62]], [0, sd * 0.62, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
+    _h3Plate(m, [[2.75, 1.72], [2.95, 1.72], [2.95, 1.80], [2.75, 1.80]], [0, y * 1.004, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.red);    // 문 손잡이 표시(빨강)
+  });
+  // 착륙장치(세발 · 접이식) — 앞바퀴 둘 · 주바퀴(뒤 스폰슨)
+  [-1, 1].forEach(sd => {
+    _h3Lathe(m, [4.52, sd * 0.16, 0.20], H3Y, [[0, -0.07], [0.14, -0.07], [0.20, -0.05], [0.20, 0.05], [0.14, 0.07], [0, 0.07]], H3C.black, 16);
+    _h3Pod(m, -0.45, 1.05, sd * 1.02, 0.62, 0.20, 0.22, H3C.white, 3, 2.2);                                  // 주바퀴 스폰슨
+    _h3Lathe(m, [0.35, sd * 1.06, 0.25], H3Y, [[0, -0.09], [0.17, -0.09], [0.25, -0.07], [0.25, 0.07], [0.17, 0.09], [0, 0.09]], H3C.black, 18);
+    _h3Rod(m, [0.35, sd * 1.00, 0.60], [0.35, sd * 1.06, 0.25], 0.05, H3C.gray);
+  });
+  _h3Rod(m, [4.52, 0, 0.50], [4.52, 0, 0.20], 0.05, H3C.gray);
+  _h3Rod(m, [4.52, -0.20, 0.20], [4.52, 0.20, 0.20], 0.035, H3C.gray);
+  // 꼬리 — 페네스트론 덮개(빨강 고리) · 위 핀(파랑) · 아래 꼬리 범퍼 · 수평안정판(파랑) · 끝판(파랑)
+  _h3Lathe(m, [T.x, -0.20, T.z], H3Y, [[0.53, 0], [0.84, 0], [0.84, 0.40], [0.53, 0.40], [0.53, 0]], H3C.red, 28);
+  _h3Plate(m, [[-4.30, 2.30], [-5.25, 3.95], [-5.85, 3.95], [-5.80, 2.30]], [0, 0, 0], H3X, H3Z, H3Y, 0.26, H3C.blue);
+  _h3Plate(m, [[-4.30, 1.90], [-4.30, 2.30], [-5.80, 2.30], [-5.82, 2.10]], [0, 0, 0], H3X, H3Z, H3Y, 0.30, H3C.blue);
+  _h3Plate(m, [[-4.55, 0.95], [-5.45, 0.78], [-5.55, 0.86], [-4.70, 1.25]], [0, 0, 0], H3X, H3Z, H3Y, 0.12, H3C.red);
+  _h3Rod(m, [-5.10, 0, 0.82], [-5.10, 0, 0.55], 0.03, H3C.red);
+  _h3Plate(m, [[-3.70, -1.45], [-3.70, 1.45], [-4.25, 1.45], [-4.25, -1.45]], [0, 0, 1.58], H3X, H3Y, H3Z, 0.08, H3C.blue);
+  [-1, 1].forEach(sd => _h3Plate(m, [[-3.68, 1.25], [-3.90, 2.00], [-4.30, 2.00], [-4.25, 1.25]], [0, sd * 1.47, 0], H3X, H3Z, H3Y, 0.05, H3C.blue));
+  // 오른쪽 구조 호이스트 · 기수 피토 · 아래 안테나 · 기수 아래 착륙등
+  _h3Pod(m, 2.30, 3.10, 1.12, 2.30, 0.14, 0.14, H3C.gray, 3, 2);
+  _h3Plate(m, [[2.45, 0.86], [2.95, 0.86], [2.95, 1.05], [2.45, 1.05]], [0, 0, 2.28], H3X, H3Y, H3Z, 0.06, H3C.gray);
+  _h3Rod(m, [5.70, 0, 1.05], [6.20, 0, 1.05], 0.018, H3C.gray);
+  _h3Plate(m, [[1.80, 0], [1.50, 0], [1.40, -0.30], [1.65, -0.30]], [0, 0, 0.40], H3X, H3Z, H3Y, 0.02, H3C.dark);
+  _h3Lathe(m, [5.20, 0, 0.42], H3Z, [[0, 0], [0.10, 0.01], [0.10, 0.04], [0, 0.05]], [0.98, 0.96, 0.80], 12);
+  return m;
+}
 function _h3BuildBody(ty = H3_OWN) {
   if (ty === 'b206') return _h3BuildBodyB206();
   if (ty === 'r22') return _h3BuildBodyR22();
   if (ty === 'cn235') return _h3BuildBodyCN235();
+  if (ty === 'as565') return _h3BuildBodyAS565();
   const SP = H3_SPECS.kuh, HELI3D_ROTOR = SP.rotor, HELI3D_TAIL = SP.tail;
   const m = _h3New();
   _h3Loft(m, H3_FUSE, H3C.white, 1, false);
@@ -570,8 +671,8 @@ function _h3BuildDisc(r, axis) {
 //   밝기: DISPLAY 스위치 DAY 100% · NIGHT 50% · NVG 30% — 위치표시등은 노브(5칸 중 몇 칸 · 최대 50%),
 //         충돌방지등 BRT 는 위치표시등의 2배(노브 5 · DAY 면 100%) · DIM 은 그 반
 //   IR 은 맨눈에 보이지 않는다(ENV NVG 일 때만) · DC 전원이 없으면 꺼진다 · Bell 206 · R22 는 상부 콘솔이 없어 칠한 등 그대로
-const H3_LT_POS = { L: [0.40, -2.30, 2.40], R: [0.40, 2.30, 2.40], T: [-9.30, 0, 3.05] };
-const H3_LT_ACOL = { U: [-0.60, 0, 4.50], D: [1.50, 0, 0.80] };
+const H3_LT_POS = H3_PAN ? { L: [-4.05, -1.50, 1.62], R: [-4.05, 1.50, 1.62], T: [-5.82, 0, 3.55] } : { L: [0.40, -2.30, 2.40], R: [0.40, 2.30, 2.40], T: [-9.30, 0, 3.05] };   // 팬더 — 수평안정판 끝 · 핀 뒤
+const H3_LT_ACOL = H3_PAN ? { U: [-1.20, 0, 2.75], D: [1.20, 0, 0.36] } : { U: [-0.60, 0, 4.50], D: [1.50, 0, 0.80] };
 const LT_DISP_K = { DAY: 1, NIGHT: 0.5, NVG: 0.3 };
 const LT_POS_MAX = 0.5, LT_ACOL_K = 2, LT_ACOL_DIM = 0.5;
 const LT_POS_FLASH = 1.5, LT_ACOL_PER = 1.1, LT_ACOL_ON = 0.15;   // 초 — 위치등 깜빡(반은 켜짐) · 충돌방지등 번쩍(분당 약 55번)
@@ -1017,7 +1118,7 @@ function tfc3dActive() { return typeof traffic !== 'undefined' && traffic.length
 //   ENV '공항 주기 기체'(env.parked)로 끄고 켠다 · 내 기체가 서 있는 자리(40m 안)에는 두지 않는다
 const PARKED_KM = 12, PARKED_OFF = 110;
 // [기종, 활주로를 따라 가운데에서(m)] — 흰수리(로터 지름 14m) · Bell 206(10m) · R22(7.7m) · CN-235(날개폭 25.8m · 기수가 활주로 쪽이라 날개가 활주로를 따라 놓인다)
-const PARKED_SLOTS = [['kuh', -70], ['b206', -30], ['r22', -2], ['cn235', 45]];
+const PARKED_SLOTS = [['kuh', -70], ['b206', -30], ['r22', -2], ['as565', 14], ['cn235', 45]];   // 팬더(로터 11.9m)
 let _parkedKey = '', _parkedList = [];
 function tfcParkedList() {
   if (typeof env !== 'undefined' && env.parked === false) return [];
@@ -1301,6 +1402,8 @@ const CKPIT_SCR = (typeof acIs === 'function' && acIs('cn235')) ? [
   { k: 'cnF', x: 1110, y: 8, w: 44, h: 80 }, { k: 'cnR', x: 1158, y: 8, w: 44, h: 80 }, { k: 'cnW', x: 1206, y: 8, w: 44, h: 80 },
 ] : (typeof acIs === 'function' && acIs('b206')) ? [
   { k: 'b206', x: 550, y: 492, w: 500, h: 300 },
+] : (typeof acIs === 'function' && acIs('as565')) ? [
+  { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
   { k: 'pfd', x: 229, y: 580, w: 242, h: 146 },    // PFD
   { k: 'sys', x: 527, y: 580, w: 242, h: 146 },    // CDU 가 고른 SYSTEM 화면
@@ -1616,11 +1719,12 @@ function ckpitDraw() {
     const cw = c.clientWidth, ch = c.clientHeight;
     if (!(cw > 4 && ch > 4)) return;
     // 칸이 작으면 큰 크기로 그려 줄여 보인다(글자가 겹치지 않게 · 07-sim.js PFD_OV_MINW 와 같은 생각)
-    const k = Math.max(dpr, (s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
+    const k = Math.max(dpr, (s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'pan' ? 1200 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
     const W = Math.round(cw * k), H = Math.round(ch * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try {
       if (s.k === 'b206') { if (typeof b206DrawTo === 'function') b206DrawTo(c); }
+      else if (s.k === 'pan') { if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
       else if (s.k === 'pfd') { if (typeof drawPfdTo === 'function') drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }

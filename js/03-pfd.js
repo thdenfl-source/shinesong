@@ -121,6 +121,14 @@ function drawPFD() {
     cnDraw(ctx, 0, 0, W, b206RoomH(cvs, H, CTRL_H));
     return;
   }
+  // AS565MB 팬더 — 아날로그 계기판 · CAUTION ADVISORY PANEL 7 Alpha(48-panther.js)
+  if (typeof acIs === 'function' && acIs('as565') && typeof pantherDraw === 'function') {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (cvs.id === 'pfd-ov-cvs') { pantherOverlayDraw(ctx, 0, 0, W, H); return; }
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    pantherDraw(ctx, 0, 0, W, b206RoomH(cvs, H, CTRL_H));
+    return;
+  }
   // Bell 206 — 유리 PFD 대신 아날로그 계기판(25-b206panel.js)을 FCP 위 칸에 그린다
   if (typeof acIs === 'function' && acIs('b206') && typeof b206Draw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

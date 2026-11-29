@@ -14,6 +14,8 @@ const TUNE_DEFAULT = {
   //   VNE 100 KIAS(해면) · 3,000ft 위로 1,000ft 마다 3kt 줄어든다 · 토크 연속 100% · 5분 105%(연습용 근사 — 실기 RFM 값으로 바꿔 쓴다)
   r22Perf: { wt: 2250, hovIge: 70, hovOge: 80, vy: 50, vi0: 13, par: 4.2e-5, fpmUp: 22, fpmDn: 36,
              vne: 100, vneAlt: 3000, vnePerKft: 3, mtaMax: 100, mtaFlatDa: 5000, mtaPerKft: 3.5, tqCont: 85 },
+  // AS565MB 팬더 — VNE 155 KIAS(해면 · 연습용 근사 · 실기 RFM 값으로 바꿔 쓴다) · 해면 위로 1,000ft 마다 3kt
+  as565Perf: { vne: 155, vneAlt: 0, vnePerKft: 3 },
   r22Arm: { empty: 101.0, pilot: 79, copilot: 79, rear: 79, cargo: 120, fuel: 105.0 },
   r22Cg:  { fwd: 93.0, aft: 106.0 },
   // Bell 무게 · 균형(25-b206panel.js) — 팔 길이(in) · 무게중심 한계(in)

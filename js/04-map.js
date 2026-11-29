@@ -1340,6 +1340,19 @@ const AC_ICON_B206 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="htt
   <line x1="12.8" y1="7.8" x2="27.2" y2="22.2" stroke="#3b3f45" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
   <circle cx="20" cy="15" r="1" fill="#2b2e33"/>
 </svg>`;
+// AS565MB 팬더 — 위에서 본 해경 도색(흰 기수 · 빨간 엔진 덮개 · 파란 꼬리붐 · 파란 수평안정판 · 빨간 페네스트론) · 4날개 주로터
+const AC_ICON_AS565 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <path d="M20 3 Q23.6 3.6 23.8 9 L23.6 19 Q22.6 22.4 21.2 23 L21 30 L19 30 L18.8 23 Q17.4 22.4 16.4 19 L16.2 9 Q16.4 3.6 20 3 Z" fill="#f4f5f6" stroke="#111" stroke-width="0.55" stroke-linejoin="round"/>
+  <path d="M17.6 5.6 Q20 4.2 22.4 5.6 L22.6 8.4 L17.4 8.4 Z" fill="#5f7d96" opacity="0.95"/>
+  <path d="M16.8 10.5 Q20 9.6 23.2 10.5 L23 19 Q21.8 21.6 20 21.8 Q18.2 21.6 17 19 Z" fill="#d9262e"/>
+  <path d="M18.9 21.8 L21.1 21.8 L21 30 L19 30 Z" fill="#1f3f8f"/>
+  <path d="M18.9 22.4 L21.1 22.4 L21.1 23.6 L18.9 23.6 Z" fill="#f2c418"/>
+  <path d="M14.8 26.6 L25.2 26.6 L25.2 28 L14.8 28 Z" fill="#1f3f8f" stroke="#111" stroke-width="0.35"/>
+  <ellipse cx="20" cy="32.4" rx="1.6" ry="3" fill="#d9262e" stroke="#111" stroke-width="0.4"/>
+  <line x1="8.6" y1="3.6" x2="31.4" y2="26.4" stroke="#3b3f45" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+  <line x1="31.4" y1="3.6" x2="8.6" y2="26.4" stroke="#3b3f45" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
+  <circle cx="20" cy="15" r="1.1" fill="#2b2e33"/>
+</svg>`;
 // R22 — 작은 거품 조종석 · 2엽 주로터(지름 7.7m) · 가는 꼬리 · 스키드
 const AC_ICON_R22 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
   <circle cx="20" cy="16" r="6.9" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="1.6 1.4" opacity="0.6"/>
@@ -1366,7 +1379,7 @@ const AC_ICON_CN235 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="ht
   <circle cx="20" cy="20" r="0.9" fill="#2b2e33"/>
 </svg>`;
 function acIconSvg() {
-  try { if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
+  try { if (acIs('as565')) return AC_ICON_AS565; if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
   return AC_ICON_SVG;
 }
 function makeAircraftIcon(hdg) {
