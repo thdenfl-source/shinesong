@@ -102,6 +102,7 @@ function _kgSrchMove(dir) {
 }
 // 조작 하나 — 누름(down) · 놓음은 _kgHoldStop
 function kgPress(k) {
+  try { if (typeof panGripPress === 'function' && acIs('as565') && panGripPress(k)) return typeof kgRender === 'function' ? kgRender() : undefined; } catch (e) { _swallow(e); }   // 팬더 손잡이(48-panther.js)
   switch (k) {
     // 컬렉티브
     // COLL TRIM — VS 면 승강률 ±100 · ALT 면 기준 고도 ±10ft · CRHT 면 ±10ft(01-state.js collTrimStep)
@@ -364,7 +365,8 @@ function gripPanelRender(force) {
   }
   let h = '';
   try {
-    h = (typeof acFixedWing === 'function' && acFixedWing() && typeof cnYokeHtml === 'function') ? cnYokeHtml() :
+    h = (typeof acIs === 'function' && acIs('as565') && typeof panGripHtml === 'function') ? panGripHtml() :
+        (typeof acFixedWing === 'function' && acFixedWing() && typeof cnYokeHtml === 'function') ? cnYokeHtml() :
         kgOn() ? `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${kgCollSvg('gc')}</div></div>` +
                  `<div class="grip-cell"><div class="grip-t">CYCLIC</div><div>${kgCyclicSvg('gy')}</div></div></div>`
                : `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${typeof _b206cSvg === 'function' ? _b206cSvg() : ''}</div></div></div>`;
