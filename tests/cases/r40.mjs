@@ -201,7 +201,7 @@ export async function run(page, t) {
     envSet({ parked: k.pk }); S.lat = k.la; S.lon = k.lo; _parkedKey = '';
     return o;
   });
-  t.ok(P.n === 4 && P.order === 'kuh,b206,r22,cn235' && P.dmin > 100 && P.layer, `공항 주기 기체 — 활주로 옆 주기장에 넷(${P.order} · 활주로 가운데에서 ${Math.round(P.dmin)}m 밖)`);
+  t.ok(P.n === 5 && P.order === 'kuh,b206,r22,as565,cn235' && P.dmin > 100 && P.layer, `공항 주기 기체 — 활주로 옆 주기장에 다섯(${P.order} · 활주로 가운데에서 ${Math.round(P.dmin)}m 밖)`);
   t.ok(P.off, 'ENV 공항 주기 기체 없음이면 그리지 않는다');
 
   // ── CDU TCAS(KUH-1CG FLM) — 홈의 Checklist 자리에 TCAS · Checklist 는 Aircraft Systems 안 ──
