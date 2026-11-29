@@ -1898,6 +1898,19 @@ function ckFixedBtnsOrder() {
 }
 // Cockpit Mode(3D 단독)면 크게 — 조종석 그림이 꺼졌거나(조종석 OFF) 바깥 시점(EXT)이어도. 종전에는 조종석 그림이 보일 때만
 //   팝아웃을 띄우고 그 밖에는 숨은 오른쪽 창에 열어 ATC 가 안 열린 것처럼 보였다
+// 🪟 패널 — 누르면 펼쳐(다시 누르면 접어) PFD(계기) · LowerC · UpperC · CDU · MAP · FCP 를 고른다 · 펼침은 이 기기에 적어 둔다
+let panelGrpOpen = (() => { try { return localStorage.getItem('panelGrpOpen') === '1'; } catch (e) { return false; } })();
+function togglePanelGroup(on) {
+  panelGrpOpen = on === undefined ? !panelGrpOpen : !!on;
+  try { localStorage.setItem('panelGrpOpen', panelGrpOpen ? '1' : '0'); } catch (e) { _swallow(e); }
+  _panelGrpSync();
+}
+function _panelGrpSync() {
+  const g = document.getElementById('panel-grp'), b = document.getElementById('panelgrp-btn'); if (!g) return;
+  if (g.classList.contains('open') !== panelGrpOpen) g.classList.toggle('open', panelGrpOpen);
+  const t = panelGrpOpen ? '🪟 패널 ▾' : '🪟 패널 ▸'; if (b && b.textContent !== t) b.textContent = t;
+}
+try { _panelGrpSync(); } catch (e) { _swallow(e); }
 function ckAtcOpen() {
   try { if (_ck3dVisible() && _ckPopOk('atc')) { toggleConsolePop(ckConPop === 'atc' ? null : 'atc'); return; } } catch (e) { _swallow(e); }
   try { if (typeof openAtc === 'function') openAtc(); } catch (e) { _swallow(e); }
@@ -1905,7 +1918,7 @@ function ckAtcOpen() {
 setInterval(() => { try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }, 500);
 try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); }
 try { CKPIT_POP.atc = 'ATC'; CKPIT_POP_AR.atc = 1.6; } catch (e) { _swallow(e); }   // ATC 관제석도 크게(팝아웃) 띄울 수 있다
-try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup }); } catch (e) { _swallow(e); }
 
 // 화면 버튼(data-act) 연결 — 11-charts.js 보다 나중에 로드되므로 여기서 직접 등록한다
 try { appRegister({ toggleExtView, extCamHold, extCamDefault }); } catch (e) { _swallow(e); }

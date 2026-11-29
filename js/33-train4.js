@@ -570,20 +570,35 @@ function settingsReset() {
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
 const TOOLS = [['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['🧑‍✈️ Instructor View', 'openIos'], ['📱 Instructor Sync', 'toggleRemoteIos'], ['⚙ 설정', 'toggleSettings'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['📻 교신 연습', 'toggleRadioPractice'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
+// 맨 위 두 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
+const TOOLS_LIVE = [
+  ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],
+  ['toggleFpv', () => '🟢 FPV ' + ((typeof fpvOn !== 'undefined' && fpvOn) ? 'ON' : 'OFF')],
+];
+function _toolsLiveSync(m) {
+  TOOLS_LIVE.forEach(([f, lab]) => { const b = m.querySelector(`[data-tool="${f}"]`); if (b) { const t = lab(); if (b.textContent !== t) b.textContent = t; } });
+}
 function toggleTools(ev) {
   let m = document.getElementById('tools-menu');
   if (m && m.style.display === 'block') { m.style.display = 'none'; return; }
   if (!m) {
     m = document.createElement('div'); m.id = 'tools-menu';
-    m.innerHTML = TOOLS.map(([t, f]) => `<button class="sim-btn" data-tool="${f}">${t}</button>`).join('');
+    m.innerHTML = TOOLS_LIVE.map(([f]) => `<button class="sim-btn tools-live" data-tool="${f}" data-live="1"></button>`).join('') +
+      TOOLS.map(([t, f]) => `<button class="sim-btn" data-tool="${f}">${t}</button>`).join('');
     document.body.appendChild(m);
-    m.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (!b) return; m.style.display = 'none'; try { const fn = window[b.dataset.tool]; if (typeof fn === 'function') fn(); } catch (er) { _swallow(er); } });
+    m.addEventListener('click', e => {
+      const b = e.target.closest('[data-tool]'); if (!b) return;
+      if (!b.dataset.live) m.style.display = 'none';
+      try { const fn = window[b.dataset.tool]; if (typeof fn === 'function') fn(); } catch (er) { _swallow(er); }
+      if (b.dataset.live) _toolsLiveSync(m);
+    });
     document.addEventListener('pointerdown', e => { if (m.style.display === 'block' && !m.contains(e.target) && !e.target.closest('[data-act="toggleTools"]')) m.style.display = 'none'; }, true);
   }
   // 누른 단추 곁에 연다 — 이벤트가 없으면(단추 위임) 지금 보이는 🧰 단추를 찾는다
   const evT = (ev && ev.target) || (window.event && window.event.target);
   const src = (evT && evT.closest && evT.closest('[data-act="toggleTools"]')) || [...document.querySelectorAll('[data-act="toggleTools"]')].find(b => b.offsetParent);
   const r = src ? src.getBoundingClientRect() : { left: 20, top: 60, bottom: 60, right: 200 };
+  _toolsLiveSync(m);
   m.style.display = 'block';
   const mw = m.offsetWidth || 180, mh = m.offsetHeight || 260;
   m.style.left = Math.max(6, Math.min(window.innerWidth - mw - 6, r.right - mw)) + 'px';

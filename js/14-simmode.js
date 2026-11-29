@@ -1479,7 +1479,7 @@ function syncVStick() {
   const avail = vStickAvail(), want = vStickOn && avail;
   try { syncGyro(); } catch (e) { _swallow(e); }
   const b = document.getElementById('vstick-btn');
-  if (b) { b.textContent = vStickOn ? 'STICK ON' : 'STICK OFF'; b.classList.toggle('on', want); b.classList.toggle('dim', !avail); }
+  if (b) { b.textContent = vStickOn ? 'Control ON' : 'Control OFF'; b.classList.toggle('on', want); b.classList.toggle('dim', !avail); }   // (종전 STICK)
   const box = want ? _vStickBox() : document.getElementById('vstick');
   if (box) box.classList.toggle('show', want);
   { const cb = document.getElementById('vstick-coll'), d3 = document.getElementById('map3d');
