@@ -492,6 +492,7 @@ function panrBuild() {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => k.addEventListener(ev, stop));
     k.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); const q = z(e); panrKnob(k.dataset.pk, e.deltaY > 0 ? -1 : 1, q.outer); }, { passive: false });
   });
+  try { if (typeof arcMount === 'function') host.querySelectorAll('[data-arc-host]').forEach(arcMount); } catch (e) { _swallow(e); }   // ARC-210 자리를 곧바로 채운다(49-arc210.js)
   _panrSync(); panrRender();
 }
 if (PAN_ON) { panrBuild(); setInterval(() => { try { panrBuild(); panrRender(); } catch (e) { _swallow(e); } }, 500); }
