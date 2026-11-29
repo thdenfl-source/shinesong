@@ -2645,6 +2645,33 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .b2r-gfpl { font-size: 18px; } .b2r-gfpl em { display: block; font-style: normal; color: #3ef; font-size: 14px; margin-bottom: 4px; } .b2r-gfpl .act { color: #f6f; }
 .b2r-gk { position: absolute; width: 56px; height: 56px; border-radius: 6px; background: #1d1f21; border: 2px solid #4a4f54; color: #ddd; font-size: 15px; font-weight: bold; }
 .b2r-gk.cflip { left: 120px; top: 60px; } .b2r-gk.vflip { left: 120px; top: 136px; } .b2r-gk.cv { left: 160px; bottom: 30px; width: 40px; height: 40px; font-size: 11px; }
+.b2r-gk.crsr { right: 160px; bottom: 30px; width: 40px; height: 40px; font-size: 10px; padding: 0; }
+/* GNS 430 페이지 체계(47-gns430.js) */
+.g4-body { position: absolute; left: 10px; right: 10px; top: 8px; bottom: 26px; overflow: hidden; }
+.g4-st { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #0a1a3a; border-top: 1px solid #3ef; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 13px; }
+.g4-msg { color: #ff0; padding: 0 3px; } .g4-msg.off { color: #334; } .g4-msg.new { background: #ff0; color: #000; animation: g4blink 1s steps(1) infinite; }
+@keyframes g4blink { 50% { background: transparent; color: #ff0; } }
+.g4-ann { color: #3f3; } .g4-crs { color: #3ef; } .g4-pg { margin-left: auto; color: #3ef; } .g4-ov { color: #fff; }
+.g4-pg i { display: inline-block; width: 9px; height: 9px; border: 1px solid #3ef; margin-left: 2px; vertical-align: middle; } .g4-pg i.on { background: #3ef; }
+.g4-t { display: block; font-style: normal; color: #3ef; font-size: 14px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g4-r { display: flex; justify-content: space-between; gap: 6px; font-size: 17px; line-height: 1.35; white-space: nowrap; }
+.g4-r em { font-style: normal; color: #9aa; font-size: 14px; } .g4-r b { color: #fff; overflow: hidden; text-overflow: ellipsis; } .g4-r.cur b { background: #3ef; color: #000; padding: 0 3px; }
+.b2r-gnav.g4-nav .g4-r b { color: #f6f; } .b2r-gnav.g4-nav .g4-xtk b { color: #fff; }
+.b2r-gnav > .g4-2c, .g4-2c { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.b2r-cdi.g4-cdi { position: relative; left: auto; right: auto; bottom: auto; margin: 4px 2px 8px; }
+.g4-li { display: flex; gap: 8px; font-size: 15px; line-height: 1.45; white-space: nowrap; overflow: hidden; padding: 0 2px; }
+.g4-li span { flex: 1; overflow: hidden; } .g4-li span:first-child { flex: 1.5; }
+.g4-li.cur { background: #3ef; color: #000; } .g4-li.act { color: #f6f; } .g4-li.act.cur { color: #000; } .g4-li.dim { color: #667; } .g4-li.g4-hd { color: #9aa; font-size: 12px; }
+.g4-pop { position: absolute; left: 5%; right: 5%; top: 6%; background: #000; border: 2px solid #3ef; padding: 6px 8px; }
+.g4-pop .g4-li { display: block; }
+.g4-id { font-size: 28px; letter-spacing: 4px; margin: 0 0 4px; color: #fff; } .g4-id span.cur { background: #3ef; color: #000; } .g4-id span.fill { color: #6a7a8a; }
+.g4-act { text-align: center; margin-top: 6px; font-size: 17px; background: #3ef; color: #000; animation: g4blink2 1s steps(1) infinite; } .g4-act.off { background: none; color: #556; animation: none; }
+@keyframes g4blink2 { 50% { background: transparent; color: #3ef; } }
+canvas.g4-map { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 22px); display: block; }
+.g4-ll { font-size: 16px; color: #fff; margin: 2px 0 4px; } .g4-wid { font-size: 26px; color: #fff; display: inline-block; padding: 0 4px; } .g4-wid.cur { background: #3ef; color: #000; }
+.g4-hint { font-size: 11px; color: #6f8396; margin-top: 6px; font-family: Arial, sans-serif; font-weight: normal; white-space: normal; }
+.g4-bars { display: flex; align-items: flex-end; gap: 4px; height: 96px; margin-top: 8px; }
+.g4-sb { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; } .g4-sb i { width: 100%; background: #3cf; display: block; } .g4-sb span { font-size: 10px; color: #9aa; }
 .b2r-gbtm { position: absolute; left: 200px; right: 200px; bottom: 16px; display: flex; justify-content: space-around; }
 .b2r-gb { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-size: 15px; font-weight: bold; padding: 8px 12px; }
 .b2r-gright { position: absolute; right: 22px; top: 40px; width: 160px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

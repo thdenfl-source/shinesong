@@ -58,12 +58,12 @@ function _b206rXpdrPush() { try { if (typeof window.cduXpdrCode === 'function') 
 
 // ── GNS 430 기본 항법 화면 값 ──
 // ── GNS 430 CDI 감도(눈금 끝 = 몇 NM) — 비행 단계에 따라 저절로 바뀐다 ──
-//   ENR 2.0NM — 목적지(계획의 끝)에서 30NM 넘게
+//   ENR 5.0NM — 목적지(계획의 끝)에서 30NM 넘게(GNS 430 · 비 WAAS)
 //   TERM 1.0NM — 목적지 30NM 안 · 또는 접근(APP) 구간을 날지만 FAF 2NM 밖
 //   APR 0.3NM — FAF 2NM 안으로 들어오면 2NM 에 걸쳐 1.0 → 0.3 으로 좁혀지고, FAF 를 지나면 0.3
 //   FAF = 계획의 APP 구간 끝에서 둘째 점(마지막은 활주로 · MAPt). Bell 206 계기판 CDI(25-b206panel.js b206Cdi)가 이 값을 쓴다
 function gnsCdiScale() {
-  const o = { fs: 2.0, mode: 'ENR' };
+  const o = { fs: 5.0, mode: 'ENR' };
   try {
     const W = S.wps || []; if (!W.length || S.awp < 0) return o;
     const last = W[W.length - 1], dDest = distance(S.lat, S.lon, last.lat, last.lon);
@@ -75,6 +75,8 @@ function gnsCdiScale() {
       else if (S.awp === faf && dF <= 2) { o.fs = 0.3 + 0.7 * Math.max(0, Math.min(1, dF / 2)); o.mode = 'APR'; }
     }
   } catch (e) { _swallow(e); }
+  // AUX SETUP 에서 고른 CDI 감도(47-gns430.js) — 그보다 넓어지지 않는다
+  try { if (typeof gns4 !== 'undefined' && gns4.cdiSel !== 'AUTO') o.fs = Math.min(o.fs, +gns4.cdiSel); } catch (e) { _swallow(e); }
   return o;
 }
 function _gnsNav() {
@@ -98,7 +100,8 @@ function _gnsNav() {
 // ── 조작 ──
 function b206rKnob(dev, part, d) {           // part: 'outer' | 'inner'
   const outer = part === 'outer';
-  if (dev === 'gns') {
+  if (dev === 'gns2') { if (b206r.gns.on && b206r.gns.page !== 'BOOT' && typeof gnsRightKnob === 'function') gnsRightKnob(outer, d); }   // 오른쪽 노브 — 바깥 페이지 그룹 · 안 페이지(47-gns430.js)
+  else if (dev === 'gns') {
     const g = b206r.gns; if (!g.on) return;
     if (g.foc === 'C') g.com[1] = _comTune(g.com[1], outer, d); else g.vloc[1] = _navTune(g.vloc[1], outer, d);
   } else if (dev === 'com') { if (b206r.com.on) b206r.com.f[1] = _comTune(b206r.com.f[1], outer, d); }
@@ -118,6 +121,7 @@ function b206rAct(a) {
   if (a.startsWith('aud:')) { const [, row, k] = a.split(':'); b206r.aud[row][k] = !b206r.aud[row][k]; }
   else if (a === 'gns:pwr') { g.on = !g.on; g.page = 'BOOT'; }
   else if (!g.on && a.startsWith('gns:')) return;
+  else if (g.page !== 'BOOT' && typeof gnsKey === 'function' && gnsKey(a)) { /* 페이지 · 커서 · D→ · FPL · PROC · MSG · OBS · RNG(47-gns430.js) */ }
   else if (a === 'gns:ent') { if (g.page === 'BOOT') g.page = 'NAV'; }
   else if (a === 'gns:clr' || a === 'gns:nav') { if (g.page !== 'BOOT') g.page = 'NAV'; }
   else if (a === 'gns:fpl') { if (g.page !== 'BOOT') g.page = g.page === 'FPL' ? 'NAV' : 'FPL'; }
@@ -301,7 +305,8 @@ function b206rRender() {
       const fr = (lbl, a, s, foc) => `<div class="b2r-gf${foc ? ' foc' : ''}"><em>${lbl}</em><b>${a}</b><span>${s}</span></div>`;
       const left = fr('COM', g.com[0].toFixed(3), g.com[1].toFixed(3), g.foc === 'C') + fr('VLOC', _fNav(g.vloc[0]), _fNav(g.vloc[1]), g.foc === 'V');
       let right;
-      if (g.page === 'FPL') {
+      if (typeof gnsRightHtml === 'function') right = gnsRightHtml(n);
+      else if (g.page === 'FPL') {
         const rows = (S.wps || []).slice(0, 6).map((w, i) => `<div class="${i === S.awp ? 'act' : ''}">${i === S.awp ? '→' : '&nbsp;'} ${(w.ident || 'WPT').slice(0, 7)}</div>`).join('') || '<div>NO FLIGHT PLAN</div>';
         right = `<div class="b2r-gfpl"><em>ACTIVE FLIGHT PLAN</em>${rows}</div>`;
       } else {
@@ -314,7 +319,7 @@ function b206rRender() {
       if (cdiSrc === 'GPS') { const sc = gnsCdiScale(); cdiSrc = `GPS <b class="b2r-cdim ${sc.mode.toLowerCase()}">${sc.mode}</b>`; }
       html = `<div class="b2r-gl">${left}<div class="b2r-gcdi">${cdiSrc}</div></div><div class="b2r-gr">${right}</div>`;
     }
-    if (scr.dataset.h !== html) { scr.dataset.h = html; scr.innerHTML = html; }
+    if (scr.dataset.h !== html) { scr.dataset.h = html; scr.innerHTML = html; try { if (typeof gnsAfterRender === 'function') gnsAfterRender(scr); } catch (e) { _swallow(e); } }
     scr.classList.toggle('off', !g.on);
   }
   // ③ COMM · ④ NAV
@@ -355,12 +360,15 @@ function b206rBuild() {
     `<button class="b2r-ptt" data-ptt="1" title="PTT — 누르고 있는 동안 송신(MIC 로 고른 무전기)">PTT</button><div class="b2r-txl" data-b2r="tx"></div></div>` +
     // ② GNS 430
     `<div class="b2r-unit b2r-gns"><div class="b2r-brand">GARMIN</div><div class="b2r-model">GNS 430</div>` +
-    `${pwr('gns:pwr', 'GNS 430 전원(COM VOL)')}<button class="b2r-gk cflip" data-act2="gns:cflip">C↔</button><button class="b2r-gk vflip" data-act2="gns:vflip">V↔</button>` +
+    `${pwr('gns:pwr', 'GNS 430 전원(COM VOL)')}<button class="b2r-gk cflip" data-act2="gns:cflip" title="C↔ — COM 사용 ⇄ 예비 · 2초 누르면 121.500(비상)">C↔</button><button class="b2r-gk vflip" data-act2="gns:vflip">V↔</button>` +
     `<div class="b2r-scr" data-b2r="gns"></div>` +
     `${knob('gns', 'big gl', 'COM/VLOC 노브 — 바깥 MHz · 안 kHz(왼쪽 − · 오른쪽 +)')}<button class="b2r-gk cv" data-act2="gns:cv">C/V</button>` +
     `<div class="b2r-gbtm">${['CDI', 'OBS', 'MSG', 'FPL', 'PROC'].map(t => `<button class="b2r-gb" data-act2="gns:${t.toLowerCase()}">${t}</button>`).join('')}</div>` +
-    `<div class="b2r-gright"><button class="b2r-gb" data-act2="gns:rng">RNG</button><button class="b2r-gb" data-act2="gns:dto">D→</button><button class="b2r-gb" data-act2="gns:nav">MENU</button>` +
-    `<button class="b2r-gb" data-act2="gns:clr">CLR</button><button class="b2r-gb" data-act2="gns:ent">ENT</button></div>${knob('gns2', 'big gr2', 'PUSH CRSR')}</div>` +
+    `<div class="b2r-gright"><button class="b2r-gb" data-act2="gns:rngup" title="RNG ▲ — 지도 축척 넓게">RNG ▲</button><button class="b2r-gb" data-act2="gns:rngdn" title="RNG ▼ — 지도 축척 좁게">RNG ▼</button>` +
+    `<button class="b2r-gb" data-act2="gns:dto" title="Direct To">D→</button><button class="b2r-gb" data-act2="gns:menu">MENU</button>` +
+    `<button class="b2r-gb" data-act2="gns:clr" title="CLR — 1초 누르면 DEFAULT NAV">CLR</button><button class="b2r-gb" data-act2="gns:ent">ENT</button></div>` +
+    `${knob('gns2', 'big gr2', '페이지 노브 — 바깥 페이지 그룹(NAV · WPT · AUX · NRST) · 안 페이지 · 커서가 켜지면 바깥 = 커서 · 안 = 값(왼쪽 − · 오른쪽 +)')}` +
+    `<button class="b2r-gk crsr" data-act2="gns:crsr" title="PUSH CRSR — 화면 커서 켜고 끄기">CRSR</button></div>` +
     // ③ COMM
     `<div class="b2r-unit b2r-rad"><div class="b2r-tag">COMM</div><div class="b2r-disp" data-b2r="com"></div><div class="b2r-ul">USE</div><div class="b2r-sl2">STBY</div>` +
     `${pwr('com:pwr', 'OFF / PULL TEST')}<div class="b2r-pl">PULL<br>TEST</div>${knob('com', 'big', '주파수 — 바깥 MHz · 안 kHz')}${flip('com:flip')}</div>` +
@@ -396,7 +404,6 @@ function b206rBuild() {
     kn.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       const z = zone(e), id = kn.dataset.knob;
-      if (id === 'gns2') return;                                   // PUSH CRSR — 아직 쓰지 않는다
       b206rKnob(id, z.part, z.d);
       t0 = setTimeout(() => { rep = setInterval(() => b206rKnob(id, z.part, z.d), 140); }, 400);
     });

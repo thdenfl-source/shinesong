@@ -80,7 +80,7 @@ function b206Cdi() {
   try {
     if (navSrc === 'FMS' && S.awp >= 0 && S.awp < S.wps.length) {
       const xtk = courseXtk(activeCourseLine());
-      // 눈금 끝 — GNS 430 의 비행 단계 감도(ENR 2 · TERM 1 · APR 0.3NM · 26-b206radio.js gnsCdiScale)
+      // 눈금 끝 — GNS 430 의 비행 단계 감도(ENR 5 · TERM 1 · APR 0.3NM · 26-b206radio.js gnsCdiScale)
       const fs = (typeof gnsCdiScale === 'function') ? gnsCdiScale().fs : rnp;
       return { ok: true, dev: Math.max(-1, Math.min(1, -xtk / fs)), crs: activeCrs(), to: true, src: 'GPS', fs };
     }
