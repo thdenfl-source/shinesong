@@ -19,7 +19,11 @@ const PAN_CAP = [
   [['EXT.LH', 'HYD.LEV'], ['GOV', 'HYD.1'], ['TNG', 'AUX.HYD'], ['RPM.365', 'HYD.2'], ['EXT.RH', 'SERVO'], ['DEICING1', 'DEICING2'], ['', 'DOP'], ['AP', '']],
 ];
 const PAN_ADVISORY = new Set(['LAND LT', 'DEICING1', 'DEICING2', 'CARGO FAN', 'AP']);   // 녹색(알림) — 나머지는 황색(주의)
-const PAN_LIM = { vne: 155, tqCont: 100, tqMax: 106, t4Cont: 775, t4Max: 865, ngMax: 103, nrLo: 94.5, nrHi: 104.6 };   // 연습용 근사(실기 RFM 으로 바꿔 쓴다) · NR 100% = 349rpm · RPM.365 = 104.6%
+const _PP = TUNE.as565Perf;
+// 한계 — VNE · NR(rpm)은 비행교범(00-params.js as565Perf) · 토크 · T4 · NG 는 연습용 근사(실기 값으로 바꿔 쓴다)
+const PAN_LIM = { vne: _PP.vne, tqCont: 100, tqMax: 106, t4Cont: 775, t4Max: 865, ngMax: 103,
+  nrLo: _PP.nrLo, nrHi: _PP.nrHi, nrMin: _PP.nrMin, nrMax: _PP.nrMax };
+const panRpm = pct => pct * _PP.nr100 / 100;                // NR % → rpm(100% = 350rpm)
 let panTest = false, panDim = false;
 const _pn = (f, d) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function pantherVals() {
@@ -43,15 +47,15 @@ function pantherCaution(v = pantherVals()) {
   add(lowNr, 'MGB.P'); add(lowNr, 'MGB MAIN'); add(lowNr, 'MGB AUX'); add(lowNr, 'HYD.1'); add(lowNr, 'HYD.2');
   add(v.nr < 1 && !v.run1 && !v.run2, 'ROT.BK');
   add(v.run1 && v.run2 && Math.abs(v.e1.ng - v.e2.ng) > 8, 'DIFF.NG');
-  add((v.run1 || v.run2) && v.air && (v.nr < PAN_LIM.nrLo || v.nr > PAN_LIM.nrHi), 'RPM.365');
-  add(v.air && v.nr < PAN_LIM.nrLo, 'HORN');
+  // RPM.365 — NR 365 모드(높은 NR)가 걸렸다는 알림 · 이 시뮬레이터에는 그 모드가 없어 TEST 에만 켜진다
+  add(v.air && (panRpm(v.nr) < PAN_LIM.nrMin || panRpm(v.nr) > PAN_LIM.nrMax), 'HORN');   // NR 경고음 — 320rpm 아래 · 395rpm 위
   add(v.fuelKg < 120, 'FUEL');
   add(v.apOff, 'AP');
   return on;
 }
 // 마스터 — ALARM(빨강 · 엔진 멎음 · NR 낮음) · LIMIT(황색 · 토크 · T4 · NG 한계)
 function pantherMaster(v = pantherVals()) {
-  const alarm = (v.air && (!v.run1 || !v.run2)) || (v.air && v.nr < PAN_LIM.nrLo);
+  const alarm = (v.air && (!v.run1 || !v.run2)) || (v.air && panRpm(v.nr) < PAN_LIM.nrMin);
   const limit = [v.e1, v.e2].some(e => e.tq > PAN_LIM.tqCont || e.tgt > PAN_LIM.t4Cont || e.ng > PAN_LIM.ngMax);
   return { alarm, limit };
 }
@@ -84,8 +88,9 @@ function _panTwin(g, cx, cy, R, o, vals) {
   _b206Hub(g, cx, cy, R * 0.08);
 }
 function _panAsi(g, cx, cy, R, ias) {
-  b206RoundGauge(g, cx, cy, R, { lo: 0, hi: 180, a0: -150, a1: 150, maj: 20, min: 10, lab: q => q > 0 && q % 40 === 0 ? String(q) : null, fs: R * 0.17,
-    bands: [[40, 140, B206_COL.green], [140, PAN_LIM.vne, B206_COL.yellow]], redline: [PAN_LIM.vne], val: _cl(ias, 0, 180), title: ['KNOTS'] });
+  let vne = PAN_LIM.vne; try { vne = simVne(); } catch (e) { _swallow(e); }   // 빨간 선 — 지금 고도 · 출력 · 플로트의 VNE
+  b206RoundGauge(g, cx, cy, R, { lo: 0, hi: 200, a0: -150, a1: 150, maj: 20, min: 10, lab: q => q > 0 && q % 40 === 0 ? String(q) : null, fs: R * 0.17,
+    bands: [[40, Math.min(150, vne), B206_COL.green], [Math.min(150, vne), vne, B206_COL.yellow]], redline: [vne], val: _cl(ias, 0, 200), title: ['KNOTS'] });
 }
 function _panRa(g, cx, cy, R, ra) {
   const s = Math.sqrt(_cl(ra, 0, 2500));
@@ -176,8 +181,10 @@ function pantherDraw(g, x, y, w, h) {
   };
   side(16, false); side(PAN_W - 386, true);
   // 가운데 위 — NR TACHY ROTOR(NR · NTL 1 · NTL 2) · DME 42 · 예비 자세계
-  _panTwin(g, 448, 112, 74, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 12,
-    bands: [[PAN_LIM.nrLo, PAN_LIM.nrHi, B206_COL.green]], redline: [PAN_LIM.nrHi + 1.5], title: ['NR', 'TACHY ROTOR', '+ 2 NTL'], tags: ['R', '1', '2'] }, [v.nr, v.e1.np, v.e2.np]);
+  // NR TACHY ROTOR — rpm 눈금(정상 345~360 녹색 · 320 아래 · 395 위 빨강) · NTL 1 · 2 도 같은 눈금(100% = 350)
+  _panTwin(g, 448, 112, 74, { lo: 0, hi: 450, maj: 50, min: 25, lab: q => q % 100 === 0 ? String(q) : null, fs: 12,
+    bands: [[PAN_LIM.nrMin, PAN_LIM.nrLo, B206_COL.yellow], [PAN_LIM.nrLo, PAN_LIM.nrHi, B206_COL.green], [PAN_LIM.nrHi, PAN_LIM.nrMax, B206_COL.yellow]],
+    redline: [PAN_LIM.nrMin, PAN_LIM.nrMax], title: ['NR rpm', 'TACHY ROTOR', '+ 2 NTL'], tags: ['R', '1', '2'] }, [panRpm(v.nr), panRpm(v.e1.np), panRpm(v.e2.np)]);
   _panFrame(g, 538, 46, 124, 62, 'DME 42');
   { let d = null; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) d = distance(S.lat, S.lon, nv.lat, nv.lon); } catch (e) { _swallow(e); }
     g.save(); g.fillStyle = '#ff5a2a'; g.font = `bold 24px ${B206_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -248,7 +255,7 @@ if (PAN_ON) {
 // 상태는 이 기기(localStorage 'panrad')에 남는다.
 // ══════════════════════════════════════════════════════
 const PANR_KEY = 'panrad';
-const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364, mode: 'USB' }, tdr: { mode: 'ALT', code: '1200', idt: 0 }, elt: 'ARM' };
+const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364, mode: 'USB' }, tdr: { mode: 'ALT', code: '1200', idt: 0 }, elt: 'ARM', float: 'OFF' };
 try { const v = JSON.parse(localStorage.getItem(PANR_KEY) || 'null'); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
 function _panrSave() { try { localStorage.setItem(PANR_KEY, JSON.stringify(panr)); } catch (e) { _swallow(e); } }
 function _panrSync() {
@@ -270,6 +277,7 @@ function panrAct(a) {
   else if (a === 'tdr:idt') { if (panr.tdr.mode !== 'STBY') panr.tdr.idt = performance.now() + 18000; }
   else if (a === 'tdr:vfr') panr.tdr.code = '1200';
   else if (a.startsWith('elt:')) { panr.elt = a.slice(4); if (panr.elt === 'ON') { try { uiToast('KANNAD ELT ON — 406 MHz · 121.5 MHz 비상 신호 송신 중', 'warn', 2500); } catch (e) { _swallow(e); } } }
+  else if (a.startsWith('flt:')) { panr.float = a.slice(4); if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
   else if (a === 'ap:nav') { try { toggleNavAp(); } catch (e) { _swallow(e); } }
   else if (a === 'ap:ga') { try { gaEngage(); } catch (e) { _swallow(e); } }
   _panrSave(); _panrSync(); panrRender();
@@ -288,7 +296,7 @@ function panrRender() {
   set('ap', (() => { let s = ''; try { s = `${navApOn ? 'NAV ' : ''}${typeof gaOn !== 'undefined' && gaOn ? 'G/A' : ''}`; } catch (e) { _swallow(e); } return s || '—'; })());
   host.querySelectorAll('[data-pa]').forEach(b => {
     const a = b.dataset.pa;
-    const on = a === 'vhf:pwr' ? panr.vhf.on : a === 'hf:pwr' ? panr.hf.on : a.startsWith('tdr:m:') ? panr.tdr.mode === a.slice(6) : a.startsWith('elt:') ? panr.elt === a.slice(4) : false;
+    const on = a === 'vhf:pwr' ? panr.vhf.on : a === 'hf:pwr' ? panr.hf.on : a.startsWith('tdr:m:') ? panr.tdr.mode === a.slice(6) : a.startsWith('elt:') ? panr.elt === a.slice(4) : a.startsWith('flt:') ? panr.float === a.slice(4) : false;
     b.classList.toggle('on', !!on);
   });
 }
@@ -308,6 +316,7 @@ function panrBuild() {
     `</div><div class="pr-col">` +
       `<div class="pr-u"><em>TDR <small>XPDR</small></em><div class="pr-disp" data-pr="tdr"></div><div class="pr-row">${[0, 1, 2, 3].map(i => kn('td' + i, `코드 ${i + 1}째 자리`)).join('')}</div>` +
         `<div class="pr-row">${['STBY', 'ON', 'ALT'].map(m => btn('tdr:m:' + m, m)).join('')}${btn('tdr:idt', 'IDT')}${btn('tdr:vfr', 'VFR')}</div></div>` +
+      `<div class="pr-u"><em>EMER FLOAT <small>비상 플로트 — ARMED 면 VNE 90kt</small></em>${btn('flt:OFF', 'OFF')}${btn('flt:ARMED', 'ARMED')}</div>` +
       `<div class="pr-u pr-blank"><em>FDC 155</em><span>FLIGHT DIRECTOR COMPUTER</span></div>` +
       `<div class="pr-u pr-blank tall"><em>BREAKER PANEL 5 ALPHA</em><span>(차단기 — 표시만)</span></div>` +
     `</div>`;

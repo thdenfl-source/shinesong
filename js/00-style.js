@@ -2654,9 +2654,13 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .arc-host { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; justify-content: center; }
 .arc-u { width: 440px; max-width: 100%; background: #2a2d31; border: 3px solid #0d0e10; border-radius: 8px; padding: 10px 12px; color: #dfe3e6; font-family: Arial, sans-serif; box-sizing: border-box; }
 .arc-name { font-weight: bold; font-size: 15px; letter-spacing: 1px; } .arc-name small { color: #9fd; margin-left: 6px; }
-.arc-disp { margin: 8px 0; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 8px 10px; min-height: 58px; font-family: 'Courier New', monospace; color: #6dff8a; }
-.arc-disp b { display: block; font-size: 30px; letter-spacing: 2px; } .arc-disp span { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; }
-.arc-disp.off { background: #050605; } .arc-disp.edit b { color: #ffd23a; }
+.arc-disp { flex: 1; min-width: 0; margin: 0 8px; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 6px 8px; min-height: 74px; font-family: 'Courier New', monospace; color: #6dff8a; }
+.arc-disp em { display: block; font-style: normal; font-size: 11px; color: #3fae55; } .arc-disp em i { font-style: normal; color: #6dff8a; font-size: 14px; margin: 0 4px; } .arc-disp em i.cur { background: #6dff8a; color: #071a0c; }
+.arc-disp b { display: block; font-size: 28px; letter-spacing: 2px; } .arc-disp b u { text-decoration: none; background: #6dff8a; color: #071a0c; }
+.arc-disp span { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.arc-disp.off { background: #050605; } .arc-disp.edit b { color: #ffd23a; } .arc-disp.bad b { color: #ff5a3a; }
+.arc-top { align-items: center; } .arc-kw { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #b9c0c6; } .arc-kw b { color: #fff; font-size: 12px; min-height: 14px; }
+.arc-pull { background: #1d1f21; border: 1px solid #4a4f54; border-radius: 4px; color: #ccc; font-size: 10px; font-weight: bold; padding: 2px 8px; } .arc-pull.on { background: #ffb000; color: #000; }
 .arc-row { display: flex; justify-content: space-around; align-items: flex-start; margin-top: 6px; }
 .arc-kc { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: #b9c0c6; gap: 3px; } .arc-kc b { color: #fff; font-size: 12px; min-height: 14px; }
 .arc-knob { position: relative; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f54, #0b0c0d 70%); border: 3px solid #5c6166; cursor: pointer; touch-action: none; }

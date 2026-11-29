@@ -40,23 +40,35 @@ export async function run(page, t) {
     selectPanel('right', 'map', true);
     // 3D 모형 — 동체 · 4날개 주로터 · 페네스트론(날개 10)
     o.m3 = { body: _h3BuildBodyAS565().length / 10, blades: H3_SPECS.as565.rotor.blades, fen: H3_SPECS.as565.tail.blades, r: H3_SPECS.as565.rotor.r };
-    // ARC-210 — 노브 · 프리셋 · 수동 · 해상 · CHG PRST + LOAD · TEST · 송신(MIC U/VHF)
+    // ARC-210 — 프리셋 · CHAN/FREQ CRS(커서) · 대역 · 해상(SHORE/SHIP) · 121/ZRO 는 당겨야(PULL) · CHNG PRST + LOAD · TEST 결과 · 송신
     const r = {};
     r.f0 = arcFreq('u1');
-    arcKnob('u1', 'ch', 1); r.ch2 = arcFreq('u1');
-    arcKnob('u1', 'frq', -1); r.man = arc.u1.frq;
-    arcKnob('u1', 'd2', 1); r.man1 = arcFreq('u1');                    // 121.5 + 1MHz
-    arcKnob('u1', 'd4', 1); r.man25 = arcFreq('u1');
-    arc.u1.man = 399.975; arcKnob('u1', 'd4', 1); r.wrap = arcFreq('u1');   // 대역 끝 넘으면 다음 대역(30MHz)
-    arc.u1.man = 87.975; arcKnob('u1', 'd4', 1); r.gap = arcFreq('u1');      // 88~108 빈 구간 → 108
-    arcKnob('u1', 'frq', 2); r.mar = [arc.u1.frq, arcFreq('u1')];         // MAR 16 = 156.800
-    arcKnob('u1', 'frq', -1); arc.u1.ch = 5;
-    arc.u1.op = 'CHG PRST'; arcKnob('u1', 'd0', 1); r.edit = arc.u1.edit; arcAct('u1', 'load'); r.saved = arc.u1.pre[4];
-    arc.u1.op = 'TR+G'; arc.u1.pre[4] = 123.45;
-    arc.u1.op = 'TR'; arcKnob('u1', 'op', -2); r.test = [arc.u1.op, arcFreq('u1')]; arc.u1.test = 0; r.testGo = arcFreq('u1');
-    arc.u1.op = 'TR+G';
+    arcKnob('u1', 'crs', 1); r.ch2 = arcFreq('u1');                          // PRST 02 = 121.500
+    arcKnob('u1', 'frq', 1); r.man = arc.u1.frq;                              // PRST → MAN
+    arcKnob('u1', 'crs', 1); r.man1 = arcFreq('u1');                          // 커서 1MHz 자리 → 122.500
+    arcAct('u1', 'crs'); arcAct('u1', 'crs'); arcKnob('u1', 'crs', 1); r.man25 = arcFreq('u1');   // PUSH 두 번 → 25kHz 자리
+    arc.u1.man = 399.975; arcKnob('u1', 'crs', 1); r.wrap = arcFreq('u1');   // 대역 끝 → 30.000
+    arc.u1.man = 87.975; arcKnob('u1', 'crs', 1); r.gap = arcFreq('u1');      // 88~108 빈 구간 → 108.000(VOR/LOC 수신만)
+    r.rxOnly = arcTxTarget('U/VHF').ok === false && /RX ONLY/.test(arcDisplay('u1').l2);
+    arcKnob('u1', 'frq', -2); arc.u1.mar = 20; r.mar = [arc.u1.frq, arcFreq('u1')]; arcAct('u1', 'load'); r.shore = arcFreq('u1'); arcAct('u1', 'load');
+    arcKnob('u1', 'frq', 3); r.f243 = arcFreq('u1');                          // MAR → 243
+    arcKnob('u1', 'frq', 1); r.no121 = arc.u1.frq;                            // 당기지 않으면 121 로 가지 않는다
+    arcPull('u1', 'frq'); arcKnob('u1', 'frq', 1); r.f121 = [arcFreq('u1'), /GUARD/.test(arcDisplay('u1').l2)];
+    arcPull('u1', 'frq');                                                      // 놓으면 한 칸 안(243)
+    arcKnob('u1', 'frq', -2); arc.u1.ch = 5; arcKnob('u1', 'op', 3); r.chng = arc.u1.op;   // PRST · TR+G → CHNG PRST
+    arc.u1.cur = 2; arcKnob('u1', 'crs', 1); r.edit = arc.u1.edit; arcAct('u1', 'load'); r.saved = arc.u1.pre[4];
+    arcKnob('u1', 'op', 1); r.noZro = arc.u1.op;                              // 당기지 않으면 ZRO 로 가지 않는다
+    arcPull('u1', 'op'); arcKnob('u1', 'op', 1); r.zro = [arc.u1.op, arc.u1.pre.every(f => f === null)];
+    arcPull('u1', 'op'); arc.u1.pre = ARC_PRE_DEF.slice();
+    arc.u1.op = 'TR'; arcKnob('u1', 'op', -2); r.test = [arc.u1.op, arcFreq('u1'), arcDisplay('u1').l1];
+    arc.u1.test = 0; r.testGo = arcDisplay('u1').l1; arcSetBit('u1', 'PA'); r.testPa = arcDisplay('u1').l1;
+    arc.u1.op = 'TR+G'; r.txBad = arcTxTarget('U/VHF').ok; arcSetBit('u1', 'GO');
+    arcPull('u1', 'sq'); r.sq = arc.u1.sqOff && /SQ OFF/.test(arcDisplay('u1').l2); arcPull('u1', 'sq');
     r.tx = arcTxTarget('U/VHF'); r.txOther = arcTxTarget('COM1');
     arc.u1.op = 'OFF'; r.txOff = arcTxTarget('U/VHF').ok; arc.u1.op = 'TR+G';
+    // 성능 — VNE 175(해면) · 5,000ft 160 · 비상 플로트 ARMED 90 · Vy 75 · NR 100% = 350rpm
+    o.perf = { vne0: simVne(0), vne5: simVne(5000), vy: perfVy(), rpm: panRpm(100) };
+    panrAct('flt:ARMED'); o.perf.flt = simVne(0); panrAct('flt:OFF');
     selectPanel('right', 'arc', true); await w(400);
     r.tab = !document.getElementById('arc-wrap').classList.contains('page-hidden') && /AN\/ARC-210/.test(document.getElementById('arc-wrap').textContent);
     selectPanel('right', 'map', true);
@@ -64,16 +76,18 @@ export async function run(page, t) {
     return o;
   });
   t.ok(A.ac === 'as565' && A.eng === 2 && A.cls && /as565/.test(A.gate), `?ac=as565 — AS565MB 팬더(쌍발) · 시작 화면 버튼 (${A.gate})`);
-  t.ok(A.scr === 'false,false,true,true,true,false' && A.vne === 155, `화면 — UPPER · SYSTEM · Vendor 없음 · LOWER · CDU · ARC-210 있음 (${A.scr}) · VNE ${A.vne}kt`);
+  t.ok(A.scr === 'false,false,true,true,true,false' && A.vne === 175, `화면 — UPPER · SYSTEM · Vendor 없음 · LOWER · CDU · ARC-210 있음 (${A.scr}) · VNE ${A.vne}kt`);
   t.ok(A.nPan > 0 && A.nAI === 0 && A.lit > 30, `PFD 창 — 유리 PFD 대신 아날로그 계기판 (${A.nPan} · ${A.lit})`);
   t.ok(A.cau1.includes('GEN.1') && A.cau1.includes('ENG.1') && !A.cau0.includes('GEN.1'), `7 Alpha — 1번 엔진이 멎으면 GEN.1 · ENG.1 (${A.cau1.join(' ')})`);
   t.ok(A.units >= 8 && A.arcIn && A.com1 && A.xpdr, `하부 콘솔 — 무전 스택 ${A.units}장 · ARC-210 · VHF 22 → COM1 · TDR → XPDR`);
   t.ok(A.own === 'as565' && A.icon && A.m3.body > 1000 && A.m3.blades === 4 && A.m3.fen === 10 && Math.abs(A.m3.r - 5.97) < 0.01, `3D — 해경 팬더 모형(주로터 4날개 · 페네스트론 10날개) · 지도 기호`);
   const r = A.r;
-  t.ok(r.f0 === 243 && r.ch2 === 121.5 && r.man === 'MAN' && r.man1 === 122.5 && r.man25 === 122.525, `ARC-210 — PRST 01 243.000 · CHAN 02 121.500 · MAN 노브 1MHz · 25kHz (${r.man1} · ${r.man25})`);
-  t.ok(r.wrap === 30 && r.gap === 108 && r.mar[0] === 'MAR' && r.mar[1] === 156.8, `대역 — 399.975 → 30.000 · 87.975 → 108.000 · MAR 16 = 156.800 (${r.wrap} · ${r.gap} · ${r.mar[1]})`);
-  t.ok(r.edit === 223.45 || r.saved === 223.45 || (r.saved > 200 && r.saved < 400), `CHG PRST — 노브로 고치고 LOAD 로 프리셋 05 에 (${r.saved})`);
-  t.ok(r.test[0] === 'TEST' && r.test[1] === null && r.testGo !== null, `TEST — 자체 점검 중엔 쓰지 않는다 · 끝나면 GO`);
+  t.ok(r.f0 === 243 && r.ch2 === 121.5 && r.man === 'MAN' && r.man1 === 122.5 && r.man25 === 122.525, `ARC-210 — PRST 01 243.000 · CHAN 02 121.500 · MAN CHAN/FREQ CRS 1MHz · PUSH 로 25kHz (${r.man1} · ${r.man25})`);
+  t.ok(r.wrap === 30 && r.gap === 108 && r.rxOnly && r.mar[0] === 'MAR' && r.mar[1] === 157.0 && r.shore === 161.6, `대역 — 399.975 → 30.000 · 87.975 → 108.000(VOR/LOC 수신만) · MAR 20 SHIP ${r.mar[1]} / SHORE ${r.shore}`);
+  t.ok(r.f243 === 243 && r.no121 === '243' && r.f121[0] === 121.5 && r.f121[1], `243 · 121 은 당겨야(PULL) — GUARD 표시 (${r.no121} → ${r.f121[0]})`);
+  t.ok(r.chng === 'CHNG PRST' && r.edit === 124.45 && r.saved === 124.45 && r.noZro === 'CHNG PRST' && r.zro[0] === 'ZRO' && r.zro[1], `CHNG PRST — 고치고 LOAD 로 프리셋 05(${r.saved}) · ZRO 는 당겨야 · 프리셋을 지운다`);
+  t.ok(r.test[0] === 'TEST' && r.test[1] === null && r.test[2] === 'TEST' && r.testGo === 'GO' && r.testPa === 'PA' && r.txBad === false && r.sq, `TEST — 점검 중 · GO · PA(전력 증폭기 결함 · 송신 안 됨) · SQ OFF(PULL)`);
+  t.ok(A.perf.vne0 === 175 && A.perf.vne5 === 160 && A.perf.flt === 90 && A.perf.vy === 75 && A.perf.rpm === 350, `팬더 성능 — VNE 175 · 5,000ft ${A.perf.vne5} · 플로트 ARMED ${A.perf.flt} · Vy ${A.perf.vy} · NR 100% = ${A.perf.rpm}rpm`);
   t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · 위 창 탭 ARC-210`);
 
   // CN-235 — V/U1 · V/U2 둘 · ACU TX1/TX4 가 송신
