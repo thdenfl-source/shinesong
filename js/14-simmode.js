@@ -924,7 +924,12 @@ const VNE_SL = 160, VNE_PER_KFT = 2, RBS_ROLL = 0.8, RBS_PITCH = 0.5, RBS_MAX_RO
 let simRbs = { r: 0, p: 0 };
 function simVne(altFt = S.alt) {
   if (acB206()) return B206P.vne - B206P.vnePerKft * Math.max(0, altFt - B206P.vneAlt) / 1000;   // Bell 206 — 130kt, 3,000ft 위로 1,000ft 마다 3.5kt
-  if (typeof acIs === 'function' && acIs('as565')) { const P = TUNE.as565Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // 팬더 — 155kt
+  if (typeof acIs === 'function' && acIs('as565')) {   // 팬더 — 동력 175kt · 토크 20% 미만 135kt · 1,000ft 마다 3kt · 비상 플로트 ARMED 90kt(48-panther.js)
+    const P = TUNE.as565Perf; let tq = 100; try { tq = simModeOn ? S.tq : tqShown(); } catch (e) { _swallow(e); }
+    let v = (Number.isFinite(tq) && tq < P.offTq ? P.vneOff : P.vne) - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000;
+    try { if (typeof panr !== 'undefined' && panr.float === 'ARMED') v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }
+    return v;
+  }
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)
