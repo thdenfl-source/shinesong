@@ -16,7 +16,8 @@ const TUNE_DEFAULT = {
              vne: 100, vneAlt: 3000, vnePerKft: 3, mtaMax: 100, mtaFlatDa: 5000, mtaPerKft: 3.5, tqCont: 85 },
   // AS565MB 팬더(AS365 N3 비행교범) — VNE 동력 비행 175kt · 무동력(토크 20% 미만) 135kt · 둘 다 해면에서 1,000ft 마다 3kt 줄어든다 ·
   //   비상 플로트 ARMED 90kt · Vy 75kt · NR 정상 345~360rpm · 최소 320 · 무동력 최대 395 · 100% = 350rpm · MTOW 4,300kg
-  as565Perf: { vne: 175, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },
+  //   해경 B514 계기판 표지 'VNE LIMITED TO 150 kt I.A.S.' — 그 값이 먼저(vnePlacard) · NR 365 모드 135kt
+  as565Perf: { vne: 175, vnePlacard: 150, vneNr365: 135, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },
   r22Arm: { empty: 101.0, pilot: 79, copilot: 79, rear: 79, cargo: 120, fuel: 105.0 },
   r22Cg:  { fwd: 93.0, aft: 106.0 },
   // Bell 무게 · 균형(25-b206panel.js) — 팔 길이(in) · 무게중심 한계(in)

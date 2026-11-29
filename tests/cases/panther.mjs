@@ -33,10 +33,10 @@ export async function run(page, t) {
     // 하부 콘솔 — VHF 22 = COM1 · TDR = CDU XPDR
     selectPanel('right', 'lcon', true); await w(500);
     const host = document.getElementById('panrad');
-    o.units = host ? host.querySelectorAll('.pr-u').length : 0;
+    o.units = host ? host.querySelectorAll('.pr-u').length : 0; o.dbg = {};
     o.arcIn = !!(host && host.querySelector('[data-arc="u1"]'));
     panrKnob('vhf', 1, false); const sb = panr.vhf.f[1]; panrAct('vhf:flip'); o.com1 = Math.abs(+window.cduRadio('com1').act - sb) < 0.001;
-    panrAct('tdr:vfr'); panrKnob('td3', 1); o.xpdr = window.cduXpdrCode() === '1201';
+    panrAct('tdr:vfr'); panrKnob('td3', 1); o.xpdr = window.cduXpdrCode() === '1201'; o.dbg = { arc: o.arcIn, com1: o.com1, x: window.cduXpdrCode() };
     selectPanel('right', 'map', true);
     // 3D 모형 — 동체 · 4날개 주로터 · 페네스트론(날개 10)
     o.m3 = { body: _h3BuildBodyAS565().length / 10, blades: H3_SPECS.as565.rotor.blades, fen: H3_SPECS.as565.tail.blades, r: H3_SPECS.as565.rotor.r };
@@ -69,6 +69,24 @@ export async function run(page, t) {
     // 성능 — VNE 175(해면) · 5,000ft 160 · 비상 플로트 ARMED 90 · Vy 75 · NR 100% = 350rpm
     o.perf = { vne0: simVne(0), vne5: simVne(5000), vy: perfVy(), rpm: panRpm(100) };
     panrAct('flt:ARMED'); o.perf.flt = simVne(0); panrAct('flt:OFF');
+    // 오버헤드 — 엔진 전기 제어반: 시동 셀렉터 → pcd · TNG → trng · NR 365 → 거버너 NR · RPM.365 · VNE 135 · GOV MANU → GOV.1
+    const ov = {};
+    panoAct('start:2:OFF'); ov.pcd2 = ovhdGet('pcd2'); ov.eng2 = simEngSt[2]; panoAct('start:2:FLT'); ov.pcd2b = ovhdGet('pcd2');
+    panoAct('tng:TNG1'); ov.trng = ovhdGet('trng1'); ov.tngLamp = pantherCaution().has('TNG'); panoAct('tng:FLT');
+    panoAct('nr365'); ov.nr = [NR_GOV, pantherCaution().has('RPM.365'), simVne(0)]; panoAct('nr365'); ov.nrOff = NR_GOV;
+    panoAct('gov:1'); ov.gov = pantherCaution().has('GOV.1') && /MANU/.test(panoReadout(1)) === (pano.sel === 'FAULT'); panoAct('gov:1');
+    panoAct('sw:pitot2'); ov.pitot = pantherCaution().has('PITOT 2'); panoAct('sw:pitot2');
+    panoAct('sw:antiCol:OFF'); ov.acol = [ovhdGet('acolMode')]; panoAct('sw:antiCol:ON'); ov.acol.push(ovhdGet('acolMode'));
+    pano.sel = 'PRMTR'; ov.ro = panoReadout(1);
+    ov.tab = acScrOk('povhd') && !!document.getElementById('povhd-wrap') && !!document.querySelector('#panovhd [data-po="start:1:FLT"]');
+    o.ov = ov;
+    // 조종간 · 콘솔 — SPEED HOLD · FLOAT(ARMED 일 때만) · GPS 2101 NRST · 연료 펌프 → FUEL P
+    const gr = {};
+    gr.html = /CYCLIC \(AS565\)/.test(panGripHtml()) && /data-kg="spdHold"/.test(panGripHtml());
+    panrAct('flt:OFF'); panGripPress('float'); gr.noFloat = !panr.floatInfl; panrAct('flt:ARMED'); panGripPress('float'); gr.float = !!panr.floatInfl; panrAct('flt:OFF');
+    panrAct('gps:NRST'); gr.gps = /NRST APT 1/.test(panrGpsText()[0]); panrAct('gps:NAV');
+    panrAct('fuel:p1'); panrAct('fuel:p3'); gr.fp = pantherVals().fuelP[0] < 0.5; panrAct('fuel:p1'); panrAct('fuel:p3');
+    o.gr = gr;
     selectPanel('right', 'arc', true); await w(400);
     r.tab = !document.getElementById('arc-wrap').classList.contains('page-hidden') && /AN\/ARC-210/.test(document.getElementById('arc-wrap').textContent);
     selectPanel('right', 'map', true);
@@ -76,10 +94,10 @@ export async function run(page, t) {
     return o;
   });
   t.ok(A.ac === 'as565' && A.eng === 2 && A.cls && /as565/.test(A.gate), `?ac=as565 — AS565MB 팬더(쌍발) · 시작 화면 버튼 (${A.gate})`);
-  t.ok(A.scr === 'false,false,true,true,true,false' && A.vne === 175, `화면 — UPPER · SYSTEM · Vendor 없음 · LOWER · CDU · ARC-210 있음 (${A.scr}) · VNE ${A.vne}kt`);
+  t.ok(A.scr === 'false,false,true,true,true,false' && A.vne === 150, `화면 — UPPER · SYSTEM · Vendor 없음 · LOWER · CDU · ARC-210 있음 (${A.scr}) · VNE ${A.vne}kt`);
   t.ok(A.nPan > 0 && A.nAI === 0 && A.lit > 30, `PFD 창 — 유리 PFD 대신 아날로그 계기판 (${A.nPan} · ${A.lit})`);
   t.ok(A.cau1.includes('GEN.1') && A.cau1.includes('ENG.1') && !A.cau0.includes('GEN.1'), `7 Alpha — 1번 엔진이 멎으면 GEN.1 · ENG.1 (${A.cau1.join(' ')})`);
-  t.ok(A.units >= 8 && A.arcIn && A.com1 && A.xpdr, `하부 콘솔 — 무전 스택 ${A.units}장 · ARC-210 · VHF 22 → COM1 · TDR → XPDR`);
+  t.ok(A.units >= 8 && A.arcIn && A.com1 && A.xpdr, `하부 콘솔 — 무전 스택 ${A.units}장 · ARC-210 · VHF 22 → COM1 · TDR → XPDR ${JSON.stringify(A.dbg)}`);
   t.ok(A.own === 'as565' && A.icon && A.m3.body > 1000 && A.m3.blades === 4 && A.m3.fen === 10 && Math.abs(A.m3.r - 5.97) < 0.01, `3D — 해경 팬더 모형(주로터 4날개 · 페네스트론 10날개) · 지도 기호`);
   const r = A.r;
   t.ok(r.f0 === 243 && r.ch2 === 121.5 && r.man === 'MAN' && r.man1 === 122.5 && r.man25 === 122.525, `ARC-210 — PRST 01 243.000 · CHAN 02 121.500 · MAN CHAN/FREQ CRS 1MHz · PUSH 로 25kHz (${r.man1} · ${r.man25})`);
@@ -87,7 +105,13 @@ export async function run(page, t) {
   t.ok(r.f243 === 243 && r.no121 === '243' && r.f121[0] === 121.5 && r.f121[1], `243 · 121 은 당겨야(PULL) — GUARD 표시 (${r.no121} → ${r.f121[0]})`);
   t.ok(r.chng === 'CHNG PRST' && r.edit === 124.45 && r.saved === 124.45 && r.noZro === 'CHNG PRST' && r.zro[0] === 'ZRO' && r.zro[1], `CHNG PRST — 고치고 LOAD 로 프리셋 05(${r.saved}) · ZRO 는 당겨야 · 프리셋을 지운다`);
   t.ok(r.test[0] === 'TEST' && r.test[1] === null && r.test[2] === 'TEST' && r.testGo === 'GO' && r.testPa === 'PA' && r.txBad === false && r.sq, `TEST — 점검 중 · GO · PA(전력 증폭기 결함 · 송신 안 됨) · SQ OFF(PULL)`);
-  t.ok(A.perf.vne0 === 175 && A.perf.vne5 === 160 && A.perf.flt === 90 && A.perf.vy === 75 && A.perf.rpm === 350, `팬더 성능 — VNE 175 · 5,000ft ${A.perf.vne5} · 플로트 ARMED ${A.perf.flt} · Vy ${A.perf.vy} · NR 100% = ${A.perf.rpm}rpm`);
+  t.ok(A.perf.vne0 === 150 && A.perf.vne5 === 150 && A.perf.flt === 90 && A.perf.vy === 75 && A.perf.rpm === 350, `팬더 성능 — VNE 표지 150 · 5,000ft ${A.perf.vne5} · 플로트 ARMED ${A.perf.flt} · Vy ${A.perf.vy} · NR 100% = ${A.perf.rpm}rpm`);
+  const ov = A.ov;
+  t.ok(ov.tab && ov.pcd2 === 'OFF' && ov.eng2 === 'OFF' && ov.pcd2b === 'FLY' && ov.trng === 'TRNG' && ov.tngLamp, `오버헤드 — 시동 셀렉터 OFF/FLT → 엔진 · TNG1 → 훈련 · TNG 등 (${ov.eng2})`);
+  t.ok(Math.abs(ov.nr[0] - 104.29) < 0.05 && ov.nr[1] && ov.nr[2] === 135 && ov.nrOff === 100, `NR 365 — 거버너 ${ov.nr[0].toFixed(1)}% · RPM.365 등 · VNE ${ov.nr[2]} · OFF 면 100%`);
+  t.ok(ov.gov && ov.pitot && ov.acol.join() === 'OFF,BRT' && /^Y /.test(ov.ro), `GOV MANU → GOV.1 · PITOT 2 OFF → 등 · ANTI COL → 외부 등화 · 판독창 PRMTR (${ov.ro})`);
+  const gr = A.gr;
+  t.ok(gr.html && gr.noFloat && gr.float && gr.gps && gr.fp, '조종간(사이클릭 1~7 · FLOAT) · GPS 2101 NRST · 연료 펌프 1 · 3 끄면 FUEL P');
   t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · 위 창 탭 ARC-210`);
 
   // CN-235 — V/U1 · V/U2 둘 · ACU TX1/TX4 가 송신

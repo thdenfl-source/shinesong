@@ -744,6 +744,7 @@ function simDitchCheck(vs, spd) {
   if (!simWaterBelow()) return false;
   const v = Math.max(0, -vs), gs = Math.max(0, spd), b2 = typeof acB206 === 'function' && acB206();
   let armed = false; try { armed = !b2 && typeof ovhdGet === 'function' && (ovhdGet('fltArmSw') === 'ARMED' || ovhdGet('floatDeploy') === 'DEPLOY'); } catch (e) { _swallow(e); }
+  try { if (typeof panr !== 'undefined' && acIs('as565')) armed = panr.float === 'ARMED' || !!panr.floatInfl; } catch (e) { _swallow(e); }   // 팬더 — 콘솔 EMER FLOAT · 컬렉티브 FLOAT(48-panther.js)
   const grade = armed ? (v <= TUNE.ditch.fpm && gs <= TUNE.ditch.kt ? '성공 — 플로트 전개' : '플로트 손상 — 너무 세게') : (b2 ? '침수 — 플로트 없음' : '전복 · 침수 — 플로트 미전개(ARMED 아님)');
   simDitchLast = { vs: v, spd: gs, armed, grade };
   const txt = `착수 ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(gs)}kt`;
@@ -927,6 +928,8 @@ function simVne(altFt = S.alt) {
   if (typeof acIs === 'function' && acIs('as565')) {   // 팬더 — 동력 175kt · 토크 20% 미만 135kt · 1,000ft 마다 3kt · 비상 플로트 ARMED 90kt(48-panther.js)
     const P = TUNE.as565Perf; let tq = 100; try { tq = simModeOn ? S.tq : tqShown(); } catch (e) { _swallow(e); }
     let v = (Number.isFinite(tq) && tq < P.offTq ? P.vneOff : P.vne) - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000;
+    if (P.vnePlacard) v = Math.min(v, P.vnePlacard);                                  // 계기판 표지(VNE LIMITED TO 150 kt)
+    try { if (typeof pano !== 'undefined' && pano.nr365) v = Math.min(v, P.vneNr365); } catch (e) { _swallow(e); }   // NR 365 모드
     try { if (typeof panr !== 'undefined' && panr.float === 'ARMED') v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }
     return v;
   }

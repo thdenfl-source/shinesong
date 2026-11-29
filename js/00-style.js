@@ -2668,6 +2668,25 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .arc-knob i { position: absolute; left: 50%; top: 8%; width: 4px; height: 38%; margin-left: -2px; background: #f2f2ee; border-radius: 2px; transform-origin: 50% 110%; transform: rotate(var(--a, 0deg)); }
 .arc-bt button { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; padding: 8px 18px; font-size: 13px; }
 .arc-bt button.on { background: #ffb000; color: #000; }
+/* 팬더 오버헤드(48-panther.js) */
+.povhd-wrap { overflow: auto; background: #1a1c1f; }
+#panovhd { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; font-family: Arial, sans-serif; color: #dfe3e6; background: #2b2e32; border-radius: 10px; margin: 8px; }
+#panovhd .po-sec { flex: 1 1 280px; background: #232629; border: 2px solid #0d0e10; border-radius: 8px; padding: 8px; min-width: 260px; }
+#panovhd .po-ctr { flex: 1.4 1 360px; border-color: #c9a800; }
+#panovhd .po-h { display: block; font-style: normal; font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #b9c0c6; margin: 4px 0 6px; }
+#panovhd .po-row { display: flex; gap: 8px; justify-content: space-around; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+#panovhd .po-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#panovhd button { background: #15171a; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; font-size: 12px; padding: 6px 8px; cursor: pointer; }
+#panovhd .po-tg { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 74px; } #panovhd .po-tg span { font-size: 10px; color: #b9c0c6; } #panovhd .po-tg b { font-size: 13px; }
+#panovhd .po-tg.on b { color: #3cff6a; } #panovhd .po-tg.on { border-color: #3cff6a; }
+#panovhd .po-ro { min-width: 130px; background: #0b1a0b; border: 2px solid #000; border-radius: 4px; padding: 6px 10px; font-family: 'Courier New', monospace; font-size: 22px; color: #c8ff9a; text-align: center; }
+#panovhd .po-rot { display: flex; align-items: center; gap: 4px; } #panovhd .po-rot div { display: flex; flex-direction: column; align-items: center; } #panovhd .po-rot span { font-size: 9px; color: #8a9299; } #panovhd .po-rot b { font-size: 14px; color: #fff; }
+#panovhd .po-guard { background: #b71c1c; border-color: #7a1010; color: #fff; display: flex; flex-direction: column; align-items: center; min-width: 64px; } #panovhd .po-guard span { font-size: 10px; } #panovhd .po-guard.on { background: #ffb000; color: #000; }
+#panovhd .po-start, #panovhd .po-tng { display: flex; flex-direction: column; gap: 3px; align-items: stretch; } #panovhd .po-start em, #panovhd .po-tng em { font-style: normal; font-size: 10px; color: #b9c0c6; text-align: center; }
+#panovhd .po-start button.on { background: #f2c418; color: #000; border-color: #f2c418; } #panovhd .po-tng { border: 2px dashed #c9a800; padding: 4px; border-radius: 6px; } #panovhd .po-tng button.on { background: #3a7bff; color: #fff; }
+#panovhd .po-fire > div { display: flex; flex-direction: column; gap: 3px; align-items: center; } #panovhd .po-fire em { font-style: normal; font-size: 10px; color: #b9c0c6; }
+#panovhd .po-shut.on { background: #e8231c; color: #fff; } #panovhd .po-fail.on { background: #ffb000; color: #000; }
+#panovhd .po-lt { display: flex; align-items: center; gap: 4px; } #panovhd .po-lt div { display: flex; flex-direction: column; align-items: center; } #panovhd .po-lt span { font-size: 9px; color: #8a9299; } #panovhd .po-lt b { font-size: 14px; }
 /* 팬더 하부 콘솔(48-panther.js) */
 #panrad { display: flex; gap: 10px; padding: 10px; box-sizing: border-box; height: 100%; background: #3b3f44; font-family: Arial, sans-serif; color: #dfe3e6; }
 #panrad .pr-col { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -2681,6 +2700,11 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 #panrad .pr-knob { position: relative; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f54, #0b0c0d 70%); border: 3px solid #5c6166; touch-action: none; cursor: pointer; }
 #panrad .pr-knob.big { width: 76px; height: 76px; } #panrad .pr-knob i { position: absolute; inset: 26%; border-radius: 50%; border: 3px solid #6d7378; background: #222; }
 #panrad .pr-arc { padding: 6px; } #panrad .pr-arc [data-arc-host] { width: 100%; } #panrad .pr-arc .arc-u { width: 100%; border: 0; padding: 4px; }
+#panrad .pr-vfd { width: 100%; flex: 1 1 100%; background: #031407; color: #4dff6a; } #panrad .pr-vfd b { display: block; font-size: 18px; margin: 0; letter-spacing: 2px; } #panrad .pr-vfd i { display: block; font-style: normal; font-size: 10px; color: #2f8a3e; }
+#panrad .pr-gk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; } #panrad .pr-gk .pr-b.on { background: #3a3f18; color: #ffe23a; border-color: #ffe23a; }
+#panrad .pr-lane { display: inline-block; min-width: 34px; text-align: center; padding: 6px; background: #1a1210; border: 2px solid #000; border-radius: 4px; color: #5a3a2a; font-weight: bold; font-size: 16px; } #panrad .pr-lane.on { color: #ff8a3a; text-shadow: 0 0 6px #ff6a1a; }
+#panrad .pr-seg { min-width: 24px; font-family: 'Courier New', monospace; font-size: 22px; color: #ff3a2a; }
+#panrad .pr-fl { display: inline-block; min-width: 70px; text-align: center; padding: 4px; background: #16181a; border: 1px solid #3a3f44; color: #6d757c; font-size: 11px; font-weight: bold; } #panrad .pr-fl.on { background: #ffb000; color: #000; }
 #panrad .pr-blank { min-height: 120px; align-content: flex-start; } #panrad .pr-blank.tall { flex: 1; } #panrad .pr-blank span { color: #8a9299; font-size: 13px; }
 /* GNS 430 페이지 체계(47-gns430.js) */
 .g4-body { position: absolute; left: 10px; right: 10px; top: 8px; bottom: 26px; overflow: hidden; }
