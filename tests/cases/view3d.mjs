@@ -295,9 +295,9 @@ export async function run(page, t) {
     return o;
   });
   t.ok(!vs0.split, 'SIM 3D 단독이 아니면 화면 조종간을 쓰지 않는다');
-  t.ok(vs0.btn === 'STICK ON' && Math.abs(vs0.box.r - (vs0.d3.x + vs0.d3.w)) < 3 && Math.abs(vs0.box.b - (vs0.d3.y + vs0.d3.h)) < 3 &&
+  t.ok(vs0.btn === 'Control ON' && Math.abs(vs0.box.r - (vs0.d3.x + vs0.d3.w)) < 3 && Math.abs(vs0.box.b - (vs0.d3.y + vs0.d3.h)) < 3 &&
        Math.abs(vs0.box.w / vs0.d3.w - 1 / 3) < 0.03 && vs0.ctlClear,
-    'STICK ON — 오른쪽 아래(너비 1/3)에 조종간 셋이 뜬다(3D 버튼 줄은 그 위에서 끝난다)');
+    'Control ON(종전 STICK) — 오른쪽 아래(너비 1/3)에 조종간 셋이 뜬다(3D 버튼 줄은 그 위에서 끝난다)');
   t.ok(vs0.coll.x - vs0.d3.x < 16 && vs0.d3.y + vs0.d3.h - vs0.coll.b < 16 && vs0.coll.h > vs0.coll.w && vs0.collTop,
     `컬렉티브(위아래)는 화면 왼쪽 아래 끝(왼손)에 있고 3D 화면 위에 보인다 (왼쪽 ${Math.round(vs0.coll.x - vs0.d3.x)}px)`);
   t.ok(vs0.ped.x < vs0.cyc.x && vs0.ped.w > vs0.ped.h && Math.abs(vs0.cyc.w - vs0.cyc.h) < 1,

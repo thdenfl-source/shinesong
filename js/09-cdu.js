@@ -501,6 +501,24 @@ function createShipMarker() {
   shipMarker.on('dblclick', e => { try { L.DomEvent.stop(e); } catch(_) { _swallow(_); } shipUiHome(false); openShipPanel(); });
 }
 
+// 좌표로 놓기 — SHIP 설정창 아래 칸(십진 · 도분 · 도분초 · 붙여 쓴 꼴 · 하이픈 — 24-sar.js sarParseCoord 와 같은 해석)
+function shipPlaceAt(lat, lon) {
+  if (!shipVisible) shipToggleOn();
+  shipLat = lat; shipLon = lon;
+  shipTrail = []; try { updateShipTrail(); } catch (e) { _swallow(e); }
+  updateShipMarker();
+  try { leafMap.panTo([lat, lon]); } catch (e) { _swallow(e); }
+}
+function shipPlaceCoord(str) {
+  const inp = document.getElementById('ship-coord-in');
+  const txt = typeof str === 'string' ? str : (inp ? inp.value : '');
+  const c = typeof sarParseCoord === 'function' ? sarParseCoord(txt) : null;
+  if (!c) { try { uiToast('좌표를 읽지 못했습니다 — 예: 35.2058, 129.1315 · N35 12.345 E129 07.890 · 35°12\'20"N 129°07\'53"E', 'warn', 4500); } catch (e) { _swallow(e); } return false; }
+  shipPlaceAt(c.lat, c.lon);
+  let far = ''; try { far = ` · 기체에서 ${distance(S.lat, S.lon, c.lat, c.lon).toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, c.lat, c.lon))}°`; } catch (e) { _swallow(e); }
+  try { uiToast(`⛵ 함정 — ${typeof sarFmtDdm === 'function' ? sarFmtDdm(c.lat, c.lon) : c.lat.toFixed(4) + ', ' + c.lon.toFixed(4)}${far}`, 'ok', 4000); } catch (e) { _swallow(e); }
+  return true;
+}
 function updateShipMarker() {
   updateShip3d();
   if (!shipMarker || shipDragging) return;

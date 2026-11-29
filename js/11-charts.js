@@ -2161,7 +2161,7 @@ appRegister({
   shipToggleOn,
   shipTogglePanel,
   shipPlaceHeli,
-  shipSetLvl,
+  shipSetLvl, shipPlaceCoord,
   sidNewAddFix,
   sidNewSave,
   sidShowOnMap,

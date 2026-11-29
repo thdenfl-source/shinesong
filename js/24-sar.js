@@ -198,6 +198,7 @@ function _sarMarker() {
 
 // ── 좌표 · 주소로 놓기 ──
 //   좌표: 십진(35.2058, 129.1315) · 도 분(N35 12.345 E129 07.890 — 해상 무전에서 흔한 꼴) · 도 분 초(35°12'20"N 129°07'53"E) · 한글(북위 35도 12분 동경 129도 7분)
+//         · 붙여 쓴 꼴(N3512.345 E12907.890 · 351220N 1290753E) · 하이픈(35-12-20N 129-07-53E) — SHIP 좌표 입력도 이것을 쓴다(09-cdu.js shipPlaceCoord)
 //   주소 · 지명: OpenStreetMap Nominatim(10-tools.js geoSearch — 누를 때만 한 번 · 같은 말은 담아 둔다)
 //   놓은 자리가 땅이면 종류를 '육상 요구조자'로, 바다면 '익수자'로 맞춘다(지형을 아직 모르면 그대로)
 function sarParseCoord(str) {
@@ -207,8 +208,18 @@ function sarParseCoord(str) {
   const num = '(\\d+(?:\\.\\d+)?)';
   const part = (h1, h2) => new RegExp(`([${h1}])?\\s*${num}(?:\\s+${num})?(?:\\s+${num})?\\s*([${h1}])?`);
   const toDeg = (d, m, sc) => { d = +d; m = m === undefined ? 0 : +m; sc = sc === undefined ? 0 : +sc; if (m >= 60 || sc >= 60) return NaN; return d + m / 60 + sc / 3600; };
+  s = s.replace(/(\d)-(?=\d)/g, '$1 ');   // 35-12-20N · 129-07.89E 처럼 하이픈으로 끊어 써도
   // 반구 글자(N S E W)가 있으면 그것으로 둘을 가른다
   if (/[NSEW]/.test(s)) {
+    // 붙여 쓴 꼴(항공 · 해상 문서) — N3512.345 · 351220N(도분초) · E12907.890 · 1290753E 를 도 · 분 · 초로 나눈다
+    const sp = (h, dd) => {
+      const D = `(\\d{${dd}})`, M = '(\\d{2})', R = '(\\d{2}(?:\\.\\d+)?)';
+      s = s.replace(new RegExp(`([${h}])\\s*${D}${M}${R}(?![\\d.])`, 'g'), '$1 $2 $3 $4')                 // N351220
+           .replace(new RegExp(`(?<![\\d.])${D}${M}${R}\\s*([${h}])`, 'g'), '$1 $2 $3 $4')               // 351220N
+           .replace(new RegExp(`([${h}])\\s*${D}${R}(?![\\d.])`, 'g'), '$1 $2 $3')                       // N3512.345
+           .replace(new RegExp(`(?<![\\d.])${D}${R}\\s*([${h}])`, 'g'), '$1 $2 $3');                     // 3512.345N
+    };
+    sp('NS', 2); sp('EW', 3);
     const re = new RegExp(`^${part('NS').source}\\s*${part('EW').source}$`), m = s.match(re);
     if (!m) return null;
     let lat = toDeg(m[2], m[3], m[4]), lon = toDeg(m[7], m[8], m[9]);
