@@ -2340,6 +2340,13 @@ body.gate-open #gate-overlay { display: none; }
   background: rgba(255,255,255,0.04); border: 1px solid #3a4a58; color: #d8e4ee; font-size: 14px; }
 .gate-ac-btn span { font-size: 11px; color: #8fa6b6; }
 .gate-ac-btn.on { border-color: #ffd23a; background: rgba(255,210,58,0.16); color: #fff; }
+.gate-ac-ico { display: block; width: 40px; height: 40px; font-style: normal; }
+.gate-ac-ico svg { width: 40px; height: 40px; }
+.acui-tour { position: fixed; right: 16px; bottom: 16px; z-index: 29000; width: min(340px, calc(100vw - 32px)); background: rgba(14,22,32,0.96); color: #e6edf3; border: 1px solid #ffd23a; border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.5 sans-serif; }
+.acui-tour-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.acui-tour-h span { color: #8fa6b6; font-size: 11px; }
+.acui-tour p { margin: 8px 0 10px; }
+.acui-tour-b { display: flex; gap: 6px; justify-content: flex-end; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: #00e5ff; background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
