@@ -927,7 +927,7 @@ async function qrDecode(imgData) {
 }
 let _qrScan = null;
 // 카메라로 'SS1|' · 'SS2|' 로 시작하는 QR 을 찾을 때까지 본다 — host 안에 화면을 띄운다
-async function qrScan(host) {
+async function qrScan(host, want = /^SS[12]\|/) {   // want — 받을 QR 글머리(교관 짝 SS1 · SS2 · 설정 옮기기 SSET 등)
   qrScanStop();
   const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.className = 'rtc-cam';
   host.innerHTML = ''; host.appendChild(v);
@@ -944,7 +944,7 @@ async function qrScan(host) {
         let txt = null;
         if (det) { const r = await det.detect(v); txt = r && r[0] ? r[0].rawValue : null; }
         else if (v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; g.drawImage(v, 0, 0); txt = await qrDecode(g.getImageData(0, 0, cv.width, cv.height)); }
-        if (txt && /^SS[12]\|/.test(txt)) { qrScanStop(); host.innerHTML = ''; ok(txt); return; }
+        if (txt && want.test(txt)) { qrScanStop(); host.innerHTML = ''; ok(txt); return; }
       } catch (e) { _swallow(e); }
       setTimeout(tick, 200);
     };

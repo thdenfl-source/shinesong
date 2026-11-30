@@ -42,6 +42,10 @@ srcs.forEach(rel => {
     const f = path.join(ROOT, rel.replace(/^\.\//, '').replace(/\?.*$/, ''));
     if (!fs.existsSync(f)) return;
     fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      // 전역 const · let 도 — 겹치면 브라우저는 '이미 선언됨' 오류로 그 파일을 통째로 읽지 않는다(다른 파일은 돌아 조용히 빠진다 —
+      // 58-help-qr.js 의 _b64 가 33-train4.js 와 겹쳐 그 파일의 기능이 모두 없었던 일)
+      const c = l.match(/^(?:const|let)\s+([\w$]+)\s*=/);
+      if (c) { const k = 'lex:' + c[1], at = `${rel.replace(/\?.*$/, '')}:${i + 1}`; if (seen.has(k)) { failed++; console.error(`✗ 전역 const/let 이름이 겹친다: ${c[1]} — ${seen.get(k)} · ${at}(뒤 파일이 통째로 실패한다)`); } else seen.set(k, at); return; }
       const m = l.match(/^(?:async\s+)?function\s+([\w$]+)\s*\(/); if (!m) return;
       const at = `${rel.replace(/\?.*$/, '')}:${i + 1}`;
       if (seen.has(m[1])) { failed++; console.error(`✗ 전역 함수 이름이 겹친다: ${m[1]} — ${seen.get(m[1])} · ${at}(나중 것이 앞의 것을 덮는다)`); }

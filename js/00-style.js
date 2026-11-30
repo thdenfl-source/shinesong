@@ -1177,8 +1177,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #map-tools-btn { flex: none !important; min-width: 64px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 #tools-menu .sim-btn { display: block; width: 100%; margin: 3px 0; text-align: left; padding: 8px 12px; font-size: 14px; }
-#set-wrap, #rtc-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap, #drop-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #rtc-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#set-wrap, #rtc-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #hc-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#sqr-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #rtc-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 .set-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-gap { width: 10px; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }
@@ -3064,6 +3064,20 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .drop-cue { margin: 6px 12px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--c-line); background: #0b1218; color: var(--c-text); font: bold 15px var(--f-mono); text-align: center; }
 .drop-cue.go { border-color: var(--c-ok); color: #001a08; background: var(--c-ok); animation: ui-toast-alert 0.6s ease-in-out infinite; }
 #drop-wrap .sim-btn small { opacity: 0.75; margin-left: 4px; }
+/* ── 새 기능 도움말 카드 · 설정 QR(58-help-qr.js) ── */
+#hc-wrap { z-index: 30010; }
+.hc-card { width: min(460px, 94vw); background: var(--c-panel); border: 1px solid var(--c-accent); border-radius: var(--r-lg); color: var(--c-text); padding: 10px 14px 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.55); }
+.hc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } .hc-h b { font-size: var(--fs-lg); }
+.hc-card ol { margin: 0 0 0 20px; line-height: 1.6; font-size: var(--fs-md); } .hc-card .sim-btn { flex: none; width: auto; padding: 4px 10px; }
+.hc-btn { margin-left: auto; margin-right: 6px; }
+#help-wrap .hc-list { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 10px; border-bottom: 1px solid var(--c-line); margin-bottom: 8px; }
+#help-wrap .hc-list span { display: flex; flex-wrap: wrap; gap: 4px; } #help-wrap .hc-list .sim-btn { flex: none; width: auto; padding: 4px 8px; }
+#sqr-wrap .spat-box { width: min(440px, 96vw); }
+.sqr-qr { display: flex; justify-content: center; padding: 10px; background: #fff; margin: 8px 12px; border-radius: var(--r-md); min-height: 200px; align-items: center; color: #222; }
+.sqr-qr svg { width: min(300px, 80vw); height: auto; }
+.sqr-pg { display: flex; justify-content: center; align-items: center; gap: 10px; } .sqr-pg .sim-btn { flex: none; width: auto; padding: 4px 12px; }
+.sqr-cam video { width: calc(100% - 24px); margin: 8px 12px; border-radius: var(--r-md); }
+#sqr-wrap textarea { flex: 1; min-width: 180px; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); font: 11px var(--f-mono); }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();
