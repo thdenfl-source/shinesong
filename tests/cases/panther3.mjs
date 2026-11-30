@@ -1,0 +1,79 @@
+// AS565MB 팬더 하부 콘솔 — 실기 배치(js/48d-panther-lowcon.js) · 화면의 노브 · 스위치를 마우스로 눌러 시뮬레이터 상태가 바뀌는지 본다
+export const name = '팬더 하부 콘솔 실기 배치';
+
+export async function run(page, t) {
+  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
+  await page.evaluate(() => { ['panrad', 'panlowcon', 'panlowconView', 'pansys', 'panovhd', 'arc210', 'b206rad', 'ovhdState'].forEach(k => localStorage.removeItem(k)); });
+  await page.goto(u.toString());
+  await page.waitForFunction(() => typeof S === 'object' && typeof plcDo === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
+  await page.getByText('시작하기').click({ timeout: 3000 }).catch(() => {});
+  await page.evaluate(() => { try { ovhdReset(); } catch (e) { /* 그만 */ } selectPanel('right', 'lcon', true); });
+  await page.waitForTimeout(900);
+  // 누르는 자리 — 컨트롤 가운데에서 (fx, fy) 만큼(반지름의 비율) 비껴서
+  const at = async (id, fx = 0, fy = 0) => {
+    const r = await page.evaluate(i => { const e = document.querySelector(`#panrad [data-lc="${i}"]`); if (!e) return null; const b = (['k', 'v'].includes(e.dataset.lk) ? e.querySelector(':scope > circle') : e).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; }, id);
+    if (!r) throw new Error('컨트롤이 없다 — ' + id);
+    return [r.x + fx * r.w / 2, r.y + fy * r.h / 2];
+  };
+  const click = async (id, fx, fy) => { const [x, y] = await at(id, fx, fy); await page.mouse.click(x, y); };
+  const get = f => page.evaluate(f);
+
+  const lay = await get(() => {
+    const R = document.querySelector('#panrad .lc-svg').getBoundingClientRect(), out = [], cov = [];
+    const all = [...document.querySelectorAll('#panrad [data-lc]')];
+    all.forEach(e => { const b = e.getBoundingClientRect(); if (b.left < R.left - 1 || b.right > R.right + 1 || b.top < R.top - 1 || b.bottom > R.bottom + 1) out.push(e.dataset.lc); });
+    // 가운데(또는 바깥쪽)를 눌렀을 때 그 컨트롤이 실제로 잡히나
+    all.forEach(e => { const b = e.getBoundingClientRect(), hit = [[0, 0], [0.75, 0], [-0.75, 0], [0, 0.6]].some(([fx, fy]) => { const h = document.elementFromPoint(b.left + b.width / 2 + fx * b.width / 2, b.top + b.height / 2 + fy * b.height / 2); const c = h && h.closest('[data-lc]'); return c === e; }); if (!hit) cov.push(e.dataset.lc); });
+    const ids = all.map(e => e.dataset.lc); return { n: all.length, out, cov, dup: ids.filter((x, i) => ids.indexOf(x) !== i), on: document.getElementById('panrad').classList.contains('lc-on'), cb: document.querySelectorAll('#panrad [data-lc^="brk:"]').length };
+  });
+  t.ok(lay.on && lay.n >= 120 && lay.cb === 14 && !lay.out.length && !lay.cov.length && !lay.dup.length, `배치 — 컨트롤 ${lay.n}개 · 차단기 ${lay.cb} · 판 밖 ${JSON.stringify(lay.out)} · 가려짐 ${JSON.stringify(lay.cov)} · 겹친 이름 ${JSON.stringify(lay.dup)}`);
+
+  // 무전 · 항법
+  const c0 = await get(() => panr.vhf.f[1]); await click('com', 0.85, 0); const c1 = await get(() => panr.vhf.f[1]); await click('com', 0.3, -0.1); const c2 = await get(() => panr.vhf.f[1]);
+  await click('com:xfr'); const com = await get(() => +cduRadio('com1').act);
+  t.ok(Math.abs(c1 - c0 - 1) < 1e-3 && Math.abs(c2 - c1 - 0.025) < 1e-3 && Math.abs(com - c2) < 1e-3, `COM — 바깥 1MHz · 안 25kHz · XFR → CDU COM1 (${c0} → ${c1} → ${c2} → ${com})`);
+  const n0 = await get(() => +cduRadio('nav1').stb); await click('nav', -0.85, 0); const n1 = await get(() => +cduRadio('nav1').stb); await click('nav:xfr'); const nv = await get(() => [+cduRadio('nav1').act, +navRadios.NAV1.freq]);
+  t.ok(Math.abs(n0 - n1 - 1) < 1e-3 && Math.abs(nv[0] - n1) < 1e-3 && Math.abs(nv[1] - n1) < 1e-3, `NAV — 바깥 −1MHz · XFR → NAV1 수신기 (${n0} → ${n1} · ${nv})`);
+  const a0 = await get(() => b206r.adf.f.slice()); await click('adf', 0.3, -0.1); await click('adf:xfr'); const a1 = await get(() => b206r.adf.f.slice());
+  t.ok(a1[0] === a0[1] + 1 && a1[1] === a0[0], `ADF — 예비 +1kHz · XFR (${a0} → ${a1})`);
+  await click('atc', 0.3, -0.1); const x1 = await get(() => [panr.tdr.code, cduXpdrCode()]); await click('atcSel', -0.5, 0); const xm = await get(() => panr.tdr.mode);
+  t.ok(x1[0] === '1201' && x1[1] === '1201' && xm === 'ON', `ATC — 코드 · 모드 (${x1} · ${xm})`);
+  await click('arcFrq', 0.5, 0); await click('arcCrs', 0.5, 0); const ar = await get(() => [arc.u1.frq, arcFreq('u1'), document.querySelector('#panrad [data-ld="arcF"]').textContent]);
+  t.ok(ar[0] === 'MAN' && ar[2] === ar[1].toFixed(3), `ARC-210 — PRST → MAN · 커서 자리 · 표시 (${ar})`);
+  await click('hfVol', 0.2, 0); await click('hfVol', 0.2, 0); const h0 = await get(() => [panr.hf.on, panr.hf.f]);
+  await click('hfCur', 0.3, 0); const h1 = await get(() => panr.hf.f); await click('hfChan', 0.5, 0); const h2 = await get(() => panr.hf.f);
+  t.ok(h0[0] && Math.abs(h1 - h0[1] - 1) < 1e-3 && h2 === 2.182, `HF — VOL 로 켜짐 · VALUE 1MHz · CHAN 2182 (${h0} → ${h1} → ${h2})`);
+  await click('pil:v:uhf'); const mic = await get(() => [cduMic(), plc.aud.pil.mic]); await click('pil:v:ics', 0, -0.85); const vol = await get(() => plc.aud.pil.vol.ics);
+  t.ok(mic[0] === 'U/VHF' && mic[1] === 'U/VHF' && vol === 8, `PILOT 오디오 — 흰 머리 = 송신 선택(MIC ${mic}) · 눕힌 판에서도 위쪽이 + (${vol})`);
+  const [px, py] = await at('cop:ptt', 0, 0.6); await page.mouse.move(px, py); await page.mouse.down(); const tx1 = await get(() => kuhTxOn()); await page.mouse.up(); const tx2 = await get(() => kuhTxOn());
+  t.ok(!tx2, `RAD — 놓으면 송신이 끊긴다(누름 ${tx1} · 놓음 ${tx2})`);
+  // GPS · DOPPLER
+  await click('gps:NRST'); await click('gpsMenu', 0.8, 0); const g = await get(() => [panr.gps.page, panr.gps.i, document.querySelector('#panrad [data-ld="gps1"]').textContent.slice(0, 8)]);
+  t.ok(g[0] === 'NRST' && g[1] === 1 && g[2] === 'NRST APT', `GPS 2101 — NRST · MENU 노브 (${g})`);
+  await click('dopPwr', 0, 0.6); const d1 = await get(() => panr.dop.pwr); await click('dopSea'); const d2 = await get(() => panr.dop.sea); await click('dopPwr', 0, -0.6); const d3 = await get(() => panr.dop.pwr);
+  t.ok(d1 === 'OFF' && d2 === false && d3 === 'ON', `DOPPLER — ${d1} · ${d2} · ${d3}`);
+  // AFCS
+  const af = await get(() => afcsAxes().ap1); await click('lane1'); const af1 = await get(() => [afcsAxes().ap1, document.querySelector('#panrad [data-ll="an1Pa"]').classList.contains('on')]); await click('lane1');
+  await click('sas', 0, 0.6); const sas = await get(() => afcsAxes().sas.join()); await click('sas', 0, -0.6); const sas2 = await get(() => afcsAxes().sas.join());
+  t.ok(af && !af1[0] && af1[1] && sas === 'false,true,true' && sas2 === 'false,false,false', `AFCS — LANE 1 OFF → 황색 · SAS → 롤/피치 SAS (${af1} · ${sas} → ${sas2})`);
+  await click('cdv:alt'); const al = await get(() => [altHoldOn, document.querySelector('#panrad [data-ll="cdvalt"]').classList.contains('on')]); await click('cdv:hdg'); const hd = await get(() => hdgSelOn);
+  await click('crhtK', 0.5, 0); const ck = await get(() => selCrht); await click('cplR'); const rel = await get(() => altHoldOn || hdgSelOn);
+  t.ok(al[0] && al[1] && hd && ck === 1000 && !rel, `커플러 — ALT · HDG · CR.HT 노브(${ck}) · CPL 로 모두 풀림`);
+  // 부주 · 차단기 · 연료
+  await click('fltSel', 0.5, 0); const f1 = await get(() => [panr.float, plc.fltMode]); await click('fltGuard'); const inf0 = await get(() => !!panr.floatInfl); await click('fltGuard'); const inf1 = await get(() => !!panr.floatInfl); await click('fltSel', -0.5, 0); const f2 = await get(() => panr.float);
+  t.ok(f1[0] === 'ARMED' && f1[1] === 'AUTO' && !inf0 && inf1 && f2 === 'OFF', `EMERG FLOAT — AUTO · 덮개 열고 다시 눌러야 팽창 · OFF (${f1} · ${inf0} → ${inf1} · ${f2})`);
+  await click('brk:VHF'); const b1 = await get(() => [!!pans.brk.VHF, document.querySelector('#panrad [data-l7="comA"]').innerHTML === '']); await click('brk:VHF'); const b2 = await get(() => !!pans.brk.VHF);
+  t.ok(b1[0] && b1[1] && !b2, `차단기 — VHF 를 당기면 COM 창이 꺼진다 (${b1} · ${b2})`);
+  await click('fu:p1', 0, 0.6); const fu = await get(() => pano.fuel.p1); await click('fu:p1', 0, -0.6); const fu2 = await get(() => pano.fuel.p1);
+  t.ok(fu === 'OFF' && fu2 === 'ON', `FUEL PUMP 1 (${fu} · ${fu2})`);
+  const st = await get(() => { startStateApply(); return [ovhdGet('atPitch'), ovhdGet('ap1'), aseAutoTrim('pitch')].join(); });
+  t.ok(st === 'OUT,OUT,true', `새로 시작 — LANE · 트림 모두 ON(흰수리 AUTO TRIM OFF 를 따르지 않는다) (${st})`);
+  // 모든 컨트롤을 한 번씩 — 예외 없이
+  const sw = await get(() => { const n0 = _swallowByFile().filter(f => /48d/.test(f.file)).reduce((a, f) => a + f.n, 0); document.querySelectorAll('#panrad [data-lc]').forEach(e => { if (!/ptt$/.test(e.dataset.lc)) { plcDo(e.dataset.lc, 1); plcDo(e.dataset.lc, -1); } }); return _swallowByFile().filter(f => /48d/.test(f.file)).map(f => JSON.stringify(f.top)).join() + '|' + n0; });
+  t.ok(sw === '|0', `모든 컨트롤 조작 — 삼킨 예외 없음 (${sw})`);
+  await get(() => { try { afcsReleaseAll(); pans.brk = {}; _pansSave(); panrAct('elt:ARM'); } catch (e) { /* 그만 */ } });
+  // 목록 ⇄ 실기 배치
+  await page.click('#panrad .lc-view'); const li = await get(() => [getComputedStyle(document.querySelector('#panrad .pr-col')).display, getComputedStyle(document.querySelector('#panrad .lc-root')).display]); await page.click('#panrad .lc-view'); const co = await get(() => getComputedStyle(document.querySelector('#panrad .lc-root')).display);
+  t.ok(li[0] !== 'none' && li[1] === 'none' && co === 'block', `목록(48a) ⇄ 실기 배치 (${li} · ${co})`);
+  t.ok(!page.errors || !page.errors.length, `페이지 오류 없음 (${(page.errors || []).join(' / ')})`);
+}
