@@ -1177,8 +1177,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #map-tools-btn { flex: none !important; min-width: 64px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 #tools-menu .sim-btn { display: block; width: 100%; margin: 3px 0; text-align: left; padding: 8px 12px; font-size: 14px; }
-#set-wrap, #rtc-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#set-wrap .set-box, #rtc-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#set-wrap, #rtc-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#spat-wrap .spat-box, #set-wrap .set-box, #rtc-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 .set-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-gap { width: 10px; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }
@@ -3032,6 +3032,19 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .ios-card small { font-size: var(--fs-xs); color: var(--c-muted); }
 .ios-card.warn { border-color: var(--c-caution); } .ios-card.warn b { color: var(--c-caution); }
 #ios-root .ios-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+/* ── 해상 수색 패턴(55-sar-pattern.js) ── */
+#spat-wrap { background: rgba(0, 0, 0, 0.25); }
+#spat-wrap .spat-box { width: min(600px, 96vw); }
+.spat-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
+.spat-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .spat-box .set-row > span { width: 120px; flex: none; color: var(--c-muted); }
+.spat-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .spat-box .sim-btn { width: auto; flex: none; padding: 5px 10px; margin: 0; }
+.spat-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; }
+.spat-n { display: inline-flex; align-items: center; gap: 4px; } .spat-n input { width: 76px; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); padding: 4px 6px; }
+.spat-n small { color: var(--c-muted); font-size: var(--fs-xs); }
+.spat-box select { background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); padding: 4px 6px; }
+.spat-sum { margin: 8px 12px; padding: 8px 10px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: #0b1218; color: var(--c-muted); }
+.spat-sum b { color: var(--c-ok); font: bold 16px var(--f-mono); }
+.spat-box .set-note { margin: 4px 12px; font-size: 12px; color: var(--c-muted); }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();
