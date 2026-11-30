@@ -129,7 +129,16 @@ if (PAN_ON) {
   try { if (typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'povhd')) SIMPLE_SCREENS.push(['povhd', 'UPPER']); } catch (e) { _swallow(e); }
   try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
   panoBuild();
-  setInterval(() => { try { panoBuild(); panoRender(); } catch (e) { _swallow(e); } }, 500);
+  // 3D 조종석의 Upper console 단추 — 팬더는 이 오버헤드를 띄운다(15-heli3d.js CKPIT_CON.povhd)
+  { const ub = document.getElementById('upperc-btn'); if (ub) ub.dataset.arg = JSON.stringify(['povhd']); }
+  setInterval(() => { try { panoBuild(); panoRender(); panoLightApply(); } catch (e) { _swallow(e); } }, 500);
+}
+// O/HEAD CONSOLE 조명 노브 → 오버헤드 판 밝기(밤에는 크게 · 낮에는 조금)
+function panoLightApply() {
+  const h = document.getElementById('panovhd'); if (!h) return;
+  let night = false; try { night = env.tod === 'NIGHT' || env.tod === 'DUSK'; } catch (e) { _swallow(e); }
+  const n = Number.isFinite(+pano.lt.ohead) ? +pano.lt.ohead : 6, b = 1 - (1 - n / 10) * (night ? 0.75 : 0.3);
+  const f = `brightness(${b.toFixed(2)})`; if (h.style.filter !== f) h.style.filter = f;
 }
 
 // ══════════════════════════════════════════════════════

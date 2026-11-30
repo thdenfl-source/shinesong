@@ -19,7 +19,7 @@ function _panrSync() {
 function panrKnob(k, d, outer) {
   if (typeof iosFwd === 'function' && iosFwd('panrKnob', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = typeof _comTune === 'function' ? _comTune(panr.vhf.f[1], outer, d) : panr.vhf.f[1]; }
-  else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = Math.max(2, Math.min(29.9999, +(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4))); }
+  else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = Math.max(2, Math.min(29.9999, +(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4))); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();
 }
@@ -84,21 +84,22 @@ function panrRender() {
   const set = (id, html) => { const e = host.querySelector(`[data-pr="${id}"]`); if (e && e.innerHTML !== html) e.innerHTML = html; };
   // GPS 2101 — 활성 지점 · 거리 · DTK · GS · ETE(26-b206radio.js _gnsNav 셈)
   let n = null; try { n = _gnsNav(); } catch (e) { _swallow(e); }
-  { const [l1, l2] = panrGpsText(); set('gps', panr.gps.on ? `<b>${l1.replace(/ /g, '&nbsp;')}</b><b>${l2.replace(/ /g, '&nbsp;')}</b><i>MSG GPS RAIM · APR HLD PTK</i>` : ''); }
+  const brk = n => typeof panBrkOn !== 'function' || panBrkOn(n);   // 차단기(48c) — 당기면 그 장비 화면이 꺼진다
+  { const [l1, l2] = panrGpsText(); set('gps', panr.gps.on && brk('GPS') ? `<b>${l1.replace(/ /g, '&nbsp;')}</b><b>${l2.replace(/ /g, '&nbsp;')}</b><i>MSG GPS RAIM · APR HLD PTK</i>` : ''); }
   host.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', panr.gps.page === b.dataset.pg));
   // DOPPLER · AFCS LANE(P · R · Yd — 오토파일럿 축이 걸려 있으면 주황) · 연료 관리반 등
-  set('dop', `${panr.dop.pwr} · ${panr.dop.sea ? 'SEA' : 'LAND'}${panr.dop.test !== 'OFF' ? ' · ' + panr.dop.test + ' TEST' : ''}`);
+  set('dop', !brk('DOPPLER') ? '' : `${panr.dop.pwr} · ${panr.dop.sea ? 'SEA' : 'LAND'}${panr.dop.test !== 'OFF' ? ' · ' + panr.dop.test + ' TEST' : ''}`);
   { let ax = null; try { ax = typeof afcsAxes === 'function' ? afcsAxes() : null; } catch (e) { _swallow(e); }
     const lit = !!ax && !ax.apOff && !ax.fail, tst = performance.now() < panr.lane.test;
     host.querySelectorAll('[data-lane]').forEach(e => e.classList.toggle('on', lit || tst)); set('lanet', tst ? '8' : ''); }
   { let v = null; try { v = pantherVals(); } catch (e) { _swallow(e); }
     const F = pano.fuel, lamp = (id, on) => { const e = host.querySelector(`[data-fl="${id}"]`); if (e) e.classList.toggle('on', !!on); };
     lamp('q1', v && v.fuelKg < 120); lamp('q2', v && v.fuelKg < 120); lamp('p1', F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('p2', F.p2 !== 'ON' && F.p4 !== 'ON'); lamp('xf', F.xfer); }
-  set('vhf', panr.vhf.on ? `<b>${panr.vhf.f[0].toFixed(3)}</b><span>${panr.vhf.f[1].toFixed(3)}</span>` : '');
-  set('hf', panr.hf.on ? `<b>${panr.hf.f.toFixed(4)}</b><span>${panr.hf.mode}</span>` : '');
+  set('vhf', panr.vhf.on && brk('VHF') ? `<b>${panr.vhf.f[0].toFixed(3)}</b><span>${panr.vhf.f[1].toFixed(3)}</span>` : '');
+  set('hf', panr.hf.on && brk('HF') ? `<b>${panr.hf.f.toFixed(4)}</b><span>${panr.hf.mode}${typeof pans !== 'undefined' && performance.now() < pans.hf.tune ? ' TUNE' : ''}</span>` : '');
   const reply = panr.tdr.mode !== 'STBY' && (performance.now() < panr.tdr.idt ? Math.floor(performance.now() / 300) % 2 === 0 : Math.floor(performance.now() / 1500) % 2 === 0);
   let fl = '---'; try { fl = String(Math.max(0, Math.round(S.alt / 100))).padStart(3, '0'); } catch (e) { _swallow(e); }
-  set('tdr', `<b>${panr.tdr.code}</b><span>${panr.tdr.mode}${panr.tdr.mode === 'ALT' ? ' FL' + fl : ''}${reply ? ' ◆R' : ''}</span>`);
+  set('tdr', !brk('TDR') ? '' : `<b>${panr.tdr.code}</b><span>${panr.tdr.mode}${panr.tdr.mode === 'ALT' ? ' FL' + fl : ''}${reply ? ' ◆R' : ''}</span>`);
   set('ap', (() => { let s = ''; try { s = `${navApOn ? 'NAV ' : ''}${typeof gaOn !== 'undefined' && gaOn ? 'G/A' : ''}`; } catch (e) { _swallow(e); } return s || '—'; })());
   host.querySelectorAll('[data-pa]').forEach(b => {
     const a = b.dataset.pa;
@@ -121,7 +122,7 @@ function panrBuild() {
       `<div class="pr-u"><em>AP 155</em><div class="pr-disp sm" data-pr="ap"></div>${btn('ap:nav', 'NAV', 'NAV 결합(01-state.js)')}${btn('ap:ga', 'G/A', '복행')}</div>` +
       `<div class="pr-u"><em>VHF 22 <small>COM1</small></em>${btn('vhf:pwr', 'PWR')}<div class="pr-disp" data-pr="vhf"></div>${kn('vhf', 'COM1 예비 주파수 — 바깥 MHz · 안 25kHz', 'big')}${btn('vhf:flip', '⇄', '사용 ⇄ 예비')}</div>` +
       `<div class="pr-u pr-arc"><em>ARC 210 <small>V/UHF · MIC U/VHF</small></em><div data-arc-host data-arc-units="u1"></div></div>` +
-      `<div class="pr-u"><em>HF 9100</em>${btn('hf:pwr', 'PWR')}<div class="pr-disp" data-pr="hf"></div>${kn('hf', 'HF 주파수 — 바깥 1MHz · 안 1kHz', 'big')}${btn('hf:mode', 'MODE')}</div>` +
+      `<div class="pr-u"><em>HF 9100</em>${btn('hf:pwr', 'PWR')}<div class="pr-disp" data-pr="hf"></div>${kn('hf', 'HF 주파수 — 바깥 1MHz · 안 1kHz', 'big')}${btn('hf:mode', 'MODE')}<button class="pr-b" data-psa="hfch" title="HF 채널(2182 · 4125 · 6215 · 8291 · 8364 · 12290kHz)">CH</button></div>` +
       `<div class="pr-u"><em>BALISE DETRESSE KANNAD <small>ELT</small></em>${btn('elt:OFF', 'OFF')}${btn('elt:ARM', 'ARM')}${btn('elt:ON', 'ON', '비상 신호 송신')}</div>` +
     `</div><div class="pr-col">` +
       `<div class="pr-u"><em>TDR <small>XPDR</small></em><div class="pr-disp" data-pr="tdr"></div><div class="pr-row">${[0, 1, 2, 3].map(i => kn('td' + i, `코드 ${i + 1}째 자리`)).join('')}</div>` +

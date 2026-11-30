@@ -1,0 +1,110 @@
+// AS565MB 팬더 계통(js/48c-panther-sys.js) — 9α 실제 값 · 연료 두 묶음 · W&B · 무게에 따른 성능 · 경사/고온 경고 · 바퀴 ·
+// HYD AUX · L.G. PUMP · 차단기 · HF 9100 · FDC 155 · 소리 · HARPOON · 7α/9α 확대 · 조종석 UPPER · 조명 노브
+export const name = '팬더 계통';
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+export async function run(page, t) {
+  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
+  await page.evaluate(() => { ['pansys', 'panovhd', 'panrad'].forEach(k => localStorage.removeItem(k)); });
+  await page.goto(u.toString());
+  await page.waitForFunction(() => typeof S === 'object' && typeof panSysTick === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
+  await page.getByText('시작하기').click().catch(() => {});
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(async () => {
+    const o = {};
+    const run0 = S.running;
+    // ① 9α — 천천히 따라가는 기름 온도 · 연료 압력은 묶음과 펌프에서
+    panSt.oilT = [97, 51]; panSt.mgbT = 88;
+    { const v = pantherVals(); o.oil = v.oilT.map(Math.round).join(','); o.mgb = Math.round(v.mgbT); }
+    const F0 = Object.assign({}, pans.fuel), xf0 = pano.fuel.xfer;
+    pans.fuel.fwd = 0; pano.fuel.xfer = false; o.fpEmpty = pantherVals().fuelP[0];
+    pano.fuel.xfer = true; o.fpXfer = pantherVals().fuelP[0];
+    Object.assign(pans.fuel, F0); pano.fuel.xfer = xf0;
+    // ② 연료 — 36초 태우면 흐름(kg/h) × 0.01 만큼 준다 · TRANSFER 가 고르게
+    S.running = true;
+    { const v = pantherVals(), ff = e => e.ng > 0 ? 60 + e.tq * 1.1 : 0, need = (ff(v.e1) + ff(v.e2)) * 36 / 3600, k0 = panFuelKg();
+      pano.fuel.xfer = false; panSysTick(36); o.burn = +(k0 - panFuelKg()).toFixed(2); o.burnWant = +need.toFixed(2); o.eng = v.e1.ng > 50 && v.e2.ng > 50; }
+    pans.fuel.fwd = 300; pans.fuel.aft = 100; pano.fuel.xfer = true; panSysTick(1800); o.xfer = [Math.round(pans.fuel.fwd), Math.round(pans.fuel.aft)].join(',');
+    // 앞 묶음이 비고 TRANSFER 닫힘 → 엔진 1 멎음(연료 코크 CLOSE)
+    pans.fuel.fwd = 0; pano.fuel.xfer = false; panSysTick(0.25); o.flame = ovhdGet('fuel1');
+    ovhdSet('fuel1', 'OPEN'); pans.fuel.fwd = 454; pans.fuel.aft = 454; pano.fuel.xfer = false;
+    // ③ W&B
+    const W0 = Object.assign({}, pans.wb), g0 = panWb().gw;
+    pansAct('wb:pax+'); pansAct('wb:pax+'); pansAct('wb:pax+'); o.wbPax = Math.round(panWb().gw - g0);
+    pans.wb.pax = 10; pans.wb.cargo = 1000; o.over = panWb().over;
+    // ㉓ 성능 — 무거우면 호버 토크 · 무게(lb 몫)가 는다
+    const hovHeavy = perfHoverTq().oge, wtHeavy = perfWeightLb();
+    Object.assign(pans.wb, W0); const hovLight = perfHoverTq().oge, wtLight = perfWeightLb();
+    o.perf = hovHeavy > hovLight * 1.2 && wtHeavy > wtLight; o.wtLb = Math.round(wtLight); o.wtWant = Math.round(16000 * panWb().gw / 3900);
+    // ⑤ 경사 — 발밑이 12° 로 기운 땅
+    const tf0 = terrainFtAt; terrainFtAt = (la, lo) => (la - S.lat) * 111320 * Math.tan(12 * Math.PI / 180) / 0.3048;
+    o.slope = +panSlopeDeg().toFixed(1); terrainFtAt = tf0;
+    // 고온 제자리비행 — T4 최대 연속 넘김 10초
+    const pv0 = pantherVals; const spd0 = S.spd; S.spd = 0;
+    pantherVals = () => Object.assign(pv0(), { air: true, e1: { tq: 90, ng: 98, tgt: 820, np: 100 }, e2: { tq: 90, ng: 98, tgt: 820, np: 100 } });
+    delete panSt.warn.t4; panSysTick(6); panSysTick(6); o.hot = !!panSt.warn.t4;
+    pantherVals = pv0; S.spd = spd0;
+    // ⑥ 바퀴 — 땅에서는 올라가지 않는다 · 공중에서는 오르내림 · 끌림
+    const a0 = S.alt; S.alt = 0; S.spd = 0; pano.gear = 'DN'; panGearLever(); o.wow = pano.gear;
+    S.alt = 1500; S.spd = 100; panGearLever(); o.up = pano.gear; o.kUp = panGearTqK(140); o.gd = panGearDown();
+    panGearLever(); o.kDn = +panGearTqK(140).toFixed(3); S.alt = a0;
+    o.gearMesh = typeof _h3BuildGearAS565 === 'function' && _h3BuildGearAS565().length > 100;
+    // ⑦ HYD AUX · L.G. PUMP · 차단기
+    pano.hydAux = 'BYPASS'; pano.lgPump = 'EMERG'; { const c = pantherCaution(); o.cauHyd = c.has('AUX.HYD') && c.has('LG PUMP'); } pano.hydAux = 'NORM'; pano.lgPump = 'NORM';
+    selectPanel('right', 'lcon', true); await new Promise(res => setTimeout(res, 800)); panrBuild(); panSysMount(); panr.gps.on = true;
+    o.cbN = document.querySelectorAll('#panrad .pr-cb').length;
+    pansAct('brk:GPS'); panrRender(); o.gpsOff = document.querySelector('#panrad [data-pr="gps"]').innerHTML === '';
+    pansAct('brk:GPS'); panrRender(); o.gpsOn = document.querySelector('#panrad [data-pr="gps"]').innerHTML !== '';
+    arc.u1.op = 'TR'; arc.u1.frq = 'MAN'; arc.u1.man = 251.0; pansAct('brk:ARC 210'); o.arcOff = arcFreq('u1') === null; pansAct('brk:ARC 210'); o.arcOn = arcFreq('u1') === 251;
+    // ⑧ HF — CH 로 2182kHz · 2초 정합 중 송신 안 됨 · FDC — HDG 로 HDG 모드 · FD 막대
+    panr.hf.on = true; pans.hf.ch = -1; pansAct('hfch'); o.hfF = panr.hf.f; o.hfTune = panHfTxTarget().ok; pans.hf.tune = 0; o.hfOk = panHfTxTarget().ok;
+    const hs0 = hdgSelOn; pansAct('fdm:HDG'); o.fdHdg = hdgSelOn && pans.fd.on;
+    { let n = 0; const c = document.createElement('canvas').getContext('2d'); const st = c.stroke; c.stroke = function () { n++; return st.call(this); };
+      bankTarget = S.bnk + 15; panFdDraw(c, 100, 100, 50); o.fdBars = n; }
+    if (hdgSelOn && !hs0) hdgRelease(); pans.fd.on = false;
+    // ⑩ 소리
+    o.snd = sndFiles().gnd + ' ' + sndFiles().air;
+    // ㉖ HARPOON — ARMED 로 갑판에 닿으면 LOCKED · 갑판을 떠나면 풀림
+    panSysHit('harpoon'); o.harpArm = pans.harp;
+    const dk0 = _simOnDeck; _simOnDeck = true; panSysTick(0.25); o.harpLock = pans.harp; o.harpFn = panHarpoonLocked();
+    _simOnDeck = false; panSysTick(0.25); o.harpOff = pans.harp; _simOnDeck = dk0;
+    // ㉗ 확대 · ㉚ 조명
+    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 640;
+    const lum = (x0, x1) => { const d = cv.getContext('2d').getImageData(x0, 100, x1 - x0, 300).data; let s = 0; for (let i = 0; i < d.length; i += 4 * 17) s += d[i] + d[i + 1] + d[i + 2]; return s; };
+    panSysHit('z9a'); o.zoom = panZoom; pantherDrawTo(cv); o.zoomDark = lum(0, 300); panSysHit('zoomClose'); o.zoomOff = panZoom === null;
+    pantherDrawTo(cv); o.plain = lum(0, 300);
+    const tod0 = env.tod; env.tod = 'NIGHT';
+    pano.lt.plt = 10; pantherDrawTo(cv); const hi = lum(860, 1190); pano.lt.plt = 0; pantherDrawTo(cv); const lo = lum(860, 1190);
+    o.light = [hi, lo]; pano.lt.plt = 6; env.tod = tod0;
+    // ㉘ 조종석 — Upper console 단추가 팬더 오버헤드를 띄운다
+    o.ck = !!(CKPIT_CON.povhd && CKPIT_POP.povhd) && /povhd/.test(document.getElementById('upperc-btn').dataset.arg);
+    selectPanel('right', 'map', true); S.running = run0;
+    return o;
+  });
+  t.ok(r.oil === '97,51' && r.mgb === 88, `9α — 기름 온도 · MGB 온도는 계통 값(${r.oil} · ${r.mgb})`);
+  t.ok(r.fpEmpty === 0 && r.fpXfer > 0.2, `9α 연료 압력 — 앞 묶음이 비면 0 · TRANSFER 열면 ${r.fpXfer}`);
+  t.ok(r.eng && Math.abs(r.burn - r.burnWant) < 0.05, `연료 — 36초에 ${r.burn}kg 탐(흐름 셈 ${r.burnWant}kg)`);
+  { const [a, b] = r.xfer.split(',').map(Number); t.ok(Math.abs(a - b) <= 6 && a < 300, `TRANSFER — 앞 300 · 뒤 100 → 30분 뒤 ${r.xfer}(고르게)`); }
+  t.eq(r.flame, 'CLOSE', '앞 묶음이 비고 TRANSFER 닫힘 → 엔진 1 연료 끊김');
+  t.ok(r.wbPax === 255 && r.over, `W&B — 승객 3명 +${r.wbPax}kg · 승객 10 · 화물 1000kg 이면 MTOW 넘음`);
+  t.ok(r.perf && Math.abs(r.wtLb - r.wtWant) <= 1, `성능 — 무거우면 호버 토크가 커진다 · 무게 몫 ${r.wtLb}lb`);
+  t.ok(r.slope > 11 && r.slope < 13, `경사 — 발밑 12° 땅을 ${r.slope}° 로 잰다(10° 넘으면 경고)`);
+  t.ok(r.hot, '고온 제자리비행 — T4 820°C 로 10초 넘게 호버하면 경고');
+  t.ok(r.wow === 'DN' && r.up === 'UP' && r.kUp === 1 && !r.gd && r.kDn === 1.04 && r.gearMesh, `바퀴 — 땅에서 안 올라감 · 공중 UP(3D 바퀴 감춤) · 내리면 140kt 끌림 ×${r.kDn}`);
+  t.ok(r.cauHyd, '7α — HYD AUX BY PASS → AUX.HYD · L.G. PUMP EMERG → LG PUMP');
+  t.ok(r.cbN === 14 && r.gpsOff && r.gpsOn && r.arcOff && r.arcOn, `BREAKER PANEL 5α — ${r.cbN}개 · GPS · ARC 210 을 당기면 꺼지고 밀면 켜진다`);
+  t.ok(r.hfF === 2.182 && r.hfTune === false && r.hfOk === true, `HF 9100 — CH ${r.hfF}MHz · 정합(TUNE) 중 송신 안 됨 → 끝나면 송신`);
+  t.ok(r.fdHdg && r.fdBars >= 1, 'FDC 155 — HDG 단추로 HDG 모드 · 비행지시 막대');
+  r.sndOk = ['as565-ground', 'as565-flight'].every(n => { try { return fs.statSync(path.join(ROOT, 'sounds', n + '.wav')).size > 100000; } catch (e) { return false; } });
+  t.ok(/as565-ground\.wav sounds\/as565-flight\.wav/.test(r.snd) && r.sndOk === true, `소리 — 팬더 녹음(${r.snd} · ${r.sndOk})`);
+  t.ok(r.harpArm === 'ARMED' && r.harpLock === 'LOCKED' && r.harpFn && r.harpOff === 'OFF', 'HARPOON — ARMED → 갑판에 닿으면 LOCKED(뜨지 않음) → 떠나면 풀림');
+  t.ok(r.zoom === '9a' && r.zoomOff && r.zoomDark < r.plain, '9α 를 누르면 크게(나머지는 어둡게) · 누르면 닫힘');
+  t.ok(r.light[1] < r.light[0] * 0.6, `조명 노브 — 밤에 PNL PLT 0 이면 기장 쪽 판이 어둡다(${r.light.join(' → ')})`);
+  t.ok(r.ck, '3D 조종석 Upper console — 팬더 오버헤드(povhd)를 띄운다');
+  const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
+  t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
+}

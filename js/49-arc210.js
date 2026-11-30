@@ -102,6 +102,7 @@ function _arcTesting(a) { return a.op === 'TEST' && a.test > performance.now(); 
 // 지금 쓰는 주파수(MHz) — 꺼졌거나 · 점검 · 지움 중이거나 AJ 면 null
 function arcFreq(u = 'u1') {
   const a = arc[u]; if (!a || a.op === 'OFF' || a.op === 'TEST' || a.op === 'ZRO') return null;
+  if (typeof panBrkOn === 'function' && !panBrkOn('ARC 210')) return null;          // 팬더 차단기(48c)
   if (a.frq === '243') return 243.0;
   if (a.frq === '121') return 121.5;
   if (a.frq === 'MAN') return a.man;
@@ -124,6 +125,7 @@ function arcTxTarget(mic) {
   if (a && a.op !== 'CHNG PRST' && arcHdx(a)) f = arcHdxTx(a);     // 반이중 — 송신 주파수로
   else if (a && arcScanning(a)) { const c = arcScanCh(a); f = a.pre[c - 1]; }   // 훑다 멎은(또는 지금) 채널로 송신
   if (!a || a.op === 'OFF') return { name, ok: false, why: `${name} 전원이 꺼져 있습니다(작동 모드 OFF)` };
+  if (typeof panBrkOn === 'function' && !panBrkOn('ARC 210')) return { name, ok: false, why: `${name} 차단기가 당겨져 있습니다` };
   if (a.op === 'TEST' || a.op === 'ZRO') return { name, ok: false, why: `${name} 가 ${a.op} 중입니다` };
   if (a.op === 'ADF') return { name, ok: false, why: `${name} ADF 자리는 쓰지 않습니다 — TR 또는 TR+G 로` };
   if (a.bit !== 'GO') return { name, ok: false, why: `${name} 자체 점검 결함(${a.bit} — ${ARC_BIT_TXT[a.bit]})` };
@@ -214,7 +216,7 @@ function arcSetBit(u, code) { if (typeof iosFwd === 'function' && iosFwd('arcSet
 // ── 표시창 두 줄 — 'CHAN  FREQ/NET/TIME' 꼴 ──
 function arcDisplay(u) {
   const a = arc[u], now = performance.now();
-  if (!a || a.op === 'OFF') return { l1: '', l2: '', off: true };
+  if (!a || a.op === 'OFF' || (typeof panBrkOn === 'function' && !panBrkOn('ARC 210'))) return { l1: '', l2: '', off: true };
   if (a.op === 'TEST') return _arcTesting(a) ? { l1: 'TEST', l2: 'BIT IN PROGRESS' } : { l1: a.bit, l2: `TEST RESULT — ${ARC_BIT_TXT[a.bit]}` };
   if (a.op === 'ZRO') return { l1: 'ZERO', l2: 'PRESETS ERASED' };
   const f = arcFreq(u);

@@ -54,7 +54,7 @@ function pantherVals() {
     oilT: [e1, e2].map(e => e.ng > 0 ? 45 + e.tq * 0.45 : 15), oilP: [e1, e2].map(e => e.ng > 0 ? 1.5 + e.ng * 0.05 : 0),
     fuelP: [1, 2].map(n => (pano.fuel['p' + n] === 'ON' || pano.fuel['p' + (n + 2)] === 'ON') ? 1.0 : ((n === 1 ? e1 : e2).ng > 0 ? 0.3 : 0)),
     hydP: [hyd, pano.sw.hydIso === 'CUT' ? 0 : hyd], volt: (run1 || run2) ? 28 : 24, amp: (run1 || run2) ? 35 + Math.max(e1.tq, e2.tq) * 0.25 : 0,
-  });
+  }, (() => { try { return typeof panSysPatch === 'function' ? panSysPatch({ e1, e2, nr, run1, run2 }) : {}; } catch (e) { _swallow(e); return {}; } })());   // 계통 값(48c-panther-sys.js)
 }
 // 등 하나하나가 켜졌나
 function pantherCaution(v = pantherVals()) {
@@ -72,6 +72,7 @@ function pantherCaution(v = pantherVals()) {
   [1, 2, 3].forEach(n => add((v.run1 || v.run2) && sw['pitot' + n] === 'OFF', 'PITOT ' + n));   // 피토 가열 OFF
   add(v.fuelKg < 120, 'FUEL');
   add(v.apOff, 'AP');
+  try { if (typeof panSysCaution === 'function') panSysCaution(v, add); } catch (e) { _swallow(e); }   // 연료 묶음 · HYD AUX · L.G. PUMP · 차단기(48c)
   return on;
 }
 // 마스터 — ALARM(빨강 · 엔진 멎음 · NR 낮음) · LIMIT(황색 · 토크 · T4 · NG 한계)
@@ -169,7 +170,8 @@ function _panCapDraw(g, on) {
 }
 // 누를 곳(그림 좌표) — 7α TEST · DIM · 바퀴 레버 · HYD AUX · L.G. PUMP
 const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh], dim: [PAN_CAP_BOX.x, PAN_CAP_BOX.y + PAN_CAP_BOX.rh * 2, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh],
-  gear: [452, 420, 64, 70], hydAux: [384, 356, 52, 34], lgPump: [384, 404, 52, 34] };
+  gear: [452, 420, 64, 70], hydAux: [384, 356, 52, 34], lgPump: [384, 404, 52, 34], harpoon: [676, 456, 90, 22],
+  zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [528, 140, 118, 466] };   // 7α · 9α 를 누르면 크게(48c)
 // 9α 작은 반원 계기 — 위쪽 반원(−115° ~ +115°) · 녹색 · 황색 · 빨강 띠 · 바늘
 function _panMini(g, cx, cy, r, o) {
   const map = _lin(o.lo, o.hi, -115, 115);
@@ -250,6 +252,7 @@ function pantherDraw(g, x, y, w, h) {
     _panPlacard(g, ox + 8, 60, 104, `VNE LIMITED TO ${_PP.vnePlacard || _PP.vne} kt I.A.S.`);
     _panAsi(g, ox + 60, 128, 48, v.ias);
     b206Attitude(g, ox + 168, 124, 56, v.pit, v.bnk);
+    try { if (typeof panFdDraw === 'function') panFdDraw(g, ox + 168, 124, 56); } catch (e) { _swallow(e); }   // FDC 155 비행지시 막대(48c)
     b206Altimeter(g, ox + 276, 128, 48, v.alt, v.baro);
     _panRa(g, ox + 60, 262, 44, v.ra);
     _panHsi(g, ox + 168, 266, 58, v, true);
@@ -305,13 +308,16 @@ function pantherDraw(g, x, y, w, h) {
   _panDigi(g, 668, 406, 88, 22, String(Math.round(_pn(() => (v.e1.ng > 0 ? 60 + v.e1.tq * 1.1 : 0) + (v.e2.ng > 0 ? 60 + v.e2.tq * 1.1 : 0), 0))), '#ff8a3a');
   b206Clock(g, 818, 418, 34);
   // HARPOON(갑판 고정 — 함정 갑판에 앉아 있으면 황색) · 아래 전기판(겉모양)
-  let deck = false; try { deck = typeof _simOnDeck !== 'undefined' && _simOnDeck; } catch (e) { _swallow(e); }
-  _panLamp(g, 676, 456, 90, 22, 'HARPOON', T || deck, '#ffb000', panDim);
+  // HARPOON — ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)
+  const hp = typeof pans !== 'undefined' ? pans.harp : 'OFF';
+  _panLamp(g, 676, 456, 90, 22, hp === 'LOCKED' ? 'HARPOON LOCK' : hp === 'ARMED' ? 'HARPOON ARM' : 'HARPOON', T || hp !== 'OFF', hp === 'ARMED' ? '#3cff6a' : '#ffb000', panDim);
   _panFrame(g, 352, 520, 172, 90, 'EMER RESET · ALT · SHED BUS');
   _panFrame(g, 660, 488, 200, 122, 'DC GEN 1 · GEN 2 · AC');
   g.save(); g.fillStyle = '#5c6268'; [372, 410, 448, 486].forEach(sx => { g.beginPath(); g.arc(sx, 572, 9, 0, 7); g.fill(); }); [690, 730, 770, 810].forEach(sx => { g.beginPath(); g.arc(sx, 530, 9, 0, 7); g.fill(); });
   for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#111' : '#f2c418'; g.fillRect(690 + i * 22, 566, 22, 22); } g.restore();
   _b206Text(g, 'EMERGENCY CUT OFF', 756, 600, 8, PAN_COL.label);
+  try { if (typeof panLightDim === 'function') panLightDim(g); } catch (e) { _swallow(e); }        // 계기 조명 노브(48c)
+  try { if (typeof panZoomDraw === 'function') panZoomDraw(g, v, on); } catch (e) { _swallow(e); }   // 7α · 9α 확대(48c)
   g.restore();
 }
 // 3D 화면에 겹친 계기(계기 ON) — 여섯: 속도계 · 자세계 · 고도계 / 토크(겹바늘) · HSI · 승강계
@@ -340,6 +346,8 @@ function pantherPanelHit(ev) {
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
   const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
   const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a;
+  if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return null;
+  if (typeof panZoom !== 'undefined' && panZoom) return 'zoomClose';                    // 확대 중 — 어디를 눌러도 닫는다
   for (const [n, [bx, by, bw, bh]] of Object.entries(PAN_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return n;
   return null;
 }
@@ -349,7 +357,7 @@ if (PAN_ON) {
     const h = pantherPanelHit(ev); if (!h) return;
     ev.stopPropagation(); ev.preventDefault();
     if (h === 'test') panTest = true; else if (h === 'dim') panDim = !panDim;
-    else if (h === 'gear') { pano.gear = pano.gear === 'DN' ? 'UP' : 'DN'; try { uiToast(`LANDING GEAR ${pano.gear === 'DN' ? 'DOWN' : 'UP'}`, '', 1500); } catch (e) { _swallow(e); } _panoSave(); }
+    else if (typeof panSysHit === 'function' && ['gear', 'harpoon', 'z9a', 'zcap', 'zoomClose'].includes(h)) panSysHit(h);   // 바퀴 · HARPOON · 확대(48c)
     else if (h === 'hydAux') { pano.hydAux = pano.hydAux === 'NORM' ? 'BYPASS' : 'NORM'; _panoSave(); }
     else if (h === 'lgPump') { pano.lgPump = pano.lgPump === 'NORM' ? 'EMERG' : 'NORM'; _panoSave(); }
     _panRedraw();
