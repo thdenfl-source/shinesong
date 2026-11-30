@@ -1,0 +1,594 @@
+'use strict';
+// AS565MB 팬더 — 하부 콘솔 실기 배치(사진) · 그림은 SVG 한 장(980×1400) · 48a-panther-con.js 의 #panrad 안에 얹는다
+// ══════════════════════════════════════════════════════
+// 사진 그대로 세 줄
+//   왼쪽  : DOPPLER · FreeFlight GPS 2101 · AFCS(LANE 1 · 2 / SAS) · COM(CTL-22) | NAV(CTL-32) · COPILOT 오디오 · ARC-210 · V/UHF ATTEN · HF
+//   가운데: AFCS MASTER · ADF(CTL-62) · ATC(CTL-92) · PILOT 오디오(세로) · EMERG FLOAT · HOOK 레버 · ARMED/OPEN
+//   오른쪽: AFCS 커플러(H.HT · CR.HT …) · 빈 상자 · (사진 밖 장비) · BREAKER PANEL 5α   (그 앞의 컬렉티브는 CONTROL 창 48b 에 있다)
+// 사진에 없는 FUEL 3Q · ELT 는 컬렉티브에 가린 자리에 작은 판으로, W&B 등 나머지는 48a 의 목록 화면에 그대로 있다 — '목록' 단추로 오간다.
+// 값은 있던 것을 그대로 읽고 쓴다(panr · pans · arc · CDU 무전기 · AFCS 모드) — 여기서 새로 갖는 것은 plc(노브 · 스위치 자리)뿐.
+// 사진에서 글자를 읽지 못한 것은 LC_GUESS 에 모아 두었다(실기 확인 뒤 여기만 고친다).
+// 조작: 노브 왼쪽 − · 오른쪽 + · 휠(두 겹 노브는 바깥 고리/안 원판) · 토글은 레버 위/아래 · 덮개는 한 번 열고 누른다
+// ══════════════════════════════════════════════════════
+const PLC_ON = typeof PAN_ON !== 'undefined' && PAN_ON;
+const PLC_KEY = 'panlowcon', PLC_VIEW_KEY = 'panlowconView';
+const LC_W = 980, LC_H = 1400;
+// 사진 해상도로 또렷이 읽히지 않는 글자
+const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
+const plc = {
+  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'MAN', hook: 'L', hookArm: false,
+  hf: { cur: 1, vol: 6, sql: 4, pwr: 2 }, adf: { tone: false },
+  aud: { cop: _plcAud('COM1'), pil: _plcAud('COM1') },
+};
+function _plcAud(mic) { return { mic, sel: 'N', vol: { ics: 7, vhf: 7, spare: 0, hf: 5, uhf: 7 }, lis: { sp: false, adf: false, vor: true, dme: false } }; }
+try {
+  const v = JSON.parse(localStorage.getItem(PLC_KEY) || 'null');
+  const merge = (o, n) => { for (const k of Object.keys(o)) if (n && n[k] !== undefined && typeof n[k] === typeof o[k]) { if (o[k] && typeof o[k] === 'object') merge(o[k], n[k]); else o[k] = n[k]; } };
+  if (v) merge(plc, v);
+} catch (e) { _swallow(e); }
+function _plcSave() { try { localStorage.setItem(PLC_KEY, JSON.stringify(plc)); } catch (e) { _swallow(e); } }
+const _plcTry = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
+const _plcToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+const _plcCl = (v, a, b) => Math.max(a, Math.min(b, v));
+const _plcBrk = n => _plcTry(() => typeof panBrkOn !== 'function' || panBrkOn(n), true);
+const _plcPwr = () => _plcTry(() => typeof pwrDc !== 'function' || pwrDc(), true);
+// AFCS 판이 쓰는 스위치(흰수리 AFCAU ⑯ 와 같은 이름) — 팬더는 흰수리 하부 콘솔을 등록하지 않으므로 여기서 이름만 등록한다(그림 없음)
+//   ap1 · ap2 = LANE 1 · 2 · tfCyc = SAS · atPitch/atRoll/atYaw = PITCH · ROLL · YAW 트림 → 23-afcs.js afcsAxes · 14-simmode.js aseAutoTrim 이 읽는다
+const PLC_OV = ['ap1', 'ap2', 'tfCyc', 'atPitch', 'atRoll', 'atYaw'];
+if (PLC_ON) { try { if (typeof _ovhdAddPlates === 'function' && ovhdGet('ap1') === undefined) { _ovhdAddPlates([{ items: PLC_OV.map(id => ({ t: 'lpb', id })) }]); PLC_OV.forEach(id => { ovhdState[id] = 'OUT'; }); } } catch (e) { _swallow(e); } }   // 흰수리에서 저장된 자리를 이어 받지 않는다(모두 ON 으로 시작)
+// 공항에서 새로 시작(09a-start.js)하면 흰수리는 AUTO TRIM 을 끄지만 팬더는 종전대로 켜 둔다(HOVER FOLLOW 가 달라지지 않게)
+if (PLC_ON && typeof startStateApply === 'function') { const f0 = startStateApply; startStateApply = function () { const r = f0.apply(this, arguments); try { ['atPitch', 'atRoll', 'atYaw'].forEach(id => ovhdSet(id, 'OUT')); } catch (e) { _swallow(e); } return r; }; }
+const _plcOv = id => _plcTry(() => ovhdGet(id), 'OUT') === 'IN';
+const _plcOvFlip = id => { try { ovhdSet(id, _plcOv(id) ? 'OUT' : 'IN'); } catch (e) { _swallow(e); } };
+
+// ── 그림 조각 ──
+const _lcT = (x, y, s, t, o = {}) => `<text class="lt ${o.c || ''}" x="${x}" y="${y}" font-size="${s}" text-anchor="${o.a || 'middle'}"${o.r ? ` transform="rotate(${o.r} ${x} ${y})"` : ''}${o.ls != null ? ` letter-spacing="${o.ls}"` : ''}${o.w ? ` textLength="${o.w}" lengthAdjust="spacingAndGlyphs"` : ''}>${t}</text>`;
+const _lcScrew = (x, y, r = 8, a = 20) => `<g transform="translate(${x} ${y})"><circle r="${r + 1.6}" fill="#0a0a0b"/><circle r="${r}" fill="url(#lc-screw)"/><path d="M${-r * 0.72} 0H${r * 0.72}" stroke="#1b1b1c" stroke-width="${r * 0.3}" transform="rotate(${a})"/></g>`;
+// 흰 마개 나사(오디오 판)
+const _lcCap = (x, y) => `<g transform="translate(${x} ${y})"><ellipse cy="2" rx="14" ry="13" fill="#000" opacity=".5"/><circle r="12.5" fill="url(#lc-white)"/><path d="M-7 0H7" stroke="#b7b2b3" stroke-width="2.4"/></g>`;
+const _lcPlate = (x, y, w, h, body, o = {}) => `<g transform="translate(${x} ${y})"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${o.rx || 4}" fill="url(#${o.blk ? 'lc-blk' : 'lc-gry'})" stroke="#060607" stroke-width="2"/>` +
+  `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${o.rx || 4}" fill="url(#lc-grain)"/><path d="M4 2.8H${w - 4}" stroke="#fff" stroke-opacity="${o.blk ? 0.13 : 0.24}" stroke-width="1.2"/><path d="M4 ${h - 2.6}H${w - 4}" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/>` +
+  (o.scr === false ? '' : (o.scr || [[15, 16], [15, h - 16], [w - 15, 16], [w - 15, h - 16]]).map(([sx, sy], i) => _lcScrew(sx, sy, o.sr || 8, 25 + i * 37)).join('')) + body + '</g>';
+// 움켜 돌리는 조각 — data-lr 은 그리기 때 돌린다
+const _lcKnurl = (r, n = 30, c = '#0b0b0c') => `<circle r="${r}" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="${(2 * Math.PI * r / n * 0.5).toFixed(2)}"/>`;
+const _lcHit = (id, kind, x, y, body, o = {}) => `<g class="lc-c" data-lc="${id}" data-lk="${kind}"${o.in ? ` data-lin="${o.in}"` : ''}${o.rot ? ` data-lrot="${o.rot}"` : ''} transform="translate(${x} ${y})"><title>${o.t || ''}</title>${body}</g>`;
+// 두 겹 노브(Collins CTL · GPS MENU)
+const _lcConc = (id, x, y, R, t, blk) => _lcHit(id, 'k', x, y, `<ellipse cx="2" cy="6" rx="${R + 3}" ry="${R + 2}" fill="#000" opacity=".5"/><circle r="${R}" fill="url(#${blk ? 'lc-kblk' : 'lc-kgry'})"/>${_lcKnurl(R - 2.5, 40, blk ? '#000' : '#3a393b')}` +
+  `<circle r="${R * 0.64}" cy="-1" fill="${blk ? '#0c0c0d' : '#6d6a6c'}" stroke="#e9e6e6" stroke-width="2.2"/><circle r="${R * 0.52}" cy="-3" fill="url(#${blk ? 'lc-kblk' : 'lc-kgry'})"/><circle r="${R * 0.34}" cy="-4" fill="url(#lc-cup)" stroke="${blk ? '#8d8a88' : '#d8d4d4'}" stroke-width="1.6"/>`, { in: 0.6, t });
+// 작은 회전 선택 노브(Collins 왼쪽)
+const _lcSel = (id, x, y, R, t, blk) => _lcHit(id, 'k', x, y, `<ellipse cx="1" cy="4" rx="${R + 3}" ry="${R + 2}" fill="#000" opacity=".45"/><circle r="${R}" fill="url(#${blk ? 'lc-kblk' : 'lc-kgry'})"/>${_lcKnurl(R - 2, 26, blk ? '#000' : '#403f41')}<g data-lr="${id}"><circle r="${R * 0.62}" fill="url(#lc-cup)" stroke="#dcd8d7" stroke-width="1.8"/><path d="M0 ${-R * 0.5}V${-R * 0.98}" stroke="#fff" stroke-width="2.6"/></g>`, { t });
+// 흰 머리 음량 노브(누르면 송신 선택)
+const _lcVol = (id, x, y, t, rot) => _lcHit(id, 'v', x, y, `<circle r="23" fill="#000" fill-opacity="0" stroke="#c9c5c5" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="90 60" stroke-dashoffset="-52"/><ellipse cx="1" cy="5" rx="20" ry="19" fill="#000" opacity=".5"/><circle r="18" fill="url(#lc-kblk)"/>${_lcKnurl(16, 24)}<g data-lr="${id}"><path d="M0 -13V-18.5" stroke="#fff" stroke-width="3"/></g><circle class="lc-vcap" r="11.5" cy="-1.5" fill="url(#lc-white)"/>`, { in: 0.5, t, rot });
+// 검은 당김 노브(듣기)
+const _lcPull = (id, x, y, t, rot) => _lcHit(id, 'b', x, y, `<ellipse cx="1" cy="6" rx="17" ry="16" fill="#000" opacity=".55"/><circle r="15.5" fill="#0c0c0d" stroke="#303033" stroke-width="1.5"/><g class="lc-pullh"><circle r="12.5" fill="url(#lc-kblk)" stroke="#4a4a4e" stroke-width="1"/><ellipse cx="-3" cy="-5" rx="5" ry="3" fill="#fff" opacity=".35"/><path d="M0 -4V-11" stroke="#fff" stroke-width="2.4"/></g>`, { t, rot });
+// 토글 — 위(up) · 가운데(mid) · 아래(dn)
+const _lcTog = (id, x, y, t, o = {}) => _lcHit(id, o.mom ? 'tm' : 't', x, y, `<rect x="-20" y="-30" width="40" height="60" fill="#000" fill-opacity="0"/><circle r="13" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/><circle r="8" fill="url(#lc-screw)"/>` +
+  `<g class="lv up"><path d="M-4 2L-6 -19Q0 -26 6 -19L4 2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv mid"><circle r="7.5" cy="-1" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv dn"><path d="M-4 -2L-6 19Q0 26 6 19L4 -2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>`, { t, rot: o.rot });
+const _lcBtn = (id, x, y, w, h, t, body = '', cls = '') => _lcHit(id, 'b', x, y, `<rect class="lc-btn ${cls}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3"/>${body}`, { t });
+const _lcDot = (id, x, y, t) => _lcHit(id, 'b', x, y, `<rect x="-11" y="-12" width="22" height="24" fill="#000" fill-opacity="0"/><rect x="-6" y="-7" width="12" height="14" rx="2" fill="url(#lc-white)" stroke="#111" stroke-width="1"/>`, { t });
+const _lcLamp = (id, x, y, r = 9) => `<g transform="translate(${x} ${y})"><circle r="${r + 4}" fill="#18181a" stroke="#000"/><circle r="${r}" class="lc-lamp" data-ll="${id}"/><path d="M0 ${-r * 0.7}V${r * 0.7}" stroke="#6a4300" stroke-width="1.2" opacity=".5"/></g>`;
+// 글자창 — x · y 는 왼쪽 밑 · data-ld 에 글을 넣는다
+const _lcD = (id, x, y, s, cls = '', a = 'start') => `<text class="ld ${cls}" data-ld="${id}" x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" xml:space="preserve"></text>`;
+// 일곱 조각 숫자(Collins CTL 주황 숫자) — data-l7 자리에 길(path)을 넣는다
+const _LC7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', A: 'abcefg', F: 'aefg', L: 'def', b: 'cdefg', t: 'defg', n: 'ceg', o: 'cdeg', P: 'abefg', d: 'bcdeg', '-': 'g', ' ': '' };
+const _LC7S = { a: 'M2 0H10', b: 'M11 1V9', c: 'M11 11V19', d: 'M2 20H10', e: 'M1 11V19', f: 'M1 1V9', g: 'M2 10H10' };
+function _lc7(txt) {
+  let x = 0, d = '';
+  for (const ch of String(txt)) {
+    if (ch === '.') { d += `<rect x="${x - 2.6}" y="19" width="2.6" height="2.6" class="l7dot"/>`; x += 2; continue; }
+    const on = _LC7[ch] === undefined ? '' : _LC7[ch];
+    const P = on.split('').map(k => _LC7S[k]).join('');
+    d += `<g transform="translate(${x} 0)"><path d="${Object.values(_LC7S).join('')}" class="l7off"/>${P ? `<path d="${P}" class="l7on"/>` : ''}</g>`; x += 16;
+  }
+  return d;
+}
+const _lc7At = (id, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k}) skewX(-5)" data-l7="${id}"></g>`;
+
+// ── 왼쪽 줄 ──
+function _lcDoppler(x, y) {
+  const w = 400, h = 88;
+  return _lcPlate(x, y, w, h,
+    _lcT(200, 17, 12, 'DOPPLER') +
+    `<ellipse cx="82" cy="48" rx="31" ry="26" class="lc-ln"/>` + _lcTog('dopPwr', 82, 48, 'DOPPLER ON · OFF · SIL') + _lcT(108, 20, 9, 'ON') + _lcT(38, 51, 9, 'OFF') + _lcT(82, 84, 9, 'SIL') +
+    `<rect x="118" y="24" width="62" height="48" class="lc-ln"/>` + _lcBtn('dopSea', 149, 45, 50, 34, 'SEA / LAND', '<text class="lt cap" data-lcap="sea" y="-3" font-size="11" text-anchor="middle">SEA</text><text class="lt cap" data-lcap="land" y="12" font-size="11" text-anchor="middle">LAND</text>', 'blk') + '<rect x="130" y="64" width="38" height="4" rx="2" style="fill:color-mix(in srgb, #d9d5d4 var(--lc-k, 100%), #000)"/>' +
+    `<circle cx="200" cy="47" r="17" class="lc-ln"/>` + _lcSel('dopCal', 200, 47, 11, 'C.SEA — 잔잔한 바다 보정', true) + _lcT(200, 78, 9, 'C.SEA') +
+    `<rect x="220" y="24" width="62" height="48" class="lc-ln"/><rect x="226" y="28" width="50" height="34" fill="#050506"/><text class="lt cap" data-lcap="dopmem" x="251" y="49" font-size="11" text-anchor="middle">MEM</text><rect x="232" y="64" width="38" height="4" rx="2" style="fill:color-mix(in srgb, #d9d5d4 var(--lc-k, 100%), #000)"/>` +
+    `<ellipse cx="324" cy="48" rx="33" ry="26" class="lc-ln"/>` + _lcTog('dopTest', 324, 48, 'TEST — FLIGHT · OFF · GROUND') + _lcT(355, 22, 9, 'F') + _lcT(324, 84, 9, 'GROUND'),
+    { blk: true, sr: 7, scr: [[17, 24], [17, 66], [383, 24], [383, 66]] });
+}
+function _lcGps(x, y) {
+  const w = 400, h = 206, K = ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'];
+  return _lcPlate(x, y, w, h,
+    '<text class="lt" x="44" y="21" font-size="13" font-style="italic" font-weight="700">FreeFlight</text>' +
+    `<path d="M30 62L44 30H292L306 62V72L292 112H44L30 72Z" fill="#0c0c0d" stroke="#9c989a" stroke-width="3" stroke-linejoin="round"/><path d="M44 30H292" stroke="#f3efef" stroke-width="3"/><rect x="50" y="38" width="236" height="66" fill="#030604"/><rect x="50" y="38" width="236" height="66" fill="url(#lc-glass)"/>` +
+    _lcD('gps1', 59, 65, 18.4, 'vfd') + _lcD('gps2', 59, 93, 18.4, 'vfd') +
+    K.map((k, i) => { const cx = 72 + (i % 4) * 64, cy = 134 + (i >> 2) * 32; return _lcBtn('gps:' + k, cx, cy, 60, 27, 'GPS 2101 — ' + k, `<path d="M-23 0H-16" stroke="#fff" stroke-width="2.2" class="lc-dash"/>` + (k === 'DTO' ? '<path d="M-8 0H14M14 0L8 -4M14 0L8 4" stroke="#fff" stroke-width="2" fill="none"/><text class="lt" x="0" y="4.5" font-size="13" text-anchor="middle" font-weight="700">D</text>' : _lcT(6, 5, 13.5, k, { c: 'bd' })), 'gk'); }).join('') +
+    `<rect x="40" y="184" width="150" height="10" rx="3" fill="#050506" stroke="#2c2c2e"/>` +
+    _lcSel('gpsOn', 344, 46, 15, 'GPS 2101 전원 · 밝기', true) + '<path d="M368 34A26 26 0 0 1 368 60" fill="none" stroke="#fff" stroke-width="5" opacity=".85"/>' + _lcT(344, 84, 12, 'DIM', { c: 'bd' }) +
+    _lcT(344, 24, 9, 'ON') +
+    _lcConc('gpsMenu', 344, 126, 31, 'MENU — 바깥·안 돌리기 = 앞뒤 · 가운데 누르기 = ENT', true) + _lcBtn('gps:ent', 344, 122, 20, 20, 'ENT — 가운데 누르기', '', 'ghost') +
+    _lcT(344, 178, 15, 'MENU', { c: 'bd', ls: 1 }) + _lcT(344, 193, 8.5, '2101 I/O PLUS'),
+    { blk: true, sr: 7, scr: [[17, 24], [17, 186], [384, 100], [384, 188]] });
+}
+function _lcAfcs(x, y) {
+  const w = 400, h = 190, cell = (id, l, cx, cy) => `<g transform="translate(${cx} ${cy})"><rect x="-29" y="-20" width="58" height="40" rx="2" fill="#0a0a0b" stroke="#c9c5c5" stroke-width="1.6"/><rect x="-24" y="-16" width="48" height="32" fill="#020202"/><text class="lt bd" x="-12" y="-1" font-size="14" text-anchor="middle">${l}</text><rect x="8" y="-13" width="9" height="13" fill="#f4f1ee"/><rect x="-24" y="2" width="24" height="14" class="lc-sq amb" data-ll="an${id}a"/><rect x="0" y="2" width="24" height="14" class="lc-sq grn" data-ll="an${id}g"/></g>`;
+  return _lcPlate(x, y, w, h,
+    _lcT(190, 15, 9.6, LC_GUESS.placard, { w: 290 }) +
+    '<path d="M82 22V180M146 22V130M206 22V130M266 22V180M30 76H372M30 130H372M318 76V130" class="lc-ln"/>' +
+    _lcBtn('lane1', 54, 42, 30, 26, 'LANE 1 — AFCS 1 계통', '<circle r="11" fill="url(#lc-kblk)" stroke="#8f8b8b"/><path class="lc-ptr" d="M0 0L7 -6" stroke="#fff" stroke-width="2.5"/>', 'ghost') + _lcT(54, 70, 10, 'LANE 1') +
+    _lcBtn('lane2', 54, 96, 30, 26, 'LANE 2 — AFCS 2 계통', '<circle r="11" fill="url(#lc-kblk)" stroke="#8f8b8b"/><path class="lc-ptr" d="M0 0L7 -6" stroke="#fff" stroke-width="2.5"/>', 'ghost') + _lcT(54, 123, 10, 'LANE 2') +
+    cell('1P', 'P', 114, 50) + cell('1R', 'R', 176, 50) + cell('1Y', 'Yd', 236, 50) + cell('2P', 'P', 114, 103) + cell('2R', 'R', 176, 103) + cell('2Y', 'Y', 236, 103) +
+    `<rect x="278" y="32" width="32" height="38" fill="#180403" stroke="#000"/>` + _lc7At('afcs', 286, 38, 1.25) +
+    _lcT(325, 34, 10, 'TEST') + _lcTog('laneTest', 349, 48, 'TEST / RUN', { mom: true }) + _lcT(372, 70, 10, 'RUN') +
+    _lcT(269, 94, 8, LC_GUESS.norm, { a: 'start', w: 23 }) + _lcTog('turb', 304, 104, 'NORM / TURB') + _lcT(269, 123, 8, 'TURB', { a: 'start', w: 23 }) +
+    _lcBtn('lanePush', 345, 103, 42, 30, '자체 점검(PUSH TO TEST)', _lcT(0, -2, 8.5, 'PUSH TO') + _lcT(0, 9, 8.5, 'TEST'), 'gry') +
+    _lcT(27, 146, 9, LC_GUESS.sasUp, { a: 'middle' }) + _lcTog('sas', 54, 152, 'SAS — 자세 유지를 풀고 안정(SAS)만') + _lcT(26, 168, 10, 'SAS') +
+    _lcLamp('lmP', 97, 144) + _lcTog('trP', 128, 150, 'PITCH 트림 ON / OFF') + _lcT(112, 182, 11, 'PITCH') +
+    _lcTog('trR', 164, 150, 'ROLL 트림 ON / OFF') + _lcLamp('lmR', 194, 144) + _lcT(182, 182, 11, 'ROLL') + _lcT(146, 174, 9.5, 'OFF') +
+    '<path d="M206 130V180" class="lc-ln"/>' + _lcTog('trY', 224, 150, 'YAW 트림 ON / RELEASE') + _lcLamp('lmY', 250, 144) + _lcT(236, 170, 8.2, 'RELEASE', { a: 'start', w: 28 }) + _lcT(236, 183, 11, 'YAW') +
+    _lcLamp('lmC', 292, 144) + _lcTog('spareSw', 345, 152, '(글자 판독 불가)') + _lcT(345, 187, 9, 'OFF'),
+    { scr: [[15, 18], [15, 44], [15, 116], [385, 18], [385, 100], [385, 170]], sr: 7 });
+}
+function _lcCtlPair(x, y) {
+  const w = 400, h = 188;
+  const unit = (k, ox, lb, sel) => `<g transform="translate(${ox} 0)"><rect x="0" y="10" width="168" height="168" fill="#0a0a0b"/><rect x="2" y="12" width="164" height="72" fill="#0a0304"/><rect x="2" y="12" width="164" height="72" fill="url(#lc-glass)"/><rect x="2" y="86" width="164" height="90" fill="url(#lc-gry2)"/><path d="M2 86.6H166" stroke="#fff" stroke-opacity=".3"/>` +
+    `<rect x="22" y="13" width="30" height="3.4" style="fill:color-mix(in srgb, #e9e5e5 var(--lc-k, 100%), #000)" opacity=".85"/>` + _lc7At(k + 'A', 14, 22, 1.12) + _lc7At(k + 'B', 14, 54, 1.0) + _lcD(k + 'M', 128, 78, 9, 'led') +
+    `<g transform="translate(140 46)">` + _lcHit(k + ':xfr', 'b', 0, 0, '<rect x="-14" y="-28" width="28" height="56" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="9" fill="url(#lc-screw)" stroke="#000"/><path d="M-6 8H6L5 22H-5Z" style="fill:color-mix(in srgb, #e7b196 var(--lc-k, 100%), #000)"/>', { t: 'XFR / MEM — 사용 ⇄ 예비' }) + '</g>' +
+    _lcSel(k + 'Sel', 30, 120, 16, sel.t) + sel.l.map(([tx, ty, t, a]) => _lcT(tx, ty, 8.5, t, { a })).join('') +
+    _lcT(77, 106, 8.5, 'STO') + _lcDot(k + ':sto', 77, 118, 'STO — 예비 주파수 기억') + _lcT(72, 146, 8.5, 'TEST') + _lcDot(k + ':test', 72, 159, 'TEST') +
+    _lcConc(k, 124, 124, 30, `${lb} 예비 주파수 — 바깥 MHz · 안 ${k === 'com' ? '25' : '50'}kHz`) + _lcT(160, 98, 9.5, lb, { a: 'end' }) + _lcDot(k + ':act', 98, 166, 'ACT — 지금 주파수를 곧바로 고치기') + _lcT(118, 170, 8.5, 'ACT') +
+    '<circle cx="46" cy="162" r="5" style="fill:color-mix(in srgb, #e8e5e4 var(--lc-k, 100%), #000)" stroke="#222"/><circle cx="16" cy="164" r="2.4" fill="#0b0b0c"/><circle cx="156" cy="168" r="2.4" fill="#0b0b0c"/></g>';
+  const lbl = (tx, t) => `<rect x="${tx - 9}" y="66" width="18" height="54" fill="#0c0c0d" stroke="#e6e2e2" stroke-width="1.5"/>` + _lcT(tx + 4, 93, 12, t, { r: -90, c: 'bd' });
+  return _lcPlate(x, y, w, h,
+    lbl(16, 'VHF') + lbl(384, 'NAV') +
+    unit('com', 31, 'COM', { t: 'OFF · ON · SQ OFF', l: [[13, 100, 'OFF', 'middle'], [33, 99, 'ON', 'middle'], [48, 108, 'SQ', 'start'], [49, 117, 'OFF', 'start']] }) +
+    unit('nav', 201, 'NAV', { t: 'OFF · ON', l: [[13, 100, 'OFF', 'middle'], [33, 99, 'ON', 'middle']] }),
+    { blk: true, scr: [[16, 24], [16, 164], [384, 24], [384, 164]], sr: 8 });
+}
+// 오디오 판 — 가로(400×190) 그림 하나를 부조종사는 그대로 · 기장은 왼쪽으로 눕혀(−90°) 쓴다
+const PLC_AUD = [['ics', 'ICS', null], ['vhf', 'VHF/AM', 'COM1'], ['spare', 'SPARE', null], ['hf', 'HF/SSB', 'HF'], ['uhf', 'V/UHF', 'U/VHF']];
+function _lcAudio(x, y, who, rot) {
+  const w = 400, h = 190, X = [66, 134, 202, 270, 338];
+  const lab = (cx, cy, t, bw) => `<rect x="${cx - bw / 2}" y="${cy - 9}" width="${bw}" height="13" fill="none" stroke="#0d0d0e" stroke-width="1.5"/>` + _lcT(cx, cy + 1.6, 10, t, { c: 'bd' });
+  const L = [['sp', 'SPARE', 62, 112, 88, 88], ['adf', 'ADF', 120, 136, 138, 112], ['vor', LC_GUESS.audVor, 262, 110, 262, 86], ['dme', 'DME', 338, 110, 338, 86]];
+  const body =
+    PLC_AUD.map(([k, t], i) => lab(X[i], 17, t, 56) + _lcVol(`${who}:v:${k}`, X[i], 46, `${t} — 왼쪽/오른쪽 = 음량 · 가운데 누르기 = 송신 선택`, rot)).join('') +
+    L.map(([k, t, kx, ky, tx, ty]) => lab(tx, ty, t, t.length > 5 ? 56 : 40) + _lcPull(`${who}:l:${k}`, kx, ky, `${t} — 당기면 듣는다`, rot) + `<circle class="lc-ldot" data-ll="${who}l${k}" cx="${kx - 8}" cy="${ky + 24}" r="2.6"/>`).join('') +
+    _lcScrew(160, 90, 6) + _lcScrew(302, 92, 6) +
+    _lcHit(`${who}:sel`, 'b', 204, 122, `<rect x="-26" y="-32" width="52" height="64" fill="#000" fill-opacity="0"/><g data-lr="${who}:sel"><ellipse cx="2" cy="4" rx="13" ry="28" fill="#000" opacity=".45"/><rect x="-9" y="-28" width="18" height="56" rx="3" fill="url(#lc-kblk)" stroke="#3c3c40"/><path d="M0 -26V26" stroke="#fff" stroke-width="2.6"/></g>`, { t: 'EMER / N', rot }) +
+    _lcT(186, 168, 11, 'EMER', { c: 'bd' }) + _lcT(222, 168, 11, 'N', { c: 'bd' }) + '<circle cx="196" cy="155" r="2" fill="#fff"/><circle cx="216" cy="155" r="2" fill="#fff"/>' +
+    _lcT(300, 124, 10, 'ICS', { c: 'bd' }) + _lcT(264, 154, 10.5, 'ALT', { c: 'bd' }) + _lcT(338, 154, 10.5, 'PTT', { c: 'bd' }) + _lcT(300, 184, 10, 'RAD', { c: 'bd' }) + _lcTog(`${who}:ptt`, 300, 150, 'ICS · RAD — 아래(RAD)를 누르는 동안 송신', { mom: true, rot }) +
+    (rot ? `<rect x="22" y="152" width="56" height="26" fill="none" stroke="#a35243" stroke-width="2"/>` + _lcT(50, 171, 16, 'PILOT', { c: 'bd' }) : `<rect x="14" y="156" width="78" height="26" style="fill:color-mix(in srgb, #8d4f42 var(--lc-k, 100%), #000)" stroke="#b5796b"/>` + _lcT(53, 175, 17, 'COPILOT', { c: 'bd', w: 70 })) +
+    [[16, 40], [16, 132], [384, 40], [384, 150]].map(([a, b]) => _lcCap(a, b)).join('');
+  if (!rot) return _lcPlate(x, y, w, h, body, { scr: false });
+  return `<g transform="translate(${x} ${y + w}) rotate(-90)">${_lcPlate(0, 0, w, h, body, { scr: false })}</g>`;
+}
+function _lcArc(x, y) {
+  const w = 400, h = 252;
+  const big = (id, cx, cy, t) => _lcHit(id, 'k', cx, cy, `<ellipse cx="2" cy="6" rx="36" ry="34" fill="#000" opacity=".45"/><circle r="33" fill="url(#lc-white)"/><circle r="33" fill="none" stroke="#b9b4b4" stroke-width="2"/><g data-lr="${id}"><path d="M-13 12L-9 -27Q0 -38 9 -27L13 12Q0 24 -13 12Z" style="fill:color-mix(in srgb, #fffdfb var(--lc-k, 100%), #000)" stroke="#c3bebd" stroke-width="1.6"/><path d="M0 -20V-31" stroke="#222" stroke-width="3"/></g>`, { t });
+  const around = (cx, cy, L) => L.map(([t, a, t2], i) => { const r = 47, s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180), ax = Math.abs(s) < 0.25 ? 'middle' : s < 0 ? 'end' : 'start', tx = cx + s * r, ty = cy + c * r + 3.5; return _lcT(tx.toFixed(1), ty.toFixed(1), 9.6, t, { a: ax, c: 'bd' }) + (t2 ? _lcT(tx.toFixed(1), (ty + 10.5).toFixed(1), 8.6, t2, { a: ax }) : ''); }).join('');
+  return _lcPlate(x, y, w, h,
+    _lcHit('arcVol', 'k', 66, 40, '<ellipse cx="2" cy="6" rx="21" ry="20" fill="#000" opacity=".45"/><circle r="18" fill="url(#lc-white)"/><circle r="18" fill="none" stroke="#c0bbbb" stroke-width="3" stroke-dasharray="3 3"/><g data-lr="arcVol"><path d="M0 -6V-16" stroke="#222" stroke-width="3"/></g>', { t: 'VOL' }) +
+    _lcBtn('arcSq', 66, 76, 60, 24, 'SQ OFF (PULL)', _lcT(0, -1, 9.6, 'SQ OFF', { c: 'bd' }) + _lcT(0, 9, 8.6, '(PULL)'), 'ghost') +
+    '<rect x="108" y="10" width="204" height="84" fill="#19191b" stroke="#6c696a" stroke-width="2"/><path d="M108 10L118 26H302L312 10M108 94L118 86M312 94L302 86" stroke="#000" fill="none"/>' + _lcT(142, 22, 11, 'CHAN', { c: 'bd' }) + _lcT(228, 22, 11, 'FREQ/NET/TIME', { c: 'bd' }) +
+    '<rect x="118" y="27" width="184" height="60" fill="url(#lc-lcd)"/>' + _lcD('arcCh', 124, 55, 22, 'lcd') + _lcD('arcF', 296, 55, 24, 'lcd', 'end') + _lcD('arcS', 124, 78, 11.5, 'lcd') +
+    _lcConc2('arcCrs', 350, 40, 32) + _lcBtn('arcPush', 350, 38, 34, 24, 'PUSH — 커서 다음 자리', _lcT(0, -2, 6.6, 'CHAN/FREQ', { c: 'dk' }) + _lcT(0, 7, 6.6, 'CRS·PUSH', { c: 'dk' }), 'ghost') +
+    _lcBtn('arc:load', 362, 100, 48, 36, 'LOAD / OFST', _lcT(0, -5, 11, 'LOAD', { c: 'bd' }) + '<path d="M-18 1H18" stroke="#fff" stroke-width="1.4"/>' + _lcT(0, 13, 11, 'OFST', { c: 'bd' }), 'gry') +
+    _lcT(20, 94, 11, 'V/U', { c: 'bd' }) + _lcT(20, 107, 11, 'H', { c: 'bd' }) + _lcT(20, 120, 11, 'F', { c: 'bd' }) + '<circle cx="44" cy="106" r="4" fill="#1b1b1c" stroke="#000"/>' +
+    big('arcOp', 94, 180, '작동 모드(OFF · TEST · TR+G · TR · ADF · CHNG PRST · ZRO)') + around(94, 180, [['OFF', -84], ['TEST', -48], ['TR+G', -14], ['TR', 26], ['ADF', 62], ['CHNG', 104, 'PRST'], ['ZRO', -120, '(PULL)']]) + _lcBtn('arcPullOp', 94, 238, 46, 16, 'ZRO 는 당겨야(PULL) 들어간다', _lcT(0, 4, 8.6, 'PULL'), 'pl') +
+    _lcBtn('arc:curL', 192, 190, 44, 38, '커서 −', '<path d="M-16 0H16" stroke="#fff" stroke-width="4"/>', 'gry') + _lcBtn('arc:curR', 239, 190, 44, 38, '선택 ▶', '<path d="M-7 -10L10 0L-7 10Z" fill="#fff"/>', 'gry') +
+    big('arcFrq', 328, 180, '주파수 모드(AJ/M · AJ · MAR · PRST · MAN · 243 · 121)') + around(328, 180, [['AJ/M', -126], ['AJ', -84], ['MAR', -46], ['PRST', 4], ['MAN', 42], ['243', 78], ['121', 116, '(PULL)']]) + _lcBtn('arcPullFrq', 322, 238, 46, 16, '121 은 당겨야(PULL) 들어간다', _lcT(0, 4, 8.6, 'PULL'), 'pl'),
+    { scr: [[16, 58], [16, 142], [388, 72], [386, 232], [16, 234]] });
+}
+const _lcConc2 = (id, x, y, R) => _lcHit(id, 'k', x, y, `<ellipse cx="2" cy="6" rx="${R + 2}" ry="${R + 1}" fill="#000" opacity=".45"/><circle r="${R}" fill="url(#lc-white)"/><circle r="${R - 3}" fill="none" stroke="#c5c0bf" stroke-width="6" stroke-dasharray="2.4 2.4"/><circle r="${R - 8}" style="fill:color-mix(in srgb, #f7f3f2 var(--lc-k, 100%), #000)" stroke="#cfcaca"/>`, { t: 'CHAN/FREQ CRS — 돌리면 커서 자리 숫자 · 채널' });
+function _lcAtten(x, y) {
+  return _lcPlate(x, y, 400, 78,
+    _lcScrew(52, 42, 9, 70) + _lcT(192, 13, 12, 'ATTEN', { c: 'bd' }) + '<ellipse cx="192" cy="44" rx="33" ry="27" class="lc-ln"/>' + _lcTog('atten', 192, 44, 'ATTEN — SEVERE · AUTO · OFF') +
+    _lcT(236, 25, 12, 'SEVERE', { a: 'start', c: 'bd' }) + _lcT(236, 48, 12, 'AUTO', { a: 'start', c: 'bd' }) + _lcT(236, 71, 12, 'OFF', { a: 'start', c: 'bd' }) + _lcLamp('atten', 318, 26, 11) + _lcT(332, 66, 15, 'V/UHF', { c: 'bd' }),
+    { scr: [[16, 22], [384, 22], [352, 18], [384, 60]] });
+}
+function _lcHf(x, y) {
+  const w = 400, h = 182;
+  const wk = (id, cx, t, inn) => _lcHit(id, 'k', cx, 130, '<ellipse cx="3" cy="6" rx="27" ry="26" fill="#000" opacity=".45"/><circle r="25" style="fill:color-mix(in srgb, #d6d1d3 var(--lc-k, 100%), #000)"/><circle r="22" fill="none" stroke="#a39da0" stroke-width="5" stroke-dasharray="2.4 2.4"/><circle r="15" cx="-2" cy="-3" fill="url(#lc-white)" stroke="#bdb8b8"/><g data-lr="' + id + '"><path d="M-2 -8V-17" stroke="#666" stroke-width="2.4"/></g>', { t, in: inn });
+  return _lcPlate(x, y, w, h,
+    _lcT(92, 18, 11.5, 'OPR', { c: 'bd' }) + _lcT(156, 18, 11.5, 'MODE', { c: 'bd' }) + _lcT(252, 18, 11.5, 'FREQ/CHAN', { c: 'bd' }) + _lcT(326, 18, 11.5, 'PWR', { c: 'bd' }) +
+    '<rect x="52" y="24" width="300" height="60" rx="8" fill="#4c4a4d" stroke="#2c2b2d" stroke-width="2"/><rect x="62" y="32" width="280" height="44" rx="4" fill="#2a2a2c"/><rect x="68" y="36" width="126" height="36" rx="3" fill="url(#lc-lcd2)"/><rect x="202" y="36" width="134" height="36" rx="3" fill="url(#lc-lcd2)"/>' +
+    _lcD('hfO', 74, 61, 17, 'lcd') + _lcD('hfM', 188, 61, 19, 'lcd', 'end') + _lcD('hfF', 206, 61, 20, 'lcd') + _lcD('hfP', 332, 61, 14, 'lcd', 'end') +
+    _lcT(18, 84, 13, 'H', { c: 'bd' }) + _lcT(18, 98, 13, 'F', { c: 'bd' }) + '<circle cx="42" cy="100" r="6" fill="#5a585a" stroke="#222"/><circle cx="364" cy="100" r="6" fill="#5a585a" stroke="#222"/>' +
+    _lcT(92, 100, 11, 'VOL', { c: 'bd' }) + wk('hfVol', 84, '안 = VOL(0 이면 꺼짐) · 바깥 = SQL', 0.6) + _lcT(76, 174, 11, 'SQL', { c: 'bd' }) + '<path d="M92 170H146V158" class="lc-ln"/>' +
+    _lcT(150, 100, 11, 'DSBL', { c: 'bd' }) + _lcHit('hfDsbl', 'b', 150, 126, '<path d="M-13 -6L-5 -13H5L13 -6V6L5 13H-5L-13 6Z" fill="url(#lc-white)" stroke="#bbb"/>', { t: 'DSBL — 스켈치 풀기' }) +
+    _lcHit('hfChan', 'k', 198, 128, '<ellipse cx="2" cy="6" rx="24" ry="22" fill="#000" opacity=".4"/><circle r="22" fill="url(#lc-white)" stroke="#c4bebe" stroke-width="2"/>', { t: 'CHAN — HF 채널(2182 · 4125 · 6215 · 8291 · 8364 · 12290kHz)' }) + _lcT(198, 172, 12, 'CHAN', { c: 'bd' }) +
+    _lcT(250, 100, 11, 'FREQ/LD', { c: 'bd' }) + _lcHit('hfLd', 'b', 250, 126, '<path d="M-13 -6L-5 -13H5L13 -6V6L5 13H-5L-13 6Z" fill="url(#lc-white)" stroke="#bbb"/>', { t: 'FREQ/LD — 커서를 주파수로 · 안테나 정합' }) +
+    _lcT(330, 100, 11, 'CURSOR', { c: 'bd' }) + wk('hfCur', 316, '바깥 = CURSOR(칸 고르기) · 안 = VALUE(값)', 0.6) + _lcT(316, 174, 12, 'VALUE', { c: 'bd' }) +
+    [[50, 1], [362, 2]].map(([ax]) => `<g transform="translate(${ax} 132)" fill="#fff"><circle r="8" fill="none" stroke="#fff" stroke-width="2"/><circle r="3.4"/><path d="M-5 -13H5L0 -22ZM-5 13H5L0 22Z"/></g>`).join(''),
+    { scr: [[16, 24], [16, 160], [384, 24], [384, 160]] });
+}
+// ── 가운데 줄 ──
+function _lcMaster(x, y) {
+  return _lcPlate(x, y, 190, 60, _lcT(95, 17, 11.5, 'AFCS MASTER', { c: 'bd' }) + _lcT(38, 44, 12, 'COP', { c: 'bd' }) + _lcT(152, 44, 12, 'PIL', { c: 'bd' }) + '<ellipse cx="95" cy="40" rx="32" ry="17" class="lc-ln"/>' +
+    _lcHit('master', 'b', 95, 40, '<rect x="-30" y="-16" width="60" height="32" fill="#000" fill-opacity="0"/><g data-lr="master"><rect x="-16" y="-5" width="32" height="10" rx="3" fill="#0a0a0b" stroke="#77757a"/><path d="M6 0H15" stroke="#fff" stroke-width="2.4"/></g>', { t: 'AFCS MASTER — COP / PIL' }) + '<path d="M172 30V58M168 30H176" stroke="#b8b4b4" stroke-width="3"/><circle cx="172" cy="57" r="3.4" fill="#b1452e"/>', { blk: true, scr: [[14, 16], [14, 46], [176, 16]], sr: 6 });
+}
+function _lcCtl(x, y, k, lb, sel, btns) {
+  const w = 190, h = 172;
+  return _lcPlate(x, y, w, h,
+    `<rect x="10" y="8" width="170" height="156" rx="3" fill="#0a0a0b"/><rect x="12" y="10" width="166" height="66" fill="#0a0406"/><rect x="12" y="10" width="166" height="66" fill="url(#lc-glass)"/><rect x="12" y="80" width="166" height="82" fill="url(#lc-gry3)"/><path d="M12 78.4H178" stroke="#e8e4e6" stroke-opacity=".75" stroke-width="2"/>` +
+    '<rect x="32" y="11" width="30" height="3.4" style="fill:color-mix(in srgb, #e9e5e5 var(--lc-k, 100%), #000)" opacity=".85"/>' + _lc7At(k + 'A', 22, 22, 1.15) + _lc7At(k + 'B', 22, 52, 0.95) + _lcD(k + 'M', 112, 72, 9, 'led') +
+    (k === 'adf' ? `<g transform="translate(152 46)">` + _lcHit('adf:xfr', 'b', 0, 0, '<rect x="-14" y="-26" width="28" height="48" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="8" fill="url(#lc-screw)" stroke="#000"/>', { t: 'XFR / MEM — 사용 ⇄ 예비' }) + '</g>' : '<circle cx="160" cy="42" r="9" fill="#050506" stroke="#8c898c" stroke-width="1.5"/>') +
+    _lcSel(k + 'Sel', 50, 112, 17, sel.t, true) + sel.l.map(([tx, ty, t, a]) => _lcT(tx, ty, 8.2, t, { a })).join('') +
+    btns.map(([id, bx, by, t, tip]) => _lcT(bx, by - 11, 8.2, t) + _lcDot(id, bx, by, tip)).join('') +
+    _lcConc(k, 140, 116, 29, sel.k, true) + _lcT(176, 90, 8.6, lb, { a: 'end' }) + (k === 'atc' ? _lcDot('atc:idt', 132, 156, 'IDENT') + _lcT(142, 159, 8.2, 'IDENT', { a: 'start' }) + '<circle cx="76" cy="154" r="4.4" style="fill:color-mix(in srgb, #ece8e6 var(--lc-k, 100%), #000)"/>' : '') +
+    // 투명 덮개(사진 — CTL 둘에 씌운 아크릴)
+    `<path d="M4 4H186V168H4Z" fill="url(#lc-acr)" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" pointer-events="none"/><path d="M4 4L20 8M186 4L176 10" stroke="#fff" stroke-opacity=".35" pointer-events="none"/>`,
+    { blk: true, scr: false });
+}
+function _lcFloat(x, y) {
+  return _lcPlate(x, y, 190, 140,
+    _lcT(112, 20, 14, 'EMERG. FLOAT', { c: 'bd', w: 118 }) + '<circle cx="36" cy="26" r="8" style="fill:color-mix(in srgb, #b48a78 var(--lc-k, 100%), #000)" stroke="#4b3229"/><path d="M31 26H41M36 21V31" stroke="#4b3229" stroke-width="2"/>' +
+    _lcT(62, 47, 8.6, 'PRESS TO INFLATE', { w: 78 }) +
+    _lcHit('fltGuard', 'b', 66, 86, '<path d="M-58 0L-38 -34H38L58 0L38 34H-38Z" style="fill:color-mix(in srgb, #e8604f var(--lc-k, 100%), #000)" stroke="#9c2f22" stroke-width="2"/><path d="M-38 -34H38" stroke="#ff9d8c" stroke-width="2"/><circle cx="-47" r="4" style="fill:color-mix(in srgb, #f0b4a8 var(--lc-k, 100%), #000)" stroke="#9c2f22"/><circle cx="47" r="4" style="fill:color-mix(in srgb, #f0b4a8 var(--lc-k, 100%), #000)" stroke="#9c2f22"/><rect x="-36" y="-22" width="72" height="44" fill="#2a1512" stroke="#7a271c"/><rect x="-30" y="-14" width="60" height="28" style="fill:color-mix(in srgb, #efe1c7 var(--lc-k, 100%), #000)"/><rect x="-27" y="-11" width="25" height="22" class="lc-sq fl" data-ll="flt1"/><rect x="2" y="-11" width="25" height="22" class="lc-sq fl" data-ll="flt2"/><text x="-14" y="6" font-size="16" class="lt bd" text-anchor="middle">1</text><text x="15" y="6" font-size="16" class="lt bd" text-anchor="middle">2</text><g class="lc-cover"><rect x="-36" y="-22" width="72" height="44" fill="#ff8a7a" fill-opacity=".34" stroke="#ffc0b5" stroke-width="1.5"/><path d="M-30 -16L-8 -16L-30 6Z" fill="#fff" fill-opacity=".28"/></g>', { t: 'PRESS TO INFLATE — 덮개를 열고 한 번 더 누르면 팽창' }) +
+    _lcT(150, 47, 8.4, 'MAN', { a: 'middle', c: 'bd' }) + _lcT(124, 62, 8.4, 'AUTO', { a: 'middle', c: 'bd' }) + _lcT(134, 113, 8.4, 'OFF', { a: 'middle', c: 'bd' }) + '<circle cx="162" cy="80" r="22" class="lc-ln"/>' +
+    _lcHit('fltSel', 'k', 162, 80, '<circle r="19" fill="#0c0c0d"/><g data-lr="fltSel"><circle r="16" fill="url(#lc-kblk)"/><path d="M0 -8V-18" stroke="#fff" stroke-width="3"/><circle r="8.5" fill="url(#lc-white)"/><circle r="3" fill="#6a6768"/></g>', { t: 'EMERG FLOAT — OFF · AUTO · MAN' }) + '<circle cx="168" cy="124" r="8" style="fill:color-mix(in srgb, #b8945f var(--lc-k, 100%), #000)" stroke="#4d3a1c"/><path d="M163 124H173M168 119V129" stroke="#4d3a1c" stroke-width="2"/>',
+    { scr: [[14, 62], [178, 46]], sr: 6 });
+}
+function _lcHook(x, y, h) {
+  return _lcPlate(x, y, 190, h,
+    '<rect x="2" y="4" width="186" height="38" style="fill:color-mix(in srgb, #39383a var(--lc-k, 100%), #000)"/><path d="M2 42H188" stroke="#0b0b0c" stroke-width="5"/><path d="M2 46H188" stroke="#b5b2b3" stroke-opacity=".5"/>' +
+    `<path d="M64 60H172Q182 60 182 70V${h - 108}Q182 ${h - 98} 172 ${h - 98}H74Q64 ${h - 98} 64 ${h - 108}Z" style="fill:color-mix(in srgb, #3d3c3e var(--lc-k, 100%), #000)" stroke="#161617" stroke-width="2.5"/>` + _lcScrew(170, h - 112, 6) + _lcScrew(80, 74, 6) +
+    _lcBtn('hookArm', 132, 98, 62, 56, `${LC_GUESS.hookLeg.join(' / ')}`, '<rect x="-25" y="-22" width="50" height="44" fill="#0d0d0f"/><text class="lt cap" data-lcap="hk1" y="-4" font-size="12" text-anchor="middle">' + LC_GUESS.hookLeg[0] + '</text><text class="lt cap" data-lcap="hk2" y="15" font-size="12" text-anchor="middle">' + LC_GUESS.hookLeg[1] + '</text>', 'blk') +
+    _lcHit('hook', 'b', 46, 142, '<g class="lc-hookh"><path d="M-36 -86Q-34 -110 0 -110Q36 -110 38 -84Q42 -10 22 70Q10 100 -2 100Q-18 100 -28 66Q-42 0 -36 -86Z" fill="#000" opacity=".55" transform="translate(-5 4)"/><path d="M-34 -84Q-32 -106 0 -106Q34 -106 36 -82Q40 -10 20 68Q10 96 0 96Q-14 96 -24 64Q-40 0 -34 -84Z" fill="url(#lc-hook)" stroke="#050506" stroke-width="2"/><ellipse cx="2" cy="26" rx="12" ry="42" fill="#fff" opacity=".32"/>' + _lcT(6, -68, 15, LC_GUESS.hook, { r: 90, c: 'bd' }) + '<path d="M-10 -14L10 -32" stroke="#fff" stroke-width="3.2"/>' + _lcT(-11, -22, 14, 'L', { c: 'bd' }) + '</g>', { t: `${LC_GUESS.hook} 레버 — 글자 판독 확인 필요` }) +
+    // 냉각 호스(사진 아래)
+    `<g transform="translate(122 ${h - 12})"><path d="M-34 12A36 44 0 0 1 36 4L54 12Z" style="fill:color-mix(in srgb, #e4e0dd var(--lc-k, 100%), #000)"/><path d="M-14 12A30 34 0 0 1 34 -8L62 12Z" style="fill:color-mix(in srgb, #8b4a36 var(--lc-k, 100%), #000)"/><path d="M-36 12A40 50 0 0 1 4 -38" stroke="#111" stroke-width="4" fill="none" stroke-dasharray="4 3"/></g>`,
+    { scr: false });
+}
+// ── 오른쪽 줄 ──
+const PLC_CDV = [['hht', 'H.HT', 58, 148], ['tdn', 'T.DWN', 58, 198, 1], ['hov', 'HOV.', 142, 198], ['gspd', 'G.SPD', 206, 198], ['crht', 'CR.HT', 290, 148], ['tup', 'T.UP', 290, 198, 1],
+  ['as', 'A/S', 58, 252], ['alt', 'ALT', 112, 252], ['vs', 'V/S', 166, 252], ['bc', 'B/C', 240, 252], ['loc', 'LOC', 294, 252], ['hdg', 'HDG', 58, 298], ['nav', 'NAV', 150, 298], ['vora', 'VOR.A', 240, 298], ['gs', 'G/S', 294, 298]];
+function _lcCdv(x, y) {
+  const w = 350, h = 336;
+  const dial = (id, cx, cy, L, t) => L.map(([t2, a]) => { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); return `<path d="M${(cx + s * 22).toFixed(1)} ${(cy + c * 22).toFixed(1)}L${(cx + s * 27).toFixed(1)} ${(cy + c * 27).toFixed(1)}" class="lc-ln"/>` + _lcT((cx + s * 34.5).toFixed(1), (cy + c * 34 + 3).toFixed(1), 7.8, t2, { c: 'bd' }); }).join('') +
+    _lcHit(id, 'k', cx, cy, '<circle r="20" fill="#08080a"/><g data-lr="' + id + '"><circle r="18" fill="url(#lc-kblk)"/><path d="M-4 -16L0 -19L4 -16L4 10L-4 10Z" fill="#17171a" stroke="#77747a"/><path d="M0 -6V-17" stroke="#fff" stroke-width="2.6"/></g>', { t });
+  const rb = (id, cx, cy, t) => _lcHit(id, 'b', cx, cy, '<circle r="15" fill="#060607" stroke="#2b2b2e" stroke-width="2"/><circle r="11" fill="url(#lc-kblk)"/><path class="lc-rl" d="M-6 0H6" stroke-width="3"/>', { t });
+  return _lcPlate(x, y, w, h,
+    '<circle cx="46" cy="20" r="9" fill="#060607"/><circle cx="76" cy="20" r="9" fill="#060607"/><rect x="152" y="4" width="26" height="9" fill="#2e3f8f"/>' +
+    '<rect x="122" y="15" width="92" height="17" fill="#130506" stroke="#3b3a3d"/>' + _lcD('cdv', 168, 28, 12, 'led', 'middle') +
+    _lcT(238, 12, 9, 'CK') + '<circle cx="238" cy="23" r="8" fill="#060607"/>' + _lcT(282, 12, 9, 'TEST') + _lcBtn('cdv:test', 282, 23, 20, 18, 'TEST', '<circle r="8" fill="url(#lc-kblk)" stroke="#555"/>', 'ghost') +
+    '<path d="M24 46Q24 38 32 38H104Q112 38 112 46V78Q112 110 132 110H204Q224 110 224 78V46Q224 38 232 38H312Q322 38 322 46V118L330 130V312Q330 322 320 322H30Q20 322 20 312V130L24 118Z" fill="none" stroke="#f4f1ef" stroke-width="3"/><path d="M20 224H330" stroke="#f4f1ef" stroke-width="3"/>' +
+    dial('hhtK', 70, 84, [['30', -20], ['40', 30], ['60', 65], ['80', 100], ['100', 170], ['200', -120], ['300', -70]], 'H.HT — 제자리비행 높이(ft)') +
+    dial('crhtK', 274, 84, [['100', 35], ['200', 62], ['300', 90], ['500', 118], ['1000', 178], ['1500', -122], ['2000', -90], ['2500', -58]], 'CR.HT — 순항 전파고도(ft)') +
+    rb('cplL', 138, 50, 'CPL — 커플러(부조종사)') + rb('cplR', 198, 50, 'CPL — 커플러(기장)') + rb('fdL', 138, 88, 'F/D — 비행지시(부조종사)') + rb('fdR', 198, 88, 'F/D — 비행지시(기장)') + _lcT(168, 54, 10, 'CPL', { c: 'bd' }) + _lcT(168, 92, 10, 'F/D', { c: 'bd' }) + '<path d="M128 70H150M186 70H208" class="lc-ln"/>' +
+    PLC_CDV.map(([id, t, cx, cy, box]) => (box ? `<rect x="${cx - 34}" y="${cy - 24}" width="68" height="46" fill="none" stroke="#f4f1ef" stroke-width="3"/>` : '') + _lcT(cx, cy - 13, 9.6, t, { c: 'bd' }) + _lcBtn('cdv:' + id, cx, cy + 3, 46, 22, t, `<rect x="-18" y="-3" width="36" height="6" class="lc-bar" data-ll="cdv${id}"/>`, 'blk')).join(''),
+    { blk: true, scr: [[12, 60], [12, 200], [12, 300], [338, 60], [338, 200], [338, 300]], sr: 6 });
+}
+// 차단기 — 사진의 7열 격자. 글자가 든 자리는 시뮬레이터에 있는 열네 계통(48c PAN_BRK), 나머지는 빈 자리
+const PLC_CB_AT = [2, 3, 8, 9, 10, 23, 24, 30, 31, 37, 44, 45, 51, 58];
+function _lcBrk(x, y, w, h) {
+  const names = _plcTry(() => PAN_BRK, []), n = 7, cw = (w - 22) / n, rows = Math.floor((h - 60) / cw), at = {};
+  names.forEach((nm, i) => { at[PLC_CB_AT[i] !== undefined ? PLC_CB_AT[i] : 60 + i] = nm; });
+  let s = '';
+  for (let i = 0; i < rows * n; i++) {
+    const cx = 11 + cw * (i % n) + cw / 2, cy = 34 + cw * Math.floor(i / n) + cw / 2, nm = at[i], k = cw * 0.4;
+    if (!nm) { s += `<rect x="${cx - k}" y="${cy - k * 0.86}" width="${2 * k}" height="${1.72 * k}" rx="4" class="lc-cb0"/><ellipse cx="${cx}" cy="${cy + 2}" rx="${k * 0.5}" ry="${k * 0.28}" fill="#000" opacity=".18"/>`; continue; }
+    const p = nm.split(' '), l1 = p[0], l2 = p.slice(1).join(' ');
+    s += _lcHit('brk:' + nm, 'b', cx, cy, `<rect x="${-k}" y="${-k * 0.86}" width="${2 * k}" height="${1.72 * k}" rx="4" class="lc-cb1"/><text class="lt bd" y="${l2 ? -4 : 0}" font-size="${l1.length > 5 ? 7 : 8.8}" text-anchor="middle">${l1}</text>${l2 ? `<text class="lt bd" y="5" font-size="8.2" text-anchor="middle">${l2}</text>` : ''}<rect class="lc-cbk" x="-5" y="8" width="10" height="6" rx="1.5"/>`, { t: `${nm} 차단기 — 누르면 당김/밀어 넣음` });
+  }
+  return _lcPlate(x, y, w, h, _lcT(w / 2, 22, 11, 'BREAKER PANEL 5&#945;', { c: 'bd', ls: 1 }) + s, { scr: [[15, 18], [w - 15, 18], [15, h - 14], [w - 15, h - 14]], sr: 6 });
+}
+// 사진에 없는 장비(사진에서는 컬렉티브가 가린 자리) — FUEL 3Q · ELT 를 작은 판으로 · 나머지(W&B 등)는 '목록'
+function _lcTray(x, y, w, h) {
+  const fl = (id, cx, t) => `<g transform="translate(${cx} 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap" data-ll="${id}"/>` + _lcT(0, 4, 9.4, t, { c: 'bd' }) + '</g>';
+  return `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="4" fill="#09090a" stroke="#1d1d20" stroke-width="2"/><path d="M4 4H${w - 4}" stroke="#000" stroke-width="5"/>` +
+    _lcPlate(12, 12, w - 24, 148, _lcT(150, 20, 11, 'FUEL MANAGEMENT 3Q', { c: 'bd' }) + fl('fuQ1', 54, 'FUEL Q') + fl('fuP1', 110, 'FUEL P') + fl('fuX', 163, '&#8656; &#8658;') + fl('fuP2', 216, 'FUEL P') + fl('fuQ2', 272, 'FUEL Q') +
+      [['p1', 'PUMP 1', 54], ['p3', 'PUMP 3', 110], ['xfer', 'TRANSFER', 163], ['p2', 'PUMP 2', 216], ['p4', 'PUMP 4', 272]].map(([k, t, cx]) => _lcTog('fu:' + k, cx, 102, 'FUEL ' + t) + _lcT(cx, 143, 9, t, { c: 'bd' })).join(''), { sr: 5, scr: [[12, 16], [314, 16]] }) +
+    _lcPlate(12, 164, w - 24, 106, _lcT(112, 20, 11, 'KANNAD ELT', { c: 'bd' }) + _lcT(112, 34, 8.4, '406 MHz &#183; 121.5 MHz') + _lcTog('elt', 250, 56, 'ELT — ON · ARM · OFF') + _lcT(274, 34, 10, 'ON', { a: 'start', c: 'bd' }) + _lcT(274, 60, 10, 'ARM', { a: 'start', c: 'bd' }) + _lcT(274, 86, 10, 'OFF', { a: 'start', c: 'bd' }) + '<rect x="208" y="18" width="104" height="76" fill="none" stroke="#c9402f" stroke-width="2"/>' + _lcLamp('elt', 112, 70, 11), { sr: 5, scr: [[12, 16], [12, 90]] }) + '</g>';
+}
+function plcSvg() {
+  const mix = c => `color-mix(in srgb, ${c} var(--lc-k, 100%), #000)`;          // 밤 — 판 · 노브만 어두워지고 글자 · 표시창은 그대로 빛난다
+  const g = (id, s, x = '0 0 0 1') => { const [x1, y1, x2, y2] = x.split(' '); return `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${s.map(([o, c, a]) => a != null ? `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>` : `<stop offset="${o}" style="stop-color:${mix(c)}"/>`).join('')}</linearGradient>`; };
+  const r = (id, s) => `<radialGradient id="${id}" cx=".4" cy=".32" r=".75">${s.map(([o, c]) => `<stop offset="${o}" style="stop-color:${mix(c)}"/>`).join('')}</radialGradient>`;
+  const L = 12, M = 422, R = 620;
+  return `<svg class="lc-svg" viewBox="0 0 ${LC_W} ${LC_H}" xmlns="http://www.w3.org/2000/svg"><defs>` +
+    g('lc-blk', [[0, '#26262a'], [0.5, '#1c1c1f'], [1, '#151517']]) + g('lc-gry', [[0, '#57555a'], [0.5, '#4b4a4e'], [1, '#424145']]) + g('lc-gry2', [[0, '#656366'], [1, '#4d4b4e']]) + g('lc-gry3', [[0, '#4a4a52'], [1, '#36363c']]) +
+    g('lc-lev', [[0, '#f2efed'], [0.4, '#aaa6a4'], [1, '#54514f']], '0 0 1 0') + g('lc-lcd', [[0, '#2b3a3b'], [1, '#1b2526']]) + g('lc-lcd2', [[0, '#1c2b2c'], [1, '#111a20']]) + g('lc-glass', [[0, '#fff', 0.1], [0.4, '#fff', 0.02], [1, '#fff', 0]], '0 0 1 1') + g('lc-acr', [[0, '#e9ecff', 0.15], [0.4, '#e9ecff', 0.03], [0.62, '#e9ecff', 0.12], [1, '#e9ecff', 0.03]], '0 0 1 1') +
+    g('lc-hook', [[0, '#111113'], [0.45, '#5d5c60'], [0.7, '#2a2a2d'], [1, '#0c0c0e']], '0 0 1 0') +
+    r('lc-screw', [[0, '#c9c5c2'], [0.6, '#827e7c'], [1, '#484543']]) + r('lc-white', [[0, '#ffffff'], [0.65, '#e7e2e1'], [1, '#b3acab']]) + r('lc-kblk', [[0, '#58585d'], [0.5, '#222225'], [1, '#0a0a0b']]) + r('lc-kgry', [[0, '#a7a3a4'], [0.6, '#757173'], [1, '#4a4749']]) + r('lc-cup', [[0, '#3a2c27'], [0.7, '#6b625e'], [1, '#8f8986']]) +
+    '<pattern id="lc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1h1v1h-1zM4 3h1v1h-1zM2 5h1v1h-1z" fill="#fff" fill-opacity=".05"/><path d="M5 0h1v1h-1zM0 3h1v1h-1zM5 5.5h1v1h-1z" fill="#000" fill-opacity=".16"/></pattern></defs>' +
+    `<rect width="${LC_W}" height="${LC_H}" fill="#0b0b0c"/>` +
+    _lcDoppler(L, 8) + _lcGps(L, 97) + _lcAfcs(L, 304) + _lcCtlPair(L, 495) + _lcAudio(L, 684, 'cop') + _lcArc(L, 875) + _lcAtten(L, 1128) + _lcHf(L, 1207) +
+    _lcMaster(M, 8) +
+    _lcCtl(M, 69, 'adf', 'ADF', { t: 'OFF · ANT · ADF · TONE', k: 'ADF 예비 주파수 — 바깥 100kHz · 안 1kHz', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'ANT', 'middle'], [34, 93, 'ADF', 'middle'], [66, 93, 'TONE', 'middle']] }, [['adf:sto', 92, 106, 'STO', 'STO'], ['adf:test', 92, 140, 'TEST', 'TEST']]) +
+    _lcCtl(M, 242, 'atc', 'ATC', { t: 'OFF · STBY · ON · ALT', k: '코드 — 바깥 앞 두 자리 · 안 뒤 두 자리', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'STBY', 'middle'], [36, 93, 'ON', 'middle'], [66, 93, 'ALT', 'middle']] }, [['atc:pre', 92, 106, 'PRE', 'PRE — 1200 으로'], ['atc:test', 92, 140, 'TEST', 'TEST']]) +
+    _lcAudio(M, 415, 'pil', true) + _lcFloat(M, 816) + _lcHook(M, 957, 432) +
+    _lcCdv(R, 8) +
+    `<g transform="translate(${R} 345)"><path d="M0 0H350L346 150H6Z" fill="#0e0e10" stroke="#000" stroke-width="2"/><path d="M6 6H344" stroke="#fff" stroke-opacity=".18"/><path d="M8 148H344" stroke="#fff" stroke-opacity=".10" stroke-width="2"/><rect x="214" y="126" width="60" height="3" fill="#3a3a3c"/></g>` +
+    _lcTray(R, 500, 350, 282) + _lcBrk(R, 786, 350, 603) +
+    '</svg>';
+}
+
+// ── 조작 ── plcDo(이름, 방향, 안/바깥) — 교관 창은 교육생 창으로 보낸다
+const PLC_HF_F = [['MODE'], [1], [0.1], [0.01], [0.001], [0.0001], ['PWR']];
+const PLC_HHT = [30, 40, 60, 80, 100, 200, 300], PLC_CRHT = [100, 200, 300, 500, 1000, 1500, 2000, 2500];
+const PLC_FLT = ['OFF', 'AUTO', 'MAN'], PLC_ADF = ['OFF', 'ANT', 'ADF', 'TONE'], PLC_ATC = ['OFF', 'STBY', 'ON', 'ALT'];
+const plcUi = { cover: false, test: {}, act: { com: 0, nav: 0 }, cdvT: 0, sql: false };   // 저장하지 않는 것
+const _plcStep = (L, cur, d) => L[_plcCl(L.indexOf(cur) + d, 0, L.length - 1)];
+const _plcNav = () => { const r = _plcTry(() => window.cduRadio('nav1'), null); return r ? [+r.act, +r.stb] : [113.6, 110.5]; };
+function _plcNavSet(a, b) { try { window.cduSetRadio('nav1', a, b); } catch (e) { _swallow(e); } try { if (typeof setNavRadio === 'function' && +_plcTry(() => navRadios.NAV1.freq, 0) !== a) setNavRadio('NAV1', a.toFixed(2), null); } catch (e) { _swallow(e); } }
+function _plcAdf() { return _plcTry(() => b206r.adf, null); }
+function plcAtcMode() { return plc.atc2 ? 'OFF' : panr.tdr.mode === 'STBY' ? 'STBY' : panr.tdr.mode; }
+// 송신 선택 — 기장 판이 CDU AUDIO 의 MIC 를 고른다
+function _plcMic(m) { try { const now = typeof cduMic === 'function' ? cduMic() : null; const f = typeof CDU_ACT !== 'undefined' ? CDU_ACT.setMic : null; if (m && now !== m && f) f(m); } catch (e) { _swallow(e); } }
+const _plcFd = () => { try { pansAct('fd'); } catch (e) { _swallow(e); } };
+const _plcDopOk = () => { const ok = panr.dop.pwr === 'ON' && _plcBrk('DOPPLER'); if (!ok) _plcToast('DOPPLER 가 ON 이 아닙니다 — HOV · G.SPD 는 도플러 속도를 쓴다', 'warn'); return ok; };
+function plcCdv(k) {
+  try {
+    if (k === 'test') { plcUi.cdvT = performance.now() + 3000; return; }
+    if (!_plcBrk('AP')) { _plcToast('AP 차단기가 당겨져 있습니다', 'warn'); return; }
+    if (k === 'hht') {
+      if (crhtOn && hhtOn) toggleCrht();
+      else if ((S.spd || 0) > 60) _plcToast('H.HT 는 60kt 아래에서 겁니다', 'warn');
+      else { const keep = selCrht; if (!crhtOn) toggleCrht(); selCrht = keep; hhtOn = true; if (typeof updateHoverBtns === 'function') updateHoverBtns(); }
+    }
+    else if (k === 'crht') crhtPush();
+    else if (k === 'tdn') tdhEngage();
+    else if (k === 'tup') { if (gaOn) gaRelease(); else gaEngage(); }
+    else if (k === 'hov') { if (gspdOn) toggleGspd(); else if (_plcDopOk()) { toggleGspd(); if (gspdOn) { gspdRefFwd = 0; gspdRefLat = 0; plcUi.hov = true; } } }
+    else if (k === 'gspd') { if (gspdOn) toggleGspd(); else if (_plcDopOk()) { toggleGspd(); plcUi.hov = false; if (gspdOn && Math.abs(S.spd || 0) < 60) { gspdRefFwd = Math.round(S.spd || 0); } } }
+    else if (k === 'as') fcpSync('ias');
+    else if (k === 'alt') toggleAltHold();
+    else if (k === 'vs') vsPush();
+    else if (k === 'hdg') fcpSync('hdg');
+    else if (k === 'gs') toggleGs();
+    else if (k === 'nav') { if (!navApOn && navSrc !== 'FMS') setNavSrc('FMS'); toggleNavAp(); }
+    else if (k === 'loc' || k === 'vora') { if (!navApOn && navSrc !== 'NAV1') setNavSrc('NAV1'); toggleNavAp(); }
+    else if (k === 'bc') _plcToast('B/C(백코스) — 시뮬레이터에 아직 없는 모드', 'warn');
+  } catch (e) { _swallow(e); }
+}
+function plcDo(id, d = 1, inner = true) {
+  if (typeof iosFwd === 'function' && iosFwd('plcDo', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
+  const p = id.split(':'), up = d > 0;
+  if (p[0] === 'gps') panrAct(id);
+  else if (p[0] === 'brk') pansAct(id);
+  else if (p[0] === 'cdv') plcCdv(p[1]);
+  else if (id === 'gpsOn') { if ((d > 0) !== panr.gps.on) panrAct('gps:pwr'); }
+  else if (id === 'gpsMenu') panrAct(up ? 'gps:up' : 'gps:dn');
+  // DOPPLER
+  else if (id === 'dopPwr' || id === 'dopTest') { const k = id === 'dopPwr' ? 'pwr' : 'test', L = id === 'dopPwr' ? ['SIL', 'OFF', 'ON'] : ['GROUND', 'OFF', 'FLIGHT']; panr.dop[k] = _plcStep(L, panr.dop[k], d); _panrSave(); }
+  else if (id === 'dopSea') panrAct('dop:sea');
+  else if (id === 'dopCal') plc.cal = !plc.cal;
+  // AFCS
+  else if (id === 'lane1') _plcOvFlip('ap1'); else if (id === 'lane2') _plcOvFlip('ap2');
+  else if (id === 'sas') { if (up === _plcOv('tfCyc')) _plcOvFlip('tfCyc'); }
+  else if (/^tr[PRY]$/.test(id)) { const n = { P: 'atPitch', R: 'atRoll', Y: 'atYaw' }[id[2]]; if (up === _plcOv(n)) _plcOvFlip(n); }
+  else if (id === 'laneTest') { if (up && d) panrAct('lane:test'); }
+  else if (id === 'lanePush') panrAct('lane:test');
+  else if (id === 'turb') plc.turb = up ? 'NORM' : 'TURB';
+  else if (id === 'spareSw') plc.spare = up ? 'ON' : 'OFF';
+  else if (id === 'master') plc.master = plc.master === 'PIL' ? 'COP' : 'PIL';
+  // COM · NAV
+  else if (id === 'com') {
+    if (plcUi.act.com > performance.now()) { const f = _plcTry(() => _comTune(panr.vhf.f[0], !inner, d), null); if (f && panr.vhf.on) { panr.vhf.f[0] = f; plcUi.act.com = performance.now() + 8000; _panrSave(); _panrSync(); } }
+    else panrKnob('vhf', d, !inner);
+  }
+  else if (id === 'comSel') { if (d > 0 && !panr.vhf.on) panrAct('vhf:pwr'); else if (d > 0) plc.comSq = true; else if (plc.comSq) plc.comSq = false; else if (panr.vhf.on) panrAct('vhf:pwr'); }
+  else if (id === 'com:xfr') panrAct('vhf:flip');
+  else if (id === 'nav') { if (plc.navOff) return; const [a, b] = _plcNav(), act = plcUi.act.nav > performance.now(), f = _plcTry(() => _navTune(act ? a : b, !inner, d), null); if (f) { if (act) { plcUi.act.nav = performance.now() + 8000; _plcNavSet(f, b); } else _plcNavSet(a, f); } }
+  else if (id === 'navSel') plc.navOff = d < 0;
+  else if (id === 'nav:xfr') { if (!plc.navOff) { const [a, b] = _plcNav(); _plcNavSet(b, a); } }
+  else if ((p[0] === 'com' || p[0] === 'nav') && p[1] === 'act') plcUi.act[p[0]] = plcUi.act[p[0]] > performance.now() ? 0 : performance.now() + 8000;
+  else if (p[1] === 'test' && p[0] !== 'cdv') plcUi.test[p[0]] = performance.now() + 2000;
+  else if (p[1] === 'sto') { _plcToast(`${p[0].toUpperCase()} — 예비 주파수를 기억했습니다`, 'ok', 1200); }
+  // ADF(RMI 바늘이 b206r.adf 를 읽는다 — 25-b206panel.js)
+  else if (p[0] === 'adf' || id === 'adfSel') {
+    const A = _plcAdf(); if (!A) return;
+    if (id === 'adfSel') { const m = _plcStep(PLC_ADF, !A.on ? 'OFF' : A.bfo ? 'TONE' : A.mode, d); A.on = m !== 'OFF'; A.mode = m === 'ANT' ? 'ANT' : 'ADF'; A.bfo = m === 'TONE'; }
+    else if (id === 'adf:xfr') { if (A.on) A.f.reverse(); }
+    else if (id === 'adf' && A.on) { const v = A.f[1] + d * (inner ? 1 : 100); A.f[1] = v > 1799 ? 190 : v < 190 ? 1799 : v; }
+    try { _b206rSave(); } catch (e) { _swallow(e); }
+  }
+  // ATC
+  else if (id === 'atcSel') { const m = _plcStep(PLC_ATC, plcAtcMode(), d); plc.atc2 = m === 'OFF' ? 1 : 0; panrAct('tdr:m:' + (m === 'OFF' ? 'STBY' : m)); }
+  else if (id === 'atc') { const hi = !inner, i = hi ? 0 : 2, v = parseInt(panr.tdr.code.slice(i, i + 2), 8), n = (((v + d) % 64) + 64) % 64, s = n.toString(8).padStart(2, '0'); panr.tdr.code = hi ? s + panr.tdr.code.slice(2) : panr.tdr.code.slice(0, 2) + s; _panrSave(); _panrSync(); }
+  else if (id === 'atc:idt') { if (!plc.atc2) panrAct('tdr:idt'); }
+  else if (id === 'atc:pre') panrAct('tdr:vfr');
+  // ARC-210
+  else if (p[0] === 'arc') arcAct('u1', p[1]);
+  else if (id === 'arcPush') arcAct('u1', 'crs');
+  else if (id === 'arcVol') { arcKnob('u1', 'vol', d); }
+  else if (id === 'arcSq') arcPull('u1', 'sq'); else if (id === 'arcPullOp') arcPull('u1', 'op'); else if (id === 'arcPullFrq') arcPull('u1', 'frq');
+  else if (id === 'arcCrs') arcKnob('u1', 'crs', d); else if (id === 'arcOp') arcKnob('u1', 'op', d); else if (id === 'arcFrq') arcKnob('u1', 'frq', d);
+  else if (id === 'atten') plc.atten = _plcStep(['OFF', 'AUTO', 'SEVERE'], plc.atten, d);
+  // HF
+  else if (id === 'hfVol') { if (inner) { plc.hf.vol = _plcCl(plc.hf.vol + d, 0, 10); if ((plc.hf.vol > 0) !== panr.hf.on) panrAct('hf:pwr'); } else plc.hf.sql = _plcCl(plc.hf.sql + d, 0, 10); }
+  else if (id === 'hfDsbl') plcUi.sql = !plcUi.sql;
+  else if (id === 'hfChan') { if (panr.hf.on) { const n = _plcTry(() => PAN_HF_CH.length, 1); pans.hf.ch = d > 0 ? pans.hf.ch : (pans.hf.ch - 2 + n * 2) % n; pansAct('hfch'); } }
+  else if (id === 'hfLd') { plc.hf.cur = 1; if (panr.hf.on) try { panHfRetune(); } catch (e) { _swallow(e); } }
+  else if (id === 'hfCur') {
+    if (!inner) plc.hf.cur = _plcCl(plc.hf.cur + d, 0, PLC_HF_F.length - 1);
+    else if (panr.hf.on) {
+      const f = PLC_HF_F[plc.hf.cur][0];
+      if (f === 'MODE') panrAct('hf:mode'); else if (f === 'PWR') plc.hf.pwr = _plcCl(plc.hf.pwr + d, 0, 2);
+      else { panr.hf.f = _plcCl(+(panr.hf.f + d * f).toFixed(4), 2, 29.9999); try { panHfRetune(); } catch (e) { _swallow(e); } _panrSave(); }
+    }
+  }
+  // EMERG FLOAT
+  else if (id === 'fltSel') { const cur = panr.float === 'ARMED' ? plc.fltMode : 'OFF', n = _plcStep(PLC_FLT, cur, d); if (n !== cur) { if (n !== 'OFF') plc.fltMode = n; const want = n === 'OFF' ? 'OFF' : 'ARMED'; if (panr.float !== want) panrAct('flt:' + want); } }
+  else if (id === 'fltGuard') { if (!plcUi.cover) { plcUi.cover = true; plcUi.coverT = performance.now() + 6000; } else { plcUi.cover = false; try { panGripPress('float'); } catch (e) { _swallow(e); } } }
+  else if (p[0] === 'fu') { const k = p[1], isOn = k === 'xfer' ? !!pano.fuel.xfer : pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
+  else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
+  else if (id === 'hook') plc.hook = plc.hook === 'L' ? 'U' : 'L';
+  else if (id === 'hookArm') plc.hookArm = !plc.hookArm;
+  // 커플러
+  else if (id === 'hhtK') { selHht = _plcStepVal(PLC_HHT, selHht, d); }
+  else if (id === 'crhtK') { selCrht = _plcStepVal(PLC_CRHT, selCrht, d); try { fcpPre.crht = true; } catch (e) { _swallow(e); } }
+  else if (id === 'cplL' || id === 'cplR') { let any = false; try { any = altHoldOn || crhtOn || hdgSelOn || navApOn || simIasOn || gspdOn || vsModeOn || gsOn; } catch (e) { _swallow(e); } if (any) afcsReleaseAll(); else _plcToast('CPL — 상위 모드를 고르면 커플러가 걸립니다', '', 1500); }
+  else if (id === 'fdL' || id === 'fdR') _plcFd();
+  // 오디오
+  else if (p[0] === 'cop' || p[0] === 'pil') {
+    const A = plc.aud[p[0]];
+    if (p[1] === 'v') {
+      if (inner && d === 0) { const t = PLC_AUD.find(x => x[0] === p[2]); if (t[2]) { A.mic = t[2]; if (p[0] === 'pil') _plcMic(t[2]); } }
+      else { A.vol[p[2]] = _plcCl(A.vol[p[2]] + d, 0, 10); if (p[2] === 'uhf' && p[0] === 'pil') try { window.cduSetUvhfVol(A.vol.uhf * 10); } catch (e) { _swallow(e); } }
+    }
+    else if (p[1] === 'l') A.lis[p[2]] = !A.lis[p[2]];
+    else if (p[1] === 'sel') A.sel = A.sel === 'N' ? 'EMER' : 'N';
+    else if (p[1] === 'ptt') { if (d < 0) { if (p[0] === 'pil') _plcMic(A.mic); try { radioPtt(true); } catch (e) { _swallow(e); } plcUi.ptt = p[0]; } }
+  }
+  _plcSave(); plcRender();
+}
+function plcUp(id) {                                             // 스프링 스위치를 놓는다(RAD 송신 · TEST)
+  if (typeof iosFwd === 'function' && iosFwd('plcUp', arguments)) return;
+  if (/:ptt$/.test(id)) { if (plcUi.ptt) try { radioPtt(false); } catch (e) { _swallow(e); } plcUi.ptt = null; }
+  plcRender();
+}
+// 눈금 노브 — 지금 값에서 다음 눈금으로
+function _plcStepVal(L, v, d) { if (d > 0) return L.find(x => x > v + 0.5) || L[L.length - 1]; return L.slice().reverse().find(x => x < v - 0.5) || L[0]; }
+
+// ── 다시 그리기(바뀐 것만) ──
+let _plcRoot = null, _plcIdx = null;
+function _plcIndex() {
+  const q = (a) => { const m = {}; _plcRoot.querySelectorAll(`[data-${a}]`).forEach(e => { const k = e.getAttribute('data-' + a); (m[k] = m[k] || []).push(e); }); return m; };
+  _plcIdx = { d: q('ld'), s: q('l7'), l: q('ll'), r: q('lr'), c: q('lc'), cap: q('lcap') };
+}
+function plcRender() {
+  if (!_plcRoot || !_plcIdx) return;
+  const I = _plcIdx, now = performance.now(), pw = _plcPwr();
+  const txt = (k, t) => (I.d[k] || []).forEach(e => { if (e._t !== t) { e._t = t; e.innerHTML = t; } });
+  const seg = (k, t) => (I.s[k] || []).forEach(e => { if (e._t !== t) { e._t = t; e.innerHTML = t === '' ? '' : _lc7(t); } });
+  const lamp = (k, on) => (I.l[k] || []).forEach(e => e.classList.toggle('on', !!on));
+  const cap = (k, on) => (I.cap[k] || []).forEach(e => e.classList.toggle('on', !!on));
+  const rot = (k, a) => (I.r[k] || []).forEach(e => { if (e._a !== a) { e._a = a; e.setAttribute('transform', `rotate(${a})`); } });
+  const tog = (k, p) => (I.c[k] || []).forEach(e => { if (e.dataset.p !== p) e.dataset.p = p; });
+  const on = (k, v) => (I.c[k] || []).forEach(e => e.classList.toggle('on', !!v));
+  // DOPPLER
+  const D = panr.dop, dopOn = pw && _plcBrk('DOPPLER') && D.pwr !== 'OFF';
+  tog('dopPwr', D.pwr === 'ON' ? 'up' : D.pwr === 'OFF' ? 'mid' : 'dn'); tog('dopTest', D.test === 'FLIGHT' ? 'up' : D.test === 'OFF' ? 'mid' : 'dn');
+  cap('sea', dopOn && (D.sea || D.test !== 'OFF')); cap('land', dopOn && (!D.sea || D.test !== 'OFF')); cap('dopmem', dopOn && (D.pwr === 'SIL' || D.test !== 'OFF')); rot('dopCal', plc.cal ? 60 : -40);
+  // GPS
+  const gOn = pw && panr.gps.on && _plcBrk('GPS'), gt = gOn ? panrGpsText() : ['', ''], esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  txt('gps1', esc(gt[0])); txt('gps2', esc(gt[1])); rot('gpsOn', panr.gps.on ? 40 : -110);
+  ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'].forEach(k => on('gps:' + k, gOn && panr.gps.page === k));
+  // AFCS
+  const ax = _plcTry(() => afcsAxes(), null), brkAp = _plcBrk('AP'), tst = now < panr.lane.test;
+  const l1 = pw && brkAp && !!ax && ax.ap1 && !ax.fail, l2 = pw && brkAp && !!ax && ax.ap2 && !ax.fail;
+  const sasA = ax ? ax.sas : [true, true, true], axs = { P: sasA[2], R: sasA[1], Y: sasA[1] };
+  ['P', 'R', 'Y'].forEach(k => [[1, l1], [2, l2]].forEach(([n, ok]) => { const g = ok && !axs[k]; lamp(`an${n}${k}g`, pw && (tst || g)); lamp(`an${n}${k}a`, pw && (tst || !g)); }));
+  on('lane1', !_plcOv('ap1')); on('lane2', !_plcOv('ap2'));
+  tog('laneTest', tst ? 'up' : 'dn'); tog('turb', plc.turb === 'NORM' ? 'up' : 'dn'); tog('spareSw', plc.spare === 'ON' ? 'up' : 'dn'); tog('sas', _plcOv('tfCyc') ? 'dn' : 'up');
+  tog('trP', _plcOv('atPitch') ? 'dn' : 'up'); tog('trR', _plcOv('atRoll') ? 'dn' : 'up'); tog('trY', _plcOv('atYaw') ? 'dn' : 'up');
+  lamp('lmP', pw && (tst || _plcOv('atPitch'))); lamp('lmR', pw && (tst || _plcOv('atRoll'))); lamp('lmY', pw && (tst || _plcOv('atYaw'))); lamp('lmC', pw && (tst || !l1 || !l2));
+  seg('afcs', !pw ? '' : tst ? '8' : !ax || ax.fail ? 'F' : ax.apOff ? '-' : 'A');
+  rot('master', plc.master === 'PIL' ? 0 : 180);
+  // COM · NAV
+  const tcom = now < (plcUi.test.com || 0), tnav = now < (plcUi.test.nav || 0), cOn = pw && panr.vhf.on && _plcBrk('VHF'), nOn = pw && !plc.navOff, nf = _plcNav();
+  const fmt = f => Number(f).toFixed(2);
+  seg('comA', !cOn ? '' : tcom ? '888.88' : fmt(panr.vhf.f[0])); seg('comB', !cOn ? '' : plcUi.act.com > now ? '------' : fmt(panr.vhf.f[1])); txt('comM', cOn ? (plc.comSq ? 'SQ' : plcUi.act.com > now ? 'ACT' : '') : '');
+  seg('navA', !nOn ? '' : tnav ? '888.88' : fmt(nf[0])); seg('navB', !nOn ? '' : plcUi.act.nav > now ? '------' : fmt(nf[1])); txt('navM', nOn && plcUi.act.nav > now ? 'ACT' : '');
+  rot('comSel', !panr.vhf.on ? -55 : plc.comSq ? 45 : 0); rot('navSel', plc.navOff ? -55 : 10);
+  // ADF · ATC
+  const A = _plcAdf(), aOn = pw && A && A.on; seg('adfA', aOn ? (now < (plcUi.test.adf || 0) ? '8888' : String(A.f[0]).padStart(4, ' ')) : ''); seg('adfB', aOn ? String(A.f[1]).padStart(4, ' ') : ''); txt('adfM', aOn ? (A.bfo ? 'TONE' : A.mode) : '');
+  rot('adfSel', !A || !A.on ? -100 : A.bfo ? 35 : A.mode === 'ANT' ? -75 : -35);
+  const am = plcAtcMode(), tOn = pw && am !== 'OFF' && _plcBrk('TDR'), idt = now < panr.tdr.idt, rep = am !== 'STBY' && (idt ? Math.floor(now / 300) % 2 === 0 : Math.floor(now / 1500) % 2 === 0);
+  seg('atcA', tOn ? (now < (plcUi.test.atc || 0) ? '8888' : panr.tdr.code) : ''); seg('atcB', tOn && am === 'ALT' ? String(Math.max(0, Math.round(_plcTry(() => S.alt, 0) / 100))).padStart(3, '0') : ''); txt('atcM', tOn ? `${am}${idt ? ' ID' : rep ? ' R' : ''}` : '');
+  rot('atcSel', { OFF: -100, STBY: -75, ON: -25, ALT: 35 }[am]);
+  // 오디오
+  ['cop', 'pil'].forEach(w => {
+    const a = plc.aud[w]; let mic = a.mic; if (w === 'pil') mic = _plcTry(() => cduMic(), mic);
+    PLC_AUD.forEach(([k, , m]) => { rot(`${w}:v:${k}`, (a.vol[k] - 5) * 27); on(`${w}:v:${k}`, m && m === mic); });
+    Object.keys(a.lis).forEach(k => { on(`${w}:l:${k}`, a.lis[k]); lamp(`${w}l${k}`, a.lis[k]); });
+    rot(`${w}:sel`, a.sel === 'N' ? -16 : 16); tog(`${w}:ptt`, plcUi.ptt === w ? 'dn' : 'mid');
+  });
+  // ARC-210
+  const ad = _plcTry(() => arcDisplay('u1'), null), u1 = _plcTry(() => arc.u1, null);
+  if (ad && u1) {
+    const off = !pw || ad.off; txt('arcCh', off ? '' : ad.chCur ? `<tspan class="cur">${ad.ch}</tspan>` : (ad.ch || ''));
+    let f = ad.l1 || ''; if (!off && ad.curIdx != null) { const s = f.padStart(7, '0'), q = [0, 1, 2, 4, 5][ad.curIdx], wd = ad.curIdx === 4 ? 2 : 1; f = `${s.slice(0, q)}<tspan class="cur">${s.slice(q, q + wd)}</tspan>${s.slice(q + wd)}`; }
+    txt('arcF', off ? '' : f); txt('arcS', off ? '' : esc((ad.l2 || '').slice(0, 26)));
+    const AO = [-84, -48, -14, 26, 62, 104, 240], AF = [-118, -82, -46, 4, 42, 78, 116];
+    rot('arcOp', AO[ARC_OP.indexOf(u1.op)]); rot('arcFrq', AF[ARC_FRQ.indexOf(u1.frq)]); rot('arcVol', (u1.vol - 50) * 2.7);
+    on('arcPullOp', u1.pull.op); on('arcPullFrq', u1.pull.frq); on('arcSq', u1.sqOff);
+  }
+  tog('atten', plc.atten === 'SEVERE' ? 'up' : plc.atten === 'AUTO' ? 'mid' : 'dn'); lamp('atten', pw && plc.atten === 'SEVERE');
+  // HF
+  const hOn = pw && panr.hf.on && _plcBrk('HF'), tune = _plcTry(() => now < pans.hf.tune, false), cur = plc.hf.cur;
+  txt('hfO', hOn ? (tune ? 'TUNE' : plcUi.sql ? 'DSBL' : 'T/R') : ''); txt('hfM', hOn ? (cur === 0 ? `<tspan class="cur">${panr.hf.mode}</tspan>` : panr.hf.mode) : '');
+  if (hOn) { const s = panr.hf.f.toFixed(4).padStart(7, '0'), q = [null, 1, 3, 4, 5, 6][cur]; txt('hfF', q != null ? `${s.slice(0, q)}<tspan class="cur">${s[q]}</tspan>${s.slice(q + 1)}` : s); const pwr = ['LO', 'MED', 'HI'][plc.hf.pwr]; txt('hfP', cur === 6 ? `<tspan class="cur">${pwr}</tspan>` : pwr); } else { txt('hfF', ''); txt('hfP', ''); }
+  rot('hfVol', ((panr.hf.on ? plc.hf.vol : 0) - 5) * 27); rot('hfCur', cur * 40 - 120);
+  // 부주 · 고리
+  const arm = panr.float === 'ARMED'; rot('fltSel', { OFF: -135, AUTO: -70, MAN: -40 }[arm ? plc.fltMode : 'OFF']);
+  if (plcUi.cover && now > (plcUi.coverT || 0)) plcUi.cover = false;
+  on('fltGuard', plcUi.cover); const inf = !!panr.floatInfl, fl = pw && arm && (!inf || Math.floor(now / 500) % 2 === 0); lamp('flt1', fl); lamp('flt2', fl);
+  on('hook', plc.hook !== 'L'); cap('hk1', pw && plc.hookArm); cap('hk2', pw && plc.hook !== 'L');
+  // 커플러
+  const m = {}; const q = (k, f) => { m[k] = !!_plcTry(f, false); };
+  q('hht', () => crhtOn && hhtOn); q('crht', () => crhtOn && !hhtOn); q('tdn', () => tdOn); q('tup', () => gaOn); q('hov', () => gspdOn && gspdRefFwd === 0 && gspdRefLat === 0); q('gspd', () => gspdOn && !(gspdRefFwd === 0 && gspdRefLat === 0));
+  q('as', () => (simModeOn ? simIasOn : iasNsOn)); q('alt', () => altHoldOn || altArmed); q('vs', () => vsModeOn); q('hdg', () => hdgSelOn && !navApOn); q('nav', () => navApOn && navSrc === 'FMS'); q('loc', () => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc); q('vora', () => navApOn && navSrc === 'NAV1' && !navRadios.NAV1.loc); q('gs', () => gsOn || gsArmed); q('bc', () => false);
+  const ct = now < plcUi.cdvT; Object.keys(m).forEach(k => lamp('cdv' + k, pw && brkAp && (ct || m[k])));
+  const anyM = Object.values(m).some(Boolean), fd = _plcTry(() => pans.fd.on, false); on('cplL', pw && anyM && plc.master === 'COP'); on('cplR', pw && anyM && plc.master === 'PIL'); on('fdL', pw && fd); on('fdR', pw && fd);
+  rot('hhtK', _plcDial(PLC_HHT, [-20, 30, 65, 100, 170, 240, 290], _plcTry(() => selHht, 50))); rot('crhtK', _plcDial(PLC_CRHT, [35, 62, 90, 118, 178, 238, 270, 302], _plcTry(() => selCrht, 500)));
+  txt('cdv', !pw || !brkAp ? '' : ct ? '8888888888' : m.hht || m.tdn ? `H.HT ${Math.round(selHht)}` : m.crht ? `CR.HT ${Math.round(selCrht)}` : m.alt ? `ALT ${Math.round(selAlt)}` : m.vs ? `VS ${Math.round(selVS)}` : '');
+  // 사진 밖 장비
+  const F = _plcTry(() => pano.fuel, {}), fq = k => _plcTry(() => pans.fuel[k] < 60, false);
+  ['p1', 'p2', 'p3', 'p4'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn')); tog('fu:xfer', F.xfer ? 'up' : 'dn');
+  lamp('fuQ1', pw && fq('fwd')); lamp('fuQ2', pw && fq('aft')); lamp('fuP1', pw && F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('fuP2', pw && F.p2 !== 'ON' && F.p4 !== 'ON'); lamp('fuX', pw && F.xfer);
+  tog('elt', panr.elt === 'ON' ? 'up' : panr.elt === 'ARM' ? 'mid' : 'dn'); lamp('elt', panr.elt === 'ON' && Math.floor(now / 500) % 2 === 0);
+  // 차단기
+  Object.keys(I.c).forEach(k => { if (k.startsWith('brk:')) on(k, _plcTry(() => !!pans.brk[k.slice(4)], false)); });
+  // 조명 — 밤이면 판이 어두워지고 글자만 남는다(오버헤드 조명 노브 pano.lt)
+  const tod = _plcTry(() => env.tod, 'DAY'), lt = _plcTry(() => (+pano.lt.plt + +pano.lt.cplt) / 20, 0.6);
+  _plcRoot.parentNode.style.setProperty('--lc-k', tod === 'NIGHT' ? Math.round(16 + lt * 22) + '%' : tod === 'DUSK' ? Math.round(45 + lt * 35) + '%' : '100%');
+  _plcRoot.classList.toggle('night', tod === 'NIGHT');
+}
+function _plcDial(V, A, v) { for (let i = 1; i < V.length; i++) if (v <= V[i]) { const t = _plcCl((v - V[i - 1]) / (V[i] - V[i - 1]), 0, 1); return Math.round(A[i - 1] + (A[i] - A[i - 1]) * t); } return A[A.length - 1]; }
+
+// ── 누름 ──
+let _plcHold = null, _plcRep = null, _plcMom = null;
+function _plcStop() { clearTimeout(_plcHold); clearInterval(_plcRep); _plcHold = _plcRep = null; if (_plcMom) { const id = _plcMom; _plcMom = null; plcUp(id); } }
+// 누른 자리 — 컨트롤 가운데에서의 어긋남(눕힌 판은 되돌려서) · 반지름 비
+function _plcPos(el, e) {
+  const r = (el.querySelector(':scope > circle') || el).getBoundingClientRect();   // 몸통(첫 원)이 기준 — 돌아가는 바늘이 상자를 키우지 않게
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  if (el.dataset.lrot) { const t = dx; dx = -dy; dy = t; }                     // −90° 눕힌 판(기장 오디오)
+  return { dx, dy, q: Math.hypot(dx, dy) / (Math.min(r.width, r.height) / 2) };
+}
+function _plcDown(e) {
+  if (e.button) return;
+  const el = e.target.closest('[data-lc]'); if (!el) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = el.dataset.lc, k = el.dataset.lk, p = _plcPos(el, e), inner = p.q < (+el.dataset.lin || 2);
+  _plcStop();
+  if (k === 'b') plcDo(id, 1);
+  else if (k === 't') plcDo(id, p.dy < 0 ? 1 : -1);
+  else if (k === 'tm') { plcDo(id, p.dy < 0 ? 1 : -1); _plcMom = id; }
+  else {
+    const d = p.dx < 0 ? -1 : 1;
+    if (k === 'v' && inner) { plcDo(id, 0, true); return; }                      // 음량 노브 흰 머리 — 송신 선택
+    plcDo(id, d, inner); _plcHold = setTimeout(() => { _plcRep = setInterval(() => plcDo(id, d, inner), 140); }, 420);
+  }
+}
+function _plcWheel(e) {
+  const el = e.target.closest('[data-lc]'); if (!el || !['k', 'v', 't'].includes(el.dataset.lk)) return;
+  e.preventDefault(); e.stopPropagation();
+  const p = _plcPos(el, e); plcDo(el.dataset.lc, e.deltaY > 0 ? -1 : 1, el.dataset.lk === 'v' ? false : p.q < (+el.dataset.lin || 2));
+}
+// 사진 배치 ⇄ 목록(48a)
+function plcView(v) {
+  const host = document.getElementById('panrad'); if (!host) return;
+  host.classList.toggle('lc-on', v !== 'list');
+  const b = host.querySelector('.lc-view'); if (b) b.textContent = v === 'list' ? '실기 배치' : '목록 · W&B 보기';
+  try { localStorage.setItem(PLC_VIEW_KEY, v); } catch (e) { _swallow(e); }
+}
+function plcMount() {
+  const host = document.getElementById('panrad');
+  if (!host || !host.dataset.built || host.querySelector('.lc-root')) return;
+  const d = host.ownerDocument.createElement('div'); d.className = 'lc-root'; d.innerHTML = plcSvg();
+  host.insertBefore(d, host.firstChild);
+  const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-view'; host.appendChild(b);
+  b.addEventListener('click', e => { e.stopPropagation(); plcView(host.classList.contains('lc-on') ? 'list' : 'con'); });
+  _plcRoot = d; _plcIndex();
+  d.addEventListener('pointerdown', _plcDown); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => d.addEventListener(v, _plcStop));
+  d.addEventListener('wheel', _plcWheel, { passive: false });
+  let v = 'con'; try { v = localStorage.getItem(PLC_VIEW_KEY) || 'con'; } catch (e) { _swallow(e); }
+  plcView(v); plcRender();
+}
+if (PLC_ON) { plcMount(); setInterval(() => { try { plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); }
+// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
+try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['plc']); if (typeof iosFnAllow === 'function') iosFnAllow(['plcDo', 'plcUp']); } catch (e) { _swallow(e); }

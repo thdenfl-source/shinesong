@@ -2720,6 +2720,33 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 #panrad .pr-seg { min-width: 24px; font-family: 'Courier New', monospace; font-size: 22px; color: #ff3a2a; }
 #panrad .pr-fl { display: inline-block; min-width: 70px; text-align: center; padding: 4px; background: #16181a; border: 1px solid #3a3f44; color: #6d757c; font-size: 11px; font-weight: bold; } #panrad .pr-fl.on { background: #ffb000; color: #000; }
 #panrad .pr-blank { min-height: 120px; align-content: flex-start; } #panrad .pr-blank.tall { flex: 1; } #panrad .pr-blank span { color: #8a9299; font-size: 13px; }
+/* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · .lc-on 이면 목록(48a .pr-col) 대신 보인다 */
+#panrad .lc-root { display: none; } #panrad.lc-on { display: block; padding: 0; background: #0b0b0c; position: relative; }
+#panrad.lc-on .pr-col { display: none; } #panrad.lc-on .lc-root { display: block; position: absolute; inset: 0; }
+#panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+#panrad .lc-view { position: absolute; left: 670px; top: 392px; z-index: 2; width: 250px; height: 42px; background: #141416; border: 1.5px solid #3d3b41; border-radius: 4px; color: #a9a6a6; font: bold 15px Arial, sans-serif; cursor: pointer; }
+#panrad:not(.lc-on) { position: relative; padding-top: 56px; } #panrad:not(.lc-on) .lc-view { left: auto; right: 10px; top: 8px; width: 160px; height: 40px; }
+.lc-svg .lc-c { cursor: pointer; } .lc-svg .lc-ln { fill: none; stroke: #f1eeec; stroke-width: 1.8; }
+.lc-svg .lt { fill: #f4f1ee; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 600; pointer-events: none; } .lc-svg .lt.bd { font-weight: 700; } .lc-svg .lt.dk { fill: #4b4748; font-weight: 700; }
+.lc-svg .ld { font-family: 'Menlo', 'Consolas', 'Courier New', monospace; font-weight: 700; pointer-events: none; white-space: pre; }
+.lc-svg .ld.vfd { fill: #58ffb0; letter-spacing: 0.15px; } .lc-svg .ld.lcd { fill: #c9efd2; } .lc-svg .ld.led { fill: #ff6a3c; } .lc-svg .ld .cur { fill: #ffd451; text-decoration: underline; }
+.lc-svg .l7on { fill: none; stroke: #ff7a33; stroke-width: 2.3; stroke-linecap: round; } .lc-svg .l7off { fill: none; stroke: #ff7a33; stroke-opacity: .07; stroke-width: 2.3; stroke-linecap: round; } .lc-svg .l7dot { fill: #ff7a33; }
+.lc-svg [data-l7="afcs"] .l7on { stroke: #ff3527; } .lc-svg [data-l7="afcs"] .l7off { stroke: #ff3527; }
+.lc-svg .lc-btn { fill: color-mix(in srgb, #222226 var(--lc-k, 100%), #000); stroke: #08080a; stroke-width: 2; } .lc-svg .lc-btn.gk { fill: color-mix(in srgb, #19191b var(--lc-k, 100%), #000); stroke: #5a585b; stroke-width: 1.4; } .lc-svg .lc-btn.blk { fill: #09090b; stroke: #3d3c41; } .lc-svg .lc-btn.gry { fill: color-mix(in srgb, #5b595d var(--lc-k, 100%), #000); stroke: #29282b; } .lc-svg .lc-btn.ghost { fill: #000; fill-opacity: 0; stroke: none; } .lc-svg .lc-btn.pl { fill: color-mix(in srgb, #2c2b2e var(--lc-k, 100%), #000); stroke: #77747a; stroke-width: 1; }
+.lc-svg .lc-c:active .lc-btn:not(.ghost) { filter: brightness(1.5); } .lc-svg .lc-c.on > .lc-btn.gk { stroke: #58ffb0; } .lc-svg .lc-c.on > .lc-dash { stroke: #58ffb0; } .lc-svg .lc-c.on > .lc-btn.pl { fill: #a06a00; }
+.lc-svg [data-lc="arcSq"].on .lt { fill: #ffd451; }
+.lc-svg .lv { display: none; } .lc-svg [data-p="up"] .lv.up, .lc-svg [data-p="mid"] .lv.mid, .lc-svg [data-p="dn"] .lv.dn { display: inline; }
+.lc-svg .lc-cap { fill: #17171a; stroke: #050506; stroke-width: 1.5; } .lc-svg .lc-cap.on { fill: #c98500; }
+.lc-svg .lc-lamp { fill: #7a5a26; stroke: #2c1e07; } .lc-svg .lc-lamp.on { fill: #ffb53d; filter: drop-shadow(0 0 5px #ffae2e); }
+.lc-svg .lc-sq.amb { fill: #2a1f16; } .lc-svg .lc-sq.amb.on { fill: #ffb9a2; } .lc-svg .lc-sq.grn { fill: #0a1f10; } .lc-svg .lc-sq.grn.on { fill: #27c763; } .lc-svg .lc-sq.fl { fill: #7c4a12; } .lc-svg .lc-sq.fl.on { fill: #f29a1c; }
+.lc-svg .lt.cap { fill: #57545a; } .lc-svg .lt.cap.on { fill: #ffd98a; } .lc-svg .lc-bar { fill: #39383d; } .lc-svg .lc-bar.on { fill: #3cff7a; filter: drop-shadow(0 0 4px #3cff7a); }
+.lc-svg .lc-rl { stroke: #4a494f; } .lc-svg .lc-c.on .lc-rl { stroke: #3cff7a; } .lc-svg .lc-ldot { fill: #fff; fill-opacity: .75; } .lc-svg .lc-ldot.on { fill: #3cff7a; fill-opacity: 1; }
+.lc-svg .lc-c.on > .lc-vcap { stroke: #3cff7a; stroke-width: 3; } .lc-svg .lc-c.on > .lc-pullh { transform: scale(1.14) translateY(-3px); }
+.lc-root.night .lt:not(.cap) { fill: #ffe9c4; } .lc-root.night .lt.dk { fill: #000; } .lc-root.night .lc-ln { stroke: #cdb98f; }
+.lc-svg .lc-ptr { transition: transform .12s; } .lc-svg .lc-c:not(.on) > .lc-ptr { transform: rotate(-90deg); }
+.lc-svg .lc-cover { transition: transform .15s; } .lc-svg [data-lc="fltGuard"].on .lc-cover { transform: translateY(-40px) scaleY(.35); }
+.lc-svg .lc-hookh { transition: transform .2s; transform-origin: 0 -90px; } .lc-svg [data-lc="hook"].on .lc-hookh { transform: rotate(-14deg) translateX(8px); }
+.lc-svg .lc-cb0 { fill: color-mix(in srgb, #4e4c50 var(--lc-k, 100%), #000); stroke: #1a191b; stroke-width: 2; } .lc-svg .lc-cb1 { fill: color-mix(in srgb, #3c3a3e var(--lc-k, 100%), #000); stroke: #141315; stroke-width: 2; } .lc-svg .lc-cbk { fill: color-mix(in srgb, #efece8 var(--lc-k, 100%), #000); stroke: #111; } .lc-svg .lc-c.on > .lc-cb1 { stroke: #d8402c; } .lc-svg .lc-c.on > .lc-cbk { fill: #e0442e; height: 10px; }
 /* GNS 430 페이지 체계(47-gns430.js) */
 .g4-body { position: absolute; left: 10px; right: 10px; top: 8px; bottom: 26px; overflow: hidden; }
 .g4-st { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #0a1a3a; border-top: 1px solid #3ef; display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 13px; }
