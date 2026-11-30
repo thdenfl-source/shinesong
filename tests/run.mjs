@@ -3,6 +3,7 @@
 //   실행:  node tests/run.mjs            (전체)
 //          node tests/run.mjs 홀딩 NAV   (이름으로 일부만)
 // 필요:   npm i -D playwright   (라이브러리는 vendor/ 사본을 그대로 쓴다)
+import os from 'node:os';
 import { chromium } from 'playwright';
 import { openApp, buildEnv, EDITION } from './lib/env.mjs';
 import fs from 'node:fs';
@@ -139,7 +140,10 @@ try {
     picked = picked.filter((_, k) => k % n === i - 1);
     console.log(`조각 ${i}/${n} — 묶음 ${picked.length}개`);
   }
-  const jobs = Math.max(1, parseInt(process.env.JOBS || '1', 10) || 1);
+  // JOBS 를 안 주면 — CI 조각(SHARD)은 1, 손으로 돌릴 때는 CPU 절반(최대 3)까지 함께(검사 시간 줄이기)
+  const autoJobs = shard ? 1 : Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2)));
+  const jobs = Math.max(1, parseInt(process.env.JOBS || String(autoJobs), 10) || 1);
+  if (jobs > 1 && !process.env.JOBS) console.log(`묶음 ${jobs}개씩 함께 돌린다(JOBS=1 이면 하나씩)`);
   const runOne = async s => {
     const t0 = Date.now();
     const page = await openApp(browser, {});

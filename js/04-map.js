@@ -755,7 +755,9 @@ function _init3dMap() {
   _ml3dReady = true;   // 카메라는 지금부터 움직일 수 있다(타일을 기다리지 않는다)
   _q3dBtnSync();       // 이 기기에 적어 둔 화질을 버튼에 적는다
   // 흰수리 3D 모형(15-heli3d.js) — 지도 꾸밈이 서는 대로 얹는다(타일을 기다리지 않는다)
-  const _heliAdd = () => { try { if (typeof heli3dAddTo === 'function') heli3dAddTo(_ml3d); } catch (e) { _swallow(e); } };
+  const _heliAdd = () => { try { if (typeof heli3dAddTo === 'function') heli3dAddTo(_ml3d); } catch (e) { _swallow(e); }
+    // 함정(09-cdu.js)도 꾸밈이 서는 대로 — 타일이 늦게 오면 load 가 수십 초 늦는다
+    try { if (typeof _ship3dEnsure === 'function') _ship3dEnsure(); } catch (e) { _swallow(e); } };
   _ml3d.on('style.load', _heliAdd);
   try { if (_ml3d.isStyleLoaded()) _heliAdd(); } catch (e) { _swallow(e); }
 

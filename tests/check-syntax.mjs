@@ -63,6 +63,13 @@ srcs.forEach(rel => {
   gone.forEach(f => { failed++; console.error(`✗ sw.js CORE 에 있는데 저장소에 없는 파일: ${f}`); });
 }
 
+// js/ 바로 아래 .js 인데 index.html 이 읽지 않는 파일 — 나누기·이름 바꾸기 뒤 남은 고아(배포도 캐시도 안 된다)
+{
+  const loaded = new Set(srcs.map(r => r.replace(/^\.\//, '').replace(/\?.*$/, '')));
+  fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js') && !loaded.has('js/' + f))
+    .forEach(f => { failed++; console.error(`✗ index.html 이 읽지 않는 파일: js/${f} — <script> 를 넣거나 지우세요`); });
+}
+
 if (!blocks.length && !srcs.length) {
   console.error('검사할 스크립트를 찾지 못했습니다 — index.html 을 확인하세요.');
   process.exit(1);
