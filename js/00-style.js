@@ -3045,6 +3045,19 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .spat-sum { margin: 8px 12px; padding: 8px 10px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: #0b1218; color: var(--c-muted); }
 .spat-sum b { color: var(--c-ok); font: bold 16px var(--f-mono); }
 .spat-box .set-note { margin: 4px 12px; font-size: 12px; color: var(--c-muted); }
+/* ── 임무 A(56-mission.js) — 호이스트 콜아웃 띠 · 함정 착함 유도사(LSO) 신호 ── */
+#hoist-call { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30000; display: flex; gap: 8px; align-items: center;
+  padding: 6px 14px; border-radius: 18px; background: rgba(8, 20, 30, 0.88); border: 1px solid var(--c-accent); color: var(--c-text);
+  font: 600 var(--fs-md) var(--f-ui); pointer-events: none; max-width: calc(100vw - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hoist-call em { font-style: normal; color: var(--c-accent); font-size: var(--fs-xs); letter-spacing: 1px; }
+#lso-sig { position: absolute; right: 14px; top: 64px; z-index: 41; display: flex; gap: 10px; align-items: center; pointer-events: none;
+  padding: 8px 12px; border-radius: var(--r-lg); background: rgba(10, 16, 24, 0.82); border: 2px solid var(--c-ok2); color: var(--c-text); font: 600 var(--fs-md) var(--f-ui); }
+#lso-sig i { font-style: normal; font-size: 30px; line-height: 1; color: var(--c-ok2); min-width: 32px; text-align: center; }
+#lso-sig b { display: block; } #lso-sig small { color: var(--c-muted); }
+#lso-sig em { font-style: normal; font-size: var(--fs-xs); color: var(--c-muted); align-self: flex-start; }
+#lso-sig.lso-waveoff { border-color: var(--c-alert); animation: ui-toast-alert 0.8s ease-in-out infinite; } #lso-sig.lso-waveoff i { color: var(--c-alert); }
+#lso-sig.lso-hold { border-color: var(--c-caution); } #lso-sig.lso-hold i { color: var(--c-caution); }
+#lso-sig.lso-land i { color: var(--c-ok); }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();
