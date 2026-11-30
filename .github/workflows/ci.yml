@@ -1,6 +1,7 @@
 name: CI
 
 # PR 마다 전체 회귀 검사를 8 조각으로 나눠 함께 돌린다(한 줄로 돌리면 약 40분 → 조각마다 몇 분).
+# 조각은 tests/timings.json(검사마다 걸린 초)으로 고르게 나눈다 — 새 검사가 늘면 node tools/update-timings.mjs 로 고친다.
 # 이 저장소는 빌드가 없고 index.html 이 그대로 GitHub Pages 로 나가므로, 머지 전에 깨진 것을 잡는다.
 on:
   pull_request:
@@ -43,10 +44,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: npm
       - name: 의존성 설치
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+      # 크로미움 내려받기(약 150MB)는 playwright 판이 같으면 캐시에서 — 시스템 라이브러리만 깐다
+      - name: 크로미움 캐시
+        id: pwcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: 크로미움 설치
+        if: steps.pwcache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      - name: 크로미움 시스템 라이브러리
+        if: steps.pwcache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: 회귀 검사
         env:
           SHARD: ${{ matrix.shard }}/8

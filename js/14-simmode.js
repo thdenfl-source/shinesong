@@ -1659,8 +1659,19 @@ function simGroundFt() { return _simGndFresh ? _simGndFt : 0; }
 // 기체는 앞뒤 20m(로터 포함)로 본다. 그 길이 아래 어디라도 함정이 있으면 가장 높은
 // 윗면이 바닥이다 — 기수가 함교 위로 들어가 있으면 내려앉지 못하고 함교에 걸린다.
 const SIM_AC_LEN = (typeof acIs === "function" && acIs("cn235")) ? 22 : (typeof acR22 === "function" && acR22()) ? 9 : (typeof acIs === "function" && acIs("b206")) ? 12 : 20;               // m
+// 같은 자리 · 같은 함정 상태면 다시 셈하지 않는다 — 계기 그리기마다(전원 · 바퀴 하중 · 전파고도) 수백 번 불려
+// 갑판에 앉아 있으면 한 프레임이 몇 초씩 걸렸다(점 21개 × 함정 부분 다각형)
+let _simShipTopKey = '', _simShipTopVal = null;
 function simShipTopM(lat, lon, hdg) {
   if (typeof shipDeckTopM !== 'function') return null;
+  let key = '';
+  try { key = lat + ',' + lon + ',' + hdg + ',' + shipVisible + ',' + shipLat + ',' + shipLon + ',' + shipHdg + ',' + (typeof shipMotT !== 'undefined' ? shipMotT : 0) + ',' + (typeof shipRollAmp !== 'undefined' ? shipRollAmp + '/' + shipPitchAmp : '') + ',' + (typeof SHIP3D_PARTS !== 'undefined' ? SHIP3D_PARTS.length : 0); } catch (e) { key = ''; }
+  if (key && key === _simShipTopKey) return _simShipTopVal;
+  const v = _simShipTopCalc(lat, lon, hdg);
+  _simShipTopKey = key; _simShipTopVal = v;
+  return v;
+}
+function _simShipTopCalc(lat, lon, hdg) {
   const h = hdg * D2R, cl = Math.cos(lat * D2R);
   let top = null;
   for (let d = -SIM_AC_LEN / 2; d <= SIM_AC_LEN / 2 + 1e-9; d += 1) {

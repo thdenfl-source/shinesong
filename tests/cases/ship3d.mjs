@@ -8,6 +8,10 @@ export const name = '3D 함정';
 import { pngOf } from './map3d.mjs';
 
 export async function run(page, t) {
+  // 기다리기 — 시간이 지났거나(setTimeout) 그만큼 화면 프레임이 지나면(rAF). SIM 3D 를 그리는 동안 헤드리스 크롬은
+  // setTimeout 을 몇 분씩 미루는 일이 있어(그리기 주기가 늘 먼저) 둘 중 먼저 오는 쪽으로 깬다
+  await page.evaluate(() => { window.__wait = ms => new Promise(r => { let done = false; const end = () => { if (!done) { done = true; r(); } }; const t0 = performance.now();
+    const f = () => { if (done) return; if (performance.now() - t0 >= ms) end(); else requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(end, ms); }); });
   // 지형 타일 흉내 — 덜 자세한 단계(≤12)는 바다가 0m, 자세한 단계(≥13)는 수심 −20m.
   // 실제 지형 자료가 그렇다. 낮게 날면 자세한 타일이 깔린다.
   const SEA0 = pngOf(256, 256, () => [128, 0, 0]), SEA20 = pngOf(256, 256, () => [127, 236, 0]);
@@ -17,7 +21,7 @@ export async function run(page, t) {
   });
   // 3D 를 겹쳐 켜고 함정 레이어가 얹힐 때까지 기다린다(지도 load 이벤트)
   const open = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     S.lat = 37.0; S.lon = 126.0; S.hdg = 0; S.alt = 1000;     // 서해 바다 위
     if (followMode) toggleFollow();
     if (!_view3dOn) toggle3dMap();
@@ -121,7 +125,7 @@ export async function run(page, t) {
 
   // ── 실제로 그려지는가 ──
   const drawn = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     // 지도를 가운데 창에 두고 본다(기본 배치는 우측 MAP — 설정창이 끄는 자리를 덮는다)
     selectPanel('mid', 'map', true); selectPanel('right', 'cdu', true); await wait(600);
     try { _ml3d.resize(); } catch (e) {}
@@ -179,7 +183,7 @@ export async function run(page, t) {
 
   // ── 3D 가 제 창을 쓸 때 — SHIP 버튼·메뉴·설정창이 그 창 안에서 열린다 ──
   const panel = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     const vis = id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     const host = id => document.getElementById(id).parentElement.id;
     document.getElementById('ship-panel').style.display = 'none';
@@ -234,7 +238,7 @@ export async function run(page, t) {
 
   // ── 착함 — 함정 위에서는 갑판이 바닥이고, 앉으면 함정과 함께 간다 ──
   const land = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     window._pad = { index: 0, id: 'T', mapping: '', buttons: [], axes: [0, 0, 0, -1] };
     navigator.getGamepads = () => [window._pad];
     joyStop(); joyOn = true; joyAxSaved = true; joyCancelCapture(); joyAxCancelCapture();
@@ -368,7 +372,7 @@ export async function run(page, t) {
   // 확대 단계마다 수심이 다른 지형 타일이 섞여 깔리는 동안에도 그려진 바다는 0m 이고
   // 카메라 높이가 그대로다(종전에는 0m 와 −30m 사이를 오가며 화면이 점멸했다).
   const steady = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     window._pad = { index: 0, id: 'T', mapping: '', buttons: [], axes: [0, 0, 0, 0] };
     navigator.getGamepads = () => [window._pad];
     joyStop(); joyOn = true; joyAxSaved = true; joyAxes = {}; joyPoll(1000);
@@ -398,7 +402,7 @@ export async function run(page, t) {
   // ── SIM 3D 버튼 묶음 — 축척 · 확대 버튼은 감추고, 묶음은 접었다 편다 · 낮으면 묶음 안에서 스크롤 ──
   // (종전의 CHIN BUBBLE — 발밑 창 — 은 없앴다: Cockpit 모드가 대신한다)
   const chin = await page.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const wait = __wait;
     if (!simModeOn) toggleSimMode(true);
     if (S.running) toggleSim();
     _applyFollow(); await wait(100);
@@ -442,7 +446,7 @@ export async function run(page, t) {
     toggleSimMode(true); S.alt = 1500; S.spd = 100;
     try { toggleCrht(); } catch (e) {} try { if (!gspdOn) toggleGspd(); } catch (e) {}
     document.getElementById('ship-menu-heli').click();
-    await new Promise(r => setTimeout(r, 200));
+    await __wait(200);
     const modes = { crht: crhtOn, gspd: gspdOn, alt: altHoldOn };
     S.running = true; S.lastT = null;
     let ts = performance.now(); S.lastT = ts;
@@ -511,7 +515,9 @@ export async function run(page, t) {
       if (navApOn) toggleNavAp();
       return { reach, minEarly, phases: [...phases] };
     };
-    const o = { astern: run(6, 1, 15, 300), ahead: run(-4, 0.5, 15, 420), abeam: run(0, 3, 10, 420) };
+    // 수만 걸음을 한꺼번에 돌린다 — 계기 그리기(drawPFD)는 비행과 상관없어 잠시 끈다(검사 시간)
+    const dp = window.drawPFD; window.drawPFD = () => {};
+    let o; try { o = { astern: run(6, 1, 15, 300), ahead: run(-4, 0.5, 15, 420), abeam: run(0, 3, 10, 420) }; } finally { window.drawPFD = dp; }
     setNavSrc('FMS'); setNavRadio('NAV1', '115.50', 'SEL'); shipSpd = 0;
     return o;
   });
@@ -547,8 +553,9 @@ export async function run(page, t) {
     shipRollAmp = 10; shipPitchAmp = 5; shipMotT = 0;               // 흔들리는 함정에 앉힌다
     toggleSimMode(true);
     document.getElementById('ship-menu-heli').click();
-    await new Promise(r => setTimeout(r, 200));
+    await __wait(200);
     S.running = true; let ts = performance.now(); S.lastT = ts;
+    const dp = window.drawPFD; window.drawPFD = () => {};            // 계기 그리기는 잠시 끈다(검사 시간 — 자세 · 높이만 본다)
     let worst = { bank: 0, pitch: 0, alt: 0 }, minB = 0, maxB = 0;
     for (let i = 0; i < 300; i++) {
       ts += 50; simStep(ts);
@@ -558,6 +565,7 @@ export async function run(page, t) {
       worst.alt = Math.max(worst.alt, Math.abs(S.alt - simDeckFt()) * 0.3048);
       minB = Math.min(minB, S.bnk); maxB = Math.max(maxB, S.bnk);
     }
+    window.drawPFD = dp;
     S.running = false;
     const o = { worst, minB, maxB, deck: simOnDeck(), hrs: _shipHrsMesh().length / 360, n: SHIP_HRS_N };
     shipRollAmp = 0; shipPitchAmp = 0; shipMotT = 0;

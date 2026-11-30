@@ -175,7 +175,16 @@ export async function run(page, t) {
       _eoWantT = performance.now();
       const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300;
       const lum = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, 400, 300); eoirVideoDrawTo(g, 0, 0, 400, 300); const d = g.getImageData(0, 0, 400, 300).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / (d.length / 4) / 3; };
-      o.eoSpot = eoBeamSpots().length; const on = lum(); hsl.lit = false; const off = lum(); hsl.lit = true; o.eoLum = [+on.toFixed(1), +off.toFixed(1)];
+      o.eoSpot = eoBeamSpots().length;
+      // 켬 · 끔을 잰 사이에 EO 지도 타일이 더 와서 화면이 밝아지면 켬이 더 어둡게 재였다(여러 검사를 함께 돌릴 때) —
+      // 끔 · 켬 · 끔을 잇달아 재 두 끔이 같을 때(지도가 멈춘 때) 견준다. 아니면 지도가 다 그려지기를 기다려 다시(최대 6번)
+      let on = 0, off = 0;
+      for (let k = 0; k < 6; k++) {
+        hsl.lit = false; const a = lum(); hsl.lit = true; on = lum(); hsl.lit = false; const b = lum(); hsl.lit = true; off = Math.max(a, b);
+        if (Math.abs(a - b) < 0.3 && on > off + 4) break;
+        _eoWantT = performance.now(); await __mapsIdle(4000); await w(300);
+      }
+      o.eoLum = [+on.toFixed(1), +off.toFixed(1)];
       eo.sensor = 'IR'; o.eoSpotIr = eoBeamSpots().length;
       Object.assign(eo, { sensor: sen0, az: az0, el: el0, mode: mode0 }); envSet({ tod: tod0 }); S.alt = alt0; }
     slcRender(); o.lm = [...document.querySelectorAll('#msn-root [data-sll].on')].map(e => e.dataset.sll).join(',');

@@ -141,7 +141,19 @@ try {
   if (shard) {
     const i = +shard[1], n = +shard[2];
     if (!(n >= 1 && i >= 1 && i <= n)) { console.error(`SHARD=${process.env.SHARD} — i/n 꼴(1 ≤ i ≤ n)이어야 합니다`); process.exit(2); }
-    picked = picked.filter((_, k) => k % n === i - 1);
+    // 시간표(tests/timings.json — tools/update-timings.mjs)가 있으면 긴 것부터 가장 덜 찬 조각에 넣어 조각마다 시간을 고르게
+    //   (차례로 나누면 3D 함정 · 3D 모형처럼 긴 것이 한 조각에 몰려 그 조각만 12분 · 다른 조각은 2분이었다)
+    let tim = null; try { tim = JSON.parse(fs.readFileSync(new URL('./timings.json', import.meta.url), 'utf8')); } catch (e) { tim = null; }
+    if (tim) {
+      const est = s => Number.isFinite(tim[s.name]) ? tim[s.name] : 20;      // 표에 없는 새 검사는 20초로 친다
+      const load = Array(n).fill(0), part = Array.from({ length: n }, () => []);
+      picked.map((s, k) => ({ s, k, t: est(s) })).sort((a, b) => b.t - a.t || a.k - b.k).forEach(x => {
+        let j = 0; for (let q = 1; q < n; q++) if (load[q] < load[j]) j = q;
+        load[j] += x.t; part[j].push(x);
+      });
+      picked = part[i - 1].sort((a, b) => a.k - b.k).map(x => x.s);
+      console.log(`조각 시간(예상) — ${load.map(v => Math.round(v)).join(' · ')}초`);
+    } else picked = picked.filter((_, k) => k % n === i - 1);
     console.log(`조각 ${i}/${n} — 묶음 ${picked.length}개`);
   }
   // JOBS 를 안 주면 — CI 조각(SHARD)은 1, 손으로 돌릴 때는 CPU 절반(최대 3)까지 함께(검사 시간 줄이기)
