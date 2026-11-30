@@ -3008,6 +3008,30 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .dz-badge.dz-off { top: 44px; border-color: var(--c-caution); color: var(--c-caution); }
 .dz-badge.dz-off i { border-color: var(--c-caution); animation: none; border-radius: 2px; }
 @keyframes dz-spin { to { transform: rotate(360deg); } }
+/* ── 디자인 C(54-design-c.js) ── */
+/* ⑦ 첫 화면 — 고르는 단계에서는 상자를 넓혀 기종은 카드 격자 · 화면 모드는 그림 붙은 카드 둘씩 */
+#gate-box.choose { width: min(620px, calc(100vw - 24px)); }
+#gate-box.choose #gate-ac { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+#gate-box.choose #gate-mode { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+#gate-box.choose #gate-mode > .gate-sub, #gate-box.choose #gate-mode > #gate-ac { grid-column: 1 / -1; }
+#gate-box.choose .gate-mode-btn { position: relative; align-items: flex-start; text-align: left; padding: 12px 12px 12px 52px; min-height: 64px; }
+#gate-box.choose .gate-mode-btn::before { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
+#gate-mode-pc::before { content: '🖥'; } #gate-mode-cockpit::before { content: '🚁'; } #gate-mode-simple::before { content: '▣'; color: var(--c-accent); }
+#gate-mode-ios::before { content: '🧑‍✈️'; } #gate-mode-sim::before { content: '🕹'; }
+#gate-box.choose .gate-mode-btn span { text-align: left; line-height: 1.35; }
+#gate-box.choose .gate-ac-btn { transition: transform 0.12s ease, border-color var(--ease), background var(--ease); }
+#gate-box.choose .gate-ac-btn:hover { transform: translateY(-1px); }
+/* ⑧ 설정 창 — 분류 탭 */
+.dz-set-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 8px; border-bottom: 1px solid var(--c-line); margin-bottom: 6px; }
+.dz-set-tabs .sim-btn { flex: 1 1 auto; padding: 7px 8px; font-size: var(--fs-sm); }
+/* ⑩ 교관 대시보드 — 큰 숫자 카드 */
+.ios-dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.ios-card { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; }
+.ios-card em { font-style: normal; font-size: var(--fs-sm); color: var(--c-muted); }
+.ios-card b { font: bold 26px var(--f-mono); color: var(--c-ok); line-height: 1.1; }
+.ios-card small { font-size: var(--fs-xs); color: var(--c-muted); }
+.ios-card.warn { border-color: var(--c-caution); } .ios-card.warn b { color: var(--c-caution); }
+#ios-root .ios-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();
