@@ -40,21 +40,22 @@ function arcMarFreq(ch, shore) {
 }
 const ARC_MAR_CH = [...Array.from({ length: 28 }, (_, i) => i + 1), ...Array.from({ length: 29 }, (_, i) => i + 60)];
 function _arcMk() { return { op: 'TR+G', frq: 'PRST', man: 121.5, ch: 1, mar: 16, shore: false, pre: ARC_PRE_DEF.slice(), edit: null,
-  vol: 70, sqOff: false, cur: 2, test: 0, bit: 'GO', pull: { op: false, frq: false } }; }
+  vol: 70, sqOff: false, cur: 2, test: 0, bit: 'GO', pull: { op: false, frq: false }, s833: false, htx: Array(5).fill(null), hstep: null, scanI: 0, scanT: 0 }; }
 const arc = {};
 ARC_UNITS.forEach(u => { arc[u] = _arcMk(); });
 try {
   const v = JSON.parse(localStorage.getItem(ARC_KEY) || 'null');
   if (v) ARC_UNITS.forEach(u => {
     if (!v[u]) return;
-    Object.assign(arc[u], v[u], { edit: null, test: 0, pull: { op: false, frq: false } });
+    Object.assign(arc[u], v[u], { edit: null, test: 0, pull: { op: false, frq: false }, hstep: null, scanI: 0, scanT: 0 });
+    if (!Array.isArray(arc[u].htx) || arc[u].htx.length !== 5) arc[u].htx = Array(5).fill(null);
     if (!ARC_OP.includes(arc[u].op)) arc[u].op = 'TR+G'; if (!ARC_FRQ.includes(arc[u].frq)) arc[u].frq = 'PRST';
     if (!Array.isArray(arc[u].pre)) arc[u].pre = ARC_PRE_DEF.slice();
     while (arc[u].pre.length < ARC_NPRE) arc[u].pre.push(ARC_PRE_DEF[arc[u].pre.length]);
     arc[u].ch = Math.max(1, Math.min(ARC_NPRE, +arc[u].ch || 1));
   });
 } catch (e) { _swallow(e); }
-function _arcSave() { try { localStorage.setItem(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit') ? undefined : val)); } catch (e) { _swallow(e); } }
+function _arcSave() { try { localStorage.setItem(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); } catch (e) { _swallow(e); } }
 
 // 대역 · 칸 — 밖이면 움직인 쪽의 다음 대역 끝으로
 function arcBand(f) { return f == null ? null : ARC_BANDS.find(([lo, hi]) => f >= lo - 1e-6 && f <= hi + 1e-6) || null; }
@@ -64,6 +65,39 @@ function arcSnap(f, dir = 1) {
   if (dir >= 0) { const b = ARC_BANDS.find(([lo]) => lo > f); return b ? b[0] : ARC_BANDS[0][0]; }
   const b = ARC_BANDS.slice().reverse().find(([, hi]) => hi < f); return b ? b[1] : ARC_BANDS[ARC_BANDS.length - 1][1];
 }
+// ── 8.33kHz 채널 간격(ICAO 118.000~136.975 · 수동 MAN 에서 LOAD/OFST 로 켠다) ──
+//   실제 주파수 = 118 + k × 25/3 kHz · 채널 이름은 25kHz 칸마다 .005 · .010 · .015(예: 118.010 = 118.0083MHz)
+const ARC_833_LO = 118, ARC_833_HI = 136.975, ARC_833_STEP = 0.025 / 3;
+function arcIn833(f) { return f != null && f >= ARC_833_LO - 1e-6 && f <= ARC_833_HI + 0.02; }
+function arc833Snap(f) { const k = Math.max(0, Math.min(Math.round((ARC_833_HI + 0.02 - ARC_833_LO) / ARC_833_STEP), Math.round((f - ARC_833_LO) / ARC_833_STEP))); return +(ARC_833_LO + k * ARC_833_STEP).toFixed(5); }
+function arc833Name(f) {
+  const k = Math.round((f - ARC_833_LO) / ARC_833_STEP), blk = Math.floor(k / 3), i = k - blk * 3;
+  return (ARC_833_LO + blk * 0.025 + [0.005, 0.010, 0.015][i]).toFixed(3);
+}
+// 이름(118.010 등) → 실제 주파수
+function arc833FromName(n) { const blk = Math.floor((n - ARC_833_LO + 1e-6) / 0.025), r = Math.round((n - ARC_833_LO - blk * 0.025) * 1000); const i = r <= 5 ? 0 : r <= 10 ? 1 : 2; return +(ARC_833_LO + (blk * 3 + i) * ARC_833_STEP).toFixed(5); }
+// 지금 표시 · 셈에 쓰는 8.33 여부
+function _arc833On(a) { return a.frq === 'MAN' && a.s833 && arcIn833(a.man); }
+// ── 프리셋 22~25 = SCAN 목록 · 26~30 = 반이중(HDX — 수신 · 송신 주파수가 따로) ──
+const ARC_SCAN = [22, 23, 24, 25], ARC_SCAN_DWELL = 1200;
+function arcScanning(a) { return a.frq === 'PRST' && a.op !== 'CHNG PRST' && ARC_SCAN.includes(a.ch); }
+// 훑는 중 지금 듣고 있는 채널 — 관제가 지켜보는 주파수에 닿으면 거기 멎는다(신호가 있다)
+function arcScanCh(a) {
+  if (!arcScanning(a)) return a.ch;
+  const now = performance.now();
+  const live = ch => { const f = a.pre[ch - 1]; try { return Number.isFinite(f) && typeof atcIsWatchman === 'function' && atcIsWatchman(f); } catch (e) { return false; } };
+  const cur = ARC_SCAN[a.scanI % ARC_SCAN.length];
+  if (live(cur)) return cur;
+  if (now - a.scanT > ARC_SCAN_DWELL) { a.scanI = (a.scanI + 1) % ARC_SCAN.length; a.scanT = now; }
+  return ARC_SCAN[a.scanI % ARC_SCAN.length];
+}
+function arcHdx(a, ch = a.ch) { return a.frq === 'PRST' && ch >= 26 && ch <= 30; }
+// 반이중 송신 주파수 — 따로 넣지 않았으면 해상 육상국 대역(160.6~162.0)은 −4.6MHz(함정 송신) · 그 밖은 수신과 같다
+function arcHdxTx(a, ch = a.ch) {
+  const t = a.htx[ch - 26]; if (Number.isFinite(t)) return t;
+  const r = a.pre[ch - 1]; if (!Number.isFinite(r)) return null;
+  return r >= 160.6 && r <= 162.05 ? +(r - 4.6).toFixed(3) : r;
+}
 function _arcTesting(a) { return a.op === 'TEST' && a.test > performance.now(); }
 // 지금 쓰는 주파수(MHz) — 꺼졌거나 · 점검 · 지움 중이거나 AJ 면 null
 function arcFreq(u = 'u1') {
@@ -72,7 +106,7 @@ function arcFreq(u = 'u1') {
   if (a.frq === '121') return 121.5;
   if (a.frq === 'MAN') return a.man;
   if (a.frq === 'MAR') return arcMarFreq(a.mar, a.shore);
-  if (a.frq === 'PRST') { const f = a.op === 'CHNG PRST' && a.edit !== null ? a.edit : a.pre[a.ch - 1]; return Number.isFinite(f) ? f : null; }
+  if (a.frq === 'PRST') { const f = a.op === 'CHNG PRST' && a.edit !== null ? a.edit : a.pre[arcScanCh(a) - 1]; return Number.isFinite(f) ? f : null; }
   return null;                                                  // AJ · AJ/M — HAVE QUICK(도약 주파수)
 }
 function arcMod(f) { const b = arcBand(f); return b ? b[2] : '--'; }
@@ -85,7 +119,10 @@ function arcTxTarget(mic) {
     else if (acIs('cn235') && typeof cn !== 'undefined' && cn.acu) u = cn.acu.tx === 'TX1' ? 'u1' : cn.acu.tx === 'TX4' ? 'u2' : null;
   } catch (e) { _swallow(e); }
   if (!u) return null;
-  const a = arc[u], f = arcFreq(u), name = ARC_NAME[u];
+  const a = arc[u], name = ARC_NAME[u];
+  let f = arcFreq(u);
+  if (a && a.op !== 'CHNG PRST' && arcHdx(a)) f = arcHdxTx(a);     // 반이중 — 송신 주파수로
+  else if (a && arcScanning(a)) { const c = arcScanCh(a); f = a.pre[c - 1]; }   // 훑다 멎은(또는 지금) 채널로 송신
   if (!a || a.op === 'OFF') return { name, ok: false, why: `${name} 전원이 꺼져 있습니다(작동 모드 OFF)` };
   if (a.op === 'TEST' || a.op === 'ZRO') return { name, ok: false, why: `${name} 가 ${a.op} 중입니다` };
   if (a.op === 'ADF') return { name, ok: false, why: `${name} ADF 자리는 쓰지 않습니다 — TR 또는 TR+G 로` };
@@ -101,6 +138,7 @@ function arcTxTarget(mic) {
 // ── 조작 ──
 // 노브 당기기(PULL) — 작동 모드 ZRO · 주파수 모드 121 · VOL 노브는 SQ OFF
 function arcPull(u, k) {
+  if (typeof iosFwd === 'function' && iosFwd('arcPull', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (k === 'sq') { a.sqOff = !a.sqOff; }
   else {
@@ -112,6 +150,7 @@ function arcPull(u, k) {
   _arcSave(); arcRender();
 }
 function arcKnob(u, k, d) {
+  if (typeof iosFwd === 'function' && iosFwd('arcKnob', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (k === 'op' || k === 'frq') {
     const L = k === 'op' ? ARC_OP : ARC_FRQ, cur = k === 'op' ? a.op : a.frq;
@@ -122,7 +161,7 @@ function arcKnob(u, k, d) {
       const was = a.op; a.op = L[i];
       if (a.op === 'TEST' && was !== 'TEST') a.test = performance.now() + 3000;
       if (a.op === 'ZRO' && was !== 'ZRO') { a.pre = Array(ARC_NPRE).fill(null); a.man = 243.0; a.edit = null; try { uiToast(`${ARC_NAME[u]} ZRO — 프리셋 · 설정을 모두 지웠습니다`, 'warn', 2000); } catch (e) { _swallow(e); } }
-      if (a.op !== 'CHNG PRST') a.edit = null;
+      if (a.op !== 'CHNG PRST') { a.edit = null; a.hstep = null; }
     } else if (a.op !== 'OFF') { a.frq = L[i]; a.edit = null; }
   } else if (k === 'vol') a.vol = Math.max(0, Math.min(100, a.vol + d * 5));
   else if (a.op === 'OFF' || _arcTesting(a)) return;
@@ -132,32 +171,45 @@ function arcKnob(u, k, d) {
     else if (a.frq === 'PRST' && a.op === 'CHNG PRST') {
       if (a.cur < 0) { a.ch = ((a.ch - 1 + d + ARC_NPRE) % ARC_NPRE) + 1; a.edit = null; }          // 커서가 채널 칸
       else { const f0 = a.edit !== null ? a.edit : (a.pre[a.ch - 1] || 243.0); a.edit = arcSnap(f0 + ARC_CUR[a.cur] * d, d); }
-    } else if (a.frq === 'MAN') a.man = arcSnap(a.man + ARC_CUR[Math.max(0, a.cur)] * d, d);
+    } else if (a.frq === 'MAN') {
+      if (_arc833On(a) && a.cur === ARC_CUR.length - 1) a.man = arc833Snap(a.man + ARC_833_STEP * d);   // 마지막 자리 = 8.33 한 칸
+      else { a.man = arcSnap(a.man + ARC_CUR[Math.max(0, a.cur)] * d, d); if (a.s833 && arcIn833(a.man)) a.man = arc833Snap(a.man); }
+    }
   }
   _arcSave(); arcRender();
 }
 // CHAN/FREQ CRS 누르기 · 커서(−) · 선택(▶) — CHNG PRST 에서는 채널 칸(−1)도 커서 자리
 function arcCursor(u, d = 1) {
+  if (typeof iosFwd === 'function' && iosFwd('arcCursor', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   const lo = a.op === 'CHNG PRST' && a.frq === 'PRST' ? -1 : 0, n = ARC_CUR.length - lo;
   a.cur = ((a.cur - lo + d) % n + n) % n + lo;
   _arcSave(); arcRender();
 }
 function arcAct(u, act) {
+  if (typeof iosFwd === 'function' && iosFwd('arcAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (act === 'crs') return arcCursor(u, 1);
   if (act === 'curL') return arcCursor(u, -1);
   if (act === 'curR') return arcCursor(u, 1);
   if (act === 'load') {                                         // LOAD/OFST
-    if (a.op === 'CHNG PRST' && a.frq === 'PRST' && a.edit !== null) {
+    if (a.op === 'CHNG PRST' && a.frq === 'PRST' && arcHdx(a) && a.hstep === 'tx') {        // 반이중 — 두 번째 LOAD 는 송신 주파수
+      const t = a.edit !== null ? a.edit : arcHdxTx(a); a.htx[a.ch - 26] = t; a.edit = null; a.hstep = null;
+      try { uiToast(`${ARC_NAME[u]} PRESET ${a.ch} HDX TX ← ${Number.isFinite(t) ? t.toFixed(3) : '---'}`, 'ok', 1600); } catch (e) { _swallow(e); }
+    } else if (a.op === 'CHNG PRST' && a.frq === 'PRST' && a.edit !== null) {
       a.pre[a.ch - 1] = a.edit; a.edit = null;
-      try { uiToast(`${ARC_NAME[u]} PRESET ${String(a.ch).padStart(2, '0')} ← ${a.pre[a.ch - 1].toFixed(3)}`, 'ok', 1600); } catch (e) { _swallow(e); }
+      try { uiToast(`${ARC_NAME[u]} PRESET ${String(a.ch).padStart(2, '0')} ← ${a.pre[a.ch - 1].toFixed(3)}${arcHdx(a) ? ' (RX) — 송신 주파수를 고치고 LOAD' : ''}`, 'ok', 1600); } catch (e) { _swallow(e); }
+      if (arcHdx(a)) { a.hstep = 'tx'; a.edit = arcHdxTx(a); }
     } else if (a.frq === 'MAR') a.shore = !a.shore;
+    else if (a.frq === 'MAN' && arcIn833(a.man)) {                                          // ICAO 대역 — 25kHz ⇄ 8.33kHz
+      a.s833 = !a.s833; a.man = a.s833 ? arc833Snap(a.man) : arcSnap(a.man, 1);
+      try { uiToast(`${ARC_NAME[u]} 채널 간격 ${a.s833 ? '8.33' : '25'} kHz`, 'ok', 1400); } catch (e) { _swallow(e); }
+    }
   }
   _arcSave(); arcRender();
 }
 // 자체 점검 결과를 정해 둔다(교관 고장 주입 · 검사) — GO · PA · CU · FL · AT · AP · RT
-function arcSetBit(u, code) { if (arc[u] && ARC_BIT.includes(code)) { arc[u].bit = code; _arcSave(); arcRender(); } }
+function arcSetBit(u, code) { if (typeof iosFwd === 'function' && iosFwd('arcSetBit', arguments)) return; if (arc[u] && ARC_BIT.includes(code)) { arc[u].bit = code; _arcSave(); arcRender(); } }
 
 // ── 표시창 두 줄 — 'CHAN  FREQ/NET/TIME' 꼴 ──
 function arcDisplay(u) {
@@ -166,16 +218,17 @@ function arcDisplay(u) {
   if (a.op === 'TEST') return _arcTesting(a) ? { l1: 'TEST', l2: 'BIT IN PROGRESS' } : { l1: a.bit, l2: `TEST RESULT — ${ARC_BIT_TXT[a.bit]}` };
   if (a.op === 'ZRO') return { l1: 'ZERO', l2: 'PRESETS ERASED' };
   const f = arcFreq(u);
-  const chTxt = a.frq === 'PRST' ? String(a.ch).padStart(2, '0') : a.frq === 'MAR' ? 'M' + String(a.mar).padStart(2, '0') : '--';
+  const chTxt = a.frq === 'PRST' ? String(arcScanCh(a)).padStart(2, '0') : a.frq === 'MAR' ? 'M' + String(a.mar).padStart(2, '0') : '--';
   let l1;
   if (a.frq === 'AJ') l1 = 'NO APP';
   else if (a.frq === 'AJ/M') l1 = 'AJ/M NET 000.000';
   else if (f === null) l1 = '---.---';
-  else l1 = f.toFixed(3);
+  else l1 = _arc833On(a) ? arc833Name(f) : f.toFixed(3);
   const tags = [];
   if (a.frq === '121' || a.frq === '243') tags.push('GUARD');
   else tags.push(a.frq);
-  if (a.frq === 'PRST') { if (a.ch >= 26) tags.push('HDX'); else if (a.ch >= 22) tags.push('SCAN'); }
+  if (a.frq === 'PRST') { if (a.ch >= 26) { const t = arcHdxTx(a); tags.push(a.hstep === 'tx' ? 'HDX TX▶LOAD' : `HDX TX ${Number.isFinite(t) ? t.toFixed(3) : '---'}`); } else if (a.ch >= 22) tags.push(a.op === 'CHNG PRST' ? 'SCAN LIST' : `SCAN ${ARC_SCAN.join('·')}`); }
+  if (_arc833On(a)) tags.push('8.33');
   if (a.frq === 'MAR') tags.push(a.shore ? 'SHORE' : 'SHIP');
   if (f !== null) { const b = arcBand(f); tags.push(arcMod(f)); if (b && !b[4]) tags.push('RX ONLY'); }
   if (a.op === 'TR+G') tags.push('+G');
@@ -276,3 +329,5 @@ if (ARC_ON) {
   document.querySelectorAll('[data-arc-host]').forEach(arcMount);
   setInterval(() => { try { document.querySelectorAll('[data-arc-host]').forEach(arcMount); arcRender(); } catch (e) { _swallow(e); } }, 500);
 }
+// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
+try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['arc']); if (typeof iosFnAllow === 'function') iosFnAllow(['arcPull', 'arcKnob', 'arcCursor', 'arcAct', 'arcSetBit']); } catch (e) { _swallow(e); }

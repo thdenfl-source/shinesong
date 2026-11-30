@@ -81,6 +81,8 @@ function iosHandle(m) {
     else if (c === 'iimc' && typeof iimcStart === 'function') { if (m.on === false) { if (typeof iimcEnd === 'function') iimcEnd('교관이 멈춤'); } else iimcStart(); }
     else if (c === 'ping') { _iosPeerT = Date.now(); if (m.pt) _iosPingEcho = m.pt; return; }   // 교관 창이 있다 — 미러를 보낸다(받은 시각은 되돌려 보내 왕복 시간을 잰다)
     else if (c === 'ovhd' && typeof ovhdSet === 'function') ovhdSet(m.id, m.v);  // 교관 창에서 바꾼 콘솔 스위치
+    else if (c === 'fn' && IOS_FN_OK.has(m.f) && typeof window[m.f] === 'function') window[m.f](...[].concat(m.a || []));   // 교관 창의 팬더 UPPER · 콘솔 · ARC-210 조작
+    else if (c === 'fpl' && Array.isArray(m.wps)) iosFplApply(m);                  // 교관 창 CDU 에서 고친 비행계획
     else if (c === 'msn' && typeof msnRemoteCmd === 'function') msnRemoteCmd(m);  // 교관 화면 Vendor(전탐석)의 조작 — 37-mission.js
     else if (c === 'kg' && typeof kgPress === 'function') { if (m.on) kgPress(m.k); else if (typeof _kgHoldStop === 'function') _kgHoldStop(); }
     else if (c === 'bc' && typeof b206c !== 'undefined') {                         // Bell 컬렉티브
@@ -100,6 +102,30 @@ function iosHandle(m) {
   } catch (e) { _swallow(e); }
   iosSend();
 }
+// ── 교관 창의 조작을 교육생 창에서 그대로 부른다 — 허락한 이름만(48 · 48a · 48b 팬더 · 49 ARC-210 이 iosFnAllow 로 넣는다) ──
+const IOS_FN_OK = new Set();
+function iosFnAllow(names) { [].concat(names || []).forEach(n => IOS_FN_OK.add(n)); }
+// 교관 창이면 보내고 true(그 함수는 여기서 멈춘다 — 결과는 미러로 돌아온다) · 교육생 창이면 false
+function iosFwd(f, args) {
+  if (!IOS_MODE || _iosApplying || !IOS_FN_OK.has(f)) return false;
+  iosCmd('fn', { f, a: Array.from(args || []) });
+  return true;
+}
+// ── 비행계획 — 교관 창 CDU 에서 고치면 교육생 창으로 ──
+//   교관 창의 S.wps 는 미러가 덮어쓴다. 미러로 받은 것과 달라졌으면(교관이 고쳤다) 교육생 창에 보낸다.
+let _iosFplIn = null;
+const _iosFplKey = () => { try { return JSON.stringify([S.wps, S.awp, S.fwp]); } catch (e) { return null; } };
+function iosFplApply(m) {
+  S.wps = m.wps; S.awp = Number.isFinite(m.awp) ? m.awp : -1; S.fwp = Number.isFinite(m.fwp) ? m.fwp : -1;
+  try { updateWpMarkers(); } catch (e) { _swallow(e); } try { fpRender(); } catch (e) { _swallow(e); } try { updateNav(); } catch (e) { _swallow(e); }
+  try { if (typeof fdrNote === 'function') fdrNote(`교관 — 비행계획 고침(${S.wps.length}개 지점)`); } catch (e) { _swallow(e); }
+}
+if (IOS_MODE) setInterval(() => {
+  if (_iosApplying || _iosFplIn === null) return;
+  const k = _iosFplKey(); if (k === null || k === _iosFplIn) return;
+  _iosFplIn = k;
+  iosCmd('fpl', { wps: JSON.parse(JSON.stringify(S.wps)), awp: S.awp, fwp: S.fwp });
+}, 400);
 // 같은 브라우저(BroadcastChannel)와 다른 기기(WebRTC — 33-train4.js rtcSend) 둘 다로 보낸다
 function iosSend() { if (IOS_MODE) return; const m = iosState(); try { if (_iosCh) _iosCh.postMessage(m); } catch (e) { _swallow(e); } try { if (typeof rtcSend === 'function') rtcSend(m); } catch (e) { _swallow(e); } }
 function _iosPost(m) { try { if (_iosCh) _iosCh.postMessage(m); } catch (e) { _swallow(e); } try { if (typeof rtcSend === 'function') rtcSend(m); } catch (e) { _swallow(e); } }
@@ -130,16 +156,41 @@ if (IOS_MODE) setInterval(() => {
   }
 }, 500);
 // ── 연결 상태 알림 — 교관 쪽: 교육생 상태가 5초 끊기면 · 다시 오면 / 교육생 쪽: 교관 ping 이 6초 끊기면 · 다시 오면 ──
-let _iosLinkPrev = 'wait', _iosPeerHad = false, _iosPeerLostT = 0;
+let _iosLinkPrev = 'wait', _iosPeerHad = false, _iosPeerLostT = 0, _iosLostAt = 0, _iosRetryT = 0;
+// 교관 창 위쪽 붉은 띠 — 끊긴 지 몇 초 · 다시 잇기 단추(토스트는 사라지지만 이것은 이어질 때까지 남는다)
+function iosLinkBanner(st) {
+  let b = document.getElementById('ios-link-banner');
+  if (st !== 'lost') { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'ios-link-banner'; b.className = 'ios-link-banner';
+    b.innerHTML = '<span></span><button type="button">다시 잇기</button>';
+    b.querySelector('button').addEventListener('click', () => iosReconnect(false));
+    document.body.appendChild(b);
+  }
+  const age = Math.round((iosLinkState().age || 0) / 1000);
+  const t = `⚠ 교육생 기기 연결 끊김 · ${age}초 — 화면은 마지막 상태로 멈춤 · 다시 잇는 중`;
+  const sp = b.querySelector('span'); if (sp.textContent !== t) sp.textContent = t;
+}
+// 다시 잇기 — 같은 브라우저 채널을 새로 열고 · 짝지은 기기면 링크를 닫고 다시 연다 · 곧바로 ping
+function iosReconnect(auto) {
+  _iosRetryT = Date.now();
+  try { if (typeof BroadcastChannel !== 'undefined') { try { if (_iosCh) _iosCh.close(); } catch (e) { _swallow(e); } _iosCh = new BroadcastChannel(IOS_CH); _iosCh.onmessage = _iosOnMsg; } } catch (e) { _swallow(e); }
+  try { if (typeof rtc !== 'undefined' && typeof rtcResume === 'function') { if (rtc.link) { try { rtc.link.close(); } catch (e) { _swallow(e); } rtc.link = null; } rtcResume(); } } catch (e) { _swallow(e); }
+  try { iosCmd('ping', { pt: Date.now() }); } catch (e) { _swallow(e); }
+  if (!auto) try { uiToast('교육생 기기에 다시 잇는 중…', '', 2000); } catch (e) { _swallow(e); }
+}
 setInterval(() => {
   try {
     if (IOS_MODE) {
       const st = iosLinkState().st;
       if (st !== _iosLinkPrev) {
-        if (st === 'lost' && _iosLinkPrev !== 'wait') uiToast('교육생 기기와 연결이 끊겼습니다 — 다시 잇는 중(화면은 마지막 상태로 멈춤)', 'warn', 5000);
+        if (st === 'lost' && _iosLinkPrev !== 'wait') { uiToast('교육생 기기와 연결이 끊겼습니다 — 다시 잇는 중(화면은 마지막 상태로 멈춤)', 'warn', 5000); _iosLostAt = Date.now(); }
         else if (st === 'ok' && _iosLinkPrev === 'lost') uiToast('교육생 기기와 다시 이어졌습니다');
         _iosLinkPrev = st;
       }
+      iosLinkBanner(st);
+      // 끊긴 채 10초가 넘으면 15초마다 저절로 다시 잇는다(짝지은 다른 기기 — 33-train4.js)
+      if (st === 'lost' && _iosLostAt && Date.now() - _iosLostAt > 10000 && Date.now() - _iosRetryT > 15000) iosReconnect(true);
     } else {
       const on = Date.now() - _iosPeerT < 6000;
       if (on) { if (_iosPeerLostT) { uiToast('교관 기기와 다시 이어졌습니다'); _iosPeerLostT = 0; } _iosPeerHad = true; }
@@ -147,6 +198,7 @@ setInterval(() => {
     }
   } catch (e) { _swallow(e); }
 }, 1000);
+function _iosOnMsg(e) { if (IOS_MODE) { if (e.data && e.data.type === 'mirror') iosMirrorApply(e.data); else if (!iosAckIn(e.data)) iosRender(e.data); } else iosHandle(e.data); }
 if (_iosCh) _iosCh.onmessage = e => { if (IOS_MODE) { if (e.data && e.data.type === 'mirror') iosMirrorApply(e.data); else if (!iosAckIn(e.data)) iosRender(e.data); } else iosHandle(e.data); };
 if (!IOS_MODE) setInterval(iosSend, 500);
 function openIos() {
@@ -299,7 +351,7 @@ function toggleHelp() {
   }
   w.style.display = 'flex';
 }
-try { appRegister({ openIos, toggleHelp }); } catch (e) { _swallow(e); }
+try { appRegister({ openIos, toggleHelp, iosReconnect }); } catch (e) { _swallow(e); }
 
 // ══════════════════════════════════════════════════════
 // ⑧ 교관 화면 페이지 — 위 막대: 교관 · PFD · UPPER · LOWER · SYSTEM · CYC · COLL · MAP · COCKPIT
@@ -375,6 +427,7 @@ function iosMirrorApply(m) {
   iosLink.lastT = Date.now(); if (m.echo) iosLink.rtt = Math.max(0, Date.now() - m.echo);
   try {
     if (m.S) { Object.assign(S, m.S); S.running = false; }
+    if (m.S && (m.S.wps || m.S.awp !== undefined || m.S.fwp !== undefined || _iosFplIn === null)) _iosFplIn = _iosFplKey();   // 받은 비행계획 — 이것과 달라지면 교관이 고친 것
     for (const [n, v] of Object.entries(m.g || {})) {
       try {
         const cur = _iosGet(n);
@@ -395,7 +448,8 @@ if (IOS_MODE) setInterval(() => iosCmd('ping', { pt: Date.now() }), 1000);
 
 // ── 페이지 ──
 // CDU · ATC — 교육생 창의 비행계획(S.wps)이 미러로 그대로 보이고 · ATC 관제석(41-atc.js) 화면을 교관이 함께 본다
-const IOS_PAGES = [['ios', '교관'], ['pfd', 'PFD'], ['cdu', 'CDU'], ['ovhd', 'UPPER'], ['lcon', 'LOWER'], ['sysp', 'SYSTEM'], ['grip', 'CYC · COLL'], ['map', 'MAP'], ['atc', 'ATC'], ['cockpit', 'COCKPIT'], ['msn', 'Vendor']]
+const IOS_PAGES = [['ios', '교관'], ['pfd', 'PFD'], ['cdu', 'CDU'], ['ovhd', 'UPPER'], ['lcon', 'LOWER'], ['sysp', 'SYSTEM'], ['povhd', 'UPPER'], ['arc', 'ARC-210'], ['grip', 'CYC · COLL'], ['map', 'MAP'], ['atc', 'ATC'], ['cockpit', 'COCKPIT'], ['msn', 'Vendor']]
+  .filter(([k]) => !((k === 'povhd' || k === 'arc') && !(typeof acScrOk === 'function' && acScrOk(k))))   // 팬더 UPPER(48b) · ARC-210(49) — 팬더 · CN-235
   .filter(([k]) => !((k === 'ovhd' || k === 'sysp' || k === 'msn' || k === 'cdu' || k === 'atc') && typeof acScrOk === 'function' && !acScrOk(k)));   // Bell 206 · R22 — CDU 없음   // Vendor(전탐석) — 흰수리만 · 다른 기기에서 전탐요원이   // Bell 206 · R22 — UPPER · SYSTEM 없음
 let iosPage = 'ios';
 function iosPagesBuild() {
