@@ -26,11 +26,12 @@ export async function run(page, t) {
     o.on = godOn && /GOD ON/.test(gb.textContent) && simSpeed === 8;
     S.running = false;                                       // 시간은 직접 흐르게(0.1초씩 10번 = 1초)
     const run = () => { for (let i = 0; i < 10; i++) { simFly(0.1); S.alt += S.vs / 60 * 0.1; } };
+    // (끝까지 내리는 재기는 땅에 닿지 않게 높이 띄우고 — 함께 돌리는 검사가 늦으면 출발 고도가 낮게 남아 땅에 닿아 0 을 재곤 했다)
     { const h0 = S.alt; run(); o.hold = Math.abs(S.alt - h0); }                   // 가운데 — 고도 그대로
     { vStick.coll = 0.53; run(); o.nearMid = S.vs; }                                  // 가운데 근처 — 멈춤
     const a0 = S.alt; vStick.coll = 0.85; run();
     o.up = S.alt - a0; o.vs = S.vs;
-    { const d0 = S.alt; vStick.coll = 0.15; run(); o.down = d0 - S.alt; o.vsDn = S.vs; vStick.coll = 0; run(); o.vsMin = S.vs; vStick.coll = 1; run(); o.vsMax = S.vs; }
+    { const d0 = S.alt; vStick.coll = 0.15; run(); o.down = d0 - S.alt; o.vsDn = S.vs; vStick.coll = 0; S.alt = simGroundFt() + 3000; run(); o.vsMin = S.vs; vStick.coll = 1; run(); o.vsMax = S.vs; }
     vStick.coll = 0.5; vStick.pitch = 1; run();
     o.fwd = Math.hypot(godN, godE); o.hdgFirst = Math.abs(S.hdg - 90) < 0.5;
     const dir = (Math.atan2(godE, godN) / D2R + 360) % 360; o.dirOk = Math.abs(dir - 90) < 1;

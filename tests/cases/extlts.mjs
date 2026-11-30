@@ -100,8 +100,11 @@ export async function run(page, t) {
     const tod0 = env.tod, o = {};
     ovhdSet('display', 'DAY'); ovhdSet('posLts', '5'); ovhdSet('acolMode', 'OFF');
     for (const tod of ['NIGHT', 'DUSK']) {
-      envSet({ tod }); ovhdSet('posMode', 'STEADY'); _ml3d.triggerRepaint(); await w(600); await __mapsIdle(4000); _ml3d.triggerRepaint(); await w(150);
-      o[tod] = { lit: lit(), n: _h3LtScr ? _h3LtScr.pts.length : 0 };
+      envSet({ tod }); ovhdSet('posMode', 'STEADY'); _ml3d.triggerRepaint(); await w(600); await __mapsIdle(4000);
+      // 빛 무리 겹(env-fx)은 다음 그리기에 오른다 — 여러 검사를 함께 돌리면 늦어 0 을 재곤 했다. 오를 때까지(최대 6초) 다시 그려 본다
+      let best = 0;
+      for (let k = 0; k < 30 && best <= 60; k++) { _ml3d.triggerRepaint(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await w(150); best = Math.max(best, lit()); }
+      o[tod] = { lit: best, n: _h3LtScr ? _h3LtScr.pts.length : 0 };
     }
     envSet({ tod: 'NIGHT' }); ovhdSet('posMode', 'OFF'); _ml3d.triggerRepaint(); await w(600); await __mapsIdle(4000); _ml3d.triggerRepaint(); await w(150); o.off = lit();
     ovhdSet('posMode', 'STEADY'); envSet({ tod: 'DAY' }); _ml3d.triggerRepaint(); await w(400); o.day = _h3LtScr;
