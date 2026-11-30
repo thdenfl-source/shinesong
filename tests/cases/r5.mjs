@@ -60,7 +60,7 @@ export async function run(page, t) {
   const [ios] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => document.getElementById('map-ios-btn').click())]);
   await ios.waitForFunction(() => !!document.getElementById('ios-pages') && !!document.getElementById('ios-root'), null, { timeout: 20000 });
   const P = await ios.evaluate(() => [...document.querySelectorAll('#ios-pages [data-iosp]')].map(b => b.textContent));
-  t.eq(P.join('|'), '교관|PFD|UPPER|LOWER|SYSTEM|CYC · COLL|MAP|COCKPIT|Vendor', '교관 화면 위 막대 — 교관 · PFD · UPPER · LOWER · SYSTEM · CYC · COLL · MAP · COCKPIT · Vendor(흰수리 전탐석)');
+  t.eq(P.join('|'), '교관|PFD|CDU|UPPER|LOWER|SYSTEM|CYC · COLL|MAP|ATC|COCKPIT|Vendor', '교관 화면 위 막대 — 교관 · PFD · CDU · UPPER · LOWER · SYSTEM · CYC · COLL · MAP · ATC · COCKPIT · Vendor(흰수리 전탐석)');
   // 미러 — 교육생 창의 값이 교관 창에 그대로
   await page.evaluate(() => { S.alt = 2345; S.hdg = 123; S.spd = 88; ovhdSet('pitotHeat', 'AUTO'); window.__ft1 = fuel.ft1; fuel.ft1 = 111; fadec.e[1].tgt = 777; elecBatt.soc = 63; });
   await ios.waitForFunction(() => S.alt === 2345 && S.hdg === 123 && ovhdGet('pitotHeat') === 'AUTO' && fuel.ft1 === 111, null, { timeout: 8000 }).catch(() => {});
@@ -74,12 +74,13 @@ export async function run(page, t) {
   const pg = async k => { await ios.evaluate(k => { document.querySelector(`#ios-pages [data-iosp="${k}"]`).click(); }, k); await ios.waitForTimeout(500);
     return ios.evaluate(() => {
       const vis = id => { const e = document.getElementById(id); return !!e && e.offsetParent !== null && e.getBoundingClientRect().height > 50; };
-      return { ios: document.documentElement.classList.contains('ios-mode'), pfd: vis('pfd-wrap'), ovhd: vis('ovhd-wrap'), lcon: vis('lcon-wrap'), map: vis('map-wrap'),
+      return { ios: document.documentElement.classList.contains('ios-mode'), pfd: vis('pfd-wrap'), cdu: vis('cdu-wrap'), atc: vis('atc-wrap'), ovhd: vis('ovhd-wrap'), lcon: vis('lcon-wrap'), map: vis('map-wrap'),
         sys: vis('sysp-wrap') && !!document.querySelector('#sysp-wrap canvas') && document.querySelector('#sysp-wrap canvas').width > 50,
         grip: !!document.querySelector('#ios-root .ios-grip svg') && getComputedStyle(document.querySelector('#ios-root .ios-grip')).display !== 'none', ck: !!window._cockpitOn };
     }); };
-  const V = { pfd: await pg('pfd'), ovhd: await pg('ovhd'), lcon: await pg('lcon'), sys: await pg('sysp'), grip: await pg('grip'), map: await pg('map'), ck: await pg('cockpit') };
+  const V = { cdu: await pg('cdu'), atc: await pg('atc'), pfd: await pg('pfd'), ovhd: await pg('ovhd'), lcon: await pg('lcon'), sys: await pg('sysp'), grip: await pg('grip'), map: await pg('map'), ck: await pg('cockpit') };
   t.ok(!V.pfd.ios && V.pfd.pfd, 'PFD 페이지 — PFD 화면 가득');
+  t.ok(!V.cdu.ios && V.cdu.cdu && !V.atc.ios && V.atc.atc, `CDU · ATC 페이지 — CDU · ATC 관제석 화면 (${V.cdu.cdu} · ${V.atc.atc})`);
   t.ok(V.ovhd.ovhd && V.lcon.lcon, 'UPPER · LOWER 페이지 — 상부 · 하부 콘솔');
   t.ok(!V.sys.ios && V.sys.sys, 'SYSTEM 페이지 — 계통(MFD) 화면');
   t.ok(V.grip.ios && V.grip.grip, 'CYC · COLL 페이지 — 컬렉티브 · 사이클릭');

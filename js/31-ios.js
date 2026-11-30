@@ -394,8 +394,9 @@ if (IOS_MODE) try { ovhdOn((id, v) => { if (!_iosApplying) iosCmd('ovhd', { id, 
 if (IOS_MODE) setInterval(() => iosCmd('ping', { pt: Date.now() }), 1000);
 
 // ── 페이지 ──
-const IOS_PAGES = [['ios', '교관'], ['pfd', 'PFD'], ['ovhd', 'UPPER'], ['lcon', 'LOWER'], ['sysp', 'SYSTEM'], ['grip', 'CYC · COLL'], ['map', 'MAP'], ['cockpit', 'COCKPIT'], ['msn', 'Vendor']]
-  .filter(([k]) => !((k === 'ovhd' || k === 'sysp' || k === 'msn') && typeof acScrOk === 'function' && !acScrOk(k)));   // Vendor(전탐석) — 흰수리만 · 다른 기기에서 전탐요원이   // Bell 206 · R22 — UPPER · SYSTEM 없음
+// CDU · ATC — 교육생 창의 비행계획(S.wps)이 미러로 그대로 보이고 · ATC 관제석(41-atc.js) 화면을 교관이 함께 본다
+const IOS_PAGES = [['ios', '교관'], ['pfd', 'PFD'], ['cdu', 'CDU'], ['ovhd', 'UPPER'], ['lcon', 'LOWER'], ['sysp', 'SYSTEM'], ['grip', 'CYC · COLL'], ['map', 'MAP'], ['atc', 'ATC'], ['cockpit', 'COCKPIT'], ['msn', 'Vendor']]
+  .filter(([k]) => !((k === 'ovhd' || k === 'sysp' || k === 'msn' || k === 'cdu' || k === 'atc') && typeof acScrOk === 'function' && !acScrOk(k)));   // Bell 206 · R22 — CDU 없음   // Vendor(전탐석) — 흰수리만 · 다른 기기에서 전탐요원이   // Bell 206 · R22 — UPPER · SYSTEM 없음
 let iosPage = 'ios';
 function iosPagesBuild() {
   if (document.getElementById('ios-pages')) return;
