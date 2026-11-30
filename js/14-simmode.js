@@ -1911,13 +1911,14 @@ function simAirspeed() {
 // 한 적분 구간(dt초)의 조종 입력 적용. simStep 안에서 불린다.
 // ══ GOD 모드 — 지형을 살펴볼 때(Cockpit 아래 ⚡ GOD 단추) ══
 //   비행 모델을 건너뛰고 조종 입력을 곧바로 움직임으로 옮긴다(관성 · 출력 · 자세 없음):
-//   · 컬렉티브(고정익은 스로틀) — 켤 때의 레버 자리가 기준, 올리면 오르고 내리면 내린다(끝까지 ±GOD_VS_FPM)
+//   · 컬렉티브(고정익은 스로틀) — 가운데(50%)가 기준: 가운데면 그 고도를 지키고, 위로 올리면 오르고 아래로 내리면 내린다(끝까지 ±GOD_VS_FPM)
+//     켜는 순간 화면 STICK 레버는 가운데로 옮겨 둔다(바로 오르내리지 않게) · 조이스틱 레버는 가운데로 옮기면 멈춘다
 //     · 가운데로 돌아오는 축이면 그 축 값 그대로
 //   · 사이클릭(요크) — 앞뒤로 밀면 그만큼 곧바로 앞 · 뒤로(±GOD_SPD_KT) · 좌우는 옆으로(±GOD_SIDE_KT)
 //   · 페달(러더) — 평소 페달 최대 요율(SIM_YAW_RATE)의 2배로 돈다
 //   · 땅 · 갑판 아래로는 내려가지 않는다 · 바람에 밀리지 않는다(07-sim.js 가 godN · godE 로 움직인다)
-const GOD_VS_FPM = 6000, GOD_SPD_KT = 250, GOD_SIDE_KT = 120, GOD_YAW_K = 2, GOD_DEAD = 0.05;
-let godOn = false, godN = 0, godE = 0, _godRef = null;
+const GOD_VS_FPM = 6000, GOD_SPD_KT = 250, GOD_SIDE_KT = 120, GOD_YAW_K = 2, GOD_DEAD = 0.05, GOD_LEV_MID = 0.5, GOD_LEV_DEAD = 0.08;   // 레버 가운데 ±8% 는 멈춤(고도 유지)
+let godOn = false, godN = 0, godE = 0;
 function _godLever() {   // 세워 두는 레버(0 … 1)면 그 자리, 가운데로 돌아오는 축이면 null
   try {
     if (vStickActive()) return vStick.coll;
@@ -1931,7 +1932,7 @@ function godToggle(on) {
   if (want && !simModeOn) { try { toggleSimMode(true, { ground: S.alt <= simGroundFt() + 0.5 }); } catch (e) { _swallow(e); } }
   godOn = want && simModeOn;
   try { if (typeof setSimSpeed === 'function') setSimSpeed(godOn ? 8 : 1); } catch (e) { _swallow(e); }   // GOD — 8배속(빨리 둘러본다) · 끄면 1배속
-  if (godOn) { _godRef = _godLever(); godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
+  if (godOn) { try { if (vStickActive()) { vStick.coll = GOD_LEV_MID; if (typeof vStickRender === 'function') vStickRender(); } } catch (e) { _swallow(e); } godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
   else {
     // 끄면 지금 자리 · 속도에서 비행 모델로 이어 간다(레버 · 자세를 맞춘다)
     godN = 0; godE = 0; S.vs = 0; S.spd = Math.max(0, S.spd || 0); simLat = 0; simAcc = 0; simVsAcc = 0;
@@ -1946,12 +1947,12 @@ function godToggle(on) {
 }
 function godStep(dt) {
   const a = simModeAxes(), dz = x => Math.abs(x) <= GOD_DEAD ? 0 : Math.sign(x) * (Math.abs(x) - GOD_DEAD) / (1 - GOD_DEAD);
-  const lev = _godLever();
-  if (lev != null && _godRef == null) _godRef = lev;
-  const up = lev != null ? Math.max(-1, Math.min(1, (lev - _godRef) * 3)) : (a.coll || 0);
+  // 레버 — 가운데(50%)에서 위 · 아래로 민 만큼(끝 = ±1) · 가운데 근처(±8%)는 0 · 가운데로 돌아오는 축(레버가 아닌 것)은 그 축 값 그대로
+  const lev = _godLever(), ldz = x => Math.abs(x) <= GOD_LEV_DEAD ? 0 : Math.sign(x) * (Math.abs(x) - GOD_LEV_DEAD) / (1 - GOD_LEV_DEAD);
+  const up = lev != null ? Math.max(-1, Math.min(1, ldz((lev - GOD_LEV_MID) / GOD_LEV_MID))) : (a.coll || 0);
   simTerrainFt();
   const deck = simDeckFt(), gnd = deck == null ? simGroundFt() : Math.max(simGroundFt(), deck);
-  let vs = dz(up) * GOD_VS_FPM;
+  let vs = (lev != null ? up : dz(up)) * GOD_VS_FPM;
   if (S.alt <= gnd + 0.5 && vs < 0) { vs = 0; S.alt = gnd; }
   S.vs = vs;                                            // 고도는 07-sim.js 가 S.vs 로 적분한다
   // 화면 STICK 은 평소 자세 한계(피치 ±10°)로 줄여 넘기므로, GOD 에서는 손이 민 거리(끝까지 = 1)를 그대로 쓴다
