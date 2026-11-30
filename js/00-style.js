@@ -2307,7 +2307,7 @@ body.night-mode::after {
 /* ── 시작 잠금(비밀번호) — 무엇보다 위에서 앱 전체를 덮는다 ── */
 #gate-overlay {
   position: fixed; inset: 0; z-index: 2147483000;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px 0;
   background: radial-gradient(circle at 50% 40%, #102030 0%, #05080c 70%);
 }
 body.gate-open #gate-overlay { display: none; }
@@ -2315,7 +2315,7 @@ body.gate-open #gate-overlay { display: none; }
   display: flex; flex-direction: column; align-items: stretch; gap: 10px;
   width: min(300px, calc(100vw - 32px)); padding: 24px 20px;
   background: #0d151d; border: 1px solid #2a3a4a; border-radius: 10px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6); margin: auto;
 }
 #gate-box .gate-title { color: #00e5ff; font: bold 17px Helvetica, Arial, sans-serif; text-align: center; letter-spacing: 1px; }
 #gate-box .gate-sub { color: #9fb0c0; font-size: 13px; text-align: center; }
@@ -2340,6 +2340,14 @@ body.gate-open #gate-overlay { display: none; }
   background: rgba(255,255,255,0.04); border: 1px solid #3a4a58; color: #d8e4ee; font-size: 14px; }
 .gate-ac-btn span { font-size: 11px; color: #8fa6b6; }
 .gate-ac-btn.on { border-color: #ffd23a; background: rgba(255,210,58,0.16); color: #fff; }
+.gate-ac-ico { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; font-style: normal; }
+.gate-ac-ico svg { width: 26px; height: 26px; }
+.gate-ac-btn:has(.gate-ac-ico) { position: relative; padding-left: 36px; }
+.acui-tour { position: fixed; right: 16px; bottom: 16px; z-index: 29000; width: min(340px, calc(100vw - 32px)); background: rgba(14,22,32,0.96); color: #e6edf3; border: 1px solid #ffd23a; border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.5 sans-serif; }
+.acui-tour-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.acui-tour-h span { color: #8fa6b6; font-size: 11px; }
+.acui-tour p { margin: 8px 0 10px; }
+.acui-tour-b { display: flex; gap: 6px; justify-content: flex-end; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: #00e5ff; background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
