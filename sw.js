@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v799';
+const CACHE = 'vfr-flight-v800';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -108,6 +108,7 @@ const CORE  = [
   './js/53-design-b.js',
   './js/54-design-c.js',
   './js/55-sar-pattern.js',
+  './js/56-mission.js',
   // 로터 소리(16-sound.js) — 되풀이용 WAV
   './sounds/heli-ground.wav',
   './sounds/heli-flight.wav',
