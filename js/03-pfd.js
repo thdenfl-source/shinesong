@@ -198,7 +198,7 @@ function drawNavSrcBox(x, y, w, h) {
     // DME HOLD(36-kuhsys.js navDmeHold) — 잡아 둔 국의 거리를 계속(ident 뒤 H)
     const hd = typeof navDmeHold !== 'undefined' ? navDmeHold[id] : null;
     const rr = hd || navRadios[id] || {};
-    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined && (!!hd || typeof navInRange !== 'function' || navInRange(rr));
+    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined && (!!hd || typeof navInRange !== 'function' || navInRange(rr, true));
     rows.push({ src: id, ident: ok ? ((rr.id || '----') + (hd ? ' H' : '')) : '----',
                 lat: ok ? rr.lat : null, lon: ok ? rr.lon : null, color: '#44aaff', dme: true, elev: rr.elev || 0 });
   });

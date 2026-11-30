@@ -1695,7 +1695,8 @@ function setNavRadio(navId, freq, id) {
 //   함정 TACAN 은 가시선만. 범위 밖이면 HSI 편차 막대가 사라지고 빨간 NAV 깃발이 선다(DME · 방위도 '----').
 const NAV_RNG = { vor: 130, loc: 18, locNear: 25, locSide: 17 };
 function navLosNm(elevFt) { return 1.23 * (Math.sqrt(Math.max(0, (S.alt || 0))) + Math.sqrt(Math.max(0, elevFt || 0) + 15)); }
-function navInRange(r) {
+// omni — DME · 방위 칸처럼 방향을 가리지 않는 쓰임(LOC 도 앞뒤 · 옆 상관없이 25NM 과 가시선만)
+function navInRange(r, omni) {
   if (!r || r.lat == null || r.lon == null) return false;
   if (typeof NAV_RANGE_OFF !== 'undefined' && NAV_RANGE_OFF) return true;
   const d = distance(S.lat, S.lon, r.lat, r.lon), los = navLosNm(r.elev || 0);
@@ -1703,7 +1704,8 @@ function navInRange(r) {
   let svc = NAV_RNG.vor;
   if (r.loc) {
     svc = NAV_RNG.locSide;
-    if (Number.isFinite(r.crs)) {   // 로컬라이저 앞쪽(접근 방향) — 코스에서 벗어난 각
+    if (omni) svc = NAV_RNG.locNear;
+    else if (Number.isFinite(r.crs)) {   // 로컬라이저 앞쪽(접근 방향) — 코스에서 벗어난 각
       const off = Math.abs(normAS(bearing(r.lat, r.lon, S.lat, S.lon) - normA(toTrue(r.crs) + 180)));
       svc = off <= 10 ? NAV_RNG.locNear : off <= 35 ? NAV_RNG.locSide : 0;
     }
