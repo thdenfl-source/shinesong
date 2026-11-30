@@ -148,6 +148,9 @@ export async function run(page, t) {
     o.avail = fcp3dAvail();
     o.oneBtn = !document.getElementById('fcp-r-btn');
     document.getElementById('fcp-l-btn').click(); await wait(150);   // 화면 버튼 그대로 눌러 본다
+    // 바쁘면(검사를 함께 돌리면) 창이 자리를 잡는 데 늦다 — 크기가 생길 때까지(최대 4초)
+    for (let i = 0; i < 40; i++) { const b = document.getElementById('fcp3d-l'); if (b && b.getBoundingClientRect().width > 10) break; await wait(100); }
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const box = document.getElementById('fcp3d-l'), rc = box.getBoundingClientRect(), r3 = document.getElementById('map3d').getBoundingClientRect();
     o.on = { show: box.classList.contains('show'), btn: document.getElementById('fcp-l-btn').textContent,
              all: box.querySelectorAll('.ctrl-sub-row > :not(.ctrl-div)').length, total,   // SIMPLE 패널도 첫 줄의 한 칸

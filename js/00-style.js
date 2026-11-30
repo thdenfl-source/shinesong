@@ -2309,6 +2309,14 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 body.night-mode #map, body.night-mode #map3d { filter: brightness(0.5) contrast(1.05); }
 body.night-mode #pfd { filter: brightness(0.72); }
 body.night-mode #pdfViewArea, body.night-mode #cdu-wrap { filter: brightness(0.72); }
+/* 디자인 B ⑤ — 야간 모드를 모든 계기 · 콘솔 화면에 한꺼번에(53-design-b.js) · 화면 꾸밈(탭 · 단추 줄)도 조금 낮춘다 */
+body.night-mode #lcon-wrap, body.night-mode #ovhd-wrap, body.night-mode #povhd-wrap, body.night-mode #sysp-wrap, body.night-mode #arc-wrap,
+body.night-mode #grip-wrap, body.night-mode .cnp-wrap, body.night-mode #msn-root, body.night-mode #atc-root { filter: brightness(0.72); }
+body.night-mode #left-tabs, body.night-mode #mid-tabs, body.night-mode #page-tabs, body.night-mode #bot-tabs, body.night-mode #ctl3d { filter: brightness(0.65); }
+/* NVG 를 쓰면(29-env.js env.nvg) 계기 화면은 녹색 NVG 호환 조명 — 고글이 하얗게 타지 않게 */
+body.nvg-light #pfd, body.nvg-light #cdu-wrap, body.nvg-light #lcon-wrap, body.nvg-light #ovhd-wrap, body.nvg-light #povhd-wrap,
+body.nvg-light #sysp-wrap, body.nvg-light #arc-wrap, body.nvg-light .cnp-wrap { filter: grayscale(1) sepia(1) hue-rotate(55deg) saturate(2.2) brightness(0.62) !important; }
+body.nvg-light::after { background: rgba(0, 30, 0, 0.16) !important; }
 body.night-mode::after {
   content: ''; position: fixed; inset: 0; z-index: 4000; pointer-events: none;
   background: rgba(40,0,0,0.16); mix-blend-mode: multiply;
@@ -2992,6 +3000,14 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .sim-btn.is-warn { border-color: var(--c-warn) !important; color: var(--c-warn) !important; }
 .sim-btn.is-caution { border-color: var(--c-caution) !important; color: var(--c-caution) !important; }
 .sim-btn.is-ok { border-color: var(--c-ok2) !important; color: var(--c-ok2) !important; }
+/* ── 디자인 B ⑨ — 지도 칸 위 '불러오는 중' · '오프라인' 표(53-design-b.js) ── */
+.dz-badge { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px; align-items: center;
+  padding: 6px 12px; border-radius: 16px; background: rgba(10, 16, 24, 0.86); border: 1px solid var(--c-line); color: var(--c-text);
+  font: 600 var(--fs-md) var(--f-ui); pointer-events: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); white-space: nowrap; }
+.dz-badge i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--c-accent); border-right-color: transparent; animation: dz-spin 0.8s linear infinite; }
+.dz-badge.dz-off { top: 44px; border-color: var(--c-caution); color: var(--c-caution); }
+.dz-badge.dz-off i { border-color: var(--c-caution); animation: none; border-radius: 2px; }
+@keyframes dz-spin { to { transform: rotate(360deg); } }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();

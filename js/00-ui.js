@@ -51,6 +51,16 @@
   .ui-toast.on{opacity:1}
   .ui-toast.warn{border-color:#b4632a}
   .ui-toast.err{border-color:#c04a4a}
+  .ui-toast{display:flex;gap:8px;align-items:flex-start;border-left-width:4px}
+  .ui-toast::before{content:'ℹ';flex:0 0 auto;font-weight:bold;color:#7ab8f5}
+  .ui-toast.ok{border-color:#2e7d46;background:rgba(14,32,20,.95)}
+  .ui-toast.ok::before{content:'✓';color:#3cff6a}
+  .ui-toast.warn{background:rgba(40,28,8,.95);color:#ffe3b0}
+  .ui-toast.warn::before{content:'⚠';color:#ffb000}
+  .ui-toast.err{background:rgba(52,10,10,.97);color:#fff;font-size:15px;font-weight:bold;border-color:#ff3a2a;
+    box-shadow:0 0 0 1px rgba(255,58,42,.35),0 8px 26px rgba(0,0,0,.6);animation:ui-toast-alert 1s ease-in-out 3}
+  .ui-toast.err::before{content:'⛔';color:#ff3a2a}
+  @keyframes ui-toast-alert{0%,100%{box-shadow:0 0 0 1px rgba(255,58,42,.35),0 8px 26px rgba(0,0,0,.6)}50%{box-shadow:0 0 0 3px rgba(255,58,42,.75),0 8px 26px rgba(0,0,0,.6)}}
   `;
   const st = document.createElement('style');
   st.textContent = CSS;
@@ -208,13 +218,17 @@ function uiToast(msg, kind, ms) {
     const same = [..._uiToastWrap.children].find(e => e.textContent === txt && !e._gone);
     const hide = el => { if (el._gone) return; el._gone = true; clearTimeout(el._tm); el.classList.remove('on'); setTimeout(() => { try { el.remove(); } catch (e) { _swallow(e); } }, 250); };
     if (same) { clearTimeout(same._tm); same._tm = setTimeout(() => hide(same), dur); return; }
+    // 경고 위계 — 빨강(err · 즉시) · 황색(warn · 주의) · 녹색/파랑(ok · 알림). 셋이 넘으면 덜 급한 것부터 내린다 ·
+    //   빨강은 맨 위에 · 적어도 5초 · 짧은 경고음(소리를 켜 두었으면 — 16-sound.js)
+    const rank = el => el.classList.contains('err') ? 2 : el.classList.contains('warn') ? 1 : 0;
     const live = [..._uiToastWrap.children].filter(e => !e._gone);
-    while (live.length >= 3) hide(live.shift());
+    while (live.length >= 3) { let j = 0; for (let q = 1; q < live.length; q++) if (rank(live[q]) < rank(live[j])) j = q; hide(live.splice(j, 1)[0]); }
     const t = document.createElement('div');
     t.className = 'ui-toast' + (kind ? ' ' + kind : '');
     t.textContent = txt;
-    _uiToastWrap.appendChild(t);
+    if (kind === 'err') { t.setAttribute('role', 'alert'); _uiToastWrap.insertBefore(t, _uiToastWrap.firstChild); try { if (typeof uiAlertBeep === 'function') uiAlertBeep(); } catch (e) { _swallow(e); } }
+    else { if (kind === 'warn') t.setAttribute('role', 'status'); _uiToastWrap.appendChild(t); }
     requestAnimationFrame(() => t.classList.add('on'));
-    t._tm = setTimeout(() => hide(t), dur);
+    t._tm = setTimeout(() => hide(t), kind === 'err' ? Math.max(5000, dur) : dur);
   } catch (e) { _swallow(e); }
 }
