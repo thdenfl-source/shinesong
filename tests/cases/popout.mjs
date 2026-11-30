@@ -4,6 +4,10 @@
 // 새 창 안의 탭·키보드가 본 창의 앱을 움직이며, 닫으면 제자리로 돌아오는지 본다.
 export const name = '패널 새 창';
 
+// 시스템 크로미움(CHROMIUM_PATH · 이 컨테이너)은 문서 PIP 창을 열지 못하고 클릭이 끝나지 않는다 — 그때는 Top 검사를 건너뛴다
+//   (CI 는 playwright 가 받은 크롬이라 돈다 · PIP=1 로 억지로 켤 수 있다)
+const PIP_OK = process.env.PIP === '1' || !process.env.CHROMIUM_PATH;
+
 export async function run(page, t) {
   // 화면 배치 — 기본 3분할 PFD · CDU · MAP, 탭은 창마다 정해진 것만
   const tabs = await page.evaluate(() => {
@@ -137,7 +141,7 @@ export async function run(page, t) {
   t.ok(pumped > 300, `본 창이 멈춰도 새 창이 시뮬을 이어 돌린다 (${pumped.toFixed(0)}ms 진행)`);
 
   // 📌 Top — 늘 위에 뜨는 창(문서 PIP)으로 옮긴다. 닫으면 본 창으로 돌아온다
-  if (await pop.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
+  if (PIP_OK && await pop.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
     const pp3 = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
     await pop.click('#mid-tabs .po-top-btn');
     const pip = await pp3;
@@ -162,7 +166,7 @@ export async function run(page, t) {
   t.eq(c.btn, '⧉ POP UP', '버튼도 원래대로');
 
   // 본 창의 📌 Top — 그 패널을 곧바로 늘 위 창으로(새 창을 거치지 않는다)
-  if (await page.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
+  if (PIP_OK && await page.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
     const pp4 = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
     await page.click('#page-tabs .po-top-btn');
     const pip2 = await pp4;
