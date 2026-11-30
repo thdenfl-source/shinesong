@@ -198,7 +198,7 @@ function drawNavSrcBox(x, y, w, h) {
     // DME HOLD(36-kuhsys.js navDmeHold) — 잡아 둔 국의 거리를 계속(ident 뒤 H)
     const hd = typeof navDmeHold !== 'undefined' ? navDmeHold[id] : null;
     const rr = hd || navRadios[id] || {};
-    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined;
+    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined && (!!hd || typeof navInRange !== 'function' || navInRange(rr, true));
     rows.push({ src: id, ident: ok ? ((rr.id || '----') + (hd ? ' H' : '')) : '----',
                 lat: ok ? rr.lat : null, lon: ok ? rr.lon : null, color: '#44aaff', dme: true, elev: rr.elev || 0 });
   });
@@ -2246,7 +2246,7 @@ function drawHSI(x, y, w, h, cxC) {
     const xtk = courseXtk(activeCourseLine());   // updateNav·지도·AP와 동일 기준선
     cdiOff = Math.max(-1, Math.min(1, -xtk / rnp)) * 2 * dotGap;
     cdbActive = true;
-  } else if ((navSrc !== 'FMS') && navLat !== null && navLon !== null) {
+  } else if ((navSrc !== 'FMS') && navLat !== null && navLon !== null && (typeof navInRange !== 'function' || navInRange(navRadios[navSrc]))) {
     cdbWp = { lat: navLat, lon: navLon };
     const brgFromNav = bearing(navLat, navLon, S.lat, S.lon);
     const devDeg     = normAS(brgFromNav - normA(vorObsCrs + 180));
@@ -2294,6 +2294,12 @@ function drawHSI(x, y, w, h, cxC) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(toFlag ? 'TO' : 'FROM', 0, toFlag ? -r*0.34 : r*0.34);
     ctx.textBaseline = 'alphabetic';
+  } else if (navSrc !== 'FMS' && navLat !== null) {
+    // 국은 맞췄는데 신호가 없다(범위 밖 · 가시선 아래) — 빨간 NAV 깃발
+    const fs = Math.max(9, r * 0.11);
+    ctx.fillStyle = '#e02020'; ctx.fillRect(-fs * 1.6, -r * 0.2 - fs * 0.7, fs * 3.2, fs * 1.4);
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NAV', 0, -r * 0.2); ctx.textBaseline = 'alphabetic';
   }
   ctx.restore();
 

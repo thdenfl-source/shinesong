@@ -1690,6 +1690,28 @@ function setNavRadio(navId, freq, id) {
   else   { r.lat = null; r.lon = null; r.elev = 0; r.loc = false; r.crs = undefined; r.ship = false; }
   if (navSrc === navId) applyNavRadioToPfd();
 }
+// ── VOR · LOC 수신 범위 — 전파 가시선(1.23 × (√항공기 고도 ft + √안테나 고도 ft) NM)과 시설 사용 범위 중 작은 쪽 ──
+//   VOR 130NM(고고도 · 낮게 날면 가시선이 먼저 막는다) · LOC 18NM(코스 ±10° 안은 25NM · 그 밖 ±35° 는 17NM) ·
+//   함정 TACAN 은 가시선만. 범위 밖이면 HSI 편차 막대가 사라지고 빨간 NAV 깃발이 선다(DME · 방위도 '----').
+const NAV_RNG = { vor: 130, loc: 18, locNear: 25, locSide: 17 };
+function navLosNm(elevFt) { return 1.23 * (Math.sqrt(Math.max(0, (S.alt || 0))) + Math.sqrt(Math.max(0, elevFt || 0) + 15)); }
+// omni — DME · 방위 칸처럼 방향을 가리지 않는 쓰임(LOC 도 앞뒤 · 옆 상관없이 25NM 과 가시선만)
+function navInRange(r, omni) {
+  if (!r || r.lat == null || r.lon == null) return false;
+  if (typeof NAV_RANGE_OFF !== 'undefined' && NAV_RANGE_OFF) return true;
+  const d = distance(S.lat, S.lon, r.lat, r.lon), los = navLosNm(r.elev || 0);
+  if (r.ship) return d <= los;
+  let svc = NAV_RNG.vor;
+  if (r.loc) {
+    svc = NAV_RNG.locSide;
+    if (omni) svc = NAV_RNG.locNear;
+    else if (Number.isFinite(r.crs)) {   // 로컬라이저 앞쪽(접근 방향) — 코스에서 벗어난 각
+      const off = Math.abs(normAS(bearing(r.lat, r.lon, S.lat, S.lon) - normA(toTrue(r.crs) + 180)));
+      svc = off <= 10 ? NAV_RNG.locNear : off <= 35 ? NAV_RNG.locSide : 0;
+    }
+  }
+  return d <= Math.min(svc, los);
+}
 // 현재 navSrc(NAV1/NAV2)의 튜닝 VOR를 PFD 항법 상태로 반영
 function applyNavRadioToPfd() {
   const r = navRadios[navSrc];

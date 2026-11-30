@@ -1195,6 +1195,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 html.ios-mode body > *:not(#ios-root):not(.ui-toast-wrap):not(#rtc-wrap):not(#ios-pages) { display: none !important; }
 /* 교관 창 페이지 막대(31-ios.js ⑧) — 교관 · PFD · UPPER · LOWER · CYC · COLL · MAP · COCKPIT */
 #ios-pages { display: none; }
+.ios-link-banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(46px + env(safe-area-inset-top)); z-index: 30010; display: flex; gap: 10px; align-items: center; background: #8a1010; color: #fff; border: 1px solid #ff5050; border-radius: 6px; padding: 6px 10px; font: 600 13px sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.5); max-width: calc(100vw - 32px); }
+.ios-link-banner button { background: #fff; color: #8a1010; border: 0; border-radius: 4px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
 html.ios-win #ios-pages { display: flex; position: fixed; left: 0; right: 0; top: 0; height: calc(40px + env(safe-area-inset-top)); z-index: 30005;
   padding-top: env(safe-area-inset-top); background: #0b0f14; border-bottom: 1px solid #1e2732; }
 #ios-pages button { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-right: 1px solid #1e2732; color: #9fb4c6; font: bold 13px Arial, sans-serif; cursor: pointer; }

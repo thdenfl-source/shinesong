@@ -17,12 +17,14 @@ function _panrSync() {
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }
 }
 function panrKnob(k, d, outer) {
+  if (typeof iosFwd === 'function' && iosFwd('panrKnob', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = typeof _comTune === 'function' ? _comTune(panr.vhf.f[1], outer, d) : panr.vhf.f[1]; }
   else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = Math.max(2, Math.min(29.9999, +(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4))); }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();
 }
 function panrAct(a) {
+  if (typeof iosFwd === 'function' && iosFwd('panrAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   if (a === 'vhf:flip') { if (panr.vhf.on) panr.vhf.f.reverse(); }
   else if (a === 'vhf:pwr') panr.vhf.on = !panr.vhf.on;
   else if (a === 'hf:pwr') panr.hf.on = !panr.hf.on;
@@ -37,6 +39,9 @@ function panrAct(a) {
     if (k === 'pwr') G.on = !G.on;
     else if (PANR_GPS_PAGES.includes(k)) { G.page = k; G.i = 0; }
     else if (k === 'up' || k === 'dn') { G.i = Math.max(0, G.i + (k === 'up' ? 1 : -1)); }
+    else if (k === 'ent' && G.page === 'WPT') { try { const c = gnsNearest('APT', 9)[Math.min(8, G.i)]; if (c) { pushWP({ ident: c.id, lat: c.lat, lon: c.lon }); uiToast(`GPS 2101 — ${c.id} 을 비행계획 끝에 넣었습니다`, 'ok', 1800); } } catch (e) { _swallow(e); } }
+    else if (k === 'clr' && G.page === 'FPL') { try { const W = S.wps || []; if (W.length) { const i = Math.max(0, Math.min(W.length - 1, G.i)), id = W[i].ident; removeWP(i); G.i = Math.max(0, Math.min(G.i, (S.wps || []).length - 1)); uiToast(`GPS 2101 — FPL ${id || 'WPT'} 지움`, 'ok', 1500); } } catch (e) { _swallow(e); } }
+    else if (k === 'ent' && G.page === 'FPL') { try { const W = S.wps || [], i = Math.max(0, Math.min(W.length - 1, G.i)); if (W[i] && gnsDirectTo({ id: W[i].ident, lat: W[i].lat, lon: W[i].lon })) uiToast(`GPS 2101 — DIRECT TO ${W[i].ident}`, 'ok', 1500); } catch (e) { _swallow(e); } }
     else if (k === 'ent' && G.page === 'DTO') { try { const near = gnsNearest('APT', 9), c = near[Math.min(near.length - 1, G.i)]; if (c && gnsDirectTo(c)) { G.page = 'NAV'; uiToast(`GPS 2101 — DIRECT TO ${c.id}`, 'ok', 1800); } } catch (e) { _swallow(e); } }
   }
   else if (a === 'dop:pwr') { const M = ['ON', 'SIL', 'OFF']; panr.dop.pwr = M[(M.indexOf(panr.dop.pwr) + 1) % 3]; }
@@ -64,8 +69,13 @@ function panrGpsText() {
   if (G.page === 'DTO') { const a = near[Math.max(0, Math.min(near.length - 1, G.i))]; return [pad('-D-> DIRECT TO'), pad(a ? `${a.id}  ENT=ACTIVATE` : '---')]; }
   if (G.page === 'FPL') { if (!W.length) return [pad('FPL EMPTY'), pad('')]; const i = Math.max(0, Math.min(W.length - 1, G.i)), w = W[i], p = i > 0 ? W[i - 1] : null;
     return [pad(`FPL ${i + 1}/${W.length} ${i === S.awp ? '>' : ' '}${w.ident || 'WPT'}`), pad(p ? `DTK${String(Math.round(normA(toMag(bearing(p.lat, p.lon, w.lat, w.lon)))) || 360).padStart(3, '0')} ${distance(p.lat, p.lon, w.lat, w.lon).toFixed(1)}NM` : 'ORIGIN')]; }
-  if (G.page === 'CALC') { let d = 0; for (let i = Math.max(0, S.awp); i < W.length; i++) d += i === S.awp ? distance(S.lat, S.lon, W[i].lat, W[i].lon) : distance(W[i - 1].lat, W[i - 1].lon, W[i].lat, W[i].lon);
-    const gs = Math.max(1, S.spd || 0), m = Math.round(d / gs * 60); return [pad(`CALC DEST ${d.toFixed(1)}NM`), pad(`ETE ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} GS${Math.round(S.spd || 0)}`)]; }
+  if (G.page === 'CALC') { let d = 0; const sub = G.i % 3; for (let i = Math.max(0, S.awp); i < W.length; i++) d += i === S.awp ? distance(S.lat, S.lon, W[i].lat, W[i].lon) : distance(W[i - 1].lat, W[i - 1].lon, W[i].lat, W[i].lon);
+    const gs = Math.max(1, S.spd || 0), m = Math.round(d / gs * 60);
+    // CALC 쪽 — 1 목적지 거리 · ETE / 2 도착 시각(UTC) / 3 필요 연료(팬더 순항 ≈ 320 kg/h)와 남는 연료
+    if (sub === 1) { const t = new Date(Date.now() + m * 60000); return [pad('CALC 2/3 ETA UTC'), pad(W.length ? `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}Z  ${d.toFixed(1)}NM` : 'NO FPL')]; }
+    if (sub === 2) { let fk = null; try { fk = pantherVals().fuelKg; } catch (e) { _swallow(e); } const need = Math.round(m / 60 * 320);
+      return [pad(`CALC 3/3 FUEL ${need}KG`), pad(fk == null ? 'REM ---' : `REM ${Math.round(fk)}KG ${fk - need >= 0 ? 'RSV ' + Math.round(fk - need) : 'SHORT ' + Math.round(need - fk)}`)]; }
+    return [pad(`CALC 1/3 DEST ${d.toFixed(1)}NM`), pad(`ETE ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} GS${Math.round(S.spd || 0)}`)]; }
   if (G.page === 'AUX') { const t = new Date(); return [pad('AUX  TIME UTC'), pad(`${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}:${String(t.getUTCSeconds()).padStart(2, '0')}`)]; }
   return panr.dop.pwr === 'OFF' ? [pad('DEAD RECKONING'), pad('ENTER GS & TRACK')] : [pad('NO MESSAGES'), pad('')];
 }
@@ -106,7 +116,7 @@ function panrBuild() {
       `<div class="pr-u"><em>DOPPLER</em>${btn('dop:pwr', 'ON/SIL/OFF')}${btn('dop:sea', 'SEA/LAND')}${btn('dop:test', 'TEST')}<div class="pr-disp sm" data-pr="dop"></div></div>` +
       `<div class="pr-u pr-gps"><em>FreeFlight GPS 2101 <small>I/O PLUS</small></em>${btn('gps:pwr', 'ON')}<div class="pr-disp pr-vfd" data-pr="gps"></div>` +
         `<div class="pr-gk">${['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'].map(p => `<button class="pr-b" data-pa="gps:${p}" data-pg="${p}">${p === 'DTO' ? '-D->' : p}</button>`).join('')}</div>` +
-        `${btn('gps:dn', '◀ MENU')}${btn('gps:up', 'MENU ▶')}${btn('gps:ent', 'ENT')}</div>` +
+        `${btn('gps:dn', '◀ MENU')}${btn('gps:up', 'MENU ▶')}${btn('gps:clr', 'CLR')}${btn('gps:ent', 'ENT')}</div>` +
       `<div class="pr-u"><em>AFCS <small>LANE 1</small></em>${['P', 'R', 'Yd'].map(t => `<span class="pr-lane" data-lane="${t}">${t}</span>`).join('')}${btn('lane:test', 'TEST')}<span class="pr-seg" data-pr="lanet"></span></div>` +
       `<div class="pr-u"><em>AP 155</em><div class="pr-disp sm" data-pr="ap"></div>${btn('ap:nav', 'NAV', 'NAV 결합(01-state.js)')}${btn('ap:ga', 'G/A', '복행')}</div>` +
       `<div class="pr-u"><em>VHF 22 <small>COM1</small></em>${btn('vhf:pwr', 'PWR')}<div class="pr-disp" data-pr="vhf"></div>${kn('vhf', 'COM1 예비 주파수 — 바깥 MHz · 안 25kHz', 'big')}${btn('vhf:flip', '⇄', '사용 ⇄ 예비')}</div>` +
@@ -138,3 +148,5 @@ function panrBuild() {
   _panrSync(); panrRender();
 }
 if (PAN_ON) { panrBuild(); setInterval(() => { try { panrBuild(); panrRender(); } catch (e) { _swallow(e); } }, 500); }
+// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
+try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['panr', 'pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panrKnob', 'panrAct']); } catch (e) { _swallow(e); }

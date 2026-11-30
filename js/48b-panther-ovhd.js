@@ -47,6 +47,7 @@ function panoReadout(n) {
   return 'M  000';                                                  // MEM — 기록된 한계 넘음 없음
 }
 function panoAct(a) {
+  if (typeof iosFwd === 'function' && iosFwd('panoAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const [k, x, y] = a.split(':');
   if (k === 'start') pano.start[x] = y;
   else if (k === 'tng') pano.tng = x;
@@ -188,3 +189,5 @@ function panGripPress(k) {
   if (k === 'collRel') { try { uiToast('COLL REL — 컬렉티브 마찰 · 트림 풀림(누르는 동안)', '', 1500); } catch (e) { _swallow(e); } return true; }
   return false;
 }
+// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
+try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panoAct']); } catch (e) { _swallow(e); }
