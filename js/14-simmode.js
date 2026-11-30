@@ -1981,6 +1981,8 @@ function simFly(dt) {
   // 흔들리는 갑판에 앉아 있으면(바퀴가 떨어질 만큼 레버를 올리지 않았으면) 갑판을 따라 오르내린다
   if (_simOnDeck && deck != null && typeof shipMotionOn === 'function' && shipMotionOn() &&
       S.alt - gnd < 3 && S.tq < hoverPowerTq() + LOW_BAND[1]) { S.alt = gnd; if (S.vs < 0) S.vs = 0; }
+  // 팬더 HARPOON 이 갑판 격자에 걸려 있으면 뜨지 않는다(48c-panther-sys.js)
+  if (_simOnDeck && deck != null && typeof panHarpoonLocked === 'function' && panHarpoonLocked() && S.alt - gnd < 6) { S.alt = gnd; if (S.vs > 0) S.vs = 0; }
   const onGnd = S.alt <= gnd + 0.5;
   // 갑판에 앉은 헬기가 느끼는 갑판 자세(롤·피칭)
   const deckAtt = (onGnd && _simOnDeck && typeof shipDeckAttitude === 'function') ? shipDeckAttitude(S.hdg) : { pitch: 0, bank: 0 };

@@ -411,6 +411,7 @@ function kuhTxTarget() {
     return { name: 'VHF-FM', ok: false, why: 'NPX138 이 꺼져 있습니다' };
   }
   if (mic === 'PA') return { name: 'PA', ok: true, noAtc: true };
+  if (mic === 'HF' && typeof panHfTxTarget === 'function') { const h = panHfTxTarget(); if (h) return h; }   // 팬더 HF 9100(48c)
   return { name: mic, ok: false, why: `${mic} 로는 송신하지 않습니다` };
 }
 function kuhPtt(on) {

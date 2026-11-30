@@ -2573,7 +2573,11 @@ html.ac-b206 .page-tab[data-sel="cdu"], html.ac-b206 .page-tab[data-sel="ovhd"],
 html.ac-b206 #ctl3d #cduov-btn, html.ac-b206 #ctl3d #upperc-btn, html.ac-b206 #ctl3d #upperc-btn.show { display: none !important; }
 html:not(.ac-aw189):not(.ac-cn235) .page-tab.msn-tab { display: none !important; }
 /* AS565MB 팬더 — UPPER CONSOLE · SYSTEM(흰수리 유리 MFD 계통)이 없다(00-aircraft.js acScrOk) */
-html.ac-as565 .page-tab[data-sel="ovhd"], html.ac-as565 .page-tab[data-sel="sysp"], html.ac-as565 #ctl3d #upperc-btn, html.ac-as565 #ctl3d #upperc-btn.show { display: none !important; }
+html.ac-as565 .page-tab[data-sel="ovhd"], html.ac-as565 .page-tab[data-sel="sysp"] { display: none !important; }
+.pr-brk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.pr-cb { font: 600 9px sans-serif; background: #1d2024; color: #cfd6dc; border: 1px solid #4a5058; border-radius: 3px; padding: 4px 2px; cursor: pointer; border-bottom: 4px solid #e8e8e8; }
+.pr-cb.out { border-bottom-color: #c41f1f; color: #ff8a7a; background: #2a1414; }
+.pr-sys .pr-row span { font: 600 10px sans-serif; color: #cfd6dc; padding: 0 4px; }
 html.ac-as565 #pfd-ov { background: transparent; border: 0; box-shadow: none; min-height: 0; min-width: min(260px, calc(100% - 120px)); }   /* Vendor(전탐석) — 흰수리 · CN-235 */
 /* CN-235 — 고정익: UPPER CONSOLE · SYSTEM(흰수리 계통) · 회전익 특성 · HOVER 단추가 없다 */
 html.ac-cn235 .page-tab[data-sel="ovhd"], html.ac-cn235 .page-tab[data-sel="sysp"], html.ac-cn235 .page-tab[data-sel="lcon"], html.ac-cn235 #ctl3d #lconc-btn, html.ac-cn235 #ctl3d #lconc-btn.show, html.ac-cn235 #ctl3d #upperc-btn, html.ac-cn235 #ctl3d #upperc-btn.show,

@@ -514,15 +514,8 @@ function _h3BuildBodyAS565(SP = H3_SPECS.as565) {
     _h3Plate(m, [[5.30, 0.62], [5.30, 1.05], [4.95, 1.10], [4.85, 0.62]], [0, sd * 0.62, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
     _h3Plate(m, [[2.75, 1.72], [2.95, 1.72], [2.95, 1.80], [2.75, 1.80]], [0, y * 1.004, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.red);    // 문 손잡이 표시(빨강)
   });
-  // 착륙장치(세발 · 접이식) — 앞바퀴 둘 · 주바퀴(뒤 스폰슨)
-  [-1, 1].forEach(sd => {
-    _h3Lathe(m, [4.52, sd * 0.16, 0.20], H3Y, [[0, -0.07], [0.14, -0.07], [0.20, -0.05], [0.20, 0.05], [0.14, 0.07], [0, 0.07]], H3C.black, 16);
-    _h3Pod(m, -0.45, 1.05, sd * 1.02, 0.62, 0.20, 0.22, H3C.white, 3, 2.2);                                  // 주바퀴 스폰슨
-    _h3Lathe(m, [0.35, sd * 1.06, 0.25], H3Y, [[0, -0.09], [0.17, -0.09], [0.25, -0.07], [0.25, 0.07], [0.17, 0.09], [0, 0.09]], H3C.black, 18);
-    _h3Rod(m, [0.35, sd * 1.00, 0.60], [0.35, sd * 1.06, 0.25], 0.05, H3C.gray);
-  });
-  _h3Rod(m, [4.52, 0, 0.50], [4.52, 0, 0.20], 0.05, H3C.gray);
-  _h3Rod(m, [4.52, -0.20, 0.20], [4.52, 0.20, 0.20], 0.035, H3C.gray);
+  // 주바퀴 스폰슨(바퀴는 _h3BuildGearAS565 — 올리면 감춘다)
+  [-1, 1].forEach(sd => _h3Pod(m, -0.45, 1.05, sd * 1.02, 0.62, 0.20, 0.22, H3C.white, 3, 2.2));
   // 꼬리 — 페네스트론 덮개(빨강 고리) · 위 핀(파랑) · 아래 꼬리 범퍼 · 수평안정판(파랑) · 끝판(파랑)
   _h3Lathe(m, [T.x, -0.20, T.z], H3Y, [[0.53, 0], [0.84, 0], [0.84, 0.40], [0.53, 0.40], [0.53, 0]], H3C.red, 28);
   _h3Plate(m, [[-4.30, 2.30], [-5.25, 3.95], [-5.85, 3.95], [-5.80, 2.30]], [0, 0, 0], H3X, H3Z, H3Y, 0.26, H3C.blue);
@@ -537,6 +530,18 @@ function _h3BuildBodyAS565(SP = H3_SPECS.as565) {
   _h3Rod(m, [5.70, 0, 1.05], [6.20, 0, 1.05], 0.018, H3C.gray);
   _h3Plate(m, [[1.80, 0], [1.50, 0], [1.40, -0.30], [1.65, -0.30]], [0, 0, 0.40], H3X, H3Z, H3Y, 0.02, H3C.dark);
   _h3Lathe(m, [5.20, 0, 0.42], H3Z, [[0, 0], [0.10, 0.01], [0.10, 0.04], [0, 0.05]], [0.98, 0.96, 0.80], 12);
+  return m;
+}
+// 팬더 착륙장치(세발 · 접이식) — 앞바퀴 둘 · 주바퀴 — 바퀴 레버(48-panther.js pano.gear) UP 이면 그리지 않는다
+function _h3BuildGearAS565() {
+  const m = _h3New();
+  [-1, 1].forEach(sd => {
+    _h3Lathe(m, [4.52, sd * 0.16, 0.20], H3Y, [[0, -0.07], [0.14, -0.07], [0.20, -0.05], [0.20, 0.05], [0.14, 0.07], [0, 0.07]], H3C.black, 16);
+    _h3Lathe(m, [0.35, sd * 1.06, 0.25], H3Y, [[0, -0.09], [0.17, -0.09], [0.25, -0.07], [0.25, 0.07], [0.17, 0.09], [0, 0.09]], H3C.black, 18);
+    _h3Rod(m, [0.35, sd * 1.00, 0.60], [0.35, sd * 1.06, 0.25], 0.05, H3C.gray);
+  });
+  _h3Rod(m, [4.52, 0, 0.50], [4.52, 0, 0.20], 0.05, H3C.gray);
+  _h3Rod(m, [4.52, -0.20, 0.20], [4.52, 0.20, 0.20], 0.035, H3C.gray);
   return m;
 }
 function _h3BuildBody(ty = H3_OWN) {
@@ -899,6 +904,7 @@ function _h3Set(h, ty) {
     body: _h3Upload(gl, _h3BuildBody(ty)), rotor: _h3Upload(gl, _h3BuildRotor(SP)), tail: _h3Upload(gl, _h3BuildTail(SP)),
     disc: _h3Upload(gl, _h3BuildDisc(SP.rotor.r, 'z')), tdisc: _h3Upload(gl, _h3BuildDisc(SP.tail.r, 'y')),
   };
+  if (ty === 'as565') parts.gear = _h3Upload(gl, _h3BuildGearAS565());
   if (ty === 'kuh') { parts.hsl = _h3Upload(gl, _h3BuildHsl()); parts.hslOff = _h3Upload(gl, _h3BuildHslLens(false)); parts.hslOn = _h3Upload(gl, _h3BuildHslLens(true)); }
   Object.values(parts).forEach(p => {
     if (vao) { p.vao = vao.create(); vao.bind(p.vao); }
@@ -1039,6 +1045,7 @@ const HELI3D_LAYER = {
     const pc = _h3PoseNow;
     const pose = Object.assign({}, (pc && simExtView && now - pc.t < 60) ? pc.pose : heli3dPose(this.map));
     if (H3_CN) { try { pose.gear = cn.gearPos > 0.5; } catch (e) { _swallow(e); } }   // CN-235 — 착륙장치를 올렸으면 바퀴를 감춘다
+    if (H3_PAN) { try { pose.gear = typeof panGearDown === 'function' ? panGearDown() : true; } catch (e) { _swallow(e); } }   // 팬더 — 바퀴 레버 UP 이면 감춘다
     _h3DrawHeli(h, h.parts, H3_SPECS[H3_OWN], main, pose, _h3Phase, _h3TPhase, k > 0, h3HslAim());
     // 외부 등화(상부 콘솔 POSITION · ANTI COLLISION LTS)
     try {
@@ -1071,7 +1078,7 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
   gl.uniform3fv(h.loc.light, H3_LIGHT);
   const f32 = a => new Float32Array(a);
   _h3Draw(h, parts.body, f32(base), rot3, 1);
-  if (SP.props && parts.gear && pose.gear !== false) _h3Draw(h, parts.gear, f32(base), rot3, 1);   // 착륙장치(올리면 감춘다)
+  if (parts.gear && pose.gear !== false) _h3Draw(h, parts.gear, f32(base), rot3, 1);   // 착륙장치(CN-235 · 팬더 — 올리면 감춘다)   // 착륙장치(올리면 감춘다)
   if (SP.props) {   // 고정익 — 프로펠러 둘(앞에서 볼 때 시계 방향) · 돌면 흐린 원판
     const cp = Math.cos(ph * 2), sp = Math.sin(ph * 2), Rp = [[1, 0, 0], [0, cp, -sp], [0, sp, cp]];
     SP.props.forEach(P => {
@@ -1417,6 +1424,8 @@ const CKPIT_CON = {
 };
 if (typeof acScrOk === 'function' && !acScrOk('ovhd')) delete CKPIT_CON.ovhd;   // Bell 206 — 상부 콘솔이 없다
 if (typeof acIs === 'function' && acIs('cn235')) delete CKPIT_CON.lcon;            // CN-235 — 흰수리 하부 콘솔 대신 페데스탈 창(43-cn235panel.js)
+// 팬더 — 흰수리 상부 콘솔 대신 팬더 오버헤드(48b-panther-ovhd.js · 화면 'povhd')를 같은 자리에
+if (typeof acIs === 'function' && acIs('as565')) CKPIT_CON.povhd = { x: 700, y: 10, w: 200, h: 250, name: 'UPPER CONSOLE' };
 // CDU — 하부 콘솔 오른쪽 칸(3D 단독 화면에서 07-sim.js syncCduOverlay 가 CDU 를 넣는다).
 // 다른 화면처럼 누르면 크게 띄워(팝아웃 — 오른쪽 버튼 줄 바로 옆) 조작한다.
 const CKPIT_CDU = (typeof acIs === 'function' && acIs('cn235')) ? { x: 1254, y: 8, w: 48, h: 80 } : { x: 888, y: 798, w: 90, h: 146 };
@@ -1468,7 +1477,7 @@ function _ck3dVisible() {
   return (((typeof simModeOn !== 'undefined') && simModeOn) || ckCamOn()) && !!_ml3d && (typeof _map3dShown !== 'function' || _map3dShown());
 }
 // 팝아웃으로 띄울 수 있는 화면 — 콘솔 둘 + MFD 를 누르면 그 화면(PFD · SYSTEM · 2D 지도)을 크게(실제 창 그대로라 조작된다)
-const CKPIT_POP = { ovhd: 'UPPER CONSOLE', lcon: 'LOWER CONSOLE', pfd: 'PFD', sysp: 'SYSTEM', map: 'MAP', cdu: 'CDU' };
+const CKPIT_POP = { ovhd: 'UPPER CONSOLE', povhd: 'UPPER CONSOLE', lcon: 'LOWER CONSOLE', pfd: 'PFD', sysp: 'SYSTEM', map: 'MAP', cdu: 'CDU' };
 // 2D 지도는 3D 지도가 그 안에 겹쳐 있지 않을 때만(3D 를 제 창으로 쓸 때) 옮길 수 있다
 function _ckPopOk(k) {
   if (k === 'cdu') { try { return cduOvAvail(); } catch (e) { return false; } }   // CDU 는 3D 단독 화면에서(07-sim.js)
@@ -1515,7 +1524,7 @@ function _ckPopSync() {
   if (pw && pw.classList.contains('fcp-side') !== side) { pw.classList.toggle('fcp-side', side); try { resizePFD(); } catch (e) { _swallow(e); } }
   if (p) { p.classList.toggle('show', on); if (on) { _ckLayer(); _ckPopFit(); } }
   const sim = ((typeof simModeOn !== 'undefined') && simModeOn) || ckCamOn();
-  for (const [k, id] of [['lcon', 'lconc-btn'], ['ovhd', 'upperc-btn']]) {
+  for (const [k, id] of [['lcon', 'lconc-btn'], [CKPIT_CON.povhd ? 'povhd' : 'ovhd', 'upperc-btn']]) {
     const b = document.getElementById(id);
     if (!b) continue;
     if (b.classList.contains('show') !== sim) b.classList.toggle('show', sim);
