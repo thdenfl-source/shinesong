@@ -2945,6 +2945,14 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #cn-ped .cnp-x { width: 32px; padding: 2px 0; background: #2f3439; color: #e6e9ec; border: 1px solid #555d64; border-radius: 4px; cursor: pointer; }
 #cn-ped .cnp-cv { display: block; height: min(calc(100vh - 90px), 900px); width: auto; aspect-ratio: 700 / 1000; max-width: calc(100vw - 18px); touch-action: none; cursor: pointer; }
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
+/* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
+@media (pointer: coarse) {
+  .pr-b, .pr-cb, .arc-u button, #panovhd button, .po-sec button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
+  .pr-knob, .arc-knob { min-width: 48px; min-height: 48px; }
+  .page-tab { min-height: 36px; }
+}
+#pfd-wrap.tz-on, .tz-on { touch-action: none; }
+#pfd { touch-action: manipulation; }
 `;
   (document.head || document.documentElement).appendChild(st);
 })();
