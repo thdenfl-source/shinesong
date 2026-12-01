@@ -1319,6 +1319,41 @@ html.ac-as565 #pfd-wrap > .ctrl-bar, html.ac-as565 #fcp-btn, html.ac-as565 #fcp-
 html.ac-as565 #sim-ckpit #ck-mini-povhd { background: transparent; border: 0; }
 html.ac-as565 #sim-ckpit #ck-mini-povhd > #povhd-wrap { background: transparent; }
 html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 #sim-ckpit #ck-mini-povhd #panovhd { background: transparent; }   /* T 자 바깥 귀퉁이의 검은 바탕 */
+/* 판 확대(17-upper.js consoleZoom — 하부 콘솔) */
+.ov-stage.ov-anim { transition: transform .24s cubic-bezier(.2,.7,.3,1); }
+.ov-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.ov-zoomed .ov-back { display: block; }
+.ov-lamp.amb.on .ov-sq, .lamptest .ov-lamp.amb .ov-sq { color: #2a1600; background: #ffb000; box-shadow: 0 0 8px #ffb000, 0 0 0 2px #0e0f10; }
+/* ICE RATE METER(19-lower.js iceSvg) — FAIL 깃발은 고장 · 시험 때만 */
+#iceRate .ice-flag { display: none; } #iceRate.fail .ice-flag { display: inline; }
+/* CHELTON SAR DF(19-lower.js sdfBuild) */
+#sardf { background: linear-gradient(#2a2d31, #18191c); border-radius: 6px; box-shadow: inset 0 0 0 2px #0c0d0f, inset 0 0 0 3px #3a3e44; color: #eee; font-family: Arial, sans-serif; }
+.sdf-brand { position: absolute; left: 14px; top: 9px; font: bold 12px Arial; letter-spacing: 3px; color: #e6e6e6; }
+.sdf-name { position: absolute; right: 16px; top: 9px; font: bold 12px Arial; letter-spacing: 1px; color: #e6e6e6; }
+.sdf-sk { position: absolute; width: 38px; height: 24px; border-radius: 3px; background: linear-gradient(#5d6065, #2e3034); box-shadow: 0 2px 0 #111, 0 3px 4px #000; cursor: pointer; }
+.sdf-sk.pressed, .sdf-ar.pressed, .sdf-knob.pressed { filter: brightness(1.3); }
+.sdf-sk.pressed, .sdf-ar.pressed { transform: translateY(2px); box-shadow: none; }
+.sdf-scr { position: absolute; left: 68px; top: 28px; width: 224px; height: 150px; background: #020a04; border: 2px solid #000; border-radius: 4px; box-shadow: inset 0 0 10px #000, 0 0 0 3px #3a3d42; overflow: hidden; }
+.sdf-scr svg { display: block; margin: 2px; filter: brightness(var(--sdf-b, 1)); }
+#sardf.dark .sdf-scr { background: #060706; }
+.sdf-pad { position: absolute; left: 130px; top: 186px; width: 100px; height: 58px; }
+.sdf-ar { position: absolute; width: 30px; height: 18px; line-height: 18px; text-align: center; font: bold 10px Arial; color: #e4e4e4; border-radius: 3px; background: linear-gradient(#5d6065, #2e3034); box-shadow: 0 2px 0 #111, 0 3px 4px #000; cursor: pointer; }
+.sdf-ar.up { left: 35px; top: 0; } .sdf-ar.dn { left: 35px; top: 40px; } .sdf-ar.lt { left: 0; top: 20px; } .sdf-ar.rt { left: 70px; top: 20px; } .sdf-ar.ent { left: 35px; top: 20px; font-size: 8px; }
+.sdf-knob { position: absolute; left: 278px; top: 194px; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #5a5a5a, #141414); box-shadow: 0 3px 6px #000, 0 0 0 3px #1c1d1f; cursor: pointer; transform: rotate(-45deg); transition: transform .12s; }
+#sardf.on .sdf-knob { transform: rotate(45deg); }
+.sdf-knob i { position: absolute; left: 19px; top: 3px; width: 4px; height: 15px; background: #f4f4f4; border-radius: 2px; }
+.sdf-kl { position: absolute; font: bold 10px Arial; color: #ddd; pointer-events: none; } .sdf-kl.off { left: 254px; top: 184px; } .sdf-kl.on { left: 320px; top: 184px; }
+/* PA — Technisonic TiL A790(검은 면판 · 흰 글씨 · 고무 키 · 녹색 조명) */
+.ov-plate.a790 { background: linear-gradient(#1f2022, #111214); box-shadow: inset 0 0 0 1px #3b3d41, inset 0 1px 0 #55585d, 0 2px 6px #000; }
+.a790-brand { position: absolute; left: 22px; top: 9px; font: italic bold 15px Georgia, 'Times New Roman', serif; color: #f2f2f2; letter-spacing: .3px; }
+.a790-model { position: absolute; right: 24px; top: 10px; font: bold 13px Arial; color: #f2f2f2; letter-spacing: 1.5px; }
+.a790-rule { position: absolute; left: 20px; right: 20px; top: 33px; height: 1px; background: linear-gradient(90deg, transparent, #8a8d92 12%, #8a8d92 88%, transparent); }
+.a790-jack { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, #030303 28%, #a4a7ac 33%, #e2e4e7 48%, #6d7075 66%, #26272a 72%); box-shadow: 0 2px 4px #000; }
+.a790-cap { position: absolute; transform: translateX(-50%); font: bold 10px Arial; color: #e8e8e8; white-space: nowrap; letter-spacing: .6px; }
+.a790 .ov-key .ov-sq, .a790 .ov-lpb .ov-sq { background: linear-gradient(#45474c, #1f2023); color: #f2f2f2; font-size: 10px; border: 1px solid #5a5d62; border-radius: 4px; box-shadow: 0 3px 0 #08090a, 0 4px 5px #000; }
+.a790 .ov-key.pressed .ov-sq { transform: translateY(2px); box-shadow: 0 1px 0 #08090a; color: #fff; }
+.a790 .ov-lpb.in .ov-sq { color: #6cff8a; text-shadow: 0 0 6px rgba(108,255,138,.8); transform: translateY(1px); }
+.a790 .ov-knob { background: radial-gradient(circle at 40% 35%, #4a4b4e, #0f1011 70%); }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

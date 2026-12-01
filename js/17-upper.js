@@ -232,10 +232,10 @@ function _ovhdItemHtml(it) {
     }
     case 'lamp': {                                     // 표시등(누르지 않는다)
       const w = it.w || 26, h = it.h || 20;
-      return `<div class="ov-lamp" data-lamp="${it._lamp}" style="${at}"><div class="ov-sq" style="left:${-w / 2}px;top:${-h / 2}px;width:${w}px;height:${h}px">${_nl(it.label || '')}</div></div>`;
+      return `<div class="ov-lamp${it.amb ? ' amb' : ''}" data-lamp="${it._lamp}" style="${at}"><div class="ov-sq" style="left:${-w / 2}px;top:${-h / 2}px;width:${w}px;height:${h}px">${_nl(it.label || '')}</div></div>`;
     }
-    case 'html':                                       // 맞춤 장치 자리 — 다른 파일이 그 안을 꾸민다(예: 21-c5000.js 무전기 제어기)
-      return `<div class="ov-html" id="${it.hid}" style="left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px"></div>`;
+    case 'html':                                       // 맞춤 장치 자리 — 다른 파일이 그 안을 꾸민다(예: 21-c5000.js 무전기 제어기) · inner 는 처음부터 넣는 그림
+      return `<div class="ov-html${it.cls ? ' ' + it.cls : ''}"${it.hid ? ` id="${it.hid}"` : ''} style="left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px">${it.inner || ''}</div>`;
     case 'disp':                                       // 표시창(글자만)
       return `<div class="ov-disp" style="left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px">${_nl(it.text || '')}</div>`;
     case 'pb':
@@ -271,11 +271,13 @@ function consoleBuild(key) {
   if (!wrap || wrap.dataset.built) return;
   wrap.dataset.built = '1';
   wrap.innerHTML = `<div id="${key}-stage" class="ov-stage" style="width:${C.W}px;height:${C.H}px">` +
-    C.plates.map(p => `<div class="ov-plate" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">` +
+    C.plates.map((p, i) => `<div class="ov-plate${p.cls ? ' ' + p.cls : ''}" data-pl="${i}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">` +
       '<i class="ov-screw a"></i><i class="ov-screw b"></i><i class="ov-screw c"></i><i class="ov-screw d"></i>' +
       p.items.map(_ovhdItemHtml).join('') + '</div>').join('') +
     `</div><button id="${key}-reset" class="ov-reset-btn" type="button" title="이 콘솔의 스위치를 처음 위치로">RESET</button>` +
-    `<button id="${key}-zones" class="ov-zones-btn" type="button" title="터치 영역을 테두리로 보이기/감추기">ZONES</button>`;
+    `<button id="${key}-zones" class="ov-zones-btn" type="button" title="터치 영역을 테두리로 보이기/감추기">ZONES</button>` +
+    (C.zoom ? `<button id="${key}-back" class="ov-back" type="button" title="전체 콘솔로 돌아가기(Esc)">◀ 전체 콘솔</button>` : '');
+  C.zm = null; wrap.classList.remove('ov-zoomed');
   C.plates.forEach(p => p.items.forEach(it => { if (it.id) _ovhdPaint(it.id); }));
   _ovhdLampsPaint();
   wrap.querySelector('.ov-reset-btn').addEventListener('click', () => ovhdReset(key));
@@ -283,10 +285,17 @@ function consoleBuild(key) {
     const on = wrap.classList.toggle('ov-zones');
     wrap.querySelector('.ov-zones-btn').classList.toggle('on', on);
   });
+  const bk = wrap.querySelector('.ov-back');
+  if (bk) { bk.addEventListener('pointerdown', e => e.stopPropagation()); bk.addEventListener('click', e => { e.stopPropagation(); consoleZoom(key, null); }); }
   const fit = () => consoleFit(key);
   // 창 자체의 손 입력 · 크기 관찰은 한 번만 건다(자가 맞춤이 다시 만들 때 두 번 걸리면 한 번 눌러 두 번 바뀐다)
   if (wrap._ovWired) { fit(); return; }
   wrap._ovWired = true;
+  if (C.zoom) {                                        // 판 확대 — 컨트롤보다 먼저(붙잡기 단계) 본다
+    wrap.addEventListener('pointerdown', e => _consoleZoomTap(key, e), true);
+    // 확대에 쓴 누름 뒤에 따라오는 click 한 번은 버린다(장치 안의 단추가 눌리지 않게) — 돌아가기 단추는 빼고
+    wrap.addEventListener('click', e => { if (!e.target.closest('.ov-back') && performance.now() - (wrap._ovZmT || 0) < 700) { wrap._ovZmT = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+  }
   wrap.addEventListener('pointerdown', _ovhdDown);
   wrap.addEventListener('pointerup', _ovhdUp);
   wrap.addEventListener('pointercancel', _ovhdUp);
@@ -301,9 +310,59 @@ function consoleFit(key) {
   if (!wrap || !st) return;
   const W = wrap.clientWidth, H = wrap.clientHeight;
   if (!(W > 0 && H > 0)) return;
-  const k = Math.min(W / C.W, H / C.H);
-  st.style.transform = `translate(${((W - C.W * k) / 2).toFixed(1)}px, ${((H - C.H * k) / 2).toFixed(1)}px) scale(${k.toFixed(4)})`;
+  const [bx, by, bw, bh] = C.zm ? C.zm.box : [0, 0, C.W, C.H];
+  const k = Math.min(W / bw, H / bh);
+  st.style.transform = `translate(${(W / 2 - (bx + bw / 2) * k).toFixed(1)}px, ${(H / 2 - (by + bh / 2) * k).toFixed(1)}px) scale(${k.toFixed(4)})`;
 }
+// ── 판 확대(팬더 콘솔처럼) — 판을 누르면 그 판이 창에 꽉 차게 · '◀ 전체 콘솔' · Esc · 판 밖 누르기로 돌아온다 ──
+//   손가락: 처음 누름은 확대에만 쓴다(작은 스위치를 잘못 누르지 않게) · 마우스: 판의 빈 곳(글씨 · 나사)을 누르면 확대
+//   확대된 채로 다른 판을 누르면 그 판으로 옮겨 간다. 콘솔을 등록할 때 zoom: true 로 켠다(하부 콘솔).
+function consoleZoom(key, pl, ms = 240) {
+  const C = OVHD_CONSOLES[key], wrap = C && document.getElementById(C.wrap), st = document.getElementById(`${key}-stage`);
+  if (!wrap || !st) return;
+  if (typeof pl === 'number') pl = C.plates[pl];
+  else if (typeof pl === 'string') pl = C.plates.find(p => p.items.some(it => it.id === pl || it.hid === pl)) || null;   // 컨트롤 · 장치 이름으로도(검사 · 교관)
+  else if (pl && pl.nodeType === 1) pl = C.plates[+pl.dataset.pl] || null;
+  if (!pl) C.zm = null;
+  else {
+    const pad = 14; let x = pl.x - pad, y = pl.y - pad, w = pl.w + pad * 2, h = pl.h + pad * 2;
+    if (w < 300) { x -= (300 - w) / 2; w = 300; } if (h < 200) { y -= (200 - h) / 2; h = 200; }   // 아주 작은 판은 둘레를 조금 함께
+    C.zm = { p: pl, box: [x, y, w, h] };
+  }
+  wrap.classList.toggle('ov-zoomed', !!C.zm);
+  st.classList.toggle('ov-anim', ms > 0 && !document.hidden);
+  clearTimeout(C._zmT); C._zmT = setTimeout(() => st.classList.remove('ov-anim'), ms + 80);
+  consoleFit(key);
+  // 창이 통째로 줄어 보이면(07a 창 배율) 돌아가기 단추가 손가락보다 작아진다 — 줄어든 만큼 되키운다
+  const bk = wrap.querySelector('.ov-back'), k = wrap.getBoundingClientRect().width / (wrap.offsetWidth || 1);
+  if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
+}
+function consoleZoomed(key) { const C = OVHD_CONSOLES[key]; return C && C.zm ? C.plates.indexOf(C.zm.p) : -1; }
+// 누르기 앞 — 확대를 먼저 가린다(이 누름을 확대에 썼으면 컨트롤로 보내지 않는다)
+function _consoleZoomTap(key, e) {
+  const C = OVHD_CONSOLES[key];
+  if (!C || !C.zoom || e.button) return;
+  if (e.target.closest('.ov-back, .ov-reset-btn, .ov-zones-btn')) return;
+  const plEl = e.target.closest('.ov-plate'), pl = plEl ? C.plates[+plEl.dataset.pl] : null;
+  const touch = !!e.pointerType && e.pointerType !== 'mouse';
+  const html = e.target.closest('.ov-html');
+  const ctrl = !!e.target.closest('[data-ov], [data-ov-cover], [data-ov-pos]') || (html && e.target !== html && !e.target.closest('.ov-deco'));
+  const cur = C.zm && C.zm.p;
+  let go;
+  if (!cur) { if (pl && (touch || !ctrl)) go = pl; else return; }
+  else if (pl === cur) return;
+  else go = pl || null;                                 // 옆 판 · 판 밖(빈 바닥)
+  e.preventDefault(); e.stopPropagation();
+  document.getElementById(C.wrap)._ovZmT = performance.now();
+  consoleZoom(key, go);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  Object.keys(OVHD_CONSOLES).forEach(key => {
+    const C = OVHD_CONSOLES[key], w = C.zm && document.getElementById(C.wrap);
+    if (w && w.getClientRects().length) consoleZoom(key, null);
+  });
+});
 // 자가 맞춤 — 콘솔 창이 보이는데 아직 안 만들어졌거나(검게 비어 누를 수 없음) 크기가 창과 어긋나 있으면 다시 맞춘다.
 // (창을 옮기는 사이 크기 관찰(ResizeObserver)이 놓치는 때가 있다 — 1초마다 가볍게 본다)
 setInterval(() => {
@@ -314,8 +373,9 @@ setInterval(() => {
       if (!document.getElementById(`${key}-stage`)) { delete wrap.dataset.built; consoleBuild(key); }
       const st = document.getElementById(`${key}-stage`);
       if (!st) return;
+      if (st.classList.contains('ov-anim')) return;   // 확대 · 축소가 움직이는 중
       const r = st.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
-      const k = Math.min(wr.width / C.W, wr.height / C.H);
+      const bx = C.zm ? C.zm.box : [0, 0, C.W, C.H], k = Math.min(wr.width / bx[2], wr.height / bx[3]);
       if (!(r.width > 0) || Math.abs(r.width - C.W * k) > 2 || Math.abs(r.height - C.H * k) > 2) consoleFit(key);
     } catch (e) { _swallow(e); }
   });
