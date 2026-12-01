@@ -15,11 +15,11 @@
 const PLC_ON = typeof PAN_ON !== 'undefined' && PAN_ON;
 const PLC_KEY = 'panlowcon';
 try { localStorage.removeItem('panlowconView'); } catch (e) { _swallow(e); }   // 예전 '목록 ⇄ 실기 배치' 고름(없앴다)
-const LC_W = 980, LC_H = 1400;
+const LC_W = 980, LC_H = 1600;   // 맨 아래 줄 — DIRECT GYRO 1·2 · PARKING(사진)
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
 const plc = {
-  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false,
+  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false, gyro: { m2: 'MG', e2: 0 },
   hf: { cur: 1, vol: 6, sql: 4, pwr: 2 }, adf: { tone: false },
   aud: { cop: _plcAud('COM1'), pil: _plcAud('COM1') },
 };
@@ -246,6 +246,32 @@ function _lcHook(x, y, h) {
     `<g transform="translate(122 ${h - 12})"><path d="M-34 12A36 44 0 0 1 36 4L54 12Z" style="fill:color-mix(in srgb, #e4e0dd var(--lc-k, 100%), #000)"/><path d="M-14 12A30 34 0 0 1 34 -8L62 12Z" style="fill:color-mix(in srgb, #8b4a36 var(--lc-k, 100%), #000)"/><path d="M-36 12A40 50 0 0 1 4 -38" stroke="#111" stroke-width="4" fill="none" stroke-dasharray="4 3"/></g>`,
     { scr: false });
 }
+// ── 맨 아래 줄(사진) ──
+// DIRECT. GYRO 1 · 2 — MG(자기 맞춤) ⇄ DG(자이로만) 토글 · LH / RH 누름(DG 일 때 1°씩 돌려 맞춤) · DG 면 황색 등
+//   GYRO 1 = 기장 HSI(07-sim.js hdgRef · dgAdjust — 3D 창 MG/DG 단추와 같은 것) · GYRO 2 = 부조종사 쪽(상태만)
+function _lcGyro(x, y) {
+  const w = 400, h = 190;
+  const half = (n, ox) => _lcT(ox + 96, 24, 10.5, `DIRECT. GYRO ${n}`, { c: 'bd' }) +
+    [['L', 'LH', 34], ['R', 'RH', 92]].map(([k, t, cx]) => _lcHit(`dg${k}${n}`, 'b', ox + cx, 76, '<circle r="19" fill="#050506" stroke="#3a393c" stroke-width="2"/><circle r="14" fill="url(#lc-kblk)"/><circle r="9" fill="#0c0c0d" stroke="#2b2b2e"/>', { t: `${t} — DG 일 때 ${t === 'LH' ? '왼쪽' : '오른쪽'}으로 1°` }) + _lcT(ox + cx + (k === 'L' ? -22 : 22), 112, 9, t, { c: 'bd', a: k === 'L' ? 'end' : 'start' })).join('') +
+    `<g transform="translate(${ox + 152} 76) scale(.8)">${_lcTog(`dg${n}`, 0, 0, `GYRO ${n} — 위 MG(자기 맞춤) · 아래 DG(자이로)`)}</g>` + _lcT(ox + 172, 58, 9, 'MG', { a: 'start', c: 'bd' }) + _lcT(ox + 172, 100, 9, 'DG', { a: 'start', c: 'bd' }) +
+    '<circle cx="' + (ox + 63) + '" cy="150" r="20" fill="#050506" stroke="#3a393c" stroke-width="2"/><circle cx="' + (ox + 63) + '" cy="150" r="13" fill="#0e0e10"/>' +
+    _lcLamp(`dg${n}l`, ox + 152, 150, 8) + _lcT(ox + 152, 178, 8.5, 'DG', { c: 'bd' });
+  return _lcPlate(x, y, w, h, half(1, 4) + '<path d="M200 10V180" stroke="#f4f1ef" stroke-width="2.4"/>' + half(2, 200), { sr: 6, scr: [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]] });
+}
+// PARKING — 노란 손잡이(사진 · PULL AND TURN) · 당겨 돌리면 주기 브레이크(14-simmode.js simParkBrake — 스페이스 두 번과 같은 것)
+function _lcPark(x, y) {
+  const w = 548, h = 190;
+  const hand = '<g data-lr="parkH"><ellipse cx="3" cy="6" rx="24" ry="66" fill="#000" opacity=".45"/>' +
+    '<path d="M0 -66C16 -66 24 -48 24 -18C24 22 16 62 0 66C-16 62 -24 22 -24 -18C-24 -48 -16 -66 0 -66Z" style="fill:color-mix(in srgb, #f2c21a var(--lc-k, 100%), #000)" stroke="#8a6a00" stroke-width="2"/>' +
+    '<path d="M-14 -50C-12 -60 -4 -62 2 -62" fill="none" stroke="#fff6c8" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M-17 -20C-17 10 -12 40 -6 54" fill="none" stroke="#fff6c8" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>' +
+    [...'PARKING'].map((c, i) => `<text x="2" y="${-42 + i * 14}" font-size="10" font-weight="bold" fill="#5a4400" text-anchor="middle" transform="rotate(90 2 ${-42 + i * 14})">${c}</text>`).join('') + '</g>';
+  return _lcPlate(x, y, w, h,
+    `<rect x="${w / 2 - 58}" y="14" width="116" height="20" style="fill:color-mix(in srgb, #c9c6c4 var(--lc-k, 100%), #000)"/>` + _lcT(w / 2, 28.5, 10.5, 'PULL AND TURN', { c: 'dk' }) +
+    _lcHit('park', 'b', w / 2, 112, '<rect x="-60" y="-78" width="120" height="152" fill="#000" fill-opacity="0"/><circle r="26" fill="#08080a" stroke="#3a393c" stroke-width="2.4"/><circle r="16" fill="url(#lc-screw)"/>' + hand, { t: 'PARKING — 당겨 돌리면 주기 브레이크 SET · 다시 누르면 풀림' }) +
+    _lcD('parkS', w / 2 + 96, 118, 12, 'led', 'start') + _lcT(w / 2 - 110, 118, 10, 'BRAKE', { c: 'bd', a: 'end' }),
+    { sr: 6, scr: [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]] });
+}
 // ── 오른쪽 줄 ──
 const PLC_CDV = [['hht', 'H.HT', 58, 148], ['tdn', 'T.DWN', 58, 198, 1], ['hov', 'HOV.', 142, 198], ['gspd', 'G.SPD', 206, 198], ['crht', 'CR.HT', 290, 148], ['tup', 'T.UP', 290, 198, 1],
   ['as', 'A/S', 58, 252], ['alt', 'ALT', 112, 252], ['vs', 'V/S', 166, 252], ['bc', 'B/C', 240, 252], ['loc', 'LOC', 294, 252], ['hdg', 'HDG', 58, 298], ['nav', 'NAV', 150, 298], ['vora', 'VOR.A', 240, 298], ['gs', 'G/S', 294, 298]];
@@ -382,6 +408,7 @@ function plcSvg() {
     _lcCdv(R, 8) +
     _lcWb(R, 345) +
     _lcTray(R, 500, 350, 346) + _lcBrk(R, 850, 350, 539) +
+    _lcGyro(L, 1400) + _lcPark(M, 1400) +
     '</svg>';
 }
 
@@ -557,6 +584,13 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
   else if (id === 'hook') plc.hook = plc.hook === 'L' ? 'U' : 'L';
   else if (id === 'hookArm') plc.hookArm = !plc.hookArm;
+  // DIRECT GYRO 1(기장 HSI — hdgRef) · 2(부조종사 쪽 상태)
+  else if (id === 'dg1') { const want = up ? 'MG' : 'DG'; try { if (typeof hdgRef !== 'undefined' && hdgRef !== want && typeof toggleHdgRef === 'function') toggleHdgRef(); } catch (e) { _swallow(e); } }
+  else if (id === 'dg2') plc.gyro.m2 = up ? 'MG' : 'DG';
+  else if (id === 'dgL1' || id === 'dgR1') { try { if (typeof dgAdjust === 'function') dgAdjust(id === 'dgL1' ? -1 : 1); } catch (e) { _swallow(e); } }
+  else if (id === 'dgL2' || id === 'dgR2') { if (plc.gyro.m2 === 'DG') plc.gyro.e2 = (plc.gyro.e2 + (id === 'dgL2' ? -1 : 1) + 360) % 360; }
+  // PARKING — 주기 브레이크(스페이스 두 번과 같은 것)
+  else if (id === 'park') { try { if (typeof simParkBrake !== 'undefined') simParkBrake = !simParkBrake; } catch (e) { _swallow(e); } }
   // 커플러
   // H.HT · CR.HT 노브 — 한 칸이 10ft(10 단위로 맞춰 옮긴다 · 누르고 있으면 빨라진다 — 아래 _plcDown). 눈금 범위 안에서
   else if (id === 'hhtK') { selHht = _plcStep10(selHht, d, PLC_HHT[0], PLC_HHT[PLC_HHT.length - 1]); }
@@ -602,6 +636,9 @@ function plcRender() {
   const rot = (k, a) => (I.r[k] || []).forEach(e => { if (e._a !== a) { e._a = a; e.setAttribute('transform', `rotate(${a})`); } });
   const tog = (k, p) => (I.c[k] || []).forEach(e => { if (e.dataset.p !== p) e.dataset.p = p; });
   const on = (k, v) => (I.c[k] || []).forEach(e => e.classList.toggle('on', !!v));
+  // DIRECT GYRO · PARKING
+  { const dg1 = _plcTry(() => hdgRef === 'DG', false); tog('dg1', dg1 ? 'dn' : 'up'); tog('dg2', plc.gyro.m2 === 'DG' ? 'dn' : 'up'); lamp('dg1l', pw && dg1); lamp('dg2l', pw && plc.gyro.m2 === 'DG');
+    const pk = _plcTry(() => !!simParkBrake, false); rot('parkH', pk ? -90 : 0); txt('parkS', pk ? 'SET' : 'OFF'); }
   // DOPPLER
   const D = panr.dop, dopOn = pw && _plcBrk('DOPPLER') && D.pwr !== 'OFF';
   tog('dopPwr', D.pwr === 'ON' ? 'up' : D.pwr === 'OFF' ? 'mid' : 'dn'); tog('dopTest', D.test === 'FLIGHT' ? 'up' : D.test === 'OFF' ? 'mid' : 'dn');
