@@ -122,6 +122,13 @@ export async function run(page, t) {
     o.povh = CKPIT_CON.povhd ? CKPIT_CON.povhd.h : null;
     o.wmap = c._panWideMap ? c._panWideMap.slice() : null; o.cmap = B.length ? PAN_MAP.w * (B[1][3] / 634) : 0; o.gapL = B.length ? B[0][0] + B[0][2] : 0;
     o.lg = [PAN_HIT.gear[0], PAN_HIT.gear[1], PAN_HIT.hydAux[0]];
+    const svg = _ckpitSvg(); o.frame = { face: svg.includes('M168 556'), knobs: svg.includes('cy="772"'), wing: svg.includes('차양 날개'), ok: new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror') === null };
+    // 지도 고리 — 좁고 긴 창에서도 창 안(반지름 ≤ 창 너비의 절반 · 아래 남은 높이)
+    const arcs = []; const g0 = CanvasRenderingContext2D.prototype.arc;
+    CanvasRenderingContext2D.prototype.arc = function (x, y, r, a0, a1) { arcs.push(r); return g0.apply(this, arguments); };
+    try { const cc = document.createElement('canvas'); cc.width = 400; cc.height = 800; ckMapDraw(cc.getContext('2d'), 100, 50, 160, 600); } finally { CanvasRenderingContext2D.prototype.arc = g0; }
+    o.ring = Math.max(...arcs);
+    o.rpmIn = B.length ? (868 <= PAN_WIDE_BLK[1].r[0] + PAN_WIDE_BLK[1].r[2]) : false;
     return o;
   });
   t.ok(w2.fcp && w2.fcp3d === false, '팬더 — 흰수리 FCP 판(PFD 아래 · 3D FCP)이 없다');
@@ -131,6 +138,9 @@ export async function run(page, t) {
   t.eq(w2.parts, 'panfl,panmid,panfr,panel', '조종석 판 — 누른 묶음을 그 부분으로 크게 띄운다');
   t.ok(w2.wmap && w2.wmap[2] > w2.cmap * 1.8 && w2.wmap[0] < w2.gapL + 20, `조종석 판 — 가운데 지도를 왼쪽 빈 곳까지 넓힌다(지도 너비 ${w2.wmap && Math.round(w2.wmap[2])}px · 전에는 ${Math.round(w2.cmap)}px)`);
   t.ok(w2.lg[0] > 660 && w2.lg[1] > 540 && w2.lg[2] > 660, `HYD AUX · L.G. PUMP · 바퀴 레버를 오른쪽 아래로 (${w2.lg.join(' · ')})`);
+  t.ok(!w2.frame.face && !w2.frame.knobs && w2.frame.wing && w2.frame.ok, '팬더 조종석 틀 — 양옆 · 아래 판 · 노브 줄 없음(투명) · 차양 날개 · 기둥이 날개에 닿는다');
+  t.ok(w2.ring <= 160 * 0.46 + 0.5, `지도 고리가 좁은 창 밖으로 나가지 않는다(반지름 ${w2.ring && w2.ring.toFixed(1)} ≤ ${160 * 0.46})`);
+  t.ok(w2.rpmIn, '조종석 판 — ROTOR RPM 계기가 가운데 묶음 안에 온전히(잘리지 않게)');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)

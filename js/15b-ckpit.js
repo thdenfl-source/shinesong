@@ -226,16 +226,20 @@ function _ckpitSvgCN235() {
 function _ckpitSvg() {
   if (CKPIT_SCR[0].k === 'cnG') return _ckpitSvgCN235();
   if (CKPIT_SCR[0].k === 'b206') return _ckpitSvgB206();
+  // 팬더 — 계기판 한 장(가로로 긴 칸)만: 양옆 · 아래 판(계기판 앞면) · 노브 줄 · 흰수리 차양 · 주의등을 빼서 투명하게(바깥이 보인다)
+  //   차양(글레어실드)을 계기판 윗변에서 양옆 화면 끝까지 날개로 잇고, 앞유리 옆 기둥이 그 날개에 닿게 해 틀을 맺는다
+  const PAN = CKPIT_SCR[0].k === 'pan';
   const bez = CKPIT_SCR.map(s => {
-    const x = s.x - 14, y = s.y - 12, w = s.w + 28, h = s.h + 40;
+    const x = s.x - 14, y = s.y - 12, w = s.w + 28, h = s.h + (PAN ? 24 : 40);   // 팬더 — 아래 소프트키 띠가 없다(계기판 한 장)
     let keys = '';
+    if (PAN) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${s.x - 2}" y="${s.y - 2}" width="${s.w + 4}" height="${s.h + 4}" fill="#050607"/>`;
     for (let i = 0; i < 7; i++) keys += `<rect x="${(x + 22 + i * 34).toFixed(0)}" y="${y + h - 19}" width="22" height="9" rx="2" fill="#3a3e43"/>`;
     for (let i = 0; i < 4; i++) keys += `<rect x="${x + 4}" y="${y + 22 + i * 30}" width="6" height="16" rx="1.5" fill="#33373c"/><rect x="${x + w - 10}" y="${y + 22 + i * 30}" width="6" height="16" rx="1.5" fill="#33373c"/>`;
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/>
       <rect x="${s.x - 2}" y="${s.y - 2}" width="${s.w + 4}" height="${s.h + 4}" fill="#050607"/>${keys}`;
   }).join('');
   let knobs = '';
-  for (const x0 of [222, 1124]) for (let i = 0; i < 8; i++) {
+  if (!PAN) for (const x0 of [222, 1124]) for (let i = 0; i < 8; i++) {
     const cx = x0 + 18 + i * 33;
     knobs += `<circle cx="${cx}" cy="772" r="9" fill="#2c3035" stroke="#0e0f11" stroke-width="2"/><circle cx="${cx}" cy="772" r="3.5" fill="#55595e"/>`;
   }
@@ -249,9 +253,9 @@ function _ckpitSvg() {
   </defs>
   <!-- 앞유리 틀 — 위 띠 · 가운데 기둥 · 좌우 문 기둥 · 와이퍼 -->
   <path d="M0 0 H1600 V20 Q800 36 0 20 Z" fill="#141518"/>
-  <path d="M786 0 H814 L820 520 H780 Z" fill="url(#ck-post)"/>
-  <path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
-  <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>
+  <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : 520} H780 Z" fill="url(#ck-post)"/>
+  ${PAN ? _ckpitPanFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
+  <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>`}
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
        가운데가 끊겨 보였다. 상부 콘솔 WINDSLD WIPER 스위치(LOW · HI · WASH)를 따라 밑동을 축으로 쓸어 움직인다(index.html ckWipe*).
        WASH 는 와이퍼 전체(팔 · 블레이드)에서 물이 나온다(.ck-water) -->
@@ -267,10 +271,11 @@ function _ckpitSvg() {
     <path d="M877.6 438.8 L904.9 301.0 L895.1 299.0 L867.8 436.8 Z" fill="#0d0e10"/>
     <circle cx="858" cy="512" r="7" fill="#16181a"/>
   </g>
-  <!-- 계기판 앞면 -->
-  <path d="M168 556 H1432 L1446 792 Q800 812 154 792 Z" fill="url(#ck-face)" stroke="#0b0c0e" stroke-width="2"/>
+  ${PAN ? '' : `<!-- 계기판 앞면 -->
+  <path d="M168 556 H1432 L1446 792 Q800 812 154 792 Z" fill="url(#ck-face)" stroke="#0b0c0e" stroke-width="2"/>`}
   ${bez}
   ${knobs}
+  ${PAN ? '</svg>' : ''}${PAN ? '' : `
   <!-- 차양(glareshield) — 가운데가 조금 솟은 덮개 -->
   <path d="M140 618 C150 548 214 520 300 516 L690 512 C736 492 864 492 910 512 L1300 516 C1386 520 1450 548 1460 618 L1432 566 C1400 560 1340 562 1300 562 L300 562 C260 562 200 560 168 566 Z" fill="url(#ck-hood)" stroke="#0a0b0c" stroke-width="2"/>
   <path d="M300 516 L690 512 C736 492 864 492 910 512 L1300 516" fill="none" stroke="#4a4e54" stroke-width="1.5" opacity="0.7"/>
@@ -280,7 +285,21 @@ function _ckpitSvg() {
   <rect x="756" y="522" width="88" height="36" rx="4" fill="#0d0f11" stroke="#3a3e43" stroke-width="2"/>
   <rect x="764" y="528" width="72" height="24" fill="#123a5a"/><rect x="764" y="540" width="72" height="12" fill="#5a3a1a"/><line x1="764" y1="540" x2="836" y2="540" stroke="#fff" stroke-width="1.2"/>
   <!-- 사이클릭(좌 · 우) — 실기 그립 모양으로 35-kuhgrip.js 가 그 자리에 그린다(누르면 크게) -->
-</svg>`;
+</svg>`}`;
+}
+// 팬더 조종석 틀 — 계기판(CKPIT_SCR[0]) 윗변에서 양옆 화면 끝으로 오르는 차양 날개 · 앞유리 옆 기둥(날개에 닿는다) · 계기판 위 차양 띠
+function _ckpitPanFrame() {
+  const s = CKPIT_SCR[0], L = s.x - 14, R = s.x + s.w + 14, T = s.y - 12, edgeY = T - 170, th = 26;
+  const wingY = x => T + (edgeY - T) * (L - x) / L;   // 왼쪽 날개 윗변(오른쪽은 좌우 대칭)
+  const px = 200, py = wingY(px);
+  return `<!-- 차양 날개(좌 · 우) — 계기판 윗변에서 화면 끝으로 -->
+  <path d="M${L} ${T} L0 ${edgeY} V${edgeY + th} L${L} ${T + th + 4} Z" fill="url(#ck-hood)" stroke="#0a0b0c" stroke-width="2"/>
+  <path d="M${R} ${T} L1600 ${edgeY} V${edgeY + th} L${R} ${T + th + 4} Z" fill="url(#ck-hood)" stroke="#0a0b0c" stroke-width="2"/>
+  <!-- 계기판 위 차양 띠 -->
+  <path d="M${L - 6} ${T + 4} Q800 ${T - 30} ${R + 6} ${T + 4} L${R} ${T + 16} H${L} Z" fill="url(#ck-hood)" stroke="#0a0b0c" stroke-width="2"/>
+  <!-- 앞유리 옆 기둥 — 날개에 닿아 끝난다 -->
+  <path d="M0 150 L0 250 L${px - 50} ${wingY(px - 50).toFixed(0)} L${px} ${py.toFixed(0)} Z" fill="url(#ck-post)"/>
+  <path d="M1600 150 L1600 250 L${1600 - px + 50} ${wingY(px - 50).toFixed(0)} L${1600 - px} ${py.toFixed(0)} Z" fill="url(#ck-post)"/>`;
 }
 function _ckpitEl() {
   let el = document.getElementById('sim-ckpit');
@@ -455,7 +474,10 @@ function ckMapDraw(g, x, y, w, h, opt = {}) {
   const P = (lat, lon) => { const [px, py] = _ckWorld(lat, lon, z), dx = px - ax, dy = py - ay; return [cx + dx * ca - dy * sa, cy + dx * sa + dy * ca]; };
   // 거리 고리 — 화면 높이의 절반쯤에 맞춘 둥근 NM
   const mpp = 156543.03 * Math.cos(S.lat * Math.PI / 180) / Math.pow(2, z), pxNm = 1852 / mpp;
-  const want = h * 0.5 / pxNm, nm = [0.5, 1, 2, 5, 10, 20, 40, 80].find(v => v >= want * 0.7) || 80, rr = nm * pxNm;
+  // 고리는 지도 창 안에 — 짧은 변(가로 · 아래로 남은 높이) 안에서 가장 큰 둥근 NM(좁고 긴 창에서 고리가 창 밖으로 나갔다)
+  const rmax = Math.min(w * 0.46, h * 0.32), NMS = [0.5, 1, 2, 5, 10, 20, 40, 80];
+  const nm = NMS.slice().reverse().find(v => v * pxNm <= rmax) || 0.5, rr = Math.min(nm * pxNm, rmax);
+  g.beginPath(); g.rect(x, y, w, h); g.clip();   // (겹그림도 창 안에만 — 처음 자른 것을 잃는 브라우저가 있어 한 번 더)
   g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.2; g.setLineDash([5, 5]);
   g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
   const fs = Math.max(10, h * 0.045);
@@ -573,7 +595,7 @@ function _ckWipeSync() {
 // HEELS 등 — 문이 있는 곳을 알리는 등: 좌우 문 기둥을 따라 길게 녹색으로 켜진다(앞쪽은 없다)(18-system.js heelsLit).
 //   반투명 틀(#sim-ckpit > svg)과 따로 두어 투명도와 상관없이 또렷하다. 흰수리 조종석만(Bell 은 HEELS 스위치가 없다)
 function _ckHeelsSvg() {
-  if (CKPIT_SCR[0].k === 'b206' || CKPIT_SCR[0].k === 'cnG') return '';
+  if (CKPIT_SCR[0].k === 'b206' || CKPIT_SCR[0].k === 'cnG' || CKPIT_SCR[0].k === 'pan') return '';   // 팬더 — 기둥 자리가 달라(_ckpitPanFrame) 문기둥 등을 두지 않는다
   return `<div id="ck-heels"><svg viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M6 160 L6 246 L200 594" /><path d="M1594 160 L1594 246 L1400 594" /></svg></div>`;
 }

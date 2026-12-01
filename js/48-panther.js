@@ -542,17 +542,17 @@ function panOvHit(ev) {
 //   판 한 장(1200×744)을 그대로 줄이면 높이에 맞춰져 좌우가 검게 남았다. 좌우 묶음은 키 634(전기판 위까지)에 맞춰 더 크게,
 //   가운데 묶음 + 전기판은 키 744 에 맞추고, 남는 너비는 묶음 사이 · 양끝 간격으로 고르게 나눈다(비율은 그대로 — 계기가 찌그러지지 않는다).
 //   판은 한 번 그려(_panWideOff) 묶음마다 옮겨 찍는다. 누른 자리 → 어느 묶음인지는 canvas._panWide(아래 pointerdown)
-const PAN_WIDE_BLK = [ { part: 'panfl', r: [10, 0, 334, 634] }, { part: 'panmid', r: [344, 0, 512, 634] }, { part: 'panfr', r: [858, 0, 332, 634] }, { part: 'panel', r: [290, 634, 620, 110] } ];
+const PAN_WIDE_BLK = [ { part: 'panfl', r: [10, 0, 334, 634] }, { part: 'panmid', r: [344, 0, 524, 634] }, { part: 'panfr', r: [868, 0, 322, 634] }, { part: 'panel', r: [290, 634, 620, 110] } ];
 let _panWideOff = null;
 function pantherDrawWide(canvas) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
   if (!(W > 40 && H > 40)) return;
   if (W / H < PAN_W / PAN_H * 1.05) { canvas._panWide = null; pantherDrawTo(canvas); return; }   // 넓지 않으면 예전처럼 한 장
   let sS = H / 634, sC = H / 744;                                    // 좌우 묶음 · 가운데(+전기판) 배율
-  const SW = PAN_WIDE_BLK[0].r[2], need = SW * sS * 2 + 620 * sC;
+  const SW = PAN_WIDE_BLK[0].r[2], SR = PAN_WIDE_BLK[2].r[2], need = (SW + SR) * sS + 620 * sC;
   if (need > W * 0.97) { const f = W * 0.97 / need; sS *= f; sC *= f; }
-  const free = W - (SW * sS * 2 + 620 * sC), edge = Math.min(free / 4, W * 0.008), gap = (free - edge * 2) / 2;   // 양끝은 얇게 · 남는 너비는 묶음 사이 둘로
-  const xL = edge, xC = xL + SW * sS + gap, xR = W - edge - SW * sS;
+  const free = W - ((SW + SR) * sS + 620 * sC), edge = Math.min(free / 4, W * 0.008), gap = (free - edge * 2) / 2;   // 양끝은 얇게 · 남는 너비는 묶음 사이 둘로
+  const xL = edge, xC = xL + SW * sS + gap, xR = W - edge - SR * sS;
   const yS = (H - 634 * sS) / 2, yC = (H - 744 * sC) / 2;
   // 판 한 장(더 큰 배율로 — 좌우 묶음이 또렷하게)
   const s = Math.max(sS, sC), OW = Math.ceil(PAN_W * s), OH = Math.ceil(PAN_H * s);
@@ -563,7 +563,7 @@ function pantherDrawWide(canvas) {
   g.fillStyle = PAN_COL.panel; g.fillRect(0, 0, W, H);
   const put = (r, dx, dy, k) => { g.drawImage(off, r[0] * s, r[1] * s, r[2] * s, r[3] * s, dx, dy, r[2] * k, r[3] * k); return [dx, dy, r[2] * k, r[3] * k]; };
   const B = PAN_WIDE_BLK, cxC = xC + 620 * sC / 2;
-  const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - 512 * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
+  const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - 524 * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
   canvas._panWide = B.map((b, i) => ({ part: b.part, box: boxes[i] }));
   // 가운데 지도 — 넓은 칸에서는 왼쪽 묶음과 가운데 묶음 사이 빈 곳까지 넓혀 크게(같은 높이 · 지도는 칸 픽셀로 다시 그린다)
   try {
