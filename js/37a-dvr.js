@@ -207,6 +207,7 @@ async function dvrExport() {
   dvr.exp = { name: `DVR_${stamp}.zip`, n: Object.keys(files).length, frames: fr.length };
   _mNote(`녹화기 USB 내보내기 ${dvr.exp.name}`);
   try {
+    try { await libNeed('zip'); } catch (e) { /* 아래에서 */ }
     if (typeof JSZip === 'undefined') throw new Error('zip');
     const z = new JSZip(); for (const [f, b] of Object.entries(files)) z.file(f, b);
     const blob = await z.generateAsync({ type: 'blob' });

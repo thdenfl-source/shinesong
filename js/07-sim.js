@@ -405,6 +405,7 @@ function slipUpdate(dt) {
 let _swPrevTs = null;   // 스톱워치에 시간을 흘려 넣기 위한 직전 프레임 시각
 let _simLastTick = 0;   // 렌더 루프 생존 감시용
 let _pfdDrawLast = 0;   // GPS 모드 PFD 10fps 제한용
+let _pfdKey = '';   // 멈춘 PFD — 지난번 그린 때의 자세 · 자리(효율 8)
 function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을 돌릴 때(00-popout.js), 본 창의 rAF 를 또 걸지 않는다
   _simLastTick = performance.now();
   try {
@@ -753,7 +754,17 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
   let _lowFps = false;
   if (gpsMode) _lowFps = !_fdrPlaying;
   // 시뮬이 멈춰 있으면(일시정지 · 시작 전) PFD 는 초당 20번이면 충분하다 — 노브 · 버튼은 그대로 바로 보인다(누르면 drawPFD 를 따로 부른다)
-  const _pfdGap = _lowFps ? 100 : (!S.running && !_fdrPlaying ? 50 : 0);
+  let _pfdGap = _lowFps ? 100 : (!S.running && !_fdrPlaying ? 50 : 0);
+  // 효율 7 — PFD 창이 안 보이면(다른 화면 · 접힘) 초당 4번만(계기 그림에 딸린 상태 · 경고 셈은 그대로 돈다)
+  // 효율 8 — 멈춰 있고(시작 전 · 일시정지) 자세 · 자리 · 속도가 그대로이며 잠시 만진 것도 없으면 초당 5번(값이 바뀌면 바로 그린다)
+  { const _pw0 = document.getElementById('pfd-wrap');
+    if (_pw0 && _pw0.getClientRects().length === 0) _pfdGap = Math.max(_pfdGap, 250);
+    else if (_pfdGap === 50 && !simModeOn) {
+      const _k = `${S.lat},${S.lon},${S.alt},${S.hdg},${S.spd},${S.vs},${S.pit},${S.bnk}`;
+      if (_k !== _pfdKey || performance.now() - uiTouchT < 600) { _pfdKey = _k; }
+      else _pfdGap = 200;
+    }
+  }
   if (!_pfdGap || performance.now() - _pfdDrawLast >= _pfdGap) {
     _pfdDrawLast = performance.now();
     // 자가치유: PFD가 보이는데 캔버스 크기가 표시영역과 어긋나면 재조정.

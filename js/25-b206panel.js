@@ -167,30 +167,66 @@ const _lin = (v0, v1, a0, a1) => v => a0 + (_cl(v, Math.min(v0, v1), Math.max(v0
 
 // ── 계기마다 ──
 // 1) 원형 한 바늘(TORQUE · TOT · FUEL 등) — 270° 쓸기
+// ── 눈금판은 한 번만 그려 두고 바늘만 매번 그린다(효율 9) ──
+//   판(테 · 띠 · 눈금 · 숫자 · 제목)은 값이 바뀌지 않는 한 같으므로 화면 크기(배율) · 그 자리의 픽셀 끝수까지 같은 그림을
+//   작은 캔버스에 담아 두고 그대로 찍는다(눈금 글자는 lab() 이 낸 글자까지 열쇠에 넣어 — 바뀌면 다시 그린다).
+//   기울거나 돌린 판(회전 · 비틀림)은 그냥 그린다. gFaceStats() — 담은 수 · 맞음/새로 그림
+const _GF = new Map(), _gfN = { hit: 0, miss: 0 }, GF_MAX = 120;
+let gFaceOff = false;   // 진단 — true 면 늘 새로 그린다
+function _gFace(g, cx, cy, R, key, draw) {
+  let m = null; try { m = g.getTransform(); } catch (e) { m = null; }
+  if (gFaceOff || !m || typeof document === 'undefined' || Math.abs(m.b) > 1e-9 || Math.abs(m.c) > 1e-9 || !(m.a > 0) || Math.abs(m.a - m.d) > 1e-9) { draw(g); return; }
+  const s = m.a, dx = s * cx + m.e, dy = s * cy + m.f, ix = Math.floor(dx), iy = Math.floor(dy);
+  const fx = Math.round((dx - ix) * 4) / 4, fy = Math.round((dy - iy) * 4) / 4, half = Math.ceil(R * 1.12 * s) + 3;
+  const k = `${key}|${R}|${s.toFixed(4)}|${fx},${fy}`;
+  let c = _GF.get(k);
+  if (c) _gfN.hit++;
+  else {
+    _gfN.miss++;
+    c = document.createElement('canvas'); c.width = c.height = half * 2;
+    const h = c.getContext('2d'); h.setTransform(s, 0, 0, s, half + fx - s * cx, half + fy - s * cy);
+    draw(h);
+    if (_GF.size >= GF_MAX) _GF.delete(_GF.keys().next().value);
+    _GF.set(k, c);
+  }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, ix - half, iy - half); g.restore();
+}
+function gFaceStats() { return { n: _GF.size, hit: _gfN.hit, miss: _gfN.miss }; }
+// 눈금 글자(lab) — 함수는 열쇠가 될 수 없으니 큰 눈금마다 낸 글자를 모은다
+function _gLabKey(lo, hi, maj, min, lab) {
+  if (!lab) return '';
+  const a = []; for (let v = lo; v <= hi + 1e-6; v += min) { if (Math.abs(v / maj - Math.round(v / maj)) < 1e-6) a.push(lab(v)); }
+  return a.join(',');
+}
 function b206RoundGauge(g, cx, cy, R, o) {
-  _b206Case(g, cx, cy, R);
   const map = _lin(o.lo, o.hi, o.a0 != null ? o.a0 : -135, o.a1 != null ? o.a1 : 135);
-  for (const b of (o.bands || [])) _b206Arc(g, cx, cy, R * 0.86, map(b[0]), map(b[1]), b[2], R * 0.09);
-  for (const v of (o.redline || [])) _b206Radial(g, cx, cy, R * 0.70, R * 0.92, map(v), B206_COL.red, R * 0.06);
-  _b206Scale(g, cx, cy, R, map, o.lo, o.hi, o.maj, o.min, o.lab, o.fs);
-  (o.title || []).forEach((t, i) => _b206Text(g, t, cx, cy + R * (o.ty != null ? o.ty : 0.36) + i * R * 0.15, R * 0.13, B206_COL.mark));
+  const key = 'RG|' + JSON.stringify([o.lo, o.hi, o.a0, o.a1, o.bands, o.redline, o.maj, o.min, o.fs, o.title, o.ty]) + '|' + _gLabKey(o.lo, o.hi, o.maj, o.min, o.lab);
+  _gFace(g, cx, cy, R, key, h => {
+    _b206Case(h, cx, cy, R);
+    for (const b of (o.bands || [])) _b206Arc(h, cx, cy, R * 0.86, map(b[0]), map(b[1]), b[2], R * 0.09);
+    for (const v of (o.redline || [])) _b206Radial(h, cx, cy, R * 0.70, R * 0.92, map(v), B206_COL.red, R * 0.06);
+    _b206Scale(h, cx, cy, R, map, o.lo, o.hi, o.maj, o.min, o.lab, o.fs);
+    (o.title || []).forEach((t, i) => _b206Text(h, t, cx, cy + R * (o.ty != null ? o.ty : 0.36) + i * R * 0.15, R * 0.13, B206_COL.mark));
+  });
   _b206Needle(g, cx, cy, R * 0.84, map(o.val), R * 0.07);
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // 2) 겹 계기(ENG OIL · XMSN OIL · LOAD/FUEL PSI) — 왼쪽 반은 압력, 오른쪽 반은 온도. 두 바늘이 가운데서 갈라진다
 function b206DualGauge(g, cx, cy, R, L, Rr, title) {
-  _b206Case(g, cx, cy, R);
-  const side = (s, a0, a1) => {
-    const map = _lin(s.lo, s.hi, a0, a1);
-    for (const b of (s.bands || [])) _b206Arc(g, cx, cy, R * 0.86, map(b[0]), map(b[1]), b[2], R * 0.09);
-    for (const v of (s.redline || [])) _b206Radial(g, cx, cy, R * 0.70, R * 0.92, map(v), B206_COL.red, R * 0.06);
-    _b206Scale(g, cx, cy, R, map, s.lo, s.hi, s.maj, s.min, s.lab, R * 0.16);
-    return map;
-  };
-  const mL = side(L, 225, 315), mR = side(Rr, 135, 45);
-  (title || []).forEach((t, i) => _b206Text(g, t, cx, cy - R * 0.30 + i * R * 0.15, R * 0.13, B206_COL.mark));
-  _b206Text(g, L.unit || '', cx - R * 0.2, cy + R * 0.62, R * 0.12, B206_COL.mark);
-  _b206Text(g, Rr.unit || '', cx + R * 0.2, cy + R * 0.62, R * 0.12, B206_COL.mark);
+  const mL = _lin(L.lo, L.hi, 225, 315), mR = _lin(Rr.lo, Rr.hi, 135, 45);
+  const sk = s => JSON.stringify([s.lo, s.hi, s.bands, s.redline, s.maj, s.min, s.unit]) + _gLabKey(s.lo, s.hi, s.maj, s.min, s.lab);
+  _gFace(g, cx, cy, R, 'DG|' + sk(L) + '|' + sk(Rr) + '|' + JSON.stringify(title || []), h => {
+    _b206Case(h, cx, cy, R);
+    const side = (s, map) => {
+      for (const b of (s.bands || [])) _b206Arc(h, cx, cy, R * 0.86, map(b[0]), map(b[1]), b[2], R * 0.09);
+      for (const v of (s.redline || [])) _b206Radial(h, cx, cy, R * 0.70, R * 0.92, map(v), B206_COL.red, R * 0.06);
+      _b206Scale(h, cx, cy, R, map, s.lo, s.hi, s.maj, s.min, s.lab, R * 0.16);
+    };
+    side(L, mL); side(Rr, mR);
+    (title || []).forEach((t, i) => _b206Text(h, t, cx, cy - R * 0.30 + i * R * 0.15, R * 0.13, B206_COL.mark));
+    _b206Text(h, L.unit || '', cx - R * 0.2, cy + R * 0.62, R * 0.12, B206_COL.mark);
+    _b206Text(h, Rr.unit || '', cx + R * 0.2, cy + R * 0.62, R * 0.12, B206_COL.mark);
+  });
   _b206Needle(g, cx, cy, R * 0.82, mL(L.val), R * 0.065, B206_COL.needle, 0);
   _b206Needle(g, cx, cy, R * 0.82, mR(Rr.val), R * 0.065, B206_COL.needle, 0);
   _b206Hub(g, cx, cy, R * 0.09);
@@ -861,3 +897,5 @@ function b206HoverCheck() {
   const p = perfHoverTq(), m = mtaNow();
   return { ige: p.ige, oge: p.oge, mta: m, igeOk: p.ige <= m, ogeOk: p.oge <= m, igeMargin: m - p.ige, ogeMargin: m - p.oge };
 }
+// 오래(10분 넘게) 숨어 있다 돌아오면 눈금판 캐시를 비운다(효율 14 — 그 사이 창 크기 · 배율이 바뀌었을 수 있고, 다시 그리면 곧 채워진다)
+if (typeof appOnShow === 'function') appOnShow(ms => { if (ms > 600000) _GF.clear(); });

@@ -120,7 +120,8 @@ export async function runExternal(page, t) {
 // 있게 됐다. 이 화면은 연달아 두 번(위임 누락·전체화면) 깨진 적이 있어
 // 손으로 확인하는 대신 여기서 붙잡는다.
 export async function runRealPdf(page, t) {
-  t.eq(await page.evaluate(() => typeof pdfjsLib), 'object', 'pdf.js 가 오프라인에서 로드됨');
+  t.eq(await page.evaluate(() => typeof pdfjsLib), 'undefined', 'pdf.js 는 처음에 읽지 않는다(효율 2 — 쓸 때 읽기)');
+  t.eq(await page.evaluate(async () => { await libNeed('pdf'); return typeof pdfjsLib; }), 'object', 'pdf.js 가 쓸 때 저장소 사본에서 로드됨');
 
   await page.setViewportSize({ width: 1400, height: 900 });
   // 차트는 넓게 놓고 읽는다 — 2분할로 바꿔 CDU 를 넓은 쪽에 둔다.

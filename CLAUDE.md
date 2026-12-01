@@ -59,7 +59,7 @@
   다섯을 다 돌릴 때는 `JOBS=5 node tests/run.mjs 'SIM 모드'` 처럼 함께 돌린다(묶음마다 새 페이지라 서로 간섭하지 않는다).
 
 ### 파일 구성
-- 화면 꾸밈(CSS)은 `js/00-style.js`(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다.
+- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js`(둘째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다.
 - 3D 지도 그림을 재는 검사는 고정 대기 대신 `await __mapsIdle()`(tests/lib/env.mjs)로 지도가 다 그려질 때까지 기다린다.
 
 ### 캐시 버전 올리기

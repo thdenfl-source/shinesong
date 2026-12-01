@@ -49,8 +49,43 @@ function scnCapture(name) {
     wps: (S.wps || []).map(w => Object.assign({}, w)), awp: S.awp,
     sar: (typeof sar !== 'undefined' && sar.on && sar.lat !== null) ? { type: sar.type, lvl: sar.lvl, lat: sar.lat, lon: sar.lon } : null,
     speed: _scnNum(() => simSpeed, 1),
+    lay: scnLayoutCapture(),
   };
 }
+// ── 훈련 세트(효율 20) — 시나리오에 창 배치까지 담아, 한 번 누르면 기종 · 창 배치 · 자리 · 기상 · 연료가 모두 같은 채로 시작한다.
+//   창 배치는 불러올 때(페이지를 새로 열 때) 잡히므로, 적어 둔 배치를 저장소에 넣고 시나리오는 sessionStorage 'scnPending' 에
+//   맡긴 뒤 새로 불러온다(기종이 다르면 기종을 바꿔서). 다시 뜨면 첫 화면이 선 뒤(load) 그 시나리오를 얹는다.
+function scnLayoutKeys(ac) { return ['layout:' + ac, 'splitMode', 'tripleMode2', 'triSplit', 'quadSplit', 'splitRatio']; }
+function scnLayoutCapture() {
+  const o = {}, ac = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
+  try { for (const k of scnLayoutKeys(ac)) { const v = localStorage.getItem(k); if (v != null) o[k] = v; } } catch (e) { _swallow(e); }
+  return o;
+}
+function scnStartSet(sc) {
+  if (!sc || !sc.pos) return false;
+  const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189', ac = sc.ac || cur;
+  try {
+    const lay = sc.lay || {};
+    for (const k of scnLayoutKeys(ac)) { if (lay[k] != null) localStorage.setItem(k, lay[k]); else localStorage.removeItem(k); }
+    sessionStorage.setItem('scnPending', JSON.stringify(sc));
+  } catch (e) { _swallow(e); return scnApply(sc); }   // 저장소를 못 쓰면 지금 기종 · 배치로만
+  if (ac !== cur && typeof setAircraftType === 'function') setAircraftType(ac);
+  else location.reload();
+  return true;
+}
+// 새로 뜬 뒤 — 맡겨 둔 훈련 세트가 있으면 얹는다(출발 공항 자리 잡기(09a-start.js · load) 다음)
+function scnPendingApply() {
+  let sc = null;
+  try { const t = sessionStorage.getItem('scnPending'); if (t) { sessionStorage.removeItem('scnPending'); sc = JSON.parse(t); } } catch (e) { sc = null; }
+  if (!sc) return false;
+  const ok = scnApply(sc);
+  try { if (ok) uiToast(`훈련 세트 "${sc.name}" — 기종 · 창 배치 · 상태를 맞췄습니다(▶ 로 시작)`); } catch (e) { _swallow(e); }
+  return ok;
+}
+(() => {
+  const go = () => setTimeout(() => { try { scnPendingApply(); } catch (e) { _swallow(e); } }, 300);
+  if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+})();
 // 시나리오 → 지금 상태(멈춘 채로 둔다 — ▶ 로 시작)
 function scnApply(sc) {
   if (!sc || !sc.pos) return false;
@@ -113,8 +148,8 @@ function scnRender() {
   const w = document.getElementById('scn-wrap'); if (!w) return;
   const a = scnList(), fmt = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   w.querySelector('[data-scnv="list"]').innerHTML = a.length ? a.map((sc, i) => `<div class="scn-item"><div><b>${sc.name.replace(/</g, '&lt;')}</b>` +
-    `<small>${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : 'KUH-1CG'} · ${Math.round(sc.pos.alt)}ft · ${Math.round(sc.pos.spd)}kt · 바람 ${Math.round(sc.wind ? sc.wind.dir : 0)}°/${Math.round(sc.wind ? sc.wind.spd : 0)}kt · 지점 ${(sc.wps || []).length}${sc.sar ? ' · SAR' : ''} · ${fmt(sc.at)}</small></div>` +
-    `<button class="sim-btn" data-scn="load:${i}">불러오기</button><button class="sim-btn" data-scn="del:${i}">✕</button></div>`).join('')
+    `<small>${(typeof AC_TYPES !== 'undefined' && AC_TYPES[sc.ac]) ? AC_TYPES[sc.ac].name : 'KUH-1CG'}${sc.lay && Object.keys(sc.lay).length ? ' · 창 배치' : ''} · ${Math.round(sc.pos.alt)}ft · ${Math.round(sc.pos.spd)}kt · 바람 ${Math.round(sc.wind ? sc.wind.dir : 0)}°/${Math.round(sc.wind ? sc.wind.spd : 0)}kt · 지점 ${(sc.wps || []).length}${sc.sar ? ' · SAR' : ''} · ${fmt(sc.at)}</small></div>` +
+    `<button class="sim-btn on" data-scn="set:${i}" title="기종 · 창 배치까지 맞춰 새로 엽니다">▶ 세트로 시작</button><button class="sim-btn" data-scn="load:${i}">불러오기</button><button class="sim-btn" data-scn="del:${i}">✕</button></div>`).join('')
     : '<div class="scn-empty">저장한 시나리오가 없습니다 — 이름을 넣고 "지금 상태 저장"을 누르십시오.</div>';
 }
 function toggleScenario() {
@@ -134,6 +169,7 @@ function toggleScenario() {
       if (k === 'close') w.style.display = 'none';
       else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; try { uiToast(`"${sc.name}" 저장`); } catch (er) { /* 그만 */ } }
       else if (k === 'load') { if (scnApply(scnList()[+i])) w.style.display = 'none'; }
+      else if (k === 'set') scnStartSet(scnList()[+i]);
       else if (k === 'del') Promise.resolve(typeof uiConfirm === 'function' ? uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`) : true).then(ok => { if (ok) scnDelete(+i); });
       else if (k === 'export') scnExport();
     });

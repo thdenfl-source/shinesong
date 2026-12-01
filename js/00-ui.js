@@ -232,3 +232,23 @@ function uiToast(msg, kind, ms) {
     t._tm = setTimeout(() => hide(t), kind === 'err' ? Math.max(5000, dur) : dur);
   } catch (e) { _swallow(e); }
 }
+
+// ── 큰 라이브러리는 쓸 때 읽는다(효율 2) — pdf.js(차트 PDF · 320KB) · JSZip(ZIP · 98KB)
+//   처음 화면에서는 받지 않고, 차트 PDF 를 열거나 ZIP 을 만들/읽을 때 한 번 받는다(오프라인 캐시 sw.js CORE 에는 들어 있다).
+//   await libNeed('pdf') · await libNeed('zip') — 이미 있으면 바로 끝난다. 실패하면 예외(부르는 쪽이 알린다)
+const LIB_SRC = { pdf: 'vendor/pdf.min.js', zip: 'vendor/jszip.min.js', qr: 'vendor/qrcode.js', qrread: 'vendor/jsQR.js' };
+const LIB_HAS = { pdf: () => typeof pdfjsLib === 'object', zip: () => typeof JSZip === 'function', qr: () => typeof qrcode === 'function', qrread: () => typeof jsQR === 'function' };
+const _libP = {};
+function libNeed(k) {
+  if (LIB_HAS[k] && LIB_HAS[k]()) return Promise.resolve(true);
+  if (_libP[k]) return _libP[k];
+  return (_libP[k] = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = LIB_SRC[k];
+    s.onload = () => {
+      if (k === 'pdf') { try { pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; } catch (e) { /* 그만 */ } }
+      ok(true);
+    };
+    s.onerror = () => { delete _libP[k]; no(new Error('불러오지 못함: ' + LIB_SRC[k])); };
+    document.head.appendChild(s);
+  }));
+}

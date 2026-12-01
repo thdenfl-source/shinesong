@@ -309,4 +309,10 @@ function sysSndTick(dt) {
   });
 }
 let _ssT = performance.now();
-setInterval(() => { const now = performance.now(), dt = Math.min(0.5, (now - _ssT) / 1000); _ssT = now; try { sysSndTick(dt); } catch (e) { _swallow(e); } }, 60);
+frameOn('sysSnd', () => { const now = performance.now(), dt = Math.min(0.5, (now - _ssT) / 1000); _ssT = now; try { sysSndTick(dt); } catch (e) { _swallow(e); } }, 16);   // 그림 박자에 얹는다(효율 6 · 초당 16번 · 숨으면 함께 쉰다)
+// ── 창이 숨겨지면 소리도 쉰다(효율 11) — 다른 탭 · 화면 꺼짐이면 그림(rAF)과 비행 셈이 멈추는데 로터 소리만 같은 음으로 계속 돌았다.
+//   돌아오면 소리를 켜 둔 경우에만 다시 낸다(00-sched.js appOnHide · appOnShow)
+if (typeof appOnHide === 'function') {
+  appOnHide(() => { try { if (_snd && _snd.ctx && _snd.ctx.state === 'running') { _snd._visSusp = true; _snd.ctx.suspend(); } } catch (e) { _swallow(e); } });
+  appOnShow(() => { try { if (_snd && _snd._visSusp) { _snd._visSusp = false; if (sndOn) _snd.ctx.resume().catch(e => _swallow(e)); } } catch (e) { _swallow(e); } });
+}

@@ -49,7 +49,7 @@ export async function run(page, t) {
     const off = await p.evaluate(async () => {
       const o = { online: navigator.onLine, ctrl: !!navigator.serviceWorker.controller };
       // index.html 의 스크립트가 모두 읽혔나 — 마지막 파일(50-acui.js)의 함수가 있으면 그 앞도 다 돌았다
-      o.scripts = [...document.scripts].filter(s => s.src).length; o.last = typeof tourStart === 'function' && typeof arcFreq === 'function' && typeof panSysTick === 'function';
+      o.scripts = [...document.scripts].filter(s => s.src).length; o.last = typeof tourStart === 'function' && typeof arcFreq === 'function' && typeof panSysTick === 'undefined';   // 팬더 파일은 흰수리에서 읽지 않는다(00-acload.js)
       // PFD 를 그린다
       const c = document.getElementById('pfd'); try { drawPFD(); } catch (e) { o.pfdErr = e.message; }
       if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; o.pfd = lit; }
@@ -60,7 +60,7 @@ export async function run(page, t) {
       return o;
     });
     t.ok(!off.online && off.ctrl, `네트워크를 끊어도 서비스 워커가 페이지를 맡는다(onLine ${off.online})`);
-    t.ok(off.last && off.scripts > 60, `끊긴 채 스크립트 ${off.scripts}개가 모두 캐시에서 읽혔다`);
+    t.ok(off.last && off.scripts > 60, `끊긴 채 스크립트 ${off.scripts}개가 모두 캐시에서 읽혔다(기종 전용 파일은 건너뜀)`);
     t.ok(off.pfd > 20 && !off.pfdErr && off.map && off.cdu && off.moved, `끊긴 채 PFD(${off.pfd}) · 지도 · CDU · 비행이 돈다`);
     // 다른 기종도 끊긴 채 — 팬더(?ac=as565)
     await p.goto(base + 'index.html?ac=as565').catch(() => {});

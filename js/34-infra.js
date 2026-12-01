@@ -351,6 +351,51 @@ async function tileCacheClear() {
     }
   } catch (e) { _swallow(e); }
 }
+// ── 오프라인 지도 정리(효율 15) — 저장한 지역(📍)과 지금 자리 둘레 20NM 밖의 타일만 지운다(지나가며 쌓인 것)
+//   타일이 TILE_AUTO_CAP 장을 넘으면 켜고 1분 뒤 저절로 한 번 정리한다(하루 한 번까지 · localStorage 'tileTrimAt').
+//   위성 · 지형 · OSM 주소에서 단계/x/y 를 읽어 남길 목록(tilesAreaList)과 맞춘다. 남길 목록의 단계(8~14 · 8~12)보다
+//   자세한 타일(15 단계 이상)은 저장 지역 안이어도 지운다 — 미리 받기도 그 단계는 받지 않는다.
+const TILE_AUTO_CAP = 15000, TILE_KEEP_HERE_NM = 20;
+function _tileKeyOf(url) {
+  let m = url.match(/World_Imagery\/MapServer\/tile\/(\d+)\/(\d+)\/(\d+)/); if (m) return `sat${m[1]}/${m[3]}/${m[2]}`;   // 위성은 z/y/x
+  m = url.match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return `dem${m[1]}/${m[2]}/${m[3]}`;
+  m = url.match(/tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/); if (m) return `osm${m[1]}/${m[2]}/${m[3]}`;
+  return null;
+}
+function tileKeepSet() {
+  const keep = new Set(), add = L => L.forEach(t => { keep.add(t.kind + t.z + '/' + t.x + '/' + t.y); if (t.kind === 'sat') keep.add('osm' + t.z + '/' + t.x + '/' + t.y); });
+  for (const a of tileAreas()) add(tilesAreaList(a.lat, a.lon, a.nm));
+  try { add(tilesAreaList(S.lat, S.lon, TILE_KEEP_HERE_NM)); } catch (e) { _swallow(e); }
+  return keep;
+}
+async function tileCacheTrim() {
+  const o = { removed: 0, kept: 0 };
+  if (!('caches' in window)) return o;
+  const keep = tileKeepSet();
+  for (const n of [TILE_SAT_CACHE, TILE_DEM_CACHE, 'vfr-tiles']) {
+    if (!(await caches.has(n))) continue;
+    const c = await caches.open(n), keys = await c.keys(), del = [];
+    for (const r of keys) { const k = _tileKeyOf(r.url); if (k && !keep.has(k)) del.push(r); else o.kept++; }
+    for (let i = 0; i < del.length; i += 50) await Promise.all(del.slice(i, i + 50).map(r => c.delete(r)));
+    o.removed += del.length;
+  }
+  return o;
+}
+async function tileStorageInfo() {
+  const o = await tileCacheStats();
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); o.usageMB = Math.round((e.usage || 0) / 1048576); o.quotaMB = Math.round((e.quota || 0) / 1048576); } } catch (e) { _swallow(e); }
+  return o;
+}
+setTimeout(async () => {
+  try {
+    if (!('caches' in window)) return;
+    const last = +(localStorage.getItem('tileTrimAt') || 0); if (Date.now() - last < 86400000) return;
+    const o = await tileCacheStats(); if (o.sat + o.dem + o.osm <= TILE_AUTO_CAP) return;
+    localStorage.setItem('tileTrimAt', String(Date.now()));
+    const r = await tileCacheTrim();
+    if (r.removed) uiToast(`오프라인 지도 정리 — 저장 지역 밖 타일 ${r.removed}장을 지웠습니다(남김 ${r.kept}장)`);
+  } catch (e) { _swallow(e); }
+}, 60000);
 let _tpSrc = 'here';   // here · fpl · area:<i>
 function _tpEst(nm) {
   let L;
@@ -370,6 +415,7 @@ function toggleTilePrep() {
       const k = b.dataset.tp;
       if (k === 'x') { if (!tilePrep.busy) w.style.display = 'none'; }
       else if (k === 'stop') tilePrep.stop = true;
+      else if (k === 'trim') { if (await uiConfirm(`저장한 지역(📍)과 지금 자리 둘레 ${TILE_KEEP_HERE_NM}NM 밖의 지도 타일을 지울까요?`)) { const r = await tileCacheTrim(); uiToast(`정리 — ${r.removed}장 지움 · ${r.kept}장 남김`); _tpRender(); } }
       else if (k === 'clear') { if (await uiConfirm('받아 둔 지도 타일(위성 · 지형 · 지도)을 모두 지울까요?')) { await tileCacheClear(); _tpRender(); } }
       else if (k.startsWith('nm')) { _tpNm = +k.slice(2); _tpRender(); }
       else if (k.startsWith('src:')) { _tpSrc = k.slice(4); _tpRender(); }
@@ -418,7 +464,7 @@ function _tpRender() {
     ${row('받을 것', `위성 사진 8~14 단계 · 3D 지형 8~12 단계 — ${est.n}장 · 약 ${est.mb.toFixed(0)}MB${est.n > TILE_PREP_MAX ? ` <b style="color:#ff6b6b">(한 번에 ${TILE_PREP_MAX}장까지)</b>` : ''}`)}
     ${row('받아 둔 타일', '<span id="tp-have">세는 중…</span>')}
     <div class="set-row"><span></span><div id="tp-prog">${P.busy ? '' : '인터넷이 될 때(와이파이) 받아 두면, 끊겨도 2D · 3D · MFD 지도가 뜹니다.' + (navigator.onLine === false ? ' <b style="color:#ffb74d">지금 오프라인</b>' : '')}</div></div>
-    <div class="set-row"><span></span><div>${P.busy ? '<button class="sim-btn" data-tp="stop">멈춤</button>' : `<button class="sim-btn" data-tp="go" ${est.n > TILE_PREP_MAX ? 'disabled' : ''}>⬇ 받기</button><button class="sim-btn" data-tp="clear">지우기</button>`}</div></div></div>`;
+    <div class="set-row"><span></span><div>${P.busy ? '<button class="sim-btn" data-tp="stop">멈춤</button>' : `<button class="sim-btn" data-tp="go" ${est.n > TILE_PREP_MAX ? 'disabled' : ''}>⬇ 받기</button><button class="sim-btn" data-tp="trim" title="저장한 지역 · 지금 자리 둘레 ${TILE_KEEP_HERE_NM}NM 밖의 타일만 지웁니다">정리</button><button class="sim-btn" data-tp="clear">지우기</button>`}</div></div></div>`;
   if (P.busy) _tpProg();
-  tileCacheStats().then(o => { const el = document.getElementById('tp-have'); if (el) el.textContent = `위성 ${o.sat} · 지형 ${o.dem} · 지도(OSM) ${o.osm}장 — 판이 바뀌어도 남습니다`; });
+  tileStorageInfo().then(o => { const el = document.getElementById('tp-have'); if (el) el.textContent = `위성 ${o.sat} · 지형 ${o.dem} · 지도(OSM) ${o.osm}장 — 판이 바뀌어도 남습니다${o.quotaMB ? ` · 이 기기 저장 공간 ${o.usageMB}MB 씀(${o.quotaMB}MB 중)` : ''}`; });
 }
