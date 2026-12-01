@@ -252,3 +252,19 @@ function libNeed(k) {
     document.head.appendChild(s);
   }));
 }
+
+// ── 시작 화면 덮개 — 고른 화면(Cockpit · Simple · SIM)으로 넘어가는 동안 앱이 먼저 깔아 둔 PC 화면이 비치지 않게 가린다.
+//   bootCover(true) 로 덮고 고른 화면이 자리 잡으면 bootCover(false)(14b-simgnd.js startModeApply). 늦어도 6초면 저절로 걷힌다
+function bootCover(on) {
+  try {
+    let c = document.getElementById('boot-cover');
+    if (!on) { if (c) c.remove(); return; }
+    if (!c) {
+      c = document.createElement('div'); c.id = 'boot-cover'; c.setAttribute('role', 'status');
+      c.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#05080b;color:#8aa0b0;display:flex;align-items:center;justify-content:center;font:13px sans-serif;letter-spacing:.05em';
+      c.textContent = '화면 준비 중…';
+      (document.body || document.documentElement).appendChild(c);
+      setTimeout(() => { try { const x = document.getElementById('boot-cover'); if (x) x.remove(); } catch (e) { /* 그만 */ } }, 6000);
+    }
+  } catch (e) { /* 덮개 없이도 돈다 */ }
+}

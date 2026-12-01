@@ -728,15 +728,19 @@ function simFly(dt) {
 (function startModeApply() {
   let mode = null;
   try { mode = window.vfrStartMode || sessionStorage.getItem('vfrStartMode'); } catch (e) { mode = window.vfrStartMode || null; }
+  // 새로고침으로 고른 화면에 다시 들어갈 때도 PC 화면이 비치지 않게 덮는다(00-ui.js bootCover)
+  if (mode && mode !== 'pc' && !window.gateLocked) { try { bootCover(true); } catch (e) { _swallow(e); } }
+  const done = () => setTimeout(() => { try { bootCover(false); } catch (e) { _swallow(e); } }, 250);   // 고른 화면이 자리 잡은 뒤
   const t = setInterval(() => {
     if (window.gateLocked) return;                       // 아직 비밀번호·화면 고르기 중
     if (!mode) { try { mode = window.vfrStartMode || sessionStorage.getItem('vfrStartMode'); } catch (e) { _swallow(e); } }
     clearInterval(t);
-    if (mode === 'sim') { setTimeout(() => { try { simLayoutStart(); } catch (e) { _swallow(e); } }, 400); return; }   // SIM Mode — 창 배치판
-    if (mode === 'simple') { setTimeout(() => { try { simpleModeStart('pfd'); } catch (e) { _swallow(e); } }, 300); return; }   // Simple mode — 창 하나씩
+    if (mode === 'sim') { setTimeout(() => { try { simLayoutStart(); } catch (e) { _swallow(e); } done(); }, 400); return; }   // SIM Mode — 창 배치판
+    if (mode === 'simple') { setTimeout(() => { try { simpleModeStart('pfd'); } catch (e) { _swallow(e); } done(); }, 300); return; }   // Simple mode — 창 하나씩
     // Cockpit Mode — 3D 조종석(07-sim.js cockpitStart). 예전 '3D 단독 모드'(3d)로 적혀 있던 탭도 이리로
     // (예전 LOFT 값 'loft' — Cockpit Mode 로 · 전탐석은 이제 창 위 탭 Vendor · 조종석에서는 🎯 Vendor)
-    if (mode === 'cockpit' || mode === '3d' || mode === 'loft') { setTimeout(() => { try { cockpitStart(); } catch (e) { _swallow(e); } }, 300); return; }
+    if (mode === 'cockpit' || mode === '3d' || mode === 'loft') { setTimeout(() => { try { cockpitStart(); } catch (e) { _swallow(e); } done(); }, 300); return; }
+    done();
   }, 200);
 })();
 // toggleFcp3d 는 04-map.js 에 있다(그 파일은 appRegister 보다 먼저 읽혀 여기서 연결한다)

@@ -208,6 +208,7 @@ function b206RoundGauge(g, cx, cy, R, o) {
     _b206Scale(h, cx, cy, R, map, o.lo, o.hi, o.maj, o.min, o.lab, o.fs);
     (o.title || []).forEach((t, i) => _b206Text(h, t, cx, cy + R * (o.ty != null ? o.ty : 0.36) + i * R * 0.15, R * 0.13, B206_COL.mark));
   });
+  if (o.under) { try { o.under(g); } catch (e) { _swallow(e); } }   // 판 위 · 바늘 아래에 그릴 것(팬더 속도계의 선택 속도 창 등)
   _b206Needle(g, cx, cy, R * 0.84, map(o.val), R * 0.07);
   _b206Hub(g, cx, cy, R * 0.08);
 }

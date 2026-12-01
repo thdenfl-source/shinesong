@@ -902,6 +902,8 @@ function startTrimHold(dir) {
     simLookDir = dir;
     return;
   }
+  // 팬더 — A/S 가 걸려 있으면 전후 BEEP 은 선택 속도 1kt(누르고 있으면 빨라진다 · 48-panther.js)
+  if (typeof panBeepSpd === 'function' && panBeepSpd(dir)) return;
   // HDG 상위모드 — 딸깍 한 번이 1°, 0.5초 넘게 누르면 0.1초마다 1° 씩(SIM·일반 모드 같음)
   if (hdgTrimActive(dir)) {
     hdgTrimNudge(dir);

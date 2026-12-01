@@ -224,7 +224,10 @@ function ckVibAmp() {
   const spd = Math.abs(S.spd || 0);
   let a = VIB_BASE + VIB_ETL * Math.exp(-Math.pow((spd - 20) / 8, 2)) + Math.max(0, spd - 110) * VIB_HI;
   a *= Math.min(1, nr / 100);
-  try { if (typeof avcsActive === 'function' && avcsActive()) a *= AVCS_K; } catch (e) { _swallow(e); }   // 공중(WOW 아님)에서만
+  // 팬더 — 흰수리 AVCS(19-lower.js · 흰수리 전원 · 위 콘솔 스위치)가 없어 진동이 그대로 실려 조종석 시야가 크게 떨렸다(흰수리의 약 25배).
+  //   팬더는 로터 진동 흡수(허브 · 진동 흡수기)로 흰수리 AVCS 를 켠 만큼만 느껴지게 둔다
+  if (typeof acIs === 'function' && acIs('as565')) a *= AVCS_K;
+  else { try { if (typeof avcsActive === 'function' && avcsActive()) a *= AVCS_K; } catch (e) { _swallow(e); } }   // 공중(WOW 아님)에서만
   return a;
 }
 function ckVib() {

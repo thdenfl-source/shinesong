@@ -1,0 +1,87 @@
+// 팬더 PFD — HSI 12시 선택 헤딩 창 · 속도계 12시 선택 속도 창(하부 콘솔 무전기처럼 주황 일곱 조각 숫자) ·
+//   A/S 커플러를 걸 때의 속도가 기준 · 사이클릭 전후 BEEP 트림으로 1kt · HDG 노브 1° · 누르고 있으면 빨라진다
+export const name = '팬더 선택 속도 · 헤딩 창';
+
+export async function run(page, t) {
+  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
+  await page.goto(u.toString());
+  await page.waitForFunction(() => typeof S === 'object' && typeof pantherDraw === 'function' && typeof plcCdv === 'function', null, { timeout: 30000 });
+  await page.getByText('시작하기').click().catch(() => {});
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms));
+    const o = {};
+    const seen = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _pan7 = o0; } return got; };
+    S.running = false; S.alt = 1500; S.spd = 95.4; S.lat = 35.1; S.lon = 129.0;
+    if (iasModeOn()) fcpSync('ias');
+    selHdg = 123; o.win0 = seen();
+    // HDG 노브 — 한 번 1° · 누르고 있으면 빨라진다
+    panKnobHold('hdg', 1); _panKnobStop(); o.hdg1 = selHdg;
+    panKnobHold('hdg', 1); const h0 = selHdg; await w(900); const h1 = selHdg; await w(900); const h2 = selHdg; _panKnobStop(); await w(300);
+    o.hdgHold = [h1 - h0, h2 - h1, selHdg - h2];
+    panKnobHold('hdg', -1); _panKnobStop(); o.hdgDn = h2 - selHdg;
+    // A/S 커플러 — 노브로 미리 고른 값(60)이 있어도 걸 때의 속도(95)가 기준
+    plc.cpl.cycl = true; selSpd = 60; fcpPre.ias = true;
+    plcCdv('as'); o.as = iasModeOn(); o.spd0 = selSpd; o.win1 = seen();
+    // 사이클릭 BEEP 전후 — 1kt · 누르고 있으면 빨라진다 · 뒤로 하면 줄어든다
+    startTrimHold('F'); stopTrimHold(); o.spd1 = selSpd;
+    startTrimHold('F'); const s0 = selSpd; await w(900); const s1 = selSpd; await w(900); const s2 = selSpd; stopTrimHold(); await w(300);
+    o.spdHold = [s1 - s0, s2 - s1, selSpd - s2];
+    startTrimHold('A'); stopTrimHold(); o.spdA = s2 - selSpd;
+    o.win2 = seen().includes(String(Math.round(selSpd)).padStart(3, ' '));
+    // A/S 를 풀면 창은 ---, BEEP 은 평소 트림(선택 속도를 옮기지 않는다 · 이 경로가 맡지 않는다)
+    fcpSync('ias'); o.off = iasModeOn(); o.win3 = seen(); o.beepOff = panBeepSpd('F');
+    return o;
+  });
+  t.ok(r.win0.includes('123') && r.win0.includes('   '), `HSI 12시 창에 선택 헤딩(123) · 속도계 창은 A/S 전 비어 있다 (${r.win0.join(' · ')})`);
+  t.eq(r.hdg1, 124, 'HDG 노브 — 한 번 누르면 1°');
+  t.ok(r.hdgHold[0] >= 2 && r.hdgHold[1] > r.hdgHold[0] * 2 && r.hdgHold[2] === 0, `HDG 노브 — 누르고 있으면 빨라지고(0.9초씩 ${r.hdgHold[0]}° → ${r.hdgHold[1]}°) 떼면 멎는다`);
+  t.eq(r.hdgDn, 1, 'HDG 노브 반대쪽 — 1° 줄인다');
+  t.ok(r.as && r.spd0 === 95 && r.win1.includes(' 95'), `A/S 를 걸 때의 속도(95kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
+  t.eq(r.spd1, 96, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
+  t.ok(r.spdHold[0] >= 2 && r.spdHold[1] > r.spdHold[0] * 2 && r.spdHold[2] === 0, `BEEP 을 누르고 있으면 빨라지고(${r.spdHold[0]} → ${r.spdHold[1]}kt) 떼면 멎는다`);
+  t.ok(r.spdA === 1 && r.win2, `BEEP 뒤 — 1kt 줄이고 속도계 창이 따라간다`);
+  t.ok(!r.off && r.win3.includes('   ') && r.beepOff === false, 'A/S 를 풀면 속도 창은 빈다 · BEEP 은 평소 트림으로');
+
+  // 2026-12 둘째 묶음 — 떨림 · CR.HT/H.HT 10ft · 전파고도 창 · 크로노 시계 · 연료 두 바늘 · 불러오는 중 표 · 시작 덮개
+  const q = await page.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms));
+    const o = {};
+    const seen = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _pan7 = o0; } return got; };
+    // 떨림 — 팬더 조종석 진동은 흰수리 AVCS 만큼(공중 · 90kt)
+    const ow = fuelWow; fuelWow = () => false; const sp = S.spd; S.spd = 90;
+    try { o.vib = ckVibAmp(); } finally { fuelWow = ow; S.spd = sp; }
+    // CR.HT · H.HT 노브 — 10ft(10 단위로 맞춰)
+    selCrht = 1237; plcDo('crhtK', 1); o.cr1 = selCrht; plcDo('crhtK', -1); plcDo('crhtK', -1); o.cr2 = selCrht;
+    selHht = 50; plcDo('hhtK', 1); o.hh1 = selHht; plcDo('hhtK', -1); plcDo('hhtK', -1); o.hh2 = selHht;
+    // 전파고도 창 — 주황 일곱 조각
+    const ra0 = radarAltFt; radarAltFt = () => 1234; try { o.ra = seen().includes('1234'); } finally { radarAltFt = ra0; }
+    // 크로노 — 누르면 감 · 또 누르면 멈춤 · 또 누르면 처음으로(12시)
+    o.c1 = panClockPress('L'); await w(1200); const e1 = panClockElapsed('L');
+    o.c2 = panClockPress('L'); await w(400); const e2 = panClockElapsed('L');
+    o.c3 = panClockPress('L'); o.e = [e1, e2, panClockElapsed('L')];
+    o.hit = ['clk:L', 'clk:R', 'clk:C'].every(k => Array.isArray(PAN_HIT[k]));
+    // 연료 — 1 · 2 묶음을 두 바늘로
+    const seenTwin = () => { const got = []; const o0 = _panTwin; _panTwin = function (g, x, y, R, op, vals) { if ((op.title || []).includes('FUEL QUANTITY')) got.push(vals.map(v => +v.toFixed(2))); return o0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _panTwin = o0; } return got[0]; };
+    const f0 = Object.assign({}, pans.fuel); pans.fuel.fwd = 300; pans.fuel.aft = 150;
+    try { o.fuel = seenTwin(); } finally { Object.assign(pans.fuel, f0); }
+    // 불러오는 중 — 위성 사진 칸이 다 왔으면 지형을 더 받는 중이어도 띄우지 않는다
+    const fake = (sat, all) => ({ style: { _loaded: true, tileManagers: { satellite: { areTilesLoaded: () => sat }, terrain: { areTilesLoaded: () => all } } }, loaded: () => all, areTilesLoaded: () => all });
+    o.busy = [dzMapBusy(fake(true, false)), dzMapBusy(fake(false, false))];
+    // 시작 덮개
+    bootCover(true); o.cov1 = !!document.getElementById('boot-cover'); bootCover(false); o.cov2 = !!document.getElementById('boot-cover');
+    o.first = document.querySelector('.gate-mode-btn') ? document.querySelector('.gate-mode-btn').dataset.mode : null;
+    return o;
+  });
+  t.ok(q.vib > 0 && q.vib < 0.01, `팬더 조종석 떨림 — 흰수리 AVCS 만큼만(세기 ${q.vib.toFixed(4)} · 전에는 약 0.06)`);
+  t.ok(q.cr1 === 1240 && q.cr2 === 1220 && q.hh1 === 60 && q.hh2 === 40, `CR.HT · H.HT 노브 10ft (1237 → ${q.cr1} → ${q.cr2} · 50 → ${q.hh1} → ${q.hh2})`);
+  t.ok(q.ra, '전파고도 — 위 숫자 창이 주황 일곱 조각(1234)');
+  t.ok(q.c1 === 'run' && q.c2 === 'stop' && q.c3 === 'reset' && q.e[0] > 1 && Math.abs(q.e[1] - q.e[0]) < 0.6 && q.e[2] === 0 && q.hit,
+    `시계 5시 노브 — 감(${q.e[0].toFixed(1)}초) → 멈춤 → 처음으로(${q.e[2]}) · 시계 셋 모두`);
+  t.ok(q.fuel && Math.abs(q.fuel[0] - 6.61) < 0.05 && Math.abs(q.fuel[1] - 3.31) < 0.05, `연료 — 1번 바늘 앞+왼쪽 묶음 · 2번 바늘 뒤+오른쪽 묶음 (${q.fuel && q.fuel.join(' · ')} ×100lb)`);
+  t.ok(!q.busy[0] && q.busy[1], '불러오는 중 — 위성 사진이 다 왔으면(지형만 더 받는 중) 띄우지 않는다');
+  t.ok(q.cov1 && !q.cov2 && q.first === 'cockpit', `시작 — 고른 화면으로 넘어가는 동안 덮개 · 화면 고르기 맨 앞은 Cockpit Mode (${q.first})`);
+}
