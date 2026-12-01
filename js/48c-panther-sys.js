@@ -47,9 +47,9 @@ function panSysPatch(v) {
   const oilT = [0, 1].map(i => Number.isFinite(panSt.oilT[i]) ? panSt.oilT[i] : tgtOil(i ? v.e2 : v.e1));
   const mgbT = Number.isFinite(panSt.mgbT) ? panSt.mgbT : (v.nr > 20 ? oat + 30 + Math.max(v.e1.tq, v.e2.tq) * 0.4 : oat);
   // 연료 압력(bar) — 펌프 하나라도 돌면 1.0 · 둘 다 꺼지면 흡입(0.3) · 그 묶음이 비면 0
-  const grp = n => n === 1 ? pans.fuel.fwd : pans.fuel.aft, xf = pano.fuel.xfer;
+  const grp = n => n === 1 ? pans.fuel.fwd : pans.fuel.aft;
   const fuelP = [1, 2].map(n => {
-    const e = n === 1 ? v.e1 : v.e2, have = grp(n) > 0.5 || (xf && grp(3 - n) > 0.5);
+    const e = n === 1 ? v.e1 : v.e2, have = grp(n) > 0.5 || (panXferTo(n) && grp(3 - n) > 0.5);
     if (!have) return 0;
     return (pano.fuel['p' + n] === 'ON' || pano.fuel['p' + (n + 2)] === 'ON') ? 1.0 : (e.ng > 0 ? 0.3 : 0);
   });
@@ -79,6 +79,21 @@ function _panWarn(k, msg, kind = 'warn', ms = 3500, gap = 8000) {
 }
 
 // ── 주기(0.25초) — 연료 · 온도 · 경고 · 차단기 ──
+// TRANSFER 스위치 — 왼쪽(L ⇐) = 뒤(2) 묶음에서 앞(1) 묶음으로 · 오른쪽(R ⇒) = 앞에서 뒤로 · 300kg/h
+//   보내는 쪽이 비거나 받는 쪽이 차면 멈춘다(스위치는 그대로 — 조종사가 가운데 OFF 로)
+function panXferTo(n) { const x = pano.fuel.xfer; return n === 1 ? x === 'L' : x === 'R'; }
+function panXferFlow() {   // 지금 흐르는 쪽 — 1(⇐) · 2(⇒) · 0
+  const F = pans.fuel, x = pano.fuel.xfer;
+  if (x === 'L') return F.aft > 0.5 && F.fwd < PAN_FUEL_CAP.fwd - 0.5 ? 1 : 0;
+  if (x === 'R') return F.fwd > 0.5 && F.aft < PAN_FUEL_CAP.aft - 0.5 ? 2 : 0;
+  return 0;
+}
+function panXferStep(dt) {
+  const F = pans.fuel, to = panXferFlow(); if (!to) return;
+  const src = to === 1 ? 'aft' : 'fwd', dst = to === 1 ? 'fwd' : 'aft';
+  const mv = Math.min(300 * dt / 3600, F[src], PAN_FUEL_CAP[dst] - F[dst]);
+  if (mv > 0) { F[src] -= mv; F[dst] += mv; }
+}
 function panSysTick(dt) {
   if (!PAN_ON || !(dt > 0)) return;
   let v = null; try { v = pantherVals(); } catch (e) { return; }
@@ -89,19 +104,19 @@ function panSysTick(dt) {
   { const tg = v.nr > 20 ? oat + 30 + Math.max(v.e1.tq, v.e2.tq) * 0.4 : oat; const c = panSt.mgbT; panSt.mgbT = Number.isFinite(c) ? c + (tg - c) * Math.min(1, dt / 150) : tg; }
   if (!run) return;
   // 연료 — 엔진마다 kg/h(계기판 FUEL FLOW 와 같은 식) · 앞 = 엔진 1 · 뒤 = 엔진 2
-  const ff = e => e.ng > 0 ? 60 + e.tq * 1.1 : 0, F = pans.fuel, xf = pano.fuel.xfer;
+  const ff = e => e.ng > 0 ? 60 + e.tq * 1.1 : 0, F = pans.fuel;
   const burn = (n, kg) => { const k = n === 1 ? 'fwd' : 'aft', o = n === 1 ? 'aft' : 'fwd';
-    if (F[k] >= kg) F[k] -= kg; else { const rest = kg - F[k]; F[k] = 0; if (xf) F[o] = Math.max(0, F[o] - rest); } };
+    if (F[k] >= kg) F[k] -= kg; else { const rest = kg - F[k]; F[k] = 0; if (panXferTo(n)) F[o] = Math.max(0, F[o] - rest); } };
   burn(1, ff(v.e1) * dt / 3600); burn(2, ff(v.e2) * dt / 3600);
-  if (xf) { const d = (F.fwd - F.aft) / 2, mv = Math.sign(d) * Math.min(Math.abs(d), 300 * dt / 3600); F.fwd -= mv; F.aft += mv; }   // TRANSFER — 300kg/h 로 고르게
+  panXferStep(dt);
   // 연료가 끊긴 엔진 — 그 묶음이 비었고(TRANSFER 닫힘) · 또는 펌프 둘 다 꺼진 채 8,000ft 위
   [1, 2].forEach(n => {
     const e = n === 1 ? v.e1 : v.e2; if (!(e.ng > 50)) return;
-    const empty = (n === 1 ? F.fwd : F.aft) <= 0 && !(xf && (n === 1 ? F.aft : F.fwd) > 0);
+    const empty = (n === 1 ? F.fwd : F.aft) <= 0 && !(panXferTo(n) && (n === 1 ? F.aft : F.fwd) > 0);
     const noPump = pano.fuel['p' + n] !== 'ON' && pano.fuel['p' + (n + 2)] !== 'ON' && (S.alt || 0) > 8000;
     if (empty || noPump) {
       try { if (typeof ovhdSet === 'function') ovhdSet('fuel' + n, 'CLOSE'); } catch (er) { _swallow(er); }
-      _panWarn('flame' + n, `ENGINE ${n} FLAME OUT — ${empty ? '연료 묶음이 비었습니다(TRANSFER 를 여십시오)' : '승압 펌프가 모두 꺼져 고도에서 흡입 공급이 끊겼습니다'}`, 'err', 6000, 20000);
+      _panWarn('flame' + n, `ENGINE ${n} FLAME OUT — ${empty ? '연료 묶음이 비었습니다(TRANSFER 를 그 엔진 쪽으로)' : '승압 펌프가 모두 꺼져 고도에서 흡입 공급이 끊겼습니다'}`, 'err', 6000, 20000);
     }
   });
   // 흰수리 연료(18-system.js — SIM 이 무게 · 연료 바닥을 읽는다)도 같은 비율로 맞춰 둔다(엇갈려 먼저 바닥나지 않게)

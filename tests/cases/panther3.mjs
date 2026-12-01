@@ -78,6 +78,15 @@ export async function run(page, t) {
   const wb0 = await get(() => pans.wb.pax); await click('wb:pax+'); const wb1 = await get(() => [pans.wb.pax, document.querySelector('#panrad [data-ld="wbpax"]').textContent, document.querySelector('#panrad [data-ld="wbS"]').textContent]);
   await click('wb:pax-');
   t.ok(wb1[0] === wb0 + 1 && wb1[1] === String(wb0 + 1) && /^GW \d+kg .*CG/.test(wb1[2]), `W&B 판 — PAX + → ${wb1[0]}명 · ${wb1[2]}`);
+  // FUEL TRANSFER — 좌 · 우로 젖히는 스위치 · 위 시현창은 연료가 흐르는 쪽 화살표만 녹색
+  await get(() => { pans.fuel.fwd = 300; pans.fuel.aft = 300; pano.fuel.xfer = 'OFF'; });
+  const xs = async () => { await page.waitForTimeout(80); return get(() => [pano.fuel.xfer, document.querySelector('#panrad [data-lc="fu:xfer"]').dataset.p, document.querySelector('#panrad [data-ll="fuXL"]').classList.contains('on'), document.querySelector('#panrad [data-ll="fuXR"]').classList.contains('on')].join()); };
+  await click('fu:xfer', -0.8, 0); const xL = await xs(); await click('fu:xfer', -0.8, 0); const xL2 = await xs();
+  await click('fu:xfer', 0.8, 0); const xO = await xs(); await click('fu:xfer', 0.8, 0); const xR = await xs();
+  await get(() => { pans.fuel.aft = 454; plcRender(); }); const xRfull = await xs();
+  await click('fu:xfer', -0.8, 0); await get(() => { pans.fuel.fwd = 454; pans.fuel.aft = 454; });
+  t.ok(xL === 'L,up,true,false' && xL2 === xL && xO === 'OFF,mid,false,false' && xR === 'R,dn,false,true' && xRfull === 'R,dn,false,false',
+    `TRANSFER 스위치 — 왼쪽 ⇐ ${xL} · 가운데 ${xO} · 오른쪽 ⇒ ${xR} · 받는 쪽이 차면 화살표 꺼짐 ${xRfull}`);
   // 손가락으로 기기를 누르면 그 판이 크게 — 첫 누름은 확대만(조작 안 함) · 커진 채로 조작 · ◀ 전체 콘솔
   const touch = (id, fx = 0.85) => page.evaluate(([i, fx]) => { const e = document.querySelector(`#panrad [data-lc="${i}"]`), r = (e.querySelector(':scope > circle') || e).getBoundingClientRect(), x = r.left + r.width * fx, y = r.top + r.height / 2;
     const o = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return r.width; }, [id, fx]);

@@ -21,17 +21,23 @@ export async function run(page, t) {
     panSt.oilT = [97, 51]; panSt.mgbT = 88;
     { const v = pantherVals(); o.oil = v.oilT.map(Math.round).join(','); o.mgb = Math.round(v.mgbT); }
     const F0 = Object.assign({}, pans.fuel), xf0 = pano.fuel.xfer;
-    pans.fuel.fwd = 0; pano.fuel.xfer = false; o.fpEmpty = pantherVals().fuelP[0];
-    pano.fuel.xfer = true; o.fpXfer = pantherVals().fuelP[0];
+    pans.fuel.fwd = 0; pano.fuel.xfer = 'OFF'; o.fpEmpty = pantherVals().fuelP[0];
+    pano.fuel.xfer = 'R'; o.fpWrong = pantherVals().fuelP[0];
+    pano.fuel.xfer = 'L'; o.fpXfer = pantherVals().fuelP[0];
     Object.assign(pans.fuel, F0); pano.fuel.xfer = xf0;
     // ② 연료 — 36초 태우면 흐름(kg/h) × 0.01 만큼 준다 · TRANSFER 가 고르게
     S.running = true;
     { const v = pantherVals(), ff = e => e.ng > 0 ? 60 + e.tq * 1.1 : 0, need = (ff(v.e1) + ff(v.e2)) * 36 / 3600, k0 = panFuelKg();
-      pano.fuel.xfer = false; panSysTick(36); o.burn = +(k0 - panFuelKg()).toFixed(2); o.burnWant = +need.toFixed(2); o.eng = v.e1.ng > 50 && v.e2.ng > 50; }
-    pans.fuel.fwd = 300; pans.fuel.aft = 100; pano.fuel.xfer = true; panSysTick(1800); o.xfer = [Math.round(pans.fuel.fwd), Math.round(pans.fuel.aft)].join(',');
+      pano.fuel.xfer = 'OFF'; panSysTick(36); o.burn = +(k0 - panFuelKg()).toFixed(2); o.burnWant = +need.toFixed(2); o.eng = v.e1.ng > 50 && v.e2.ng > 50; }
+    // TRANSFER — 오른쪽(⇒) = 앞 → 뒤 · 왼쪽(⇐) = 뒤 → 앞 · 300kg/h · 받는 쪽이 차면 멈춘다 · 화살표는 흐르는 쪽만
+    {   // 옮기는 양만(엔진이 태우는 몫 없이)
+      pans.fuel.fwd = 300; pans.fuel.aft = 100; pano.fuel.xfer = 'R'; o.flR = panXferFlow(); panXferStep(600); o.xR = [Math.round(pans.fuel.fwd), Math.round(pans.fuel.aft)].join(',');
+      pano.fuel.xfer = 'L'; o.flL = panXferFlow(); panXferStep(1200); o.xL = [Math.round(pans.fuel.fwd), Math.round(pans.fuel.aft)].join(',');
+      pans.fuel.fwd = 440; pans.fuel.aft = 300; panXferStep(600); o.xFull = [Math.round(pans.fuel.fwd), Math.round(pans.fuel.aft)].join(','); o.flFull = panXferFlow();
+      pano.fuel.xfer = 'OFF'; o.flOff = panXferFlow(); }
     // 앞 묶음이 비고 TRANSFER 닫힘 → 엔진 1 멎음(연료 코크 CLOSE)
-    pans.fuel.fwd = 0; pano.fuel.xfer = false; panSysTick(0.25); o.flame = ovhdGet('fuel1');
-    ovhdSet('fuel1', 'OPEN'); pans.fuel.fwd = 454; pans.fuel.aft = 454; pano.fuel.xfer = false;
+    pans.fuel.fwd = 0; pano.fuel.xfer = 'OFF'; panSysTick(0.25); o.flame = ovhdGet('fuel1');
+    ovhdSet('fuel1', 'OPEN'); pans.fuel.fwd = 454; pans.fuel.aft = 454; pano.fuel.xfer = 'OFF';
     // ③ W&B
     const W0 = Object.assign({}, pans.wb), g0 = panWb().gw;
     pansAct('wb:pax+'); pansAct('wb:pax+'); pansAct('wb:pax+'); o.wbPax = Math.round(panWb().gw - g0);
@@ -86,10 +92,11 @@ export async function run(page, t) {
     return o;
   });
   t.ok(r.oil === '97,51' && r.mgb === 88, `9α — 기름 온도 · MGB 온도는 계통 값(${r.oil} · ${r.mgb})`);
-  t.ok(r.fpEmpty === 0 && r.fpXfer > 0.2, `9α 연료 압력 — 앞 묶음이 비면 0 · TRANSFER 열면 ${r.fpXfer}`);
+  t.ok(r.fpEmpty === 0 && r.fpWrong === 0 && r.fpXfer > 0.2, `9α 연료 압력 — 앞 묶음이 비면 0 · TRANSFER ⇒(반대쪽) 0 · ⇐(앞 묶음으로) ${r.fpXfer}`);
   t.ok(r.eng && Math.abs(r.burn - r.burnWant) < 0.05, `연료 — 36초에 ${r.burn}kg 탐(흐름 셈 ${r.burnWant}kg)`);
-  { const [a, b] = r.xfer.split(',').map(Number); t.ok(Math.abs(a - b) <= 6 && a < 300, `TRANSFER — 앞 300 · 뒤 100 → 30분 뒤 ${r.xfer}(고르게)`); }
-  t.eq(r.flame, 'CLOSE', '앞 묶음이 비고 TRANSFER 닫힘 → 엔진 1 연료 끊김');
+  t.ok(r.flR === 2 && r.xR === '250,150' && r.flL === 1 && r.xL === '350,50' && r.xFull === '454,286' && r.flFull === 0 && r.flOff === 0,
+    `TRANSFER 방향 — ⇒ 10분 앞 300 · 뒤 100 → ${r.xR} · ⇐ 20분 → ${r.xL} · 앞이 차면 멈춤 ${r.xFull} · 흐름 ${r.flR}/${r.flL}/${r.flFull}/${r.flOff}`);
+  t.eq(r.flame, 'CLOSE', '앞 묶음이 비고 TRANSFER OFF → 엔진 1 연료 끊김');
   t.ok(r.wbPax === 255 && r.over, `W&B — 승객 3명 +${r.wbPax}kg · 승객 10 · 화물 1000kg 이면 MTOW 넘음`);
   t.ok(r.perf && Math.abs(r.wtLb - r.wtWant) <= 1, `성능 — 무거우면 호버 토크가 커진다 · 무게 몫 ${r.wtLb}lb`);
   t.ok(r.slope > 11 && r.slope < 13, `경사 — 발밑 12° 땅을 ${r.slope}° 로 잰다(10° 넘으면 경고)`);

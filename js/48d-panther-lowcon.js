@@ -292,8 +292,10 @@ function _lcWb(x, y) {
 function _lcTray(x, y, w, h) {
   const fl = (id, cx, t) => `<g transform="translate(${cx} 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap" data-ll="${id}"/>` + _lcT(0, 4, 9.4, t, { c: 'bd' }) + '</g>';
   return `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="4" fill="#09090a" stroke="#1d1d20" stroke-width="2"/><path d="M4 4H${w - 4}" stroke="#000" stroke-width="5"/>` +
-    _lcPlate(12, 12, w - 24, 148, _lcT(150, 20, 11, 'FUEL MANAGEMENT 3Q', { c: 'bd' }) + fl('fuQ1', 54, 'FUEL Q') + fl('fuP1', 110, 'FUEL P') + fl('fuX', 163, '&#8656; &#8658;') + fl('fuP2', 216, 'FUEL P') + fl('fuQ2', 272, 'FUEL Q') +
-      [['p1', 'PUMP 1', 54], ['p3', 'PUMP 3', 110], ['xfer', 'TRANSFER', 163], ['p2', 'PUMP 2', 216], ['p4', 'PUMP 4', 272]].map(([k, t, cx]) => _lcTog('fu:' + k, cx, 102, 'FUEL ' + t) + _lcT(cx, 143, 9, t, { c: 'bd' })).join(''), { sr: 5, scr: [[12, 16], [314, 16]] }) +
+    _lcPlate(12, 12, w - 24, 148, _lcT(150, 20, 11, 'FUEL MANAGEMENT 3Q', { c: 'bd' }) + fl('fuQ1', 54, 'FUEL Q') + fl('fuP1', 110, 'FUEL P') + `<g transform="translate(163 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap lc-xw"/><text class="lc-arw" data-ll="fuXL" x="-11" y="6" font-size="16" text-anchor="middle">&#8656;</text><text class="lc-arw" data-ll="fuXR" x="11" y="6" font-size="16" text-anchor="middle">&#8658;</text></g>` + fl('fuP2', 216, 'FUEL P') + fl('fuQ2', 272, 'FUEL Q') +
+      [['p1', 'PUMP 1', 54], ['p3', 'PUMP 3', 110], ['p2', 'PUMP 2', 216], ['p4', 'PUMP 4', 272]].map(([k, t, cx]) => _lcTog('fu:' + k, cx, 102, 'FUEL ' + t) + _lcT(cx, 143, 9, t, { c: 'bd' })).join('') +
+      // TRANSFER — 좌 · 우로 젖히는 세 자리 스위치(왼쪽 ⇐ 앞 묶음으로 · 가운데 OFF · 오른쪽 ⇒ 뒤 묶음으로)
+      `<g transform="translate(163 102) rotate(-90)">${_lcTog('fu:xfer', 0, 0, 'FUEL TRANSFER — 왼쪽 ⇐ · 가운데 OFF · 오른쪽 ⇒', { rot: 1 })}</g>` + _lcT(133, 106, 11, '&#8656;', { c: 'bd' }) + _lcT(193, 106, 11, '&#8658;', { c: 'bd' }) + _lcT(163, 143, 9, 'TRANSFER', { c: 'bd' }), { sr: 5, scr: [[12, 16], [314, 16]] }) +
     _lcPlate(12, 164, w - 24, 106, _lcT(112, 20, 11, 'KANNAD ELT', { c: 'bd' }) + _lcT(112, 34, 8.4, '406 MHz &#183; 121.5 MHz') + _lcTog('elt', 250, 56, 'ELT — ON · ARM · OFF') + _lcT(274, 34, 10, 'ON', { a: 'start', c: 'bd' }) + _lcT(274, 60, 10, 'ARM', { a: 'start', c: 'bd' }) + _lcT(274, 86, 10, 'OFF', { a: 'start', c: 'bd' }) + '<rect x="208" y="18" width="104" height="76" fill="none" stroke="#c9402f" stroke-width="2"/>' + _lcLamp('elt', 112, 70, 11), { sr: 5, scr: [[12, 16], [12, 90]] }) + '</g>';
 }
 function plcSvg() {
@@ -427,7 +429,8 @@ function plcDo(id, d = 1, inner = true) {
   // EMERG FLOAT
   else if (id === 'fltSel') { const cur = panr.float === 'ARMED' ? plc.fltMode : 'OFF', n = _plcStep(PLC_FLT, cur, d); if (n !== cur) { if (n !== 'OFF') plc.fltMode = n; const want = n === 'OFF' ? 'OFF' : 'ARMED'; if (panr.float !== want) panrAct('flt:' + want); } }
   else if (id === 'fltGuard') { if (!plcUi.cover) { plcUi.cover = true; plcUi.coverT = performance.now() + 6000; } else { plcUi.cover = false; try { panGripPress('float'); } catch (e) { _swallow(e); } } }
-  else if (p[0] === 'fu') { const k = p[1], isOn = k === 'xfer' ? !!pano.fuel.xfer : pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
+  else if (id === 'fu:xfer') panrAct('fuel:xfer:' + _plcStep(['R', 'OFF', 'L'], pano.fuel.xfer, d));   // 왼쪽(+) ⇐ · 오른쪽(−) ⇒
+  else if (p[0] === 'fu') { const k = p[1], isOn = pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
   else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
   else if (id === 'hook') plc.hook = plc.hook === 'L' ? 'U' : 'L';
   else if (id === 'hookArm') plc.hookArm = !plc.hookArm;
@@ -542,8 +545,8 @@ function plcRender() {
   txt('cdv', !pw || !brkAp ? '' : ct ? '8888888888' : m.hht || m.tdn ? `H.HT ${Math.round(selHht)}` : m.crht ? `CR.HT ${Math.round(selCrht)}` : m.alt ? `ALT ${Math.round(selAlt)}` : m.vs ? `VS ${Math.round(selVS)}` : '');
   // 사진 밖 장비
   const F = _plcTry(() => pano.fuel, {}), fq = k => _plcTry(() => pans.fuel[k] < 60, false);
-  ['p1', 'p2', 'p3', 'p4'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn')); tog('fu:xfer', F.xfer ? 'up' : 'dn');
-  lamp('fuQ1', pw && fq('fwd')); lamp('fuQ2', pw && fq('aft')); lamp('fuP1', pw && F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('fuP2', pw && F.p2 !== 'ON' && F.p4 !== 'ON'); lamp('fuX', pw && F.xfer);
+  ['p1', 'p2', 'p3', 'p4'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn')); tog('fu:xfer', F.xfer === 'L' ? 'up' : F.xfer === 'R' ? 'dn' : 'mid');
+  lamp('fuQ1', pw && fq('fwd')); lamp('fuQ2', pw && fq('aft')); lamp('fuP1', pw && F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('fuP2', pw && F.p2 !== 'ON' && F.p4 !== 'ON'); { const fl = _plcTry(() => panXferFlow(), 0); lamp('fuXL', pw && fl === 1); lamp('fuXR', pw && fl === 2); }   // 연료가 흐르는 쪽 화살표만 녹색
   tog('elt', panr.elt === 'ON' ? 'up' : panr.elt === 'ARM' ? 'mid' : 'dn'); lamp('elt', panr.elt === 'ON' && Math.floor(now / 500) % 2 === 0);
   // W&B
   const wbv = _plcTry(() => panWb(), null), WB = _plcTry(() => pans.wb, null);
