@@ -85,6 +85,7 @@ function panrBuild() {
   const host = document.getElementById('panrad'); if (!host || host.dataset.built) return;
   host.dataset.built = '1'; host.innerHTML = '';
   _panrSync();
+  try { if (typeof plcMount === 'function') plcMount(); } catch (e) { _swallow(e); }   // 그림을 곧바로 얹는다(48d)
 }
 if (PAN_ON) { panrBuild(); setInterval(() => { try { panrBuild(); } catch (e) { _swallow(e); } }, 500); }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다

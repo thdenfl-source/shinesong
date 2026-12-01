@@ -638,6 +638,7 @@ function _plcZoomTap(e, el) {
 }
 function plcMount() {
   const host = document.getElementById('panrad');
+  if (host && !host.dataset.built && typeof panrBuild === 'function') { panrBuild(); return; }   // panrBuild 가 다시 부른다
   if (!host || !host.dataset.built || host.querySelector('.lc-root')) return;
   const d = host.ownerDocument.createElement('div'); d.className = 'lc-root'; d.innerHTML = plcSvg();
   host.insertBefore(d, host.firstChild);

@@ -32,6 +32,7 @@ export async function run(page, t) {
     panTest = true; pantherDrawTo(c); panTest = false;
     // 하부 콘솔 — VHF 22 = COM1 · TDR = CDU XPDR
     selectPanel('right', 'lcon', true); await w(500);
+    for (let i = 0; i < 40 && !document.querySelector('#panrad .lc-pl'); i++) await w(100);   // 바쁜 CI — 그림이 얹힐 때까지
     const host = document.getElementById('panrad');
     o.units = host ? host.querySelectorAll('.lc-pl').length : 0; o.dbg = {};
     o.arcIn = !!(host && host.querySelector('[data-lc="arcOp"]'));
