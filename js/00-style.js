@@ -2702,6 +2702,7 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 #panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
 #panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
 .lc-svg .lc-cap.red.on { fill: #e8231c; }
+.pan-part { background: #101214; overflow: hidden; } .pan-part-cv { display: block; width: 100%; height: 100%; touch-action: none; }   /* 팬더 계기판 부분 팝아웃(48-panther.js PAN_PARTS) */
 /* 팬더 하부 콘솔(48-panther.js) */
 #panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
 /* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · 판을 누르면 확대(.lc-zoom · viewBox) */

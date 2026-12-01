@@ -11,7 +11,7 @@
 //   7 Alpha — TEST(누르는 동안 모두 켠다) · DIM(밝기 반) · 등은 계통 상태로 켜진다(엔진 · 발전기 · MGB · 유압 · NR · 연료 · AP).
 // ══════════════════════════════════════════════════════
 const PAN_ON = typeof acIs === 'function' && acIs('as565');
-const PAN_W = 1200, PAN_H = 640;
+const PAN_W = 1200, PAN_H = 744;   // 아래 104 — 가운데 전기 관리 패널(교범 7.8)
 // CAUTION ADVISORY PANEL 7 Alpha — [위 글자, 아래 글자] · 첫 칸(TEST · LAND LT · DIM) · 마지막 줄 끝(AP)
 const PAN_CAP = [
   [['INV', 'FUEL'], ['GEN.1', 'BAT.SW1'], ['BUS CPL', 'SHED BUS'], ['GEN.2', 'BAT.SW2'], ['ALT', 'ROT.BK'], ['ENG.1', 'GOV.1'], ['MGB.P', 'DIFF.NG'], ['ENG.2', 'GOV.2']],
@@ -218,9 +218,50 @@ function _panCapDraw(g, on) {
   }));
 }
 // 누를 곳(그림 좌표) — 7α TEST · DIM · 바퀴 레버 · HYD AUX · L.G. PUMP
+// ── 전기 관리 패널(교범 7.8 Figure 5 · 6) — 계기판 가운데 아래 · 누르면 48e ocDo · 상태는 pano.el ──
+const PAN_EL = { x: 296, y: 640, w: 608, h: 98, cy: 698 };
+const PAN_EL_SW = [['inv1', 'INV 1', ['ON', 'OFF', 'TRF']], ['gen1', 'GEN 1', ['RST', 'ON', 'OFF']], ['bat1', 'BAT RLY1', ['ON', '', 'OFF']], ['bat2', 'BAT RLY2', ['ON', '', 'OFF']],
+  ['gen2', 'GEN 2', ['RST', 'ON', 'OFF']], ['inv2', 'INV 2', ['ON', 'OFF', 'TRF']], ['alt', 'ALT', ['RST', 'ON', 'OFF']]];
+const _panElX = i => 330 + i * 50;
+function _panElPos(k, v) {   // 레버 자리 −1 위 · 0 가운데 · 1 아래
+  if (k === 'inv1' || k === 'inv2') return { ON: -1, OFF: 0, TRF: 1 }[v] ?? -1;
+  if (k === 'bat1' || k === 'bat2') return v === 'ON' ? -1 : 1;
+  return (v || 'ON') === 'OFF' ? 1 : 0;   // GEN · ALT — RST(위)는 눌렀다 놓는 자리
+}
+function _panTog(g, cx, cy, pos, col = '#d9dcdf') {
+  g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill(); g.fillStyle = '#5c6268'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill();
+  g.strokeStyle = col; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy + pos * 17 + (pos ? 0 : -3)); g.stroke();
+  g.fillStyle = col; g.beginPath(); g.arc(cx, cy + pos * 17 + (pos ? 0 : -3), 3.6, 0, 7); g.fill(); g.restore();
+}
+function _panElecDraw(g) {
+  const E = (typeof pano !== 'undefined' && pano.el) || {}, now = performance.now(), U = (() => { try { return ocUi; } catch (e) { return {}; } })(), { x, y, w, h, cy } = PAN_EL;
+  _panFrame(g, x, y, w, h, 'ELECTRICAL MANAGEMENT');
+  PAN_EL_SW.forEach(([k, t, L], i) => {
+    const cx = _panElX(i); _b206Text(g, t, cx, cy - 30, 7.5, PAN_COL.label);
+    L.forEach((s, j) => { if (s) _b206Text(g, s, cx + 12, cy - 15 + j * 15, 6.2, '#8a9299', false, 'left'); });
+    _panTog(g, cx, cy, _panElPos(k, E[k]));
+  });
+  // EMERG RESET · SHED BUS(덮개) · DC/AC 셀렉터 + 측정 창 · EMERGENCY CUT OFF(덮개)
+  _b206Text(g, 'EMERG', 680, cy - 34, 7, PAN_COL.label); _b206Text(g, 'RESET', 680, cy - 26, 7, PAN_COL.label);
+  g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(680, cy, 10, 0, 7); g.fill(); g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc(680, cy, 7, 0, 7); g.fill(); g.restore();
+  _b206Text(g, 'SHED BUS', 728, cy - 30, 7.5, PAN_COL.label); _b206Text(g, 'SHED', 740, cy - 15, 6.2, '#8a9299', false, 'left'); _b206Text(g, 'NORM', 740, cy + 15, 6.2, '#8a9299', false, 'left');
+  _panTog(g, 728, cy, E.shed === 'SHED' ? -1 : 1);
+  if (E.shed !== 'SHED') { const open = (U.shed || 0) > now; g.save(); g.globalAlpha = open ? 0.35 : 0.85; g.fillStyle = '#c22a1c'; g.fillRect(719, open ? cy - 34 : cy - 22, 18, open ? 10 : 44); g.restore(); }
+  const ang = ((typeof PAN_EL_ANG !== 'undefined' && PAN_EL_ANG[E.meter]) ?? -90) * Math.PI / 180;
+  _b206Text(g, 'DC · AC', 790, cy - 34, 7.5, PAN_COL.label);
+  g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(790, cy - 6, 14, 0, 7); g.fill(); g.strokeStyle = '#f2f2f2'; g.lineWidth = 3; g.beginPath(); g.moveTo(790, cy - 6); g.lineTo(790 + Math.sin(ang) * 11, cy - 6 - Math.cos(ang) * 11); g.stroke();
+  g.fillStyle = '#071a0c'; g.fillRect(752, cy + 14, 76, 18); g.restore();
+  let m = ''; try { m = panElMeter(); } catch (e) { _swallow(e); }
+  _b206Text(g, m, 790, cy + 23, 8.5, '#c8ff9a', true);
+  _b206Text(g, 'EMERGENCY', 866, cy - 34, 7, PAN_COL.label); _b206Text(g, 'CUT OFF', 866, cy - 26, 7, PAN_COL.label);
+  g.save(); g.fillStyle = '#1a1a1b'; g.fillRect(842, cy - 9, 48, 18); g.fillStyle = E.cut ? '#c22a1c' : '#d9dcdf'; g.fillRect(E.cut ? 860 : 845, cy - 6, E.cut ? 12 : 42, 12);
+  if (!E.cut) { const open = (U.cut || 0) > now; g.globalAlpha = open ? 0.35 : 0.85; g.fillStyle = '#c22a1c'; g.fillRect(840, open ? cy - 22 : cy - 13, 52, open ? 8 : 26); } g.restore();
+}
 const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh], dim: [PAN_CAP_BOX.x, PAN_CAP_BOX.y + PAN_CAP_BOX.rh * 2, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh],
   gear: [452, 420, 64, 70], hydAux: [384, 356, 52, 34], lgPump: [384, 404, 52, 34], harpoon: [676, 456, 90, 22],
   zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [528, 140, 118, 466] };   // 7α · 9α 를 누르면 크게(48c)
+PAN_EL_SW.forEach(([k], i) => { PAN_HIT['el:' + k] = [_panElX(i) - 16, PAN_EL.cy - 24, 32, 48]; });
+Object.assign(PAN_HIT, { 'el:reset': [666, PAN_EL.cy - 14, 28, 28], 'el:shed': [712, PAN_EL.cy - 24, 32, 48], 'el:meter': [772, PAN_EL.cy - 22, 36, 32], 'el:cut': [838, PAN_EL.cy - 16, 56, 32] });
 // 9α 작은 반원 계기 — 위쪽 반원(−115° ~ +115°) · 녹색 · 황색 · 빨강 띠 · 바늘
 function _panMini(g, cx, cy, r, o) {
   const map = _lin(o.lo, o.hi, -115, 115);
@@ -361,11 +402,7 @@ function pantherDraw(g, x, y, w, h) {
   // HARPOON — ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)
   const hp = typeof pans !== 'undefined' ? pans.harp : 'OFF';
   _panLamp(g, 676, 456, 90, 22, hp === 'LOCKED' ? 'HARPOON LOCK' : hp === 'ARMED' ? 'HARPOON ARM' : 'HARPOON', T || hp !== 'OFF', hp === 'ARMED' ? '#3cff6a' : '#ffb000', panDim);
-  _panFrame(g, 352, 520, 172, 90, 'EMER RESET · ALT · SHED BUS');
-  _panFrame(g, 660, 488, 200, 122, 'DC GEN 1 · GEN 2 · AC');
-  g.save(); g.fillStyle = '#5c6268'; [372, 410, 448, 486].forEach(sx => { g.beginPath(); g.arc(sx, 572, 9, 0, 7); g.fill(); }); [690, 730, 770, 810].forEach(sx => { g.beginPath(); g.arc(sx, 530, 9, 0, 7); g.fill(); });
-  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#111' : '#f2c418'; g.fillRect(690 + i * 22, 566, 22, 22); } g.restore();
-  _b206Text(g, 'EMERGENCY CUT OFF', 756, 600, 8, PAN_COL.label);
+  _panElecDraw(g);   // 가운데 아래 — 전기 관리 패널(INV · GEN · BAT RLY · ALT · EMERG RESET · SHED BUS · DC/AC · EMERGENCY CUT OFF)
   try { if (typeof panLightDim === 'function') panLightDim(g); } catch (e) { _swallow(e); }        // 계기 조명 노브(48c)
   try { if (typeof panZoomDraw === 'function') panZoomDraw(g, v, on); } catch (e) { _swallow(e); }   // 7α · 9α 확대(48c)
   g.restore();
@@ -391,6 +428,7 @@ function pantherOverlayDraw(g, x, y, w, h) {
 function pantherDrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); pantherDraw(g, 0, 0, canvas.width, canvas.height); }
 
 // ── 판을 누르면 — TEST(누르는 동안) · DIM ──
+let panHitAt = { fx: 0.5, fy: 0.5 };   // 누른 자리(그 칸 안의 비율) — 토글 위/아래 · 셀렉터 왼쪽/오른쪽
 function pantherPanelHit(ev) {
   const c = ev.target; if (!PAN_ON || !c || c.tagName !== 'CANVAS' || !c._pan) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
@@ -398,20 +436,66 @@ function pantherPanelHit(ev) {
   const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a;
   if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return null;
   if (typeof panZoom !== 'undefined' && panZoom) return 'zoomClose';                    // 확대 중 — 어디를 눌러도 닫는다
-  for (const [n, [bx, by, bw, bh]] of Object.entries(PAN_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return n;
+  for (const [n, [bx, by, bw, bh]] of Object.entries(PAN_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) { panHitAt = { fx: (x - bx) / bw, fy: (y - by) / bh }; return n; }
   return null;
 }
 function _panRedraw() { try { drawPFD(); } catch (e) { _swallow(e); } }
 if (PAN_ON) {
   document.addEventListener('pointerdown', ev => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return;   // 조종석 작은 계기판 — 누른 부분을 크게(아래)
     const h = pantherPanelHit(ev); if (!h) return;
     ev.stopPropagation(); ev.preventDefault();
     if (h === 'test') panTest = true; else if (h === 'dim') panDim = !panDim;
     else if (typeof panSysHit === 'function' && ['gear', 'harpoon', 'z9a', 'zcap', 'zoomClose'].includes(h)) panSysHit(h);   // 바퀴 · HARPOON · 확대(48c)
     else if (h === 'hydAux') { pano.hydAux = pano.hydAux === 'NORM' ? 'BYPASS' : 'NORM'; _panoSave(); }
     else if (h === 'lgPump') { pano.lgPump = pano.lgPump === 'NORM' ? 'EMERG' : 'NORM'; _panoSave(); }
+    else if (h.startsWith('el:') && typeof ocDo === 'function') {   // 전기 관리(48e ocDo) — 토글은 위/아래 · DC/AC 는 왼쪽/오른쪽 · 단추는 누름
+      const d = h === 'el:meter' ? (panHitAt.fx < 0.5 ? -1 : 1) : (h === 'el:reset' || h === 'el:cut') ? 1 : (panHitAt.fy < 0.5 ? 1 : -1);
+      ocDo(h, d);
+    }
     _panRedraw();
   }, true);
-  document.addEventListener('click', ev => { if (pantherPanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener('click', ev => { if (!(ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) && pantherPanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
   ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { if (panTest) { panTest = false; _panRedraw(); } }, true));
+}
+// ── 조종석(15b) 계기판을 누르면 — 판 전체는 너무 커서, 누른 부분만 따로 크게(팝아웃) ──
+//   부조종사 비행계기(왼쪽) · 기장 비행계기(오른쪽) · 가운데 계통 계기(7α · 9α · 토크 · NG …) · 아래 전기 관리 패널
+const PAN_PARTS = { panfl: { t: 'FLIGHT INSTRUMENTS (COPILOT)', r: [0, 0, 350, 636] }, panfr: { t: 'FLIGHT INSTRUMENTS (PILOT)', r: [850, 0, 350, 636] },
+  panmid: { t: 'CENTER — CAUTION · ENGINE · SYSTEMS', r: [338, 0, 524, 636] }, panel: { t: 'ELECTRICAL MANAGEMENT', r: [290, 634, 620, 110] } };
+function panPartAt(x, y) { return y > 634 ? 'panel' : x < 346 ? 'panfl' : x > 854 ? 'panfr' : 'panmid'; }
+function _panPartDraw(c, k) {
+  const P = PAN_PARTS[k], [rx, ry, rw, rh] = P.r, g = c.getContext('2d'), W = c.width, H = c.height, s = Math.min(W / rw, H / rh);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#101214'; g.fillRect(0, 0, W, H);
+  g.save(); g.translate((W - rw * s) / 2, (H - rh * s) / 2); g.scale(s, s); g.translate(-rx, -ry);
+  g.beginPath(); g.rect(rx, ry, rw, rh); g.clip();
+  pantherDraw(g, 0, 0, PAN_W, PAN_H);   // 그린 변환을 c._pan 에 남긴다 — 누름은 위 pointerdown 이 그대로 받는다
+  g.restore();
+}
+if (PAN_ON) {
+  window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {});
+  const R = document.getElementById('right-panel');
+  Object.keys(PAN_PARTS).forEach(k => {
+    window.EXTRA_WRAPS[k] = k + '-wrap';
+    if (R && !document.getElementById(k + '-wrap')) { const d = document.createElement('div'); d.id = k + '-wrap'; d.className = 'page-content page-hidden pan-part'; d.innerHTML = `<canvas class="pan-part-cv" data-part="${k}"></canvas>`; R.appendChild(d); }
+    try { CKPIT_POP[k] = PAN_PARTS[k].t; CKPIT_POP_AR[k] = PAN_PARTS[k].r[2] / PAN_PARTS[k].r[3]; } catch (e) { _swallow(e); }
+  });
+  setInterval(() => {
+    document.querySelectorAll('canvas.pan-part-cv').forEach(c => {
+      const w = c.parentElement; if (!w || w.classList.contains('page-hidden') || !c.getClientRects().length) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+      if (!(W > 4 && H > 4)) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      try { _panPartDraw(c, c.dataset.part); } catch (e) { _swallow(e); }
+    });
+  }, 120);
+  // 조종석 계기판 칸(ck-scr) — 너무 작아 단추를 누르기 어렵다: 어디를 누르든 그 부분을 크게 띄우고, 조작은 크게 뜬 창에서
+  let _panPopClick = false;
+  document.addEventListener('pointerdown', ev => {
+    const c = ev.target; if (!c || !c.classList || !c.classList.contains('ck-scr') || !c._pan || typeof toggleConsolePop !== 'function') return;
+    const r = c.getBoundingClientRect(), px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+    const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a; if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return;
+    ev.stopPropagation(); ev.preventDefault(); _panPopClick = true;
+    toggleConsolePop(panPartAt(x, y));
+  }, true);
+  document.addEventListener('click', ev => { if (_panPopClick) { _panPopClick = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+  try { appRegister({ panPartAt }); } catch (e) { _swallow(e); }
 }

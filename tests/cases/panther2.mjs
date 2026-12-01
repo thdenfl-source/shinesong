@@ -192,13 +192,20 @@ export async function run(page, t) {
   const EL = await page.evaluate(async () => {
     const o = {}, w = ms => new Promise(r => setTimeout(r, ms));
     selectPanel('right', 'lcon', true); await w(900);
-    o.inLower = !!document.querySelector('#panrad [data-lc="el:alt"]') && !document.querySelector('#panovhd [data-lc="el:alt"]');
-    plcDo('el:alt', -1); o.alt = [pano.el.alt, pantherCaution().has('ALT')].join(); plcDo('el:alt', 1); plcDo('el:alt', 1); o.altBack = pano.el.alt;
+    o.inLower = !!PAN_HIT['el:alt'] && !document.querySelector('#panrad [data-lc^="el:"]') && !document.querySelector('#panovhd [data-lc^="el:"]');   // 계기판(센터 콘솔) 아래
+    ocDo('el:alt', -1); o.alt = [pano.el.alt, pantherCaution().has('ALT')].join(); ocDo('el:alt', 1); ocDo('el:alt', 1); o.altBack = pano.el.alt;
+    // 계기판 부분 팝아웃 — 누른 자리로 부분을 고른다 · 전기 패널 부분 그림을 누르면 그 스위치
+    o.parts = [panPartAt(100, 300), panPartAt(1000, 300), panPartAt(600, 300), panPartAt(600, 700)].join() + '|' + ['panfl', 'panfr', 'panmid', 'panel'].every(k => !!document.getElementById(k + '-wrap') && !!CKPIT_POP[k]);
+    { const c = document.createElement('canvas'); c.className = 'pan-part-cv'; c.style.cssText = 'position:fixed;left:0;top:0;width:620px;height:110px;z-index:99999'; c.width = 620; c.height = 110; document.body.appendChild(c);
+      _panPartDraw(c, 'panel'); const [bx, by, bw, bh] = PAN_HIT['el:bat1'], x = bx + bw / 2, y = by + bh * 0.8, r = c.getBoundingClientRect();
+      const cx = r.left + (c._pan.e + x * c._pan.a) * r.width / c.width, cy = r.top + (c._pan.f + y * c._pan.a) * r.height / c.height;
+      const b0 = pano.el.bat1; c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0 })); o.tap = [b0, pano.el.bat1].join(); pano.el.bat1 = 'ON'; c.remove(); }
     pano.el.meter = '~A'; o.m = panElMeter(); pano.el.meter = 'BAT';
     selectPanel('right', 'map', true);
     return o;
   });
-  t.ok(EL.inLower && EL.alt === 'OFF,true' && EL.altBack === 'ON' && /^~A /.test(EL.m), `전기 관리 — 하부 콘솔 아래 · ALT OFF → ALT 등(${EL.alt}) · RST → ${EL.altBack} · 측정 ${EL.m}`);
+  t.ok(EL.inLower && EL.alt === 'OFF,true' && EL.altBack === 'ON' && /^~A /.test(EL.m) && EL.parts === 'panfl,panfr,panmid,panel|true' && EL.tap === 'ON,OFF',
+    `전기 관리 — 계기판 아래 · ALT OFF → ALT 등(${EL.alt}) · RST → ${EL.altBack} · 측정 ${EL.m} · 부분 팝아웃 ${EL.parts} · 부분 그림에서 BAT RLY1 아래로 ${EL.tap}`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }
