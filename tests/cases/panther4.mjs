@@ -128,7 +128,7 @@ export async function run(page, t) {
     CanvasRenderingContext2D.prototype.arc = function (x, y, r, a0, a1) { arcs.push(r); return g0.apply(this, arguments); };
     try { const cc = document.createElement('canvas'); cc.width = 400; cc.height = 800; ckMapDraw(cc.getContext('2d'), 100, 50, 160, 600); } finally { CanvasRenderingContext2D.prototype.arc = g0; }
     o.ring = Math.max(...arcs);
-    o.rpmIn = B.length ? (868 <= PAN_WIDE_BLK[1].r[0] + PAN_WIDE_BLK[1].r[2]) : false;
+    o.rpmIn = PAN_RPM.x + PAN_RPM.r <= 856 && PAN_PARTS.panfr.r[0] >= 860 && !!c._panWideRpm && c._panWideRpm[0] - c._panWideRpm[2] >= B[1][0] + B[1][2] - 2 * c._panWideRpm[2] && c._panWideRpm[0] + c._panWideRpm[2] <= B[2][0];
     return o;
   });
   t.ok(w2.fcp && w2.fcp3d === false, '팬더 — 흰수리 FCP 판(PFD 아래 · 3D FCP)이 없다');
@@ -140,7 +140,7 @@ export async function run(page, t) {
   t.ok(w2.lg[0] > 660 && w2.lg[1] > 540 && w2.lg[2] > 660, `HYD AUX · L.G. PUMP · 바퀴 레버를 오른쪽 아래로 (${w2.lg.join(' · ')})`);
   t.ok(!w2.frame.face && !w2.frame.knobs && w2.frame.wing && w2.frame.ok, '팬더 조종석 틀 — 양옆 · 아래 판 · 노브 줄 없음(투명) · 차양 날개 · 기둥이 날개에 닿는다');
   t.ok(w2.ring <= 160 * 0.46 + 0.5, `지도 고리가 좁은 창 밖으로 나가지 않는다(반지름 ${w2.ring && w2.ring.toFixed(1)} ≤ ${160 * 0.46})`);
-  t.ok(w2.rpmIn, '조종석 판 — ROTOR RPM 계기가 가운데 묶음 안에 온전히(잘리지 않게)');
+  t.ok(w2.rpmIn, 'ROTOR RPM — 대기 자세계 크기 · 가운데 묶음 안(856 앞) · 기장 확대 창에 안 걸침 · 조종석에서는 오른쪽 빈 곳 쪽으로 온전히');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
