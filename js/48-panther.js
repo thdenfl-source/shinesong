@@ -45,6 +45,14 @@ function _panoSave() { try { localStorage.setItem(PANO_KEY, JSON.stringify(pano)
 // 가운데 지도 칸 · 바퀴/유압 묶음 자리 — 지도를 키우려고 HYD AUX · L.G. PUMP · L/G 를 오른쪽 아래(x 662 ~ · y 486 ~)로 옮겼다
 const PAN_MAP = { x: 352, y: 150, w: 166, h: 420 };
 const PAN_LG = { dx: 662 - 346, dy: 486 - 348 };
+// ROTOR RPM 자리(대기 자세계와 같은 반지름 36) · 넓은 판에서 판 그림에서 뺄 때 panNoRpm
+const PAN_RPM = { x: 818, y: 68, r: 36 };
+let panNoRpm = false;
+function panRpmDraw(g, cx, cy, R, v) {
+  _panTwin(g, cx, cy, R, { lo: 100, hi: 450, maj: 50, min: 25, lab: q => q % 100 === 0 ? String(q) : null, fs: 9 * R / 36,
+    bands: [[PAN_LIM.nrMin, PAN_LIM.nrLo, B206_COL.yellow], [PAN_LIM.nrLo, PAN_LIM.nrHi, B206_COL.green], [PAN_LIM.nrHi, PAN_LIM.nrMax, B206_COL.yellow]],
+    redline: [PAN_LIM.nrMin, PAN_LIM.nrMax], title: ['ROTOR', 'RPM'], tags: ['R', '1', '2'] }, [panRpm(v.nr), panRpm(v.e1.np), panRpm(v.e2.np)]);
+}
 // 태엽시계 크로노 상태(시계마다 L · R · C) · 5시 노브 각 — 계기판이 파일을 읽는 도중에도 그려지므로 맨 앞에 둔다(_panClock)
 const panClk = {};
 const PAN_CLK_KNOB = 150;   // 5시 방향(12시에서 시계 방향 150°)
@@ -453,12 +461,13 @@ function pantherDraw(g, x, y, w, h) {
   side(10, false); side(PAN_W - 342, true);
   // 가운데 위 — 7α · 예비 자세계(+ MARKER O · M · I) · ROTOR RPM(NR · NTL 1 · 2 — rpm)
   _panCapDraw(g, on);
-  b206Attitude(g, 740, 68, 36, v.pit, v.bnk); _b206Text(g, 'STBY', 740, 112, 8, PAN_COL.label);
-  ['O', 'M', 'I'].forEach((t, i) => _panLamp(g, 780, 30 + i * 22, 18, 18, t, T, ['#3a7bff', '#ffb000', '#f2f2f2'][i], panDim));
-  _b206Text(g, 'MARKER', 789, 100, 7, PAN_COL.label);
-  _panTwin(g, 832, 72, 36, { lo: 100, hi: 450, maj: 50, min: 25, lab: q => q % 100 === 0 ? String(q) : null, fs: 9,
-    bands: [[PAN_LIM.nrMin, PAN_LIM.nrLo, B206_COL.yellow], [PAN_LIM.nrLo, PAN_LIM.nrHi, B206_COL.green], [PAN_LIM.nrHi, PAN_LIM.nrMax, B206_COL.yellow]],
-    redline: [PAN_LIM.nrMin, PAN_LIM.nrMax], title: ['ROTOR', 'RPM'], tags: ['R', '1', '2'] }, [panRpm(v.nr), panRpm(v.e1.np), panRpm(v.e2.np)]);
+  b206Attitude(g, 740, 68, 36, v.pit, v.bnk); _b206Text(g, 'STBY', 740, 110, 8, PAN_COL.label);
+  // MARKER O · M · I — 대기 자세계 아래 한 줄(ROTOR RPM 을 자세계 크기로 가운데 묶음 안에 두려고 자리를 비켰다)
+  ['O', 'M', 'I'].forEach((t, i) => _panLamp(g, 713 + i * 19, 116, 16, 14, t, T, ['#3a7bff', '#ffb000', '#f2f2f2'][i], panDim));
+  _b206Text(g, 'MARKER', 708, 123, 6.5, PAN_COL.label, true, 'right');
+  // ROTOR RPM — 대기 자세계와 같은 크기 · 가운데 묶음 오른쪽 끝(856) 안에서 멈춘다(기장 묶음과 그 확대 창에 걸치지 않게).
+  //   조종석 넓은 판(pantherDrawWide)은 판에서 빼고 가운데 묶음 오른쪽 빈 곳에 따로 그린다(panNoRpm · panRpmDraw)
+  if (!panNoRpm) panRpmDraw(g, PAN_RPM.x, PAN_RPM.y, PAN_RPM.r, v);
   // 가운데 — 큰 화면 · HYD AUX · L.G. PUMP · 바퀴(표시 · 레버)
   _panMfd(g, PAN_MAP.x, PAN_MAP.y, PAN_MAP.w, PAN_MAP.h, v);
   // HYD AUX · L.G. PUMP · 바퀴(표시 · 레버) — 오른쪽 아래(FUEL FLOW · 시계 밑 빈 곳)로 옮겼다(PAN_LG — 누르는 자리도 함께)
@@ -542,7 +551,7 @@ function panOvHit(ev) {
 //   판 한 장(1200×744)을 그대로 줄이면 높이에 맞춰져 좌우가 검게 남았다. 좌우 묶음은 키 634(전기판 위까지)에 맞춰 더 크게,
 //   가운데 묶음 + 전기판은 키 744 에 맞추고, 남는 너비는 묶음 사이 · 양끝 간격으로 고르게 나눈다(비율은 그대로 — 계기가 찌그러지지 않는다).
 //   판은 한 번 그려(_panWideOff) 묶음마다 옮겨 찍는다. 누른 자리 → 어느 묶음인지는 canvas._panWide(아래 pointerdown)
-const PAN_WIDE_BLK = [ { part: 'panfl', r: [10, 0, 334, 634] }, { part: 'panmid', r: [344, 0, 524, 634] }, { part: 'panfr', r: [868, 0, 322, 634] }, { part: 'panel', r: [290, 634, 620, 110] } ];
+const PAN_WIDE_BLK = [ { part: 'panfl', r: [10, 0, 334, 634] }, { part: 'panmid', r: [344, 0, 514, 634] }, { part: 'panfr', r: [858, 0, 332, 634] }, { part: 'panel', r: [290, 634, 620, 110] } ];
 let _panWideOff = null;
 function pantherDrawWide(canvas) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
@@ -558,13 +567,21 @@ function pantherDrawWide(canvas) {
   const s = Math.max(sS, sC), OW = Math.ceil(PAN_W * s), OH = Math.ceil(PAN_H * s);
   if (!_panWideOff) _panWideOff = document.createElement('canvas');
   const off = _panWideOff; if (off.width !== OW || off.height !== OH) { off.width = OW; off.height = OH; }
-  const og = off.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); pantherDraw(og, 0, 0, OW, OH);
+  const og = off.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0);
+  panNoRpm = true; try { pantherDraw(og, 0, 0, OW, OH); } finally { panNoRpm = false; }
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = PAN_COL.panel; g.fillRect(0, 0, W, H);
   const put = (r, dx, dy, k) => { g.drawImage(off, r[0] * s, r[1] * s, r[2] * s, r[3] * s, dx, dy, r[2] * k, r[3] * k); return [dx, dy, r[2] * k, r[3] * k]; };
   const B = PAN_WIDE_BLK, cxC = xC + 620 * sC / 2;
-  const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - 524 * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
+  const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - B[1].r[2] * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
   canvas._panWide = B.map((b, i) => ({ part: b.part, box: boxes[i] }));
+  // ROTOR RPM — 대기 자세계와 같은 크기로, 가운데 묶음 오른쪽 위(대기 자세계와 같은 높이)에서 조금 오른쪽(빈 곳 쪽)으로
+  try {
+    const cb = boxes[1], ox = cb[0] - 344 * sC, Rr = PAN_RPM.r * sC, gapR = boxes[2][0] - (cb[0] + cb[2]);
+    const rx = Math.min(ox + PAN_RPM.x * sC + Math.min(gapR * 0.45, Rr * 1.2), boxes[2][0] - Rr - 6), ry = cb[1] + PAN_RPM.y * sC;
+    g.save(); g.translate(rx, ry); g.scale(sC, sC); panRpmDraw(g, 0, 0, PAN_RPM.r, pantherVals()); g.restore();
+    canvas._panWideRpm = [rx, ry, Rr];
+  } catch (e) { _swallow(e); }
   // 가운데 지도 — 넓은 칸에서는 왼쪽 묶음과 가운데 묶음 사이 빈 곳까지 넓혀 크게(같은 높이 · 지도는 칸 픽셀로 다시 그린다)
   try {
     const cb = boxes[1], ox = cb[0] - 344 * sC, oy = cb[1];
@@ -694,7 +711,7 @@ if (PAN_ON) {
 }
 // ── 조종석(15b) 계기판을 누르면 — 판 전체는 너무 커서, 누른 부분만 따로 크게(팝아웃) ──
 //   부조종사 비행계기(왼쪽) · 기장 비행계기(오른쪽) · 가운데 계통 계기(7α · 9α · 토크 · NG …) · 아래 전기 관리 패널
-const PAN_PARTS = { panfl: { t: 'FLIGHT INSTRUMENTS (COPILOT)', r: [0, 0, 350, 636] }, panfr: { t: 'FLIGHT INSTRUMENTS (PILOT)', r: [850, 0, 350, 636] },
+const PAN_PARTS = { panfl: { t: 'FLIGHT INSTRUMENTS (COPILOT)', r: [0, 0, 350, 636] }, panfr: { t: 'FLIGHT INSTRUMENTS (PILOT)', r: [862, 0, 338, 636] },
   panmid: { t: 'CENTER — CAUTION · ENGINE · SYSTEMS', r: [338, 0, 524, 636] }, panel: { t: 'ELECTRICAL MANAGEMENT', r: [290, 634, 620, 110] } };
 function panPartAt(x, y) { return y > 634 ? 'panel' : x < 346 ? 'panfl' : x > 854 ? 'panfr' : 'panmid'; }
 function _panPartDraw(c, k) {
