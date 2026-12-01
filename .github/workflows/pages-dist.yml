@@ -1,0 +1,47 @@
+name: 줄인 배포본(Pages)
+
+# 효율 4 — js 를 파일마다 줄인 배포본(tools/build-dist.mjs · 약 36% 작다)을 GitHub Pages 로 내보낸다.
+# 지금 사이트는 저장소 파일을 그대로 배포한다. 이 길로 바꾸려면 저장소 Settings → Pages → Source 를 'GitHub Actions' 로 바꾼 뒤
+# 이 워크플로를 손으로(Run workflow) 돌린다. 그 전까지는 아무 일도 하지 않는다(자동으로 돌지 않는다).
+# 내보내기 전에 줄인 배포본으로 스모크 · 효율 검사를 돌려 깨진 것이 없는지 본다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-dist
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund terser@5
+      - run: node tools/build-dist.mjs "$RUNNER_TEMP/site"
+      - run: npx playwright install --with-deps chromium
+      - name: 줄인 배포본으로 검사
+        env:
+          APP_ROOT: ${{ runner.temp }}/site
+        run: node tests/run.mjs '스모크' '효율 20가지'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,6 +1,7 @@
 name: CI
 
-# PR 마다 전체 회귀 검사를 8 조각으로 나눠 함께 돌린다(한 줄로 돌리면 약 40분 → 조각마다 몇 분).
+# PR 에서는 바뀐 파일과 관련된 검사만(tools/pick-tests.mjs — 두루 걸치는 파일이 바뀌면 전부), main 에 들어간 뒤에는 전부 돈다(효율 16).
+# 전체 회귀 검사는 8 조각으로 나눠 함께 돌린다(한 줄로 돌리면 약 40분 → 조각마다 몇 분).
 # 조각은 tests/timings.json(검사마다 걸린 초)으로 고르게 나눈다 — 새 검사가 늘면 node tools/update-timings.mjs 로 고친다.
 # 이 저장소는 빌드가 없고 index.html 이 그대로 GitHub Pages 로 나가므로, 머지 전에 깨진 것을 잡는다.
 on:
@@ -41,10 +42,28 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
+      # PR — 바뀐 파일과 관련된 검사 묶음만 고른다(ALL 이면 전부)
+      - name: 돌릴 검사 고르기
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          node tools/pick-tests.mjs "origin/${{ github.base_ref }}" "$RUNNER_TEMP/pick.txt"
+          echo "PICK_FILE=$RUNNER_TEMP/pick.txt" >> "$GITHUB_ENV"
+      # 검사용 지도 타일(tests/lib/env.mjs NET_CACHE) — 한 번 받은 것을 이어 써서 바깥 타일 서버에 매달리지 않는다(효율 18)
+      - name: 검사 지도 타일 캐시
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vfrsim-netcache
+          key: netcache-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            netcache-${{ matrix.shard }}-
+            netcache-
       - name: 의존성 설치
         run: npm ci --no-audit --no-fund
       # 크로미움 내려받기(약 150MB)는 playwright 판이 같으면 캐시에서 — 시스템 라이브러리만 깐다
@@ -64,4 +83,5 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/8
           TIMING: '1'
+          NET_CACHE: ${{ runner.temp }}/vfrsim-netcache
         run: node tests/run.mjs

@@ -7,11 +7,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const ROOT = path.resolve(HERE, '..', '..');
+const REPO = path.resolve(HERE, '..', '..');
+// APP_ROOT=<폴더> — 줄인 배포본(tools/build-dist.mjs)으로 검사한다(효율 4). 판 · 기종 가르기는 저장소 경로(REPO)로 한다
+export const ROOT = process.env.APP_ROOT ? path.resolve(REPO, process.env.APP_ROOT) : REPO;
 // 판(js/00-edition.js) — Flightsimulator 저장소(경로에 'flightsimulator')면 절차 훈련판으로 띄운다. EDITION=proc|full 로 바꿀 수 있다
-export const EDITION = process.env.EDITION || (/flightsimulator/i.test(ROOT) ? 'proc' : 'full');
+export const EDITION = process.env.EDITION || (/flightsimulator/i.test(REPO) ? 'proc' : 'full');
 // 기종 — AC=b206|aw189 (기본 aw189: shinesong 에서 가져온 검사들이 유리 조종석을 전제로 한다)
 export const AC = process.env.AC || 'aw189';
 
@@ -19,7 +22,14 @@ export const AC = process.env.AC || 'aw189';
 // 파일 복사가 잘려 페이지가 뜨지 않는 엉뚱한 실패가 났다)
 const _tmpDirs = [];
 process.on('exit', () => { for (const d of _tmpDirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* 그만 */ } } });
+// 효율 17 — 앱 사본은 한 번만 만들고 같은 실행 안의 검사들이 함께 쓴다(검사마다 js · vendor · 소리 9MB 를 복사했다).
+//   검사는 사본을 고치지 않는다(주소의 ?ac= · ?edition= 로만 바꾼다). FRESH_ENV=1 이면 예전처럼 검사마다 새로 만든다.
+let _envOnce = null;
 export function buildEnv() {
+  if (_envOnce && !process.env.FRESH_ENV && fs.existsSync(_envOnce.file)) return _envOnce;
+  return (_envOnce = _buildEnvNew());
+}
+function _buildEnvNew() {
   const vendor = path.join(ROOT, 'vendor');
   if (!fs.existsSync(path.join(vendor, 'leaflet.js'))) {
     throw new Error('vendor/leaflet.js 가 없습니다 — 저장소가 온전한지 확인하세요.');
@@ -39,10 +49,52 @@ export function buildEnv() {
   return { dir, file, url: 'file://' + file + '?' + q.join('&') };
 }
 
+// ── 효율 18 — 검사는 바깥 인터넷에 매달리지 않는다 ──
+//   · 지도 타일(위성 · 지형 · OSM)은 한 번 받은 것을 디스크(NET_CACHE · 기본 임시폴더/vfrsim-netcache)에 두고 다시 쓴다
+//     — 다음 실행부터는 인터넷 없이 같은 그림 · 같은 높이로 돈다(CI 는 이 폴더를 actions/cache 로 이어 쓴다).
+//     처음 받을 때 늦으면(NET_TILE_MS) 빈 응답(404)으로 넘긴다 — 타일 서버가 느려 검사가 멈추던 일을 막는다.
+//   · 날씨 · METAR · 프록시 같은 그 밖의 바깥 요청은 막는다(살아 있는 날씨에 따라 결과가 바뀌면 안 된다).
+//   · 검사가 page.route 로 따로 잡은 주소는 그 검사의 것이 먼저다(나중에 건 route 가 이긴다).
+//   NET=live 면 예전처럼 인터넷을 그대로 쓴다.
+export const NET_CACHE = process.env.NET_CACHE || path.join(os.tmpdir(), 'vfrsim-netcache');
+const NET_TILE_MS = +(process.env.NET_TILE_MS || 15000);
+const TILE_HOST = /(^|\.)(arcgisonline\.com|tile\.openstreetmap\.org|elevation-tiles-prod\.s3\.amazonaws\.com)$|^s3\.amazonaws\.com$/;
+export const netStats = { hit: 0, got: 0, miss: 0, block: 0 };
+async function _netRoute(route) {
+  const req = route.request(), url = req.url();
+  let host = ''; try { host = new URL(url).host; } catch (e) { host = ''; }
+  const tile = TILE_HOST.test(host) && (host !== 's3.amazonaws.com' || url.includes('/elevation-tiles-prod/'));
+  if (!tile || req.method() !== 'GET') { netStats.block++; return route.abort('blockedbyclient').catch(() => {}); }
+  const key = crypto.createHash('sha1').update(url).digest('hex'), f = path.join(NET_CACHE, key);
+  try {
+    const meta = JSON.parse(fs.readFileSync(f + '.json', 'utf8'));
+    netStats.hit++;
+    return route.fulfill({ status: meta.status, headers: meta.headers, body: meta.status === 200 ? fs.readFileSync(f) : '' }).catch(() => {});
+  } catch (e) { /* 아직 없다 — 받는다 */ }
+  try {
+    const res = await route.fetch({ timeout: NET_TILE_MS });
+    const status = res.status(), body = status === 200 ? await res.body() : Buffer.alloc(0);
+    const headers = { 'content-type': res.headers()['content-type'] || 'application/octet-stream', 'access-control-allow-origin': '*' };
+    if (status === 200 || status === 404) {
+      try { fs.mkdirSync(NET_CACHE, { recursive: true }); fs.writeFileSync(f, body); fs.writeFileSync(f + '.json', JSON.stringify({ status, headers, url })); } catch (e) { /* 못 적으면 이번만 */ }
+    }
+    netStats.got++;
+    return route.fulfill({ status, headers, body }).catch(() => {});
+  } catch (e) {
+    netStats.miss++;
+    return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }).catch(() => {});
+  }
+}
+export async function netGuard(page) {
+  if (process.env.NET === 'live') return;
+  await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, _netRoute);
+}
+
 // 페이지를 띄우고 도움말 오버레이를 닫은 상태로 반환
 export async function openApp(browser, { cdu = false } = {}) {
   const { url } = buildEnv();
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  await netGuard(page);
   // 시작 잠금(js/00-gate.js)은 풀어 둔 채로 연다 — 잠금 자체는 cases/lock.mjs 가 본다
   // 출발 공항 고르기 창(09-cdu.js)도 이미 고른 것으로 둔다 — 그 창은 cases/startapt.mjs 가 본다
   await page.addInitScript(() => {

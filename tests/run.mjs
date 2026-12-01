@@ -5,7 +5,7 @@
 // 필요:   npm i -D playwright   (라이브러리는 vendor/ 사본을 그대로 쓴다)
 import os from 'node:os';
 import { chromium } from 'playwright';
-import { openApp, buildEnv, EDITION } from './lib/env.mjs';
+import { openApp, buildEnv, EDITION, netStats } from './lib/env.mjs';
 import fs from 'node:fs';
 import * as smoke from './cases/smoke.mjs';
 import * as coords from './cases/coords.mjs';
@@ -146,6 +146,11 @@ try {
   buildEnv();   // Leaflet 등 사전 점검(문제가 있으면 여기서 명확히 실패)
   // JOBS=n 이면 n 개 묶음을 함께 돌린다(페이지가 따로라 서로 간섭하지 않는다 · 기본 1)
   let picked = SUITES.filter(s => !filter.length || filter.some(f => s.name.includes(f)));
+  // 효율 16 — PR 에서는 바뀐 파일과 관련된 검사만(tools/pick-tests.mjs 가 고른 이름 목록 · 'ALL' 이면 전부)
+  if (process.env.PICK_FILE) {
+    let names = null; try { names = fs.readFileSync(process.env.PICK_FILE, 'utf8').split('\n').map(x => x.trim()).filter(Boolean); } catch (e) { names = null; }
+    if (names && !names.includes('ALL')) { picked = picked.filter(s => names.includes(s.name)); console.log(`고른 검사 ${picked.length}개(바뀐 파일과 관련)`); }
+  }
   // SHARD=i/n — 묶음을 n 조각으로 나눠 그 중 i 번째만(CI 에서 여러 일꾼이 나눠 돈다 · 1부터)
   const shard = (process.env.SHARD || '').match(/^(\d+)\/(\d+)$/);
   if (shard) {
@@ -172,7 +177,13 @@ try {
   if (jobs > 1 && !process.env.JOBS) console.log(`묶음 ${jobs}개씩 함께 돌린다(JOBS=1 이면 하나씩)`);
   const runOne = async s => {
     const t0 = Date.now();
-    const page = await openApp(browser, {});
+    // 앱을 못 열면(바깥 사정으로 page.goto 가 늦는 등) 한 번 더 열어 보고, 그래도 안 되면 그 묶음만 실패로 적는다(효율 17 — 전에는 실행 전체가 죽었다)
+    let page;
+    try { page = await openApp(browser, {}); }
+    catch (e1) {
+      try { page = await openApp(browser, {}); }
+      catch (e2) { total++; failed++; console.log(`\n✗ ${s.name}  — 앱을 열지 못함: ${e2.message.split('\n')[0]}`); return; }
+    }
     const [T, rows] = makeT();
     let err = null;
     try { await s.run(page, T); } catch (e) { err = e; }
@@ -192,5 +203,6 @@ try {
   await browser.close();
 }
 
+if (process.env.TIMING) console.log(`바깥 요청 — 디스크에서 ${netStats.hit} · 새로 받음 ${netStats.got} · 늦어 비움 ${netStats.miss} · 막음 ${netStats.block}`);
 console.log(`\n${failed ? '실패' : '통과'}: ${total - failed}/${total}`);
 process.exit(failed ? 1 : 0);
