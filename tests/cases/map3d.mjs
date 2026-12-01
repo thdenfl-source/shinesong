@@ -298,8 +298,9 @@ export async function run(page, t) {
   // ── 타일 저장소 — 지도 세 장(3D · CHIN 둘)이 함께 쓰고, 20NM 밖은 지운다 ──
   // 같은 타일을 세 지도가 저마다 받고 저마다 바다를 펴면 같은 일을 세 번 한다(저고도 버벅임).
   let asked = 0;
+  // 이 타일(13/6993/3180)만 센다 — 떠 있는 3D 지도가 그 사이 다른 지형 타일을 받는 것은 세지 않는다(CI 에서 7 로 잘못 센 일)
   await page.route('**/elevation-tiles-prod/terrarium/**', route => {
-    asked++;
+    if (/\/13\/6993\/3180\.png/.test(route.request().url())) asked++;
     return route.fulfill({ status: 200, contentType: 'image/png', body: pngOf(256, 256, x => col(BANDS[x >> 6])) });
   });
   const store = await page.evaluate(async () => {
