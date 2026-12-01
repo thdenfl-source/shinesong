@@ -1358,6 +1358,11 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .page-content.tzk-on { overflow: hidden !important; }
 .tzk-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 30; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
 .tzk-on > .tzk-back { display: block; }
+/* 팬더 무전기 숫자창(60-seg7.js) — 숨은 글자는 읽기 · 검사용 */
+.seg7 { display: inline-flex; align-items: center; position: relative; line-height: 0; }
+.seg7-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.b2r-disp { background: linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 40%, rgba(255,255,255,0) 100%), #0a0304; border-color: #2a2e32; }
+.b2r-disp small { color: #ff7a33; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

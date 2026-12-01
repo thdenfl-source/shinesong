@@ -77,8 +77,8 @@ function cnRtuDraw(g, x, y, w, h, k) {
   const dim = test && r.test - now > 2000 ? 0.3 + 0.7 * Math.abs(Math.sin(now / 200)) : 1;
   g.save(); g.globalAlpha = dim;
   const a = test && r.test - now <= 2000 ? '---' : rtuFmt(r, r.act), p = test && r.test - now <= 2000 ? '00' : r.sto ? `CH ${r.sto.ch}` : r.direct > now ? '---' : rtuFmt(r, r.pre);
-  _cnDig(g, x + 20 * s, y + 30 * s, 150 * s, 38 * s, a, '#ff7a3a');
-  _cnDig(g, x + 20 * s, y + 74 * s, 150 * s, 30 * s, p, r.memLamp ? '#ffd21a' : '#ff9a5a');
+  _cnDig(g, x + 20 * s, y + 30 * s, 150 * s, 38 * s, a);
+  _cnDig(g, x + 20 * s, y + 74 * s, 150 * s, 30 * s, p, r.memLamp ? SEG7_HI : undefined);
   g.restore();
   _cnLamp(g, x + 180 * s, y + 30 * s, 46 * s, 14 * s, 'ACT', r.actT > now && (now / 150 | 0) % 2 || r.direct > now, '#f39a1f', 8 * s);
   _cnLamp(g, x + 180 * s, y + 48 * s, 46 * s, 14 * s, 'MEM', r.memLamp || !!r.sto, '#f39a1f', 8 * s);

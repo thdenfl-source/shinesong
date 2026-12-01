@@ -37,9 +37,12 @@ function _cnOct(g, cx, cy, R) {
   g.restore();
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => _cnScrew(g, cx + dx * r * 0.80, cy + dy * r * 0.80, R * 0.07));
 }
-function _cnDig(g, x, y, w, h, s, col = '#ffd21a') {
+// 숫자창 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(60-seg7.js seg7Draw) · 기억 채널 등 따로 밝힐 때만 색을 받는다(SEG7_HI)
+const SEG7_HI = '#ffb43a';
+function _cnDig(g, x, y, w, h, s, col) {
+  if (typeof seg7Draw === 'function') { seg7Draw(g, x, y, w, h, s, { col: col === SEG7_HI ? SEG7_HI : undefined }); return; }
   g.save(); g.fillStyle = '#0b0b0b'; g.strokeStyle = '#555'; g.lineWidth = 1; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
-  g.font = `bold ${Math.round(h * 0.82)}px "Courier New", monospace`; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + w / 2, y + h / 2 + 1); g.restore();
+  g.font = `bold ${Math.round(h * 0.82)}px "Courier New", monospace`; g.fillStyle = '#ff7a33'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + w / 2, y + h / 2 + 1); g.restore();
 }
 // 알림등 — 켜지면 그 색으로 밝게 · 꺼지면 어두운 같은 색
 function _cnLamp(g, x, y, w, h, txt, on, col, fs) {
@@ -676,24 +679,36 @@ function cnPedDraw(g) {
   const W = 700, H = 1000;
   g.fillStyle = '#1c1f22'; g.fillRect(0, 0, W, H);
   g.fillStyle = CNP_BG; g.beginPath(); g.moveTo(10, 4); g.lineTo(690, 4); g.lineTo(690, 830); g.lineTo(480, 830); g.lineTo(480, 990); g.lineTo(220, 990); g.lineTo(220, 830); g.lineTo(10, 830); g.closePath(); g.fill();
-  // CONSTANT TORQUE · APR · ATC/TCAS
-  _cnBlackPanel(g, 40, 30, 200, 232);
+  // CONSTANT TORQUE · APR · ATC/TCAS — 팬더 하부 콘솔과 같은 회색 판 · 검은 유리 주황 숫자 · 검은 노브(60-seg7.js)
+  const PK = typeof pnlPlate === 'function';
+  if (PK) pnlPlate(g, 40, 30, 200, 232); else _cnBlackPanel(g, 40, 30, 200, 232);
   _cnT(g, 'CONSTANT TORQUE', 112, 46, 11, '#fff'); _cnT(g, 'APR', 214, 46, 11, '#fff');
-  _cnDig(g, 116, 60, 64, 24, String(cn.ctq), '#ff5a3a'); _cnLamp(g, 60, 60, 28, 28, '', cn.ctqOn, '#e8231c');
+  _cnDig(g, 104, 58, 82, 30, String(cn.ctq)); _cnLamp(g, 60, 60, 28, 28, '', cn.ctqOn, '#e8231c');
   _cnHit(60, 60, 28, 28, () => { cn.ctqOn = !cn.ctqOn; });
-  _cnHit(116, 60, 32, 24, () => { cn.ctq = Math.max(200, cn.ctq - 10); }); _cnHit(148, 60, 32, 24, () => { cn.ctq = Math.min(440, cn.ctq + 10); });
-  _cnT(g, 'TORQUE SELECT  − / +', 120, 98, 8, '#ccc', false);
+  _cnHit(104, 58, 41, 30, () => { cn.ctq = Math.max(200, cn.ctq - 10); }); _cnHit(145, 58, 41, 30, () => { cn.ctq = Math.min(440, cn.ctq + 10); });
+  _cnT(g, 'TORQUE SELECT  − / +', 120, 100, 8, '#ddd', false);
   _cnLamp(g, 196, 60, 34, 16, 'ARM', cn.apr, '#28e04a', 9); _cnLamp(g, 196, 78, 34, 14, 'FAIL', false, '#e8231c', 8); _cnHit(196, 60, 34, 32, () => { cn.apr = !cn.apr; });
   _cnLamp(g, 196, 104, 34, 14, 'L ENG', cn.apr && !cn.eng[0].run, '#f39a1f', 8); _cnLamp(g, 196, 120, 34, 14, 'R ENG', cn.apr && !cn.eng[1].run, '#f39a1f', 8);
-  g.save(); g.fillStyle = '#5b6871'; g.fillRect(58, 148, 92, 96); g.fillStyle = '#123a8a'; g.fillRect(66, 158, 76, 24); g.restore();
   let xp = '7000'; try { if (typeof xpdrCode !== 'undefined') xp = String(xpdrCode); } catch (e) { _swallow(e); }
-  _cnT(g, 'ATC/TCAS', 104, 152, 7, '#fff'); _cnT(g, xp, 104, 170, 14, '#9cf');
-  // NAV · COM 넷
-  const freq = k => { try { const r = cn.rtu && cn.rtu[k.toLowerCase()]; if (r) return rtuFmt(r, r.act); } catch (e) { _swallow(e); } return ''; };
+  // ATC/TCAS — 팬더 TDR 처럼 검은 유리 창의 주황 코드 · 아래 MODE · CODE 노브
+  if (PK) { pnlTag(g, 54, 142, 64, 16, 'ATC/TCAS'); } else _cnT(g, 'ATC/TCAS', 86, 150, 8, '#fff');
+  _cnDig(g, 54, 162, 132, 40, xp.padStart(4, '0'));
+  if (PK) { pnlKnob(g, 84, 230, 12, -40); pnlKnob(g, 156, 230, 12, 20); pnlText(g, 'MODE', 84, 212, 7.5); pnlText(g, 'CODE', 156, 212, 7.5); }
+  // NAV · COM 넷 — 팬더 VHF · NAV 제어기(Collins CTL)와 같은 꼴: 위 검은 유리(사용 · 예비 주파수) · 아래 회색(ON/OFF · 겹노브)
+  const rtuF = (k, w) => { try { const r = cn.rtu && cn.rtu[k.toLowerCase()]; if (r) return rtuFmt(r, w === 'pre' ? r.pre : r.act); } catch (e) { _swallow(e); } return ''; };
   [['NAV', 'NAV1'], ['NAV', 'NAV2'], ['COM', 'COM1'], ['COM', 'COM2']].forEach(([t, k], i) => {
-    const bx = 252 + (i % 2) * 96, by = 30 + (i / 2 | 0) * 108; _cnBlackPanel(g, bx, by, 90, 100);
-    _cnDig(g, bx + 8, by + 10, 74, 26, freq(k).slice(0, 7), '#ff7a3a'); _cnT(g, t, bx + 70, by + 46, 9, '#fff');
-    g.save(); g.fillStyle = '#9aa'; [bx + 24, bx + 66].forEach(cx => { g.beginPath(); g.arc(cx, by + 72, 12, 0, 7); g.fill(); }); g.restore();
+    const bx = 252 + (i % 2) * 96, by = 30 + (i / 2 | 0) * 108;
+    g.save(); g.fillStyle = '#0a0a0b'; g.fillRect(bx - 2, by - 2, 94, 104); g.restore();
+    _cnDig(g, bx, by, 90, 30, rtuF(k, 'act').slice(0, 7));
+    _cnDig(g, bx, by + 30, 90, 20, rtuF(k, 'pre').slice(0, 7));
+    if (PK) {
+      const gr = g.createLinearGradient(0, by + 52, 0, by + 100); gr.addColorStop(0, '#656366'); gr.addColorStop(1, '#4d4b4e');
+      g.save(); g.fillStyle = gr; g.fillRect(bx, by + 52, 90, 48); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(bx, by + 52.5); g.lineTo(bx + 90, by + 52.5); g.stroke(); g.restore();
+      pnlKnob(g, bx + 18, by + 78, 9, 25); pnlText(g, 'OFF', bx + 8, by + 61, 6); pnlText(g, 'ON', bx + 26, by + 61, 6);
+      pnlConc(g, bx + 64, by + 77, 15); pnlText(g, `${t} ${k.slice(-1)}`, bx + 40, by + 94, 7.5);
+    } else {
+      _cnT(g, t, bx + 70, by + 66, 9, '#fff');
+    }
     _cnHit(bx, by, 90, 100, () => cnShow('cnrtu'));   // RTU 쪽에서 노브 · XFR · MEM · STO · TEST
   });
   // UNIVERSAL CDU(누르면 CDU 를 연다)

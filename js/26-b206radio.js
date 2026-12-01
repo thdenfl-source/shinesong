@@ -278,7 +278,8 @@ setInterval(() => {
 }, 500);
 
 // ── 그리기 ──
-const _seg = (t, cls = '') => `<span class="b2r-seg ${cls}">${t}</span>`;
+// 숫자 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(60-seg7.js seg7Html) · 없으면 글자로
+const _seg = (t, cls = '') => typeof seg7Html === 'function' ? `<span class="b2r-seg7 ${cls}">${seg7Html(t, 58)}</span>` : `<span class="b2r-seg ${cls}">${t}</span>`;
 const _mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60) % 100}:${String(s % 60).padStart(2, '0')}`; };
 function b206rRender() {
   const host = document.getElementById('b206rad');
