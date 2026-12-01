@@ -35,15 +35,25 @@ function _dzBadge(host, id, txt, on) {
   b.classList.toggle('dz-off', id === 'off');
 }
 const _dzLoadT = {};
+// 화면에 빈 곳이 보이는가 — 눈에 보이는 위성 사진 타일이 덜 받혔을 때만 '불러오는 중'.
+//   조종석(Cockpit Mode)은 카메라가 늘 움직이고 발밑 지형을 더 자세한 단계로 계속 받아(지도 전체 areTilesLoaded 가 거의 늘 거짓)
+//   그림에 빈 곳이 없어도 표가 계속 떠 있었다 — 지형은 윗 단계로 메워져 비지 않으므로 보지 않는다.
+//   위성 사진 칸이 없는 지도(EO/IR 등)는 예전처럼 지도 전체로 본다
+function dzMapBusy(map) {
+  if (!map.style || !map.style._loaded) return true;   // 스타일(칸 목록)도 아직 — 처음 여는 중
+  const tms = map.style.tileManagers || map.style.sourceCaches || {}, sat = tms.satellite;
+  if (sat && typeof sat.areTilesLoaded === 'function') return !sat.areTilesLoaded();
+  return !map.loaded() || (typeof map.areTilesLoaded === 'function' && !map.areTilesLoaded());
+}
 function dzLoadingSync() {
   const off = typeof navigator !== 'undefined' && navigator.onLine === false;
   const one = (host, map, key, name) => {
     if (!host) return;
     let busy = false;
-    try { busy = !!map && (!map.loaded() || (typeof map.areTilesLoaded === 'function' && !map.areTilesLoaded())); } catch (e) { busy = false; }
-    // 잠깐 받는 것(0.6초 아래)은 띄우지 않는다 — 깜박이지 않게
+    try { busy = !!map && dzMapBusy(map); } catch (e) { busy = false; }
+    // 잠깐 받는 것(1.5초 아래)은 띄우지 않는다 — 깜박이지 않게
     const now = performance.now(); if (busy) { if (!_dzLoadT[key]) _dzLoadT[key] = now; } else _dzLoadT[key] = 0;
-    const show = busy && now - _dzLoadT[key] > 600 && host.getClientRects().length > 0;
+    const show = busy && now - _dzLoadT[key] > 1500 && host.getClientRects().length > 0;
     _dzBadge(host, 'load', `${name} 불러오는 중…`, show && !off);
     _dzBadge(host, 'off', '오프라인 — 저장된 지도만', off && host.getClientRects().length > 0);
   };

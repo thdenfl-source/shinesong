@@ -71,8 +71,8 @@ export async function run(page, t) {
   await click('crhtK', 0.5, 0); const ck = await get(() => selCrht);
   await click('cplC'); const relC = await get(() => [altHoldOn, hdgSelOn, plc.cpl.coll]); await click('cplY'); const relY = await get(() => [hdgSelOn, plc.cpl.cycl]);
   await click('cdv:alt'); const noCpl = await get(() => altHoldOn); await click('cplC'); await click('cplY');
-  t.ok(!alLow && al[0] && al[1] && hd && ck === 1000 && relC.join() === 'false,true,false' && relY.join() === 'false,false' && !noCpl,
-    `커플러 — 0kt 에선 ALT 안 걸림 · 90kt ALT · HDG · CR.HT 노브(${ck}) · CPL COLL OFF → ALT 만 풀림(${relC}) · CPL CYCL OFF → HDG 풀림 · CPL 꺼지면 못 건다`);
+  t.ok(!alLow && al[0] && al[1] && hd && ck === 510 && relC.join() === 'false,true,false' && relY.join() === 'false,false' && !noCpl,
+    `커플러 — 0kt 에선 ALT 안 걸림 · 90kt ALT · HDG · CR.HT 노브 10ft(${ck}) · CPL COLL OFF → ALT 만 풀림(${relC}) · CPL CYCL OFF → HDG 풀림 · CPL 꺼지면 못 건다`);
   await get(() => { S.spd = 30; }); await click('cdv:vora'); const vor = await get(() => navApOn);
   await click('lane1'); await click('lane2'); await get(() => { S.spd = 90; }); await click('cdv:alt'); const lane0 = await get(() => altHoldOn);
   await click('cdv:ck'); await page.waitForTimeout(450); const ckTxt = await get(() => [document.querySelector('#panrad [data-ld="cdv"]').textContent, document.querySelector('#panrad [data-ll="cdvfail"]').classList.contains('on')]);

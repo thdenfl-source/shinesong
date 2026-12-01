@@ -122,11 +122,12 @@
       // 주소의 처음 화면 표시(?choose=1)도 거둔다 — 그대로 두면 다음 새로고침에 또 처음 화면이 뜬다
       try { if (/[?&]choose=1(?:&|$)/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('choose'); history.replaceState(history.state, '', u.toString()); } } catch (e) { /* 그만 */ }
       window.vfrStartMode = mode;
+      if (mode !== 'pc' && typeof bootCover === 'function') bootCover(true);   // 고른 화면으로 넘어가는 동안 PC 화면이 비치지 않게(14b-simgnd.js 가 걷는다)
       setUnlocked();
       if (ac && typeof AC_TYPE !== 'undefined' && ac !== AC_TYPE && typeof setAircraftType === 'function') setAircraftType(ac);
     };
     form.querySelectorAll('.gate-mode-btn').forEach(b => b.addEventListener('click', () => pick(b.dataset.mode)));
-    const first = el('gate-mode-pc'); try { if (first) first.focus(); } catch (e) { /* 누르면 된다 */ }
+    const first = el('gate-mode-cockpit') || el('gate-mode-pc'); try { if (first) first.focus(); } catch (e) { /* 누르면 된다 */ }   // 기본 — Cockpit Mode(맨 앞 · Enter)
   };
   // 처음 화면 단추로 다시 왔으면 비밀번호는 묻지 않는다(이미 넣었다) — 곧바로 화면 · 기종 고르기
   if (again) {

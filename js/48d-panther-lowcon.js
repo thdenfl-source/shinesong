@@ -558,8 +558,9 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'hook') plc.hook = plc.hook === 'L' ? 'U' : 'L';
   else if (id === 'hookArm') plc.hookArm = !plc.hookArm;
   // 커플러
-  else if (id === 'hhtK') { selHht = _plcStepVal(PLC_HHT, selHht, d); }
-  else if (id === 'crhtK') { selCrht = _plcStepVal(PLC_CRHT, selCrht, d); try { fcpPre.crht = true; } catch (e) { _swallow(e); } }
+  // H.HT · CR.HT 노브 — 한 칸이 10ft(10 단위로 맞춰 옮긴다 · 누르고 있으면 빨라진다 — 아래 _plcDown). 눈금 범위 안에서
+  else if (id === 'hhtK') { selHht = _plcStep10(selHht, d, PLC_HHT[0], PLC_HHT[PLC_HHT.length - 1]); }
+  else if (id === 'crhtK') { selCrht = _plcStep10(selCrht, d, PLC_CRHT[0], PLC_CRHT[PLC_CRHT.length - 1]); try { fcpPre.crht = true; } catch (e) { _swallow(e); } }
   else if (id === 'cplC' || id === 'cplY' || id === 'fdC' || id === 'fdY') plcCdvSel(id);
   else if (id === 'cdv:dim') plc.cdvDim = _plcCl((plc.cdvDim ?? 8) + d, 0, 10);
   // 오디오
@@ -581,6 +582,8 @@ function plcUp(id) {                                             // 스프링 �
   plcRender();
 }
 // 눈금 노브 — 지금 값에서 다음 눈금으로
+// 10ft 한 칸 — 10 단위가 아니면(지금 높이로 건 1,237 등) 먼저 그쪽 10 단위로(▲ 1,240 · ▼ 1,230)
+function _plcStep10(v, d, lo, hi) { const n = d > 0 ? Math.floor(v / 10) * 10 + 10 : Math.ceil(v / 10) * 10 - 10; return Math.max(lo, Math.min(hi, n)); }
 function _plcStepVal(L, v, d) { if (d > 0) return L.find(x => x > v + 0.5) || L[L.length - 1]; return L.slice().reverse().find(x => x < v - 0.5) || L[0]; }
 
 // ── 다시 그리기(바뀐 것만) ──
@@ -692,7 +695,8 @@ function _plcDial(V, A, v) { for (let i = 1; i < V.length; i++) if (v <= V[i]) {
 
 // ── 누름 ──
 let _plcHold = null, _plcRep = null, _plcMom = null;
-function _plcStop() { clearTimeout(_plcHold); clearInterval(_plcRep); _plcHold = _plcRep = null; if (_plcMom) { const id = _plcMom; _plcMom = null; plcUp(id); } }
+let _plcAcc = null;   // 누르고 있으면 빨라지는 노브(H.HT · CR.HT — 48-panther.js panAccel)
+function _plcStop() { if (_plcAcc) { _plcAcc.on = false; _plcAcc.stop(); _plcAcc = null; } clearTimeout(_plcHold); clearInterval(_plcRep); _plcHold = _plcRep = null; if (_plcMom) { const id = _plcMom; _plcMom = null; plcUp(id); } }
 // 누른 자리 — 컨트롤 가운데에서의 어긋남(눕힌 판은 되돌려서) · 반지름 비
 function _plcPos(el, e) {
   const r = (el.querySelector(':scope > circle') || el).getBoundingClientRect();   // 몸통(첫 원)이 기준 — 돌아가는 바늘이 상자를 키우지 않게
@@ -714,6 +718,11 @@ function _plcDown(e) {
   else {
     const d = p.dx < 0 ? -1 : 1;
     if (k === 'v' && inner) { plcDo(id, 0, true); return; }                      // 음량 노브 흰 머리 — 송신 선택
+    if ((id === 'hhtK' || id === 'crhtK') && typeof panAccel === 'function') {   // 10ft · 누르고 있으면 빨라진다
+      const A = { on: true, t0: performance.now() }; _plcAcc = A;
+      A.stop = panAccel(() => plcDo(id, d, inner), () => A.on && performance.now() - A.t0 < 15000);
+      return;
+    }
     plcDo(id, d, inner); _plcHold = setTimeout(() => { _plcRep = setInterval(() => plcDo(id, d, inner), 140); }, 420);
   }
 }
