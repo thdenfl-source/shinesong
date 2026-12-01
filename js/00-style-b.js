@@ -1374,6 +1374,12 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .b2r-unit { background: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 45%), linear-gradient(#26262a, #1c1c1f 50%, #151517); border-color: #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 3px #0d0d0e; }
 #arc-wrap { background: #09090a; }
 .arc-u { background: linear-gradient(135deg, rgba(255,255,255,.075), rgba(255,255,255,0) 45%), linear-gradient(#57555a, #4b4a4e 50%, #424145); border-color: #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 2px 6px #000; }
+/* 숫자창 덮개 유리의 빛(60-seg7.js seg7Draw 와 같은 비스듬한 줄기 · 위쪽 번쩍임) */
+.b2r-disp { overflow: hidden; }
+.b2r-disp::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 60% at 30% -18%, rgba(255,255,255,.16), rgba(255,255,255,0) 60%),
+    linear-gradient(135deg, rgba(233,236,255,.14), rgba(233,236,255,.03) 38%, rgba(233,236,255,.10) 60%, rgba(233,236,255,.02) 70%, rgba(233,236,255,.04));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

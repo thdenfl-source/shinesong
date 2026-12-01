@@ -14,7 +14,7 @@ const SEG7S = { a: [[2, 0], [10, 0]], b: [[11, 1], [11, 9]], c: [[11, 11], [11, 
 // 글자 하나의 꼴 — 아는 글자가 아니면 대문자로 · 그래도 없으면 빈칸
 function _seg7Of(ch) { return SEG7[ch] !== undefined ? SEG7[ch] : SEG7[String(ch).toUpperCase()] !== undefined ? SEG7[String(ch).toUpperCase()] : ''; }
 // 글의 너비(칸 단위) — 점 · 쌍점은 좁게
-function _seg7Units(s) { let u = 0; for (const ch of s) u += (ch === '.' || ch === ':') ? 6 : 16; return Math.max(12, u - 4); }
+function _seg7Units(s) { let u = 0; for (const ch of s) u += (ch === '.' || ch === ':') ? 7 : 16; return Math.max(12, u - 4); }
 // 캔버스 — (x, y, w, h) 상자 안에 검은 유리 창과 숫자. o: { col, align('center'|'right'|'left'), glass(false 면 바탕 없이), pad }
 function seg7Draw(g, x, y, w, h, txt, o = {}) {
   const s = String(txt == null ? '' : txt), col = o.col || SEG7_COL;
@@ -25,6 +25,18 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
     g.fillStyle = gl; g.fillRect(x, y, w, h);
     g.strokeStyle = '#2a2e32'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   }
+  // 덮개 유리의 빛 — 숫자 위에 얹는다(팬더 lc-acr: 비스듬한 두 줄기 · 위쪽 번쩍임)
+  const glare = () => {
+    if (o.glass === false || o.glare === false) return;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    const ac = g.createLinearGradient(x, y, x + w, y + h);
+    ac.addColorStop(0, 'rgba(233,236,255,0.16)'); ac.addColorStop(0.38, 'rgba(233,236,255,0.03)'); ac.addColorStop(0.6, 'rgba(233,236,255,0.11)'); ac.addColorStop(0.7, 'rgba(233,236,255,0.02)'); ac.addColorStop(1, 'rgba(233,236,255,0.04)');
+    g.fillStyle = ac; g.fillRect(x, y, w, h);
+    const tp = g.createLinearGradient(0, y, 0, y + h * 0.42); tp.addColorStop(0, 'rgba(255,255,255,0.13)'); tp.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = tp; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h * 0.18); g.quadraticCurveTo(x + w * 0.5, y + h * 0.42, x, y + h * 0.3); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 1, y + 1.5); g.lineTo(x + w - 1, y + 1.5); g.stroke();
+    g.restore();
+  };
   const pad = o.pad != null ? o.pad : Math.min(h * 0.18, w * 0.06), U = _seg7Units(s);
   const k = Math.max(0.05, Math.min((h - pad * 2) / 21, (w - pad * 2) / (U + 2)));      // 칸 → 화소
   const tw = U * k, sk = Math.tan(5 * Math.PI / 180);
@@ -35,9 +47,9 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
   for (const ch of s) {
     if (ch === '.' || ch === ':') {
       g.globalAlpha = 1;
-      if (ch === '.') { const [dx, dy] = P(-0.4, 18.6); g.fillRect(dx, dy, 2.6 * k, 2.6 * k); }
-      else [6, 14].forEach(yy => { const [dx, dy] = P(-0.4, yy); g.fillRect(dx, dy, 2.4 * k, 2.4 * k); });
-      px += 6 * k; continue;
+      if (ch === '.') { const [dx, dy] = P(1.2, 18.6); g.fillRect(dx, dy, 2.6 * k, 2.6 * k); }
+      else [6, 14].forEach(yy => { const [dx, dy] = P(1.2, yy); g.fillRect(dx, dy, 2.4 * k, 2.4 * k); });
+      px += 7 * k; continue;
     }
     const on = _seg7Of(ch);
     for (const [key, [[ax, ay], [bx, by]]] of Object.entries(SEG7S)) {
@@ -48,6 +60,7 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
     px += 16 * k;
   }
   g.restore();
+  glare();
 }
 // HTML — 높이 h(px) 의 SVG(바탕 없음 — 창은 부르는 쪽 CSS 가 그린다)
 function seg7Html(txt, h = 48, o = {}) {
@@ -55,8 +68,8 @@ function seg7Html(txt, h = 48, o = {}) {
   let x = 0, body = '';
   const seg = (ax, ay, bx, by) => `M${ax} ${ay}L${bx} ${by}`;
   for (const ch of s) {
-    if (ch === '.') { body += `<rect x="${x - 0.4}" y="18.6" width="2.6" height="2.6" fill="${col}"/>`; x += 6; continue; }
-    if (ch === ':') { body += `<rect x="${x - 0.4}" y="6" width="2.4" height="2.4" fill="${col}"/><rect x="${x - 0.4}" y="14" width="2.4" height="2.4" fill="${col}"/>`; x += 6; continue; }
+    if (ch === '.') { body += `<rect x="${x + 1.2}" y="18.6" width="2.6" height="2.6" fill="${col}"/>`; x += 7; continue; }
+    if (ch === ':') { body += `<rect x="${x + 1.2}" y="6" width="2.4" height="2.4" fill="${col}"/><rect x="${x + 1.2}" y="14" width="2.4" height="2.4" fill="${col}"/>`; x += 7; continue; }
     const on = _seg7Of(ch), all = Object.values(SEG7S).map(([[a, b], [c, d]]) => seg(a + x, b, c + x, d)).join('');
     const lit = on.split('').map(q => { const [[a, b], [c, d]] = SEG7S[q]; return seg(a + x, b, c + x, d); }).join('');
     body += `<path d="${all}" stroke-opacity=".07"/>` + (lit ? `<path d="${lit}"/>` : '');
@@ -118,4 +131,22 @@ function pnlTag(g, x, y, w, h, txt, vert) {
 // 판 위 흰 글자
 function pnlText(g, txt, x, y, fs, o = {}) {
   g.save(); g.fillStyle = o.col || '#f2efed'; g.font = `bold ${fs}px Arial, sans-serif`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y); g.restore();
+}
+// 큰 겹노브(팬더 ADF · CTL — 톱니 바깥 고리 · 흰 테 · 검은 안 노브)
+function pnlBigKnob(g, cx, cy, R) {
+  g.save();
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(cx + R * 0.05, cy + R * 0.1, R * 1.02, 0, 7); g.fill();
+  const o = g.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
+  o.addColorStop(0, '#3a3a3e'); o.addColorStop(0.7, '#1a1a1c'); o.addColorStop(1, '#0a0a0b');
+  g.fillStyle = o; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = '#4a4a4f'; g.lineWidth = Math.max(1, R * 0.05);                      // 톱니
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.8, cy + Math.sin(a) * R * 0.8); g.lineTo(cx + Math.cos(a) * R * 0.97, cy + Math.sin(a) * R * 0.97); g.stroke(); }
+  g.strokeStyle = '#f2efed'; g.lineWidth = Math.max(1.5, R * 0.07); g.beginPath(); g.arc(cx, cy, R * 0.64, 0, 7); g.stroke();   // 흰 테
+  const n = g.createRadialGradient(cx - R * 0.15, cy - R * 0.2, R * 0.05, cx, cy, R * 0.56);
+  n.addColorStop(0, '#2c2c30'); n.addColorStop(0.7, '#121214'); n.addColorStop(1, '#060607');
+  g.fillStyle = n; g.beginPath(); g.arc(cx, cy, R * 0.56, 0, 7); g.fill();
+  const c = g.createRadialGradient(cx - R * 0.08, cy - R * 0.1, R * 0.02, cx, cy, R * 0.3);
+  c.addColorStop(0, '#8a8582'); c.addColorStop(0.6, '#55504e'); c.addColorStop(1, '#2a2827');
+  g.fillStyle = c; g.beginPath(); g.arc(cx, cy, R * 0.3, 0, 7); g.fill();
+  g.restore();
 }

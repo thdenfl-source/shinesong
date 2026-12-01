@@ -64,6 +64,24 @@
     try { sessionStorage.setItem(LOCK_KEY, '1'); } catch (e) { /* 저장소를 못 쓰면 이번만 연다 */ }
   }
 
+  // ── 기종을 바꾸며 다시 불렀을 때의 넘겨주기(아래 pick) ── 주소의 h 가 이 브라우저 localStorage 의 표(2분 안)와 맞을 때만
+  //   잠금을 풀고 고른 화면(start)으로 — 주소만으로는 비밀번호를 건너뛰지 못한다. 쓴 표와 주소의 표시(h · start · ac)는 바로 지운다
+  try {
+    const u = new URL(location.href), h = u.searchParams.get('h');
+    if (h) {
+      let raw = null; try { raw = JSON.parse(localStorage.getItem('vfrHandoff') || 'null'); } catch (e) { raw = null; }
+      if (raw && raw.n === h && Date.now() - raw.t < 120000) {
+        sessionStorage.setItem(LOCK_KEY, '1');
+        const st = u.searchParams.get('start');
+        if (st && /^(pc|cockpit|simple|sim)$/.test(st)) { sessionStorage.setItem('vfrStartMode', st); window.vfrStartMode = st; }
+        sessionStorage.removeItem('vfrChooseAgain');
+        if (typeof setAircraftType === 'function' && typeof AC_TYPE !== 'undefined') setAircraftType(AC_TYPE, false);   // 고른 기종을 다음에도
+      }
+      try { localStorage.removeItem('vfrHandoff'); } catch (e) { /* 그만 */ }
+      ['h', 'start', 'ac', 'choose'].forEach(q => u.searchParams.delete(q));
+      history.replaceState(history.state, '', u.toString());
+    }
+  } catch (e) { /* 넘겨주기 없이 연다 */ }
   let ok = false, again = false;
   try { ok = sessionStorage.getItem(LOCK_KEY) === '1'; } catch (e) { ok = false; }
   // '⌂ 처음 화면' 단추(09-cdu.js goStartScreen)로 다시 불렀으면 — 비밀번호는 묻지 않고 화면 · 기종 고르기부터
@@ -124,7 +142,12 @@
       window.vfrStartMode = mode;
       if (mode !== 'pc' && typeof bootCover === 'function') bootCover(true);   // 고른 화면으로 넘어가는 동안 PC 화면이 비치지 않게(14b-simgnd.js 가 걷는다)
       setUnlocked();
-      if (ac && typeof AC_TYPE !== 'undefined' && ac !== AC_TYPE && typeof setAircraftType === 'function') setAircraftType(ac);
+      if (ac && typeof AC_TYPE !== 'undefined' && ac !== AC_TYPE && typeof setAircraftType === 'function') {
+        // 다시 불러온 페이지에 고른 화면 · 잠금 풀림을 확실히 넘긴다(위 넘겨주기 — 표는 이 브라우저 localStorage 에만)
+        const n = Math.random().toString(36).slice(2, 12);
+        try { localStorage.setItem('vfrHandoff', JSON.stringify({ n, t: Date.now() })); } catch (e) { /* 그만 */ }
+        setAircraftType(ac, true, { h: n, start: mode });
+      }
     };
     form.querySelectorAll('.gate-mode-btn').forEach(b => b.addEventListener('click', () => pick(b.dataset.mode)));
     const first = el('gate-mode-cockpit') || el('gate-mode-pc'); try { if (first) first.focus(); } catch (e) { /* 누르면 된다 */ }   // 기본 — Cockpit Mode(맨 앞 · Enter)

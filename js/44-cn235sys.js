@@ -179,7 +179,7 @@ function _cnRot(g, x, y, label, pos, list, fn) {
   if (label) _cnT(g, label, x, y - 30, 9, '#fff');
   const i = Math.max(0, list.indexOf(pos)), n = list.length, a0 = -60, a1 = 60;
   list.forEach((p, j) => { const a = (a0 + (a1 - a0) * (n > 1 ? j / (n - 1) : 0.5) - 90) * D2R; _cnT(g, p, x + Math.cos(a) * 26, y + Math.sin(a) * 22, 7, j === i ? '#3cff6a' : '#bbb', false); });
-  g.save(); g.translate(x, y); g.fillStyle = '#7b8186'; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); g.rotate((a0 + (a1 - a0) * (n > 1 ? i / (n - 1) : 0.5)) * D2R); g.fillStyle = '#eee'; g.fillRect(-2.5, -13, 5, 12); g.restore();
+  pnlKnob(g, x, y, 11, a0 + (a1 - a0) * (n > 1 ? i / (n - 1) : 0.5));   // 팬더 검은 노브 · 흰 금이 고른 자리(60-seg7.js)
   _cnHit(x - 18, y - 18, 36, 36, () => fn(list[(i + 1) % n]));
 }
 function _cnMini(g, cx, cy, R, title, val, lo, hi, unit, bands) {
@@ -211,7 +211,7 @@ function cnOvhdDraw(g) {
   _cnT(g, `ICE ${Math.round(cn.ice * 100)}%  PROP ${Math.round(cn.propIce * 100)}%`, 140, 292, 9, cn.ice > 0.2 ? '#ffd21a' : '#9fd', false);
   P(10, 306, 262, 150, 'SYSTEM TEST');
   _cnT(g, 'ENGINE NP OVSP   L    R', 140, 338, 8, '#ccc', false);
-  ['A', 'B', 'A', 'B'].forEach((t, i) => { g.save(); g.fillStyle = '#8a9095'; g.beginPath(); g.arc(46 + i * 64, 356, 12, 0, 7); g.fill(); g.restore(); _cnT(g, t, 46 + i * 64, 356, 9, '#111'); });
+  ['A', 'B', 'A', 'B'].forEach((t, i) => { pnlKnob(g, 46 + i * 64, 356, 11, 0, { grey: true }); _cnT(g, t, 46 + i * 64, 356, 9, '#111'); });
   _cnT(g, 'GOVERNOR OVSP · BETA BACK-UP · BATT TEMP', 140, 384, 8, '#ccc', false);
   _cnT(g, 'FIRE DETECT · ACFT OVSP WARN · CARGO/LAV', 140, 400, 8, '#ccc', false);
   _cnBtn(g, 90, 414, 100, 28, 'FIRE TEST', (cn.fireTest || 0) > performance.now(), 10); _cnHit(90, 414, 100, 28, () => { cn.fireTest = performance.now() + 3000; _cnAnnTest = performance.now() + 3000; });
@@ -346,7 +346,7 @@ function cnConsDraw(g) {
   _cnT(g, 'LH CONSOLE', 340, 14, 13, '#fff'); _cnT(g, 'RH CONSOLE', 1060, 14, 13, '#fff');
   // LH — FLIGHT DECK LT · 앞바퀴 조향 손잡이 · ELT · LH MISCELLANEOUS · 오디오 · FDR · WIPER · OXYGEN
   P(20, 30, 300, 150, 'FLIGHT DECK LT');
-  ['INST', 'PANEL', 'LATL CSL'].forEach((t, i) => { g.save(); g.fillStyle = '#7f8c88'; g.beginPath(); g.arc(70 + i * 90, 100, 18, 0, 7); g.fill(); g.restore(); _cnT(g, t, 70 + i * 90, 68, 9, '#ddd'); });
+  ['INST', 'PANEL', 'LATL CSL'].forEach((t, i) => { pnlKnob(g, 70 + i * 90, 100, 15, 0); _cnT(g, t, 70 + i * 90, 68, 9, '#ddd'); });
   _cnTog(g, 100, 152, '', !!o.reading, _cnTg('reading'), 'READING', 'OFF'); _cnTog(g, 230, 152, '', !!o.flood, _cnTg('flood'), 'FLOOD', 'OFF');
   P(330, 30, 320, 150, 'NOSE WHEEL STEERING');
   g.save(); g.translate(490, 112); g.rotate(cn.tiller * 0.8); g.strokeStyle = '#c9cdd0'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, 40, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.fillStyle = '#e5e7e9'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.restore();
@@ -377,7 +377,7 @@ function cnConsDraw(g) {
   P(750, 30, 200, 150, 'FOOT HEAT');
   _cnTog(g, 850, 110, '', o.footHeat, _cnTg('footHeat'), 'OPEN', 'CLOSE');
   P(960, 30, 420, 150, 'FLIGHT DECK LT');
-  ['INST', 'PANEL', 'LATL CSL'].forEach((t, i) => { g.save(); g.fillStyle = '#7f8c88'; g.beginPath(); g.arc(1020 + i * 110, 100, 18, 0, 7); g.fill(); g.restore(); _cnT(g, t, 1020 + i * 110, 68, 9, '#ddd'); });
+  ['INST', 'PANEL', 'LATL CSL'].forEach((t, i) => { pnlKnob(g, 1020 + i * 110, 100, 15, 0); _cnT(g, t, 1020 + i * 110, 68, 9, '#ddd'); });
   P(750, 190, 300, 120, 'TAWS · FLAP OVERRIDE');
   _cnPB(g, 790, 230, 56, 40, 'ALERT', 'INHIBIT', false, !o.taws, () => { o.taws = !o.taws; }, '#f39a1f', '#f39a1f');
   _cnPB(g, 930, 230, 56, 40, 'FLAP', 'OVRD', o.flapOvrd, o.flapOvrd, _cnTg('flapOvrd'), '#f39a1f', '#f39a1f');
@@ -388,7 +388,7 @@ function cnConsDraw(g) {
   _cnTog(g, 1345, 262, 'LAV FAN', !!o.lavFan, _cnTg('lavFan'));
   P(750, 320, 630, 140, 'AUDIO');
   ['NAV1', 'NAV2', 'MKR1', 'MKR2', 'ADF1', 'ADF2', 'DME1', 'DME2', 'V/U1', 'V/U2', 'HF', 'VDL', 'ESM', 'PA1', 'PA2'].forEach((t, i) => {
-    const cx = 780 + (i % 8) * 76, cy = 372 + (i / 8 | 0) * 52; g.save(); g.fillStyle = '#555'; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.fill(); g.restore(); _cnT(g, t, cx, cy - 18, 8, '#ddd', false);
+    const cx = 780 + (i % 8) * 76, cy = 372 + (i / 8 | 0) * 52; pnlKnob(g, cx, cy, 9.5, 0); _cnT(g, t, cx, cy - 18, 8, '#ddd', false);
   });
   P(750, 470, 400, 120, 'OXYGEN');
   _cnMini(g, 820, 530, 40, 'PSI', 1800, 0, 2000); _cnTog(g, 930, 540, '', o.oxy !== false, () => { o.oxy = o.oxy === false; });

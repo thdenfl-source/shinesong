@@ -48,13 +48,18 @@ function acScrOk(k) { if (k === 'pwr') return !acIs('cn235');
   if (k === 'msn') return acIs('aw189') || acIs('cn235'); if (acIs('cn235') && (k === 'ovhd' || k === 'sysp' || k === 'lcon')) return false; if (/^cn/.test(k)) return acIs('cn235'); return !(acIs('b206') && (k === 'cdu' || k === 'plan' || k === 'ovhd' || k === 'sysp')); }   // Vendor(전탐석) — 흰수리만   // SYSTEM(MFD 계통 화면)도 없다
 function acInfo() { return AC_TYPES[AC_TYPE]; }
 // 기종을 바꾼다 — 적어 두고 다시 불러온다(주소의 ?ac= 는 걷어 낸다 · 그것이 저장값을 이기므로)
-function setAircraftType(k, reload = true) {
+// extra — 다시 불러올 주소에 함께 실을 값(00-gate.js 넘겨주기: h · start). 넘겨주기가 있으면 기종도 주소(?ac=)에 실어
+//   (다시 불러오기 바로 앞에 적은 저장소는 브라우저가 미처 적지 못해 사라질 수 있다 — 기종 · 고른 화면 · 잠금 풀림이 사라져
+//    Cockpit Mode 를 골랐는데 분할 화면에 갇히거나 비밀번호를 다시 묻던 일) · 저장소가 적힐 틈을 조금 두고 다시 부른다
+function setAircraftType(k, reload = true, extra = null) {
   if (!AC_TYPES[k]) return false;
   try { localStorage.setItem(AC_PREF, k); } catch (e) { /* 이번만 */ }
   if (reload && k !== AC_TYPE) {
     try {
       const u = new URL(location.href); u.searchParams.delete('ac');
-      location.replace(u.toString());
+      if (extra) { u.searchParams.set('ac', k); Object.keys(extra).forEach(q => u.searchParams.set(q, extra[q])); }
+      const go = () => location.replace(u.toString());
+      if (extra) setTimeout(go, 200); else go();
     } catch (e) { location.reload(); }
   }
   return true;
