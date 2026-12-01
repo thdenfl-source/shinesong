@@ -484,7 +484,7 @@ function cnGlareDraw(g, v) {
   const arm = cn.apr && cn.eng[0].run && cn.eng[1].run && cn.pl > 0.6;
   _cnLamp(g, 900, 50, 56, 22, 'ARM', arm, '#28e04a', 12); _cnLamp(g, 900, 76, 56, 22, 'FAIL', !cn.eng[0].run || !cn.eng[1].run, '#e8231c', 12);
   _cnT(g, 'AUTO', 880, 120, 10, '#ddd'); _cnT(g, 'MAN', 960, 120, 10, '#ddd'); _cnT(g, 'CONTROL', 927, 222, 9, '#ddd');
-  g.save(); g.fillStyle = '#888'; g.beginPath(); g.arc(927, 180, 18, 0, 7); g.fill(); g.restore();
+  pnlKnob(g, 927, 180, 15, 0);   // 팬더 검은 노브(60-seg7.js)
   // C — 오토파일럿 모드 선택(위 표시 · 단추 열)
   const md = cnApModes();
   _cnBlackPanel(g, 1014, 14, 380, 120);
@@ -498,7 +498,7 @@ function cnGlareDraw(g, v) {
   _cnT(g, `YAW ${cn.yd ? '' : 'DIS'}   AP ${cn.ap ? '' : 'DIS'}   ${cn.sr ? 'SR' : ''} ${cn.half ? '1/2Ø' : ''}`, 1204, 157, 11, cn.ap ? '#3cff6a' : '#ffd21a');
   _cnBtn(g, 1032, 178, 40, 54, 'YAW\nENG', cn.yd, 9); _cnHit(1032, 178, 40, 54, () => { cn.yd = !cn.yd; _cnRedraw(); });
   _cnBtn(g, 1080, 178, 40, 54, 'AP\nENG', cn.ap, 9); _cnHit(1080, 178, 40, 54, () => cnApEng());
-  g.save(); g.fillStyle = '#9aa0a4'; g.beginPath(); g.arc(1190, 204, 30, 0, 7); g.fill(); g.fillStyle = '#ddd'; g.fillRect(1186, 176, 8, 28); g.restore();
+  pnlKnob(g, 1190, 204, 25, 0);
   _cnT(g, 'L', 1150, 182, 10, '#ddd'); _cnT(g, 'R', 1230, 182, 10, '#ddd');
   _cnHit(1158, 174, 32, 60, () => applyDelta('hdg', -10)); _cnHit(1190, 174, 32, 60, () => applyDelta('hdg', 10));
   _cnBtn(g, 1248, 176, 32, 24, 'SR', cn.sr, 9); _cnHit(1248, 176, 32, 24, () => { cn.sr = !cn.sr; _cnRedraw(); });
@@ -770,8 +770,8 @@ function cnPedDraw(g) {
   _cnHit(560, 290, 120, 160, () => { cnGearSet(true); try { uiToast('LANDING GEAR EMERGENCY DOWN — 착륙장치 내림', 'warn'); } catch (e) { _swallow(e); } });
   // 아래 — 범위 · 속도 · 코스 노브(겉모양) · V/UHF · 기상 레이다
   _cnBlackPanel(g, 40, 548, 620, 120);
-  ['RANGE', 'NAV-BRG', 'BARO SET', 'SPEED', 'ALT PRESEL', 'SPEED', 'RANGE', 'NAV-BRG', 'BARO SET'].forEach((t, i) => { const cx = 70 + i * 68; g.save(); g.fillStyle = '#555'; g.beginPath(); g.arc(cx, 600, 15, 0, 7); g.fill(); g.restore(); _cnT(g, t, cx, 576, 7, '#ddd', false); });
-  ['CRS', 'HDG', 'CRS'].forEach((t, i) => { const cx = 270 + i * 70; g.save(); g.fillStyle = '#555'; g.beginPath(); g.arc(cx, 646, 13, 0, 7); g.fill(); g.restore(); _cnT(g, t, cx, 628, 7, '#ddd', false); });
+  ['RANGE', 'NAV-BRG', 'BARO SET', 'SPEED', 'ALT PRESEL', 'SPEED', 'RANGE', 'NAV-BRG', 'BARO SET'].forEach((t, i) => { const cx = 70 + i * 68; pnlKnob(g, cx, 600, 13, 0); _cnT(g, t, cx, 576, 7, '#ddd', false); });
+  ['CRS', 'HDG', 'CRS'].forEach((t, i) => { const cx = 270 + i * 70; pnlKnob(g, cx, 646, 11, 0); _cnT(g, t, cx, 628, 7, '#ddd', false); });
   _cnHit(256, 632, 28, 28, () => applyDelta('crs', -1)); _cnHit(326, 632, 28, 28, () => applyDelta('hdg', 1)); _cnHit(396, 632, 28, 28, () => applyDelta('crs', 1));
   _cnBlackPanel(g, 40, 672, 186, 150, 'V/UHF'); _cnBlackPanel(g, 474, 672, 186, 150, 'WX RADAR');
   // V/UHF — ARC-210 둘(49-arc210.js)의 지금 주파수 · 누르면 ARC-210 창
@@ -785,7 +785,7 @@ function cnPedDraw(g) {
   // RUDDER TRIM · MUTE WRN LDG GR · EMER TRIMS · FLT CONS DISC · ANTISKID
   _cnBlackPanel(g, 230, 672, 240, 312);
   _cnT(g, 'RUDDER TRIM', 300, 690, 10, '#fff'); _cnT(g, 'L', 270, 704, 9, '#fff'); _cnT(g, 'R', 330, 704, 9, '#fff');
-  g.save(); g.translate(300, 730); g.rotate(cn.rudTrim * 0.8); g.fillStyle = '#a7acb0'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.fillStyle = '#eee'; g.fillRect(-4, -24, 8, 22); g.restore();
+  pnlKnob(g, 300, 730, 20, cn.rudTrim * 0.8 * 180 / Math.PI);
   _cnHit(272, 704, 28, 56, () => cnRudTrim(-0.05)); _cnHit(300, 704, 28, 56, () => cnRudTrim(0.05));
   _cnT(g, 'MUTE  WRN', 410, 690, 10, '#fff'); _cnT(g, 'LDG GR', 410, 702, 10, '#fff');
   g.save(); g.fillStyle = cn.mute ? '#ffd21a' : '#000'; g.beginPath(); g.arc(410, 728, 10, 0, 7); g.fill(); g.strokeStyle = '#888'; g.stroke(); g.restore(); _cnHit(396, 714, 28, 28, () => { cn.mute = !cn.mute; });

@@ -14,7 +14,7 @@ const SEG7S = { a: [[2, 0], [10, 0]], b: [[11, 1], [11, 9]], c: [[11, 11], [11, 
 // 글자 하나의 꼴 — 아는 글자가 아니면 대문자로 · 그래도 없으면 빈칸
 function _seg7Of(ch) { return SEG7[ch] !== undefined ? SEG7[ch] : SEG7[String(ch).toUpperCase()] !== undefined ? SEG7[String(ch).toUpperCase()] : ''; }
 // 글의 너비(칸 단위) — 점 · 쌍점은 좁게
-function _seg7Units(s) { let u = 0; for (const ch of s) u += (ch === '.' || ch === ':') ? 6 : 16; return Math.max(12, u - 4); }
+function _seg7Units(s) { let u = 0; for (const ch of s) u += (ch === '.' || ch === ':') ? 7 : 16; return Math.max(12, u - 4); }
 // 캔버스 — (x, y, w, h) 상자 안에 검은 유리 창과 숫자. o: { col, align('center'|'right'|'left'), glass(false 면 바탕 없이), pad }
 function seg7Draw(g, x, y, w, h, txt, o = {}) {
   const s = String(txt == null ? '' : txt), col = o.col || SEG7_COL;
@@ -25,6 +25,18 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
     g.fillStyle = gl; g.fillRect(x, y, w, h);
     g.strokeStyle = '#2a2e32'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   }
+  // 덮개 유리의 빛 — 숫자 위에 얹는다(팬더 lc-acr: 비스듬한 두 줄기 · 위쪽 번쩍임)
+  const glare = () => {
+    if (o.glass === false || o.glare === false) return;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    const ac = g.createLinearGradient(x, y, x + w, y + h);
+    ac.addColorStop(0, 'rgba(233,236,255,0.16)'); ac.addColorStop(0.38, 'rgba(233,236,255,0.03)'); ac.addColorStop(0.6, 'rgba(233,236,255,0.11)'); ac.addColorStop(0.7, 'rgba(233,236,255,0.02)'); ac.addColorStop(1, 'rgba(233,236,255,0.04)');
+    g.fillStyle = ac; g.fillRect(x, y, w, h);
+    const tp = g.createLinearGradient(0, y, 0, y + h * 0.42); tp.addColorStop(0, 'rgba(255,255,255,0.13)'); tp.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = tp; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h * 0.18); g.quadraticCurveTo(x + w * 0.5, y + h * 0.42, x, y + h * 0.3); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 1, y + 1.5); g.lineTo(x + w - 1, y + 1.5); g.stroke();
+    g.restore();
+  };
   const pad = o.pad != null ? o.pad : Math.min(h * 0.18, w * 0.06), U = _seg7Units(s);
   const k = Math.max(0.05, Math.min((h - pad * 2) / 21, (w - pad * 2) / (U + 2)));      // 칸 → 화소
   const tw = U * k, sk = Math.tan(5 * Math.PI / 180);
@@ -35,9 +47,9 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
   for (const ch of s) {
     if (ch === '.' || ch === ':') {
       g.globalAlpha = 1;
-      if (ch === '.') { const [dx, dy] = P(-0.4, 18.6); g.fillRect(dx, dy, 2.6 * k, 2.6 * k); }
-      else [6, 14].forEach(yy => { const [dx, dy] = P(-0.4, yy); g.fillRect(dx, dy, 2.4 * k, 2.4 * k); });
-      px += 6 * k; continue;
+      if (ch === '.') { const [dx, dy] = P(1.2, 18.6); g.fillRect(dx, dy, 2.6 * k, 2.6 * k); }
+      else [6, 14].forEach(yy => { const [dx, dy] = P(1.2, yy); g.fillRect(dx, dy, 2.4 * k, 2.4 * k); });
+      px += 7 * k; continue;
     }
     const on = _seg7Of(ch);
     for (const [key, [[ax, ay], [bx, by]]] of Object.entries(SEG7S)) {
@@ -48,6 +60,7 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
     px += 16 * k;
   }
   g.restore();
+  glare();
 }
 // HTML — 높이 h(px) 의 SVG(바탕 없음 — 창은 부르는 쪽 CSS 가 그린다)
 function seg7Html(txt, h = 48, o = {}) {
@@ -55,8 +68,8 @@ function seg7Html(txt, h = 48, o = {}) {
   let x = 0, body = '';
   const seg = (ax, ay, bx, by) => `M${ax} ${ay}L${bx} ${by}`;
   for (const ch of s) {
-    if (ch === '.') { body += `<rect x="${x - 0.4}" y="18.6" width="2.6" height="2.6" fill="${col}"/>`; x += 6; continue; }
-    if (ch === ':') { body += `<rect x="${x - 0.4}" y="6" width="2.4" height="2.4" fill="${col}"/><rect x="${x - 0.4}" y="14" width="2.4" height="2.4" fill="${col}"/>`; x += 6; continue; }
+    if (ch === '.') { body += `<rect x="${x + 1.2}" y="18.6" width="2.6" height="2.6" fill="${col}"/>`; x += 7; continue; }
+    if (ch === ':') { body += `<rect x="${x + 1.2}" y="6" width="2.4" height="2.4" fill="${col}"/><rect x="${x + 1.2}" y="14" width="2.4" height="2.4" fill="${col}"/>`; x += 7; continue; }
     const on = _seg7Of(ch), all = Object.values(SEG7S).map(([[a, b], [c, d]]) => seg(a + x, b, c + x, d)).join('');
     const lit = on.split('').map(q => { const [[a, b], [c, d]] = SEG7S[q]; return seg(a + x, b, c + x, d); }).join('');
     body += `<path d="${all}" stroke-opacity=".07"/>` + (lit ? `<path d="${lit}"/>` : '');
@@ -135,66 +148,5 @@ function pnlBigKnob(g, cx, cy, R) {
   const c = g.createRadialGradient(cx - R * 0.08, cy - R * 0.1, R * 0.02, cx, cy, R * 0.3);
   c.addColorStop(0, '#8a8582'); c.addColorStop(0.6, '#55504e'); c.addColorStop(1, '#2a2827');
   g.fillStyle = c; g.beginPath(); g.arc(cx, cy, R * 0.3, 0, 7); g.fill();
-  g.restore();
-}
-// 흰 사각 누름 단추(STO · TEST) — on 이면 안쪽이 주황으로 밝다
-function pnlPush(g, cx, cy, sz, on) {
-  g.save();
-  g.fillStyle = '#060607'; g.fillRect(cx - sz / 2 - 2, cy - sz / 2 - 2, sz + 4, sz + 4);
-  const gr = g.createLinearGradient(0, cy - sz / 2, 0, cy + sz / 2); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#c9c4c2');
-  g.fillStyle = on ? '#ffb45a' : gr; g.fillRect(cx - sz / 2, cy - sz / 2, sz, sz);
-  if (on) { g.shadowColor = '#ff8a2a'; g.shadowBlur = sz * 0.6; g.fillRect(cx - sz / 2, cy - sz / 2, sz, sz); }
-  g.restore();
-}
-// 팬더 하부 콘솔 무전 · 항법 제어기(Collins CTL — 사진 B: ADF) 한 대 — 240×182 칸을 (x, y, w, h) 에 맞춰 그린다
-//   o: { act, pre, preHi(기억 채널 · 밝게), name, unit('MHz'), ann: [[글, 켜짐, 색]], xfr, btns: [[글, 켜짐]], hit(i|'xfr'|'kO-'|'kO+'|'kI-'|'kI+', x, y, w, h) }
-function pnlCtl(g, x, y, w, h, o) {
-  const s = Math.min(w / 240, h / 182), X = x + (w - 240 * s) / 2, Y = y + (h - 182 * s) / 2;
-  const P = (a, b) => [X + a * s, Y + b * s];
-  g.save();
-  pnlPlate(g, X, Y, 240 * s, 182 * s, { sr: Math.max(2, 4 * s) });
-  g.fillStyle = '#0a0a0b'; g.fillRect(...P(12, 8), 216 * s, 166 * s);
-  // 위 — 검은 유리(사용 · 예비 주파수 · 알림 글)
-  g.fillStyle = '#0a0406'; g.fillRect(...P(14, 10), 212 * s, 74 * s);
-  g.fillStyle = 'rgba(233,229,229,0.85)'; g.fillRect(...P(34, 11), 30 * s, 3.4 * s);
-  seg7Draw(g, ...P(16, 16), 168 * s, 36 * s, o.act, { glass: false, align: 'left' });
-  seg7Draw(g, ...P(16, 52), 150 * s, 26 * s, o.pre, { glass: false, align: 'left', col: o.preHi ? '#ffb43a' : undefined });
-  (o.ann || []).forEach(([t, on, col], i) => {
-    const [ax, ay] = P(224, 79 - (o.ann.length - 1 - i) * 10);
-    g.save(); g.font = `bold ${Math.max(5, 8 * s)}px Arial, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
-    g.fillStyle = on ? (col || '#ff7a33') : 'rgba(255,122,51,0.12)'; if (on) { g.shadowColor = col || '#ff7a33'; g.shadowBlur = 6 * s; }
-    g.fillText(t, ax, ay); g.restore();
-  });
-  // XFR 레버(흰 사다리꼴 · 은빛 머리)
-  if (o.xfr !== false) {
-    const [lx, ly] = P(204, 38);
-    g.fillStyle = '#f4f1ef'; g.beginPath(); g.moveTo(lx - 7 * s, ly - 22 * s); g.lineTo(lx + 7 * s, ly - 22 * s); g.lineTo(lx + 5 * s, ly - 4 * s); g.lineTo(lx - 5 * s, ly - 4 * s); g.closePath(); g.fill();
-    pnlScrew(g, lx, ly + 4 * s, 9 * s);
-    if (o.hit) o.hit('xfr', lx - 14 * s, ly - 26 * s, 28 * s, 44 * s);
-  }
-  // 갈라진 금 · 아래 회색 판
-  const gr = g.createLinearGradient(0, Y + 86 * s, 0, Y + 172 * s); gr.addColorStop(0, '#4a4a52'); gr.addColorStop(1, '#36363c');
-  g.fillStyle = gr; g.fillRect(...P(14, 86), 212 * s, 86 * s);
-  g.strokeStyle = 'rgba(232,228,230,0.75)'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(...P(14, 85)); g.lineTo(...P(226, 85)); g.stroke();
-  // 누름 단추 — 두 줄(글은 위)
-  (o.btns || []).forEach(([t, on], i) => {
-    const [bx, by] = P(34 + (i % 3) * 40, 116 + (i / 3 | 0) * 40);
-    pnlText(g, t, bx, by - 15 * s, Math.max(6, 8.6 * s));
-    pnlPush(g, bx, by, 15 * s, on);
-    if (o.hit) o.hit(i, bx - 16 * s, by - 22 * s, 32 * s, 34 * s);
-  });
-  // 큰 겹노브 — 바깥 고리 = MHz · 안 = kHz(왼쪽 −, 오른쪽 +)
-  const [kx, ky] = P(186, 132), R = 34 * s;
-  pnlBigKnob(g, kx, ky, R);
-  pnlText(g, o.name || '', ...P(224, 96), Math.max(6, 10 * s), { align: 'right' });
-  if (o.hit) {
-    o.hit('kO-', kx - R, ky - R, R * 0.45, R * 2); o.hit('kO+', kx + R * 0.55, ky - R, R * 0.45, R * 2);
-    o.hit('kI-', kx - R * 0.55, ky - R * 0.55, R * 0.55, R * 1.1); o.hit('kI+', kx, ky - R * 0.55, R * 0.55, R * 1.1);
-  }
-  // 투명 덮개 — 비스듬한 빛
-  const ac = g.createLinearGradient(...P(12, 8), ...P(228, 174));
-  ac.addColorStop(0, 'rgba(233,236,255,0.13)'); ac.addColorStop(0.4, 'rgba(233,236,255,0.03)'); ac.addColorStop(0.62, 'rgba(233,236,255,0.09)'); ac.addColorStop(1, 'rgba(233,236,255,0.02)');
-  g.fillStyle = ac; g.fillRect(...P(12, 8), 216 * s, 166 * s);
-  g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1.4 * s; g.strokeRect(...P(12, 8), 216 * s, 166 * s);
   g.restore();
 }
