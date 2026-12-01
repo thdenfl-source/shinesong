@@ -148,44 +148,11 @@ function panoRender() {
     if (txt !== null) { const s = b.querySelector('b'); if (s && s.textContent !== txt) s.textContent = txt; }
   });
 }
+// 화면은 그림 한 장(48e-panther-ovsvg.js — 교범 · 사진 배치 · 조종석 모드에서도 전체가 줄어 보인다) — 여기는 자리만 만든다
 function panoBuild() {
   const host = document.getElementById('panovhd'); if (!host || host.dataset.built) return;
   host.dataset.built = '1';
-  const tg = (key, label, title = '') => `<button class="po-tg" data-po="sw:${key}" title="${title}"><span>${label}</span><b></b></button>`;
-  const lt = (key, label) => `<div class="po-lt"><button data-po="lt:${key}:-1">−</button><div><span>${label}</span><b data-pv="lt-${key}"></b></div><button data-po="lt:${key}:1">+</button></div>`;
-  const sel3 = (n) => `<div class="po-start"><em>ENG ${n}</em>${['OFF', 'IDLE', 'FLT'].map(p => `<button data-po="start:${n}:${p}">${p}</button>`).join('')}</div>`;
-  host.innerHTML =
-    `<div class="po-sec po-left"><em class="po-h">LIGHTING</em><div class="po-row">${lt('cplt', 'PNL CPLT')}${lt('ohead', 'O/HEAD CONSOLE')}${lt('plt', 'PNL PLT')}</div>` +
-      `<div class="po-grid">${tg('sandFlt', 'SAND FLT')}${tg('cabLt', 'CAB LT')}${tg('notices', 'NOTICES')}${tg('airCond', 'AIR COND')}${tg('cabFan', 'CAB FAN')}${tg('cabFan2', 'CAB FAN')}` +
-      `${tg('antiCol', 'ANTI COL', '충돌방지등 — 3D 외부 등화')}${tg('posLts', 'POS LTS', '위치표시등 — 3D 외부 등화')}${tg('ice', 'ICE')}${tg('demist', 'DEMISTING')}${tg('hotAir', 'HOT AIR')}</div></div>` +
-    `<div class="po-sec po-ctr"><em class="po-h">ENGINE ELECTRIC CONTROLS</em>` +
-      `<div class="po-row"><div class="po-ro" data-pv="ro1"></div><div class="po-ro" data-pv="ro2"></div></div>` +
-      `<div class="po-row po-mid"><button class="po-guard" data-po="gov:1" title="거버너 — AUTO(정상) · MANU(컴퓨터 고장 때 · 빨간 덮개)"><span>GOV 1</span><b></b></button>` +
-        `<div class="po-rot"><button data-po="sel:-1">◀</button><div><span>MEM · FAULT · PRMTR · PWR CHK</span><b data-pv="sel"></b></div><button data-po="sel:1">▶</button><button data-po="mem:1" title="MEM — 기록 항목 넘기기(교범 3.3: A · B 고장 코드 · C 가동 시간 · E NG 주기 · G/H · J/K OEI · M 토크 차 · N T4 차 · P · R · S · T · X 연료 흐름 · OEI/AEO 최대 토크 · Z 최대 T4)">MEM ▶</button></div>` +
-        `<button class="po-tg" data-po="nr365" title="NR 365 — ON: 365rpm(이착륙 · 갑판) · OFF: 가변 NR 345~360rpm"><span>RPM 365</span><b></b></button>` +
-        `<button class="po-guard" data-po="gov:2"><span>GOV 2</span><b></b></button></div>` +
-      `<div class="po-row po-mid">${sel3(1)}<div class="po-tng"><em>TNG</em>${['TNG1', 'FLT', 'TNG2'].map(p => `<button data-po="tng:${p}">${p}</button>`).join('')}</div>${sel3(2)}</div>` +
-      `<div class="po-row po-fire">${[1, 2].map(n => `<div><em>ENG ${n}</em><button class="po-shut" data-po="shut:${n}" title="SHUT — 연료 차단 · 소화 준비">SHUT</button><button class="po-fail" data-po="fail:${n}">FAIL</button></div>`).join('')}` +
-        `<button class="po-tg" data-pfire="1" title="FIRE TEST — 누르는 동안 SHUT · FAIL 등"><span>FIRE TEST</span><b>PUSH</b></button></div>` +
-      `<em class="po-h">CONTROL QUADRANT</em><div class="po-row">` +
-        `<button class="po-tg" data-po="cock:1" title="엔진 1 연료 차단 코크"><span>ENG 1 FUEL</span><b></b></button>` +
-        `<button class="po-tg" data-po="sw:rotBrk" title="로터 브레이크 레버 — 170rpm 아래에서만"><span>ROTOR BRAKE</span><b></b></button>` +
-        `<button class="po-tg" data-po="cock:2" title="엔진 2 연료 차단 코크"><span>ENG 2 FUEL</span><b></b></button></div></div>` +
-    `<div class="po-sec po-right"><em class="po-h">SYSTEMS</em><div class="po-grid">${tg('hydIso', 'HYD ISOLATE', 'NORM · CUT(2번 계통)')}${tg('horn', 'HORN', 'OFF 면 HORN 주의등')}${tg('winch', 'WINCH')}${tg('cargo', 'CARGO')}` +
-      `${tg('pitot1', 'PITOT 1')}${tg('pitot2', 'PITOT 2')}${tg('pitot3', 'PITOT 3')}${tg('wipers', 'WIPERS')}${tg('baran', 'BARAN')}${tg('atc', 'ATC')}${tg('msHtr', 'M/S HTR')}${tg('wsIce', 'W/S ANTI ICE')}</div>` +
-      `<em class="po-h">ELECTRICAL MANAGEMENT</em><div class="po-grid po-el">` +
-        [['inv1', 'INV 1', 'ON · OFF · TRF(다른 인버터로)'], ['gen1', 'GEN 1', 'RST · ON · OFF — 역전류 차단 계전기'], ['bat1', 'BAT RLY 1', '배터리 접촉기 1'], ['bat2', 'BAT RLY 2', '배터리 접촉기 2'], ['gen2', 'GEN 2', 'RST · ON · OFF'], ['inv2', 'INV 2', 'ON · OFF · TRF']]
-          .map(([k, t, ti]) => `<button class="po-tg" data-po="el:${k}" title="${t} — ${ti}"><span>${t}</span><b></b></button>`).join('') +
-        `<button class="po-tg" data-po="el:reset" title="EMERG RESET — 발전기 비상 재설정"><span>EMERG RESET</span><b>PUSH</b></button>` +
-        `<button class="po-guard" data-po="el:shed" title="SHED BUS — 덮개를 열고(한 번) 누르면 필수 아닌 계통 부하 차단"><span>SHED BUS</span><b></b></button>` +
-        `<button class="po-tg" data-po="el:meter" title="DC/AC 측정 선택 — EXT · BAT · GEN 1 · GEN 2 · ~1 · ~2"><span>DC / AC</span><b></b></button>` +
-        `<div class="po-ro po-elm" data-pv="elm"></div>` +
-        `<button class="po-guard" data-po="el:cut" title="EMERGENCY CUT OFF — 안전선 · 덮개를 열고(한 번) 누르면 배터리 · 발전기 · 인버터를 모두 끊는다"><span>EMERGENCY CUT OFF</span><b></b></button>` +
-      `</div></div>`;
-  host.addEventListener('click', e => { const b = e.target.closest('[data-po]'); if (!b) return; e.stopPropagation(); const a = b.dataset.po; if (a.startsWith('fail:')) return; panoAct(a); });
-  const ft = host.querySelector('[data-pfire]');
-  if (ft) { ft.addEventListener('pointerdown', e => { e.preventDefault(); pano.fireTest = true; panoRender(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => ft.addEventListener(ev, () => { if (pano.fireTest) { pano.fireTest = false; panoRender(); } })); }
-  panoRender();
+  try { if (typeof ocMount === 'function') ocMount(); } catch (e) { _swallow(e); }
 }
 if (PAN_ON) {
   panoSyncIn(); panoApply();

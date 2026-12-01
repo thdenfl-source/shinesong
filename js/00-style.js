@@ -802,7 +802,7 @@ html, body {
 @keyframes ckDrop { 0% { opacity: 0.95; } 100% { opacity: 0.1; } }
 #ck-layer { position: absolute; z-index: 960; pointer-events: none; }   /* 겹친 계기(#pfd-ov 950)보다 위 */
 #ck-layer.ck-off { display: none; }
-.ck-con > #ovhd-wrap, .ck-con > #lcon-wrap, #ck-pop-host > .page-content:not(.page-hidden), #ck-pop-host > #pfd-wrap:not(.page-hidden) {
+.ck-con > #ovhd-wrap, .ck-con > #povhd-wrap, .ck-con > #lcon-wrap, #ck-pop-host > .page-content:not(.page-hidden), #ck-pop-host > #pfd-wrap:not(.page-hidden) {
   display: block !important; position: absolute; inset: 0; width: auto; height: auto; }
 .ck-con .ov-reset-btn, .ck-con .ov-zones-btn { display: none; }
 /* 콘솔 팝아웃 — 3D 화면 가운데에 크게(버튼 줄은 가리지 않게) */
@@ -2698,24 +2698,10 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .arc-bt button { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; padding: 8px 18px; font-size: 13px; }
 .arc-bt button.on { background: var(--c-caution); color: #000; }
 /* 팬더 오버헤드(48-panther.js) */
-.povhd-wrap { overflow: auto; background: #1a1c1f; }
-#panovhd { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; font-family: Arial, sans-serif; color: #dfe3e6; background: #2b2e32; border-radius: 10px; margin: 8px; }
-#panovhd .po-sec { flex: 1 1 280px; background: #232629; border: 2px solid #0d0e10; border-radius: 8px; padding: 8px; min-width: 260px; }
-#panovhd .po-ctr { flex: 1.4 1 360px; border-color: #c9a800; }
-#panovhd .po-h { display: block; font-style: normal; font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #b9c0c6; margin: 4px 0 6px; }
-#panovhd .po-row { display: flex; gap: 8px; justify-content: space-around; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-#panovhd .po-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-#panovhd button { background: #15171a; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; font-size: 12px; padding: 6px 8px; cursor: pointer; }
-#panovhd .po-tg { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 74px; } #panovhd .po-tg span { font-size: 10px; color: #b9c0c6; } #panovhd .po-tg b { font-size: 13px; }
-#panovhd .po-tg.on b { color: #3cff6a; } #panovhd .po-tg.on { border-color: #3cff6a; }
-#panovhd .po-ro { min-width: 130px; background: #0b1a0b; border: 2px solid #000; border-radius: 4px; padding: 6px 10px; font-family: 'Courier New', monospace; font-size: 22px; color: #c8ff9a; text-align: center; }
-#panovhd .po-rot { display: flex; align-items: center; gap: 4px; } #panovhd .po-rot div { display: flex; flex-direction: column; align-items: center; } #panovhd .po-rot span { font-size: 9px; color: #8a9299; } #panovhd .po-rot b { font-size: 14px; color: #fff; }
-#panovhd .po-guard { background: #b71c1c; border-color: #7a1010; color: #fff; display: flex; flex-direction: column; align-items: center; min-width: 64px; } #panovhd .po-guard span { font-size: 10px; } #panovhd .po-guard.on { background: var(--c-caution); color: #000; }
-#panovhd .po-start, #panovhd .po-tng { display: flex; flex-direction: column; gap: 3px; align-items: stretch; } #panovhd .po-start em, #panovhd .po-tng em { font-style: normal; font-size: 10px; color: #b9c0c6; text-align: center; }
-#panovhd .po-start button.on { background: #f2c418; color: #000; border-color: #f2c418; } #panovhd .po-tng { border: 2px dashed #c9a800; padding: 4px; border-radius: 6px; } #panovhd .po-tng button.on { background: #3a7bff; color: #fff; }
-#panovhd .po-fire > div { display: flex; flex-direction: column; gap: 3px; align-items: center; } #panovhd .po-fire em { font-style: normal; font-size: 10px; color: #b9c0c6; }
-#panovhd .po-shut.on { background: #e8231c; color: #fff; } #panovhd .po-fail.on { background: var(--c-caution); color: #000; }
-#panovhd .po-lt { display: flex; align-items: center; gap: 4px; } #panovhd .po-lt div { display: flex; flex-direction: column; align-items: center; } #panovhd .po-lt span { font-size: 9px; color: #8a9299; } #panovhd .po-lt b { font-size: 14px; }
+.povhd-wrap { overflow: hidden; background: #0b0b0c; }
+#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
+#panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
+.lc-svg .lc-cap.red.on { fill: #e8231c; }
 /* 팬더 하부 콘솔(48-panther.js) */
 #panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
 /* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · 판을 누르면 확대(.lc-zoom · viewBox) */
@@ -2948,7 +2934,7 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
 /* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
 @media (pointer: coarse) {
-  .arc-u button, #panovhd button, .po-sec button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
+  .arc-u button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
   .arc-knob { min-width: 48px; min-height: 48px; }
   .page-tab { min-height: 36px; }
 }
@@ -2969,11 +2955,11 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .tabs-scroll.sc-l.sc-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-scroll { scroll-behavior: smooth; }
 /* ③ 단추 — 모양 · 움직임 · 상태를 한 규칙으로: 누르면 살짝 눌림 · 자판으로 고르면 하늘색 테 · 못 쓰면 흐리게 */
-.sim-btn, .page-tab, .arc-u button, #panovhd button, .acui-tour .sim-btn, .help-bar .sim-btn {
+.sim-btn, .page-tab, .arc-u button, .acui-tour .sim-btn, .help-bar .sim-btn {
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 0.08s ease;
 }
-.sim-btn:active, .arc-u button:active, #panovhd button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
-.sim-btn:focus-visible, .page-tab:focus-visible, .arc-u button:focus-visible, #panovhd button:focus-visible,
+.sim-btn:active, .arc-u button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
+.sim-btn:focus-visible, .page-tab:focus-visible, .arc-u button:focus-visible,
 .gate-ac-btn:focus-visible, .gate-mode-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 .sim-btn:disabled, .sim-btn[aria-disabled="true"], .page-tab:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .sim-btn:hover:not(:disabled):not(.on) { border-color: #6a7682; }

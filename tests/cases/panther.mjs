@@ -79,7 +79,7 @@ export async function run(page, t) {
     panoAct('sw:pitot2'); ov.pitot = pantherCaution().has('PITOT 2'); panoAct('sw:pitot2');
     panoAct('sw:antiCol:OFF'); ov.acol = [ovhdGet('acolMode')]; panoAct('sw:antiCol:ON'); ov.acol.push(ovhdGet('acolMode'));
     pano.sel = 'PRMTR'; ov.ro = panoReadout(1);
-    ov.tab = acScrOk('povhd') && !!document.getElementById('povhd-wrap') && !!document.querySelector('#panovhd [data-po="start:1:FLT"]');
+    ov.tab = acScrOk('povhd') && !!document.getElementById('povhd-wrap') && !!document.querySelector('#panovhd [data-lc="start:1"]');
     o.ov = ov;
     // 조종간 · 콘솔 — SPEED HOLD · FLOAT(ARMED 일 때만) · GPS 2101 NRST · 연료 펌프 → FUEL P
     const gr = {};

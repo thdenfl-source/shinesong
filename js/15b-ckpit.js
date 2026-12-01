@@ -66,7 +66,7 @@ function _ckLayer() {
   return L;
 }
 // 화면마다 가로/세로 비율 — 팝아웃 칸을 그 비율로 3D 화면 안에 가득(오른쪽 버튼 줄은 비켜) 맞춘다
-const CKPIT_POP_AR = { ovhd: 1000 / 1240, lcon: 1000 / 1400, pfd: 1.2, sysp: 1000 / 630, map: 1.3, cdu: 354 / 567 };
+const CKPIT_POP_AR = { ovhd: 1000 / 1240, povhd: 1400 / 700, lcon: 1000 / 1400, pfd: 1.2, sysp: 1000 / 630, map: 1.3, cdu: 354 / 567 };
 // 팝아웃 크기 — 창 막대의 − · + 로 10% 씩(50~100% · 오른쪽 버튼 줄에 붙은 채) · 컬렉티브 · 사이클릭 창도 함께(35-kuhgrip.js)
 let ckPopK = 1;
 try { const v = parseFloat(localStorage.getItem('ckPopK')); if (v >= 0.5 && v <= 1) ckPopK = v; } catch (e) { _swallow(e); }
