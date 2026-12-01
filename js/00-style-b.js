@@ -1312,6 +1312,13 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .sqr-pg { display: flex; justify-content: center; align-items: center; gap: 10px; } .sqr-pg .sim-btn { flex: none; width: auto; padding: 4px 12px; }
 .sqr-cam video { width: calc(100% - 24px); margin: 8px 12px; border-radius: var(--r-md); }
 #sqr-wrap textarea { flex: 1; min-width: 180px; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); font: 11px var(--f-mono); }
+
+/* 팬더 — 흰수리 FCP 판(PFD 아래 소프트키 · 노브 · 트림)은 없다(팬더 계기판이 그 자리까지 쓴다) · 3D FCP · Simple FCP 도 없다 */
+html.ac-as565 #pfd-wrap > .ctrl-bar, html.ac-as565 #fcp-btn, html.ac-as565 #fcp-simple, html.ac-as565 #fcp3d-l, html.ac-as565 #fcp3d-r { display: none !important; }
+/* 팬더 조종석 상부 콘솔 — 칸을 그림 비율(1400 x 720)에 맞추고 검은 바탕 · 테를 걷는다(T 자 둘레로 바깥이 보인다) */
+html.ac-as565 #sim-ckpit #ck-mini-povhd { background: transparent; border: 0; }
+html.ac-as565 #sim-ckpit #ck-mini-povhd > #povhd-wrap { background: transparent; }
+html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 #sim-ckpit #ck-mini-povhd #panovhd { background: transparent; }   /* T 자 바깥 귀퉁이의 검은 바탕 */
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

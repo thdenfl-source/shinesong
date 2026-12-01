@@ -951,6 +951,7 @@ let fcpL = false, fcpR = false;
 let _fcpParts = null;            // [{ el, side, row, ph(제자리 표시) }]
 let _fcpKey = '';
 function fcp3dAvail() {
+  if (typeof acIs === 'function' && acIs('as565')) return false;   // 팬더 — 흰수리 FCP 가 없다
   return (typeof _soloActive !== 'undefined') && _soloActive && _soloCurrent === 'm3d' && !!_ml3d && _map3dShown();
 }
 function _fcpSplit() {
