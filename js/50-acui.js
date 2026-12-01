@@ -72,7 +72,7 @@ const ACUI_TOUR_AC = {
   b206: [['Bell 206B-3', '아날로그 계기판(PFD 창) · LOWER 탭은 항공전자 스택(GNS 430 · 무전기). CDU 는 없습니다.']],
   r22: [['R22', '단발 아날로그 계기판 — PFD 창에 계기, LOWER 탭에 무전기가 있습니다.']],
   as565: [['AS565MB 팬더', '아날로그 계기판 — 7α · 9α 를 누르면 크게 봅니다. HARPOON 단추로 갑판 고정 · 바퀴 레버 · HYD AUX · L.G. PUMP.'],
-          ['팬더 콘솔', 'UPPER 탭 = 오버헤드(엔진 전기 제어반 · 조명 노브) · LOWER 탭 = 무전 · 항법 스택(GPS 2101 · ARC-210 · HF · FDC · W&B · 차단기) · ARC-210 탭.']],
+          ['팬더 콘솔', 'UPPER 탭 = 오버헤드(엔진 전기 제어반 · 조명 노브) · LOWER 탭 = 실기 배치 하부 콘솔(GPS 2101 · ARC-210 · HF · AFCS · W&B · 차단기 — 기기를 누르면 크게, ◀ 전체 콘솔로 돌아옴) · ARC-210 탭.']],
   cn235: [['CN-235', '고정익 — CENTER · GLARE · OVHD · PED 탭 · ARC-210 탭(V/U1 · V/U2). 요크와 스로틀로 조종합니다.']],
 };
 function acuiTourSteps() { return (ACUI_TOUR_AC[ACUI_AC] || []).concat(ACUI_TOUR_COMMON); }

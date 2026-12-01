@@ -5,13 +5,16 @@
 //   왼쪽  : DOPPLER · FreeFlight GPS 2101 · AFCS(LANE 1 · 2 / SAS) · COM(CTL-22) | NAV(CTL-32) · COPILOT 오디오 · ARC-210 · V/UHF ATTEN · HF
 //   가운데: AFCS MASTER · ADF(CTL-62) · ATC(CTL-92) · PILOT 오디오(세로) · EMERG FLOAT · HOOK 레버 · ARMED/OPEN
 //   오른쪽: AFCS 커플러(H.HT · CR.HT …) · 빈 상자 · (사진 밖 장비) · BREAKER PANEL 5α   (그 앞의 컬렉티브는 CONTROL 창 48b 에 있다)
-// 사진에 없는 FUEL 3Q · ELT 는 컬렉티브에 가린 자리에 작은 판으로, W&B 등 나머지는 48a 의 목록 화면에 그대로 있다 — '목록' 단추로 오간다.
+// 사진에 없는 FUEL 3Q · ELT 는 컬렉티브에 가린 자리에 작은 판으로, W&B 는 사진의 빈 상자 자리에 둔다(예전 목록 화면은 없앴다).
 // 값은 있던 것을 그대로 읽고 쓴다(panr · pans · arc · CDU 무전기 · AFCS 모드) — 여기서 새로 갖는 것은 plc(노브 · 스위치 자리)뿐.
 // 사진에서 글자를 읽지 못한 것은 LC_GUESS 에 모아 두었다(실기 확인 뒤 여기만 고친다).
 // 조작: 노브 왼쪽 − · 오른쪽 + · 휠(두 겹 노브는 바깥 고리/안 원판) · 토글은 레버 위/아래 · 덮개는 한 번 열고 누른다
+// 확대: 손가락으로 기기(판)를 누르면 그 판이 창에 꽉 차게 커진다 — 커진 채로 조작 · '◀ 전체'(또는 Esc · 판 밖 누르기)로 돌아온다.
+//       마우스는 컨트롤을 곧바로 누르고, 판의 빈 곳을 누르면 커진다.
 // ══════════════════════════════════════════════════════
 const PLC_ON = typeof PAN_ON !== 'undefined' && PAN_ON;
-const PLC_KEY = 'panlowcon', PLC_VIEW_KEY = 'panlowconView';
+const PLC_KEY = 'panlowcon';
+try { localStorage.removeItem('panlowconView'); } catch (e) { _swallow(e); }   // 예전 '목록 ⇄ 실기 배치' 고름(없앴다)
 const LC_W = 980, LC_H = 1400;
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
@@ -46,7 +49,7 @@ const _lcT = (x, y, s, t, o = {}) => `<text class="lt ${o.c || ''}" x="${x}" y="
 const _lcScrew = (x, y, r = 8, a = 20) => `<g transform="translate(${x} ${y})"><circle r="${r + 1.6}" fill="#0a0a0b"/><circle r="${r}" fill="url(#lc-screw)"/><path d="M${-r * 0.72} 0H${r * 0.72}" stroke="#1b1b1c" stroke-width="${r * 0.3}" transform="rotate(${a})"/></g>`;
 // 흰 마개 나사(오디오 판)
 const _lcCap = (x, y) => `<g transform="translate(${x} ${y})"><ellipse cy="2" rx="14" ry="13" fill="#000" opacity=".5"/><circle r="12.5" fill="url(#lc-white)"/><path d="M-7 0H7" stroke="#b7b2b3" stroke-width="2.4"/></g>`;
-const _lcPlate = (x, y, w, h, body, o = {}) => `<g transform="translate(${x} ${y})"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${o.rx || 4}" fill="url(#${o.blk ? 'lc-blk' : 'lc-gry'})" stroke="#060607" stroke-width="2"/>` +
+const _lcPlate = (x, y, w, h, body, o = {}) => `<g class="lc-pl" transform="translate(${x} ${y})"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${o.rx || 4}" fill="url(#${o.blk ? 'lc-blk' : 'lc-gry'})" stroke="#060607" stroke-width="2"/>` +
   `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${o.rx || 4}" fill="url(#lc-grain)"/><path d="M4 2.8H${w - 4}" stroke="#fff" stroke-opacity="${o.blk ? 0.13 : 0.24}" stroke-width="1.2"/><path d="M4 ${h - 2.6}H${w - 4}" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/>` +
   (o.scr === false ? '' : (o.scr || [[15, 16], [15, h - 16], [w - 15, 16], [w - 15, h - 16]]).map(([sx, sy], i) => _lcScrew(sx, sy, o.sr || 8, 25 + i * 37)).join('')) + body + '</g>';
 // 움켜 돌리는 조각 — data-lr 은 그리기 때 돌린다
@@ -273,7 +276,19 @@ function _lcBrk(x, y, w, h) {
   }
   return _lcPlate(x, y, w, h, _lcT(w / 2, 22, 11, 'BREAKER PANEL 5&#945;', { c: 'bd', ls: 1 }) + s, { scr: [[15, 18], [w - 15, 18], [15, h - 14], [w - 15, h - 14]], sr: 6 });
 }
-// 사진에 없는 장비(사진에서는 컬렉티브가 가린 자리) — FUEL 3Q · ELT 를 작은 판으로 · 나머지(W&B 등)는 '목록'
+// W&B — 사진의 빈 상자 자리(실기에는 없는 시뮬레이터 판) · 승무원 · 승객 · 화물 · 연료 가득 → 총중량 · 무게중심(48c panWb)
+function _lcWb(x, y) {
+  const w = 350, h = 150;
+  const row = (k, cy, t) => _lcT(22, cy + 5, 12, t, { a: 'start', c: 'bd' }) + _lcBtn(`wb:${k}-`, 112, cy, 38, 24, `${t} −`, _lcT(0, 6, 18, '&#8722;', { c: 'bd' }), 'gry') +
+    `<rect x="136" y="${cy - 12}" width="68" height="24" rx="2" fill="url(#lc-lcd)"/>` + _lcD('wb' + k, 170, cy + 6, 15, 'lcd', 'middle') + _lcBtn(`wb:${k}+`, 228, cy, 38, 24, `${t} +`, _lcT(0, 6, 18, '+', { c: 'bd' }), 'gry');
+  return _lcPlate(x, y, w, h,
+    _lcT(22, 19, 11.5, 'W&amp;B', { a: 'start', c: 'bd', ls: 1 }) + _lcT(70, 19, 9, '총중량 · 무게중심 (시뮬레이터)', { a: 'start' }) +
+    row('crew', 40, 'CREW') + row('pax', 68, 'PAX') + row('cargo', 96, 'CARGO') + _lcT(262, 101, 9, 'kg', { a: 'start' }) +
+    _lcBtn('wb:full', 302, 62, 58, 52, 'FUEL FULL — 연료 가득(앞 · 뒤 탱크)', _lcT(0, -4, 11, 'FUEL', { c: 'bd' }) + _lcT(0, 11, 11, 'FULL', { c: 'bd' }), 'gry') +
+    '<rect x="16" y="116" width="318" height="24" rx="2" fill="url(#lc-lcd)"/>' + _lcD('wbS', 24, 133, 12.5, 'lcd'),
+    { blk: true, sr: 5, scr: [[9, 9], [341, 9], [9, 141], [341, 141]] });
+}
+// 사진에 없는 장비(사진에서는 컬렉티브가 가린 자리) — FUEL 3Q · ELT 를 작은 판으로
 function _lcTray(x, y, w, h) {
   const fl = (id, cx, t) => `<g transform="translate(${cx} 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap" data-ll="${id}"/>` + _lcT(0, 4, 9.4, t, { c: 'bd' }) + '</g>';
   return `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="4" fill="#09090a" stroke="#1d1d20" stroke-width="2"/><path d="M4 4H${w - 4}" stroke="#000" stroke-width="5"/>` +
@@ -299,7 +314,7 @@ function plcSvg() {
     _lcCtl(M, 242, 'atc', 'ATC', { t: 'OFF · STBY · ON · ALT', k: '코드 — 바깥 앞 두 자리 · 안 뒤 두 자리', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'STBY', 'middle'], [36, 93, 'ON', 'middle'], [66, 93, 'ALT', 'middle']] }, [['atc:pre', 92, 106, 'PRE', 'PRE — 1200 으로'], ['atc:test', 92, 140, 'TEST', 'TEST']]) +
     _lcAudio(M, 415, 'pil', true) + _lcFloat(M, 816) + _lcHook(M, 957, 432) +
     _lcCdv(R, 8) +
-    `<g transform="translate(${R} 345)"><path d="M0 0H350L346 150H6Z" fill="#0e0e10" stroke="#000" stroke-width="2"/><path d="M6 6H344" stroke="#fff" stroke-opacity=".18"/><path d="M8 148H344" stroke="#fff" stroke-opacity=".10" stroke-width="2"/><rect x="214" y="126" width="60" height="3" fill="#3a3a3c"/></g>` +
+    _lcWb(R, 345) +
     _lcTray(R, 500, 350, 282) + _lcBrk(R, 786, 350, 603) +
     '</svg>';
 }
@@ -346,7 +361,7 @@ function plcDo(id, d = 1, inner = true) {
   if (typeof iosFwd === 'function' && iosFwd('plcDo', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const p = id.split(':'), up = d > 0;
   if (p[0] === 'gps') panrAct(id);
-  else if (p[0] === 'brk') pansAct(id);
+  else if (p[0] === 'brk' || p[0] === 'wb') pansAct(id);
   else if (p[0] === 'cdv') plcCdv(p[1]);
   else if (id === 'gpsOn') { if ((d > 0) !== panr.gps.on) panrAct('gps:pwr'); }
   else if (id === 'gpsMenu') panrAct(up ? 'gps:up' : 'gps:dn');
@@ -530,6 +545,13 @@ function plcRender() {
   ['p1', 'p2', 'p3', 'p4'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn')); tog('fu:xfer', F.xfer ? 'up' : 'dn');
   lamp('fuQ1', pw && fq('fwd')); lamp('fuQ2', pw && fq('aft')); lamp('fuP1', pw && F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('fuP2', pw && F.p2 !== 'ON' && F.p4 !== 'ON'); lamp('fuX', pw && F.xfer);
   tog('elt', panr.elt === 'ON' ? 'up' : panr.elt === 'ARM' ? 'mid' : 'dn'); lamp('elt', panr.elt === 'ON' && Math.floor(now / 500) % 2 === 0);
+  // W&B
+  const wbv = _plcTry(() => panWb(), null), WB = _plcTry(() => pans.wb, null);
+  if (wbv && WB) {
+    txt('wbcrew', String(WB.crew)); txt('wbpax', String(WB.pax)); txt('wbcargo', String(WB.cargo));
+    const fu = _plcTry(() => Math.round(pans.fuel.fwd + pans.fuel.aft), 0);
+    txt('wbS', `GW ${Math.round(wbv.gw)}kg${wbv.over ? ' ▲MTOW' : ''} · CG ${wbv.cg.toFixed(2)}m${wbv.cgOk ? '' : ' ▲'} · FUEL ${fu}kg`);
+  }
   // 차단기
   Object.keys(I.c).forEach(k => { if (k.startsWith('brk:')) on(k, _plcTry(() => !!pans.brk[k.slice(4)], false)); });
   // 조명 — 밤이면 판이 어두워지고 글자만 남는다(오버헤드 조명 노브 pano.lt)
@@ -551,7 +573,9 @@ function _plcPos(el, e) {
 }
 function _plcDown(e) {
   if (e.button) return;
-  const el = e.target.closest('[data-lc]'); if (!el) return;
+  const el = e.target.closest('[data-lc]');
+  if (_plcZoomTap(e, el)) { e.preventDefault(); e.stopPropagation(); _plcStop(); return; }
+  if (!el) return;
   e.preventDefault(); e.stopPropagation();
   const id = el.dataset.lc, k = el.dataset.lk, p = _plcPos(el, e), inner = p.q < (+el.dataset.lin || 2);
   _plcStop();
@@ -569,25 +593,67 @@ function _plcWheel(e) {
   e.preventDefault(); e.stopPropagation();
   const p = _plcPos(el, e); plcDo(el.dataset.lc, e.deltaY > 0 ? -1 : 1, el.dataset.lk === 'v' ? false : p.q < (+el.dataset.lin || 2));
 }
-// 사진 배치 ⇄ 목록(48a)
-function plcView(v) {
-  const host = document.getElementById('panrad'); if (!host) return;
-  host.classList.toggle('lc-on', v !== 'list');
-  const b = host.querySelector('.lc-view'); if (b) b.textContent = v === 'list' ? '실기 배치' : '목록 · W&B 보기';
-  try { localStorage.setItem(PLC_VIEW_KEY, v); } catch (e) { _swallow(e); }
+// ── 기기 확대 — 판(.lc-pl)을 누르면 그 판이 창에 꽉 차게(SVG viewBox) · '◀ 전체' · Esc · 판 밖 누르기로 돌아온다 ──
+const PLC_ZM = { vb: [0, 0, LC_W, LC_H], cur: null, raf: 0, min: [300, 220] };
+function _plcSvgEl() { return _plcRoot ? _plcRoot.querySelector('.lc-svg') : null; }
+function _plcVbSet(v) { PLC_ZM.vb = v; const s = _plcSvgEl(); if (s) s.setAttribute('viewBox', v.map(n => +n.toFixed(1)).join(' ')); }
+function _plcVbTo(t, ms = 240) {
+  cancelAnimationFrame(PLC_ZM.raf);
+  const f = PLC_ZM.vb.slice(), t0 = performance.now();
+  if (ms <= 0 || document.hidden) { _plcVbSet(t); return; }
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); };
+  PLC_ZM.raf = requestAnimationFrame(step);
+}
+// 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤)
+function _plcToSvg(cx, cy) {
+  const s = _plcSvgEl(), r = s.getBoundingClientRect(), [vx, vy, vw, vh] = PLC_ZM.vb, k = Math.min(r.width / vw, r.height / vh) || 1;
+  return [vx + (cx - r.left - (r.width - vw * k) / 2) / k, vy + (cy - r.top - (r.height - vh * k) / 2) / k];
+}
+// 판의 그림 좌표 상자(눕힌 기장 오디오도 화면 상자로 셈하므로 그대로 맞는다)
+function _plcBox(pl) {
+  const r = pl.getBoundingClientRect(), a = _plcToSvg(r.left, r.top), b = _plcToSvg(r.right, r.bottom);
+  return [a[0], a[1], b[0] - a[0], b[1] - a[1]];
+}
+function plcZoom(pl, ms) {
+  if (!_plcRoot) return;
+  if (typeof pl === 'string') pl = _plcRoot.querySelector(`[data-lc="${pl}"]`)?.closest('.lc-pl') || null;   // 컨트롤 이름으로도(검사 · 교관)
+  if (!pl) { PLC_ZM.cur = null; _plcRoot.classList.remove('lc-zoom'); _plcVbTo([0, 0, LC_W, LC_H], ms); return; }
+  let [x, y, w, h] = _plcBox(pl); const pad = 12;
+  x -= pad; y -= pad; w += pad * 2; h += pad * 2;
+  // 아주 작은 판(AFCS MASTER 등)은 너무 커지지 않게 둘레를 조금 함께
+  const [mw, mh] = PLC_ZM.min; if (w < mw) { x -= (mw - w) / 2; w = mw; } if (h < mh) { y -= (mh - h) / 2; h = mh; }
+  x = w < LC_W ? _plcCl(x, 0, LC_W - w) : x; y = h < LC_H ? _plcCl(y, 0, LC_H - h) : y;   // 그림 밖(검은 바닥)이 덜 보이게
+  PLC_ZM.cur = pl; _plcRoot.classList.add('lc-zoom'); _plcVbTo([x, y, w, h], ms);
+  // 창이 통째로 줄어 보이면(07a 창 배율) 돌아가기 단추가 손가락보다 작아진다 — 줄어든 만큼 되키운다
+  const bk = _plcRoot.querySelector('.lc-back'), k = _plcRoot.getBoundingClientRect().width / (_plcRoot.offsetWidth || 1);
+  if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
+}
+// 누르기 앞 — 확대를 먼저 가린다. 돌려주는 값이 true 면 이 누름은 확대에만 쓴다
+function _plcZoomTap(e, el) {
+  const pl = e.target.closest('.lc-pl'), touch = !!e.pointerType && e.pointerType !== 'mouse';
+  if (!PLC_ZM.cur) { if (pl && (touch || !el)) { plcZoom(pl); return true; } return false; }
+  if (pl === PLC_ZM.cur) return false;
+  if (pl) { plcZoom(pl); return true; }          // 커진 채로 옆 판을 누르면 그 판으로
+  plcZoom(null); return true;                    // 판 밖(빈 바닥)
 }
 function plcMount() {
   const host = document.getElementById('panrad');
+  if (host && !host.dataset.built && typeof panrBuild === 'function') { panrBuild(); return; }   // panrBuild 가 다시 부른다
   if (!host || !host.dataset.built || host.querySelector('.lc-root')) return;
   const d = host.ownerDocument.createElement('div'); d.className = 'lc-root'; d.innerHTML = plcSvg();
   host.insertBefore(d, host.firstChild);
-  const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-view'; host.appendChild(b);
-  b.addEventListener('click', e => { e.stopPropagation(); plcView(host.classList.contains('lc-on') ? 'list' : 'con'); });
+  const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-back'; b.textContent = '◀ 전체 콘솔'; b.title = '전체 콘솔로 돌아가기(Esc)'; d.appendChild(b);
+  b.addEventListener('pointerdown', e => e.stopPropagation());
+  b.addEventListener('click', e => { e.stopPropagation(); plcZoom(null); });
+  host.classList.add('lc-on');
   _plcRoot = d; _plcIndex();
   d.addEventListener('pointerdown', _plcDown); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => d.addEventListener(v, _plcStop));
   d.addEventListener('wheel', _plcWheel, { passive: false });
-  let v = 'con'; try { v = localStorage.getItem(PLC_VIEW_KEY) || 'con'; } catch (e) { _swallow(e); }
-  plcView(v); plcRender();
+  plcRender();
+}
+if (PLC_ON) {
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PLC_ZM.cur && _plcRoot && _plcRoot.getClientRects().length) plcZoom(null); });
+  try { appRegister({ plcZoom }); } catch (e) { _swallow(e); }
 }
 if (PLC_ON) { plcMount(); setInterval(() => { try { plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
