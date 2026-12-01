@@ -41,5 +41,64 @@ window.clearInterval = function (id) {
 };
 function schedStats() {
   return { tasks: _sched.tasks.size, ticks: _sched.runs,
-    list: [..._sched.tasks.values()].map(t => ({ name: t.name, ms: t.ms, n: t.n, avgMs: t.n ? +(t.cost / t.n).toFixed(2) : 0, err: t.err })) };
+    list: [..._sched.tasks.values()].map(t => ({ name: t.name, ms: t.ms, n: t.n, avgMs: t.n ? +(t.cost / t.n).toFixed(2) : 0, err: t.err })),
+    frame: frameStats() };
 }
+
+// ══════════════════════════════════════════════════════
+// 그림 박자 하나로(효율 6) — 화면마다 따로 돌던 requestAnimationFrame 고리(구름 · 비/눈 …)를 한 고리에 모은다.
+//   frameOn(이름, fn, hz) — 매 프레임(hz 0) 또는 초당 hz 번. 같은 이름이면 바꿔 낀다 · frameOff(이름)
+//   한 작업이 예외를 내도 다른 작업은 돈다. 창이 숨겨지면 브라우저가 rAF 를 멈추므로 함께 쉰다.
+// ══════════════════════════════════════════════════════
+const _frame = { list: new Map(), raf: 0, n: 0 };
+function _frameTick(now) {
+  _frame.raf = 0; _frame.n++;
+  for (const t of _frame.list.values()) {
+    if (t.gap && now - t.last < t.gap - 2) continue;
+    t.last = now;
+    const t0 = performance.now();
+    try { t.fn(now); } catch (e) { t.err++; try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } }
+    t.n++; t.cost += performance.now() - t0;
+  }
+  if (_frame.list.size) _frame.raf = requestAnimationFrame(_frameTick);
+}
+function frameOn(name, fn, hz = 0) {
+  _frame.list.set(name, { fn, gap: hz > 0 ? 1000 / hz : 0, last: 0, n: 0, cost: 0, err: 0 });
+  if (!_frame.raf) _frame.raf = requestAnimationFrame(_frameTick);
+}
+function frameOff(name) { _frame.list.delete(name); }
+function frameStats() {
+  return { frames: _frame.n, list: [..._frame.list.entries()].map(([k, t]) => ({ name: k, hz: t.gap ? Math.round(1000 / t.gap) : 0, n: t.n, avgMs: t.n ? +(t.cost / t.n).toFixed(3) : 0, err: t.err })) };
+}
+
+// ── 같은 값이면 쓰지 않는다(효율 13) — 프레임마다 도는 곳에서 DOM 을 건드리지 않게(스타일 다시 계산 · 다시 그림을 줄인다)
+//   domSet(el, 'opacity', '0.5') · domSet(el, '--cl-deep', '0.2') · domSet(el, 'text', '...') · domSet(el, 'disabled', true)
+function domSet(el, k, v) {
+  if (!el) return false;
+  const c = el._ds || (el._ds = {});
+  if (c[k] === v) return false;
+  c[k] = v;
+  if (k === 'text') el.textContent = v;
+  else if (k === 'html') el.innerHTML = v;
+  else if (k === 'disabled') el.disabled = !!v;
+  else if (k.startsWith('--')) el.style.setProperty(k, v);
+  else el.style[k] = v;
+  return true;
+}
+
+// ── 사용자가 만졌는가(효율 8) — 누르기 · 키 · 휠이 있은 뒤 잠깐은 화면을 바로바로 다시 그린다(멈춘 PFD 를 덜 그릴 때 기준)
+let uiTouchT = 0;
+['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(ev => {
+  try { window.addEventListener(ev, e => { if (ev !== 'pointermove' || e.buttons) uiTouchT = performance.now(); }, { capture: true, passive: true }); } catch (e) { /* 그만 */ }
+});
+
+// ── 창이 숨겨지면 · 돌아오면(효율 11) — appOnHide(fn) · appOnShow(fn) 로 한곳에서 받는다(소리 멈춤 등)
+const _vis = { hide: [], show: [], hiddenAt: 0 };
+function appOnHide(fn) { _vis.hide.push(fn); }
+function appOnShow(fn) { _vis.show.push(fn); }
+try {
+  document.addEventListener('visibilitychange', () => {
+    const hid = document.hidden; if (hid) _vis.hiddenAt = Date.now();
+    for (const f of (hid ? _vis.hide : _vis.show)) { try { f(hid ? 0 : Date.now() - _vis.hiddenAt); } catch (e) { try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } } }
+  });
+} catch (e) { /* 그만 */ }

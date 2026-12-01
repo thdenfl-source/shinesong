@@ -576,7 +576,7 @@ function updateHoverBtns() {
   // Trim cells: always active — F/A adjusts speed in normal flight, L/R applies bank roll
   ['trim-l','trim-r','trim-fwd','trim-aft'].forEach(id => {
     const e = document.getElementById(id);
-    if (e) e.classList.remove('disabled');
+    if (e && e.classList.contains('disabled')) e.classList.remove('disabled');
   });
   const ft = document.getElementById('force-trim-btn');
   if (ft) {
@@ -586,7 +586,7 @@ function updateHoverBtns() {
   // GSPD(호버) 중에는 HDG 화살표를 기수와 분리 — 요 조작은 ANTI-TORQUE PEDAL 전용
   ['hdg-dn','hdg-up'].forEach(id => {
     const e = document.getElementById(id);
-    if (e) { e.disabled = gspdOn; e.style.opacity = gspdOn ? '0.3' : '1'; }
+    if (e) { if (e.disabled !== gspdOn) e.disabled = gspdOn; domSet(e, 'opacity', gspdOn ? '0.3' : '1'); }   // 프레임마다 불린다 — 같은 값이면 쓰지 않는다(효율 13)
   });
 }
 

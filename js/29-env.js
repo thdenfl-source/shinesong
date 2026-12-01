@@ -401,8 +401,8 @@ function envFxFrame() {
   const base = env.ceil || 0, top = envCloudTop(), alt = S.alt || 0;
   let co = 0; if (base > 0) co = Math.max(0, Math.min(1, (alt - base + 60) / 120)) * Math.max(0, Math.min(1, (top + 60 - alt) / 120));
   const shown = (typeof heli3dShown === 'function' && heli3dShown()) || (typeof _ckFirst === 'function' && _ckFirst());
-  fx.cl.style.opacity = shown || co > 0 ? co.toFixed(2) : '0';
-  try { fx.cl.style.setProperty('--cl-deep', base > 0 ? Math.max(0, Math.min(1, Math.min(alt - base, top - alt) / 600)).toFixed(2) : '0'); } catch (e) { _swallow(e); }   // 층 가운데일수록 짙게
+  domSet(fx.cl, 'opacity', shown || co > 0 ? co.toFixed(2) : '0');   // 같은 값이면 쓰지 않는다(효율 13)
+  try { domSet(fx.cl, '--cl-deep', base > 0 ? Math.max(0, Math.min(1, Math.min(alt - base, top - alt) / 600)).toFixed(2) : '0'); } catch (e) { _swallow(e); }   // 층 가운데일수록 짙게
   const inC = co > 0.6;
   if (inC !== _envCloudIn) { _envCloudIn = inC; if (inC) { try { if (typeof fdrNote === 'function') fdrNote(`구름 진입(IMC) — ${Math.round(alt)}ft`, 'warn'); } catch (e) { _swallow(e); } } }
   // 불빛 — 밤 · 황혼 · NVG 에만
@@ -411,7 +411,9 @@ function envFxFrame() {
   const cv = fx.cv, m = (typeof _ml3d !== 'undefined') ? _ml3d : null;
   // 낮에도 켜진 착륙등 · 서치라이트는 엷게 보인다(빛줄기 · 빛 무리 35%)
   const dayBeams = !dark && (() => { try { return envBeams().length > 0; } catch (e) { return false; } })();
-  if ((!dark && !tfc.length && !dayBeams) || !m || !m.project) { if (cv.width) { cv.width = 0; } return; }
+  // 겹 캔버스가 안 보이면(3D 창을 닫았거나 다른 창) 그리지 않는다(효율 7)
+  const _hid = !cv.parentElement || cv.parentElement.getClientRects().length === 0 || document.hidden;
+  if (_hid || (!dark && !tfc.length && !dayBeams) || !m || !m.project) { if (cv.width) { cv.width = 0; } return; }
   const r = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -496,7 +498,7 @@ function envFxFrame() {
   } catch (e) { _swallow(e); }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
-(function envFxLoop() { try { envFxFrame(); } catch (e) { _swallow(e); } requestAnimationFrame(envFxLoop); })();
+frameOn('envFx', () => envFxFrame());   // 그림 박자 하나로(00-sched.js frameOn — 효율 6)
 
 // ── 비 · 눈(3D 창 위 캔버스) — 입자마다 깊이(가까울수록 크고 빠르고 진하다) · 바람 기울기 · 앞으로 날면 화면 가운데에서 바깥으로 흐른다 ──
 //   비: 길이 · 굵기 · 투명도가 다른 빗줄기 + 강하면 바닥 물보라 · 앞유리 물방울(흘러내린다)
@@ -570,4 +572,4 @@ function envPrecipStep(nowMs) {
     if (p.y > H + 10 || p.x < -20 || p.x > W + 20 || p.y < -H) { Object.assign(p, _envSnowP(W, H, true)); if (fwd > 0.2) { p.x = cx + (Math.random() - 0.5) * W * 0.4; p.y = cy + (Math.random() - 0.5) * H * 0.4; } }
   }
 }
-(function envPrecipLoop(t) { try { envPrecipStep(t || performance.now()); } catch (e) { _swallow(e); } requestAnimationFrame(envPrecipLoop); })();
+frameOn('envPrecip', t => envPrecipStep(t || performance.now()));   // 그림 박자 하나로(00-sched.js frameOn — 효율 6)
