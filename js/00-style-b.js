@@ -1363,6 +1363,17 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .seg7-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .b2r-disp { background: linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,.02) 40%, rgba(255,255,255,0) 100%), #0a0304; border-color: #2a2e32; }
 .b2r-disp small { color: #ff7a33; }
+/* 모든 기종 패널 — 팬더 하부 패널 색감(48d lcDefsSvg lc-gry · lc-screw · lc-glass): 회색 판 · 위에서 비치는 빛 · 검은 받침 · 은빛 나사 */
+#ovhd-wrap, #lcon-wrap { background: #09090a; }
+.ov-plate { background: linear-gradient(135deg, rgba(255,255,255,.075), rgba(255,255,255,.015) 38%, rgba(255,255,255,0) 60%), linear-gradient(#57555a, #4b4a4e 50%, #424145);
+  border: 2px solid #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.05), 0 2px 6px #000; }
+.ov-screw { background: radial-gradient(circle at 40% 32%, #c9c5c2, #827e7c 60%, #484543); box-shadow: inset 0 0 0 1px #2a2827, 0 1px 1px rgba(0,0,0,.6); }
+.ov-screw::after { background: #2a2827; }
+.ov-br span { background: #4c4b4f; }
+#b206rad { background: #09090a; }
+.b2r-unit { background: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 45%), linear-gradient(#26262a, #1c1c1f 50%, #151517); border-color: #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 3px #0d0d0e; }
+#arc-wrap { background: #09090a; }
+.arc-u { background: linear-gradient(135deg, rgba(255,255,255,.075), rgba(255,255,255,0) 45%), linear-gradient(#57555a, #4b4a4e 50%, #424145); border-color: #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 2px 6px #000; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

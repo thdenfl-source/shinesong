@@ -195,7 +195,7 @@ const _cnTg = k => () => { cn.ov[k] = !cn.ov[k]; };
 // ══ 오버헤드 패널(그림 1-1-11 · 1400×800) ══
 function cnOvhdDraw(g) {
   const o = cn.ov, W = 1400;
-  g.fillStyle = CNP_BG; g.fillRect(0, 0, W, 800);
+  g.fillStyle = CNP_BG; g.fillRect(0, 0, W, 800); _cnSheen(g, 0, 0, W, 800);
   const P = (x, y, w, h, t) => _cnBlackPanel(g, x, y, w, h, t);
   // 1열 — ICE PROTECTION · SYSTEM TEST · EXTERNAL LTG
   P(10, 10, 262, 290, 'ICE PROTECTION');
@@ -323,7 +323,7 @@ const CN_CB = [
   ['AVIONICS NO 2', ['AHS 2', 'RAD MS 2', 'RSP/CHP', 'VHF 2', 'VHF C/U 2', 'VOR 2', 'ACU 2', 'PA 2', 'REU 2', 'DME', 'STBY ALT 2', 'STBY UNST', 'ADC 2', 'MFD/ND', 'VSN-1', 'DCU 2', 'DF HOMING', 'FMS', 'SSDTU', 'WXR', 'ATC/TCAS', 'TCAS', 'TDR', 'RMI 2']],
 ];
 function cnCbDraw(g) {
-  g.fillStyle = CNP_BG; g.fillRect(0, 0, 1400, 560);
+  g.fillStyle = CNP_BG; g.fillRect(0, 0, 1400, 560); _cnSheen(g, 0, 0, 1400, 560);
   CN_CB.forEach(([title, list], p) => {
     const x0 = 10 + p * 278; _cnBlackPanel(g, x0, 10, 270, 520, title);
     list.forEach((nm, i) => {
@@ -341,7 +341,7 @@ function cnCbDraw(g) {
 // ══ 좌우 콘솔(그림 1-1-12 · 13 · 1400×720) ══
 function cnConsDraw(g) {
   const o = cn.ov;
-  g.fillStyle = '#1b1d1f'; g.fillRect(0, 0, 1400, 720);
+  g.fillStyle = '#09090a'; g.fillRect(0, 0, 1400, 720);
   const P = (x, y, w, h, t) => _cnBlackPanel(g, x, y, w, h, t);
   _cnT(g, 'LH CONSOLE', 340, 14, 13, '#fff'); _cnT(g, 'RH CONSOLE', 1060, 14, 13, '#fff');
   // LH — FLIGHT DECK LT · 앞바퀴 조향 손잡이 · ELT · LH MISCELLANEOUS · 오디오 · FDR · WIPER · OXYGEN
@@ -400,7 +400,7 @@ function cnConsDraw(g) {
 
 // ══ 무게 · 무게중심 · 성능(1000×640) — AOM 한계 · 탑재 고르기 ══
 function cnPerfDraw(g) {
-  g.fillStyle = '#16191c'; g.fillRect(0, 0, 1000, 640);
+  g.fillStyle = '#09090a'; g.fillRect(0, 0, 1000, 640);
   const t = cn.tank, m = cnMassKg(), zfw = m - cn.fuelKg, cg = cnCgPct();
   _cnT(g, 'CN235-110 WEIGHT & BALANCE · PERFORMANCE (AOM)', 500, 22, 16, '#fff');
   const row = (y, lab, val, lim, ok, fn) => {

@@ -11,7 +11,7 @@
 //   그림 1-1-14 조종간 : AP(끊기) · GA(복행) · SYN · PTT · 승강타 트림 · 도움날개 트림 — 키 · 조이스틱 단추
 // PFD 창(03-pfd.js)이 cnDraw 를 부른다 — 창이 넓으면 셋(글레어실드 위 · LH · 가운데)을 함께, 좁으면 하나씩(위 탭으로 고른다)
 // ══════════════════════════════════════════════════════
-const CNP_BG = '#97aab1', CNP_EDGE = '#6f8288', CNP_DARK = '#222528';
+const CNP_BG = '#4b4a4e', CNP_EDGE = '#0b0b0c', CNP_DARK = '#1c1c1f';   // 팬더 하부 패널 색감(회색 판 · 검은 테 · 검은 기기)
 const CNP_SIZE = { LH: [1000, 640], CTR: [1000, 660], GLR: [2000, 260], ALL: [2000, 920], OVHD: [1400, 800], CB: [1400, 560], CONS: [1400, 720], PERF: [1000, 640], FMS: [700, 960], RTU: [1000, 640], PED: [700, 1000], CONSL: [700, 720], CONSR: [700, 720] };
 let cnPage = (() => { try { return localStorage.getItem('cnPage') || 'AUTO'; } catch (e) { return 'AUTO'; } })();
 function cnPageSet(p) { cnPage = p; try { localStorage.setItem('cnPage', p); } catch (e) { _swallow(e); } _cnRedraw(); }
@@ -22,9 +22,18 @@ function _cnHit(x, y, w, h, fn, drag) { if (_cnHits) _cnHits.push({ x: x + _cnOX
 
 // ── 그리기 도구 ──
 function _cnT(g, s, x, y, size, col, bold = true, align = 'center') { _b206Text(g, s, x, y, size, col || '#fff', bold, align); }
+// 판 결 — 팬더 하부 패널처럼 위가 밝고(#57555a → #424145) 왼쪽 위에서 비스듬히 빛이 비친다(CNP_BG 로 칠한 판 위에)
+function _cnSheen(g, x, y, w, h) {
+  g.save();
+  const v = g.createLinearGradient(0, y, 0, y + h); v.addColorStop(0, 'rgba(255,255,255,0.07)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.09)');
+  g.fillStyle = v; g.fillRect(x, y, w, h);
+  const d = g.createLinearGradient(x, y, x + Math.min(w, h) * 1.2, y + Math.min(w, h) * 1.2); d.addColorStop(0, 'rgba(255,255,255,0.07)'); d.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = d; g.fillRect(x, y, w, h);
+  g.restore();
+}
 function _cnScrew(g, x, y, r = 5) {
-  g.save(); g.fillStyle = '#6b767c'; g.strokeStyle = '#3c4448'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
-  g.strokeStyle = '#2b3135'; g.beginPath(); g.moveTo(x - r * 0.6, y); g.lineTo(x + r * 0.6, y); g.moveTo(x, y - r * 0.6); g.lineTo(x, y + r * 0.6); g.stroke(); g.restore();
+  if (typeof pnlScrew === 'function') { pnlScrew(g, x, y, r); return; }   // 팬더 은빛 나사(60-seg7.js)
+  g.save(); g.fillStyle = '#827e7c'; g.strokeStyle = '#2a2827'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.restore();
 }
 // 팔각 테(AOM 계기의 회색 테 · 나사 넷)
 function _cnOct(g, cx, cy, R) {
@@ -62,7 +71,14 @@ function _cnBtn(g, x, y, w, h, txt, on, fs) {
   _cnT(g, txt, x + w / 2, y + h / 2, fs || Math.min(16, h * 0.42), on ? '#cfffd8' : '#e6e6e6');
 }
 function _cnBlackPanel(g, x, y, w, h, title) {
-  g.save(); g.fillStyle = CNP_DARK; g.fillRect(x, y, w, h); g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(x, y, w, h); g.restore();
+  g.save();                                               // 팬더 검은 기기(lc-blk) — 위가 밝은 결 · 비스듬한 빛
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#26262a'); gr.addColorStop(0.5, '#1c1c1f'); gr.addColorStop(1, '#151517');
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  const gl = g.createLinearGradient(x, y, x + w * 0.6, y + h * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0.06)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(x, y, w, h);
+  g.strokeStyle = '#0b0b0c'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + 2.5); g.lineTo(x + w - 2, y + 2.5); g.stroke();
+  g.restore();
   [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]].forEach(([a, b]) => _cnScrew(g, a, b, 4));
   if (title) _cnT(g, title, x + w / 2, y + 16, 13, '#e6e6e6');
 }
@@ -338,7 +354,7 @@ function cnAoaGauge(g, cx, cy, R, v) {
 function cnLhDraw(g, v) {
   const W = 1000, H = 640;
   g.save(); g.fillStyle = CNP_BG; g.strokeStyle = CNP_EDGE; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(0, 92); g.lineTo(205, 92); g.bezierCurveTo(300, 92, 350, 4, 440, 4); g.lineTo(W, 4); g.lineTo(W, H - 40); g.lineTo(W - 22, H - 40); g.lineTo(W - 22, H); g.lineTo(0, H); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.beginPath(); g.moveTo(0, 92); g.lineTo(205, 92); g.bezierCurveTo(300, 92, 350, 4, 440, 4); g.lineTo(W, 4); g.lineTo(W, H - 40); g.lineTo(W - 22, H - 40); g.lineTo(W - 22, H); g.lineTo(0, H); g.closePath(); g.fill(); g.save(); g.clip(); _cnSheen(g, 0, 0, W, H); g.restore(); g.stroke(); g.restore();
   [[38, 120], [38, 265], [38, 410], [38, 555]].forEach(([a, b]) => _cnScrew(g, a, b, 7));
   const an = cnPanelAnn(), M = cnMaster();
   // 위 등
@@ -381,7 +397,7 @@ function cnLhDraw(g, v) {
 // ══ 가운데 계기판(그림 1-1-8 · 1000×660) ══
 function cnCtrDraw(g, v) {
   const W = 1000, H = 660;
-  g.save(); g.fillStyle = CNP_BG; g.strokeStyle = CNP_EDGE; g.lineWidth = 3; g.fillRect(2, 2, W - 4, H - 4); g.strokeRect(2, 2, W - 4, H - 4); g.restore();
+  g.save(); g.fillStyle = CNP_BG; g.strokeStyle = CNP_EDGE; g.lineWidth = 3; g.fillRect(2, 2, W - 4, H - 4); _cnSheen(g, 2, 2, W - 4, H - 4); g.strokeRect(2, 2, W - 4, H - 4); g.restore();
   const R = 44;
   const pair = (y, title, vals, o, dig) => [0, 1].forEach(i => {
     const cx = 146 + i * 108; _cnOct(g, cx, y, R);
@@ -677,8 +693,8 @@ function _cnPlY(pl) { return pl >= 0 ? CN_PL_Y.fi - pl * (CN_PL_Y.fi - CN_PL_Y.m
 function _cnYPl(y) { return y <= CN_PL_Y.fi ? (CN_PL_Y.fi - y) / (CN_PL_Y.fi - CN_PL_Y.max) : -(y - CN_PL_Y.fi) / (CN_PL_Y.rev - CN_PL_Y.fi) * 0.3; }
 function cnPedDraw(g) {
   const W = 700, H = 1000;
-  g.fillStyle = '#1c1f22'; g.fillRect(0, 0, W, H);
-  g.fillStyle = CNP_BG; g.beginPath(); g.moveTo(10, 4); g.lineTo(690, 4); g.lineTo(690, 830); g.lineTo(480, 830); g.lineTo(480, 990); g.lineTo(220, 990); g.lineTo(220, 830); g.lineTo(10, 830); g.closePath(); g.fill();
+  g.fillStyle = '#09090a'; g.fillRect(0, 0, W, H);
+  g.fillStyle = CNP_BG; g.beginPath(); g.moveTo(10, 4); g.lineTo(690, 4); g.lineTo(690, 830); g.lineTo(480, 830); g.lineTo(480, 990); g.lineTo(220, 990); g.lineTo(220, 830); g.lineTo(10, 830); g.closePath(); g.fill(); g.save(); g.clip(); _cnSheen(g, 0, 0, W, H); g.restore();
   // CONSTANT TORQUE · APR · ATC/TCAS — 팬더 하부 콘솔과 같은 회색 판 · 검은 유리 주황 숫자 · 검은 노브(60-seg7.js)
   const PK = typeof pnlPlate === 'function';
   if (PK) pnlPlate(g, 40, 30, 200, 232); else _cnBlackPanel(g, 40, 30, 200, 232);
