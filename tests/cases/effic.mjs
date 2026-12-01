@@ -99,4 +99,19 @@ export async function run(page, t) {
   t.ok(!m.f0 && !m.f1 && m.f2 && m.left === 0, `14 3D 가 안 보이고 3분 동안 안 쓰면 타일 저장소를 비운다 (${m.f0} · ${m.f1} · ${m.f2})`);
   t.eq(m.keys.join(' '), 'sat12/3480/1588 dem12/3480/1588 osm12/3480/1588', '15 타일 주소에서 단계 · x · y 를 읽는다(위성은 z/y/x)');
   t.ok(m.trim.removed && m.trim.near && !m.trim.far && m.info, `15 정리 — 지금 자리 둘레는 남기고 먼 타일만 지운다 (가까운 것 ${m.trim.near} · 먼 것 ${m.trim.far})`);
+
+  // 20 — 훈련 세트: 창 배치까지 담고, 누르면 새로 열어 기종 · 배치 · 자리를 맞춘다
+  const cap = await page.evaluate(() => {
+    localStorage.setItem('splitMode', '2');
+    const sc = scnCapture('세트 검사'); const o = { lay: sc.lay.splitMode, ac: sc.ac };
+    sc.pos.lat = 35.1795; sc.pos.lon = 129.0756; sc.pos.alt = 1500; sc.pos.hdg = 123; sc.lay = { splitMode: '3' };
+    setTimeout(() => scnStartSet(sc), 50);
+    return o;
+  });
+  await page.waitForEvent('load', { timeout: 60000 }).catch(() => {});
+  await page.waitForFunction(() => typeof S === 'object' && typeof scnPendingApply === 'function' && Math.abs(S.lat - 35.1795) < 1e-3, null, { timeout: 30000 }).catch(() => {});
+  const set = await page.evaluate(() => ({ lat: S.lat, lon: S.lon, hdg: Math.round(S.hdg), split: localStorage.getItem('splitMode'), pend: sessionStorage.getItem('scnPending') }));
+  t.ok(cap.lay === '2' && cap.ac === 'aw189', `20 시나리오에 창 배치(splitMode ${cap.lay})와 기종이 담긴다`);
+  t.ok(Math.abs(set.lat - 35.1795) < 1e-3 && Math.abs(set.lon - 129.0756) < 1e-3 && set.hdg === 123 && set.split === '3' && set.pend === null,
+    `20 세트로 시작 — 새로 열어 창 배치(${set.split}) · 자리 · 기수(${set.hdg}°)를 맞춘다`);
 }
