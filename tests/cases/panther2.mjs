@@ -134,7 +134,12 @@ export async function run(page, t) {
     // FUEL JET 1 — 앞 묶음 연료를 버린다(분당 30kg)
     const f0 = pans.fuel.fwd; pano.fuel.jet1 = 'ON'; const sr = S.running; S.running = true; panSysTick(60); S.running = sr; pano.fuel.jet1 = 'OFF'; o.jet = Math.round(f0 - pans.fuel.fwd); pans.fuel.fwd = f0;
     // EMERG FLOAT — AUT: 90kt 아래 무장 · 넘으면 해제 · MAN: 늘 · 계기판 FLOAT 등
-    const sp = S.spd; plc.fltMode = 'AUTO'; S.spd = 60; plcFloatTick(); o.fA = [panr.float, pantherCaution().has('FLOAT')].join(); S.spd = 120; plcFloatTick(); o.fB = panr.float;
+    const sp = S.spd, ra0 = radarAltFt; let agl = 0; radarAltFt = () => agl;
+    plc.fltMode = 'AUTO'; S.spd = 0; plcFloatTick(); o.fG = panr.float;                                  // 땅 위 — 무장 안 됨
+    S.spd = 85; agl = 150; plcFloatTick(); o.fL = panr.float;                                             // 200ft 아래 — 아직
+    agl = 300; plcFloatTick(); o.fA = [panr.float, pantherCaution().has('FLOAT')].join();                // 80kt · 200ft 넘음 — 무장
+    S.spd = 50; agl = 40; plcFloatTick(); o.fB = panr.float;                                              // 내려와도 유지(착수 대비)
+    S.spd = 0; agl = 0; plcFloatTick(); o.fGnd = panr.float; radarAltFt = ra0;                            // 내려앉으면 해제
     plc.fltMode = 'MAN'; plcFloatTick(); o.fM = panr.float; plc.fltMode = 'OFF'; plcFloatTick(); o.fO = panr.float; S.spd = sp;
     return o;
   });
@@ -144,7 +149,8 @@ export async function run(page, t) {
   t.ok(/^MEM\|A 0\d$/.test(M.mem0) && /^C \d+\.\d$/.test(M.mem1), `FADEC MEM — ${M.mem0} → ${M.mem1}`);
   t.ok(M.ga && M.gaOff && M.ldg === 'ON' && M.hc1 !== 'CUT' && M.hc2 === 'CUT' && M.hc3 === 'NORM' && M.wiper, `조종간 — GO AROUND(${M.ga}/${M.gaOff}) · 착륙등(${M.ldg}) · 호이스트 케이블 절단(덮개) ${M.hc1}/${M.hc2}/${M.hc3} · 와이퍼(${M.wiper})`);
   t.ok(M.jet >= 29 && M.jet <= 36, `FUEL JET 1 — 1분에 앞 묶음 ${M.jet}kg 배출(배출 30 + 엔진 1 소모)`);
-  t.ok(M.fA === 'ARMED,true' && M.fB === 'OFF' && M.fM === 'ARMED' && M.fO === 'OFF', `EMERG FLOAT — AUT 60kt ${M.fA} · 120kt ${M.fB} · MAN ${M.fM} · OFF ${M.fO}`);
+  t.ok(M.fG === 'OFF' && M.fL === 'OFF' && M.fA === 'ARMED,true' && M.fB === 'ARMED' && M.fGnd === 'OFF' && M.fM === 'ARMED' && M.fO === 'OFF',
+    `EMERG FLOAT — AUTO 땅 ${M.fG} · 85kt 150ft ${M.fL} · 85kt 300ft ${M.fA} · 내려와도 ${M.fB} · 착지 ${M.fGnd} · MAN ${M.fM} · OFF ${M.fO}`);
   // ── UPPER 그림 한 장(48e) · AP 주의등(1.3.6) ──
   const U = await page.evaluate(async () => {
     const o = {}, w = ms => new Promise(r => setTimeout(r, ms));
@@ -177,11 +183,22 @@ export async function run(page, t) {
     selectPanel('right', 'map', true);
     return o;
   });
-  t.ok(U.n > 50 && U.fit && Math.abs(U.ar - 1400 / 910) < 0.01 && U.thr === 'SHUT,0' && U.thr2 === 'OPEN,10' && U.grip && U.zw <= 1400 / 2.4 + 3, `UPPER — 그림 한 장(컨트롤 ${U.n}개)이 창에 다 들어간다(${U.fit}) · 조종석 팝아웃 비율 ${U.ar.toFixed(2)} · 스로틀 ${U.thr} → ${U.thr2} · 조종간 그림 ${U.grip} · 큰 판 확대 폭 ${U.zw}`);
+  t.ok(U.n > 35 && U.fit && Math.abs(U.ar - 1400 / 720) < 0.01 && U.thr === 'SHUT,0' && U.thr2 === 'OPEN,10' && U.grip && U.zw <= 1400 / 2.4 + 3, `UPPER — 그림 한 장(컨트롤 ${U.n}개)이 창에 다 들어간다(${U.fit}) · 조종석 팝아웃 비율 ${U.ar.toFixed(2)} · 스로틀 ${U.thr} → ${U.thr2} · 조종간 그림 ${U.grip} · 큰 판 확대 폭 ${U.zw}`);
   t.ok(U.hyd1 === 'OFF' && U.hyd2 === 'CUT' && U.gov0 === 'AUTO' && U.gov1 === 'MANU' && U.gov2 === 'AUTO' && U.st === 'IDLE' && U.cut0 === false && U.cut1 === true && U.cut2 === false && U.ft && U.ftOff && U.lt === 5 && U.winch === 'ON',
     `UPPER 조작 — HYD ISOLATE ${U.hyd1}/${U.hyd2} · GOV 덮개 ${U.gov0}→${U.gov1}→${U.gov2} · 시동 ${U.st} · CUT OFF 덮개 · FIRE TEST · 조명 · WINCH`);
   t.ok(U.sw === 0, `UPPER — 모든 컨트롤 조작에 삼킨 예외 없음(${U.sw})`);
   t.ok(U.ann === 'true,true', `AP 주의등 — ALT 걸면 ALT · C 켜짐(${U.ann})`);
+  // 전기 관리는 하부 콘솔 아래(가로) · ALT(MGB 교류 발전기)
+  const EL = await page.evaluate(async () => {
+    const o = {}, w = ms => new Promise(r => setTimeout(r, ms));
+    selectPanel('right', 'lcon', true); await w(900);
+    o.inLower = !!document.querySelector('#panrad [data-lc="el:alt"]') && !document.querySelector('#panovhd [data-lc="el:alt"]');
+    plcDo('el:alt', -1); o.alt = [pano.el.alt, pantherCaution().has('ALT')].join(); plcDo('el:alt', 1); plcDo('el:alt', 1); o.altBack = pano.el.alt;
+    pano.el.meter = '~A'; o.m = panElMeter(); pano.el.meter = 'BAT';
+    selectPanel('right', 'map', true);
+    return o;
+  });
+  t.ok(EL.inLower && EL.alt === 'OFF,true' && EL.altBack === 'ON' && /^~A /.test(EL.m), `전기 관리 — 하부 콘솔 아래 · ALT OFF → ALT 등(${EL.alt}) · RST → ${EL.altBack} · 측정 ${EL.m}`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

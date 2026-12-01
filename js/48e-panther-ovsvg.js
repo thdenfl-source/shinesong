@@ -12,35 +12,12 @@
 // 조작: 노브 왼쪽 − · 오른쪽 + · 토글은 레버 위/아래 · 덮개(빨강)는 한 번 열고 누른다 · 손가락은 판을 누르면 크게(◀ 전체)
 // ══════════════════════════════════════════════════════
 const OC_ON = typeof PAN_ON !== 'undefined' && PAN_ON && typeof _lcPlate === 'function';
-const OC_W = 1400, OC_H = 910;   // T 자 — 위 넓은 띠(조명 · 엔진 · 오버헤드) · 가운데 아래로 스로틀 사분면 · 전기 관리
+const OC_W = 1400, OC_H = 720;   // T 자 — 위 넓은 띠(조명 · 엔진 · 오버헤드) · 가운데 아래로 스로틀 사분면(엔진 판 폭) · 전기 관리는 하부 콘솔(48d)
 // 교범에 있지만 시뮬레이터가 아직 쓰지 않는 스위치 — 자리 · 상태만(48-panther.js pano.sw 에 없으면 여기서 넣는다)
 if (OC_ON) { const d = { trimColl: 'ON', trimCycl: 'ON', swell: 'NORM', radAlt: 'ON', vg: 'ON', sbHrz: 'ON', dim: 'OFF' }; for (const k of Object.keys(d)) if (pano.sw[k] === undefined) pano.sw[k] = d[k]; if (!['1', '1+2', '2'].includes(pano.sw.baran)) pano.sw.baran = '1'; if (!['BAT', 'NORM'].includes(pano.sw.atc)) pano.sw.atc = 'NORM'; if (!['NORM', 'OFF', 'CUT'].includes(pano.sw.hydIso)) pano.sw.hydIso = 'NORM'; }
 const ocUi = { gov1: 0, gov2: 0, shed: 0, cut: 0 };   // 덮개 열린 때(ms)
 
 // ── 그림 조각 ──
-// 둘레 글자 붙은 회전 셀렉터 — L: [[글, 각도]]
-function _ocRot(id, cx, cy, R, L, t, fs = 9.5) {
-  return L.map(([s, a]) => {
-    const sn = Math.sin(a * Math.PI / 180), cs = -Math.cos(a * Math.PI / 180), an = Math.abs(sn) < 0.3 ? 'middle' : sn < 0 ? 'end' : 'start';
-    return `<path d="M${(cx + sn * (R + 3)).toFixed(1)} ${(cy + cs * (R + 3)).toFixed(1)}L${(cx + sn * (R + 8)).toFixed(1)} ${(cy + cs * (R + 8)).toFixed(1)}" class="lc-ln"/>` +
-      _lcT((cx + sn * (R + 13)).toFixed(1), (cy + cs * (R + 13) + 3.5).toFixed(1), fs, s, { c: 'bd', a: an });
-  }).join('') +
-    _lcHit(id, 'k', cx, cy, `<ellipse cx="2" cy="5" rx="${R + 2}" ry="${R + 1}" fill="#000" opacity=".45"/><circle r="${R}" fill="url(#lc-kblk)" stroke="#55545a" stroke-width="1.5"/>` +
-      `<g data-lr="${id}"><path d="M${-R * 0.3} ${R * 0.62}L${-R * 0.2} ${-R * 0.9}H${R * 0.2}L${R * 0.3} ${R * 0.62}Z" fill="url(#lc-kgry)" stroke="#111"/><path d="M0 ${-R * 0.3}V${-R * 0.86}" stroke="#fff" stroke-width="3"/></g>`, { t });
-}
-// 이름 붙은 토글(위 · 가운데 · 아래 글)
-function _ocTg(id, cx, cy, name, up, dn, t, mid = '', k = 0.72) {
-  return _lcT(cx, cy - 30, 9, name, { c: 'bd' }) + `<g transform="translate(${cx} ${cy}) scale(${k})">${_lcTog(id, 0, 0, t)}</g>` +
-    (up ? _lcT(cx + 16, cy - 12, 8, up, { a: 'start', c: 'bd' }) : '') + (mid ? _lcT(cx + 16, cy + 3, 8, mid, { a: 'start', c: 'bd' }) : '') + (dn ? _lcT(cx + 16, cy + 18, 8, dn, { a: 'start', c: 'bd' }) : '');
-}
-// 빨간 덮개 토글(GOV · SHED BUS · CUT OFF) — 덮개가 열리면 .on
-function _ocGd(id, cx, cy, name, up, dn, t, k = 0.8) {
-  return _lcT(cx, cy - 32, 9, name, { c: 'bd' }) + `<g transform="translate(${cx} ${cy}) scale(${k})">` + _lcHit(id, 't', 0, 0,
-    `<rect x="-20" y="-30" width="40" height="60" fill="#000" fill-opacity="0"/><circle r="13" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/><circle r="8" fill="url(#lc-screw)"/>` +
-    `<g class="lv up"><path d="M-4 2L-6 -19Q0 -26 6 -19L4 2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv dn"><path d="M-4 -2L-6 19Q0 26 6 19L4 -2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>` +
-    `<g class="lc-gd"><rect x="-17" y="-30" width="34" height="60" rx="4" fill="#c22a1c" fill-opacity=".82" stroke="#5a0d06" stroke-width="1.6"/><path d="M-17 -18L17 -6M-17 0L17 12M-17 18L17 30" stroke="#f2e6e4" stroke-width="3" opacity=".75"/></g>`, { t }) + '</g>' +
-    _lcT(cx + 18, cy - 12, 8, up, { a: 'start', c: 'bd' }) + _lcT(cx + 18, cy + 18, 8, dn, { a: 'start', c: 'bd' });
-}
 // 불 켜지는 누름단추(SHUT 빨강 · FAIL 황색)
 const _ocLampBtn = (id, cx, cy, w, h, txt, col, t) => _lcHit(id, 'b', cx, cy, `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" class="lc-cap ${col}" data-ll="${id}"/>` + _lcT(0, 4, 11, txt, { c: 'bd' }), { t });
 // 레버(제어 사분면) — 위(OPEN/ON) · 아래(SHUT/OFF)
@@ -70,10 +47,10 @@ function _ocCabin(x, y) {
     OC_CAB.map(([k, t], i) => _ocTg('sw:' + k, 48 + (i % 4) * 78, 84 + Math.floor(i / 4) * 84, t, 'ON', 'OFF', t + ' — ON / OFF' + (k === 'antiCol' || k === 'posLts' ? ' (3D 외부 등화)' : ''))).join(''), { sr: 6 });
 }
 function _ocQuad(x, y) {
-  return _lcPlate(x, y, 700, 200, _lcT(350, 17, 10.5, 'ENGINE CONTROL QUADRANT', { c: 'bd', ls: 1 }) +
-    _ocThr('thr:1', 200, 124, 'ENG 1 THROTTLE', '#e8c21c', '엔진 1 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도') +
-    _ocLever('sw:rotBrk', 350, 124, 'ROTOR BRAKE', 'OFF', 'ON', '#d8312a', '로터 브레이크 — NR 170rpm(49%) 아래에서만') +
-    _ocThr('thr:2', 500, 124, 'ENG 2 THROTTLE', '#e8c21c', '엔진 2 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도'), { sr: 6 });
+  return _lcPlate(x, y, 520, 200, _lcT(260, 17, 10.5, 'ENGINE CONTROL QUADRANT', { c: 'bd', ls: 1 }) +
+    _ocThr('thr:1', 110, 124, 'ENG 1 THROTTLE', '#e8c21c', '엔진 1 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도') +
+    _ocLever('sw:rotBrk', 260, 124, 'ROTOR BRAKE', 'OFF', 'ON', '#d8312a', '로터 브레이크 — NR 170rpm(49%) 아래에서만') +
+    _ocThr('thr:2', 410, 124, 'ENG 2 THROTTLE', '#e8c21c', '엔진 2 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도'), { sr: 6 });
 }
 function _ocEng(x, y) {
   const w = 520, h = 390;
@@ -114,27 +91,11 @@ function _ocSys(x, y) {
     _ocTg('sw:atc', c(0), 352, 'ATC', 'BAT', 'NORM', 'ATC(트랜스폰더) 전원 — BAT · NORM') + _ocTg('sw:wipers', c(1), 352, 'WIPERS', 'ON', 'OFF', '와이퍼') +
     _ocTg('sw:msHtr', c(2), 352, 'M/S HTR', 'ON', 'OFF', '정압공 가열') + _ocTg('sw:wsIce', c(3), 352, 'W/S ANTI ICE', 'ON', 'OFF', '앞유리 방빙'), { sr: 6 });
 }
-// 전기 관리 — 가로 한 줄(센터 아래)
-function _ocElec(x, y) {
-  const c = i => 46 + i * 66;
-  return _lcPlate(x, y, 700, 190, _lcT(350, 18, 11, 'ELECTRICAL MANAGEMENT', { c: 'bd', ls: 1 }) +
-    _ocTg('el:inv1', c(0), 90, 'INV 1', 'ON', 'TRF', 'INV 1 — ON · OFF · TRF(다른 인버터로)', 'OFF') + _ocTg('el:gen1', c(1), 90, 'GEN 1', 'RST', 'OFF', 'GEN 1 — RST(재설정) · ON · OFF', 'ON') +
-    _ocTg('el:bat1', c(2), 90, 'BAT RLY 1', 'ON', 'OFF', '배터리 접촉기 1') + _ocTg('el:bat2', c(3), 90, 'BAT RLY 2', 'ON', 'OFF', '배터리 접촉기 2') +
-    _ocTg('el:gen2', c(4), 90, 'GEN 2', 'RST', 'OFF', 'GEN 2 — RST · ON · OFF', 'ON') + _ocTg('el:inv2', c(5), 90, 'INV 2', 'ON', 'TRF', 'INV 2 — ON · OFF · TRF', 'OFF') +
-    _lcT(c(6), 52, 8.5, 'EMERG', { c: 'bd' }) + _lcT(c(6), 62, 8.5, 'RESET', { c: 'bd' }) + _lcHit('el:reset', 'b', c(6), 92, '<circle r="14" fill="#060607" stroke="#3a3a3e"/><circle r="10" fill="url(#lc-screw)"/>', { t: 'EMERG RESET — 발전기 비상 재설정' }) +
-    _ocGd('el:shed', c(7), 92, 'SHED BUS', 'SHED', 'NORM', 'SHED BUS — 덮개를 열고(한 번) 젖히면 필수 아닌 계통 부하 차단', 0.72) +
-    _ocRot('el:meter', c(8) + 34, 96, 20, [['EXT', -110], ['BAT', -70], ['G1', -30], ['G2', 10], ['~1', 50], ['~2', 90]], 'DC/AC 측정 선택 — EXT · BAT · GEN 1 · GEN 2 · ~1 · ~2', 7.5) +
-    `<rect x="${c(8) - 46}" y="140" width="128" height="34" rx="3" fill="url(#lc-lcd)" stroke="#2c2c2e"/>` + _lcD('elm', c(8) + 18, 163, 12, 'lcd', 'middle') + _lcT(c(8) + 34, 46, 8.5, 'DC · AC', { c: 'bd' }) +
-    _lcT(c(9) + 22, 48, 8.5, 'EMERGENCY', { c: 'bd' }) + _lcT(c(9) + 22, 58, 8.5, 'CUT OFF', { c: 'bd' }) +
-    _lcHit('el:cut', 'b', c(9) + 22, 100, '<rect x="-34" y="-30" width="68" height="60" fill="#000" fill-opacity="0"/><rect x="-30" y="-12" width="60" height="24" rx="12" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/>' +
-      '<g class="lv up"><rect x="-26" y="-9" width="52" height="18" rx="9" fill="url(#lc-lev)" stroke="#111"/></g><g class="lv dn"><rect x="-10" y="-9" width="20" height="18" rx="6" fill="#c22a1c" stroke="#111"/></g>' +
-      '<g class="lc-gd"><rect x="-32" y="-26" width="64" height="52" rx="5" fill="#c22a1c" fill-opacity=".8" stroke="#5a0d06" stroke-width="1.6"/><path d="M-32 -14L32 -4M-32 4L32 14" stroke="#f2e6e4" stroke-width="3" opacity=".7"/></g>', { t: 'EMERGENCY CUT OFF — 안전선 · 덮개를 열고(한 번) 누르면 배터리 · 발전기 · 인버터 모두 끊김' }), { sr: 6 });
-}
 function ocSvg() {
-  // T 자 — 위 띠: 조명 · 객실(왼쪽) · 엔진 전기 제어반 + 화재(가운데) · 오버헤드 판(오른쪽) / 가운데 아래: 스로틀 사분면 · 전기 관리
+  // T 자 — 위 띠: 조명 · 객실(왼쪽) · 엔진 전기 제어반 + 화재(가운데) · 오버헤드 판(오른쪽) / 가운데 아래: 스로틀 사분면(엔진 판과 같은 폭)
   return `<svg class="lc-svg oc-svg" viewBox="0 0 ${OC_W} ${OC_H}" xmlns="http://www.w3.org/2000/svg"><rect width="${OC_W}" height="${OC_H}" fill="#0b0b0c"/>` +
-    `<path d="M4 4H${OC_W - 4}V500H1054V${OC_H - 4}H346V500H4Z" fill="#141416" stroke="#1d1d20" stroke-width="3"/>` +
-    _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(350, 10) + _ocFire(350, 404) + _ocSys(880, 10) + _ocQuad(350, 510) + _ocElec(350, 714) + '</svg>';
+    `<path d="M4 4H${OC_W - 4}V502H874V${OC_H - 4}H346V502H4Z" fill="#141416" stroke="#1d1d20" stroke-width="3"/>` +
+    _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(350, 10) + _ocFire(350, 404) + _ocSys(880, 10) + _ocQuad(350, 510) + '</svg>';
 }
 
 // ── 누름 → 상태(pano) ──
@@ -174,6 +135,7 @@ function ocDo(id, d = 1) {
     if (x === 'inv1' || x === 'inv2') E[x] = st(['TRF', 'OFF', 'ON'], E[x]);
     else if (x === 'gen1' || x === 'gen2') { const n = st(['OFF', 'ON', 'RST'], E[x]); if (n === 'RST') { E[x] = 'ON'; toast(`GEN ${x.slice(-1)} RST — 발전기 재설정 · 다시 연결`); } else E[x] = n; }
     else if (x === 'bat1' || x === 'bat2') E[x] = up ? 'ON' : 'OFF';
+    else if (x === 'alt') { const n = st(['OFF', 'ON', 'RST'], E.alt || 'ON'); if (n === 'RST') { E.alt = 'ON'; toast('ALT RST — 교류 발전기(MGB 구동) 재설정'); } else E.alt = n; }
     else if (x === 'meter') E.meter = st(PAN_EL_METER, E.meter);
     else if (x === 'shed') { if (!(ocUi.shed > now) && E.shed !== 'SHED') { ocUi.shed = now + 6000; return; } const n = up ? 'SHED' : 'NORM'; if (n !== E.shed) { E.shed = n; if (n === 'SHED') toast('SHED BUS — 필수 아닌 계통 부하 차단', 'warn'); } }
     else if (x === 'cut') { if (E.cut) { E.cut = false; toast('EMERGENCY CUT OFF 해제 — 배터리 · 발전기 다시 연결', '', 2000); } else if (ocUi.cut > now) { E.cut = true; toast('EMERGENCY CUT OFF — 배터리 접촉기 · 발전기 · 인버터 모두 끊김', 'err', 3000); } else { ocUi.cut = now + 6000; return; } }
@@ -221,7 +183,7 @@ function ocRender() {
   tog('el:inv1', { ON: 'up', OFF: 'mid', TRF: 'dn' }[E.inv1] || 'up'); tog('el:inv2', { ON: 'up', OFF: 'mid', TRF: 'dn' }[E.inv2] || 'up');
   tog('el:gen1', E.gen1 === 'OFF' ? 'dn' : 'mid'); tog('el:gen2', E.gen2 === 'OFF' ? 'dn' : 'mid'); tog('el:bat1', E.bat1 === 'ON' ? 'up' : 'dn'); tog('el:bat2', E.bat2 === 'ON' ? 'up' : 'dn');
   tog('el:shed', E.shed === 'SHED' ? 'up' : 'dn'); on('el:shed', E.shed === 'SHED' || ocUi.shed > now); tog('el:cut', E.cut ? 'dn' : 'up'); on('el:cut', E.cut || ocUi.cut > now);
-  rot('el:meter', { EXT: -110, BAT: -70, 'GEN 1': -30, 'GEN 2': 10, '~1': 50, '~2': 90 }[E.meter] ?? -70); txt('elm', _plcTry(() => panElMeter(), ''));
+  rot('el:meter', PAN_EL_ANG[E.meter] ?? -90); txt('elm', _plcTry(() => panElMeter(), ''));
   // 밤 — 판이 어두워지고 글자만(오버헤드 조명 노브)
   const tod = _plcTry(() => env.tod, 'DAY'), lt = (P.lt.ohead || 0) / 10;
   _ocRoot.parentNode.style.setProperty('--lc-k', tod === 'NIGHT' ? Math.round(16 + lt * 22) + '%' : tod === 'DUSK' ? Math.round(45 + lt * 35) + '%' : '100%');
@@ -263,6 +225,7 @@ function _ocStop() { clearTimeout(_ocHold); clearInterval(_ocRep); _ocHold = _oc
 function _ocDown(e) {
   if (e.button) return;
   const el = e.target.closest('[data-lc]'), pl = e.target.closest('.lc-pl'), touch = !!e.pointerType && e.pointerType !== 'mouse';
+  if (OC_ZM.cur && !OC_ZM.cur.isConnected) { OC_ZM.cur = null; OC_ZM.vb = [0, 0, OC_W, OC_H]; }
   // 확대 먼저 — 손가락은 첫 누름이 확대 · 커진 채 옆 판은 그 판으로 · 판 밖은 돌아가기
   if (!OC_ZM.cur ? (pl && (touch || !el)) : pl !== OC_ZM.cur) { e.preventDefault(); e.stopPropagation(); _ocStop(); ocZoom(pl || null, undefined, e.clientX, e.clientY); return; }
   if (!el) return;
@@ -286,7 +249,7 @@ function ocMount() {
   const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-back'; b.textContent = '◀ 전체 오버헤드'; b.title = '전체로 돌아가기(Esc)'; d.appendChild(b);
   b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); ocZoom(null); });
   host.innerHTML = ''; host.appendChild(d); host.classList.add('oc-on');
-  _ocRoot = d; _ocIndex();
+  _ocRoot = d; _ocIndex(); OC_ZM.cur = null; OC_ZM.vb = [0, 0, OC_W, OC_H];
   d.addEventListener('pointerdown', _ocDown); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => d.addEventListener(v, _ocStop));
   d.addEventListener('wheel', _ocWheel, { passive: false });
   ocRender();

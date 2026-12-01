@@ -96,7 +96,7 @@ function panoAct(a) {
 }
 // ── 전기 관리 패널(교범 7.8 Figure 5) ──
 //   INV 1 · 2(ON · OFF · TRF) · GEN 1 · 2(RST · ON · OFF) · BAT RLY 1 · 2 · EMERG RESET · SHED BUS(덮개) · DC/AC 선택(전압 · 전류 %) · EMERGENCY CUT OFF(덮개)
-const PAN_EL_METER = ['EXT', 'BAT', 'GEN 1', 'GEN 2', '~1', '~2'];
+const PAN_EL_METER = ['EXT', 'BAT', 'GEN 1', 'GEN 2', '~1', '~2', '~A', '~B', '~C'];   // ~A · ~B · ~C — ALT(MGB 교류 발전기) 상
 const panElUi = { shedCov: 0, cutCov: 0 };
 function panElAct(x) {
   const E = pano.el, now = performance.now(), toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
@@ -118,6 +118,7 @@ function panElMeter() {
     case 'BAT': return E.cut || (E.bat1 !== 'ON' && E.bat2 !== 'ON') ? 'BAT  0.0V' : `BAT ${(g1 || g2) ? '27.8' : '24.2'}V`;
     case 'GEN 1': return g1 ? `G1 28.5V ${g2 ? Math.round(ld / 2) : ld}%` : 'G1  0.0V  0%';
     case 'GEN 2': return g2 ? `G2 28.5V ${g1 ? Math.round(ld / 2) : ld}%` : 'G2  0.0V  0%';
+    case '~A': case '~B': case '~C': { const ok = !E.cut && (E.alt || 'ON') === 'ON' && v && v.nr >= 85; return ok ? `${E.meter} 115V 400Hz` : `${E.meter}   0V`; }
     default: { const n = E.meter === '~1' ? 1 : 2, on = dc && E['inv' + n] !== 'OFF' || (dc && E['inv' + (3 - n)] === 'TRF'); return on ? `${E.meter} 115V ${E['inv' + n] === 'TRF' ? 'TRF' : ''}` : `${E.meter}   0V`; }
   }
 }
