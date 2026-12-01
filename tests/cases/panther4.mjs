@@ -140,6 +140,7 @@ export async function run(page, t) {
   await page.route('**/tile.openstreetmap.org/**', r => r.fulfill({ status: 200, headers: hdr, body: tile }));
   const tnt = await page.evaluate(async () => {
     const w = ms => new Promise(res => setTimeout(res, ms));
+    for (const k of [..._ckTiles.keys()]) if (k[0] === 'c') _ckTiles.delete(k);   // 앞에서 받아 둔 진짜 타일(CI 는 인터넷이 된다) 대신 검사 타일로
     const c = document.createElement('canvas'); c.width = 1200; c.height = 744;
     for (let i = 0; i < 20; i++) { pantherDrawTo(c); await w(150); }
     try { const d = c.getContext('2d').getImageData(352 + 82, 150 + 40, 1, 1).data; return { ok: true, px: [d[0], d[1], d[2]] }; }
