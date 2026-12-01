@@ -897,3 +897,5 @@ function b206HoverCheck() {
   const p = perfHoverTq(), m = mtaNow();
   return { ige: p.ige, oge: p.oge, mta: m, igeOk: p.ige <= m, ogeOk: p.oge <= m, igeMargin: m - p.ige, ogeMargin: m - p.oge };
 }
+// 오래(10분 넘게) 숨어 있다 돌아오면 눈금판 캐시를 비운다(효율 14 — 그 사이 창 크기 · 배율이 바뀌었을 수 있고, 다시 그리면 곧 채워진다)
+if (typeof appOnShow === 'function') appOnShow(ms => { if (ms > 600000) _GF.clear(); });

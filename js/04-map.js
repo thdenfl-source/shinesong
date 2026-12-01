@@ -159,7 +159,15 @@ try {
   const v = localStorage.getItem('map3dQuality');
   if (v === 'auto') map3dQualityPick = 'auto';
   else if (MAP3D_QUALITY[v]) { map3dQuality = v; map3dQualityPick = v; }
+  else if (v == null && map3dTouchDevice()) {
+    // 처음 쓰는 태블릿 · 폰(효율 10) — 자동 화질로, 기기가 작으면(메모리 4GB · 코어 4개 이하) '하' 에서 시작한다
+    map3dQualityPick = 'auto';
+    const mem = navigator.deviceMemory || 8, cpu = navigator.hardwareConcurrency || 8;
+    map3dQuality = (mem <= 4 || cpu <= 4) ? 'low' : 'mid';
+  }
 } catch (e) { /* 저장소를 못 쓰면 기본값 */ }
+// 손가락으로 쓰는 기기(태블릿 · 폰)인가 — 처음 화질 고를 때만 본다
+function map3dTouchDevice() { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
 function map3dPixelRatio(chin) {
   const q = MAP3D_QUALITY[map3dQuality];
   return Math.min(window.devicePixelRatio || 1, chin ? q.chin : q.ratio);
@@ -386,12 +394,28 @@ async function _demMake(z, x, y) {
   const r = await fetch(`${DEM_URL}/${z}/${x}/${y}.png`);
   if (!r.ok) throw new Error('dem ' + r.status);
   const blob = await r.blob();
+  // 픽셀 고치기(바다 · 활주로 펴기 — 타일 한 장에 6만 칸)는 일꾼(Web Worker)에게 맡긴다(효율 12 — 낮게 빨리 날 때 화면이 덜 끊긴다).
+  //   일꾼을 못 쓰는 곳(옛 브라우저 · OffscreenCanvas 없음)이면 여기서 한다 — 같은 함수(_demFix)라 결과가 같다
+  const zones = z >= RWY_MIN_Z ? _demTileZones(z, x, y) : [];
+  try { const out = await _demWork(blob, z, x, y, zones); if (out) return out; } catch (e) { _demWorkOff(e); }
   // 색 보정·알파 곱셈이 끼면 높이 값(RGB)이 틀어진다 — 받은 값 그대로 읽는다
   const bmp = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const cv = _mapCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bmp, 0, 0);
-  const img = ctx.getImageData(0, 0, bmp.width, bmp.height), d = img.data;
-  const W = bmp.width, H = bmp.height, n = 1 << z;
+  const img = ctx.getImageData(0, 0, bmp.width, bmp.height);
+  if (!_demFix(img.data, bmp.width, bmp.height, z, x, y, zones)) return blob;   // 바다·낮은 땅·활주로가 없는 타일은 받은 그대로
+  ctx.putImageData(img, 0, 0);
+  return _canvasToBlob(cv, 'image/png');       // 높이 값이다 — 손실 없이(PNG)
+}
+// 타일 한 장에 걸칠 수 있는 활주로(타일 가장자리로 넉넉히 추린다 — _demFix 가 픽셀 범위로 다시 추린다)
+function _demTileZones(z, x, y) {
+  const n = 1 << z, lon = t => t / n * 360 - 180, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * 180 / Math.PI;
+  return _rwyZonesIn(lat(y + 1), lat(y), lon(x), lon(x + 1));
+}
+// 지형 타일 픽셀(terrarium RGBA)을 그 자리에서 고친다 — 바꾼 것이 있으면 true. 일꾼에서도 이 함수 그대로 돈다(바깥 것을 쓰지 않는다:
+//   seaFlatM · rwyFlatM · rwyFlatAt · SEA_FLAT_M · SEA_BLEND_M · RWY_MIN_Z 만)
+function _demFix(d, W, H, z, x, y, zonesAll) {
+  const n = 1 << z;
   const put = (i, m) => {                      // terrarium 부호로 적는다
     const v = m + 32768, vi = Math.floor(v);
     d[i] = vi >> 8; d[i + 1] = vi & 255; d[i + 2] = Math.min(255, Math.round((v - vi) * 256)); d[i + 3] = 255;
@@ -410,7 +434,8 @@ async function _demMake(z, x, y) {
     const gy = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * H - y * H; };
     const lonAt = px => (x + (px + 0.5) / W) / n * 360 - 180;
     const latAt = py => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / H) / n))) * 180 / Math.PI;
-    const zones = _rwyZonesIn(latAt(H - 1), latAt(0), lonAt(0), lonAt(W - 1));
+    const s0 = latAt(H - 1), n0 = latAt(0), w0 = lonAt(0), e0 = lonAt(W - 1);
+    const zones = (zonesAll || []).filter(zz => zz.n >= s0 && zz.s <= n0 && zz.e >= w0 && zz.w0 <= e0);
     const done = zones.length ? new Uint8Array(W * H) : null;   // 겹친 둘레의 칸을 두 번 펴지 않게
     for (const zn of zones) {
       const x0 = Math.max(0, Math.floor(gx(zn.w0))), x1 = Math.min(W - 1, Math.ceil(gx(zn.e)));
@@ -427,10 +452,51 @@ async function _demMake(z, x, y) {
       }
     }
   }
-  if (!changed) return blob;                   // 바다·낮은 땅·활주로가 없는 타일은 받은 그대로
-  ctx.putImageData(img, 0, 0);
-  return _canvasToBlob(cv, 'image/png');       // 높이 값이다 — 손실 없이(PNG)
+  return changed;
 }
+// ── 지형 일꾼(Web Worker · 효율 12) — 위 함수들의 글을 그대로 옮겨 만든다(따로 파일이 없어 오프라인 캐시도 그대로)
+const _demW = { w: null, off: false, id: 0, wait: new Map(), n: 0 };
+function _demWorkOff(e) {
+  _demW.off = true; try { if (_demW.w) _demW.w.terminate(); } catch (er) { /* 그만 */ } _demW.w = null;
+  for (const f of _demW.wait.values()) f.no(e || new Error('worker off'));
+  _demW.wait.clear();
+}
+function _demWorker() {
+  if (_demW.off) return null;
+  if (_demW.w) return _demW.w;
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') { _demW.off = true; return null; }
+  const src = [
+    `'use strict'; const SEA_FLAT_M = ${SEA_FLAT_M}, SEA_BLEND_M = ${SEA_BLEND_M}, RWY_MIN_Z = ${RWY_MIN_Z};`,
+    seaFlatM.toString(), rwyFlatAt.toString(), rwyFlatM.toString(), _demFix.toString(),
+    `self.onmessage = async e => {
+      const { id, blob, z, x, y, zones } = e.data;
+      try {
+        const bmp = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        const cv = new OffscreenCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(bmp, 0, 0);
+        const img = ctx.getImageData(0, 0, bmp.width, bmp.height);
+        if (!_demFix(img.data, bmp.width, bmp.height, z, x, y, zones)) { self.postMessage({ id, same: true }); return; }
+        ctx.putImageData(img, 0, 0);
+        self.postMessage({ id, blob: await cv.convertToBlob({ type: 'image/png' }) });
+      } catch (er) { self.postMessage({ id, err: String((er && er.message) || er) }); }
+    };`].join('\n');
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = e => { const f = _demW.wait.get(e.data.id); if (!f) return; _demW.wait.delete(e.data.id); if (e.data.err) f.no(new Error(e.data.err)); else f.ok(e.data); };
+    w.onerror = e => { try { e.preventDefault(); } catch (er) { /* 그만 */ } _demWorkOff(new Error('dem worker error')); };
+    _demW.w = w; return w;
+  } catch (e) { _demW.off = true; return null; }
+}
+// 일꾼에게 맡긴다 — 고친 Blob(바꾼 게 없으면 받은 그대로) · 일꾼을 못 쓰면 null
+function _demWork(blob, z, x, y, zones) {
+  const w = _demWorker(); if (!w) return Promise.resolve(null);
+  const id = ++_demW.id;
+  return new Promise((ok, no) => {
+    _demW.wait.set(id, { ok: r => { _demW.n++; ok(r.same ? blob : r.blob); }, no });
+    w.postMessage({ id, blob, z, x, y, zones });
+  });
+}
+function demWorkerStats() { return { on: !!_demW.w, off: _demW.off, done: _demW.n, waiting: _demW.wait.size }; }
 
 // ── 3D 타일 저장소 — 20NM 안의 지형·사진을 들고 있는다 ──
 // 3D 본 화면과 CHIN 창 둘(지도 세 장)이 같은 타일을 저마다 받고 저마다 고치면(바다 펴기 ·
@@ -444,7 +510,9 @@ async function _demMake(z, x, y) {
 const TILE_KEEP_NM = 20;
 const TILE_MAX = { sat: 600, dem: 300 };   // 휴대 기기에서도 수십 MB 를 넘지 않게
 const _tileStore = { sat: new Map(), dem: new Map() };     // 'z/x/y' → Promise<Blob>
+let _tileLastUse = 0;   // 타일 저장소를 마지막으로 쓴 때(효율 14 — 오래 안 쓰면 비운다)
 function _tileGet(kind, z, x, y, make) {
+  _tileLastUse = Date.now();
   const m = _tileStore[kind], key = `${z}/${x}/${y}`;
   let p = m.get(key);
   if (p) { m.delete(key); m.set(key, p); return p; }       // 최근에 쓴 것으로 옮긴다
@@ -649,6 +717,8 @@ function _map3dSetEff(q) {
   map3dQuality = q;
   _q3dBtnSync();
   if (_ml3d) { try { _map3dApplyQuality(_ml3d, false); } catch (e) { _swallow(e); } }
+  // 전탐석 EO/IR · NVG · SAR 카메라 지도도 같은 화질의 해상도로(효율 10 — 지도가 여럿 떠 있을 때 함께 줄어든다)
+  for (const m of map3dExtraMaps()) { try { if (m.setPixelRatio) m.setPixelRatio(map3dPixelRatio(true)); } catch (e) { _swallow(e); } }
   _pfAt = null;                                  // 미리 받을 목록도 새 화질로
   requestAnimationFrame(() => { try { if (_ml3d) _applyFollow(); } catch (e) { _swallow(e); } });
 }
@@ -683,6 +753,14 @@ function map3dAutoFeed(fps, nowS) {
   }
   return map3dQuality;
 }
+// 3D 지도 말고 따로 뜨는 지도(전탐석 EO/IR · 야간투시 · SAR 카메라) — 있는 것만
+function map3dExtraMaps() {
+  const out = [];
+  try { if (typeof _eoMap !== 'undefined' && _eoMap) out.push(_eoMap); } catch (e) { /* 없다 */ }
+  try { if (typeof _nvMap !== 'undefined' && _nvMap) out.push(_nvMap); } catch (e) { /* 없다 */ }
+  try { if (typeof _sarCam !== 'undefined' && _sarCam.map) out.push(_sarCam.map); } catch (e) { /* 없다 */ }
+  return out;
+}
 (function q3dAutoLoop() {
   const A = _q3dAuto;
   const tick = ts => {
@@ -694,9 +772,8 @@ function map3dAutoFeed(fps, nowS) {
         if (dt >= Q3D_WIN_S) { map3dAutoFeed(A.frames / dt, ts / 1000); A.t0 = ts; A.frames = 0; }
       } else { A.t0 = 0; A.frames = 0; }
     } catch (e) { _swallow(e); }
-    requestAnimationFrame(tick);
   };
-  try { requestAnimationFrame(tick); } catch (e) { /* 그림 루프가 없는 곳 */ }
+  frameOn('q3dAuto', tick);   // 그림 박자 하나로(00-sched.js — 효율 6)
 })();
 
 // ── 3D 지도 그래픽(WebGL) 문맥을 잃었을 때 ──
@@ -1441,3 +1518,24 @@ acMarker.on('dragend', () => { acDragging=false; _acDrag0 = null; S.trail=[]; up
 document.addEventListener('mouseup',  () => { acDragging = false; });
 document.addEventListener('touchend', () => { acDragging = false; });
 
+
+// ── 안 쓰는 3D 타일 메모리 돌려받기(효율 14) — 3D 지도(본 화면 · CHIN · 전탐석 EO/IR · NVG · SAR 카메라)가 하나도 안 보인 채
+//   3분이 지나면 3D 타일 저장소(위성 600 · 지형 300장까지 — 수십 MB)와 위 단계 사진(ImageBitmap)을 비운다.
+//   다시 3D 를 열면 오프라인 캐시(서비스 워커) · 인터넷에서 다시 채운다. 기종을 바꾸면 페이지를 새로 불러 모두 돌려받는다(00-aircraft.js).
+const TILE_IDLE_FREE_MS = 180000;
+let _tileIdleSince = 0, tileFreeN = 0;
+function _map3dAnyShown() {
+  try { if (_map3dShown()) return true; } catch (e) { _swallow(e); }
+  return map3dExtraMaps().some(m => { try { const c = m.getContainer(); return c && c.getClientRects().length > 0; } catch (e) { return false; } });
+}
+function tileIdleCheck(now = Date.now()) {
+  if (_map3dAnyShown()) { _tileIdleSince = 0; return false; }
+  if (!_tileIdleSince) { _tileIdleSince = now; return false; }
+  if (now - _tileIdleSince < TILE_IDLE_FREE_MS || now - _tileLastUse < TILE_IDLE_FREE_MS) return false;   // 숨은 채 3분 · 3분 동안 아무도 안 씀
+  if (!_tileStore.sat.size && !_tileStore.dem.size && !_satBmp.size) return false;
+  tileStoreClear();
+  for (const p of _satBmp.values()) { Promise.resolve(p).then(b => { try { if (b && b.close) b.close(); } catch (e) { /* 그만 */ } }).catch(() => {}); }
+  _satBmp.clear(); tileFreeN++;
+  return true;
+}
+setInterval(() => { try { tileIdleCheck(); } catch (e) { _swallow(e); } }, 30000);
