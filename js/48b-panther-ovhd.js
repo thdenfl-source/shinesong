@@ -304,6 +304,8 @@ function panGripPress(k) {
   //                    사이클릭: GSTC/SAS 걸기 · 풀기 · IAS / G.SPD 유지(느리면 G.SPD)
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
   if (k === 'ga') { try { if (gaOn) { gaRelease(); toast('GO AROUND 풀림'); } else { gaEngage(); toast('GO AROUND — G/A(T.UP) 모드', '', 1800); } } catch (e) { _swallow(e); } return true; }
+  // LEFT LIGHT SELECT(하부 콘솔 · 48d) 가 CO-PILOT 이면 착륙등은 부조종사 컬렉티브가 맡는다 — 기장 컬렉티브의 착륙등 조작은 듣지 않는다
+  if (/^ldg/.test(k) && typeof plc !== 'undefined' && plc.leftLt === 'COP') { toast('LEFT LIGHT SELECT — CO-PILOT: 착륙등은 부조종사 컬렉티브가 조작합니다(하부 콘솔 노브를 PILOT 으로)', 'warn', 2400); return true; }
   if (k === 'ldgLt') k = pano.ldgLt === 'ON' ? 'ldgOffP' : 'ldgOnP';   // 예전 단추(한 번에 켜고 끄기)
   if (k === 'ldgOnP' || k === 'ldgOffP' || k === 'ldgRetP') {   // LANDING LIGHT ON / OFF / RETRACT — 3D 착륙등(35-kuhgrip.js kgLdgSet)
     pano.ldgLt = { ldgOnP: 'ON', ldgOffP: 'OFF', ldgRetP: 'RET' }[k]; _panoSave();

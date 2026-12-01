@@ -189,4 +189,14 @@ export async function run(page, t) {
     return o;
   });
   t.ok(lc.have && lc.dg === 'DG' && lc.slew && lc.mg === 'MG' && lc.lamp2 && lc.park && lc.park2, `하부 콘솔 — DIRECT GYRO 1 이 기장 HSI MG ⇄ DG · RH 로 1° · GYRO 2 DG 등 · PARKING 이 주기 브레이크를 걸고 푼다`);
+
+  // LEFT LIGHT SELECT — CO-PILOT 이면 기장 컬렉티브의 착륙등이 듣지 않는다 · PILOT 이면 듣는다
+  const ll = await page.evaluate(() => {
+    const l0 = pano.ldgLt, o = { have: !!document.querySelector('#panrad [data-lc="leftLt"]') };
+    plcDo('leftLt', -1); o.cop = plc.leftLt; panGripPress(l0 === 'ON' ? 'ldgOffP' : 'ldgOnP'); o.blocked = pano.ldgLt === l0;
+    plcDo('leftLt', 1); o.pil = plc.leftLt; panGripPress(l0 === 'ON' ? 'ldgOffP' : 'ldgOnP'); o.works = pano.ldgLt !== l0;
+    panGripPress({ ON: 'ldgOnP', OFF: 'ldgOffP', RET: 'ldgRetP' }[l0] || 'ldgOffP');
+    return o;
+  });
+  t.ok(ll.have && ll.cop === 'COP' && ll.blocked && ll.pil === 'PIL' && ll.works, 'LEFT LIGHT SELECT — CO-PILOT 이면 기장 컬렉티브 착륙등이 듣지 않고 PILOT 이면 듣는다');
 }
