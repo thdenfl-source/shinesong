@@ -176,4 +176,17 @@ export async function run(page, t) {
              cyc: ['TRIM REL', 'CPL REL', 'kg-pink', 'data-kg="jett"', 'data-kg="apCut"', 'data-kg="ftr"', 'data-kg="beepF"', 'data-kg="ptt"'].every(k => y.includes(k)), h: [h0, h1, h2].join('>') };
   });
   t.ok(grip.coll && grip.cyc && grip.h === 'OFF>ARMED>OFF', `조종간 — 컬렉티브 SHEAR · BEAM · HARPOON(누르면 ARMED ⇄ 풀림 ${grip.h}) · 사이클릭 TRIM REL · CPL REL · 분홍 단추`);
+
+  // 하부 콘솔 맨 아래 — DIRECT GYRO 1(기장 HSI MG/DG · LH/RH) · 2 · PARKING(주기 브레이크)
+  const lc = await page.evaluate(async () => {
+    selectPanel('right', 'lcon', true); await new Promise(r => setTimeout(r, 800)); plcMount(); plcRender();
+    const o = { have: ['dg1', 'dg2', 'dgL1', 'dgR1', 'dgL2', 'dgR2', 'park'].every(k => document.querySelector(`#panrad [data-lc="${k}"]`)) };
+    const r0 = hdgRef; if (hdgRef !== 'MG') toggleHdgRef();
+    plcDo('dg1', -1); o.dg = hdgRef; const e0 = dgErr; plcDo('dgR1', 1); o.slew = dgErr !== e0; plcDo('dg1', 1); o.mg = hdgRef;
+    plcDo('dg2', -1); plcRender(); o.lamp2 = document.querySelector('#panrad [data-ll="dg2l"]').classList.contains('on'); plcDo('dg2', 1);
+    const p0 = simParkBrake; plcDo('park', 1); o.park = simParkBrake !== p0; plcDo('park', 1); o.park2 = simParkBrake === p0;
+    if (hdgRef !== r0) toggleHdgRef(); selectPanel('right', 'map', true);
+    return o;
+  });
+  t.ok(lc.have && lc.dg === 'DG' && lc.slew && lc.mg === 'MG' && lc.lamp2 && lc.park && lc.park2, `하부 콘솔 — DIRECT GYRO 1 이 기장 HSI MG ⇄ DG · RH 로 1° · GYRO 2 DG 등 · PARKING 이 주기 브레이크를 걸고 푼다`);
 }

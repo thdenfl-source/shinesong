@@ -1,7 +1,7 @@
 // AS565MB 팬더 하부 콘솔 — 실기 배치(js/48d-panther-lowcon.js) · 화면의 노브 · 스위치를 마우스로 눌러 시뮬레이터 상태가 바뀌는지 본다
 export const name = '팬더 하부 콘솔 실기 배치';
 
-const LC_H_T = 1400;   // 하부 콘솔 그림 높이(js/48d LC_H — 아래 200 은 전기 관리)
+const LC_H_T = 1600;   // 하부 콘솔 그림 높이(js/48d LC_H — 맨 아래 줄 DIRECT GYRO · PARKING)
 export async function run(page, t) {
   const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
   await page.evaluate(() => { ['panrad', 'panlowcon', 'panlowconView', 'pansys', 'panovhd', 'arc210', 'b206rad', 'ovhdState'].forEach(k => localStorage.removeItem(k)); });
