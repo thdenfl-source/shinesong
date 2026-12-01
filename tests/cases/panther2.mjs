@@ -160,6 +160,13 @@ export async function run(page, t) {
     ocDo('fireTest', 1); ocRender(); o.ft = document.querySelector('#panovhd [data-ll="shut:1"]').classList.contains('on'); ocUp('fireTest'); ocRender(); o.ftOff = !pano.fireTest;
     ocDo('lt:plt', -1); o.lt = pano.lt.plt; ocDo('lt:plt', 1);
     ocDo('winch', 1); o.winch = pano.sw.winch; ocDo('winch', -1);
+    // 큰 판(엔진 전기 제어반)은 누른 자리 둘레를 2.4배로
+    { const pl = document.querySelector('#panovhd [data-lc="sel"]').closest('.lc-pl'), r = document.querySelector('#panovhd [data-lc="sel"]').getBoundingClientRect(); ocZoom(pl, 0, r.left + r.width / 2, r.top + r.height / 2); o.zw = Math.round(OC_ZM.vb[2]); ocZoom(null, 0); }
+    // 스로틀(제어 사분면) — 내리면 OFF(연료 차단) · 올리면 다시 연다
+    for (let i = 0; i < 11; i++) ocDo('thr:1', -1); o.thr = [pano.cock[1], pano.thr[1]].join(); ocDo('thr:1', 1); o.thr2 = [pano.cock[1], pano.thr[1]].join(); for (let i = 0; i < 10; i++) ocDo('thr:1', 1);
+    // 조종간 그림(교범 7.6) — 컬렉티브 HOIST CABLE CUTTER · LANDING LIGHT · 사이클릭 GSTC/SAS · ICS ALT · 착륙등 ON/OFF/RETRACT
+    { const c = panCollSvg('t'), y = panCyclicSvg('t'); panGripPress('ldgOnP'); const on = pano.ldgLt; panGripPress('ldgRetP'); const ret = pano.ldgLt; panGripPress('ldgOffP');
+      o.grip = /HOIST CABLE/.test(c) && /WINDSHIELD WIPER/.test(c) && /GO AROUND/.test(c) && /GSTC\/SAS/.test(y) && /ICS ALT/.test(y) && /CARGO SLING/.test(y) && on === 'ON' && ret === 'RET'; }
     // 모든 컨트롤을 한 번씩 — 예외 없이
     const n0 = _swallowByFile().filter(f => /48e/.test(f.file)).reduce((a, f) => a + f.n, 0);
     document.querySelectorAll('#panovhd [data-lc]').forEach(e => { const id = e.dataset.lc; if (id === 'fireTest') return; ocDo(id, 1); ocDo(id, -1); }); ocRender();
@@ -170,7 +177,7 @@ export async function run(page, t) {
     selectPanel('right', 'map', true);
     return o;
   });
-  t.ok(U.n > 50 && U.fit && U.ar === 2, `UPPER — 그림 한 장(컨트롤 ${U.n}개)이 창에 다 들어간다(${U.fit}) · 조종석 팝아웃 비율 ${U.ar}`);
+  t.ok(U.n > 50 && U.fit && Math.abs(U.ar - 1400 / 910) < 0.01 && U.thr === 'SHUT,0' && U.thr2 === 'OPEN,10' && U.grip && U.zw <= 1400 / 2.4 + 3, `UPPER — 그림 한 장(컨트롤 ${U.n}개)이 창에 다 들어간다(${U.fit}) · 조종석 팝아웃 비율 ${U.ar.toFixed(2)} · 스로틀 ${U.thr} → ${U.thr2} · 조종간 그림 ${U.grip} · 큰 판 확대 폭 ${U.zw}`);
   t.ok(U.hyd1 === 'OFF' && U.hyd2 === 'CUT' && U.gov0 === 'AUTO' && U.gov1 === 'MANU' && U.gov2 === 'AUTO' && U.st === 'IDLE' && U.cut0 === false && U.cut1 === true && U.cut2 === false && U.ft && U.ftOff && U.lt === 5 && U.winch === 'ON',
     `UPPER 조작 — HYD ISOLATE ${U.hyd1}/${U.hyd2} · GOV 덮개 ${U.gov0}→${U.gov1}→${U.gov2} · 시동 ${U.st} · CUT OFF 덮개 · FIRE TEST · 조명 · WINCH`);
   t.ok(U.sw === 0, `UPPER — 모든 컨트롤 조작에 삼킨 예외 없음(${U.sw})`);
