@@ -59,7 +59,7 @@ export async function run(page, t) {
     // 창 탭(보이는 것) 높이 · 콘솔 단추(오버헤드 · ARC-210 — 숨어 있을 수 있어 CSS 값으로)
     const tab = [...document.querySelectorAll('.page-tab')].find(e => e.getBoundingClientRect().height > 0);
     o.tabH = tab ? Math.round(tab.getBoundingClientRect().height) : 0;
-    const pb = document.querySelector('#panovhd button, .arc-u button'); o.btnMin = pb ? parseFloat(getComputedStyle(pb).minHeight) : 0;
+    const pb = document.querySelector('.arc-u button, #panrad .lc-back'); o.btnMin = pb ? parseFloat(getComputedStyle(pb).minHeight) : 0;
     o.hscroll = document.documentElement.scrollWidth > window.innerWidth + 2;
     return o;
   });

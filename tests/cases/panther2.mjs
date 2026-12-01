@@ -145,6 +145,36 @@ export async function run(page, t) {
   t.ok(M.ga && M.gaOff && M.ldg === 'ON' && M.hc1 !== 'CUT' && M.hc2 === 'CUT' && M.hc3 === 'NORM' && M.wiper, `조종간 — GO AROUND(${M.ga}/${M.gaOff}) · 착륙등(${M.ldg}) · 호이스트 케이블 절단(덮개) ${M.hc1}/${M.hc2}/${M.hc3} · 와이퍼(${M.wiper})`);
   t.ok(M.jet >= 29 && M.jet <= 36, `FUEL JET 1 — 1분에 앞 묶음 ${M.jet}kg 배출(배출 30 + 엔진 1 소모)`);
   t.ok(M.fA === 'ARMED,true' && M.fB === 'OFF' && M.fM === 'ARMED' && M.fO === 'OFF', `EMERG FLOAT — AUT 60kt ${M.fA} · 120kt ${M.fB} · MAN ${M.fM} · OFF ${M.fO}`);
+  // ── UPPER 그림 한 장(48e) · AP 주의등(1.3.6) ──
+  const U = await page.evaluate(async () => {
+    const o = {}, w = ms => new Promise(r => setTimeout(r, ms));
+    selectPanel('right', 'povhd', true); await w(900);
+    const svg = document.querySelector('#panovhd .oc-svg'), host = document.getElementById('panovhd');
+    o.n = document.querySelectorAll('#panovhd [data-lc]').length;
+    if (svg) { const r = svg.getBoundingClientRect(), h = host.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = Math.min(r.width / vb.width, r.height / vb.height); o.fit = vb.width * k <= h.width + 1 && vb.height * k <= h.height + 1 && k > 0; }
+    o.ar = CKPIT_POP_AR.povhd;
+    ocDo('sw:hydIso', 1); o.hyd1 = pano.sw.hydIso; ocDo('sw:hydIso', 1); o.hyd2 = pano.sw.hydIso; ocDo('sw:hydIso', -1); ocDo('sw:hydIso', -1);
+    ocDo('gov:1', 1); o.gov0 = pano.gov[1]; ocDo('gov:1', 1); o.gov1 = pano.gov[1]; ocDo('gov:1', -1); o.gov2 = pano.gov[1];
+    const s0 = pano.start[1]; ocDo('start:1', -1); o.st = pano.start[1]; pano.start[1] = s0;
+    ocDo('el:cut', 1); o.cut0 = pano.el.cut; ocDo('el:cut', 1); o.cut1 = pano.el.cut; ocDo('el:cut', 1); o.cut2 = pano.el.cut;
+    ocDo('fireTest', 1); ocRender(); o.ft = document.querySelector('#panovhd [data-ll="shut:1"]').classList.contains('on'); ocUp('fireTest'); ocRender(); o.ftOff = !pano.fireTest;
+    ocDo('lt:plt', -1); o.lt = pano.lt.plt; ocDo('lt:plt', 1);
+    ocDo('winch', 1); o.winch = pano.sw.winch; ocDo('winch', -1);
+    // 모든 컨트롤을 한 번씩 — 예외 없이
+    const n0 = _swallowByFile().filter(f => /48e/.test(f.file)).reduce((a, f) => a + f.n, 0);
+    document.querySelectorAll('#panovhd [data-lc]').forEach(e => { const id = e.dataset.lc; if (id === 'fireTest') return; ocDo(id, 1); ocDo(id, -1); }); ocRender();
+    o.sw = _swallowByFile().filter(f => /48e/.test(f.file)).reduce((a, f) => a + f.n, 0) - n0;
+    pano.el.cut = false; pano.el.shed = 'NORM'; panoApply();
+    // AP 주의등 — ALT 걸면 V/S·ALT 아래 칸 · C(컬렉티브 채널)
+    S.spd = 90; if (!altHoldOn) toggleAltHold(); const a = panApState(); o.ann = [a.VA[1], a.C[0]].join(); if (altHoldOn) toggleAltHold();
+    selectPanel('right', 'map', true);
+    return o;
+  });
+  t.ok(U.n > 50 && U.fit && U.ar === 2, `UPPER — 그림 한 장(컨트롤 ${U.n}개)이 창에 다 들어간다(${U.fit}) · 조종석 팝아웃 비율 ${U.ar}`);
+  t.ok(U.hyd1 === 'OFF' && U.hyd2 === 'CUT' && U.gov0 === 'AUTO' && U.gov1 === 'MANU' && U.gov2 === 'AUTO' && U.st === 'IDLE' && U.cut0 === false && U.cut1 === true && U.cut2 === false && U.ft && U.ftOff && U.lt === 5 && U.winch === 'ON',
+    `UPPER 조작 — HYD ISOLATE ${U.hyd1}/${U.hyd2} · GOV 덮개 ${U.gov0}→${U.gov1}→${U.gov2} · 시동 ${U.st} · CUT OFF 덮개 · FIRE TEST · 조명 · WINCH`);
+  t.ok(U.sw === 0, `UPPER — 모든 컨트롤 조작에 삼킨 예외 없음(${U.sw})`);
+  t.ok(U.ann === 'true,true', `AP 주의등 — ALT 걸면 ALT · C 켜짐(${U.ann})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

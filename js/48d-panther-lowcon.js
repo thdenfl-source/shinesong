@@ -327,17 +327,26 @@ function _lcTray(x, y, w, h) {
       `<rect x="196" y="6" width="112" height="58" fill="none" stroke="#c9402f" stroke-width="2"/>` + tg('elt', 236, 35, 'ELT — ON · ARM · OFF', 0.72) + _lcT(262, 20, 9, 'ON', { a: 'start', c: 'bd' }) + _lcT(262, 39, 9, 'ARM', { a: 'start', c: 'bd' }) + _lcT(262, 58, 9, 'OFF', { a: 'start', c: 'bd' }),
       { sr: 5, scr: [[10, 35]] }) + '</g>';
 }
-function plcSvg() {
+// 그림 재료(색 · 결) — 문서마다 한 번(0×0 SVG). 하부 콘솔 · 오버헤드(48e) 가 함께 쓴다(숨은 창 안의 defs 는 그려지지 않으므로 따로 둔다)
+function lcDefsSvg() {
   const mix = c => `color-mix(in srgb, ${c} var(--lc-k, 100%), #000)`;          // 밤 — 판 · 노브만 어두워지고 글자 · 표시창은 그대로 빛난다
   const g = (id, s, x = '0 0 0 1') => { const [x1, y1, x2, y2] = x.split(' '); return `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${s.map(([o, c, a]) => a != null ? `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>` : `<stop offset="${o}" style="stop-color:${mix(c)}"/>`).join('')}</linearGradient>`; };
   const r = (id, s) => `<radialGradient id="${id}" cx=".4" cy=".32" r=".75">${s.map(([o, c]) => `<stop offset="${o}" style="stop-color:${mix(c)}"/>`).join('')}</radialGradient>`;
-  const L = 12, M = 422, R = 620;
-  return `<svg class="lc-svg" viewBox="0 0 ${LC_W} ${LC_H}" xmlns="http://www.w3.org/2000/svg"><defs>` +
+  return '<defs>' +
     g('lc-blk', [[0, '#26262a'], [0.5, '#1c1c1f'], [1, '#151517']]) + g('lc-gry', [[0, '#57555a'], [0.5, '#4b4a4e'], [1, '#424145']]) + g('lc-gry2', [[0, '#656366'], [1, '#4d4b4e']]) + g('lc-gry3', [[0, '#4a4a52'], [1, '#36363c']]) +
     g('lc-lev', [[0, '#f2efed'], [0.4, '#aaa6a4'], [1, '#54514f']], '0 0 1 0') + g('lc-lcd', [[0, '#2b3a3b'], [1, '#1b2526']]) + g('lc-lcd2', [[0, '#1c2b2c'], [1, '#111a20']]) + g('lc-glass', [[0, '#fff', 0.1], [0.4, '#fff', 0.02], [1, '#fff', 0]], '0 0 1 1') + g('lc-acr', [[0, '#e9ecff', 0.15], [0.4, '#e9ecff', 0.03], [0.62, '#e9ecff', 0.12], [1, '#e9ecff', 0.03]], '0 0 1 1') +
     g('lc-hook', [[0, '#111113'], [0.45, '#5d5c60'], [0.7, '#2a2a2d'], [1, '#0c0c0e']], '0 0 1 0') +
     r('lc-screw', [[0, '#c9c5c2'], [0.6, '#827e7c'], [1, '#484543']]) + r('lc-white', [[0, '#ffffff'], [0.65, '#e7e2e1'], [1, '#b3acab']]) + r('lc-kblk', [[0, '#58585d'], [0.5, '#222225'], [1, '#0a0a0b']]) + r('lc-kgry', [[0, '#a7a3a4'], [0.6, '#757173'], [1, '#4a4749']]) + r('lc-cup', [[0, '#3a2c27'], [0.7, '#6b625e'], [1, '#8f8986']]) +
-    '<pattern id="lc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1h1v1h-1zM4 3h1v1h-1zM2 5h1v1h-1z" fill="#fff" fill-opacity=".05"/><path d="M5 0h1v1h-1zM0 3h1v1h-1zM5 5.5h1v1h-1z" fill="#000" fill-opacity=".16"/></pattern></defs>' +
+    '<pattern id="lc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1h1v1h-1zM4 3h1v1h-1zM2 5h1v1h-1z" fill="#fff" fill-opacity=".05"/><path d="M5 0h1v1h-1zM0 3h1v1h-1zM5 5.5h1v1h-1z" fill="#000" fill-opacity=".16"/></pattern>' + '</defs>';
+}
+function lcDefsMount(doc = document) {
+  if (!doc || doc.getElementById('lc-defs')) return;
+  const d = doc.createElement('div'); d.innerHTML = `<svg id="lc-defs" width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">${lcDefsSvg()}</svg>`;
+  (doc.body || doc.documentElement).appendChild(d.firstChild);
+}
+function plcSvg() {
+  const L = 12, M = 422, R = 620;
+  return `<svg class="lc-svg" viewBox="0 0 ${LC_W} ${LC_H}" xmlns="http://www.w3.org/2000/svg">` +
     `<rect width="${LC_W}" height="${LC_H}" fill="#0b0b0c"/>` +
     _lcDoppler(L, 8) + _lcGps(L, 97) + _lcAfcs(L, 304) + _lcCtlPair(L, 495) + _lcAudio(L, 684, 'cop') + _lcArc(L, 875) + _lcAtten(L, 1128) + _lcHf(L, 1207) +
     _lcMaster(M, 8) +
@@ -694,8 +703,9 @@ function _plcVbSet(v) { PLC_ZM.vb = v; const s = _plcSvgEl(); if (s) s.setAttrib
 function _plcVbTo(t, ms = 240) {
   cancelAnimationFrame(PLC_ZM.raf);
   const f = PLC_ZM.vb.slice(), t0 = performance.now();
-  if (ms <= 0 || document.hidden) { _plcVbSet(t); return; }
-  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); };
+  if (ms <= 0 || document.hidden) { _plcVbSet(t); PLC_ZM.busy = false; return; }
+  PLC_ZM.busy = true;   // 움직이는 중(검사가 끝날 때까지 기다린다)
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); else PLC_ZM.busy = false; };
   PLC_ZM.raf = requestAnimationFrame(step);
 }
 // 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤)
@@ -734,6 +744,7 @@ function plcMount() {
   const host = document.getElementById('panrad');
   if (host && !host.dataset.built && typeof panrBuild === 'function') { panrBuild(); return; }   // panrBuild 가 다시 부른다
   if (!host || !host.dataset.built || host.querySelector('.lc-root')) return;
+  lcDefsMount(host.ownerDocument);
   const d = host.ownerDocument.createElement('div'); d.className = 'lc-root'; d.innerHTML = plcSvg();
   host.insertBefore(d, host.firstChild);
   const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-back'; b.textContent = '◀ 전체 콘솔'; b.title = '전체 콘솔로 돌아가기(Esc)'; d.appendChild(b);

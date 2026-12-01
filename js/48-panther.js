@@ -88,6 +88,48 @@ function pantherMaster(v = pantherVals()) {
   return { alarm, limit };
 }
 
+// ── AP 주의등(교범 1.3.6 Annunciator lights) — 위 줄 FUP · FD/HOIST · TDN · C · R · P · D/GA · PWR /
+//    아래 줄 GSPD/CRHT · HOV · H.HT · V/S·ALT · NAV·HDG · AS · VORa·B/C · G/S·LOC — 칸마다 위 · 아래 두 글(녹색 = 걸림 · 황색 = 주의 · 빨강 = FUP)
+function panApState() {
+  const ok = f => { try { return !!f(); } catch (e) { return false; } };
+  const m = ok(() => typeof plcCdvOn === 'function') ? plcCdvOn() : {};
+  let ax = null; try { ax = typeof afcsAxes === 'function' ? afcsAxes() : null; } catch (e) { _swallow(e); }
+  const apOn = !!ax && !ax.apOff && !ax.fail, fail = !!ax && !!ax.fail;
+  const coll = ok(() => plc.cpl.coll) && ['hht', 'crht', 'tdn', 'tup', 'alt', 'vs', 'gs'].some(k => m[k]);
+  const lim = ok(() => pantherMaster().limit), fd = ok(() => pans.fd.on), cpl = Object.values(m).some(Boolean);
+  const hoist = ok(() => typeof hoistFt !== 'undefined' && hoistFt > 0);
+  const ra = ok(() => radarAltFt() < 30) && ok(() => crhtOn);
+  return {
+    FUP: [ra && ok(() => (S.vs || 0) < -300), null], FDH: [fd && !cpl, hoist], TDN: [m.tdn && ok(() => navApOn), m.tdn], C: [coll, fail], R: [apOn, fail], P: [apOn, fail],
+    DGA: [lim && cpl, m.tup], PWR: [lim, null], GC: [m.gspd, m.crht], HOV: [m.hov, null], HHT: [m.hht, null], VA: [m.vs, m.alt], NH: [m.nav || m.loc || m.vora, m.hdg],
+    AS: [false, m.as], VB: [m.vora, m.bc], GL: [m.gs, m.loc],
+  };
+}
+const PAN_AP_ANN = [
+  [['FUP', '', 'FUP', '#ff3a2a', 1], ['FDH', 'FD', 'HOIST', '#f2f2f2', 0, '#4aa3ff'], ['TDN', '▽', 'TDN', '#ffb000', 0, '#3cff6a'], ['C', 'C', '>\\', '#3cff6a', 0, '#ffb000'],
+   ['R', 'R', '>\\', '#3cff6a', 0, '#ffb000'], ['P', 'P', '>\\', '#3cff6a', 0, '#ffb000'], ['DGA', 'D', 'GA', '#ffb000', 0, '#3cff6a'], ['PWR', '', 'PWR', '#ffb000', 1]],
+  [['GC', 'GSPD', 'CRHT', '#3cff6a'], ['HOV', '', 'HOV', '#3cff6a', 1], ['HHT', '', 'H.HT', '#3cff6a', 1], ['VA', 'V/S', 'ALT', '#3cff6a'],
+   ['NH', 'NAV', 'HDG', '#3cff6a'], ['AS', '⊥', 'AS', '#ffb000', 0, '#3cff6a'], ['VB', 'VORa', 'B/C', '#3cff6a'], ['GL', 'G/S', 'LOC', '#3cff6a']],
+];
+function _panApAnn(g, x, y, w, h) {
+  const st = panApState(), T = panTest, cw = w / 8, rh = (h - 14) / 2;
+  g.save(); g.fillStyle = '#121416'; g.fillRect(x - 3, y - 3, w + 6, h + 6); g.restore();
+  _b206Text(g, 'AP ANNUNCIATOR', x + w / 2, y + 6, 7.5, '#8a9299', false);
+  PAN_AP_ANN.forEach((row, r) => row.forEach(([k, a, b, c1, one, c2], i) => {
+    const cx = x + i * cw + 1, cy = y + 12 + r * (rh + 2), s = st[k] || [], top = T || !!s[0], bot = T || !!(one ? s[0] : s[1]);
+    g.save(); g.fillStyle = '#0b0c0d'; g.fillRect(cx, cy, cw - 2, rh); g.strokeStyle = '#3a3f44'; g.lineWidth = 1; g.strokeRect(cx + 0.5, cy + 0.5, cw - 3, rh - 1); g.restore();
+    const lit = (on, col) => on ? col : '#3e454b', dimA = panDim ? 0.6 : 1;
+    g.save(); g.globalAlpha = dimA;
+    if (one) { if (top) { g.fillStyle = c1 === '#ff3a2a' ? '#ff3a2a' : 'rgba(0,0,0,0)'; if (c1 === '#ff3a2a') g.fillRect(cx + 2, cy + 2, cw - 6, rh - 4); }
+      _b206Text(g, b, cx + cw / 2 - 1, cy + rh / 2 + 0.5, 9, top && c1 === '#ff3a2a' ? '#fff' : lit(top, c1), true); }
+    else {
+      g.strokeStyle = '#2a2e32'; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(cx + 3, cy + rh / 2); g.lineTo(cx + cw - 5, cy + rh / 2); g.stroke(); g.setLineDash([]);
+      _b206Text(g, a, cx + cw / 2 - 1, cy + rh / 4 + 1, 8.5, lit(top, c1), true);
+      _b206Text(g, b, cx + cw / 2 - 1, cy + rh * 3 / 4, 8.5, lit(bot, c2 || c1), true);
+    }
+    g.restore();
+  }));
+}
 // ── 그리기 조각 ──
 const PAN_COL = { panel: '#26292c', edge: '#141618', screw: '#4a4f54', label: '#d8dcdf' };
 function _panLamp(g, x, y, w, h, txt, lit, col, dim) {
@@ -268,6 +310,7 @@ function pantherDraw(g, x, y, w, h) {
     // HSI 아래 — ADF/TK · VOR/BRG · CRS 셀렉터(겉모양)
     g.save(); g.fillStyle = '#181a1d'; g.fillRect(ox + 112, 338, 112, 32); g.fillStyle = '#5c6268'; [0, 1, 2].forEach(i => { g.beginPath(); g.arc(ox + 130 + i * 38, 354, 8, 0, 7); g.fill(); }); g.restore();
     _b206Text(g, 'ADF/TK   VOR/BRG   CRS', ox + 168, 378, 8, '#8a9299', false);
+    _panApAnn(g, ox + 14, 452, 304, 88);   // AP 주의등(교범 1.3.6)
     // 아래 — 스위치 줄(장식) · 자리 표시
     g.save(); g.fillStyle = '#181a1d'; g.fillRect(ox + 10, 556, 310, 54); g.fillStyle = '#5c6268';
     for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(ox + 36 + i * 52, 580, 10, 0, 7); g.fill(); }
