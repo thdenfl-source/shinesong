@@ -13,7 +13,8 @@
 // 상태는 이 기기(localStorage 'pansys')에 남는다.
 // ══════════════════════════════════════════════════════
 const PANS_KEY = 'pansys';
-const PAN_FUEL_CAP = { fwd: 454, aft: 454 };                       // kg — 앞 · 뒤 묶음
+const PAN_FUEL_CAP = { fwd: 454, aft: 454 };
+const PAN_JET_KGM = 30;                                            // FUEL JET 배출률 kg/분(근사)                       // kg — 앞 · 뒤 묶음
 const PAN_WB = { empty: 2850, person: 85, mtow: TUNE.as565Perf.mtowKg || 4300, arm: { empty: 3.98, crew: 2.05, pax: 3.55, cargo: 4.45, fuel: 4.10 }, cgFwd: 3.82, cgAft: 4.22 };
 const PAN_BRK = ['GEN 1', 'GEN 2', 'AP', 'PITOT 1', 'PITOT 2', 'GPS', 'VHF', 'ARC 210', 'HF', 'TDR', 'DOPPLER', 'L/G CTRL', 'FLOAT', 'FDC'];
 const PAN_HF_CH = [2.182, 4.125, 6.215, 8.291, 8.364, 12.290];   // 조난 2182kHz · 해상 HF 호출 · 국제 조난(8364) …
@@ -109,6 +110,8 @@ function panSysTick(dt) {
     if (F[k] >= kg) F[k] -= kg; else { const rest = kg - F[k]; F[k] = 0; if (panXferTo(n)) F[o] = Math.max(0, F[o] - rest); } };
   burn(1, ff(v.e1) * dt / 3600); burn(2, ff(v.e2) * dt / 3600);
   panXferStep(dt);
+  // FUEL JET 1 · 2 — 그 묶음 연료를 밖으로 버린다(배출률은 근사 — 교범 값을 받으면 고친다)
+  [['jet1', 'fwd'], ['jet2', 'aft']].forEach(([k, g]) => { if (pano.fuel[k] === 'ON' && F[g] > 0) F[g] = Math.max(0, F[g] - PAN_JET_KGM * dt / 60); });
   // 연료가 끊긴 엔진 — 그 묶음이 비었고(TRANSFER 닫힘) · 또는 펌프 둘 다 꺼진 채 8,000ft 위
   [1, 2].forEach(n => {
     const e = n === 1 ? v.e1 : v.e2; if (!(e.ng > 50)) return;

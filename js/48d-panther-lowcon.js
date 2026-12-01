@@ -19,7 +19,7 @@ const LC_W = 980, LC_H = 1400;
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
 const plc = {
-  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'MAN', hook: 'L', hookArm: false,
+  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false,
   hf: { cur: 1, vol: 6, sql: 4, pwr: 2 }, adf: { tone: false },
   aud: { cop: _plcAud('COM1'), pil: _plcAud('COM1') },
 };
@@ -29,6 +29,9 @@ try {
   const merge = (o, n) => { for (const k of Object.keys(o)) if (n && n[k] !== undefined && typeof n[k] === typeof o[k]) { if (o[k] && typeof o[k] === 'object') merge(o[k], n[k]); else o[k] = n[k]; } };
   if (v) merge(plc, v);
 } catch (e) { _swallow(e); }
+// EMERG FLOAT 스위치 자리(OFF · AUTO · MAN) — 예전 저장은 '무장 아니면 OFF'
+if (!PLC_FLT_OK(plc.fltMode) || (typeof panr !== 'undefined' && panr.float !== 'ARMED' && plc.fltMode === 'MAN')) plc.fltMode = 'OFF';
+function PLC_FLT_OK(m) { return ['OFF', 'AUTO', 'MAN'].includes(m); }
 function _plcSave() { try { localStorage.setItem(PLC_KEY, JSON.stringify(plc)); } catch (e) { _swallow(e); } }
 const _plcTry = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
 const _plcToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
@@ -252,13 +255,13 @@ function _lcCdv(x, y) {
     _lcHit(id, 'k', cx, cy, '<circle r="20" fill="#08080a"/><g data-lr="' + id + '"><circle r="18" fill="url(#lc-kblk)"/><path d="M-4 -16L0 -19L4 -16L4 10L-4 10Z" fill="#17171a" stroke="#77747a"/><path d="M0 -6V-17" stroke="#fff" stroke-width="2.6"/></g>', { t });
   const rb = (id, cx, cy, t) => _lcHit(id, 'b', cx, cy, '<circle r="15" fill="#060607" stroke="#2b2b2e" stroke-width="2"/><circle r="11" fill="url(#lc-kblk)"/><path class="lc-rl" d="M-6 0H6" stroke-width="3"/>', { t });
   return _lcPlate(x, y, w, h,
-    '<circle cx="46" cy="20" r="9" fill="#060607"/><circle cx="76" cy="20" r="9" fill="#060607"/><rect x="152" y="4" width="26" height="9" fill="#2e3f8f"/>' +
+    '<rect x="152" y="4" width="26" height="9" fill="#2e3f8f"/>' +
     '<rect x="122" y="15" width="92" height="17" fill="#130506" stroke="#3b3a3d"/>' + _lcD('cdv', 168, 28, 12, 'led', 'middle') +
-    _lcT(238, 12, 9, 'CK') + '<circle cx="238" cy="23" r="8" fill="#060607"/>' + _lcT(282, 12, 9, 'TEST') + _lcBtn('cdv:test', 282, 23, 20, 18, 'TEST', '<circle r="8" fill="url(#lc-kblk)" stroke="#555"/>', 'ghost') +
+    _lcT(238, 9, 7.6, 'CHECK') + _lcHit('cdv:ck', 'b', 238, 23, '<circle r="10" fill="#060607" stroke="#3a3a3e"/><circle r="7.5" class="lc-ckf" data-ll="cdvfail"/>', { t: 'CHECK / FAIL — 누르면 창에 계통 점검 결과' }) + _lcT(238, 26.5, 6.4, 'FAIL', { c: 'bd' }) + _lcT(76, 9, 7.4, 'ANN') + _lcHit('cdv:ann', 'b', 76, 20, '<circle r="9" fill="#060607"/><circle r="6" fill="url(#lc-screw)"/>', { t: 'ANN — 패널 등 시험' }) + _lcHit('cdv:dim', 'k', 46, 20, '<circle r="9" fill="#060607"/><g data-lr="cdv:dim"><circle r="7" fill="url(#lc-kblk)"/><path d="M0 -2V-7" stroke="#fff" stroke-width="2"/></g>', { t: '조명 밝기(DIMMER)' }) + _lcT(282, 12, 9, 'TEST') + _lcBtn('cdv:test', 282, 23, 20, 18, 'TEST', '<circle r="8" fill="url(#lc-kblk)" stroke="#555"/>', 'ghost') +
     '<path d="M24 46Q24 38 32 38H104Q112 38 112 46V78Q112 110 132 110H204Q224 110 224 78V46Q224 38 232 38H312Q322 38 322 46V118L330 130V312Q330 322 320 322H30Q20 322 20 312V130L24 118Z" fill="none" stroke="#f4f1ef" stroke-width="3"/><path d="M20 224H330" stroke="#f4f1ef" stroke-width="3"/>' +
     dial('hhtK', 70, 84, [['30', -20], ['40', 30], ['60', 65], ['80', 100], ['100', 170], ['200', -120], ['300', -70]], 'H.HT — 제자리비행 높이(ft)') +
     dial('crhtK', 274, 84, [['100', 35], ['200', 62], ['300', 90], ['500', 118], ['1000', 178], ['1500', -122], ['2000', -90], ['2500', -58]], 'CR.HT — 순항 전파고도(ft)') +
-    rb('cplL', 138, 50, 'CPL — 커플러(부조종사)') + rb('cplR', 198, 50, 'CPL — 커플러(기장)') + rb('fdL', 138, 88, 'F/D — 비행지시(부조종사)') + rb('fdR', 198, 88, 'F/D — 비행지시(기장)') + _lcT(168, 54, 10, 'CPL', { c: 'bd' }) + _lcT(168, 92, 10, 'F/D', { c: 'bd' }) + '<path d="M128 70H150M186 70H208" class="lc-ln"/>' +
+    rb('cplC', 138, 50, 'CPL COLL — 커플러 컬렉티브 채널(4축)') + rb('cplY', 198, 50, 'CPL CYCL — 커플러 사이클릭 채널') + rb('fdC', 138, 88, 'F/D COLL — 비행지시 컬렉티브') + rb('fdY', 198, 88, 'F/D CYCL — 비행지시 사이클릭') + _lcT(168, 54, 10, 'CPL', { c: 'bd' }) + _lcT(168, 92, 10, 'F/D', { c: 'bd' }) + _lcT(138, 73, 8.4, 'COLL', { c: 'bd' }) + _lcT(198, 73, 8.4, 'CYCL', { c: 'bd' }) +
     PLC_CDV.map(([id, t, cx, cy, box]) => (box ? `<rect x="${cx - 34}" y="${cy - 24}" width="68" height="46" fill="none" stroke="#f4f1ef" stroke-width="3"/>` : '') + _lcT(cx, cy - 13, 9.6, t, { c: 'bd' }) + _lcBtn('cdv:' + id, cx, cy + 3, 46, 22, t, `<rect x="-18" y="-3" width="36" height="6" class="lc-bar" data-ll="cdv${id}"/>`, 'blk')).join(''),
     { blk: true, scr: [[12, 60], [12, 200], [12, 300], [338, 60], [338, 200], [338, 300]], sr: 6 });
 }
@@ -289,14 +292,40 @@ function _lcWb(x, y) {
     { blk: true, sr: 5, scr: [[9, 9], [341, 9], [9, 141], [341, 141]] });
 }
 // 사진에 없는 장비(사진에서는 컬렉티브가 가린 자리) — FUEL 3Q · ELT 를 작은 판으로
+// 연료 관리 패널(교범 Figure 1 Fuel management panel — 왼쪽 판) · KANNAD ELT
+//   위 시현창: FUEL Q.(묶음 낮음) · FILT.(필터 막힘 전조) · FUEL P.(승압 압력 낮음) · FUEL JET. 1 · 2(배출 밸브 열림) · 가운데 TRANSFER 화살표(흐르는 쪽 녹색)
+//   아래: PUMP 1 · TRANSFER PUMP(⇐ OFF ⇒) · PUMP 2 / FUEL TEST(누르면 등 시험) / PUMP 3 · FUEL JET 1(덮개) · ADD TANK · FUEL JET 2(덮개) · PUMP 4
 function _lcTray(x, y, w, h) {
-  const fl = (id, cx, t) => `<g transform="translate(${cx} 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap" data-ll="${id}"/>` + _lcT(0, 4, 9.4, t, { c: 'bd' }) + '</g>';
+  const fl = (id, cx, cy, t, bw = 54) => `<g transform="translate(${cx} ${cy})"><rect x="${-bw / 2}" y="-9" width="${bw}" height="18" rx="2" class="lc-cap" data-ll="${id}"/>` + _lcT(0, 3.5, 8.6, t, { c: 'bd' }) + '</g>';
+  const tg = (id, cx, cy, t, k = 0.8) => `<g transform="translate(${cx} ${cy}) scale(${k})">${_lcTog(id, 0, 0, t)}</g>`;
+  const onoff = (cx, cy, side) => _lcT(cx + side * 22, cy - 12, 8, 'ON', { a: side < 0 ? 'end' : 'start', c: 'bd' }) + _lcT(cx + side * 22, cy + 18, 8, 'OFF', { a: side < 0 ? 'end' : 'start', c: 'bd' });
+  // 덮개 달린 스위치(FUEL JET) — 한 번 누르면 빨간 덮개가 열리고 · 다시 누르면 스위치
+  const gd = (id, cx, cy, t) => `<g transform="translate(${cx} ${cy}) scale(0.8)">` + _lcHit(id, 't', 0, 0, `<rect x="-20" y="-30" width="40" height="60" fill="#000" fill-opacity="0"/><circle r="13" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/><circle r="8" fill="url(#lc-screw)"/>` +
+    `<g class="lv up"><path d="M-4 2L-6 -19Q0 -26 6 -19L4 2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv dn"><path d="M-4 -2L-6 19Q0 26 6 19L4 -2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>` +
+    `<g class="lc-gd"><rect x="-17" y="-30" width="34" height="60" rx="4" fill="#c22a1c" fill-opacity=".82" stroke="#5a0d06" stroke-width="1.6"/><path d="M-17 -18L17 -6M-17 0L17 12M-17 18L17 30" stroke="#f2e6e4" stroke-width="3" opacity=".75"/></g>`, { t }) + '</g>';
+  const fh = 250;
   return `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h}" rx="4" fill="#09090a" stroke="#1d1d20" stroke-width="2"/><path d="M4 4H${w - 4}" stroke="#000" stroke-width="5"/>` +
-    _lcPlate(12, 12, w - 24, 148, _lcT(150, 20, 11, 'FUEL MANAGEMENT 3Q', { c: 'bd' }) + fl('fuQ1', 54, 'FUEL Q') + fl('fuP1', 110, 'FUEL P') + `<g transform="translate(163 52)"><rect x="-25" y="-11" width="50" height="22" rx="2" class="lc-cap lc-xw"/><text class="lc-arw" data-ll="fuXL" x="-11" y="6" font-size="16" text-anchor="middle">&#8656;</text><text class="lc-arw" data-ll="fuXR" x="11" y="6" font-size="16" text-anchor="middle">&#8658;</text></g>` + fl('fuP2', 216, 'FUEL P') + fl('fuQ2', 272, 'FUEL Q') +
-      [['p1', 'PUMP 1', 54], ['p3', 'PUMP 3', 110], ['p2', 'PUMP 2', 216], ['p4', 'PUMP 4', 272]].map(([k, t, cx]) => _lcTog('fu:' + k, cx, 102, 'FUEL ' + t) + _lcT(cx, 143, 9, t, { c: 'bd' })).join('') +
-      // TRANSFER — 좌 · 우로 젖히는 세 자리 스위치(왼쪽 ⇐ 앞 묶음으로 · 가운데 OFF · 오른쪽 ⇒ 뒤 묶음으로)
-      `<g transform="translate(163 102) rotate(-90)">${_lcTog('fu:xfer', 0, 0, 'FUEL TRANSFER — 왼쪽 ⇐ · 가운데 OFF · 오른쪽 ⇒', { rot: 1 })}</g>` + _lcT(133, 106, 11, '&#8656;', { c: 'bd' }) + _lcT(193, 106, 11, '&#8658;', { c: 'bd' }) + _lcT(163, 143, 9, 'TRANSFER', { c: 'bd' }), { sr: 5, scr: [[12, 16], [314, 16]] }) +
-    _lcPlate(12, 164, w - 24, 106, _lcT(112, 20, 11, 'KANNAD ELT', { c: 'bd' }) + _lcT(112, 34, 8.4, '406 MHz &#183; 121.5 MHz') + _lcTog('elt', 250, 56, 'ELT — ON · ARM · OFF') + _lcT(274, 34, 10, 'ON', { a: 'start', c: 'bd' }) + _lcT(274, 60, 10, 'ARM', { a: 'start', c: 'bd' }) + _lcT(274, 86, 10, 'OFF', { a: 'start', c: 'bd' }) + '<rect x="208" y="18" width="104" height="76" fill="none" stroke="#c9402f" stroke-width="2"/>' + _lcLamp('elt', 112, 70, 11), { sr: 5, scr: [[12, 16], [12, 90]] }) + '</g>';
+    _lcPlate(12, 12, w - 24, fh,
+      _lcT(46, 14, 8, '1', { c: 'bd' }) + _lcT(280, 14, 8, '2', { c: 'bd' }) +
+      fl('fuQ1', 46, 28, 'FUEL Q.') + fl('fuQ2', 280, 28, 'FUEL Q.') + '<rect x="84" y="19" width="158" height="18" rx="2" class="lc-cap"/>' +
+      fl('fuF1', 46, 50, 'FILT.') + fl('fuP1', 110, 50, 'FUEL P.') + fl('fuP2', 216, 50, 'FUEL P.') + fl('fuF2', 280, 50, 'FILT.') +
+      fl('fuJ1', 46, 72, 'FUEL JET. 1') + fl('fuJ2', 280, 72, 'FUEL JET. 2') +
+      `<g transform="translate(163 68)"><rect x="-34" y="-13" width="68" height="26" rx="2" class="lc-cap lc-xw"/><text class="lc-arw" data-ll="fuXL" x="-14" y="7" font-size="20" text-anchor="middle">&#8656;</text><text class="lc-arw" data-ll="fuXR" x="14" y="7" font-size="20" text-anchor="middle">&#8658;</text></g>` +
+      _lcT(163, 95, 8.6, 'TRANSFER PUMP', { c: 'bd' }) +
+      tg('fu:p1', 54, 122, 'FUEL PUMP 1 — ON / OFF') + onoff(54, 122, -1) + _lcT(54, 158, 8.6, 'PUMP 1', { c: 'bd' }) +
+      tg('fu:p2', 272, 122, 'FUEL PUMP 2 — ON / OFF') + onoff(272, 122, 1) + _lcT(272, 158, 8.6, 'PUMP 2', { c: 'bd' }) +
+      // TRANSFER PUMP — 좌 · 우로 젖히는 세 자리(왼쪽 ⇐ 앞(1) 묶음으로 · 가운데 OFF · 오른쪽 ⇒ 뒤(2) 묶음으로)
+      `<g transform="translate(163 120) rotate(-90)">${_lcTog('fu:xfer', 0, 0, 'TRANSFER PUMP — 왼쪽 ⇐ · 가운데 OFF · 오른쪽 ⇒', { rot: 1 })}</g>` + _lcT(127, 124, 12, '&#8656;', { c: 'bd' }) + _lcT(199, 124, 12, '&#8658;', { c: 'bd' }) +
+      _lcHit('fu:test', 'b', 163, 152, '<circle r="11" fill="#060607" stroke="#3a3a3e" stroke-width="1.5"/><circle r="8" fill="url(#lc-kblk)" stroke="#6d6a6c"/>', { t: 'FUEL TEST — 누르면 연료 패널 등 시험' }) + _lcT(163, 175, 8.2, 'FUEL TEST', { c: 'bd' }) +
+      tg('fu:p3', 54, 210, 'FUEL PUMP 3 — ON / OFF') + onoff(54, 210, -1) + _lcT(54, 244, 8.6, 'PUMP 3', { c: 'bd' }) +
+      _lcT(112, 182, 8, 'FUEL JET.', { c: 'bd' }) + gd('fu:jet1', 112, 212, 'FUEL JET 1 — 덮개를 열고 ON(앞 묶음 배출)') + _lcT(112, 244, 9, '1', { c: 'bd' }) +
+      _lcT(163, 190, 8, 'ON', { c: 'bd' }) + _lcT(163, 200, 8, 'ADD TANK', { c: 'bd' }) + tg('fu:add', 163, 222, 'ADD TANK — ON / OFF', 0.7) + _lcT(163, 248, 8, 'OFF', { c: 'bd' }) +
+      _lcT(214, 182, 8, 'FUEL JET.', { c: 'bd' }) + gd('fu:jet2', 214, 212, 'FUEL JET 2 — 덮개를 열고 ON(뒤 묶음 배출)') + _lcT(214, 244, 9, '2', { c: 'bd' }) +
+      tg('fu:p4', 272, 210, 'FUEL PUMP 4 — ON / OFF') + onoff(272, 210, 1) + _lcT(272, 244, 8.6, 'PUMP 4', { c: 'bd' }),
+      { sr: 5, scr: [[10, 10], [w - 34, 10], [10, fh - 10], [w - 34, fh - 10]] }) +
+    _lcPlate(12, fh + 16, w - 24, 70, _lcT(96, 26, 11, 'KANNAD ELT', { c: 'bd' }) + _lcT(96, 42, 8.4, '406 MHz &#183; 121.5 MHz') + _lcLamp('elt', 40, 36, 9) +
+      `<rect x="196" y="6" width="112" height="58" fill="none" stroke="#c9402f" stroke-width="2"/>` + tg('elt', 236, 35, 'ELT — ON · ARM · OFF', 0.72) + _lcT(262, 20, 9, 'ON', { a: 'start', c: 'bd' }) + _lcT(262, 39, 9, 'ARM', { a: 'start', c: 'bd' }) + _lcT(262, 58, 9, 'OFF', { a: 'start', c: 'bd' }),
+      { sr: 5, scr: [[10, 35]] }) + '</g>';
 }
 function plcSvg() {
   const mix = c => `color-mix(in srgb, ${c} var(--lc-k, 100%), #000)`;          // 밤 — 판 · 노브만 어두워지고 글자 · 표시창은 그대로 빛난다
@@ -317,7 +346,7 @@ function plcSvg() {
     _lcAudio(M, 415, 'pil', true) + _lcFloat(M, 816) + _lcHook(M, 957, 432) +
     _lcCdv(R, 8) +
     _lcWb(R, 345) +
-    _lcTray(R, 500, 350, 282) + _lcBrk(R, 786, 350, 603) +
+    _lcTray(R, 500, 350, 346) + _lcBrk(R, 850, 350, 539) +
     '</svg>';
 }
 
@@ -335,10 +364,62 @@ function plcAtcMode() { return plc.atc2 ? 'OFF' : panr.tdr.mode === 'STBY' ? 'ST
 function _plcMic(m) { try { const now = typeof cduMic === 'function' ? cduMic() : null; const f = typeof CDU_ACT !== 'undefined' ? CDU_ACT.setMic : null; if (m && now !== m && f) f(m); } catch (e) { _swallow(e); } }
 const _plcFd = () => { try { pansAct('fd'); } catch (e) { _swallow(e); } };
 const _plcDopOk = () => { const ok = panr.dop.pwr === 'ON' && _plcBrk('DOPPLER'); if (!ok) _plcToast('DOPPLER 가 ON 이 아닙니다 — HOV · G.SPD 는 도플러 속도를 쓴다', 'warn'); return ok; };
+// ── CDV 155 — 모드 켜짐 · 축 · 권장 엔벨로프(교범 9.21 · 4.2) ──
+function plcCdvOn() {
+  const m = {}, q = (k, f) => { m[k] = !!_plcTry(f, false); };
+  q('hht', () => crhtOn && hhtOn); q('crht', () => crhtOn && !hhtOn); q('tdn', () => tdOn); q('tup', () => gaOn); q('hov', () => gspdOn && gspdRefFwd === 0 && gspdRefLat === 0); q('gspd', () => gspdOn && !(gspdRefFwd === 0 && gspdRefLat === 0));
+  q('as', () => (simModeOn ? simIasOn : iasNsOn)); q('alt', () => altHoldOn || altArmed); q('vs', () => vsModeOn); q('hdg', () => hdgSelOn && !navApOn); q('nav', () => navApOn && navSrc === 'FMS'); q('loc', () => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc); q('vora', () => navApOn && navSrc === 'NAV1' && !navRadios.NAV1.loc); q('gs', () => gsOn || gsArmed); q('bc', () => false);
+  return m;
+}
+// 모드가 쓰는 채널 — 컬렉티브(4번째 축) · 사이클릭
+const PLC_CDV_COLL = ['hht', 'crht', 'tdn', 'tup', 'alt', 'vs', 'gs'];
+const _plcIas = () => _plcTry(() => (typeof simModeOn !== 'undefined' && simModeOn ? simAirspeed() : S.spd), 0) || 0;
+const _plcVy = () => { const v = _plcTry(() => window.perfVy(), NaN); return Number.isFinite(v) && v > 30 ? v : 70; };
+// 걸기 전 권장 엔벨로프(교범 4.2) — 벗어나면 그 까닭(한국어) · 맞으면 ''
+function plcCdvEnv(k) {
+  const ias = _plcIas(), vs = Math.abs(_plcTry(() => S.vs, 0) || 0), vy = Math.round(_plcVy()), ax4 = plc.cpl.coll, kt = v => `${Math.round(v)}kt`;
+  if (k === 'as') { if (!(ias > 40)) return `A/S — 40kt 넘어서 겁니다(지금 ${kt(ias)})`; if (ax4 && ias > 125) return `A/S — 4축에서는 125kt 까지(지금 ${kt(ias)})`; }
+  if (k === 'alt') { if (vs > 1000) return `ALT — 승강률 ±1,000ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; if (ax4 ? (ias < 40 || ias > 125) : ias < vy) return ax4 ? `ALT — 4축 40~125kt(지금 ${kt(ias)})` : `ALT — 3축 Vy(${vy}kt) 넘어서(지금 ${kt(ias)})`; }
+  if (k === 'vs' && ias < (ax4 ? 40 : vy)) return `V/S — ${ax4 ? '4축 40kt' : `3축 Vy(${vy}kt)`} 넘어서 겁니다(지금 ${kt(ias)})`;
+  if ((k === 'hdg' || k === 'nav' || k === 'bc') && ias < vy) return `${k.toUpperCase()} — Vy(${vy}kt) 넘어서 겁니다(지금 ${kt(ias)})`;
+  if (k === 'vora' && (ias < 75 || ias > 125)) return `VOR.A — 75~125kt 에서 겁니다(지금 ${kt(ias)})`;
+  if (k === 'gs' && !_plcTry(() => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc, false)) return 'G/S — LOC 를 잡은 뒤에만 겁니다';
+  if (k === 'crht') { if (ias > 120) return `CR.HT — 120kt 아래에서 겁니다(지금 ${kt(ias)})`; if (vs > 500) return `CR.HT — 승강률 ±500ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; }
+  if (k === 'tdn') { if (ias < vy) return `T.DWN — Vy(${vy}kt) 넘어서 겁니다(지금 ${kt(ias)})`; if (vs > 200) return `T.DWN — 승강률 ±200ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; }
+  return '';
+}
+// CPL · F/D 선택 단추 — CPL COLL · CYCL 을 끄면 그 채널의 상위 모드가 풀린다 · F/D 는 비행지시 막대
+function plcCdvSel(id) {
+  if (id === 'cplC' || id === 'cplY') {
+    const ax = id === 'cplC' ? 'coll' : 'cycl'; plc.cpl[ax] = !plc.cpl[ax];
+    if (!plc.cpl[ax]) {
+      const m = plcCdvOn();
+      try {
+        if (ax === 'coll') { if (altHoldOn) toggleAltHold(); if (vsModeOn) vsPush(); if (crhtOn) toggleCrht(); if (m.gs) toggleGs(); if (gaOn || tdOn) gaRelease(); }
+        else { if (navApOn) toggleNavAp(); if (hdgSelOn || rollApOn) hdgRelease(); if (gspdOn) toggleGspd(); if (simIasOn && typeof simIasRelease === 'function') simIasRelease(); iasNsOn = false; }
+        updateHoverBtns(); updateApInhibit();
+      } catch (e) { _swallow(e); }
+      _plcToast(`CPL ${ax === 'coll' ? 'COLL' : 'CYCL'} OFF — 그 채널의 커플 모드를 풀었습니다`, '', 1800);
+    }
+  } else {
+    const ax = id === 'fdC' ? 'coll' : 'cycl'; plc.fdx[ax] = !plc.fdx[ax];
+    const want = plc.fdx.coll || plc.fdx.cycl; if (_plcTry(() => pans.fd.on, false) !== want) _plcFd();
+  }
+  _plcSave();
+}
 function plcCdv(k) {
   try {
     if (k === 'test') { plcUi.cdvT = performance.now() + 3000; return; }
+    if (k === 'ann') { plcUi.annT = performance.now() + 2500; return; }
+    if (k === 'ck') { plcUi.ckT = performance.now() + 4000; return; }
     if (!_plcBrk('AP')) { _plcToast('AP 차단기가 당겨져 있습니다', 'warn'); return; }
+    // 걸 때만 따진다(이미 걸린 모드를 누르면 푼다)
+    if (!plcCdvOn()[k]) {
+      if (_plcOv('ap1') && _plcOv('ap2')) { _plcToast('모드를 걸려면 오토파일럿 LANE 이 하나라도 ON 이어야 합니다', 'warn', 2500); return; }
+      const ax = PLC_CDV_COLL.includes(k) ? 'coll' : 'cycl';
+      if (!plc.cpl[ax] && k !== 'tup') { _plcToast(`CPL ${ax === 'coll' ? 'COLL' : 'CYCL'} 이 꺼져 있습니다 — 먼저 ON`, 'warn', 2200); return; }
+      const why = plcCdvEnv(k); if (why) { _plcToast(why, 'warn', 3000); return; }
+    }
     if (k === 'hht') {
       if (crhtOn && hhtOn) toggleCrht();
       else if ((S.spd || 0) > 60) _plcToast('H.HT 는 60kt 아래에서 겁니다', 'warn');
@@ -391,7 +472,7 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'navSel') plc.navOff = d < 0;
   else if (id === 'nav:xfr') { if (!plc.navOff) { const [a, b] = _plcNav(); _plcNavSet(b, a); } }
   else if ((p[0] === 'com' || p[0] === 'nav') && p[1] === 'act') plcUi.act[p[0]] = plcUi.act[p[0]] > performance.now() ? 0 : performance.now() + 8000;
-  else if (p[1] === 'test' && p[0] !== 'cdv') plcUi.test[p[0]] = performance.now() + 2000;
+  else if (p[1] === 'test' && p[0] !== 'cdv' && p[0] !== 'fu') plcUi.test[p[0]] = performance.now() + 2000;
   else if (p[1] === 'sto') { _plcToast(`${p[0].toUpperCase()} — 예비 주파수를 기억했습니다`, 'ok', 1200); }
   // ADF(RMI 바늘이 b206r.adf 를 읽는다 — 25-b206panel.js)
   else if (p[0] === 'adf' || id === 'adfSel') {
@@ -427,8 +508,15 @@ function plcDo(id, d = 1, inner = true) {
     }
   }
   // EMERG FLOAT
-  else if (id === 'fltSel') { const cur = panr.float === 'ARMED' ? plc.fltMode : 'OFF', n = _plcStep(PLC_FLT, cur, d); if (n !== cur) { if (n !== 'OFF') plc.fltMode = n; const want = n === 'OFF' ? 'OFF' : 'ARMED'; if (panr.float !== want) panrAct('flt:' + want); } }
+  else if (id === 'fltSel') { const n = _plcStep(PLC_FLT, plc.fltMode, d); if (n !== plc.fltMode) { plc.fltMode = n; plcFloatTick(true); } }
   else if (id === 'fltGuard') { if (!plcUi.cover) { plcUi.cover = true; plcUi.coverT = performance.now() + 6000; } else { plcUi.cover = false; try { panGripPress('float'); } catch (e) { _swallow(e); } } }
+  else if (id === 'fu:test') { plcUi.fuTest = performance.now() + 2500; }   // FUEL TEST — 등 시험(2.5초)
+  else if (id === 'fu:jet1' || id === 'fu:jet2') {   // FUEL JET — 덮개(한 번) → 스위치
+    const n = id.slice(-1), ck = 'jetCov' + n;
+    if (pano.fuel['jet' + n] === 'ON') { if (!up) { pano.fuel['jet' + n] = 'OFF'; plcUi[ck] = 0; _panoSave(); } }
+    else if (!(plcUi[ck] > performance.now())) plcUi[ck] = performance.now() + 6000;
+    else if (up) { pano.fuel['jet' + n] = 'ON'; _panoSave(); _plcToast(`FUEL JET ${n} — ${n === '1' ? '앞(1)' : '뒤(2)'} 묶음 연료 배출 중`, 'warn', 2500); }
+  }
   else if (id === 'fu:xfer') panrAct('fuel:xfer:' + _plcStep(['R', 'OFF', 'L'], pano.fuel.xfer, d));   // 왼쪽(+) ⇐ · 오른쪽(−) ⇒
   else if (p[0] === 'fu') { const k = p[1], isOn = pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
   else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
@@ -437,8 +525,8 @@ function plcDo(id, d = 1, inner = true) {
   // 커플러
   else if (id === 'hhtK') { selHht = _plcStepVal(PLC_HHT, selHht, d); }
   else if (id === 'crhtK') { selCrht = _plcStepVal(PLC_CRHT, selCrht, d); try { fcpPre.crht = true; } catch (e) { _swallow(e); } }
-  else if (id === 'cplL' || id === 'cplR') { let any = false; try { any = altHoldOn || crhtOn || hdgSelOn || navApOn || simIasOn || gspdOn || vsModeOn || gsOn; } catch (e) { _swallow(e); } if (any) afcsReleaseAll(); else _plcToast('CPL — 상위 모드를 고르면 커플러가 걸립니다', '', 1500); }
-  else if (id === 'fdL' || id === 'fdR') _plcFd();
+  else if (id === 'cplC' || id === 'cplY' || id === 'fdC' || id === 'fdY') plcCdvSel(id);
+  else if (id === 'cdv:dim') plc.cdvDim = _plcCl((plc.cdvDim ?? 8) + d, 0, 10);
   // 오디오
   else if (p[0] === 'cop' || p[0] === 'pil') {
     const A = plc.aud[p[0]];
@@ -531,22 +619,25 @@ function plcRender() {
   if (hOn) { const s = panr.hf.f.toFixed(4).padStart(7, '0'), q = [null, 1, 3, 4, 5, 6][cur]; txt('hfF', q != null ? `${s.slice(0, q)}<tspan class="cur">${s[q]}</tspan>${s.slice(q + 1)}` : s); const pwr = ['LO', 'MED', 'HI'][plc.hf.pwr]; txt('hfP', cur === 6 ? `<tspan class="cur">${pwr}</tspan>` : pwr); } else { txt('hfF', ''); txt('hfP', ''); }
   rot('hfVol', ((panr.hf.on ? plc.hf.vol : 0) - 5) * 27); rot('hfCur', cur * 40 - 120);
   // 부주 · 고리
-  const arm = panr.float === 'ARMED'; rot('fltSel', { OFF: -135, AUTO: -70, MAN: -40 }[arm ? plc.fltMode : 'OFF']);
+  const arm = panr.float === 'ARMED'; rot('fltSel', { OFF: -135, AUTO: -70, MAN: -40 }[plc.fltMode] ?? -135);
   if (plcUi.cover && now > (plcUi.coverT || 0)) plcUi.cover = false;
-  on('fltGuard', plcUi.cover); const inf = !!panr.floatInfl, fl = pw && arm && (!inf || Math.floor(now / 500) % 2 === 0); lamp('flt1', fl); lamp('flt2', fl);
+  on('fltGuard', plcUi.cover); lamp('flt1', pw && arm); lamp('flt2', pw && arm);   // 1 · 2 — 점화 회로에 전기가 들어오면(교범)
   on('hook', plc.hook !== 'L'); cap('hk1', pw && plc.hookArm); cap('hk2', pw && plc.hook !== 'L');
   // 커플러
-  const m = {}; const q = (k, f) => { m[k] = !!_plcTry(f, false); };
-  q('hht', () => crhtOn && hhtOn); q('crht', () => crhtOn && !hhtOn); q('tdn', () => tdOn); q('tup', () => gaOn); q('hov', () => gspdOn && gspdRefFwd === 0 && gspdRefLat === 0); q('gspd', () => gspdOn && !(gspdRefFwd === 0 && gspdRefLat === 0));
-  q('as', () => (simModeOn ? simIasOn : iasNsOn)); q('alt', () => altHoldOn || altArmed); q('vs', () => vsModeOn); q('hdg', () => hdgSelOn && !navApOn); q('nav', () => navApOn && navSrc === 'FMS'); q('loc', () => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc); q('vora', () => navApOn && navSrc === 'NAV1' && !navRadios.NAV1.loc); q('gs', () => gsOn || gsArmed); q('bc', () => false);
-  const ct = now < plcUi.cdvT; Object.keys(m).forEach(k => lamp('cdv' + k, pw && brkAp && (ct || m[k])));
-  const anyM = Object.values(m).some(Boolean), fd = _plcTry(() => pans.fd.on, false); on('cplL', pw && anyM && plc.master === 'COP'); on('cplR', pw && anyM && plc.master === 'PIL'); on('fdL', pw && fd); on('fdR', pw && fd);
+  const m = plcCdvOn(), ann = now < (plcUi.annT || 0);
+  const ct = now < plcUi.cdvT; Object.keys(m).forEach(k => lamp('cdv' + k, pw && brkAp && (ct || ann || m[k])));
+  const fdOn = _plcTry(() => pans.fd.on, false); if (!fdOn && (plc.fdx.coll || plc.fdx.cycl)) { plc.fdx.coll = plc.fdx.cycl = false; } else if (fdOn && !plc.fdx.coll && !plc.fdx.cycl) { plc.fdx.coll = plc.fdx.cycl = true; }   // 다른 곳(FD 단추)에서 켜고 끈 것도
+  on('cplC', pw && brkAp && (ann || ct || plc.cpl.coll)); on('cplY', pw && brkAp && (ann || ct || plc.cpl.cycl)); on('fdC', pw && (ann || ct || plc.fdx.coll)); on('fdY', pw && (ann || ct || plc.fdx.cycl));
+  const ck = now < (plcUi.ckT || 0), cfail = !brkAp || !ax || !!ax.fail || (_plcOv('ap1') && _plcOv('ap2')); lamp('cdvfail', pw && (ann || ct || (ck && cfail)));   // CHECK/FAIL
+  rot('cdv:dim', ((plc.cdvDim ?? 8) - 5) * 27);
   rot('hhtK', _plcDial(PLC_HHT, [-20, 30, 65, 100, 170, 240, 290], _plcTry(() => selHht, 50))); rot('crhtK', _plcDial(PLC_CRHT, [35, 62, 90, 118, 178, 238, 270, 302], _plcTry(() => selCrht, 500)));
-  txt('cdv', !pw || !brkAp ? '' : ct ? '8888888888' : m.hht || m.tdn ? `H.HT ${Math.round(selHht)}` : m.crht ? `CR.HT ${Math.round(selCrht)}` : m.alt ? `ALT ${Math.round(selAlt)}` : m.vs ? `VS ${Math.round(selVS)}` : '');
+  txt('cdv', !pw ? '' : ck ? (!brkAp ? 'FAIL CB AP' : !ax || ax.fail ? 'FAIL AFCS' : _plcOv('ap1') && _plcOv('ap2') ? 'FAIL LANE' : 'CHECK OK') : !brkAp ? '' : ct ? '8888888888' : m.hht || m.tdn ? `H.HT ${Math.round(selHht)}` : m.crht ? `CR.HT ${Math.round(selCrht)}` : m.alt ? `ALT ${Math.round(selAlt)}` : m.vs ? `VS ${Math.round(selVS)}` : '');
   // 사진 밖 장비
   const F = _plcTry(() => pano.fuel, {}), fq = k => _plcTry(() => pans.fuel[k] < 60, false);
-  ['p1', 'p2', 'p3', 'p4'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn')); tog('fu:xfer', F.xfer === 'L' ? 'up' : F.xfer === 'R' ? 'dn' : 'mid');
-  lamp('fuQ1', pw && fq('fwd')); lamp('fuQ2', pw && fq('aft')); lamp('fuP1', pw && F.p1 !== 'ON' && F.p3 !== 'ON'); lamp('fuP2', pw && F.p2 !== 'ON' && F.p4 !== 'ON'); { const fl = _plcTry(() => panXferFlow(), 0); lamp('fuXL', pw && fl === 1); lamp('fuXR', pw && fl === 2); }   // 연료가 흐르는 쪽 화살표만 녹색
+  const ft = now < (plcUi.fuTest || 0);   // FUEL TEST — 모든 등이 켜진다
+  ['p1', 'p2', 'p3', 'p4', 'add'].forEach(k => tog('fu:' + k, F[k] === 'ON' ? 'up' : 'dn'));
+  [1, 2].forEach(n => { tog('fu:jet' + n, F['jet' + n] === 'ON' ? 'up' : 'dn'); on('fu:jet' + n, F['jet' + n] === 'ON' || (plcUi['jetCov' + n] || 0) > now); lamp('fuJ' + n, pw && (ft || F['jet' + n] === 'ON')); lamp('fuF' + n, pw && ft); }); tog('fu:xfer', F.xfer === 'L' ? 'up' : F.xfer === 'R' ? 'dn' : 'mid');
+  lamp('fuQ1', pw && (ft || fq('fwd'))); lamp('fuQ2', pw && (ft || fq('aft'))); lamp('fuP1', pw && (ft || (F.p1 !== 'ON' && F.p3 !== 'ON'))); lamp('fuP2', pw && (ft || (F.p2 !== 'ON' && F.p4 !== 'ON'))); { const fl = _plcTry(() => panXferFlow(), 0); lamp('fuXL', pw && (ft || fl === 1)); lamp('fuXR', pw && (ft || fl === 2)); }   // 연료가 흐르는 쪽 화살표만 녹색
   tog('elt', panr.elt === 'ON' ? 'up' : panr.elt === 'ARM' ? 'mid' : 'dn'); lamp('elt', panr.elt === 'ON' && Math.floor(now / 500) % 2 === 0);
   // W&B
   const wbv = _plcTry(() => panWb(), null), WB = _plcTry(() => pans.wb, null);
@@ -658,6 +749,31 @@ if (PLC_ON) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && PLC_ZM.cur && _plcRoot && _plcRoot.getClientRects().length) plcZoom(null); });
   try { appRegister({ plcZoom }); } catch (e) { _swallow(e); }
 }
-if (PLC_ON) { plcMount(); setInterval(() => { try { plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); }
+// ── EMERG FLOAT(교범 9.x) — MAN: 늘 무장 · AUT: 대기 자료 감지기가 90kt 아래에서 무장 · 위에서 해제 · OFF ──
+//   무장(회로 통전)이면 1 · 2 등과 계기판 FLOAT 등이 켜지고, 오른쪽 바퀴집의 침수 감지기가 물에 닿으면 저절로 부풀린다
+const PLC_FLT_KT = 90;
+function plcFloatArmedWant() {
+  if (plc.fltMode === 'MAN') return true;
+  if (plc.fltMode !== 'AUTO') return false;
+  const ias = _plcTry(() => (typeof simModeOn !== 'undefined' && simModeOn ? simAirspeed() : S.spd), 0);
+  return !(ias > PLC_FLT_KT);
+}
+function plcFloatTick(user) {
+  if (typeof panr === 'undefined') return;
+  const want = plcFloatArmedWant() && _plcBrk('FLOAT') ? 'ARMED' : 'OFF';
+  if (panr.float === want) { if (user) _plcSave(); return; }
+  if (user) { panrAct('flt:' + want); }                                   // 손으로 돌렸으면 알림(VNE 90kt)까지
+  else { panr.float = want; try { ovhdSet('fltArmSw', want === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } _panrSave(); }
+  _plcSave();
+}
+// 침수 감지 — 무장한 채 물에 닿으면 플로트를 부풀린다(14-simmode.js simDitchCheck 앞에서)
+if (PLC_ON && typeof simDitchCheck === 'function') {
+  const f0 = simDitchCheck;
+  simDitchCheck = function () {
+    try { if (panr.float === 'ARMED' && !panr.floatInfl && typeof simWaterBelow === 'function' && simWaterBelow()) { panr.floatInfl = true; _panrSave(); _plcToast('침수 감지 — 비상 플로트 자동 팽창', 'warn', 3000); } } catch (e) { _swallow(e); }
+    return f0.apply(this, arguments);
+  };
+}
+if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
 try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['plc']); if (typeof iosFnAllow === 'function') iosFnAllow(['plcDo', 'plcUp']); } catch (e) { _swallow(e); }

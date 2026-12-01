@@ -112,6 +112,39 @@ export async function run(page, t) {
   t.ok(r.zoom === '9a' && r.zoomOff && r.zoomDark < r.plain, '9α 를 누르면 크게(나머지는 어둡게) · 누르면 닫힘');
   t.ok(r.light[1] < r.light[0] * 0.6, `조명 노브 — 밤에 PNL PLT 0 이면 기장 쪽 판이 어둡다(${r.light.join(' → ')})`);
   t.ok(r.ck, '3D 조종석 Upper console — 팬더 오버헤드(povhd)를 띄운다');
+  // ── 교범 반영(7.8 전기 관리 · 3.3 MEM · 7.6 조종간 · 9.x 플로트 · 연료 배출) ──
+  const M = await page.evaluate(async () => {
+    const o = {}, w = ms => new Promise(r => setTimeout(r, ms));
+    // 전기 관리 패널 — GEN 1 OFF → GEN.1 · BUS CPL / BAT RLY 1 OFF → BAT.SW1 / INV 2 OFF → INV / SHED BUS(덮개 · 두 번) / EMERGENCY CUT OFF → DC 꺼짐
+    panoAct('el:gen1'); panoApply(); { const c = pantherCaution(); o.gen = [pano.el.gen1, ovhdGet('gen1'), c.has('GEN.1'), c.has('BUS CPL')].join(); }
+    panoAct('el:gen1'); panoAct('el:bat1'); o.bat = pantherCaution().has('BAT.SW1'); panoAct('el:bat1');
+    panoAct('el:inv2'); o.inv = pantherCaution().has('INV'); panoAct('el:inv2'); panoAct('el:inv2'); o.invBack = pano.el.inv2;
+    panoAct('el:shed'); o.shed1 = pano.el.shed; panoAct('el:shed'); o.shed2 = [pano.el.shed, pantherCaution().has('SHED BUS')].join(); panoAct('el:shed');
+    panoAct('el:cut'); o.cut1 = pano.el.cut; panoAct('el:cut'); panoApply(); await w(300); o.cut2 = [pano.el.cut, ovhdGet('batt'), ovhdGet('gen1'), pwrDc()].join();
+    panoAct('el:cut'); panoApply(); await w(300); o.cut3 = [pano.el.cut, pwrDc()].join();
+    pano.el.meter = 'BAT'; o.meter = panElMeter();
+    // MEM — 셀렉터가 MEM 이 되고 · ▶ 로 넘긴다
+    pano.sel = 'PRMTR'; panoAct('mem:1'); o.mem0 = [pano.sel, panoReadout(1)].join('|'); panoAct('mem:1'); panoAct('mem:1'); o.mem1 = panoReadout(1); pano.memI = 0; pano.sel = 'PRMTR';
+    // 조종간 — GO AROUND · 착륙등(LAND LT 등) · 호이스트 케이블 절단(덮개 두 번) · 와이퍼
+    { const g0 = gaEngage; let n = 0; gaEngage = () => { n++; }; gaOn = false; panGripPress('ga'); gaEngage = g0; o.ga = n === 1; }   // G/A 는 SIM 모드에서 걸린다 — 부르는지만
+    { const r0 = gaRelease; let n = 0; gaRelease = () => { n++; }; gaOn = true; panGripPress('ga'); gaRelease = r0; gaOn = false; o.gaOff = n === 1; }
+    panGripPress('ldgLt'); o.ldg = pano.ldgLt; panGripPress('ldgLt');
+    panGripPress('hcut'); o.hc1 = ovhdState.cableCut; panGripPress('hcut'); o.hc2 = ovhdState.cableCut; panGripPress('hcut'); o.hc3 = ovhdState.cableCut;
+    const wp0 = pano.sw.wipers; panGripPress('wiper'); o.wiper = pano.sw.wipers !== wp0; panGripPress('wiper');
+    // FUEL JET 1 — 앞 묶음 연료를 버린다(분당 30kg)
+    const f0 = pans.fuel.fwd; pano.fuel.jet1 = 'ON'; const sr = S.running; S.running = true; panSysTick(60); S.running = sr; pano.fuel.jet1 = 'OFF'; o.jet = Math.round(f0 - pans.fuel.fwd); pans.fuel.fwd = f0;
+    // EMERG FLOAT — AUT: 90kt 아래 무장 · 넘으면 해제 · MAN: 늘 · 계기판 FLOAT 등
+    const sp = S.spd; plc.fltMode = 'AUTO'; S.spd = 60; plcFloatTick(); o.fA = [panr.float, pantherCaution().has('FLOAT')].join(); S.spd = 120; plcFloatTick(); o.fB = panr.float;
+    plc.fltMode = 'MAN'; plcFloatTick(); o.fM = panr.float; plc.fltMode = 'OFF'; plcFloatTick(); o.fO = panr.float; S.spd = sp;
+    return o;
+  });
+  t.ok(M.gen === 'OFF,OFF,true,true' && M.bat && M.inv && M.invBack === 'ON', `전기 관리 패널 — GEN 1 OFF → GEN.1 · BUS CPL (${M.gen}) · BAT RLY 1 → BAT.SW1 · INV 2 → INV`);
+  t.ok(M.shed1 === 'NORM' && M.shed2 === 'SHED,true' && M.cut1 === false && M.cut2 === 'true,OFF,OFF,false' && M.cut3 === 'false,true' && /^BAT\s+2\d\.\dV$/.test(M.meter),
+    `SHED BUS · EMERGENCY CUT OFF(덮개 · 두 번) — DC 꺼짐 ${M.cut2} → 해제 ${M.cut3} · 측정 ${M.meter}`);
+  t.ok(/^MEM\|A 0\d$/.test(M.mem0) && /^C \d+\.\d$/.test(M.mem1), `FADEC MEM — ${M.mem0} → ${M.mem1}`);
+  t.ok(M.ga && M.gaOff && M.ldg === 'ON' && M.hc1 !== 'CUT' && M.hc2 === 'CUT' && M.hc3 === 'NORM' && M.wiper, `조종간 — GO AROUND(${M.ga}/${M.gaOff}) · 착륙등(${M.ldg}) · 호이스트 케이블 절단(덮개) ${M.hc1}/${M.hc2}/${M.hc3} · 와이퍼(${M.wiper})`);
+  t.ok(M.jet >= 29 && M.jet <= 36, `FUEL JET 1 — 1분에 앞 묶음 ${M.jet}kg 배출(배출 30 + 엔진 1 소모)`);
+  t.ok(M.fA === 'ARMED,true' && M.fB === 'OFF' && M.fM === 'ARMED' && M.fO === 'OFF', `EMERG FLOAT — AUT 60kt ${M.fA} · 120kt ${M.fB} · MAN ${M.fM} · OFF ${M.fO}`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }
