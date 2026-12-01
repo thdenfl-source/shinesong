@@ -388,28 +388,31 @@ function ckpitDraw() {
 //  ③ 받는 동안은 한 단계 넓은(이미 받은) 타일을 늘려 메운다 — 단색 바탕만 보이지 않게)
 const _ckTiles = new Map();
 const CK_TILE_RETRY_MS = 4000;
-function _ckTileUrl(sat, z, x, y) {
-  return sat ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
-             : `https://${'abc'[(x + y) % 3]}.tile.openstreetmap.org/${z}/${x}/${y}.png`;
+// cors — 다른 그림(팬더 계기판 등)에 얹어 그 캔버스의 픽셀을 읽어야 할 때: CORS 로 받는다(그냥 받은 남의 그림을 그리면 캔버스가
+//   '오염'되어 getImageData 가 막힌다). 위성은 3D 지도 · 미리 받기와 같은 주소(?blankTile=false — 서비스 워커가 CORS 응답을 담아 둔다)
+function _ckTileUrl(sat, z, x, y, cors) {
+  return sat ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}${cors ? '?blankTile=false' : ''}`
+             : `https://${'abc'[(x + y) % 3]}.tile.openstreetmap.org/${z}/${x}/${y}.png${cors ? '?cors=1' : ''}`;
 }
 function _ckTileSat() { return !(typeof osmLayer !== 'undefined' && typeof leafMap !== 'undefined' && leafMap && leafMap.hasLayer(osmLayer)); }
 // 받아 둔 그림만(새로 부르지 않는다) — 넓은 단계로 메울 때
-function _ckTileHave(z, x, y) {
+function _ckTileHave(z, x, y, cors) {
   const n = 1 << z; x = ((x % n) + n) % n;
-  const im = _ckTiles.get(`${_ckTileSat() ? 's' : 'o'}/${z}/${x}/${y}`);
+  const im = _ckTiles.get(`${cors ? 'c' : ''}${_ckTileSat() ? 's' : 'o'}/${z}/${x}/${y}`);
   return im && im.complete && im.naturalWidth > 0 ? im : null;
 }
-function _ckTile(z, x, y) {
+function _ckTile(z, x, y, cors) {
   const n = 1 << z; x = ((x % n) + n) % n;
   if (y < 0 || y >= n) return null;
   const sat = _ckTileSat();
-  const key = `${sat ? 's' : 'o'}/${z}/${x}/${y}`;
+  const key = `${cors ? 'c' : ''}${sat ? 's' : 'o'}/${z}/${x}/${y}`;
   let im = _ckTiles.get(key);
   if (im && im._ckFail && performance.now() - im._ckFail > CK_TILE_RETRY_MS) { _ckTiles.delete(key); im = null; }   // 실패 — 잠시 뒤 다시
   if (!im) {
     im = new Image();
+    if (cors) im.crossOrigin = 'anonymous';
     im.onerror = () => { im._ckFail = performance.now(); };
-    im.src = _ckTileUrl(sat, z, x, y);
+    im.src = _ckTileUrl(sat, z, x, y, cors);
     _ckTiles.set(key, im);
     if (_ckTiles.size > 400) _ckTiles.delete(_ckTiles.keys().next().value);
   } else { _ckTiles.delete(key); _ckTiles.set(key, im); }   // 쓰는 타일은 뒤로(먼저 지워지지 않게)
@@ -419,7 +422,8 @@ function _ckWorld(lat, lon, z) {
   const s = 256 * Math.pow(2, z), r = lat * Math.PI / 180;
   return [(lon + 180) / 360 * s, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s];
 }
-function ckMapDraw(g, x, y, w, h) {
+function ckMapDraw(g, x, y, w, h, opt = {}) {
+  const cors = !!opt.cors;   // 다른 그림에 얹을 때(팬더 계기판) — 캔버스가 오염되지 않게 CORS 로 받은 타일만
   if (!(w > 4 && h > 4)) return;
   let z = 11;
   try { const z0 = Math.round(leafMap.getZoom()) - 1; if (Number.isFinite(z0)) z = Math.max(7, Math.min(14, z0)); } catch (e) { _swallow(e); }   // 지도가 아직 없으면 11
@@ -435,11 +439,11 @@ function ckMapDraw(g, x, y, w, h) {
   const R = Math.hypot(w, h), t0x = Math.floor((ax - R) / 256), t1x = Math.floor((ax + R) / 256);
   const t0y = Math.floor((ay - R) / 256), t1y = Math.floor((ay + R) / 256);
   for (let ty = t0y; ty <= t1y; ty++) for (let tx = t0x; tx <= t1x; tx++) {
-    const im = _ckTile(z, tx, ty);
+    const im = _ckTile(z, tx, ty, cors);
     if (im) { g.drawImage(im, tx * 256 - ax, ty * 256 - ay, 256.5, 256.5); continue; }
     // 아직 없으면 — 받아 둔 넓은 단계(1~3 단계 위)의 그 자리를 늘려 메운다
     for (let d = 1; d <= 3 && z - d >= 0; d++) {
-      const f = 1 << d, px = Math.floor(tx / f), py = Math.floor(ty / f), pim = _ckTileHave(z - d, px, py);
+      const f = 1 << d, px = Math.floor(tx / f), py = Math.floor(ty / f), pim = _ckTileHave(z - d, px, py, cors);
       if (!pim) continue;
       const s = 256 / f, sx = (tx - px * f) * s, sy = (ty - py * f) * s;
       g.drawImage(pim, sx, sy, s, s, tx * 256 - ax, ty * 256 - ay, 256.5, 256.5);

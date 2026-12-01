@@ -1,6 +1,7 @@
 // 팬더 PFD — HSI 12시 선택 헤딩 창 · 속도계 12시 선택 속도 창(하부 콘솔 무전기처럼 주황 일곱 조각 숫자) ·
 //   A/S 커플러를 걸 때의 속도가 기준 · 사이클릭 전후 BEEP 트림으로 1kt · HDG 노브 1° · 누르고 있으면 빨라진다
 export const name = '팬더 선택 속도 · 헤딩 창';
+import { pngOf } from './map3d.mjs';
 
 export async function run(page, t) {
   const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
@@ -127,4 +128,19 @@ export async function run(page, t) {
     `조종석 판 — 좌 · 가운데 · 우 · 전기판을 칸에 가득 펼친다(양끝 여백 ${w2.span && w2.span.map(v => Math.round(v)).join(' · ')}px · 좌우 계기 ${(w2.sideK / w2.oneK).toFixed(2)}배)`);
   t.eq(w2.parts, 'panfl,panmid,panfr,panel', '조종석 판 — 누른 묶음을 그 부분으로 크게 띄운다');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
+
+  // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
+  const tile = pngOf(256, 256, () => [10, 200, 40]);
+  const hdr = { 'access-control-allow-origin': '*', 'content-type': 'image/png' };
+  await page.route('**/server.arcgisonline.com/**', r => r.fulfill({ status: 200, headers: hdr, body: tile }));
+  await page.route('**/tile.openstreetmap.org/**', r => r.fulfill({ status: 200, headers: hdr, body: tile }));
+  const tnt = await page.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms));
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 744;
+    for (let i = 0; i < 20; i++) { pantherDrawTo(c); await w(150); }
+    try { const d = c.getContext('2d').getImageData(352 + 82, 150 + 40, 1, 1).data; return { ok: true, px: [d[0], d[1], d[2]] }; }
+    catch (e) { return { ok: false, err: e.name }; }
+  });
+  await page.unroute('**/server.arcgisonline.com/**'); await page.unroute('**/tile.openstreetmap.org/**');
+  t.ok(tnt.ok && tnt.px && tnt.px[1] > 100 && tnt.px[0] < 60, `가운데 지도에 타일을 얹어도 판의 픽셀을 읽을 수 있다(오염 없음 · 지도 빛 ${tnt.px ? tnt.px.join(',') : tnt.err})`);
 }

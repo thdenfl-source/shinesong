@@ -400,7 +400,7 @@ function _panPlacard(g, x, y, w, txt) { g.save(); g.fillStyle = '#e8d9a0'; g.fil
 function _panMfd(g, x, y, w, h, v) {
   g.save(); g.fillStyle = '#16181a'; g.fillRect(x - 8, y - 8, w + 16, h + 40); g.fillStyle = '#020403'; g.fillRect(x, y, w, h);
   let drew = false;
-  if (typeof ckMapDraw === 'function') { try { ckMapDraw(g, x, y, w, h); drew = true; } catch (e) { _swallow(e); } }
+  if (typeof ckMapDraw === 'function') { try { ckMapDraw(g, x, y, w, h, { cors: true }); drew = true; } catch (e) { _swallow(e); } }   // CORS 타일만 — 판 캔버스의 픽셀을 읽는 곳(검사 · 확대)이 막히지 않게
   if (!drew) {
     g.fillStyle = '#3cff6a'; g.font = `bold 13px 'Courier New', monospace`; g.textAlign = 'left'; g.textBaseline = 'top';
     let n = null; try { n = _gnsNav(); } catch (e) { _swallow(e); }
