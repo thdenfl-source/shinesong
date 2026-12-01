@@ -63,9 +63,13 @@ export async function run(page, t) {
   await open(page, 'b206');
   const bb = await page.evaluate(`(async () => {
     const tap = ${tap.toString()}, w = ${W.toString()}, o = {};
-    selectPanel('right', 'lcon', true); await w(800);
-    const u = document.querySelector('#lcon-wrap .b2r-unit.b2r-gns') || document.querySelector('#lcon-wrap .b2r-unit'), r0 = u.getBoundingClientRect().width;
-    tap('#lcon-wrap .b2r-unit.b2r-gns .b2r-brand'); await w(400);
+    selectPanel('right', 'lcon', true);
+    // 무전 · 항법 스택이 다 만들어지고 창에 맞춰질 때까지(검사를 여럿 함께 돌리면 늦다)
+    for (let i = 0; i < 40 && !(document.querySelector('#lcon-wrap .b2r-unit.b2r-gns .b2r-brand') && document.querySelector('#lcon-wrap .b2r-gns').getBoundingClientRect().width > 50); i++) await w(150);
+    await w(300);
+    const u = document.querySelector('#lcon-wrap .b2r-unit.b2r-gns'), r0 = u.getBoundingClientRect().width;
+    tap('#lcon-wrap .b2r-unit.b2r-gns .b2r-brand');
+    for (let i = 0; i < 30 && (consoleZoomed('lcon') !== 99 || document.getElementById('lcon-stage').classList.contains('ov-anim')); i++) await w(100);
     o.z = consoleZoomed('lcon'); o.k = u.getBoundingClientRect().width / r0;
     document.getElementById('lcon-back').click(); await w(400); o.z0 = consoleZoomed('lcon');
     selectPanel('right', 'map', true);

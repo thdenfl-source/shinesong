@@ -1,0 +1,40 @@
+// 팬더 무전기 숫자창(60-seg7.js) — CN-235 숫자창 · 페데스탈 무전기 판 · Bell 206 무전 · 항법 스택이 같은 주황 일곱 조각으로
+export const name = '필라멘트 숫자창';
+
+async function open(page, ac) {
+  const u = new URL(page.url()); u.searchParams.set('ac', ac);
+  await page.goto(u.toString());
+  await page.waitForFunction(() => typeof selectPanel === 'function' && typeof seg7Draw === 'function' && typeof S === 'object', null, { timeout: 30000 });
+  await page.getByText('시작하기').click().catch(() => {});
+  await page.waitForTimeout(800);
+}
+export async function run(page, t) {
+  await open(page, 'cn235');
+  const cn = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
+    const h = seg7Html('118.85', 40); o.html = /<svg/.test(h) && /seg7-txt">118\.85</.test(h);
+    // 숫자 조각을 그리는지(꺼진 조각까지 7 획 × 글자 수)
+    const c = document.createElement('canvas'); c.width = 200; c.height = 60; const g = c.getContext('2d');
+    let n = 0; const st = g.stroke.bind(g); g.stroke = () => { n++; st(); };
+    seg7Draw(g, 0, 0, 200, 60, '7000'); o.strokes = n;
+    o.lit = (() => { const d = g.getImageData(0, 0, 200, 60).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 80 && d[i + 1] < 160 && d[i + 2] < 90) k++; return k; })();
+    // 페데스탈 그림 — 무전기 넷 · 토크 · ATC 를 일곱 조각으로(seg7Draw) · 팬더 판(pnlPlate · pnlConc)
+    const seen = [], o7 = window.seg7Draw, oc = window.pnlConc;
+    let conc = 0; window.seg7Draw = function (g2, x, y, ww, hh, s, op) { seen.push(String(s)); return o7.apply(this, arguments); };
+    window.pnlConc = function () { conc++; return oc.apply(this, arguments); };
+    try { const cv = document.createElement('canvas'); cv.width = 700; cv.height = 1000; cnPedDraw(cv.getContext('2d')); } finally { window.seg7Draw = o7; window.pnlConc = oc; }
+    o.ped = seen; o.conc = conc;
+    return o;
+  });
+  t.ok(cn.html && cn.strokes === 28 && cn.lit > 80, `일곱 조각 — 글자마다 7 획(꺼진 조각은 엷게 · ${cn.strokes}) · 주황으로 켜진다 · HTML 판은 숨은 글자를 함께`);
+  t.ok(cn.ped.length >= 10 && cn.ped.some(s => /^\d{3}\.\d{2,3}$/.test(s)) && cn.conc === 4, `CN-235 페데스탈 — NAV · COM 넷(사용 · 예비) · 토크 · ATC 가 팬더 숫자창 · 겹노브 넷 (${cn.ped.slice(0, 6).join(' / ')})`);
+
+  await open(page, 'b206');
+  const bb = await page.evaluate(async () => {
+    selectPanel('right', 'lcon', true); await new Promise(r => setTimeout(r, 900));
+    b206r.com.on = true; b206rRender();
+    const d = document.querySelector('#b206rad [data-b2r="com"]');
+    return { svg: d ? d.querySelectorAll('.seg7 svg').length : -1, txt: d ? d.textContent : '' };
+  });
+  t.ok(bb.svg === 2 && /\d{3}\.\d{2}/.test(bb.txt), `Bell 206 COMM — 사용 · 예비 주파수가 팬더 숫자창(${bb.svg}개 · ${bb.txt})`);
+}
