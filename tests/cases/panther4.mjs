@@ -120,6 +120,8 @@ export async function run(page, t) {
     o.parts = (c._panWide || []).map(b => panWidePartAt(c, b.box[0] + b.box[2] / 2, b.box[1] + b.box[3] / 2)).join(',');
     o.over = B.length === 4 && B[0][0] + B[0][2] <= B[1][0] + 0.5 && B[1][0] + B[1][2] <= B[2][0] + 0.5;
     o.povh = CKPIT_CON.povhd ? CKPIT_CON.povhd.h : null;
+    o.wmap = c._panWideMap ? c._panWideMap.slice() : null; o.cmap = B.length ? PAN_MAP.w * (B[1][3] / 634) : 0; o.gapL = B.length ? B[0][0] + B[0][2] : 0;
+    o.lg = [PAN_HIT.gear[0], PAN_HIT.gear[1], PAN_HIT.hydAux[0]];
     return o;
   });
   t.ok(w2.fcp && w2.fcp3d === false, '팬더 — 흰수리 FCP 판(PFD 아래 · 3D FCP)이 없다');
@@ -127,6 +129,8 @@ export async function run(page, t) {
   t.ok(w2.n === 4 && w2.over && w2.span && w2.span[0] < 20 && w2.span[1] < 20 && w2.sideK > w2.oneK * 1.15,
     `조종석 판 — 좌 · 가운데 · 우 · 전기판을 칸에 가득 펼친다(양끝 여백 ${w2.span && w2.span.map(v => Math.round(v)).join(' · ')}px · 좌우 계기 ${(w2.sideK / w2.oneK).toFixed(2)}배)`);
   t.eq(w2.parts, 'panfl,panmid,panfr,panel', '조종석 판 — 누른 묶음을 그 부분으로 크게 띄운다');
+  t.ok(w2.wmap && w2.wmap[2] > w2.cmap * 1.8 && w2.wmap[0] < w2.gapL + 20, `조종석 판 — 가운데 지도를 왼쪽 빈 곳까지 넓힌다(지도 너비 ${w2.wmap && Math.round(w2.wmap[2])}px · 전에는 ${Math.round(w2.cmap)}px)`);
+  t.ok(w2.lg[0] > 660 && w2.lg[1] > 540 && w2.lg[2] > 660, `HYD AUX · L.G. PUMP · 바퀴 레버를 오른쪽 아래로 (${w2.lg.join(' · ')})`);
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)

@@ -42,6 +42,9 @@ try {
   if (!['L', 'OFF', 'R'].includes(pano.fuel.xfer)) pano.fuel.xfer = 'OFF';   // 예전 저장(켜기/끄기)
 } catch (e) { _swallow(e); }
 function _panoSave() { try { localStorage.setItem(PANO_KEY, JSON.stringify(pano)); } catch (e) { _swallow(e); } }
+// 가운데 지도 칸 · 바퀴/유압 묶음 자리 — 지도를 키우려고 HYD AUX · L.G. PUMP · L/G 를 오른쪽 아래(x 662 ~ · y 486 ~)로 옮겼다
+const PAN_MAP = { x: 352, y: 150, w: 166, h: 420 };
+const PAN_LG = { dx: 662 - 346, dy: 486 - 348 };
 // 태엽시계 크로노 상태(시계마다 L · R · C) · 5시 노브 각 — 계기판이 파일을 읽는 도중에도 그려지므로 맨 앞에 둔다(_panClock)
 const panClk = {};
 const PAN_CLK_KNOB = 150;   // 5시 방향(12시에서 시계 방향 150°)
@@ -342,7 +345,7 @@ function _panElecDraw(g) {
   if (!E.cut) { const open = (U.cut || 0) > now; g.globalAlpha = open ? 0.35 : 0.85; g.fillStyle = '#c22a1c'; g.fillRect(840, open ? cy - 22 : cy - 13, 52, open ? 8 : 26); } g.restore();
 }
 const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh], dim: [PAN_CAP_BOX.x, PAN_CAP_BOX.y + PAN_CAP_BOX.rh * 2, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh],
-  gear: [452, 420, 64, 70], hydAux: [384, 356, 52, 34], lgPump: [384, 404, 52, 34], harpoon: [676, 456, 90, 22],
+  gear: [452 + PAN_LG.dx, 420 + PAN_LG.dy, 64, 70], hydAux: [384 + PAN_LG.dx, 356 + PAN_LG.dy, 52, 34], lgPump: [384 + PAN_LG.dx, 404 + PAN_LG.dy, 52, 34], harpoon: [676, 456, 90, 22],
   zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [528, 140, 118, 466] };   // 7α · 9α 를 누르면 크게(48c)
 PAN_EL_SW.forEach(([k], i) => { PAN_HIT['el:' + k] = [_panElX(i) - 16, PAN_EL.cy - 24, 32, 48]; });
 [[10, 'L'], [PAN_W - 342, 'R']].forEach(([ox, sd]) => {   // HSI 아래 셀렉터 · HSI HDG · CRS 노브(좌우 반쪽 = − · +)
@@ -457,18 +460,21 @@ function pantherDraw(g, x, y, w, h) {
     bands: [[PAN_LIM.nrMin, PAN_LIM.nrLo, B206_COL.yellow], [PAN_LIM.nrLo, PAN_LIM.nrHi, B206_COL.green], [PAN_LIM.nrHi, PAN_LIM.nrMax, B206_COL.yellow]],
     redline: [PAN_LIM.nrMin, PAN_LIM.nrMax], title: ['ROTOR', 'RPM'], tags: ['R', '1', '2'] }, [panRpm(v.nr), panRpm(v.e1.np), panRpm(v.e2.np)]);
   // 가운데 — 큰 화면 · HYD AUX · L.G. PUMP · 바퀴(표시 · 레버)
-  _panMfd(g, 352, 150, 164, 176, v);
+  _panMfd(g, PAN_MAP.x, PAN_MAP.y, PAN_MAP.w, PAN_MAP.h, v);
+  // HYD AUX · L.G. PUMP · 바퀴(표시 · 레버) — 오른쪽 아래(FUEL FLOW · 시계 밑 빈 곳)로 옮겼다(PAN_LG — 누르는 자리도 함께)
+  g.save(); g.translate(PAN_LG.dx, PAN_LG.dy);
   _panFrame(g, 346, 348, 96, 96, '');
   [['HYD AUX', pano.hydAux, 'BY PASS', 356], ['L.G. PUMP', pano.lgPump, 'EMERG', 404]].forEach(([t, st, alt, yy]) => {
     _b206Text(g, t, 394, yy - 2, 8.5, PAN_COL.label);
     g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(366, yy + 18, 9, 0, 7); g.fill(); g.fillStyle = st === 'NORM' ? '#c41f1f' : '#ffb000'; g.fillRect(398, yy + 8, 14, 22); g.restore();
     _b206Text(g, st === 'NORM' ? 'NORM' : alt, 424, yy + 30, 7, st === 'NORM' ? '#aaa' : '#ffb000', false);
   });
-  _panFrame(g, 452, 348, 64, 150, 'L/G');
+  _panFrame(g, 452, 348, 64, 146, 'L/G');
   const dn = pano.gear === 'DN';
   [[468, 376], [484, 368], [500, 376]].forEach(([gx, gy]) => { g.save(); g.fillStyle = dn ? '#3cff6a' : '#3a3f44'; g.beginPath(); g.moveTo(gx - 6, gy); g.lineTo(gx + 6, gy); g.lineTo(gx + 6, gy + 10); g.lineTo(gx + 10, gy + 10); g.lineTo(gx, gy + 20); g.lineTo(gx - 10, gy + 10); g.lineTo(gx - 6, gy + 10); g.closePath(); g.fill(); g.restore(); });
   g.save(); g.fillStyle = '#9aa0a6'; g.fillRect(478, 414, 12, 60); g.fillStyle = '#dfe3e6'; g.beginPath(); g.ellipse(484, dn ? 478 : 418, 12, 9, 0, 0, 7); g.fill(); g.restore();
-  _b206Text(g, dn ? 'DOWN' : 'UP', 484, 494, 8, PAN_COL.label);
+  _b206Text(g, dn ? 'DOWN' : 'UP', 484, 492, 8, PAN_COL.label);
+  g.restore();
   // MULTIPLE INDICATOR 9α
   _pan9a(g, 528, 140, 118, 466, v);
   _panPlacard(g, 548, 612, 78, 'B514');
@@ -559,6 +565,13 @@ function pantherDrawWide(canvas) {
   const B = PAN_WIDE_BLK, cxC = xC + 620 * sC / 2;
   const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - 512 * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
   canvas._panWide = B.map((b, i) => ({ part: b.part, box: boxes[i] }));
+  // 가운데 지도 — 넓은 칸에서는 왼쪽 묶음과 가운데 묶음 사이 빈 곳까지 넓혀 크게(같은 높이 · 지도는 칸 픽셀로 다시 그린다)
+  try {
+    const cb = boxes[1], ox = cb[0] - 344 * sC, oy = cb[1];
+    const right = ox + (PAN_MAP.x + PAN_MAP.w) * sC, top = oy + PAN_MAP.y * sC, bot = oy + (PAN_MAP.y + PAN_MAP.h) * sC;
+    const left = Math.min(ox + PAN_MAP.x * sC, boxes[0][0] + boxes[0][2] + 12);
+    if (right - left > 20) { _panMfd(g, left, top, right - left, bot - top, pantherVals()); canvas._panWideMap = [left, top, right - left, bot - top]; }
+  } catch (e) { _swallow(e); }
   canvas._pan = { a: 1, e: 0, f: 0 };   // (조종석 누름 처리가 '그린 판이 있다' 로 알아보게 — 자리는 _panWide 로)
 }
 // 넓게 펼친 조종석 판에서 누른 자리(캔버스 픽셀) → 그 부분(PAN_PARTS)
