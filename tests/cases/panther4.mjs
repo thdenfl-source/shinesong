@@ -151,6 +151,8 @@ export async function run(page, t) {
   const tnt = await page.evaluate(async () => {
     const w = ms => new Promise(res => setTimeout(res, ms));
     for (const k of [..._ckTiles.keys()]) if (k[0] === 'c') _ckTiles.delete(k);   // 앞에서 받아 둔 진짜 타일(CI 는 인터넷이 된다) 대신 검사 타일로
+    // 브라우저는 같은 주소의 그림을 기억해 두고(그물에 묻지 않고) 꺼내 쓴다 — 아무도 받지 않은 자리(태평양 한가운데)로 잠깐 옮겨 새 주소로 받는다
+    const pos0 = [S.lat, S.lon]; S.lat = 5.123; S.lon = 160.456;
     const c = document.createElement('canvas'); c.width = 1200; c.height = 744;
     // 타일이 다 올 때까지(바쁜 CI 는 늦다 — 최대 15초) 그리고 읽는다
     let px = null;
@@ -160,6 +162,7 @@ export async function run(page, t) {
       if (px[1] > 100 && px[0] < 60) break;
       await w(150);
     }
+    S.lat = pos0[0]; S.lon = pos0[1];
     return { ok: true, px };
   });
   await page.unroute('**/server.arcgisonline.com/**'); await page.unroute('**/tile.openstreetmap.org/**');
