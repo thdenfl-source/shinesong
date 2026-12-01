@@ -65,7 +65,10 @@ export async function openApp(browser, { cdu = false } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.errors = errors;
-  await page.goto(url);
+  // 'load' 는 지도 타일(외부 주소)까지 다 받아야 오므로 CI 망에서 타일이 걸리면 30초를 넘겨 page.goto 가 실패했다 —
+  //   문서가 서면 바로 넘어가고, 'load' 는 기다리되(최대 30초) 늦어도 실패로 보지 않는다
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForLoadState('load', { timeout: 30000 }).catch(() => {});
   // 최상위 let/const 는 window 프로퍼티가 아니므로 식별자로 직접 확인한다
   await page.waitForFunction(
     () => typeof S === 'object' && S !== null && typeof distance === 'function' && typeof leafMap === 'object',
