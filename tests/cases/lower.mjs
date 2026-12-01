@@ -13,12 +13,12 @@ export async function run(page, t) {
              tab: !!document.querySelector('#page-tabs [data-sel="lcon"].active'),
              plates: w.querySelectorAll('.ov-plate').length, ctrls: w.querySelectorAll('[data-ov]').length, defs: ids.length,
              lamps: w.querySelectorAll('.ov-lamp').length,
-             panels: ['AHRS', 'AUTO TRIM', 'TRIM FEEL', 'MAP', 'EMERG', 'CABLE CUT', 'CPI CONTROLLER', 'X-FEED', 'XFER', 'PUSH ON', 'AVCS', 'MPP', 'RADAR',
+             panels: ['BLADE DE-ICE', 'LWC', 'FAIL', 'PRESS', 'CHELTON', 'SAR DF', 'Technisonic', 'A790', 'AUX IN', 'SIREN', 'TRILL', 'PLAY', 'AHRS', 'AUTO TRIM', 'TRIM FEEL', 'MAP', 'EMERG', 'CABLE CUT', 'CPI CONTROLLER', 'X-FEED', 'XFER', 'PUSH ON', 'AVCS', 'MPP', 'RADAR',
                       'NOSE WHEEL LOCK', 'PARKING BRAKE'].filter(s => !w.textContent.includes(s)) };
   });
   t.ok(info.shown && info.tab, 'LOWER 탭으로 하부 콘솔이 열린다');
-  t.eq(info.plates, 15, '판 열다섯 장(왼쪽 ⑰ ~ ⑪ · 빈 판 둘 · 오른쪽 ⑥ ~ ⑩ · NOSE WHEEL LOCK/PARKING BRAKE)');
-  t.ok(info.ctrls === info.defs && info.ctrls >= 60 && info.lamps === 8, `스위치·버튼이 다 그려진다 (${info.ctrls}/${info.defs}개 · 표시등 ${info.lamps})`);   // ⑮ VCCP 9개는 전탐석과 같은 면판(html)으로
+  t.eq(info.plates, 17, '판 열일곱 장(맨 위 ICE RATE · BLADE DE-ICE · SAR DF · 왼쪽 ⑰ ~ ⑪ · 빈 판 · 오른쪽 ⑥ ~ ⑩ · NOSE WHEEL LOCK/PARKING BRAKE)');
+  t.ok(info.ctrls === info.defs && info.ctrls >= 60 && info.lamps === 13, `스위치·버튼이 다 그려진다 (${info.ctrls}/${info.defs}개 · 표시등 ${info.lamps})`);   // ⑮ VCCP 9개는 전탐석과 같은 면판(html)으로
   t.eq(info.panels.length, 0, `그림의 패널 글자가 다 있다${info.panels.length ? ' (없음: ' + info.panels.join(', ') + ')' : ''}`);
 
   const press = async (sel, hold = 0) => {
@@ -122,4 +122,85 @@ export async function run(page, t) {
   t.ok(m.c1.act === '121.500' && m.c1.stb === '121.500' && m.c0.act !== '121.500', `MPP COM2 — CDU COM2 주 · 예비가 121.500 (${m.c0.act} → ${m.c1.act} / ${m.c1.stb})`);
   t.ok(m.def === 'IN' && m.vibOff > 0.2 && m.vibOn < 0.02, `AVCS — 처음 켜짐 · 공중에서 진동을 거의 없앤다 (${m.vibOff.toFixed(2)}° → ${m.vibOn.toFixed(3)}°)`);
   t.ok(!m.gnd.act && m.gnd.on === 0 && m.gnd.off === 0, `땅 위(WOW)에서는 AVCS 는 쉬고, 켜든 끄든 화면이 떨지 않는다 (${m.gnd.on} · ${m.gnd.off})`);
+
+  // ── 맨 위 줄 — ICE RATE METER · BLADE DE-ICE · CHELTON SAR DF · PA(A790) ──
+  await page.evaluate(() => { selectPanel('right', 'lcon', true); localStorage.removeItem('sardf'); });
+  await page.waitForTimeout(400);
+  const top = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    const o = {}, lampOn = txt => [...document.querySelectorAll('#lcon-wrap .ov-lamp')].some(l => l.textContent.trim() === txt && l.classList.contains('on'));
+    const pl = [...document.querySelectorAll('#lcon-stage > .ov-plate')].slice(0, 3).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)]; });
+    const rest = [...document.querySelectorAll('#lcon-stage > .ov-plate')].slice(3).map(e => e.getBoundingClientRect().top);
+    o.topRow = pl.every(p => p[0] === pl[0][0]) && pl[0][1] < pl[1][1] && pl[1][1] < pl[2][1] && rest.every(y => y > pl[0][0] + 50);
+    // 얼음 측정기 — 시험 중 FAIL 깃발 · 바늘 위로 · 어는 구름 속 LWC
+    ovhdSet('iceTest', 1); iceRender(1); iceRender(1); o.testFail = document.getElementById('iceRate').classList.contains('fail');
+    o.testAng = iceAng(iceShown);
+    ovhdSet('iceTest', 0); iceShown = 0; iceRender(1); o.noFail = !document.getElementById('iceRate').classList.contains('fail');
+    const oo = window.oatNowC, om = window.envMoisture;
+    window.oatNowC = () => -5; window.envMoisture = () => 1; o.lwc = iceLwc();
+    window.oatNowC = () => 10; o.lwcWarm = iceLwc(); window.oatNowC = oo; window.envMoisture = om;
+    // BLADE DE-ICE — ON 이면 POWER · TEST 면 FAIL #1 부터 차례로 · TEST 등
+    o.pwr0 = lampOn('POWER');
+    ovhdSet('bdiPwr', 'ON'); ovhdSet('bdiMode', 'TEST'); await w(300); _ovhdLampsPaint();
+    o.pwr1 = lampOn('POWER'); o.test = lampOn('TEST'); o.f1 = lampOn('#1') && !lampOn('#2');
+    await w(1600); _ovhdLampsPaint(); o.f2 = lampOn('#2') && !lampOn('#1');
+    o.modes = _ovhdDefs.bdiMode.pos.join(',');
+    ovhdSet('bdiMode', 'M'); o.heat = bdiHeating() || (typeof fuelWow === 'function' && fuelWow());
+    ovhdSet('bdiPwr', 'OFF'); ovhdSet('bdiMode', 'AUTO'); _ovhdLampsPaint(); o.pwr2 = lampOn('POWER');
+    // SAR DF — 켜고 121.5 에서 요구조자 비콘 방위 · CH16 은 신호 없음
+    sdfBuild(); o.keys = document.querySelectorAll('#sardf .sdf-sk').length + '/' + document.querySelectorAll('#sardf .sdf-ar').length;
+    const sv = { on: sar.on, lat: sar.lat, lon: sar.lon, state: sar.state }, s0 = { lat: S.lat, lon: S.lon, alt: S.alt, hdg: S.hdg };
+    sdfKey('pwr'); SDF.test = 0;
+    Object.assign(sar, { on: true, lat: S.lat + 0.05, lon: S.lon, state: 'wait' }); S.alt = 1000; S.hdg = 90;
+    sdfKey('p0'); const txt = () => document.querySelector('#sardf .sdf-scr').textContent;
+    o.df = txt(); sdfKey('p3'); o.df16 = txt(); sdfKey('ent'); sdfKey('p0'); o.dfMag = txt(); sdfKey('ent');
+    sdfKey('pwr'); o.dfOff = txt();
+    Object.assign(sar, sv); Object.assign(S, s0);
+    // PA — VOL OFF 면 조용 · 올리면 SIREN 을 누르는 동안 소리
+    o.pa = { mic: _ovhdDefs.paMic.pos.join(','), vol: ovhdGet('paVol') };
+    ovhdSet('paSiren', 1); o.pa.quiet = !_paSnd; ovhdSet('paSiren', 0);
+    ovhdSet('paVol', 5); ovhdSet('paSiren', 1); o.pa.snd = !!_paSnd; ovhdSet('paSiren', 0); o.pa.stop = !_paSnd; ovhdSet('paVol', 0);
+    return o;
+  });
+  t.ok(top.topRow, '맨 위 줄에 ICE RATE · BLADE DE-ICE · SAR DF 가 나란히 · 다른 판은 그 아래');
+  t.ok(top.testFail && top.testAng > 40 && top.noFail, `ICE RATE — PRESS TO TEST 중 FAIL 깃발 · 바늘 위로(${top.testAng.toFixed(0)}°) · 놓으면 깃발이 숨는다`);
+  t.ok(top.lwc > 1 && top.lwcWarm === 0, `ICE RATE — −5°C 구름 속 LWC ${top.lwc.toFixed(2)} g/m³ · 영상에서는 0`);
+  t.ok(!top.pwr0 && top.pwr1 && top.test && top.f1 && top.f2 && !top.pwr2, 'BLADE DE-ICE — ON 이면 POWER · TEST 에서 TEST 등과 FAIL #1 → #2 차례 · OFF 면 꺼진다');
+  t.eq(top.modes, 'TEST,AUTO,T,L,M', 'BLADE DE-ICE MODE — TEST · AUTO · MANUAL T · L · M');
+  t.ok(top.keys === '8/5', `SAR DF — 소프트키 8 · 화살표 패드 5 (${top.keys})`);
+  t.ok(/121\.500/.test(top.df) && /REL 270°/.test(top.df) && /NO SIGNAL/.test(top.df16) && /BRG 000°/.test(top.dfMag) && top.dfOff === '',
+    `SAR DF — 121.5 에서 요구조자 방위(기수 090 → REL 270 · MAG 000) · CH16 신호 없음 · 끄면 화면이 꺼진다`);
+  t.ok(top.pa.mic === 'RADIO,PA,REC' && top.pa.vol === 0 && top.pa.quiet && top.pa.snd && top.pa.stop, 'PA(A790) — MIC RADIO/PA/REC · VOL OFF 면 조용 · 올리면 SIREN 을 누르는 동안 소리');
+
+  // ── 판 확대 — 마우스로 판의 빈 곳 · 손가락은 어디든 처음 누름은 확대 · 확대 중에 조작 · Esc 로 돌아온다 ──
+  const box = async sel => page.locator(sel).first().boundingBox();
+  const lb = await box('#lcon-wrap .ov-plate[data-pl="1"] .ov-lbl');
+  await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.waitForTimeout(400);
+  const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
+    return { i: consoleZoomed('lcon'), k: r.width / wr.width, back: getComputedStyle(document.getElementById('lcon-back')).display !== 'none' }; });
+  await press('[data-ov="bdiPwr"] [data-hz="top"]'); const zOn = await get('bdiPwr');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  const z2 = await page.evaluate(() => consoleZoomed('lcon'));
+  const tz = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    const el = document.querySelector('[data-ov="iceTest"] .ov-hit'), r = el.getBoundingClientRect();
+    const ev = (t, o = {}) => el.dispatchEvent(new PointerEvent(t, Object.assign({ bubbles: true, cancelable: true, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, isPrimary: true }, o)));
+    ev('pointerdown'); const pressed = ovhdGet('iceTest'); ev('pointerup'); await w(400);
+    const z = consoleZoomed('lcon');
+    document.getElementById('lcon-back').click(); await w(400);
+    return { pressed, z, z0: consoleZoomed('lcon') };
+  });
+  t.ok(z1.i === 1 && z1.k > 0.8 && z1.back && zOn === 'ON' && z2 === -1, `판 확대 — BLADE DE-ICE 를 누르면 창 가득(${(z1.k * 100).toFixed(0)}%) · 확대한 채 ON/OFF 조작 · Esc 로 전체`);
+  t.ok(tz.pressed === 0 && tz.z === 0 && tz.z0 === -1, `손가락 (${JSON.stringify(tz)})  — 첫 누름은 판 확대에만(PRESS TO TEST 가 눌리지 않는다) · ◀ 전체 콘솔로 돌아온다`);
+  if (process.env.SHOT) {
+    await page.evaluate(() => { ovhdSet('bdiPwr', 'ON'); sdfKey('pwr'); SDF.test = 0; });
+    await page.waitForTimeout(500);
+    await page.locator('#lcon-wrap').screenshot({ path: process.env.SHOT + '/lcon-all.png' });
+    for (const [i, n] of [[0, 'ice'], [1, 'bdi'], [2, 'df'], [10, 'pa']]) {
+      await page.evaluate(i => consoleZoom('lcon', i, 0), i); await page.waitForTimeout(300);
+      await page.locator('#lcon-wrap').screenshot({ path: `${process.env.SHOT}/lcon-${n}.png` });
+    }
+    await page.evaluate(() => { consoleZoom('lcon', null, 0); ovhdSet('bdiPwr', 'OFF'); sdfKey('pwr'); });
+  }
+  await page.evaluate(() => { ovhdReset('lcon'); localStorage.removeItem('sardf'); selectPanel('right', 'map', true); localStorage.removeItem('ovhdState'); });
 }

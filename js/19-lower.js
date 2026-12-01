@@ -4,9 +4,262 @@
 //                                    오른쪽 열: ⑥ FUEL · ⑦ C-5000 · ⑧ NPX138 VHF-FM · ⑨ AVCS · ⑩ MPP · NOSE WHEEL LOCK · PARKING BRAKE
 // 조작 종류: lpb(눌러 두는 사각 버튼 — 들어가면 글씨가 켜진다) · key(누르는 동안만) · lamp(표시등) · disp(표시창) 와 상부 콘솔의 것들.
 
-const LCON_W = 1000, LCON_H = 1400;
+// 맨 위 줄(사진 — 두 화면 사이 가운데 스택): ICE RATE METER(LWC) · BLADE DE-ICE · CHELTON SAR DF — 아래 판들은 그만큼(LCON_TOP) 내려간다
+// 판을 누르면 그 판이 창에 꽉 차게 커진다(팬더 콘솔처럼 — 17-upper.js consoleZoom · '◀ 전체 콘솔' · Esc)
+const LCON_W = 1000, LCON_TOP = 260, LCON_H = 1400 + LCON_TOP;
 const _lit = id => () => { try { return ovhdGet(id) === 'ARMED' || ovhdGet(id) === 1 || ovhdGet(id) === 'IN'; } catch (e) { return false; } };
-const LCON_PLATES = [
+// ── ICE RATE METER — LWC(액체 수분량 g/m³) ──
+//   어는 온도(0 ~ −20°C)에서 구름 · 비 속(29-env.js envMoisture)일 때 과냉각 물방울이 많다 — −5°C 둘레가 가장 많다.
+//   전원이 없으면 바늘이 0 에 눕고 FAIL 깃발이 나온다. PRESS TO TEST 를 누르는 동안 바늘이 H 쪽으로 가고 FAIL 깃발이 선다.
+const ICE_PTS = [[0, -125], [0.25, -65], [0.5, -10], [1, 55], [1.5, 115]];
+function iceAng(v) {
+  v = Math.max(0, Math.min(1.5, v));
+  for (let i = 1; i < ICE_PTS.length; i++) {
+    const [v0, a0] = ICE_PTS[i - 1], [v1, a1] = ICE_PTS[i];
+    if (v <= v1) return a0 + (a1 - a0) * (v - v0) / (v1 - v0);
+  }
+  return ICE_PTS[ICE_PTS.length - 1][1];
+}
+function _icePt(a, r) { const t = a * Math.PI / 180; return [(115 + Math.sin(t) * r).toFixed(1), (106 - Math.cos(t) * r).toFixed(1)]; }
+function _iceArc(v0, v1, r) { const a = _icePt(iceAng(v0), r), b = _icePt(iceAng(v1), r); return `M${a[0]} ${a[1]} A${r} ${r} 0 ${iceAng(v1) - iceAng(v0) > 180 ? 1 : 0} 1 ${b[0]} ${b[1]}`; }
+function iceSvg() {
+  const bands = [[0.04, 0.25, '#f2f2f2', 'T'], [0.25, 0.5, '#ffd21a', 'L'], [0.5, 1, '#ff8a1a', 'M'], [1, 1.5, '#e0281e', 'H']];
+  let o = '<svg viewBox="0 0 230 212" width="230" height="212">' +
+    '<circle cx="115" cy="106" r="101" fill="#1a1b1d" stroke="#050505" stroke-width="2"/>' +
+    '<circle cx="115" cy="106" r="94" fill="#0b0b0c" stroke="#3a3c40" stroke-width="1.5"/>';
+  bands.forEach(([a, b, c, l]) => {
+    o += `<path d="${_iceArc(a, b, 60)}" fill="none" stroke="${c}" stroke-width="9"/>`;
+    const p = _icePt(iceAng((a + b) / 2), 44);
+    o += `<text x="${p[0]}" y="${p[1]}" fill="${c}" font-size="13" font-weight="bold" text-anchor="middle" dominant-baseline="central">${l}</text>`;
+  });
+  for (let v = 0; v <= 1.5001; v += 0.125) {               // 눈금 — 큰 눈금은 숫자 자리
+    const big = [0, 0.25, 0.5, 1, 1.5].some(x => Math.abs(x - v) < 1e-6), a = _icePt(iceAng(v), 90), b = _icePt(iceAng(v), big ? 76 : 82);
+    o += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#eee" stroke-width="${big ? 2.6 : 1.4}"/>`;
+  }
+  [[0, '0'], [0.25, '.25'], [0.5, '.5'], [1, '1.0'], [1.5, '1.5']].forEach(([v, t]) => {
+    const p = _icePt(iceAng(v), 68);
+    o += `<text x="${p[0]}" y="${p[1]}" fill="#f4f4f4" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+  });
+  o += '<text x="115" y="134" fill="#eee" font-size="15" font-weight="bold" text-anchor="middle">LWC</text>' +
+    '<text x="115" y="148" fill="#ccc" font-size="11" text-anchor="middle">g/m³</text>' +
+    '<g class="ice-flag"><rect x="91" y="156" width="48" height="17" rx="2" fill="#d0201a" stroke="#000"/>' +
+    '<text x="115" y="169" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle">FAIL</text></g>' +
+    '<g class="ice-ndl" style="transform-origin:115px 106px;transform:rotate(-125deg)">' +
+    '<path d="M112.6 118 L115 22 L117.4 118 Z" fill="#f8f8f8" stroke="#222" stroke-width=".8"/></g>' +
+    '<circle cx="115" cy="106" r="9" fill="#2a2b2e" stroke="#000"/><circle cx="115" cy="106" r="3" fill="#777"/></svg>';
+  return o;
+}
+let iceShown = 0;   // 바늘이 가리키는 값(천천히 따라간다)
+function iceLwc() {
+  let t = 15, m = 0;
+  try { t = typeof oatNowC === 'function' ? oatNowC() : 15; m = typeof envMoisture === 'function' ? envMoisture() : 0; } catch (e) { _swallow(e); }
+  if (!(t <= 0) || t < -20 || !(m > 0)) return 0;
+  return Math.max(0, m * 1.2 * (1 - Math.abs(t + 5) / 16));
+}
+function iceFail() { let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); } return !dc || ovhdGet('iceTest') === 1; }
+function iceRender(dt) {
+  const host = document.getElementById('iceRate'); if (!host) return;
+  let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); }
+  const tgt = !dc ? 0 : ovhdGet('iceTest') === 1 ? 1.25 : iceLwc();
+  iceShown += (tgt - iceShown) * Math.min(1, (dt || 0.25) * 2.5);
+  const n = host.querySelector('.ice-ndl'); if (n) n.style.transform = `rotate(${iceAng(iceShown).toFixed(1)}deg)`;
+  host.classList.toggle('fail', iceFail());
+}
+
+// ── BLADE DE-ICE — ON/OFF · MODE(TEST · AUTO · MANUAL T/L/M) · GROUND ──
+//   TEST: FAIL #1 → #2 → AUTO 등이 차례로 켜졌다 꺼지고(1.5초씩) TEST 등은 켜 둔다 — 다 꺼지면 시험 통과
+//   AUTO: 얼음 측정기(ICE RATE)가 고장(FAIL)이면 FAIL AUTO 등 · 땅에서는 GROUND 를 누르는 동안만 날개를 데운다
+let _bdiTest0 = 0;
+function bdiOn() {
+  let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); }
+  return ovhdGet('bdiPwr') === 'ON' && dc;
+}
+function bdiFail(i) {
+  if (!bdiOn()) return false;
+  const m = ovhdGet('bdiMode');
+  if (m === 'TEST') { const k = Math.floor((performance.now() - _bdiTest0) / 1500); return k === i; }
+  return i === 2 && m === 'AUTO' && iceFail();
+}
+function bdiHeating() {
+  if (!bdiOn()) return false;
+  const m = ovhdGet('bdiMode');
+  let wow = false; try { wow = typeof fuelWow === 'function' ? fuelWow() : false; } catch (e) { _swallow(e); }
+  if (wow && ovhdGet('bdiGnd') !== 1) return false;
+  return m === 'T' || m === 'L' || m === 'M' || (m === 'AUTO' && !iceFail() && iceLwc() > 0.04);
+}
+ovhdOn((id, v) => {
+  if ((id === 'bdiMode' && v === 'TEST') || (id === 'bdiPwr' && v === 'ON')) _bdiTest0 = performance.now();
+  if (id === 'paSiren' || id === 'paTrill' || id === 'paPlay') paTone(id, v === 1);
+});
+
+// ── CHELTON SAR DF — 조난 비콘 방향 찾기(24-sar.js 요구조자 · 121.5 / 243.0 / 406 MHz) ──
+//   왼쪽 소프트키: FREQ(차례로) · SCAN · HOLD(방위 멈춤) · TEST — 오른쪽: 121.5 · 243.0 · 406.0 · CH16
+//   화살표 ▲▼ 25kHz · ◀▶ 화면 밝기 · ENT 상대(REL) ↔ 자방위(MAG) · 노브 ON/OFF
+const SDF_PRE = [121500, 243000, 406025, 156800];
+const SDF = { on: false, f: 121500, scan: false, hold: false, mag: false, brt: 4, test: 0, brg: null, sig: 0, dist: null, scanT: 0 };
+try { Object.assign(SDF, JSON.parse(localStorage.getItem('sardf') || '{}')); SDF.test = 0; SDF.brg = null; } catch (e) { _swallow(e); }
+function _sdfSave() { try { localStorage.setItem('sardf', JSON.stringify({ on: SDF.on, f: SDF.f, scan: SDF.scan, mag: SDF.mag, brt: SDF.brt })); } catch (e) { _swallow(e); } }
+function sdfPowered() { let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); } return SDF.on && dc; }
+// 비콘 신호 — 요구조자가 기다리는 중이고 비콘 주파수(121.5 · 243 · 406)일 때 · 가시거리(1.23√고도 nm, 최소 3nm) 안
+function sdfSignal() {
+  try {
+    if (typeof sar === 'undefined' || !sar.on || sar.lat === null || sar.state !== 'wait') return null;
+    if (![121500, 243000, 406025].includes(SDF.f)) return null;
+    const d = distance(S.lat, S.lon, sar.lat, sar.lon), rng = Math.max(3, 1.23 * Math.sqrt(Math.max(0, S.alt || 0)));
+    if (!(d <= rng)) return null;
+    return { brg: bearing(S.lat, S.lon, sar.lat, sar.lon), d, sig: Math.max(0.08, 1 - d / rng) };
+  } catch (e) { return null; }
+}
+function sdfKey(k) {
+  if (k === 'pwr') { SDF.on = !SDF.on; if (SDF.on) SDF.test = performance.now(); _sdfSave(); sdfRender(); return; }
+  if (!sdfPowered()) return;
+  const fi = SDF_PRE.indexOf(SDF.f);
+  if (k === 'freq') SDF.f = SDF_PRE[(fi + 1) % SDF_PRE.length];
+  else if (k === 'scan') SDF.scan = !SDF.scan;
+  else if (k === 'hold') SDF.hold = !SDF.hold;
+  else if (k === 'test') SDF.test = performance.now();
+  else if (k.startsWith('p')) { SDF.f = SDF_PRE[+k.slice(1)]; SDF.scan = false; }
+  else if (k === 'up' || k === 'dn') SDF.f = Math.max(118000, Math.min(406100, SDF.f + (k === 'up' ? 25 : -25)));
+  else if (k === 'lt' || k === 'rt') SDF.brt = Math.max(1, Math.min(5, SDF.brt + (k === 'rt' ? 1 : -1)));
+  else if (k === 'ent') SDF.mag = !SDF.mag;
+  _sdfSave(); sdfRender();
+}
+function sdfBuild() {
+  const host = document.getElementById('sardf'); if (!host || host.dataset.built) return;
+  host.dataset.built = '1';
+  const sk = (k, x, y) => `<div class="sdf-sk" data-df="${k}" style="left:${x}px;top:${y}px"></div>`;
+  const L = ['freq', 'scan', 'hold', 'test'], R = ['p0', 'p1', 'p2', 'p3'];
+  host.innerHTML = '<div class="sdf-brand ov-deco">CHELTON</div><div class="sdf-name ov-deco">SAR DF</div>' +
+    L.map((k, i) => sk(k, 16, 36 + i * 34)).join('') + R.map((k, i) => sk(k, 306, 36 + i * 34)).join('') +
+    '<div class="sdf-scr ov-deco"><svg viewBox="0 0 220 146" width="220" height="146"></svg></div>' +
+    '<div class="sdf-pad ov-deco">' +
+    '<div class="sdf-ar up" data-df="up">▲</div><div class="sdf-ar dn" data-df="dn">▼</div>' +
+    '<div class="sdf-ar lt" data-df="lt">◀</div><div class="sdf-ar rt" data-df="rt">▶</div><div class="sdf-ar ent" data-df="ent">ENT</div></div>' +
+    '<div class="sdf-knob" data-df="pwr"><i></i></div><div class="sdf-kl off ov-deco">OFF</div><div class="sdf-kl on ov-deco">ON</div>';
+  host.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-df]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 160);
+    sdfKey(b.dataset.df);
+  });
+  sdfRender();
+}
+function sdfRender() {
+  const host = document.getElementById('sardf'); if (!host || !host.dataset.built) return;
+  const on = sdfPowered(), svg = host.querySelector('.sdf-scr svg');
+  host.classList.toggle('on', SDF.on); host.classList.toggle('dark', !on);
+  host.style.setProperty('--sdf-b', (0.45 + SDF.brt * 0.11).toFixed(2));
+  if (!svg) return;
+  if (!on) { svg.innerHTML = ''; return; }
+  const now = performance.now(), testing = SDF.test && now - SDF.test < 2500;
+  const fmt = f => (f / 1000).toFixed(3);
+  const lbl = (t, x, y, a = 'start', c = '#8fffa0', fs = 10) => `<text x="${x}" y="${y}" fill="${c}" font-size="${fs}" text-anchor="${a}" font-family="monospace">${t}</text>`;
+  let o = lbl('FREQ', 4, 18) + lbl(SDF.scan ? 'SCAN*' : 'SCAN', 4, 52) + lbl(SDF.hold ? 'HOLD*' : 'HOLD', 4, 86) + lbl('TEST', 4, 120) +
+    ['121.5', '243.0', '406.0', 'CH16'].map((t, i) => lbl(SDF.f === SDF_PRE[i] ? t + '*' : t, 216, 18 + i * 34, 'end')).join('');
+  if (testing) {
+    o += lbl('SELF TEST', 110, 70, 'middle', '#ffd84a', 14) + lbl(now - SDF.test < 1800 ? 'IN PROGRESS' : 'PASS', 110, 92, 'middle', '#8fffa0', 12);
+    svg.innerHTML = o; return;
+  }
+  const sg = sdfSignal();
+  if (!SDF.hold) {
+    SDF.sig = sg ? sg.sig : 0; SDF.dist = sg ? sg.d : null;
+    SDF.brg = sg ? sg.brg : null;
+  }
+  const hdg = (typeof S !== 'undefined' && Number.isFinite(S.hdg)) ? S.hdg : 0;
+  // 방위 원 — 위가 기수(REL) 또는 북(MAG)
+  const cx = 110, cy = 76, r = 44;
+  o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2f7f3c" stroke-width="1.5"/>`;
+  for (let a = 0; a < 360; a += 30) {
+    const ra = (a - (SDF.mag ? 0 : 0)) * Math.PI / 180, x1 = cx + Math.sin(ra) * r, y1 = cy - Math.cos(ra) * r, x2 = cx + Math.sin(ra) * (r - 6), y2 = cy - Math.cos(ra) * (r - 6);
+    o += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#5fdc70" stroke-width="1.3"/>`;
+  }
+  o += lbl(SDF.mag ? 'N' : '▲', cx, cy - r + 15, 'middle', '#8fffa0', 9);
+  if (SDF.brg != null) {
+    const rel = SDF.mag ? SDF.brg : SDF.brg - hdg, ra = rel * Math.PI / 180;
+    const tip = [cx + Math.sin(ra) * (r - 8), cy - Math.cos(ra) * (r - 8)], tail = [cx - Math.sin(ra) * (r - 14), cy + Math.cos(ra) * (r - 14)];
+    const w = [Math.cos(ra) * 5, Math.sin(ra) * 5];
+    o += `<line class="sdf-ptr" x1="${tail[0].toFixed(1)}" y1="${tail[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="#ffd84a" stroke-width="3"/>` +
+      `<path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 + w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 + w[1]).toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 - w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 - w[1]).toFixed(1)} Z" fill="#ffd84a"/>`;
+    const b = ((Math.round(SDF.mag ? SDF.brg : rel) % 360) + 360) % 360;
+    o += lbl(`${SDF.mag ? 'BRG' : 'REL'} ${String(b).padStart(3, '0')}°`, cx, 138, 'middle', '#ffd84a', 12);
+  } else o += lbl(SDF.scan ? 'SCANNING' : 'NO SIGNAL', cx, 138, 'middle', '#5fdc70', 11);
+  // 신호 세기 막대
+  const bars = Math.round((SDF.sig || 0) * 5);
+  for (let i = 0; i < 5; i++) o += `<rect x="${170 + i * 7}" y="${132 - i * 3}" width="5" height="${6 + i * 3}" fill="${i < bars ? '#8fffa0' : '#1f4a27'}"/>`;
+  o += lbl(fmt(SDF.f), cx, 12, 'middle', '#e8fff0', 12);
+  svg.innerHTML = o;
+}
+// SCAN — 신호가 없으면 비콘 주파수를 2초마다 차례로 · 신호를 잡으면 멈춘다
+function sdfTick(now) {
+  if (!sdfPowered() || !SDF.scan || SDF.hold) return;
+  if (sdfSignal()) return;
+  if (now - SDF.scanT > 2000) { SDF.scanT = now; SDF.f = SDF_PRE[(Math.max(0, SDF_PRE.indexOf(SDF.f)) + 1) % 3]; }
+}
+
+// ── PA(Technisonic A790) — SIREN · TRILL · PLAY 를 누르는 동안 소리(VOL 이 OFF 면 조용) ──
+let _paCtx = null, _paSnd = null;
+function paTone(id, on) {
+  try {
+    if (_paSnd) { const s = _paSnd; _paSnd = null; try { s.g.gain.setTargetAtTime(0, s.ctx.currentTime, 0.03); s.o.stop(s.ctx.currentTime + 0.2); if (s.l) s.l.stop(s.ctx.currentTime + 0.2); } catch (e) { _swallow(e); } }
+    if (!on || !(ovhdGet('paVol') > 0)) return;
+    if (id === 'paPlay') {                               // 녹음해 둔 경고 방송(정선 명령)
+      if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance('여기는 해양경찰 헬기입니다. 즉시 정선하십시오.'); u.lang = 'ko-KR'; u.volume = Math.min(1, ovhdGet('paVol') / 10);
+      speechSynthesis.speak(u); return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    _paCtx = _paCtx || new AC();
+    const ctx = _paCtx, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    // SIREN — 600 ↔ 1400Hz 를 2초에 한 번(WAIL) · TRILL — 900Hz 둘레를 1초에 9번 떤다(YELP)
+    o.type = 'sawtooth'; o.frequency.value = id === 'paSiren' ? 1000 : 950;
+    l.type = id === 'paSiren' ? 'triangle' : 'square'; l.frequency.value = id === 'paSiren' ? 0.5 : 9; lg.gain.value = id === 'paSiren' ? 400 : 200;
+    l.connect(lg); lg.connect(o.frequency);
+    const vk = (typeof sndVolGain === 'function' ? sndVolGain() : 1) * ovhdGet('paVol') / 10;
+    g.gain.value = 0; g.gain.setTargetAtTime(0.12 * vk, ctx.currentTime, 0.02);
+    o.connect(g); g.connect(ctx.destination); o.start(); l.start();
+    _paSnd = { ctx, o, g, l };
+  } catch (e) { _swallow(e); }
+}
+
+// 하부 콘솔이 보일 때만 — 얼음 측정기 바늘 · 날개 방빙 등(시험 차례) · SAR DF 화면(4 번/초)
+let _lconT = 0;
+setInterval(() => {
+  const w = document.getElementById('lcon-wrap');
+  if (!w || !w.getClientRects().length || w.classList.contains('page-hidden') || !document.getElementById('iceRate')) return;
+  const now = performance.now(), dt = _lconT ? Math.min(1, (now - _lconT) / 1000) : 0.25; _lconT = now;
+  try { iceRender(dt); } catch (e) { _swallow(e); }
+  try { if (typeof _ovhdLampsPaint === 'function') _ovhdLampsPaint(); } catch (e) { _swallow(e); }
+  try { sdfBuild(); sdfTick(now); sdfRender(); } catch (e) { _swallow(e); }
+}, 250);
+
+const LCON_TOP_PLATES = [
+  // ICE RATE METER — LWC(액체 수분량 g/m³) 바늘 · T/L/M/H 띠 · FAIL 깃발 · PRESS TO TEST
+  { x: 10, y: 10, w: 230, h: 250, items: [
+    { t: 'html', hid: 'iceRate', cls: 'ov-deco', x: 0, y: 0, w: 230, h: 212, inner: iceSvg() },
+    { t: 'key', id: 'iceTest', x: 115, y: 228, w: 74, h: 30, label: 'PRESS\nTO TEST' },
+  ]},
+  // BLADE DE-ICE — POWER · FAIL #1 #2 AUTO · TEST 등 · ON/OFF · GROUND · MODE(TEST · AUTO · MANUAL T L M)
+  { x: 250, y: 10, w: 370, h: 250, items: [
+    { t: 'lbl', x: 185, y: 22, text: 'BLADE DE-ICE' },
+    { t: 'lamp', x: 52, y: 74, w: 66, h: 28, label: 'POWER', lit: () => bdiOn() },
+    { t: 'br', x: 104, y: 50, w: 172, text: 'FAIL' },
+    { t: 'lamp', x: 132, y: 74, w: 50, h: 28, label: '#1', amb: true, lit: () => bdiFail(0) },
+    { t: 'lamp', x: 190, y: 74, w: 50, h: 28, label: '#2', amb: true, lit: () => bdiFail(1) },
+    { t: 'lamp', x: 248, y: 74, w: 50, h: 28, label: 'AUTO', amb: true, lit: () => bdiFail(2) },
+    { t: 'lamp', x: 322, y: 74, w: 54, h: 28, label: 'TEST', lit: () => bdiOn() && ovhdGet('bdiMode') === 'TEST' },
+    { t: 'tg', id: 'bdiPwr', x: 58, y: 178, pos: ['ON', 'OFF'], def: 'OFF' },
+    { t: 'key', id: 'bdiGnd', x: 148, y: 178, w: 62, h: 46, label: 'GROUND' },
+    { t: 'rot', id: 'bdiMode', x: 272, y: 178, title: '', pos: ['TEST', 'AUTO', 'T', 'L', 'M'], ang: [-115, -58, 12, 58, 104], def: 'AUTO' },
+    { t: 'lbl', x: 318, y: 112, text: 'MANUAL', small: true },
+    { t: 'lbl', x: 272, y: 234, text: 'MODE', small: true },
+  ]},
+  // CHELTON SAR DF — 표시창 · 왼쪽 4 · 오른쪽 4 소프트키 · 화살표 패드(가운데 ENT) · ON/OFF 노브. 안은 아래 sdfBuild 가 꾸민다
+  { x: 630, y: 10, w: 360, h: 250, items: [
+    { t: 'html', hid: 'sardf', x: 0, y: 0, w: 360, h: 250 },
+  ]},
+];
+const LCON_BASE = [
   // ── 왼쪽 열 ──
   // ⑰ AHRS 패널
   { x: 10, y: 10, w: 490, h: 260, items: [
@@ -73,14 +326,21 @@ const LCON_PLATES = [
     { t: 'guard', id: 'cpiArmed', x: 432, y: 66, title: 'ARMED', hazard: true, pos: ['NORM', 'ARM'], def: 'NORM' },
     { t: 'lbl', x: 245, y: 96, text: 'CPI CONTROLLER', small: true },
   ]},
-  { x: 10, y: 1160, w: 490, h: 80, items: [] },
-  { x: 10, y: 1250, w: 490, h: 70, items: [] },
-  // ⑪ 대지방송장비(PA)
-  { x: 10, y: 1330, w: 490, h: 60, items: [
-    { t: 'dim', id: 'paVol', x: 45, y: 30, small: true, def: 5 },
-    { t: 'key', id: 'pa1', x: 120, y: 30, w: 46, h: 28 }, { t: 'key', id: 'pa2', x: 175, y: 30, w: 46, h: 28 }, { t: 'key', id: 'pa3', x: 230, y: 30, w: 46, h: 28 },
-    { t: 'key', id: 'pa4', x: 305, y: 30, w: 46, h: 28 }, { t: 'key', id: 'pa5', x: 360, y: 30, w: 46, h: 28 },
-    { t: 'dim', id: 'paVol2', x: 445, y: 30, small: true, def: 5 },
+  { x: 10, y: 1160, w: 490, h: 70, items: [] },
+  // ⑪ 대지방송장비(PA) — Technisonic TiL A790(사진): MIC RADIO/PA/REC · SIREN · TRILL · PLAY · AUX IN · PA · REC · VOL(OFF)
+  { x: 10, y: 1240, w: 490, h: 150, cls: 'a790', items: [
+    { t: 'html', cls: 'ov-deco a790-face', x: 0, y: 0, w: 490, h: 150, inner:
+      '<i class="a790-brand">Technisonic</i><b class="a790-model">TiL&nbsp;A790</b><span class="a790-rule"></span>' +
+      '<span class="a790-jack" style="left:292px;top:84px"><i></i></span><span class="a790-cap" style="left:292px;top:112px">AUX IN</span>' +
+      '<span class="a790-cap" style="left:58px;top:126px">MIC</span><span class="a790-cap" style="left:184px;top:126px">TONES</span>' +
+      '<span class="a790-cap" style="left:372px;top:126px">MODE</span><span class="a790-cap" style="left:452px;top:126px">VOL</span>' },
+    { t: 'rot', id: 'paMic', x: 58, y: 84, small: true, pos: ['RADIO', 'PA', 'REC'], ang: [-62, 0, 62], def: 'RADIO' },
+    { t: 'key', id: 'paSiren', x: 130, y: 84, w: 48, h: 36, label: 'SIREN' },
+    { t: 'key', id: 'paTrill', x: 184, y: 84, w: 48, h: 36, label: 'TRILL' },
+    { t: 'key', id: 'paPlay', x: 238, y: 84, w: 48, h: 36, label: 'PLAY' },
+    { t: 'lpb', id: 'paPa', x: 346, y: 84, w: 46, h: 36, legend: 'PA', grn: true },
+    { t: 'lpb', id: 'paRec', x: 398, y: 84, w: 46, h: 36, legend: 'REC', grn: true },
+    { t: 'dim', id: 'paVol', x: 452, y: 84, small: true, lo: 'OFF', hi: 'MAX', def: 0 },
   ]},
   // ── 오른쪽 열 ──
   // ⑥ FUEL 패널
@@ -134,12 +394,14 @@ const LCON_PLATES = [
   ]},
 ];
 
+const LCON_PLATES = [...LCON_TOP_PLATES, ...LCON_BASE.map(p => Object.assign({}, p, { y: p.y + LCON_TOP }))];
+
 // Bell 206B-3(00-aircraft.js) — 하부 콘솔 자리는 항공전자 스택 한 판(오디오 패널 · GNS 430 · COMM · NAV · ADF · 트랜스폰더 — 26-b206radio.js)
 const LCON_B206 = [{ x: 10, y: 10, w: 980, h: 1400, items: [{ t: 'html', hid: 'b206rad', x: 0, y: 0, w: 980, h: 1400 }] }];
 if (typeof acIs === 'function' && acIs('b206')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_B206, W: 1000, H: 1420 });
 // AS565MB 팬더 — 하부 콘솔은 무전 · 항법 스택 두 줄(GPS 2101 · AP 155 · VHF 22 · ARC 210 · HF 9100 · KANNAD / TDR · FDC 155 — 48-panther.js)
 else if (typeof acIs === 'function' && acIs('as565')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 980, h: 1400, items: [{ t: 'html', hid: 'panrad', x: 0, y: 0, w: 980, h: 1400 }] }], W: 1000, H: 1420 });
-else consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_PLATES, W: LCON_W, H: LCON_H });
+else consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_PLATES, W: LCON_W, H: LCON_H, zoom: true });
 // MPP COM2 — 누르면(IN) CDU 의 COM2 주 · 예비 채널을 둘 다 121.500 으로 맞춰 GUARD 교신을 바로 할 수 있게 한다(09-cdu.js cduCom2Guard)
 window.addEventListener('ovhd', e => {
   try { if (e.detail && e.detail.id === 'com2' && e.detail.value === 'IN' && typeof cduCom2Guard === 'function') cduCom2Guard(); } catch (er) { _swallow(er); }
@@ -156,7 +418,7 @@ function avcsActive() {
 }
 // (AVCS 를 처음부터 켜 둔 판보다 먼저 저장된 꺼짐 값은 한 번 켠 쪽으로 맞춘다)
 try { if (!localStorage.getItem('avcsDefOn')) { localStorage.setItem('avcsDefOn', '1'); if (ovhdGet('avcsPower') !== 'IN') ovhdSet('avcsPower', 'IN'); } } catch (e) { _swallow(e); }
-function lconShow() { consoleBuild('lcon'); consoleFit('lcon'); if (typeof c5Build === 'function') c5Build(); if (typeof npxBuild === 'function') npxBuild(); if (typeof b206rBuild === 'function') b206rBuild(); if (typeof vccpBuild === 'function') vccpBuild(); }   // C-5000(21-c5000.js) · NPX138(22-npx138.js)
+function lconShow() { consoleBuild('lcon'); consoleFit('lcon'); if (typeof c5Build === 'function') c5Build(); if (typeof npxBuild === 'function') npxBuild(); if (typeof b206rBuild === 'function') b206rBuild(); if (typeof vccpBuild === 'function') vccpBuild(); try { sdfBuild(); iceRender(1); } catch (e) { _swallow(e); } }   // C-5000(21-c5000.js) · NPX138(22-npx138.js)
 try {
   const w = document.getElementById('lcon-wrap');
   if (w && !w.classList.contains('page-hidden')) lconShow();
@@ -233,3 +495,4 @@ lconSyncHdgRef();
 // SIM Mode 창 배치판 버튼(07-sim.js · 00-popout.js) — appRegister 가 정의된 뒤(09-cdu.js)라 여기서 등록한다
 try { appRegister({ popoutScreen: k => window.popoutScreen && window.popoutScreen(k), simLayoutShow, simLayoutHide, simLayoutAllBack,
                     simpleSet, simpleExit, cockpitStart, cockpitExit, cockpitToggle, simpleCockpit, simLayoutCockpit, pfdOvSize, fcpsBaroStd, pfdSkNavCycle, pfdSkPress }); } catch (e) { _swallow(e); }
+
