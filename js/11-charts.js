@@ -398,6 +398,7 @@ async function _readZipEntries(blob) {
         return await _streamZipEntries(blob);
     } catch(streamErr) {
         console.warn('스트리밍 ZIP 실패, JSZip 폴백:', streamErr.message);
+        try { await libNeed('zip'); } catch (e) { /* 아래에서 알린다 */ }
         if (typeof JSZip === 'undefined') {
             throw new Error('ZIP 파일을 읽을 수 없습니다.\n(' + streamErr.message + ')');
         }
@@ -1566,6 +1567,7 @@ async function openChart(icao, chartNum, url) {
         _pdfResizeObs.observe(viewArea);
     }
     try {
+        await libNeed('pdf');
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
         _pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
         _pdfCurPage = 1;

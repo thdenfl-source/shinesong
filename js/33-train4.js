@@ -910,18 +910,13 @@ function rtcResume() {
 }
 setTimeout(() => { try { rtcResume(); } catch (e) { _swallow(e); } }, 1500);
 // ── QR — 만들기(vendor/qrcode.js) · 읽기(BarcodeDetector 가 있으면 그것, 없으면 vendor/jsQR.js) — 필요할 때만 읽어 온다 ──
-const _jsLoaded = {};
-function _loadJs(src) {
-  if (_jsLoaded[src]) return _jsLoaded[src];
-  return (_jsLoaded[src] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete _jsLoaded[src]; no(new Error('불러오지 못함: ' + src)); }; document.head.appendChild(s); }));
-}
 async function qrSvg(text) {
-  if (typeof qrcode !== 'function') await _loadJs('vendor/qrcode.js');
+  if (typeof qrcode !== 'function') await libNeed('qr');
   const q = qrcode(0, 'L'); q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 4, margin: 3 });
 }
 async function qrDecode(imgData) {
-  if (typeof jsQR !== 'function') await _loadJs('vendor/jsQR.js');
+  if (typeof jsQR !== 'function') await libNeed('qrread');
   const r = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
   return r ? r.data : null;
 }

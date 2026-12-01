@@ -60,3 +60,7 @@ function setAircraftType(k, reload = true) {
   return true;
 }
 try { document.documentElement.classList.add('ac-' + AC_TYPE); if (AC_TYPES[AC_TYPE].family) document.documentElement.classList.add('ac-' + AC_TYPES[AC_TYPE].family); } catch (e) { /* 그만 */ }
+// 지금 페이지가 읽은(또는 건너뛴) 기종 전용 파일(00-acload.js) — 진단 · 검사용
+function acLoadInfo() {
+  return [...document.querySelectorAll('script[data-ac]')].map(s => ({ src: s.getAttribute('src'), ac: s.dataset.ac, st: s.dataset.acdone || '' }));
+}

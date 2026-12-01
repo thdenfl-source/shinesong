@@ -11,7 +11,14 @@ const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/servic
 let currentLayer = 'sat';
 const leafMap = L.map('map',{center:[37.3895,126.6550],zoom:12,zoomControl:false,attributionControl:false});
 L.control.zoom({position:'bottomright'}).addTo(leafMap);
-satLayer.addTo(leafMap);
+// 바탕 타일은 첫 화면이 다 선 뒤(window load) 붙인다(효율 5) — 타일 서버가 느려도 앱 시작 · 'load'(서비스 워커 등록)가 늦어지지 않게.
+//   그 사이 SAT/MAP 을 바꿨으면 고른 쪽을 붙인다(이미 붙어 있으면 그대로)
+function _baseLayerAdd() {
+  const want = currentLayer === 'osm' ? osmLayer : satLayer;
+  if (!leafMap.hasLayer(want)) want.addTo(leafMap);
+}
+if (document.readyState === 'complete') _baseLayerAdd();
+else window.addEventListener('load', () => { try { _baseLayerAdd(); } catch (e) { _swallow(e); } }, { once: true });
 
 // Custom dual-unit scale bar (km + NM)
 L.Control.DualScale = L.Control.extend({

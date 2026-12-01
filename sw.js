@@ -16,7 +16,6 @@ const CORE  = [
   './vendor/maplibre-gl.css',
   './vendor/jszip.min.js',
   './vendor/pdf.min.js',
-  './vendor/pdf.worker.min.js',
   './vendor/qrcode.js',
   './vendor/jsQR.js',
   './docs/instructor-manual.html',
@@ -91,6 +90,7 @@ const CORE  = [
   './js/39-train5.js',
   './js/40-crew.js',
   './js/41-atc.js',
+  './js/00-acload.js',
   './js/42-cn235.js',
   './js/43-cn235panel.js',
   './js/44-cn235sys.js',
@@ -113,7 +113,13 @@ const CORE  = [
   './js/56-mission.js',
   './js/57-cn-drop.js',
   './js/58-help-qr.js',
-  // 로터 소리(16-sound.js) — 되풀이용 WAV
+];
+
+// 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
+//   (처음 열 때 소리 · PDF 일꾼이 앱 스크립트와 회선을 다투지 않게). 설치(install) 안에서 끝까지 담으므로 오프라인에서도 그대로 있다.
+//   소리는 소리를 켤 때 그 기종 것 둘만 받는다(16-sound.js) — 여기서는 오프라인을 위해 미리 담아 둘 뿐이다.
+const LATER = [
+  './vendor/pdf.worker.min.js',
   './sounds/heli-ground.wav',
   './sounds/heli-flight.wav',
   './sounds/b206-ground.wav',
@@ -128,11 +134,11 @@ const CORE  = [
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.all(CORE.map(u =>
-        fetch(new Request(u, { cache: 'reload' }))
-          .then(res => res && res.ok ? c.put(u, res) : null)
-          .catch(() => null)
-      )))
+      .then(async c => {
+        const put = u => fetch(new Request(u, { cache: 'reload' })).then(res => res && res.ok ? c.put(u, res) : null).catch(() => null);
+        await Promise.all(CORE.map(put));
+        for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(put));   // 큰 파일은 뒤에 둘씩
+      })
       .then(() => self.skipWaiting())
   );
 });
