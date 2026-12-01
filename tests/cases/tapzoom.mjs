@@ -71,11 +71,13 @@ export async function run(page, t) {
     tap('#lcon-wrap .b2r-unit.b2r-gns .b2r-brand');
     for (let i = 0; i < 30 && (consoleZoomed('lcon') !== 99 || document.getElementById('lcon-stage').classList.contains('ov-anim')); i++) await w(100);
     o.z = consoleZoomed('lcon'); o.k = u.getBoundingClientRect().width / r0;
+    // 처음 크기는 창 맞춤이 끝나기 전에 잴 수 있다 — 커진 기기가 창을 얼마나 채우는지로도 본다
+    { const ur = u.getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); o.fill = Math.max(ur.width / wr.width, ur.height / wr.height); }
     document.getElementById('lcon-back').click(); await w(400); o.z0 = consoleZoomed('lcon');
     selectPanel('right', 'map', true);
     return o;
   })()`);
-  t.ok(bb.z === 99 && bb.k > 1.5 && bb.z0 === -1, `Bell 206 LOWER — GNS 430 한 대를 누르면 ${bb.k.toFixed(1)}배 · ◀ 전체 콘솔`);
+  t.ok(bb.z === 99 && (bb.k > 1.5 || bb.fill > 0.75) && bb.z0 === -1, `Bell 206 LOWER — GNS 430 한 대를 누르면 ${bb.k.toFixed(1)}배 · ◀ 전체 콘솔 ${bb.z === 99 ? "" : JSON.stringify(bb)}`);
 
   // ── CN-235 — 판 그림(누른 자리 둘레를 2.4 배 · 촘촘히 다시 그림) ──
   await open(page, 'cn235');

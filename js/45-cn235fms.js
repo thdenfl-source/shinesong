@@ -100,7 +100,7 @@ function cnRtuDraw(g, x, y, w, h, k) {
 }
 // RTU · ACU 쪽(1000×640)
 function cnRtuPage(g) {
-  g.fillStyle = CNP_BG; g.fillRect(0, 0, 1000, 640);
+  g.fillStyle = CNP_BG; g.fillRect(0, 0, 1000, 640); _cnSheen(g, 0, 0, 1000, 640);
   _cnT(g, 'RADIO TUNING UNITS · AUDIO CONTROL', 500, 18, 14, '#111');
   [['nav1', 20, 36], ['nav2', 510, 36], ['com1', 20, 250], ['com2', 510, 250]].forEach(([k, x, y]) => cnRtuDraw(g, x, y, 470, 200, k));
   _cnBlackPanel(g, 20, 466, 960, 160, 'ACU — TRANSMIT SELECTOR');
@@ -332,7 +332,7 @@ function fmsLsk(side, i) {
 // ── CDU 그리기(700×960 — 그림 1-1-10 의 UNIVERSAL CDU) ──
 function cnFmsDraw(g) {
   const W = 700, H = 960, f = cn.fms;
-  g.fillStyle = '#1c1f22'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#09090a'; g.fillRect(0, 0, W, H);
   _cnBlackPanel(g, 10, 10, W - 20, H - 20, null); _cnT(g, 'UNIVERSAL', W / 2, 30, 14, '#eee');
   const sx = 110, sy = 50, sw = 480, sh = 400;
   g.save(); g.fillStyle = '#020403'; g.fillRect(sx, sy, sw, sh); g.restore();
