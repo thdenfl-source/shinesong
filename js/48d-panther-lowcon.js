@@ -465,7 +465,7 @@ function plcCdv(k) {
     else if (k === 'tup') { if (gaOn) gaRelease(); else gaEngage(); }
     else if (k === 'hov') { if (gspdOn) toggleGspd(); else if (_plcDopOk()) { toggleGspd(); if (gspdOn) { gspdRefFwd = 0; gspdRefLat = 0; plcUi.hov = true; } } }
     else if (k === 'gspd') { if (gspdOn) toggleGspd(); else if (_plcDopOk()) { toggleGspd(); plcUi.hov = false; if (gspdOn && Math.abs(S.spd || 0) < 60) { gspdRefFwd = Math.round(S.spd || 0); } } }
-    else if (k === 'as') fcpSync('ias');
+    else if (k === 'as') { if (!plcCdvOn().as) { try { fcpPre.ias = false; } catch (e) { _swallow(e); } } fcpSync('ias'); try { if (iasModeOn()) selSpd = Math.round(selSpd); } catch (e) { _swallow(e); } }   // 걸 때의 속도가 기준(1kt 단위)(노브로 미리 고른 값은 쓰지 않는다)
     else if (k === 'alt') toggleAltHold();
     else if (k === 'vs') vsPush();
     else if (k === 'hdg') fcpSync('hdg');
