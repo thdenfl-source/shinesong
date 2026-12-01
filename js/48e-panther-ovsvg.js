@@ -67,7 +67,8 @@ function _ocEng(x, y) {
     '<path d="M24 270H496" class="lc-ln" opacity=".5"/>' +
     // 시동 · 훈련 — 토글(위 FLT · 가운데 IDL · 아래 OFF / 왼쪽 TNG1 · 가운데 FLT · 오른쪽 TNG2)
     _ocTg('start:1', 92, 330, 'ENG 1', 'FLT', 'OFF', '엔진 1 — FLT(자동 시동 → 정격) · IDL(N1 68%) · OFF', 'IDL', 0.85) +
-    '<rect x="176" y="282" width="168" height="96" rx="6" fill="none" stroke="#e8c21c" stroke-width="2" stroke-dasharray="7 5"/>' +
+    // TNG — 사진처럼 노랑 · 검정 빗금 테
+    '<rect x="176" y="282" width="168" height="96" rx="4" fill="none" stroke="#e8c21c" stroke-width="5"/><rect x="176" y="282" width="168" height="96" rx="4" fill="none" stroke="#0b0b0c" stroke-width="5" stroke-dasharray="6 6"/>' +
     _ocTgH('tng', 260, 330, 'TNG (OEI TRAINING)', 'TNG1', 'FLT', 'TNG2', '훈련 셀렉터 — 왼쪽 TNG1 · 가운데 FLT · 오른쪽 TNG2(한 엔진 훈련 아이들)') +
     _ocTg('start:2', 428, 330, 'ENG 2', 'FLT', 'OFF', '엔진 2 — FLT · IDL · OFF', 'IDL', 0.85), { sr: 7 });
 }
@@ -94,7 +95,8 @@ function _ocSys(x, y) {
 function ocSvg() {
   // T 자 — 위 띠: 조명 · 객실(왼쪽) · 엔진 전기 제어반 + 화재(가운데) · 오버헤드 판(오른쪽) / 가운데 아래: 스로틀 사분면(엔진 판과 같은 폭)
   return `<svg class="lc-svg oc-svg" viewBox="0 0 ${OC_W} ${OC_H}" xmlns="http://www.w3.org/2000/svg"><rect class="oc-bg" width="${OC_W}" height="${OC_H}" fill="#0b0b0c"/>` +
-    `<path d="M4 4H${OC_W - 4}V502H874V${OC_H - 4}H346V502H4Z" fill="#141416" stroke="#1d1d20" stroke-width="3"/>` +
+    // 사진 — 판 둘레를 감싼 검은 성형 덮개(모서리가 둥글고 · 가장자리에 빛)
+    `<path d="M14 14H${OC_W - 14}V494H866V${OC_H - 14}H354V494H14Z" fill="#141416" stroke="#141416" stroke-width="28" stroke-linejoin="round"/>` +
     _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(350, 10) + _ocFire(350, 404) + _ocSys(880, 10) + _ocQuad(350, 510) + '</svg>';
 }
 

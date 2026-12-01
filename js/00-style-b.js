@@ -1380,6 +1380,8 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
   background: radial-gradient(120% 60% at 30% -18%, rgba(255,255,255,.16), rgba(255,255,255,0) 60%),
     linear-gradient(135deg, rgba(233,236,255,.14), rgba(233,236,255,.03) 38%, rgba(233,236,255,.10) 60%, rgba(233,236,255,.02) 70%, rgba(233,236,255,.04));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
+/* 팬더 UPPER — ENG 1 · 2 시동 토글은 사진처럼 노란 머리 */
+.oc-svg [data-lc^="start:"] .lv path, .oc-svg [data-lc^="start:"] .lv circle { fill: #e8c21c; stroke: #5a4a08; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

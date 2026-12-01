@@ -146,6 +146,11 @@ const _kgDefs = id => `<defs>
     <radialGradient id="kg-knob${id}" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#5a5e63"/><stop offset="1" stop-color="#0b0c0d"/></radialGradient>
     <radialGradient id="kg-red${id}" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#ff6a5a"/><stop offset="1" stop-color="#8a0d0d"/></radialGradient>
     <radialGradient id="kg-white${id}" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9bec3"/></radialGradient>
+    <linearGradient id="kg-gloss${id}" x1="0" x2="1"><stop offset="0" stop-color="#030304"/><stop offset="0.22" stop-color="#2e3134"/><stop offset="0.34" stop-color="#0d0e0f"/><stop offset="0.7" stop-color="#17181a"/><stop offset="1" stop-color="#030304"/></linearGradient>
+    <linearGradient id="kg-boxm${id}" x1="0" x2="0.4" y1="0" y2="1"><stop offset="0" stop-color="#2a2b2d"/><stop offset="0.55" stop-color="#151617"/><stop offset="1" stop-color="#0a0a0b"/></linearGradient>
+    <radialGradient id="kg-pink${id}" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="#ffd9d2"/><stop offset="0.55" stop-color="#e48f86"/><stop offset="1" stop-color="#8f4a43"/></radialGradient>
+    <radialGradient id="kg-lens${id}" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#6a6f78"/><stop offset="0.35" stop-color="#1a1c22"/><stop offset="1" stop-color="#050507"/></radialGradient>
+    <linearGradient id="kg-redl${id}" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3a"/><stop offset="0.5" stop-color="#e2261a"/><stop offset="1" stop-color="#8e110a"/></linearGradient>
   </defs>`;
 // 컬렉티브 머리(첫 사진) — 175×380
 function kgCollSvg(id = '') {
