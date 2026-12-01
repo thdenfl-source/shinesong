@@ -703,8 +703,9 @@ function _plcVbSet(v) { PLC_ZM.vb = v; const s = _plcSvgEl(); if (s) s.setAttrib
 function _plcVbTo(t, ms = 240) {
   cancelAnimationFrame(PLC_ZM.raf);
   const f = PLC_ZM.vb.slice(), t0 = performance.now();
-  if (ms <= 0 || document.hidden) { _plcVbSet(t); return; }
-  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); };
+  if (ms <= 0 || document.hidden) { _plcVbSet(t); PLC_ZM.busy = false; return; }
+  PLC_ZM.busy = true;   // 움직이는 중(검사가 끝날 때까지 기다린다)
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); else PLC_ZM.busy = false; };
   PLC_ZM.raf = requestAnimationFrame(step);
 }
 // 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤)
