@@ -56,9 +56,24 @@ export async function run(page, t) {
   const af = await get(() => afcsAxes().ap1); await click('lane1'); const af1 = await get(() => [afcsAxes().ap1, document.querySelector('#panrad [data-ll="an1Pa"]').classList.contains('on')]); await click('lane1');
   await click('sas', 0, 0.6); const sas = await get(() => afcsAxes().sas.join()); await click('sas', 0, -0.6); const sas2 = await get(() => afcsAxes().sas.join());
   t.ok(af && !af1[0] && af1[1] && sas === 'false,true,true' && sas2 === 'false,false,false', `AFCS — LANE 1 OFF → 황색 · SAS → 롤/피치 SAS (${af1} · ${sas} → ${sas2})`);
+  // CDV 155 — 권장 엔벨로프(교범 4.2) 안에서 건다 · CPL COLL / CYCL 을 끄면 그 채널 모드가 풀린다
+  const spd0 = await get(() => { const v = S.spd; S.spd = 0; S.vs = 0; return v; });
+  await click('cdv:alt'); const alLow = await get(() => altHoldOn);
+  await get(() => { S.spd = 90; S.vs = 0; });
   await click('cdv:alt'); const al = await get(() => [altHoldOn, document.querySelector('#panrad [data-ll="cdvalt"]').classList.contains('on')]); await click('cdv:hdg'); const hd = await get(() => hdgSelOn);
-  await click('crhtK', 0.5, 0); const ck = await get(() => selCrht); await click('cplR'); const rel = await get(() => altHoldOn || hdgSelOn);
-  t.ok(al[0] && al[1] && hd && ck === 1000 && !rel, `커플러 — ALT · HDG · CR.HT 노브(${ck}) · CPL 로 모두 풀림`);
+  await click('crhtK', 0.5, 0); const ck = await get(() => selCrht);
+  await click('cplC'); const relC = await get(() => [altHoldOn, hdgSelOn, plc.cpl.coll]); await click('cplY'); const relY = await get(() => [hdgSelOn, plc.cpl.cycl]);
+  await click('cdv:alt'); const noCpl = await get(() => altHoldOn); await click('cplC'); await click('cplY');
+  t.ok(!alLow && al[0] && al[1] && hd && ck === 1000 && relC.join() === 'false,true,false' && relY.join() === 'false,false' && !noCpl,
+    `커플러 — 0kt 에선 ALT 안 걸림 · 90kt ALT · HDG · CR.HT 노브(${ck}) · CPL COLL OFF → ALT 만 풀림(${relC}) · CPL CYCL OFF → HDG 풀림 · CPL 꺼지면 못 건다`);
+  await get(() => { S.spd = 30; }); await click('cdv:vora'); const vor = await get(() => navApOn);
+  await click('lane1'); await click('lane2'); await get(() => { S.spd = 90; }); await click('cdv:alt'); const lane0 = await get(() => altHoldOn);
+  await click('cdv:ck'); await page.waitForTimeout(450); const ckTxt = await get(() => [document.querySelector('#panrad [data-ld="cdv"]').textContent, document.querySelector('#panrad [data-ll="cdvfail"]').classList.contains('on')]);
+  await click('lane1'); await click('lane2'); await click('cdv:ck'); await page.waitForTimeout(450); const ckOk = await get(() => document.querySelector('#panrad [data-ld="cdv"]').textContent);
+  await click('fdC'); const fd1 = await get(() => [pans.fd.on, plc.fdx.coll]); await click('fdC'); const fd2 = await get(() => pans.fd.on);
+  await page.evaluate(v => { S.spd = v; }, spd0);
+  t.ok(!vor && !lane0 && ckTxt[0] === 'FAIL LANE' && ckTxt[1] && ckOk === 'CHECK OK' && fd1.join() === 'true,true' && !fd2,
+    `커플러 — VOR.A 30kt 거절 · LANE 둘 다 꺼지면 못 건다 · CHECK → ${ckTxt} / ${ckOk} · F/D COLL ${fd1} → ${fd2}`);
   // 부주 · 차단기 · 연료
   await click('fltSel', 0.5, 0); const f1 = await get(() => [panr.float, plc.fltMode]); await click('fltGuard'); const inf0 = await get(() => !!panr.floatInfl); await click('fltGuard'); const inf1 = await get(() => !!panr.floatInfl); await click('fltSel', -0.5, 0); const f2 = await get(() => panr.float);
   t.ok(f1[0] === 'ARMED' && f1[1] === 'AUTO' && !inf0 && inf1 && f2 === 'OFF', `EMERG FLOAT — AUTO · 덮개 열고 다시 눌러야 팽창 · OFF (${f1} · ${inf0} → ${inf1} · ${f2})`);
@@ -79,7 +94,7 @@ export async function run(page, t) {
   await click('wb:pax-');
   t.ok(wb1[0] === wb0 + 1 && wb1[1] === String(wb0 + 1) && /^GW \d+kg .*CG/.test(wb1[2]), `W&B 판 — PAX + → ${wb1[0]}명 · ${wb1[2]}`);
   // FUEL TRANSFER — 좌 · 우로 젖히는 스위치 · 위 시현창은 연료가 흐르는 쪽 화살표만 녹색
-  await get(() => { pans.fuel.fwd = 300; pans.fuel.aft = 300; pano.fuel.xfer = 'OFF'; });
+  await get(() => { pans.fuel.fwd = 300; pans.fuel.aft = 300; pano.fuel.xfer = 'OFF'; plcUi.fuTest = 0; });
   const xs = async () => { await page.waitForTimeout(80); return get(() => [pano.fuel.xfer, document.querySelector('#panrad [data-lc="fu:xfer"]').dataset.p, document.querySelector('#panrad [data-ll="fuXL"]').classList.contains('on'), document.querySelector('#panrad [data-ll="fuXR"]').classList.contains('on')].join()); };
   await click('fu:xfer', -0.8, 0); const xL = await xs(); await click('fu:xfer', -0.8, 0); const xL2 = await xs();
   await click('fu:xfer', 0.8, 0); const xO = await xs(); await click('fu:xfer', 0.8, 0); const xR = await xs();
@@ -87,6 +102,13 @@ export async function run(page, t) {
   await click('fu:xfer', -0.8, 0); await get(() => { pans.fuel.fwd = 454; pans.fuel.aft = 454; });
   t.ok(xL === 'L,up,true,false' && xL2 === xL && xO === 'OFF,mid,false,false' && xR === 'R,dn,false,true' && xRfull === 'R,dn,false,false',
     `TRANSFER 스위치 — 왼쪽 ⇐ ${xL} · 가운데 ${xO} · 오른쪽 ⇒ ${xR} · 받는 쪽이 차면 화살표 꺼짐 ${xRfull}`);
+  // 연료 관리 패널(교범 Figure 1) — FUEL TEST 는 모든 등 · FUEL JET 은 덮개를 열고(한 번) 다시 눌러야
+  await get(() => { pano.fuel.jet1 = 'OFF'; pano.fuel.jet2 = 'OFF'; plcUi.jetCov1 = plcUi.jetCov2 = 0; });
+  await click('fu:test'); await page.waitForTimeout(450); const ftl = await get(() => ['fuQ1', 'fuF1', 'fuP2', 'fuJ1', 'fuJ2', 'fuXL'].map(k => document.querySelector(`#panrad [data-ll="${k}"]`).classList.contains('on')).join());
+  await click('fu:jet1', 0, -0.6); const j1 = await get(() => pano.fuel.jet1); await click('fu:jet1', 0, -0.6); const j2 = await get(() => pano.fuel.jet1); await page.waitForTimeout(450);
+  const jl = await get(() => document.querySelector('#panrad [data-ll="fuJ1"]').classList.contains('on')); await click('fu:jet1', 0, 0.6); const j3 = await get(() => pano.fuel.jet1);
+  await click('fu:add', 0, -0.6); const ad = await get(() => pano.fuel.add); await click('fu:add', 0, 0.6); await get(() => { plcUi.fuTest = 0; });
+  t.ok(ftl === 'true,true,true,true,true,true' && j1 === 'OFF' && j2 === 'ON' && jl && j3 === 'OFF' && ad === 'ON', `연료 관리 패널 — FUEL TEST 등(${ftl}) · FUEL JET 덮개 → ${j1}/${j2}/${j3} · ADD TANK ${ad}`);
   // 손가락으로 기기를 누르면 그 판이 크게 — 첫 누름은 확대만(조작 안 함) · 커진 채로 조작 · ◀ 전체 콘솔
   const touch = (id, fx = 0.85) => page.evaluate(([i, fx]) => { const e = document.querySelector(`#panrad [data-lc="${i}"]`), r = (e.querySelector(':scope > circle') || e).getBoundingClientRect(), x = r.left + r.width * fx, y = r.top + r.height / 2;
     const o = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return r.width; }, [id, fx]);

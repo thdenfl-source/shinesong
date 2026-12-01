@@ -16,7 +16,7 @@ const PAN_W = 1200, PAN_H = 640;
 const PAN_CAP = [
   [['INV', 'FUEL'], ['GEN.1', 'BAT.SW1'], ['BUS CPL', 'SHED BUS'], ['GEN.2', 'BAT.SW2'], ['ALT', 'ROT.BK'], ['ENG.1', 'GOV.1'], ['MGB.P', 'DIFF.NG'], ['ENG.2', 'GOV.2']],
   [['CARGO FAN', 'PITOT 3'], ['PITOT 1', 'CHIP 1'], ['MGB MAIN', 'MGB AUX'], ['PITOT 2', 'CHIP 2'], ['HORN', 'O/HEAT'], ['OIL TEMP', 'CARGO F'], ['ENG.F', 'LG PUMP'], ['BAT.TEMP', 'FUEL Q']],
-  [['EXT.LH', 'HYD.LEV'], ['GOV', 'HYD.1'], ['TNG', 'AUX.HYD'], ['RPM.365', 'HYD.2'], ['EXT.RH', 'SERVO'], ['DEICING1', 'DEICING2'], ['', 'DOP'], ['AP', '']],
+  [['EXT.LH', 'HYD.LEV'], ['GOV', 'HYD.1'], ['TNG', 'AUX.HYD'], ['RPM.365', 'HYD.2'], ['EXT.RH', 'SERVO'], ['DEICING1', 'DEICING2'], ['FLOAT', 'DOP'], ['AP', '']],
 ];
 const PAN_ADVISORY = new Set(['LAND LT', 'DEICING1', 'DEICING2', 'CARGO FAN', 'AP']);   // 녹색(알림) — 나머지는 황색(주의)
 const _PP = TUNE.as565Perf;
@@ -31,7 +31,8 @@ const PANO_KEY = 'panovhd';
 const pano = { start: { 1: 'FLT', 2: 'FLT' }, tng: 'FLT', gov: { 1: 'AUTO', 2: 'AUTO' }, nr365: false, sel: 'PRMTR', shut: { 1: false, 2: false }, fireTest: false,
   sw: { sandFlt: 'OFF', cabLt: 'OFF', notices: 'ON', airCond: 'OFF', cabFan: 'OFF', cabFan2: 'OFF', antiCol: 'ON', posLts: 'ON', ice: 'OFF', demist: 'OFF', hotAir: 'OFF',
         hydIso: 'NORM', horn: 'ON', winch: 'OFF', cargo: 'OFF', rotBrk: 'OFF', pitot1: 'ON', pitot2: 'ON', pitot3: 'ON', wipers: 'OFF', baran: 'OFF', atc: 'ON', msHtr: 'OFF', wsIce: 'OFF' },
-  lt: { cplt: 6, ohead: 6, plt: 6 }, fuel: { p1: 'ON', p2: 'ON', p3: 'ON', p4: 'ON', xfer: 'OFF' }, gear: 'DN', hydAux: 'NORM', lgPump: 'NORM' };
+  lt: { cplt: 6, ohead: 6, plt: 6 }, fuel: { p1: 'ON', p2: 'ON', p3: 'ON', p4: 'ON', xfer: 'OFF', jet1: 'OFF', jet2: 'OFF', add: 'OFF' }, gear: 'DN',
+  el: { inv1: 'ON', inv2: 'ON', gen1: 'ON', gen2: 'ON', bat1: 'ON', bat2: 'ON', shed: 'NORM', meter: 'BAT', cut: false }, memI: 0, ldgLt: 'OFF', hydAux: 'NORM', lgPump: 'NORM' };
 try {
   const v = JSON.parse(localStorage.getItem(PANO_KEY) || 'null');
   if (v) for (const k of Object.keys(pano)) if (v[k] !== undefined) pano[k] = (pano[k] && typeof pano[k] === 'object') ? Object.assign(pano[k], v[k]) : v[k];
@@ -61,7 +62,10 @@ function pantherVals() {
 function pantherCaution(v = pantherVals()) {
   const on = new Set(), add = (c, k) => { if (c) on.add(k); };
   const lowNr = v.nr < 30, sw = pano.sw;
-  add(!v.run1, 'GEN.1'); add(!v.run2, 'GEN.2'); add(!v.run1 && !v.run2, 'SHED BUS');
+  // 전기 관리 패널(교범 7.8 · 48b) — GEN · BAT RLY · INV · SHED BUS · EMERGENCY CUT OFF
+  const el = pano.el || {}, g1 = v.run1 && el.gen1 === 'ON' && !el.cut, g2 = v.run2 && el.gen2 === 'ON' && !el.cut;
+  add(!g1, 'GEN.1'); add(!g2, 'GEN.2'); add((!g1 && !g2) || el.shed === 'SHED', 'SHED BUS'); add(g1 !== g2, 'BUS CPL');
+  add(el.bat1 !== 'ON' || el.cut, 'BAT.SW1'); add(el.bat2 !== 'ON' || el.cut, 'BAT.SW2'); add(el.inv1 === 'OFF' || el.inv2 === 'OFF' || el.cut, 'INV');
   add(!v.run1, 'ENG.1'); add(!v.run2, 'ENG.2');
   add(pano.gov[1] === 'MANU', 'GOV.1'); add(pano.gov[2] === 'MANU', 'GOV.2');            // 거버너 수동(MANU)
   add(lowNr, 'MGB.P'); add(lowNr, 'MGB MAIN'); add(lowNr, 'MGB AUX'); add(lowNr, 'HYD.1'); add(lowNr || sw.hydIso === 'CUT', 'HYD.2');
@@ -73,6 +77,7 @@ function pantherCaution(v = pantherVals()) {
   [1, 2, 3].forEach(n => add((v.run1 || v.run2) && sw['pitot' + n] === 'OFF', 'PITOT ' + n));   // 피토 가열 OFF
   add(v.fuelKg < 120, 'FUEL');
   add(v.apOff, 'AP');
+  try { add(typeof panr !== 'undefined' && panr.float === 'ARMED', 'FLOAT'); } catch (e) { _swallow(e); }   // EMERG FLOAT 1 · 2 등을 되풀이(교범)
   try { if (typeof panSysCaution === 'function') panSysCaution(v, add); } catch (e) { _swallow(e); }   // 연료 묶음 · HYD AUX · L.G. PUMP · 차단기(48c)
   return on;
 }
@@ -159,7 +164,7 @@ function _panCapDraw(g, on) {
     g.fillStyle = '#e8ecef'; g.font = `bold 12px ${B206_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, bx + cw / 2 - 1, by + rh / 2); g.restore(); };
   btn(x, y, 'TEST', T);
   _panLamp(g, x, y + rh, cw - 2, hh, '', false, '#3cff6a', D);
-  _panLamp(g, x, y + rh + hh + 1, cw - 2, hh, 'LAND LT', T, '#3cff6a', D);
+  _panLamp(g, x, y + rh + hh + 1, cw - 2, hh, 'LAND LT', T || pano.ldgLt !== 'OFF', '#3cff6a', D);   // 착륙등(컬렉티브)
   btn(x, y + rh * 2, 'DIM', D);
   PAN_CAP.forEach((row, r) => row.forEach(([a, b], c) => {
     const lx = x + (c + 1) * cw, ly = y + r * rh;

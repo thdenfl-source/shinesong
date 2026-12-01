@@ -33,7 +33,7 @@ function panrAct(a) {
   else if (a === 'tdr:idt') { if (panr.tdr.mode !== 'STBY') panr.tdr.idt = performance.now() + 18000; }
   else if (a === 'tdr:vfr') panr.tdr.code = '1200';
   else if (a.startsWith('elt:')) { panr.elt = a.slice(4); if (panr.elt === 'ON') { try { uiToast('KANNAD ELT ON — 406 MHz · 121.5 MHz 비상 신호 송신 중', 'warn', 2500); } catch (e) { _swallow(e); } } }
-  else if (a.startsWith('flt:')) { panr.float = a.slice(4); if (panr.float !== 'ARMED') panr.floatInfl = false; try { if (typeof ovhdSet === 'function') ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
+  else if (a.startsWith('flt:')) { panr.float = a.slice(4); try { if (typeof plc !== 'undefined' && (panr.float === 'ARMED') !== (plc.fltMode !== 'OFF' && typeof plcFloatArmedWant === 'function' && plcFloatArmedWant())) plc.fltMode = panr.float === 'ARMED' ? 'MAN' : 'OFF'; } catch (e) { _swallow(e); } if (panr.float !== 'ARMED') panr.floatInfl = false; try { if (typeof ovhdSet === 'function') ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
   else if (a.startsWith('gps:')) {
     const G = panr.gps, k = a.slice(4);
     if (k === 'pwr') G.on = !G.on;
