@@ -714,17 +714,9 @@ function cnPedDraw(g) {
   const rtuF = (k, w) => { try { const r = cn.rtu && cn.rtu[k.toLowerCase()]; if (r) return rtuFmt(r, w === 'pre' ? r.pre : r.act); } catch (e) { _swallow(e); } return ''; };
   [['NAV', 'NAV1'], ['NAV', 'NAV2'], ['COM', 'COM1'], ['COM', 'COM2']].forEach(([t, k], i) => {
     const bx = 252 + (i % 2) * 96, by = 30 + (i / 2 | 0) * 108;
-    g.save(); g.fillStyle = '#0a0a0b'; g.fillRect(bx - 2, by - 2, 94, 104); g.restore();
-    _cnDig(g, bx, by, 90, 30, rtuF(k, 'act').slice(0, 7));
-    _cnDig(g, bx, by + 30, 90, 20, rtuF(k, 'pre').slice(0, 7));
-    if (PK) {
-      const gr = g.createLinearGradient(0, by + 52, 0, by + 100); gr.addColorStop(0, '#656366'); gr.addColorStop(1, '#4d4b4e');
-      g.save(); g.fillStyle = gr; g.fillRect(bx, by + 52, 90, 48); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(bx, by + 52.5); g.lineTo(bx + 90, by + 52.5); g.stroke(); g.restore();
-      pnlKnob(g, bx + 18, by + 78, 9, 25); pnlText(g, 'OFF', bx + 8, by + 61, 6); pnlText(g, 'ON', bx + 26, by + 61, 6);
-      pnlConc(g, bx + 64, by + 77, 15); pnlText(g, `${t} ${k.slice(-1)}`, bx + 40, by + 94, 7.5);
-    } else {
-      _cnT(g, t, bx + 70, by + 66, 9, '#fff');
-    }
+    // RTU 창과 같은 그림(45-cn235fms.js cnRtuDraw — 팬더 무전 · 항법 제어기) · 누르면 RTU 창
+    if (typeof cnRtuDraw === 'function' && cn.rtu && cn.rtu[k.toLowerCase()]) cnRtuDraw(g, bx - 2, by, 94, 100, k.toLowerCase(), true);
+    else _cnDig(g, bx, by, 90, 30, rtuF(k, 'act').slice(0, 7));
     _cnHit(bx, by, 90, 100, () => cnShow('cnrtu'));   // RTU 쪽에서 노브 · XFR · MEM · STO · TEST
   });
   // UNIVERSAL CDU(누르면 CDU 를 연다)
