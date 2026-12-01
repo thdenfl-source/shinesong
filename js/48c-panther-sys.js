@@ -208,7 +208,7 @@ function panFdDraw(g, cx, cy, R) {
   g.stroke(); g.restore();
 }
 
-// ── 콘솔(48a)의 칸 — HF 9100 · FDC 155 · W&B · BREAKER PANEL 5α ──
+// ── 하부 콘솔(48d 실기 배치)의 계통 — HF 채널 · FDC 155 · W&B · BREAKER PANEL 5α ──
 function pansAct(a) {
   if (typeof iosFwd === 'function' && iosFwd('pansAct', arguments)) return;
   const [k, x] = a.split(':');
@@ -229,7 +229,7 @@ function pansAct(a) {
     else if (x === 'cargo+') W.cargo = Math.min(1000, W.cargo + 50); else if (x === 'cargo-') W.cargo = Math.max(0, W.cargo - 50);
     else if (x === 'full') { pans.fuel.fwd = PAN_FUEL_CAP.fwd; pans.fuel.aft = PAN_FUEL_CAP.aft; }
   }
-  _pansSave(); try { panrRender(); panSysRender(); } catch (e) { _swallow(e); }
+  _pansSave(); try { panSysRender(); } catch (e) { _swallow(e); }
 }
 // HF 주파수를 바꾸면 안테나 정합기(ATU)가 2초 맞춘다 — 그동안 송신 안 됨
 function panHfRetune() { pans.hf.tune = performance.now() + 2000; }
@@ -240,34 +240,9 @@ function panHfTxTarget() {
   if (performance.now() < pans.hf.tune) return { name: 'HF 9100', ok: false, why: 'HF — 안테나 정합(TUNE) 중입니다' };
   return { name: 'HF 9100', f: panr.hf.f, ok: true, noAtc: true };
 }
-function _panBox(t, body) { return `<div class="pr-u pr-sys"><em>${t}</em>${body}</div>`; }
-function panSysHtml() {
-  const b = (a, t, title = '') => `<button class="pr-b" data-psa="${a}" title="${title}">${t}</button>`;
-  return _panBox('FDC 155 <small>FLIGHT DIRECTOR</small>', `${b('fd', 'FD', '비행지시 막대 켜기/끄기')}${['HDG', 'NAV', 'ALT', 'IAS', 'GA'].map(m => b('fdm:' + m, m)).join('')}<div class="pr-disp sm" data-ps="fd"></div>`) +
-    _panBox('W&B <small>총중량 · 무게중심</small>', `<div class="pr-row">${b('wb:crew-', '−')}<span data-ps="crew"></span>${b('wb:crew+', '+')}${b('wb:pax-', '−')}<span data-ps="pax"></span>${b('wb:pax+', '+')}</div>` +
-      `<div class="pr-row">${b('wb:cargo-', '−')}<span data-ps="cargo"></span>${b('wb:cargo+', '+')}${b('wb:full', 'FUEL FULL', '연료 가득(908kg)')}</div><div class="pr-disp sm" data-ps="wb"></div>`) +
-    _panBox('BREAKER PANEL 5α <small>당기면 꺼진다</small>', `<div class="pr-brk">${PAN_BRK.map(n => `<button class="pr-cb" data-psa="brk:${n}" data-cb="${n}" title="${n} 차단기">${n}</button>`).join('')}</div>`);
-}
-function panSysRender() {
-  const host = document.getElementById('panrad'); if (!host) return;
-  const set = (k, t) => { const e = host.querySelector(`[data-ps="${k}"]`); if (e && e.textContent !== t) e.textContent = t; };
-  const wb = panWb();
-  set('crew', `승무원 ${pans.wb.crew}`); set('pax', `승객 ${pans.wb.pax}`); set('cargo', `화물 ${pans.wb.cargo}kg`);
-  set('wb', `GW ${Math.round(wb.gw)}kg${wb.over ? ' ▲MTOW' : ''} · CG ${wb.cg.toFixed(2)}m${wb.cgOk ? '' : ' ▲한계'} · 연료 앞 ${Math.round(pans.fuel.fwd)} 뒤 ${Math.round(pans.fuel.aft)}kg`);
-  let m = []; try { if (hdgSelOn) m.push('HDG'); if (navApOn) m.push('NAV'); if (altHoldOn) m.push('ALT'); if (simIasOn || iasNsOn) m.push('IAS'); if (gaOn) m.push('GA'); } catch (e) { _swallow(e); }
-  set('fd', !panBrkOn('FDC') ? 'FDC — 차단기' : pans.fd.on ? `FD ON ${m.join(' ') || '—'}` : 'FD OFF');
-  host.querySelectorAll('[data-cb]').forEach(e => e.classList.toggle('out', !!pans.brk[e.dataset.cb]));
-  host.querySelectorAll('[data-psa="fd"]').forEach(e => e.classList.toggle('on', pans.fd.on));
-}
-function panSysMount() {
-  const host = document.getElementById('panrad'); if (!host || !host.dataset.built || host.dataset.sys) return;
-  host.dataset.sys = '1';
-  const col = host.querySelectorAll('.pr-col')[1]; if (!col) return;
-  col.querySelectorAll('.pr-blank').forEach(e => e.remove());       // 겉모양만이던 FDC 155 · BREAKER 자리
-  col.insertAdjacentHTML('beforeend', panSysHtml());
-  host.addEventListener('click', e => { const b = e.target.closest('[data-psa]'); if (!b) return; e.stopPropagation(); pansAct(b.dataset.psa); });
-  panSysRender();
-}
+// 그림(48d-panther-lowcon.js)이 매번 읽어 그린다 — 예전 목록 화면은 없앴다
+function panSysRender() { try { if (typeof plcRender === 'function') plcRender(); } catch (e) { _swallow(e); } }
+function panSysMount() {}
 
 // ── 성능 — SIM 의 무게 보정(perfWeightLb) · 호버 토크(perfHoverTq)를 팬더 총중량으로(기준 3,900kg = 흰수리 16,000lb 몫) ──
 const PAN_GW_REF = 3900;

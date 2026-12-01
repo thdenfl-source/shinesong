@@ -2601,10 +2601,6 @@ html.ac-b206 #ctl3d #cduov-btn, html.ac-b206 #ctl3d #upperc-btn, html.ac-b206 #c
 html:not(.ac-aw189):not(.ac-cn235) .page-tab.msn-tab { display: none !important; }
 /* AS565MB 팬더 — UPPER CONSOLE · SYSTEM(흰수리 유리 MFD 계통)이 없다(00-aircraft.js acScrOk) */
 html.ac-as565 .page-tab[data-sel="ovhd"], html.ac-as565 .page-tab[data-sel="sysp"] { display: none !important; }
-.pr-brk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
-.pr-cb { font: 600 9px sans-serif; background: #1d2024; color: #cfd6dc; border: 1px solid #4a5058; border-radius: 3px; padding: 4px 2px; cursor: pointer; border-bottom: 4px solid #e8e8e8; }
-.pr-cb.out { border-bottom-color: #c41f1f; color: #ff8a7a; background: #2a1414; }
-.pr-sys .pr-row span { font: 600 10px sans-serif; color: #cfd6dc; padding: 0 4px; }
 html.ac-as565 #pfd-ov { background: transparent; border: 0; box-shadow: none; min-height: 0; min-width: min(260px, calc(100% - 120px)); }   /* Vendor(전탐석) — 흰수리 · CN-235 */
 /* CN-235 — 고정익: UPPER CONSOLE · SYSTEM(흰수리 계통) · 회전익 특성 · HOVER 단추가 없다 */
 html.ac-cn235 .page-tab[data-sel="ovhd"], html.ac-cn235 .page-tab[data-sel="sysp"], html.ac-cn235 .page-tab[data-sel="lcon"], html.ac-cn235 #ctl3d #lconc-btn, html.ac-cn235 #ctl3d #lconc-btn.show, html.ac-cn235 #ctl3d #upperc-btn, html.ac-cn235 #ctl3d #upperc-btn.show,
@@ -2721,30 +2717,13 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 #panovhd .po-shut.on { background: #e8231c; color: #fff; } #panovhd .po-fail.on { background: var(--c-caution); color: #000; }
 #panovhd .po-lt { display: flex; align-items: center; gap: 4px; } #panovhd .po-lt div { display: flex; flex-direction: column; align-items: center; } #panovhd .po-lt span { font-size: 9px; color: #8a9299; } #panovhd .po-lt b { font-size: 14px; }
 /* 팬더 하부 콘솔(48-panther.js) */
-#panrad { display: flex; gap: 10px; padding: 10px; box-sizing: border-box; height: 100%; background: #3b3f44; font-family: Arial, sans-serif; color: #dfe3e6; }
-#panrad .pr-col { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-#panrad .pr-u { background: #24272a; border: 3px solid #0d0e10; border-radius: 6px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#panrad .pr-u em { width: 100%; font-style: normal; font-weight: bold; font-size: 16px; letter-spacing: 1px; } #panrad .pr-u em small { color: #9fd; margin-left: 6px; font-size: 12px; }
-#panrad .pr-disp { flex: 1; min-width: 160px; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 6px 8px; font-family: 'Courier New', monospace; color: #6dff8a; font-size: 15px; min-height: 40px; }
-#panrad .pr-disp b { font-size: 24px; margin-right: 10px; } #panrad .pr-disp span { margin-right: 10px; white-space: nowrap; } #panrad .pr-disp.sm { min-height: 24px; flex: 0 0 120px; min-width: 0; }
-#panrad .pr-b { background: #1d1f21; border: 2px solid #4a4f54; border-radius: 5px; color: #ddd; font-weight: bold; font-size: 14px; padding: 8px 12px; }
-#panrad .pr-b.on { background: #3cff6a; color: #000; }
-#panrad .pr-row { width: 100%; display: flex; gap: 8px; justify-content: space-around; }
-#panrad .pr-knob { position: relative; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f54, #0b0c0d 70%); border: 3px solid #5c6166; touch-action: none; cursor: pointer; }
-#panrad .pr-knob.big { width: 76px; height: 76px; } #panrad .pr-knob i { position: absolute; inset: 26%; border-radius: 50%; border: 3px solid #6d7378; background: #222; }
-#panrad .pr-arc { padding: 6px; } #panrad .pr-arc [data-arc-host] { width: 100%; } #panrad .pr-arc .arc-u { width: 100%; border: 0; padding: 4px; }
-#panrad .pr-vfd { width: 100%; flex: 1 1 100%; background: #031407; color: #4dff6a; } #panrad .pr-vfd b { display: block; font-size: 18px; margin: 0; letter-spacing: 2px; } #panrad .pr-vfd i { display: block; font-style: normal; font-size: 10px; color: #2f8a3e; }
-#panrad .pr-gk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; } #panrad .pr-gk .pr-b.on { background: #3a3f18; color: #ffe23a; border-color: #ffe23a; }
-#panrad .pr-lane { display: inline-block; min-width: 34px; text-align: center; padding: 6px; background: #1a1210; border: 2px solid #000; border-radius: 4px; color: #5a3a2a; font-weight: bold; font-size: 16px; } #panrad .pr-lane.on { color: #ff8a3a; text-shadow: 0 0 6px #ff6a1a; }
-#panrad .pr-seg { min-width: 24px; font-family: 'Courier New', monospace; font-size: 22px; color: #ff3a2a; }
-#panrad .pr-fl { display: inline-block; min-width: 70px; text-align: center; padding: 4px; background: #16181a; border: 1px solid #3a3f44; color: #6d757c; font-size: 11px; font-weight: bold; } #panrad .pr-fl.on { background: var(--c-caution); color: #000; }
-#panrad .pr-blank { min-height: 120px; align-content: flex-start; } #panrad .pr-blank.tall { flex: 1; } #panrad .pr-blank span { color: #8a9299; font-size: 13px; }
-/* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · .lc-on 이면 목록(48a .pr-col) 대신 보인다 */
-#panrad .lc-root { display: none; } #panrad.lc-on { display: block; padding: 0; background: #0b0b0c; position: relative; }
-#panrad.lc-on .pr-col { display: none; } #panrad.lc-on .lc-root { display: block; position: absolute; inset: 0; }
+#panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
+/* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · 판을 누르면 확대(.lc-zoom · viewBox) */
+#panrad .lc-root { display: block; position: absolute; inset: 0; }
+.lc-root:not(.lc-zoom) .lc-pl { cursor: zoom-in; } .lc-root:not(.lc-zoom) .lc-pl .lc-c { cursor: pointer; }
+#panrad .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#panrad .lc-root.lc-zoom .lc-back { display: block; }
 #panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
-#panrad .lc-view { position: absolute; left: 670px; top: 392px; z-index: 2; width: 250px; height: 42px; background: #141416; border: 1.5px solid #3d3b41; border-radius: 4px; color: #a9a6a6; font: bold 15px Arial, sans-serif; cursor: pointer; }
-#panrad:not(.lc-on) { position: relative; padding-top: 56px; } #panrad:not(.lc-on) .lc-view { left: auto; right: 10px; top: 8px; width: 160px; height: 40px; }
 .lc-svg .lc-c { cursor: pointer; } .lc-svg .lc-ln { fill: none; stroke: #f1eeec; stroke-width: 1.8; }
 .lc-svg .lt { fill: #f4f1ee; font-family: var(--f-ui); font-weight: 600; pointer-events: none; } .lc-svg .lt.bd { font-weight: 700; } .lc-svg .lt.dk { fill: #4b4748; font-weight: 700; }
 .lc-svg .ld { font-family: 'Menlo', 'Consolas', 'Courier New', monospace; font-weight: 700; pointer-events: none; white-space: pre; }
@@ -2966,8 +2945,8 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
 /* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
 @media (pointer: coarse) {
-  .pr-b, .pr-cb, .arc-u button, #panovhd button, .po-sec button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
-  .pr-knob, .arc-knob { min-width: 48px; min-height: 48px; }
+  .arc-u button, #panovhd button, .po-sec button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
+  .arc-knob { min-width: 48px; min-height: 48px; }
   .page-tab { min-height: 36px; }
 }
 #pfd-wrap.tz-on, .tz-on { touch-action: none; }
@@ -2987,13 +2966,13 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .tabs-scroll.sc-l.sc-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-scroll { scroll-behavior: smooth; }
 /* ③ 단추 — 모양 · 움직임 · 상태를 한 규칙으로: 누르면 살짝 눌림 · 자판으로 고르면 하늘색 테 · 못 쓰면 흐리게 */
-.sim-btn, .page-tab, #panrad .pr-b, .pr-cb, .arc-u button, #panovhd button, .acui-tour .sim-btn, .help-bar .sim-btn {
+.sim-btn, .page-tab, .arc-u button, #panovhd button, .acui-tour .sim-btn, .help-bar .sim-btn {
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 0.08s ease;
 }
-.sim-btn:active, #panrad .pr-b:active, .pr-cb:active, .arc-u button:active, #panovhd button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
-.sim-btn:focus-visible, .page-tab:focus-visible, #panrad .pr-b:focus-visible, .pr-cb:focus-visible, .arc-u button:focus-visible, #panovhd button:focus-visible,
+.sim-btn:active, .arc-u button:active, #panovhd button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
+.sim-btn:focus-visible, .page-tab:focus-visible, .arc-u button:focus-visible, #panovhd button:focus-visible,
 .gate-ac-btn:focus-visible, .gate-mode-btn:focus-visible { outline: none; box-shadow: var(--focus); }
-.sim-btn:disabled, .sim-btn[aria-disabled="true"], #panrad .pr-b:disabled, .page-tab:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.sim-btn:disabled, .sim-btn[aria-disabled="true"], .page-tab:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .sim-btn:hover:not(:disabled):not(.on) { border-color: #6a7682; }
 .sim-btn.on { box-shadow: inset 0 0 0 1px rgba(0, 238, 0, 0.35), 0 0 6px rgba(0, 238, 0, 0.18); }
 /* 경고 · 주의 상태를 단추에도 같은 색으로 — .is-warn(빨강) · .is-caution(황색) · .is-ok(녹색) */

@@ -33,8 +33,8 @@ export async function run(page, t) {
     // 하부 콘솔 — VHF 22 = COM1 · TDR = CDU XPDR
     selectPanel('right', 'lcon', true); await w(500);
     const host = document.getElementById('panrad');
-    o.units = host ? host.querySelectorAll('.pr-u').length : 0; o.dbg = {};
-    o.arcIn = !!(host && host.querySelector('[data-arc="u1"]'));
+    o.units = host ? host.querySelectorAll('.lc-pl').length : 0; o.dbg = {};
+    o.arcIn = !!(host && host.querySelector('[data-lc="arcOp"]'));
     panrKnob('vhf', 1, false); const sb = panr.vhf.f[1]; panrAct('vhf:flip'); o.com1 = Math.abs(+window.cduRadio('com1').act - sb) < 0.001;
     panrAct('tdr:vfr'); panrKnob('td3', 1); o.xpdr = window.cduXpdrCode() === '1201'; o.dbg = { arc: o.arcIn, com1: o.com1, x: window.cduXpdrCode() };
     selectPanel('right', 'map', true);

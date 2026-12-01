@@ -56,9 +56,9 @@ export async function run(page, t) {
     // ⑦ HYD AUX · L.G. PUMP · 차단기
     pano.hydAux = 'BYPASS'; pano.lgPump = 'EMERG'; { const c = pantherCaution(); o.cauHyd = c.has('AUX.HYD') && c.has('LG PUMP'); } pano.hydAux = 'NORM'; pano.lgPump = 'NORM';
     selectPanel('right', 'lcon', true); await new Promise(res => setTimeout(res, 800)); panrBuild(); panSysMount(); panr.gps.on = true;
-    o.cbN = document.querySelectorAll('#panrad .pr-cb').length;
-    pansAct('brk:GPS'); panrRender(); o.gpsOff = document.querySelector('#panrad [data-pr="gps"]').innerHTML === '';
-    pansAct('brk:GPS'); panrRender(); o.gpsOn = document.querySelector('#panrad [data-pr="gps"]').innerHTML !== '';
+    o.cbN = document.querySelectorAll('#panrad [data-lc^="brk:"]').length;
+    pansAct('brk:GPS'); panrRender(); o.gpsOff = document.querySelector('#panrad [data-ld="gps1"]').textContent === '';
+    pansAct('brk:GPS'); panrRender(); o.gpsOn = document.querySelector('#panrad [data-ld="gps1"]').textContent !== '';
     arc.u1.op = 'TR'; arc.u1.frq = 'MAN'; arc.u1.man = 251.0; pansAct('brk:ARC 210'); o.arcOff = arcFreq('u1') === null; pansAct('brk:ARC 210'); o.arcOn = arcFreq('u1') === 251;
     // ⑧ HF — CH 로 2182kHz · 2초 정합 중 송신 안 됨 · FDC — HDG 로 HDG 모드 · FD 막대
     panr.hf.on = true; pans.hf.ch = -1; pansAct('hfch'); o.hfF = panr.hf.f; o.hfTune = panHfTxTarget().ok; pans.hf.tune = 0; o.hfOk = panHfTxTarget().ok;

@@ -72,8 +72,29 @@ export async function run(page, t) {
   const sw = await get(() => { const n0 = _swallowByFile().filter(f => /48d/.test(f.file)).reduce((a, f) => a + f.n, 0); document.querySelectorAll('#panrad [data-lc]').forEach(e => { if (!/ptt$/.test(e.dataset.lc)) { plcDo(e.dataset.lc, 1); plcDo(e.dataset.lc, -1); } }); return _swallowByFile().filter(f => /48d/.test(f.file)).map(f => JSON.stringify(f.top)).join() + '|' + n0; });
   t.ok(sw === '|0', `모든 컨트롤 조작 — 삼킨 예외 없음 (${sw})`);
   await get(() => { try { afcsReleaseAll(); pans.brk = {}; _pansSave(); panrAct('elt:ARM'); } catch (e) { /* 그만 */ } });
-  // 목록 ⇄ 실기 배치
-  await page.click('#panrad .lc-view'); const li = await get(() => [getComputedStyle(document.querySelector('#panrad .pr-col')).display, getComputedStyle(document.querySelector('#panrad .lc-root')).display]); await page.click('#panrad .lc-view'); const co = await get(() => getComputedStyle(document.querySelector('#panrad .lc-root')).display);
-  t.ok(li[0] !== 'none' && li[1] === 'none' && co === 'block', `목록(48a) ⇄ 실기 배치 (${li} · ${co})`);
+  // 예전 목록 화면은 없다 · W&B 는 실기 배치 안(빈 상자 자리)
+  const nl = await get(() => [document.querySelectorAll('#panrad .pr-col, #panrad .lc-view').length, document.getElementById('panrad').classList.contains('lc-on')]);
+  t.ok(nl[0] === 0 && nl[1], `목록 화면 · 전환 단추 없음 — 실기 배치만 (${nl})`);
+  const wb0 = await get(() => pans.wb.pax); await click('wb:pax+'); const wb1 = await get(() => [pans.wb.pax, document.querySelector('#panrad [data-ld="wbpax"]').textContent, document.querySelector('#panrad [data-ld="wbS"]').textContent]);
+  await click('wb:pax-');
+  t.ok(wb1[0] === wb0 + 1 && wb1[1] === String(wb0 + 1) && /^GW \d+kg .*CG/.test(wb1[2]), `W&B 판 — PAX + → ${wb1[0]}명 · ${wb1[2]}`);
+  // 손가락으로 기기를 누르면 그 판이 크게 — 첫 누름은 확대만(조작 안 함) · 커진 채로 조작 · ◀ 전체 콘솔
+  const touch = (id, fx = 0.85) => page.evaluate(([i, fx]) => { const e = document.querySelector(`#panrad [data-lc="${i}"]`), r = (e.querySelector(':scope > circle') || e).getBoundingClientRect(), x = r.left + r.width * fx, y = r.top + r.height / 2;
+    const o = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return r.width; }, [id, fx]);
+  const op0 = await get(() => arc.u1.op), w0 = await touch('arcOp'); await page.waitForTimeout(450);
+  const z1 = await get(() => [document.querySelector('#panrad .lc-root').classList.contains('lc-zoom'), arc.u1.op, getComputedStyle(document.querySelector('#panrad .lc-back')).display, document.querySelector('#panrad .lc-svg').getAttribute('viewBox')]);
+  const w1 = await touch('arcOp'); await page.waitForTimeout(100); const op1 = await get(() => arc.u1.op);
+  t.ok(z1[0] && z1[1] === op0 && z1[2] !== 'none' && w1 > w0 * 1.8 && op1 !== op0, `기기를 누르면 확대 — ARC-210 ${w0.toFixed(0)}→${w1.toFixed(0)}px · 첫 누름은 조작 안 함(${z1[1]}) · 커진 채 조작 → ${op1} · viewBox ${z1[3]}`);
+  await touch('arcOp', 0.15);   // 되돌려 둔다(왼쪽 = −)
+  // 커진 채 옆 판을 누르면 그 판으로 · ◀ 전체 콘솔 · Esc
+  await touch('arcSq'); await page.waitForTimeout(50); const sw2 = await touch('hfChan'); await page.waitForTimeout(450);
+  const hz = await get(() => [document.querySelector('#panrad [data-lc="hfChan"]').closest('.lc-pl') === PLC_ZM.cur]);
+  await page.click('#panrad .lc-back'); await page.waitForTimeout(450);
+  const z2 = await get(() => [document.querySelector('#panrad .lc-root').classList.contains('lc-zoom'), document.querySelector('#panrad .lc-svg').getAttribute('viewBox')]);
+  await get(() => plcZoom('gpsMenu', 0)); await page.keyboard.press('Escape'); await page.waitForTimeout(450); const z3 = await get(() => PLC_ZM.cur === null);
+  t.ok(hz[0] && !z2[0] && z2[1] === '0 0 980 1400' && z3, `옆 판으로 옮겨 확대 · ◀ 전체 콘솔 · Esc 로 돌아온다 (${hz} · ${z2} · ${z3} · ${sw2.toFixed(0)})`);
+  // 마우스는 전체 화면에서도 컨트롤을 곧바로 · 판 빈 곳은 확대
+  const md0 = await get(() => pans.wb.cargo); await click('wb:cargo+'); const md1 = await get(() => [pans.wb.cargo, PLC_ZM.cur === null]); await click('wb:cargo-');
+  t.ok(md1[0] === Math.min(1000, md0 + 50) && md1[1], `마우스 — 전체 화면에서 곧바로 누른다 (${md1})`);
   t.ok(!page.errors || !page.errors.length, `페이지 오류 없음 (${(page.errors || []).join(' / ')})`);
 }

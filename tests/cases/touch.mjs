@@ -56,10 +56,10 @@ export async function run(page, t) {
     const o = { split: tripleMode ? (quadMode ? 4 : 3) : 2, coarse: matchMedia('(pointer: coarse)').matches };
     selectPanel('right', 'lcon', true); await new Promise(r => setTimeout(r, 800));
     try { panrBuild(); } catch (e) {}
-    // 창 탭(보이는 것) 높이 · 콘솔 단추(.pr-b — 팬더는 실기 배치 그림이 덮어 숨을 수 있어 CSS 값으로)
+    // 창 탭(보이는 것) 높이 · 콘솔 단추(오버헤드 · ARC-210 — 숨어 있을 수 있어 CSS 값으로)
     const tab = [...document.querySelectorAll('.page-tab')].find(e => e.getBoundingClientRect().height > 0);
     o.tabH = tab ? Math.round(tab.getBoundingClientRect().height) : 0;
-    const pb = document.querySelector('#panrad .pr-b'); o.btnMin = pb ? parseFloat(getComputedStyle(pb).minHeight) : 0;
+    const pb = document.querySelector('#panovhd button, .arc-u button'); o.btnMin = pb ? parseFloat(getComputedStyle(pb).minHeight) : 0;
     o.hscroll = document.documentElement.scrollWidth > window.innerWidth + 2;
     return o;
   });
