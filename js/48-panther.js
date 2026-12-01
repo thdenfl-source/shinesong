@@ -31,11 +31,12 @@ const PANO_KEY = 'panovhd';
 const pano = { start: { 1: 'FLT', 2: 'FLT' }, tng: 'FLT', gov: { 1: 'AUTO', 2: 'AUTO' }, nr365: false, sel: 'PRMTR', shut: { 1: false, 2: false }, fireTest: false,
   sw: { sandFlt: 'OFF', cabLt: 'OFF', notices: 'ON', airCond: 'OFF', cabFan: 'OFF', cabFan2: 'OFF', antiCol: 'ON', posLts: 'ON', ice: 'OFF', demist: 'OFF', hotAir: 'OFF',
         hydIso: 'NORM', horn: 'ON', winch: 'OFF', cargo: 'OFF', rotBrk: 'OFF', pitot1: 'ON', pitot2: 'ON', pitot3: 'ON', wipers: 'OFF', baran: 'OFF', atc: 'ON', msHtr: 'OFF', wsIce: 'OFF' },
-  lt: { cplt: 6, ohead: 6, plt: 6 }, fuel: { p1: 'ON', p2: 'ON', p3: 'ON', p4: 'ON', xfer: false }, gear: 'DN', hydAux: 'NORM', lgPump: 'NORM' };
+  lt: { cplt: 6, ohead: 6, plt: 6 }, fuel: { p1: 'ON', p2: 'ON', p3: 'ON', p4: 'ON', xfer: 'OFF' }, gear: 'DN', hydAux: 'NORM', lgPump: 'NORM' };
 try {
   const v = JSON.parse(localStorage.getItem(PANO_KEY) || 'null');
   if (v) for (const k of Object.keys(pano)) if (v[k] !== undefined) pano[k] = (pano[k] && typeof pano[k] === 'object') ? Object.assign(pano[k], v[k]) : v[k];
   pano.fireTest = false;
+  if (!['L', 'OFF', 'R'].includes(pano.fuel.xfer)) pano.fuel.xfer = 'OFF';   // 예전 저장(켜기/끄기)
 } catch (e) { _swallow(e); }
 function _panoSave() { try { localStorage.setItem(PANO_KEY, JSON.stringify(pano)); } catch (e) { _swallow(e); } }
 function pantherVals() {

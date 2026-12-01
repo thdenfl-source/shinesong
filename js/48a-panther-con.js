@@ -48,7 +48,8 @@ function panrAct(a) {
   else if (a === 'dop:sea') panr.dop.sea = !panr.dop.sea;
   else if (a === 'dop:test') { const M = ['OFF', 'FLIGHT', 'GROUND']; panr.dop.test = M[(M.indexOf(panr.dop.test) + 1) % 3]; }
   else if (a === 'lane:test') panr.lane.test = performance.now() + 3000;
-  else if (a.startsWith('fuel:')) { const k = a.slice(5); if (k === 'xfer') pano.fuel.xfer = !pano.fuel.xfer; else pano.fuel[k] = pano.fuel[k] === 'ON' ? 'OFF' : 'ON'; _panoSave(); }
+  else if (a.startsWith('fuel:xfer')) { const d = a.split(':')[2]; pano.fuel.xfer = ['L', 'OFF', 'R'].includes(d) ? d : (pano.fuel.xfer === 'OFF' ? 'L' : pano.fuel.xfer === 'L' ? 'R' : 'OFF'); _panoSave(); }   // TRANSFER — L(⇐ 1 묶음으로) · OFF · R(⇒ 2 묶음으로)
+  else if (a.startsWith('fuel:')) { const k = a.slice(5); pano.fuel[k] = pano.fuel[k] === 'ON' ? 'OFF' : 'ON'; _panoSave(); }
   else if (a === 'ap:nav') { try { toggleNavAp(); } catch (e) { _swallow(e); } }
   else if (a === 'ap:ga') { try { gaEngage(); } catch (e) { _swallow(e); } }
   _panrSave(); _panrSync(); panrRender();

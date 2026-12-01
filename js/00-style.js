@@ -2735,6 +2735,7 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .lc-svg [data-lc="arcSq"].on .lt { fill: #ffd451; }
 .lc-svg .lv { display: none; } .lc-svg [data-p="up"] .lv.up, .lc-svg [data-p="mid"] .lv.mid, .lc-svg [data-p="dn"] .lv.dn { display: inline; }
 .lc-svg .lc-cap { fill: #17171a; stroke: #050506; stroke-width: 1.5; } .lc-svg .lc-cap.on { fill: #c98500; }
+.lc-svg .lc-arw { fill: #3a3d3b; font-family: var(--f-ui); font-weight: 700; pointer-events: none; } .lc-svg .lc-arw.on { fill: #3cff6a; filter: drop-shadow(0 0 4px #2bff5c); }
 .lc-svg .lc-lamp { fill: #7a5a26; stroke: #2c1e07; } .lc-svg .lc-lamp.on { fill: #ffb53d; filter: drop-shadow(0 0 5px #ffae2e); }
 .lc-svg .lc-sq.amb { fill: #2a1f16; } .lc-svg .lc-sq.amb.on { fill: #ffb9a2; } .lc-svg .lc-sq.grn { fill: #0a1f10; } .lc-svg .lc-sq.grn.on { fill: #27c763; } .lc-svg .lc-sq.fl { fill: #7c4a12; } .lc-svg .lc-sq.fl.on { fill: #f29a1c; }
 .lc-svg .lt.cap { fill: #57545a; } .lc-svg .lt.cap.on { fill: #ffd98a; } .lc-svg .lc-bar { fill: #39383d; } .lc-svg .lc-bar.on { fill: #3cff7a; filter: drop-shadow(0 0 4px #3cff7a); }
