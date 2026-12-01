@@ -84,4 +84,25 @@ export async function run(page, t) {
   t.ok(q.fuel && Math.abs(q.fuel[0] - 6.61) < 0.05 && Math.abs(q.fuel[1] - 3.31) < 0.05, `연료 — 1번 바늘 앞+왼쪽 묶음 · 2번 바늘 뒤+오른쪽 묶음 (${q.fuel && q.fuel.join(' · ')} ×100lb)`);
   t.ok(!q.busy[0] && q.busy[1], '불러오는 중 — 위성 사진이 다 왔으면(지형만 더 받는 중) 띄우지 않는다');
   t.ok(q.cov1 && !q.cov2 && q.first === 'cockpit', `시작 — 고른 화면으로 넘어가는 동안 덮개 · 화면 고르기 맨 앞은 Cockpit Mode (${q.first})`);
+
+  // 칵핏 '계기 ON'(겹친 6-pack) — HSI 12시 선택 헤딩 창 · HDG 노브(누르기는 3D 화면으로 흘려보내는 칸이라 문서에서 잡는다)
+  const ov = await page.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms));
+    try { cockpitStart(); } catch (e) { /* 그만 */ } await w(1500);
+    if (!pfdOvOn) togglePfdOverlay(); await w(300); pfdOverlayDraw(true); await w(100);
+    const c = document.getElementById('pfd-ov-cvs'), o = { shown: c && c.getClientRects().length > 0, map: !!(c && c._panOv) };
+    if (!o.map) return o;
+    const seenOv = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); }; try { pfdOverlayDraw(true); } finally { _pan7 = o0; } return got; };
+    selHdg = 200; o.win = seenOv().includes('200');
+    const at = (k, side) => { const { cx, cy, R } = PAN_OV_HSI, s = k === 'hdg' ? -1 : 1, r = c.getBoundingClientRect(), T = c._panOv;
+      const x = cx + s * R * 0.86 + side * R * 0.08, y = cy + R * 0.86;
+      return { clientX: r.left + (x * T.a + T.e) * r.width / c.width, clientY: r.top + (y * T.a + T.f) * r.height / c.height }; };
+    const press = p => { document.elementFromPoint(p.clientX, p.clientY).dispatchEvent(new PointerEvent('pointerdown', Object.assign({ bubbles: true, cancelable: true }, p)));
+      document.dispatchEvent(new PointerEvent('pointerup', Object.assign({ bubbles: true }, p))); };
+    press(at('hdg', 1)); o.up = selHdg; press(at('hdg', -1)); press(at('hdg', -1)); o.dn = selHdg;
+    togglePfdOverlay();
+    return o;
+  });
+  t.ok(ov.shown && ov.map && ov.win, '칵핏 계기 ON(6-pack) — HSI 12시에 선택 헤딩 창(200)');
+  t.ok(ov.up === 201 && ov.dn === 199, `칵핏 계기 ON — HDG 노브 오른쪽 +1° · 왼쪽 −1° (200 → ${ov.up} → ${ov.dn})`);
 }
