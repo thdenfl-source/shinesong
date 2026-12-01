@@ -395,13 +395,19 @@ function _panDigi(g, x, y, w, h, txt, col = '#3cff6a') {
 }
 function _panPlacard(g, x, y, w, txt) { g.save(); g.fillStyle = '#e8d9a0'; g.fillRect(x, y, w, 12); g.fillStyle = '#222'; let fs = 7; g.font = `bold ${fs}px ${B206_FONT}`; while (fs > 4.5 && g.measureText(txt).width > w - 4) { fs -= 0.25; g.font = `bold ${fs}px ${B206_FONT}`; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, y + 6.5); g.restore(); }   // 글이 길면 판 폭에 맞게 줄인다
 // 큰 화면(가운데 왼쪽 · 다기능 표시기) — 항법 요약
+// 가운데 왼쪽 화면 — 흰수리 MAP 창과 같은 지도(15b-ckpit.js ckMapDraw — 위성 사진 · 기수 위 · 비행계획 · 내 기체)
+//   지도를 그릴 수 없는 곳(조종석 파일이 없을 때)에서만 예전의 항법 글자
 function _panMfd(g, x, y, w, h, v) {
   g.save(); g.fillStyle = '#16181a'; g.fillRect(x - 8, y - 8, w + 16, h + 40); g.fillStyle = '#020403'; g.fillRect(x, y, w, h);
-  g.fillStyle = '#3cff6a'; g.font = `bold 13px 'Courier New', monospace`; g.textAlign = 'left'; g.textBaseline = 'top';
-  let n = null; try { n = _gnsNav(); } catch (e) { _swallow(e); }
-  const L = [`HDG ${String(Math.round(v.hdg)).padStart(3, '0')}  GS ${Math.round(S.spd || 0)}kt`, `ALT ${Math.round(v.alt)}ft  RA ${Math.round(v.ra)}`,
-    n ? `WPT ${n.wpt}` : 'NO FPL', n ? `DIS ${n.dis}nm  ETE ${n.ete}` : '', n ? `DTK ${n.dtk}  TRK ${n.trk}` : '', `FUEL ${Math.round(v.fuelLb)}lb`];
-  L.forEach((t, i) => g.fillText(t, x + 8, y + 8 + i * 20));
+  let drew = false;
+  if (typeof ckMapDraw === 'function') { try { ckMapDraw(g, x, y, w, h); drew = true; } catch (e) { _swallow(e); } }
+  if (!drew) {
+    g.fillStyle = '#3cff6a'; g.font = `bold 13px 'Courier New', monospace`; g.textAlign = 'left'; g.textBaseline = 'top';
+    let n = null; try { n = _gnsNav(); } catch (e) { _swallow(e); }
+    const L = [`HDG ${String(Math.round(v.hdg)).padStart(3, '0')}  GS ${Math.round(S.spd || 0)}kt`, `ALT ${Math.round(v.alt)}ft  RA ${Math.round(v.ra)}`,
+      n ? `WPT ${n.wpt}` : 'NO FPL', n ? `DIS ${n.dis}nm  ETE ${n.ete}` : '', n ? `DTK ${n.dtk}  TRK ${n.trk}` : '', `FUEL ${Math.round(v.fuelLb)}lb`];
+    L.forEach((t, i) => g.fillText(t, x + 8, y + 8 + i * 20));
+  }
   g.fillStyle = '#2a2e32'; for (let i = 0; i < 5; i++) g.fillRect(x + 6 + i * (w - 12) / 5, y + h + 10, (w - 12) / 5 - 6, 16);
   g.restore();
 }
@@ -525,6 +531,43 @@ function panOvHit(ev) {
     if (Math.hypot(x - kx, y - ky) < R * 0.24) return { k, d: x < kx ? -1 : 1 };
   }
   return null;
+}
+// ── 조종석(15b · 칸 760×312 — 판보다 훨씬 넓다) — 판을 좌(부조종사) · 가운데 · 우(기장) 묶음과 아래 전기판으로 나눠 칸에 가득 펼친다 ──
+//   판 한 장(1200×744)을 그대로 줄이면 높이에 맞춰져 좌우가 검게 남았다. 좌우 묶음은 키 634(전기판 위까지)에 맞춰 더 크게,
+//   가운데 묶음 + 전기판은 키 744 에 맞추고, 남는 너비는 묶음 사이 · 양끝 간격으로 고르게 나눈다(비율은 그대로 — 계기가 찌그러지지 않는다).
+//   판은 한 번 그려(_panWideOff) 묶음마다 옮겨 찍는다. 누른 자리 → 어느 묶음인지는 canvas._panWide(아래 pointerdown)
+const PAN_WIDE_BLK = [ { part: 'panfl', r: [10, 0, 334, 634] }, { part: 'panmid', r: [344, 0, 512, 634] }, { part: 'panfr', r: [858, 0, 332, 634] }, { part: 'panel', r: [290, 634, 620, 110] } ];
+let _panWideOff = null;
+function pantherDrawWide(canvas) {
+  const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
+  if (!(W > 40 && H > 40)) return;
+  if (W / H < PAN_W / PAN_H * 1.05) { canvas._panWide = null; pantherDrawTo(canvas); return; }   // 넓지 않으면 예전처럼 한 장
+  let sS = H / 634, sC = H / 744;                                    // 좌우 묶음 · 가운데(+전기판) 배율
+  const SW = PAN_WIDE_BLK[0].r[2], need = SW * sS * 2 + 620 * sC;
+  if (need > W * 0.97) { const f = W * 0.97 / need; sS *= f; sC *= f; }
+  const free = W - (SW * sS * 2 + 620 * sC), edge = Math.min(free / 4, W * 0.008), gap = (free - edge * 2) / 2;   // 양끝은 얇게 · 남는 너비는 묶음 사이 둘로
+  const xL = edge, xC = xL + SW * sS + gap, xR = W - edge - SW * sS;
+  const yS = (H - 634 * sS) / 2, yC = (H - 744 * sC) / 2;
+  // 판 한 장(더 큰 배율로 — 좌우 묶음이 또렷하게)
+  const s = Math.max(sS, sC), OW = Math.ceil(PAN_W * s), OH = Math.ceil(PAN_H * s);
+  if (!_panWideOff) _panWideOff = document.createElement('canvas');
+  const off = _panWideOff; if (off.width !== OW || off.height !== OH) { off.width = OW; off.height = OH; }
+  const og = off.getContext('2d'); og.setTransform(1, 0, 0, 1, 0, 0); pantherDraw(og, 0, 0, OW, OH);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = PAN_COL.panel; g.fillRect(0, 0, W, H);
+  const put = (r, dx, dy, k) => { g.drawImage(off, r[0] * s, r[1] * s, r[2] * s, r[3] * s, dx, dy, r[2] * k, r[3] * k); return [dx, dy, r[2] * k, r[3] * k]; };
+  const B = PAN_WIDE_BLK, cxC = xC + 620 * sC / 2;
+  const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - 512 * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
+  canvas._panWide = B.map((b, i) => ({ part: b.part, box: boxes[i] }));
+  canvas._pan = { a: 1, e: 0, f: 0 };   // (조종석 누름 처리가 '그린 판이 있다' 로 알아보게 — 자리는 _panWide 로)
+}
+// 넓게 펼친 조종석 판에서 누른 자리(캔버스 픽셀) → 그 부분(PAN_PARTS)
+function panWidePartAt(c, px, py) {
+  const L = c && c._panWide; if (!L) return null;
+  for (const b of L) { const [x, y, w, h] = b.box; if (px >= x && px <= x + w && py >= y && py <= y + h) return b.part; }
+  let best = null, bd = Infinity;   // 묶음 사이 빈 곳 — 가장 가까운 묶음
+  for (const b of L) { const [x, y, w, h] = b.box, dx = Math.max(x - px, 0, px - x - w), dy = Math.max(y - py, 0, py - y - h), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = b.part; } }
+  return best;
 }
 function pantherDrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); pantherDraw(g, 0, 0, canvas.width, canvas.height); }
 
@@ -670,9 +713,10 @@ if (PAN_ON) {
   document.addEventListener('pointerdown', ev => {
     const c = ev.target; if (!c || !c.classList || !c.classList.contains('ck-scr') || !c._pan || typeof toggleConsolePop !== 'function') return;
     const r = c.getBoundingClientRect(), px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
-    const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a; if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return;
+    let part = c._panWide ? panWidePartAt(c, px, py) : null;
+    if (!part) { const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a; if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return; part = panPartAt(x, y); }
     ev.stopPropagation(); ev.preventDefault(); _panPopClick = true;
-    toggleConsolePop(panPartAt(x, y));
+    toggleConsolePop(part);
   }, true);
   document.addEventListener('click', ev => { if (_panPopClick) { _panPopClick = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
   try { appRegister({ panPartAt }); } catch (e) { _swallow(e); }

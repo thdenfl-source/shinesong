@@ -44,7 +44,8 @@ const CKPIT_CON = {
 if (typeof acScrOk === 'function' && !acScrOk('ovhd')) delete CKPIT_CON.ovhd;   // Bell 206 — 상부 콘솔이 없다
 if (typeof acIs === 'function' && acIs('cn235')) delete CKPIT_CON.lcon;            // CN-235 — 흰수리 하부 콘솔 대신 페데스탈 창(43-cn235panel.js)
 // 팬더 — 흰수리 상부 콘솔 대신 팬더 오버헤드(48b-panther-ovhd.js · 화면 'povhd')를 같은 자리에
-if (typeof acIs === 'function' && acIs('as565')) CKPIT_CON.povhd = { x: 700, y: 10, w: 200, h: 250, name: 'UPPER CONSOLE' };
+// (칸은 그림 비율 1400×720 그대로 — 높이를 남겨 검게 비던 아래를 없앴다)
+if (typeof acIs === 'function' && acIs('as565')) CKPIT_CON.povhd = { x: 700, y: 10, w: 200, h: Math.round(200 * 720 / 1400), name: 'UPPER CONSOLE' };
 // CDU — 하부 콘솔 오른쪽 칸(3D 단독 화면에서 07-sim.js syncCduOverlay 가 CDU 를 넣는다).
 // 다른 화면처럼 누르면 크게 띄워(팝아웃 — 오른쪽 버튼 줄 바로 옆) 조작한다.
 const CKPIT_CDU = (typeof acIs === 'function' && acIs('cn235')) ? { x: 1254, y: 8, w: 48, h: 80 } : { x: 888, y: 798, w: 90, h: 146 };
@@ -352,7 +353,7 @@ function ckpitDraw() {
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try {
       if (s.k === 'b206') { if (typeof b206DrawTo === 'function') b206DrawTo(c); }
-      else if (s.k === 'pan') { if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }
+      else if (s.k === 'pan') { if (typeof pantherDrawWide === 'function') pantherDrawWide(c); else if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }   // 칸에 가득(좌 · 가운데 · 우 묶음을 펼친다)
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
       else if (s.k === 'pfd') { if (typeof drawPfdTo === 'function') drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }

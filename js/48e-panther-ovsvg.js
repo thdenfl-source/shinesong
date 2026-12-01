@@ -93,7 +93,7 @@ function _ocSys(x, y) {
 }
 function ocSvg() {
   // T 자 — 위 띠: 조명 · 객실(왼쪽) · 엔진 전기 제어반 + 화재(가운데) · 오버헤드 판(오른쪽) / 가운데 아래: 스로틀 사분면(엔진 판과 같은 폭)
-  return `<svg class="lc-svg oc-svg" viewBox="0 0 ${OC_W} ${OC_H}" xmlns="http://www.w3.org/2000/svg"><rect width="${OC_W}" height="${OC_H}" fill="#0b0b0c"/>` +
+  return `<svg class="lc-svg oc-svg" viewBox="0 0 ${OC_W} ${OC_H}" xmlns="http://www.w3.org/2000/svg"><rect class="oc-bg" width="${OC_W}" height="${OC_H}" fill="#0b0b0c"/>` +
     `<path d="M4 4H${OC_W - 4}V502H874V${OC_H - 4}H346V502H4Z" fill="#141416" stroke="#1d1d20" stroke-width="3"/>` +
     _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(350, 10) + _ocFire(350, 404) + _ocSys(880, 10) + _ocQuad(350, 510) + '</svg>';
 }

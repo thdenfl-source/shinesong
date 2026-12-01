@@ -105,4 +105,26 @@ export async function run(page, t) {
   });
   t.ok(ov.shown && ov.map && ov.win, '칵핏 계기 ON(6-pack) — HSI 12시에 선택 헤딩 창(200)');
   t.ok(ov.up === 201 && ov.dn === 199, `칵핏 계기 ON — HDG 노브 오른쪽 +1° · 왼쪽 −1° (200 → ${ov.up} → ${ov.dn})`);
+
+  // FCP 없앰 · 가운데 화면 = 지도 · 조종석 판을 칸에 가득 · 상단 콘솔 칸
+  const w2 = await page.evaluate(() => {
+    const o = {};
+    const bar = document.querySelector('#pfd-wrap > .ctrl-bar'); o.fcp = !bar || getComputedStyle(bar).display === 'none'; o.fcp3d = fcp3dAvail();
+    let map = 0; const m0 = ckMapDraw; ckMapDraw = function () { map++; return m0.apply(this, arguments); };
+    try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { ckMapDraw = m0; } o.map = map;
+    const c = document.createElement('canvas'); c.width = 1520; c.height = 624; pantherDrawWide(c);
+    const B = (c._panWide || []).map(b => b.box); o.n = B.length;
+    o.span = B.length ? [Math.min(...B.map(b => b[0])), c.width - Math.max(...B.map(b => b[0] + b[2]))] : null;
+    o.sideK = B.length ? B[0][3] / 634 : 0; o.oneK = Math.min(1520 / 1200, 624 / 744);
+    o.parts = (c._panWide || []).map(b => panWidePartAt(c, b.box[0] + b.box[2] / 2, b.box[1] + b.box[3] / 2)).join(',');
+    o.over = B.length === 4 && B[0][0] + B[0][2] <= B[1][0] + 0.5 && B[1][0] + B[1][2] <= B[2][0] + 0.5;
+    o.povh = CKPIT_CON.povhd ? CKPIT_CON.povhd.h : null;
+    return o;
+  });
+  t.ok(w2.fcp && w2.fcp3d === false, '팬더 — 흰수리 FCP 판(PFD 아래 · 3D FCP)이 없다');
+  t.ok(w2.map >= 1, `가운데 왼쪽 화면 — 흰수리 MAP 창과 같은 지도(ckMapDraw ${w2.map}번)`);
+  t.ok(w2.n === 4 && w2.over && w2.span && w2.span[0] < 20 && w2.span[1] < 20 && w2.sideK > w2.oneK * 1.15,
+    `조종석 판 — 좌 · 가운데 · 우 · 전기판을 칸에 가득 펼친다(양끝 여백 ${w2.span && w2.span.map(v => Math.round(v)).join(' · ')}px · 좌우 계기 ${(w2.sideK / w2.oneK).toFixed(2)}배)`);
+  t.eq(w2.parts, 'panfl,panmid,panfr,panel', '조종석 판 — 누른 묶음을 그 부분으로 크게 띄운다');
+  t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 }
