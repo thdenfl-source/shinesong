@@ -195,75 +195,101 @@ function panoLightApply() {
 const _pgHot = k => { try { return _kgOnK(k); } catch (e) { return false; } };
 const _pgBtn = (k, x, y, r, fill, id, ring = '#000') => `<g data-kg="${k}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="#0b0c0d" stroke="${_pgHot(k) ? '#7dff3a' : ring}" stroke-width="${_pgHot(k) ? 2.5 : 1.2}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/></g>`;
 const _pgLead = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#9aa0a6" stroke-width=".7" opacity=".8"/>`;
+// 사진(팬더 실기) 결 — 손잡이는 반들거리는 검정(위에서 비치는 줄 빛) · 머리의 동그란 홈 단추(코올리 햇) · 분홍 버섯 단추 · 검은 이름표에 흰 글자
+const _pgTag = (x, y, t, w) => { w = w || t.length * 4.1 + 8; return `<rect x="${x - w / 2}" y="${y - 5}" width="${w}" height="10" rx="1.5" fill="#0b0b0c" stroke="#3a3c40" stroke-width=".6"/><text x="${x}" y="${y + 2.3}" font-size="6" font-weight="bold" fill="#f2f2f0" text-anchor="middle" font-family="Arial, sans-serif">${t}</text>`; };
+const _pgDome = (k, x, y, r, id) => `<g${k ? ` data-kg="${k}" style="cursor:pointer"` : ''}><circle cx="${x + 1}" cy="${y + 2}" r="${r + 2.5}" fill="#000" opacity=".55"/><circle cx="${x}" cy="${y}" r="${r + 2}" fill="#0b0b0c" stroke="${_pgHot(k) ? '#7dff3a' : '#2c2e31'}" stroke-width="${_pgHot(k) ? 2.2 : 1}"/>` +
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#kg-knob${id})"/>` + [0.82, 0.62, 0.42, 0.22].map(f => `<circle cx="${x}" cy="${y}" r="${(r * f).toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".75" stroke-width=".9"/><circle cx="${x - 0.4}" cy="${y - 0.6}" r="${(r * f).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width=".6"/>`).join('') + '</g>';
+const _pgPink = (k, x, y, r, id) => `<g data-kg="${k}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r + 5}" fill="#060607" stroke="${_pgHot(k) ? '#7dff3a' : '#34363a'}" stroke-width="${_pgHot(k) ? 2.2 : 1.2}"/><circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="#141516"/>` +
+  `<circle cx="${x}" cy="${y + 0.8}" r="${r}" fill="url(#kg-pink${id})"/><ellipse cx="${x - r * 0.3}" cy="${y - r * 0.35}" rx="${r * 0.38}" ry="${r * 0.22}" fill="#fff" opacity=".35"/></g>`;
+const _pgShine = (d, w = 3) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="${w}" stroke-linecap="round"/>`;
 function panCollSvg(id = '') {
   const L = (x, y, t, a = 'middle', s = 5.8, c = '#e9ecef') => _kgLab(x, y, t, s, a, c);
   const ldg = (pano.ldgLt || 'OFF'), oei = (() => { try { return typeof simEng !== 'undefined' && simEng === 1 ? 'OEI ' + simOeiMode : 'AEO'; } catch (e) { return 'AEO'; } })();
   let fl = ''; try { fl = panr.float === 'ARMED' ? (panr.floatInfl ? 'FLOATS INFLATED' : 'FLOAT ARMED') : 'FLOAT OFF'; } catch (e) { _swallow(e); }
+  let hp = 'OFF'; try { hp = (typeof pans !== 'undefined' && pans.harp) || 'OFF'; } catch (e) { _swallow(e); }
   const cut = typeof ovhdState !== 'undefined' && ovhdState.cableCut === 'CUT', cov = (panGripPress._hc || 0) > performance.now();
-  const rock = (k, x, y, w, h) => `<rect data-kg="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${_pgHot(k) ? '#5d636a' : '#222528'}" stroke="#555" style="cursor:pointer"/>`;
-  const arrow = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#e9ecef'}" style="cursor:pointer"/>`;
+  const arrow = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#d9dcdf'}" style="cursor:pointer"/>`;
+  const lev = ldg === 'ON' ? -1 : ldg === 'RET' ? 1 : 0;
   return `<svg viewBox="0 0 175 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible">${_kgDefs(id)}
-  <path d="M60 196 C58 236 70 262 74 300 L72 380 H112 L114 300 C118 262 128 232 126 196 Z" fill="url(#kg-tube${id})" stroke="#000" stroke-width="1.5"/>
-  <path d="M14 26 Q14 10 30 10 H150 Q166 10 166 26 L162 168 Q160 196 132 200 H52 Q20 198 16 170 Z" fill="url(#kg-plate${id})" stroke="#000" stroke-width="2"/>
-  <path d="M18 27 Q18 14 30 14 H150 Q162 14 162 27 L158 167" fill="none" stroke="#5a6067" stroke-width="1"/>
+  <!-- 손잡이(반들거리는 검정) -->
+  <path d="M60 196 C58 236 70 262 74 300 L72 380 H112 L114 300 C118 262 128 232 126 196 Z" fill="url(#kg-gloss${id})" stroke="#000" stroke-width="1.5"/>
+  ${_pgShine('M70 206 C70 240 80 266 82 300 L81 372', 3.5)}
+  <!-- 머리 상자(사진 — 닳은 검은 금속 · 가장자리 빛) -->
+  <path d="M14 26 Q14 10 30 10 H150 Q166 10 166 26 L162 168 Q160 196 132 200 H52 Q20 198 16 170 Z" fill="url(#kg-boxm${id})" stroke="#000" stroke-width="2"/>
+  <path d="M18 27 Q18 14 30 14 H150 Q162 14 162 27" fill="none" stroke="#8a8c90" stroke-opacity=".55" stroke-width="1.4"/>
   ${[[24, 22], [156, 22], [26, 186], [152, 186]].map(([x, y]) => _kgScrew(x, y)).join('')}
-  <!-- 윗줄 — SPARE · HOIST CABLE CUTTER(덮개) · LANDING LIGHT ON/OFF/RETRACT -->
-  ${L(40, 30, 'SPARE')}${_pgBtn('spareC1', 40, 44, 6, `url(#kg-knob${id})`)}
-  ${L(88, 24, 'HOIST CABLE', 'middle', 5.4)}${L(88, 31, 'CUTTER', 'middle', 5.4)}
-  <g data-kg="hcut" style="cursor:pointer"><rect x="76" y="36" width="24" height="22" rx="3" fill="${cut ? '#5a0d06' : '#111'}" stroke="#000"/><circle cx="88" cy="47" r="7" fill="url(#kg-red${id})"/>
-    <rect x="74" y="${cov ? 24 : 34}" width="28" height="${cov ? 8 : 26}" rx="3" fill="#c22a1c" fill-opacity="${cov ? 0.55 : 0.85}" stroke="#5a0d06"/></g>
-  ${cut ? L(88, 68, 'CABLE CUT', 'middle', 5.5, '#ff6a5a') : ''}
-  ${L(138, 24, 'LDG LT', 'middle', 5.6)}${L(152, 38, 'ON', 'start', 5)}${L(152, 52, 'OFF', 'start', 5)}${L(152, 66, 'RET', 'start', 5)}
-  <rect x="128" y="30" width="20" height="42" rx="3" fill="#0b0c0d" stroke="#666"/>
-  <rect data-kg="ldgOnP" x="130" y="32" width="16" height="12" rx="2" fill="${ldg === 'ON' ? '#3a5a2a' : '#222528'}" style="cursor:pointer"/>
-  <rect data-kg="ldgOffP" x="130" y="45" width="16" height="12" rx="2" fill="${ldg === 'OFF' ? '#4a4f54' : '#222528'}" style="cursor:pointer"/>
-  <rect data-kg="ldgRetP" x="130" y="58" width="16" height="12" rx="2" fill="${ldg === 'RET' ? '#5a4a1a' : '#222528'}" style="cursor:pointer"/>
-  <!-- COLLECTIVE BEEP TRIM(왼쪽) · LANDING LIGHT MANEUVERING CONTROL(오른쪽) -->
-  ${L(34, 80, 'COLL BEEP', 'middle', 5.4)}${L(34, 87, 'TRIM', 'middle', 5.4)}
-  <rect x="24" y="92" width="20" height="44" rx="3" fill="#0b0c0d" stroke="#666"/>${rock('collUp', 26, 94, 16, 19)}${rock('collDn', 26, 115, 16, 19)}${L(34, 106, '▲', 'middle', 7, '#cfd4d9')}${L(34, 128, '▼', 'middle', 7, '#cfd4d9')}
-  ${L(126, 82, 'LDG LT', 'middle', 5.4)}${L(126, 89, 'MANEUVERING', 'middle', 5)}
-  <circle cx="126" cy="114" r="20" fill="#141618" stroke="#000"/>${_kgRibbed(126, 114, 10, id)}
-  ${arrow('ldgRet', '126,94 121,101 131,101')}${arrow('ldgExt', '126,134 121,127 131,127')}${arrow('ldgMvL', '106,114 113,109 113,119')}${arrow('ldgMvR', '146,114 139,109 139,119')}
+  <!-- SHEAR(호이스트 줄 자르개 — 빨간 덮개) -->
+  ${L(46, 22, 'HOIST CABLE CUTTER', 'middle', 4.6, '#c9ccd0')}
+  <g data-kg="hcut" style="cursor:pointer"><rect x="24" y="28" width="46" height="26" rx="2" fill="#050506" stroke="#2c2e31"/><circle cx="47" cy="41" r="6" fill="${cut ? '#5a0d06' : 'url(#kg-red' + id + ')'}"/>
+    <g transform="translate(24 ${cov ? 14 : 27})"><path d="M0 2 Q0 0 3 0 H43 Q46 0 46 2 V${cov ? 10 : 26} H0 Z" fill="url(#kg-redl${id})" stroke="#5a0d06"/>${_pgShine('M4 3H40', 1.6)}
+    <rect x="12" y="${cov ? 2 : 9}" width="24" height="8" rx="1" fill="#2a2a2c"/><text x="24" y="${cov ? 8 : 15}" font-size="5.6" font-weight="bold" fill="#f2f2f0" text-anchor="middle" font-family="Arial">SHEAR</text></g></g>
+  ${cut ? L(47, 66, 'CABLE CUT', 'middle', 5.5, '#ff6a5a') : ''}
+  ${_pgTag(88, 22, 'SPARE', 26)}${_pgDome('spareC1', 88, 42, 6.5, id)}
+  <!-- BEAM(착륙등 ON · OFF · RTRCT) — 사진의 토글 -->
+  ${_pgTag(128, 22, 'BEAM', 30)}${_pgTag(152, 41, 'OFF', 18)}${_pgTag(132, 64, 'RTRCT', 30)}${L(108, 41, 'ON', 'middle', 5, '#c9ccd0')}
+  <circle cx="128" cy="42" r="7" fill="#1a1a1b" stroke="#9a9a9e"/><circle cx="128" cy="42" r="4" fill="#77777b"/>
+  <path d="M${126.5} 42 L${125.5 + lev * 0} ${42 + (lev === 0 ? -12 : lev * 13)} L${130.5} ${42 + (lev === 0 ? -12 : lev * 13)} L129.5 42 Z" fill="#d9dbdd" stroke="#333" stroke-width=".6"/>
+  <rect data-kg="ldgOnP" x="100" y="28" width="22" height="12" fill="transparent" style="cursor:pointer"/><rect data-kg="ldgOffP" x="138" y="34" width="26" height="14" fill="transparent" style="cursor:pointer"/><rect data-kg="ldgRetP" x="114" y="56" width="36" height="14" fill="transparent" style="cursor:pointer"/>
+  <!-- HARPOON(갑판 고정 — 렌즈 단추) · 미끄럼 단추(COLL BEEP TRIM) · 홈 단추(LDG LT 조향) -->
+  ${_pgTag(36, 86, 'HARPOON', 36)}
+  <g data-kg="harp" style="cursor:pointer"><circle cx="36" cy="110" r="15" fill="#08080a" stroke="${hp === 'ARMED' ? '#3cff6a' : hp === 'LOCKED' ? '#ffb000' : '#3a3c40'}" stroke-width="${hp === 'OFF' ? 1.4 : 2.4}"/><circle cx="36" cy="110" r="11" fill="url(#kg-lens${id})"/><ellipse cx="32" cy="105" rx="4" ry="2.4" fill="#fff" opacity=".35"/></g>
+  ${L(36, 134, hp === 'OFF' ? '' : 'HRPN ' + hp, 'middle', 5, hp === 'ARMED' ? '#3cff6a' : '#ffb000')}
+  ${_pgTag(80, 82, 'COLL TRIM', 40)}
+  <rect x="68" y="90" width="24" height="44" rx="3" fill="#050506" stroke="#3a3c40"/><rect x="72" y="94" width="16" height="36" rx="2" fill="#1d1e20"/>
+  <g style="cursor:pointer"><rect data-kg="collUp" x="71" y="92" width="18" height="20" rx="2" fill="${_pgHot('collUp') ? '#4a5a3a' : '#9b9ea2'}" stroke="#222"/><rect data-kg="collDn" x="71" y="114" width="18" height="18" rx="2" fill="${_pgHot('collDn') ? '#4a5a3a' : '#7d8084'}" stroke="#222"/>
+    ${[96, 99, 102, 105, 108, 118, 121, 124, 127].map(y => `<path d="M73 ${y}H87" stroke="#2a2b2d" stroke-width=".9"/>`).join('')}</g>
+  ${L(80, 142, '▲ / ▼', 'middle', 5, '#c9ccd0')}
+  ${L(132, 84, 'LDG LT', 'middle', 5.2)}${L(132, 90, 'MANEUVERING', 'middle', 4.6)}
+  <circle cx="132" cy="114" r="20" fill="#0b0b0c" stroke="#2c2e31"/>${_pgDome('', 132, 114, 12, id)}
+  ${arrow('ldgRet', '132,96 127,102 137,102')}${arrow('ldgExt', '132,132 127,126 137,126')}${arrow('ldgMvL', '114,114 120,109 120,119')}${arrow('ldgMvR', '150,114 144,109 144,119')}
   <!-- OEI HI/LO · SPARE -->
-  ${L(42, 152, 'OEI HI/LO', 'middle', 5.6)}${_pgBtn('oei', 42, 166, 7, `url(#kg-knob${id})`, id, oei !== 'AEO' ? '#ffd23a' : '#000')}
-  ${L(136, 152, 'SPARE')}${_pgBtn('spareC2', 136, 166, 6, `url(#kg-knob${id})`)}
-  ${L(88, 160, oei, 'middle', 6.5, oei !== 'AEO' ? '#ffd23a' : '#7d858c')}
-  <!-- 손잡이 앞 — GO AROUND · COLLECTIVE RELEASE · OEI CONT · FLOAT(비상 플로트 9.x) · WINDSHIELD WIPER -->
+  ${_pgTag(42, 154, 'OEI HI/LO', 40)}${_pgDome('oei', 42, 172, 7, id)}
+  ${_pgTag(136, 154, 'SPARE', 28)}${_pgDome('spareC2', 136, 172, 6.5, id)}
+  ${L(88, 172, oei, 'middle', 6.5, oei !== 'AEO' ? '#ffd23a' : '#7d858c')}
+  <!-- 손잡이 앞 — GO AROUND · COLLECTIVE RELEASE · OEI CONT · FLOAT · WINDSHIELD WIPER · SPARE -->
   ${_pgBtn('ga', 66, 214, 7, `url(#kg-white${id})`)}${_pgLead(58, 214, 34, 214)}${L(32, 216, 'GO AROUND', 'end', 5.6)}
   ${_pgBtn('collRel', 120, 222, 7, `url(#kg-knob${id})`)}${_pgLead(128, 222, 142, 222)}${L(144, 220, 'COLL', 'start', 5.6)}${L(144, 227, 'RELEASE', 'start', 5.6)}
   ${_pgBtn('oeiCont', 114, 252, 7, `url(#kg-knob${id})`)}${_pgLead(122, 252, 142, 252)}${L(144, 254, 'OEI CONT', 'start', 5.6)}
   ${_pgBtn('float', 70, 252, 7, `url(#kg-red${id})`)}${_pgLead(62, 252, 34, 252)}${L(32, 254, 'FLOAT', 'end', 5.8, '#ff8a80')}
-  <g data-kg="wiper" style="cursor:pointer"><rect x="78" y="276" width="30" height="20" rx="3" fill="${pano.sw.wipers === 'ON' ? '#3a5a2a' : '#222528'}" stroke="#666"/></g>${L(93, 306, 'WINDSHIELD WIPER', 'middle', 5.4)}
-  ${L(88, 330, fl, 'middle', 6.2, /INFL|ARMED/.test(fl) ? '#ffb000' : '#7d858c')}${L(88, 342, 'LDG ' + ldg, 'middle', 6.2, ldg === 'ON' ? '#7dff3a' : '#7d858c')}
+  <g data-kg="wiper" style="cursor:pointer"><rect x="78" y="276" width="30" height="20" rx="3" fill="${pano.sw.wipers === 'ON' ? '#3a5a2a' : '#141516'}" stroke="#3a3c40"/>${_pgShine('M81 279H105', 1.2)}</g>${L(93, 306, 'WINDSHIELD WIPER', 'middle', 5.4)}
+  ${L(88, 334, fl, 'middle', 6.2, /INFL|ARMED/.test(fl) ? '#ffb000' : '#7d858c')}${L(88, 346, 'LDG ' + ldg, 'middle', 6.2, ldg === 'ON' ? '#7dff3a' : '#7d858c')}
 </svg>`;
 }
 function panCyclicSvg(id = '') {
   const L = (x, y, t, a = 'middle', s = 5.8, c = '#e9ecef') => _kgLab(x, y, t, s, a, c);
-  const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#cfd4d9'}" style="cursor:pointer"/>`;
+  const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#d9dcdf'}" style="cursor:pointer"/>`;
   let ias = false; try { ias = typeof iasModeOn === 'function' && iasModeOn(); } catch (e) { _swallow(e); }
   let gs = false; try { gs = typeof gspdOn !== 'undefined' && gspdOn; } catch (e) { _swallow(e); }
+  const pttOn = _pgHot('ptt');
   return `<svg viewBox="0 0 200 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible">${_kgDefs(id)}
-  <!-- 손잡이 몸통(앞으로 굽음) -->
-  <path d="M74 118 C66 170 72 210 96 238 C116 262 120 300 112 380 H154 C160 300 154 252 144 224 C134 194 140 152 154 106 Z" fill="url(#kg-tube${id})" stroke="#000" stroke-width="1.5"/>
-  <path d="M100 150 C98 186 108 214 124 236" fill="none" stroke="#7a8087" stroke-width="5" stroke-dasharray="1.5 2.5" opacity=".5"/>
-  <!-- 머리 -->
-  <path d="M40 60 C40 34 66 20 100 20 C138 20 166 34 166 62 C166 92 150 112 130 120 H74 C54 116 40 92 40 60 Z" fill="url(#kg-plate${id})" stroke="#000" stroke-width="2"/>
-  ${[[52, 46], [154, 48]].map(([x, y]) => _kgScrew(x, y)).join('')}
-  <!-- 위 단추 무리 — SPARE · CARGO SLING RELEASE · GSTC/SAS · AP BEEP TRIM · AP/SAS disengage · IAS/G.SPD -->
-  ${_pgBtn('spareY1', 80, 38, 6, `url(#kg-knob${id})`)}${_pgLead(74, 34, 38, 22)}${L(36, 20, 'SPARE', 'end')}
-  ${_pgBtn('jett', 122, 34, 7, `url(#kg-red${id})`)}${_pgLead(130, 30, 160, 14)}${L(162, 12, 'CARGO SLING', 'start')}${L(162, 19, 'RELEASE', 'start')}
-  ${_pgBtn('gstc', 62, 68, 7, `url(#kg-knob${id})`)}${_pgLead(54, 68, 30, 58)}${L(28, 52, 'GSTC/SAS', 'end')}${L(28, 59, 'engage-', 'end', 5)}${L(28, 65, 'disengage', 'end', 5)}
-  <g style="cursor:pointer">${_kgRibbed(96, 72, 14, id)}${beep('beepF', '96,55 91,61 101,61')}${beep('beepA', '96,89 91,83 101,83')}${beep('beepL', '79,72 85,67 85,77')}${beep('beepR', '113,72 107,67 107,77')}
-    <rect data-kg="beepF" x="86" y="58" width="20" height="10" fill="transparent"/><rect data-kg="beepA" x="86" y="76" width="20" height="10" fill="transparent"/><rect data-kg="beepL" x="82" y="62" width="10" height="20" fill="transparent"/><rect data-kg="beepR" x="100" y="62" width="10" height="20" fill="transparent"/></g>
-  ${_pgLead(80, 82, 30, 92)}${L(28, 94, 'AP BEEP TRIM', 'end')}
-  ${_pgBtn('apCut', 140, 66, 7, `url(#kg-red${id})`)}${_pgLead(148, 66, 164, 70)}${L(166, 68, 'AP/SAS', 'start')}${L(166, 75, 'disengage', 'start', 5)}
-  ${_pgBtn('spdHold', 128, 100, 6, `url(#kg-knob${id})`, id, ias || gs ? '#3cff6a' : '#000')}${_pgLead(136, 102, 164, 110)}${L(166, 108, 'SPARE', 'start')}${L(166, 115, '(IAS/G.SPD)', 'start', 5, ias || gs ? '#3cff6a' : '#9aa0a6')}
-  <!-- 앞쪽 — Artificial load release · UPPER mode RELEASE · SPARE -->
-  <g data-kg="ftr" style="cursor:pointer"><path d="M60 122 L72 118 L76 136 L64 140 Z" fill="${_pgHot('ftr') ? '#7dff3a' : '#2a2d30'}" stroke="#000"/></g>${_pgLead(58, 130, 34, 136)}${L(32, 134, 'Artificial', 'end')}${L(32, 141, 'load release', 'end')}
-  ${_pgBtn('apDis', 74, 162, 6.5, `url(#kg-white${id})`)}${_pgLead(66, 162, 34, 166)}${L(32, 164, 'UPPER mode', 'end')}${L(32, 171, 'RELEASE', 'end')}
-  ${_pgBtn('spareY2', 86, 214, 6, `url(#kg-knob${id})`)}${_pgLead(78, 214, 34, 214)}${L(32, 216, 'SPARE', 'end')}
-  <!-- ICS ALT(손가락 방아쇠) -->
-  <g data-kg="ptt" style="cursor:pointer"><path d="M150 140 L162 146 L160 176 L148 172 Z" fill="${_pgHot('ptt') ? '#7dff3a' : '#d8323c'}" stroke="#000"/></g>${_pgLead(162, 158, 176, 158)}${L(178, 160, 'ICS ALT', 'start')}
+  <!-- 손잡이 몸통(앞으로 굽음 · 반들거리는 검정) -->
+  <path d="M74 118 C66 170 72 210 96 238 C116 262 120 300 112 380 H154 C160 300 154 252 144 224 C134 194 140 152 154 106 Z" fill="url(#kg-gloss${id})" stroke="#000" stroke-width="1.5"/>
+  ${_pgShine('M80 130 C76 172 84 206 104 232 C120 254 124 290 120 372', 4)}${_pgShine('M146 120 C138 158 142 196 150 222', 1.6)}
+  <!-- 머리(검정 · 위에서 비치는 빛) -->
+  <path d="M40 60 C40 34 66 20 100 20 C138 20 166 34 166 62 C166 92 150 112 130 120 H74 C54 116 40 92 40 60 Z" fill="url(#kg-gloss${id})" stroke="#000" stroke-width="2"/>
+  ${_pgShine('M52 52 C56 34 76 26 100 25', 2.6)}
+  ${_pgTag(100, 112, 'CPL', 22)}
+  <!-- 왼쪽 홈 단추 무리 — AP BEEP TRIM(큰 것 · 4방향) · SPARE · GSTC/SAS -->
+  ${_pgDome('spareY1', 62, 40, 8, id)}${_pgLead(54, 36, 38, 22)}${L(36, 20, 'SPARE', 'end')}
+  <g style="cursor:pointer">${_pgDome('', 80, 72, 15, id)}${beep('beepF', '80,52 75,58 85,58')}${beep('beepA', '80,92 75,86 85,86')}${beep('beepL', '60,72 66,67 66,77')}${beep('beepR', '100,72 94,67 94,77')}
+    <rect data-kg="beepF" x="70" y="54" width="20" height="12" fill="transparent"/><rect data-kg="beepA" x="70" y="78" width="20" height="12" fill="transparent"/><rect data-kg="beepL" x="60" y="62" width="12" height="20" fill="transparent"/><rect data-kg="beepR" x="88" y="62" width="12" height="20" fill="transparent"/></g>
+  ${_pgLead(66, 84, 30, 92)}${L(28, 94, 'AP BEEP TRIM', 'end')}
+  ${_pgDome('gstc', 54, 102, 7, id)}${_pgLead(47, 104, 30, 112)}${L(28, 110, 'GSTC/SAS', 'end')}${L(28, 117, 'engage-disengage', 'end', 4.6)}
+  <!-- 위 가운데 — 빨간 젖힘 방아쇠(ICS ALT · 사진의 빨간 SPARE 자리) -->
+  <g data-kg="ptt" style="cursor:pointer"><path d="M100 18 L114 16 L118 54 L104 58 Z" fill="${pttOn ? '#7dff3a' : 'url(#kg-redl' + id + ')'}" stroke="#4a0a06"/>${_pgShine('M103 22 L106 52', 1.4)}
+    <rect x="101" y="32" width="14" height="7" rx="1" fill="#1a1a1b" transform="rotate(-6 108 35)"/><text x="108" y="37.6" font-size="4.2" font-weight="bold" fill="#f2f2f0" text-anchor="middle" transform="rotate(-6 108 35)" font-family="Arial">ICS</text></g>
+  ${_pgLead(118, 24, 160, 6)}${L(162, 6, 'ICS ALT', 'start')}
+  <!-- 오른쪽 분홍 버섯 단추 — CARGO SLING RELEASE(위 · 깊은 통) · AP/SAS disengage -->
+  ${_pgPink('jett', 140, 38, 7, id)}${_pgLead(150, 34, 162, 22)}${L(164, 20, 'CARGO SLING', 'start')}${L(164, 27, 'RELEASE', 'start')}
+  ${_pgPink('apCut', 144, 72, 7, id)}${_pgLead(154, 72, 164, 74)}${L(166, 72, 'AP/SAS', 'start')}${L(166, 79, 'disengage', 'start', 5)}
+  ${_pgBtn('spdHold', 122, 98, 5.5, `url(#kg-knob${id})`, id, ias || gs ? '#3cff6a' : '#000')}${_pgLead(128, 100, 164, 108)}${L(166, 106, 'SPARE', 'start')}${L(166, 113, '(IAS/G.SPD)', 'start', 5, ias || gs ? '#3cff6a' : '#9aa0a6')}
+  <!-- 손잡이 앞 이름표 — TRIM · TRIM REL · CPL REL · SPARE(사진) -->
+  ${_pgTag(104, 138, 'TRIM', 24)}${_pgTag(106, 152, 'TRIM REL', 38)}
+  <g data-kg="ftr" style="cursor:pointer"><circle cx="82" cy="150" r="9" fill="#0b0b0c" stroke="${_pgHot('ftr') ? '#7dff3a' : '#2c2e31'}" stroke-width="${_pgHot('ftr') ? 2.2 : 1}"/><circle cx="82" cy="149" r="6" fill="url(#kg-knob${id})"/><rect x="79" y="141" width="6" height="7" rx="1.5" fill="#1a1a1c"/></g>
+  ${_pgLead(73, 150, 34, 140)}${L(32, 138, 'Artificial', 'end')}${L(32, 145, 'load release', 'end')}
+  ${_pgDome('apDis', 82, 178, 7, id)}${_pgTag(110, 182, 'CPL REL', 34)}${_pgLead(74, 178, 34, 170)}${L(32, 168, 'UPPER mode', 'end')}${L(32, 175, 'RELEASE', 'end')}
+  ${_pgBtn('spareY2', 96, 214, 5.5, `url(#kg-white${id})`)}${_pgTag(118, 216, 'SPARE', 26)}${_pgLead(90, 214, 34, 214)}${L(32, 216, 'SPARE', 'end')}
+  <circle cx="122" cy="246" r="5" fill="#0b0b0c" stroke="#2c2e31"/>${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${122 + Math.cos(i) * 2} ${246 + Math.sin(i) * 2}L${122 + Math.cos(i) * 4.5} ${246 + Math.sin(i) * 4.5}" stroke="#555" stroke-width=".7"/>`).join('')}
   ${L(132, 300, ias ? 'IAS HOLD' : gs ? 'G.SPD' : '', 'middle', 6.5, '#3cff6a')}
 </svg>`;
 }
@@ -272,6 +298,7 @@ function panGripHtml() {
 }
 // 손잡이 단추 중 팬더에만 있는 것(35-kuhgrip.js kgPress 가 먼저 묻는다) — 처리했으면 true
 function panGripPress(k) {
+  if (k === 'harp') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } try { if (typeof gripPanelRender === 'function') gripPanelRender(); } catch (e) { _swallow(e); } return true; }   // 컬렉티브 HARPOON(사진) — ARMED ⇄ 풀림(48c)
   if (k === 'jett') { try { uiToast('EXT LOAD JETTISON — 화물 고리(외부 하중) 투하', 'warn', 2200); if (typeof fdrNote === 'function') fdrNote('외부 하중 투하'); } catch (e) { _swallow(e); } return true; }
   // 교범 7.6 · 9.21 — 컬렉티브: GO AROUND(G/A · T.UP) · 착륙등 · 호이스트 케이블 절단(덮개) · 와이퍼 · COLL REL(컬렉티브 채널 · 커플 모드 풀기)
   //                    사이클릭: GSTC/SAS 걸기 · 풀기 · IAS / G.SPD 유지(느리면 G.SPD)

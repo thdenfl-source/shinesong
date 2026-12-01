@@ -167,4 +167,13 @@ export async function run(page, t) {
   });
   await page.unroute('**/server.arcgisonline.com/**'); await page.unroute('**/tile.openstreetmap.org/**');
   t.ok(tnt.ok && tnt.px && tnt.px[1] > 100 && tnt.px[0] < 60, `가운데 지도에 타일을 얹어도 판의 픽셀을 읽을 수 있다(오염 없음 · 지도 빛 ${tnt.px ? tnt.px.join(',') : tnt.err})`);
+
+  // 조종간(사진) — 컬렉티브 SHEAR 덮개 · BEAM · HARPOON 렌즈 단추 · 사이클릭 TRIM / TRIM REL / CPL REL 이름표 · 분홍 단추
+  const grip = await page.evaluate(() => {
+    const c = panCollSvg('t'), y = panCyclicSvg('t'), h0 = pans.harp;
+    panGripPress('harp'); const h1 = pans.harp; panGripPress('harp'); const h2 = pans.harp;
+    return { coll: ['SHEAR', 'BEAM', 'RTRCT', 'HARPOON', 'data-kg="harp"', 'data-kg="spareC1"', 'data-kg="spareC2"', 'data-kg="collUp"'].every(k => c.includes(k)),
+             cyc: ['TRIM REL', 'CPL REL', 'kg-pink', 'data-kg="jett"', 'data-kg="apCut"', 'data-kg="ftr"', 'data-kg="beepF"', 'data-kg="ptt"'].every(k => y.includes(k)), h: [h0, h1, h2].join('>') };
+  });
+  t.ok(grip.coll && grip.cyc && grip.h === 'OFF>ARMED>OFF', `조종간 — 컬렉티브 SHEAR · BEAM · HARPOON(누르면 ARMED ⇄ 풀림 ${grip.h}) · 사이클릭 TRIM REL · CPL REL · 분홍 단추`);
 }
