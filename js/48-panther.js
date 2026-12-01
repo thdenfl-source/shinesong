@@ -500,6 +500,7 @@ function pantherOverlayDraw(g, x, y, w, h) {
   g.save(); g.clearRect(x, y, w, h);
   const k = Math.min(w / W, h / H);
   g.translate(x + (w - W * k) / 2, y + (h - H * k) / 2); g.scale(k, k);
+  try { const m = g.getTransform(); g.canvas._panOv = { a: m.a, e: m.e, f: m.f }; } catch (e) { _swallow(e); }   // 노브 누르기(panOvHit)
   g.fillStyle = 'rgba(38,41,44,0.82)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, 14) : g.rect(0, 0, W, H); g.fill();
   const R = 88;
   _panAsi(g, 104, 108, R, v.ias);
@@ -507,9 +508,23 @@ function pantherOverlayDraw(g, x, y, w, h) {
   b206Altimeter(g, 496, 108, R, v.alt, v.baro);
   _panTwin(g, 104, 318, R * 0.98, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: R * 0.17,
     bands: [[0, PAN_LIM.tqCont, B206_COL.green], [PAN_LIM.tqCont, PAN_LIM.tqMax, B206_COL.yellow]], redline: [PAN_LIM.tqMax], title: ['TQ %'], tags: ['1', '2'] }, [v.e1.tq, v.e2.tq]);
-  _panHsi(g, 300, 318, R * 0.98, v);
+  _panHsi(g, 300, 318, R * 0.98, v, false, 'R');   // 12시 선택 헤딩 창 · HDG · CRS 노브(1° · 누르고 있으면 빨라진다 — panOvHit)
   b206Vsi(g, 496, 318, R * 0.98, v.vs);
   g.restore();
+}
+// 겹친 계기(칵핏 '계기 ON' · #pfd-ov-cvs)의 노브 — 그 칸은 누르기를 3D 화면으로 흘려보내므로(pointer-events: none)
+//   문서에서 누른 자리를 캔버스 자리로 바꿔 HSI 의 HDG · CRS 노브 위면 잡는다. 노브 왼쪽 반 = −1 · 오른쪽 반 = +1
+const PAN_OV_HSI = { cx: 300, cy: 318, R: 88 * 0.98 };
+function panOvHit(ev) {
+  const c = document.getElementById('pfd-ov-cvs'); if (!c || !c._panOv || !c.getClientRects().length) return null;
+  const r = c.getBoundingClientRect(); if (!(r.width > 0) || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return null;
+  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const x = (px - c._panOv.e) / c._panOv.a, y = (py - c._panOv.f) / c._panOv.a, { cx, cy, R } = PAN_OV_HSI;
+  for (const [k, s] of [['hdg', -1], ['crs', 1]]) {
+    const kx = cx + s * R * 0.86, ky = cy + R * 0.86;
+    if (Math.hypot(x - kx, y - ky) < R * 0.24) return { k, d: x < kx ? -1 : 1 };
+  }
+  return null;
 }
 function pantherDrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); pantherDraw(g, 0, 0, canvas.width, canvas.height); }
 
@@ -602,6 +617,7 @@ function panBeepSpd(dir) {
 if (PAN_ON) {
   document.addEventListener('pointerdown', ev => {
     if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return;   // 조종석 작은 계기판 — 누른 부분을 크게(아래)
+    const ov = panOvHit(ev); if (ov) { ev.stopPropagation(); ev.preventDefault(); panKnobHold(ov.k, ov.d); _panRedraw(); return; }   // 칵핏 겹친 계기의 HDG · CRS 노브
     const h = pantherPanelHit(ev); if (!h) return;
     ev.stopPropagation(); ev.preventDefault();
     if (h === 'test') panTest = true; else if (h === 'dim') panDim = !panDim;
@@ -617,7 +633,7 @@ if (PAN_ON) {
     }
     _panRedraw();
   }, true);
-  document.addEventListener('click', ev => { if (!(ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) && pantherPanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener('click', ev => { if (!(ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) && (pantherPanelHit(ev) || panOvHit(ev))) { ev.stopPropagation(); ev.preventDefault(); } }, true);
   ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { if (_panKnobStop) _panKnobStop(); if (panTest) { panTest = false; _panRedraw(); } }, true));
 }
 // ── 조종석(15b) 계기판을 누르면 — 판 전체는 너무 커서, 누른 부분만 따로 크게(팝아웃) ──
