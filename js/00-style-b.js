@@ -1354,6 +1354,10 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .a790 .ov-key.pressed .ov-sq { transform: translateY(2px); box-shadow: 0 1px 0 #08090a; color: #fff; }
 .a790 .ov-lpb.in .ov-sq { color: #6cff8a; text-shadow: 0 0 6px rgba(108,255,138,.8); transform: translateY(1px); }
 .a790 .ov-knob { background: radial-gradient(circle at 40% 35%, #4a4b4e, #0f1011 70%); }
+/* 모든 패널 — 누르면 확대(59-tapzoom.js) */
+.page-content.tzk-on { overflow: hidden !important; }
+.tzk-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 30; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.tzk-on > .tzk-back { display: block; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

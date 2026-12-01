@@ -1054,7 +1054,8 @@ function cnScreensDraw(now) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   document.querySelectorAll('.cnp-wrap:not(.page-hidden) > canvas.cnp-cv').forEach(c => {
     const w = c.clientWidth, h = c.clientHeight; if (!(w > 20 && h > 20)) return;
-    const W = Math.round(w * dpr), H = Math.round(h * dpr);
+    const zk = Math.min(4 / dpr, Math.max(1, +c.dataset.tzk || 1));   // 누르면 확대(59-tapzoom.js) — 커진 만큼 촘촘히
+    const W = Math.round(w * dpr * zk), H = Math.round(h * dpr * zk);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try { cnDrawTo(c, c.dataset.cnpPage); } catch (e) { _swallow(e); }
   });

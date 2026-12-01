@@ -263,7 +263,7 @@ function _ovhdZones(it) {
          `<div class="ov-hit" data-hz="bot" style="left:-30px;top:7px;width:60px;height:36px"></div>`;
 }
 // ── 콘솔 창 ── 같은 엔진으로 여러 창(UPPER · LOWER)을 그린다. 설계 크기를 창에 맞춰 통째로 줄이고 키운다.
-const OVHD_CONSOLES = { ovhd: { wrap: 'ovhd-wrap', plates: OVHD_PLATES, W: OVHD_W, H: OVHD_H } };
+const OVHD_CONSOLES = { ovhd: { wrap: 'ovhd-wrap', plates: OVHD_PLATES, W: OVHD_W, H: OVHD_H, zoom: true } };   // 판을 누르면 확대(consoleZoom)
 function consoleRegister(key, cfg) { OVHD_CONSOLES[key] = cfg; _ovhdAddPlates(cfg.plates); }
 function consoleBuild(key) {
   const C = OVHD_CONSOLES[key];
@@ -317,16 +317,28 @@ function consoleFit(key) {
 // ── 판 확대(팬더 콘솔처럼) — 판을 누르면 그 판이 창에 꽉 차게 · '◀ 전체 콘솔' · Esc · 판 밖 누르기로 돌아온다 ──
 //   손가락: 처음 누름은 확대에만 쓴다(작은 스위치를 잘못 누르지 않게) · 마우스: 판의 빈 곳(글씨 · 나사)을 누르면 확대
 //   확대된 채로 다른 판을 누르면 그 판으로 옮겨 간다. 콘솔을 등록할 때 zoom: true 로 켠다(하부 콘솔).
-function consoleZoom(key, pl, ms = 240) {
+function consoleZoom(key, pl, ms = 240, px, py) {
   const C = OVHD_CONSOLES[key], wrap = C && document.getElementById(C.wrap), st = document.getElementById(`${key}-stage`);
   if (!wrap || !st) return;
   if (typeof pl === 'number') pl = C.plates[pl];
   else if (typeof pl === 'string') pl = C.plates.find(p => p.items.some(it => it.id === pl || it.hid === pl)) || null;   // 컨트롤 · 장치 이름으로도(검사 · 교관)
-  else if (pl && pl.nodeType === 1) pl = C.plates[+pl.dataset.pl] || null;
+  else if (pl && pl.nodeType === 1 && pl.classList.contains('ov-plate')) pl = C.plates[+pl.dataset.pl] || null;
   if (!pl) C.zm = null;
   else {
-    const pad = 14; let x = pl.x - pad, y = pl.y - pad, w = pl.w + pad * 2, h = pl.h + pad * 2;
+    let x, y, w, h;
+    if (pl.nodeType === 1) {                            // 판 안의 기기 하나(zoomUnits — Bell 206 무전 · 항법 스택의 한 대)
+      const sr = st.getBoundingClientRect(), r = pl.getBoundingClientRect(), k = sr.width / C.W || 1;
+      x = (r.left - sr.left) / k; y = (r.top - sr.top) / k; w = r.width / k; h = r.height / k;
+    } else { x = pl.x; y = pl.y; w = pl.w; h = pl.h; }
+    const pad = 14; x -= pad; y -= pad; w += pad * 2; h += pad * 2;
     if (w < 300) { x -= (300 - w) / 2; w = 300; } if (h < 200) { y -= (200 - h) / 2; h = 200; }   // 아주 작은 판은 둘레를 조금 함께
+    // 넓은 판(창 가득 커져도 1.6 배가 안 되는 판)은 누른 자리 둘레를 2.4 배로 — 그 판 안에서
+    const W = wrap.clientWidth, H = wrap.clientHeight, k0 = Math.min(W / C.W, H / C.H);
+    if (W > 0 && H > 0 && Math.min(W / w, H / h) < k0 * 1.6 && Number.isFinite(px)) {
+      const sr = st.getBoundingClientRect(), sk = sr.width / C.W || 1, cx = (px - sr.left) / sk, cy = (py - sr.top) / sk;
+      const kz = k0 * 2.4, nw = Math.min(w, W / kz), nh = Math.min(h, H / kz), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+      x = cl(cx - nw / 2, x, x + w - nw); y = cl(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
+    }
     C.zm = { p: pl, box: [x, y, w, h] };
   }
   wrap.classList.toggle('ov-zoomed', !!C.zm);
@@ -337,16 +349,23 @@ function consoleZoom(key, pl, ms = 240) {
   const bk = wrap.querySelector('.ov-back'), k = wrap.getBoundingClientRect().width / (wrap.offsetWidth || 1);
   if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
 }
-function consoleZoomed(key) { const C = OVHD_CONSOLES[key]; return C && C.zm ? C.plates.indexOf(C.zm.p) : -1; }
+function consoleZoomed(key) { const C = OVHD_CONSOLES[key]; return C && C.zm ? (C.zm.p.nodeType === 1 ? 99 : C.plates.indexOf(C.zm.p)) : -1; }
+// 누른 자리가 조작하는 것인가 — 스위치 · 노브 · 단추(손 모양 커서가 뜨는 곳)
+function ovIsCtrl(t) {
+  if (!t || t.nodeType !== 1) return false;
+  if (t.closest('[data-ov], [data-ov-cover], [data-ov-pos], button, input, select, textarea, a[href]')) return true;
+  try { const c = getComputedStyle(t).cursor; return c === 'pointer' || c === 'grab' || c === 'ns-resize' || c === 'ew-resize'; } catch (e) { return false; }
+}
 // 누르기 앞 — 확대를 먼저 가린다(이 누름을 확대에 썼으면 컨트롤로 보내지 않는다)
 function _consoleZoomTap(key, e) {
   const C = OVHD_CONSOLES[key];
   if (!C || !C.zoom || e.button) return;
   if (e.target.closest('.ov-back, .ov-reset-btn, .ov-zones-btn')) return;
-  const plEl = e.target.closest('.ov-plate'), pl = plEl ? C.plates[+plEl.dataset.pl] : null;
+  const plEl = e.target.closest('.ov-plate');
+  const unit = C.zoomUnits ? e.target.closest(C.zoomUnits) : null;
+  const pl = C.zoomUnits ? unit : plEl ? C.plates[+plEl.dataset.pl] : null;
   const touch = !!e.pointerType && e.pointerType !== 'mouse';
-  const html = e.target.closest('.ov-html');
-  const ctrl = !!e.target.closest('[data-ov], [data-ov-cover], [data-ov-pos]') || (html && e.target !== html && !e.target.closest('.ov-deco'));
+  const ctrl = !e.target.closest('.ov-deco') && ovIsCtrl(e.target);
   const cur = C.zm && C.zm.p;
   let go;
   if (!cur) { if (pl && (touch || !ctrl)) go = pl; else return; }
@@ -354,7 +373,7 @@ function _consoleZoomTap(key, e) {
   else go = pl || null;                                 // 옆 판 · 판 밖(빈 바닥)
   e.preventDefault(); e.stopPropagation();
   document.getElementById(C.wrap)._ovZmT = performance.now();
-  consoleZoom(key, go);
+  consoleZoom(key, go, undefined, e.clientX, e.clientY);
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
