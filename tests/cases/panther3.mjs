@@ -1,12 +1,19 @@
 // AS565MB 팬더 하부 콘솔 — 실기 배치(js/48d-panther-lowcon.js) · 화면의 노브 · 스위치를 마우스로 눌러 시뮬레이터 상태가 바뀌는지 본다
 export const name = '팬더 하부 콘솔 실기 배치';
 
+const LC_H_T = 1600;   // 하부 콘솔 그림 높이(js/48d LC_H — 아래 200 은 전기 관리)
 export async function run(page, t) {
   const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
   await page.evaluate(() => { ['panrad', 'panlowcon', 'panlowconView', 'pansys', 'panovhd', 'arc210', 'b206rad', 'ovhdState'].forEach(k => localStorage.removeItem(k)); });
   await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof plcDo === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click({ timeout: 3000 }).catch(() => {});
+  // 바쁜 CI 에서는 처음 도움말 창(#help-overlay)이 늦게 떠 콘솔을 덮는다 — 닫힐 때까지
+  for (let i = 0; i < 20; i++) {
+    const open = await page.evaluate(() => { const h = document.getElementById('help-overlay'); return !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().width > 0; });
+    if (!open) break;
+    await page.getByText('시작하기').click({ timeout: 1000 }).catch(() => {}); await page.waitForTimeout(300);
+  }
   await page.evaluate(() => { try { ovhdReset(); } catch (e) { /* 그만 */ } selectPanel('right', 'lcon', true); });
   await page.waitForTimeout(900);
   // 누르는 자리 — 컨트롤 가운데에서 (fx, fy) 만큼(반지름의 비율) 비껴서
@@ -75,8 +82,12 @@ export async function run(page, t) {
   t.ok(!vor && !lane0 && ckTxt[0] === 'FAIL LANE' && ckTxt[1] && ckOk === 'CHECK OK' && fd1.join() === 'true,true' && !fd2,
     `커플러 — VOR.A 30kt 거절 · LANE 둘 다 꺼지면 못 건다 · CHECK → ${ckTxt} / ${ckOk} · F/D COLL ${fd1} → ${fd2}`);
   // 부주 · 차단기 · 연료
-  await click('fltSel', 0.5, 0); const f1 = await get(() => [panr.float, plc.fltMode]); await click('fltGuard'); const inf0 = await get(() => !!panr.floatInfl); await click('fltGuard'); const inf1 = await get(() => !!panr.floatInfl); await click('fltSel', -0.5, 0); const f2 = await get(() => panr.float);
-  t.ok(f1[0] === 'ARMED' && f1[1] === 'AUTO' && !inf0 && inf1 && f2 === 'OFF', `EMERG FLOAT — AUTO · 덮개 열고 다시 눌러야 팽창 · OFF (${f1} · ${inf0} → ${inf1} · ${f2})`);
+  // EMERG FLOAT — 땅 위 AUTO 는 무장 안 됨(80kt · 200ft 넘어야) · MAN 은 무장 · 덮개 열고 다시 눌러야 팽창 · OFF
+  await click('fltSel', 0.5, 0); await page.waitForTimeout(450); const f1 = await get(() => [panr.float, plc.fltMode]);
+  await click('fltSel', 0.5, 0); await page.waitForTimeout(450); const f1m = await get(() => [panr.float, plc.fltMode]);
+  await click('fltGuard'); const inf0 = await get(() => !!panr.floatInfl); await click('fltGuard'); const inf1 = await get(() => !!panr.floatInfl);
+  await click('fltSel', -0.5, 0); await click('fltSel', -0.5, 0); await page.waitForTimeout(450); const f2 = await get(() => panr.float);
+  t.ok(f1.join() === 'OFF,AUTO' && f1m.join() === 'ARMED,MAN' && !inf0 && inf1 && f2 === 'OFF', `EMERG FLOAT — 땅 위 AUTO ${f1} · MAN ${f1m} · 덮개 열고 다시 눌러야 팽창(${inf0} → ${inf1}) · OFF ${f2}`);
   await click('brk:VHF'); const b1 = await get(() => [!!pans.brk.VHF, document.querySelector('#panrad [data-l7="comA"]').innerHTML === '']); await click('brk:VHF'); const b2 = await get(() => !!pans.brk.VHF);
   t.ok(b1[0] && b1[1] && !b2, `차단기 — VHF 를 당기면 COM 창이 꺼진다 (${b1} · ${b2})`);
   await click('fu:p1', 0, 0.6); const fu = await get(() => pano.fuel.p1); await click('fu:p1', 0, -0.6); const fu2 = await get(() => pano.fuel.p1);
@@ -86,7 +97,7 @@ export async function run(page, t) {
   // 모든 컨트롤을 한 번씩 — 예외 없이
   const sw = await get(() => { const n0 = _swallowByFile().filter(f => /48d/.test(f.file)).reduce((a, f) => a + f.n, 0); document.querySelectorAll('#panrad [data-lc]').forEach(e => { if (!/ptt$/.test(e.dataset.lc)) { plcDo(e.dataset.lc, 1); plcDo(e.dataset.lc, -1); } }); return _swallowByFile().filter(f => /48d/.test(f.file)).map(f => JSON.stringify(f.top)).join() + '|' + n0; });
   t.ok(sw === '|0', `모든 컨트롤 조작 — 삼킨 예외 없음 (${sw})`);
-  await get(() => { try { afcsReleaseAll(); pans.brk = {}; _pansSave(); panrAct('elt:ARM'); } catch (e) { /* 그만 */ } });
+  await get(() => { try { afcsReleaseAll(); pans.brk = {}; _pansSave(); panrAct('elt:ARM'); Object.assign(pano.el, { inv1: 'ON', inv2: 'ON', gen1: 'ON', gen2: 'ON', bat1: 'ON', bat2: 'ON', alt: 'ON', shed: 'NORM', cut: false }); ocUi.cut = ocUi.shed = 0; _panoSave(); panoApply(); } catch (e) { /* 그만 */ } });   // 위 '모든 컨트롤'이 전원(CUT OFF · BAT RLY)까지 건드렸다
   // 예전 목록 화면은 없다 · W&B 는 실기 배치 안(빈 상자 자리)
   const nl = await get(() => [document.querySelectorAll('#panrad .pr-col, #panrad .lc-view').length, document.getElementById('panrad').classList.contains('lc-on')]);
   t.ok(nl[0] === 0 && nl[1], `목록 화면 · 전환 단추 없음 — 실기 배치만 (${nl})`);
@@ -114,7 +125,7 @@ export async function run(page, t) {
     const o = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return r.width; }, [id, fx]);
   // 확대 움직임이 끝날 때까지(바쁜 CI 에서 고정 대기는 모자랐다)
   const zw = () => page.waitForFunction(() => !PLC_ZM.busy, null, { timeout: 5000 }).catch(() => {});
-  const op0 = await get(() => arc.u1.op), w0 = await touch('arcOp'); await page.waitForTimeout(60); await zw();
+  const op0 = await get(() => arc.u1.op), w0 = await touch('arcOp'); await page.waitForFunction(() => document.querySelector('#panrad .lc-root').classList.contains('lc-zoom'), null, { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(60); await zw();
   const z1 = await get(() => [document.querySelector('#panrad .lc-root').classList.contains('lc-zoom'), arc.u1.op, getComputedStyle(document.querySelector('#panrad .lc-back')).display, document.querySelector('#panrad .lc-svg').getAttribute('viewBox')]);
   const w1 = await touch('arcOp'); await page.waitForTimeout(100); const op1 = await get(() => arc.u1.op);
   t.ok(z1[0] && z1[1] === op0 && z1[2] !== 'none' && w1 > w0 * 1.8 && op1 !== op0, `기기를 누르면 확대 — ARC-210 ${w0.toFixed(0)}→${w1.toFixed(0)}px · 첫 누름은 조작 안 함(${z1[1]}) · 커진 채 조작 → ${op1} · viewBox ${z1[3]}`);
@@ -125,7 +136,7 @@ export async function run(page, t) {
   await page.click('#panrad .lc-back'); await page.waitForTimeout(60); await zw();
   const z2 = await get(() => [document.querySelector('#panrad .lc-root').classList.contains('lc-zoom'), document.querySelector('#panrad .lc-svg').getAttribute('viewBox')]);
   await get(() => plcZoom('gpsMenu', 0)); await page.keyboard.press('Escape'); await page.waitForTimeout(60); await zw(); const z3 = await get(() => PLC_ZM.cur === null);
-  t.ok(hz[0] && !z2[0] && z2[1] === '0 0 980 1400' && z3, `옆 판으로 옮겨 확대 · ◀ 전체 콘솔 · Esc 로 돌아온다 (${hz} · ${z2} · ${z3} · ${sw2.toFixed(0)})`);
+  t.ok(hz[0] && !z2[0] && z2[1] === `0 0 980 ${LC_H_T}` && z3, `옆 판으로 옮겨 확대 · ◀ 전체 콘솔 · Esc 로 돌아온다 (${hz} · ${z2} · ${z3} · ${sw2.toFixed(0)})`);
   // 마우스는 전체 화면에서도 컨트롤을 곧바로 · 판 빈 곳은 확대
   const md0 = await get(() => pans.wb.cargo); await click('wb:cargo+'); const md1 = await get(() => [pans.wb.cargo, PLC_ZM.cur === null]); await click('wb:cargo-');
   t.ok(md1[0] === Math.min(1000, md0 + 50) && md1[1], `마우스 — 전체 화면에서 곧바로 누른다 (${md1})`);

@@ -96,7 +96,7 @@ function panoAct(a) {
 }
 // ── 전기 관리 패널(교범 7.8 Figure 5) ──
 //   INV 1 · 2(ON · OFF · TRF) · GEN 1 · 2(RST · ON · OFF) · BAT RLY 1 · 2 · EMERG RESET · SHED BUS(덮개) · DC/AC 선택(전압 · 전류 %) · EMERGENCY CUT OFF(덮개)
-const PAN_EL_METER = ['EXT', 'BAT', 'GEN 1', 'GEN 2', '~1', '~2'];
+const PAN_EL_METER = ['EXT', 'BAT', 'GEN 1', 'GEN 2', '~1', '~2', '~A', '~B', '~C'];   // ~A · ~B · ~C — ALT(MGB 교류 발전기) 상
 const panElUi = { shedCov: 0, cutCov: 0 };
 function panElAct(x) {
   const E = pano.el, now = performance.now(), toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
@@ -118,6 +118,7 @@ function panElMeter() {
     case 'BAT': return E.cut || (E.bat1 !== 'ON' && E.bat2 !== 'ON') ? 'BAT  0.0V' : `BAT ${(g1 || g2) ? '27.8' : '24.2'}V`;
     case 'GEN 1': return g1 ? `G1 28.5V ${g2 ? Math.round(ld / 2) : ld}%` : 'G1  0.0V  0%';
     case 'GEN 2': return g2 ? `G2 28.5V ${g1 ? Math.round(ld / 2) : ld}%` : 'G2  0.0V  0%';
+    case '~A': case '~B': case '~C': { const ok = !E.cut && (E.alt || 'ON') === 'ON' && v && v.nr >= 85; return ok ? `${E.meter} 115V 400Hz` : `${E.meter}   0V`; }
     default: { const n = E.meter === '~1' ? 1 : 2, on = dc && E['inv' + n] !== 'OFF' || (dc && E['inv' + (3 - n)] === 'TRF'); return on ? `${E.meter} 115V ${E['inv' + n] === 'TRF' ? 'TRF' : ''}` : `${E.meter}   0V`; }
   }
 }
@@ -189,43 +190,85 @@ function panoLightApply() {
 //   컬렉티브: FLOAT(빨간 단추 — 비상 플로트 · 콘솔 EMER FLOAT ARMED 일 때) · COLL REL · OEI HI-LO · OEI CONT
 //   단추는 흰수리 손잡이와 같은 동작(kgPress — 35-kuhgrip.js)으로 이어진다
 // ══════════════════════════════════════════════════════
-function panGripHtml() {
-  const hot = k => { try { return _kgOnK(k); } catch (e) { return false; } };
-  const btn = (k, cx, cy, r, fill, lab, lx, ly, anchor = 'middle') => `<g data-kg="${k}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${hot(k) ? '#7dff3a' : fill}" stroke="#000" stroke-width="1.5"/></g>` +
-    (lab ? `<text x="${lx}" y="${ly}" font-size="8" font-family="Arial" font-weight="bold" fill="#dfe3e6" text-anchor="${anchor}">${lab}</text>` : '');
-  const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${hot(k) ? '#7dff3a' : '#cfd4d9'}" style="cursor:pointer"/>`;
-  let oei = ''; try { if (typeof simEng !== 'undefined' && simEng === 1) oei = `OEI ${simOeiMode}${typeof simOeiInfo === 'function' && (simOeiInfo() || {}).cont ? ' CONT' : ''}`; } catch (e) { _swallow(e); }
+// ── 조종간 그림(교범 7.6 FLIGHT CONTROLS 그림) — 조종석 작은 그림 · 팝아웃 · CONTROL 창이 함께 쓴다(35-kuhgrip.js 가 있으면 부른다)
+//   크기는 흰수리 그림과 같다(컬렉티브 175×380 · 사이클릭 200×380) — 조종석 자리(KG_MINI)에 그대로 들어간다
+const _pgHot = k => { try { return _kgOnK(k); } catch (e) { return false; } };
+const _pgBtn = (k, x, y, r, fill, id, ring = '#000') => `<g data-kg="${k}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="#0b0c0d" stroke="${_pgHot(k) ? '#7dff3a' : ring}" stroke-width="${_pgHot(k) ? 2.5 : 1.2}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/></g>`;
+const _pgLead = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#9aa0a6" stroke-width=".7" opacity=".8"/>`;
+function panCollSvg(id = '') {
+  const L = (x, y, t, a = 'middle', s = 5.8, c = '#e9ecef') => _kgLab(x, y, t, s, a, c);
+  const ldg = (pano.ldgLt || 'OFF'), oei = (() => { try { return typeof simEng !== 'undefined' && simEng === 1 ? 'OEI ' + simOeiMode : 'AEO'; } catch (e) { return 'AEO'; } })();
   let fl = ''; try { fl = panr.float === 'ARMED' ? (panr.floatInfl ? 'FLOATS INFLATED' : 'FLOAT ARMED') : 'FLOAT OFF'; } catch (e) { _swallow(e); }
-  const coll = `<svg viewBox="0 0 220 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block">
-    <path d="M150 150 C190 160 210 200 214 300 H176 C172 220 160 196 130 186 Z" fill="#2a2d31" stroke="#000"/>
-    <path d="M20 40 L130 18 L176 60 L170 150 L120 196 L52 186 L14 120 Z" fill="#33373b" stroke="#000" stroke-width="2"/>
-    <text x="100" y="12" font-size="10" font-family="Arial" font-weight="bold" fill="#b9c0c6" text-anchor="middle">COLLECTIVE</text>
-    ${btn('float', 70, 160, 13, '#e0505a', 'FLOAT', 70, 186)}
-    ${btn('collRel', 150, 120, 9, '#15171a', 'COLL REL', 150, 140)}
-    ${btn('ga', 36, 112, 9, '#15171a', 'GO AROUND', 36, 132)}
-    ${btn('ldgLt', 146, 52, 9, pano.ldgLt === 'ON' ? '#ffe9a8' : '#15171a', 'LDG LT', 146, 72)}
-    ${btn('hcut', 96, 34, 8, '#c41f1f', 'HOIST CUT', 96, 28 - 0)}
-    ${btn('wiper', 112, 152, 8, '#15171a', 'WIPER', 112, 170)}
-    ${btn('oei', 60, 70, 11, '#15171a', 'OEI HI-LO', 60, 94)}
-    ${btn('oeiCont', 120, 60, 11, '#15171a', 'OEI CONT', 120, 84)}
-    <text x="110" y="236" font-size="10" font-family="Arial" font-weight="bold" fill="${oei ? '#ffd23a' : '#7d858c'}" text-anchor="middle">${oei || 'AEO'}</text>
-    <text x="110" y="252" font-size="10" font-family="Arial" font-weight="bold" fill="${/INFL|ARMED/.test(fl) ? '#ffb000' : '#7d858c'}" text-anchor="middle">${fl}</text></svg>`;
-  const cyc = `<svg viewBox="0 0 220 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block">
-    <path d="M70 110 C62 160 70 200 92 230 C110 256 114 280 108 300 H150 C156 280 150 246 140 220 C128 190 134 150 150 104 Z" fill="#2a2d31" stroke="#000"/>
-    <path d="M40 20 H170 Q186 20 186 36 L180 104 Q176 120 160 120 H58 Q42 120 40 104 Z" fill="#33373b" stroke="#000" stroke-width="2"/>
-    <text x="112" y="14" font-size="10" font-family="Arial" font-weight="bold" fill="#b9c0c6" text-anchor="middle">CYCLIC</text>
-    ${btn('jett', 58, 40, 8, '#c41f1f', '1 CARGO REL', 58, 60)}
-    ${btn('apCut', 166, 40, 8, '#15171a', '2 AP/SAS DISC', 166, 60)}
-    ${btn('gstc', 136, 32, 7, '#15171a', 'GSTC/SAS', 136, 24)}
-    <circle cx="112" cy="62" r="20" fill="#15171a" stroke="#000"/>${beep('beepF', '112,44 106,54 118,54')}${beep('beepA', '112,80 106,70 118,70')}${beep('beepL', '94,62 104,56 104,68')}${beep('beepR', '130,62 120,56 120,68')}
-    <text x="112" y="96" font-size="8" font-family="Arial" font-weight="bold" fill="#dfe3e6" text-anchor="middle">3 AP BEEP TRIM</text>
-    ${btn('ftr', 150, 100, 8, '#15171a', '4 TRIM REL', 172, 116, 'start')}
-    ${btn('apDis', 100, 160, 9, '#15171a', '5 UPPER MODE REL', 80, 182, 'end')}
-    <g data-kg="ptt" style="cursor:pointer"><path d="M56 128 L74 124 L74 150 L60 150 Z" fill="${hot('ptt') ? '#7dff3a' : '#d8323c'}" stroke="#000"/></g>
-    <text x="50" y="164" font-size="8" font-family="Arial" font-weight="bold" fill="#dfe3e6" text-anchor="end">6 ICS / RAD</text>
-    ${btn('spdHold', 112, 210, 8, '#15171a', '7 IAS / G.SPD', 132, 214, 'start')}
-    <text x="112" y="290" font-size="9" font-family="Arial" fill="${typeof iasModeOn === 'function' && iasModeOn() ? '#3cff6a' : '#7d858c'}" text-anchor="middle">IAS ${typeof iasModeOn === 'function' && iasModeOn() ? 'HOLD' : 'OFF'}</text></svg>`;
-  return `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE (AS565)</div><div>${coll}</div></div><div class="grip-cell"><div class="grip-t">CYCLIC (AS565)</div><div>${cyc}</div></div></div>`;
+  const cut = typeof ovhdState !== 'undefined' && ovhdState.cableCut === 'CUT', cov = (panGripPress._hc || 0) > performance.now();
+  const rock = (k, x, y, w, h) => `<rect data-kg="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${_pgHot(k) ? '#5d636a' : '#222528'}" stroke="#555" style="cursor:pointer"/>`;
+  const arrow = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#e9ecef'}" style="cursor:pointer"/>`;
+  return `<svg viewBox="0 0 175 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible">${_kgDefs(id)}
+  <path d="M60 196 C58 236 70 262 74 300 L72 380 H112 L114 300 C118 262 128 232 126 196 Z" fill="url(#kg-tube${id})" stroke="#000" stroke-width="1.5"/>
+  <path d="M14 26 Q14 10 30 10 H150 Q166 10 166 26 L162 168 Q160 196 132 200 H52 Q20 198 16 170 Z" fill="url(#kg-plate${id})" stroke="#000" stroke-width="2"/>
+  <path d="M18 27 Q18 14 30 14 H150 Q162 14 162 27 L158 167" fill="none" stroke="#5a6067" stroke-width="1"/>
+  ${[[24, 22], [156, 22], [26, 186], [152, 186]].map(([x, y]) => _kgScrew(x, y)).join('')}
+  <!-- 윗줄 — SPARE · HOIST CABLE CUTTER(덮개) · LANDING LIGHT ON/OFF/RETRACT -->
+  ${L(40, 30, 'SPARE')}${_pgBtn('spareC1', 40, 44, 6, `url(#kg-knob${id})`)}
+  ${L(88, 24, 'HOIST CABLE', 'middle', 5.4)}${L(88, 31, 'CUTTER', 'middle', 5.4)}
+  <g data-kg="hcut" style="cursor:pointer"><rect x="76" y="36" width="24" height="22" rx="3" fill="${cut ? '#5a0d06' : '#111'}" stroke="#000"/><circle cx="88" cy="47" r="7" fill="url(#kg-red${id})"/>
+    <rect x="74" y="${cov ? 24 : 34}" width="28" height="${cov ? 8 : 26}" rx="3" fill="#c22a1c" fill-opacity="${cov ? 0.55 : 0.85}" stroke="#5a0d06"/></g>
+  ${cut ? L(88, 68, 'CABLE CUT', 'middle', 5.5, '#ff6a5a') : ''}
+  ${L(138, 24, 'LDG LT', 'middle', 5.6)}${L(152, 38, 'ON', 'start', 5)}${L(152, 52, 'OFF', 'start', 5)}${L(152, 66, 'RET', 'start', 5)}
+  <rect x="128" y="30" width="20" height="42" rx="3" fill="#0b0c0d" stroke="#666"/>
+  <rect data-kg="ldgOnP" x="130" y="32" width="16" height="12" rx="2" fill="${ldg === 'ON' ? '#3a5a2a' : '#222528'}" style="cursor:pointer"/>
+  <rect data-kg="ldgOffP" x="130" y="45" width="16" height="12" rx="2" fill="${ldg === 'OFF' ? '#4a4f54' : '#222528'}" style="cursor:pointer"/>
+  <rect data-kg="ldgRetP" x="130" y="58" width="16" height="12" rx="2" fill="${ldg === 'RET' ? '#5a4a1a' : '#222528'}" style="cursor:pointer"/>
+  <!-- COLLECTIVE BEEP TRIM(왼쪽) · LANDING LIGHT MANEUVERING CONTROL(오른쪽) -->
+  ${L(34, 80, 'COLL BEEP', 'middle', 5.4)}${L(34, 87, 'TRIM', 'middle', 5.4)}
+  <rect x="24" y="92" width="20" height="44" rx="3" fill="#0b0c0d" stroke="#666"/>${rock('collUp', 26, 94, 16, 19)}${rock('collDn', 26, 115, 16, 19)}${L(34, 106, '▲', 'middle', 7, '#cfd4d9')}${L(34, 128, '▼', 'middle', 7, '#cfd4d9')}
+  ${L(126, 82, 'LDG LT', 'middle', 5.4)}${L(126, 89, 'MANEUVERING', 'middle', 5)}
+  <circle cx="126" cy="114" r="20" fill="#141618" stroke="#000"/>${_kgRibbed(126, 114, 10, id)}
+  ${arrow('ldgRet', '126,94 121,101 131,101')}${arrow('ldgExt', '126,134 121,127 131,127')}${arrow('ldgMvL', '106,114 113,109 113,119')}${arrow('ldgMvR', '146,114 139,109 139,119')}
+  <!-- OEI HI/LO · SPARE -->
+  ${L(42, 152, 'OEI HI/LO', 'middle', 5.6)}${_pgBtn('oei', 42, 166, 7, `url(#kg-knob${id})`, id, oei !== 'AEO' ? '#ffd23a' : '#000')}
+  ${L(136, 152, 'SPARE')}${_pgBtn('spareC2', 136, 166, 6, `url(#kg-knob${id})`)}
+  ${L(88, 160, oei, 'middle', 6.5, oei !== 'AEO' ? '#ffd23a' : '#7d858c')}
+  <!-- 손잡이 앞 — GO AROUND · COLLECTIVE RELEASE · OEI CONT · FLOAT(비상 플로트 9.x) · WINDSHIELD WIPER -->
+  ${_pgBtn('ga', 66, 214, 7, `url(#kg-white${id})`)}${_pgLead(58, 214, 34, 214)}${L(32, 216, 'GO AROUND', 'end', 5.6)}
+  ${_pgBtn('collRel', 120, 222, 7, `url(#kg-knob${id})`)}${_pgLead(128, 222, 142, 222)}${L(144, 220, 'COLL', 'start', 5.6)}${L(144, 227, 'RELEASE', 'start', 5.6)}
+  ${_pgBtn('oeiCont', 114, 252, 7, `url(#kg-knob${id})`)}${_pgLead(122, 252, 142, 252)}${L(144, 254, 'OEI CONT', 'start', 5.6)}
+  ${_pgBtn('float', 70, 252, 7, `url(#kg-red${id})`)}${_pgLead(62, 252, 34, 252)}${L(32, 254, 'FLOAT', 'end', 5.8, '#ff8a80')}
+  <g data-kg="wiper" style="cursor:pointer"><rect x="78" y="276" width="30" height="20" rx="3" fill="${pano.sw.wipers === 'ON' ? '#3a5a2a' : '#222528'}" stroke="#666"/></g>${L(93, 306, 'WINDSHIELD WIPER', 'middle', 5.4)}
+  ${L(88, 330, fl, 'middle', 6.2, /INFL|ARMED/.test(fl) ? '#ffb000' : '#7d858c')}${L(88, 342, 'LDG ' + ldg, 'middle', 6.2, ldg === 'ON' ? '#7dff3a' : '#7d858c')}
+</svg>`;
+}
+function panCyclicSvg(id = '') {
+  const L = (x, y, t, a = 'middle', s = 5.8, c = '#e9ecef') => _kgLab(x, y, t, s, a, c);
+  const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#cfd4d9'}" style="cursor:pointer"/>`;
+  let ias = false; try { ias = typeof iasModeOn === 'function' && iasModeOn(); } catch (e) { _swallow(e); }
+  let gs = false; try { gs = typeof gspdOn !== 'undefined' && gspdOn; } catch (e) { _swallow(e); }
+  return `<svg viewBox="0 0 200 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible">${_kgDefs(id)}
+  <!-- 손잡이 몸통(앞으로 굽음) -->
+  <path d="M74 118 C66 170 72 210 96 238 C116 262 120 300 112 380 H154 C160 300 154 252 144 224 C134 194 140 152 154 106 Z" fill="url(#kg-tube${id})" stroke="#000" stroke-width="1.5"/>
+  <path d="M100 150 C98 186 108 214 124 236" fill="none" stroke="#7a8087" stroke-width="5" stroke-dasharray="1.5 2.5" opacity=".5"/>
+  <!-- 머리 -->
+  <path d="M40 60 C40 34 66 20 100 20 C138 20 166 34 166 62 C166 92 150 112 130 120 H74 C54 116 40 92 40 60 Z" fill="url(#kg-plate${id})" stroke="#000" stroke-width="2"/>
+  ${[[52, 46], [154, 48]].map(([x, y]) => _kgScrew(x, y)).join('')}
+  <!-- 위 단추 무리 — SPARE · CARGO SLING RELEASE · GSTC/SAS · AP BEEP TRIM · AP/SAS disengage · IAS/G.SPD -->
+  ${_pgBtn('spareY1', 80, 38, 6, `url(#kg-knob${id})`)}${_pgLead(74, 34, 38, 22)}${L(36, 20, 'SPARE', 'end')}
+  ${_pgBtn('jett', 122, 34, 7, `url(#kg-red${id})`)}${_pgLead(130, 30, 160, 14)}${L(162, 12, 'CARGO SLING', 'start')}${L(162, 19, 'RELEASE', 'start')}
+  ${_pgBtn('gstc', 62, 68, 7, `url(#kg-knob${id})`)}${_pgLead(54, 68, 30, 58)}${L(28, 52, 'GSTC/SAS', 'end')}${L(28, 59, 'engage-', 'end', 5)}${L(28, 65, 'disengage', 'end', 5)}
+  <g style="cursor:pointer">${_kgRibbed(96, 72, 14, id)}${beep('beepF', '96,55 91,61 101,61')}${beep('beepA', '96,89 91,83 101,83')}${beep('beepL', '79,72 85,67 85,77')}${beep('beepR', '113,72 107,67 107,77')}
+    <rect data-kg="beepF" x="86" y="58" width="20" height="10" fill="transparent"/><rect data-kg="beepA" x="86" y="76" width="20" height="10" fill="transparent"/><rect data-kg="beepL" x="82" y="62" width="10" height="20" fill="transparent"/><rect data-kg="beepR" x="100" y="62" width="10" height="20" fill="transparent"/></g>
+  ${_pgLead(80, 82, 30, 92)}${L(28, 94, 'AP BEEP TRIM', 'end')}
+  ${_pgBtn('apCut', 140, 66, 7, `url(#kg-red${id})`)}${_pgLead(148, 66, 164, 70)}${L(166, 68, 'AP/SAS', 'start')}${L(166, 75, 'disengage', 'start', 5)}
+  ${_pgBtn('spdHold', 128, 100, 6, `url(#kg-knob${id})`, id, ias || gs ? '#3cff6a' : '#000')}${_pgLead(136, 102, 164, 110)}${L(166, 108, 'SPARE', 'start')}${L(166, 115, '(IAS/G.SPD)', 'start', 5, ias || gs ? '#3cff6a' : '#9aa0a6')}
+  <!-- 앞쪽 — Artificial load release · UPPER mode RELEASE · SPARE -->
+  <g data-kg="ftr" style="cursor:pointer"><path d="M60 122 L72 118 L76 136 L64 140 Z" fill="${_pgHot('ftr') ? '#7dff3a' : '#2a2d30'}" stroke="#000"/></g>${_pgLead(58, 130, 34, 136)}${L(32, 134, 'Artificial', 'end')}${L(32, 141, 'load release', 'end')}
+  ${_pgBtn('apDis', 74, 162, 6.5, `url(#kg-white${id})`)}${_pgLead(66, 162, 34, 166)}${L(32, 164, 'UPPER mode', 'end')}${L(32, 171, 'RELEASE', 'end')}
+  ${_pgBtn('spareY2', 86, 214, 6, `url(#kg-knob${id})`)}${_pgLead(78, 214, 34, 214)}${L(32, 216, 'SPARE', 'end')}
+  <!-- ICS ALT(손가락 방아쇠) -->
+  <g data-kg="ptt" style="cursor:pointer"><path d="M150 140 L162 146 L160 176 L148 172 Z" fill="${_pgHot('ptt') ? '#7dff3a' : '#d8323c'}" stroke="#000"/></g>${_pgLead(162, 158, 176, 158)}${L(178, 160, 'ICS ALT', 'start')}
+  ${L(132, 300, ias ? 'IAS HOLD' : gs ? 'G.SPD' : '', 'middle', 6.5, '#3cff6a')}
+</svg>`;
+}
+function panGripHtml() {
+  return `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE (AS565)</div><div>${panCollSvg('gc')}</div></div><div class="grip-cell"><div class="grip-t">CYCLIC (AS565)</div><div>${panCyclicSvg('gy')}</div></div></div>`;
 }
 // 손잡이 단추 중 팬더에만 있는 것(35-kuhgrip.js kgPress 가 먼저 묻는다) — 처리했으면 true
 function panGripPress(k) {
@@ -234,7 +277,14 @@ function panGripPress(k) {
   //                    사이클릭: GSTC/SAS 걸기 · 풀기 · IAS / G.SPD 유지(느리면 G.SPD)
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
   if (k === 'ga') { try { if (gaOn) { gaRelease(); toast('GO AROUND 풀림'); } else { gaEngage(); toast('GO AROUND — G/A(T.UP) 모드', '', 1800); } } catch (e) { _swallow(e); } return true; }
-  if (k === 'ldgLt') { pano.ldgLt = pano.ldgLt === 'ON' ? 'OFF' : 'ON'; _panoSave(); toast(`LANDING LIGHT ${pano.ldgLt === 'ON' ? 'ON(내림)' : 'OFF · RETRACT'}`); return true; }
+  if (k === 'ldgLt') k = pano.ldgLt === 'ON' ? 'ldgOffP' : 'ldgOnP';   // 예전 단추(한 번에 켜고 끄기)
+  if (k === 'ldgOnP' || k === 'ldgOffP' || k === 'ldgRetP') {   // LANDING LIGHT ON / OFF / RETRACT — 3D 착륙등(35-kuhgrip.js kgLdgSet)
+    pano.ldgLt = { ldgOnP: 'ON', ldgOffP: 'OFF', ldgRetP: 'RET' }[k]; _panoSave();
+    try { if (typeof kgLdgSet === 'function') kgLdgSet(pano.ldgLt === 'ON'); if (pano.ldgLt === 'RET' && typeof kgLt !== 'undefined') kgLt.ldgTgt = 0; } catch (e) { _swallow(e); }
+    toast(`LANDING LIGHT ${pano.ldgLt === 'RET' ? 'RETRACT(접음)' : pano.ldgLt}`); return true;
+  }
+  if (k === 'ldgMvL' || k === 'ldgMvR') { toast('착륙등 좌우 조절 — 이 시뮬레이터의 착륙등은 위아래(EXT · RET)만 움직입니다', '', 1800); return true; }
+  if (/^spare/.test(k)) return true;   // SPARE — 기능 없음
   if (k === 'wiper') { panoAct('sw:wipers'); toast(`WINDSHIELD WIPER ${pano.sw.wipers}`); return true; }
   if (k === 'hcut') {
     // 24-sar.js 가 읽는 'cableCut'(흰수리 오버헤드 스위치 — 팬더에는 그 스위치가 없어 값만 둔다)

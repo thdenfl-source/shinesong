@@ -32,7 +32,7 @@ const pano = { start: { 1: 'FLT', 2: 'FLT' }, tng: 'FLT', gov: { 1: 'AUTO', 2: '
   sw: { sandFlt: 'OFF', cabLt: 'OFF', notices: 'ON', airCond: 'OFF', cabFan: 'OFF', cabFan2: 'OFF', antiCol: 'ON', posLts: 'ON', ice: 'OFF', demist: 'OFF', hotAir: 'OFF',
         hydIso: 'NORM', horn: 'ON', winch: 'OFF', cargo: 'OFF', rotBrk: 'OFF', pitot1: 'ON', pitot2: 'ON', pitot3: 'ON', wipers: 'OFF', baran: 'OFF', atc: 'ON', msHtr: 'OFF', wsIce: 'OFF' },
   lt: { cplt: 6, ohead: 6, plt: 6 }, fuel: { p1: 'ON', p2: 'ON', p3: 'ON', p4: 'ON', xfer: 'OFF', jet1: 'OFF', jet2: 'OFF', add: 'OFF' }, gear: 'DN',
-  el: { inv1: 'ON', inv2: 'ON', gen1: 'ON', gen2: 'ON', bat1: 'ON', bat2: 'ON', shed: 'NORM', meter: 'BAT', cut: false }, memI: 0, ldgLt: 'OFF', hydAux: 'NORM', lgPump: 'NORM' };
+  el: { inv1: 'ON', inv2: 'ON', gen1: 'ON', gen2: 'ON', bat1: 'ON', bat2: 'ON', alt: 'ON', shed: 'NORM', meter: 'BAT', cut: false }, memI: 0, ldgLt: 'OFF', hydAux: 'NORM', lgPump: 'NORM' };
 try {
   const v = JSON.parse(localStorage.getItem(PANO_KEY) || 'null');
   if (v) for (const k of Object.keys(pano)) if (v[k] !== undefined) pano[k] = (pano[k] && typeof pano[k] === 'object') ? Object.assign(pano[k], v[k]) : v[k];
@@ -66,6 +66,7 @@ function pantherCaution(v = pantherVals()) {
   const el = pano.el || {}, g1 = v.run1 && el.gen1 === 'ON' && !el.cut, g2 = v.run2 && el.gen2 === 'ON' && !el.cut;
   add(!g1, 'GEN.1'); add(!g2, 'GEN.2'); add((!g1 && !g2) || el.shed === 'SHED', 'SHED BUS'); add(g1 !== g2, 'BUS CPL');
   add(el.bat1 !== 'ON' || el.cut, 'BAT.SW1'); add(el.bat2 !== 'ON' || el.cut, 'BAT.SW2'); add(el.inv1 === 'OFF' || el.inv2 === 'OFF' || el.cut, 'INV');
+  add((el.alt || 'ON') !== 'ON' || el.cut || !(v.nr >= 85), 'ALT');   // ALT — MGB 로 도는 교류 발전기(선택 장비) · NR 낮으면 꺼짐
   add(!v.run1, 'ENG.1'); add(!v.run2, 'ENG.2');
   add(pano.gov[1] === 'MANU', 'GOV.1'); add(pano.gov[2] === 'MANU', 'GOV.2');            // 거버너 수동(MANU)
   add(lowNr, 'MGB.P'); add(lowNr, 'MGB MAIN'); add(lowNr, 'MGB AUX'); add(lowNr, 'HYD.1'); add(lowNr || sw.hydIso === 'CUT', 'HYD.2');

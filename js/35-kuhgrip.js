@@ -246,12 +246,15 @@ const KG_AR = { coll: 175 / 380, cyc: 200 / 380 };
 let kgPopK = null;               // 'coll' | 'cyc' | null
 function kgRender() {
   const set = (id, h) => { const el = document.getElementById(id); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
-  set('kg-mini-coll', kgCollSvg('m'));
-  set('kg-mini-collL', kgCollSvg('n'));
-  set('kg-mini-cycR', kgCyclicSvg('r'));
-  set('kg-mini-cycL', kgCyclicSvg('l'));          // 왼쪽 좌석 사이클릭도 같은 방향(실기와 같다)
+  // 팬더(AS565)는 제 조종간 그림(48b-panther-ovhd.js panCollSvg · panCyclicSvg — 교범 7.6) — 있으면 부른다
+  const pan = typeof acIs === 'function' && acIs('as565') && typeof panCollSvg === 'function';
+  const coll = i => pan ? panCollSvg(i) : kgCollSvg(i), cyc = i => pan ? panCyclicSvg(i) : kgCyclicSvg(i);
+  set('kg-mini-coll', coll('m'));
+  set('kg-mini-collL', coll('n'));
+  set('kg-mini-cycR', cyc('r'));
+  set('kg-mini-cycL', cyc('l'));          // 왼쪽 좌석 사이클릭도 같은 방향(실기와 같다)
   const b = document.getElementById('kg-pop-body');
-  if (b && kgPopK) set('kg-pop-body', kgPopK === 'coll' ? kgCollSvg('p') : kgCyclicSvg('p'));
+  if (b && kgPopK) set('kg-pop-body', kgPopK === 'coll' ? coll('p') : cyc('p'));
 }
 function _kgMount() {
   const ck = document.getElementById('sim-ckpit');

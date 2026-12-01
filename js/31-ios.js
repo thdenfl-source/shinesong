@@ -495,6 +495,8 @@ function iosGripRender(force) {
   let h = '';
   try {
     h = b2 ? `<div class="ios-gcell"><div class="ios-gt">COLLECTIVE</div>${typeof _b206cSvg === 'function' ? _b206cSvg() : ''}</div>`
+           : (typeof acIs === 'function' && acIs('as565') && typeof panCollSvg === 'function')   // 팬더 조종간(48b — 교범 7.6)
+           ? `<div class="ios-gcell"><div class="ios-gt">COLLECTIVE</div>${panCollSvg('ic')}</div><div class="ios-gcell"><div class="ios-gt">CYCLIC</div>${panCyclicSvg('iy')}</div>`
            : `<div class="ios-gcell"><div class="ios-gt">COLLECTIVE</div>${kgCollSvg('ic')}</div><div class="ios-gcell"><div class="ios-gt">CYCLIC</div>${kgCyclicSvg('iy')}</div>`;
   } catch (e) { _swallow(e); }
   if (force || g.dataset.h !== h) { g.dataset.h = h; g.innerHTML = h; }

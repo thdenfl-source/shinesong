@@ -930,7 +930,7 @@ function simVne(altFt = S.alt) {
     let v = (Number.isFinite(tq) && tq < P.offTq ? P.vneOff : P.vne) - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000;
     if (P.vnePlacard) v = Math.min(v, P.vnePlacard);                                  // 계기판 표지(VNE LIMITED TO 150 kt)
     try { if (typeof pano !== 'undefined' && pano.nr365) v = Math.min(v, P.vneNr365); } catch (e) { _swallow(e); }   // NR 365 모드
-    try { if (typeof panr !== 'undefined' && panr.float === 'ARMED') v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }
+    try { if (typeof panr !== 'undefined' && panr.float === 'ARMED' && !(typeof plc !== 'undefined' && plc.fltMode === 'AUTO')) v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }   // AUTO 는 80kt 넘어 무장하므로 VNE 제한은 MAN 일 때만
     return v;
   }
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
