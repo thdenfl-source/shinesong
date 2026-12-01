@@ -312,4 +312,4 @@ function panGripPress(k) {
   return false;
 }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panoAct']); } catch (e) { _swallow(e); }
+try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panoAct', 'panNavSel']); } catch (e) { _swallow(e); }

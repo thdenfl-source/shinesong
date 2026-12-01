@@ -206,6 +206,20 @@ export async function run(page, t) {
   });
   t.ok(EL.inLower && EL.alt === 'OFF,true' && EL.altBack === 'ON' && /^~A /.test(EL.m) && EL.parts === 'panfl,panfr,panmid,panel|true' && EL.tap === 'ON,OFF',
     `전기 관리 — 계기판 아래 · ALT OFF → ALT 등(${EL.alt}) · RST → ${EL.altBack} · 측정 ${EL.m} · 부분 팝아웃 ${EL.parts} · 부분 그림에서 BAT RLY1 아래로 ${EL.tap}`);
+  // 부조종사석 사진 — HSI 아래 방위 지침 · 코스 소스 셀렉터 · HSI HDG/CRS 노브
+  const NV = await page.evaluate(() => {
+    const o = {}; const ns0 = navSrc;
+    panNavSel('L', 'b1'); o.b1 = pano.nav.L.b1; panNavSel('L', 'b1');
+    panNavSel('L', 'b2'); o.b2 = pano.nav.L.b2; panNavSel('L', 'b2');
+    pano.nav.L.crs = 'NAV'; panNavSel('L', 'crs'); o.crs = [pano.nav.L.crs, navSrc].join(); panNavSel('L', 'crs'); o.crs2 = [pano.nav.L.crs, navSrc].join();
+    o.hits = ['nav:b1:L', 'nav:crs:R', 'hsi:hdg:L', 'hsi:crs:R'].every(k => !!PAN_HIT[k]);
+    const h0 = selHdg; applyDelta('hdg', 5); o.hdg = ((selHdg - h0 + 360) % 360); applyDelta('hdg', -5);
+    o.ptr = JSON.stringify(Object.keys(panBrgPtrs('L')));
+    try { setNavSrc(ns0); } catch (e) { /* 그만 */ }
+    return o;
+  });
+  t.ok(NV.b1 === 'TK' && NV.b2 === 'BRG' && NV.crs === 'VOR,NAV1' && NV.crs2 === 'NAV,FMS' && NV.hits && NV.hdg === 5 && NV.ptr === '["p1","p2"]',
+    `HSI 셀렉터 — ◆ ${NV.b1} · ▲ ${NV.b2} · CRS ${NV.crs} → ${NV.crs2} · HDG 노브 +${NV.hdg}° · 방위 지침 ${NV.ptr}`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }
