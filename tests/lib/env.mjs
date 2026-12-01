@@ -52,7 +52,7 @@ function _buildEnvNew() {
 // ── 효율 18 — 검사는 바깥 인터넷에 매달리지 않는다 ──
 //   · 지도 타일(위성 · 지형 · OSM)은 한 번 받은 것을 디스크(NET_CACHE · 기본 임시폴더/vfrsim-netcache)에 두고 다시 쓴다
 //     — 다음 실행부터는 인터넷 없이 같은 그림 · 같은 높이로 돈다(CI 는 이 폴더를 actions/cache 로 이어 쓴다).
-//     처음 받을 때 늦으면(NET_TILE_MS) 빈 응답(404)으로 넘긴다 — 타일 서버가 느려 검사가 멈추던 일을 막는다.
+//     검사 도구가 직접 못 받으면(늦음 NET_TILE_MS · 프록시) 브라우저가 평소대로 받는다(결과가 실제와 같게).
 //   · 날씨 · METAR · 프록시 같은 그 밖의 바깥 요청은 막는다(살아 있는 날씨에 따라 결과가 바뀌면 안 된다).
 //   · 검사가 page.route 로 따로 잡은 주소는 그 검사의 것이 먼저다(나중에 건 route 가 이긴다).
 //   NET=live 면 예전처럼 인터넷을 그대로 쓴다.
@@ -81,8 +81,10 @@ async function _netRoute(route) {
     netStats.got++;
     return route.fulfill({ status, headers, body }).catch(() => {});
   } catch (e) {
+    // 검사 도구(Node)가 직접 못 받으면(프록시 · 인증서 · 늦음) 브라우저가 평소대로 받게 둔다 — 빈 응답(404)을 주면
+    // 지형이 없는 채로 돌아 3D 높이 검사가 달라졌다(이 경우 디스크에는 남지 않는다)
     netStats.miss++;
-    return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }).catch(() => {});
+    return route.continue().catch(() => {});
   }
 }
 export async function netGuard(page) {

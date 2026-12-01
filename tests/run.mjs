@@ -203,6 +203,6 @@ try {
   await browser.close();
 }
 
-if (process.env.TIMING) console.log(`바깥 요청 — 디스크에서 ${netStats.hit} · 새로 받음 ${netStats.got} · 늦어 비움 ${netStats.miss} · 막음 ${netStats.block}`);
+if (process.env.TIMING) console.log(`바깥 요청 — 디스크에서 ${netStats.hit} · 새로 받음 ${netStats.got} · 브라우저로 넘김 ${netStats.miss} · 막음 ${netStats.block}`);
 console.log(`\n${failed ? '실패' : '통과'}: ${total - failed}/${total}`);
 process.exit(failed ? 1 : 0);
