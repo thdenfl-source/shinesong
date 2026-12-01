@@ -142,9 +142,15 @@ export async function run(page, t) {
     const w = ms => new Promise(res => setTimeout(res, ms));
     for (const k of [..._ckTiles.keys()]) if (k[0] === 'c') _ckTiles.delete(k);   // 앞에서 받아 둔 진짜 타일(CI 는 인터넷이 된다) 대신 검사 타일로
     const c = document.createElement('canvas'); c.width = 1200; c.height = 744;
-    for (let i = 0; i < 20; i++) { pantherDrawTo(c); await w(150); }
-    try { const d = c.getContext('2d').getImageData(352 + 82, 150 + 40, 1, 1).data; return { ok: true, px: [d[0], d[1], d[2]] }; }
-    catch (e) { return { ok: false, err: e.name }; }
+    // 타일이 다 올 때까지(바쁜 CI 는 늦다 — 최대 15초) 그리고 읽는다
+    let px = null;
+    for (let i = 0; i < 100; i++) {
+      pantherDrawTo(c);
+      try { const d = c.getContext('2d').getImageData(352 + 82, 150 + 40, 1, 1).data; px = [d[0], d[1], d[2]]; } catch (e) { return { ok: false, err: e.name }; }
+      if (px[1] > 100 && px[0] < 60) break;
+      await w(150);
+    }
+    return { ok: true, px };
   });
   await page.unroute('**/server.arcgisonline.com/**'); await page.unroute('**/tile.openstreetmap.org/**');
   t.ok(tnt.ok && tnt.px && tnt.px[1] > 100 && tnt.px[0] < 60, `가운데 지도에 타일을 얹어도 판의 픽셀을 읽을 수 있다(오염 없음 · 지도 빛 ${tnt.px ? tnt.px.join(',') : tnt.err})`);
