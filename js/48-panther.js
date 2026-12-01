@@ -93,22 +93,19 @@ function pantherMaster(v = pantherVals()) {
 
 // ── HSI 아래 셀렉터(사진) — 방위 지침 1(◆ ADF · TK) · 지침 2(▲ VOR · BRG) · CRS(VOR · NAV) · FAULT ──
 //    지침 1: ADF = ADF 국 · TK = 지상 항적 / 지침 2: VOR = VOR(NAV2) 국 · BRG = GPS 활성 지점 / CRS: VOR = NAV1(VOR/LOC) · NAV = GPS(FMS)
-const PAN_NAVSEL = { b1: 132, b2: 170, crs: 238 };   // 판 안 x(ox 더함)
+const PAN_NAVSEL = { b1: 112, b2: 162, crs: 214 };   // 판 안 x(ox 더함) — 판 ox+78 ~ ox+258 · 가운데 ox+168(HSI 가운데)
 function _panNavSel(g, ox, sd) {
-  const N = (pano.nav && pano.nav[sd]) || { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, y = 352;
-  g.save(); g.fillStyle = '#141618'; g.fillRect(ox + 104, 332, 166, 44); g.strokeStyle = '#3a3f44'; g.strokeRect(ox + 104.5, 332.5, 165, 43); g.restore();
+  const N = (pano.nav && pano.nav[sd]) || { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, y = 357, X0 = ox + 78, W = 180, T1 = 343, T2 = 372;   // 글 두 줄(위 T1 · 아래 T2) · 노브 줄 y
+  g.save(); g.fillStyle = '#141618'; g.fillRect(X0, 334, W, 46); g.strokeStyle = '#3a3f44'; g.strokeRect(X0 + 0.5, 334.5, W - 1, 45); g.restore();
   const knob = (x, pos) => { g.save(); g.fillStyle = '#0b0c0d'; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.fillStyle = '#4a4f54'; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill();
     g.strokeStyle = '#f2f2f2'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(pos) * 9, y - Math.cos(pos) * 9); g.stroke(); g.restore(); };
-  _b206Text(g, 'ADF', ox + 114, 338, 6.5, '#cfd4d9', true, 'left'); _b206Text(g, 'TK', ox + 114, 372, 6.5, '#cfd4d9', true, 'left'); _b206Text(g, '◆', ox + PAN_NAVSEL.b1, 336, 7, '#cfd4d9');
-  knob(ox + PAN_NAVSEL.b1, N.b1 === 'ADF' ? -0.7 : -2.4);
-  _b206Text(g, 'VOR', ox + PAN_NAVSEL.b2 - 4, 338, 6.5, '#cfd4d9', true, 'left'); _b206Text(g, 'BRG', ox + PAN_NAVSEL.b2 - 4, 372, 6.5, '#cfd4d9', true, 'left'); _b206Text(g, '▲', ox + PAN_NAVSEL.b2 + 14, 336, 7, '#cfd4d9');
-  knob(ox + PAN_NAVSEL.b2, N.b2 === 'VOR' ? -0.7 : -2.4);
-  g.save(); g.fillStyle = '#060707'; g.fillRect(ox + 192, y - 9, 18, 18); g.restore();   // 가운데 작은 창
-  _b206Text(g, 'CRS', ox + PAN_NAVSEL.crs, 336, 7, '#cfd4d9'); g.save(); g.strokeStyle = '#cfd4d9'; g.beginPath(); g.moveTo(ox + 216, 338); g.lineTo(ox + 226, 338); g.moveTo(ox + 250, 338); g.lineTo(ox + 262, 338); g.stroke(); g.restore();
-  _b206Text(g, 'VOR', ox + 216, 348, 6.5, '#cfd4d9', true, 'left'); _b206Text(g, 'NAV', ox + 216, 372, 6.5, '#cfd4d9', true, 'left');
-  knob(ox + PAN_NAVSEL.crs, N.crs === 'VOR' ? -0.9 : 2.4);
+  const lab = (x, a, b) => { _b206Text(g, a, x - 12, T1, 6.5, '#cfd4d9', true, 'right'); _b206Text(g, b, x - 12, T2, 6.5, '#cfd4d9', true, 'right'); };
+  lab(ox + PAN_NAVSEL.b1, 'ADF', 'TK'); _b206Text(g, '◆', ox + PAN_NAVSEL.b1 + 12, T1, 7, '#cfd4d9'); knob(ox + PAN_NAVSEL.b1, N.b1 === 'ADF' ? -0.7 : -2.4);
+  lab(ox + PAN_NAVSEL.b2, 'VOR', 'BRG'); _b206Text(g, '▲', ox + PAN_NAVSEL.b2 + 12, T1, 7, '#cfd4d9'); knob(ox + PAN_NAVSEL.b2, N.b2 === 'VOR' ? -0.7 : -2.4);
+  lab(ox + PAN_NAVSEL.crs, 'VOR', 'NAV'); knob(ox + PAN_NAVSEL.crs, N.crs === 'VOR' ? -0.7 : -2.4);
+  _b206Text(g, 'CRS', ox + PAN_NAVSEL.crs - 6, 330, 7, '#cfd4d9');   // 판 위 테에 CRS 머리글(사진 — VOR/NAV 묶음 가운데)
   let c = null; try { c = b206Cdi(); } catch (e) { _swallow(e); }
-  _panLamp(g, ox + 254, y - 4, 14, 10, '', panTest || !(c && c.ok), '#ffb000', panDim); _b206Text(g, 'FAULT', ox + 261, y + 13, 5.5, '#cfd4d9');
+  _panLamp(g, ox + 238, y - 6, 14, 12, '', panTest || !(c && c.ok), '#ffb000', panDim); _b206Text(g, 'FAULT', ox + 245, T2, 5.5, '#cfd4d9');
 }
 // HSI 위 방위 지침(◆ 1 · ▲ 2) — 셀렉터가 고른 곳의 상대 방위(°) · 없으면 null
 function panBrgPtrs(sd) {
@@ -230,7 +227,7 @@ function _panHsi(g, cx, cy, R, v, win, sd) {
   }
   if (sd) {   // 사진 — 아래 양쪽 HDG · CRS 노브 · 방위 지침
     _panBrgDraw(g, cx, cy, R, sd);
-    [[-1, 'HDG'], [1, 'CRS']].forEach(([s, t]) => { const kx = cx + s * R * 0.92, ky = cy + R * 0.98;
+    [[-1, 'HDG'], [1, 'CRS']].forEach(([s, t]) => { const kx = cx + s * R * 0.86, ky = cy + R * 0.86;   // HSI 틀 아래 두 귀퉁이 안
       g.save(); g.fillStyle = '#0b0c0d'; g.beginPath(); g.arc(kx, ky, R * 0.17, 0, 7); g.fill(); g.fillStyle = '#2c2f33'; g.beginPath(); g.arc(kx, ky, R * 0.13, 0, 7); g.fill(); g.restore();
       _b206Text(g, t, kx, ky, R * 0.1, '#f2f2f2'); });
   }
@@ -316,8 +313,8 @@ const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_B
   zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [528, 140, 118, 466] };   // 7α · 9α 를 누르면 크게(48c)
 PAN_EL_SW.forEach(([k], i) => { PAN_HIT['el:' + k] = [_panElX(i) - 16, PAN_EL.cy - 24, 32, 48]; });
 [[10, 'L'], [PAN_W - 342, 'R']].forEach(([ox, sd]) => {   // HSI 아래 셀렉터 · HSI HDG · CRS 노브(좌우 반쪽 = − · +)
-  ['b1', 'b2', 'crs'].forEach(k => { PAN_HIT[`nav:${k}:${sd}`] = [ox + PAN_NAVSEL[k] - 13, 340, 26, 26]; });
-  PAN_HIT['hsi:hdg:' + sd] = [ox + 168 - 58 * 0.92 - 12, 266 + 58 * 0.98 - 12, 24, 24]; PAN_HIT['hsi:crs:' + sd] = [ox + 168 + 58 * 0.92 - 12, 266 + 58 * 0.98 - 12, 24, 24];
+  ['b1', 'b2', 'crs'].forEach(k => { PAN_HIT[`nav:${k}:${sd}`] = [ox + PAN_NAVSEL[k] - 13, 344, 26, 26]; });
+  PAN_HIT['hsi:hdg:' + sd] = [ox + 168 - 58 * 0.86 - 12, 266 + 58 * 0.86 - 12, 24, 24]; PAN_HIT['hsi:crs:' + sd] = [ox + 168 + 58 * 0.86 - 12, 266 + 58 * 0.86 - 12, 24, 24];
 });
 Object.assign(PAN_HIT, { 'el:reset': [666, PAN_EL.cy - 14, 28, 28], 'el:shed': [712, PAN_EL.cy - 24, 32, 48], 'el:meter': [772, PAN_EL.cy - 22, 36, 32], 'el:cut': [838, PAN_EL.cy - 16, 56, 32] });
 // 9α 작은 반원 계기 — 위쪽 반원(−115° ~ +115°) · 녹색 · 황색 · 빨강 띠 · 바늘
@@ -394,18 +391,18 @@ function pantherDraw(g, x, y, w, h) {
     // 사진(부조종사석) — 자세계 위에 LIMIT · ALARM(17α 되풀이) 과 AP 주의등 · 속도계 위 VNE 표지
     _panLamp(g, ox + 120, 6, 44, 13, 'LIMIT', T || M.limit, '#ffb000', panDim); _panLamp(g, ox + 172, 6, 44, 13, 'ALARM', T || M.alarm, '#ff3a2a', panDim);
     _panApAnn(g, ox + 66, 22, 204, 44);
-    _panPlacard(g, ox + 8, 66, 104, `VNE LIMITED TO ${_PP.vnePlacard || _PP.vne} kt I.A.S.`);
+    _panPlacard(g, ox + 14, 66, 92, `VNE LIMITED TO ${_PP.vnePlacard || _PP.vne} kt I.A.S.`);
     _panAsi(g, ox + 60, 128, 48, v.ias);
-    b206Attitude(g, ox + 168, 124, 56, v.pit, v.bnk);
-    try { if (typeof panFdDraw === 'function') panFdDraw(g, ox + 168, 124, 56); } catch (e) { _swallow(e); }   // FDC 155 비행지시 막대(48c)
+    b206Attitude(g, ox + 168, 128, 56, v.pit, v.bnk);   // 줄 맞춤 — 위 줄 중심 128 · 가운데 줄 266
+    try { if (typeof panFdDraw === 'function') panFdDraw(g, ox + 168, 128, 56); } catch (e) { _swallow(e); }   // FDC 155 비행지시 막대(48c)
     b206Altimeter(g, ox + 276, 128, 48, v.alt, v.baro);
-    _panRa(g, ox + 60, 262, 44, v.ra);
+    _panRa(g, ox + 60, 266, 44, v.ra);
     _panHsi(g, ox + 168, 266, 58, v, true, pilot ? 'R' : 'L');
-    b206Vsi(g, ox + 276, 262, 48, v.vs);
-    b206Clock(g, ox + 60, 386, 38);
-    if (pilot) { let rel = null; try { rel = b206RmiRel(); } catch (e) { _swallow(e); } b206Rmi(g, ox + 276, 390, 42, v.hdg, rel || {}); }
+    b206Vsi(g, ox + 276, 266, 48, v.vs);
+    b206Clock(g, ox + 60, 428, 38);   // 셀렉터 판(336~378) 아래로 — 겹치지 않게
+    if (pilot) { let rel = null; try { rel = b206RmiRel(); } catch (e) { _swallow(e); } b206Rmi(g, ox + 276, 428, 42, v.hdg, rel || {}); }
     _panNavSel(g, ox, pilot ? 'R' : 'L');   // HSI 아래 — 방위 지침 · 코스 소스 셀렉터(사진)
-    _panPlacard(g, ox + 22, 428, 76, '시계태엽을감지마시오');
+    _panPlacard(g, ox + 22, 472, 76, '시계태엽을감지마시오');
     // 아래 — 스위치 줄(장식) · 자리 표시
     g.save(); g.fillStyle = '#181a1d'; g.fillRect(ox + 10, 556, 310, 54); g.fillStyle = '#5c6268';
     for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(ox + 36 + i * 52, 580, 10, 0, 7); g.fill(); }
