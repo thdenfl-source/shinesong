@@ -15,7 +15,7 @@
 const PLC_ON = typeof PAN_ON !== 'undefined' && PAN_ON;
 const PLC_KEY = 'panlowcon';
 try { localStorage.removeItem('panlowconView'); } catch (e) { _swallow(e); }   // 예전 '목록 ⇄ 실기 배치' 고름(없앴다)
-const LC_W = 980, LC_H = 1600;   // 아래 200 — 전기 관리 패널(가로)
+const LC_W = 980, LC_H = 1400;
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
 const plc = {
@@ -368,25 +368,8 @@ function _ocGd(id, cx, cy, name, up, dn, t, k = 0.8) {
     `<g class="lc-gd"><rect x="-17" y="-30" width="34" height="60" rx="4" fill="#c22a1c" fill-opacity=".82" stroke="#5a0d06" stroke-width="1.6"/><path d="M-17 -18L17 -6M-17 0L17 12M-17 18L17 30" stroke="#f2e6e4" stroke-width="3" opacity=".75"/></g>`, { t }) + '</g>' +
     _lcT(cx + 18, cy - 12, 8, up, { a: 'start', c: 'bd' }) + _lcT(cx + 18, cy + 18, 8, dn, { a: 'start', c: 'bd' });
 }
-// 전기 관리 패널(교범 7.8 Figure 5 · 6) — 센터 콘솔 아래 가로 한 줄 · 조작 · 상태는 48e ocDo · 48b pano.el
-//   INV 1 · GEN 1 · BAT RLY 1 · BAT RLY 2 · GEN 2 · INV 2 · ALT(MGB 구동 교류 발전기 · 선택 장비) · EMERG RESET · SHED BUS · DC/AC · EMERGENCY CUT OFF
+// 전기 관리 패널은 계기판(48-panther.js _panElecDraw) — DC/AC 셀렉터 각도만 여기(UPPER · 계기판이 함께 쓴다)
 const PAN_EL_ANG = { EXT: -120, BAT: -90, 'GEN 1': -60, 'GEN 2': -30, '~1': 0, '~2': 30, '~A': 60, '~B': 90, '~C': 120 };
-function _ocElec(x, y) {
-  const c = i => 52 + i * 78;
-  return _lcPlate(x, y, 956, 196, _lcT(478, 18, 11, 'ELECTRICAL MANAGEMENT', { c: 'bd', ls: 1 }) +
-    _ocTg('el:inv1', c(0), 96, 'INV 1', 'ON', 'TRF', 'INV 1 — ON · OFF · TRF(다른 인버터로)', 'OFF') + _ocTg('el:gen1', c(1), 96, 'GEN 1', 'RST', 'OFF', 'GEN 1 — RST(재설정) · ON · OFF', 'ON') +
-    _ocTg('el:bat1', c(2), 96, 'BAT RLY 1', 'ON', 'OFF', '배터리 접촉기 1') + _ocTg('el:bat2', c(3), 96, 'BAT RLY 2', 'ON', 'OFF', '배터리 접촉기 2') +
-    _ocTg('el:gen2', c(4), 96, 'GEN 2', 'RST', 'OFF', 'GEN 2 — RST · ON · OFF', 'ON') + _ocTg('el:inv2', c(5), 96, 'INV 2', 'ON', 'TRF', 'INV 2 — ON · OFF · TRF', 'OFF') +
-    _ocTg('el:alt', c(6), 96, 'ALT', 'RST', 'OFF', 'ALT — 주 기어박스(MGB)로 도는 교류 발전기(선택 장비) · RST · ON · OFF', 'ON') +
-    _lcT(c(7), 58, 8.5, 'EMERG', { c: 'bd' }) + _lcT(c(7), 68, 8.5, 'RESET', { c: 'bd' }) + _lcHit('el:reset', 'b', c(7), 98, '<circle r="14" fill="#060607" stroke="#3a3a3e"/><circle r="10" fill="url(#lc-screw)"/>', { t: 'EMERG RESET — 발전기 비상 재설정' }) +
-    _ocGd('el:shed', c(8), 98, 'SHED BUS', 'SHED', 'NORM', 'SHED BUS — 덮개를 열고(한 번) 젖히면 필수 아닌 계통 부하 차단', 0.72) +
-    _ocRot('el:meter', c(9) + 18, 96, 20, Object.entries(PAN_EL_ANG).map(([k, a]) => [k.replace('GEN ', 'G'), a]), 'DC/AC 측정 선택 — EXT · BAT · GEN 1 · GEN 2 · ~1 · ~2(인버터) · ~A · ~B · ~C(ALT 상)', 7.2) +
-    `<rect x="${c(9) - 46}" y="148" width="128" height="34" rx="3" fill="url(#lc-lcd)" stroke="#2c2c2e"/>` + _lcD('elm', c(9) + 18, 171, 12, 'lcd', 'middle') + _lcT(c(9) + 18, 50, 8.5, 'DC · AC', { c: 'bd' }) +
-    _lcT(c(10) + 50, 54, 8.5, 'EMERGENCY', { c: 'bd' }) + _lcT(c(10) + 50, 64, 8.5, 'CUT OFF', { c: 'bd' }) +
-    _lcHit('el:cut', 'b', c(10) + 50, 106, '<rect x="-34" y="-30" width="68" height="60" fill="#000" fill-opacity="0"/><rect x="-30" y="-12" width="60" height="24" rx="12" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/>' +
-      '<g class="lv up"><rect x="-26" y="-9" width="52" height="18" rx="9" fill="url(#lc-lev)" stroke="#111"/></g><g class="lv dn"><rect x="-10" y="-9" width="20" height="18" rx="6" fill="#c22a1c" stroke="#111"/></g>' +
-      '<g class="lc-gd"><rect x="-32" y="-26" width="64" height="52" rx="5" fill="#c22a1c" fill-opacity=".8" stroke="#5a0d06" stroke-width="1.6"/><path d="M-32 -14L32 -4M-32 4L32 14" stroke="#f2e6e4" stroke-width="3" opacity=".7"/></g>', { t: 'EMERGENCY CUT OFF — 안전선 · 덮개를 열고(한 번) 누르면 배터리 · 발전기 · 인버터 모두 끊김' }), { sr: 6 });
-}
 function plcSvg() {
   const L = 12, M = 422, R = 620;
   return `<svg class="lc-svg" viewBox="0 0 ${LC_W} ${LC_H}" xmlns="http://www.w3.org/2000/svg">` +
@@ -399,7 +382,6 @@ function plcSvg() {
     _lcCdv(R, 8) +
     _lcWb(R, 345) +
     _lcTray(R, 500, 350, 346) + _lcBrk(R, 850, 350, 539) +
-    _ocElec(L, 1398) +
     '</svg>';
 }
 
@@ -498,7 +480,6 @@ function plcDo(id, d = 1, inner = true) {
   const p = id.split(':'), up = d > 0;
   if (p[0] === 'gps') panrAct(id);
   else if (p[0] === 'brk' || p[0] === 'wb') pansAct(id);
-  else if (p[0] === 'el') { if (typeof ocDo === 'function') ocDo(id, d); }   // 전기 관리(상태 · 조작은 48e)
   else if (p[0] === 'cdv') plcCdv(p[1]);
   else if (id === 'gpsOn') { if ((d > 0) !== panr.gps.on) panrAct('gps:pwr'); }
   else if (id === 'gpsMenu') panrAct(up ? 'gps:up' : 'gps:dn');
@@ -700,13 +681,6 @@ function plcRender() {
     const fu = _plcTry(() => Math.round(pans.fuel.fwd + pans.fuel.aft), 0);
     txt('wbS', `GW ${Math.round(wbv.gw)}kg${wbv.over ? ' ▲MTOW' : ''} · CG ${wbv.cg.toFixed(2)}m${wbv.cgOk ? '' : ' ▲'} · FUEL ${fu}kg`);
   }
-  // 전기 관리(48b pano.el · 덮개는 48e ocUi)
-  { const E = _plcTry(() => pano.el, {}) || {}, U = _plcTry(() => ocUi, {}) || {};
-    const t3 = v => ({ ON: 'up', OFF: 'mid', TRF: 'dn' }[v] || 'up');
-    tog('el:inv1', t3(E.inv1)); tog('el:inv2', t3(E.inv2)); ['gen1', 'gen2', 'alt'].forEach(k => tog('el:' + k, (E[k] || 'ON') === 'OFF' ? 'dn' : 'mid'));
-    tog('el:bat1', E.bat1 === 'ON' ? 'up' : 'dn'); tog('el:bat2', E.bat2 === 'ON' ? 'up' : 'dn');
-    tog('el:shed', E.shed === 'SHED' ? 'up' : 'dn'); on('el:shed', E.shed === 'SHED' || (U.shed || 0) > now); tog('el:cut', E.cut ? 'dn' : 'up'); on('el:cut', E.cut || (U.cut || 0) > now);
-    rot('el:meter', PAN_EL_ANG[E.meter] ?? -90); txt('elm', _plcTry(() => panElMeter(), '')); }
   // 차단기
   Object.keys(I.c).forEach(k => { if (k.startsWith('brk:')) on(k, _plcTry(() => !!pans.brk[k.slice(4)], false)); });
   // 조명 — 밤이면 판이 어두워지고 글자만 남는다(오버헤드 조명 노브 pano.lt)
@@ -757,7 +731,10 @@ function _plcVbTo(t, ms = 240) {
   const f = PLC_ZM.vb.slice(), t0 = performance.now();
   if (ms <= 0 || document.hidden) { _plcVbSet(t); PLC_ZM.busy = false; return; }
   PLC_ZM.busy = true;   // 움직이는 중(검사가 끝날 때까지 기다린다)
-  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); else PLC_ZM.busy = false; };
+  const tok = PLC_ZM.tok = (PLC_ZM.tok || 0) + 1;
+  const step = now => { if (tok !== PLC_ZM.tok) return; const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); else PLC_ZM.busy = false; };
+  // 바쁘거나 가려진 창에서는 그리기 신호(rAF)가 멈출 수 있다 — 제때 끝나지 않으면 끝 자리로 곧바로
+  setTimeout(() => { if (tok === PLC_ZM.tok && PLC_ZM.busy) { cancelAnimationFrame(PLC_ZM.raf); _plcVbSet(t); PLC_ZM.busy = false; } }, ms + 150);
   PLC_ZM.raf = requestAnimationFrame(step);
 }
 // 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤)

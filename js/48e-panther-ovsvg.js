@@ -196,7 +196,10 @@ function _ocVbSet(v) { OC_ZM.vb = v; const s = _ocRoot && _ocRoot.querySelector(
 function _ocVbTo(t, ms = 240) {
   cancelAnimationFrame(OC_ZM.raf); const f = OC_ZM.vb.slice(), t0 = performance.now();
   if (!(ms > 0) || document.hidden) { _ocVbSet(t); return; }
-  const step = n => { const k = Math.min(1, (n - t0) / ms), e = 1 - Math.pow(1 - k, 3); _ocVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) OC_ZM.raf = requestAnimationFrame(step); };
+  const tok = OC_ZM.tok = (OC_ZM.tok || 0) + 1;
+  const step = n => { if (tok !== OC_ZM.tok) return; const k = Math.min(1, (n - t0) / ms), e = 1 - Math.pow(1 - k, 3); _ocVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) OC_ZM.raf = requestAnimationFrame(step); else OC_ZM.done = true; };
+  OC_ZM.done = false;
+  setTimeout(() => { if (tok === OC_ZM.tok && !OC_ZM.done) { cancelAnimationFrame(OC_ZM.raf); _ocVbSet(t); OC_ZM.done = true; } }, ms + 150);   // rAF 가 멈춘 창에서도 끝 자리로
   OC_ZM.raf = requestAnimationFrame(step);
 }
 function _ocToSvg(cx, cy) {
