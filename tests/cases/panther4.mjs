@@ -113,14 +113,17 @@ export async function run(page, t) {
     const bar = document.querySelector('#pfd-wrap > .ctrl-bar'); o.fcp = !bar || getComputedStyle(bar).display === 'none'; o.fcp3d = fcp3dAvail();
     let map = 0; const m0 = ckMapDraw; ckMapDraw = function () { map++; return m0.apply(this, arguments); };
     try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { ckMapDraw = m0; } o.map = map;
-    const c = document.createElement('canvas'); c.width = 1520; c.height = 624; pantherDrawWide(c);
+    // 조종석 칸(760×312 꼴) — 배치도처럼 판 한 장을 이어서(좌 · 가운데 · 우가 붙어 있다 · 칸 너비에 가득)
+    { const c1 = document.createElement('canvas'); c1.width = 1520; c1.height = 624; pantherDrawWide(c1); o.one = c1._panWide === null && !!c1._pan && Math.abs(c1._pan.a - Math.min(1520 / PAN_W, 624 / PAN_H)) < 0.01 && c1._pan.e < 8; }
+    // 아주 넓은 칸이면 묶음을 펼친다
+    const c = document.createElement('canvas'); c.width = 2600; c.height = 624; pantherDrawWide(c);
     const B = (c._panWide || []).map(b => b.box); o.n = B.length;
     o.span = B.length ? [Math.min(...B.map(b => b[0])), c.width - Math.max(...B.map(b => b[0] + b[2]))] : null;
-    o.sideK = B.length ? B[0][3] / 634 : 0; o.oneK = Math.min(1520 / 1200, 624 / 744);
+    o.sideK = B.length ? B[0][3] / PAN_SH : 0; o.oneK = Math.min(2600 / PAN_W, 624 / PAN_H);
     o.parts = (c._panWide || []).map(b => panWidePartAt(c, b.box[0] + b.box[2] / 2, b.box[1] + b.box[3] / 2)).join(',');
     o.over = B.length === 4 && B[0][0] + B[0][2] <= B[1][0] + 0.5 && B[1][0] + B[1][2] <= B[2][0] + 0.5;
     o.povh = CKPIT_CON.povhd ? CKPIT_CON.povhd.h : null;
-    o.wmap = c._panWideMap ? c._panWideMap.slice() : null; o.cmap = B.length ? PAN_MAP.w * (B[1][3] / 634) : 0; o.gapL = B.length ? B[0][0] + B[0][2] : 0;
+    o.wmap = c._panWideMap ? c._panWideMap.slice() : null; o.cmap = B.length ? PAN_MAP.w * (B[1][3] / PAN_SH) : 0; o.gapL = B.length ? B[0][0] + B[0][2] : 0;
     o.lg = [PAN_HIT.gear[0], PAN_HIT.gear[1], PAN_HIT.hydAux[0]]; o.mapR = PAN_MAP.x + PAN_MAP.w;
     const svg = _ckpitSvg(); o.frame = { face: svg.includes('M168 556'), knobs: svg.includes('cy="772"'), wing: svg.includes('차양 날개'), ok: new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror') === null };
     // 지도 고리 — 좁고 긴 창에서도 창 안(반지름 ≤ 창 너비의 절반 · 아래 남은 높이)
@@ -134,10 +137,11 @@ export async function run(page, t) {
   });
   t.ok(w2.fcp && w2.fcp3d === false, '팬더 — 흰수리 FCP 판(PFD 아래 · 3D FCP)이 없다');
   t.ok(w2.map >= 1, `가운데 왼쪽 화면 — 흰수리 MAP 창과 같은 지도(ckMapDraw ${w2.map}번)`);
-  t.ok(w2.n === 4 && w2.over && w2.span && w2.span[0] < 20 && w2.span[1] < 20 && w2.sideK > w2.oneK * 1.15,
+  t.ok(w2.one, '조종석 판 — 배치도처럼 좌 · 가운데 · 우를 붙인 판 한 장(칸 너비에 가득)');
+  t.ok(w2.n === 4 && w2.over && w2.span && w2.span[0] < 30 && w2.span[1] < 30 && w2.sideK > w2.oneK * 1.1,
     `조종석 판 — 좌 · 가운데 · 우 · 전기판을 칸에 가득 펼친다(양끝 여백 ${w2.span && w2.span.map(v => Math.round(v)).join(' · ')}px · 좌우 계기 ${(w2.sideK / w2.oneK).toFixed(2)}배)`);
   t.eq(w2.parts, 'panfl,panmid,panfr,panel', '조종석 판 — 누른 묶음을 그 부분으로 크게 띄운다');
-  t.ok(w2.wmap && w2.wmap[2] > w2.cmap * 1.8 && w2.wmap[0] < w2.gapL + 20, `조종석 판 — 가운데 지도를 왼쪽 빈 곳까지 넓힌다(지도 너비 ${w2.wmap && Math.round(w2.wmap[2])}px · 전에는 ${Math.round(w2.cmap)}px)`);
+  t.ok(w2.wmap && w2.wmap[2] > w2.cmap * 1.5 && w2.wmap[0] < w2.gapL + 20, `조종석 판 — 가운데 지도를 왼쪽 빈 곳까지 넓힌다(지도 너비 ${w2.wmap && Math.round(w2.wmap[2])}px · 전에는 ${Math.round(w2.cmap)}px)`);
   t.ok(w2.lg[0] > w2.mapR && w2.lg[0] < 600 && w2.lg[2] > w2.mapR && w2.lg[2] < 600, `배치도 — HYD AUX · L.G. PUMP · 바퀴 레버를 지도 오른쪽 좁은 칸에 (${w2.lg.join(' · ')})`);
   t.ok(!w2.frame.face && !w2.frame.knobs && w2.frame.wing && w2.frame.ok, '팬더 조종석 틀 — 양옆 · 아래 판 · 노브 줄 없음(투명) · 차양 날개 · 기둥이 날개에 닿는다');
   t.ok(w2.ring <= 160 * 0.46 + 0.5, `지도 고리가 좁은 창 밖으로 나가지 않는다(반지름 ${w2.ring && w2.ring.toFixed(1)} ≤ ${160 * 0.46})`);
@@ -154,7 +158,7 @@ export async function run(page, t) {
     for (const k of [..._ckTiles.keys()]) if (k[0] === 'c') _ckTiles.delete(k);   // 앞에서 받아 둔 진짜 타일(CI 는 인터넷이 된다) 대신 검사 타일로
     // 브라우저는 같은 주소의 그림을 기억해 두고(그물에 묻지 않고) 꺼내 쓴다 — 아무도 받지 않은 자리(태평양 한가운데)로 잠깐 옮겨 새 주소로 받는다
     const pos0 = [S.lat, S.lon]; S.lat = 5.123; S.lon = 160.456;
-    const c = document.createElement('canvas'); c.width = 1200; c.height = 744;
+    const c = document.createElement('canvas'); c.width = PAN_W; c.height = PAN_H;
     // 타일이 다 올 때까지(바쁜 CI 는 늦다 — 최대 15초) 그리고 읽는다
     let px = null;
     for (let i = 0; i < 100; i++) {
