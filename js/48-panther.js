@@ -784,6 +784,7 @@ function panBeepSpd(dir) {
       if (simModeOn) { if (typeof simIasStep === 'function') simIasStep(d); }
       else { selSpd = Math.max(0, Math.min(320, Math.round(selSpd) + d)); S.spd = selSpd; S.pit = pitchFromSpd(S.spd); }   // SIM 밖 — 속도가 곧 기준(1kt 단위로 맞춘다)
     } catch (e) { _swallow(e); }
+    try { if (typeof _plcVne === 'function') selSpd = Math.min(selSpd, _plcVne()); } catch (e) { _swallow(e); }   // IAS 목표는 VNE 까지(48d AFCS)
   };
   panAccel(step, () => _trimDir === dir);
   return true;

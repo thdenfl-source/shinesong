@@ -14,7 +14,7 @@ export async function run(page, t) {
     const o = {};
     const seen = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); };
       try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _pan7 = o0; } return got; };
-    S.running = false; S.alt = 1500; S.spd = 95.4; S.lat = 35.1; S.lon = 129.0;
+    S.running = false; S.alt = 1500; S.spd = 70.4; S.lat = 35.1; S.lon = 129.0;
     if (iasModeOn()) fcpSync('ias');
     selHdg = 123; o.win0 = seen();
     // HDG 노브 — 한 번 1° · 누르고 있으면 빨라진다
@@ -39,8 +39,8 @@ export async function run(page, t) {
   t.eq(r.hdg1, 124, 'HDG 노브 — 한 번 누르면 1°');
   t.ok(r.hdgHold[0] >= 2 && r.hdgHold[1] > r.hdgHold[0] * 2 && r.hdgHold[2] === 0, `HDG 노브 — 누르고 있으면 빨라지고(0.9초씩 ${r.hdgHold[0]}° → ${r.hdgHold[1]}°) 떼면 멎는다`);
   t.eq(r.hdgDn, 1, 'HDG 노브 반대쪽 — 1° 줄인다');
-  t.ok(r.as && r.spd0 === 95 && r.win1.includes(' 95'), `A/S 를 걸 때의 속도(95kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
-  t.eq(r.spd1, 96, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
+  t.ok(r.as && r.spd0 === 70 && r.win1.includes(' 70'), `A/S 를 걸 때의 속도(70kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
+  t.eq(r.spd1, 71, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
   t.ok(r.spdHold[0] >= 2 && r.spdHold[1] > r.spdHold[0] * 2 && r.spdHold[2] === 0, `BEEP 을 누르고 있으면 빨라지고(${r.spdHold[0]} → ${r.spdHold[1]}kt) 떼면 멎는다`);
   t.ok(r.spdA === 1 && r.win2, `BEEP 뒤 — 1kt 줄이고 속도계 창이 따라간다`);
   t.ok(!r.off && r.win3.includes('   ') && r.beepOff === false, 'A/S 를 풀면 속도 창은 빈다 · BEEP 은 평소 트림으로');
