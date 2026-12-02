@@ -60,11 +60,47 @@ function _ocLeft(x, y) {
       return _ocTg('sw:' + k, cx(c) - 4, cy(r), t, up, dn, t + ' — ON / OFF' + (k === 'antiCol' || k === 'posLts' ? ' (3D 외부 등화)' : k === 'ltg' ? ' (조명 전원)' : ''), '', 0.68) +
         (mid ? _lcT(cx(c) + 12, cy(r) + 30, 7.4, mid, { a: 'start', c: 'bd' }) : ''); }).join(''), { sr: 6 });
 }
+// 제어 사분면(사진 — 상부 콘솔 아래 검은 틀): 맨 위 환기(HOT AIR 빨강 쐐기 · COLD AIR 파랑 쐐기 · 흰 손잡이 섞음 레버) /
+//   흰 띠에 빨간 글씨 ENGINE THROTTLE · ROTOR BRAKE · ENGINE THROTTLE / 노란 팔 스로틀(끝에 빨간 등 · 노치 FLIGHT · IDLE · OFF) ·
+//   가운데 노란 원통 로터 브레이크 / 양 끝 FUEL SHUT OFF ▲ PULL(당기면 연료 차단)
+const OC_VENT = ['HOT', 'WARM', 'MIX', 'COOL', 'COLD'];
+const _ocVentX = v => 60 + v * 100;   // 섞음 레버 자리(0 HOT … 4 COLD)
+const _ocThrArm = (id, cx, cy, t) => _lcT(cx - 26, cy - 57, 7.6, 'FLIGHT', { a: 'end', c: 'bd' }) + _lcT(cx - 26, cy + 3, 7.6, 'IDLE', { a: 'end', c: 'bd' }) + _lcT(cx - 26, cy + 63, 7.6, 'OFF', { a: 'end', c: 'bd' }) +
+  _lcHit(id, 't', cx, cy, `<rect x="-30" y="-72" width="100" height="144" fill="#000" fill-opacity="0"/>` +
+    // 홈(게이트) — 검은 판에 FLIGHT · IDLE 노치(옆으로 파인 턱)와 맨 아래 OFF 멈춤
+    `<path d="M-8 -68H8V-56H13V-48H8V-4H13V4H8V60H11V68H-11V60H-8V4H-13V-4H-8V-48H-13V-56H-8Z" fill="#050506" stroke="#3a393d" stroke-width="1.2"/>` +
+    [-60, 0, 60].map(dy => `<path d="M-20 ${dy}H-14" stroke="#f4f1ef" stroke-width="1.6"/>`).join('') +
+    `<g data-thr="${id}"><rect x="-2" y="-11" width="66" height="22" rx="11" fill="#000" opacity=".45" transform="translate(3 4)"/>` +
+    `<path d="M-2 -10H56Q64 -10 64 -2V2Q64 10 56 10H-2Z" fill="#e8b818" stroke="#7a5a08" stroke-width="1.2"/><path d="M2 -6H54" stroke="#fff3b0" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>` +
+    `<circle r="9" fill="#1c2a4a" stroke="#0a0f1c" stroke-width="1.4"/><circle r="4" fill="#3a4e7a"/><circle cx="36" cy="0" r="2.4" fill="#5a4508"/><path d="M34.4 -1.6L37.6 1.6M37.6 -1.6L34.4 1.6" stroke="#2a2004" stroke-width=".8"/>` +
+    `<circle cx="66" cy="0" r="4.6" fill="#7a0c08" stroke="#2a0402"/><circle cx="66" cy="0" r="2.6" fill="#ff3a2a" opacity=".85"/><circle cx="65" cy="-1.2" r="1" fill="#fff" opacity=".7"/></g>`, { t });
+const _ocPull = (n, cx, cy) => _lcHit('cock:' + n, 'b', cx, cy, `<rect x="-26" y="-26" width="52" height="52" rx="4" fill="#0b0b0c" stroke="#3a393d" stroke-width="1.4"/>` +
+  _lcT(0, -13, 7.4, 'FUEL', { c: 'bd' }) + _lcT(0, -3, 7.4, 'SHUT OFF', { c: 'bd' }) + `<path d="M-14 9L-9 1L-4 9Z" fill="#f4f1ef"/>` + _lcT(8, 9, 7.6, 'PULL', { c: 'bd' }) +
+  `<rect x="-16" y="13" width="32" height="8" rx="2" class="lc-cap red" data-ll="cock:${n}"/>`, { t: `FUEL SHUT OFF ${n} — 당기면 엔진 ${n} 연료 차단(스로틀 OFF 와 같다) · 다시 누르면 연다` });
 function _ocQuad(x, y) {
-  return _lcPlate(x, y, 520, 200, _lcT(260, 17, 10.5, 'ENGINE CONTROL QUADRANT', { c: 'bd', ls: 1 }) +
-    _ocThr('thr:1', 110, 124, 'ENG 1 THROTTLE', '#e8c21c', '엔진 1 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도') +
-    _ocLever('sw:rotBrk', 260, 124, 'ROTOR BRAKE', 'OFF', 'ON', '#d8312a', '로터 브레이크 — NR 170rpm(49%) 아래에서만') +
-    _ocThr('thr:2', 410, 124, 'ENG 2 THROTTLE', '#e8c21c', '엔진 2 스로틀 — 위 FLIGHT · IDLE · 아래 OFF(연료 차단) · 휠로도'), { sr: 6 });
+  const wedge = (x0, x1, col, thickL) => `<path d="M${x0} ${thickL ? 13 : 24}L${x1} ${thickL ? 24 : 13}L${x1} 26L${x0} 26Z" fill="${col}"/>`;
+  return _lcPlate(x, y, 520, 200,
+    // 환기 — 남색 판 둘(쐐기는 그쪽으로 갈수록 굵다) · 아래 홈에서 흰 손잡이를 좌우로
+    `<rect x="16" y="6" width="236" height="24" rx="2" fill="#1a2236" stroke="#06080e"/><rect x="268" y="6" width="236" height="24" rx="2" fill="#1a2236" stroke="#06080e"/>` +
+    wedge(30, 200, '#c8281e', true) + _lcT(240, 19, 8.2, 'HOT AIR', { a: 'end', c: 'bd' }) +
+    wedge(320, 490, '#2a48c8', false) + _lcT(280, 19, 8.2, 'COLD AIR', { a: 'start', c: 'bd' }) +
+    [24, 496].map(sx => `<circle cx="${sx}" cy="18" r="3.2" fill="url(#lc-screw)"/>`).join('') +
+    _lcHit('vent', 'k', 260, 36, `<rect x="-232" y="-6" width="464" height="14" fill="#000" fill-opacity="0"/><rect x="-216" y="-2.5" width="432" height="5" rx="2.5" fill="#050506" stroke="#2f2e33"/>` +
+      `<g data-thr="vent"><rect x="-3" y="-4" width="6" height="10" fill="#1a1a1c"/><ellipse cx="0" cy="0" rx="9" ry="6" fill="#efe6d2" stroke="#8a8270"/><ellipse cx="-2" cy="-2" rx="3.6" ry="1.8" fill="#fff" opacity=".7"/></g>`,
+      { t: '환기 섞음 레버 — 왼쪽 HOT AIR(난방) · 오른쪽 COLD AIR(외기) · 누른 쪽으로 한 칸 · 휠' }) +
+    // 흰 띠 · 빨간 글씨(사진)
+    `<rect x="84" y="44" width="352" height="12" fill="#efeae2" stroke="#8a8580" stroke-width=".8"/>` +
+    [['ENGINE THROTTLE', 156], ['ROTOR BRAKE', 260], ['ENGINE THROTTLE', 364]].map(([t, cx]) => _lcT(cx, 53, 7.6, t, { c: 'bd' }).replace(/fill="[^"]*"/, 'fill="#c8281e"').replace('class="', 'style="fill:#c8281e" class="')).join('') +
+    `<path d="M208 45V55M312 45V55" stroke="#c8281e" stroke-width="1"/>` +
+    _ocPull(1, 44, 128) + _ocPull(2, 476, 128) +
+    _ocThrArm('thr:1', 126, 128, '엔진 1 스로틀 — 노치 FLIGHT · IDLE · 맨 아래 OFF(연료 차단) · 휠로도') +
+    _ocThrArm('thr:2', 354, 128, '엔진 2 스로틀 — 노치 FLIGHT · IDLE · 맨 아래 OFF(연료 차단) · 휠로도') +
+    // 로터 브레이크 — 노란 원통 손잡이(위 OFF · 아래 ON)
+    _lcT(238, 85, 7.6, 'OFF', { a: 'end', c: 'bd' }) + _lcT(238, 177, 7.6, 'ON', { a: 'end', c: 'bd' }) +
+    _lcHit('sw:rotBrk', 'b', 260, 128, `<rect x="-24" y="-66" width="48" height="132" fill="#000" fill-opacity="0"/><rect x="-6" y="-62" width="12" height="124" rx="6" fill="#050506" stroke="#3a393d"/>` +
+      [['up', -46], ['dn', 46]].map(([c, dy]) => `<g class="lv ${c}"><ellipse cx="2" cy="${dy + 4}" rx="17" ry="14" fill="#000" opacity=".45"/><rect x="-16" y="${dy - 13}" width="32" height="26" rx="7" fill="#e8b818" stroke="#7a5a08" stroke-width="1.2"/>` +
+        `<ellipse cx="0" cy="${dy - 6}" rx="13" ry="5" fill="#f6d34a"/><circle cx="0" cy="${dy - 6}" r="2.6" fill="#3a6ad8" stroke="#1a2a5a" stroke-width=".8"/><path d="M-12 ${dy + 7}H12" stroke="#a07808" stroke-width="1.4"/></g>`).join(''),
+      { t: '로터 브레이크 — NR 170rpm(49%) 아래에서만' }), { sr: 6 });
 }
 function _ocEng(x, y) {
   const w = 520, h = 390;
@@ -158,6 +194,7 @@ function ocDo(id, d = 1) {
     return;
   }
   if (k === 'fireTest') { pano.fireTest = true; return; }
+  if (k === 'vent') { const v = Math.max(0, Math.min(4, (pano.vent ?? 2) + d)); if (v !== pano.vent) { pano.vent = v; _panoSave(); toast(`환기 — ${OC_VENT[v]}${v < 2 ? ' (HOT AIR 난방)' : v > 2 ? ' (COLD AIR 외기)' : ''}`, '', 1200); } return; }
   if (k === 'el') {
     const E = pano.el;
     if (x === 'inv1' || x === 'inv2') E[x] = st(['TRF', 'OFF', 'ON'], E[x]);
@@ -199,6 +236,8 @@ function ocRender() {
   rot('winch', P.sw.cargo === 'ON' ? 60 : P.sw.winch === 'ON' ? 0 : -60);
   // 제어 사분면
   tog('sw:rotBrk', P.sw.rotBrk === 'ON' ? 'dn' : 'up');
+  (_ocIdx.t.vent || []).forEach(e => { const xx = (_ocVentX(P.vent ?? 2) - 260).toFixed(0); if (e._x !== xx) { e._x = xx; e.setAttribute('transform', `translate(${xx} 0)`); } });
+  [1, 2].forEach(n => lamp('cock:' + n, (P.cock || {})[n] === 'SHUT'));
   // 엔진 전기 제어반
   txt('ro1', pw ? panoReadout(1) : ''); txt('ro2', pw ? panoReadout(2) : '');
   [1, 2].forEach(n => { tog('gov:' + n, P.gov[n] === 'MANU' ? 'up' : 'dn'); on('gov:' + n, ocUi['gov' + n] > now); tog('start:' + n, { OFF: 'dn', IDLE: 'mid', FLT: 'up' }[P.start[n]] || 'up');

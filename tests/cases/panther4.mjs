@@ -207,6 +207,14 @@ export async function run(page, t) {
     return o;
   });
   t.ok(up.txt.length === 0 && up.off === 'OFF' && up.on === 'ON', `UPPER — 사진의 객실 판 배치 · 이름 · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM · VG 1 · 2 · W/S L · R${up.txt.length ? ' (없음: ' + up.txt.join(', ') + ')' : ''}`);
+  // 제어 사분면(사진) — 환기 HOT/COLD AIR 섞음 레버 · FUEL SHUT OFF PULL · 흰 띠 빨간 글씨 · 컬렉티브 명판
+  const qd = await page.evaluate(() => {
+    const v = ocSvg(), o = { txt: ['HOT AIR', 'COLD AIR', 'SHUT OFF', 'ENGINE THROTTLE', 'ROTOR BRAKE', 'data-lc="vent"', 'data-lc="cock:1"', 'data-thr="vent"'].filter(k => !v.includes(k)) };
+    const v0 = pano.vent; pano.vent = 2; ocDo('vent', 1); o.cold = pano.vent; ocDo('vent', -1); ocDo('vent', -1); o.hot = pano.vent; pano.vent = v0;
+    o.coll = panCollSvg('t').includes('S.N.I.R.G.E.') && panCyclicSvg('t').includes('(ICS ALT)');
+    return o;
+  });
+  t.ok(qd.txt.length === 0 && qd.cold === 3 && qd.hot === 1 && qd.coll, `제어 사분면 — 환기 레버(HOT · COLD AIR) · FUEL SHUT OFF · 노치 스로틀 · 조종간 사진 세부${qd.txt.length ? ' (없음: ' + qd.txt.join(', ') + ')' : ''}`);
   // 하부 콘솔 NOSE WHEEL — 90° 돌리면 고정(지상 선회 제한) · 세로면 자유
   const nw = await page.evaluate(() => {
     const n0 = plc.nwLock, o = { svg: plcSvg().includes('NOSE WHEEL') };
