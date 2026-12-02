@@ -14,7 +14,7 @@ export async function run(page, t) {
     const o = {};
     const seen = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); };
       try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _pan7 = o0; } return got; };
-    S.running = false; S.alt = 1500; S.spd = 95.4; S.lat = 35.1; S.lon = 129.0;
+    S.running = false; S.alt = 1500; S.spd = 70.4; S.lat = 35.1; S.lon = 129.0;
     if (iasModeOn()) fcpSync('ias');
     selHdg = 123; o.win0 = seen();
     // HDG 노브 — 한 번 1° · 누르고 있으면 빨라진다
@@ -39,8 +39,8 @@ export async function run(page, t) {
   t.eq(r.hdg1, 124, 'HDG 노브 — 한 번 누르면 1°');
   t.ok(r.hdgHold[0] >= 2 && r.hdgHold[1] > r.hdgHold[0] * 2 && r.hdgHold[2] === 0, `HDG 노브 — 누르고 있으면 빨라지고(0.9초씩 ${r.hdgHold[0]}° → ${r.hdgHold[1]}°) 떼면 멎는다`);
   t.eq(r.hdgDn, 1, 'HDG 노브 반대쪽 — 1° 줄인다');
-  t.ok(r.as && r.spd0 === 95 && r.win1.includes(' 95'), `A/S 를 걸 때의 속도(95kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
-  t.eq(r.spd1, 96, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
+  t.ok(r.as && r.spd0 === 70 && r.win1.includes(' 70'), `A/S 를 걸 때의 속도(70kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
+  t.eq(r.spd1, 71, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
   t.ok(r.spdHold[0] >= 2 && r.spdHold[1] > r.spdHold[0] * 2 && r.spdHold[2] === 0, `BEEP 을 누르고 있으면 빨라지고(${r.spdHold[0]} → ${r.spdHold[1]}kt) 떼면 멎는다`);
   t.ok(r.spdA === 1 && r.win2, `BEEP 뒤 — 1kt 줄이고 속도계 창이 따라간다`);
   t.ok(!r.off && r.win3.includes('   ') && r.beepOff === false, 'A/S 를 풀면 속도 창은 빈다 · BEEP 은 평소 트림으로');
@@ -147,6 +147,23 @@ export async function run(page, t) {
   t.ok(w2.ring <= 160 * 0.46 + 0.5, `지도 고리가 좁은 창 밖으로 나가지 않는다(반지름 ${w2.ring && w2.ring.toFixed(1)} ≤ ${160 * 0.46})`);
   t.ok(w2.rpmIn && w2.lay, '배치도 — NR TACHY ROTOR · 7α · 예비 자세계 위 줄 / 지도 · HYD AUX · L.G. PUMP · 바퀴 · 9α · NG · 연료 · 토크 · DME 42 / HRPN 은 기장 판 왼쪽 위');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
+
+  // 승강계 5시 노브 · 흰 VS 버그 — 좌 · 우 따로 · AFCS MASTER(COP 왼쪽 · PIL 오른쪽) 쪽 값이 커플러(selVS · selHdg)로
+  const ms = await page.evaluate(() => {
+    const o = {}, k0 = { m: plc.master, vs: selVS, hdg: selHdg };
+    try {
+      plc.master = 'PIL'; panSelSync(); selVS = 0; panSelSync(); panSel.L.vs = 0; panSel.L.hdg = 90;
+      panSelStep('R', 'vs', 5); o.r = selVS;                                   // 기장(MASTER) 노브 → 커플러 +500
+      panSelStep('L', 'vs', -3); o.l = [selVS, panSel.L.vs].join();             // 부조종사 노브 → 제 값만(-300)
+      plc.master = 'COP'; panSelSync(); o.sw = [selVS, Math.round(selHdg)].join();   // MASTER → COP — 왼쪽 값(-300 · 090)이 커플러로
+      o.hit = ['vsi:vs:L', 'vsi:vs:R'].every(k => Array.isArray(PAN_HIT[k]));
+      let n = 0; const b0 = _panVsBug; _panVsBug = function () { n++; return b0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = PAN_W; c.height = PAN_H; pantherDrawTo(c); const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 420; pantherOverlayDraw(c2.getContext('2d'), 0, 0, 600, 420); } finally { _panVsBug = b0; }
+      o.bugs = n;
+    } finally { plc.master = k0.m; panSelSync(); selVS = k0.vs; selHdg = k0.hdg; panSelSync(); }
+    return o;
+  });
+  t.ok(ms.r === 500 && ms.l === '500,-300' && ms.sw === '-300,90' && ms.hit && ms.bugs === 3, `승강계 5시 노브 · 흰 VS 버그(좌 · 우 · 칵핏 ${ms.bugs}) · AFCS MASTER 쪽 값이 커플러로 (${ms.r} · ${ms.l} · COP → ${ms.sw})`);
 
   // 3D 단독(보기)과 Cockpit Mode(조종) — 팬더도 Cockpit Mode 에서 화면 조종간이 나온다(흰수리 FCP 가 없어도)
   const ck = await page.evaluate(async () => {
