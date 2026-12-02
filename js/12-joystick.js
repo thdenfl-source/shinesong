@@ -534,7 +534,7 @@ function joyAxInvert(role) {
 function joyAxLabel(role) {
   const a = joyAxes[role];
   if (!a) return '없음';
-  return `${a.dev ? joyDevShort(a.dev) + ' · ' : ''}축 ${a.i}${a.inv ? ' · 반전' : ''}${a.abs ? ' · 레버식' : ''}`;
+  return `${a.dev ? joyDevShort(a.dev) + ' · ' : ''}축 ${a.i}${a.inv ? ' · 반전' : ''}${a.abs ? ' · 레버식' : ` · 데드존 ${Math.round(joyAxDz(a) * 100)}% · 곡선 ${joyAxEx(a).toFixed(1)}`}`;
 }
 // 그 축을 읽을 장치 — 적어 둔 장치(꺼져 있거나 빠졌으면 없음) · 적지 않았으면 지금 쓰는 장치
 //   장치를 적지 않은 축(장치 하나로 쓰던 배정)은 그때 쓰던 장치(joyMainDev)를 계속 본다 —
@@ -559,10 +559,42 @@ function joyAxVal(role) {
   const neu = (_joyNeutral[p.index] || [])[a.i];
   let d = v - (Number.isFinite(neu) ? neu : 0);
   if (a.inv) d = -d;
-  if (Math.abs(d) < JOY_AX_DEAD) return 0;
-  // 중립 밖의 나머지 구간을 -1…1 로 편다(문턱에서 값이 튀지 않게)
-  const k = (Math.abs(d) - JOY_AX_DEAD) / (1 - JOY_AX_DEAD);
-  return Math.max(-1, Math.min(1, Math.sign(d) * k));
+  return joyAxCurve(a, d);
+}
+// ── 축마다 데드존 · 감도 곡선(설정 › 조종장치 › SIM 모드 조종간) ──
+//   dz — 가운데 문턱(0 ~ 30%, 기본 8%) · 그 안은 0, 밖은 남은 구간을 -1…1 로 편다(문턱에서 값이 튀지 않게)
+//   ex — 곡선(0 = 곧게 ~ 1 = 가운데 둔하게): 나감 = (1−ex)·k + ex·k³ — 가운데 근처를 무디게 해 호버를 곱게, 끝은 그대로 100%
+const JOY_DZ_MAX = 0.3, JOY_DZ_STEP = 0.02, JOY_EX_STEP = 0.1;
+function joyAxDz(a) { return a && Number.isFinite(a.dz) ? a.dz : JOY_AX_DEAD; }
+function joyAxEx(a) { return a && Number.isFinite(a.ex) ? a.ex : 0; }
+function joyAxCurve(a, d) {
+  const dz = joyAxDz(a), ex = joyAxEx(a);
+  if (!(Math.abs(d) > dz)) return 0;
+  const k = Math.min(1, (Math.abs(d) - dz) / (1 - dz));
+  return Math.max(-1, Math.min(1, Math.sign(d) * ((1 - ex) * k + ex * k * k * k)));
+}
+// 그 축의 들어온 값(가운데를 뺀 · 반전한 -1…1) — 설정 화면 곡선 그림의 점
+function joyAxIn(role) {
+  const a = joyAxes[role]; if (!a || !joyOn) return 0;
+  const p = _joyAxPad(a); if (!p) return 0;
+  const v = (p.axes || [])[a.i]; if (!Number.isFinite(v)) return 0;
+  const neu = (_joyNeutral[p.index] || [])[a.i];
+  const d = v - (Number.isFinite(neu) ? neu : 0);
+  return Math.max(-1, Math.min(1, a.inv ? -d : d));
+}
+// 한 칸 바꾸기 — k: 'dz' | 'ex' · dir: +1 / -1 (설정 화면 − + 단추)
+function joyAxTune(role, k, dir) {
+  const a = joyAxes[role]; if (!a) return;
+  if (k === 'dz') a.dz = Math.round(Math.max(0, Math.min(JOY_DZ_MAX, joyAxDz(a) + dir * JOY_DZ_STEP)) * 100) / 100;
+  else if (k === 'ex') a.ex = Math.round(Math.max(0, Math.min(1, joyAxEx(a) + dir * JOY_EX_STEP)) * 10) / 10;
+  joyAxSave();
+}
+function joyAxTuneReset(role) { const a = joyAxes[role]; if (!a) return; delete a.dz; delete a.ex; joyAxSave(); }
+// 곡선 그림(SVG path · 64×40) — 가로 들어온 값 · 세로 나간 값
+function joyAxCurvePath(role) {
+  const a = joyAxes[role], pts = [];
+  for (let i = 0; i <= 40; i++) { const x = -1 + i / 20, y = joyAxCurve(a, x); pts.push(`${(32 + x * 30).toFixed(1)},${(20 - y * 18).toFixed(1)}`); }
+  return 'M' + pts.join('L');
 }
 // ── 조종간 중립 다시 잡기 ──
 // 손을 뗀 지금 자리를 가운데로 삼는다(설정 화면 버튼 · 배정할 수 있는 동작 '조종간 중립 맞추기').

@@ -1254,7 +1254,7 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #gate-box.choose .gate-mode-btn { position: relative; align-items: flex-start; text-align: left; padding: 12px 12px 12px 52px; min-height: 64px; }
 #gate-box.choose .gate-mode-btn::before { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
 #gate-mode-pc::before { content: '🖥'; } #gate-mode-cockpit::before { content: '🚁'; } #gate-mode-simple::before { content: '▣'; color: var(--c-accent); }
-#gate-mode-ios::before { content: '🧑‍✈️'; } #gate-mode-sim::before { content: '🕹'; }
+#gate-mode-ios::before { content: '🧑‍✈️'; } #gate-mode-sim::before { content: '🕹'; } #gate-mode-panel::before { content: '📟'; }
 #gate-box.choose .gate-mode-btn span { text-align: left; line-height: 1.35; }
 #gate-box.choose .gate-ac-btn { transition: transform 0.12s ease, border-color var(--ease), background var(--ease); }
 #gate-box.choose .gate-ac-btn:hover { transform: translateY(-1px); }
@@ -1400,6 +1400,29 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act, .page-tab.po-top-btn) { color: #f2f2f2 !important; background: #000; border-color: #3a3a3a; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act):hover { background: #1e1e1e; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab.tab-act.active { background: #2a2a2a; box-shadow: inset 0 -2px 0 #f2f2f2; }
+/* ── 앞유리 착빙(29-env.js envIce.ws) — 1인칭 조종석 시야 왼쪽 · 오른쪽 반이 가장자리부터 하얗게 언다 ── */
+#map3d .env-wsice { position: absolute; inset: 0; pointer-events: none; z-index: 1; display: flex; }
+#map3d .env-wsice > i { flex: 1 1 50%; opacity: 0; transition: opacity 1.2s linear;
+  background: radial-gradient(ellipse at 50% 55%, rgba(225,235,242,0) 18%, rgba(225,235,242,0.55) 55%, rgba(240,246,250,0.92) 100%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,0.10) 0 2px, rgba(255,255,255,0) 2px 9px); }
+#map3d .env-wsice > i:first-child { opacity: var(--wsl, 0); } #map3d .env-wsice > i:last-child { opacity: var(--wsr, 0); }
+html.env-night #map3d .env-wsice > i { filter: brightness(0.25); }
+/* 해무(29-env.js envSeaFog) — 안개층 속은 엷은 회백색으로 덮인다 */
+#map3d .env-seafog { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
+  background: linear-gradient(180deg, rgba(205,212,218,0.85) 0%, rgba(196,204,210,0.95) 45%, rgba(178,186,192,0.9) 100%); }
+html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d .env-seafog { background: #4a4852; }
+/* 조종장치 설정 — 축마다 데드존 · 감도 곡선(09b-cdu-screens.js JOYSTICK) */
+.joy-tune { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 8px 7px; margin: -2px 0 4px; border: 1px solid #1e2630; border-top: 0; border-radius: 0 0 5px 5px; background: #081015; font-size: 10px; color: #9fb0c0; }
+.joy-tune svg { flex: 0 0 auto; background: #05090c; border: 1px solid #1e2630; border-radius: 3px; }
+.joy-tune-c { display: flex; flex-direction: column; gap: 4px; } .joy-tune-c b { display: inline-block; min-width: 30px; text-align: center; color: #ffb74d; }
+.joy-tune-b { display: inline-block; min-width: 18px; text-align: center; color: #cdd6df; border: 1px solid #2a3a4a; border-radius: 3px; padding: 1px 5px; margin: 0 3px; cursor: pointer; }
+.joy-tune-n { flex: 1 1 100%; color: #4a5563; font-size: 9px; }
+/* 보조 계기판(31-ios.js ?ios=1&panel=1) — 위 막대 오른쪽 끝: 연결 · 잇기 · 화면 가득 · 화면 꺼짐 막기 */
+#ios-pages .iosp-tools { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0; }
+#ios-pages .iosp-tools button { flex: 0 0 auto; padding: 0 10px; }
+#ios-pages .iosp-tools button.on { color: #ffd54f; }
+#ios-pages .iosp-tools i { font-style: normal; padding: 0 8px; color: #6a7784; font-size: 14px; }
+#ios-pages .iosp-tools i.iosp-l-ok { color: #00ff88; } #ios-pages .iosp-tools i.iosp-l-slow { color: #ffcc44; } #ios-pages .iosp-tools i.iosp-l-lost { color: #ff6655; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

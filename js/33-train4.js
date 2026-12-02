@@ -704,7 +704,7 @@ async function rtcRequest() {
   rtc.room = room; rtc.key = key;
   rtc.unsub = rtcRelay().sub(room, async msg => {
     let ans = null; try { ans = await rtcDec(key, msg); } catch (e) { return; }            // 다른 사람 · 잘못된 것은 버린다
-    if (!/^SS1\|a\|/.test(ans) || rtc.open) return;
+    if (!/^SS1\|a\|/.test(ans) || rtc.open) return;   // 보조 계기판이면 끝에 '|PNL'(rtcAsk 가 떼어 낸다)
     rtcAsk(ans);
   });
   return `SS2|${room}|${key}|${offer}`;
@@ -727,7 +727,12 @@ function rtcAsk(ans) {
       _rtcRender();
     });
   }
-  w._ans = ans; w.style.display = 'flex';
+  const pnl = /\|PNL$/.test(ans);
+  const t = w.querySelector('.set-bar b'), d = w.querySelector('.rtc-steps');
+  if (t) t.textContent = pnl ? '📟 보조 계기판 연결 요청' : '📱 교관 기기 연결 요청';
+  if (d) d.innerHTML = pnl ? '보조 계기판(태블릿)이 이 기기와 연결을 청합니다.<br>수락하면 그 기기에 계기 화면이 보이고, 스위치 · 노브를 누르면 이 기기에 그대로 듣습니다.'
+    : '교관 기기가 이 기기와 연결을 청합니다.<br>수락하면 교관이 고장 · 환경 · 메시지를 걸 수 있습니다.';
+  w._ans = ans.replace(/\|PNL$/, ''); w.style.display = 'flex';
 }
 function rtcReply(v) { const room = rtc.room, key = rtc.key; if (!room) return; rtcEnc(key, v).then(t => rtcRelay().pub(room + '-r', t)).catch(_swallow); if (v === 'ok') rtcRoomClose(); }
 // 태블릿 — 찍은 'SS2|…' 로 답을 만들어 중계로 보낸다 · 메인이 거절하면 알린다. 중계가 막혔으면 답 코드를 돌려준다(글자로 잇기)
@@ -742,7 +747,9 @@ async function rtcJoin(qr) {
     else if (v === 'ok') rtcLinkStart();                                   // 수락 — 직접 통로가 막혀도 인터넷 중계로 이어지게
     rtcRoomClose(); _rtcRender();
   });
-  try { await rtcRelay().pub(room, await rtcEnc(key, ans)); return { sent: true, ans }; }
+  // 보조 계기판(31-ios.js IOS_PANEL)이면 답 끝에 표시를 붙인다 — 메인 기기의 수락 창이 그렇게 적는다(풀 때는 앞 7칸만 쓴다)
+  const tag = (typeof IOS_PANEL !== 'undefined' && IOS_PANEL) ? '|PNL' : '';
+  try { await rtcRelay().pub(room, await rtcEnc(key, ans + tag)); return { sent: true, ans }; }
   catch (e) { _swallow(e); return { sent: false, ans }; }
 }
 function rtcP2pOpen() { return !window._rtcForceRelay && !!rtc.ch && rtc.ch.readyState === 'open'; }

@@ -2117,6 +2117,8 @@
     }
     function joyAxUnbind(role) { joyAxClear(role); switchMode('JOYSTICK'); }
     function joyAxFlip(role) { joyAxInvert(role); switchMode('JOYSTICK'); }
+    function joyAxTuneAct(role, k, d) { joyAxTune(role, k, +d); switchMode('JOYSTICK'); }
+    function joyAxTuneResetAct(role) { joyAxTuneReset(role); switchMode('JOYSTICK'); }
     function joyDevTog(k) { joyDevToggle(k); switchMode('JOYSTICK'); }
     function joyAxAbs(role) { joyAxToggleAbs(role); switchMode('JOYSTICK'); }
     function joyCenterNow() { joyRecenter(); switchMode('JOYSTICK'); }
@@ -2206,6 +2208,17 @@
                  `<div data-act="joyAxUnbind" data-arg='["${r.id}"]' style="flex:0 0 auto;color:#ff8877;font-size:9px;` +
                  `border:1px solid #5a2a2a;border-radius:3px;padding:3px 8px;cursor:pointer;">해제</div>` : '') +
           `</div>`);
+        // 데드존 · 감도 곡선(가운데로 돌아오는 축만 — 레버식은 자리 그대로) · 곡선 그림에 지금 조종간 자리(점)
+        if (has && !joyAxes[r.id].abs) {
+          const ax = joyAxes[r.id], btn = (k, d, t) => `<span data-act="joyAxTuneAct" data-arg='["${r.id}","${k}",${d}]' class="joy-tune-b">${t}</span>`;
+          rows.push(`<div class="joy-tune" data-joyt="${r.id}">` +
+            `<svg viewBox="0 0 64 40" width="64" height="40"><path d="M2 20H62M32 2V38" stroke="#24313d" stroke-width="1"/>` +
+            `<path d="${joyAxCurvePath(r.id)}" fill="none" stroke="#ffb74d" stroke-width="1.6"/><circle data-joyd="${r.id}" cx="32" cy="20" r="2.6" fill="#00e5ff"/></svg>` +
+            `<div class="joy-tune-c"><div>데드존 ${btn('dz', -1, '−')}<b>${Math.round(joyAxDz(ax) * 100)}%</b>${btn('dz', 1, '+')}</div>` +
+            `<div>곡선 ${btn('ex', -1, '−')}<b>${joyAxEx(ax).toFixed(1)}</b>${btn('ex', 1, '+')}</div></div>` +
+            `<div class="joy-tune-n">곡선 0 = 곧게 · 1 = 가운데 둔하게(호버를 곱게 — 끝은 그대로 100%)` +
+            `<span data-act="joyAxTuneResetAct" data-arg='["${r.id}"]' class="joy-tune-b">기본값</span></div></div>`);
+        }
       });
       rows.push(`<div style="color:#4a5563;font-size:9px;margin:2px 2px 0;line-height:1.45;">` +
         `PFD 의 <b>SIM</b> 버튼을 켜면 이 축으로 직접 조종합니다. 켜는 동안 AFCS` +
@@ -2272,6 +2285,11 @@
             `<br><span style="color:#4a5563;">#${m.index} ${m.id.slice(0, 28)}` +
             (m.mapping ? ` · mapping: ${m.mapping}` : ' · mapping: (없음)') + `</span>` + list;
         }
+        // 곡선 그림의 점 — 들어온 값(가로) · 나간 값(세로)
+        document.querySelectorAll('[data-joyd]').forEach(c => {
+          const r = c.dataset.joyd, x = joyAxIn(r), y = joyAxVal(r);
+          c.setAttribute('cx', (32 + x * 30).toFixed(1)); c.setAttribute('cy', (20 - y * 18).toFixed(1));
+        });
         const cap = !!(joyCapture || joyAxCapture);
         if (_joyCapWas && !cap) { clearInterval(_joyTick); _joyTick = null; renderContent(); }
         _joyCapWas = cap;
@@ -3553,7 +3571,7 @@ switchMode('HOME');
       joyHidDrop,
       joyAxPick,
       joyAxUnbind,
-      joyAxFlip,
+      joyAxFlip, joyAxTuneAct, joyAxTuneResetAct,
       joyDevTog,
       joyAxAbs,
       joyResetBinds, joyCenterNow,

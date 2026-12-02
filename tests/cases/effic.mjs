@@ -95,7 +95,7 @@ export async function run(page, t) {
     const info = await tileStorageInfo(); o.info = typeof info.sat === 'number';
     return o;
   });
-  t.ok(!m.touch && m.pick === 'mid' && m.extra, `10 데스크톱은 화질 '중' 그대로 · 태블릿만 처음에 자동 화질 (손가락 기기 ${m.touch})`);
+  t.ok(!m.touch && m.pick === 'mid' && m.extra, `10 검사 브라우저의 데스크톱은 화질 '중' 그대로 · 태블릿 · 사람이 쓰는 PC 는 처음에 자동 화질 (손가락 기기 ${m.touch})`);
   t.ok(!m.f0 && !m.f1 && m.f2 && m.left === 0, `14 3D 가 안 보이고 3분 동안 안 쓰면 타일 저장소를 비운다 (${m.f0} · ${m.f1} · ${m.f2})`);
   t.eq(m.keys.join(' '), 'sat12/3480/1588 dem12/3480/1588 osm12/3480/1588', '15 타일 주소에서 단계 · x · y 를 읽는다(위성은 z/y/x)');
   t.ok(m.trim.removed && m.trim.near && !m.trim.far && m.info, `15 정리 — 지금 자리 둘레는 남기고 먼 타일만 지운다 (가까운 것 ${m.trim.near} · 먼 것 ${m.trim.far})`);

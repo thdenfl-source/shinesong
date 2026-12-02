@@ -386,9 +386,11 @@ export async function run(page, t) {
     map3dAutoFeed(18, 100); o.one = map3dQuality;                 // 한 번 모자란 것으로는 그대로
     map3dAutoFeed(18, 102); o.down = map3dQuality;                // 두 번 잇따르면 한 단계 낮춘다
     map3dAutoFeed(10, 104); map3dAutoFeed(10, 106); o.settle = map3dQuality;   // 바꾼 뒤 6초는 재지 않는다
-    map3dAutoFeed(10, 110); map3dAutoFeed(10, 112); o.low = map3dQuality;
+    map3dAutoFeed(10, 110); map3dAutoFeed(10, 112); o.low = map3dQuality; o.lite = map3dLite;   // '하' 에서도 모자라면 가볍게 그리기
+    o.liteCls = document.documentElement.classList.contains('perf-lite'); o.liteBtn = document.getElementById('q3d-btn').textContent;
     let t = 120; for (let i = 0; i < 9; i++) { map3dAutoFeed(58, t); t += 2; } o.up9 = map3dQuality;   // 18초 — 아직
-    map3dAutoFeed(58, t); o.up10 = map3dQuality;                  // 20초 넉넉하면 한 단계 올린다
+    map3dAutoFeed(58, t); o.unlite = !map3dLite && map3dQuality === 'low'; t += 8;   // 20초 넉넉하면 가벼운 그리기부터 푼다
+    for (let i = 0; i < 10; i++) { map3dAutoFeed(58, t); t += 2; } o.up10 = map3dQuality;   // 다시 20초 — 한 단계 올린다
     o.btn = document.getElementById('q3d-btn').textContent; o.saved = localStorage.getItem('map3dQuality');
     setMap3dQuality('mid');
     o.manual = (() => { map3dAutoFeed(5, 500); map3dAutoFeed(5, 502); return map3dQuality; })();   // 손으로 고르면 자동은 쉰다
@@ -396,6 +398,8 @@ export async function run(page, t) {
   });
   t.ok(au.start === 'mid' && au.one === 'mid' && au.down === 'low' && au.settle === 'low' && au.low === 'low',
     `자동 — FPS 24 아래가 두 번 잇따르면 한 단계 낮춘다 (${au.start} → ${au.down}) · '하' 아래로는 없다`);
+  t.ok(au.lite && au.liteCls && au.liteBtn === '화질 자동(하·가볍게)', `자동 — '하' 에서도 모자라면 가볍게 그린다(해상도 · 비 · 눈 줄임 · ${au.liteBtn})`);
+  t.ok(au.unlite, '넉넉해지면 가벼운 그리기부터 푼다');
   t.ok(au.up9 === 'low' && au.up10 === 'mid' && au.btn === '화질 자동(중)' && au.saved === 'auto',
     `자동 — FPS 50 넘게 20초 이어지면 한 단계 올린다 (${au.up9} → ${au.up10} · ${au.btn})`);
   t.eq(au.manual, 'mid', '손으로 고른 화질은 자동이 건드리지 않는다');

@@ -127,11 +127,11 @@
     const pick = mode => {
       if (ac === 'kuhm') ac = 'aw189';   // 예전 LOFT(흰수리 + 전탐석) — 이제 흰수리 창 위 탭 Vendor
       // 교관 — 이 탭을 바로 교관 화면(?ios=1 · 31-ios.js)으로 다시 연다(잠금은 풀린 채 · 고른 기종을 주소에)
-      if (mode === 'ios') {
+      if (mode === 'ios' || mode === 'panel') {   // 보조 계기판(panel) — 교관 화면과 같은 길 · 계기 화면만(31-ios.js IOS_PANEL)
         try { sessionStorage.removeItem('vfrStartMode'); sessionStorage.removeItem('vfrChooseAgain'); } catch (e) { /* 이번만 */ }
         setUnlocked();
         try {
-          const u = new URL(location.href); u.searchParams.delete('choose'); u.searchParams.set('ios', '1'); if (ac) u.searchParams.set('ac', ac);
+          const u = new URL(location.href); u.searchParams.delete('choose'); u.searchParams.set('ios', '1'); if (mode === 'panel') u.searchParams.set('panel', '1'); else u.searchParams.delete('panel'); if (ac) u.searchParams.set('ac', ac);
           location.replace(u.toString());
         } catch (e) { /* 주소를 못 고치면 그대로 연다 */ }
         return;
