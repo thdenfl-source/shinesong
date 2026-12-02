@@ -14,7 +14,7 @@
 const OC_ON = typeof PAN_ON !== 'undefined' && PAN_ON && typeof _lcPlate === 'function';
 const OC_W = 1400, OC_H = 720;   // T 자 — 위 넓은 띠(조명 · 엔진 · 오버헤드) · 가운데 아래로 스로틀 사분면(엔진 판 폭) · 전기 관리는 하부 콘솔(48d)
 // 교범에 있지만 시뮬레이터가 아직 쓰지 않는 스위치 — 자리 · 상태만(48-panther.js pano.sw 에 없으면 여기서 넣는다)
-if (OC_ON) { const d = { trimColl: 'ON', trimCycl: 'ON', swell: 'NORM', radAlt: 'ON', vg: 'ON', sbHrz: 'ON', dim: 'OFF', ltg: 'ON' }; for (const k of Object.keys(d)) if (pano.sw[k] === undefined) pano.sw[k] = d[k]; if (!['1', '1+2', '2'].includes(pano.sw.baran)) pano.sw.baran = '1'; if (!['BAT', 'NORM'].includes(pano.sw.atc)) pano.sw.atc = 'NORM'; if (!['NORM', 'OFF', 'CUT'].includes(pano.sw.hydIso)) pano.sw.hydIso = 'NORM'; }
+if (OC_ON) { const d = { trimColl: 'ON', trimCycl: 'ON', swell: 'NORM', radAlt: 'ON', vg: 'ON', sbHrz: 'ON', dim: 'OFF', ltg: 'ON', vg2: 'ON', wsIceR: 'OFF' }; for (const k of Object.keys(d)) if (pano.sw[k] === undefined) pano.sw[k] = d[k]; if (!['1', '1+2', '2'].includes(pano.sw.baran)) pano.sw.baran = '1'; if (!['BAT', 'NORM'].includes(pano.sw.atc)) pano.sw.atc = 'NORM'; if (!['NORM', 'OFF', 'CUT'].includes(pano.sw.hydIso)) pano.sw.hydIso = 'NORM'; }
 const ocUi = { gov1: 0, gov2: 0, shed: 0, cut: 0 };   // 덮개 열린 때(ms)
 
 // ── 그림 조각 ──
@@ -42,8 +42,8 @@ const _ocArc = (cx, cy) => `<path d="M${cx - 22} ${cy - 22}A31 31 0 0 1 ${cx + 2
   `<path d="M${cx - 5} ${cy + 40}L${cx} ${cy + 33}L${cx + 5} ${cy + 40}Z" fill="#f4f1ef"/>`;
 const _ocBlank = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="16" fill="#060607" stroke="#5c5a5e" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="11" fill="#0e0e10"/>`;   // 빈 구멍(막음 마개)
 function _ocLight(x, y) {
-  return _lcPlate(x, y, 330, 160, _lcT(165, 20, 12, 'LIGHTING', { c: 'bd', ls: 1 }) +
-    [['lt:cplt', 62, 'PNL.CPLT', '부조종사 계기판 조명'], ['lt:ohead', 165, 'O.HEAD.CONSOLE', '오버헤드 · 콘솔 조명'], ['lt:plt', 268, 'PNL.PLT', '기장 계기판 조명']]
+  return _lcPlate(x, y, 420, 160, _lcT(210, 20, 12, 'LIGHTING', { c: 'bd', ls: 1 }) +
+    [['lt:cplt', 80, 'PNL.CPLT', '부조종사 계기판 조명'], ['lt:ohead', 210, 'O.HEAD.CONSOLE', '오버헤드 · 콘솔 조명'], ['lt:plt', 340, 'PNL.PLT', '기장 계기판 조명']]
       .map(([id, cx, n, t]) => _ocArc(cx, 86) + _ocKnob(id, cx, 86, n, t).replace(/<text class="ld lcd"([^>]*)y="[\d.]+"([^>]*)font-size="[\d.]+"/, (m, a1, a2) => `<text class="ld lcd"${a1}y="148"${a2}font-size="9"`)).join(''), { sr: 6 });
 }
 // 객실 · 외부등 — 사진의 배치(5 칸 × 3 줄 · 빈 구멍 · LIGHTING 상자)
@@ -52,8 +52,8 @@ const OC_CAB = [['sandFlt', 'SAND FILT'], ['cabLt', 'CAB.LT'], ['notices', 'NOTI
 const OC_CAB_AT = { sandFlt: [1, 0, 'ON', 'OFF', 'RST'], ltg: [2, 0], cabLt: [3, 0], notices: [4, 0], airCond: [0, 1, 'FAN', 'OFF', 'COOL'], cabFan2: [1, 1], cabFan: [2, 1], antiCol: [3, 1], posLts: [4, 1],
   ice: [1, 2, 'ON', 'OFF', 'TEST'], demist: [2, 2], hotAir: [3, 2] };
 function _ocCabin(x, y) {
-  const cx = c => 38 + c * 63, cy = r => 70 + r * 84;
-  return _lcPlate(x, y, 330, 290, _lcT(165, 20, 11, 'CABIN · EXT LIGHTS', { c: 'bd', ls: 1 }) +
+  const cx = c => 46 + c * 82, cy = r => 82 + r * 96;
+  return _lcPlate(x, y, 420, 322, _lcT(210, 20, 11, 'CABIN · EXT LIGHTS', { c: 'bd', ls: 1 }) +
     _ocBlank(cx(0), cy(0)) + _ocBlank(cx(0), cy(2)) + _ocBlank(cx(4), cy(2)) +
     `<rect x="${cx(2) - 30}" y="${cy(0) - 44}" width="60" height="84" fill="none" stroke="#f4f1ef" stroke-width="1.6"/>` +
     OC_CAB.map(([k, t]) => { const [c, r, up = 'ON', dn = 'OFF', mid] = OC_CAB_AT[k];
@@ -99,26 +99,34 @@ function _ocFire(x, y) {
     `<g transform="translate(302 58) scale(.7)"><circle r="13" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.6"/><circle r="8" fill="url(#lc-screw)"/><path d="M-4 2L-6 19Q0 26 6 19L4 2Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>`,
     { sr: 5, scr: [[10, 10], [510, 10], [10, 86], [510, 86]] });
 }
+// OVERHEAD PANEL — 사진 배치(5칸 × 4줄): HYD ISOLATE · HORN · WINCH · JTSN PERM(빈 구멍 둘) / TRIM FEEL COLL · CYCL · PITOT 1 · 2 · 3 /
+//   WIPERS · BARAN · SWELL · VG 1 · 2 / ATC · S/B HRZ · W/S ANTI ICE L · R — 맨 아래 줄은 사진 밖의 RAD ALT · M/S HTR · DIM(기능이 있어 남긴다)
 function _ocSys(x, y) {
-  const c = i => 52 + i * 102;
-  return _lcPlate(x, y, 510, 390, _lcT(255, 20, 11, 'OVERHEAD PANEL', { c: 'bd', ls: 1 }) +
-    _ocTg('sw:hydIso', c(0), 72, 'HYD ISOLATE', 'CUT', 'NORM', 'HYD ISOLATE — CUT(2번 계통 차단) · OFF · NORM', 'OFF') + _ocTg('sw:horn', c(1), 72, 'HORN', 'ON', 'OFF', 'HORN — OFF 면 HORN 주의등') +
-    _ocRot('winch', c(2) + 10, 76, 20, [['OFF', -60], ['WINCH', 0], ['CARGO', 60]], 'WINCH / CARGO 전원 셀렉터', 8.5) +
-    _ocTg('sw:sbHrz', c(3) + 10, 72, 'S/B HRZ', 'ON', 'OFF', '대기 수평의(S/B HRZ) — ON / OFF') + _ocKnob('dim', c(4) - 4, 72, 'DIM', '경고등 밝기(DIM)').replace(/<text class="ld lcd"[^>]*><\/text>/, '') +
-    _lcT(c(0) + 50, 140, 9, 'TRIM FEEL', { c: 'bd' }) + _ocTg('sw:trimColl', c(0), 170, 'COLL', 'ON', 'OFF', 'TRIM FEEL COLL — OFF 면 컬렉티브 트림 감 풀림') + _ocTg('sw:trimCycl', c(1), 170, 'CYCL', 'ON', 'OFF', 'TRIM FEEL CYCL — OFF 면 사이클릭 트림 감 풀림') +
-    _ocTg('sw:pitot1', c(2), 170, 'PITOT 1', 'ON', 'OFF', '피토 1 가열') + _ocTg('sw:pitot2', c(3), 170, 'PITOT 2', 'ON', 'OFF', '피토 2 가열') + _ocTg('sw:pitot3', c(4), 170, 'PITOT 3', 'ON', 'OFF', '피토 3 가열') +
-    _ocTg('sw:swell', c(0), 268, 'SWELL', 'LONG', 'NORM', 'SWELL — 커플러 너울 거름 범위(짧은 너울 NORM · 긴 너울 LONG)') + _ocTg('sw:baran', c(1), 268, 'BARAN', '1', '2', 'BARAN — 1 · 1+2(비교 · 87-1 로 비행) · 2', '1+2') +
-    _ocTg('sw:radAlt', c(2), 268, 'RAD ALT', 'ON', 'OFF', '전파고도계') + _ocTg('sw:vg', c(3), 268, 'VG', 'ON', 'RST', '수직 자이로 — ON · OFF · RST(재정렬)', 'OFF') +
-    _lcT(c(4) - 4, 238, 9, 'JTSN PERM', { c: 'bd' }) + `<path d="M${c(4) - 40} 244H${c(4) + 32}" stroke="#f4f1ef" stroke-width="1.4"/>` + _ocBlank(c(4) - 22, 272) + _ocBlank(c(4) + 16, 272) +
-    _ocTg('sw:atc', c(0), 352, 'ATC', 'BAT', 'NORM', 'ATC(트랜스폰더) 전원 — BAT · NORM') + _ocTg('sw:wipers', c(1), 352, 'WIPERS', 'ON', 'OFF', '와이퍼') +
-    _ocTg('sw:msHtr', c(2), 352, 'M/S HTR', 'ON', 'OFF', '정압공 가열') + _ocTg('sw:wsIce', c(3), 352, 'W/S ANTI ICE', 'ON', 'OFF', '앞유리 방빙'), { sr: 6 });
+  const w = 420, h = 492, c = i => 46 + i * 82, r = j => [80, 172, 264, 356, 446][j];
+  return _lcPlate(x, y, w, h, _lcT(w / 2, 20, 11, 'OVERHEAD PANEL', { c: 'bd', ls: 1 }) +
+    _ocTg('sw:hydIso', c(0), r(0), 'HYD ISOLATE', 'CUT', 'NORM', 'HYD ISOLATE — CUT(2번 계통 차단) · OFF · NORM', 'OFF') + _ocTg('sw:horn', c(1), r(0), 'HORN', 'ON', 'OFF', 'HORN — OFF 면 HORN 주의등') +
+    _ocRot('winch', c(2), r(0) + 4, 20, [['OFF', -60], ['WINCH', 0], ['CARGO', 60]], 'WINCH / CARGO 전원 셀렉터', 8.5) +
+    _lcT((c(3) + c(4)) / 2, r(0) - 44, 9, 'JTSN PERM', { c: 'bd' }) + `<path d="M${c(3) - 18} ${r(0) - 38}H${c(4) + 18}" stroke="#f4f1ef" stroke-width="1.4"/>` + _ocBlank(c(3), r(0)) + _ocBlank(c(4), r(0)) +
+    `<path d="M${c(0) - 10} ${r(1) - 44}H${c(1) + 26}" stroke="#f4f1ef" stroke-width="1.4"/>` + _lcT((c(0) + c(1)) / 2 + 8, r(1) - 48, 8.5, 'TRIM FEEL', { c: 'bd' }) +
+    _ocTg('sw:trimColl', c(0), r(1), 'COLL', 'ON', 'OFF', 'TRIM FEEL COLL — OFF 면 컬렉티브 트림 감 풀림') + _ocTg('sw:trimCycl', c(1), r(1), 'CYCL', 'ON', 'OFF', 'TRIM FEEL CYCL — OFF 면 사이클릭 트림 감 풀림') +
+    _ocTg('sw:pitot1', c(2), r(1), 'PITOT 1', 'ON', 'OFF', '피토 1 가열') + _ocTg('sw:pitot2', c(3), r(1), 'PITOT 2', 'ON', 'OFF', '피토 2 가열') + _ocTg('sw:pitot3', c(4), r(1), 'PITOT 3', 'ON', 'OFF', '피토 3 가열') +
+    _ocTg('sw:wipers', c(0), r(2), 'WIPERS', 'ON', 'OFF', '와이퍼') + _ocTg('sw:baran', c(1), r(2), 'BARAN', '1', '2', 'BARAN — 1 · 1+2(비교 · 87-1 로 비행) · 2', '1+2') +
+    _ocTg('sw:swell', c(2), r(2), 'SWELL', 'LONG', 'NORM', 'SWELL — 커플러 너울 거름 범위(짧은 너울 NORM · 긴 너울 LONG)') +
+    `<path d="M${c(3) - 10} ${r(2) - 44}H${c(4) + 26}" stroke="#f4f1ef" stroke-width="1.4"/>` + _lcT((c(3) + c(4)) / 2 + 8, r(2) - 48, 8.5, 'VG', { c: 'bd' }) +
+    _ocTg('sw:vg', c(3), r(2), '1', 'ON', 'RST', '수직 자이로 1 — ON · OFF · RST(재정렬)', 'OFF') + _ocTg('sw:vg2', c(4), r(2), '2', 'ON', 'RST', '수직 자이로 2 — ON · OFF · RST', 'OFF') +
+    _ocTg('sw:atc', c(0), r(3), 'ATC', 'BAT', 'NORM', 'ATC(트랜스폰더) 전원 — BAT · NORM') + _ocTg('sw:sbHrz', c(1), r(3), 'S/B HRZ', 'ON', 'OFF', '대기 수평의(S/B HRZ) — ON / OFF') +
+    `<path d="M${c(2) + 30} ${r(3) - 44}H${c(4) + 26}" stroke="#f4f1ef" stroke-width="1.4"/>` + _lcT((c(3) + c(4)) / 2, r(3) - 48, 8.5, 'W/S ANTI ICE', { c: 'bd' }) +
+    _ocTg('sw:wsIce', c(3), r(3), 'L', 'ON', 'OFF', '앞유리 방빙 왼쪽') + _ocTg('sw:wsIceR', c(4), r(3), 'R', 'ON', 'OFF', '앞유리 방빙 오른쪽') +
+    `<path d="M14 ${r(4) - 50}H${w - 14}" class="lc-ln" opacity=".4"/>` +
+    _ocTg('sw:radAlt', c(0), r(4), 'RAD ALT', 'ON', 'OFF', '전파고도계') + _ocTg('sw:msHtr', c(1), r(4), 'M/S HTR', 'ON', 'OFF', '정압공 가열') +
+    _ocKnob('dim', c(3) + 41, r(4) + 2, 'DIM', '경고등 밝기(DIM)').replace(/<text class="ld lcd"[^>]*><\/text>/, ''), { sr: 6 });
 }
 function ocSvg() {
   // T 자 — 위 띠: 조명 · 객실(왼쪽) · 엔진 전기 제어반 + 화재(가운데) · 오버헤드 판(오른쪽) / 가운데 아래: 스로틀 사분면(엔진 판과 같은 폭)
   return `<svg class="lc-svg oc-svg" viewBox="0 0 ${OC_W} ${OC_H}" xmlns="http://www.w3.org/2000/svg"><rect class="oc-bg" width="${OC_W}" height="${OC_H}" fill="#0b0b0c"/>` +
-    // 사진 — 판 둘레를 감싼 검은 성형 덮개(모서리가 둥글고 · 가장자리에 빛)
-    `<path d="M14 14H${OC_W - 14}V494H866V${OC_H - 14}H354V494H14Z" fill="#141416" stroke="#141416" stroke-width="28" stroke-linejoin="round"/>` +
-    _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(350, 10) + _ocFire(350, 404) + _ocSys(880, 10) + _ocQuad(350, 510) + '</svg>';
+    // 사진 — 판 둘레를 감싼 검은 성형 덮개(모서리가 둥글고) · 좌우 같은 폭(420) · 가운데 엔진 판(520) 아래로 사분면(T 자)
+    `<path d="M14 14H${OC_W - 14}V494H950V${OC_H - 14}H450V494H14Z" fill="#141416" stroke="#141416" stroke-width="28" stroke-linejoin="round"/>` +
+    _ocLight(10, 10) + _ocCabin(10, 180) + _ocEng(440, 10) + _ocFire(440, 404) + _ocSys(970, 10) + _ocQuad(440, 510) + '</svg>';
 }
 
 // ── 누름 → 상태(pano) ──
@@ -128,10 +136,10 @@ function ocDo(id, d = 1) {
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
   if (k === 'lt') return panoAct(`lt:${x}:${d}`);
   if (k === 'sw') {
-    const S2 = { hydIso: ['NORM', 'OFF', 'CUT'], baran: ['2', '1+2', '1'], swell: ['NORM', 'LONG'], atc: ['NORM', 'BAT'], vg: ['RST', 'OFF', 'ON'], rotBrk: null };
+    const S2 = { hydIso: ['NORM', 'OFF', 'CUT'], baran: ['2', '1+2', '1'], swell: ['NORM', 'LONG'], atc: ['NORM', 'BAT'], vg: ['RST', 'OFF', 'ON'], vg2: ['RST', 'OFF', 'ON'], rotBrk: null };
     if (x === 'rotBrk') return panoAct('sw:rotBrk');
     let v = S2[x] ? st(S2[x], pano.sw[x]) : (up ? 'ON' : 'OFF');
-    if (x === 'vg' && v === 'RST') { toast('VG RST — 수직 자이로 재정렬', '', 1800); v = 'ON'; }
+    if ((x === 'vg' || x === 'vg2') && v === 'RST') { toast('VG RST — 수직 자이로 재정렬', '', 1800); v = 'ON'; }
     if (v !== pano.sw[x]) panoAct(`sw:${x}:${v}`);
     return;
   }
@@ -188,9 +196,9 @@ function ocRender() {
   rot('dim', P.sw.dim === 'ON' ? 40 : -40);
   // 스위치
   OC_CAB.forEach(([k]) => tog('sw:' + k, P.sw[k] === 'ON' ? 'up' : 'dn'));
-  ['horn', 'sbHrz', 'trimColl', 'trimCycl', 'pitot1', 'pitot2', 'pitot3', 'radAlt', 'wipers', 'msHtr', 'wsIce'].forEach(k => tog('sw:' + k, P.sw[k] === 'ON' ? 'up' : 'dn'));
+  ['horn', 'sbHrz', 'trimColl', 'trimCycl', 'pitot1', 'pitot2', 'pitot3', 'radAlt', 'wipers', 'msHtr', 'wsIce', 'wsIceR'].forEach(k => tog('sw:' + k, P.sw[k] === 'ON' ? 'up' : 'dn'));
   tog('sw:hydIso', { CUT: 'up', OFF: 'mid', NORM: 'dn' }[P.sw.hydIso] || 'dn'); tog('sw:baran', { 1: 'up', '1+2': 'mid', 2: 'dn' }[P.sw.baran] || 'up');
-  tog('sw:swell', P.sw.swell === 'LONG' ? 'up' : 'dn'); tog('sw:atc', P.sw.atc === 'BAT' ? 'up' : 'dn'); tog('sw:vg', P.sw.vg === 'ON' ? 'up' : 'mid');
+  tog('sw:swell', P.sw.swell === 'LONG' ? 'up' : 'dn'); tog('sw:atc', P.sw.atc === 'BAT' ? 'up' : 'dn'); tog('sw:vg', P.sw.vg === 'ON' ? 'up' : 'mid'); tog('sw:vg2', P.sw.vg2 === 'ON' ? 'up' : 'mid');
   rot('winch', P.sw.cargo === 'ON' ? 60 : P.sw.winch === 'ON' ? 0 : -60);
   // 제어 사분면
   tog('sw:rotBrk', P.sw.rotBrk === 'ON' ? 'dn' : 'up');

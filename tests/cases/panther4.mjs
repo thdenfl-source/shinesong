@@ -202,9 +202,16 @@ export async function run(page, t) {
 
   // UPPER(사진) — 객실 판 배치 · 이름(CAR.FAN · HOT.MIKE · DEMISTING · LIGHTING) · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM
   const up = await page.evaluate(() => {
-    const v = ocSvg(), o = { txt: ['CAR.FAN', 'HOT.MIKE', 'DEMISTING', 'SAND FILT', 'SHOT', 'JTSN PERM', 'PNL.CPLT', 'O.HEAD.CONSOLE', 'data-lc="sw:ltg"', 'data-lc="fireTest"', 'data-ll="shut:1"', 'data-ll="fail:2"'].filter(k => !v.includes(k)) };
+    const v = ocSvg(), o = { txt: ['CAR.FAN', 'HOT.MIKE', 'DEMISTING', 'SAND FILT', 'SHOT', 'JTSN PERM', 'PNL.CPLT', 'O.HEAD.CONSOLE', 'data-lc="sw:ltg"', 'data-lc="fireTest"', 'data-ll="shut:1"', 'data-ll="fail:2"', 'data-lc="sw:vg2"', 'data-lc="sw:wsIceR"'].filter(k => !v.includes(k)) };
     const l0 = pano.sw.ltg; ocDo('sw:ltg', -1); o.off = pano.sw.ltg; ocDo('sw:ltg', 1); o.on = pano.sw.ltg; pano.sw.ltg = l0;
     return o;
   });
-  t.ok(up.txt.length === 0 && up.off === 'OFF' && up.on === 'ON', `UPPER — 사진의 객실 판 배치 · 이름 · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM${up.txt.length ? ' (없음: ' + up.txt.join(', ') + ')' : ''}`);
+  t.ok(up.txt.length === 0 && up.off === 'OFF' && up.on === 'ON', `UPPER — 사진의 객실 판 배치 · 이름 · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM · VG 1 · 2 · W/S L · R${up.txt.length ? ' (없음: ' + up.txt.join(', ') + ')' : ''}`);
+  // 하부 콘솔 NOSE WHEEL — 90° 돌리면 고정(지상 선회 제한) · 세로면 자유
+  const nw = await page.evaluate(() => {
+    const n0 = plc.nwLock, o = { svg: plcSvg().includes('NOSE WHEEL') };
+    plc.nwLock = false; plcDo('hook', 1); o.lock = simNoseLocked(); plcDo('hook', 1); o.free = !simNoseLocked();
+    plc.nwLock = n0; return o;
+  });
+  t.ok(nw.svg && nw.lock && nw.free, `하부 콘솔 NOSE WHEEL — 레버를 돌리면 고정 · 다시 돌리면 자유`);
 }

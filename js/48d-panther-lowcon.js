@@ -19,7 +19,7 @@ const LC_W = 980, LC_H = 1600;   // 맨 아래 줄 — DIRECT GYRO 1·2 · PARKI
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
 const plc = {
-  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false, gyro: { m2: 'MG', e2: 0 }, leftLt: 'PIL',
+  master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false, gyro: { m2: 'MG', e2: 0 }, leftLt: 'PIL', nwLock: false,
   hf: { cur: 1, vol: 6, sql: 4, pwr: 2 }, adf: { tone: false },
   aud: { cop: _plcAud('COM1'), pil: _plcAud('COM1') },
 };
@@ -236,16 +236,24 @@ function _lcFloat(x, y) {
     _lcHit('fltSel', 'k', 162, 80, '<circle r="19" fill="#0c0c0d"/><g data-lr="fltSel"><circle r="16" fill="url(#lc-kblk)"/><path d="M0 -8V-18" stroke="#fff" stroke-width="3"/><circle r="8.5" fill="url(#lc-white)"/><circle r="3" fill="#6a6768"/></g>', { t: 'EMERG FLOAT — OFF · AUTO · MAN' }) + '<circle cx="168" cy="124" r="8" style="fill:color-mix(in srgb, #b8945f var(--lc-k, 100%), #000)" stroke="#4d3a1c"/><path d="M163 124H173M168 119V129" stroke="#4d3a1c" stroke-width="2"/>',
     { scr: [[14, 62], [178, 46]], sr: 6 });
 }
+// NOSE WHEEL(사진의 검은 손잡이 · PUSH AND TURN) — 세로면 앞바퀴가 자유(지상 택시 선회) · 눌러 90° 돌리면 앞바퀴 고정(곧게)
+//   옆 ARMED HRPN 등 단추 — 하푼(48c pans.harp) ARMED 이면 켜진다 · 누르면 ARMED ⇄ 풀림
 function _lcHook(x, y, h) {
+  const hand = '<g data-lr="nwH"><path d="M-36 -86Q-34 -110 0 -110Q36 -110 38 -84Q42 -10 22 70Q10 100 -2 100Q-18 100 -28 66Q-42 0 -36 -86Z" fill="#000" opacity=".55" transform="translate(-5 4)"/>' +
+    '<path d="M-34 -84Q-32 -106 0 -106Q34 -106 36 -82Q40 -10 20 68Q10 96 0 96Q-14 96 -24 64Q-40 0 -34 -84Z" fill="url(#lc-hook)" stroke="#050506" stroke-width="2"/><ellipse cx="2" cy="26" rx="12" ry="42" fill="#fff" opacity=".32"/>' +
+    _lcT(4, -10, 13, 'NOSE WHEEL', { r: -90, c: 'bd' }) + '</g>';
   return _lcPlate(x, y, 190, h,
     '<rect x="2" y="4" width="186" height="38" style="fill:color-mix(in srgb, #39383a var(--lc-k, 100%), #000)"/><path d="M2 42H188" stroke="#0b0b0c" stroke-width="5"/><path d="M2 46H188" stroke="#b5b2b3" stroke-opacity=".5"/>' +
-    `<path d="M64 60H172Q182 60 182 70V${h - 108}Q182 ${h - 98} 172 ${h - 98}H74Q64 ${h - 98} 64 ${h - 108}Z" style="fill:color-mix(in srgb, #3d3c3e var(--lc-k, 100%), #000)" stroke="#161617" stroke-width="2.5"/>` + _lcScrew(170, h - 112, 6) + _lcScrew(80, 74, 6) +
-    _lcBtn('hookArm', 132, 98, 62, 56, `${LC_GUESS.hookLeg.join(' / ')}`, '<rect x="-25" y="-22" width="50" height="44" fill="#0d0d0f"/><text class="lt cap" data-lcap="hk1" y="-4" font-size="12" text-anchor="middle">' + LC_GUESS.hookLeg[0] + '</text><text class="lt cap" data-lcap="hk2" y="15" font-size="12" text-anchor="middle">' + LC_GUESS.hookLeg[1] + '</text>', 'blk') +
-    _lcHit('hook', 'b', 46, 142, '<g class="lc-hookh"><path d="M-36 -86Q-34 -110 0 -110Q36 -110 38 -84Q42 -10 22 70Q10 100 -2 100Q-18 100 -28 66Q-42 0 -36 -86Z" fill="#000" opacity=".55" transform="translate(-5 4)"/><path d="M-34 -84Q-32 -106 0 -106Q34 -106 36 -82Q40 -10 20 68Q10 96 0 96Q-14 96 -24 64Q-40 0 -34 -84Z" fill="url(#lc-hook)" stroke="#050506" stroke-width="2"/><ellipse cx="2" cy="26" rx="12" ry="42" fill="#fff" opacity=".32"/>' + _lcT(6, -68, 15, LC_GUESS.hook, { r: 90, c: 'bd' }) + '<path d="M-10 -14L10 -32" stroke="#fff" stroke-width="3.2"/>' + _lcT(-11, -22, 14, 'L', { c: 'bd' }) + '</g>', { t: `${LC_GUESS.hook} 레버 — 글자 판독 확인 필요` }) +
-    // 냉각 호스(사진 아래)
-    `<g transform="translate(122 ${h - 12})"><path d="M-34 12A36 44 0 0 1 36 4L54 12Z" style="fill:color-mix(in srgb, #e4e0dd var(--lc-k, 100%), #000)"/><path d="M-14 12A30 34 0 0 1 34 -8L62 12Z" style="fill:color-mix(in srgb, #8b4a36 var(--lc-k, 100%), #000)"/><path d="M-36 12A40 50 0 0 1 4 -38" stroke="#111" stroke-width="4" fill="none" stroke-dasharray="4 3"/></g>`,
-    { scr: false });
+    _lcT(95, 29, 12, 'NOSE WHEEL', { c: 'bd', ls: 1 }) +
+    _lcHit('hook', 'b', 95, 176, '<rect x="-90" y="-112" width="180" height="224" fill="#000" fill-opacity="0"/><circle r="30" fill="#08080a" stroke="#3a393c" stroke-width="2.4"/><circle r="18" fill="url(#lc-screw)"/>' +
+      `<g transform="scale(.78)">${hand}</g>`, { t: 'NOSE WHEEL — 누르고 90° 돌리면 앞바퀴 고정 · 세로면 자유(택시 선회)' }) +
+    `<rect x="35" y="304" width="120" height="20" style="fill:color-mix(in srgb, #c9c6c4 var(--lc-k, 100%), #000)"/>` + _lcT(95, 318.5, 10.5, 'PUSH AND TURN', { c: 'dk' }) +
+    _lcD('nwS', 95, 346, 12, 'led', 'middle') +
+    _lcBtn('hookArm', 95, h - 50, 62, 56, 'ARMED HRPN — 하푼 ARMED 면 켜진다 · 누르면 ARMED ⇄ 풀림', '<rect x="-25" y="-22" width="50" height="44" fill="#0d0d0f"/><text class="lt cap" data-lcap="hk1" y="-4" font-size="12" text-anchor="middle">ARMED</text><text class="lt cap" data-lcap="hk2" y="15" font-size="12" text-anchor="middle">HRPN</text>', 'blk'),
+    { scr: [[14, 60], [176, 60], [14, h - 14], [176, h - 14]], sr: 6 });
 }
+// 앞바퀴 고정 — 땅 위에서 굴러가는 동안 페달로 기수가 돌지 않는다(14b-simgnd.js 가 있으면 부른다)
+function simNoseLocked() { return !!plc.nwLock; }
 // ── 맨 아래 줄(사진) ──
 // DIRECT. GYRO 1 · 2 — MG(자기 맞춤) ⇄ DG(자이로만) 토글 · LH / RH 누름(DG 일 때 1°씩 돌려 맞춤) · DG 면 황색 등
 //   GYRO 1 = 기장 HSI(07-sim.js hdgRef · dgAdjust — 3D 창 MG/DG 단추와 같은 것) · GYRO 2 = 부조종사 쪽(상태만)
@@ -265,7 +273,7 @@ function _lcPark(x, y) {
     '<path d="M0 -66C16 -66 24 -48 24 -18C24 22 16 62 0 66C-16 62 -24 22 -24 -18C-24 -48 -16 -66 0 -66Z" style="fill:color-mix(in srgb, #f2c21a var(--lc-k, 100%), #000)" stroke="#8a6a00" stroke-width="2"/>' +
     '<path d="M-14 -50C-12 -60 -4 -62 2 -62" fill="none" stroke="#fff6c8" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>' +
     '<path d="M-17 -20C-17 10 -12 40 -6 54" fill="none" stroke="#fff6c8" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>' +
-    [...'PARKING'].map((c, i) => `<text x="2" y="${-42 + i * 14}" font-size="10" font-weight="bold" fill="#5a4400" text-anchor="middle" transform="rotate(90 2 ${-42 + i * 14})">${c}</text>`).join('') + '</g>';
+    [...'PARKING'].reverse().map((c, i) => `<text x="2" y="${-42 + i * 14}" font-size="10" font-weight="bold" fill="#5a4400" text-anchor="middle" transform="rotate(-90 2 ${-42 + i * 14})">${c}</text>`).join('') + '</g>';
   return _lcPlate(x, y, w, h,
     `<rect x="${w / 2 - 58}" y="14" width="116" height="20" style="fill:color-mix(in srgb, #c9c6c4 var(--lc-k, 100%), #000)"/>` + _lcT(w / 2, 28.5, 10.5, 'PULL AND TURN', { c: 'dk' }) +
     _lcHit('park', 'b', w / 2, 112, '<rect x="-60" y="-78" width="120" height="152" fill="#000" fill-opacity="0"/><circle r="26" fill="#08080a" stroke="#3a393c" stroke-width="2.4"/><circle r="16" fill="url(#lc-screw)"/>' + hand, { t: 'PARKING — 당겨 돌리면 주기 브레이크 SET · 다시 누르면 풀림' }) +
@@ -587,8 +595,8 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'fu:xfer') panrAct('fuel:xfer:' + _plcStep(['R', 'OFF', 'L'], pano.fuel.xfer, d));   // 왼쪽(+) ⇐ · 오른쪽(−) ⇒
   else if (p[0] === 'fu') { const k = p[1], isOn = pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
   else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
-  else if (id === 'hook') plc.hook = plc.hook === 'L' ? 'U' : 'L';
-  else if (id === 'hookArm') plc.hookArm = !plc.hookArm;
+  else if (id === 'hook') { plc.nwLock = !plc.nwLock; try { uiToast(plc.nwLock ? 'NOSE WHEEL LOCKED — 앞바퀴 고정(곧게)' : 'NOSE WHEEL FREE — 앞바퀴 자유(택시 선회)', '', 1800); } catch (e) { _swallow(e); } }
+  else if (id === 'hookArm') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } }
   // DIRECT GYRO 1(기장 HSI — hdgRef) · 2(부조종사 쪽 상태)
   else if (id === 'dg1') { const want = up ? 'MG' : 'DG'; try { if (typeof hdgRef !== 'undefined' && hdgRef !== want && typeof toggleHdgRef === 'function') toggleHdgRef(); } catch (e) { _swallow(e); } }
   else if (id === 'dg2') plc.gyro.m2 = up ? 'MG' : 'DG';
@@ -644,7 +652,7 @@ function plcRender() {
   const on = (k, v) => (I.c[k] || []).forEach(e => e.classList.toggle('on', !!v));
   // DIRECT GYRO · PARKING
   { const dg1 = _plcTry(() => hdgRef === 'DG', false); tog('dg1', dg1 ? 'dn' : 'up'); tog('dg2', plc.gyro.m2 === 'DG' ? 'dn' : 'up'); lamp('dg1l', pw && dg1); lamp('dg2l', pw && plc.gyro.m2 === 'DG');
-    const pk = _plcTry(() => !!simParkBrake, false); rot('parkH', pk ? -90 : 0); txt('parkS', pk ? 'SET' : 'OFF'); rot('leftLt', plc.leftLt === 'COP' ? -40 : 40); }
+    const pk = _plcTry(() => !!simParkBrake, false); rot('parkH', pk ? 90 : 0); txt('parkS', pk ? 'SET' : 'OFF'); rot('leftLt', plc.leftLt === 'COP' ? -40 : 40); }
   // DOPPLER
   const D = panr.dop, dopOn = pw && _plcBrk('DOPPLER') && D.pwr !== 'OFF';
   tog('dopPwr', D.pwr === 'ON' ? 'up' : D.pwr === 'OFF' ? 'mid' : 'dn'); tog('dopTest', D.test === 'FLIGHT' ? 'up' : D.test === 'OFF' ? 'mid' : 'dn');
@@ -703,7 +711,7 @@ function plcRender() {
   const arm = panr.float === 'ARMED'; rot('fltSel', { OFF: -135, AUTO: -70, MAN: -40 }[plc.fltMode] ?? -135);
   if (plcUi.cover && now > (plcUi.coverT || 0)) plcUi.cover = false;
   on('fltGuard', plcUi.cover); lamp('flt1', pw && arm); lamp('flt2', pw && arm);   // 1 · 2 — 점화 회로에 전기가 들어오면(교범)
-  on('hook', plc.hook !== 'L'); cap('hk1', pw && plc.hookArm); cap('hk2', pw && plc.hook !== 'L');
+  { const hp = _plcTry(() => pans.harp, 'OFF'); rot('nwH', plc.nwLock ? 90 : 0); txt('nwS', plc.nwLock ? 'LOCKED' : 'FREE'); cap('hk1', pw && hp !== 'OFF'); cap('hk2', pw && hp !== 'OFF'); }
   // 커플러
   const m = plcCdvOn(), ann = now < (plcUi.annT || 0);
   const ct = now < plcUi.cdvT; Object.keys(m).forEach(k => lamp('cdv' + k, pw && brkAp && (ct || ann || m[k])));
