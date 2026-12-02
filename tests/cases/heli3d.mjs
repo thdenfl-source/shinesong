@@ -407,7 +407,7 @@ export async function run(page, t) {
   // ── CDU — 3D 단독 화면에서 하부 콘솔 오른쪽에 작게 두고, 누르면 다른 화면처럼 가운데에 크게 띄워 조작한다 ──
   const cdu0 = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
-    enterSolo('m3d'); await w(400);
+    enterSolo('m3d'); window._cockpitOn = true; updateSoloBtn(); await w(400);   // Cockpit Mode(조종)
     S.alt = 1000; S.spd = 80; toggleSimMode(true); S.alt = 1000; await w(300);
     if (!ckpitOn) toggleCockpitView();
     await w(500);
@@ -488,7 +488,7 @@ export async function run(page, t) {
   // ── 와이퍼 — 상부 콘솔 WINDSLD WIPER 를 따라 움직이고, WASH 는 와이퍼 전체에서 물이 나온다 ──
   const wip = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
-    enterSolo('m3d'); await w(300);
+    enterSolo('m3d'); window._cockpitOn = true; updateSoloBtn(); await w(300);   // Cockpit Mode(조종)
     S.alt = 1000; S.spd = 80; toggleSimMode(true); S.alt = 1000; await w(300);
     if (!ckpitOn) toggleCockpitView();
     await w(300);
@@ -510,7 +510,7 @@ export async function run(page, t) {
   // ── 조종석 투명도 −/+(10% 씩) · 화면 조종간 PEDAL 아래 시야 버튼 ──
   const tv = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
-    enterSolo('m3d'); await w(300);
+    enterSolo('m3d'); window._cockpitOn = true; updateSoloBtn(); await w(300);   // Cockpit Mode(조종)
     S.alt = 1000; S.spd = 80; toggleSimMode(true); S.alt = 1000; await w(300);
     if (!ckpitOn) toggleCockpitView();
     await w(300);

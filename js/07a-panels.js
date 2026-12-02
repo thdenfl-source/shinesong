@@ -683,6 +683,8 @@ function enterSolo(screen) {
 
 // 단독 버튼 — 각 창 탭 줄의 오른쪽 끝. 한 번 더 누르면 원래 배치로 돌아온다.
 function panelSolo(screen) {
+  // Cockpit Mode 중에 '3D 단독' — 조종을 내려놓고 3D 보기로만(화면은 그대로)
+  if (screen === 'm3d' && window._cockpitOn && _soloActive && _soloCurrent === 'm3d') { cockpitExit(); updateSoloBtn(); return; }
   if (_soloActive && _soloCurrent === screen) { exitSolo(); return; }
   enterSolo(screen);
 }
@@ -695,12 +697,12 @@ function updateSoloBtn() {
   Object.keys(SOLO_BTNS).forEach(k => {
     const b = document.getElementById(SOLO_BTNS[k]);
     if (!b) return;
-    const on = (_soloActive && _soloCurrent === k);
+    const on = (_soloActive && _soloCurrent === k) && !(k === 'm3d' && window._cockpitOn);   // 3D 단독 — Cockpit Mode 와 따로
     b.textContent = on ? '✥ 분할' : `⛶ ${SOLO_NAMES[k]} 단독`; b.dataset.short = on ? '✥' : '⛶';
     b.classList.toggle('active', on);
   });  const ob = document.getElementById('m3d-only-btn');
   // Cockpit Mode 탭(오른쪽 창 · 가운데 · 아래 창 — 3D 탭 자리)
-  { const on = _soloActive && _soloCurrent === 'm3d';
+  { const on = _soloActive && _soloCurrent === 'm3d' && !!window._cockpitOn;   // Cockpit Mode 일 때만(3D 단독은 아니다)
     document.querySelectorAll('.ck-mode-tab').forEach(b => { const t = on ? '✥ 분할' : '⛶ Cockpit'; if (b.textContent !== t) { b.textContent = t; b.dataset.short = on ? '✥' : '⛶'; } b.classList.toggle('active', on); }); }
   try { if (typeof syncFcp3d === 'function') syncFcp3d(); } catch (e) { _swallow(e); }   // 3D 단독에서만 FCP L·R
   try { syncCduOverlay(); } catch (e) { _swallow(e); }   // 3D 단독에서만 CDU 겹치기
@@ -1260,15 +1262,17 @@ function cockpitStart() {
   // 3D 캔버스 크기를 다시 잰다 — 조종석 틀 · 계기 칸이 늦게 자리 잡으면 캔버스 일부가 검은 상자로 남던 일(크기가 바뀌면 사라졌다)
   const kick = () => { try { if (_ml3d) { _ml3d.resize(); _follow3d(); _ml3d.triggerRepaint(); } } catch (e) { _swallow(e); } };
   kick(); setTimeout(kick, 200); setTimeout(kick, 800); setTimeout(kick, 2000);
+  try { updateSoloBtn(); } catch (e) { _swallow(e); }   // 3D 단독에서 들어와도 단추 · 조종 도구가 곧바로 Cockpit Mode 로
 }
-// 오른쪽 창 탭의 '⛶ Cockpit Mode' — 들어가고(3D 조종석) · 나온다(분할)
+// 창 탭의 '⛶ Cockpit' — 들어가고(3D 조종석 · 조종) · 나온다(분할). 3D 단독(보기만)에서 누르면 Cockpit Mode 로 들어간다
 function cockpitToggle() {
-  if (_soloActive && _soloCurrent === 'm3d') { exitSolo(); return; }
+  if (window._cockpitOn && _soloActive && _soloCurrent === 'm3d') { exitSolo(); return; }
   cockpitStart();
 }
 function cockpitExit() {
   if (!window._cockpitOn) return;
   window._cockpitOn = false;
+  try { updateSoloBtn(); } catch (e) { _swallow(e); }
   // SIM 이 아니면 1인칭 카메라를 풀어 지도처럼 내려다보게 되돌린다
   try { if (!simModeOn && typeof _ml3dSimCameraOff === 'function') _ml3dSimCameraOff(); } catch (e) { _swallow(e); }
   try { if (typeof heli3dNoseSync === 'function') heli3dNoseSync(null); } catch (e) { _swallow(e); }

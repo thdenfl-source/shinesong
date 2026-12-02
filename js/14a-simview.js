@@ -83,7 +83,7 @@ let vStickOn = false;
 const vStick = { coll: 0, yaw: 0, roll: 0, pitch: 0 };
 // 종합판은 SIM 3D 단독에서 · 절차 훈련판(SIM_ENABLED 거짓)은 Cockpit Mode(3D 단독)면 — STICK 을 켜는 동안만 SIM 비행 모델로 난다(toggleVStick)
 const _vsProc = () => typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED;
-function vStickAvail() { return (simModeOn || _vsProc()) && typeof fcp3dAvail === 'function' && fcp3dAvail(); }
+function vStickAvail() { return (simModeOn || _vsProc()) && typeof cockpitModeOn === 'function' && cockpitModeOn(); }   // 조종 — Cockpit Mode 에서만(기종 FCP 와 상관없이 — 팬더도)
 function vStickActive() { return vStickOn && vStickAvail(); }
 // 고정익(CN-235) — 조종간 이름을 YOKE · RUDDER · THROTTLE 로
 const _vsFw = () => typeof acFixedWing === 'function' && acFixedWing();
@@ -283,7 +283,7 @@ function toggleVStick() {
 
 // 절차 훈련판 — STICK 이 켜져 있지 않거나 Cockpit Mode(3D 단독)를 벗어나면 SIM 비행 모델을 내려놓는다(AFCS 비행으로)
 setInterval(() => {
-  try { if (_vsProc() && simModeOn && !(vStickOn && typeof fcp3dAvail === 'function' && fcp3dAvail())) { vStickOn = false; toggleSimMode(false); } }
+  try { if (_vsProc() && simModeOn && !(vStickOn && vStickAvail())) { vStickOn = false; toggleSimMode(false); } }
   catch (e) { _swallow(e); }
 }, 300);
 

@@ -148,6 +148,18 @@ export async function run(page, t) {
   t.ok(w2.rpmIn && w2.lay, '배치도 — NR TACHY ROTOR · 7α · 예비 자세계 위 줄 / 지도 · HYD AUX · L.G. PUMP · 바퀴 · 9α · NG · 연료 · 토크 · DME 42 / HRPN 은 기장 판 왼쪽 위');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
+  // 3D 단독(보기)과 Cockpit Mode(조종) — 팬더도 Cockpit Mode 에서 화면 조종간이 나온다(흰수리 FCP 가 없어도)
+  const ck = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms)), o = {}, tab = () => document.querySelector('.ck-mode-tab').textContent;
+    panelSolo('m3d'); for (let i = 0; i < 40 && !m3dSoloShown(); i++) await w(150);
+    o.view = m3dSoloShown() && !cockpitModeOn() && !vStickAvail() && /Cockpit/.test(tab());
+    cockpitToggle(); await w(500); o.ck = cockpitModeOn() && vStickAvail() && /분할/.test(tab());
+    cockpitToggle(); await w(400); o.out = !window._cockpitOn && !_soloActive;
+    try { if (simModeOn) toggleSimMode(false); } catch (e) {}
+    return o;
+  });
+  t.ok(ck.view && ck.ck && ck.out, `팬더 — 3D 단독은 보기만(조종간 없음) · 거기서 Cockpit 을 누르면 Cockpit Mode(조종간) · 한 번 더 누르면 분할 (${JSON.stringify(ck)})`);
+
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
   const tile = pngOf(256, 256, () => [10, 200, 40]);
   const hdr = { 'access-control-allow-origin': '*', 'content-type': 'image/png' };
