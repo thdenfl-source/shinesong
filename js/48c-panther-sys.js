@@ -195,9 +195,9 @@ function panSysHit(h) {
 function panZoomDraw(g, v, on) {
   if (!panZoom) return;
   g.save(); g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(0, 0, PAN_W, PAN_H);
-  if (panZoom === '9a') { g.translate(PAN_W / 2 - 118 * 1.3 / 2, 12); g.scale(1.3, 1.3); _pan9a(g, 0, 0, 118, 466, v); }
+  if (panZoom === '9a') { const zw = 210, zh = PAN_H - 36; g.translate(PAN_W / 2 - zw / 2, 8); _pan9a(g, 0, 0, zw, zh, v); }   // 판 키에 맞춰 크게(넓게)
   else { const { x, y, cw, rh } = PAN_CAP_BOX, k = Math.min(3, 1100 / (cw * 9 + 8));   // 판 폭에 맞춰(7α 칸이 좁아져도 크게)
-     g.translate(PAN_W / 2 - (cw * 9 * k) / 2 - (x - 4) * k, 140 - (y - 16) * k); g.scale(k, k); _panCapDraw(g, on); }
+     g.translate(PAN_W / 2 - (cw * 9 * k) / 2 - (x - 4) * k, (PAN_H - (rh * 3 + 20) * k) / 2 - 10 - (y - 16) * k); g.scale(k, k); _panCapDraw(g, on); }
   g.restore();
   _b206Text(g, '눌러 닫기', PAN_W / 2, PAN_H - 16, 12, '#cfd6dc', false);
 }
