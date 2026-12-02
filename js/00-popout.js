@@ -233,6 +233,7 @@
     const i = wins.findIndex(w => w.side === side);
     if (i < 0) return false;
     const rec = wins[i];
+    try { _floatHome(rec.win); } catch (e) { /* 무시 */ }
     wins.splice(i, 1);
     clearInterval(rec.timer);
     try {
@@ -295,6 +296,52 @@
       catch (e) { /* 무시 */ }
     });
   }
+  // ── 떠 있는 창(도구 메뉴 · SAR · ENV · 설정 · 알림 …)을 누른 창으로 ──
+  //   그런 창은 본 창 body 에 붙어 있어, 새 창(SIM Mode 의 3D · PFD …)에서 단추를 누르면 본 창에 열려 보이지 않았다.
+  //   누르기 직전에 보이던 것을 적어 두고, 누른 뒤 새로 보이게 된 떠 있는 창(body 바로 아래 · position fixed)이
+  //   다른 창에 있으면 누른 창으로 옮긴다. 새 창을 닫으면 옮겨 둔 것은 본 창으로 되돌린다.
+  const FLOAT_SKIP = new Set(['app']);
+  const _floatMoved = new Set();
+  let _floatSnap = null;
+  function _floatDocs() { return [D, ...live().map(w => w.win.document)]; }
+  function _floatCands() {
+    const out = [];
+    _floatDocs().forEach(doc => {
+      if (!doc.body) return;
+      for (const el of doc.body.children) {
+        if (!el.id || FLOAT_SKIP.has(el.id) || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+        try { if (doc.defaultView.getComputedStyle(el).position === 'fixed') out.push(el); } catch (e) { /* 닫히는 중 */ }
+      }
+    });
+    return out;
+  }
+  function _floatShown(el) { try { const v = el.ownerDocument.defaultView; return v.getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0; } catch (e) { return false; } }
+  function _floatBefore() { if (!wins.length) { _floatSnap = null; return; } _floatSnap = new Set(_floatCands().filter(_floatShown)); }
+  function _floatAfter(doc) {
+    if (!_floatSnap || !doc || !doc.body) return;
+    const before = _floatSnap;
+    _floatCands().forEach(el => {
+      if (before.has(el) || el.ownerDocument === doc || !_floatShown(el)) return;
+      try { doc.body.appendChild(el); if (doc !== D) _floatMoved.add(el); else _floatMoved.delete(el); } catch (e) { /* 무시 */ }
+    });
+  }
+  function popoutFloatHere(el, doc) {   // 다른 파일이 부른다 — 그 요소를 doc(누른 창)으로
+    if (!el || !doc || !doc.body || el.ownerDocument === doc) return el;
+    try { doc.body.appendChild(el); if (doc !== D) _floatMoved.add(el); else _floatMoved.delete(el); } catch (e) { /* 무시 */ }
+    return el;
+  }
+  D.addEventListener('pointerdown', () => { try { _floatBefore(); } catch (e) { /* 무시 */ } }, true);   // 새 창에도 함께 걸린다(위 patch)
+  D.addEventListener('click', e => {
+    const doc = e && e.target && e.target.ownerDocument;
+    if (!_floatSnap) { try { _floatBefore(); } catch (er) { /* 무시 */ } }   // 키보드 · 단추 위임으로 눌린 click(포인터 없이)
+    [0, 120].forEach(ms => setTimeout(() => { try { _floatAfter(doc); } catch (er) { /* 무시 */ } if (ms) _floatSnap = null; }, ms));
+  }, true);
+  // 새 창을 닫을 때 — 그 창으로 옮겨 둔 떠 있는 창을 본 창으로 되돌린다(창이 닫히면 함께 사라지지 않게)
+  function _floatHome(win) {
+    _floatMoved.forEach(el => { try { if (el.ownerDocument === win.document) { D.body.appendChild(el); _floatMoved.delete(el); } } catch (e) { _floatMoved.delete(el); } });
+  }
+  W.popoutFloatHere = popoutFloatHere;
+
   function popoutToggle(side) {
     return wins.some(w => w.side === side) ? popoutClose(side) : popoutOpen(side);
   }

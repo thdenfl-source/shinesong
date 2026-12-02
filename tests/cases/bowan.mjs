@@ -1,5 +1,5 @@
 // 보완 24 · 27 · 36 · 38 · 39 — 착빙 보강 · 해무 · 조종간 데드존/곡선 · 태블릿 보조 계기판 · (자동 화질은 map3d 검사)
-export const name = '보완 착빙 · 해무 · 조종간 곡선 · 보조 계기판';
+export const name = '보완 착빙 · 해무 · 조종간 곡선 · 보조 계기판';   // + SIM Mode 새 창의 떠 있는 창(도구 · SAR)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof envIceStep === 'function' && typeof envSeaFogStep === 'function' && typeof joyAxCurve === 'function', null, { timeout: 30000 });
@@ -111,6 +111,27 @@ export async function run(page, t) {
   t.ok(/보조 계기판/.test(ask.t) && !/PNL/.test(ask.ans) && /교관/.test(ask.t2), `수락 창 — 보조 계기판(${ask.t}) · 교관 기기(${ask.t2})를 가른다`);
   // 로그인 화면 단추
   t.ok(await page.evaluate(() => { const b = document.getElementById('gate-mode-panel'); return !!b && b.dataset.mode === 'panel'; }), '시작 화면에 📟 보조 계기판 단추');
+
+  // ── SIM Mode 새 창(3D)에서 🧰 도구 · 🛟 SAR · ENV 가 그 창에 열린다 · 창을 닫으면 본 창으로 돌아온다 ──
+  const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => popoutScreen('m3d'))]);
+  await pop.waitForFunction(() => !!document.getElementById('tools3d-btn'), null, { timeout: 20000 });
+  await pop.waitForTimeout(800);
+  await pop.click('#tools3d-btn'); await pop.waitForTimeout(250);
+  const F = {};
+  F.tools = await pop.evaluate(() => { const m = document.getElementById('tools-menu'); return !!m && m.ownerDocument === document && m.style.display === 'block' && m.getBoundingClientRect().right <= innerWidth; });
+  await pop.mouse.click(5, 300); await pop.waitForTimeout(200);
+  F.closed = await pop.evaluate(() => document.getElementById('tools-menu').style.display === 'none');
+  await pop.click('#sar3d-btn'); await pop.waitForTimeout(300);
+  F.sar = await pop.evaluate(() => { const m = document.getElementById('sar-panel'); return !!m && m.ownerDocument === document && getComputedStyle(m).display !== 'none'; });
+  await pop.click('#tools3d-btn'); await pop.waitForTimeout(250);
+  await pop.click('#tools-menu [data-tool="toggleEnvPanel"]'); await pop.waitForTimeout(300);
+  F.env = await pop.evaluate(() => { const m = document.getElementById('env-wrap'); return !!m && m.ownerDocument === document; });
+  await pop.close(); await page.waitForTimeout(800);
+  F.home = await page.evaluate(() => ['tools-menu', 'sar-panel', 'env-wrap'].every(id => { const e = document.getElementById(id); return e && e.ownerDocument === document; }));
+  await page.evaluate(() => { ['sar-panel', 'env-wrap'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); });
+  t.ok(F.tools && F.closed, 'SIM Mode 3D 새 창 — 🧰 도구 메뉴가 그 창에 열리고(창 안에 맞춰) · 바깥을 누르면 닫힌다');
+  t.ok(F.sar && F.env, '🛟 SAR 창 · 도구에서 연 ENV 창도 그 창에 열린다');
+  t.ok(F.home, '새 창을 닫으면 옮겨 간 창들은 본 창으로 돌아온다');
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
