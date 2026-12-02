@@ -64,16 +64,25 @@ export async function run(page, t) {
   await click('sas', 0, 0.6); const sas = await get(() => afcsAxes().sas.join()); await click('sas', 0, -0.6); const sas2 = await get(() => afcsAxes().sas.join());
   t.ok(af && !af1[0] && af1[1] && sas === 'false,true,true' && sas2 === 'false,false,false', `AFCS — LANE 1 OFF → 황색 · SAS → 롤/피치 SAS (${af1} · ${sas} → ${sas2})`);
   // CDV 155 — 권장 엔벨로프(교범 4.2) 안에서 건다 · CPL COLL / CYCL 을 끄면 그 채널 모드가 풀린다
-  const spd0 = await get(() => { const v = S.spd; S.spd = 0; S.vs = 0; return v; });
-  await click('cdv:alt'); const alLow = await get(() => altHoldOn);
+  const spd0 = await get(() => { const v = S.spd; S.spd = 20; S.vs = 0; return v; });
+  await click('cdv:hdg'); const alLow = await get(() => hdgSelOn);   // AFCS APM 2010 — HDG 는 26kt 위에서만
   await get(() => { S.spd = 90; S.vs = 0; });
-  await click('cdv:alt'); const al = await get(() => [altHoldOn, document.querySelector('#panrad [data-ll="cdvalt"]').classList.contains('on')]); await click('cdv:hdg'); const hd = await get(() => hdgSelOn);
+  await click('cdv:alt'); const al = await get(() => [altHoldOn, document.querySelector('#panrad [data-ll="cdvalt"]').classList.contains('on')]); await click('cdv:hdg'); const hd = await get(() => hdgSelOn && panAfcsStrip().lat === 'HDG' && panAfcsStrip().pit === 'ALT');
   await click('crhtK', 0.5, 0); const ck = await get(() => selCrht);
   await click('cplC'); const relC = await get(() => [altHoldOn, hdgSelOn, plc.cpl.coll]); await click('cplY'); const relY = await get(() => [hdgSelOn, plc.cpl.cycl]);
   await click('cdv:alt'); const noCpl = await get(() => altHoldOn); await click('cplC'); await click('cplY');
   t.ok(!alLow && al[0] && al[1] && hd && ck === 510 && relC.join() === 'false,true,false' && relY.join() === 'false,false' && !noCpl,
-    `커플러 — 0kt 에선 ALT 안 걸림 · 90kt ALT · HDG · CR.HT 노브 10ft(${ck}) · CPL COLL OFF → ALT 만 풀림(${relC}) · CPL CYCL OFF → HDG 풀림 · CPL 꺼지면 못 건다`);
-  await get(() => { S.spd = 30; }); await click('cdv:vora'); const vor = await get(() => navApOn);
+    `커플러 — 20kt 에선 HDG 안 걸림(26kt↑) · 90kt ALT(사이클릭 축 · STRIP PIT ALT) · HDG(STRIP LAT) · CR.HT 노브 10ft(${ck}) · CPL COLL OFF → ALT 만 풀림(${relC}) · CPL CYCL OFF → HDG 풀림 · CPL 꺼지면 못 건다`);
+  await get(() => { S.spd = 30; }); await click('cdv:vora'); const vor = await get(() => navApOn);   // VOR · NAV · LOC 는 35kt 위
+  const ap = await get(() => { const o = {}; const c0 = selCrht; selCrht = 2500; o.cr = plcCdvEnv('crht'); selCrht = 50; o.cr2 = plcCdvEnv('crht'); selCrht = c0;
+    S.spd = 50; o.ax = plcAltAxis(); S.spd = 30; o.ax2 = plcAltAxis(); S.spd = 39; o.ct = panCoordTurnOk(); S.spd = 41; o.ct2 = panCoordTurnOk(); S.spd = 30;
+    // FLY-UP — H.HT 70ft 를 잡은 뒤 40ft 로 내려가면 높이 모드를 풀고 자동 상승(GA)
+    const k0 = { c: crhtOn, t: tdOn, g: gaOn, s: selCrht }, ra0 = radarAltFt, ga0 = gaEngage; let ga = 0, ra = 70;
+    radarAltFt = () => ra; gaEngage = () => { ga++; }; crhtOn = true; tdOn = false; gaOn = false; selCrht = 70;
+    try { plcAfcsTick(); ra = 40; plcAfcsTick(); o.fly = ga === 1 && panAfcsStrip().coll === 'FLY-UP'; }
+    finally { radarAltFt = ra0; gaEngage = ga0; crhtOn = k0.c; tdOn = k0.t; gaOn = k0.g; selCrht = k0.s; plcFly.on = 0; }
+    return o; });
+  t.ok(/2,450/.test(ap.cr) && ap.cr2 === '' && ap.ax2 === 'coll' && !ap.ct && ap.ct2 && ap.fly, `AFCS APM 2010 — FLY-UP(H.HT 70 → 40ft 자동 상승) · CR.HT 10~2,450ft(${ap.cr}) · ALT 60kt 아래 컬렉티브 축 · 선회 조화 40kt 위`);
   await click('lane1'); await click('lane2'); await get(() => { S.spd = 90; }); await click('cdv:alt'); const lane0 = await get(() => altHoldOn);
   await click('cdv:ck'); await page.waitForTimeout(450); const ckTxt = await get(() => [document.querySelector('#panrad [data-ld="cdv"]').textContent, document.querySelector('#panrad [data-ll="cdvfail"]').classList.contains('on')]);
   await click('lane1'); await click('lane2'); await click('cdv:ck'); await page.waitForTimeout(450); const ckOk = await get(() => document.querySelector('#panrad [data-ld="cdv"]').textContent);
