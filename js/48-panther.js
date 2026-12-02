@@ -241,7 +241,50 @@ function _pan7(g, cx, cy, h, txt, col = '#ff7a33') {
 // 선택 속도(A/S 커플러 기준) · 선택 헤딩 — 창에 보일 글
 // 선택 속도는 AIRSPEED(A/S)를 걸었을 때만 보인다 — 꺼져 있으면 창이 빈다(꺼진 조각만 엷게)
 function panSelSpdTxt() { try { return iasModeOn() ? String(Math.round(selSpd)).padStart(3, ' ') : '   '; } catch (e) { return '   '; } }
-function panSelHdgTxt() { try { return String(((Math.round(selHdg) + 359) % 360) + 1).padStart(3, '0'); } catch (e) { return '---'; } }
+// ── 좌(부조종사) · 우(기장) 계기의 고르기 — HSI HDG 버그 · 승강계 VS 버그 ──
+//   하부 콘솔 AFCS MASTER(48d plc.master — COP 왼쪽 · PIL 오른쪽) 쪽 값이 커플러(selHdg · selVS)로 간다.
+//   다른 쪽은 제 값만 가지고 있다가, MASTER 를 그쪽으로 돌리면 그 값이 커플러로 넘어간다. (CRS 는 NAV 수신기 하나라 함께 쓴다)
+const panSel = { L: { hdg: 360, vs: 500 }, R: { hdg: 360, vs: 500 }, init: false };
+function panMasterSd() { try { return (typeof plc !== 'undefined' && plc.master === 'COP') ? 'L' : 'R'; } catch (e) { return 'R'; } }
+let _panMasterPrev = null;
+function panSelSync() {
+  const m = panMasterSd();
+  try {
+    if (!panSel.init) { panSel.init = true; ['L', 'R'].forEach(k => { panSel[k].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[k].vs = Math.round(selVS); }); }
+    if (_panMasterPrev && m !== _panMasterPrev) { selHdg = panSel[m].hdg; selVS = panSel[m].vs; try { uiToast(`AFCS MASTER — ${m === 'L' ? 'CO-PILOT(왼쪽)' : 'PILOT(오른쪽)'} 계기의 HDG ${String(panSel[m].hdg).padStart(3, '0')} · V/S ${panSel[m].vs}ft/min 을 커플러로`, '', 2200); } catch (e) { _swallow(e); } }
+    else { panSel[m].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[m].vs = Math.round(selVS); }
+  } catch (e) { _swallow(e); }
+  _panMasterPrev = m;
+}
+function panSelOf(sd, k) { panSelSync(); return panSel[sd === 'L' ? 'L' : 'R'][k]; }
+// 노브 한 칸 — HDG 1° · V/S 100ft/min(±3,000). MASTER 쪽이면 커플러 값(selHdg · selVS)을 바로 옮긴다
+function panSelStep(sd, k, d) {
+  const m = panMasterSd(), P = panSel[sd === 'L' ? 'L' : 'R'];
+  if (k === 'hdg') { if (sd === m) applyDelta('hdg', d); else P.hdg = ((P.hdg - 1 + d) % 360 + 360) % 360 + 1; }
+  else if (k === 'vs') { if (sd === m) selVS = Math.max(-3000, Math.min(3000, Math.round((selVS + d * 100) / 100) * 100)); else P.vs = Math.max(-3000, Math.min(3000, P.vs + d * 100)); }
+  panSelSync();
+}
+if (typeof PAN_ON !== 'undefined' && PAN_ON) setInterval(() => { try { panSelSync(); } catch (e) { _swallow(e); } }, 300);   // 판이 안 보여도 MASTER 를 돌리면 커플러로
+function panSelHdgTxt(sd) { try { const h = sd ? panSelOf(sd, 'hdg') : ((Math.round(selHdg) + 359) % 360) + 1; return String(h).padStart(3, '0'); } catch (e) { return '---'; } }
+// 승강계 — 흰 VS 버그(노브로 고른 승강률) · 5시 노브
+const _panVsMap = v => -90 + _cl(v, -2000, 2000) / 2000 * 170;
+function _panVsBug(g, cx, cy, R, bug) {
+  const a = _panVsMap(bug);
+  g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 180);
+  g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.2, R * 0.035); g.globalAlpha = 0.9;
+  g.beginPath(); g.moveTo(0, -R * 0.2); g.lineTo(0, -R * 0.8); g.stroke();
+  g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 0.8;
+  g.beginPath(); g.moveTo(0, -R * 0.8); g.lineTo(-R * 0.09, -R * 0.98); g.lineTo(R * 0.09, -R * 0.98); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+function _panVsKnob(g, cx, cy, R) {
+  const [kx, ky] = _pt(cx, cy, R * 1.06, 150);
+  g.save(); g.fillStyle = '#0b0c0d'; g.beginPath(); g.arc(kx, ky, R * 0.2, 0, 7); g.fill(); g.fillStyle = '#2c2f33'; g.beginPath(); g.arc(kx, ky, R * 0.15, 0, 7); g.fill();
+  g.strokeStyle = '#555a60'; g.lineWidth = 1; for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6; g.beginPath(); g.moveTo(kx + Math.cos(t) * R * 0.15, ky + Math.sin(t) * R * 0.15); g.lineTo(kx + Math.cos(t) * R * 0.2, ky + Math.sin(t) * R * 0.2); g.stroke(); }
+  g.fillStyle = '#f2f2f2'; g.beginPath(); g.arc(kx, ky - R * 0.09, R * 0.025 + 0.6, 0, 7); g.fill(); g.restore();
+  return [kx, ky];
+}
+function panVsi(g, cx, cy, R, vs, bug) { b206Vsi(g, cx, cy, R, vs); _panVsBug(g, cx, cy, R, bug); _panVsKnob(g, cx, cy, R); _b206Hub(g, cx, cy, R * 0.08); }
 function _panAsi(g, cx, cy, R, ias) {
   // 사진(B514) — 20 이 12시 · 시계 방향으로 190 · 녹색 40~140 · 황색 140~VNE · 빨간 선 = 지금 VNE(150kt 표지)
   //   테 안 12시에 선택 속도 창(A/S 커플러를 걸 때의 속도 · 사이클릭 전후 BEEP 트림으로 1kt) — 바늘 아래에 그린다
@@ -262,8 +305,8 @@ function _panRa(g, cx, cy, R, ra) {
 // HSI — 방향지시계 위에 코스 바늘 · 편차 막대(GPS/VOR · 25-b206panel.js b206Cdi)
 function _panHsi(g, cx, cy, R, v, win, sd) {
   if (win) { g.save(); g.fillStyle = '#2a1c18'; g.fillRect(cx - R * 1.05, cy - R * 1.08, R * 2.1, R * 2.16); g.restore(); }   // 사진 — 주황빛 HSI 틀(RANGE · COURSE 창)
-  b206Dg(g, cx, cy, R, v.hdg, v.hdgBug);
-  if (sd) _pan7(g, cx, cy - R * 1.08 - R * 0.13, R * 0.24, panSelHdgTxt());   // 12시 — HDG 노브로 고른 헤딩(1° · 누르고 있으면 빨라진다)
+  b206Dg(g, cx, cy, R, v.hdg, sd ? panSelOf(sd, 'hdg') : v.hdgBug);   // 그 쪽 HDG 버그(AFCS MASTER 쪽이 커플러)
+  if (sd) _pan7(g, cx, cy - R * 1.08 - R * 0.13, R * 0.24, panSelHdgTxt(sd));   // 12시 — HDG 노브로 고른 헤딩(1° · 누르고 있으면 빨라진다)
   let c = null; try { c = b206Cdi(); } catch (e) { _swallow(e); }
   if (win) {
     let d = null; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) d = distance(S.lat, S.lon, nv.lat, nv.lon); } catch (e) { _swallow(e); }
@@ -363,6 +406,7 @@ const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_B
 PAN_EL_SW.forEach(([k], i) => { PAN_HIT['el:' + k] = _panElMap([_panElX(i) - 16, PAN_EL.cy - 24, 32, 48]); });
 [[10, 'L'], [PAN_W - 342, 'R']].forEach(([ox, sd]) => {   // HSI 아래 셀렉터 · HSI HDG · CRS 노브(좌우 반쪽 = − · +)
   ['b1', 'b2', 'crs'].forEach(k => { PAN_HIT[`nav:${k}:${sd}`] = [ox + PAN_NAVSEL[k] - 12, 318, 24, 24]; });
+  { const [kx, ky] = _pt(ox + 284, PAN_SIDE.r2, PAN_SIDE.sr * 1.06, 150); PAN_HIT['vsi:vs:' + sd] = [kx - 10, ky - 10, 20, 20]; }   // 승강계 5시 노브
   PAN_HIT['hsi:hdg:' + sd] = [ox + 168 - PAN_SIDE.hsiR * 0.86 - 11, PAN_SIDE.hsiY + PAN_SIDE.hsiR * 0.86 - 11, 22, 22]; PAN_HIT['hsi:crs:' + sd] = [ox + 168 + PAN_SIDE.hsiR * 0.86 - 11, PAN_SIDE.hsiY + PAN_SIDE.hsiR * 0.86 - 11, 22, 22];
 });
 // 시계 5시 노브(_panClkHit 은 _panClock 아래 — 함수 선언이라 여기서 부를 수 있다)
@@ -483,7 +527,7 @@ function pantherDraw(g, x, y, w, h) {
     b206Altimeter(g, ox + 284, P.r1, P.sr, v.alt, v.baro);
     _panRa(g, ox + 50, P.r2, P.sr * 0.92, v.ra);
     _panHsi(g, ox + 168, P.hsiY, P.hsiR, v, true, pilot ? 'R' : 'L');
-    b206Vsi(g, ox + 284, P.r2, P.sr, v.vs);
+    panVsi(g, ox + 284, P.r2, P.sr, v.vs, panSelOf(pilot ? 'R' : 'L', 'vs'));   // 흰 VS 버그 · 5시 노브
     _panClock(g, ox + P.clkX, P.clkY, P.clkR, pilot ? 'R' : 'L');
     if (pilot) { let rel = null; try { rel = b206RmiRel(); } catch (e) { _swallow(e); } b206Rmi(g, ox + 290, 298, 34, v.hdg, rel || {}); }
     _panPlacard(g, ox + 6, 334, 72, '시계태엽을감지마시오');
@@ -587,7 +631,7 @@ function pantherOverlayDraw(g, x, y, w, h) {
   _panTwin(g, 104, 318, R * 0.98, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: R * 0.17,
     bands: [[0, PAN_LIM.tqCont, B206_COL.green], [PAN_LIM.tqCont, PAN_LIM.tqMax, B206_COL.yellow]], redline: [PAN_LIM.tqMax], title: ['TQ %'], tags: ['1', '2'] }, [v.e1.tq, v.e2.tq]);
   _panHsi(g, 300, 318, R * 0.98, v, false, 'R');   // 12시 선택 헤딩 창 · HDG · CRS 노브(1° · 누르고 있으면 빨라진다 — panOvHit)
-  b206Vsi(g, 496, 318, R * 0.98, v.vs);
+  panVsi(g, 496, 318, R * 0.98, v.vs, panSelOf(panMasterSd(), 'vs'));   // 칵핏 겹친 계기 — AFCS MASTER 쪽 VS 버그 · 5시 노브
   g.restore();
 }
 // 겹친 계기(칵핏 '계기 ON' · #pfd-ov-cvs)의 노브 — 그 칸은 누르기를 3D 화면으로 흘려보내므로(pointer-events: none)
@@ -600,8 +644,9 @@ function panOvHit(ev) {
   const x = (px - c._panOv.e) / c._panOv.a, y = (py - c._panOv.f) / c._panOv.a, { cx, cy, R } = PAN_OV_HSI;
   for (const [k, s] of [['hdg', -1], ['crs', 1]]) {
     const kx = cx + s * R * 0.86, ky = cy + R * 0.86;
-    if (Math.hypot(x - kx, y - ky) < R * 0.24) return { k, d: x < kx ? -1 : 1 };
+    if (Math.hypot(x - kx, y - ky) < R * 0.24) return { k, d: x < kx ? -1 : 1, sd: k === 'hdg' ? panMasterSd() : undefined };
   }
+  { const [kx, ky] = _pt(496, 318, R * 1.06, 150); if (Math.hypot(x - kx, y - ky) < R * 0.26) return { k: 'vs', d: x < kx ? -1 : 1, sd: panMasterSd() }; }   // 승강계 5시 노브
   return null;
 }
 // ── 조종석(15b · 칸 760×312 — 판보다 훨씬 넓다) — 판을 좌(부조종사) · 가운데 · 우(기장) 묶음과 아래 전기판으로 나눠 칸에 가득 펼친다 ──
@@ -721,10 +766,10 @@ function panAccel(step, alive) {
   return () => { if (t) clearTimeout(t); t = null; };
 }
 let _panKnobStop = null;
-function panKnobHold(k, d) {
+function panKnobHold(k, d, sd) {
   if (_panKnobStop) _panKnobStop();
   let on = true; const t0 = performance.now();
-  const stop = panAccel(() => { try { applyDelta(k, d); } catch (e) { _swallow(e); } }, () => on && performance.now() - t0 < 15000);   // 손 떼는 것을 놓쳐도(새 창 등) 15초면 멎는다
+  const stop = panAccel(() => { try { if (sd && (k === 'hdg' || k === 'vs')) panSelStep(sd, k, d); else applyDelta(k, d); } catch (e) { _swallow(e); } }, () => on && performance.now() - t0 < 15000);   // 손 떼는 것을 놓쳐도(새 창 등) 15초면 멎는다
   _panKnobStop = () => { on = false; stop(); _panKnobStop = null; };
 }
 // 사이클릭 BEEP 트림 전후 — A/S(속도 유지)가 걸려 있으면 선택 속도를 1kt 씩(누르고 있으면 빨라진다 · 01-state.js startTrimHold 가 먼저 묻는다)
@@ -746,7 +791,7 @@ function panBeepSpd(dir) {
 if (PAN_ON) {
   document.addEventListener('pointerdown', ev => {
     if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return;   // 조종석 작은 계기판 — 누른 부분을 크게(아래)
-    const ov = panOvHit(ev); if (ov) { ev.stopPropagation(); ev.preventDefault(); panKnobHold(ov.k, ov.d); _panRedraw(); return; }   // 칵핏 겹친 계기의 HDG · CRS 노브
+    const ov = panOvHit(ev); if (ov) { ev.stopPropagation(); ev.preventDefault(); panKnobHold(ov.k, ov.d, ov.sd); _panRedraw(); return; }   // 칵핏 겹친 계기의 HDG · CRS 노브
     const h = pantherPanelHit(ev); if (!h) return;
     ev.stopPropagation(); ev.preventDefault();
     if (h === 'test') panTest = true; else if (h === 'dim') panDim = !panDim;
@@ -755,7 +800,7 @@ if (PAN_ON) {
     else if (h === 'lgPump') { pano.lgPump = pano.lgPump === 'NORM' ? 'EMERG' : 'NORM'; _panoSave(); }
     else if (h.startsWith('nav:')) { const [, k, sd] = h.split(':'); panNavSel(sd, k); }
     else if (h.startsWith('clk:')) panClockPress(h.slice(4));   // 시계 5시 노브 — 시작 · 멈춤 · 처음으로
-    else if (h.startsWith('hsi:')) { const [, k] = h.split(':'), d = panHitAt.fx < 0.5 ? -1 : 1; panKnobHold(k, d); }   // 1° · 누르고 있으면 빨라진다
+    else if (h.startsWith('hsi:') || h.startsWith('vsi:')) { const [, k, sd] = h.split(':'), d = panHitAt.fx < 0.5 ? -1 : 1; panKnobHold(k, d, sd); }   // 1° · 100ft/min · 누르고 있으면 빨라진다 — 그 쪽 계기의 값   // 1° · 누르고 있으면 빨라진다
     else if (h.startsWith('el:') && typeof ocDo === 'function') {   // 전기 관리(48e ocDo) — 토글은 위/아래 · DC/AC 는 왼쪽/오른쪽 · 단추는 누름
       const d = h === 'el:meter' ? (panHitAt.fx < 0.5 ? -1 : 1) : (h === 'el:reset' || h === 'el:cut') ? 1 : (panHitAt.fy < 0.5 ? 1 : -1);
       ocDo(h, d);

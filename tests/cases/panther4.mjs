@@ -148,6 +148,23 @@ export async function run(page, t) {
   t.ok(w2.rpmIn && w2.lay, '배치도 — NR TACHY ROTOR · 7α · 예비 자세계 위 줄 / 지도 · HYD AUX · L.G. PUMP · 바퀴 · 9α · NG · 연료 · 토크 · DME 42 / HRPN 은 기장 판 왼쪽 위');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
+  // 승강계 5시 노브 · 흰 VS 버그 — 좌 · 우 따로 · AFCS MASTER(COP 왼쪽 · PIL 오른쪽) 쪽 값이 커플러(selVS · selHdg)로
+  const ms = await page.evaluate(() => {
+    const o = {}, k0 = { m: plc.master, vs: selVS, hdg: selHdg };
+    try {
+      plc.master = 'PIL'; panSelSync(); selVS = 0; panSelSync(); panSel.L.vs = 0; panSel.L.hdg = 90;
+      panSelStep('R', 'vs', 5); o.r = selVS;                                   // 기장(MASTER) 노브 → 커플러 +500
+      panSelStep('L', 'vs', -3); o.l = [selVS, panSel.L.vs].join();             // 부조종사 노브 → 제 값만(-300)
+      plc.master = 'COP'; panSelSync(); o.sw = [selVS, Math.round(selHdg)].join();   // MASTER → COP — 왼쪽 값(-300 · 090)이 커플러로
+      o.hit = ['vsi:vs:L', 'vsi:vs:R'].every(k => Array.isArray(PAN_HIT[k]));
+      let n = 0; const b0 = _panVsBug; _panVsBug = function () { n++; return b0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = PAN_W; c.height = PAN_H; pantherDrawTo(c); const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 420; pantherOverlayDraw(c2.getContext('2d'), 0, 0, 600, 420); } finally { _panVsBug = b0; }
+      o.bugs = n;
+    } finally { plc.master = k0.m; panSelSync(); selVS = k0.vs; selHdg = k0.hdg; panSelSync(); }
+    return o;
+  });
+  t.ok(ms.r === 500 && ms.l === '500,-300' && ms.sw === '-300,90' && ms.hit && ms.bugs === 3, `승강계 5시 노브 · 흰 VS 버그(좌 · 우 · 칵핏 ${ms.bugs}) · AFCS MASTER 쪽 값이 커플러로 (${ms.r} · ${ms.l} · COP → ${ms.sw})`);
+
   // 3D 단독(보기)과 Cockpit Mode(조종) — 팬더도 Cockpit Mode 에서 화면 조종간이 나온다(흰수리 FCP 가 없어도)
   const ck = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {}, tab = () => document.querySelector('.ck-mode-tab').textContent;
