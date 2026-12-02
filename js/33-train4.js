@@ -598,13 +598,16 @@ function toggleTools(ev) {
   const evT = (ev && ev.target) || (window.event && window.event.target);
   const src = (evT && evT.closest && evT.closest('[data-act="toggleTools"]')) || [...document.querySelectorAll('[data-act="toggleTools"]')].find(b => b.offsetParent);
   const r = src ? src.getBoundingClientRect() : { left: 20, top: 60, bottom: 60, right: 200 };
+  // 누른 단추가 새 창(SIM Mode 의 3D 창 등 · 00-popout.js)에 있으면 메뉴도 그 창에 연다 — 크기도 그 창 기준
+  const view = (src && src.ownerDocument && src.ownerDocument.defaultView) || window;
+  if (src && typeof popoutFloatHere === 'function') popoutFloatHere(m, src.ownerDocument);
   _toolsLiveSync(m);
   m.style.display = 'block';
   const mw = m.offsetWidth || 180, mh = m.offsetHeight || 260;
-  m.style.left = Math.max(6, Math.min(window.innerWidth - mw - 6, r.right - mw)) + 'px';
+  m.style.left = Math.max(6, Math.min(view.innerWidth - mw - 6, r.right - mw)) + 'px';
   // 아래 자리가 모자라면(지도 창 아래 단추 줄) 단추 위로 연다
   const below = r.bottom + 4, above = r.top - mh - 4;
-  m.style.top = Math.max(6, below + mh <= window.innerHeight - 6 ? below : above) + 'px';
+  m.style.top = Math.max(6, below + mh <= view.innerHeight - 6 ? below : above) + 'px';
 }
 
 // ── ⑦ 다른 기기 교관 연결(WebRTC 데이터 통로) — 메인 기기는 PC 일 수도 있어 카메라를 쓰지 않는다 ──
