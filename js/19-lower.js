@@ -8,12 +8,17 @@
 // 판을 누르면 그 판이 창에 꽉 차게 커진다(팬더 콘솔처럼 — 17-upper.js consoleZoom · '◀ 전체 콘솔' · Esc)
 const LCON_W = 1000, LCON_TOP = 260, LCON_H = 1400 + LCON_TOP;
 const _lit = id => () => { try { return ovhdGet(id) === 'ARMED' || ovhdGet(id) === 1 || ovhdGet(id) === 'IN'; } catch (e) { return false; } };
-// ── ICE RATE METER — LWC(액체 수분량 g/m³) ──
-//   어는 온도(0 ~ −20°C)에서 구름 · 비 속(29-env.js envMoisture)일 때 과냉각 물방울이 많다 — −5°C 둘레가 가장 많다.
-//   전원이 없으면 바늘이 0 에 눕고 FAIL 깃발이 나온다. PRESS TO TEST 를 누르는 동안 바늘이 H 쪽으로 가고 FAIL 깃발이 선다.
-const ICE_PTS = [[0, -125], [0.25, -65], [0.5, -10], [1, 55], [1.5, 115]];
+// ── ICE RATE METER — 착빙 탐지기 · 착빙강도패널(FLM 2.3 · 7.10 · SDS 30-60-00) ──
+//   탐지기(동체 오른쪽 가운데 바깥)는 쌓이는 얼음으로 탐지봉의 고유 진동수가 떨어지는 것으로 LWC(액체 수분량 g/m³)를 잰다 —
+//   얼음이 붙으면 안의 히터가 녹이고(10~60초) 다시 잰다. 어는 온도(0 ~ −20°C)의 구름 · 비 속(29-env.js envMoisture)에서
+//   과냉각 물방울이 많다(−5°C 둘레가 가장 많다).
+//   눈금 0 · .25 · .5 · 1.0(가운데) · 1.5 · 2.0 — T(Trace) · L(Light) · M(Moderate) · H(Heavy). 탐지기 결함 · 전원이 없으면 FAIL 깃발.
+//   PRESS TO TEST — 한 번 누르면 시험 신호(15초)가 생겨 바늘이 가운데(1.0)로 가 25초 지시한 뒤 0 으로 돌아온다 ·
+//     누른 지 5초에 CAS ICE DETECD 가 뜨고 바늘이 0 으로 내리면 꺼진다 · 시험 동안 탐지기 히터가 돈다(만져 보면 따뜻하다)
+const ICE_PTS = [[0, -130], [0.25, -82], [0.5, -42], [1, 0], [1.5, 45], [2, 90]];
+const ICE_MAX = 2, ICE_TEST_HOLD = 27, ICE_TEST_CAS = 5;
 function iceAng(v) {
-  v = Math.max(0, Math.min(1.5, v));
+  v = Math.max(0, Math.min(ICE_MAX, v));
   for (let i = 1; i < ICE_PTS.length; i++) {
     const [v0, a0] = ICE_PTS[i - 1], [v1, a1] = ICE_PTS[i];
     if (v <= v1) return a0 + (a1 - a0) * (v - v0) / (v1 - v0);
@@ -23,7 +28,7 @@ function iceAng(v) {
 function _icePt(a, r) { const t = a * Math.PI / 180; return [(115 + Math.sin(t) * r).toFixed(1), (106 - Math.cos(t) * r).toFixed(1)]; }
 function _iceArc(v0, v1, r) { const a = _icePt(iceAng(v0), r), b = _icePt(iceAng(v1), r); return `M${a[0]} ${a[1]} A${r} ${r} 0 ${iceAng(v1) - iceAng(v0) > 180 ? 1 : 0} 1 ${b[0]} ${b[1]}`; }
 function iceSvg() {
-  const bands = [[0.04, 0.25, '#f2f2f2', 'T'], [0.25, 0.5, '#ffd21a', 'L'], [0.5, 1, '#ff8a1a', 'M'], [1, 1.5, '#e0281e', 'H']];
+  const bands = [[0.04, 0.25, '#f2f2f2', 'T'], [0.25, 0.5, '#ffd21a', 'L'], [0.5, 1, '#ff8a1a', 'M'], [1, 2, '#e0281e', 'H']];
   let o = '<svg viewBox="0 0 230 212" width="230" height="212">' +
     '<circle cx="115" cy="106" r="101" fill="#1a1b1d" stroke="#050505" stroke-width="2"/>' +
     '<circle cx="115" cy="106" r="94" fill="#0b0b0c" stroke="#3a3c40" stroke-width="1.5"/>';
@@ -32,11 +37,11 @@ function iceSvg() {
     const p = _icePt(iceAng((a + b) / 2), 44);
     o += `<text x="${p[0]}" y="${p[1]}" fill="${c}" font-size="13" font-weight="bold" text-anchor="middle" dominant-baseline="central">${l}</text>`;
   });
-  for (let v = 0; v <= 1.5001; v += 0.125) {               // 눈금 — 큰 눈금은 숫자 자리
-    const big = [0, 0.25, 0.5, 1, 1.5].some(x => Math.abs(x - v) < 1e-6), a = _icePt(iceAng(v), 90), b = _icePt(iceAng(v), big ? 76 : 82);
+  for (let v = 0; v <= ICE_MAX + 1e-4; v += 0.125) {               // 눈금 — 큰 눈금은 숫자 자리
+    const big = [0, 0.25, 0.5, 1, 1.5, 2].some(x => Math.abs(x - v) < 1e-6), a = _icePt(iceAng(v), 90), b = _icePt(iceAng(v), big ? 76 : 82);
     o += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#eee" stroke-width="${big ? 2.6 : 1.4}"/>`;
   }
-  [[0, '0'], [0.25, '.25'], [0.5, '.5'], [1, '1.0'], [1.5, '1.5']].forEach(([v, t]) => {
+  [[0, '0'], [0.25, '.25'], [0.5, '.5'], [1, '1.0'], [1.5, '1.5'], [2, '2.0']].forEach(([v, t]) => {
     const p = _icePt(iceAng(v), 68);
     o += `<text x="${p[0]}" y="${p[1]}" fill="#f4f4f4" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="central">${t}</text>`;
   });
@@ -50,45 +55,163 @@ function iceSvg() {
   return o;
 }
 let iceShown = 0;   // 바늘이 가리키는 값(천천히 따라간다)
+const iceMet = { testT: -1 };   // PRESS TO TEST 를 누른 뒤 지난 초(−1 = 시험 아님)
+function _iceDc() { try { return typeof pwrDc === 'function' ? pwrDc() : true; } catch (e) { return true; } }
+// 바깥 공기의 LWC(g/m³) — 탐지기가 잴 값
 function iceLwc() {
   let t = 15, m = 0;
   try { t = typeof oatNowC === 'function' ? oatNowC() : 15; m = typeof envMoisture === 'function' ? envMoisture() : 0; } catch (e) { _swallow(e); }
   if (!(t <= 0) || t < -20 || !(m > 0)) return 0;
   return Math.max(0, m * 1.2 * (1 - Math.abs(t + 5) / 16));
 }
-function iceFail() { let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); } return !dc || ovhdGet('iceTest') === 1; }
+// 탐지기 결함(FAIL 깃발 · BLADE DEICE AUTO FAIL) — 전원이 없거나 ENV '착빙 탐지기 고장'
+function iceFail() { return !_iceDc() || (typeof env !== 'undefined' && !!env.iceDetFail); }
+function iceTesting() { return iceMet.testT >= 0; }
+// 탐지기가 내는 신호(g/m³) — 시험 중이면 시험 신호(1.0)
+function iceSignal() {
+  if (iceFail()) return 0;
+  if (iceTesting()) return iceMet.testT < ICE_TEST_HOLD ? 1 : 0;
+  return iceLwc();
+}
+// 착빙 감지(ICE DETECD 의 바탕) — 시험이면 누른 지 5초부터 바늘이 내릴 때까지
+function iceDetected() {
+  if (iceFail()) return false;
+  if (iceTesting()) return iceMet.testT >= ICE_TEST_CAS && (iceMet.testT < ICE_TEST_HOLD || iceShown > 0.1);
+  return iceLwc() > 0.05;
+}
 function iceRender(dt) {
   const host = document.getElementById('iceRate'); if (!host) return;
-  let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); }
-  const tgt = !dc ? 0 : ovhdGet('iceTest') === 1 ? 1.25 : iceLwc();
-  iceShown += (tgt - iceShown) * Math.min(1, (dt || 0.25) * 2.5);
   const n = host.querySelector('.ice-ndl'); if (n) n.style.transform = `rotate(${iceAng(iceShown).toFixed(1)}deg)`;
   host.classList.toggle('fail', iceFail());
 }
 
-// ── BLADE DE-ICE — ON/OFF · MODE(TEST · AUTO · MANUAL T/L/M) · GROUND ──
-//   TEST: FAIL #1 → #2 → AUTO 등이 차례로 켜졌다 꺼지고(1.5초씩) TEST 등은 켜 둔다 — 다 꺼지면 시험 통과
-//   AUTO: 얼음 측정기(ICE RATE)가 고장(FAIL)이면 FAIL AUTO 등 · 땅에서는 GROUND 를 누르는 동안만 날개를 데운다
-let _bdiTest0 = 0;
-function bdiOn() {
-  let dc = true; try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); }
-  return ovhdGet('bdiPwr') === 'ON' && dc;
+// ── BLADE DEICE — 로터 블레이드 제빙장치(FLM 2.3 · 7.10 · SDS 30-60-00 · AMM 30-60-01) ──
+//   패널: POWER 토글 · MODE 노브(TEST · AUTO · MANUAL T/L/M) · GROUND 누름 · 등(POWER · TEST · GROUND · #1 FAIL · #2 FAIL · AUTO FAIL)
+//   PBIT — POWER ON 뒤 4초에 TEST 등 · 15초 시험 → TEST 등 꺼지고 POWER 등(녹) · 그 뒤 75초 식힘(가열 안 함)
+//   IBIT — MODE 를 TEST 에 2초 잡았다 놓으면 노브는 AUTO 로 돌아오고 TEST 등 15초(첫 4.5초는 FAIL 등 차례 점검) ·
+//          OAT 4°C 넘으면 전원 ON 뒤 1번만 · 4°C 이하면 시험 사이 75초 식힘
+//   AUTO — ADC 외기온도(OAT)와 탐지기 LWC 로 가열 시간(EOT · 추울수록 길게)과 쉬는 시간(OT · LWC 클수록 짧게)을 셈한다 ·
+//          주로터는 1 · 3번 → 2 · 4번 쌍으로 차례로, 꼬리로터 네 날개는 함께 데운다 · 한 바퀴(두 쌍)마다 날개 얼음이 떨어진다(29-env.js envIce.acc)
+//   MANUAL T · L · M — 강도마다 정한 쉬는 시간 · 탐지기 FAIL · AUTO FAIL 이거나 착빙 뒤 수평비행 토크가 16% 넘게 2분 늘면 MANUAL 로
+//   GROUND — 땅(WOW) · 로터가 돌 때 이륙감지를 잠시 무효로 하고 1바퀴 지상 제빙 · OAT 4°C 이하에서만 · 잇따라 3번까지
+//   외기 4°C 넘으면 데우지 않는다(GROUND · AUTO · MANUAL 모두) · 땅에서는 GROUND 를 누를 때만
+const BDI_DELAY = 4, BDI_PBIT = 15, BDI_IBIT = 15, BDI_COOL = 75, BDI_HOLD = 2, BDI_OAT = 4;
+const BDI_OT_MAN = { T: 150, L: 75, M: 35 };
+const bdi = { st: 'OFF', t: 0, cool: 0, ibit: 0, ibitN: 0, hold: -1, gnd: 0, gndN: 0, ph: 'OFF', phT: 0, sheds: 0, tqT: 0, tqWarned: false };
+function _bdiOat() { try { return typeof oatNowC === 'function' ? oatNowC() : 15; } catch (e) { return 15; } }
+function _bdiWow() { try { return typeof fuelWow === 'function' ? !!fuelWow() : false; } catch (e) { return false; } }
+function _bdiNr() { try { return engParams().nr || 0; } catch (e) { return 0; } }
+function _bdiSay(t, k) { try { if (typeof uiToast === 'function') uiToast(t, k || '', 3500); } catch (e) { _swallow(e); } }
+function bdiOn() { return ovhdGet('bdiPwr') === 'ON' && _iceDc(); }       // 스위치 ON · 전원 있음
+function bdiReady() { return bdi.st === 'READY'; }                         // PBIT 를 마쳤다(POWER 등)
+// 가열 시간(EOT · 한 쌍) · 쉬는 시간(OT)
+function bdiEot() { return Math.max(10, Math.min(25, 10 + Math.max(0, -_bdiOat()) * 0.6)); }
+function bdiOt() {
+  const m = ovhdGet('bdiMode');
+  if (BDI_OT_MAN[m]) return BDI_OT_MAN[m];
+  return Math.max(20, Math.min(180, 30 / Math.max(0.1, iceSignal())));
 }
+// 지금 데우는 곳 — { mr: 0(없음) · 13 · 24, tr }
+function bdiHeat() { const mr = bdi.ph === 'MR13' ? 13 : bdi.ph === 'MR24' ? 24 : 0; return { mr, tr: mr > 0 }; }
+function bdiHeating() { return bdiHeat().mr > 0; }
+// 데울 차례가 돌아가야 하나 — GROUND · AUTO(탐지기 정상 · 착빙) · MANUAL
+function bdiWant() {
+  if (!bdiReady() || bdi.ibit > 0 || bdi.cool > 0 || _bdiOat() > BDI_OAT) return false;
+  if (bdi.gnd > 0) return true;
+  if (_bdiWow()) return false;
+  const m = ovhdGet('bdiMode');
+  if (m === 'T' || m === 'L' || m === 'M') return true;
+  return m === 'AUTO' && !iceFail() && iceSignal() > 0.1;
+}
+// 등
 function bdiFail(i) {
   if (!bdiOn()) return false;
-  const m = ovhdGet('bdiMode');
-  if (m === 'TEST') { const k = Math.floor((performance.now() - _bdiTest0) / 1500); return k === i; }
-  return i === 2 && m === 'AUTO' && iceFail();
+  if (bdi.ibit > 0) { const k = Math.floor((BDI_IBIT - bdi.ibit) / 1.5); return k === i; }   // IBIT 첫 4.5초 — #1 → #2 → AUTO 차례 점검
+  return i === 2 && bdiReady() && ovhdGet('bdiMode') === 'AUTO' && iceFail();
 }
-function bdiHeating() {
-  if (!bdiOn()) return false;
-  const m = ovhdGet('bdiMode');
-  let wow = false; try { wow = typeof fuelWow === 'function' ? fuelWow() : false; } catch (e) { _swallow(e); }
-  if (wow && ovhdGet('bdiGnd') !== 1) return false;
-  return m === 'T' || m === 'L' || m === 'M' || (m === 'AUTO' && !iceFail() && iceLwc() > 0.04);
+function bdiTestLamp() { return bdiOn() && (bdi.st === 'PBIT' || bdi.ibit > 0); }
+function bdiGndLamp() { return bdiOn() && bdi.gnd > 0; }
+// IBIT — MODE TEST 를 2초 잡은 뒤
+function _bdiIbit() {
+  const oat = _bdiOat();
+  if (!bdiReady()) { _bdiSay('BLADE DEICE — PBIT 가 끝난 뒤(POWER 등) IBIT 를 할 수 있습니다', 'warn'); return false; }
+  if (bdi.ibit > 0) return false;
+  if (oat > BDI_OAT && bdi.ibitN >= 1) { _bdiSay(`BLADE DEICE IBIT — 외기 ${oat.toFixed(0)}°C(4°C 넘음)에서는 전원 ON 뒤 1번만`, 'warn'); return false; }
+  if (oat <= BDI_OAT && bdi.cool > 0) { _bdiSay(`BLADE DEICE IBIT — 식히는 중 ${Math.ceil(bdi.cool)}초(시험 사이 75초)`, 'warn'); return false; }
+  bdi.ibit = BDI_IBIT; bdi.ph = 'OFF'; bdi.phT = 0; if (oat > BDI_OAT) bdi.ibitN++;
+  try { if (typeof fdrNote === 'function') fdrNote('BLADE DEICE IBIT', ''); } catch (e) { _swallow(e); }
+  return true;
 }
+// GROUND — 1바퀴 지상 제빙
+function bdiGround() {
+  const oat = _bdiOat();
+  if (!bdiReady()) { _bdiSay('BLADE DEICE GROUND — POWER 를 켜고 PBIT 가 끝난 뒤', 'warn'); return false; }
+  if (!_bdiWow() || _bdiNr() < 50) { _bdiSay('BLADE DEICE GROUND — 땅 위 · 로터가 돌 때만', 'warn'); return false; }
+  if (oat > BDI_OAT) { _bdiSay(`BLADE DEICE GROUND — 외기 ${oat.toFixed(0)}°C · 4°C 이하에서만`, 'warn'); return false; }
+  if (bdi.gndN >= 3) { _bdiSay('BLADE DEICE GROUND — 잇따라 3번까지(이륙하거나 전원을 껐다 켜면 다시)', 'warn'); return false; }
+  if (bdi.gnd > 0 || bdi.ibit > 0) return false;
+  bdi.gnd = 2 * bdiEot(); bdi.gndN++; bdi.ph = 'OFF'; bdi.phT = 0;
+  return true;
+}
+// 한 걸음 — 시험 · 시간은 실제 초(dtR) · 가열 차례 · 얼음은 시뮬 초(dtS)
+function bdiStep(dtR, dtS) {
+  // 착빙강도패널 — 시험 · 바늘
+  if (iceTesting()) { iceMet.testT += dtR; if (iceMet.testT >= ICE_TEST_HOLD && iceShown < 0.02) iceMet.testT = -1; }
+  if (!_iceDc()) iceMet.testT = -1;
+  const tgt = iceSignal();
+  iceShown += (tgt - iceShown) * Math.min(1, dtR * (iceTesting() ? 1.2 : 0.8));
+  if (iceShown < 0.004) iceShown = 0;
+  // 전원 · PBIT
+  if (!bdiOn()) { if (bdi.st !== 'OFF') Object.assign(bdi, { st: 'OFF', t: 0, ibit: 0, ibitN: 0, hold: -1, gnd: 0, gndN: 0, ph: 'OFF', phT: 0 }); return; }
+  if (bdi.st === 'OFF') { bdi.st = 'DELAY'; bdi.t = BDI_DELAY; }
+  bdi.cool = Math.max(0, bdi.cool - dtR);
+  if (bdi.st === 'DELAY') { bdi.t -= dtR; if (bdi.t <= 0) { bdi.st = 'PBIT'; bdi.t = BDI_PBIT; } return; }
+  if (bdi.st === 'PBIT') { bdi.t -= dtR; if (bdi.t <= 0) { bdi.st = 'READY'; bdi.cool = BDI_COOL; } return; }
+  // MODE TEST 를 2초 잡으면 IBIT · 노브는 AUTO 로 돌아온다
+  if (ovhdGet('bdiMode') === 'TEST') {
+    if (bdi.hold < 0) bdi.hold = 0;
+    bdi.hold += dtR;
+    if (bdi.hold >= BDI_HOLD) { bdi.hold = -1; _bdiIbit(); ovhdSet('bdiMode', 'AUTO'); }
+  } else bdi.hold = -1;
+  if (bdi.ibit > 0) { bdi.ibit -= dtR; if (bdi.ibit <= 0) { bdi.ibit = 0; bdi.cool = BDI_COOL; } }
+  if (!_bdiWow()) bdi.gndN = 0;                                         // 이륙하면 GROUND 횟수를 다시 센다
+  // 가열 차례 — MR 1·3 → MR 2·4(꼬리로터는 함께) → 쉼(OT)
+  if (!bdiWant()) { bdi.ph = 'OFF'; bdi.phT = 0; if (bdi.gnd > 0 && (_bdiOat() > BDI_OAT || !bdiReady())) bdi.gnd = 0; }
+  else {
+    const eot = bdiEot();
+    if (bdi.ph === 'OFF' || bdi.ph === 'REST') { if (bdi.ph === 'OFF' || bdi.phT >= bdiOt()) { bdi.ph = 'MR13'; bdi.phT = 0; } }
+    bdi.phT += dtS;
+    if (bdi.ph === 'MR13' && bdi.phT >= eot) { bdi.ph = 'MR24'; bdi.phT = 0; }
+    else if (bdi.ph === 'MR24' && bdi.phT >= eot) {
+      bdi.ph = 'REST'; bdi.phT = 0; bdi.sheds++;
+      try { if (typeof envIce !== 'undefined' && envIce.acc > 0) { envIce.acc *= 0.1; envIce.shed = Math.max(envIce.shed, 0.8); } } catch (e) { _swallow(e); }   // 두 쌍을 다 데우면 날개 얼음이 떨어진다(작은 진동)
+      if (bdi.gnd > 0) { bdi.gnd = 0; bdi.ph = 'OFF'; }                 // GROUND 는 1바퀴
+    }
+    if (bdi.gnd > 0) bdi.gnd = Math.max(0.01, bdi.gnd - dtS);
+  }
+  // 착빙 뒤 토크가 16% 넘게 2분 늘면(AUTO 가 따라가지 못한다) — MANUAL 로 바꾸라고 알린다(FLM 7.10)
+  let dTq = 0; try { const k = typeof iceTqK === 'function' ? iceTqK() : 1; dTq = (typeof tqShown === 'function' ? tqShown() : 0) * (k - 1) / k; } catch (e) { _swallow(e); }
+  if (ovhdGet('bdiMode') === 'AUTO' && !_bdiWow() && dTq >= 16) { bdi.tqT += dtS; if (bdi.tqT >= 120 && !bdi.tqWarned) { bdi.tqWarned = true; _bdiSay('착빙 뒤 토크가 16% 넘게 2분 — BLADE DEICE MODE 를 MANUAL(T · L · M)로', 'warn'); try { if (typeof fdrNote === 'function') fdrNote('착빙 토크 +16% 2분 — DEICE MANUAL 권고', 'warn'); } catch (e) { _swallow(e); } } }
+  else { bdi.tqT = 0; if (dTq < 8) bdi.tqWarned = false; }
+}
+// 제빙 상태 한 줄(ENV 창 · 설명)
+function bdiStatusText() {
+  if (!bdiOn()) return 'BLADE DEICE OFF';
+  if (bdi.st === 'DELAY' || bdi.st === 'PBIT') return `BLADE DEICE PBIT ${Math.ceil(bdi.t)}초`;
+  if (bdi.ibit > 0) return `IBIT ${Math.ceil(bdi.ibit)}초`;
+  const h = bdiHeat(), m = ovhdGet('bdiMode');
+  const s = h.mr ? `가열 MR ${h.mr === 13 ? '1·3' : '2·4'} · TR` : bdi.ph === 'REST' ? `쉼 ${Math.max(0, Math.ceil(bdiOt() - bdi.phT))}초` : '대기';
+  return `BLADE DEICE ${m === 'AUTO' ? 'AUTO' : 'MANUAL ' + m}${bdi.cool > 0 ? ` · 식힘 ${Math.ceil(bdi.cool)}초` : ''} · ${s}${bdi.gnd > 0 ? ' · GROUND' : ''}`;
+}
+let _bdiTk = 0;
+setInterval(() => {
+  const now = performance.now(), dtR = _bdiTk ? Math.min(1, (now - _bdiTk) / 1000) : 0.25; _bdiTk = now;
+  let k = 0; try { k = S.running ? (typeof simSpeed === 'number' ? simSpeed : 1) : 0; } catch (e) { k = 0; }
+  try { bdiStep(dtR, dtR * k); } catch (e) { _swallow(e); }
+}, 250);
 ovhdOn((id, v) => {
-  if ((id === 'bdiMode' && v === 'TEST') || (id === 'bdiPwr' && v === 'ON')) _bdiTest0 = performance.now();
+  if (id === 'iceTest' && v === 1 && _iceDc()) { iceMet.testT = 0; try { if (typeof fdrNote === 'function') fdrNote('ICE RATE METER PRESS TO TEST', ''); } catch (e) { _swallow(e); } }
+  if (id === 'bdiGnd' && v === 1) bdiGround();
   if (id === 'paSiren' || id === 'paTrill' || id === 'paPlay') paTone(id, v === 1);
 });
 
@@ -234,20 +357,21 @@ setInterval(() => {
 }, 250);
 
 const LCON_TOP_PLATES = [
-  // ICE RATE METER — LWC(액체 수분량 g/m³) 바늘 · T/L/M/H 띠 · FAIL 깃발 · PRESS TO TEST
+  // ICE RATE METER — LWC(액체 수분량 g/m³) 바늘 0 ~ 2.0 · T/L/M/H 띠 · FAIL 깃발 · PRESS TO TEST(한 번 누르면 시험 신호)
   { x: 10, y: 10, w: 230, h: 250, items: [
     { t: 'html', hid: 'iceRate', cls: 'ov-deco', x: 0, y: 0, w: 230, h: 212, inner: iceSvg() },
     { t: 'key', id: 'iceTest', x: 115, y: 228, w: 74, h: 30, label: 'PRESS\nTO TEST' },
   ]},
-  // BLADE DE-ICE — POWER · FAIL #1 #2 AUTO · TEST 등 · ON/OFF · GROUND · MODE(TEST · AUTO · MANUAL T L M)
+  // BLADE DE-ICE — POWER · FAIL #1 #2 AUTO · TEST · GROUND 등 · ON/OFF · GROUND · MODE(TEST — 2초 잡으면 IBIT · AUTO · MANUAL T L M)
   { x: 250, y: 10, w: 370, h: 250, items: [
     { t: 'lbl', x: 185, y: 22, text: 'BLADE DE-ICE' },
-    { t: 'lamp', x: 52, y: 74, w: 66, h: 28, label: 'POWER', lit: () => bdiOn() },
+    { t: 'lamp', x: 52, y: 74, w: 66, h: 28, label: 'POWER', lit: () => bdiOn() && bdiReady() },
     { t: 'br', x: 104, y: 50, w: 172, text: 'FAIL' },
     { t: 'lamp', x: 132, y: 74, w: 50, h: 28, label: '#1', amb: true, lit: () => bdiFail(0) },
     { t: 'lamp', x: 190, y: 74, w: 50, h: 28, label: '#2', amb: true, lit: () => bdiFail(1) },
     { t: 'lamp', x: 248, y: 74, w: 50, h: 28, label: 'AUTO', amb: true, lit: () => bdiFail(2) },
-    { t: 'lamp', x: 322, y: 74, w: 54, h: 28, label: 'TEST', lit: () => bdiOn() && ovhdGet('bdiMode') === 'TEST' },
+    { t: 'lamp', x: 322, y: 74, w: 54, h: 28, label: 'TEST', lit: () => bdiTestLamp() },
+    { t: 'lamp', x: 148, y: 128, w: 70, h: 22, label: 'GROUND', lit: () => bdiGndLamp() },
     { t: 'tg', id: 'bdiPwr', x: 58, y: 178, pos: ['ON', 'OFF'], def: 'OFF' },
     { t: 'key', id: 'bdiGnd', x: 148, y: 178, w: 62, h: 46, label: 'GROUND' },
     { t: 'rot', id: 'bdiMode', x: 272, y: 178, title: '', pos: ['TEST', 'AUTO', 'T', 'L', 'M'], ang: [-115, -58, 12, 58, 104], def: 'AUTO' },
