@@ -329,9 +329,23 @@ if (ARC_ON) {
   });
   try { if (arcTab && typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'arc')) SIMPLE_SCREENS.push(['arc', 'ARC-210']); } catch (e) { _swallow(e); }
   try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
+  // CN-235 — CONSOLE 의 V/UHF 칸을 누르면 ARC-210 둘(V/U1 · V/U2)을 띄움 창으로(따로 창 · 탭은 두지 않는다)
   // 팬더 하부 콘솔 — 다른 파일이 만든 자리(data-arc-host)도 채운다 · TEST 가 끝나면 결과로 바뀌게 되그린다
   document.querySelectorAll('[data-arc-host]').forEach(arcMount);
   setInterval(() => { try { document.querySelectorAll('[data-arc-host]').forEach(arcMount); arcRender(); } catch (e) { _swallow(e); } }, 500);
 }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
 try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['arc']); if (typeof iosFnAllow === 'function') iosFnAllow(['arcPull', 'arcKnob', 'arcCursor', 'arcAct', 'arcSetBit']); } catch (e) { _swallow(e); }
+// 띄움 창 — ARC-210(CN-235 V/U1 · V/U2) · 바깥을 누르거나 ✕ · Esc 로 닫는다
+function arcPop(open = true) {
+  let d = document.getElementById('arc-pop');
+  if (!open) { if (d) d.remove(); return; }
+  if (d) return;
+  d = document.createElement('div'); d.id = 'arc-pop';
+  d.innerHTML = '<div class="arc-pop-box"><div class="arc-pop-t">AN/ARC-210 V/UHF<button type="button" class="arc-pop-x" title="닫기(Esc)">✕</button></div><div class="arc-host" data-arc-host></div></div>';
+  d.addEventListener('pointerdown', e => { if (e.target === d || e.target.closest('.arc-pop-x')) { e.preventDefault(); arcPop(false); } });
+  document.body.appendChild(d);
+  try { arcMount(d.querySelector('[data-arc-host]')); arcRender(); } catch (e) { _swallow(e); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('arc-pop')) arcPop(false); });
+try { appRegister({ arcPop }); } catch (e) { _swallow(e); }

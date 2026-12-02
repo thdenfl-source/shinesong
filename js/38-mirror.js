@@ -64,6 +64,8 @@ function _mirrorMake(host, k, src) {
 }
 // 진짜 화면을 다시 복제(글자 · 속성이 바뀌었을 때) — id 는 그대로 둔다(거울은 제 문서라 본 문서의 id 와 겹치지 않는다)
 function _mirrorClone(r) {
+  // 기종 · 판 표시(html.ac-cn235 · ac-as565 …)도 그대로 — 없으면 CN-235 PFD 거울에 흰수리 FCP 가 보였다(기종별 CSS 가 html 의 클래스를 본다)
+  try { const hc = document.documentElement.className; if (r.doc.documentElement.className !== hc) r.doc.documentElement.className = hc; } catch (e) { _swallow(e); }
   const c = r.src.cloneNode(true);
   c.classList.remove('page-hidden');
   r.stage.replaceChildren(r.doc.importNode(c, true));

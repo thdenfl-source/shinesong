@@ -774,14 +774,14 @@ function cnPedDraw(g) {
   ['CRS', 'HDG', 'CRS'].forEach((t, i) => { const cx = 270 + i * 70; pnlKnob(g, cx, 646, 11, 0); _cnT(g, t, cx, 628, 7, '#ddd', false); });
   _cnHit(256, 632, 28, 28, () => applyDelta('crs', -1)); _cnHit(326, 632, 28, 28, () => applyDelta('hdg', 1)); _cnHit(396, 632, 28, 28, () => applyDelta('crs', 1));
   _cnBlackPanel(g, 40, 672, 186, 150, 'V/UHF'); _cnBlackPanel(g, 474, 672, 186, 150, 'WX RADAR');
-  // V/UHF — ARC-210 둘(49-arc210.js)의 지금 주파수 · 누르면 ARC-210 창
+  // V/UHF — ARC-210 둘(49-arc210.js)의 지금 주파수 · 누르면 ARC-210 띄움 창(arcPop)
   if (typeof arcFreq === 'function') ['u1', 'u2'].forEach((u, i) => {
     const a = arc[u], f = arcFreq(u), yy = 706 + i * 54;
     _cnT(g, ARC_NAME[u], 74, yy, 10, '#9fd');
     _cnT(g, !a || a.op === 'OFF' ? 'OFF' : f === null ? (a.op === 'TEST' ? 'TEST' : 'AJ') : f.toFixed(3), 150, yy, 16, '#3cff6a');
     _cnT(g, a ? `${a.frq} ${a.op}` : '', 150, yy + 20, 9, '#ddd', false);
   });
-  _cnHit(40, 672, 186, 150, () => { try { selectPanel('right', 'arc'); } catch (e) { _swallow(e); } });
+  _cnHit(40, 672, 186, 150, () => { try { arcPop(); } catch (e) { _swallow(e); } });
   // RUDDER TRIM · MUTE WRN LDG GR · EMER TRIMS · FLT CONS DISC · ANTISKID
   _cnBlackPanel(g, 230, 672, 240, 312);
   _cnT(g, 'RUDDER TRIM', 300, 690, 10, '#fff'); _cnT(g, 'L', 270, 704, 9, '#fff'); _cnT(g, 'R', 330, 704, 9, '#fff');

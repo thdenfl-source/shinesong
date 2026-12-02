@@ -946,6 +946,10 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 /* ARC-210(49-arc210.js) — 팬더 하부 콘솔 · CN-235 V/U1 · V/U2 · 위 창 탭 */
 .arc-wrap { overflow: auto; background: #15171a; }
 .arc-host { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; justify-content: center; }
+#arc-pop { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+#arc-pop .arc-pop-box { background: #09090a; border: 1px solid #3a3d42; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.7); max-width: 96vw; max-height: 92vh; overflow: auto; }
+#arc-pop .arc-pop-t { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; font: bold 13px Arial, sans-serif; color: #e6e9ec; border-bottom: 1px solid #2a2f35; }
+#arc-pop .arc-pop-x { background: #22262b; color: #fff; border: 1px solid #444; border-radius: 4px; font-size: 14px; padding: 2px 8px; cursor: pointer; }
 .arc-u { width: 440px; max-width: 100%; background: #2a2d31; border: 3px solid #0d0e10; border-radius: 8px; padding: 10px 12px; color: #dfe3e6; font-family: Arial, sans-serif; box-sizing: border-box; }
 .arc-name { font-weight: bold; font-size: 15px; letter-spacing: 1px; } .arc-name small { color: #9fd; margin-left: 6px; }
 .arc-disp { flex: 1; min-width: 0; margin: 0 8px; background: #071a0c; border: 2px solid #000; border-radius: 4px; padding: 6px 8px; min-height: 74px; font-family: 'Courier New', monospace; color: #6dff8a; }

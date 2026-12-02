@@ -108,6 +108,25 @@ function panElAct(x) {
   else if (x === 'shed') { if (E.shed === 'SHED') E.shed = 'NORM'; else if (panElUi.shedCov > now) { E.shed = 'SHED'; toast('SHED BUS — 필수 아닌 계통 부하 차단', 'warn'); } else panElUi.shedCov = now + 6000; }
   else if (x === 'cut') { if (E.cut) { E.cut = false; toast('EMERGENCY CUT OFF 해제 — 배터리 · 발전기 다시 연결', '', 2000); } else if (panElUi.cutCov > now) { E.cut = true; toast('EMERGENCY CUT OFF — 배터리 접촉기 · 발전기 · 인버터 모두 끊김', 'err', 3000); } else panElUi.cutCov = now + 6000; }
 }
+// CROSS TALK — 팬더(Arriel 2C · FADEC)는 공압 시동이 아니라 배터리 전기 시동기로 돈다: 배터리를 켜면 두 엔진 FADEC 이
+//   서로 잇는 CROSS TALK 줄이 10초 안에 선다 → 그 뒤에는 배터리 전기만으로 시동(36-kuhsys.js _fBleed 가 묻는다)
+//   배터리가 처음부터 켜져 있던 상태로 시작하면(정비 · 시동 준비 끝) 이미 선 것으로 본다
+const PAN_XTALK_S = 10;
+const panXt = { on: false, t0: 0, ok: false };
+function panBatOn() { const E = (typeof pano !== 'undefined' && pano.el) || {}; return !E.cut && (E.bat1 === 'ON' || E.bat2 === 'ON'); }
+function panXtalkTick() {
+  const on = panBatOn(), now = performance.now();
+  if (on && !panXt.on) { panXt.t0 = now; panXt.ok = false; }
+  if (!on) panXt.ok = false;
+  else if (!panXt.ok && now - panXt.t0 >= PAN_XTALK_S * 1000) { panXt.ok = true; try { uiToast('CROSS TALK 형성 — 배터리 전기로 시동할 수 있습니다', '', 2000); } catch (e) { _swallow(e); } }
+  panXt.on = on;
+}
+function panXtalkOk() { panXtalkTick(); return panXt.ok; }
+function panXtalkWhy() { panXtalkTick(); return !panBatOn() ? '배터리 OFF — BAT 1 · 2 를 켜십시오(전기 시동기)' : `CROSS TALK 형성 중 — 배터리 ON 뒤 ${Math.max(1, Math.ceil(PAN_XTALK_S - (performance.now() - panXt.t0) / 1000))}초 기다리십시오`; }
+if (typeof PAN_ON !== 'undefined' && PAN_ON) {
+  if (panBatOn()) Object.assign(panXt, { on: true, t0: performance.now() - PAN_XTALK_S * 1000, ok: true });
+  setInterval(() => { try { panXtalkTick(); } catch (e) { _swallow(e); } }, 250);
+}
 // 측정 창 — 고른 것의 전압 · 전류(%) (교범 계기: DC 24~30V · AC 100~120V 녹색 · 전류 100% 넘으면 황색)
 function panElMeter() {
   const E = pano.el; let v = null; try { v = pantherVals(); } catch (e) { _swallow(e); }
