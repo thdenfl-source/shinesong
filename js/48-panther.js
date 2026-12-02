@@ -43,10 +43,10 @@ try {
 } catch (e) { _swallow(e); }
 function _panoSave() { try { localStorage.setItem(PANO_KEY, JSON.stringify(pano)); } catch (e) { _swallow(e); } }
 // 가운데 지도 칸 · 바퀴/유압 묶음 자리 — 지도를 키우려고 HYD AUX · L.G. PUMP · L/G 를 오른쪽 아래(x 662 ~ · y 486 ~)로 옮겼다
-const PAN_MAP = { x: 352, y: 150, w: 156, h: 420 };
+const PAN_MAP = { x: 352, y: 186, w: 180, h: 404 };
 const PAN_LG = { dx: 0, dy: 0 };   // (예전 옮김 — 이제 배치도대로 지도 오른쪽 좁은 칸에 바로 그린다)
 // ROTOR RPM 자리(대기 자세계와 같은 반지름 36) · 넓은 판에서 판 그림에서 뺄 때 panNoRpm
-const PAN_RPM = { x: 382, y: 70, r: 34 };   // 배치도 — 가운데 묶음 맨 위 왼쪽(NR TACHY ROTOR) · 7α 오른쪽은 예비 자세계
+const PAN_RPM = { x: 396, y: 96, r: 40 };   // 배치도 — 가운데 묶음 맨 위 왼쪽(NR TACHY ROTOR) · 7α 오른쪽은 예비 자세계
 let panNoRpm = false;
 function panRpmDraw(g, cx, cy, R, v) {
   _panTwin(g, cx, cy, R, { lo: 100, hi: 450, maj: 50, min: 25, lab: q => q % 100 === 0 ? String(q) : null, fs: 9 * R / 36,
@@ -293,7 +293,7 @@ function _panFrame(g, x, y, w, h, title) {
   g.restore();
 }
 // 7 Alpha 판 — 계기판 위 가운데(사진 · 배치도) · x, y, 칸 너비 cw, 줄 높이 rh(한 칸 = 위 · 아래 등 둘)
-const PAN_CAP_BOX = { x: 424, y: 28, cw: 40, rh: 30 };   // 배치도 — NR(왼쪽) · 예비 자세계(오른쪽) 사이 가운데
+const PAN_CAP_BOX = { x: 452, y: 62, cw: 33, rh: 30 };   // 배치도 — NR(왼쪽) · 예비 자세계(오른쪽) 사이 가운데
 function _panCapDraw(g, on) {
   const { x, y, cw, rh } = PAN_CAP_BOX, T = panTest, D = panDim;
   _panFrame(g, x - 4, y - 16, cw * 9 + 8, rh * 3 + 20, 'CAUTION ADVISORY PANEL 7α');
@@ -353,15 +353,15 @@ function _panElecDraw(g) {
   if (!E.cut) { const open = (U.cut || 0) > now; g.globalAlpha = open ? 0.35 : 0.85; g.fillStyle = '#c22a1c'; g.fillRect(840, open ? cy - 22 : cy - 13, 52, open ? 8 : 26); } g.restore();
 }
 const PAN_HIT = { test: [PAN_CAP_BOX.x, PAN_CAP_BOX.y, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh], dim: [PAN_CAP_BOX.x, PAN_CAP_BOX.y + PAN_CAP_BOX.rh * 2, PAN_CAP_BOX.cw, PAN_CAP_BOX.rh],
-  gear: [518, 372, 72, 106], hydAux: [518, 146, 72, 50], lgPump: [518, 198, 72, 50], harpoon: [732, 458, 96, 24],
-  zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [594, 140, 104, 466] };   // 7α · 9α 를 누르면 크게(48c)
+  gear: [540, 440, 62, 110], hydAux: [540, 186, 62, 64], lgPump: [540, 252, 62, 64], harpoon: [PAN_W - 342 + 14, 30, 46, 16],
+  zcap: [PAN_CAP_BOX.x + PAN_CAP_BOX.cw, PAN_CAP_BOX.y, PAN_CAP_BOX.cw * 8, PAN_CAP_BOX.rh * 3], z9a: [608, 182, 92, 432] };   // 7α · 9α 를 누르면 크게(48c)
 PAN_EL_SW.forEach(([k], i) => { PAN_HIT['el:' + k] = [_panElX(i) - 16, PAN_EL.cy - 24, 32, 48]; });
 [[10, 'L'], [PAN_W - 342, 'R']].forEach(([ox, sd]) => {   // HSI 아래 셀렉터 · HSI HDG · CRS 노브(좌우 반쪽 = − · +)
   ['b1', 'b2', 'crs'].forEach(k => { PAN_HIT[`nav:${k}:${sd}`] = [ox + PAN_NAVSEL[k] - 14, 572, 28, 28]; });
   PAN_HIT['hsi:hdg:' + sd] = [ox + 168 - 58 * 0.86 - 12, 266 + 58 * 0.86 - 12, 24, 24]; PAN_HIT['hsi:crs:' + sd] = [ox + 168 + 58 * 0.86 - 12, 266 + 58 * 0.86 - 12, 24, 24];
 });
 // 시계 5시 노브(_panClkHit 은 _panClock 아래 — 함수 선언이라 여기서 부를 수 있다)
-_panClkHit('L', 10 + 60, 392, 38); _panClkHit('R', PAN_W - 342 + 60, 392, 38); _panClkHit('C', 780, 548, 34);
+_panClkHit('L', 10 + 60, 392, 38); _panClkHit('R', PAN_W - 342 + 60, 392, 38);   // (가운데 시계는 배치도에 없어 뺐다)
 Object.assign(PAN_HIT, { 'el:reset': [666, PAN_EL.cy - 14, 28, 28], 'el:shed': [712, PAN_EL.cy - 24, 32, 48], 'el:meter': [772, PAN_EL.cy - 22, 36, 32], 'el:cut': [838, PAN_EL.cy - 16, 56, 32] });
 // 9α 작은 반원 계기 — 위쪽 반원(−115° ~ +115°) · 녹색 · 황색 · 빨강 띠 · 바늘
 function _panMini(g, cx, cy, r, o) {
@@ -471,54 +471,79 @@ function pantherDraw(g, x, y, w, h) {
   };
   side(10, false); side(PAN_W - 342, true);
   // 가운데 위 — 7α · 예비 자세계(+ MARKER O · M · I) · ROTOR RPM(NR · NTL 1 · 2 — rpm)
-  _panCapDraw(g, on);
-  // 배치도 — 7α 오른쪽: 예비 자세계 · 그 아래 MARKER O · M · I
-  b206Attitude(g, 818, 64, 32, v.pit, v.bnk); _b206Text(g, 'STBY', 818, 102, 8, PAN_COL.label);
-  ['O', 'M', 'I'].forEach((t, i) => _panLamp(g, 790 + i * 19, 110, 16, 14, t, T, ['#3a7bff', '#ffb000', '#f2f2f2'][i], panDim));
-  _b206Text(g, 'MARKER', 818, 132, 6.5, PAN_COL.label);
-  // ROTOR RPM(NR TACHY ROTOR) — 배치도대로 가운데 묶음 맨 위 왼쪽 · 7α 왼쪽
+  // ── 가운데 콘솔(배치도 · Instrument panel) ──
+  //   위 줄: NR TACHY ROTOR(네모 테) · PITCH · ROLL · YAW 작은 계기 셋 / CAUTION ADVISORY 7α(TEST · DIM) · 예비 자세계(네모 테 · 노브) · MARKER(세로 띠)
+  //   가로 나사 띠 · 아래: 큰 화면 · HYD AUX · L.G. PUMP(등 · 스위치) · 바퀴 위치(둥근 창) · 바퀴 레버 · 9α · NG 1 · NG 2(숫자 창) · JAUGEUR DOUBLE · COUPLE METRE · DME 42
+  const bezel = (bx, by, bw, bh) => { g.save(); g.fillStyle = '#17191c'; g.fillRect(bx, by, bw, bh); g.strokeStyle = '#4a5056'; g.lineWidth = 2; g.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+    g.fillStyle = '#7a8087'; for (const [sx, sy] of [[bx + 7, by + 7], [bx + bw - 7, by + 7], [bx + 7, by + bh - 7], [bx + bw - 7, by + bh - 7]]) { g.beginPath(); g.arc(sx, sy, 2.6, 0, 7); g.fill(); } g.restore(); };
+  bezel(350, 46, 92, 100);
   if (!panNoRpm) panRpmDraw(g, PAN_RPM.x, PAN_RPM.y, PAN_RPM.r, v);
-  // 가운데 — 큰 화면 · HYD AUX · L.G. PUMP · 바퀴(표시 · 레버)
+  // PITCH · ROLL · YAW — 자동비행 작동기(트림) 자리 계기 셋(7α 위)
+  _panFrame(g, 500, 4, 204, 40, '');
+  { let tp = 0, tr = 0, ty = 0; try { tp = simTrim.pitch; tr = simTrim.roll; } catch (e) { _swallow(e); } try { ty = typeof simYawRate === 'number' ? simYawRate / 20 : 0; } catch (e) { _swallow(e); }
+    [['PITCH', 536, -tp * 4], ['ROLL', 602, tr * 4], ['YAW', 668, ty]].forEach(([t, cx, val]) => {
+      g.save(); g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(cx, 26, 14, 0, 7); g.fill(); g.strokeStyle = '#5a6066'; g.lineWidth = 1.5; g.stroke(); g.restore();
+      _b206Radial(g, cx, 26, 9, 13, 0, B206_COL.mark, 1.2); _b206Needle(g, cx, 26, 11, _cl(val, -1, 1) * 70, 1.6, B206_COL.needle, 0); _b206Hub(g, cx, 26, 2);
+      _b206Text(g, t, cx - 24, 12, 6.5, PAN_COL.label, true, 'right'); });
+  }
+  _panCapDraw(g, on);
+  // 예비 자세계 — 네모 테 · 오른쪽 아래 맞춤 노브
+  bezel(754, 46, 80, 100);
+  b206Attitude(g, 794, 92, 34, v.pit, v.bnk);
+  g.save(); g.fillStyle = '#2c3035'; g.beginPath(); g.arc(822, 134, 7, 0, 7); g.fill(); g.strokeStyle = '#6b737b'; g.stroke(); g.restore();
+  _b206Text(g, 'STBY', 794, 40, 7.5, PAN_COL.label);
+  // MARKER — 세로 띠(글자 세로 · 등 O · M · I)
+  _panFrame(g, 836, 46, 18, 100, '');
+  [...'MARKER'].forEach((c, i) => _b206Text(g, c, 845, 54 + i * 7.6, 6.5, PAN_COL.label));
+  ['O', 'M', 'I'].forEach((t, i) => _panLamp(g, 838, 100 + i * 15, 14, 13, t, T, ['#3a7bff', '#ffb000', '#f2f2f2'][i], panDim));
+  // 가로 나사 띠(위 줄 · 아래 칸 사이)
+  g.save(); g.fillStyle = '#2b2f33'; g.fillRect(346, 160, 508, 12); g.fillStyle = '#6b7178'; for (let sx = 366; sx <= 840; sx += 36) { g.beginPath(); g.arc(sx, 166, 2.2, 0, 7); g.fill(); } g.restore();
+  // 아래 칸 — 큰 화면(왼쪽)
   _panMfd(g, PAN_MAP.x, PAN_MAP.y, PAN_MAP.w, PAN_MAP.h, v);
-  // 배치도 — 지도 오른쪽 좁은 칸: HYD AUX · L.G. PUMP(둥근 등 · 상태) · FUEL FLOW(숫자) · L/G(바퀴 표시 · 레버)
-  _panFrame(g, 518, 140, 72, 112, '');
-  [['HYD AUX', pano.hydAux, 'BY PASS', 148], ['L.G. PUMP', pano.lgPump, 'EMERG', 200]].forEach(([t, st, alt, yy]) => {
-    _b206Text(g, t, 554, yy + 2, 8, PAN_COL.label);
-    g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(538, yy + 24, 9, 0, 7); g.fill(); g.fillStyle = st === 'NORM' ? '#c41f1f' : '#ffb000'; g.fillRect(560, yy + 12, 14, 22); g.restore();
-    _b206Text(g, st === 'NORM' ? 'NORM' : alt, 554, yy + 41, 6.5, st === 'NORM' ? '#aaa' : '#ffb000');
+  // HYD AUX · L.G. PUMP — 한 판에 둘(둥근 등 · 토글: 위 NORM · 아래 BY PASS / EMERG)
+  _panFrame(g, 540, 180, 62, 140, '');
+  [['HYD AUX', pano.hydAux, 'BY PASS', 186], ['L.G. PUMP', pano.lgPump, 'EMERG', 252]].forEach(([t, st, alt, yy]) => {
+    _b206Text(g, t, 571, yy + 6, 7, PAN_COL.label);
+    const lit = st !== 'NORM';
+    g.save(); g.fillStyle = lit ? '#ffb000' : '#0e0f10'; g.beginPath(); g.arc(555, yy + 30, 9, 0, 7); g.fill(); g.strokeStyle = '#5a6066'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc(586, yy + 30, 6, 0, 7); g.fill();
+    g.strokeStyle = '#dfe3e6'; g.lineWidth = 3.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(586, yy + 30); g.lineTo(586, yy + (lit ? 44 : 16)); g.stroke(); g.restore();
+    _b206Text(g, lit ? alt : 'NORM', 571, yy + 56, 6.5, lit ? '#ffb000' : '#aaa');
   });
-  _panFrame(g, 518, 258, 72, 50, '');
-  _b206Text(g, 'FUEL FLOW', 554, 268, 8, PAN_COL.label); _b206Text(g, 'kg/h', 554, 300, 6.5, PAN_COL.label);
-  _panDigi(g, 522, 276, 64, 18, String(Math.round(_pn(() => (v.e1.ng > 0 ? 60 + v.e1.tq * 1.1 : 0) + (v.e2.ng > 0 ? 60 + v.e2.tq * 1.1 : 0), 0))), '#ff8a3a');
-  _panFrame(g, 518, 314, 72, 170, 'L/G');
+  // 바퀴 위치 — 둥근 창 셋(내려 잠기면 녹색)
   const dn = pano.gear === 'DN';
-  [[536, 344], [554, 336], [572, 344]].forEach(([gx, gy]) => { g.save(); g.fillStyle = dn ? '#3cff6a' : '#3a3f44'; g.beginPath(); g.moveTo(gx - 6, gy); g.lineTo(gx + 6, gy); g.lineTo(gx + 6, gy + 10); g.lineTo(gx + 10, gy + 10); g.lineTo(gx, gy + 20); g.lineTo(gx - 10, gy + 10); g.lineTo(gx - 6, gy + 10); g.closePath(); g.fill(); g.restore(); });
-  g.save(); g.fillStyle = '#9aa0a6'; g.fillRect(548, 384, 12, 70); g.fillStyle = '#dfe3e6'; g.beginPath(); g.ellipse(554, dn ? 458 : 388, 12, 9, 0, 0, 7); g.fill(); g.restore();
-  _b206Text(g, dn ? 'DOWN' : 'UP', 554, 476, 8, PAN_COL.label);
+  g.save(); g.fillStyle = '#17191c'; g.beginPath(); g.arc(571, 362, 28, 0, 7); g.fill(); g.strokeStyle = '#4a5056'; g.lineWidth = 2; g.stroke(); g.restore();
+  [[557, 356], [571, 350], [585, 356]].forEach(([gx, gy]) => { g.save(); g.fillStyle = dn ? '#3cff6a' : '#3a3f44'; g.beginPath(); g.moveTo(gx - 4, gy - 6); g.lineTo(gx + 4, gy - 6); g.lineTo(gx + 4, gy + 2); g.lineTo(gx + 7, gy + 2); g.lineTo(gx, gy + 10); g.lineTo(gx - 7, gy + 2); g.lineTo(gx - 4, gy + 2); g.closePath(); g.fill(); g.restore(); });
+  _b206Text(g, dn ? 'DOWN' : 'UP', 571, 380, 7, PAN_COL.label);
+  // 바퀴 레버 — 네모 상자(배치도)
+  _panFrame(g, 540, 400, 62, 150, 'L/G');
+  g.save(); g.fillStyle = '#0b0b0c'; g.fillRect(565, 424, 12, 110); g.fillStyle = '#9aa0a6'; g.fillRect(567, dn ? 470 : 428, 8, 60); g.fillStyle = '#dfe3e6'; g.beginPath(); g.ellipse(571, dn ? 530 : 430, 14, 10, 0, 0, 7); g.fill(); g.restore();
   // MULTIPLE INDICATOR 9α(작은 계기 줄)
-  _pan9a(g, 594, 140, 104, 466, v);
-  _panPlacard(g, 606, 612, 80, 'B514');
-  // 오른쪽 — 위 NG 1 · NG 2(숫자 창) / 아래 JAUGEUR DOUBLE(연료량 · 1 FWD+L · 2 AFT+R) · COUPLE METRE(토크 겹바늘 · 숫자) / DME 42
+  _pan9a(g, 608, 182, 92, 432, v);
+  // 오른쪽 — NG 1 · NG 2(숫자 창) / JAUGEUR DOUBLE(연료량) · COUPLE METRE(토크) / DME 42
   [[1, 742], [2, 818]].forEach(([n, cx]) => {
-    _panTwin(g, cx, 192, 34, { lo: 0, hi: 110, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 7.5,
+    _panTwin(g, cx, 218, 34, { lo: 0, hi: 110, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 7.5,
       bands: [[60, 100, B206_COL.green], [100, PAN_LIM.ngMax, B206_COL.yellow]], redline: [PAN_LIM.ngMax], title: [`NG ${n} %`], ty: 0.62 }, [v['e' + n].ng]);
-    _panDigi(g, cx - 22, 232, 44, 15, v['e' + n].ng.toFixed(1));
+    _panDigi(g, cx - 18, 232, 36, 13, v['e' + n].ng.toFixed(1));
   });
   // 연료량 — 1번 바늘 = 1 묶음(앞 탱크 + 왼쪽 탱크 · 엔진 1) · 2번 바늘 = 2 묶음(뒤 탱크 + 오른쪽 탱크 · 엔진 2) · 묶음마다 454kg(≈1,000lb)
   const fq = (k, all) => { const kg = Number.isFinite(v[k]) ? v[k] : (v.fuelLb || 0) * 0.4536 / 2; return _cl(kg / 0.4536 / 100, 0, 10); };
-  _panTwin(g, 742, 312, 36, { lo: 0, hi: 10, maj: 1, min: 0.5, lab: q => Number.isInteger(q) && q % 2 === 0 ? String(q) : null, fs: 7.5,
+  _panTwin(g, 742, 318, 36, { lo: 0, hi: 10, maj: 1, min: 0.5, lab: q => Number.isInteger(q) && q % 2 === 0 ? String(q) : null, fs: 7.5,
     bands: [[0, 1.3, B206_COL.yellow]], title: ['lbs ×100', 'FUEL QUANTITY'], ty: 0.36, tags: ['1', '2'] }, [fq('fuelFwd'), fq('fuelAft')]);
-  _b206Text(g, '1 FWD+L · 2 AFT+R', 742, 356, 6.5, PAN_COL.label);
-  _panTwin(g, 818, 312, 36, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 7.5,
+  _b206Text(g, '1 FWD+L · 2 AFT+R', 742, 362, 6.5, PAN_COL.label);
+  _panTwin(g, 818, 318, 36, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 7.5,
     bands: [[0, PAN_LIM.tqCont, B206_COL.green], [PAN_LIM.tqCont, PAN_LIM.tqMax, B206_COL.yellow]], redline: [PAN_LIM.tqMax], title: ['TORQUE %'], ty: 0.62, tags: ['1', '2'] }, [v.e1.tq, v.e2.tq]);
-  _panDigi(g, 796, 352, 44, 15, Math.max(v.e1.tq, v.e2.tq).toFixed(1));
-  _panFrame(g, 734, 382, 92, 52, 'DME 42');
+  _panDigi(g, 800, 356, 36, 13, Math.max(v.e1.tq, v.e2.tq).toFixed(1));
+  // DME 42 — 팔각 테 · 아래 작은 단추 셋
+  g.save(); g.fillStyle = '#1b1d20'; g.strokeStyle = '#4a5056'; g.lineWidth = 2; g.beginPath();
+  [[726, 384], [834, 384], [846, 396], [846, 440], [834, 452], [726, 452], [714, 440], [714, 396]].forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); g.stroke(); g.restore();
+  _b206Text(g, 'DME 42', 780, 394, 8, PAN_COL.label);
   { let d = null; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) d = distance(S.lat, S.lon, nv.lat, nv.lon); } catch (e) { _swallow(e); }
-    _panDigi(g, 740, 402, 80, 24, d === null ? '---.-' : d.toFixed(1), '#ff5a2a'); }
-  // HARPOON — ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)
-  const hp = typeof pans !== 'undefined' ? pans.harp : 'OFF';
-  _panLamp(g, 732, 458, 96, 24, hp === 'LOCKED' ? 'HARPOON LOCK' : hp === 'ARMED' ? 'HARPOON ARM' : 'HARPOON', T || hp !== 'OFF', hp === 'ARMED' ? '#3cff6a' : '#ffb000', panDim);
-  _panClock(g, 780, 548, 34, 'C');
+    _panDigi(g, 734, 402, 92, 24, d === null ? '---.-' : d.toFixed(1), '#ff5a2a'); }
+  [752, 780, 808].forEach(bx => { g.save(); g.fillStyle = '#2c3035'; g.beginPath(); g.arc(bx, 440, 5, 0, 7); g.fill(); g.strokeStyle = '#6b737b'; g.stroke(); g.restore(); });
+  // HARPOON — 배치도대로 기장 계기판 왼쪽 위(HRPN) · ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)
+  { const hp = typeof pans !== 'undefined' ? pans.harp : 'OFF', hb = PAN_HIT.harpoon;
+    _panLamp(g, hb[0], hb[1], hb[2], hb[3], hp === 'LOCKED' ? 'HRPN LK' : 'HRPN', T || hp !== 'OFF', hp === 'ARMED' ? '#3cff6a' : '#ffb000', panDim); }
   _panElecDraw(g);   // 가운데 아래 — 전기 관리 패널(INV · GEN · BAT RLY · ALT · EMERG RESET · SHED BUS · DC/AC · EMERGENCY CUT OFF)
   try { if (typeof panLightDim === 'function') panLightDim(g); } catch (e) { _swallow(e); }        // 계기 조명 노브(48c)
   try { if (typeof panZoomDraw === 'function') panZoomDraw(g, v, on); } catch (e) { _swallow(e); }   // 7α · 9α 확대(48c)
