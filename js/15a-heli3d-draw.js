@@ -228,6 +228,7 @@ function ckVibAmp() {
   //   팬더는 로터 진동 흡수(허브 · 진동 흡수기)로 흰수리 AVCS 를 켠 만큼만 느껴지게 둔다
   if (typeof acIs === 'function' && acIs('as565')) a *= AVCS_K;
   else { try { if (typeof avcsActive === 'function' && avcsActive()) a *= AVCS_K; } catch (e) { _swallow(e); } }   // 공중(WOW 아님)에서만
+  try { if (typeof iceVibAmp === 'function') a += iceVibAmp(); } catch (e) { _swallow(e); }   // 로터 착빙 — 고르지 않은 얼음 · 떨어질 때 큰 진동(29-env.js · AVCS 로도 다 못 없앤다)
   return a;
 }
 function ckVib() {

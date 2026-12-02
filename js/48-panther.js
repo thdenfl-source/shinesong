@@ -93,6 +93,7 @@ function pantherCaution(v = pantherVals()) {
   add(pano.tng !== 'FLT', 'TNG');                                                        // 훈련 셀렉터 TNG1 · TNG2
   add(sw.horn === 'OFF' || (v.air && (panRpm(v.nr) < PAN_LIM.nrMin || panRpm(v.nr) > PAN_LIM.nrMax)), 'HORN');   // 경고음 끔 · NR 320 아래 · 395 위
   [1, 2, 3].forEach(n => add((v.run1 || v.run2) && sw['pitot' + n] === 'OFF', 'PITOT ' + n));   // 피토 가열 OFF
+  add(sw.ice === 'ON' && v.run1, 'DEICING1'); add(sw.ice === 'ON' && v.run2, 'DEICING2');           // 흡입구 방빙(오버헤드 ICE) — 녹색 알림(29-env.js 엔진 착빙을 막는다)
   add(v.fuelKg < 120, 'FUEL');
   add(v.apOff, 'AP');
   try { add(typeof panr !== 'undefined' && panr.float === 'ARMED', 'FLOAT'); } catch (e) { _swallow(e); }   // EMERG FLOAT 1 · 2 등을 되풀이(교범)

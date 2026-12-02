@@ -159,8 +159,9 @@ try {
   const v = localStorage.getItem('map3dQuality');
   if (v === 'auto') map3dQualityPick = 'auto';
   else if (MAP3D_QUALITY[v]) { map3dQuality = v; map3dQualityPick = v; }
-  else if (v == null && map3dTouchDevice()) {
-    // 처음 쓰는 태블릿 · 폰(효율 10) — 자동 화질로, 기기가 작으면(메모리 4GB · 코어 4개 이하) '하' 에서 시작한다
+  else if (v == null && (map3dTouchDevice() || !navigator.webdriver)) {
+    // 처음 쓰는 기기(효율 10 · 저사양 PC 도 — 보완 39) — 자동 화질로, 기기가 작으면(메모리 4GB · 코어 4개 이하) '하' 에서 시작한다
+    //   (자동 검사 브라우저(webdriver)의 데스크톱은 '중' 그대로 — 검사마다 화질이 흔들리지 않게)
     map3dQualityPick = 'auto';
     const mem = navigator.deviceMemory || 8, cpu = navigator.hardwareConcurrency || 8;
     map3dQuality = (mem <= 4 || cpu <= 4) ? 'low' : 'mid';
@@ -168,9 +169,11 @@ try {
 } catch (e) { /* 저장소를 못 쓰면 기본값 */ }
 // 손가락으로 쓰는 기기(태블릿 · 폰)인가 — 처음 화질 고를 때만 본다
 function map3dTouchDevice() { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
+// 가벼운 그리기(보완 39) — 자동 화질이 '하' 에서도 프레임이 모자라면 한 단계 더: 해상도 0.75 배 · 비 · 눈 입자 40%(29-env.js) · html.perf-lite
+let map3dLite = false;
 function map3dPixelRatio(chin) {
   const q = MAP3D_QUALITY[map3dQuality];
-  return Math.min(window.devicePixelRatio || 1, chin ? q.chin : q.ratio);
+  return Math.min(window.devicePixelRatio || 1, chin ? q.chin : q.ratio) * (map3dLite ? 0.75 : 1);
 }
 let _view3dOn = false;
 // 3D 가 화면에 떠 있는가 — 2D 위에 겹쳐 있거나, 제 창(탭의 '3D')을 쓰고 있거나.
@@ -701,6 +704,7 @@ function _map3dLodGuard(map) {
   }
 }
 function setMap3dQuality(q) {
+  if (q !== 'auto' && map3dLite) _map3dSetLite(false);   // 손으로 고르면 가벼운 그리기를 푼다
   if (q === 'auto') {
     map3dQualityPick = 'auto'; _q3dAuto.lowN = 0; _q3dAuto.hiT = 0;
     try { localStorage.setItem('map3dQuality', 'auto'); } catch (e) { _swallow(e); }
@@ -730,8 +734,22 @@ function cycleMap3dQuality() {
 }
 function _q3dBtnSync() {
   const b = document.getElementById('q3d-btn');
-  if (b) b.textContent = map3dQualityPick === 'auto' ? `화질 자동(${MAP3D_QUALITY[map3dQuality].name})` : '화질 ' + MAP3D_QUALITY[map3dQuality].name;
+  if (b) {
+    b.textContent = map3dQualityPick === 'auto' ? `화질 자동(${MAP3D_QUALITY[map3dQuality].name}${map3dLite ? '·가볍게' : ''})` : '화질 ' + MAP3D_QUALITY[map3dQuality].name;
+    const f = _q3dAuto.last; b.title = '3D 화질 — 상 · 중 · 하 · 자동(초당 프레임을 보고 스스로 낮추고 올린다)' + (Number.isFinite(f) ? ` · 지금 ${Math.round(f)} FPS` : '');
+  }
 }
+// 가벼운 그리기 켜고 끄기 — 해상도를 다시 걸고, 바뀐 것을 알린다
+function _map3dSetLite(on) {
+  if (map3dLite === !!on) return;
+  map3dLite = !!on;
+  try { document.documentElement.classList.toggle('perf-lite', map3dLite); } catch (e) { _swallow(e); }
+  if (_ml3d) { try { _ml3d.setPixelRatio(map3dPixelRatio(false)); } catch (e) { _swallow(e); } }
+  for (const m of map3dExtraMaps()) { try { if (m.setPixelRatio) m.setPixelRatio(map3dPixelRatio(true)); } catch (e) { _swallow(e); } }
+  _q3dBtnSync();
+}
+// 자동이 화질을 바꾸면 한 줄 알린다(검사 브라우저에서는 조용히)
+function _q3dNote(msg) { try { if (!navigator.webdriver && typeof uiToast === 'function') uiToast(msg, '', 2500); } catch (e) { _swallow(e); } }
 // ── 자동 화질 ── 3D 가 떠 있는 동안 2초마다 초당 프레임(FPS)을 잰다.
 //   24 아래가 두 번 잇따르면 한 단계 낮추고(상 → 중 → 하), 50 넘게 20초 이어지면 한 단계 올린다(하 → 중 → 상).
 //   바꾼 뒤 6초는 타일을 다시 받느라 느릴 수 있어 재지 않는다. 탭이 가려져 있으면 재지 않는다.
@@ -743,14 +761,22 @@ function map3dAutoFeed(fps, nowS) {
   const i = MAP3D_QUALITY_ORDER.indexOf(map3dQuality);   // 0 상 · 1 중 · 2 하
   if (fps < Q3D_LOW_FPS) {
     A.hiT = 0;
-    if (++A.lowN >= Q3D_LOW_N && i < MAP3D_QUALITY_ORDER.length - 1) { A.lowN = 0; A.quietUntil = nowS + Q3D_SETTLE_S; _map3dSetEff(MAP3D_QUALITY_ORDER[i + 1]); }
+    if (++A.lowN >= Q3D_LOW_N) {
+      if (i < MAP3D_QUALITY_ORDER.length - 1) { A.lowN = 0; A.quietUntil = nowS + Q3D_SETTLE_S; _map3dSetEff(MAP3D_QUALITY_ORDER[i + 1]); _q3dNote(`화질 자동 — 프레임이 모자라(${Math.round(fps)} FPS) '${MAP3D_QUALITY[map3dQuality].name}' 로 낮췄습니다`); }
+      else if (!map3dLite) { A.lowN = 0; A.quietUntil = nowS + Q3D_SETTLE_S; _map3dSetLite(true); _q3dNote(`화질 자동 — '하' 에서도 모자라(${Math.round(fps)} FPS) 가볍게 그립니다(해상도 · 비 · 눈 줄임)`); }
+    }
   } else {
     A.lowN = 0;
     if (fps > Q3D_HIGH_FPS) {
       A.hiT += Q3D_WIN_S;
-      if (A.hiT >= Q3D_HIGH_S && i > 0) { A.hiT = 0; A.quietUntil = nowS + Q3D_SETTLE_S; _map3dSetEff(MAP3D_QUALITY_ORDER[i - 1]); }
+      if (A.hiT >= Q3D_HIGH_S && (map3dLite || i > 0)) {
+        A.hiT = 0; A.quietUntil = nowS + Q3D_SETTLE_S;
+        if (map3dLite) _map3dSetLite(false);                       // 가벼운 그리기부터 푼다
+        else { _map3dSetEff(MAP3D_QUALITY_ORDER[i - 1]); _q3dNote(`화질 자동 — 넉넉해(${Math.round(fps)} FPS) '${MAP3D_QUALITY[map3dQuality].name}' 로 올렸습니다`); }
+      }
     } else A.hiT = 0;
   }
+  _q3dBtnSync();
   return map3dQuality;
 }
 // 3D 지도 말고 따로 뜨는 지도(전탐석 EO/IR · 야간투시 · SAR 카메라) — 있는 것만

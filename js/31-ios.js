@@ -11,6 +11,10 @@
 // ══════════════════════════════════════════════════════
 const IOS_CH = 'shinesong-ios';
 const IOS_MODE = /[?&]ios=1\b/.test(location.search);
+// 보조 계기판(?ios=1&panel=1) — 태블릿 한 대를 조종석 보조 계기판으로: 교관 화면 · 고장 · 환경은 감추고 계기 화면만(PFD · CDU · UPPER · LOWER · SYSTEM …)
+//   받는 길은 교관 화면과 같다(같은 브라우저 BroadcastChannel · 다른 기기 QR WebRTC) — 스위치 · 노브를 누르면 교육생(메인) 기기로 보낸다.
+//   ⛶ 화면 가득 · 🔆 화면 꺼짐 막기(Wake Lock) · 고른 화면을 이 기기에 기억한다.
+const IOS_PANEL = IOS_MODE && /[?&]panel=1\b/.test(location.search);
 let _iosCh = null;
 try { _iosCh = new BroadcastChannel(IOS_CH); } catch (e) { _iosCh = null; }
 const _n = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
@@ -230,7 +234,10 @@ function iosBuild() {
     grp('시간대', 'tod', [['DAY', '주간'], ['DUSK', '황혼'], ['NIGHT', '야간']]) +
     grp('시정', 'vis', [[0, '무제한'], [5, '5km'], [3, '3km'], [1.5, '1.5km'], [0.8, '800m'], [0.4, '400m']]) +
     grp('비', 'rain', [[0, '없음'], [1, '약'], [2, '강']]) + grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
-    grp('바다', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) + grp('돌풍', 'gust', [0, 5, 10, 15, 20].map(v => [v, v ? '+' + v : '없음'])) +
+    grp('바다', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) +
+    grp('해무', 'seaFog', [[0, '없음'], [300, '300ft'], [600, '600ft'], [1000, '1000ft']]) + grp('해무 시정', 'seaFogVis', [[0.1, '100m'], [0.2, '200m'], [0.5, '500m']]) +
+    grp('해무 IIMC', 'seaFogIimc', [['false', '끔'], ['true', '켬']]) + grp('착빙 세기', 'iceSev', [[1, '약'], [2, '보통'], [3, '심함']]) +
+    grp('지면 기온', 'oat', [[15, '15°C'], [5, '5°C'], [0, '0°C'], [-5, '−5°C'], [-15, '−15°C']]) + grp('돌풍', 'gust', [0, 5, 10, 15, 20].map(v => [v, v ? '+' + v : '없음'])) +
     grp('구름 밑면', 'ceil', [0, 500, 1000, 1500, 2500].map(v => [v, v ? v + 'ft' : '없음'])) +
     grp('구름 윗면', 'ctop', [[0, '자동'], [2500, '2500ft'], [4000, '4000ft'], [6000, '6000ft'], [9000, '9000ft']]) + grp('눈', 'snow', [[0, '없음'], [1, '약'], [2, '강']]) +
     grp('지면', 'surface', [['normal', '보통'], ['sand', '모래'], ['snow', '눈']]) + grp('교통량', 'traffic', [0, 1, 3, 5].map(v => [v, v ? v + '대' : '없음'])) +
@@ -243,7 +250,7 @@ function iosBuild() {
   R.addEventListener('click', e => {
     const b = e.target.closest('[data-ios]'); if (!b) return;
     const p = b.dataset.ios.split(':');
-    if (p[0] === 'env') iosCmd('env', { o: { [p[1]]: (p[1] === 'tod' || p[1] === 'surface') ? p[2] : (p[1] === 'nvg') ? p[2] === 'true' : +p[2] } });
+    if (p[0] === 'env') iosCmd('env', { o: { [p[1]]: (p[1] === 'tod' || p[1] === 'surface') ? p[2] : (p[1] === 'nvg' || p[1] === 'seaFogIimc') ? p[2] === 'true' : +p[2] } });
     else if (p[0] === 'rtc') { if (typeof toggleRemoteIos === 'function') toggleRemoteIos(); }
     else if (p[0] === 'fail') iosCmd('fail', { what: p[1], on: p[2] === '1' });
     else if (p[0] === 'tfc') { const v = k => R.querySelector(`[data-iosv="${k}"]`).value; iosCmd('tfc', { o: { brg: +v('tb'), nm: +v('tn'), rel: +v('tr'), hdg: +v('th'), ac: v('ta'), pat: p[1] === 'pat' } }); }
@@ -286,7 +293,7 @@ function iosRender(m) {
       kv('총중량', `<span style="color:${m.wb.gw > m.wb.max ? '#ff5050' : 'inherit'}">${Math.round(m.wb.gw)} / ${m.wb.max} lb</span>`) +
       kv('무게중심', `<span style="color:${m.wb.cgOk ? 'inherit' : '#ff5050'}">${m.wb.cg.toFixed(1)} in${m.wb.cgOk ? '' : ' 한계 밖'}</span>`) + kv('뒷자리 · 화물', `${Math.round(m.wb.o.rear)} · ${Math.round(m.wb.o.cargo)} lb`);
   }
-  if (m.env) R.querySelectorAll('[data-ios^="env:"]').forEach(b => { const [, k, v] = b.dataset.ios.split(':'); b.classList.toggle('on', String(k === 'nvg' ? !!m.env[k] : m.env[k]) === v); });
+  if (m.env) R.querySelectorAll('[data-ios^="env:"]').forEach(b => { const [, k, v] = b.dataset.ios.split(':'); b.classList.toggle('on', String((k === 'nvg' || k === 'seaFogIimc') ? !!m.env[k] : m.env[k]) === v); });
 }
 if (IOS_MODE) {
   const go = () => iosBuild();
@@ -452,17 +459,63 @@ const IOS_PAGES = [['ios', '교관'], ['pfd', 'PFD'], ['cdu', 'CDU'], ['ovhd', '
   .filter(([k]) => !((k === 'povhd' || k === 'arc') && !(typeof acScrOk === 'function' && acScrOk(k))))   // 팬더 UPPER(48b) · ARC-210(49) — 팬더 · CN-235
   .filter(([k]) => !((k === 'ovhd' || k === 'sysp' || k === 'msn' || k === 'cdu' || k === 'atc') && typeof acScrOk === 'function' && !acScrOk(k)));   // Bell 206 · R22 — CDU 없음   // Vendor(전탐석) — 흰수리만 · 다른 기기에서 전탐요원이   // Bell 206 · R22 — UPPER · SYSTEM 없음
 let iosPage = 'ios';
+// 보조 계기판에서 쓰는 화면 — 교관 몫(교관 · ATC · Vendor)은 뺀다
+const IOS_PANEL_SKIP = new Set(['ios', 'atc', 'msn']);
+function iosPanelPages() { return IOS_PAGES.filter(([k]) => !IOS_PANEL_SKIP.has(k)); }
 function iosPagesBuild() {
   if (document.getElementById('ios-pages')) return;
   document.documentElement.classList.add('ios-win');
+  document.documentElement.classList.toggle('ios-panel', IOS_PANEL);
   const bar = document.createElement('div'); bar.id = 'ios-pages';
-  bar.innerHTML = IOS_PAGES.map(([k, n]) => `<button type="button" data-iosp="${k}">${n}</button>`).join('');
-  bar.addEventListener('click', e => { const b = e.target.closest('[data-iosp]'); if (b) iosPageSet(b.dataset.iosp); });
+  const pages = IOS_PANEL ? iosPanelPages() : IOS_PAGES;
+  bar.innerHTML = pages.map(([k, n]) => `<button type="button" data-iosp="${k}">${n}</button>`).join('') +
+    (IOS_PANEL ? `<span class="iosp-tools"><i data-iospv="link" title="메인 기기와 이어졌나">○</i>` +
+      `<button type="button" data-iospx="rtc" title="메인(교육생) 기기 QR 을 찍어 잇는다">📱 잇기</button>` +
+      `<button type="button" data-iospx="fs" title="화면 가득">⛶</button>` +
+      `<button type="button" data-iospx="wake" title="화면이 꺼지지 않게">🔆</button></span>` : '');
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-iosp]'); if (b) { iosPageSet(b.dataset.iosp); return; }
+    const x = e.target.closest('[data-iospx]'); if (!x) return;
+    if (x.dataset.iospx === 'rtc' && typeof toggleRemoteIos === 'function') toggleRemoteIos();
+    else if (x.dataset.iospx === 'fs') iosPanelFull();
+    else if (x.dataset.iospx === 'wake') iosPanelWake(!_iosWake.on);
+  });
   document.body.appendChild(bar);
-  iosPageSet('ios');
+  if (IOS_PANEL) {
+    let k = ''; try { k = localStorage.getItem('iosPanelPage') || ''; } catch (e) { _swallow(e); }
+    if (!pages.some(p => p[0] === k)) k = (pages[0] || ['pfd'])[0];
+    iosPageSet(k);
+    setInterval(iosPanelLinkRender, 1000);
+  } else iosPageSet('ios');
+}
+// ── 보조 계기판 — 화면 가득 · 화면 꺼짐 막기 · 연결 표시 ──
+function iosPanelFull() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(_swallow);
+  } catch (e) { _swallow(e); }
+}
+const _iosWake = { on: false, lock: null };
+async function iosPanelWake(on) {
+  _iosWake.on = !!on;
+  try {
+    if (on && navigator.wakeLock && navigator.wakeLock.request) { _iosWake.lock = await navigator.wakeLock.request('screen'); _iosWake.lock.addEventListener('release', () => { _iosWake.lock = null; iosPanelLinkRender(); }); }
+    else if (!on && _iosWake.lock) { await _iosWake.lock.release(); _iosWake.lock = null; }
+    else if (on) { try { uiToast('이 브라우저는 화면 꺼짐 막기를 지원하지 않습니다 — 기기 설정에서 화면 자동 꺼짐을 늘리십시오', 'warn', 4000); } catch (e) { _swallow(e); } }
+  } catch (e) { _swallow(e); }
+  iosPanelLinkRender();
+}
+// 탭을 다시 보면 화면 꺼짐 막기를 다시 건다(브라우저가 숨길 때 풀어 버린다)
+if (IOS_PANEL) document.addEventListener('visibilitychange', () => { if (!document.hidden && _iosWake.on && !_iosWake.lock) iosPanelWake(true); });
+function iosPanelLinkRender() {
+  const i = document.querySelector('#ios-pages [data-iospv="link"]');
+  if (i) { const st = iosLinkState().st; i.textContent = st === 'ok' ? '●' : st === 'slow' ? '◐' : '○'; i.className = 'iosp-l-' + st; i.title = st === 'ok' ? '메인 기기와 이어져 있다' : st === 'slow' ? '늦다' : st === 'lost' ? '끊겼다 — 📱 잇기' : '메인 기기를 기다린다 — 📱 잇기'; }
+  const w = document.querySelector('#ios-pages [data-iospx="wake"]'); if (w) w.classList.toggle('on', !!_iosWake.lock);
 }
 function iosPageSet(k) {
   if (!IOS_PAGES.some(p => p[0] === k)) return;
+  if (IOS_PANEL && IOS_PANEL_SKIP.has(k)) return;
+  if (IOS_PANEL) try { localStorage.setItem('iosPanelPage', k); } catch (e) { _swallow(e); }
   const H = document.documentElement, prev = iosPage; iosPage = k;
   try { if (k !== 'cockpit' && window._cockpitOn && typeof cockpitExit === 'function') cockpitExit(); } catch (e) { _swallow(e); }
   if (k === 'ios' || k === 'grip') {
