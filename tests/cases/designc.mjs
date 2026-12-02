@@ -1,5 +1,5 @@
 // 디자인 C(js/54-design-c.js) — ④ 계기 유리 반사 · ⑦ 첫 화면 카드 · ⑧ 설정 분류 탭 · ⑩ 교관 대시보드 카드
-export const name = '디자인 C — 계기 · 첫 화면 · 설정 · 교관';
+export const name = '디자인 C — 계기 · 첫 화면 · 설정';
 
 export async function run(page, t) {
   const r = await page.evaluate(async () => {
