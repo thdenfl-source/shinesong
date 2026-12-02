@@ -313,19 +313,21 @@ function arcMount(host) {
 }
 // 위 창 탭 'ARC-210'(왼쪽 · 가운데 · 오른쪽 · 아래 창 어디에나)
 if (ARC_ON) {
-  window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { arc: 'arc-wrap' });
+  // 창(탭)은 CN-235 만 — 팬더는 하부 콘솔(48d)의 ARC-210 을 눌러 크게 본다
+  const arcTab = typeof acScrOk !== 'function' || acScrOk('arc');
+  if (arcTab) window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { arc: 'arc-wrap' });
   const R = document.getElementById('right-panel');
-  if (R && !document.getElementById('arc-wrap')) {
+  if (arcTab && R && !document.getElementById('arc-wrap')) {
     const d = document.createElement('div'); d.id = 'arc-wrap'; d.className = 'page-content page-hidden arc-wrap';
     d.innerHTML = '<div class="arc-host"></div>'; R.appendChild(d); arcMount(d.querySelector('.arc-host'));
   }
-  [['left-tabs', 'left'], ['mid-tabs', 'mid'], ['page-tabs', 'right'], ['bot-tabs', 'bot']].forEach(([id, side]) => {
+  if (arcTab) [['left-tabs', 'left'], ['mid-tabs', 'mid'], ['page-tabs', 'right'], ['bot-tabs', 'bot']].forEach(([id, side]) => {
     const row = document.getElementById(id); if (!row || row.querySelector('.page-tab[data-sel="arc"]')) return;
     const b = document.createElement('button'); b.className = 'page-tab'; b.dataset.sel = 'arc'; b.dataset.short = 'ARC';
     b.dataset.act = 'selectPanel'; b.dataset.arg = JSON.stringify([side, 'arc']); b.textContent = 'ARC-210'; b.title = 'AN/ARC-210 V/UHF 무전기';
     row.insertBefore(b, row.querySelector('.tab-act') || null);
   });
-  try { if (typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'arc')) SIMPLE_SCREENS.push(['arc', 'ARC-210']); } catch (e) { _swallow(e); }
+  try { if (arcTab && typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'arc')) SIMPLE_SCREENS.push(['arc', 'ARC-210']); } catch (e) { _swallow(e); }
   try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
   // 팬더 하부 콘솔 — 다른 파일이 만든 자리(data-arc-host)도 채운다 · TEST 가 끝나면 결과로 바뀌게 되그린다
   document.querySelectorAll('[data-arc-host]').forEach(arcMount);

@@ -43,8 +43,8 @@ export async function run(page, t) {
   t.ok(aw.grip && aw.gk > 1.2 && aw.back && !aw.grip0, `흰수리 CONTROL — 그립을 누르면 ${aw.gk.toFixed(1)}배 · ◀ 전체 (${aw.tapG})`);
   t.ok(aw.msn && !aw.msn0, `흰수리 Vendor — 조작반 칸을 누르면 확대 · Esc 로 전체 (${aw.tapM})`);
 
-  // ── 팬더 — ARC-210(한 대씩 · 마우스로 노브를 돌리면 확대하지 않는다) ──
-  await open(page, 'as565');
+  // ── ARC-210 창(CN-235 — 팬더는 하부 콘솔에서 확대) — 한 대씩 · 마우스로 노브를 돌리면 확대하지 않는다 ──
+  await open(page, 'cn235');
   const pa = await page.evaluate(`(async () => {
     const tap = ${tap.toString()}, w = ${W.toString()}, o = {};
     selectPanel('right', 'arc', true); await w(600);
@@ -57,7 +57,7 @@ export async function run(page, t) {
     tzkZoom('arc-wrap', null); selectPanel('right', 'map', true);
     return o;
   })()`);
-  t.ok(!pa.mouseKnob && pa.arc && pa.fit > 1.3 && pa.inView, `팬더 ARC-210 — 누른 자리 둘레가 ${pa.fit.toFixed(1)}배 · 마우스로 노브를 누르면 확대하지 않는다`);
+  t.ok(!pa.mouseKnob && pa.arc && pa.fit > 1.3 && pa.inView, `ARC-210 — 누른 자리 둘레가 ${pa.fit.toFixed(1)}배 · 마우스로 노브를 누르면 확대하지 않는다`);
 
   // ── Bell 206 — LOWER 무전 · 항법 스택(기기 한 대씩) ──
   await open(page, 'b206');
