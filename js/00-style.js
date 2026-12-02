@@ -1162,6 +1162,7 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
   background: radial-gradient(circle at 30% 70%, rgba(255,255,255,0.25) 0 12%, transparent 30%), radial-gradient(circle at 70% 40%, rgba(255,255,255,0.2) 0 10%, transparent 28%), #c8a76a;
   background-size: 220px 220px, 300px 300px, auto; animation: env-dust 1.6s linear infinite; }
 #map3d .env-dust.snow { background-color: #eef1f4; }
+#map3d .env-dust.spray { background-color: rgba(214,232,240,0.88); }   /* 바다 물보라(하강풍) */
 @keyframes env-dust { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 220px -60px, -300px 80px, 0 0; } }
 /* 훈련 단추(시나리오 · 환경 · 강평 · 교관 화면 · 설정 · 도움말)는 🧰 도구 하나로 모은다 —
    지도 창 아래 단추 줄에 늘어놓으니 칸이 모자라 손톱만 하게 찌그러져 보이지 않았다. 낱 단추는 남겨 두되(검사 · 바로가기) 감춘다 */
