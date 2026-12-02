@@ -1218,7 +1218,6 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .page-tab[data-sel="plan"]  { --tc: #c084fc; }
 .page-tab[data-sel="msn"]   { --tc: #f472b6; }
 .page-tab[data-sel="atc"]   { --tc: #a3e635; }
-.page-tab[data-sel="pwr"]   { --tc: #fbbf24; }
 .page-tab[data-sel^="cn"]   { --tc: #93c5fd; }
 .tabs-scroll.sc-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .tabs-scroll.sc-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
@@ -1389,6 +1388,10 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 /* 팬더 UPPER(사진) — 판독창은 주황 · SHOT 렌즈는 호박색 */
 .oc-svg .ld.vfd { fill: #ff7a33; }
 .oc-svg .lc-cap.shot { fill: #3a2a12; } .oc-svg .lc-cap.shot.on { fill: #e89a1a; } .oc-svg .lc-cap.shot.red.on { fill: #e8231c; }
+/* 다른 창이 띄운 화면의 탭은 감춘다(같은 화면은 한 창에만 · 07a-panels.js tabsAvail) */
+.page-tab.tab-used { display: none !important; }
+/* 줄임말 줄 — 탭 폭을 똑같이 나누면 긴 이름(CTRL …)이 잘릴 수 있어, 제 글자 폭을 바탕으로 남는 폭을 나눈다 */
+.tabs-compact > .page-tab[data-sel], .tabs-tight > .page-tab[data-sel] { flex: 1 1 auto; }
 /* 창 위 탭 줄 — 검은 바탕에 흰 글씨로 통일(화면마다 다르던 색 · 동작 단추 색을 없앴다) · 고른 탭은 회색 바탕 + 흰 밑줄 */
 #left-tabs, #mid-tabs, #page-tabs, #bot-tabs { background: #000; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel] { --tc: #f2f2f2; color: #f2f2f2; background: #000; }

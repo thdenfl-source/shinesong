@@ -193,11 +193,10 @@ function fixPanelDupes() {
   // Bell 206 — CDU · UPPER 자리는 LOWER(항공전자 스택)로(00-aircraft.js acScrOk)
   if (typeof acScrOk === 'function') sides.forEach(k => { if (!acScrOk(panelGet(k))) panelSet(k, k === 'left' ? 'pfd' : k === 'right' ? 'map' : 'lcon'); });
   const seen = new Set(), seenV = new Set();
-  const mirOk = v => typeof MIRROR_OK !== 'undefined' && MIRROR_OK.has(v);   // 같은 화면을 두 창에 — 거울 창(38-mirror.js)
   sides.forEach(k => {
     let v = panelGet(k);
     const ok = x => typeof acScrOk !== 'function' || acScrOk(x);   // 기종에 없는 화면(Bell 206 — CDU · UPPER)은 고르지 않는다
-    if ((seen.has(panelFam(v)) && !(seenV.has(v) && mirOk(v))) || !ok(v)) {
+    if (seen.has(panelFam(v)) || !ok(v)) {   // 같은 화면이 두 창에 — 하나는 다른 화면으로
       v = (solo ? ['pfd', 'map', 'cdu', 'm3d', 'lcon', 'sysp'] : ['map', 'cdu', 'lcon', 'm3d', 'sysp']).find(x => ok(x) && !seen.has(panelFam(x))) || 'map';   // Bell 206 은 CDU 자리에 LOWER(무전 · 항법 스택)
       panelSet(k, v);
     }
@@ -215,8 +214,8 @@ function selectPanel(side, sel, force) {
   // 다만 같은 화면(PFD · CDU · UPPER · LOWER · SYSTEM …)을 고르면 맞바꾸지 않고 둘 다 띄운다 — 한쪽은 거울 창(38-mirror.js)
   const holder = sides.find(k => k !== side && panelFam(get(k)) === panelFam(sel));
   //   (탭을 눌러 고를 때만 — 프로그램이 부르는 것(force)은 종전처럼 맞바꾼다: 단독 화면 · Flight Plan · SIM 창 배치 등)
-  const dup = !force && holder && get(holder) === sel && typeof MIRROR_OK !== 'undefined' && MIRROR_OK.has(sel);
-  if (holder && !dup) set(holder, get(side));
+  // 같은 화면은 한 창에만(분할 PC 화면) — 다른 창이 갖고 있으면 맞바꾼다(탭 줄에는 쓸 수 있는 화면만 보인다 · tabsAvail)
+  if (holder) set(holder, get(side));
   set(side, sel);
   applyPanels();
 }
@@ -266,6 +265,17 @@ function tabsUnify() {
       if (!b) { b = proto[k].cloneNode(true); b.classList.remove('active'); b.removeAttribute('id'); b.dataset.arg = JSON.stringify([side, k]); }
       r.insertBefore(b, anchor);
     });
+  });
+}
+// 탭 줄마다 고를 수 있는 화면만 — 다른 창이 띄운 화면의 탭은 감춘다(예: PFD · MAP · ATC 3분할이면 가운데 · 오른쪽 줄에 PFD 탭이 없다)
+function tabsAvail() {
+  const sides = panelSides();
+  Object.entries(TAB_SIDE).forEach(([id, side]) => {
+    const row = document.getElementById(id); if (!row) return;
+    const others = new Set(sides.filter(k => k !== side).map(k => panelFam(panelGet(k))));
+    let ch = false;
+    row.querySelectorAll(':scope > .page-tab[data-sel]').forEach(b => { const u = (sides.includes(side) && others.has(panelFam(b.dataset.sel))) || (typeof acScrOk === 'function' && !acScrOk(b.dataset.sel));   /* 이 기종에 없는 화면(CDU 는 흰수리만 …)도 */ if (b.classList.contains('tab-used') !== u) { b.classList.toggle('tab-used', u); ch = true; } });
+    if (ch) { try { tabsFitRow(row); } catch (e) { _swallow(e); } }
   });
 }
 function applyPanels() {
@@ -374,6 +384,7 @@ function applyPanels() {
     b.classList.toggle('active', b.dataset.sel === tabSel(rightSel)));
   document.querySelectorAll('#bot-tabs [data-sel]').forEach(b =>
     b.classList.toggle('active', b.dataset.sel === tabSel(botSel)));
+  try { tabsAvail(); } catch (e) { _swallow(e); }
 
   // 레거시 상태 동기화(솔로 모드 진입 판단 등에서 사용)
   leftPage = (leftSel === 'map' || leftSel === 'm3d') ? 1 : 0;

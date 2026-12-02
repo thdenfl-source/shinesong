@@ -10,11 +10,11 @@ export async function run(page, t) {
   await page.waitForTimeout(300);
   const A = await page.evaluate(() => ({
     ac: AC_TYPE, fixed: acFixedWing(), name: acInfo().name, eng: acInfo().engines, cls: document.documentElement.classList.contains('ac-cn235'),
-    gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac).join(','), noOvhd: !acScrOk('ovhd') && !acScrOk('sysp') && acScrOk('cdu'),
+    gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac).join(','), noOvhd: !acScrOk('ovhd') && !acScrOk('sysp') && !acScrOk('cdu'),
     vs0: cnVs(1, 0), vs23: cnVs(1, 23), as: cnAlphaStall(),
   }));
   t.ok(A.ac === 'cn235' && A.fixed && A.name === 'CN-235' && A.eng === 2 && A.cls, `?ac=cn235 — 고정익 CN-235(쌍발) (${A.ac})`);
-  t.ok(/cn235/.test(A.gate) && A.noOvhd, `시작 화면에 CN-235 · 흰수리 상부 콘솔 · SYSTEM 은 없고 CDU 는 있다 (${A.gate})`);
+  t.ok(/cn235/.test(A.gate) && A.noOvhd, `시작 화면에 CN-235 · 흰수리 상부 콘솔 · SYSTEM · CDU(흰수리만) 는 없다 (${A.gate})`);
   t.ok(A.vs0 > 90 && A.vs0 < 105 && A.vs23 > 75 && A.vs23 < 88 && A.as > 12 && A.as < 17, `실속 속도 — 깨끗 ${A.vs0.toFixed(0)}kt · 플랩 23 ${A.vs23.toFixed(0)}kt · 실속각 ${A.as.toFixed(1)}°`);
 
   // 호버 화면 · GSPD 는 없다 · SIM 밖 — 공중에서는 최소 속도 아래로 가지 않는다

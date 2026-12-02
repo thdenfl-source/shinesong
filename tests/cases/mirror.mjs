@@ -6,9 +6,12 @@ export async function run(page, t) {
     const w = ms => new Promise(res => setTimeout(res, ms)), o = {};
     const keep = { tri: tripleMode, quad: quadMode, l: leftSel, m: midSel, r: rightSel };
     if (!tripleMode) toggleTriple();
-    selectPanel('mid', 'cdu'); selectPanel('right', 'cdu'); await w(600);
+    // 분할 창은 같은 화면을 둘 고르지 못한다 — 맞바꾼다(거울은 조종석 작은 칸 · 새 창 등에서 쓴다)
+    selectPanel('mid', 'cdu'); selectPanel('right', 'map'); await w(300); selectPanel('right', 'cdu'); await w(300);
     const mid = document.getElementById('mid-panel'), right = document.getElementById('right-panel');
-    o.sel = [midSel, rightSel].join(',');
+    o.sel = [midSel, rightSel].join(','); o.noDup = !mid.querySelector('.mirror-box') && !right.querySelector('.mirror-box');
+    selectPanel('mid', 'cdu'); await w(300);
+    mirrorSync([{ host: right, k: 'cdu', src: document.getElementById('cdu-wrap') }]); await w(600);   // 거울 자체(진짜는 가운데 · 거울은 오른쪽)
     o.real = mid.contains(document.getElementById('cdu-wrap'));
     const box = right.querySelector('.mirror-box'), ifr = box && box.querySelector('iframe');
     o.box = !!ifr;
@@ -40,7 +43,8 @@ export async function run(page, t) {
     selectPanel('left', keep.l); selectPanel('mid', keep.m); selectPanel('right', keep.r); await w(300);
     return o;
   });
-  t.ok(r.sel === 'cdu,cdu' && r.real && r.box && r.size, `같은 화면(CDU)을 두 창에 — 하나는 진짜 · 하나는 거울 (${r.sel})`);
+  t.ok(r.sel === 'map,cdu' && r.noDup, `분할 창 — 같은 화면(CDU)을 고르면 맞바꾼다(두 창에 같은 화면 없음) (${r.sel})`);
+  t.ok(r.real && r.box && r.size, '거울 — 진짜 화면은 한 자리 · 다른 자리에 거울');
   t.ok(r.copy, '거울은 진짜 화면의 글자를 그대로 보인다');
   t.ok(r.fwd, '거울의 버튼을 누르면 진짜 화면의 같은 버튼이 눌린다');
   t.ok(r.mapSwap === 'cdu,map' && r.dropped, `지도는 예전처럼 맞바꾼다 · 거울은 거둔다 (${r.mapSwap})`);

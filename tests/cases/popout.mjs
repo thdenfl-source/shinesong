@@ -17,20 +17,20 @@ export async function run(page, t) {
              L: txt('left-tabs'), M: txt('mid-tabs'), R: txt('page-tabs') };
   });
   t.ok(tabs.tri && tabs.sel === 'pfd·cdu·map', `처음에는 3분할 PFD · CDU · MAP (${tabs.sel})`);
-  t.ok(tabs.L === 'PFD|CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|▦ 4분할|⊞ 창 배치|⧉ POP UP', `PFD 창 탭: 모든 창과 같은 화면 탭(PFD · CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR) · 분할(→4분할) · 창 배치 · POP UP (+ 📌 Top) (${tabs.L})`);
+  t.ok(tabs.L === 'PFD|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|▦ 4분할|⊞ 창 배치|⧉ POP UP', `PFD 창 탭: 다른 창이 띄운 CDU · MAP 은 없다 · 분할(→4분할) · 창 배치 · POP UP (${tabs.L})`);
   // 제일 왼쪽 창의 SYSTEM 탭 — PFD 자리에 SYSTEM 창, PFD 탭으로 돌아온다(다른 창도 SYSTEM 이면 그쪽은 거울 창 — 38-mirror.js)
   const lsys = await page.evaluate(() => {
     const where = () => [leftSel, document.getElementById('sysp-wrap').parentElement.id, document.getElementById('pfd-wrap').classList.contains('page-hidden')];
-    selectPanel('right', 'sysp');
-    document.querySelector('#left-tabs [data-sel="sysp"]').click(); const a = where(), r = rightSel, mir = !!document.querySelector('#right-panel .mirror-box');
-    document.querySelector('#left-tabs [data-sel="pfd"]').click(); const b = where();
+    selectPanel('right', 'sysp'); const hid = getComputedStyle(document.querySelector('#left-tabs [data-sel="sysp"]')).display === 'none';   // 오른쪽이 SYSTEM 이면 왼쪽 줄에 SYSTEM 탭이 없다
     selectPanel('right', 'map');
-    return { a, r, b, mir };
+    document.querySelector('#left-tabs [data-sel="sysp"]').click(); const a = where(), r = rightSel, mir = !hid;
+    document.querySelector('#left-tabs [data-sel="pfd"]').click(); const b = where();
+    return { a, r, b, mir: hid };
   });
-  t.ok(lsys.a.join() === 'sysp,left-panel,true' && lsys.r === 'sysp' && lsys.mir && lsys.b[0] === 'pfd' && lsys.b[2] === false,
+  t.ok(lsys.a.join() === 'sysp,left-panel,true' && lsys.r === 'map' && lsys.mir && lsys.b[0] === 'pfd' && lsys.b[2] === false,
     `왼쪽 창 SYSTEM 탭 — PFD 자리에 SYSTEM(우측도 SYSTEM 이면 맞바꾸지 않고 거울 창) · PFD 탭으로 돌아온다 (${lsys.a.join(' ')} · 우측 ${lsys.r} 거울 ${lsys.mir} · ${lsys.b.join(' ')})`);
-  t.ok(tabs.M === 'PFD|CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|⛶ Cockpit|⧉ POP UP|⟳', `CDU 창 탭: PFD · CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP · 처음 화면 · 새로고침 (+ 📌 Top) — 모든 줄이 같은 차례 (${tabs.M})`);
-  t.ok(tabs.R === 'PFD|CDU|MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|PWR|⛶ Cockpit|⧉ POP UP', `MAP 창 탭: PFD · CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP (+ 📌 Top) (${tabs.R})`);
+  t.ok(tabs.M === 'CDU|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|⛶ Cockpit|⧉ POP UP|⟳', `CDU 창 탭(PFD · MAP 없음): CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP · 처음 화면 · 새로고침 (+ 📌 Top) — 모든 줄이 같은 차례 (${tabs.M})`);
+  t.ok(tabs.R === 'MAP|UPPER|LOWER|SYSTEM|CONTROL|Vendor|ATC|⛶ Cockpit|⧉ POP UP', `MAP 창 탭(PFD · CDU 없음): CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL · Vendor · ATC · PWR · Cockpit Mode · POP UP (+ 📌 Top) (${tabs.R})`);
   // 모든 줄이 같은 화면 탭 차례 · 같은 색 · 이름이 잘리지 않는다(좁으면 줄임말 UPR · LWR · SYS · CTRL)
   const fit = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
@@ -46,10 +46,10 @@ export async function run(page, t) {
     document.documentElement.style.width = keepW; window.dispatchEvent(new Event('resize')); await w(300); tabsFit();
     return o;
   });
-  t.ok(new Set(fit.order).size === 1 && fit.order[0] === 'pfd,cdu,map,ovhd,lcon,sysp,grip,msn,atc,pwr' && new Set(fit.colors).size === 1,
+  t.ok(new Set(fit.order).size === 1 && fit.order[0] === 'pfd,cdu,map,ovhd,lcon,sysp,grip,msn,atc' && new Set(fit.colors).size === 1,
     `네 창(좌 · 가운데 · 오른쪽 · 아래) 탭 줄이 같은 차례 · 같은 색 (${fit.order[0]} · UPPER ${fit.colors[0]})`);
   t.ok(fit.narrow.mode !== 'full' && fit.narrow.clip.length === 0 && /UPR/.test(fit.narrow.upr),
-    `좁은 줄은 줄임말로 — 이름이 잘리지 않는다 (${fit.wide.mode} → ${fit.narrow.mode} · UPPER → ${fit.narrow.upr} · 잘린 것 ${fit.narrow.clip.length})`);
+    `좁은 줄은 줄임말로 — 이름이 잘리지 않는다 (${fit.wide.mode} → ${fit.narrow.mode} · UPPER → ${fit.narrow.upr} · 잘린 것 ${fit.narrow.clip.join('|')})`);
   const two = await page.evaluate(() => { toggleTriple(false); const o = [leftSel, rightSel].join('·'); toggleTriple(true); return o; });
   t.eq(two, 'pfd·map', '2분할은 PFD · MAP');
   // 4분할 — 위에 PFD · 3D · MAP, 아래에 CDU
@@ -108,14 +108,13 @@ export async function run(page, t) {
   const lw = await page.evaluate(() => document.getElementById('left-panel').getBoundingClientRect().width / document.getElementById('app').getBoundingClientRect().width);
   t.ok(Math.abs(lw - 0.3) < 0.05, `창 하나를 띄운 뒤 남은 두 창의 비율을 끌어 바꾼다 (좌 ${(lw * 100).toFixed(0)}%)`);
 
-  const topVis = await pop.evaluate(() => getComputedStyle(document.querySelector('#mid-tabs .po-top-btn')).display);
-  const topMain = await page.evaluate(() => getComputedStyle(document.querySelector('#page-tabs .po-top-btn')).display);
-  t.ok(topVis !== 'none' && topMain !== 'none', `새 창과 본 창 탭에 📌 Top 버튼이 있다 (${topVis} · ${topMain})`);
+  const topN = await page.evaluate(() => document.querySelectorAll('.po-top-btn').length) + await pop.evaluate(() => document.querySelectorAll('.po-top-btn').length);
+  t.ok(topN === 0, `창 위 📌 Top 버튼은 없다 (${topN})`);
 
-  await pop.click('#mid-tabs [data-sel="map"]');
+  await pop.click('#mid-tabs [data-sel="lcon"]');
   await page.waitForTimeout(500);
-  const b = await page.evaluate(() => ({ sel: midSel, inPop: document.getElementById('map-wrap').ownerDocument !== document }));
-  t.ok(b.sel === 'map' && b.inPop, '새 창의 탭을 누르면 본 창의 앱이 그 패널을 바꾼다(MAP 이 새 창으로)');
+  const b = await page.evaluate(() => ({ sel: midSel, inPop: document.getElementById('lcon-wrap').ownerDocument !== document }));
+  t.ok(b.sel === 'lcon' && b.inPop, '새 창의 탭을 누르면 본 창의 앱이 그 패널을 바꾼다(LOWER 가 새 창으로)');
   await pop.click('#mid-tabs [data-sel="cdu"]');
   await page.waitForTimeout(300);
 
