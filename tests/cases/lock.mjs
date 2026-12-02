@@ -158,23 +158,10 @@ export async function run(page, t) {
   // 절차 훈련판(js/00-edition.js — Flightsimulator)에는 SIM Mode 가 없다 — 고르기 버튼이 감춰진다
   const simEd = await page.evaluate(() => typeof SIM_ENABLED === 'undefined' || SIM_ENABLED);
   // (3D 단독 모드는 Cockpit Mode 로 합쳤다 — 두 판 모두 Cockpit Mode 가 있다)
-  // 교관 — 고르면 이 탭이 바로 교관 화면(?ios=1)으로
-  { const tb = await browser.newPage();
-    await tb.goto(url); await ready(tb);
-    await tb.evaluate(() => { window.lockCheck = () => true; });
-    await tb.fill('#gate-pw', 'x'); await tb.click('#gate-ok');
-    const btn = await tb.evaluate(() => { const b = document.getElementById('gate-mode-ios'); return !!b && getComputedStyle(b).display !== 'none' && /교관/.test(b.textContent); });
-    await tb.click('#gate-mode-ios');
-    await tb.waitForURL(/[?&]ios=1/, { timeout: 15000 }).catch(() => {});
-    await tb.waitForFunction(() => !!document.getElementById('ios-root'), null, { timeout: 20000 }).catch(() => {});
-    const io = await tb.evaluate(() => ({ url: /[?&]ios=1/.test(location.search), root: !!document.getElementById('ios-root'), mode: typeof IOS_MODE !== 'undefined' && IOS_MODE,
-      locked: window.gateLocked, shown: getComputedStyle(document.getElementById('gate-overlay')).display !== 'none' }));
-    await tb.close();
-    t.ok(btn && io.url && io.root && io.mode && !io.locked && !io.shown, `화면 고르기 '교관' — 이 탭이 바로 교관 화면(IOS)으로 열린다 · 비밀번호를 다시 묻지 않는다 (${JSON.stringify(io)})`);
-  }
   const mc = await pick('cockpit'), mp = await pick('pc'), ms = simEd ? await pick('sim') : null, mq = await pick('simple');
   t.ok(mc.mid.locked && mc.mid.choose && mc.mid.pwHidden, '비밀번호가 맞으면 화면 고르기가 뜨고, 고르기 전에는 열리지 않는다');
   t.ok(!(await page.evaluate(() => !!document.getElementById('gate-mode-3d'))), '화면 고르기에 3D 단독 모드는 없다(Cockpit Mode 로 합쳤다)');
+  t.ok(!(await page.evaluate(() => !!document.getElementById('gate-mode-ios') || !!document.getElementById('gate-mode-panel'))), '화면 고르기에 교관 · 보조 계기판은 없다(없앴다)');
   t.ok(!mc.end.locked && !mc.end.shown && mc.end.solo && mc.end.cur === 'm3d' && mc.end.mode === 'cockpit',
     'Cockpit Mode 를 고르면 3D 조종석(3D 를 화면 가득)으로 바로 열린다');
   t.ok(mc.end.reload.solo && mc.end.reload.cur === 'm3d', '같은 탭에서 새로고침해도 Cockpit Mode 로 열린다');

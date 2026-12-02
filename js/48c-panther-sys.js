@@ -184,7 +184,6 @@ function panGearLever() {
   _panoSave();
 }
 function panSysHit(h) {
-  if (typeof iosFwd === 'function' && iosFwd('panSysHit', arguments)) return;
   if (h === 'gear') panGearLever();
   else if (h === 'harpoon') { pans.harp = pans.harp === 'OFF' ? 'ARMED' : 'OFF'; try { uiToast(`HARPOON ${pans.harp === 'ARMED' ? 'ARMED — 갑판에 닿으면 걸립니다' : '풀림'}`, '', 1800); } catch (e) { _swallow(e); } _pansSave(); }
   else if (h === 'z9a') panZoom = '9a';
@@ -229,7 +228,6 @@ function panFdDraw(g, cx, cy, R) {
 
 // ── 하부 콘솔(48d 실기 배치)의 계통 — HF 채널 · FDC 155 · W&B · BREAKER PANEL 5α ──
 function pansAct(a) {
-  if (typeof iosFwd === 'function' && iosFwd('pansAct', arguments)) return;
   const [k, x] = a.split(':');
   if (k === 'brk') { pans.brk[x] = !pans.brk[x]; try { uiToast(`차단기 ${x} ${pans.brk[x] ? '당김(꺼짐)' : '밀어 넣음'}`, pans.brk[x] ? 'warn' : '', 1500); } catch (e) { _swallow(e); } }
   else if (k === 'hfch') { if (typeof panr !== 'undefined' && panr.hf.on && panBrkOn('HF')) { pans.hf.ch = (pans.hf.ch + 1) % PAN_HF_CH.length; panr.hf.f = PAN_HF_CH[pans.hf.ch]; panHfRetune(); } }
@@ -292,5 +290,3 @@ if (PAN_ON) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wrap, 0)); else setTimeout(wrap, 0);
   setTimeout(wrap, 1500);
 }
-// 교관 창(31-ios.js) — 미러 · 조작 전달
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['pans']); if (typeof iosFnAllow === 'function') iosFnAllow(['pansAct', 'panSysHit']); } catch (e) { _swallow(e); }

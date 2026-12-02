@@ -55,7 +55,7 @@ const DIAG_FILE_LABEL = {
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
-  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-ios': '교관 화면', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
+  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
   '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산 · 협동 비행', '41-atc': 'ATC 관제석',
 };

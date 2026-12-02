@@ -123,7 +123,7 @@ export async function run(page, t) {
   t.ok(C.cycL, '사이클릭 — 왼쪽 좌석도 오른쪽과 같은 방향 · 4-WAY BEEP 화살표는 왼쪽으로 30° 틀어짐');
   t.ok(C.cycPop && C.closed, '사이클릭을 크게 띄우고 ✕ 로 닫는다');
 
-  // ── 일반 화면(창 탭 CYC·COLL) — 교관 화면처럼 컬렉티브 · 사이클릭 · 누르면 그대로 조작 ──
+  // ── 일반 화면(창 탭 CYC·COLL) — 컬렉티브 · 사이클릭 · 누르면 그대로 조작 ──
   const G = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
     if (window._cockpitOn && typeof cockpitExit === 'function') cockpitExit();

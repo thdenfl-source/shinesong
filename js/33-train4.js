@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════
 // 33-train4.js — 훈련 보강 4
 //   계기 고장(속도계 · 고도계 · 승강계 고착 · AHRS · 나침반 오차) · 브라운아웃/화이트아웃 · 교통(TCAS 연습) ·
-//   METAR 로 환경 맞추기 · 설정 한곳(⚙) · 도구 메뉴(🧰) · 다른 기기 교관 연결(WebRTC)
+//   METAR 로 환경 맞추기 · 설정 한곳(⚙) · 도구 메뉴(🧰) · 인터넷 중계 · QR(편대 방 · 설정 옮기기)
 // ══════════════════════════════════════════════════════
 
 // ── ① 계기 고장(교관 · IOS) — 그리는 동안만 값을 바꿔 보인다(비행 모델은 그대로) ──
@@ -131,7 +131,7 @@ function _tfcPatWps(ap, r) {
 // ENV 교통 기종(env.tfcType: mix · kuh · b206) · 장주 몫(env.tfcPat: 0 없음 · 1 셋에 하나 · 2 반 · 3 모두)
 function _tfcAc(seq) { const t = (typeof env !== 'undefined' && env.tfcType) || 'mix'; return t === 'kuh' || t === 'b206' ? t : (seq % 2 === 0 ? 'kuh' : 'b206'); }
 function _tfcWantPat(i) { const p = (typeof env !== 'undefined' && Number.isFinite(env.tfcPat)) ? env.tfcPat : 1; return p === 3 ? true : p === 2 ? i % 2 === 1 : p === 1 ? i % 3 === 1 : false; }
-// 교통 하나를 바로 띄운다(교관 화면 — 방위 · 거리 · 상대고도 · 침로 · 기종 · 장주) — 내 기체 기준
+// 교통 하나를 바로 띄운다(방위 · 거리 · 상대고도 · 침로 · 기종 · 장주) — 내 기체 기준
 function trafficAdd(o = {}) {
   const ac = o.ac === 'b206' ? 'b206' : 'kuh', id = ++_tfcSeq;
   if (o.pat) { const nr = _tfcNearRwy(); if (nr) { const t = _tfcPatOne(nr, ac, id, 0); t.byIos = true; traffic.push(t); _tfcEnvSync(); return t; } }
@@ -141,7 +141,7 @@ function trafficAdd(o = {}) {
   traffic.push(t); _tfcEnvSync(); return t;
 }
 function trafficClear() { for (let i = traffic.length - 1; i >= 0; i--) if (!traffic[i].remote) traffic.splice(i, 1); try { if (typeof env !== 'undefined') env.traffic = 0; } catch (e) { _swallow(e); } }
-// 교관이 띄운 교통은 ENV 교통량에 더해진다 — 그만큼 교통량 칸을 넓혀 두어 지우지 않게
+// 바로 띄운 교통은 ENV 교통량에 더해진다 — 그만큼 교통량 칸을 넓혀 두어 지우지 않게
 function _tfcEnvSync() { try { if (typeof env !== 'undefined') env.traffic = Math.max(env.traffic || 0, traffic.length); } catch (e) { _swallow(e); } }
 function _tfcPatOne(nr, ac, id, wi0) {
   const wp = _tfcPatWps(nr.ap, nr.r), wi = wi0 === undefined ? Math.floor(Math.random() * wp.length) : wi0, pv = wp[(wi + wp.length - 1) % wp.length];
@@ -454,7 +454,6 @@ function toggleSettings() {
       else if (k === 'raCall' && typeof envSet === 'function') envSet({ raCall: v === '1' });
       else if (k === 'export') settingsExport();
       else if (k === 'reset') Promise.resolve(typeof uiConfirm === 'function' ? uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.') : false).then(ok => { if (ok) settingsReset(); });
-      else if (k === 'ios') toggleRemoteIos();
       else if (k === 'unit' && typeof setUnit === 'function') { const [kind, val] = v.split('='); setUnit(kind, val); }
       else if (k === 'joy' && typeof toggleJoy === 'function') { w.style.display = 'none'; toggleJoy(); return; }
       else if (k === 'kbd' && typeof toggleKbdShortcuts === 'function') { w.style.display = 'none'; toggleKbdShortcuts(); return; }
@@ -495,16 +494,15 @@ function _setRender() {
         u('spd', 'kt', 'kt', g(unitSpd, 'kt')) + u('spd', 'kmh', 'km/h', g(unitSpd, 'kt')), u('temp', 'C', '°C', g(unitTemp, 'C')) + u('temp', 'F', '°F', g(unitTemp, 'C'))].join('<span class="set-gap"></span>');
     })()}</div></div>
     <div class="set-row"><span>조종 장치</span><div><button class="sim-btn" data-set="joy:1">🎮 조이스틱 축 · 버튼</button><button class="sim-btn" data-set="kbd:1">⌨ 키보드 단축키</button><span class="set-sum">${_setJoySum()}</span></div></div>
-    <div class="set-row"><span>교관 기기 연결</span><div><button class="sim-btn" data-set="ios">📱 Instructor Sync(QR)</button></div></div>
     <div class="set-row"><span>모든 설정</span><div><button class="sim-btn" data-set="export">내보내기</button><label class="sim-btn">들여오기<input type="file" accept=".json" data-setv="file" hidden></label><button class="sim-btn" data-set="reset">초기화</button></div></div>
-    <div class="set-note">내보내기 파일에는 조이스틱 축 · 버튼 배정 · 키보드 단축키 · 단위 · 창 배치 · 환경 · 시나리오 · 저장 비행 · 비행계획이 모두 들어갑니다(교관 기기 짝 정보는 빼고).<br>
+    <div class="set-note">내보내기 파일에는 조이스틱 축 · 버튼 배정 · 키보드 단축키 · 단위 · 창 배치 · 환경 · 시나리오 · 저장 비행 · 비행계획이 모두 들어갑니다.<br>
       환경(시간대 · 시정 · 바다 · 돌풍 · 구름 · 지면 · 교통량)은 🌙 ENV 에서 고릅니다.</div></div>`;
 }
 // 모든 설정 — 이 기기 localStorage 의 앱 항목을 묶음별로 내보내고 들여온다(조이스틱 · 단위 · 창 배치까지).
-//   빼는 것: 교관 기기 짝(rtcPair — 기기마다 다르다) · 한 번 본 안내 표시 · 지도 타일 같은 캐시(Cache Storage — 지도 미리 받기가 따로 맡는다)
+//   빼는 것: 한 번 본 안내 표시 · 지도 타일 같은 캐시(Cache Storage — 지도 미리 받기가 따로 맡는다)
 //   시나리오 · 저장 비행은 IndexedDB 에 있어 메모리 목록에서 꺼내 넣는다.
 const SET_KEYS = ['appSet', 'envSet', 'scnList', 'fdrSaved', 'b206rad', 'shipMotion', 'simSound', 'autoMetarOn'];   // 예전 파일과 맞춤(늘 넣는다)
-const SET_SKIP = /^(rtcPair|helpDismissed|vfrUnlocked|vfrStartApt$|_|debug)/;
+const SET_SKIP = /^(helpDismissed|vfrUnlocked|vfrStartApt$|_|debug)/;
 const SET_GROUPS = [
   ['조종 장치', /^(joy|kbd|vStick|stick)/i],
   ['단위', /^unit/],
@@ -569,7 +567,7 @@ function settingsReset() {
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
-const TOOLS = [['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['🧑‍✈️ Instructor View', 'openIos'], ['📱 Instructor Sync', 'toggleRemoteIos'], ['⚙ 설정', 'toggleSettings'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['📻 교신 연습', 'toggleRadioPractice'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
+const TOOLS = [['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['📻 교신 연습', 'toggleRadioPractice'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
 // 맨 위 두 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
 const TOOLS_LIVE = [
   ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],
@@ -610,82 +608,9 @@ function toggleTools(ev) {
   m.style.top = Math.max(6, below + mh <= view.innerHeight - 6 ? below : above) + 'px';
 }
 
-// ── ⑦ 다른 기기 교관 연결(WebRTC 데이터 통로) — 메인 기기는 PC 일 수도 있어 카메라를 쓰지 않는다 ──
-//   ① 메인(교육생) 기기(🧰 도구 → 📱 Instructor Sync): [연결 요청] → 화면에 QR
-//   ② 교관 태블릿(교관 화면 📱): [📷 교육생 QR 찍어 잇기] → 카메라로 찍으면 연결을 청한다
-//   ③ 메인 기기에 '교관 기기가 연결을 청합니다 [수락] [거절]' 창 → 수락하면 바로 이어진다
-//   태블릿의 답(연결 정보)은 QR 에 든 일회용 방 이름으로 공개 중계(ntfy.sh)를 거쳐 메인 기기에 닿는다 —
-//   QR 에 든 열쇠로 암호화(AES-GCM)해 보내므로 중계는 내용을 읽지 못한다. 비행 내용은 이어진 뒤 두 기기 사이로만 오간다.
-//   중계가 막혔으면 아래 '코드로 잇기'(글자로 주고받기)로 잇는다.
-//   같은 네트워크가 아니어도(다른 와이파이 · LTE) 온라인이면 이어진다 — 직접 통로가 막히면 인터넷 중계(MQTT · 암호화)로 주고받는다.
-//   연결 정보(SDP)는 꼭 필요한 값(ICE 이름 · 암호 · 인증서 지문 · 주소)만 남겨 짧게 줄인다 — QR 한 장에 들어가게.
-//   같은 와이파이면 바로 잇고, 다른 망이면 공개 STUN(구글) 서버로 길만 찾는다(비행 내용은 두 기기 사이로만 오간다)
-const RTC_ICE = () => (Array.isArray(window._rtcIce) ? window._rtcIce : [{ urls: 'stun:stun.l.google.com:19302' }]);
-const rtc = { pc: null, ch: null, open: false };
-const _b64 = s => btoa(unescape(encodeURIComponent(s))), _unb64 = s => decodeURIComponent(escape(atob(s.trim())));
-function _rtcWire(ch) {
-  rtc.ch = ch;
-  ch.onopen = () => { rtc.open = true; try { uiToast('다른 기기와 이어졌습니다(교관 연결)'); } catch (e) { _swallow(e); } qrScanStop(); _rtcRender(); };
-  ch.onclose = () => { rtc.open = !!rtc.linkPeer; _rtcRender(); };   // 직접 통로가 끊겨도 중계가 있으면 이어진 채
-  ch.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (er) { return; } _rtcOnData(m); };
-}
-// 받은 것 — 직접 통로(WebRTC)든 인터넷 중계든 같은 곳으로
-function _rtcOnData(m) {
-  if (!m) return;
-  if (typeof IOS_MODE !== 'undefined' && IOS_MODE) { if (m.type === 'mirror') { if (typeof iosMirrorApply === 'function') iosMirrorApply(m); } else if (typeof iosAckIn === 'function' && iosAckIn(m)) { /* 명령 확인 */ } else if (typeof iosRender === 'function') iosRender(m); }
-  else if (typeof iosHandle === 'function') iosHandle(m);
-}
-function _rtcGather(pc) { return new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
-// ── 연결 정보 줄이기 — 'SS1|o(또는 a)|ufrag|pwd|지문(base64)|setup|주소:포트:종류,…' ──
-function sdpPack(desc) {
-  const sdp = desc.sdp, g = re => { const m = sdp.match(re); return m ? m[1] : ''; };
-  const fp = g(/a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/), fpB = btoa(String.fromCharCode(...fp.split(':').map(h => parseInt(h, 16))));
-  const cands = [...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx|relay)/gi)].map(m => `${m[1]}:${m[2]}:${m[3][0]}`);
-  return ['SS1', desc.type === 'offer' ? 'o' : 'a', g(/a=ice-ufrag:(\S+)/), g(/a=ice-pwd:(\S+)/), fpB, g(/a=setup:(\S+)/), [...new Set(cands)].join(',')].join('|');
-}
-function sdpUnpack(str) {
-  const p = String(str).trim().split('|'); if (p[0] !== 'SS1' || p.length < 7) throw new Error('연결 코드가 아닙니다');
-  const fp = [...atob(p[4])].map(c => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join(':');
-  const cands = (p[6] ? p[6].split(',') : []).map((c, i) => {
-    const k = c.lastIndexOf(':'), j = c.lastIndexOf(':', k - 1), ip = c.slice(0, j), port = c.slice(j + 1, k), t = { h: 'host', s: 'srflx', r: 'relay' }[c.slice(k + 1)] || 'host';
-    return `a=candidate:${i + 1} 1 udp ${2122260223 - i * 1000} ${ip} ${port} typ ${t}${t !== 'host' ? ' raddr 0.0.0.0 rport 0' : ''}`;
-  });
-  const sdp = ['v=0', 'o=- 4611731400430051336 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
-    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', `a=ice-ufrag:${p[2]}`, `a=ice-pwd:${p[3]}`, 'a=ice-options:trickle',
-    `a=fingerprint:sha-256 ${fp}`, `a=setup:${p[5]}`, 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', ...cands, ''].join('\r\n');
-  return { type: p[1] === 'o' ? 'offer' : 'answer', sdp };
-}
-// 종전의 긴 코드(base64 JSON)도 받는다
-const _descFrom = code => /^SS1\|/.test(String(code).trim()) ? sdpUnpack(code) : JSON.parse(_unb64(code));
-async function rtcOffer() {
-  try { if (rtc.pc) rtc.pc.close(); } catch (e) { _swallow(e); }
-  const pc = new RTCPeerConnection({ iceServers: RTC_ICE() }); rtc.pc = pc; rtc.open = false;
-  _rtcWire(pc.createDataChannel('ios'));
-  pc.addEventListener('connectionstatechange', _rtcRender);
-  await pc.setLocalDescription(await pc.createOffer()); await _rtcGather(pc);
-  return sdpPack(pc.localDescription);
-}
-async function rtcAnswer(code) {
-  try { if (rtc.pc) rtc.pc.close(); } catch (e) { _swallow(e); }
-  const pc = new RTCPeerConnection({ iceServers: RTC_ICE() }); rtc.pc = pc; rtc.open = false;
-  pc.ondatachannel = e => _rtcWire(e.channel);
-  pc.addEventListener('connectionstatechange', _rtcRender);
-  await pc.setRemoteDescription(_descFrom(code));
-  await pc.setLocalDescription(await pc.createAnswer()); await _rtcGather(pc);
-  return sdpPack(pc.localDescription);
-}
-async function rtcAccept(code) { await rtc.pc.setRemoteDescription(_descFrom(code)); }
-// ── 중계(일회용 방) · 암호 ──
-const RTC_RELAY_URL = 'https://ntfy.sh';
-const _ntfyRelay = {
-  sub(topic, on) {
-    const es = new EventSource(`${RTC_RELAY_URL}/${topic}/sse`);
-    es.addEventListener('message', e => { try { const m = JSON.parse(e.data); if (m && typeof m.message === 'string' && (!m.event || m.event === 'message')) on(m.message); } catch (er) { _swallow(er); } });
-    return () => { try { es.close(); } catch (er) { _swallow(er); } };
-  },
-  pub(topic, text) { return fetch(`${RTC_RELAY_URL}/${topic}`, { method: 'POST', body: text }).then(r => { if (!r.ok) throw new Error('중계 ' + r.status); }); },
-};
-const rtcRelay = () => window._rtcRelay || _ntfyRelay;           // 검사는 window._rtcRelay 로 바꿔 낀다
+// ── 인터넷 중계 · 암호 · QR — 두 대 협동 비행(편대 방 · 40-crew.js) · 설정 옮기기 QR(58-help-qr.js)이 쓴다 ──
+//   (교관 화면 · 기기 잇기는 없앴다 — 인터넷이 늘 안정적이어야 하고 무겁고 복잡해서)
+//   중계: 공개 MQTT(웹소켓)의 같은 방 이름에 붙어 주고받는다. 내용은 방의 열쇠로 암호화(AES-GCM)해 중계는 읽지 못한다.
 const _u8b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const _b64u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function _rtcKey(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
@@ -698,89 +623,6 @@ async function rtcDec(keyB64, b64) {
   const all = _b64u8(b64), k = await _rtcKey(_b64u8(keyB64));
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)));
 }
-// 메인 — 연결 요청: 'SS2|방|열쇠|요청 코드' 를 QR 로 · 방을 듣다가 태블릿의 답이 오면 수락/거절 창
-async function rtcRequest() {
-  rtcRoomClose();
-  const offer = await rtcOffer();
-  const room = 'shinesong-' + _u8b64(crypto.getRandomValues(new Uint8Array(9))).toLowerCase().replace(/[^a-z0-9]/g, 'x');
-  const key = _u8b64(crypto.getRandomValues(new Uint8Array(16)));
-  rtc.room = room; rtc.key = key;
-  rtc.unsub = rtcRelay().sub(room, async msg => {
-    let ans = null; try { ans = await rtcDec(key, msg); } catch (e) { return; }            // 다른 사람 · 잘못된 것은 버린다
-    if (!/^SS1\|a\|/.test(ans) || rtc.open) return;   // 보조 계기판이면 끝에 '|PNL'(rtcAsk 가 떼어 낸다)
-    rtcAsk(ans);
-  });
-  return `SS2|${room}|${key}|${offer}`;
-}
-function rtcRoomClose() { try { if (rtc.unsub) rtc.unsub(); } catch (e) { _swallow(e); } rtc.unsub = null; }
-// 메인 — '교관 기기가 연결을 청합니다' [수락] [거절]
-function rtcAsk(ans) {
-  let w = document.getElementById('rtc-ask');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'rtc-ask';
-    w.innerHTML = '<div class="set-box rtc-askbox"><div class="set-bar"><b>📱 교관 기기 연결 요청</b></div><div class="rtc-steps">교관 기기가 이 기기와 연결을 청합니다.<br>수락하면 교관이 고장 · 환경 · 메시지를 걸 수 있습니다.</div>' +
-      '<div class="rtc-btns"><button class="sim-btn on rtc-big" data-rtcask="ok">수락</button><button class="sim-btn rtc-big" data-rtcask="no">거절</button></div></div>';
-    document.body.appendChild(w);
-    w.addEventListener('click', async e => {
-      const b = e.target.closest('[data-rtcask]'); if (!b) return;
-      const a = w._ans; w.style.display = 'none'; w._ans = null;
-      if (b.dataset.rtcask === 'ok' && a) {
-        try { await rtcAccept(a); rtcReply('ok'); rtcLinkStart(); } catch (er) { _swallow(er); try { uiToast('잇지 못했습니다 — 처음부터 다시 연결 요청을 누르십시오', 'err'); } catch (e2) { _swallow(e2); } }
-      } else { rtcReply('no'); try { uiToast('교관 기기 연결을 거절했습니다'); } catch (er) { _swallow(er); } }
-      _rtcRender();
-    });
-  }
-  const pnl = /\|PNL$/.test(ans);
-  const t = w.querySelector('.set-bar b'), d = w.querySelector('.rtc-steps');
-  if (t) t.textContent = pnl ? '📟 보조 계기판 연결 요청' : '📱 교관 기기 연결 요청';
-  if (d) d.innerHTML = pnl ? '보조 계기판(태블릿)이 이 기기와 연결을 청합니다.<br>수락하면 그 기기에 계기 화면이 보이고, 스위치 · 노브를 누르면 이 기기에 그대로 듣습니다.'
-    : '교관 기기가 이 기기와 연결을 청합니다.<br>수락하면 교관이 고장 · 환경 · 메시지를 걸 수 있습니다.';
-  w._ans = ans.replace(/\|PNL$/, ''); w.style.display = 'flex';
-}
-function rtcReply(v) { const room = rtc.room, key = rtc.key; if (!room) return; rtcEnc(key, v).then(t => rtcRelay().pub(room + '-r', t)).catch(_swallow); if (v === 'ok') rtcRoomClose(); }
-// 태블릿 — 찍은 'SS2|…' 로 답을 만들어 중계로 보낸다 · 메인이 거절하면 알린다. 중계가 막혔으면 답 코드를 돌려준다(글자로 잇기)
-async function rtcJoin(qr) {
-  const p = String(qr).trim().split('|'); if (p[0] !== 'SS2' || p.length < 4) throw new Error('교관 연결 QR 이 아닙니다');
-  const room = p[1], key = p[2], offer = p.slice(3).join('|');
-  const ans = await rtcAnswer(offer);
-  rtcRoomClose(); rtc.room = room; rtc.key = key;
-  rtc.unsub = rtcRelay().sub(room + '-r', async msg => {
-    let v = null; try { v = await rtcDec(key, msg); } catch (e) { return; }
-    if (v === 'no') { try { uiToast('교육생 기기가 연결을 거절했습니다', 'warn', 4000); } catch (e) { _swallow(e); } try { rtc.pc.close(); } catch (e) { _swallow(e); } rtc.pc = null; }
-    else if (v === 'ok') rtcLinkStart();                                   // 수락 — 직접 통로가 막혀도 인터넷 중계로 이어지게
-    rtcRoomClose(); _rtcRender();
-  });
-  // 보조 계기판(31-ios.js IOS_PANEL)이면 답 끝에 표시를 붙인다 — 메인 기기의 수락 창이 그렇게 적는다(풀 때는 앞 7칸만 쓴다)
-  const tag = (typeof IOS_PANEL !== 'undefined' && IOS_PANEL) ? '|PNL' : '';
-  try { await rtcRelay().pub(room, await rtcEnc(key, ans + tag)); return { sent: true, ans }; }
-  catch (e) { _swallow(e); return { sent: false, ans }; }
-}
-function rtcP2pOpen() { return !window._rtcForceRelay && !!rtc.ch && rtc.ch.readyState === 'open'; }
-function rtcSend(m) {
-  try { if (rtc.obsLink && m && (m.type === 'mirror' || m.type === 'state')) _rtcObsSend(m); } catch (e) { _swallow(e); }
-  try { if (rtc.obsLink && m && m.type === 'ack') _rtcObsSend(m); } catch (e) { _swallow(e); }   // 확장 기기가 보낸 명령의 확인(ACK)도 확장 방으로
-  if (rtc.obs && m && m.type === 'cmd') m.oid = rtc.oid;                  // 확장 기기 — 누구인지(몇 대인지 센다 · 보낸 명령)
-  try {
-    if (rtcP2pOpen()) { rtc.ch.send(JSON.stringify(m)); return; }
-    if (rtc.link && rtc.link.ready) {                                    // 직접 통로가 없으면 인터넷 중계로 — 미러는 0.6초에 한 번으로 줄인다
-      if (m && m.type === 'mirror') {                                     // 미러는 바뀐 것만 오니 버리지 않고 모아서 0.6초에 한 번
-        const P = rtc._mirPend || (rtc._mirPend = { type: 'mirror', S: {}, g: {}, ov: {} });
-        Object.assign(P.S, m.S || {}); Object.assign(P.g, m.g || {}); Object.assign(P.ov, m.ov || {}); if (m.full) P.full = true;
-        if (!rtc._mirTimer) rtc._mirTimer = setTimeout(() => {
-          const out = rtc._mirPend; rtc._mirPend = null; rtc._mirTimer = null; rtc._mirT = Date.now();
-          if (out && rtc.link && rtc.link.ready) rtcEnc(rtc.key, JSON.stringify(out)).then(t => rtc.link.pub(t)).catch(_swallow);
-        }, Math.max(0, 600 - (Date.now() - (rtc._mirT || 0))));
-        rtc._mirT = rtc._mirT || 0;
-        return;
-      }
-      rtcEnc(rtc.key, JSON.stringify(m)).then(t => rtc.link.pub(t)).catch(_swallow);
-    }
-  } catch (e) { _swallow(e); }
-}
-
-// ── 인터넷 중계(다른 네트워크) — 두 기기가 같은 와이파이가 아니면 WebRTC 직접 연결이 통신사 NAT · 방화벽에 막히곤 한다 ──
-//   짝을 맺은 뒤(QR · 수락) 두 기기가 공개 MQTT 중계(웹소켓)의 같은 방 이름에 붙어 서로 주고받는다.
-//   내용은 QR 의 열쇠로 암호화(AES-GCM)해 중계는 읽지 못한다. 직접 통로가 열리면 그쪽을 쓰고, 막히면 중계로 계속 간다.
 const RTC_MQTT_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081'];
 // MQTT 3.1.1(QoS 0) 아주 작은 부분만 — CONNECT · SUBSCRIBE · PUBLISH · PINGREQ
 const _mq = {
@@ -823,108 +665,16 @@ function rtcLinkOpen(rx, tx, onText) {
     ws.onmessage = e => {
       const nb = new Uint8Array(e.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
       for (const p of _mq.parse(st)) {
-        if (p.type === 0x20) { ws.send(_mq.subscribe(rx)); L.ready = true; clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); } }, 30000); _rtcRender(); }
+        if (p.type === 0x20) { ws.send(_mq.subscribe(rx)); L.ready = true; clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); } }, 30000); }
         else if (p.type === 0x30 && p.topic === rx) onText(p.text);
       }
     };
-    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); _rtcRender(); };   // 끊기면 다시(다음 중계로)
+    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); };   // 끊기면 다시(다음 중계로)
     ws.onerror = () => { try { ws.close(); } catch (e) { _swallow(e); } };
   };
   go();
   return L;
 }
-// 짝을 맺은 뒤 두 기기가 중계에 붙는다(메인: 수락할 때 · 태블릿: 수락 알림을 받을 때)
-function rtcLinkStart() {
-  if (!rtc.room || !rtc.key) return;
-  // 짝을 기억한다 — 새로고침 · 잠깐 꺼짐 뒤에도 묻지 않고 다시 이어진다(12시간 · '연결 끊기' 로 지운다)
-  try { const o0 = JSON.parse(localStorage.getItem('rtcPair') || 'null'); localStorage.setItem('rtcPair', JSON.stringify({ room: rtc.room, key: rtc.key, t: Date.now(), obs: o0 && o0.room === rtc.room && o0.obs ? 1 : undefined })); } catch (e) { _swallow(e); }
-  try { if (rtc.link) rtc.link.close(); } catch (e) { _swallow(e); }
-  const ios = typeof IOS_MODE !== 'undefined' && IOS_MODE, base = 'shinesong/' + rtc.room;
-  rtc.linkPeer = false;
-  rtc.link = rtcLinkOpen(base + (ios ? '/m2i' : '/i2m'), base + (ios ? '/i2m' : '/m2i'), async text => {
-    let m = null; try { m = JSON.parse(await rtcDec(rtc.key, text)); } catch (e) { return; }
-    if (!rtc.linkPeer) { rtc.linkPeer = true; if (!rtcP2pOpen()) { rtc.open = true; try { uiToast('다른 기기와 이어졌습니다(인터넷 중계)'); } catch (e) { _swallow(e); } qrScanStop(); } _rtcRender(); }
-    if (m.type === 'hello') return;
-    if (!rtcP2pOpen()) _rtcOnData(m);                                    // 직접 통로가 열려 있으면 그쪽 것만 쓴다(겹침 방지)
-  });
-  // 서로 있음을 알린다(중계로만 이어질 때 첫 소식)
-  let n = 0; const hi = setInterval(() => { if (rtc.linkPeer || ++n > 30 || !rtc.link) { clearInterval(hi); return; } if (rtc.link.ready) rtcEnc(rtc.key, JSON.stringify({ type: 'hello' })).then(t => rtc.link && rtc.link.pub(t)).catch(_swallow); }, 1000);
-}
-
-// ── 확장 기기(여러 대) — 교관 기기 말고도 태블릿 · 노트북 여러 대를 함께 쓴다(서로 호환 — 보기 · 조작 모두) ──
-//   메인(교육생 · 본 기기)이 짝을 맺은 뒤 '🖥 확장 기기 QR'(SS3|방|열쇠)을 띄우면 확장 기기가 찍어 인터넷 중계의 따로 된 방(m2o · o2m)에 붙는다.
-//   확장 기기는 1초마다 ping(o2m · 저마다 번호)을 보내고, 메인은 최근 15초 안에 ping 을 보낸 확장 기기가 있을 때만 미러를 0.4초에 한 번 보낸다.
-//   확장 기기에서 누른 스위치 · 노브 · 환경 · 고장(명령)은 o2m 으로 본 기기에 가서 그대로 듣고(교관 명령과 같은 길 — 31-ios.js iosHandle),
-//   본 기기는 받았다는 답(ACK)을 m2o 로 돌려준다. 바뀐 상태는 미러로 모든 기기(교관 · 다른 확장 기기)에 함께 보인다.
-function _rtcObsSend(m) {
-  const L = rtc.obsLink; if (!L || !L.ready || !rtc.key) return;
-  const now = Date.now(); Object.keys(rtc.obsIds || {}).forEach(k => { if (now - rtc.obsIds[k] > 15000) delete rtc.obsIds[k]; });
-  if (!Object.keys(rtc.obsIds || {}).length) return;
-  if (m.type === 'ack') { rtcEnc(rtc.key, JSON.stringify(m)).then(t => L.pub(t)).catch(_swallow); return; }   // 확인은 곧바로
-  if (m.type === 'state') { if (now - (rtc._obsStT || 0) < 1000) return; rtc._obsStT = now; rtcEnc(rtc.key, JSON.stringify(m)).then(t => L.pub(t)).catch(_swallow); return; }
-  const P = rtc._obsPend || (rtc._obsPend = { type: 'mirror', S: {}, g: {}, ov: {} });
-  Object.assign(P.S, m.S || {}); Object.assign(P.g, m.g || {}); Object.assign(P.ov, m.ov || {}); if (m.msn) P.msn = Object.assign(P.msn || {}, m.msn); if (m.full) P.full = true;
-  if (!rtc._obsTimer) rtc._obsTimer = setTimeout(() => { const out = rtc._obsPend; rtc._obsPend = null; rtc._obsTimer = null; if (out && rtc.obsLink && rtc.obsLink.ready) rtcEnc(rtc.key, JSON.stringify(out)).then(t => rtc.obsLink.pub(t)).catch(_swallow); }, RTC_EXT_MIRROR_MS);
-}
-const RTC_EXT_MIRROR_MS = 400;   // 확장 기기로 보내는 미러 간격(조작한 결과가 곧 보이게)
-function rtcObsCount() { const now = Date.now(); return Object.values(rtc.obsIds || {}).filter(t => now - t < 15000).length; }
-// 메인 — 확장 기기용 방을 연다(짝이 있어야)
-function rtcObsOpen() {
-  if (!rtc.room || !rtc.key) return null;
-  if (!rtc.obsLink) {
-    const base = 'shinesong/' + rtc.room; rtc.obsIds = rtc.obsIds || {};
-    rtc.obsLink = rtcLinkOpen(base + '/o2m', base + '/m2o', async text => {
-      let m = null; try { m = JSON.parse(await rtcDec(rtc.key, text)); } catch (e) { return; }
-      if (!m || !m.oid) return;
-      const fresh = !rtc.obsIds[m.oid] || Date.now() - rtc.obsIds[m.oid] > 15000;
-      rtc.obsIds[m.oid] = Date.now();
-      if (typeof _iosPeerT !== 'undefined') _iosPeerT = Date.now();          // 미러를 보내게
-      if (m.type === 'cmd' && m.c !== 'ping' && typeof iosHandle === 'function') { try { iosHandle(m); } catch (e) { _swallow(e); } }   // 확장 기기의 조작 — 본 기기에 그대로
-      if (fresh) { try { uiToast(`🖥 확장 기기가 붙었습니다(${rtcObsCount()}대)`); } catch (e) { _swallow(e); } try { if (typeof iosMirrorCheck === 'function') iosMirrorCheck(); } catch (e) { _swallow(e); } _rtcRender(); }
-    });
-    try { const p = JSON.parse(localStorage.getItem('rtcPair') || 'null'); if (p) { p.obs = 1; localStorage.setItem('rtcPair', JSON.stringify(p)); } } catch (e) { _swallow(e); }
-  }
-  return `SS3|${rtc.room}|${rtc.key}`;
-}
-// 확장 기기 — 찍은 SS3 로 본 기기의 확장 방에 붙는다(받기 m2o · 보내기 o2m)
-function rtcObserve(code) {
-  const p = String(code).trim().split('|'); if (p[0] !== 'SS3' || p.length < 3) throw new Error('확장 기기 QR 이 아닙니다');
-  try { if (rtc.link) rtc.link.close(); } catch (e) { _swallow(e); }
-  rtc.room = p[1]; rtc.key = p[2]; rtc.obs = true; rtc.oid = rtc.oid || Math.random().toString(36).slice(2, 10); rtc.linkPeer = false;
-  try { document.documentElement.classList.add('ios-obs'); } catch (e) { _swallow(e); }
-  try { localStorage.setItem('rtcPair', JSON.stringify({ room: rtc.room, key: rtc.key, t: Date.now(), observer: 1 })); } catch (e) { _swallow(e); }
-  const base = 'shinesong/' + rtc.room;
-  rtc.link = rtcLinkOpen(base + '/m2o', base + '/o2m', async text => {
-    let m = null; try { m = JSON.parse(await rtcDec(rtc.key, text)); } catch (e) { return; }
-    if (!rtc.linkPeer) { rtc.linkPeer = true; rtc.open = true; try { uiToast('🖥 확장 기기로 이어졌습니다 — 여기서 누른 조작이 본 기기에 함께 듣습니다'); } catch (e) { _swallow(e); } qrScanStop(); _rtcRender(); }
-    _rtcOnData(m);
-  });
-  return true;
-}
-
-// Instructor Sync 다시 잇기 — 기억해 둔 짝(rtcPair)이 12시간 안이면 앱을 열 때 인터넷 중계로 곧바로 다시 붙는다
-//   (중계가 끊겨도 rtcLinkOpen 이 다음 중계로 계속 다시 붙는다 · 미러는 상대가 다시 보이면 전체를 한 번 보낸다)
-const RTC_PAIR_MS = 12 * 3600 * 1000;
-function rtcPairForget() {
-  try { localStorage.removeItem('rtcPair'); } catch (e) { _swallow(e); }
-  try { if (rtc.link) rtc.link.close(); } catch (e) { _swallow(e); }
-  try { if (rtc.obsLink) rtc.obsLink.close(); } catch (e) { _swallow(e); }
-  rtc.link = null; rtc.obsLink = null; rtc.obsIds = {}; rtc.obs = false; rtc.linkPeer = false; rtc.open = false; rtc.room = null; rtc.key = null;
-  try { document.documentElement.classList.remove('ios-obs'); } catch (e) { _swallow(e); }
-  try { if (rtc.pc) rtc.pc.close(); } catch (e) { _swallow(e); } rtc.pc = null; rtc.ch = null;
-  try { _rtcRender(); } catch (e) { _swallow(e); }
-  try { uiToast('Instructor Sync — 연결을 끊고 짝을 지웠습니다'); } catch (e) { _swallow(e); }
-}
-function rtcResume() {
-  let p = null; try { p = JSON.parse(localStorage.getItem('rtcPair') || 'null'); } catch (e) { p = null; }
-  if (!p || !p.room || !p.key || !(Date.now() - (p.t || 0) < RTC_PAIR_MS)) return false;
-  if (rtc.link) return true;
-  if (p.observer) { rtcObserve(`SS3|${p.room}|${p.key}`); return true; }
-  rtc.room = p.room; rtc.key = p.key; rtcLinkStart();
-  if (p.obs) rtcObsOpen();
-  return true;
-}
-setTimeout(() => { try { rtcResume(); } catch (e) { _swallow(e); } }, 1500);
 // ── QR — 만들기(vendor/qrcode.js) · 읽기(BarcodeDetector 가 있으면 그것, 없으면 vendor/jsQR.js) — 필요할 때만 읽어 온다 ──
 async function qrSvg(text) {
   if (typeof qrcode !== 'function') await libNeed('qr');
@@ -937,8 +687,8 @@ async function qrDecode(imgData) {
   return r ? r.data : null;
 }
 let _qrScan = null;
-// 카메라로 'SS1|' · 'SS2|' 로 시작하는 QR 을 찾을 때까지 본다 — host 안에 화면을 띄운다
-async function qrScan(host, want = /^SS[12]\|/) {   // want — 받을 QR 글머리(교관 짝 SS1 · SS2 · 설정 옮기기 SSET 등)
+// 카메라로 want 에 맞는 QR 을 찾을 때까지 본다 — host 안에 화면을 띄운다
+async function qrScan(host, want = /^SS/) {   // want — 받을 QR 글머리(편대 방 SS4 · 설정 옮기기 SSET)
   qrScanStop();
   const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.className = 'rtc-cam';
   host.innerHTML = ''; host.appendChild(v);
@@ -964,82 +714,7 @@ async function qrScan(host, want = /^SS[12]\|/) {   // want — 받을 QR 글머
 }
 function qrScanStop() { const st = _qrScan; _qrScan = null; if (!st) return; st.stop = true; try { st.stream.getTracks().forEach(t => t.stop()); } catch (e) { _swallow(e); } }
 
-// ── 연결 창 ──
-function toggleRemoteIos() {
-  let w = document.getElementById('rtc-wrap');
-  if (w && w.style.display === 'flex') { qrScanStop(); w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'rtc-wrap';
-    const ios = typeof IOS_MODE !== 'undefined' && IOS_MODE;
-    w.innerHTML = `<div class="set-box rtc-box"><div class="set-bar"><b>${ios ? '📱 교육생 기기와 잇기' : '📱 Instructor Sync'}</b><button class="sim-btn" data-rtc="x">✕</button></div>
-      <div class="rtc-steps">${ios
-        ? '<div>교육생(메인) 기기에서 <b>🧰 도구 → 📱 Instructor Sync → [연결 요청]</b>을 누르면 QR 이 나옵니다.</div><div>아래 <b>[📷 교육생 QR 찍어 잇기]</b>를 누르고 그 QR 을 찍습니다.</div><div>교육생 기기에서 <b>[수락]</b>을 누르면 이어집니다.</div>'
-        : '<div><b>[연결 요청]</b>을 누르면 QR 이 나옵니다.</div><div>교관 태블릿의 교관 화면에서 <b>[📷 교육생 QR 찍어 잇기]</b>로 이 QR 을 찍습니다.</div><div>이 기기에 뜨는 창에서 <b>[수락]</b>을 누르면 바로 이어집니다.</div>'}</div>
-      <div class="rtc-btns">${ios ? '<button class="sim-btn on rtc-big" data-rtc="join">📷 교육생 QR 찍어 잇기</button>'
-        : '<button class="sim-btn on rtc-big" data-rtc="request">연결 요청</button><button class="sim-btn rtc-big" data-rtc="obs" title="교관 기기와 짝을 맺은 뒤 — 다른 태블릿 · 노트북 여러 대를 함께(보기 · 조작 모두 본 기기에 반영)">🖥 확장 기기 QR</button>'}</div>
-      <div class="rtc-view" data-rtcv="view"></div>
-      <div class="set-note rtc-st" data-rtcv="st"></div>
-      <div class="rtc-btns"><button class="sim-btn" data-rtc="forget" title="기억해 둔 짝을 지운다 — 다음에는 처음부터 연결 요청">연결 끊기</button></div>
-      <details class="rtc-txt"><summary>카메라가 없을 때 — 코드로 잇기</summary>
-        <div class="set-row"><textarea data-rtcv="out" readonly placeholder="${ios ? '여기 나온 답 코드를 교육생 기기로' : '여기 나온 요청 코드를 교관 기기로'}"></textarea></div>
-        <div class="set-row"><button class="sim-btn" data-rtc="copy">복사</button><button class="sim-btn" data-rtc="share">공유</button></div>
-        <div class="set-row"><textarea data-rtcv="in" placeholder="${ios ? '교육생 기기의 요청 코드를 붙여 넣기' : '교관 기기의 답 코드를 붙여 넣기'}"></textarea></div>
-        <div class="set-row"><button class="sim-btn" data-rtc="${ios ? 'acceptTxt' : 'finishTxt'}">${ios ? '수락(답 코드 만들기)' : '연결'}</button></div>
-      </details></div>`;
-    document.body.appendChild(w);
-    const view = w.querySelector('[data-rtcv="view"]'), out = w.querySelector('[data-rtcv="out"]'), inp = w.querySelector('[data-rtcv="in"]');
-    const showQr = async (code, msg) => { out.value = code; view.innerHTML = `<div class="rtc-qr">${await qrSvg(code)}</div><div class="set-note">${msg}</div>`; };
-    w.addEventListener('click', async e => {
-      const b = e.target.closest('[data-rtc]'); if (!b) { if (e.target === w) { qrScanStop(); w.style.display = 'none'; } return; }
-      const k = b.dataset.rtc;
-      try {
-        if (k === 'x') { qrScanStop(); w.style.display = 'none'; return; }
-        if (k === 'forget') { rtcPairForget(); return; }
-        if (k === 'obs') {
-          const q = rtcObsOpen();
-          if (!q) { uiToast('먼저 [연결 요청]으로 교관 기기와 짝을 맺으십시오', 'warn', 4000); return; }
-          await showQr(q, '확장할 기기(교관 화면 · 보조 계기판)에서 <b>[📷 교육생 QR 찍어 잇기]</b>로 이 QR 을 찍으면 확장 기기로 붙습니다(여러 대 · 수락 없이). 확장 기기에서 누른 조작은 이 기기에 그대로 듣습니다 — 이 QR 은 짝을 아는 사람에게만 보여 주십시오.');
-          out.value = q;
-        }
-        else if (k === 'request') {
-          view.innerHTML = '<div class="set-note">요청 QR 을 만드는 중…</div>';
-          const q = await rtcRequest(); await showQr(q, '교관 태블릿의 <b>[📷 교육생 QR 찍어 잇기]</b>로 이 QR 을 찍게 하세요. 찍으면 이 기기에 <b>수락</b> 창이 뜹니다.');
-          out.value = q.split('|').slice(3).join('|');                     // 글자로 잇기 — 요청 코드(SS1)
-        }
-        else if (k === 'join') {
-          const code = await qrScan(view);
-          if (/^SS3\|/.test(code)) { rtcObserve(code); view.innerHTML = '<div class="set-note">확장 기기로 붙는 중… (여기서 누른 조작이 본 기기에 함께 듣습니다)</div>'; }
-          else if (/^SS1\|/.test(code)) { view.innerHTML = ''; await showQr(await rtcAnswer(code), '옛 방식 QR 입니다 — 이 답 QR(코드)을 교육생 기기로 보내세요.'); }
-          else {
-            view.innerHTML = '<div class="set-note">교육생 QR 을 읽었습니다 — 연결을 청하는 중…</div>';
-            const r = await rtcJoin(code);
-            if (r.sent) view.innerHTML = '<div class="set-note">교육생 기기의 <b>수락</b>을 기다리는 중… (교육생 기기 화면에 수락 창이 떴습니다)</div>';
-            else { await showQr(r.ans, '중계에 닿지 못했습니다(인터넷 확인) — 아래 답 코드를 교육생 기기의 "코드로 잇기"에 붙여 넣으십시오.'); const d = w.querySelector('details.rtc-txt'); if (d) d.open = true; }
-          }
-        }
-        else if (k === 'acceptTxt') await showQr(await rtcAnswer(inp.value), '이 QR(또는 위 답 코드)을 교육생 기기로 보내세요.');
-        else if (k === 'finishTxt') await rtcAccept(inp.value);
-        else if (k === 'copy') { await navigator.clipboard.writeText(out.value); uiToast('복사했습니다'); }
-        else if (k === 'share') { if (navigator.share) await navigator.share({ text: out.value }); else { await navigator.clipboard.writeText(out.value); uiToast('공유를 쓸 수 없어 복사했습니다'); } }
-      } catch (er) {
-        _swallow(er);
-        const msg = /Permission|NotAllowed/i.test(String(er && er.name) + er) ? '카메라를 쓸 수 없습니다 — 브라우저의 카메라 허용을 켜거나 아래 "코드로 잇기"를 쓰십시오'
-          : /NotFound|Devices/i.test(String(er && er.name) + er) ? '카메라가 없습니다 — 아래 "코드로 잇기"를 쓰십시오' : (er && er.message) || '연결 코드가 맞지 않습니다';
-        try { uiToast(msg, 'err', 4000); } catch (e2) { _swallow(e2); }
-      }
-      _rtcRender();
-    });
-  }
-  w.style.display = 'flex'; _rtcRender();
-}
-function _rtcRender() {
-  const s = document.querySelector('#rtc-wrap [data-rtcv="st"]'); if (!s) return;
-  const cs = rtc.pc ? rtc.pc.connectionState : '';
-  const via = rtcP2pOpen() ? '직접 연결' : rtc.linkPeer ? '인터넷 중계' : '';
-  const nObs = typeof rtcObsCount === 'function' && rtc.obsLink ? rtcObsCount() : 0;
-  s.textContent = rtc.obs ? (rtc.open ? '🖥 확장 기기로 이어졌습니다 — 조작이 본 기기에 함께 듣습니다' : '○ 확장 방에 잇는 중…') : rtc.open ? `● 이어졌습니다${via ? '(' + via + ')' : ''}${nObs ? ` · 확장 기기 ${nObs}대` : ''} — 이 창을 닫아도 됩니다`
-    : cs === 'failed' && !(rtc.link && rtc.link.ready) ? '✕ 잇지 못했습니다 — 두 기기가 인터넷에 이어져 있는지 보고 처음부터 다시'
-    : rtc.link && rtc.link.ready ? '○ 인터넷 중계로 잇는 중…' : rtc.pc ? '○ 기다리는 중…' : '';
-  s.classList.toggle('ok', rtc.open);
-}
-try { appRegister({ toggleSettings, toggleTools, toggleRemoteIos, envMetarNearest }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleSettings, toggleTools, envMetarNearest }); } catch (e) { _swallow(e); }
+
+// 예전 교관 연결 · 보조 계기판이 남긴 것을 지운다
+try { ['rtcPair', 'iosPanelPage'].forEach(k => localStorage.removeItem(k)); } catch (e) { _swallow(e); }

@@ -49,7 +49,6 @@ function dropCarp(store = drop.store) {
 }
 // 투하 — 떨어지는 것을 하나 띄운다
 function dropRelease() {
-  if (typeof iosFwd === 'function' && iosFwd('dropRelease', arguments)) return false;
   const k = drop.store; if (!(drop.left[k] > 0)) { try { uiToast(`${DROP_STORES[k].name} — 남은 것이 없습니다`, 'warn', 2000); } catch (e) { _swallow(e); } return false; }
   drop.left[k]--;
   const [vn, ve] = dropAcVelNE(), c = dropCarp();
@@ -96,7 +95,6 @@ function dropMapSync() {
   } catch (e) { _swallow(e); }
 }
 function dropSet(k, v) {
-  if (typeof iosFwd === 'function' && iosFwd('dropSet', arguments)) return;
   if (k === 'store' && DROP_STORES[v]) drop.store = v;
   else if (k === 'target') drop.target = v;
   else if (k === 'reload') drop.left = Object.fromEntries(Object.entries(DROP_STORES).map(([s, o]) => [s, o.n]));
@@ -135,7 +133,6 @@ function toggleDrop() {
 try { appRegister({ toggleDrop, dropRelease }); } catch (e) { _swallow(e); }
 // 도구 메뉴 — 고정익에서만
 try { if (DROP_ON() && typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleDrop')) TOOLS.splice(Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleSarPattern') + 1), 0, ['🪂 투하(CARP)', 'toggleDrop']); } catch (e) { _swallow(e); }
-try { if (typeof iosFnAllow === 'function') iosFnAllow(['dropRelease', 'dropSet']); if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['drop']); } catch (e) { _swallow(e); }
 (function dropInit() {
   let last = performance.now(), ui = 0;
   setInterval(() => {

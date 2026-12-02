@@ -184,7 +184,7 @@ function msnHelp() {
 function _msnJoyAxes() {
   if (!msnOpen || typeof joyAxVal !== 'function' || typeof joyOn === 'undefined' || !joyOn) return null;
   try {
-    if (!MSN_REMOTE && typeof simModeOn !== 'undefined' && simModeOn) return null;   // SIM 으로 몰고 있으면 사이클릭은 비행에 쓴다(다른 기기의 Vendor 는 제 장치)
+    if (typeof simModeOn !== 'undefined' && simModeOn) return null;   // SIM 으로 몰고 있으면 사이클릭은 비행에 쓴다
     if (joyAxes.roll || joyAxes.pitch) return { x: joyAxVal('roll'), y: -joyAxVal('pitch') };
     const pads = joyPads(); const p = pads.find(q => q.index === joyActiveIdx) || pads[0];
     if (!p) return null;
@@ -707,14 +707,6 @@ function msnRenderPanels() {
   const sOn = hsl.lit;
   set('slon', sOn); set('slman', srch.mode === 'MAN'); set('sleo', srch.mode === 'EO'); set('slrdr', srch.mode === 'RDR');
   const ac = _msnEl.querySelector('[data-m="ac"]'); if (ac) ac.textContent = `HDG ${fmtA(S.hdg)}  ALT ${Math.round(S.alt)}FT  GS ${Math.round(S.spd)}KT`;
-  // 다른 기기의 Vendor — 조종석 기기와의 연결(받은 지 얼마 · 왕복 시간). 끊기면 화면이 멈춘 채 보이므로 빨갛게 깜박인다
-  const lk = _msnEl.querySelector('[data-m="link"]');
-  if (lk && MSN_REMOTE && typeof iosLinkState === 'function') {
-    const L = iosLinkState(), sec = L.age === null ? 0 : Math.round(L.age / 1000);
-    const t = L.st === 'wait' ? '○ 조종석 기다림' : L.st === 'lost' ? `● 연결 끊김 ${sec}초` : L.st === 'slow' ? `● 응답 늦음 ${sec}초` : `● 조종석 연결 ${L.rtt === null ? '' : L.rtt + 'ms'}`;
-    lk.style.display = 'inline-block'; lk.className = 'msn-link ' + L.st; if (lk.textContent !== t) lk.textContent = t;
-    lk.title = '조종석 기기와의 연결 — 왕복 시간 · 마지막으로 상태를 받은 뒤 지난 시간(끊기면 화면은 마지막 상태로 멈춘다)';
-  }
   const td = _msnEl.querySelector('[data-m="tdata"]');
   if (td) {
     const c = rdr.tgt && msnContacts().find(x => x.id === rdr.tgt), T = rdr.tgt && rdr.trk[rdr.tgt];
@@ -917,12 +909,6 @@ let _msnT = 0, _msnFrame = 0;
 function msnStep() {
   const now = performance.now(), dt = _msnT ? Math.min(0.25, (now - _msnT) / 1000) : 0; _msnT = now;
   if (!dt) return;
-  if (MSN_REMOTE) {   // 다른 기기의 Vendor — 계산은 조종석 기기가 하고(상태를 받는다) 여기서는 레이더 그림 · 화면만
-    try { rdrStep(dt); } catch (e) { _swallow(e); }
-    try { msnRender(); } catch (e) { _swallow(e); }
-    return;
-  }
-  if (_msnRjT && now - _msnRjT > 1000) { eo.joy.x = eo.joy.y = 0; slc.joy.x = slc.joy.y = 0; _msnRjT = 0; }   // 다른 기기의 조이스틱 소식이 끊기면 가운데로
   const run = typeof S !== 'undefined' && S.running;
   try { if (run) _vslStep(dt * ((typeof simSpeed !== 'undefined' && Number(simSpeed)) || 1)); } catch (e) { _swallow(e); }
   try { eoStep(dt); } catch (e) { _swallow(e); }
@@ -952,54 +938,6 @@ if (MSN_ON) {
     e.preventDefault(); e.stopPropagation();
     if (k === 'push') { clnPress('push', true); clnPress('push', false); } else clnPress(k, true);
   }, true);
-}
-// ══ Vendor 를 다른 기기에서 — 교관 화면(?ios=1 · 같은 브라우저 · 다른 기기는 QR 연결)의 위 막대 Vendor ══
-//   조종석 기기가 계산한다(EO/IR 터릿 · 레이더 · 탐조등 · 선박 · DVR) — 교관 화면은 그 상태를 받아(31-ios.js iosMirror → msnSyncApply) 그린다
-//   교관 화면에서 누른 HCU · 탐조등 · 레이더 조작기 · 표시기 단추 · 조이스틱은 조종석 기기로 보내 그쪽에서 누른다(msnRemoteCmd)
-//   그래서 조종사 SYSTEM 창 EO/IR 영상 · 3D 탐조등 빛과 다른 기기의 Vendor 가 늘 같다
-const MSN_REMOTE = MSN_ON && typeof IOS_MODE !== 'undefined' && IOS_MODE;
-const MSN_RCMD = ['hcuPress', 'slcPress', 'clnPress', 'dvrPress', 'dispKey', 'rdrPickRB', 'eoFocusBy', 'msnSpawn', 'msnVslClear', 'srchMode', 'rdrTrack', 'msnAct'];
-const MSN_LOCAL_ACT = new Set(['help', 'close', 'popout', 'fly']);   // 이 기기에서만(화면 · 도움말) — 비행 시작/멈춤은 교관 화면의 단추로
-let _msnRjT = 0;
-// 보낼 상태 — 그림(캔버스) · 누르고 있는 단추 · 녹화 영상은 빼고 값만
-function msnSyncState() {
-  if (!MSN_ON) return null;
-  const { pcv, ...r } = rdr, { down, ...sl } = slc;
-  return { eo, rdr: r, hsl, srch, disp, slc: sl, nv, vsl: msnVsl,
-    dvr: { pwr: dvr.pwr, boot: dvr.boot, rec: dvr.rec, play: dvr.play, ch: dvr.ch, menu: dvr.menu, menuI: dvr.menuI, view: dvr.view, pb: dvr.pb } };
-}
-// 받은 상태를 넣는다(교관 화면) — 조이스틱 객체(eo.joy · slc.joy)는 화면 스틱이 쥐고 있어 바꿔 끼우지 않는다
-function msnSyncApply(o) {
-  if (!MSN_ON || !o) return;
-  const put = (t, v, keep = []) => { if (!v || typeof v !== 'object') return; const k0 = {}; keep.forEach(k => { k0[k] = t[k]; }); Object.assign(t, v); Object.assign(t, k0); };
-  put(eo, o.eo, ['joy']); put(rdr, o.rdr, ['pcv']); put(hsl, o.hsl); put(srch, o.srch); put(slc, o.slc, ['joy', 'down']); put(nv, o.nv); put(dvr, o.dvr);
-  if (o.disp) { const was = JSON.stringify(disp); Object.assign(disp, o.disp); if (JSON.stringify(disp) !== was) { try { dispSet(); } catch (e) { _swallow(e); } } }
-  if (Array.isArray(o.vsl)) { msnVsl.length = 0; msnVsl.push(...o.vsl); }
-}
-// 조종석 기기 — 교관 화면이 보낸 조작(이름이 정해진 것만)
-function msnRemoteCmd(m) {
-  if (!MSN_ON || MSN_REMOTE || !m) return;
-  if (m.f === '_joy') { const a = (m.a || []).map(v => _mClamp(+v || 0, -1, 1)); eo.joy.x = a[0]; eo.joy.y = a[1]; slc.joy.x = a[2]; slc.joy.y = a[3]; _msnRjT = performance.now(); return; }
-  if (!MSN_RCMD.includes(m.f) || (m.f === 'msnAct' && MSN_LOCAL_ACT.has((m.a || [])[0]))) return;
-  const fn = window[m.f]; if (typeof fn !== 'function') return;
-  try { fn(...(Array.isArray(m.a) ? m.a.slice(0, 4) : [])); } catch (e) { _swallow(e); }
-}
-if (MSN_REMOTE) {
-  // 조작은 조종석 기기로 — 이 기기의 같은 이름 함수를 '보내기'로 바꿔 낀다(화면 단추 · 조이스틱 배정이 모두 이 이름을 부른다)
-  for (const f of MSN_RCMD) {
-    const orig = window[f]; if (typeof orig !== 'function') continue;
-    window[f] = function (...a) {
-      if (f === 'msnAct' && MSN_LOCAL_ACT.has(a[0])) return orig.apply(this, a);
-      try { iosCmd('msn', { f, a }); } catch (e) { _swallow(e); }
-    };
-  }
-  // 조이스틱(화면 스틱 · 이 기기에 꽂은 장치) — 바뀌면 보낸다(움직이는 동안은 0.3초마다 다시)
-  let _rjLast = '', _rjT = 0;
-  setInterval(() => {
-    const pj = _msnJoyAxes(), x = _mClamp(eo.joy.x + (pj ? pj.x : 0), -1, 1), y = _mClamp(eo.joy.y + (pj ? pj.y : 0), -1, 1);
-    const a = [x, y, slc.joy.x, slc.joy.y].map(v => +v.toFixed(3)), k = a.join(','), moving = a.some(v => v !== 0), now = performance.now();
-    if (k !== _rjLast || (moving && now - _rjT > 300)) { _rjLast = k; _rjT = now; try { iosCmd('msn', { f: '_joy', a }); } catch (e) { _swallow(e); } }
-  }, 100);
 }
 // 흰수리(전탐석 · 조종석 모두)는 EO/IR 터릿이 돈다 — 조종석 SYSTEM 창 Video(EO/IR) 가 영상을 띄운다
 if (EO_ON) setInterval(msnStep, 50);

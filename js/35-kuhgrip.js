@@ -344,7 +344,7 @@ document.addEventListener('pointerdown', e => {
   if (open(kg) && !kg.contains(t) && !(t.closest && t.closest('.kg-mini'))) kgPop(null);
   if (open(bc) && !bc.contains(t) && !(t.closest && t.closest('#b206-coll')) && typeof b206cPop === 'function') b206cPop(false);
 }, true);
-// ── 일반 화면(창 탭 CYC·COLL)의 컬렉티브 · 사이클릭 — 교관 화면(31-ios.js iosGripRender)과 같은 그림 · 누르면 그대로 조작 ──
+// ── 일반 화면(창 탭 CYC·COLL)의 컬렉티브 · 사이클릭 — 누르면 그대로 조작 ──
 //   흰수리: 컬렉티브 + 사이클릭 · Bell 206 / R22: 컬렉티브(27-b206coll.js — 스로틀 · STARTER · GOV RPM 등)
 function _gripB206Press(t, e) {
   const k = t.dataset.bc;

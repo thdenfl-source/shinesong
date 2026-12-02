@@ -159,4 +159,3 @@ try { appRegister({ hoistCallToggle }); } catch (e) { _swallow(e); }
     } catch (e) { _swallow(e); }
   }, 250);
 })();
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['HS']); } catch (e) { _swallow(e); }

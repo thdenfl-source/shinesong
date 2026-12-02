@@ -78,7 +78,6 @@ function panMemText(n) {
   return `${k} ${val}`;
 }
 function panoAct(a) {
-  if (typeof iosFwd === 'function' && iosFwd('panoAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const [k, x, y] = a.split(':');
   if (k === 'start') pano.start[x] = y;
   else if (k === 'tng') pano.tng = x;
@@ -378,6 +377,3 @@ function panGripPress(k) {
   if (k === 'collRel') { try { if (typeof plc !== 'undefined' && plc.cpl.coll && typeof plcCdvSel === 'function') plcCdvSel('cplC'); else uiToast('COLL REL — 컬렉티브 채널이 이미 풀려 있습니다', '', 1500); } catch (e) { _swallow(e); } return true; }
   return false;
 }
-// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panoAct', 'panNavSel']); } catch (e) { _swallow(e); }
-try { if (typeof iosMirrorTimers === 'function') { iosMirrorTimers('panElUi', () => panElUi, ['shedCov', 'cutCov']); iosMirrorTimers('panHc', () => panGripPress, ['_hc']); } } catch (e) { _swallow(e); }   // 덮개(SHED · CUT · 호이스트 케이블 절단) — 모든 기기에

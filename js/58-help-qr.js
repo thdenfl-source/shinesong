@@ -37,7 +37,7 @@ function _hcDecorate() {
     let seen = true; try { seen = localStorage.getItem('hc:' + k) === '1'; } catch (e) { _swallow(e); }
     if (!seen && !navigator.webdriver && !document.getElementById('hc-wrap')?.style.display?.includes('flex')) helpCard(k);
   }
-  // 도움말(❓ — 31-ios.js toggleHelp)에 '새 기능' 목록
+  // 도움말(❓ — 31-help.js toggleHelp)에 '새 기능' 목록
   const hl = document.querySelector('#help-wrap .help-list');
   if (hl && !hl.querySelector('.hc-list')) {
     const d = document.createElement('div'); d.className = 'hc-list';

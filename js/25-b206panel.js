@@ -872,7 +872,7 @@ function b206ExceedStep(dt) {
 }
 
 // ── 유압(HYD SYS · BOOST) — 주 기어박스 펌프(NR 50% 넘게)가 돌고 스위치가 ON 이고 고장이 아니면 선다 ──
-// 없으면 사이클릭 · 페달이 무겁고 굼뜨다(14-simmode.js simHydK) · HYD PRESS 주의등. 고장은 교관(IOS · 31-ios.js)이 건다.
+// 없으면 사이클릭 · 페달이 무겁고 굼뜨다(14-simmode.js simHydK) · HYD PRESS 주의등. 고장은 시나리오가 건다.
 const b206Hyd = { sw: true, fail: false };
 function b206HydOn() {
   if (!b206Hyd.sw || b206Hyd.fail) return false;

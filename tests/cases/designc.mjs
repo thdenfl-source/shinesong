@@ -28,11 +28,6 @@ export async function run(page, t) {
     o.night = nightMode !== n0 && /켬|끔/.test(sw.querySelector('[data-act="toggleNightMode"]').textContent) && sw.querySelectorAll('.dz-set-tabs').length === 1;
     if (nightMode !== n0) toggleNightMode();
     toggleSettings(); dzSetTab('sound');
-    // ⑩ 교관 대시보드 — 카드 여덟 · 숫자
-    const R = document.createElement('div'); R.id = 'ios-root'; R.innerHTML = '<div data-iosv="link"></div>'; document.body.appendChild(R);
-    S.alt = 1234; S.spd = 87; S.hdg = 45; dzIosCards();
-    o.cards = [...R.querySelectorAll('.ios-card')].map(c => c.querySelector('em').textContent + ':' + c.querySelector('b').textContent).join(',');
-    R.remove();
     return o;
   });
   t.ok(r.wrapped && r.hl > 15 && r.sh > 5, `둥근 계기에 유리 반사(위 +${r.hl}) · 테두리 안쪽 그늘(아래 −${r.sh})`);
@@ -40,7 +35,6 @@ export async function run(page, t) {
   t.ok(r.tabs === 5 && /^단위$/.test(r.unit) && /야간/.test(r.view) && /3D 화질/.test(r.view) && /처음 안내/.test(r.view) && /창 배치/.test(r.view) && !/단위/.test(r.view) && r.sound,
     `설정 — 탭 다섯 · 고른 탭만(단위: ${r.unit} / 화면: ${r.view})`);
   t.ok(r.night, '설정 화면 탭의 야간 모드 — 누르면 바뀌고 창이 다시 그려진다(탭은 하나)');
-  t.ok(/고도:1234/.test(r.cards) && /속도:87/.test(r.cards) && /방위:045/.test(r.cards) && r.cards.split(',').length === 8, `교관 대시보드 카드 여덟(${r.cards})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

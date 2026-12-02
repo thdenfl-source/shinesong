@@ -63,7 +63,6 @@ function spatPreview(on = true) {
 }
 // 비행계획에 깔기 — 지금 비행계획을 이 패턴으로 바꾼다(기준점부터)
 function spatApply() {
-  if (typeof iosFwd === 'function' && iosFwd('spatApply', arguments)) return 0;
   const b = spatBuild(), tag = spat.type;
   try { clearFP(); } catch (e) { _swallow(e); }
   b.pts.forEach((p, i) => pushWP({ ident: `${tag}${String(i).padStart(2, '0')}`, lat: p.lat, lon: p.lon, phase: 'SAR' }));
@@ -75,7 +74,6 @@ function spatApply() {
   return b.pts.length;
 }
 function spatSet(k, v) {
-  if (typeof iosFwd === 'function' && iosFwd('spatSet', arguments)) return;
   if (k === 'cond' && SPAT_COND[v]) { const c = SPAT_COND[v]; Object.assign(spat, { cond: v, S: c.S, alt: c.alt, spd: c.spd }); }
   else if (k === 'type' && SPAT_TYPES[v]) spat.type = v;
   else if (k === 'datum') spat.datum = v;
@@ -120,5 +118,3 @@ function toggleSarPattern() {
 try { appRegister({ toggleSarPattern }); } catch (e) { _swallow(e); }
 // 도구 메뉴(33-train4.js TOOLS)에 넣는다 — 있으면
 try { if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleSarPattern')) TOOLS.splice(Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleBingo') + 1), 0, ['🔎 수색 패턴', 'toggleSarPattern']); } catch (e) { _swallow(e); }
-// 교관 창(31-ios.js) — 교육생 창에서 깐다
-try { if (typeof iosFnAllow === 'function') iosFnAllow(['spatApply', 'spatSet']); if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['spat']); } catch (e) { _swallow(e); }

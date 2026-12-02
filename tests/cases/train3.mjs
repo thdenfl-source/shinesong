@@ -1,5 +1,5 @@
 // 훈련 보강 3 — 유압 · 무게중심 · 호버 성능(Bell) · 밤 불빛 · 구름 · 돌풍 · RA 콜아웃 · 체크리스트 자동 확인 · 관제 응답 ·
-// 교관 화면(IOS) · 비행 저장 · 보고서 · 도움말
+// 비행 저장 · 보고서 · 도움말
 export const name = '훈련 보강 3';
 
 export async function run(page, t) {
@@ -123,7 +123,7 @@ export async function run(page, t) {
   t.ok(A.cl[3] === null && A.pitotAuto && A.pitotAuto.ok && A.pitotOff && !A.pitotOff.ok && A.pitotOff.now === 'OFF',
     '체크리스트 — 콘솔 스위치 항목은 지금 상태로 자동 확인(맞으면 ✓ · 다르면 지금 값) · 확인할 수 없는 항목은 그대로');
 
-  // ── 흰수리로 — 밤 불빛 · 구름 · RA 콜아웃 · 교관 화면 · 비행 저장 · 보고서 · 도움말 ──
+  // ── 흰수리로 — 밤 불빛 · 구름 · RA 콜아웃 · 비행 저장 · 보고서 · 도움말 ──
   u.searchParams.set('ac', 'aw189'); await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof envSet === 'function', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
@@ -163,11 +163,6 @@ export async function run(page, t) {
     o.calls = speakLog.slice();
     envSet({ raCall: false }); speakLog.length = 0; for (ra = 700; ra >= 40; ra -= 10) raCalloutStep(); o.off = speakLog.length; envSet({ raCall: true });
     window.radarAltFt = ra0; S.running = run0;
-    // 교관 명령 — 바람 · 메시지 · 환경
-    iosHandle({ type: 'cmd', c: 'wind', dir: 200, spd: 18 }); o.wind = [windDir, windSpd];
-    iosHandle({ type: 'cmd', c: 'env', o: { tod: 'DUSK' } }); o.tod = env.tod; envSet({ tod: 'DAY' }); windSpd = 0;
-    iosHandle({ type: 'cmd', c: 'msg', text: '엔진 고장 대비' }); o.msg = [...document.querySelectorAll('.ui-toast')].some(e => /교관: 엔진 고장 대비/.test(e.textContent));
-    o.state = iosState();
     // 비행 저장 · 불러오기 · 보고서
     await fdrStoreReady; const keep = fdrSavedList(); fdrSavedReplace([]);
     fdrClear(); fdr.on = true; for (let i = 0; i < 12; i++) { S.alt = 1000 + i * 10; fdrStep(1); }
@@ -184,24 +179,8 @@ export async function run(page, t) {
     return o;
   });
   t.ok(C.calls.join(',') === 'five hundred,one hundred,fifty' && C.off === 0, `RA 콜아웃(흰수리) — 내려가며 ${C.calls.join(' · ')} · ENV 에서 끄면 조용`);
-  t.ok(C.wind[0] === 200 && C.wind[1] === 18 && C.tod === 'DUSK' && C.msg && C.state.type === 'state' && C.state.ac === 'aw189',
-    '교관 화면(IOS) 명령 — 바람 · 환경 · 메시지가 교육생 창에 걸리고, 상태를 0.5초마다 보낸다');
   t.ok(C.saved && C.empty === 0 && C.loaded && C.report && C.idb, '비행 저장(IndexedDB) · 불러오기(기록은 멈춤) · 보고서(요약 · 항적 · 그래프 · 사건 — 인쇄/PDF)');
   t.ok(C.help, '❓ HELP — 새 단추와 기능 도움말');
-
-  // ── 교관 창(?ios=1) — 다른 창에서 상태를 받고 명령을 보낸다 ──
-  // 지도 창의 🧑‍✈️ IOS 단추 — 같은 브라우저에 교관 창을 연다
-  const [ios] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => document.getElementById('map-ios-btn').click())]);
-  await ios.waitForFunction(() => !!document.getElementById('ios-root'), null, { timeout: 20000 });
-  await page.evaluate(() => iosSend());
-  await ios.waitForFunction(() => /이어짐/.test(document.querySelector('[data-iosv="link"]').textContent), null, { timeout: 5000 }).catch(() => {});
-  const I = await ios.evaluate(() => ({ link: document.querySelector('[data-iosv="link"]').textContent, st: document.querySelector('[data-iosv="state"]').textContent,
-    hidden: document.getElementById('map').offsetParent === null }));
-  await ios.click('[data-ios="env:tod:NIGHT"]');
-  await page.waitForTimeout(400);
-  const night = await page.evaluate(() => { const v = env.tod; envSet({ tod: 'DAY' }); return v; });
-  await ios.close();
-  t.ok(/이어짐/.test(I.link) && /KUH-1CG/.test(I.st) && I.hidden && night === 'NIGHT', `교관 창 — 교육생 상태를 보고(${I.st.slice(0, 30)}…) · 야간을 누르면 교육생 창이 밤이 된다`);
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));

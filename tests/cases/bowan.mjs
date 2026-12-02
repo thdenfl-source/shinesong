@@ -1,5 +1,5 @@
-// 보완 24 · 27 · 36 · 38 · 39 — 착빙 보강 · 해무 · 조종간 데드존/곡선 · 태블릿 보조 계기판 · (자동 화질은 map3d 검사)
-export const name = '보완 착빙 · 해무 · 조종간 곡선 · 보조 계기판';   // + SIM Mode 새 창의 떠 있는 창(도구 · SAR)
+// 보완 24 · 27 · 36 · 39 — 착빙 보강 · 해무 · 조종간 데드존/곡선 · (자동 화질은 map3d 검사) · SIM Mode 새 창의 떠 있는 창
+export const name = '보완 착빙 · 해무 · 조종간 곡선 · 새 창';
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof envIceStep === 'function' && typeof envSeaFogStep === 'function' && typeof joyAxCurve === 'function', null, { timeout: 30000 });
@@ -86,32 +86,6 @@ export async function run(page, t) {
   t.ok(joy.rows === 1 && joy.svg, '설정 화면 — 가운데로 돌아오는 축만 데드존 · 곡선 줄(레버식 컬렉티브는 없다) · 곡선 그림에 조종간 점');
   t.ok(joy.reset[0] === undefined && joy.reset[1] === undefined && joy.click === 0.1, '기본값 단추 · + 단추가 듣는다');
 
-  // ── 38 보조 계기판(?ios=1&panel=1) ──
-  const [pn] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.pathname + '?ios=1&panel=1'); })]);
-  await pn.waitForFunction(() => !!document.getElementById('ios-pages'), null, { timeout: 30000 });
-  const P = await pn.evaluate(() => {
-    const bar = document.getElementById('ios-pages'), ks = [...bar.querySelectorAll('[data-iosp]')].map(b => b.dataset.iosp);
-    const o = { ks, cls: document.documentElement.classList.contains('ios-panel'), on: (bar.querySelector('[data-iosp].on') || {}).dataset?.iosp,
-      tools: ['rtc', 'fs', 'wake'].every(k => !!bar.querySelector(`[data-iospx="${k}"]`)), link: !!bar.querySelector('[data-iospv="link"]') };
-    iosPageSet('ovhd'); o.saved = localStorage.getItem('iosPanelPage'); iosPageSet('ios'); o.noIos = localStorage.getItem('iosPanelPage');
-    return o;
-  });
-  await pn.close();
-  t.ok(P.cls && !P.ks.includes('ios') && !P.ks.includes('atc') && P.ks.includes('pfd') && P.ks.includes('lcon') && P.on === 'pfd',
-    `보조 계기판 — 계기 화면만(${P.ks.join(' · ')}) · 교관 화면은 없다 · 처음은 PFD`);
-  t.ok(P.tools && P.link && P.saved === 'ovhd' && P.noIos === 'ovhd', '위 막대 끝 — 연결 표시 · 📱 잇기 · ⛶ · 🔆 / 고른 화면을 기억한다(교관 화면으로는 못 간다)');
-  // 메인 기기의 수락 창 — 보조 계기판이 청하면 그렇게 적는다
-  const ask = await page.evaluate(() => {
-    rtcAsk('SS1|a|u|p|f|active|1.2.3.4:5:h|PNL');
-    const w = document.getElementById('rtc-ask'), o = { t: w.querySelector('.set-bar b').textContent, ans: w._ans };
-    rtcAsk('SS1|a|u|p|f|active|1.2.3.4:5:h'); o.t2 = w.querySelector('.set-bar b').textContent;
-    w.style.display = 'none'; w._ans = null;
-    return o;
-  });
-  t.ok(/보조 계기판/.test(ask.t) && !/PNL/.test(ask.ans) && /교관/.test(ask.t2), `수락 창 — 보조 계기판(${ask.t}) · 교관 기기(${ask.t2})를 가른다`);
-  // 로그인 화면 단추
-  t.ok(await page.evaluate(() => { const b = document.getElementById('gate-mode-panel'); return !!b && b.dataset.mode === 'panel'; }), '시작 화면에 📟 보조 계기판 단추');
-
   // ── SIM Mode 새 창(3D)에서 🧰 도구 · 🛟 SAR · ENV 가 그 창에 열린다 · 창을 닫으면 본 창으로 돌아온다 ──
   const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => popoutScreen('m3d'))]);
   await pop.waitForFunction(() => !!document.getElementById('tools3d-btn'), null, { timeout: 20000 });
@@ -133,42 +107,10 @@ export async function run(page, t) {
   t.ok(F.sar && F.env, '🛟 SAR 창 · 도구에서 연 ENV 창도 그 창에 열린다');
   t.ok(F.home, '새 창을 닫으면 옮겨 간 창들은 본 창으로 돌아온다');
 
-  // ── 교관 · 보조 · 확장 기기와 본 기기 — 콘솔 덮개 · SYSTEM 화면 고르기 · 덮개 남은 시간을 서로 맞춘다 ──
-  const [io] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.pathname + '?ios=1&panel=1'); })]);
-  await io.waitForFunction(() => typeof ovhdGuardSet === 'function' && typeof iosSysApply === 'function', null, { timeout: 30000 });
-  await page.evaluate(() => { ovhdReset(); sysPageSet('asys_fuel'); iosSend(); });
-  await io.waitForFunction(() => iosMirrorN > 2, null, { timeout: 10000 }).catch(() => {});
-  const G = {};
-  // 보조 기기에서 덮개를 열면 본 기기도 열린다 · 그 스위치를 올리면 본 기기 스위치도
-  await io.evaluate(() => { ovhdGuardSet('trng1', true); });
-  await page.waitForFunction(() => ovhdGuardOpen('trng1'), null, { timeout: 8000 }).catch(() => {});
-  G.mainOpen = await page.evaluate(() => ovhdGuardOpen('trng1') && !!document.querySelector('.ov-stage [data-ov="trng1"]')?.classList.contains('open') === !!document.querySelector('.ov-stage [data-ov="trng1"]'));
-  // 본 기기에서 연 덮개도 보조 기기에 열린다
-  await page.evaluate(() => ovhdGuardSet('fireExtRes', true));
-  await io.waitForFunction(() => ovhdGuardOpen('fireExtRes'), null, { timeout: 8000 }).catch(() => {});
-  G.auxOpen = await io.evaluate(() => ovhdGuardOpen('fireExtRes'));
-  // 보조 기기에서 덮개를 닫으면 본 기기도 닫힌다
-  await io.evaluate(() => ovhdGuardSet('trng1', false));
-  await page.waitForFunction(() => !ovhdGuardOpen('trng1'), null, { timeout: 8000 }).catch(() => {});
-  G.mainClosed = await page.evaluate(() => !ovhdGuardOpen('trng1'));
-  // SYSTEM 화면 — 보조 기기 CDU(Aircraft Systems → Electrical)로 고르면 본 기기 SYSTEM 창도
-  await io.evaluate(() => sysPageSet('asys_elec'));
-  await page.waitForFunction(() => sysPage === 'asys_elec', null, { timeout: 8000 }).catch(() => {});
-  G.mainSys = await page.evaluate(() => sysPage);
-  await io.waitForTimeout(1700);
-  await page.evaluate(() => sysPageSet('asys_eng'));
-  await io.waitForFunction(() => sysPage === 'asys_eng', null, { timeout: 8000 }).catch(() => {});
-  G.auxSys = await io.evaluate(() => sysPage);
-  // 시각 묶음(팬더 덮개 같은 것) — 본 기기에서 연 남은 시간이 보조 기기에도
-  await Promise.all([page, io].map(p => p.evaluate(() => { window.__tt = { a: 0 }; iosMirrorTimers('tt', () => window.__tt, ['a']); })));
-  await page.evaluate(() => { window.__tt.a = performance.now() + 5000; });
-  await io.waitForFunction(() => window.__tt.a > performance.now() + 2000, null, { timeout: 8000 }).catch(() => {});
-  G.timer = await io.evaluate(() => window.__tt.a - performance.now());
-  await page.evaluate(() => { ovhdReset(); });
-  await io.close();
-  t.ok(G.mainOpen && G.auxOpen && G.mainClosed, '콘솔 덮개 — 보조 기기에서 열고 닫으면 본 기기도 · 본 기기에서 연 덮개도 보조 기기에 열려 보인다');
-  t.ok(G.mainSys === 'asys_elec' && G.auxSys === 'asys_eng', `SYSTEM 화면 — 보조 기기 CDU 로 고르면 본 기기 SYSTEM 도(${G.mainSys}) · 본 기기에서 고른 것도 보조 기기에(${G.auxSys})`);
-  t.ok(G.timer > 2000 && G.timer < 5500, `덮개 남은 시간(팬더 FLOAT · FUEL JET · GOV 등)도 보조 기기에 (${Math.round(G.timer)}ms)`);
+  // ── 콘솔 덮개 — 열고 닫기(닫으면 스위치를 제자리로) ──
+  const GD = await page.evaluate(() => { ovhdReset(); ovhdGuardSet('trng1', true); ovhdSet('trng1', 'TRNG'); const o = { open: ovhdGuardOpen('trng1'), up: ovhdGet('trng1') === 'TRNG' };
+    ovhdGuardSet('trng1', false); o.closed = !ovhdGuardOpen('trng1') && ovhdGet('trng1') === 'NORM'; ovhdReset(); return o; });
+  t.ok(GD.open && GD.up && GD.closed, '콘솔 덮개 — 열어야 스위치를 올리고 · 닫으면 스위치가 제자리로');
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));

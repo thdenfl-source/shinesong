@@ -28,7 +28,6 @@ function sysLayoutToggle() {
   _sysLayoutSave();
   try { applyPanels(); } catch (e) { _swallow(e); }
   try { sysDraw(); } catch (e) { _swallow(e); }
-  try { if (typeof iosSysOut === 'function') iosSysOut(); } catch (e) { _swallow(e); }
   try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); }
   cduKnobSync();
 }
@@ -51,7 +50,7 @@ function cduKnobOp(k, op, a) {
     else if (op === 'push') knobPtrToggle();
     else if (op === 'tilt') {
       if (knobPtr.on) knobPtrMove(a.x, a.y);
-      else if (a.x && sysLayout === 'HALF') { sysSel = a.x < 0 ? 'L' : 'R'; sysPage = sysHalf[sysSel]; _sysLayoutSave(); try { sysDraw(); } catch (e) { _swallow(e); } try { if (typeof iosSysOut === 'function') iosSysOut(); } catch (e) { _swallow(e); } }
+      else if (a.x && sysLayout === 'HALF') { sysSel = a.x < 0 ? 'L' : 'R'; sysPage = sysHalf[sysSel]; _sysLayoutSave(); try { sysDraw(); } catch (e) { _swallow(e); } }
     }
   } else if (k === 'C' && R) {
     if (op === 'rot') R.vol(a); else if (op === 'push') R.midPush();
@@ -209,7 +208,6 @@ function sysPageSet(id) {
   // Map 화면 — 큰 칸에 2D 지도(#map-wrap)를 옮겨 넣는다(07-sim.js applyPanels 가 #sysp-map 을 그릇으로 쓴다)
   if (wasMap !== (id === 'map')) { try { applyPanels(); } catch (e) { _swallow(e); } }
   try { sysDraw(); } catch (e) { _swallow(e); }
-  try { if (typeof iosSysOut === 'function') iosSysOut(); } catch (e) { _swallow(e); }   // 교관 · 보조 · 확장 기기에서 골랐으면 본 기기로(31-ios.js)
 }
 // SYSTEM 창의 Map 화면이 지도를 담고 있나 — 지도가 다른 창에 보이지 않을 때만(07-sim.js applyPanels)
 function sysMapSlot() {

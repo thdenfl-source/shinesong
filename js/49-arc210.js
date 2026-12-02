@@ -140,7 +140,6 @@ function arcTxTarget(mic) {
 // ── 조작 ──
 // 노브 당기기(PULL) — 작동 모드 ZRO · 주파수 모드 121 · VOL 노브는 SQ OFF
 function arcPull(u, k) {
-  if (typeof iosFwd === 'function' && iosFwd('arcPull', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (k === 'sq') { a.sqOff = !a.sqOff; }
   else {
@@ -152,7 +151,6 @@ function arcPull(u, k) {
   _arcSave(); arcRender();
 }
 function arcKnob(u, k, d) {
-  if (typeof iosFwd === 'function' && iosFwd('arcKnob', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (k === 'op' || k === 'frq') {
     const L = k === 'op' ? ARC_OP : ARC_FRQ, cur = k === 'op' ? a.op : a.frq;
@@ -182,14 +180,12 @@ function arcKnob(u, k, d) {
 }
 // CHAN/FREQ CRS 누르기 · 커서(−) · 선택(▶) — CHNG PRST 에서는 채널 칸(−1)도 커서 자리
 function arcCursor(u, d = 1) {
-  if (typeof iosFwd === 'function' && iosFwd('arcCursor', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   const lo = a.op === 'CHNG PRST' && a.frq === 'PRST' ? -1 : 0, n = ARC_CUR.length - lo;
   a.cur = ((a.cur - lo + d) % n + n) % n + lo;
   _arcSave(); arcRender();
 }
 function arcAct(u, act) {
-  if (typeof iosFwd === 'function' && iosFwd('arcAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const a = arc[u]; if (!a) return;
   if (act === 'crs') return arcCursor(u, 1);
   if (act === 'curL') return arcCursor(u, -1);
@@ -211,7 +207,7 @@ function arcAct(u, act) {
   _arcSave(); arcRender();
 }
 // 자체 점검 결과를 정해 둔다(교관 고장 주입 · 검사) — GO · PA · CU · FL · AT · AP · RT
-function arcSetBit(u, code) { if (typeof iosFwd === 'function' && iosFwd('arcSetBit', arguments)) return; if (arc[u] && ARC_BIT.includes(code)) { arc[u].bit = code; _arcSave(); arcRender(); } }
+function arcSetBit(u, code) { if (arc[u] && ARC_BIT.includes(code)) { arc[u].bit = code; _arcSave(); arcRender(); } }
 
 // ── 표시창 두 줄 — 'CHAN  FREQ/NET/TIME' 꼴 ──
 function arcDisplay(u) {
@@ -334,8 +330,6 @@ if (ARC_ON) {
   document.querySelectorAll('[data-arc-host]').forEach(arcMount);
   setInterval(() => { try { document.querySelectorAll('[data-arc-host]').forEach(arcMount); arcRender(); } catch (e) { _swallow(e); } }, 500);
 }
-// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['arc']); if (typeof iosFnAllow === 'function') iosFnAllow(['arcPull', 'arcKnob', 'arcCursor', 'arcAct', 'arcSetBit']); } catch (e) { _swallow(e); }
 // 띄움 창 — ARC-210(CN-235 V/U1 · V/U2) · 바깥을 누르거나 ✕ · Esc 로 닫는다
 function arcPop(open = true) {
   let d = document.getElementById('arc-pop');
