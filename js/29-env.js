@@ -19,7 +19,7 @@ const ENV_VIS = [0, 10, 5, 3, 1.5, 0.8, 0.4];                 // km(0 = 무제�
 const ENV_SEA_ROLL = [0, 1, 2, 4, 6, 8, 10], ENV_SEA_PITCH = [0, 0.5, 1, 2, 3, 4, 5];
 const ENV_SEA_DRIFT = [0, 0.1, 0.3, 0.6, 0.9, 1.3, 1.8];      // 익수자 바람 쪽 표류(kt) — 파도 · 바람에 밀린다
 const ENV_SEA_NAME = ['0 잔잔', '1 잔물결', '2 약', '3 보통', '4 약간 높음', '5 높음', '6 매우 높음'];
-const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false };
+const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false };
 try { Object.assign(env, JSON.parse(localStorage.getItem(ENV_KEY) || '{}')); } catch (e) { _swallow(e); }
 function _envSave() { try { localStorage.setItem(ENV_KEY, JSON.stringify(env)); } catch (e) { _swallow(e); } }
 // 시정(km) → 안개가 짙어지는 자리(0 = 화면 가운데 · 1 = 지평선)
@@ -65,7 +65,7 @@ function envApply() {
   } catch (e) { _swallow(e); }
 }
 function envSet(o) {
-  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'seaFog', 'seaFogVis', 'seaFogIimc']) if (o[k] !== undefined) env[k] = o[k];
+  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc']) if (o[k] !== undefined) env[k] = o[k];
   if (o.oat !== undefined && o.oat !== 'auto' && Number.isFinite(+o.oat)) window._oatSurfaceC = +o.oat;   // 지면 기온을 손으로(결빙 연습) — 'auto' 면 METAR 대로
   env.sea = Math.max(0, Math.min(6, env.sea | 0)); env.rain = Math.max(0, Math.min(2, env.rain | 0)); env.snow = Math.max(0, Math.min(2, env.snow | 0));
   env.iceSev = Math.max(1, Math.min(3, (+env.iceSev || 2) | 0)); env.seaFog = Math.max(0, Math.min(3000, +env.seaFog || 0));
@@ -74,7 +74,7 @@ function envSet(o) {
 }
 // ── 결빙 — 외기온도 5°C 이하에서 습기(구름 속 · 비 · 1.6km 아래 안개)에 들면 결빙 조건(ICE DETECTED)
 //   착빙(envIce.acc 0~1): 구름 속이면 3분에 가득 · 비 · 안개는 그보다 천천히 · 5°C 넘으면 1분에 녹고, 습기만 벗어나면 10분에 걷힌다
-//     → SIM 필요 토크가 최대 8% 늘고(로터 착빙 · 14-simmode.js 가 iceTqK 를 곱한다)
+//     → SIM 필요 토크가 최대 30% 늘고(로터 착빙 · 14-simmode.js 가 iceTqK 를 곱한다) — 흰수리는 BLADE DEICE 가 한 바퀴마다 털어 낸다(19-lower.js)
 //   엔진 착빙(envIce.eng[n]): 그 엔진 방빙(상부 콘솔 NO1 · NO2 ENG A/I)이 꺼져 있고 NG 87.5% 위에서 2분에 가득 · 방빙을 켜면 1분에 녹는다
 //     → 낼 수 있는 토크가 엔진마다 최대 6% 줄고 'n ENG ICING'(황)
 //   피토 히트 OFF 로 착빙 30% 를 넘기면 속도계가 그 값에 굳는다(PITOT HEAT 을 켜거나 녹으면 풀린다)
@@ -159,12 +159,16 @@ function envIceStep(dt) {
 // 로터 착빙 진동(1인칭 시야 흔들림 몫) — 쌓인 만큼 조금 · 얼음이 떨어지는 3초는 크게
 function iceVibAmp() { return 0.05 * envIce.acc + (envIce.shed > 0 ? 0.3 * Math.min(1, envIce.shed / 1.5) : 0); }
 // SIM 필요 토크 배율(로터 착빙) · 낼 수 있는 토크 배율(엔진 착빙)
-function iceTqK() { return 1 + 0.08 * envIce.acc; }
+function iceTqK() { return 1 + 0.3 * envIce.acc; }
 function iceEngK() { return 1 - 0.03 * (envIce.eng[1] + envIce.eng[2]); }
 // PFD 메시지(03-pfd.js pfdMsgs) — ICE DETECTED · n ENG ICING(황)
 function iceCas() {
   const out = [];
-  if (envIce.cond) out.push({ t: 'ICE DETECD', c: '#ffb000' });
+  // ICE DETECD — 흰수리는 착빙 탐지기(19-lower.js): 착빙을 감지했는데 BLADE DEICE POWER 가 꺼져 있으면 · PRESS TO TEST 중(누른 지 5초 ~ 바늘이 내릴 때까지)
+  //   POWER 를 켜면 꺼진다(체크리스트: BLADE DEICE POWER ON · MODE AUTO) · 탐지기가 없는 기종은 결빙 조건이면
+  const det = typeof iceDetected === 'function' && (typeof acIs !== 'function' || acIs('aw189'));
+  if (det ? (iceDetected() && (iceTesting() || !(typeof bdiOn === 'function' && bdiOn()))) : envIce.cond) out.push({ t: 'ICE DETECD', c: '#ffb000' });
+  if (det && typeof bdiFail === 'function' && bdiFail(2) && !(typeof bdi !== 'undefined' && bdi.ibit > 0)) out.push({ t: 'DEICE AUTO FAIL', c: '#ffb000' });
   [1, 2].forEach(n => { if (envIce.eng[n] > 0.2) out.push({ t: `${n} ENG ICING`, c: '#ffb000' }); });
   if (envIce.pitot) out.push({ t: 'PITOT ICING', c: '#ffb000' });
   return out;
@@ -237,7 +241,7 @@ function envPanelRender() {
   const w = document.getElementById('env-wrap'); if (!w) return;
   w.querySelectorAll('[data-env]').forEach(b => {
     const [k, v] = b.dataset.env.split(':');
-    const cur = (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc') ? String(!!env[k]) : String(env[k]);
+    const cur = (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc' || k === 'iceDetFail') ? String(!!env[k]) : String(env[k]);
     b.classList.toggle('on', cur === v);
   });
   const cn = w.querySelector('[data-envv="cloud"]');
@@ -247,7 +251,7 @@ function envPanelRender() {
   const s = w.querySelector('[data-envv="sea"]');
   if (s) s.textContent = `${ENV_SEA_NAME[env.sea]} — 함정 롤 ${ENV_SEA_ROLL[env.sea]}° · 피칭 ${ENV_SEA_PITCH[env.sea]}° · 익수자 표류 ${ENV_SEA_DRIFT[env.sea]}kt(바람 쪽)`;
   const ic = w.querySelector('[data-envv="ice"]');
-  if (ic) { const o = oatNowC(); ic.textContent = `외기 ${o.toFixed(0)}°C · ${envIce.cond ? '결빙 조건(습기 · 5°C 이하)' : '결빙 조건 아님'} · 착빙 ${Math.round(envIce.acc * 100)}% · 엔진 ${Math.round(envIce.eng[1] * 100)} / ${Math.round(envIce.eng[2] * 100)}% · 앞유리 ${Math.round(envIce.ws.L * 100)} / ${Math.round(envIce.ws.R * 100)}%${envIce.shedN ? ` · 로터 얼음 떨어짐 ${envIce.shedN}번` : ''}`; }
+  if (ic) { const o = oatNowC(); ic.textContent = `외기 ${o.toFixed(0)}°C · ${envIce.cond ? '결빙 조건(습기 · 5°C 이하)' : '결빙 조건 아님'} · 착빙 ${Math.round(envIce.acc * 100)}% · 엔진 ${Math.round(envIce.eng[1] * 100)} / ${Math.round(envIce.eng[2] * 100)}% · 앞유리 ${Math.round(envIce.ws.L * 100)} / ${Math.round(envIce.ws.R * 100)}%${envIce.shedN ? ` · 로터 얼음 떨어짐 ${envIce.shedN}번` : ''}${typeof bdiStatusText === 'function' && (typeof acIs !== 'function' || acIs('aw189')) ? ' · ' + bdiStatusText() : ''}`; }
 }
 function toggleEnvPanel() {
   let w = document.getElementById('env-wrap');
@@ -275,6 +279,7 @@ function toggleEnvPanel() {
       grp('교통 기종', 'tfcType', [['mix', '섞어서'], ['kuh', '흰수리'], ['b206', 'Bell 206']]) +
       grp('교통 장주비행', 'tfcPat', [[0, '없음'], [1, '셋에 하나'], [2, '반'], [3, '모두']]) +
       grp('착빙 세기', 'iceSev', [[1, '약'], [2, '보통'], [3, '심함']]) +
+      grp('착빙 탐지기(흰수리)', 'iceDetFail', [['false', '정상'], ['true', '고장(FAIL · AUTO FAIL)']]) +
       grp('지면 기온(결빙)', 'oat', [['auto', 'METAR'], [15, '15°C'], [5, '5°C'], [0, '0°C'], [-5, '−5°C'], [-15, '−15°C']]) +
       `<div class="env-note" data-envv="ice"></div>` +
       grp('공항 주기 기체', 'parked', [['false', '없음'], ['true', '있음']]) +
@@ -288,7 +293,7 @@ function toggleEnvPanel() {
       if (e.target === w || e.target.closest('[data-envx]')) { w.style.display = 'none'; return; }
       const b = e.target.closest('[data-env]'); if (!b) return;
       const [k, v] = b.dataset.env.split(':');
-      envSet({ [k]: (k === 'tod' || k === 'surface' || k === 'tfcType' || (k === 'oat' && v === 'auto')) ? v : (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc') ? v === 'true' : +v });
+      envSet({ [k]: (k === 'tod' || k === 'surface' || k === 'tfcType' || (k === 'oat' && v === 'auto')) ? v : (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc' || k === 'iceDetFail') ? v === 'true' : +v });
       // 교통 기종 · 장주 몫을 바꾸면 지금 떠 있는 교통을 새로 띄운다
       if ((k === 'tfcType' || k === 'tfcPat') && typeof traffic !== 'undefined') { const n = env.traffic; traffic.length = 0; env.traffic = n; }
     });

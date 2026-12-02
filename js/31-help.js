@@ -9,6 +9,7 @@ const HELP_ITEMS = [
   ['🎬 SCN', '시나리오 — 자리 · 고도 · 바람 · 환경 · 연료 · 비행계획 · SAR 를 이름 붙여 저장하고 불러온다. 파일로 내보내 서로 나눈다.'],
   ['🌙 ENV', '환경 — 시간대(주간 · 황혼 · 야간) · 시정 · 비 · NVG · 바다 상태 · 돌풍 · 구름 밑면 · 흰수리 착륙등 · RA 콜아웃.'],
   ['📋 DEBRIEF', '비행 기록 · 강평 — 항적 · 그래프 · 사건 · 다시 보기(×1 · ×2 · ×4 · ×8 · ×10 — 느릴 때는 1초 기록 사이를 이어 매끄럽게) · 3D 다시 보기 · A/B 구간 채점 · CSV · 비행 저장 · 보고서(인쇄).'],
+  ['착빙 탐지기 · BLADE DEICE(흰수리)', '하부 콘솔 맨 위 — ICE RATE METER(LWC 0 · .25 · .5 · 1.0 · 1.5 · 2.0 g/m³ · T/L/M/H · FAIL 깃발): PRESS TO TEST 를 한 번 누르면 바늘이 가운데(1.0)로 25초 · 5초에 CAS ICE DETECD. BLADE DE-ICE: POWER ON → 4초 뒤 TEST 등 15초(PBIT) → POWER 등 · 75초 식힘 / MODE 를 TEST 에 2초 잡으면 IBIT(15초 · 4°C 넘으면 1번 · 이하면 75초 간격) / AUTO 는 OAT · LWC 로 가열(MR 1·3 → 2·4 · 꼬리로터 함께) · 탐지기 고장이면 AUTO FAIL → MANUAL T · L · M / GROUND 는 땅 · 로터 돎 · 4°C 이하에서 1바퀴(3번까지). POWER OFF 로 착빙을 만나면 ICE DETECD — POWER ON · AUTO. 착빙 뒤 토크가 16% 넘게 2분 늘면 MANUAL 로. ENV 의 착빙 탐지기 고장으로 연습한다.'],
   ['🛟 SAR', '요구조자(익수자 · 육상)와 호이스트 구조 훈련. 밤에는 스트로브가 번쩍이고 서치라이트에 반사판이 빛난다.'],
   ['W&B (Bell)', 'Bell 계기판 FUEL QTY 를 누르거나 컬렉티브 창 W&B — 무게 · 무게중심 · 연료 · 호버 성능(HIGE/HOGE).'],
   ['HORN MUTE (Bell)', '계기판 왼쪽 위 — 울리는 경고음(ENG OUT · 낮은 RPM)을 끈다. 경고가 풀리면 다시 산다.'],
