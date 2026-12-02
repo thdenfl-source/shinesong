@@ -1409,6 +1409,42 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 .joy-tune-c { display: flex; flex-direction: column; gap: 4px; } .joy-tune-c b { display: inline-block; min-width: 30px; text-align: center; color: #ffb74d; }
 .joy-tune-b { display: inline-block; min-width: 18px; text-align: center; color: #cdd6df; border: 1px solid #2a3a4a; border-radius: 3px; padding: 1px 5px; margin: 0 3px; cursor: pointer; }
 .joy-tune-n { flex: 1 1 100%; color: #4a5563; font-size: 9px; }
+/* NOTAM — 국내 유효 고시보(10-tools.js · 보조항법장치(Map)와 같은 꾸밈) */
+/* 받는 중 — 단추가 천천히 깜박인다 */
+#notam-btn.loading { border-color: #ff9800; color: #ffb74d; animation: ntm-blink 0.9s ease-in-out infinite alternate; }
+@keyframes ntm-blink { from { opacity: 1; } to { opacity: 0.45; } }
+#notam-panel {
+  display: none;
+  position: absolute; top: 44px; right: 8px; z-index: 1100;
+  width: 260px; max-height: 62%; overflow-y: auto;
+  background: rgba(14,10,4,0.94); border: 1px solid #ff9800; border-radius: 8px; padding: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: #e8dcc8; font-size: 12px; line-height: 1.45; -webkit-overflow-scrolling: touch;
+}
+#notam-panel.open { display: block; }
+#notam-panel .ntm-hdr { color: #ffb74d; font-weight: bold; font-size: 12px; padding-bottom: 5px; }
+#notam-panel .ntm-row { padding: 2px 0; }
+#notam-panel .ntm-row b { color: #fff; }
+#notam-panel .ntm-dim { color: #9a8f80; font-size: 11px; padding: 3px 0; }
+#notam-panel .ntm-ok { color: #8bc34a; }
+#notam-panel .ntm-bad { color: #ff5252; font-weight: bold; }
+#notam-panel .ntm-up { color: #ffd54f; }
+#notam-panel .ntm-warn { color: #ffcc80; background: rgba(255,82,82,0.14); border: 1px solid rgba(255,82,82,0.5);
+  border-radius: 5px; padding: 5px 7px; margin: 4px 0; }
+#notam-panel .ntm-warn small { color: #c9a; }
+#notam-panel .ntm-legend { font-size: 11px; color: #bbb; padding: 4px 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+#notam-panel .ntm-dash { color: #ffd54f; letter-spacing: -1px; }
+#notam-panel .ntm-more { margin: 4px 0; }
+#notam-panel .ntm-more summary { color: #ffb74d; font-size: 11px; cursor: pointer; padding: 3px 0; }
+#notam-panel .ntm-li { font-size: 11px; color: #d8cbb8; padding: 4px 2px; border-bottom: 1px solid #3a2a12; cursor: pointer; }
+#notam-panel .ntm-li b { color: #ffcc80; }
+#notam-panel .ntm-btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 2px; }
+#notam-panel .ntm-btns button { flex: 1 1 auto; min-height: 30px; background: rgba(40,28,10,0.95); border: 1px solid #8a5a10;
+  border-radius: 5px; color: #ffcc80; font-size: 12px; font-weight: bold; padding: 4px 8px; cursor: pointer; }
+#notam-panel .ntm-btns button:active { background: rgba(255,152,0,0.3); }
+.ntm-ph { font-weight: bold; margin-bottom: 4px; }
+.ntm-ph.on { color: #ff8a80; }
+.ntm-ph.up { color: #ffd54f; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
