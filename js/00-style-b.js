@@ -998,7 +998,7 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .lc-root.night .lt:not(.cap) { fill: #ffe9c4; } .lc-root.night .lt.dk { fill: #000; } .lc-root.night .lc-ln { stroke: #cdb98f; }
 .lc-svg .lc-ptr { transition: transform .12s; } .lc-svg .lc-c:not(.on) > .lc-ptr { transform: rotate(-90deg); }
 .lc-svg .lc-cover { transition: transform .15s; } .lc-svg [data-lc="fltGuard"].on .lc-cover { transform: translateY(-40px) scaleY(.35); }
-.lc-svg .lc-hookh { transition: transform .2s; transform-origin: 0 -90px; } .lc-svg [data-lc="hook"].on .lc-hookh { transform: rotate(-14deg) translateX(8px); }
+.lc-svg .lc-hookh { transition: transform .2s; transform-origin: 0 -90px; }
 .lc-svg .lc-cb0 { fill: color-mix(in srgb, #4e4c50 var(--lc-k, 100%), #000); stroke: #1a191b; stroke-width: 2; } .lc-svg .lc-cb1 { fill: color-mix(in srgb, #3c3a3e var(--lc-k, 100%), #000); stroke: #141315; stroke-width: 2; } .lc-svg .lc-cbk { fill: color-mix(in srgb, #efece8 var(--lc-k, 100%), #000); stroke: #111; } .lc-svg .lc-c.on > .lc-cb1 { stroke: #d8402c; } .lc-svg .lc-c.on > .lc-cbk { fill: #e0442e; height: 10px; }
 /* GNS 430 페이지 체계(47-gns430.js) */
 .g4-body { position: absolute; left: 10px; right: 10px; top: 8px; bottom: 26px; overflow: hidden; }

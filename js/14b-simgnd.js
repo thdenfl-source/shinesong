@@ -546,8 +546,10 @@ function simFly(dt) {
   // ── 페달 → 기수 ──
   // HDG·NAV 가 기수를 잡고 있으면 페달은 무시한다(선택 헤딩으로 되돌리며 싸운다)
   // 페달 요율은 곧바로 붙지 않고 SIM_YAW_TAU 로 따라붙고, 놓으면 같은 빠르기로 멎는다
+  // NOSE WHEEL LOCK(팬더 하부 콘솔 — 48d simNoseLocked) — 땅 위에서 굴러가면 앞바퀴가 곧게 잡혀 페달로 거의 돌지 않는다(서 있으면 그대로)
+  let nwK = 1; try { if (onGnd && Math.abs(S.spd) > 1 && typeof simNoseLocked === 'function' && simNoseLocked()) nwK = 0.1; } catch (e) { _swallow(e); }
   if (!simAfcsLat() && !parkHold) {
-    simYawRate += (a.yaw * SIM_YAW_RATE - simYawRate) * Math.min(1, dt / SIM_YAW_TAU);
+    simYawRate += (a.yaw * nwK * SIM_YAW_RATE - simYawRate) * Math.min(1, dt / SIM_YAW_TAU);
     if (Math.abs(simYawRate) < 0.01 && !a.yaw) simYawRate = 0;
     if (simYawRate) {
       S.hdg = normA(S.hdg + simYawRate * dt);
