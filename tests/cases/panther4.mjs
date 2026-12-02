@@ -199,4 +199,12 @@ export async function run(page, t) {
     return o;
   });
   t.ok(ll.have && ll.cop === 'COP' && ll.blocked && ll.pil === 'PIL' && ll.works, 'LEFT LIGHT SELECT — CO-PILOT 이면 기장 컬렉티브 착륙등이 듣지 않고 PILOT 이면 듣는다');
+
+  // UPPER(사진) — 객실 판 배치 · 이름(CAR.FAN · HOT.MIKE · DEMISTING · LIGHTING) · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM
+  const up = await page.evaluate(() => {
+    const v = ocSvg(), o = { txt: ['CAR.FAN', 'HOT.MIKE', 'DEMISTING', 'SAND FILT', 'SHOT', 'JTSN PERM', 'PNL.CPLT', 'O.HEAD.CONSOLE', 'data-lc="sw:ltg"', 'data-lc="fireTest"', 'data-ll="shut:1"', 'data-ll="fail:2"'].filter(k => !v.includes(k)) };
+    const l0 = pano.sw.ltg; ocDo('sw:ltg', -1); o.off = pano.sw.ltg; ocDo('sw:ltg', 1); o.on = pano.sw.ltg; pano.sw.ltg = l0;
+    return o;
+  });
+  t.ok(up.txt.length === 0 && up.off === 'OFF' && up.on === 'ON', `UPPER — 사진의 객실 판 배치 · 이름 · 화재 SHOT 1 · 2 · FIRE TEST · JTSN PERM${up.txt.length ? ' (없음: ' + up.txt.join(', ') + ')' : ''}`);
 }
