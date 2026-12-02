@@ -90,6 +90,12 @@ export async function run(page, t) {
     o.gr = gr;
     // ARC-210 창은 두지 않는다(하부 콘솔의 ARC-210 을 눌러 크게) · 네 분할창의 탭이 같다(PFD 도 어느 창에서나)
     r.tab = !document.getElementById('arc-wrap') && !document.querySelector('.page-tab[data-sel="arc"]');
+    // CROSS TALK — 배터리 ON 뒤 10초에 서고 그 뒤 배터리 전기로 시동(공압 없음)
+    { const E = pano.el, b0 = [E.bat1, E.bat2], t0 = performance.now; E.bat1 = 'OFF'; E.bat2 = 'OFF'; panXtalkTick();
+      r.xtOff = !panXtalkOk() && /배터리 OFF/.test(panXtalkWhy());
+      E.bat1 = 'ON'; panXtalkTick(); r.xtWait = !panXtalkOk() && /CROSS TALK/.test(panXtalkWhy()) && !_fBleed(1);
+      const base = t0.call(performance); performance.now = () => base + 10500; try { r.xtOk = panXtalkOk() && _fBleed(1); } finally { performance.now = t0; }
+      E.bat1 = b0[0]; E.bat2 = b0[1]; panXtalkTick(); }
     const rows = ['left-tabs', 'mid-tabs', 'page-tabs', 'bot-tabs'].map(id => [...document.querySelectorAll('#' + id + ' > .page-tab[data-sel]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.dataset.sel).join());
     r.rows = rows[0]; r.same = rows.every(x => x === rows[0]) && /^pfd,cdu,map,lcon,grip/.test(rows[0]);
     selectPanel('right', 'pfd'); await w(300); r.pfdR = rightSel === 'pfd' && document.querySelector('#page-tabs .page-tab[data-sel="pfd"]').classList.contains('active');
@@ -118,19 +124,25 @@ export async function run(page, t) {
   const gr = A.gr;
   t.ok(gr.html && gr.noFloat && gr.float && gr.gps && gr.fp, '조종간(사이클릭 1~7 · FLOAT) · GPS 2101 NRST · 연료 펌프 1 · 3 끄면 FUEL P');
   t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · ARC-210 창(탭)은 없다`);
+  t.ok(r.xtOff && r.xtWait && r.xtOk, `CROSS TALK — 배터리 OFF 면 시동 불가 · ON 뒤 10초 기다림 · 그 뒤 배터리 전기로 시동(공압 없음)`);
   t.ok(r.same && r.pfdR && r.lconL, `분할창 — 네 창의 탭이 같다(${r.rows}) · 오른쪽에 PFD · 왼쪽에 LOWER`);
 
   // CN-235 — V/U1 · V/U2 둘 · ACU TX1/TX4 가 송신
   await go('cn235');
-  const C = await page.evaluate(() => {
+  const C = await page.evaluate(async () => {
     const o = { units: ARC_UNITS.join(','), ok: acScrOk('arc'), names: [ARC_NAME.u1, ARC_NAME.u2].join(',') };
     arc.u2.frq = 'MAN'; arc.u2.man = 251.0;
     cn.acu.tx = 'TX4'; const t4 = arcTxTarget('COM1'); o.t4 = t4 && t4.name === 'V/U2' && t4.f === 251;
     cn.acu.tx = 'TX3'; o.t3 = arcTxTarget('COM1') === null;
-    o.tabs = [...document.querySelectorAll('#page-tabs .page-tab')].some(b => b.dataset.sel === 'arc' && getComputedStyle(b).display !== 'none');
+    o.tabs = !document.querySelector('.page-tab[data-sel="arc"]') && !document.getElementById('arc-wrap');
+    arcPop(); const pop = document.getElementById('arc-pop'); o.pop = !!pop && pop.querySelectorAll('.arc-u').length === 2; arcPop(false); o.popOff = !document.getElementById('arc-pop');
+    // PFD 를 두 창에 — 거울 창도 CN-235 고유 FCP(html 기종 클래스를 거울에도)
+    selectPanel('mid', 'pfd'); await new Promise(r => setTimeout(r, 900));
+    { const f = document.querySelector('#mid-panel .mirror-ifr'), d = f && f.contentDocument; o.mir = !!d && d.documentElement.classList.contains('ac-cn235') && !!d.getElementById('cn-fcp') && (() => { const sk = d.getElementById('pfd-sk'); return !sk || d.defaultView.getComputedStyle(sk).display === 'none'; })(); }
+    selectPanel('mid', 'cdu', true);
     return o;
   });
-  t.ok(C.units === 'u1,u2' && C.ok && C.names === 'V/U1,V/U2' && C.t4 && C.t3 && C.tabs, `CN-235 — ARC-210 둘(V/U1 · V/U2) · ACU TX4 = V/U2 송신 · TX3 은 VHF1 (${C.units})`);
+  t.ok(C.units === 'u1,u2' && !C.ok && C.names === 'V/U1,V/U2' && C.t4 && C.t3 && C.tabs && C.pop && C.popOff && C.mir, `CN-235 — PFD 거울 창도 CN-235 FCP · ARC-210 둘(V/U1 · V/U2) · ACU TX4 = V/U2 송신 · TX3 은 VHF1 · ARC 창(탭) 없이 V/UHF 칸을 누르면 띄움 창 (${C.units})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

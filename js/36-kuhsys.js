@@ -184,6 +184,8 @@ function fadecFault(n, f, on) {
   try { if (typeof fdrNote === 'function') fdrNote(`ENG${n} ${f} ${on ? '고장' : '풀림'}`, on ? 'err' : ''); } catch (er) { _swallow(er); }
 }
 function _fBleed(n) {
+  // 팬더 — 공압이 아니라 배터리 전기 시동기(CROSS TALK 가 선 뒤 · 48b-panther-ovhd.js)
+  if (_ks(() => acIs('as565'), false) && typeof panXtalkOk === 'function') return _ks(() => panXtalkOk(), false);
   if (_ks(() => apuRunning(), false)) return true;
   const o = 3 - n, P = _ks(() => engParams(), null), tq = P ? (o === 1 ? P.e1 : P.e2).tq : 0;
   return fadec.e[o].ph === 'RUN' && _fLever(o) === 'FLY' && tq >= 60 && _ks(() => engParams().nr, 0) >= 99.5;
@@ -231,7 +233,7 @@ function fadecStep(dt) {
       if (e.lock > 0) { _fAbort(e, `4시간 시동 금지 중(${Math.ceil(e.lock / 60)}분 남음)`); changed = true; return; }
       if (e.stCool > 0) { _fAbort(e, `시동기 식히는 중(${Math.ceil(e.stCool)}초 남음)`); changed = true; return; }
       if (e.consec >= max) { _fAbort(e, `시동기 연속 ${max}회 — 30분 식힌다`); changed = true; return; }
-      if (!_fBleed(n)) { _fAbort(e, '시동 공압원 없음 — APU 를 돌리거나 건너편 엔진 FLY · TQ 60% · NR 99.5%'); changed = true; return; }
+      if (!_fBleed(n)) { _fAbort(e, _ks(() => acIs('as565'), false) && typeof panXtalkWhy === 'function' ? panXtalkWhy() : '시동 공압원 없음 — APU 를 돌리거나 건너편 엔진 FLY · TQ 60% · NR 99.5%'); changed = true; return; }
       Object.assign(e, { ph: 'CRANK', t: 0, eopT: 0, tgtUp: false, eopUp: false, npUp: false, why: '', post5: 0 });
       e.consec++; e.lastTry = performance.now(); e.tgt = Math.max(e.tgt, oat);
       _fSay(`ENG${n} 시동 — 시동기 물림(#${n} ENG STRT)`, '');
