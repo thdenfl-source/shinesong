@@ -141,7 +141,7 @@ const _iosPend = new Map(), _iosSeenIds = [];
 const _iosNoAck = (c, o) => c === 'ping' || c === 'kg' || (c === 'msn' && o && o.f === '_joy');
 function _iosAck(qid) { _iosPost({ type: 'ack', qid }); }
 function iosCmd(c, o = {}) {
-  if (IOS_MODE && typeof rtc !== 'undefined' && rtc.obs && c !== 'ping') { try { uiToast('👀 관찰 기기 — 보기만 합니다(조작은 교관 기기에서)', 'warn', 2500); } catch (e) { _swallow(e); } return false; }
+  // 확장 기기(33-train4.js rtc.obs)도 보낸다 — 본 기기가 그대로 듣고 확인(ACK)을 확장 방으로 돌려준다
   const m = Object.assign({ type: 'cmd', c }, o);
   if (IOS_MODE && !_iosNoAck(c, o)) { m.qid = Date.now().toString(36) + '-' + (++_iosCmdSeq); _iosPend.set(m.qid, { m, n: 0, t: Date.now() }); }
   _iosPost(m); return true;
@@ -153,7 +153,7 @@ if (IOS_MODE) setInterval(() => {
     if (now - p.t < 1500) continue;
     if (p.n >= 3) {
       _iosPend.delete(id);
-      if (now - _iosNoAckWarnT > 5000) { _iosNoAckWarnT = now; try { uiToast(`교관 명령(${p.m.c})이 교육생 기기에 닿지 않았습니다 — 연결을 확인하십시오`, 'err', 5000); } catch (e) { _swallow(e); } }
+      if (now - _iosNoAckWarnT > 5000) { _iosNoAckWarnT = now; try { uiToast(`${typeof rtc !== 'undefined' && rtc.obs ? '확장 기기 조작' : '교관 명령'}(${p.m.c})이 본(교육생) 기기에 닿지 않았습니다 — 연결을 확인하십시오`, 'err', 5000); } catch (e) { _swallow(e); } }
       continue;
     }
     p.n++; p.t = now; _iosPost(p.m);
@@ -334,7 +334,7 @@ const HELP_ITEMS = [
   ['협동 구조 자산', '🧰 도구 → 🚤 협동 자산(또는 교관 화면) — 경비함(18kt) · 고속단정(30kt)이 요구조자 쪽으로 오며 5 · 2 · 1NM · 현장 도착을 무전한다. 레이더 · AIS · 지도에 보인다. 단정이 구조하게 하거나, 헬기가 구조한 뒤 함정 가까이에서 인계한다.'],
   ['두 대 협동 비행', '🧰 도구 → ✈ 협동 비행 — 방을 만들고 QR(또는 코드)을 다른 기기에서 찍으면 같은 하늘을 난다. 상대는 TCAS · 3D · 레이더에 교통으로, 2D 지도에 콜사인 · 수색 항로로 보이고 짧은 메시지를 주고받는다.'],
   ['ATC 관제석', '창 위 탭 ATC — 공항(ICAO) · 착륙 활주로를 고르면 ASR(공항 감시 레이더 · 표적 꼬리표: 콜사인 · 고도 · 속도 · 기수)과 PAR(고도 · 방위 정밀 접근 레이더)이 뜬다. 표적을 골라 레이더 포착 · 선회 · 고도 · 속도 · PAR 접근 · 착륙 허가 · 복행을 지시하고, 자동 PAR 유도로 15초마다 GCA 문구를 불러 준다. ✈ 협동 비행 방에 관제사로 참가하면 다른 기기 기체를 관제하고 조종사는 WILCO · UNABLE 로 답한다.'],
-  ['관찰 기기', '📱 Instructor Sync — 교관 기기와 짝을 맺은 뒤 [👀 관찰 기기 QR]을 띄우면 다른 태블릿 · 노트북 여러 대가 찍어 보기만 한다(조작 불가). 교관 명령은 받았는지 확인(ACK)하고 닿지 않으면 다시 보낸다 · 끊기고 다시 이어지면 알린다.'],
+  ['확장 기기', '📱 Instructor Sync — 교관 기기와 짝을 맺은 뒤 [🖥 확장 기기 QR]을 띄우면 다른 태블릿 · 노트북 여러 대가 찍어 함께 쓴다 — 확장 기기에서 누른 스위치 · 노브 · 환경 · 고장은 본 기기에 그대로 듣고, 본 기기 · 교관 기기의 바뀐 상태도 확장 기기에 함께 보인다(서로 호환). 교관 · 확장 기기 명령은 받았는지 확인(ACK)하고 닿지 않으면 다시 보낸다 · 끊기고 다시 이어지면 알린다.'],
   ['진단 기록 — 기능별', '🩺 진단 기록에 삼킨 예외를 기능(파일)별 누적으로 보인다. 10초에 100번 넘게 되풀이되면 "반복 고장 의심" 으로 화면 오류 목록에 남긴다(숨은 고장 찾기).'],
   ['외부 등화(흰수리)', '상부 콘솔과 연동 — POSITION LTS 노브(1~5) · STEADY/OFF/FLASH, ANTI COLLISION LTS UPPER/BOTH/LOWER · DIM/OFF/BRT, NAV · ANTI COLL NORM/IR. 3D 모형(외부 시점 · 3D 지도)에 왼쪽 빨강 · 오른쪽 초록 · 꼬리 흰 위치표시등과 위 · 아래 빨간 충돌방지등(번쩍)이 빛난다. 충돌방지등(BRT)은 위치표시등의 2배 밝기(DIM 은 그 반), DISPLAY 스위치로 DAY 100% · NIGHT 50% · NVG 30%. IR 은 NVG 에서만 보이고, DC 전원이 없으면 꺼진다.'],
   ['창 위 탭 줄', '왼쪽 · 가운데 · 오른쪽 · 아래 창의 탭이 모두 같은 차례다 — 화면 탭(CDU · MAP · UPPER · LOWER · SYSTEM · CONTROL, 왼쪽 창은 PFD · SYSTEM)이 먼저, 오른쪽 끝에 동작 단추(⛶ Cockpit · 분할 · ⊞ 창 배치 · ⧉ POP UP · 📌 Top · ⌂ · ⟳). 화면마다 제 색(어느 줄에서나 같다). 창이 좁으면 줄임말(UPR · LWR · SYS · CTRL)과 기호만 — 이름은 마우스를 올리면 나온다.'],
