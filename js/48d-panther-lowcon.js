@@ -953,3 +953,5 @@ if (PLC_ON && typeof simDitchCheck === 'function') {
 if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); setInterval(() => { try { plcAfcsTick(); } catch (e) { _swallow(e); } }, 200); }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
 try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['plc']); if (typeof iosFnAllow === 'function') iosFnAllow(['plcDo', 'plcUp']); } catch (e) { _swallow(e); }
+// 덮개(EMERG FLOAT · FUEL JET) · 등 시험 — 본 기기에서 연 남은 시간을 교관 · 보조 · 확장 기기에도(31-ios.js)
+try { if (typeof iosMirrorTimers === 'function') iosMirrorTimers('plcUi', () => plcUi, ['coverT', 'jetCov1', 'jetCov2', 'fuTest'], ['cover']); } catch (e) { _swallow(e); }

@@ -332,3 +332,4 @@ if (OC_ON) {
 }
 // 교관 창(31-ios.js) — 조작은 교육생 창으로 보낸다(상태 pano 는 48b 가 미러로 받는다)
 try { if (typeof iosFnAllow === 'function') iosFnAllow(['ocDo', 'ocUp']); } catch (e) { _swallow(e); }
+try { if (typeof iosMirrorTimers === 'function') iosMirrorTimers('ocUi', () => ocUi, ['gov1', 'gov2', 'shed', 'cut']); } catch (e) { _swallow(e); }   // 덮개(GOV · SHED · CUT) — 모든 기기에
