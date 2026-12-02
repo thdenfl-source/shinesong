@@ -86,6 +86,8 @@ function iosHandle(m) {
     else if (c === 'ping') { _iosPeerT = Date.now(); if (m.pt) _iosPingEcho = m.pt; return; }   // 교관 창이 있다 — 미러를 보낸다(받은 시각은 되돌려 보내 왕복 시간을 잰다)
     else if (c === 'ovhd' && typeof ovhdSet === 'function') ovhdSet(m.id, m.v);  // 교관 창에서 바꾼 콘솔 스위치
     else if (c === 'fn' && IOS_FN_OK.has(m.f) && typeof window[m.f] === 'function') window[m.f](...[].concat(m.a || []));   // 교관 창의 팬더 UPPER · 콘솔 · ARC-210 조작
+    else if (c === 'ovg' && typeof ovhdGuardSet === 'function') ovhdGuardSet(m.id, !!m.v);   // 콘솔 덮개(교관 · 보조 · 확장 기기)
+    else if (c === 'sys') iosSysApply(m.v);                                         // SYSTEM 창 화면 고르기(CDU Aircraft Systems 등)
     else if (c === 'fpl' && Array.isArray(m.wps)) iosFplApply(m);                  // 교관 창 CDU 에서 고친 비행계획
     else if (c === 'msn' && typeof msnRemoteCmd === 'function') msnRemoteCmd(m);  // 교관 화면 Vendor(전탐석)의 조작 — 37-mission.js
     else if (c === 'kg' && typeof kgPress === 'function') { if (m.on) kgPress(m.k); else if (typeof _kgHoldStop === 'function') _kgHoldStop(); }
@@ -371,11 +373,53 @@ const IOS_MIRROR_G = ['selSpd', 'selAlt', 'selHht', 'selCrht', 'selHdg', 'selVS'
   'gspdOn', 'crhtOn', 'navApOn', 'rollApOn', 'iasNsOn', 'vsModeOn', 'gaOn', 'windDir', 'windSpd', 'obsOn', 'vorObsCrs', 'hdgRef', 'dgErr', 'slipBall', 'spdTrend',
   'holdOn', 'hoverPageOn', 'hoverPosOn', 'simNr', 'simEng', 'simOeiT', 'simOeiMode', 'NR_GOV', 'simTq', 'env', 'kgLt',
   'b206c', 'b206r', 'b206Wb', '_b206Gal', 'b206Hyd', 'c5', 'npx', 'instFail', 'shipVisible', 'shipLat', 'shipLon', 'shipHdg',
-  // SYSTEM(MFD 계통 화면 · 18-system.js · 36-kuhsys.js) — 연료 · 엔진(FADEC) · 전기 · AFCS · MFD 상태(화면 고르기 sysPage 는 교관 몫)
+  // SYSTEM(MFD 계통 화면 · 18-system.js · 36-kuhsys.js) — 연료 · 엔진(FADEC) · 전기 · AFCS · MFD 상태(화면 고르기는 아래 iosMirrorX 'sys' — 모든 기기가 같은 화면)
   'fuel', 'fuelCfg', 'auxPump', 'fuelSys', 'sysFltSec', 'fadec', 'elecFault', 'elecGcu', 'elecBatt', 'afcsFault', 'afcsPft', 'afcsLast', 'mfdSys'];
 const _iosGet = n => { try { return (0, eval)(n); } catch (e) { return undefined; } };
 // 다른 파일이 미러할 이름을 더한다 — iosMirrorAdd(['이름', …]) (있으면 부른다)
 function iosMirrorAdd(names) { for (const n of [].concat(names || [])) if (!IOS_MIRROR_G.includes(n)) IOS_MIRROR_G.push(n); }
+// ── 이름으로 옮길 수 없는 것(덮개 · 시스템 화면 고르기 등)을 함께 옮긴다 — get(): 보낼 값 · set(v): 받은 값을 넣는다(미러 이름 '@이름') ──
+const IOS_MX = [];
+function iosMirrorX(name, get, set) { if (!IOS_MX.some(x => x.name === name)) IOS_MX.push({ name, get, set }); }
+// 시각(performance.now 기준 '언제까지') 묶음 — 덮개가 열려 있는 남은 시간을 옮긴다(기기마다 시계가 달라 남은 ms 로 · 0.25초 단위)
+function iosMirrorTimers(name, objFn, tKeys, bKeys = []) {
+  iosMirrorX(name, () => {
+    const o = objFn(); if (!o) return null;
+    const now = performance.now(), r = {};
+    tKeys.forEach(k => { const v = +o[k] || 0; r[k] = v > now ? Math.ceil((v - now) / 250) * 250 : 0; });
+    bKeys.forEach(k => { r[k] = !!o[k]; });
+    return r;
+  }, v => {
+    const o = objFn(); if (!o || !v) return;
+    const now = performance.now();
+    tKeys.forEach(k => { if (k in v) o[k] = v[k] > 0 ? now + v[k] : 0; });
+    bKeys.forEach(k => { if (k in v) o[k] = !!v[k]; });
+  });
+}
+// ── 콘솔 덮개(17-upper.js · 19-lower.js 의 guard) — 어느 기기에서 열어도 모든 기기에 열려 보인다 ──
+iosMirrorX('ovg', () => (typeof _ovhdGuard !== 'undefined' ? Object.assign({}, _ovhdGuard) : null), v => {
+  if (!v || typeof ovhdGuardSet !== 'function') return;
+  Object.keys(v).forEach(id => ovhdGuardSet(id, !!v[id]));
+  if (typeof _ovhdGuard !== 'undefined') Object.keys(_ovhdGuard).forEach(id => { if (_ovhdGuard[id] && !(id in v)) ovhdGuardSet(id, false); });
+});
+if (IOS_MODE) try { if (typeof ovhdGuardOn === 'function') ovhdGuardOn((id, open) => { if (!_iosApplying) iosCmd('ovg', { id, v: !!open }); }); } catch (e) { _swallow(e); }
+// ── SYSTEM 창 화면 고르기(18-system.js — CDU Aircraft Systems · FULL/HALF · 왼쪽/오른쪽) — 어느 기기에서 골라도 모두 같은 화면 ──
+function iosSysState() { try { return typeof sysPage === 'undefined' ? null : { p: sysPage, l: sysLayout, h: { L: sysHalf.L, R: sysHalf.R }, s: sysSel }; } catch (e) { return null; } }
+let _iosSysHoldT = 0;   // 이 기기에서 막 고른 뒤 1.5초는 들어오는 옛 미러로 되돌리지 않는다
+function iosSysApply(v) {
+  if (!v || typeof sysPage === 'undefined' || !SYS_PAGES[v.p]) return;
+  if (JSON.stringify(iosSysState()) === JSON.stringify(v)) return;
+  const wasMap = sysPage === 'map', lay = sysLayout;
+  sysLayout = v.l === 'FULL' ? 'FULL' : 'HALF';
+  if (v.h && SYS_PAGES[v.h.L] && SYS_PAGES[v.h.R]) { sysHalf.L = v.h.L; sysHalf.R = v.h.R; }
+  sysSel = v.s === 'R' ? 'R' : 'L'; sysPage = v.p;
+  try { _sysLayoutSave(); } catch (e) { _swallow(e); }
+  if (wasMap !== (sysPage === 'map') || lay !== sysLayout) { try { applyPanels(); } catch (e) { _swallow(e); } }
+  try { sysDraw(); } catch (e) { _swallow(e); }
+}
+// 18-system.js 가 화면을 바꿀 때마다 부른다 — 교관 · 보조 · 확장 기기면 본 기기로 보낸다
+function iosSysOut() { if (!IOS_MODE || _iosApplying) return; _iosSysHoldT = Date.now(); iosCmd('sys', { v: iosSysState() }); }
+iosMirrorX('sys', iosSysState, v => { if (Date.now() - _iosSysHoldT < 1500) return; iosSysApply(v); });
 // 이름이 바뀌어 조용히 빠지는 것을 막는다 — 처음 한 번 읽어 보고 없는 이름은 진단 기록(🩺)에 남긴다
 function iosMirrorCheck() {
   const missing = IOS_MIRROR_G.filter(n => _iosGet(n) === undefined);
@@ -401,6 +445,7 @@ function iosMirror(full) {
   if (full) { _iosMirLast.S = {}; _iosMirLast.g = {}; _iosMirLast.ov = {}; _iosMirLast.msn = {}; }
   const g = {};
   for (const n of IOS_MIRROR_G) { const v = _iosGet(n); if (v !== undefined && typeof v !== 'function') g[n] = v; }
+  for (const x of IOS_MX) { try { const v = x.get(); if (v !== null && v !== undefined) g['@' + x.name] = v; } catch (e) { _swallow(e); } }
   const s = Object.assign({}, S); delete s.trail;
   const m = { type: 'mirror', full: !!full, S: {}, g: {} };
   let n = _iosDiff(s, _iosMirLast.S, m.S) + _iosDiff(g, _iosMirLast.g, m.g);
@@ -436,6 +481,7 @@ function iosMirrorApply(m) {
     if (m.S) { Object.assign(S, m.S); S.running = false; }
     if (m.S && (m.S.wps || m.S.awp !== undefined || m.S.fwp !== undefined || _iosFplIn === null)) _iosFplIn = _iosFplKey();   // 받은 비행계획 — 이것과 달라지면 교관이 고친 것
     for (const [n, v] of Object.entries(m.g || {})) {
+      if (n[0] === '@') { const x = IOS_MX.find(q => '@' + q.name === n); if (x) { try { x.set(v); } catch (e) { _swallow(e); } } continue; }
       try {
         const cur = _iosGet(n);
         if (cur && typeof cur === 'object' && !Array.isArray(cur) && v && typeof v === 'object' && !Array.isArray(v)) Object.assign(cur, v);

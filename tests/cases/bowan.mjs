@@ -133,6 +133,43 @@ export async function run(page, t) {
   t.ok(F.sar && F.env, '🛟 SAR 창 · 도구에서 연 ENV 창도 그 창에 열린다');
   t.ok(F.home, '새 창을 닫으면 옮겨 간 창들은 본 창으로 돌아온다');
 
+  // ── 교관 · 보조 · 확장 기기와 본 기기 — 콘솔 덮개 · SYSTEM 화면 고르기 · 덮개 남은 시간을 서로 맞춘다 ──
+  const [io] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.pathname + '?ios=1&panel=1'); })]);
+  await io.waitForFunction(() => typeof ovhdGuardSet === 'function' && typeof iosSysApply === 'function', null, { timeout: 30000 });
+  await page.evaluate(() => { ovhdReset(); sysPageSet('asys_fuel'); iosSend(); });
+  await io.waitForFunction(() => iosMirrorN > 2, null, { timeout: 10000 }).catch(() => {});
+  const G = {};
+  // 보조 기기에서 덮개를 열면 본 기기도 열린다 · 그 스위치를 올리면 본 기기 스위치도
+  await io.evaluate(() => { ovhdGuardSet('trng1', true); });
+  await page.waitForFunction(() => ovhdGuardOpen('trng1'), null, { timeout: 8000 }).catch(() => {});
+  G.mainOpen = await page.evaluate(() => ovhdGuardOpen('trng1') && !!document.querySelector('.ov-stage [data-ov="trng1"]')?.classList.contains('open') === !!document.querySelector('.ov-stage [data-ov="trng1"]'));
+  // 본 기기에서 연 덮개도 보조 기기에 열린다
+  await page.evaluate(() => ovhdGuardSet('fireExtRes', true));
+  await io.waitForFunction(() => ovhdGuardOpen('fireExtRes'), null, { timeout: 8000 }).catch(() => {});
+  G.auxOpen = await io.evaluate(() => ovhdGuardOpen('fireExtRes'));
+  // 보조 기기에서 덮개를 닫으면 본 기기도 닫힌다
+  await io.evaluate(() => ovhdGuardSet('trng1', false));
+  await page.waitForFunction(() => !ovhdGuardOpen('trng1'), null, { timeout: 8000 }).catch(() => {});
+  G.mainClosed = await page.evaluate(() => !ovhdGuardOpen('trng1'));
+  // SYSTEM 화면 — 보조 기기 CDU(Aircraft Systems → Electrical)로 고르면 본 기기 SYSTEM 창도
+  await io.evaluate(() => sysPageSet('asys_elec'));
+  await page.waitForFunction(() => sysPage === 'asys_elec', null, { timeout: 8000 }).catch(() => {});
+  G.mainSys = await page.evaluate(() => sysPage);
+  await io.waitForTimeout(1700);
+  await page.evaluate(() => sysPageSet('asys_eng'));
+  await io.waitForFunction(() => sysPage === 'asys_eng', null, { timeout: 8000 }).catch(() => {});
+  G.auxSys = await io.evaluate(() => sysPage);
+  // 시각 묶음(팬더 덮개 같은 것) — 본 기기에서 연 남은 시간이 보조 기기에도
+  await Promise.all([page, io].map(p => p.evaluate(() => { window.__tt = { a: 0 }; iosMirrorTimers('tt', () => window.__tt, ['a']); })));
+  await page.evaluate(() => { window.__tt.a = performance.now() + 5000; });
+  await io.waitForFunction(() => window.__tt.a > performance.now() + 2000, null, { timeout: 8000 }).catch(() => {});
+  G.timer = await io.evaluate(() => window.__tt.a - performance.now());
+  await page.evaluate(() => { ovhdReset(); });
+  await io.close();
+  t.ok(G.mainOpen && G.auxOpen && G.mainClosed, '콘솔 덮개 — 보조 기기에서 열고 닫으면 본 기기도 · 본 기기에서 연 덮개도 보조 기기에 열려 보인다');
+  t.ok(G.mainSys === 'asys_elec' && G.auxSys === 'asys_eng', `SYSTEM 화면 — 보조 기기 CDU 로 고르면 본 기기 SYSTEM 도(${G.mainSys}) · 본 기기에서 고른 것도 보조 기기에(${G.auxSys})`);
+  t.ok(G.timer > 2000 && G.timer < 5500, `덮개 남은 시간(팬더 FLOAT · FUEL JET · GOV 등)도 보조 기기에 (${Math.round(G.timer)}ms)`);
+
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }
