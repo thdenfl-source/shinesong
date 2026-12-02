@@ -142,7 +142,7 @@ export async function run(page, t) {
   });
   t.ok(AK.n === 1 && AK.tod === 'NIGHT' && AK2.acked && AK2.gaveUp && AK2.noAckPing,
     `교관 명령 확인 — 받으면 답(ACK) · 같은 번호는 한 번만 (${AK.n}번) · 3번 다시 보내도 답이 없으면 알림 · ping 은 번호 없이`);
-  // ── 관찰 기기 — 짝이 있는 메인이 띄운 SS3 QR 로 붙어 상태를 받고, 조작은 막힌다 ──
+  // ── 확장 기기 — 짝이 있는 메인이 띄운 SS3 QR 로 붙어 상태를 받고, 누른 조작은 본 기기에 듣는다(확인 답도 돌아온다) ──
   const [obs] = await Promise.all([page.waitForEvent('popup'), page.evaluate(u => { window.open(u, '_blank'); }, ios.url())]);
   await obs.waitForFunction(() => !!document.getElementById('ios-root') && typeof rtcObserve === 'function', null, { timeout: 20000 });
   await obs.evaluate(setup);
@@ -151,11 +151,20 @@ export async function run(page, t) {
   await page.waitForFunction(() => rtcObsCount() >= 1, null, { timeout: 8000 }).catch(() => {});
   await page.evaluate(() => { S.alt = 4321; iosSend(); });
   await obs.waitForFunction(() => /4321/.test((document.querySelector('[data-iosv="state"]') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
-  const OB = await obs.evaluate(() => { const o = { st: /4321/.test(document.querySelector('[data-iosv="state"]').textContent), cls: document.documentElement.classList.contains('ios-obs') }; o.blocked = iosCmd('env', { o: { tod: 'DUSK' } }) === false; return o; });
+  const OB = await obs.evaluate(() => { const o = { st: /4321/.test(document.querySelector('[data-iosv="state"]').textContent), cls: document.documentElement.classList.contains('ios-obs') }; o.sent = iosCmd('env', { o: { tod: 'DUSK' } }) === true; o.pend0 = _iosPend.size; return o; });
   const nObs = await page.evaluate(() => rtcObsCount());
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => env.tod === 'DUSK', null, { timeout: 8000 }).catch(() => {});
   const tod2 = await page.evaluate(() => env.tod);
-  t.ok(/^SS3\|/.test(q3) && nObs === 1 && OB.st && OB.cls && OB.blocked && tod2 === 'DAY', `👀 관찰 기기 — SS3 QR 로 붙어 상태를 받고(관찰 ${nObs}대) · 조작은 막힌다`);
+  await obs.waitForFunction(() => _iosPend.size === 0, null, { timeout: 8000 }).catch(() => {});
+  const acked = await obs.evaluate(() => _iosPend.size === 0);
+  // 본 기기에서 바꾼 것도 확장 기기에 보인다(미러)
+  await page.evaluate(() => envSet({ tod: 'NIGHT' }));
+  await obs.waitForFunction(() => env.tod === 'NIGHT', null, { timeout: 8000 }).catch(() => {});
+  const extBack = await obs.evaluate(() => env.tod);
+  await page.evaluate(() => envSet({ tod: 'DAY' }));
+  t.ok(/^SS3\|/.test(q3) && nObs === 1 && OB.st && OB.cls && OB.sent && tod2 === 'DUSK' && acked,
+    `🖥 확장 기기 — SS3 QR 로 붙어 상태를 받고(확장 ${nObs}대) · 누른 조작(황혼)이 본 기기에 듣고(${tod2}) · 확인 답이 돌아온다`);
+  t.eq(extBack, 'NIGHT', '본 기기에서 바꾼 것도 확장 기기에 함께 보인다(서로 호환)');
   await obs.evaluate(() => { try { localStorage.removeItem('rtcPair'); } catch (e) { /* 그만 */ } });
   await obs.close();
   await page.evaluate(() => { try { if (rtc.obsLink) rtc.obsLink.close(); } catch (e) { /* 그만 */ } rtc.obsLink = null; rtc.obsIds = {}; });
