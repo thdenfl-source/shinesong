@@ -76,7 +76,6 @@ function _tzPhoneLayout() {
   try {
     const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
     if (localStorage.getItem('splitMode') || localStorage.getItem('layout:' + ac)) return false;
-    if (/[?&]ios=1\b/.test(location.search)) return false;
     if (!(window.innerWidth < 600 && window.innerHeight > window.innerWidth)) return false;
     if (typeof setSplitMode === 'function') { setSplitMode(2); return true; }
   } catch (e) { _swallow(e); }

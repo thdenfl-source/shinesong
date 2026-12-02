@@ -1254,21 +1254,13 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #gate-box.choose .gate-mode-btn { position: relative; align-items: flex-start; text-align: left; padding: 12px 12px 12px 52px; min-height: 64px; }
 #gate-box.choose .gate-mode-btn::before { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
 #gate-mode-pc::before { content: '🖥'; } #gate-mode-cockpit::before { content: '🚁'; } #gate-mode-simple::before { content: '▣'; color: var(--c-accent); }
-#gate-mode-ios::before { content: '🧑‍✈️'; } #gate-mode-sim::before { content: '🕹'; } #gate-mode-panel::before { content: '📟'; }
+#gate-mode-sim::before { content: '🕹'; }
 #gate-box.choose .gate-mode-btn span { text-align: left; line-height: 1.35; }
 #gate-box.choose .gate-ac-btn { transition: transform 0.12s ease, border-color var(--ease), background var(--ease); }
 #gate-box.choose .gate-ac-btn:hover { transform: translateY(-1px); }
 /* ⑧ 설정 창 — 분류 탭 */
 .dz-set-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 8px; border-bottom: 1px solid var(--c-line); margin-bottom: 6px; }
 .dz-set-tabs .sim-btn { flex: 1 1 auto; padding: 7px 8px; font-size: var(--fs-sm); }
-/* ⑩ 교관 대시보드 — 큰 숫자 카드 */
-.ios-dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 10px 0 14px; }
-.ios-card { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; }
-.ios-card em { font-style: normal; font-size: var(--fs-sm); color: var(--c-muted); }
-.ios-card b { font: bold 26px var(--f-mono); color: var(--c-ok); line-height: 1.1; }
-.ios-card small { font-size: var(--fs-xs); color: var(--c-muted); }
-.ios-card.warn { border-color: var(--c-caution); } .ios-card.warn b { color: var(--c-caution); }
-#ios-root .ios-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 /* ── 해상 수색 패턴(55-sar-pattern.js) ── */
 #spat-wrap { background: rgba(0, 0, 0, 0.25); }
 #spat-wrap .spat-box { width: min(600px, 96vw); }
@@ -1417,12 +1409,6 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 .joy-tune-c { display: flex; flex-direction: column; gap: 4px; } .joy-tune-c b { display: inline-block; min-width: 30px; text-align: center; color: #ffb74d; }
 .joy-tune-b { display: inline-block; min-width: 18px; text-align: center; color: #cdd6df; border: 1px solid #2a3a4a; border-radius: 3px; padding: 1px 5px; margin: 0 3px; cursor: pointer; }
 .joy-tune-n { flex: 1 1 100%; color: #4a5563; font-size: 9px; }
-/* 보조 계기판(31-ios.js ?ios=1&panel=1) — 위 막대 오른쪽 끝: 연결 · 잇기 · 화면 가득 · 화면 꺼짐 막기 */
-#ios-pages .iosp-tools { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0; }
-#ios-pages .iosp-tools button { flex: 0 0 auto; padding: 0 10px; }
-#ios-pages .iosp-tools button.on { color: #ffd54f; }
-#ios-pages .iosp-tools i { font-style: normal; padding: 0 8px; color: #6a7784; font-size: 14px; }
-#ios-pages .iosp-tools i.iosp-l-ok { color: #00ff88; } #ios-pages .iosp-tools i.iosp-l-slow { color: #ffcc44; } #ios-pages .iosp-tools i.iosp-l-lost { color: #ff6655; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

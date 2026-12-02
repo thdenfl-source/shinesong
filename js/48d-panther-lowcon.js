@@ -582,7 +582,6 @@ function plcCdv(k) {
   } catch (e) { _swallow(e); }
 }
 function plcDo(id, d = 1, inner = true) {
-  if (typeof iosFwd === 'function' && iosFwd('plcDo', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const p = id.split(':'), up = d > 0;
   if (p[0] === 'gps') panrAct(id);
   else if (p[0] === 'brk' || p[0] === 'wb') pansAct(id);
@@ -691,7 +690,6 @@ function plcDo(id, d = 1, inner = true) {
   _plcSave(); plcRender();
 }
 function plcUp(id) {                                             // 스프링 스위치를 놓는다(RAD 송신 · TEST)
-  if (typeof iosFwd === 'function' && iosFwd('plcUp', arguments)) return;
   if (/:ptt$/.test(id)) { if (plcUi.ptt) try { radioPtt(false); } catch (e) { _swallow(e); } plcUi.ptt = null; }
   plcRender();
 }
@@ -951,7 +949,3 @@ if (PLC_ON && typeof simDitchCheck === 'function') {
   };
 }
 if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); setInterval(() => { try { plcAfcsTick(); } catch (e) { _swallow(e); } }, 200); }
-// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['plc']); if (typeof iosFnAllow === 'function') iosFnAllow(['plcDo', 'plcUp']); } catch (e) { _swallow(e); }
-// 덮개(EMERG FLOAT · FUEL JET) · 등 시험 — 본 기기에서 연 남은 시간을 교관 · 보조 · 확장 기기에도(31-ios.js)
-try { if (typeof iosMirrorTimers === 'function') iosMirrorTimers('plcUi', () => plcUi, ['coverT', 'jetCov1', 'jetCov2', 'fuTest'], ['cover']); } catch (e) { _swallow(e); }

@@ -395,7 +395,7 @@ function toggleWing() {
         if (k === 'x') { try { qrScanStop(); } catch (er) { _swallow(er); } w.style.display = 'none'; return; }
         if (k === 'new') { wingCreate(); }
         else if (k === 'join') { const v = w.querySelector('[data-wgv="code"]').value; wingJoin(v, { role: w.querySelector('[data-wgv="asatc"]:checked') ? 'atc' : 'pilot' }); }
-        else if (k === 'scan') { const atc = !!w.querySelector('[data-wgv="asatc"]:checked'); const view = w.querySelector('[data-wgv="view"]'); const code = await qrScan(view); view.innerHTML = ''; wingJoin(code, { role: atc ? 'atc' : 'pilot' }); }
+        else if (k === 'scan') { const atc = !!w.querySelector('[data-wgv="asatc"]:checked'); const view = w.querySelector('[data-wgv="view"]'); const code = await qrScan(view, /^SS4\|/); view.innerHTML = ''; wingJoin(code, { role: atc ? 'atc' : 'pilot' }); }
         else if (k === 'leave') wingLeave();
         else if (k === 'copy') { await navigator.clipboard.writeText(`SS4|${wing.room}|${wing.key}`); _cToast('코드를 복사했습니다'); }
         else if (k.startsWith('q:')) wingMsg(WING_QUICK[+k.slice(2)]);

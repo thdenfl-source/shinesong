@@ -164,9 +164,7 @@ function ovhdSet(id, v) {
   _ovhdLampsPaint();
   try { window.dispatchEvent(new CustomEvent('ovhd', { detail: { id, value: v, prev } })); } catch (e) { _swallow(e); }
 }
-// 덮개 열고 닫기 — 닫으면 스위치를 제자리로 밀어 넣는다 · 바뀌면 알린다(31-ios.js — 교관 · 보조 · 확장 기기와 함께)
-const _ovhdGuardFns = [];
-function ovhdGuardOn(fn) { if (typeof fn === 'function') _ovhdGuardFns.push(fn); }
+// 덮개 열고 닫기 — 닫으면 스위치를 제자리로 밀어 넣는다
 function ovhdGuardOpen(id) { return !!_ovhdGuard[id]; }
 function ovhdGuardSet(id, open) {
   const d = _ovhdDefs[id]; if (!d || d.t !== 'guard') return;
@@ -175,7 +173,6 @@ function ovhdGuardSet(id, open) {
   _ovhdGuard[id] = open;
   if (!open) ovhdSet(id, d.pos[0]);
   _ovhdPaint(id);
-  _ovhdGuardFns.forEach(fn => { try { fn(id, open); } catch (e) { _swallow(e); } });
 }
 // 모두 처음 값으로(덮개도 닫는다) — 콘솔 이름을 주면 그 콘솔의 스위치만
 function ovhdReset(key) {

@@ -1172,12 +1172,12 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #panel-grp-body { display: none; padding-left: 6px; border-left: 2px solid #3a6ea5; margin: 2px 0 4px; }
 #panel-grp.open #panel-grp-body { display: block; }
 #panel-grp.open #panelgrp-btn { background: #12304d; border-color: #4aa3ff; color: #fff; }
-#map-scn-btn, #map-env-btn, #map-dbf-btn, #map-ios-btn, #map-help-btn, #map-set-btn, #scn3d-btn, #env3d-btn, #dbf3d-btn { display: none !important; }
+#map-scn-btn, #map-env-btn, #map-dbf-btn, #map-help-btn, #map-set-btn, #scn3d-btn, #env3d-btn, #dbf3d-btn { display: none !important; }
 #map-tools-btn { flex: none !important; min-width: 64px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 #tools-menu .sim-btn { display: block; width: 100%; margin: 3px 0; text-align: left; padding: 8px 12px; font-size: 14px; }
-#set-wrap, #rtc-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #hc-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#sqr-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #rtc-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#set-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #hc-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#sqr-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 .set-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-gap { width: 10px; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }
@@ -1186,59 +1186,11 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 .set-box input[type=text] { flex: 1; min-width: 0; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 8px; font-size: 14px; }
 .set-box textarea { width: 100%; height: 70px; background: #0b1218; color: #cfe; border: 1px solid var(--c-line); border-radius: 4px; font: 11px monospace; }
 .tfc-mk { pointer-events: none; }
-#rtc-wrap .rtc-box { width: min(560px, 96vw); }
-/* 교관 기기 연결 요청 — 수락 · 거절(33-train4.js rtcAsk) */
-#rtc-ask { display: none; position: fixed; inset: 0; z-index: 30010; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
-#rtc-ask .rtc-askbox { width: min(420px, 94vw); background: var(--c-panel); border: 1px solid var(--c-accent); border-radius: 8px; color: var(--c-text); font-size: 15px; padding-bottom: 10px; box-shadow: 0 6px 30px rgba(0,0,0,0.7); }
-#rtc-ask .rtc-steps { padding: 10px 14px; line-height: 1.6; }
-#rtc-ask .rtc-btns { display: flex; gap: 10px; padding: 6px 12px; }
-#rtc-ask .rtc-big { flex: 1 1 0 !important; padding: 12px 10px !important; font-size: 17px !important; margin: 0; width: auto; }
-#rtc-wrap .rtc-steps { padding: 6px 14px; line-height: 1.7; font-size: 14px; } #rtc-wrap .rtc-steps b { color: var(--c-accent); }
-#rtc-wrap .rtc-btns { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px; }
-#rtc-wrap .rtc-big { flex: 1 1 200px !important; padding: 12px 10px !important; font-size: 16px !important; }
-#rtc-wrap .rtc-view { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; }
-#rtc-wrap .rtc-qr { background: #fff; padding: 8px; border-radius: 6px; line-height: 0; } #rtc-wrap .rtc-qr svg { width: min(320px, 80vw); height: auto; }
-#rtc-wrap .rtc-cam { width: min(360px, 86vw); border-radius: 6px; background: #000; }
-#rtc-wrap .rtc-st { font-size: 14px; } #rtc-wrap .rtc-st.ok { color: #7dff3a; }
-#rtc-wrap .rtc-txt { padding: 4px 12px; color: var(--c-muted); } #rtc-wrap .rtc-txt summary { cursor: pointer; padding: 4px 0; }
-/* 교관 화면(31-ios.js · ?ios=1) — 앱은 감추고 교관 화면만 */
-html.ios-mode body > *:not(#ios-root):not(.ui-toast-wrap):not(#rtc-wrap):not(#ios-pages) { display: none !important; }
-/* 교관 창 페이지 막대(31-ios.js ⑧) — 교관 · PFD · UPPER · LOWER · CYC · COLL · MAP · COCKPIT */
-#ios-pages { display: none; }
-.ios-link-banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(46px + env(safe-area-inset-top)); z-index: 30010; display: flex; gap: 10px; align-items: center; background: #8a1010; color: #fff; border: 1px solid #ff5050; border-radius: 6px; padding: 6px 10px; font: 600 13px sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.5); max-width: calc(100vw - 32px); }
-.ios-link-banner button { background: #fff; color: #8a1010; border: 0; border-radius: 4px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
-html.ios-win #ios-pages { display: flex; position: fixed; left: 0; right: 0; top: 0; height: calc(40px + env(safe-area-inset-top)); z-index: 30005;
-  padding-top: env(safe-area-inset-top); background: #0b0f14; border-bottom: 1px solid #1e2732; }
-#ios-pages button { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-right: 1px solid #1e2732; color: #9fb4c6; font: bold 13px Arial, sans-serif; cursor: pointer; }
-#ios-pages button.on { color: var(--c-accent); background: rgba(0,229,255,0.10); box-shadow: inset 0 -3px 0 var(--c-accent); }
-html.ios-win #simple-bar { display: none !important; }
-html.ios-win #gate-overlay, html.ios-win #help-overlay, html.ios-win .ui-dlg-back:has(.start-apt) { display: none !important; }
-html.ios-win body.solo-mode #map3d-wrap, html.ios-win body.solo-mode .solo-panel-visible { top: calc(40px + env(safe-area-inset-top)) !important; }
-html.ios-win #ios-root { padding-top: 50px; }
-html.ios-obs #ios-root::before { content: '🖥 확장 기기 — 여기서 누른 조작이 본 기기에 함께 듣습니다'; display: block; padding: 4px 10px; background: #1d3a52; color: #cfe8ff; font-size: 13px; }
-html.ios-win:not(.ios-mode) #ios-root { display: none !important; }
-#ios-root .ios-grip { display: none; }
-#ios-root.ios-grip-on > :not(.ios-grip) { display: none !important; }
-#ios-root.ios-grip-on .ios-grip { display: flex; gap: 16px; justify-content: center; align-items: flex-start; flex-wrap: wrap; touch-action: none; user-select: none; -webkit-user-select: none; }
-#ios-root.ios-grip-on { max-width: none; }
-.ios-grip .ios-gcell { height: calc(100vh - 80px); max-height: 760px; aspect-ratio: 200 / 400; display: flex; flex-direction: column; }
-.ios-grip .ios-gt { color: var(--c-muted); font: bold 12px Arial; letter-spacing: 1px; text-align: center; margin-bottom: 4px; }
-.ios-grip svg { flex: 1; min-height: 0; }
-@media (orientation: portrait) { .ios-grip .ios-gcell { height: calc(50vh - 56px); } }   /* 태블릿 세로 — 컬렉티브 · 사이클릭을 위아래로 한 화면에 */
+/* QR 찍는 카메라(33-train4.js qrScan — 편대 방 · 설정 옮기기) */
+.rtc-cam { width: min(360px, 86vw); border-radius: 6px; background: #000; }
 /* 태블릿 세로 — 조종석의 컬렉티브 · 사이클릭 큰 창도 화면 폭 안에 */
 @media (orientation: portrait) { #kg-pop, #cn-yk-pop, #b206-coll-pop { max-width: calc(100vw - 130px); } }
-html.ios-mode body { background: #0b1218; overflow: auto; }
-#ios-root { color: var(--c-text); font: 14px -apple-system, 'Segoe UI', Arial, sans-serif; padding: 12px; max-width: 640px; margin: 0 auto; }
-#ios-root h1 { font-size: 18px; margin: 4px 0 8px; } #ios-root h2 { font-size: 14px; color: var(--c-muted); margin: 14px 0 6px; border-bottom: 1px solid #22313d; }
-#ios-root .ios-link { color: var(--c-caution); margin-bottom: 8px; } #ios-root .ios-link.ok { color: #7dff3a; }
-#ios-root .ios-state { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 10px; background: var(--c-panel); padding: 8px; border-radius: 6px; }
-#ios-root .ios-state em { font-style: normal; color: var(--c-muted); margin-right: 6px; font-size: 12px; }
-#ios-root button { background: #1b2731; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 5px; padding: 6px 10px; margin: 2px; font-size: 13px; cursor: pointer; }
-#ios-root button.on { border-color: var(--c-accent); color: var(--c-accent); } #ios-root .ios-btns button.on { border-color: var(--c-warn); color: var(--c-warn); }
-#ios-root .ios-row { display: flex; align-items: center; gap: 8px; } #ios-root .ios-row > span { width: 80px; flex: none; color: var(--c-muted); }
-#ios-root input { background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 6px; width: 70px; font-size: 14px; }
-#ios-root .ios-dim { color: #667; }
-/* 도움말(31-ios.js) */
+/* 도움말(31-help.js) */
 #help-wrap { display: none; position: fixed; inset: 0; z-index: 30001; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
 #help-wrap .help-box { width: min(640px, 96vw); max-height: 86vh; display: flex; flex-direction: column; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; }
 #help-wrap .help-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; border-radius: 8px 8px 0 0; }

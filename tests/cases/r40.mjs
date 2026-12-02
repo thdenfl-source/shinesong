@@ -1,5 +1,5 @@
 // 보완 40 — AFCS 축 · 교통(기종 · 장주 · 꼬리표 · 위치 보고 · 교관 배치) · CAS 쪽넘김 · STICK 감도 · EXT 기억 · 팝아웃 크기 ·
-//            강평 AFCS 축 띠 · 리드백 집계 · Instructor Sync 다시 잇기 · 계기 보호 · 시나리오 IndexedDB · 함정 착함 신호(LSO)
+//            강평 AFCS 축 띠 · 리드백 집계 · 계기 보호 · 시나리오 IndexedDB · 함정 착함 신호(LSO)
 // (SIM 을 켜지 않는다 — 절차 훈련판에서도 돈다)
 export const name = '보완 40';
 
@@ -57,8 +57,8 @@ export async function run(page, t) {
     envSet({ traffic: 3, tfcType: 'b206', tfcPat: 3 }); trafficStep(0);
     o.allBell = traffic.every(x => x.ac === 'b206'); o.allPat = traffic.every(x => x.mode === 'pat');
     envSet({ traffic: 0 }); trafficStep(0);
-    // 교관 화면 명령 — 내 기체 090° 2NM · +500ft · 침로 270 · 흰수리
-    iosHandle({ type: 'cmd', c: 'tfc', o: { brg: 90, nm: 2, rel: 500, hdg: 270, ac: 'kuh' } });
+    // 교통 하나를 바로 — 내 기체 090° 2NM · +500ft · 침로 270 · 흰수리
+    trafficAdd({ brg: 90, nm: 2, rel: 500, hdg: 270, ac: 'kuh' });
     const t0 = traffic[0]; const v = _tNE(S.lat, S.lon, t0.lat, t0.lon);
     o.ios = { n: traffic.length, ac: t0.ac, nm: Math.hypot(v.n, v.e), brg: (Math.atan2(v.e, v.n) * 180 / Math.PI + 360) % 360, rel: t0.alt - S.alt, keep: env.traffic >= 1 };
     trafficStep(1); o.iosStay = traffic.length === 1;
@@ -67,15 +67,15 @@ export async function run(page, t) {
     _tfcSayT = 0; const p = trafficAdd({ ac: 'b206', pat: true });
     const w = p.wp[p.wi]; p.lat = w.lat; p.lon = w.lon; trafficStep(0.5);
     window.speak = sp; o.say = said.join(' | ');
-    iosHandle({ type: 'cmd', c: 'tfcClear' }); o.cleared = traffic.length === 0;
+    trafficClear(); o.cleared = traffic.length === 0;
     env.tfcType = keep.ty; env.tfcPat = keep.pat; env.traffic = keep.n;
     return o;
   });
   t.ok(T.allBell && T.allPat, 'ENV 교통 기종(Bell 206) · 장주비행(모두) 대로 뜬다');
   t.ok(T.ios.n === 1 && T.ios.ac === 'kuh' && Math.abs(T.ios.nm - 2) < 0.05 && Math.abs(T.ios.brg - 90) < 1.5 && Math.abs(T.ios.rel - 500) < 1 && T.iosStay,
-    `교관 화면 교통 배치 — 방위 ${T.ios.brg.toFixed(0)}° · ${T.ios.nm.toFixed(2)}NM · +${T.ios.rel.toFixed(0)}ft 흰수리(ENV 교통량이 지우지 않는다)`);
+    `교통 바로 띄우기 — 방위 ${T.ios.brg.toFixed(0)}° · ${T.ios.nm.toFixed(2)}NM · +${T.ios.rel.toFixed(0)}ft 흰수리(ENV 교통량이 지우지 않는다)`);
   t.ok(/traffic, Bell .*(upwind|crosswind|downwind|base|final|touch and go)/.test(T.say), `장주 교통 위치 보고(무전) — "${T.say}"`);
-  t.ok(T.cleared, '교관 화면 — 교통 모두 지우기');
+  t.ok(T.cleared, '교통 모두 지우기');
 
   // ── STICK 감도 · 데드존 · EXT 기억 · 팝아웃 크기 ──
   const U = await page.evaluate(() => {
@@ -112,24 +112,15 @@ export async function run(page, t) {
     `강평 — ALT 가 피치 축이면 ALT(P), 옮겨 간 순간은 '축 바뀜'(풀림 아님) (${D.modes})`);
   t.ok(D.sum.rbOk === 1 && D.sum.rbBad === 1, '강평 요약 — 리드백 정확 · 틀림 수');
 
-  // ── 계기 보호 · Instructor Sync 다시 잇기 · 시나리오 IndexedDB ──
+  // ── 계기 보호 · 시나리오 IndexedDB ──
   const I = await page.evaluate(async () => {
     const o = {};
     instGuardCheck(); const a0 = S.alt; S.alt = NaN; S.spd = Infinity;
     o.fixed = instGuardCheck() === 2 && S.alt === a0 && Number.isFinite(S.spd);
-    // 다시 잇기 — 기억한 짝(12시간 안)이 있으면 중계로 곧바로 붙는다(검사는 링크를 바꿔 낀다)
-    const opened = []; window._rtcLinkFactory = (rx, tx) => { opened.push([rx, tx]); return { ready: false, pub() {}, close() {} }; };
-    try { if (rtc.link) rtc.link.close(); } catch (e) { /* 그만 */ } rtc.link = null;
-    localStorage.setItem('rtcPair', JSON.stringify({ room: 'shinesong-test', key: 'AAAAAAAAAAAAAAAAAAAAAA==', t: Date.now() }));
-    o.resume = rtcResume() && opened.length === 1 && /shinesong\/shinesong-test\//.test(opened[0][0]);
-    rtcPairForget(); o.forgot = localStorage.getItem('rtcPair') === null && !rtc.link;
-    localStorage.setItem('rtcPair', JSON.stringify({ room: 'x', key: 'y', t: Date.now() - 13 * 3600e3 })); o.stale = rtcResume() === false;
-    localStorage.removeItem('rtcPair'); delete window._rtcLinkFactory;
     await scnStoreReady; o.scnIdb = !!_fdrIdb && Array.isArray(_scnMem);
     return o;
   });
   t.ok(I.fixed, '계기 보호 — 숫자가 아닌 비행 값(NaN · 무한)을 직전 정상 값으로 되돌린다');
-  t.ok(I.resume && I.forgot && I.stale, 'Instructor Sync — 기억한 짝으로 다시 잇고(12시간 안) · 연결 끊기로 지운다');
   t.ok(I.scnIdb, '시나리오 목록은 IndexedDB(비행 저장과 같은 곳)에 둔다');
 
   // ── 함정 착함 신호(LSO) ──

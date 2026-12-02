@@ -651,7 +651,7 @@ function hocasDms(dir, long) {
   } else if (doi === 'sysp') {
     const ids = Object.keys(SYS_PAGES).filter(k => k !== 'map'), i = ids.indexOf(sysPage);
     if (dir === 'U' || dir === 'D') sysPageSet(ids[(i + (dir === 'U' ? -1 : 1) + ids.length) % ids.length]);
-    else if ((dir === 'L' || dir === 'R') && sysLayout === 'HALF') { sysSel = dir; sysPage = sysHalf[sysSel]; try { sysDraw(); } catch (e) { _swallow(e); } try { if (typeof iosSysOut === 'function') iosSysOut(); } catch (e) { _swallow(e); } }
+    else if ((dir === 'L' || dir === 'R') && sysLayout === 'HALF') { sysSel = dir; sysPage = sysHalf[sysSel]; try { sysDraw(); } catch (e) { _swallow(e); } }
   } else if (doi === 'pfd') { if (dir === 'U' || dir === 'D') { try { pfdCasStep(dir === 'U' ? -1 : 1); } catch (e) { _swallow(e); } } }
 }
 function hocasCursor(op, dx, dy) {

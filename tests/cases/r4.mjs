@@ -1,5 +1,5 @@
 // 보강 4차 — 조정값 한곳(TUNE) · 타이머 하나로 · 계기 고장 표시 안전 · 지도 단추줄 접기 · 진단 기록 · 저장 공간 ·
-//           새 버전 알림 · 흰수리 PTT · 산 뒤 불빛 가림 · 물 판정 · Bell 3D 모형 · 교관 화면 Bell 연료/무게
+//           새 버전 알림 · 흰수리 PTT · 산 뒤 불빛 가림 · 물 판정 · Bell 3D 모형
 export const name = '보강 4차';
 
 export async function run(page, t) {
@@ -76,7 +76,7 @@ export async function run(page, t) {
   t.ok(A.occ.hidden && A.occ.seen, '야간 불빛 — 산(시선보다 높은 지형) 뒤는 가리고, 낮으면 보인다');
   t.ok(A.water.sea && A.water.lowland && A.water.land && A.water.unknown, '물 판정 — 바다(수심)는 물 · 들쭉날쭉한 해수면 근처 낮은 땅 · 높은 땅 · 모르는 곳은 물이 아니다');
 
-  // ── Bell — 3D 모형 · 교관 화면 연료/무게 ──
+  // ── Bell — 3D 모형 ──
   const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
   await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof _h3BuildBody === 'function' && typeof b206Draw === 'function', null, { timeout: 20000 });
@@ -85,12 +85,6 @@ export async function run(page, t) {
     for (let i = 0; i < b.length; i += 10) { x0 = Math.min(x0, b[i]); x1 = Math.max(x1, b[i]); y0 = Math.min(y0, b[i + 1]); y1 = Math.max(y1, b[i + 1]); z0 = Math.min(z0, b[i + 2]); }
     const front = Math.max(x1, HELI3D_ROTOR.x + HELI3D_ROTOR.r), rear = Math.min(x0, HELI3D_TAIL.x - HELI3D_TAIL.r);
     const o = { len: front - rear, rotorD: HELI3D_ROTOR.r * 2, blades: HELI3D_ROTOR.blades, tailY: HELI3D_TAIL.y, width: y1 - y0, z0, acLen: SIM_AC_LEN };
-    // 교관 명령 — 연료 · 화물
-    const g0 = b206FuelGal(), w0 = Object.assign({}, b206Wb);
-    iosHandle({ type: 'cmd', c: 'wb', o: { gal: 20, cargo: 250, rear: 0 } });
-    const st = iosState();
-    o.wb = { gal: Math.round(b206FuelGal()), cargo: b206Wb.cargo, st: !!st.wb && Math.round(st.wb.gal) === 20 && st.wb.cg > 0 };
-    b206FuelSet(g0); Object.assign(b206Wb, w0);
     // Bell 은 ASE · HOVER FOLLOW 가 없다 — AFCAU 감시가 돌아도 꺼진 채
     aseOn = true; afcsGuard(); o.ase = aseOn === false;
     aseOn = true; aseFollowing = false; aseHoverFollow({ roll: 0.5, pitch: 0.5, yaw: 0, coll: 0 }, false, 0, 0); o.hf = aseFollowing === false; aseOn = false;
@@ -99,5 +93,4 @@ export async function run(page, t) {
   t.ok(Math.abs(B.len - 11.8) < 0.3 && Math.abs(B.rotorD - 10.16) < 0.1 && B.blades === 2 && B.tailY < 0 && B.width < 2.2 && Math.abs(B.z0) < 0.05 && B.acLen === 12,
     `Bell 3D 모형 — 전장 ${B.len.toFixed(2)}m · 주로터 ${B.rotorD.toFixed(2)}m 2날개 · 꼬리로터 왼쪽 · 스키드 폭 ${B.width.toFixed(2)}m · 바닥 0m`);
   t.ok(B.ase && B.hf, 'Bell — ASE(안정화) · HOVER FOLLOW 가 돌지 않는다(AFCS 없는 기체)');
-  t.ok(B.wb.gal === 20 && B.wb.cargo === 250 && B.wb.st, '교관 화면 — Bell 연료 · 무게를 바꾸고 상태(연료 · 총중량 · 무게중심)를 받는다');
 }

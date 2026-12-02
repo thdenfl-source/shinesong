@@ -1,10 +1,9 @@
 'use strict';
 // ══════════════════════════════════════════════════════
-// 디자인 C — ④ 아날로그 계기 질감 · ⑦ 첫 화면(꾸밈만 — 00-style.js) · ⑧ 설정 창 분류 · ⑩ 교관 대시보드
+// 디자인 C — ④ 아날로그 계기 질감 · ⑦ 첫 화면(꾸밈만 — 00-style.js) · ⑧ 설정 창 분류
 //   ④ 둥근 아날로그 계기(25-b206panel.js — Bell · R22 · 팬더 판이 같이 쓴다) 위에 유리 반사 · 테두리 안쪽 그늘을 얹는다
 //   ⑧ 설정(⚙ — 33-train4.js toggleSettings)을 '소리 · 음성 / 조종 / 화면 / 단위 / 연결 · 자료' 탭으로 · 빠진 설정을 더한다
 //      (소리 크기 · 야간 모드 · 3D 화질 · 처음 안내 다시 보기 · 이 기종 창 배치 처음으로)
-//   ⑩ 교관 화면(31-ios.js iosBuild) 맨 위에 큰 숫자 카드 — 고도 · 속도 · 방위 · 승강률 · 토크 · NR · 연료 · 연결
 // ══════════════════════════════════════════════════════
 
 // ── ④ 유리 · 그늘 ──
@@ -37,7 +36,7 @@ function _dzGlassWrap() {
 
 // ── ⑧ 설정 창 — 분류 탭 · 더한 설정 ──
 const DZ_SET_CATS = [['sound', '🔊 소리 · 음성', /소리|음성|관제|말 빠르기|리드백|콜사인|RA 콜아웃|임무/], ['ctl', '🎮 조종', /STICK|조종 장치/],
-  ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /교관 기기|모든 설정/]];
+  ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
 let dzSetCat = 'sound';
 try { const v = localStorage.getItem('dzSetCat'); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
 function dzSetTab(k) { dzSetCat = k; try { localStorage.setItem('dzSetCat', k); } catch (e) { _swallow(e); } dzSetDecorate(); }
@@ -91,28 +90,6 @@ function _dzSetWrap() {
   });
 }
 
-// ── ⑩ 교관 대시보드 ──
-function dzIosCards() {
-  const R = document.getElementById('ios-root'); if (!R) return false;
-  let d = R.querySelector('.ios-dash');
-  if (!d) {
-    d = document.createElement('div'); d.className = 'ios-dash'; d.setAttribute('aria-live', 'polite');
-    const anchor = R.querySelector('[data-iosv="link"]'); (anchor || R.firstChild).insertAdjacentElement('afterend', d);
-  }
-  const n = (v, k = 0) => Number.isFinite(v) ? v.toFixed(k) : '—';
-  let tq = null, nr = null, fuel = null, fuelU = '';
-  try { tq = typeof tqShown === 'function' ? tqShown() : S.tq; } catch (e) { _swallow(e); }
-  try { const ep = engParams(); nr = ep.nr; } catch (e) { _swallow(e); }
-  try { if (typeof panFuelKg === 'function' && typeof acIs === 'function' && acIs('as565')) { fuel = panFuelKg(); fuelU = 'kg'; } else if (typeof fuelTotal === 'function') { fuel = fuelTotal(); fuelU = 'lb'; } } catch (e) { _swallow(e); }
-  let link = '—', lc = ''; try { const L = iosLinkState(); link = L.st === 'ok' ? (L.rtt != null ? L.rtt + 'ms' : '이어짐') : L.st === 'slow' ? '느림' : L.st === 'lost' ? '끊김' : '기다림'; lc = L.st; } catch (e) { _swallow(e); }
-  const cards = [['고도', n(S.alt), 'ft'], ['속도', n(S.spd), 'kt'], ['방위', String(Math.round(((S.hdg % 360) + 360) % 360) || 360).padStart(3, '0'), '°'], ['승강률', n(S.vs), 'fpm'],
-    ['토크', n(tq), '%'], ['NR', n(nr), '%'], ['연료', n(fuel), fuelU], ['연결', link, '']];
-  const warn = { 토크: tq > 100, NR: nr && (nr < 90 || nr > 107), 연결: lc === 'lost' || lc === 'slow' };
-  const html = cards.map(([t, v, u]) => `<div class="ios-card${warn[t] ? ' warn' : ''}"><em>${t}</em><b>${v}</b><small>${u}</small></div>`).join('');
-  if (d.innerHTML !== html) d.innerHTML = html;
-  return true;
-}
-
 try { appRegister({ dzSetTab, dzSetLayoutReset, dzGlassToggle }); } catch (e) { _swallow(e); }
 // 설정 창에서 부르는 것 — 다른 파일이 단추에 걸어 두지 않은 이름도 이어 둔다(있으면)
 try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality', 'tourStart'].forEach(n => { if (typeof window[n] === 'function' && !(typeof APP_ACT !== 'undefined' && APP_ACT[n])) m[n] = (...a) => window[n](...a); }); appRegister(m); } catch (e) { _swallow(e); }
@@ -122,5 +99,4 @@ try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality', 'tour
     try { _dzSetWrap(); } catch (e) { _swallow(e); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
-  if (/[?&]ios=1\b/.test(location.search)) setInterval(() => { try { dzIosCards(); } catch (e) { _swallow(e); } }, 500);
 })();

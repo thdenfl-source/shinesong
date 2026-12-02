@@ -164,7 +164,6 @@ function ocSvg() {
 
 // ── 누름 → 상태(pano) ──
 function ocDo(id, d = 1) {
-  if (typeof iosFwd === 'function' && iosFwd('ocDo', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   const [k, x] = id.split(':'), up = d > 0, now = performance.now(), st = (L, v) => L[Math.max(0, Math.min(L.length - 1, L.indexOf(v) + d))];
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
   if (k === 'lt') return panoAct(`lt:${x}:${d}`);
@@ -208,7 +207,7 @@ function ocDo(id, d = 1) {
     _panoSave(); try { panoApply(); } catch (e) { _swallow(e); }
   }
 }
-function ocUp(id) { if (typeof iosFwd === 'function' && iosFwd('ocUp', arguments)) return; if (id === 'fireTest') pano.fireTest = false; }
+function ocUp(id) { if (id === 'fireTest') pano.fireTest = false; }
 
 // ── 그리기(바뀐 것만) ──
 let _ocRoot = null, _ocIdx = null;
@@ -330,6 +329,3 @@ if (OC_ON) {
   try { appRegister({ ocZoom }); } catch (e) { _swallow(e); }
   ocMount(); setInterval(() => { try { ocMount(); ocRender(); } catch (e) { _swallow(e); } }, 400);
 }
-// 교관 창(31-ios.js) — 조작은 교육생 창으로 보낸다(상태 pano 는 48b 가 미러로 받는다)
-try { if (typeof iosFnAllow === 'function') iosFnAllow(['ocDo', 'ocUp']); } catch (e) { _swallow(e); }
-try { if (typeof iosMirrorTimers === 'function') iosMirrorTimers('ocUi', () => ocUi, ['gov1', 'gov2', 'shed', 'cut']); } catch (e) { _swallow(e); }   // 덮개(GOV · SHED · CUT) — 모든 기기에

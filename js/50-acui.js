@@ -8,7 +8,6 @@
 //   ㉜ 로그인 화면의 기종 단추에 지도 기호(04-map.js AC_ICON_*)를 단다.
 // ══════════════════════════════════════════════════════
 const ACUI_AC = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
-const ACUI_IOS = /[?&]ios=1\b/.test(location.search);
 
 // ── ㉜ 로그인 기종 그림 ──
 const ACUI_ICONS = () => ({ aw189: typeof AC_ICON_SVG !== 'undefined' ? AC_ICON_SVG : '', b206: typeof AC_ICON_B206 !== 'undefined' ? AC_ICON_B206 : '',
@@ -32,13 +31,12 @@ function acuiLayoutNow() {
   } catch (e) { return null; }
 }
 function acuiLayoutSave() {
-  if (ACUI_IOS || _acuiRestoring) return;
+  if (_acuiRestoring) return;
   const L = acuiLayoutNow(); if (!L) return;
   try { localStorage.setItem(ACUI_LAYOUT_KEY, JSON.stringify(L)); } catch (e) { _swallow(e); }
 }
 let _acuiRestoring = false;
 function acuiLayoutRestore() {
-  if (ACUI_IOS) return false;
   let L = null; try { L = JSON.parse(localStorage.getItem(ACUI_LAYOUT_KEY) || 'null'); } catch (e) { L = null; }
   if (!L || ![2, 3, 4].includes(L.n) || !Array.isArray(L.sel)) return false;
   _acuiRestoring = true;
@@ -94,7 +92,7 @@ function acuiTourRender() {
     (acuiTourI > 0 ? `<button type="button" class="sim-btn" data-act="tourStep" data-arg="[-1]">이전</button>` : '') +
     `<button type="button" class="sim-btn on" data-act="tourStep" data-arg="[1]">${acuiTourI === S0.length - 1 ? '끝' : '다음'}</button></div>`;
 }
-// 도움말(❓ — 31-ios.js toggleHelp)에 '처음 안내 다시 보기'
+// 도움말(❓ — 31-help.js toggleHelp)에 '처음 안내 다시 보기'
 function acuiHelpBtn() {
   const bar = document.querySelector('#help-wrap .help-bar'); if (!bar || bar.querySelector('[data-act="tourStart"]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'sim-btn'; b.dataset.act = 'tourStart'; b.textContent = '🧭 처음 안내 다시 보기';
@@ -107,7 +105,7 @@ try { appRegister({ tourStart, tourStep }); } catch (e) { _swallow(e); }
   try { acuiGateIcons(); } catch (e) { _swallow(e); }
   const go = () => {
     try { acuiGateIcons(); } catch (e) { _swallow(e); }
-    if (!ACUI_IOS) {
+    {
       try { acuiLayoutRestore(); } catch (e) { _swallow(e); }
       ['setSplitMode', 'selectPanel', 'saveTriRatio'].forEach(_acuiWrap);
       // 4분할 · 2분할 경계를 끌어 놓으면(07a-panels.js 가 그 자리에서 적는다) — 손을 뗄 때 함께 적는다
@@ -117,7 +115,7 @@ try { appRegister({ tourStart, tourStep }); } catch (e) { _swallow(e); }
     // 처음 안내 — 이 기종을 처음 열었고(적어 둔 것이 없다) 사람이 쓰는 브라우저면 · 또는 ?tour=1
     let seen = true; try { seen = localStorage.getItem(ACUI_TOUR_KEY) === '1'; } catch (e) { _swallow(e); }
     const forced = /[?&]tour=1\b/.test(location.search);
-    if (forced || (!seen && !ACUI_IOS && !navigator.webdriver)) setTimeout(() => { if (acuiTourI < 0) tourStart(); }, forced ? 300 : 2500);
+    if (forced || (!seen && !navigator.webdriver)) setTimeout(() => { if (acuiTourI < 0) tourStart(); }, forced ? 300 : 2500);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(go, 0)); else setTimeout(go, 0);
 })();

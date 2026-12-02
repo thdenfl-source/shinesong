@@ -695,8 +695,6 @@ function _msnCss() {
   st.textContent = `
 #msn-root{position:fixed;inset:0;z-index:4000;display:none;flex-direction:column;background:#1b2026;color:#cfd8df;font-family:"Helvetica Neue",Arial,sans-serif;user-select:none;-webkit-user-select:none}
 #msn-root.on{display:flex}
-.msn-link{display:none;font:bold 11px monospace;padding:2px 7px;border-radius:9px;border:1px solid #3a4b5c}
-.msn-link.ok{color:#7fffb0;border-color:#2ecc71}.msn-link.slow{color:#ffb000;border-color:#ffb000}.msn-link.lost{color:#ff5050;border-color:#ff5050;animation:msnBlink 1s steps(2) infinite}.msn-link.wait{color:#9ab}
 @keyframes msnBlink{50%{opacity:.35}}
 #msn-root.in-panel{position:absolute;z-index:auto;container-type:size}
 #msn-root.in-panel [data-mact="close"],#msn-root.in-panel [data-mact="fly"]{display:none}
@@ -946,7 +944,7 @@ function _msnBuild() {
   const dk = (k, lbl, face) => `<div class="msn-dk">${lbl}<b data-dk="${k}">${face}</b></div>`;
   const slsw = (k, u, d) => `<div>${u}<span class="k" data-slc="${k}"><i></i></span>${d}</div>`;
   R.innerHTML = `
-  <div class="msn-top"><b>Vendor · 흰수리 전탐석 MISSION CONSOLE</b><span class="msn-ac" data-m="ac"></span><span class="msn-link" data-m="link"></span><span class="msn-sp"></span>
+  <div class="msn-top"><b>Vendor · 흰수리 전탐석 MISSION CONSOLE</b><span class="msn-ac" data-m="ac"></span><span class="msn-sp"></span>
     <button data-mact="fly">▶ 비행</button><button data-mact="spawn">선박 표적 생성</button><button data-mact="clear">표적 지우기</button><button data-mact="ais" title="AIS 선박 · AIS-SART 를 2D 지도(지도 창)에도 겹친다 — CH4 항법지도에는 늘 보인다">AIS 지도</button>
     <button data-mact="help">❓</button><button data-mact="popout" title="전탐석을 새 창으로 — 다른 모니터에서 전탐요원이 · 조종석은 이 창에">⧉ 새 창</button><button data-mact="close">조종석 보기 ⤴</button></div>
   <div class="msn-body">

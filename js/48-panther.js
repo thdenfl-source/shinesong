@@ -707,7 +707,6 @@ function pantherDrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransfo
 let panHitAt = { fx: 0.5, fy: 0.5 };
 // 셀렉터 돌리기 — 방위 지침 1 · 2 · 코스 소스(VOR = NAV1 · NAV = GPS)
 function panNavSel(sd, k) {
-  if (typeof iosFwd === 'function' && iosFwd('panNavSel', arguments)) return;
   const N = pano.nav[sd]; if (!N) return;
   if (k === 'b1') N.b1 = N.b1 === 'ADF' ? 'TK' : 'ADF';
   else if (k === 'b2') N.b2 = N.b2 === 'VOR' ? 'BRG' : 'VOR';

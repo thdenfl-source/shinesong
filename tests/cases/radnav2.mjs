@@ -1,6 +1,6 @@
-// 무전 · 항법 · 교관 보완 — ARC-210 8.33kHz · SCAN(22~25) · 반이중 HDX(26~30) · GPS 2101(WPT → FPL · CLR · CALC 3쪽) ·
-// VOR/LOC 수신 범위(가시선 · 사용 범위 — HSI NAV 깃발) · 교관 창: 팬더 UPPER 페이지 · 조작 전달 · CDU 비행계획 전달 · 연결 끊김 띠
-export const name = '무전 · 항법 · 교관 보완';
+// 무전 · 항법 보완 — ARC-210 8.33kHz · SCAN(22~25) · 반이중 HDX(26~30) · GPS 2101(WPT → FPL · CLR · CALC 3쪽) ·
+// VOR/LOC 수신 범위(가시선 · 사용 범위 — HSI NAV 깃발)
+export const name = '무전 · 항법 보완';
 
 export async function run(page, t) {
   const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
@@ -55,35 +55,8 @@ export async function run(page, t) {
   t.ok(!r.vorLo && r.vorHi && r.los10k > 120, `VOR 60NM — 500ft 못 받음 · 10000ft 받음(가시선 ${r.los10k}NM)`);
   t.ok(r.locOn && !r.locOff && !r.locFar, 'LOC — 코스 위 20NM 받음 · 40° 옆 · 30NM 밖은 못 받음');
 
-  // ── 교관 창 ──
-  const [ios] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => document.getElementById('map-ios-btn').click())]);
-  await ios.waitForFunction(() => !!document.getElementById('ios-root') && typeof iosFwd === 'function', null, { timeout: 20000 });
-  await page.evaluate(() => iosSend());
-  await ios.waitForFunction(() => iosMirrorN > 3, null, { timeout: 10000 }).catch(() => {});
-  const P = await ios.evaluate(() => ({ ac: AC_TYPE, pages: [...document.querySelectorAll('#ios-pages [data-iosp]')].map(b => b.dataset.iosp).join(',') }));
-  t.ok(/povhd/.test(P.pages) && !/arc/.test(P.pages), `교관 창(팬더) — UPPER 페이지 · ARC-210 은 하부 콘솔에서(따로 페이지 없음)(${P.pages})`);
-  // ARC-210 · 오버헤드 조작 → 교육생 창
-  const v0 = await page.evaluate(() => arc.u1.vol);
-  await ios.evaluate(() => { arcKnob('u1', 'vol', -1); panoAct('nr365:ON'); });
-  await page.waitForFunction(v => arc.u1.vol === v - 5, v0, { timeout: 5000 }).catch(() => {});
-  const fw = await page.evaluate(() => ({ vol: arc.u1.vol, nr: pano.nr365 }));
-  await ios.waitForFunction(v => arc.u1.vol === v, fw.vol, { timeout: 5000 }).catch(() => {});
-  const back = await ios.evaluate(() => arc.u1.vol);
-  t.ok(fw.vol === v0 - 5 && back === fw.vol, `교관 창 ARC-210 음량 − → 교육생 창 ${v0}→${fw.vol} · 미러로 돌아온다(${back})`);
-  // CDU 비행계획 — 교관 창에서 지점을 넣으면 교육생 창에
-  await ios.evaluate(() => { pushWP({ ident: 'IOSX', lat: S.lat + 0.2, lon: S.lon + 0.1 }); });
-  await page.waitForFunction(() => S.wps.some(w => w.ident === 'IOSX'), null, { timeout: 5000 }).catch(() => {});
-  const fpl = await page.evaluate(() => { const ok = S.wps.some(w => w.ident === 'IOSX'); clearFP(); return ok; });
-  t.ok(fpl, '교관 창 CDU 에서 넣은 지점(IOSX)이 교육생 비행계획에 들어간다');
-  // 연결 끊김 띠 · 다시 잇기
-  const B = await ios.evaluate(() => { iosLinkBanner('lost'); const b = document.getElementById('ios-link-banner'); const o = { on: !!b && /끊김/.test(b.textContent), btn: !!(b && b.querySelector('button')) };
-    try { iosReconnect(true); o.re = true; } catch (e) { o.re = e.message; } iosLinkBanner('ok'); o.off = !document.getElementById('ios-link-banner'); return o; });
-  t.ok(B.on && B.btn && B.re === true && B.off, '교관 창 — 연결이 끊기면 붉은 띠(다시 잇기 단추) · 이어지면 사라진다');
-  await ios.close();
-  await page.evaluate(() => { arc.u1.vol = 70; pano.nr365 = 'OFF'; try { panoApply(); } catch (e) {} });
-
   // HSI NAV 깃발 — 흰수리(유리 PFD)
-  const u2 = new URL(page.url()); u2.searchParams.set('ac', 'aw189'); u2.searchParams.delete('ios');
+  const u2 = new URL(page.url()); u2.searchParams.set('ac', 'aw189');
   await page.goto(u2.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof navInRange === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});

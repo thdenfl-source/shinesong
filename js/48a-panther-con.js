@@ -17,14 +17,12 @@ function _panrSync() {
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }
 }
 function panrKnob(k, d, outer) {
-  if (typeof iosFwd === 'function' && iosFwd('panrKnob', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = typeof _comTune === 'function' ? _comTune(panr.vhf.f[1], outer, d) : panr.vhf.f[1]; }
   else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = Math.max(2, Math.min(29.9999, +(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4))); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();
 }
 function panrAct(a) {
-  if (typeof iosFwd === 'function' && iosFwd('panrAct', arguments)) return;   // 교관 창 — 교육생 창에서 한다(31-ios.js)
   if (a === 'vhf:flip') { if (panr.vhf.on) panr.vhf.f.reverse(); }
   else if (a === 'vhf:pwr') panr.vhf.on = !panr.vhf.on;
   else if (a === 'hf:pwr') panr.hf.on = !panr.hf.on;
@@ -89,5 +87,3 @@ function panrBuild() {
   try { if (typeof plcMount === 'function') plcMount(); } catch (e) { _swallow(e); }   // 그림을 곧바로 얹는다(48d)
 }
 if (PAN_ON) { panrBuild(); setInterval(() => { try { panrBuild(); } catch (e) { _swallow(e); } }, 500); }
-// 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 위 조작은 교육생 창으로 보낸다
-try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['panr', 'pano']); if (typeof iosFnAllow === 'function') iosFnAllow(['panrKnob', 'panrAct']); } catch (e) { _swallow(e); }

@@ -90,13 +90,13 @@ export async function run(page, t) {
     const ex = settingsExport(); o.exp = typeof ex.appSet === 'string' && /Shine one/.test(ex.appSet);
     appSet.callsign = 'Coastguard zero one'; appSetSave();
     // 모든 설정 — 조이스틱 배정 · 단위도 들어가고, 들여오면 되돌아온다 · 단위 단추
-    localStorage.setItem('joyBinds', JSON.stringify({ 3: 'gspd' })); localStorage.setItem('rtcPair', 'secret');
+    localStorage.setItem('joyBinds', JSON.stringify({ 3: 'gspd' }));
     sw.querySelector('[data-set="unit:alt=m"]').click(); o.unitM = unitAlt === 'm' && localStorage.getItem('unitAlt') === 'm';
-    const all = settingsCollect(); o.allKeys = !!all.joyBinds && all.unitAlt === 'm' && !all.rtcPair && /조종 장치/.test(settingsSummary(all)) && /단위/.test(settingsSummary(all));
+    const all = settingsCollect(); o.allKeys = !!all.joyBinds && all.unitAlt === 'm' && /조종 장치/.test(settingsSummary(all)) && /단위/.test(settingsSummary(all));
     document.querySelector('#set-wrap [data-set="unit:alt=ft"]').click();
     localStorage.removeItem('joyBinds');
-    o.imp = settingsImport(JSON.stringify({ joyBinds: all.joyBinds, unitAlt: 'm', rtcPair: 'x' })) === 2 && localStorage.getItem('joyBinds') === all.joyBinds && localStorage.getItem('rtcPair') === 'secret';
-    setUnit('alt', 'ft'); localStorage.removeItem('joyBinds'); localStorage.removeItem('rtcPair');
+    o.imp = settingsImport(JSON.stringify({ joyBinds: all.joyBinds, unitAlt: 'm' })) === 2 && localStorage.getItem('joyBinds') === all.joyBinds;
+    setUnit('alt', 'ft'); localStorage.removeItem('joyBinds');
     o.joyRow = !!document.querySelector('#set-wrap [data-set="joy:1"]') && !!document.querySelector('#set-wrap [data-set="kbd:1"]');
     sw.style.display = 'none';
     // 도구 메뉴 — 누르면 메뉴 · 메뉴에서 설정
@@ -115,8 +115,8 @@ export async function run(page, t) {
   t.ok(M.m2.env.vis === 0 && M.m2.env.ceil === 0 && M.m2.env.tod === 'DAY', 'CAVOK 낮 — 무제한 · 구름 없음 · 주간');
   t.ok(M.rb1.ok && !M.rb2.ok && M.rb2.missing.includes('right') && M.rb3.ok, `리드백 확인 — 다 맞음 ✓ · 'right' 빠짐 ✗ · 코드 4521 ✓`);
   t.ok(M.cs === 'Shine one' && /Shine one/.test(M.csUsed) && M.exp, '⚙ 설정 — 콜사인을 바꾸면 관제가 그 이름으로 부른다 · 모든 설정 내보내기');
-  t.ok(M.unitM && M.allKeys && M.imp && M.joyRow, `⚙ 설정 — 단위 단추 · 조이스틱 줄 · 모든 설정(조이스틱 배정 · 단위)을 묶음별로 내보내고 들여온다(교관 기기 짝은 뺀다) (${M.unitM} ${M.allKeys} ${M.imp} ${M.joyRow})`);
-  t.ok(M.tools && M.toolSet, '🧰 도구 메뉴 — 시나리오 · 환경 · 강평 · 교관 화면 · 설정 · 도움말');
+  t.ok(M.unitM && M.allKeys && M.imp && M.joyRow, `⚙ 설정 — 단위 단추 · 조이스틱 줄 · 모든 설정(조이스틱 배정 · 단위)을 묶음별로 내보내고 들여온다 (${M.unitM} ${M.allKeys} ${M.imp} ${M.joyRow})`);
+  t.ok(M.tools && M.toolSet, '🧰 도구 메뉴 — 시나리오 · 환경 · 강평 · 설정 · 도움말');
   t.ok(M.dust > 0.6 && M.dust0 < 0.1, `브라운아웃 — 모래 위 15ft 호버면 먼지가 가린다 (${M.dust.toFixed(2)})`);
 
   // ── 착수(흰수리 비상 플로트) ──
@@ -162,49 +162,18 @@ export async function run(page, t) {
   t.ok(E.chipLamp && E.chipOut, 'ENG CHIP — 주의등 · 10분 넘게 출력을 쓰면 엔진이 멎는다');
   t.ok(E.stuck === 'FULL', '스로틀 고착 — 돌려도 움직이지 않는다');
 
-  // ── 다른 기기 교관 연결(WebRTC — 여기선 같은 브라우저 두 창으로) ──
-  const [ios] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window._rtcIce = []; document.getElementById('map-ios-btn').click(); })]);
-  await ios.waitForFunction(() => !!document.getElementById('ios-root'), null, { timeout: 20000 });
-  await page.evaluate(() => { try { _iosCh.close(); } catch (e) { /* 같은 브라우저 통로는 끊고 WebRTC 로만 */ } });
-  // 중계(ntfy)는 같은 브라우저의 BroadcastChannel 로 바꿔 낀다
-  const fakeRelay = () => { window._rtcIce = []; window._rtcRelay = {
-    sub(topic, on) { const c = new BroadcastChannel('relay-' + topic); c.onmessage = e => on(e.data); return () => c.close(); },
-    pub(topic, text) { const c = new BroadcastChannel('relay-' + topic); c.postMessage(text); setTimeout(() => c.close(), 500); return Promise.resolve(); } }; };
-  await page.evaluate(fakeRelay); await ios.evaluate(fakeRelay);
-  await ios.evaluate(() => { try { _iosCh.close(); } catch (e) { /* */ } });
-  // ① 메인이 연결 요청 → ② 태블릿이 QR 을 찍어 청함 → ③ 메인에 수락/거절 창 — 먼저 거절해 본다
-  const q1 = await page.evaluate(async () => await rtcRequest());
-  const j1 = await ios.evaluate(async q => { const r = await rtcJoin(q); return r.sent; }, q1);
-  await page.waitForFunction(() => { const a = document.getElementById('rtc-ask'); return a && getComputedStyle(a).display === 'flex'; }, null, { timeout: 8000 });
-  await page.click('#rtc-ask [data-rtcask="no"]');
-  await ios.waitForFunction(() => rtc.pc === null, null, { timeout: 8000 }).catch(() => {});
-  const rej = await ios.evaluate(() => rtc.pc === null && [...document.querySelectorAll('.ui-toast')].some(e => /거절/.test(e.textContent)));
-  // 다시 — 이번엔 수락
-  const offer = await page.evaluate(async () => await rtcRequest());
-  const j2 = await ios.evaluate(async q => { const r = await rtcJoin(q); return r.sent && /^SS1\|a\|/.test(r.ans); }, offer);
-  await page.waitForFunction(() => { const a = document.getElementById('rtc-ask'); return a && getComputedStyle(a).display === 'flex'; }, null, { timeout: 8000 });
-  await page.click('#rtc-ask [data-rtcask="ok"]');
-  // QR 로 그렸다가 다시 읽어도 같은 코드인가(QR 한 장에 들어가는 길이인가)
-  const QR = await page.evaluate(async code => {
+  // ── QR · 암호 — 편대 방(40-crew.js) · 설정 옮기기(58-help-qr.js)가 쓴다 ──
+  const QR = await page.evaluate(async () => {
+    const code = 'SS4|shinesong-wing-abc123|AAAAAAAAAAAAAAAAAAAAAA';
     const svg = await qrSvg(code), img = new Image();
     await new Promise(r => { img.onload = r; img.src = 'data:image/svg+xml;base64,' + btoa(svg); });
     const c = document.createElement('canvas'); c.width = img.width * 2; c.height = img.height * 2; const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, c.width, c.height);
-    return { len: code.length, back: await qrDecode(g.getImageData(0, 0, c.width, c.height)) === code };
-  }, offer);
-  t.ok(/^SS2\|shinesong-[a-z0-9]+\|[\w-]+\|SS1\|o\|/.test(offer) && QR.len < 700 && QR.back, `연결 요청 QR(방 · 열쇠 · 요청 코드 ${QR.len}자) — QR 로 그렸다 읽어도 같다`);
-  t.ok(j1 && j2 && rej, '태블릿이 QR 을 찍으면 메인에 수락/거절 창 — 거절하면 태블릿에 알린다');
+    return await qrDecode(g.getImageData(0, 0, c.width, c.height)) === code;
+  });
+  t.ok(QR, '편대 방 QR — 그렸다 다시 읽어도 같은 코드');
   const enc = await page.evaluate(async () => { const k = 'AAAAAAAAAAAAAAAAAAAAAA'; const c = await rtcEnc(k, 'SS1|a|x'); let bad = false; try { await rtcDec('BBBBBBBBBBBBBBBBBBBBBB', c); } catch (e) { bad = true; } return !/SS1/.test(c) && (await rtcDec(k, c)) === 'SS1|a|x' && bad; });
-  t.ok(enc, '중계로 가는 답은 QR 의 열쇠로 암호화(다른 열쇠로는 못 푼다)');
-  await page.waitForFunction(() => rtc.open, null, { timeout: 10000 }).catch(() => {});
-  await page.evaluate(() => iosSend());
-  await ios.waitForFunction(() => /Bell 206/.test(document.querySelector('[data-iosv="state"]').textContent), null, { timeout: 5000 }).catch(() => {});
-  const R = await ios.evaluate(() => ({ open: rtc.open, st: document.querySelector('[data-iosv="state"]').textContent }));
-  await ios.evaluate(() => iosCmd('env', { o: { tod: 'NIGHT' } }));
-  await page.waitForTimeout(400);
-  const nightR = await page.evaluate(() => { const v = env.tod; envSet({ tod: 'DAY' }); return v; });
-  await ios.close();
-  t.ok(R.open && /Bell 206/.test(R.st) && nightR === 'NIGHT', '다른 기기 교관 연결 — 메인 "연결 요청" · 태블릿이 QR 을 찍고 · 메인이 "수락" 하면 이어져 상태를 받고 · 야간 명령이 닿는다');
+  t.ok(enc, '중계로 가는 글은 방의 열쇠로 암호화(다른 열쇠로는 못 푼다)');
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
