@@ -224,7 +224,6 @@ html, body {
 }
 .page-tab.tab-act:hover, #home-btn.tab-act:hover, #reload-btn.tab-act:hover { background: #12263a; color: #fff !important; }
 .page-tab.tab-act.active { background: #12263a; box-shadow: inset 0 -2px 0 var(--c-link); }
-.page-tab.po-top-btn { display: flex !important; color: #ffd200 !important; }
 .po-top-btn.on { background: #3a3000 !important; }
 #home-btn.tab-act { color: #ffd23a !important; font-size: 14px; }
 #reload-btn.tab-act { color: #5aaefd !important; font-size: 14px; }
