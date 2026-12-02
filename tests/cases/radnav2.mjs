@@ -1,5 +1,5 @@
 // 무전 · 항법 · 교관 보완 — ARC-210 8.33kHz · SCAN(22~25) · 반이중 HDX(26~30) · GPS 2101(WPT → FPL · CLR · CALC 3쪽) ·
-// VOR/LOC 수신 범위(가시선 · 사용 범위 — HSI NAV 깃발) · 교관 창: 팬더 UPPER · ARC-210 페이지 · 조작 전달 · CDU 비행계획 전달 · 연결 끊김 띠
+// VOR/LOC 수신 범위(가시선 · 사용 범위 — HSI NAV 깃발) · 교관 창: 팬더 UPPER 페이지 · 조작 전달 · CDU 비행계획 전달 · 연결 끊김 띠
 export const name = '무전 · 항법 · 교관 보완';
 
 export async function run(page, t) {
@@ -61,7 +61,7 @@ export async function run(page, t) {
   await page.evaluate(() => iosSend());
   await ios.waitForFunction(() => iosMirrorN > 3, null, { timeout: 10000 }).catch(() => {});
   const P = await ios.evaluate(() => ({ ac: AC_TYPE, pages: [...document.querySelectorAll('#ios-pages [data-iosp]')].map(b => b.dataset.iosp).join(',') }));
-  t.ok(/povhd/.test(P.pages) && /arc/.test(P.pages), `교관 창(팬더) — UPPER · ARC-210 페이지(${P.pages})`);
+  t.ok(/povhd/.test(P.pages) && !/arc/.test(P.pages), `교관 창(팬더) — UPPER 페이지 · ARC-210 은 하부 콘솔에서(따로 페이지 없음)(${P.pages})`);
   // ARC-210 · 오버헤드 조작 → 교육생 창
   const v0 = await page.evaluate(() => arc.u1.vol);
   await ios.evaluate(() => { arcKnob('u1', 'vol', -1); panoAct('nr365:ON'); });
