@@ -475,18 +475,59 @@ function plcCdvOn() {
 const PLC_CDV_COLL = ['hht', 'crht', 'tdn', 'tup', 'alt', 'vs', 'gs'];
 const _plcIas = () => _plcTry(() => (typeof simModeOn !== 'undefined' && simModeOn ? simAirspeed() : S.spd), 0) || 0;
 const _plcVy = () => { const v = _plcTry(() => window.perfVy(), NaN); return Number.isFinite(v) && v > 30 ? v : 70; };
-// 걸기 전 권장 엔벨로프(교범 4.2) — 벗어나면 그 까닭(한국어) · 맞으면 ''
+// ── AFCS APM 2010 / SFIM 155D(DUPLEX 4축) 모드 결합 로직 ──
+//   기본: ATT(AUTO TRIM ON) · SAS(AUTO TRIM OFF) / 수평: HDG(26kt↑) · NAV · VOR · LOC(35kt↑) · HOV · GSPD /
+//   수직: ALT(65kt↑ 사이클릭 · 60kt↓ 컬렉티브) · VS · IAS(30kt ~ VNE) · G/S · GA(1,000fpm · 75kt) · CR.HT(10 ~ 2,450ft) · FLY-UP · H.HT · TUP · TDN
+//   지상(바퀴 접지)에서는 상위 모드를 걸지 않는다 · 선회 조화(Coordinated Turn)는 40kt 위
+const PAN_AFCS = { vne: 175, iasMin: 30, hdgMin: 26, navMin: 35, coord: 40, altCyc: 65, altColl: 60, gaKt: 75, gaVs: 1000, crhtMin: 10, crhtMax: 2450,
+  gsFwd: [-10, 50], gsLat: [-20, 20] };
+const _plcGnd = () => _plcTry(() => typeof simModeOn !== 'undefined' && simModeOn && typeof _simOnGnd !== 'undefined' && _simOnGnd, false);   // 바퀴 접지(SIM)
+const _plcVne = () => { const v = _plcTry(() => simVne(), NaN); return Number.isFinite(v) ? Math.min(PAN_AFCS.vne, v) : PAN_AFCS.vne; };
+// 걸기 전 결합 조건 — 벗어나면 그 까닭(한국어) · 맞으면 ''
 function plcCdvEnv(k) {
-  const ias = _plcIas(), vs = Math.abs(_plcTry(() => S.vs, 0) || 0), vy = Math.round(_plcVy()), ax4 = plc.cpl.coll, kt = v => `${Math.round(v)}kt`;
-  if (k === 'as') { if (!(ias > 40)) return `A/S — 40kt 넘어서 겁니다(지금 ${kt(ias)})`; if (ax4 && ias > 125) return `A/S — 4축에서는 125kt 까지(지금 ${kt(ias)})`; }
-  if (k === 'alt') { if (vs > 1000) return `ALT — 승강률 ±1,000ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; if (ax4 ? (ias < 40 || ias > 125) : ias < vy) return ax4 ? `ALT — 4축 40~125kt(지금 ${kt(ias)})` : `ALT — 3축 Vy(${vy}kt) 넘어서(지금 ${kt(ias)})`; }
-  if (k === 'vs' && ias < (ax4 ? 40 : vy)) return `V/S — ${ax4 ? '4축 40kt' : `3축 Vy(${vy}kt)`} 넘어서 겁니다(지금 ${kt(ias)})`;
-  if ((k === 'hdg' || k === 'nav' || k === 'bc') && ias < vy) return `${k.toUpperCase()} — Vy(${vy}kt) 넘어서 겁니다(지금 ${kt(ias)})`;
-  if (k === 'vora' && (ias < 75 || ias > 125)) return `VOR.A — 75~125kt 에서 겁니다(지금 ${kt(ias)})`;
+  const ias = _plcIas(), vs = Math.abs(_plcTry(() => S.vs, 0) || 0), vy = Math.round(_plcVy()), kt = v => `${Math.round(v)}kt`, U = k.toUpperCase();
+  if (['hdg', 'nav', 'vora', 'loc', 'bc', 'alt', 'as', 'vs', 'gs', 'crht', 'tdn'].includes(k) && _plcGnd()) return `${U === 'VORA' ? 'VOR.A' : U} — 지상(접지)에서는 결합하지 않습니다`;
+  if (k === 'hdg' && ias < PAN_AFCS.hdgMin) return `HDG — ${PAN_AFCS.hdgMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
+  if ((k === 'nav' || k === 'vora' || k === 'loc' || k === 'bc') && ias < PAN_AFCS.navMin) return `${k === 'vora' ? 'VOR.A' : U} — ${PAN_AFCS.navMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
   if (k === 'gs' && !_plcTry(() => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc, false)) return 'G/S — LOC 를 잡은 뒤에만 겁니다';
-  if (k === 'crht') { if (ias > 120) return `CR.HT — 120kt 아래에서 겁니다(지금 ${kt(ias)})`; if (vs > 500) return `CR.HT — 승강률 ±500ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; }
+  if (k === 'crht') { const h = _plcTry(() => selCrht, 500); if (h < PAN_AFCS.crhtMin || h > PAN_AFCS.crhtMax) return `CR.HT — ${PAN_AFCS.crhtMin} ~ ${PAN_AFCS.crhtMax.toLocaleString()}ft 에서 겁니다(설정 ${Math.round(h)}ft)`; }
   if (k === 'tdn') { if (ias < vy) return `T.DWN — Vy(${vy}kt) 넘어서 겁니다(지금 ${kt(ias)})`; if (vs > 200) return `T.DWN — 승강률 ±200ft/min 안에서 겁니다(지금 ${Math.round(vs)})`; }
   return '';
+}
+// ALT 를 잡는 축 — 65kt 위 사이클릭(피치) · 60kt 아래 컬렉티브(그 사이는 지난 축을 그대로 — 오락가락하지 않게)
+let _plcAltAx = 'coll';
+function plcAltAxis() { const ias = _plcIas(); if (ias >= PAN_AFCS.altCyc) _plcAltAx = 'cyc'; else if (ias < PAN_AFCS.altColl) _plcAltAx = 'coll'; if (!plc.cpl.coll) _plcAltAx = 'cyc'; return _plcAltAx; }
+// 선회 조화(Coordinated Turn) — AFCS 가 걸려 있고 40kt 위일 때(14b-simgnd.js 볼)
+function panCoordTurnOk() { return _plcIas() >= PAN_AFCS.coord; }
+// FLY-UP — CR.HT · H.HT 가 목표 높이를 잡은 뒤 지나치게 내려가면(목표 − max(20ft, 20%)) 높이 모드를 풀고 비상 상승(GA)
+const plcFly = { cap: false, on: 0 };
+function plcAfcsTick() {
+  if (!PLC_ON) return;
+  const hold = _plcTry(() => crhtOn && !tdOn && !gaOn, false), tgt = _plcTry(() => selCrht, 500), ra = _plcTry(() => radarAltFt(), NaN);
+  if (!hold || !Number.isFinite(ra)) { plcFly.cap = false; }
+  else {
+    if (Math.abs(ra - tgt) <= 20) plcFly.cap = true;
+    const lim = tgt - Math.max(20, tgt * 0.2);
+    if (plcFly.cap && ra < lim && !_plcGnd()) {
+      plcFly.cap = false; plcFly.on = performance.now() + 8000;
+      try { gaEngage(); } catch (e) { _swallow(e); }
+      _plcToast(`FLY-UP — 레이더 고도 ${Math.round(ra)}ft(설정 ${Math.round(tgt)}ft) 안전 한계 이탈 · 자동 상승`, 'err', 3500);
+      try { if (typeof fdrNote === 'function') fdrNote('AFCS FLY-UP'); } catch (e) { _swallow(e); }
+    }
+  }
+  // GSPD — 지상속도 목표 범위(전후 −10 ~ +50kt · 좌우 −20 ~ +20kt)
+  try { if (gspdOn) { gspdRefFwd = _plcCl(gspdRefFwd, PAN_AFCS.gsFwd[0], PAN_AFCS.gsFwd[1]); gspdRefLat = _plcCl(gspdRefLat, PAN_AFCS.gsLat[0], PAN_AFCS.gsLat[1]); } } catch (e) { _swallow(e); }
+  // IAS 목표 — 30kt ~ VNE
+  try { if (plcCdvOn().as) selSpd = _plcCl(selSpd, PAN_AFCS.iasMin, _plcVne()); } catch (e) { _swallow(e); }
+}
+// AFCS STRIP(지도 화면 위 · 48-panther.js _panMfd) — 축마다 걸린 모드 / 무장 · 기본 모드(ATT · SAS)
+function panAfcsStrip() {
+  const m = plcCdvOn(), arm = _plcTry(() => ({ alt: altArmed, gs: gsArmed }), {}), fly = plcFly.on > performance.now();
+  const coll = !plc.cpl.coll ? '---' : fly ? 'FLY-UP' : m.tup ? 'GA' : m.tdn ? 'TDN' : m.hht ? 'H.HT' : m.crht ? 'CR.HT' : m.gs ? 'G/S' : m.vs ? 'VS' : (m.alt && !arm.alt && plcAltAxis() === 'coll') ? 'ALT' : '';
+  const lat = m.hov ? 'HOV' : m.gspd ? 'GSPD' : m.loc ? 'LOC' : m.vora ? 'VOR' : m.nav ? 'NAV' : m.hdg ? 'HDG' : '';
+  const basic = _plcOv('tfCyc') ? 'SAS' : 'ATT';
+  const pit = (m.alt && !arm.alt && plcAltAxis() === 'cyc') ? 'ALT' : m.as ? 'IAS' : basic;
+  return { coll: coll || '', lat: lat || '', pit, armC: arm.alt ? 'ALT.A' : arm.gs ? 'G/S' : '', armL: '', basic, coord: panCoordTurnOk() };
 }
 // CPL · F/D 선택 단추 — CPL COLL · CYCL 을 끄면 그 채널의 상위 모드가 풀린다 · F/D 는 비행지시 막대
 function plcCdvSel(id) {
@@ -909,6 +950,6 @@ if (PLC_ON && typeof simDitchCheck === 'function') {
     return f0.apply(this, arguments);
   };
 }
-if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); }
+if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); setInterval(() => { try { plcAfcsTick(); } catch (e) { _swallow(e); } }, 200); }
 // 교관 창(31-ios.js) — 이 상태를 미러로 받고 · 조작은 교육생 창으로 보낸다
 try { if (typeof iosMirrorAdd === 'function') iosMirrorAdd(['plc']); if (typeof iosFnAllow === 'function') iosFnAllow(['plcDo', 'plcUp']); } catch (e) { _swallow(e); }

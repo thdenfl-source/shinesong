@@ -425,6 +425,20 @@ function _panMfd(g, x, y, w, h, v) {
     L.forEach((t, i) => g.fillText(t, x + 8, y + 8 + i * 20));
   }
   g.fillStyle = '#2a2e32'; for (let i = 0; i < 5; i++) g.fillRect(x + 6 + i * (w - 12) / 5, y + h + 10, (w - 12) / 5 - 6, 16);
+  // AFCS STRIP(APM 2010) — 위: 축마다 걸린 모드(COLL · LAT · PIT) / 아래: 무장(ARM) · 기본 모드(ATT · SAS) · 선회 조화(CT)
+  try {
+    if (typeof panAfcsStrip === 'function') {
+      const A = panAfcsStrip(), sh = 26, cw = w / 3;
+      g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(x, y, w, sh); g.strokeStyle = '#3a4048'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, sh - 1);
+      g.beginPath(); g.moveTo(x + cw, y); g.lineTo(x + cw, y + sh); g.moveTo(x + cw * 2, y); g.lineTo(x + cw * 2, y + sh); g.stroke();
+      const cell = (i, top, bot, col) => { g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = `bold ${Math.max(7, Math.min(10, cw / 6))}px 'Courier New', monospace`; g.fillStyle = top ? col : '#556066'; g.fillText(top || '----', x + cw * i + cw / 2, y + 9);
+        g.font = `bold ${Math.max(6, Math.min(8, cw / 7.5))}px 'Courier New', monospace`; g.fillStyle = '#e8eaec'; g.fillText(bot, x + cw * i + cw / 2, y + 20); };
+      cell(0, A.coll, A.armC ? A.armC : 'COLL', A.coll === 'FLY-UP' ? '#ff3a2a' : '#3cff6a');
+      cell(1, A.lat, A.armL ? A.armL : 'LAT', '#3cff6a');
+      cell(2, A.pit, (A.basic === 'SAS' ? 'SAS' : 'ATT') + (A.coord ? ' CT' : ''), A.pit === 'SAS' ? '#ffb000' : '#3cff6a');
+    }
+  } catch (e) { _swallow(e); }
   g.restore();
 }
 function pantherDraw(g, x, y, w, h) {

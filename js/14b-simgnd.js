@@ -557,7 +557,7 @@ function simFly(dt) {
     }
   } else simYawRate = 0;
   // 회전익 특성 — 선회 중 1/2 볼 외활(skid): 볼이 선회 바깥쪽으로 반 볼 비킨다(20kt 위 · 뱅크 10° 에서 다)
-  simSkidHalf = (rotorChar && !onGnd && !simAfcsAny()) ? -Math.sign(S.bnk) * Math.min(1, Math.abs(S.bnk) / 10) * (1 - rcLowK()) : 0;
+  simSkidHalf = (rotorChar && !onGnd && !(simAfcsAny() && (typeof panCoordTurnOk !== 'function' || !acIs('as565') || panCoordTurnOk()))) ?   /* 팬더 — 선회 조화는 40kt 위(48d) */ -Math.sign(S.bnk) * Math.min(1, Math.abs(S.bnk) / 10) * (1 - rcLowK()) : 0;
   // 회전익 특성 — 컬렉티브 토크의 반작용으로 동체가 돈다(공중에서만). 호버 토크에서 벗어난 만큼 계속 돌고
   // 반대 페달(simYawRate)로 잡아 줘야 멎는다 — 실제로 걸린 컬렉티브(AFCS 가 몰 때 포함)를 쓴다
   const defl = rcCollDefl();
