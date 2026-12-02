@@ -97,7 +97,9 @@ export async function run(page, t) {
       const base = t0.call(performance); performance.now = () => base + 10500; try { r.xtOk = panXtalkOk() && _fBleed(1); } finally { performance.now = t0; }
       E.bat1 = b0[0]; E.bat2 = b0[1]; panXtalkTick(); }
     const rows = ['left-tabs', 'mid-tabs', 'page-tabs', 'bot-tabs'].map(id => [...document.querySelectorAll('#' + id + ' > .page-tab[data-sel]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.dataset.sel).join());
-    r.rows = rows[0]; r.same = rows.every(x => x === rows[0]) && /^pfd,cdu,map,lcon,grip/.test(rows[0]);
+    // 같은 화면은 한 창에만 — 줄마다 다른 창이 띄운 화면은 없고, 제 화면 + 남은 화면은 모두 있다(CDU 는 흰수리만)
+    { const sides = panelSides(), ids = { left: 'left-tabs', mid: 'mid-tabs', right: 'page-tabs', bot: 'bot-tabs' };
+      r.rows = rows.join(' / '); r.same = !rows.join().includes('cdu') && sides.every(sd => { const row = rows[Object.keys(ids).indexOf(sd)].split(','); return row.includes(panelGet(sd)) && sides.filter(o => o !== sd).every(o => !row.includes(panelGet(o))); }); }
     selectPanel('right', 'pfd'); await w(300); r.pfdR = rightSel === 'pfd' && document.querySelector('#page-tabs .page-tab[data-sel="pfd"]').classList.contains('active');
     selectPanel('left', 'lcon'); await w(300); r.lconL = leftSel === 'lcon' && document.getElementById('left-panel').contains(document.getElementById('lcon-wrap')) && document.getElementById('right-panel').contains(document.getElementById('pfd-wrap'));
     selectPanel('left', 'pfd', true); selectPanel('right', 'map', true);
@@ -105,7 +107,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(A.ac === 'as565' && A.eng === 2 && A.cls && /as565/.test(A.gate), `?ac=as565 — AS565MB 팬더(쌍발) · 시작 화면 버튼 (${A.gate})`);
-  t.ok(A.scr === 'false,false,true,true,false,false' && A.vne === 150, `화면 — UPPER · SYSTEM · Vendor · ARC-210 창 없음(하부 콘솔에서 확대) · LOWER · CDU 있음 (${A.scr}) · VNE ${A.vne}kt`);
+  t.ok(A.scr === 'false,false,true,false,false,false' && A.vne === 150, `화면 — UPPER · SYSTEM · Vendor · ARC-210 창 없음(하부 콘솔에서 확대) · CDU(흰수리만) 없음 · LOWER 있음 (${A.scr}) · VNE ${A.vne}kt`);
   t.ok(A.nPan > 0 && A.nAI === 0 && A.lit > 30, `PFD 창 — 유리 PFD 대신 아날로그 계기판 (${A.nPan} · ${A.lit})`);
   t.ok(A.cau1.includes('GEN.1') && A.cau1.includes('ENG.1') && !A.cau0.includes('GEN.1'), `7 Alpha — 1번 엔진이 멎으면 GEN.1 · ENG.1 (${A.cau1.join(' ')})`);
   t.ok(A.units >= 8 && A.arcIn && A.com1 && A.xpdr, `하부 콘솔 — 무전 스택 ${A.units}장 · ARC-210 · VHF 22 → COM1 · TDR → XPDR ${JSON.stringify(A.dbg)}`);
@@ -125,7 +127,7 @@ export async function run(page, t) {
   t.ok(gr.html && gr.noFloat && gr.float && gr.gps && gr.fp, '조종간(사이클릭 1~7 · FLOAT) · GPS 2101 NRST · 연료 펌프 1 · 3 끄면 FUEL P');
   t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · ARC-210 창(탭)은 없다`);
   t.ok(r.xtOff && r.xtWait && r.xtOk, `CROSS TALK — 배터리 OFF 면 시동 불가 · ON 뒤 10초 기다림 · 그 뒤 배터리 전기로 시동(공압 없음)`);
-  t.ok(r.same && r.pfdR && r.lconL, `분할창 — 네 창의 탭이 같다(${r.rows}) · 오른쪽에 PFD · 왼쪽에 LOWER`);
+  t.ok(r.same && r.pfdR && r.lconL, `분할창 — 줄마다 고를 수 있는 화면만(다른 창이 띄운 화면 없음 · ${r.rows}) · 오른쪽에 PFD · 왼쪽에 LOWER`);
 
   // CN-235 — V/U1 · V/U2 둘 · ACU TX1/TX4 가 송신
   await go('cn235');
@@ -137,9 +139,9 @@ export async function run(page, t) {
     o.tabs = !document.querySelector('.page-tab[data-sel="arc"]') && !document.getElementById('arc-wrap');
     arcPop(); const pop = document.getElementById('arc-pop'); o.pop = !!pop && pop.querySelectorAll('.arc-u').length === 2; arcPop(false); o.popOff = !document.getElementById('arc-pop');
     // PFD 를 두 창에 — 거울 창도 CN-235 고유 FCP(html 기종 클래스를 거울에도)
-    selectPanel('mid', 'pfd'); await new Promise(r => setTimeout(r, 900));
-    { const f = document.querySelector('#mid-panel .mirror-ifr'), d = f && f.contentDocument; o.mir = !!d && d.documentElement.classList.contains('ac-cn235') && !!d.getElementById('cn-fcp') && (() => { const sk = d.getElementById('pfd-sk'); return !sk || d.defaultView.getComputedStyle(sk).display === 'none'; })(); }
-    selectPanel('mid', 'cdu', true);
+    { const mid = document.getElementById('mid-panel'); mirrorSync([{ host: mid, k: 'pfd', src: document.getElementById('pfd-wrap') }]); await new Promise(r => setTimeout(r, 900));
+      const f = mid.querySelector('.mirror-ifr'), d = f && f.contentDocument; o.mir = !!d && d.documentElement.classList.contains('ac-cn235') && !!d.getElementById('cn-fcp') && (() => { const sk = d.getElementById('pfd-sk'); return !sk || d.defaultView.getComputedStyle(sk).display === 'none'; })();
+      applyPanels(); }
     return o;
   });
   t.ok(C.units === 'u1,u2' && !C.ok && C.names === 'V/U1,V/U2' && C.t4 && C.t3 && C.tabs && C.pop && C.popOff && C.mir, `CN-235 — PFD 거울 창도 CN-235 FCP · ARC-210 둘(V/U1 · V/U2) · ACU TX4 = V/U2 송신 · TX3 은 VHF1 · ARC 창(탭) 없이 V/UHF 칸을 누르면 띄움 창 (${C.units})`);

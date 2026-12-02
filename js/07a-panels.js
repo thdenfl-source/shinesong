@@ -274,7 +274,7 @@ function tabsAvail() {
     const row = document.getElementById(id); if (!row) return;
     const others = new Set(sides.filter(k => k !== side).map(k => panelFam(panelGet(k))));
     let ch = false;
-    row.querySelectorAll(':scope > .page-tab[data-sel]').forEach(b => { const u = sides.includes(side) && others.has(panelFam(b.dataset.sel)); if (b.classList.contains('tab-used') !== u) { b.classList.toggle('tab-used', u); ch = true; } });
+    row.querySelectorAll(':scope > .page-tab[data-sel]').forEach(b => { const u = (sides.includes(side) && others.has(panelFam(b.dataset.sel))) || (typeof acScrOk === 'function' && !acScrOk(b.dataset.sel));   /* 이 기종에 없는 화면(CDU 는 흰수리만 …)도 */ if (b.classList.contains('tab-used') !== u) { b.classList.toggle('tab-used', u); ch = true; } });
     if (ch) { try { tabsFitRow(row); } catch (e) { _swallow(e); } }
   });
 }
