@@ -42,7 +42,7 @@ function acExact(k) { return AC_TYPE === k; }
 function acR22() { return AC_TYPE === 'r22'; }
 // 이 기종에 있는 화면인가 — Bell 206 은 CDU(· 비행계획 창) · UPPER CONSOLE · SYSTEM 이 없다(무전 · 항법은 LOWER CONSOLE 의 항공전자 스택)
 function acScrOk(k) { if (k === 'pwr') return !acIs('cn235');
-  if (k === 'arc') return acIs('as565') || acIs('cn235');
+  if (k === 'arc') return acIs('cn235');   // 팬더는 하부 콘솔의 ARC-210 을 눌러 크게 본다(따로 창을 두지 않는다)
   if (k === 'povhd') return acIs('as565');   // 팬더 오버헤드(48-panther.js)   // ARC-210(49-arc210.js) — 팬더 · CN-235
   if (acIs('as565') && (k === 'ovhd' || k === 'sysp' || k === 'msn' || /^cn/.test(k))) return false;   // 팬더 — 유리 MFD 계통 · 상부 콘솔 · 전탐석이 없다   // PWR(동력-속도 곡선 · 46-pwrcurve.js) — 회전익
   if (k === 'msn') return acIs('aw189') || acIs('cn235'); if (acIs('cn235') && (k === 'ovhd' || k === 'sysp' || k === 'lcon')) return false; if (/^cn/.test(k)) return acIs('cn235'); return !(acIs('b206') && (k === 'cdu' || k === 'plan' || k === 'ovhd' || k === 'sysp')); }   // Vendor(전탐석) — 흰수리만   // SYSTEM(MFD 계통 화면)도 없다

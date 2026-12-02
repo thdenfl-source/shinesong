@@ -188,12 +188,7 @@ function fixPanelDupes() {
   // 화면 배치 — 좌측은 PFD 창(탭으로 SYSTEM 창으로도 바꿀 수 있다)이고, 가운데·우측은 CDU·MAP·3D 중에서 고른다(단독 화면 중은 빼고)
   const solo = document.body.classList.contains('solo-mode');
   if (!solo) {
-    // 좌측은 PFD · SYSTEM 과, 덧붙인 화면(CN-235 CENTER · GLARE · OVHD … · PWR)도 받는다 — 그 밖은 PFD 로
-    const leftOk = k => k === 'pfd' || k === 'sysp' || !!(window.CN_WRAPS && window.CN_WRAPS[k]) || !!(window.EXTRA_WRAPS && window.EXTRA_WRAPS[k]);
-    if (!leftOk(leftSel)) leftSel = 'pfd';
-    if (midSel === 'pfd') midSel = 'cdu';
-    if (rightSel === 'pfd') rightSel = 'map';
-    if (botSel === 'pfd') botSel = 'cdu';
+    // 모든 분할창이 같은 화면을 고른다(tabsUnify) — 좌측도 CDU · MAP · LOWER …, 가운데 · 우측 · 아래도 PFD
   }
   // Bell 206 — CDU · UPPER 자리는 LOWER(항공전자 스택)로(00-aircraft.js acScrOk)
   if (typeof acScrOk === 'function') sides.forEach(k => { if (!acScrOk(panelGet(k))) panelSet(k, k === 'left' ? 'pfd' : k === 'right' ? 'map' : 'lcon'); });
@@ -253,7 +248,28 @@ try {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 } catch (e) { _swallow(e); }
+// ── 창 위 탭 — 네 줄(좌 · 가운데 · 우 · 아래)이 같은 화면을 같은 차례로 고르게(덧붙인 화면 탭 — PWR · 팬더 UPPER · CN-235 판 — 까지) ──
+//   빠진 탭은 다른 줄의 것을 본떠 그 창 몫으로 만든다(data-arg 의 창 이름만 바꾼다)
+const TAB_SIDE = { 'left-tabs': 'left', 'mid-tabs': 'mid', 'page-tabs': 'right', 'bot-tabs': 'bot' };
+const TAB_ORDER0 = ['pfd', 'cdu', 'map', 'ovhd', 'lcon', 'sysp', 'grip', 'msn', 'atc'];
+function tabsUnify() {
+  const rows = TAB_ROWS.map(id => document.getElementById(id)).filter(Boolean);
+  const tabsOf = r => [...r.querySelectorAll(':scope > .page-tab[data-sel]')].filter(b => b.dataset.act === 'selectPanel');
+  const proto = {}, order = [...TAB_ORDER0];
+  rows.forEach(r => tabsOf(r).forEach(b => { const k = b.dataset.sel; if (!proto[k]) proto[k] = b; if (!order.includes(k)) order.push(k); }));
+  const keys = order.filter(k => proto[k]);
+  rows.forEach(r => {
+    if (tabsOf(r).map(b => b.dataset.sel).join() === keys.join()) return;   // 이미 같다
+    const side = TAB_SIDE[r.id], anchor = r.querySelector(':scope > .tab-act');
+    keys.forEach(k => {
+      let b = r.querySelector(`:scope > .page-tab[data-sel="${k}"]`);
+      if (!b) { b = proto[k].cloneNode(true); b.classList.remove('active'); b.removeAttribute('id'); b.dataset.arg = JSON.stringify([side, k]); }
+      r.insertBefore(b, anchor);
+    });
+  });
+}
 function applyPanels() {
+  try { tabsUnify(); } catch (e) { _swallow(e); }
   fixPanelDupes();
   const L = document.getElementById('left-panel');
   const M = document.getElementById('mid-panel');
@@ -345,6 +361,7 @@ function applyPanels() {
   L.classList.toggle('pfd-host', leftSel === 'pfd');
   M.classList.toggle('pfd-host', tripleMode && midSel === 'pfd');
   R.classList.toggle('pfd-host', rightSel === 'pfd');
+  if (B) B.classList.toggle('pfd-host', quadMode && botSel === 'pfd');
 
   // 탭 활성 표시
   // PLAN 은 CDU 자리에서 열리는 화면이라 탭은 CDU 가 켜진 것으로 본다

@@ -88,14 +88,18 @@ export async function run(page, t) {
     panrAct('gps:NRST'); gr.gps = /NRST APT 1/.test(panrGpsText()[0]); panrAct('gps:NAV');
     panrAct('fuel:p1'); panrAct('fuel:p3'); gr.fp = pantherVals().fuelP[0] < 0.5; panrAct('fuel:p1'); panrAct('fuel:p3');
     o.gr = gr;
-    selectPanel('right', 'arc', true); await w(400);
-    r.tab = !document.getElementById('arc-wrap').classList.contains('page-hidden') && /AN\/ARC-210/.test(document.getElementById('arc-wrap').textContent);
-    selectPanel('right', 'map', true);
+    // ARC-210 창은 두지 않는다(하부 콘솔의 ARC-210 을 눌러 크게) · 네 분할창의 탭이 같다(PFD 도 어느 창에서나)
+    r.tab = !document.getElementById('arc-wrap') && !document.querySelector('.page-tab[data-sel="arc"]');
+    const rows = ['left-tabs', 'mid-tabs', 'page-tabs', 'bot-tabs'].map(id => [...document.querySelectorAll('#' + id + ' > .page-tab[data-sel]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.dataset.sel).join());
+    r.rows = rows[0]; r.same = rows.every(x => x === rows[0]) && /^pfd,cdu,map,lcon,grip/.test(rows[0]);
+    selectPanel('right', 'pfd'); await w(300); r.pfdR = rightSel === 'pfd' && document.querySelector('#page-tabs .page-tab[data-sel="pfd"]').classList.contains('active');
+    selectPanel('left', 'lcon'); await w(300); r.lconL = leftSel === 'lcon' && document.getElementById('left-panel').contains(document.getElementById('lcon-wrap')) && document.getElementById('right-panel').contains(document.getElementById('pfd-wrap'));
+    selectPanel('left', 'pfd', true); selectPanel('right', 'map', true);
     o.r = r;
     return o;
   });
   t.ok(A.ac === 'as565' && A.eng === 2 && A.cls && /as565/.test(A.gate), `?ac=as565 — AS565MB 팬더(쌍발) · 시작 화면 버튼 (${A.gate})`);
-  t.ok(A.scr === 'false,false,true,true,true,false' && A.vne === 150, `화면 — UPPER · SYSTEM · Vendor 없음 · LOWER · CDU · ARC-210 있음 (${A.scr}) · VNE ${A.vne}kt`);
+  t.ok(A.scr === 'false,false,true,true,false,false' && A.vne === 150, `화면 — UPPER · SYSTEM · Vendor · ARC-210 창 없음(하부 콘솔에서 확대) · LOWER · CDU 있음 (${A.scr}) · VNE ${A.vne}kt`);
   t.ok(A.nPan > 0 && A.nAI === 0 && A.lit > 30, `PFD 창 — 유리 PFD 대신 아날로그 계기판 (${A.nPan} · ${A.lit})`);
   t.ok(A.cau1.includes('GEN.1') && A.cau1.includes('ENG.1') && !A.cau0.includes('GEN.1'), `7 Alpha — 1번 엔진이 멎으면 GEN.1 · ENG.1 (${A.cau1.join(' ')})`);
   t.ok(A.units >= 8 && A.arcIn && A.com1 && A.xpdr, `하부 콘솔 — 무전 스택 ${A.units}장 · ARC-210 · VHF 22 → COM1 · TDR → XPDR ${JSON.stringify(A.dbg)}`);
@@ -113,7 +117,8 @@ export async function run(page, t) {
   t.ok(ov.gov && ov.pitot && ov.acol.join() === 'OFF,BRT' && /^Y /.test(ov.ro), `GOV MANU → GOV.1 · PITOT 2 OFF → 등 · ANTI COL → 외부 등화 · 판독창 PRMTR (${ov.ro})`);
   const gr = A.gr;
   t.ok(gr.html && gr.noFloat && gr.float && gr.gps && gr.fp, '조종간(사이클릭 1~7 · FLOAT) · GPS 2101 NRST · 연료 펌프 1 · 3 끄면 FUEL P');
-  t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · 위 창 탭 ARC-210`);
+  t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · ARC-210 창(탭)은 없다`);
+  t.ok(r.same && r.pfdR && r.lconL, `분할창 — 네 창의 탭이 같다(${r.rows}) · 오른쪽에 PFD · 왼쪽에 LOWER`);
 
   // CN-235 — V/U1 · V/U2 둘 · ACU TX1/TX4 가 송신
   await go('cn235');
