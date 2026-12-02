@@ -6,7 +6,6 @@ export const name = '패널 새 창';
 
 // 시스템 크로미움(CHROMIUM_PATH · 이 컨테이너)은 문서 PIP 창을 열지 못하고 클릭이 끝나지 않는다 — 그때는 Top 검사를 건너뛴다
 //   (CI 는 playwright 가 받은 크롬이라 돈다 · PIP=1 로 억지로 켤 수 있다)
-const PIP_OK = process.env.PIP === '1' || !process.env.CHROMIUM_PATH;
 
 export async function run(page, t) {
   // 화면 배치 — 기본 3분할 PFD · CDU · MAP, 탭은 창마다 정해진 것만
@@ -139,21 +138,8 @@ export async function run(page, t) {
   });
   t.ok(pumped > 300, `본 창이 멈춰도 새 창이 시뮬을 이어 돌린다 (${pumped.toFixed(0)}ms 진행)`);
 
-  // 📌 Top — 늘 위에 뜨는 창(문서 PIP)으로 옮긴다. 닫으면 본 창으로 돌아온다
-  if (PIP_OK && await pop.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
-    const pp3 = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
-    await pop.click('#mid-tabs .po-top-btn');
-    const pip = await pp3;
-    await page.waitForTimeout(1200);
-    const tp = await page.evaluate(() => ({ sides: popoutSides(), inMain: document.getElementById('mid-panel').ownerDocument === document }));
-    t.ok(pip && tp.sides.join() === 'mid' && !tp.inMain, 'Top 을 누르면 패널이 늘 위에 뜨는 창으로 옮겨 간다');
-    if (pip) await pip.close();
-    await page.waitForTimeout(1200);
-    const tb = await page.evaluate(() => ({ sides: popoutSides(), back: document.getElementById('mid-panel').ownerDocument === document }));
-    t.ok(tb.sides.length === 0 && tb.back, 'Top 창을 닫으면 본 창으로 돌아온다');
-  } else {
-    await pop.close();
-  }
+  // (📌 Top 버튼은 창 위에서 뺐다 — 새 창을 닫는다)
+  await pop.close();
   await page.waitForTimeout(600);
   if (!(await page.evaluate(() => popoutSides().length === 0))) await pop.close().catch(() => {});
   await page.waitForTimeout(1200);
@@ -163,19 +149,6 @@ export async function run(page, t) {
   t.ok(c.sides.length === 0 && c.back, '새 창을 닫으면 패널이 본 창으로 돌아온다');
   t.ok(c.order.startsWith('left-panel,panel-divider,mid-panel'), `제자리(가운데)로 돌아온다 (${c.order})`);
   t.eq(c.btn, '⧉ POP UP', '버튼도 원래대로');
-
-  // 본 창의 📌 Top — 그 패널을 곧바로 늘 위 창으로(새 창을 거치지 않는다)
-  if (PIP_OK && await page.evaluate(() => typeof documentPictureInPicture !== 'undefined')) {
-    const pp4 = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
-    await page.click('#page-tabs .po-top-btn');
-    const pip2 = await pp4;
-    await page.waitForTimeout(1200);
-    const m = await page.evaluate(() => ({ sides: popoutSides(), moved: document.getElementById('right-panel').ownerDocument !== document }));
-    t.ok(pip2 && m.sides.join() === 'right' && m.moved, '본 창의 Top 을 누르면 그 패널이 곧바로 늘 위 창으로 간다');
-    if (pip2) await pip2.close();
-    await page.waitForTimeout(1200);
-    t.ok(await page.evaluate(() => popoutSides().length === 0 && document.getElementById('right-panel').ownerDocument === document), '닫으면 본 창으로 돌아온다');
-  }
 
   // ── SIM Mode 창 배치판 — 화면마다 새 창으로 ──
   await page.evaluate(() => { try { popoutCloseAll(); } catch (e) {} simLayoutShow(); });
