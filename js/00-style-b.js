@@ -1389,6 +1389,14 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 /* 팬더 UPPER(사진) — 판독창은 주황 · SHOT 렌즈는 호박색 */
 .oc-svg .ld.vfd { fill: #ff7a33; }
 .oc-svg .lc-cap.shot { fill: #3a2a12; } .oc-svg .lc-cap.shot.on { fill: #e89a1a; } .oc-svg .lc-cap.shot.red.on { fill: #e8231c; }
+/* 창 위 탭 줄 — 검은 바탕에 흰 글씨로 통일(화면마다 다르던 색 · 동작 단추 색을 없앴다) · 고른 탭은 회색 바탕 + 흰 밑줄 */
+#left-tabs, #mid-tabs, #page-tabs, #bot-tabs { background: #000; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel] { --tc: #f2f2f2; color: #f2f2f2; background: #000; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel].active { background: #2a2a2a; box-shadow: inset 0 -2px 0 #f2f2f2; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel]:hover:not(.active) { background: #161616; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act, .page-tab.po-top-btn) { color: #f2f2f2 !important; background: #000; border-color: #3a3a3a; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act):hover { background: #1e1e1e; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab.tab-act.active { background: #2a2a2a; box-shadow: inset 0 -2px 0 #f2f2f2; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

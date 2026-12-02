@@ -36,7 +36,7 @@ export async function run(page, t) {
   t.ok(r.uses > 100, `화면 꾸밈이 토큰을 쓴다(${r.uses}곳)`);
   t.ok(r.scroll && r.edgeR && r.wheel && r.edgeL, `밀리는 탭 줄 — 끝 흐림(오른쪽 → 휠로 밀면 왼쪽도) · 휠로 옆으로`);
   t.ok(r.activeVis, '고른 탭이 가려져 있으면 보이는 자리로 옮긴다');
-  t.ok(new Set(r.tabCols).size === 4 && !r.tabCols.includes('rgb(204, 204, 204)'), `새 화면 탭(UPPER · ARC · 3D · ATC)도 제 색(${r.tabCols.join(' · ')})`);
+  t.ok(r.tabCols.every(c => c === 'rgb(242, 242, 242)'), `창 위 탭 — 검은 바탕에 흰 글씨로 통일(${r.tabCols.join(' · ')})`);
   t.ok(/transform/.test(r.trans) && +r.dis < 0.6 && r.warn === 'rgb(255, 82, 82)' && r.rules.every(Boolean), `단추 — 움직임 · 못 씀 흐림(${r.dis}) · 경고 색 · 눌림 · 자판 테`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));

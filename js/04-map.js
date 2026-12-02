@@ -950,9 +950,13 @@ function syncChinView() {
 let fcpL = false, fcpR = false;
 let _fcpParts = null;            // [{ el, side, row, ph(제자리 표시) }]
 let _fcpKey = '';
+// 3D 단독(지도 창의 3D 를 크게 보기)과 Cockpit Mode(조종) — 둘 다 3D 를 화면 가득 쓰지만
+//   조종 도구(3D FCP L · R · 화면 조종간 · GYRO)는 Cockpit Mode 에서만 나온다(3D 단독은 보기만)
+function m3dSoloShown() { return (typeof _soloActive !== 'undefined') && _soloActive && _soloCurrent === 'm3d' && !!_ml3d && _map3dShown(); }
+function cockpitModeOn() { return !!window._cockpitOn && m3dSoloShown(); }
 function fcp3dAvail() {
   if (typeof acIs === 'function' && acIs('as565')) return false;   // 팬더 — 흰수리 FCP 가 없다
-  return (typeof _soloActive !== 'undefined') && _soloActive && _soloCurrent === 'm3d' && !!_ml3d && _map3dShown();
+  return cockpitModeOn();
 }
 function _fcpSplit() {
   if (_fcpParts) return _fcpParts;
