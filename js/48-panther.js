@@ -575,10 +575,10 @@ function pantherDrawWide(canvas) {
   const B = PAN_WIDE_BLK, cxC = xC + 620 * sC / 2;
   const boxes = [put(B[0].r, xL, yS, sS), put(B[1].r, cxC - B[1].r[2] * sC / 2, yC, sC), put(B[2].r, xR, yS, sS), put(B[3].r, cxC - 620 * sC / 2, yC + 634 * sC, sC)];
   canvas._panWide = B.map((b, i) => ({ part: b.part, box: boxes[i] }));
-  // ROTOR RPM — 대기 자세계와 같은 크기로, 가운데 묶음 오른쪽 위(대기 자세계와 같은 높이)에서 조금 오른쪽(빈 곳 쪽)으로
+  // ROTOR RPM — 대기 자세계와 같은 크기로, 가운데 묶음 오른쪽 위(대기 자세계와 같은 높이) — 확대한 판(818)과 거의 같은 자리(조금만 오른쪽)
   try {
     const cb = boxes[1], ox = cb[0] - 344 * sC, Rr = PAN_RPM.r * sC, gapR = boxes[2][0] - (cb[0] + cb[2]);
-    const rx = Math.min(ox + PAN_RPM.x * sC + Math.min(gapR * 0.45, Rr * 1.2), boxes[2][0] - Rr - 6), ry = cb[1] + PAN_RPM.y * sC;
+    const rx = Math.min(ox + PAN_RPM.x * sC + Math.min(gapR * 0.12, Rr * 0.25), boxes[2][0] - Rr - 6), ry = cb[1] + PAN_RPM.y * sC;
     g.save(); g.translate(rx, ry); g.scale(sC, sC); panRpmDraw(g, 0, 0, PAN_RPM.r, pantherVals()); g.restore();
     canvas._panWideRpm = [rx, ry, Rr];
   } catch (e) { _swallow(e); }
