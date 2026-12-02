@@ -63,7 +63,7 @@ export async function run(page, t) {
     o.c1 = panClockPress('L'); await w(1200); const e1 = panClockElapsed('L');
     o.c2 = panClockPress('L'); await w(400); const e2 = panClockElapsed('L');
     o.c3 = panClockPress('L'); o.e = [e1, e2, panClockElapsed('L')];
-    o.hit = ['clk:L', 'clk:R', 'clk:C'].every(k => Array.isArray(PAN_HIT[k]));
+    o.hit = ['clk:L', 'clk:R'].every(k => Array.isArray(PAN_HIT[k])) && !PAN_HIT['clk:C'];   // 가운데 시계는 배치도에 없다
     // 연료 — 1 · 2 묶음을 두 바늘로
     const seenTwin = () => { const got = []; const o0 = _panTwin; _panTwin = function (g, x, y, R, op, vals) { if ((op.title || []).includes('FUEL QUANTITY')) got.push(vals.map(v => +v.toFixed(2))); return o0.apply(this, arguments); };
       try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _panTwin = o0; } return got[0]; };
@@ -128,6 +128,7 @@ export async function run(page, t) {
     CanvasRenderingContext2D.prototype.arc = function (x, y, r, a0, a1) { arcs.push(r); return g0.apply(this, arguments); };
     try { const cc = document.createElement('canvas'); cc.width = 400; cc.height = 800; ckMapDraw(cc.getContext('2d'), 100, 50, 160, 600); } finally { CanvasRenderingContext2D.prototype.arc = g0; }
     o.ring = Math.max(...arcs);
+    o.lay = PAN_HIT.harpoon[0] > 858 && PAN_HIT.gear[0] > PAN_MAP.x + PAN_MAP.w && PAN_HIT.z9a[0] > PAN_HIT.gear[0] + PAN_HIT.gear[2] && PAN_CAP_BOX.x + PAN_CAP_BOX.cw * 9 < 754;
     o.rpmIn = PAN_RPM.x - PAN_RPM.r >= 344 && PAN_RPM.x + PAN_RPM.r < PAN_CAP_BOX.x - 4 && !!c._panWideRpm && c._panWideRpm[0] - c._panWideRpm[2] >= B[1][0] && c._panWideRpm[0] + c._panWideRpm[2] <= B[1][0] + B[1][2];
     return o;
   });
@@ -140,7 +141,7 @@ export async function run(page, t) {
   t.ok(w2.lg[0] > w2.mapR && w2.lg[0] < 600 && w2.lg[2] > w2.mapR && w2.lg[2] < 600, `배치도 — HYD AUX · L.G. PUMP · 바퀴 레버를 지도 오른쪽 좁은 칸에 (${w2.lg.join(' · ')})`);
   t.ok(!w2.frame.face && !w2.frame.knobs && w2.frame.wing && w2.frame.ok, '팬더 조종석 틀 — 양옆 · 아래 판 · 노브 줄 없음(투명) · 차양 날개 · 기둥이 날개에 닿는다');
   t.ok(w2.ring <= 160 * 0.46 + 0.5, `지도 고리가 좁은 창 밖으로 나가지 않는다(반지름 ${w2.ring && w2.ring.toFixed(1)} ≤ ${160 * 0.46})`);
-  t.ok(w2.rpmIn, '배치도 — ROTOR RPM(NR TACHY ROTOR)은 가운데 묶음 맨 위 왼쪽(7α 왼쪽) · 조종석 넓은 판에서도 가운데 묶음 안');
+  t.ok(w2.rpmIn && w2.lay, '배치도 — NR TACHY ROTOR · 7α · 예비 자세계 위 줄 / 지도 · HYD AUX · L.G. PUMP · 바퀴 · 9α · NG · 연료 · 토크 · DME 42 / HRPN 은 기장 판 왼쪽 위');
   t.eq(w2.povh, 103, '조종석 상단 콘솔 칸 — 그림 비율(1400×720)대로(검게 남던 아래를 없앴다)');
 
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
@@ -158,7 +159,7 @@ export async function run(page, t) {
     let px = null;
     for (let i = 0; i < 100; i++) {
       pantherDrawTo(c);
-      try { const d = c.getContext('2d').getImageData(352 + 82, 150 + 40, 1, 1).data; px = [d[0], d[1], d[2]]; } catch (e) { return { ok: false, err: e.name }; }
+      try { const d = c.getContext('2d').getImageData(PAN_MAP.x + Math.round(PAN_MAP.w / 2), PAN_MAP.y + 40, 1, 1).data; px = [d[0], d[1], d[2]]; } catch (e) { return { ok: false, err: e.name }; }
       if (px[1] > 100 && px[0] < 60) break;
       await w(150);
     }
