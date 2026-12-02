@@ -286,22 +286,47 @@ function _lcPark(x, y) {
     { sr: 6, scr: [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]] });
 }
 // ── 오른쪽 줄 ──
-const PLC_CDV = [['hht', 'H.HT', 58, 148], ['tdn', 'T.DWN', 58, 198, 1], ['hov', 'HOV.', 142, 198], ['gspd', 'G.SPD', 206, 198], ['crht', 'CR.HT', 290, 148], ['tup', 'T.UP', 290, 198, 1],
-  ['as', 'A/S', 58, 252], ['alt', 'ALT', 112, 252], ['vs', 'V/S', 166, 252], ['bc', 'B/C', 240, 252], ['loc', 'LOC', 294, 252], ['hdg', 'HDG', 58, 298], ['nav', 'NAV', 150, 298], ['vora', 'VOR.A', 240, 298], ['gs', 'G/S', 294, 298]];
+// AFCS 커플러(SFIM CDV 155 — 사진): 위 줄 밝기 노브 · ANN 토글 · sfim 표지 · 글자창 · CHECK(큰 검은 단추 · FAIL 등) · TEST 토글 /
+//   H.HT · CR.HT 다이얼(Ft · 촘촘한 눈금 · 흰 화살 노브) · 가운데 CPL · F/D 둥근 단추 넷(COLL · CYCL) /
+//   네모 유리 단추(위에 이름) — T.DWN · T.UP 은 꺾쇠 테 · 아래 묶음(A/S ALT V/S · B/C LOC · HDG NAV · VOR.A G/S)은 붙어 있다
+const PLC_CDV = [['hht', 'H.HT', 60, 150], ['tdn', 'T.DWN', 60, 200, 1], ['hov', 'HOV.', 146, 200], ['gspd', 'G.SPD', 210, 200], ['crht', 'CR.HT', 290, 150], ['tup', 'T.UP', 290, 200, 1],
+  ['as', 'A/S', 52, 252], ['alt', 'ALT', 102, 252], ['vs', 'V/S', 152, 252], ['bc', 'B/C', 248, 252], ['loc', 'LOC', 298, 252], ['hdg', 'HDG', 52, 298], ['nav', 'NAV', 150, 298], ['vora', 'VOR.A', 248, 298], ['gs', 'G/S', 298, 298]];
 function _lcCdv(x, y) {
-  const w = 350, h = 336;
-  const dial = (id, cx, cy, L, t) => L.map(([t2, a]) => { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); return `<path d="M${(cx + s * 22).toFixed(1)} ${(cy + c * 22).toFixed(1)}L${(cx + s * 27).toFixed(1)} ${(cy + c * 27).toFixed(1)}" class="lc-ln"/>` + _lcT((cx + s * 34.5).toFixed(1), (cy + c * 34 + 3).toFixed(1), 7.8, t2, { c: 'bd' }); }).join('') +
-    _lcHit(id, 'k', cx, cy, '<circle r="20" fill="#08080a"/><g data-lr="' + id + '"><circle r="18" fill="url(#lc-kblk)"/><path d="M-4 -16L0 -19L4 -16L4 10L-4 10Z" fill="#17171a" stroke="#77747a"/><path d="M0 -6V-17" stroke="#fff" stroke-width="2.6"/></g>', { t });
-  const rb = (id, cx, cy, t) => _lcHit(id, 'b', cx, cy, '<circle r="15" fill="#060607" stroke="#2b2b2e" stroke-width="2"/><circle r="11" fill="url(#lc-kblk)"/><path class="lc-rl" d="M-6 0H6" stroke-width="3"/>', { t });
+  const w = 350, h = 336, W = '#f4f1ef';
+  // 다이얼 — 눈금 자리(각) · 큰 눈금 사이를 잔눈금으로 채운다 · 맨 위 Ft · 흰 화살 노브(돌린다)
+  const dial = (id, cx, cy, L, t) => {
+    const ang = L.map(([, a]) => a), a0 = Math.min(...ang), a1 = Math.max(...ang);
+    let ticks = '';
+    for (let a = a0; a <= a1 + 0.1; a += (a1 - a0) / 36) { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); ticks += `<path d="M${(cx + s * 23).toFixed(1)} ${(cy + c * 23).toFixed(1)}L${(cx + s * 26).toFixed(1)} ${(cy + c * 26).toFixed(1)}" stroke="${W}" stroke-width=".9"/>`; }
+    return ticks + L.map(([t2, a]) => { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); return `<path d="M${(cx + s * 22).toFixed(1)} ${(cy + c * 22).toFixed(1)}L${(cx + s * 28).toFixed(1)} ${(cy + c * 28).toFixed(1)}" stroke="${W}" stroke-width="1.8"/>` + _lcT((cx + s * 36).toFixed(1), (cy + c * 35 + 3).toFixed(1), 7.6, t2, { c: 'bd' }); }).join('') +
+      _lcT(cx, cy - 33, 8.4, 'Ft', { c: 'bd' }) +
+      _lcHit(id, 'k', cx, cy, `<ellipse cx="2" cy="5" rx="21" ry="20" fill="#000" opacity=".5"/><circle r="19" fill="#08080a"/><circle r="17.5" fill="url(#lc-kblk)"/>${_lcKnurl(16, 34, '#000')}` +
+        `<g data-lr="${id}"><circle r="10" fill="#1d1d20" stroke="#55545a" stroke-width="1"/><path d="M-3.4 -15L3.4 -15L3.4 6L-3.4 6Z" fill="#2a2a2d" stroke="#77747a" stroke-width=".8"/><path d="M0 -18L-5 -9H5Z" fill="#f4f1ef"/><path d="M0 -9V4" stroke="#f4f1ef" stroke-width="2.4"/></g>`, { t });
+  };
+  // 가운데 둥근 단추(깊은 검은 컵 · 켜지면 녹색 줄)
+  const rb = (id, cx, cy, t) => _lcHit(id, 'b', cx, cy, '<ellipse cx="1.5" cy="3" rx="17" ry="16" fill="#000" opacity=".5"/><circle r="16" fill="#050506" stroke="#3a393d" stroke-width="2"/><circle r="12.5" fill="url(#lc-kblk)"/><ellipse cx="-3" cy="-5" rx="6" ry="3" fill="#fff" opacity=".1"/><path class="lc-rl" d="M-6 1H6" stroke-width="3"/>', { t });
+  // 네모 유리 단추(검은 테 · 유리 · 켜지면 녹색 줄)
+  const sq = (id, cx, cy, bw, t) => _lcHit('cdv:' + id, 'b', cx, cy + 3, `<rect x="${-bw / 2}" y="-13" width="${bw}" height="26" rx="2" fill="#050506" stroke="#4a494e" stroke-width="1.4"/>` +
+    `<rect x="${-bw / 2 + 4}" y="-9" width="${bw - 8}" height="18" rx="1.5" fill="#1d2023" stroke="#000" stroke-width=".8"/><path d="M${-bw / 2 + 6} -7H${bw / 2 - 6}" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>` +
+    `<rect x="${-bw / 2 + 9}" y="-2" width="${bw - 18}" height="5" class="lc-bar" data-ll="cdv${id}"/>`, { t });
+  // 꺾쇠 테(T.DWN · T.UP — 이름 자리만 비운 윗줄과 양옆)
+  const brk = (cx, cy, t) => { const L = t.length * 3.4 + 6; return `<path d="M${cx - 36} ${cy + 22}V${cy - 22}H${cx - L}M${cx + L} ${cy - 22}H${cx + 36}V${cy + 22}" fill="none" stroke="${W}" stroke-width="2"/>`; };
+  const wide = { as: 50, alt: 50, vs: 50, bc: 50, loc: 50, vora: 50, gs: 50 };
   return _lcPlate(x, y, w, h,
-    '<rect x="152" y="4" width="26" height="9" fill="#2e3f8f"/>' +
-    '<rect x="122" y="15" width="92" height="17" fill="#130506" stroke="#3b3a3d"/>' + _lcD('cdv', 168, 28, 12, 'led', 'middle') +
-    _lcT(238, 9, 7.6, 'CHECK') + _lcHit('cdv:ck', 'b', 238, 23, '<circle r="10" fill="#060607" stroke="#3a3a3e"/><circle r="7.5" class="lc-ckf" data-ll="cdvfail"/>', { t: 'CHECK / FAIL — 누르면 창에 계통 점검 결과' }) + _lcT(238, 26.5, 6.4, 'FAIL', { c: 'bd' }) + _lcT(76, 9, 7.4, 'ANN') + _lcHit('cdv:ann', 'b', 76, 20, '<circle r="9" fill="#060607"/><circle r="6" fill="url(#lc-screw)"/>', { t: 'ANN — 패널 등 시험' }) + _lcHit('cdv:dim', 'k', 46, 20, '<circle r="9" fill="#060607"/><g data-lr="cdv:dim"><circle r="7" fill="url(#lc-kblk)"/><path d="M0 -2V-7" stroke="#fff" stroke-width="2"/></g>', { t: '조명 밝기(DIMMER)' }) + _lcT(282, 12, 9, 'TEST') + _lcBtn('cdv:test', 282, 23, 20, 18, 'TEST', '<circle r="8" fill="url(#lc-kblk)" stroke="#555"/>', 'ghost') +
-    '<path d="M24 46Q24 38 32 38H104Q112 38 112 46V78Q112 110 132 110H204Q224 110 224 78V46Q224 38 232 38H312Q322 38 322 46V118L330 130V312Q330 322 320 322H30Q20 322 20 312V130L24 118Z" fill="none" stroke="#f4f1ef" stroke-width="3"/><path d="M20 224H330" stroke="#f4f1ef" stroke-width="3"/>' +
-    dial('hhtK', 70, 84, [['30', -20], ['40', 30], ['60', 65], ['80', 100], ['100', 170], ['200', -120], ['300', -70]], 'H.HT — 제자리비행 높이(ft)') +
-    dial('crhtK', 274, 84, [['100', 35], ['200', 62], ['300', 90], ['500', 118], ['1000', 178], ['1500', -122], ['2000', -90], ['2500', -58]], 'CR.HT — 순항 전파고도(ft)') +
-    rb('cplC', 138, 50, 'CPL COLL — 커플러 컬렉티브 채널(4축)') + rb('cplY', 198, 50, 'CPL CYCL — 커플러 사이클릭 채널') + rb('fdC', 138, 88, 'F/D COLL — 비행지시 컬렉티브') + rb('fdY', 198, 88, 'F/D CYCL — 비행지시 사이클릭') + _lcT(168, 54, 10, 'CPL', { c: 'bd' }) + _lcT(168, 92, 10, 'F/D', { c: 'bd' }) + _lcT(138, 73, 8.4, 'COLL', { c: 'bd' }) + _lcT(198, 73, 8.4, 'CYCL', { c: 'bd' }) +
-    PLC_CDV.map(([id, t, cx, cy, box]) => (box ? `<rect x="${cx - 34}" y="${cy - 24}" width="68" height="46" fill="none" stroke="#f4f1ef" stroke-width="3"/>` : '') + _lcT(cx, cy - 13, 9.6, t, { c: 'bd' }) + _lcBtn('cdv:' + id, cx, cy + 3, 46, 22, t, `<rect x="-18" y="-3" width="36" height="6" class="lc-bar" data-ll="cdv${id}"/>`, 'blk')).join(''),
+    // 위 줄 — 밝기 노브 · ANN 토글 · sfim 표지 · 글자창 · CHECK · TEST 토글
+    _lcHit('cdv:dim', 'k', 42, 22, `<ellipse cx="1.5" cy="3" rx="11" ry="10" fill="#000" opacity=".5"/><circle r="10" fill="#060607"/><g data-lr="cdv:dim"><circle r="8.5" fill="url(#lc-kgry)"/>${_lcKnurl(7.5, 18, '#3a393b')}<path d="M0 -1V-8" stroke="#fff" stroke-width="2.2"/></g>`, { t: '조명 밝기(DIMMER)' }) +
+    _lcT(78, 9, 7.4, 'ANN', { c: 'bd' }) + _lcHit('cdv:ann', 'b', 78, 22, '<circle r="7" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.2"/><circle r="4.5" fill="url(#lc-screw)"/><path d="M-2.4 1L-3.4 -11Q0 -14 3.4 -11L2.4 1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".6"/>', { t: 'ANN — 패널 등 시험' }) +
+    '<rect x="152" y="3" width="32" height="12" rx="1" fill="#2e4fa8"/>' + _lcT(168, 12, 7.4, 'sfim', { c: 'bd' }).replace('class="lt bd"', 'class="lt bd" style="fill:#e8eefc;font-style:italic"') +
+    '<rect x="118" y="18" width="100" height="18" rx="2" fill="#0a0506" stroke="#3b3a3d"/>' + [0, 1, 2, 3].map(i => `<rect x="${121 + i * 24}" y="20.5" width="22" height="13" fill="#130506" stroke="#1f1a1b" stroke-width=".8"/>`).join('') + _lcD('cdv', 168, 31, 11, 'led', 'middle') +
+    _lcT(262, 9, 7.6, 'CHECK', { c: 'bd' }) + _lcHit('cdv:ck', 'b', 262, 24, '<ellipse cx="1.5" cy="3" rx="13" ry="12" fill="#000" opacity=".5"/><circle r="12" fill="#060607" stroke="#3a3a3e" stroke-width="1.5"/><circle r="9.5" fill="url(#lc-kblk)"/><circle r="6.5" class="lc-ckf" data-ll="cdvfail"/>', { t: 'CHECK / FAIL — 누르면 창에 계통 점검 결과' }) + _lcT(262, 27, 5.6, 'FAIL', { c: 'bd' }) +
+    _lcT(300, 9, 7.6, 'TEST', { c: 'bd' }) + _lcHit('cdv:test', 'b', 300, 22, '<circle r="7" fill="#1a1a1b" stroke="#aaa6a6" stroke-width="1.2"/><circle r="4.5" fill="url(#lc-screw)"/><path d="M-2.4 1L-3.4 -11Q0 -14 3.4 -11L2.4 1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".6"/>', { t: 'TEST — 커플러 점검(창에 8888888888)' }) +
+    // 흰 테 — 다이얼 둘 · 가운데 단추 칸 · 아래 묶음
+    `<path d="M24 48Q24 40 32 40H104Q112 40 112 48V80Q112 112 132 112H204Q224 112 224 80V48Q224 40 232 40H312Q320 40 320 48V118L328 128V312Q328 320 320 320H30Q22 320 22 312V128L24 118Z" fill="none" stroke="${W}" stroke-width="2.2"/><path d="M22 226H328" stroke="${W}" stroke-width="2.2"/>` +
+    dial('hhtK', 68, 86, [['30', -20], ['40', 30], ['60', 65], ['80', 100], ['100', 170], ['200', -120], ['300', -70]], 'H.HT — 제자리비행 높이(ft)') +
+    dial('crhtK', 276, 86, [['100', 35], ['200', 62], ['300', 90], ['500', 118], ['1000', 178], ['1500', -122], ['2000', -90], ['2500', -58]], 'CR.HT — 순항 전파고도(ft)') +
+    rb('cplC', 140, 54, 'CPL COLL — 커플러 컬렉티브 채널(4축)') + rb('cplY', 196, 54, 'CPL CYCL — 커플러 사이클릭 채널') + rb('fdC', 140, 92, 'F/D COLL — 비행지시 컬렉티브') + rb('fdY', 196, 92, 'F/D CYCL — 비행지시 사이클릭') +
+    _lcT(168, 58, 9.4, 'CPL', { c: 'bd' }) + _lcT(168, 96, 9.4, 'F/D', { c: 'bd' }) + _lcT(124, 76, 8, 'COLL', { c: 'bd', a: 'middle' }) + _lcT(212, 76, 8, 'CYCL', { c: 'bd' }) +
+    PLC_CDV.map(([id, t, cx, cy, box]) => (box ? brk(cx, cy, t) : '') + _lcT(cx, cy - 13, 8.8, t, { c: 'bd' }) + sq(id, cx, cy, wide[id] || 46, t)).join(''),
     { blk: true, scr: [[12, 60], [12, 200], [12, 300], [338, 60], [338, 200], [338, 300]], sr: 6 });
 }
 // 차단기 — 사진의 7열 격자. 글자가 든 자리는 시뮬레이터에 있는 열네 계통(48c PAN_BRK), 나머지는 빈 자리
