@@ -1382,6 +1382,9 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
 /* 팬더 UPPER — ENG 1 · 2 시동 토글은 사진처럼 노란 머리 */
 .oc-svg [data-lc^="start:"] .lv path, .oc-svg [data-lc^="start:"] .lv circle { fill: #e8c21c; stroke: #5a4a08; }
+/* 팬더 UPPER(사진) — 판독창은 주황 · SHOT 렌즈는 호박색 */
+.oc-svg .ld.vfd { fill: #ff7a33; }
+.oc-svg .lc-cap.shot { fill: #3a2a12; } .oc-svg .lc-cap.shot.on { fill: #e89a1a; } .oc-svg .lc-cap.shot.red.on { fill: #e8231c; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
