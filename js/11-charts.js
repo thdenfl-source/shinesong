@@ -532,7 +532,8 @@ async function handleFolderImport(input) {
 // ZIP/폴더 공용 저장 루프 — entries: [{ getBuffer:async()=>ArrayBuffer, icao, num, chartName }]
 // opts.title — 진행 막대 제목(기본 '📂 ZIP 가져오기') · opts.head — 끝 알림 첫 줄(11c 차트 갱신)
 async function _saveChartEntries(entries, opts) {
-    importProgress = { phase: 'saving', done: 0, total: entries.length, found: 0, skipped: 0, error: null, title: opts && opts.title };
+    importProgress = { phase: 'saving', done: 0, total: entries.length, found: 0, skipped: 0, error: null, title: opts && opts.title,
+                       totalBytes: opts && opts.totalBytes != null ? opts.totalBytes : null, bytes: 0, cur: '' };
     renderCduContent();
 
     const safeAirac = getSafeAiracInfo();
@@ -595,7 +596,7 @@ async function _saveChartEntries(entries, opts) {
 
         importProgress.done = i + 1;
         // 렌더 빈도 축소(매 8개) → 메인스레드/메모리 부담 감소
-        if (i % 8 === 0) renderCduContent();
+        if (i % 8 === 0 || (opts && opts.renderEach)) renderCduContent();
         // 증분 저장(매 10개) → 도중 리셋돼도 진행분 보존
         if (i % 10 === 9) persistSaved();
         // 매 10개마다 IndexedDB 연결을 닫아 버퍼된 쓰기를 디스크로 flush →
