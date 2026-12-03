@@ -21,6 +21,10 @@ const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARM
 const plc = {
   master: 'PIL', turb: 'NORM', spare: 'OFF', atten: 'AUTO', atc2: 0, fltMode: 'OFF', cpl: { coll: true, cycl: true }, fdx: { coll: false, cycl: false }, hook: 'L', hookArm: false, gyro: { m2: 'MG', e2: 0 }, leftLt: 'PIL', nwLock: false,
   hf: { cur: 1, vol: 6, sql: 4, pwr: 2 }, adf: { tone: false },
+  // Collins CTL 기억 채널 10개(XFR/MEM 스위치를 아래로 — 예비 줄에 차례로) · STO 로 예비 주파수를 그 채널에 넣는다
+  mem: { com: [118.85, 124.6, 121.5, 123.45, 126.2, 118.1, 119.1, 120.1, 122.8, 129.05], nav: [113.6, 110.5, 108.1, 109.9, 110.3, 115.5, 116.1, 112.8, 114.4, 117.2],
+         adf: [338, 375, 220, 279, 305, 350, 400, 415, 500, 1000] },
+  memI: { com: -1, nav: -1, adf: -1 },
   aud: { cop: _plcAud('COM1'), pil: _plcAud('COM1') },
 };
 function _plcAud(mic) { return { mic, sel: 'N', vol: { ics: 7, vhf: 7, spare: 0, hf: 5, uhf: 7 }, lis: { sp: false, adf: false, vor: true, dme: false } }; }
@@ -139,9 +143,9 @@ function _lcCtlPair(x, y) {
   const w = 400, h = 188;
   const unit = (k, ox, lb, sel) => `<g transform="translate(${ox} 0)"><rect x="0" y="10" width="168" height="168" fill="#0a0a0b"/><rect x="2" y="12" width="164" height="72" fill="#0a0304"/><rect x="2" y="12" width="164" height="72" fill="url(#lc-glass)"/><rect x="2" y="86" width="164" height="90" fill="url(#lc-gry2)"/><path d="M2 86.6H166" stroke="#fff" stroke-opacity=".3"/>` +
     `<rect x="22" y="13" width="30" height="3.4" style="fill:color-mix(in srgb, #e9e5e5 var(--lc-k, 100%), #000)" opacity=".85"/>` + _lc7At(k + 'A', 14, 22, 1.12) + _lc7At(k + 'B', 14, 54, 1.0) + _lcD(k + 'M', 128, 78, 9, 'led') +
-    `<g transform="translate(140 46)">` + _lcHit(k + ':xfr', 'b', 0, 0, '<rect x="-14" y="-28" width="28" height="56" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="9" fill="url(#lc-screw)" stroke="#000"/><path d="M-6 8H6L5 22H-5Z" style="fill:color-mix(in srgb, #e7b196 var(--lc-k, 100%), #000)"/>', { t: 'XFR / MEM — 사용 ⇄ 예비' }) + '</g>' +
+    `<g transform="translate(140 46)">` + _lcHit(k + ':xfr', 'tm', 0, 0, '<rect x="-14" y="-28" width="28" height="56" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="9" fill="url(#lc-screw)" stroke="#000"/><path d="M-6 8H6L5 22H-5Z" style="fill:color-mix(in srgb, #e7b196 var(--lc-k, 100%), #000)"/><g class="lv up"><path d="M-3 1L-4.5 -15Q0 -20 4.5 -15L3 1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv mid"><circle r="5.5" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv dn"><path d="M-3 -1L-4.5 15Q0 20 4.5 15L3 -1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>', { t: 'XFR / MEM — 위: 예비 → 사용(XFR) · 아래: 기억 채널 10개 차례로(MEM)' }) + '</g>' +
     _lcSel(k + 'Sel', 30, 120, 16, sel.t) + sel.l.map(([tx, ty, t, a]) => _lcT(tx, ty, 8.5, t, { a })).join('') +
-    _lcT(77, 106, 8.5, 'STO') + _lcDot(k + ':sto', 77, 118, 'STO — 예비 주파수 기억') + _lcT(72, 146, 8.5, 'TEST') + _lcDot(k + ':test', 72, 159, 'TEST') +
+    _lcT(77, 106, 8.5, 'STO') + _lcDot(k + ':sto', 77, 118, 'STO — 아래(예비) 주파수를 지금 기억 채널에 넣기') + _lcT(72, 146, 8.5, 'TEST') + _lcDot(k + ':test', 72, 159, 'TEST') +
     _lcConc(k, 124, 124, 30, `${lb} 예비 주파수 — 바깥 MHz · 안 ${k === 'com' ? '25' : '50'}kHz`) + _lcT(160, 98, 9.5, lb, { a: 'end' }) + _lcDot(k + ':act', 98, 166, 'ACT — 지금 주파수를 곧바로 고치기') + _lcT(118, 170, 8.5, 'ACT') +
     '<circle cx="46" cy="162" r="5" style="fill:color-mix(in srgb, #e8e5e4 var(--lc-k, 100%), #000)" stroke="#222"/><circle cx="16" cy="164" r="2.4" fill="#0b0b0c"/><circle cx="156" cy="168" r="2.4" fill="#0b0b0c"/></g>';
   const lbl = (tx, t) => `<rect x="${tx - 9}" y="66" width="18" height="54" fill="#0c0c0d" stroke="#e6e2e2" stroke-width="1.5"/>` + _lcT(tx + 4, 93, 12, t, { r: -90, c: 'bd' });
@@ -219,7 +223,7 @@ function _lcCtl(x, y, k, lb, sel, btns) {
   return _lcPlate(x, y, w, h,
     `<rect x="10" y="8" width="170" height="156" rx="3" fill="#0a0a0b"/><rect x="12" y="10" width="166" height="66" fill="#0a0406"/><rect x="12" y="10" width="166" height="66" fill="url(#lc-glass)"/><rect x="12" y="80" width="166" height="82" fill="url(#lc-gry3)"/><path d="M12 78.4H178" stroke="#e8e4e6" stroke-opacity=".75" stroke-width="2"/>` +
     '<rect x="32" y="11" width="30" height="3.4" style="fill:color-mix(in srgb, #e9e5e5 var(--lc-k, 100%), #000)" opacity=".85"/>' + _lc7At(k + 'A', 22, 22, 1.15) + _lc7At(k + 'B', 22, 52, 0.95) + _lcD(k + 'M', 112, 72, 9, 'led') +
-    (k === 'adf' ? `<g transform="translate(152 46)">` + _lcHit('adf:xfr', 'b', 0, 0, '<rect x="-14" y="-26" width="28" height="48" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="8" fill="url(#lc-screw)" stroke="#000"/>', { t: 'XFR / MEM — 사용 ⇄ 예비' }) + '</g>' : '<circle cx="160" cy="42" r="9" fill="#050506" stroke="#8c898c" stroke-width="1.5"/>') +
+    (k === 'adf' ? `<g transform="translate(152 46)">` + _lcHit('adf:xfr', 'tm', 0, 0, '<rect x="-14" y="-26" width="28" height="48" fill="#000" fill-opacity="0"/><path d="M-6 -20H6L4 -4H-4Z" fill="url(#lc-white)"/><circle r="8" fill="url(#lc-screw)" stroke="#000"/><g class="lv up"><path d="M-3 1L-4.5 -15Q0 -20 4.5 -15L3 1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv mid"><circle r="5.5" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g><g class="lv dn"><path d="M-3 -1L-4.5 15Q0 20 4.5 15L3 -1Z" fill="url(#lc-lev)" stroke="#111" stroke-width=".8"/></g>', { t: 'XFR / MEM — 위: 예비 → 사용(XFR) · 아래: 기억 채널 10개 차례로(MEM)' }) + '</g>' : '<circle cx="160" cy="42" r="9" fill="#050506" stroke="#8c898c" stroke-width="1.5"/>') +
     _lcSel(k + 'Sel', 50, 112, 17, sel.t, true) + sel.l.map(([tx, ty, t, a]) => _lcT(tx, ty, 8.2, t, { a })).join('') +
     btns.map(([id, bx, by, t, tip]) => _lcT(bx, by - 11, 8.2, t) + _lcDot(id, bx, by, tip)).join('') +
     _lcConc(k, 140, 116, 29, sel.k, true) + _lcT(176, 90, 8.6, lb, { a: 'end' }) + (k === 'atc' ? _lcDot('atc:idt', 132, 156, 'IDENT') + _lcT(142, 159, 8.2, 'IDENT', { a: 'start' }) + '<circle cx="76" cy="154" r="4.4" style="fill:color-mix(in srgb, #ece8e6 var(--lc-k, 100%), #000)"/>' : '') +
@@ -440,7 +444,7 @@ function plcSvg() {
     `<rect width="${LC_W}" height="${LC_H}" fill="#0b0b0c"/>` +
     _lcDoppler(L, 8) + _lcGps(L, 97) + _lcAfcs(L, 304) + _lcCtlPair(L, 495) + _lcAudio(L, 684, 'cop') + _lcArc(L, 875) + _lcAtten(L, 1128) + _lcHf(L, 1207) +
     _lcMaster(M, 8) +
-    _lcCtl(M, 69, 'adf', 'ADF', { t: 'OFF · ANT · ADF · TONE', k: 'ADF 예비 주파수 — 바깥 100kHz · 안 1kHz', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'ANT', 'middle'], [34, 93, 'ADF', 'middle'], [66, 93, 'TONE', 'middle']] }, [['adf:sto', 92, 106, 'STO', 'STO'], ['adf:test', 92, 140, 'TEST', 'TEST']]) +
+    _lcCtl(M, 69, 'adf', 'ADF', { t: 'OFF · ANT · ADF · TONE', k: 'ADF 예비 주파수 — 바깥 100kHz · 안 1kHz', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'ANT', 'middle'], [34, 93, 'ADF', 'middle'], [66, 93, 'TONE', 'middle']] }, [['adf:sto', 92, 106, 'STO', 'STO — 아래(예비) 주파수를 지금 기억 채널에 넣기'], ['adf:test', 92, 140, 'TEST', 'TEST']]) +
     _lcCtl(M, 242, 'atc', 'ATC', { t: 'OFF · STBY · ON · ALT', k: '코드 — 바깥 앞 두 자리 · 안 뒤 두 자리', l: [[22, 122, 'OFF', 'middle'], [22, 110, 'STBY', 'middle'], [36, 93, 'ON', 'middle'], [66, 93, 'ALT', 'middle']] }, [['atc:pre', 92, 106, 'PRE', 'PRE — 1200 으로'], ['atc:test', 92, 140, 'TEST', 'TEST']]) +
     _lcAudio(M, 415, 'pil', true) + _lcFloat(M, 816) + _lcHook(M, 957, 432) +
     _lcCdv(R, 8) +
@@ -454,10 +458,34 @@ function plcSvg() {
 const PLC_HF_F = [['MODE'], [1], [0.1], [0.01], [0.001], [0.0001], ['PWR']];
 const PLC_HHT = [30, 40, 60, 80, 100, 200, 300], PLC_CRHT = [100, 200, 300, 500, 1000, 1500, 2000, 2500];
 const PLC_FLT = ['OFF', 'AUTO', 'MAN'], PLC_ADF = ['OFF', 'ANT', 'ADF', 'TONE'], PLC_ATC = ['OFF', 'STBY', 'ON', 'ALT'];
-const plcUi = { cover: false, test: {}, act: { com: 0, nav: 0 }, cdvT: 0, sql: false };   // 저장하지 않는 것
+const plcUi = { cover: false, test: {}, act: { com: 0, nav: 0 }, cdvT: 0, sql: false, lev: {}, mch: {} };   // 저장하지 않는 것
 const _plcStep = (L, cur, d) => L[_plcCl(L.indexOf(cur) + d, 0, L.length - 1)];
 const _plcNav = () => { const r = _plcTry(() => window.cduRadio('nav1'), null); return r ? [+r.act, +r.stb] : [113.6, 110.5]; };
 function _plcNavSet(a, b) { try { window.cduSetRadio('nav1', a, b); } catch (e) { _swallow(e); } try { if (typeof setNavRadio === 'function' && +_plcTry(() => navRadios.NAV1.freq, 0) !== a) setNavRadio('NAV1', a.toFixed(2), null); } catch (e) { _swallow(e); } }
+// ── Collins XFR/MEM · STO — 기억 채널 10개(com · nav · adf) ──
+//   XFR/MEM 스위치(스프링 가운데): 위 = 예비 → 사용(맞바꿈) · 아래 = 기억 채널을 하나씩 예비 줄에(1 → 10 → 1)
+//   STO: 누르면 아래(예비) 주파수가 지금 기억 채널(MEM 으로 고른 채널 · 처음엔 CH 1)에 들어간다
+const PLC_MEM_N = 10;
+function _plcStb(k) { if (k === 'com') return panr.vhf.f[1]; if (k === 'nav') return _plcNav()[1]; const A = _plcAdf(); return A ? A.f[1] : null; }
+function _plcStbSet(k, f) {
+  if (k === 'com') { panr.vhf.f[1] = f; _panrSave(); _panrSync(); }
+  else if (k === 'nav') _plcNavSet(_plcNav()[0], f);
+  else { const A = _plcAdf(); if (A) { A.f[1] = f; try { _b206rSave(); } catch (e) { _swallow(e); } } }
+}
+function _plcRadOn(k) { if (k === 'com') return !!panr.vhf.on; if (k === 'nav') return !plc.navOff; const A = _plcAdf(); return !!(A && A.on); }
+function plcMemStep(k) {                                          // 아래(MEM) — 다음 기억 채널을 예비 줄에
+  if (!_plcRadOn(k)) return;
+  const i = ((plc.memI[k] ?? -1) + 1) % PLC_MEM_N; plc.memI[k] = i;
+  _plcStbSet(k, plc.mem[k][i]); plcUi.mch[k] = i + 1;
+}
+function plcSto(k) {                                              // STO — 누르면 아래(예비) 주파수를 지금 기억 채널에(MEM 으로 고른 채널 · 처음엔 CH 1)
+  if (!_plcRadOn(k)) return;
+  const i = Math.max(0, plc.memI[k] ?? -1), f = _plcStb(k);
+  plc.mem[k][i] = f; plc.memI[k] = i; plcUi.mch[k] = i + 1;
+  _plcToast(`${k.toUpperCase()} CH ${i + 1} ← ${k === 'adf' ? f : Number(f).toFixed(k === 'com' ? 3 : 2)} 기억`, 'ok', 1500);
+}
+// 예비 줄 옆 글자 — 기억 채널에서 꺼낸(또는 막 기억한) 그대로면 'CH n'
+function _plcMemTxt(k) { const n = plcUi.mch[k]; return n && Math.abs(_plcStb(k) - plc.mem[k][n - 1]) < 1e-6 ? `CH ${n}` : ''; }
 function _plcAdf() { return _plcTry(() => b206r.adf, null); }
 function plcAtcMode() { return plc.atc2 ? 'OFF' : panr.tdr.mode === 'STBY' ? 'STBY' : panr.tdr.mode; }
 // 송신 선택 — 기장 판이 CDU AUDIO 의 MIC 를 고른다
@@ -602,23 +630,28 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'spareSw') plc.spare = up ? 'ON' : 'OFF';
   else if (id === 'master') plc.master = plc.master === 'PIL' ? 'COP' : 'PIL';
   // COM · NAV
+  // XFR/MEM — 위로 밀면 XFR · 아래로 밀면 MEM(스프링 — 놓으면 가운데 · plcUp)
+  else if (/^(com|nav|adf):xfr$/.test(id)) {
+    plcUi.lev[p[0]] = up ? 'up' : 'dn';
+    if (!up) plcMemStep(p[0]);
+    else if (p[0] === 'com') panrAct('vhf:flip');
+    else if (p[0] === 'nav') { if (!plc.navOff) { const [a, b] = _plcNav(); _plcNavSet(b, a); } }
+    else { const A = _plcAdf(); if (A && A.on) { A.f.reverse(); try { _b206rSave(); } catch (e) { _swallow(e); } } }
+  }
+  else if (/^(com|nav|adf):sto$/.test(id)) plcSto(p[0]);
   else if (id === 'com') {
     if (plcUi.act.com > performance.now()) { const f = _plcTry(() => _comTune(panr.vhf.f[0], !inner, d), null); if (f && panr.vhf.on) { panr.vhf.f[0] = f; plcUi.act.com = performance.now() + 8000; _panrSave(); _panrSync(); } }
     else panrKnob('vhf', d, !inner);
   }
   else if (id === 'comSel') { if (d > 0 && !panr.vhf.on) panrAct('vhf:pwr'); else if (d > 0) plc.comSq = true; else if (plc.comSq) plc.comSq = false; else if (panr.vhf.on) panrAct('vhf:pwr'); }
-  else if (id === 'com:xfr') panrAct('vhf:flip');
   else if (id === 'nav') { if (plc.navOff) return; const [a, b] = _plcNav(), act = plcUi.act.nav > performance.now(), f = _plcTry(() => _navTune(act ? a : b, !inner, d), null); if (f) { if (act) { plcUi.act.nav = performance.now() + 8000; _plcNavSet(f, b); } else _plcNavSet(a, f); } }
   else if (id === 'navSel') plc.navOff = d < 0;
-  else if (id === 'nav:xfr') { if (!plc.navOff) { const [a, b] = _plcNav(); _plcNavSet(b, a); } }
   else if ((p[0] === 'com' || p[0] === 'nav') && p[1] === 'act') plcUi.act[p[0]] = plcUi.act[p[0]] > performance.now() ? 0 : performance.now() + 8000;
   else if (p[1] === 'test' && p[0] !== 'cdv' && p[0] !== 'fu') plcUi.test[p[0]] = performance.now() + 2000;
-  else if (p[1] === 'sto') { _plcToast(`${p[0].toUpperCase()} — 예비 주파수를 기억했습니다`, 'ok', 1200); }
   // ADF(RMI 바늘이 b206r.adf 를 읽는다 — 25-b206panel.js)
   else if (p[0] === 'adf' || id === 'adfSel') {
     const A = _plcAdf(); if (!A) return;
     if (id === 'adfSel') { const m = _plcStep(PLC_ADF, !A.on ? 'OFF' : A.bfo ? 'TONE' : A.mode, d); A.on = m !== 'OFF'; A.mode = m === 'ANT' ? 'ANT' : 'ADF'; A.bfo = m === 'TONE'; }
-    else if (id === 'adf:xfr') { if (A.on) A.f.reverse(); }
     else if (id === 'adf' && A.on) { const v = A.f[1] + d * (inner ? 1 : 100); A.f[1] = v > 1799 ? 190 : v < 190 ? 1799 : v; }
     try { _b206rSave(); } catch (e) { _swallow(e); }
   }
@@ -689,7 +722,8 @@ function plcDo(id, d = 1, inner = true) {
   }
   _plcSave(); plcRender();
 }
-function plcUp(id) {                                             // 스프링 스위치를 놓는다(RAD 송신 · TEST)
+function plcUp(id) {                                             // 스프링 스위치를 놓는다(RAD 송신 · TEST · XFR/MEM)
+  if (/:xfr$/.test(id)) plcUi.lev[id.split(':')[0]] = 'mid';
   if (/:ptt$/.test(id)) { if (plcUi.ptt) try { radioPtt(false); } catch (e) { _swallow(e); } plcUi.ptt = null; }
   plcRender();
 }
@@ -738,11 +772,12 @@ function plcRender() {
   // COM · NAV
   const tcom = now < (plcUi.test.com || 0), tnav = now < (plcUi.test.nav || 0), cOn = pw && panr.vhf.on && _plcBrk('VHF'), nOn = pw && !plc.navOff, nf = _plcNav();
   const fmt = f => Number(f).toFixed(2);
-  seg('comA', !cOn ? '' : tcom ? '888.88' : fmt(panr.vhf.f[0])); seg('comB', !cOn ? '' : plcUi.act.com > now ? '------' : fmt(panr.vhf.f[1])); txt('comM', cOn ? (plc.comSq ? 'SQ' : plcUi.act.com > now ? 'ACT' : '') : '');
-  seg('navA', !nOn ? '' : tnav ? '888.88' : fmt(nf[0])); seg('navB', !nOn ? '' : plcUi.act.nav > now ? '------' : fmt(nf[1])); txt('navM', nOn && plcUi.act.nav > now ? 'ACT' : '');
+  seg('comA', !cOn ? '' : tcom ? '888.88' : fmt(panr.vhf.f[0])); seg('comB', !cOn ? '' : plcUi.act.com > now ? '------' : fmt(panr.vhf.f[1])); txt('comM', cOn ? (plcUi.act.com > now ? 'ACT' : _plcMemTxt('com') || (plc.comSq ? 'SQ' : '')) : '');
+  seg('navA', !nOn ? '' : tnav ? '888.88' : fmt(nf[0])); seg('navB', !nOn ? '' : plcUi.act.nav > now ? '------' : fmt(nf[1])); txt('navM', nOn ? (plcUi.act.nav > now ? 'ACT' : _plcMemTxt('nav')) : '');
   rot('comSel', !panr.vhf.on ? -55 : plc.comSq ? 45 : 0); rot('navSel', plc.navOff ? -55 : 10);
   // ADF · ATC
-  const A = _plcAdf(), aOn = pw && A && A.on; seg('adfA', aOn ? (now < (plcUi.test.adf || 0) ? '8888' : String(A.f[0]).padStart(4, ' ')) : ''); seg('adfB', aOn ? String(A.f[1]).padStart(4, ' ') : ''); txt('adfM', aOn ? (A.bfo ? 'TONE' : A.mode) : '');
+  const A = _plcAdf(), aOn = pw && A && A.on; seg('adfA', aOn ? (now < (plcUi.test.adf || 0) ? '8888' : String(A.f[0]).padStart(4, ' ')) : ''); seg('adfB', aOn ? String(A.f[1]).padStart(4, ' ') : ''); txt('adfM', aOn ? (_plcMemTxt('adf') || (A.bfo ? 'TONE' : A.mode)) : '');
+  ['com', 'nav', 'adf'].forEach(k => tog(k + ':xfr', plcUi.lev[k] || 'mid'));
   rot('adfSel', !A || !A.on ? -100 : A.bfo ? 35 : A.mode === 'ANT' ? -75 : -35);
   const am = plcAtcMode(), tOn = pw && am !== 'OFF' && _plcBrk('TDR'), idt = now < panr.tdr.idt, rep = am !== 'STBY' && (idt ? Math.floor(now / 300) % 2 === 0 : Math.floor(now / 1500) % 2 === 0);
   seg('atcA', tOn ? (now < (plcUi.test.atc || 0) ? '8888' : panr.tdr.code) : ''); seg('atcB', tOn && am === 'ALT' ? String(Math.max(0, Math.round(_plcTry(() => S.alt, 0) / 100))).padStart(3, '0') : ''); txt('atcM', tOn ? `${am}${idt ? ' ID' : rep ? ' R' : ''}` : '');

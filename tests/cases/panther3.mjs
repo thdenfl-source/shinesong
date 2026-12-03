@@ -37,12 +37,25 @@ export async function run(page, t) {
 
   // 무전 · 항법
   const c0 = await get(() => panr.vhf.f[1]); await click('com', 0.85, 0); const c1 = await get(() => panr.vhf.f[1]); await click('com', 0.3, -0.1); const c2 = await get(() => panr.vhf.f[1]);
-  await click('com:xfr'); const com = await get(() => +cduRadio('com1').act);
+  await click('com:xfr', 0, -0.6); const com = await get(() => +cduRadio('com1').act);
   t.ok(Math.abs(c1 - c0 - 1) < 1e-3 && Math.abs(c2 - c1 - 0.025) < 1e-3 && Math.abs(com - c2) < 1e-3, `COM — 바깥 1MHz · 안 25kHz · XFR → CDU COM1 (${c0} → ${c1} → ${c2} → ${com})`);
-  const n0 = await get(() => +cduRadio('nav1').stb); await click('nav', -0.85, 0); const n1 = await get(() => +cduRadio('nav1').stb); await click('nav:xfr'); const nv = await get(() => [+cduRadio('nav1').act, +navRadios.NAV1.freq]);
+  const n0 = await get(() => +cduRadio('nav1').stb); await click('nav', -0.85, 0); const n1 = await get(() => +cduRadio('nav1').stb); await click('nav:xfr', 0, -0.6); const nv = await get(() => [+cduRadio('nav1').act, +navRadios.NAV1.freq]);
   t.ok(Math.abs(n0 - n1 - 1) < 1e-3 && Math.abs(nv[0] - n1) < 1e-3 && Math.abs(nv[1] - n1) < 1e-3, `NAV — 바깥 −1MHz · XFR → NAV1 수신기 (${n0} → ${n1} · ${nv})`);
-  const a0 = await get(() => b206r.adf.f.slice()); await click('adf', 0.3, -0.1); await click('adf:xfr'); const a1 = await get(() => b206r.adf.f.slice());
+  const a0 = await get(() => b206r.adf.f.slice()); await click('adf', 0.3, -0.1); await click('adf:xfr', 0, -0.6); const a1 = await get(() => b206r.adf.f.slice());
   t.ok(a1[0] === a0[1] + 1 && a1[1] === a0[0], `ADF — 예비 +1kHz · XFR (${a0} → ${a1})`);
+  // Collins XFR/MEM(아래 — 기억 채널 10개 차례로) · STO(아래 주파수 → 지금 채널) · 놓으면 레버 가운데
+  await get(() => { plc.memI.com = -1; plc.memI.nav = -1; plcUi.mch = {}; });
+  await click('com:xfr', 0, 0.6); const m1 = await get(() => [panr.vhf.f[1], plc.mem.com[0], plc.memI.com, document.querySelector('#panrad [data-ld="comM"]').textContent, document.querySelector('#panrad [data-lc="com:xfr"]').dataset.p]);
+  for (let i = 0; i < 10; i++) await click('com:xfr', 0, 0.6); const m2 = await get(() => [plc.memI.com, panr.vhf.f[1] === plc.mem.com[0]]);
+  await click('com', 0.3, -0.1); const sf = await get(() => panr.vhf.f[1]); const mt = await get(() => document.querySelector('#panrad [data-ld="comM"]').textContent);
+  await click('com:sto'); const sto = await get(() => [plc.mem.com[0], plc.mem.com[1], document.querySelector('#panrad [data-ld="comM"]').textContent]);
+  t.ok(m1[0] === m1[1] && m1[2] === 0 && m1[3] === 'CH 1' && m1[4] === 'mid' && m2[0] === 0 && m2[1] && mt === '' && sto[0] === sf && sto[1] !== sf && sto[2] === 'CH 1',
+    `COM XFR/MEM · STO — 아래 = 기억 채널(${m1}) · 10번 넘기면 CH 1(${m2}) · 노브로 바꾸면 CH 표시 꺼짐 · STO → CH 1 ← ${sf} (${sto})`);
+  await click('nav:xfr', 0, 0.6); const nm = await get(() => [_plcNav()[1], plc.mem.nav[plc.memI.nav]]); await click('adf:xfr', 0, 0.6); const am = await get(() => [b206r.adf.f[1], plc.mem.adf[plc.memI.adf]]);
+  t.ok(Math.abs(nm[0] - nm[1]) < 1e-6 && am[0] === am[1], `NAV · ADF 도 MEM — 기억 채널을 예비 줄에 (${nm} · ${am})`);
+  // DME 42(가운데 계기판) — 숫자 왼쪽에 NAV1 국 이름
+  const dm = await get(() => { setNavRadio('NAV1', '110.60', null); const c = document.createElement('canvas'); c.width = 1000; c.height = 700; pantherDrawTo(c); return [panDmeTxt.id, panDmeTxt.d]; });
+  t.ok(dm[0] === 'YAG' && Number.isFinite(dm[1]), `DME 42 — 숫자 왼쪽 국 이름(${dm})`);
   await click('atc', 0.3, -0.1); const x1 = await get(() => [panr.tdr.code, cduXpdrCode()]); await click('atcSel', -0.5, 0); const xm = await get(() => panr.tdr.mode);
   t.ok(x1[0] === '1201' && x1[1] === '1201' && xm === 'ON', `ATC — 코드 · 모드 (${x1} · ${xm})`);
   await click('arcFrq', 0.5, 0); await click('arcCrs', 0.5, 0); const ar = await get(() => [arc.u1.frq, arcFreq('u1'), document.querySelector('#panrad [data-ld="arcF"]').textContent]);

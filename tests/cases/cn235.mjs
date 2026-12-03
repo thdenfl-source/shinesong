@@ -206,7 +206,9 @@ export async function run(page, t) {
     const c = cn.rtu.com1; c.pre = 124.6; rtuKnob('com1', true, 1); rtuKnob('com1', false, 1); r.knob = c.pre === 125.625;
     rtuXfr('com1'); r.xfr = cduRadio('com1').act === '125.625';
     rtuMem('com1'); r.mem = c.memLamp && c.pre === c.mem[0];
-    c.pre = 130.1; rtuSto('com1'); rtuKnob('com1', false, 1); rtuSto('com1'); r.sto = c.mem[1] === 130.1;
+    c.pre = 130.1; rtuSto('com1'); r.sto = c.mem[0] === 130.1 && c.memI === 0;   // STO 한 번 — 아래 주파수가 지금 채널(CH 1)에
+    for (let i = 0; i < 9; i++) rtuMem('com1'); r.mem10 = c.memI === 9 && c.mem.length === 10 && c.pre === c.mem[9]; rtuMem('com1'); r.mem10 = r.mem10 && c.memI === 0 && c.pre === 130.1;   // 10개 차례로 · 다시 CH 1
+    const cv0 = document.createElement('canvas'); cv0.width = 1000; cv0.height = 640; cnDrawTo(cv0, 'RTU'); const hs = cv0._cnHit.hits; r.lev = c.lev === 'dn';
     c.pre = 151.975; rtuKnob('com1', false, 1); r.wrap = c.pre === 118;
     rtuGuard('com1'); r.guard = c.act === 121.5;
     const n = cn.rtu.nav1; n.pre = 113.6; rtuXfr('nav1'); r.nav = Math.abs(parseFloat(navRadios.NAV1.freq) - 113.6) < 0.001;
@@ -218,7 +220,7 @@ export async function run(page, t) {
   });
   t.ok(FM.dto && FM.dtoL && FM.cmdHdg && FM.turnR, 'FMS — DTO(식별부호 · NAV 롤 스티어링) · 선회 방향 LEFT · CMD HDG · TURN R45');
   t.ok(FM.pats.every(n => n >= 4) && FM.vnav && FM.tacco && FM.cbFail, `FMS — 수색 6가지(${FM.pats.join('·')} 지점) · VNAV 강하 · TACCO 면 조종석 CDU 잠김 · 차단기 FMS`);
-  t.ok(FM.knob && FM.xfr && FM.mem && FM.sto && FM.wrap && FM.guard && FM.nav && FM.test, 'RTU — 노브 1MHz/25kHz · XFR(무전기 맞춤) · MEM · STO 저장 · 범위 감김 · GUARD 121.5 · NAV 맞춤 · TEST');
+  t.ok(FM.knob && FM.xfr && FM.mem && FM.sto && FM.mem10 && FM.lev && FM.wrap && FM.guard && FM.nav && FM.test, 'RTU — 노브 1MHz/25kHz · XFR/MEM 토글(XFR 무전기 맞춤 · MEM 기억 채널 10개 차례로) · STO(아래 주파수 → 지금 채널) · 범위 감김 · GUARD 121.5 · NAV 맞춤 · TEST');
   t.ok(FM.fmsHits >= 60 && FM.rtuHits >= 40, `FMS CDU · RTU 쪽 누를 자리(${FM.fmsHits} · ${FM.rtuHits})`);
   // 위 창 탭 — CN 화면(CENTER · GLARE · OVHD · C/B · CONSOLE · W&B · FMS · RTU · PED) · Vendor · LOWER 없음 · 화면 캔버스 누름 · 끌기
   const TB = await page.evaluate(async () => {

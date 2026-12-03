@@ -15,19 +15,21 @@
 //   FMS 횡 항법이면 AP(NAV)에 롤 스티어링(06-nav.js · 01-state.js 의 NAV AP 가 그대로 따라간다)
 // RTU(VHF COM · NAV 조작 패널) — 위 창 ACTIVE · 아래 창 PRESELECT · 등(ACT · MEM · TX)
 //   동축 노브 — 바깥 1MHz · 안 25kHz(COM) · 50kHz(NAV) · COM 118.000~151.975 · NAV 108.00~117.95
-//   XFR(주 ↔ 예비 바꿈 · 무전기 다시 맞춤) · MEM(채널 1~6 을 아래 창에) · STO(누르면 채널 고르기 · 5초 안 다시 누르면 저장)
+//   XFR/MEM 토글(스프링 가운데) — 위 XFR(예비 → 사용 · 무전기 다시 맞춤) · 아래 MEM(기억 채널 1~10 을 차례로 아래 창에)
+//   STO — 누르면 아래(예비) 주파수를 지금 기억 채널(MEM 으로 고른 채널 · 처음엔 CH 1)에 넣는다
 //   ACT 2초 — 아래 창 '---' · 노브가 위 창을 곧바로 · TEST 5초 BITE(--- / 00) · GUARD 121.5
 // ACU — 송신 셀렉터 TX1(V/U1) · TX2(VHF2) · TX3(VHF1) · TX4(V/U2) · TX5(HF) · D · IC — PTT 면 그 무전기 TX 등 · 스피커 묵음
 // ══════════════════════════════════════════════════════
 
 // ── RTU ──
+const RTU_MEM_N = 10;   // Collins 기억 채널 수
 const RTU_RANGE = { com: [118.0, 151.975, 0.025], nav: [108.0, 117.95, 0.05] };
 function _rtuMk(k) {
   const isNav = k.startsWith('nav');
   let r = null; try { r = typeof cduRadio === 'function' ? cduRadio(k) : null; } catch (e) { _swallow(e); }
   const d = isNav ? ['115.50', '116.10'] : ['118.850', '124.600'];
-  return { k, nav: isNav, act: +(r ? r.act : d[0]), pre: +(r ? r.stb : d[1]), mem: isNav ? [108.1, 109.9, 110.3, 113.6, 115.5, 116.1] : [118.1, 121.5, 123.45, 124.6, 126.2, 129.05],
-           memI: -1, memLamp: false, actT: 0, direct: 0, sto: null, test: 0 };
+  return { k, nav: isNav, act: +(r ? r.act : d[0]), pre: +(r ? r.stb : d[1]), mem: isNav ? [108.1, 109.9, 110.3, 113.6, 115.5, 116.1, 112.8, 114.4, 117.2, 110.5] : [118.1, 121.5, 123.45, 124.6, 126.2, 129.05, 118.85, 119.1, 120.1, 122.8],
+           memI: -1, memLamp: false, actT: 0, direct: 0, test: 0, lev: 'mid', levT: 0 };
 }
 cn.rtu = { com1: _rtuMk('com1'), com2: _rtuMk('com2'), nav1: _rtuMk('nav1'), nav2: _rtuMk('nav2') };
 cn.acu = { tx: 'TX3', mute: false };
@@ -47,17 +49,17 @@ function rtuApply(r) {
 }
 function rtuKnob(k, outer, d) {
   const r = cn.rtu[k]; if (!r || r.test > performance.now()) return;
-  if (r.sto) { r.sto.ch = ((r.sto.ch - 1 + d + 6) % 6) + 1; r.sto.t = performance.now(); return; }   // STO — 채널 고르기
   const st = outer ? 1 : RTU_RANGE[r.nav ? 'nav' : 'com'][2];
   if (r.direct > performance.now()) { r.act = _rtuClamp(r, r.act + d * st); r.direct = performance.now() + 5000; rtuApply(r); }
   else { r.pre = _rtuClamp(r, r.pre + d * st); r.memLamp = false; r.memI = -1; }
 }
-function rtuXfr(k) { const r = cn.rtu[k]; if (!r) return; const a = r.act; r.act = r.pre; r.pre = a; r.memLamp = false; r.direct = 0; rtuApply(r); }
-function rtuMem(k) { const r = cn.rtu[k]; if (!r) return; r.memI = (r.memI + 1) % 6; r.pre = r.mem[r.memI]; r.memLamp = true; }
-function rtuSto(k) {
-  const r = cn.rtu[k]; if (!r) return; const now = performance.now();
-  if (r.sto && now - r.sto.t < 5000) { r.mem[r.sto.ch - 1] = r.pre; try { uiToast(`${k.toUpperCase()} CH ${r.sto.ch} ← ${rtuFmt(r, r.pre)} 저장`, 'ok'); } catch (e) { _swallow(e); } r.sto = null; return; }
-  r.sto = { ch: Math.max(1, r.memI + 1), t: now };
+function _rtuLev(r, p) { r.lev = p; r.levT = performance.now() + 350; }   // 토글이 잠깐 그쪽으로 — 놓으면 가운데(스프링)
+function rtuXfr(k) { const r = cn.rtu[k]; if (!r) return; _rtuLev(r, 'up'); const a = r.act; r.act = r.pre; r.pre = a; r.memLamp = false; r.direct = 0; rtuApply(r); }
+function rtuMem(k) { const r = cn.rtu[k]; if (!r) return; _rtuLev(r, 'dn'); r.memI = (r.memI + 1) % RTU_MEM_N; r.pre = r.mem[r.memI]; r.memLamp = true; }
+function rtuSto(k) {                                    // STO — 아래(예비) 주파수를 지금 기억 채널에
+  const r = cn.rtu[k]; if (!r) return; const i = Math.max(0, r.memI);
+  r.mem[i] = r.pre; r.memI = i; r.memLamp = true;
+  try { uiToast(`${k.toUpperCase()} CH ${i + 1} ← ${rtuFmt(r, r.pre)} 기억`, 'ok'); } catch (e) { _swallow(e); }
 }
 function rtuAct(k) { const r = cn.rtu[k]; if (r) r.direct = r.direct > performance.now() ? 0 : performance.now() + 5000; }
 function rtuTest(k) { const r = cn.rtu[k]; if (r) r.test = performance.now() + 7000; }
@@ -79,17 +81,24 @@ function cnRtuDraw(g, x, y, w, h, k, mini) {
   _cnT(g, (r.nav ? 'NAV ' : 'COM ') + k.slice(-1), x + 30 * s, y + 18 * s, 11 * s, '#ddd');
   const dim = test && r.test - now > 2000 ? 0.3 + 0.7 * Math.abs(Math.sin(now / 200)) : 1;
   g.save(); g.globalAlpha = dim;
-  const a = test && r.test - now <= 2000 ? '---' : rtuFmt(r, r.act), p = test && r.test - now <= 2000 ? '00' : r.sto ? `CH ${r.sto.ch}` : r.direct > now ? '---' : rtuFmt(r, r.pre);
+  const a = test && r.test - now <= 2000 ? '---' : rtuFmt(r, r.act), p = test && r.test - now <= 2000 ? '00' : r.direct > now ? '---' : rtuFmt(r, r.pre);
   _cnDig(g, x + 20 * s, y + 30 * s, 150 * s, 38 * s, a);
   _cnDig(g, x + 20 * s, y + 74 * s, 150 * s, 30 * s, p, r.memLamp ? SEG7_HI : undefined);
   g.restore();
   _cnLamp(g, x + 180 * s, y + 30 * s, 46 * s, 14 * s, 'ACT', r.actT > now && (now / 150 | 0) % 2 || r.direct > now, '#f39a1f', 8 * s);
-  _cnLamp(g, x + 180 * s, y + 48 * s, 46 * s, 14 * s, 'MEM', r.memLamp || !!r.sto, '#f39a1f', 8 * s);
+  _cnLamp(g, x + 180 * s, y + 48 * s, 46 * s, 14 * s, r.memLamp && r.memI >= 0 ? `MEM ${r.memI + 1}` : 'MEM', r.memLamp, '#f39a1f', 8 * s);
   _cnLamp(g, x + 180 * s, y + 66 * s, 46 * s, 14 * s, 'TX', rtuTx(k), '#28e04a', 8 * s);
   // XFR / MEM 토글 · STO · TEST · ACT · GUARD
-  _cnBtn(g, x + 14 * s, y + 116 * s, 44 * s, 22 * s, 'XFR', false, 9 * s); H(x + 14 * s, y + 116 * s, 44 * s, 22 * s, () => rtuXfr(k));
-  _cnBtn(g, x + 14 * s, y + 142 * s, 44 * s, 22 * s, 'MEM', r.memLamp, 9 * s); H(x + 14 * s, y + 142 * s, 44 * s, 22 * s, () => rtuMem(k));
-  _cnBtn(g, x + 64 * s, y + 116 * s, 40 * s, 22 * s, 'STO', !!r.sto, 9 * s); H(x + 64 * s, y + 116 * s, 40 * s, 22 * s, () => rtuSto(k));
+  // XFR/MEM — 토글 하나(스프링 가운데): 위 반쪽 = XFR · 아래 반쪽 = MEM
+  { const tx = x + 36 * s, ty = y + 140 * s, lp = r.levT > now ? r.lev : 'mid';
+    _cnT(g, 'XFR', tx, y + 119 * s, 8 * s, '#ddd'); _cnT(g, 'MEM', tx, y + 162 * s, 8 * s, '#ddd');
+    g.save(); g.fillStyle = '#1a1a1b'; g.strokeStyle = '#aaa6a6'; g.lineWidth = 1.4 * s; g.beginPath(); g.arc(tx, ty, 9 * s, 0, 7); g.fill(); g.stroke();
+    const lg = g.createLinearGradient(tx - 4 * s, 0, tx + 4 * s, 0); lg.addColorStop(0, '#8c9196'); lg.addColorStop(0.5, '#f2f3f4'); lg.addColorStop(1, '#7d8287'); g.fillStyle = lg;
+    if (lp === 'mid') { g.beginPath(); g.arc(tx, ty, 5 * s, 0, 7); g.fill(); }
+    else { const sg = lp === 'up' ? -1 : 1; g.beginPath(); g.moveTo(tx - 3 * s, ty); g.lineTo(tx - 4.5 * s, ty + sg * 14 * s); g.lineTo(tx + 4.5 * s, ty + sg * 14 * s); g.lineTo(tx + 3 * s, ty); g.closePath(); g.fill(); }
+    g.restore(); }
+  H(x + 14 * s, y + 114 * s, 44 * s, 26 * s, () => rtuXfr(k)); H(x + 14 * s, y + 140 * s, 44 * s, 26 * s, () => rtuMem(k));
+  _cnBtn(g, x + 64 * s, y + 116 * s, 40 * s, 22 * s, 'STO', false, 9 * s); H(x + 64 * s, y + 116 * s, 40 * s, 22 * s, () => rtuSto(k));
   _cnBtn(g, x + 64 * s, y + 142 * s, 40 * s, 22 * s, 'TEST', test, 9 * s); H(x + 64 * s, y + 142 * s, 40 * s, 22 * s, () => rtuTest(k));
   _cnBtn(g, x + 110 * s, y + 116 * s, 40 * s, 22 * s, 'ACT', r.direct > now, 9 * s); H(x + 110 * s, y + 116 * s, 40 * s, 22 * s, () => rtuAct(k));
   if (!r.nav) { _cnBtn(g, x + 110 * s, y + 142 * s, 40 * s, 22 * s, 'GUARD', false, 8 * s); H(x + 110 * s, y + 142 * s, 40 * s, 22 * s, () => rtuGuard(k)); }

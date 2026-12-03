@@ -450,6 +450,7 @@ function _pan9a(g, x, y, w, h, v) {
   });
 }
 // 숫자 창(녹색 7세그먼트 느낌)
+let panDmeTxt = { id: '', d: null };   // DME 42 창에 지금 쓴 것(검사가 읽는다)
 function _panDigi(g, x, y, w, h, txt, col = '#3cff6a') {
   g.save(); g.fillStyle = '#050806'; g.fillRect(x, y, w, h); g.strokeStyle = '#2a2e32'; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   g.fillStyle = col; g.font = `bold ${Math.round(h * 0.72)}px 'Courier New', monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, y + h / 2 + 1); g.restore();
@@ -605,8 +606,13 @@ function pantherDraw(g, x, y, w, h) {
   g.save(); g.fillStyle = '#1b1d20'; g.strokeStyle = '#4a5056'; g.lineWidth = 2; g.beginPath();
   [[726, 290], [834, 290], [846, 300], [846, 352], [834, 362], [726, 362], [714, 352], [714, 300]].forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); g.stroke(); g.restore();
   _b206Text(g, 'DME 42', 780, 299, 7.5, PAN_COL.label);
-  { let d = null; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) d = distance(S.lat, S.lon, nv.lat, nv.lon); } catch (e) { _swallow(e); }
-    _panDigi(g, 734, 308, 92, 22, d === null ? '---.-' : d.toFixed(1), '#ff5a2a'); }
+  // 숫자 왼쪽 — NAV1 에 맞춘 국 이름(YAG 등 · 01b-state-nav.js navRadios) · 오른쪽 — 거리(NM). 국을 못 찾으면 이름 없이 '---.-'
+  { let d = null, id = ''; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) { id = String(nv.id || '').toUpperCase().slice(0, 4); d = distance(S.lat, S.lon, nv.lat, nv.lon); } } catch (e) { _swallow(e); }
+    _panDigi(g, 734, 308, 92, 22, '', '#ff5a2a');
+    g.save(); g.fillStyle = '#ff5a2a'; g.textBaseline = 'middle';
+    if (id) { g.font = `bold 11px 'Courier New', monospace`; g.textAlign = 'left'; g.fillText(id, 738, 320); }
+    g.font = `bold 16px 'Courier New', monospace`; g.textAlign = 'right'; g.fillText(d === null ? '---.-' : d.toFixed(1), 822, 320); g.restore();
+    panDmeTxt = { id, d: d === null ? null : +d.toFixed(1) }; }
   [752, 780, 808].forEach(bx => { g.save(); g.fillStyle = '#2c3035'; g.beginPath(); g.arc(bx, 346, 4.5, 0, 7); g.fill(); g.strokeStyle = '#6b737b'; g.stroke(); g.restore(); });
   // HARPOON — 배치도대로 기장 계기판 왼쪽 위(HRPN) · ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)
   { const hp = typeof pans !== 'undefined' ? pans.harp : 'OFF', hb = PAN_HIT.harpoon;
