@@ -33,12 +33,13 @@ const CKPIT_SCR = (typeof acIs === 'function' && acIs('cn235')) ? [
 ] : (typeof acIs === 'function' && acIs('s92')) ? [
   // S-92A(eIPP Instrument Panel · 63-s92.js) — 세로 DU 다섯(베젤 230×285 · S92_BEZ): 부조종사 PFD · MFD · 가운데 EICAS(SYSTEM) · MFD · 기장 PFD /
   //   계기판 윗부분 한 장(s92G — 양끝 MWS · 혹 위 소화 T 손잡이 · 예비 고도계 · 속도계 · ESIS · EMER PWR)
-  { k: 'pfd', x: 201, y: 629, w: 172, h: 226 },
-  { k: 'map', x: 438, y: 629, w: 172, h: 226 },
-  { k: 'sys', x: 714, y: 629, w: 172, h: 226 },
-  { k: 'map', x: 991, y: 629, w: 172, h: 226 },
-  { k: 'pfd', x: 1227, y: 629, w: 172, h: 226 },
-  { k: 's92G', x: 220, y: 446, w: 1160, h: 146 },
+  //   계기판은 위로 올려(S92_DY) 그 아래에 센터 페디스털 · 양옆에 사이드 콘솔이 보이게 한다(실기 배치 — 63b-s92con.js s92CkViewHtml)
+  { k: 'pfd', x: 201, y: 509, w: 172, h: 226 },
+  { k: 'map', x: 438, y: 509, w: 172, h: 226 },
+  { k: 'sys', x: 714, y: 509, w: 172, h: 226 },
+  { k: 'map', x: 991, y: 509, w: 172, h: 226 },
+  { k: 'pfd', x: 1227, y: 509, w: 172, h: 226 },
+  { k: 's92G', x: 220, y: 326, w: 1160, h: 146 },
 ] : (typeof acIs === 'function' && acIs('as565')) ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
@@ -58,10 +59,15 @@ if (typeof acIs === 'function' && acIs('cn235')) delete CKPIT_CON.lcon;         
 // (칸은 그림 비율 1400×720 그대로 — 높이를 남겨 검게 비던 아래를 없앴다)
 if (typeof acIs === 'function' && acIs('as565')) CKPIT_CON.povhd = { x: 700, y: 10, w: 200, h: Math.round(200 * 720 / 1400), name: 'UPPER CONSOLE' };
 // S-92 — 오버헤드 · 페디스털 판(63b-s92con.js)이 가로로 길다 — 그 비율대로 · 페디스털은 계기판 아래(내려다보면 보인다)
-if (typeof acIs === 'function' && acIs('s92')) { CKPIT_CON.ovhd.x = 640; CKPIT_CON.ovhd.y = 4; CKPIT_CON.ovhd.w = 320; CKPIT_CON.ovhd.h = 246; Object.assign(CKPIT_CON.lcon, { x: 560, y: 890, w: 480, h: 360 }); }
+// S-92 — 작은 콘솔 둘 대신 콘솔 넷을 실기 자리에(그림은 63b-s92con.js s92CkViewHtml · 누르면 그 콘솔을 크게 띄워 조작)
+//   오버헤드(앞유리 위 가운데 · 엔진 사분면이 아래로 내려온다) · 센터 페디스털(계기판 아래 가운데 · 화면 아래로 넘친다 — 내려다보면 다 보인다) ·
+//   왼쪽 · 오른쪽 사이드 콘솔(좌석 옆 — 화면 양쪽 아래)
+const S92_DY = -120;   // 계기판을 올린 만큼(흰수리 자리보다 위)
+const CKPIT_S92V = { ov: { x: 610, y: 0, w: 380, h: 292 }, ped: { x: 615, y: 774, w: 370, h: 391 }, sL: { x: 18, y: 770, w: 124, h: 546 }, sR: { x: 1458, y: 770, w: 124, h: 546 } };   // 사이드 콘솔 — 화면 아래 구석(좌석 옆 · 오른쪽 3D 버튼 줄 아래)
+if (typeof acIs === 'function' && acIs('s92')) { delete CKPIT_CON.ovhd; delete CKPIT_CON.lcon; }
 // CDU — 하부 콘솔 오른쪽 칸(3D 단독 화면에서 07-sim.js syncCduOverlay 가 CDU 를 넣는다).
 // 다른 화면처럼 누르면 크게 띄워(팝아웃 — 오른쪽 버튼 줄 바로 옆) 조작한다.
-const CKPIT_CDU = (typeof acIs === 'function' && acIs('cn235')) ? { x: 1254, y: 8, w: 48, h: 80 } : (typeof acIs === 'function' && acIs('s92')) ? { x: 1050, y: 890, w: 100, h: 162 } : { x: 888, y: 798, w: 90, h: 146 };
+const CKPIT_CDU = (typeof acIs === 'function' && acIs('cn235')) ? { x: 1254, y: 8, w: 48, h: 80 } : (typeof acIs === 'function' && acIs('s92')) ? { x: 1004, y: 790, w: 90, h: 146 } : { x: 888, y: 798, w: 90, h: 146 };
 function ckpitCduSlot() {
   if (typeof acScrOk === 'function' && !acScrOk('cdu')) return null;            // Bell 206 — CDU 가 없다
   if (ckConPop === 'cdu' && _ck3dVisible()) return _ckPopEl('cdu');
@@ -269,13 +275,13 @@ function _ckpitSvg() {
   </defs>
   <!-- 앞유리 틀 — 위 띠 · 가운데 기둥 · 좌우 문 기둥 · 와이퍼 -->
   <path d="M0 0 H1600 V20 Q800 36 0 20 Z" fill="#141518"/>
-  <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 455 : 520} H780 Z" fill="url(#ck-post)"/>
+  <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 455 + S92_DY : 520} H780 Z" fill="url(#ck-post)"/>
   ${PAN ? _ckpitPanFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
   <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>`}
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
        가운데가 끊겨 보였다. 상부 콘솔 WINDSLD WIPER 스위치(LOW · HI · WASH)를 따라 밑동을 축으로 쓸어 움직인다(index.html ckWipe*).
        WASH 는 와이퍼 전체(팔 · 블레이드)에서 물이 나온다(.ck-water) -->
-  <g id="ck-wipe-l" class="ck-wipe">
+  ${S92 ? `<g transform="translate(0 ${S92_DY - 50})">` : ''}<g id="ck-wipe-l" class="ck-wipe">
     <g class="ck-water"><path class="ck-jet" d="M742 512 L700 300"/><circle class="ck-drop" cx="731.8" cy="490.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="727.6" cy="469.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="723.4" cy="448.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="719.2" cy="427.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="715.0" cy="406.0" r="3.2" style="animation-delay:0.00s"/><circle class="ck-drop" cx="710.8" cy="384.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="706.6" cy="363.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="702.4" cy="342.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="698.2" cy="321.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="743.8" cy="490.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="739.6" cy="469.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="735.4" cy="448.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="731.2" cy="427.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="727.0" cy="406.0" r="3.2" style="animation-delay:0.00s"/><circle class="ck-drop" cx="722.8" cy="384.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="718.6" cy="363.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="714.4" cy="342.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="710.2" cy="321.2" r="3.2" style="animation-delay:0.48s"/></g>
     <path d="M745.4 511.3 L703.4 299.3 L696.6 300.7 L738.6 512.7 Z" fill="#16181a"/>
     <path d="M732.2 436.8 L704.9 299.0 L695.1 301.0 L722.4 438.8 Z" fill="#0d0e10"/>
@@ -286,8 +292,8 @@ function _ckpitSvg() {
     <path d="M861.4 512.7 L903.4 300.7 L896.6 299.3 L854.6 511.3 Z" fill="#16181a"/>
     <path d="M877.6 438.8 L904.9 301.0 L895.1 299.0 L867.8 436.8 Z" fill="#0d0e10"/>
     <circle cx="858" cy="512" r="7" fill="#16181a"/>
-  </g>
-  ${PAN ? '' : S92 ? _ckpitS92Face() : `<!-- 계기판 앞면 -->
+  </g>${S92 ? '</g>' : ''}
+  ${PAN ? '' : S92 ? _ckpitS92Ped() + `<g transform="translate(0 ${S92_DY})">${_ckpitS92Face()}</g>` : `<!-- 계기판 앞면 -->
   <path d="M168 556 H1432 L1446 792 Q800 812 154 792 Z" fill="url(#ck-face)" stroke="#0b0c0e" stroke-width="2"/>`}
   ${bez}
   ${knobs}
@@ -317,6 +323,11 @@ function _ckpitS92Face() {
   ${[[380, 545], [560, 538], [1040, 538], [1220, 545], [700, 520], [900, 520]].map(([x, y]) => sc(x, y)).join('')}
   <rect x="104" y="840" width="48" height="13" rx="2" fill="#bfc3c7" stroke="#222"/><text x="114" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">PED</text><text x="140" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">ADJ</text>
   <rect x="1448" y="840" width="48" height="13" rx="2" fill="#bfc3c7" stroke="#222"/><text x="1460" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">PED</text><text x="1486" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">ADJ</text>`;
+}
+// S-92 센터 페디스털 몸통(계기판 아래로 이어진다 · 판 그림은 그 위 — s92CkViewHtml) · 양옆 사이드 콘솔 바탕
+function _ckpitS92Ped() {
+  return `<path d="M600 760 H1000 L1010 900 H590 Z" fill="#2a2c30" stroke="#0b0c0e" stroke-width="2"/>
+  <path d="M0 760 H150 L158 900 H0 Z" fill="#1c1e21" stroke="#0b0c0e" stroke-width="2"/><path d="M1600 760 H1450 L1442 900 H1600 Z" fill="#1c1e21" stroke="#0b0c0e" stroke-width="2"/>`;
 }
 // S-92 DU 베젤(230×285) — OFF 노브 · 위 단추(PFD NAV EICAS HLTH UTIL VIDEO) · 양옆 단추 여섯 · BRT/LUM/CONT · 아래 단추 일곱 · 나사
 function _ckpitS92Bez(x, y) {
@@ -359,7 +370,8 @@ function _ckpitEl() {
       `<div class="ck-con" id="ck-mini-${k}" data-act="toggleConsolePop" data-arg='["${k}"]' title="${c.name} — 눌러 크게(팝아웃)" style="${pct(c.x, c.y, c.w, c.h)}"></div>`).join('') +
     ((typeof acScrOk === 'function' && !acScrOk('cdu')) ? '' :
     `<div class="ck-con" id="ck-mini-cdu" data-act="toggleConsolePop" data-arg='["cdu"]' title="CDU — 눌러 크게(팝아웃)" style="${pct(CKPIT_CDU.x, CKPIT_CDU.y, CKPIT_CDU.w, CKPIT_CDU.h)}"></div>`) +
-    ((CKPIT_SCR[0].k === 'cnG' && typeof cnYokeSvgCk === 'function') ? cnYokeSvgCk() : '');
+    ((CKPIT_SCR[0].k === 'cnG' && typeof cnYokeSvgCk === 'function') ? cnYokeSvgCk() : '') +
+    ((typeof acIs === 'function' && acIs('s92') && typeof s92CkViewHtml === 'function') ? Object.entries(CKPIT_S92V).map(([k, c]) => s92CkViewHtml(k, pct(c.x, c.y, c.w, c.h))).join('') : '');
   d3.appendChild(el);
   return el;
 }
@@ -723,7 +735,9 @@ function ckAtcOpen() {
 setInterval(() => { try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }, 500);
 try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); }
 try { CKPIT_POP.atc = 'ATC'; CKPIT_POP_AR.atc = 1.6; } catch (e) { _swallow(e); }   // ATC 관제석도 크게(팝아웃) 띄울 수 있다
-try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup }); } catch (e) { _swallow(e); }
+// S-92 조종석 콘솔 그림을 누르면(63b-s92con.js s92CkViewHtml) — 그 파일은 S-92 일 때만 읽으므로 이름은 여기서 등록한다
+function ckS92Open(k) { if (typeof s92CkOpen === 'function') s92CkOpen(k); }
+try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup, ckS92Open }); } catch (e) { _swallow(e); }
 
 // 화면 버튼(data-act) 연결 — 11-charts.js 보다 나중에 로드되므로 여기서 직접 등록한다
 try { appRegister({ toggleExtView, extCamHold, extCamDefault }); } catch (e) { _swallow(e); }

@@ -227,7 +227,9 @@ export async function run(page, t) {
   const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
     return { i: consoleZoomed('lcon'), k: r.width / wr.width, back: getComputedStyle(document.getElementById('lcon-back')).display !== 'none' }; });
   await press('[data-ov="bdiPwr"] [data-hz="top"]'); const zOn = await get('bdiPwr');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  // 돌아오는 움직임이 끝날 때까지(바쁠 때 고정 400ms 로는 아직 확대 상태를 재 실패했다 — tests/flaky.md)
+  await page.waitForFunction(() => consoleZoomed('lcon') === -1, null, { timeout: 6000 }).catch(() => {});
   const z2 = await page.evaluate(() => consoleZoomed('lcon'));
   const tz = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
