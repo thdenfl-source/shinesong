@@ -359,12 +359,12 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
 const TFC3D_MAX_M = 15000;
 function tfc3dActive() { return typeof traffic !== 'undefined' && traffic.length > 0; }
 // ── 공항 주기 기체 — 가까운 공항(내 기체 12km 안)의 활주로마다 옆 주기장에 고를 수 있는 기종을 차례로 세워 둔다
-//   흰수리(KUH-1CG) · Bell 206 · R22 · CN-235 (로터 · 프로펠러 멈춤 · TCAS 에는 없다)
-//   활주로 가운데에서 왼쪽으로(활주로 폭 반 + 110m) · 활주로를 따라 기체 크기만큼 띄워 넷 · 기수는 활주로 쪽
+//   KA-32 · 흰수리(KUH-1CG) · Bell 206 · R22 · 팬더 · CN-235 — 고를 수 있는 여섯 기종(로터 · 프로펠러 멈춤 · TCAS 에는 없다)
+//   활주로 가운데에서 왼쪽으로(활주로 폭 반 + 110m) · 활주로를 따라 기체 크기만큼 띄워 여섯 · 기수는 활주로 쪽
 //   ENV '공항 주기 기체'(env.parked)로 끄고 켠다 · 내 기체가 서 있는 자리(40m 안)에는 두지 않는다
 const PARKED_KM = 12, PARKED_OFF = 110;
-// [기종, 활주로를 따라 가운데에서(m)] — 흰수리(로터 지름 14m) · Bell 206(10m) · R22(7.7m) · CN-235(날개폭 25.8m · 기수가 활주로 쪽이라 날개가 활주로를 따라 놓인다)
-const PARKED_SLOTS = [['kuh', -70], ['b206', -30], ['r22', -2], ['as565', 14], ['cn235', 45]];   // 팬더(로터 11.9m)
+// [기종, 활주로를 따라 가운데에서(m)] — KA-32(동축 로터 지름 15.9m · 흰수리와 11m 띄움) · 흰수리(로터 지름 14m) · Bell 206(10m) · R22(7.7m) · CN-235(날개폭 25.8m · 기수가 활주로 쪽이라 날개가 활주로를 따라 놓인다)
+const PARKED_SLOTS = [['ka32', -96], ['kuh', -70], ['b206', -30], ['r22', -2], ['as565', 14], ['cn235', 45]];   // 팬더(로터 11.9m)
 let _parkedKey = '', _parkedList = [];
 function tfcParkedList() {
   if (typeof env !== 'undefined' && env.parked === false) return [];
