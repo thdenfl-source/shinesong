@@ -1,0 +1,19 @@
+// ─────────────────────────────────────────────────────────────
+// data/aip-meta.js — 항공 자료 출처 · 개정판 · 확인일 (관리 7 · 8)
+// js/data 의 자료 파일마다 한 줄씩 둔다 — 자료 파일을 고치면 여기 amdt · checked 도 함께 고친다.
+//   src     : 어디서 옮겼나(AIP 장 · 공개 자료 이름)
+//   amdt    : 옮긴 개정판(AIP AMDT 번호 · 알 수 있는 만큼) — 모르면 ''
+//   checked : AIP 와 마지막으로 맞춰 본 날(YYYY-MM-DD) — 모르면 '' (⚙ 설정 → 항공 자료 에서 '기록 없음'으로 보인다)
+// tests/cases/admin.mjs 가 js/data 의 파일마다 이 표에 줄이 있는지 본다(새 자료 파일을 넣으면 줄도 넣는다).
+// ─────────────────────────────────────────────────────────────
+const AIP_META = [
+  { file: 'airfield-info.js',  name: '비행장 주파수 · VOR · ILS · 활주로 · 표고', src: 'AIP AD 2 (각 비행장)',                       amdt: '',                          checked: '' },
+  { file: 'airspace.js',       name: '공역(TMA · 관제권 · 제한/금지/위험 · FIR · KADIZ)', src: 'AIP ENR 2.1 · ENR 5.1~5.2',       amdt: '',                          checked: '' },
+  { file: 'enr-routes.js',     name: '항로',                                      src: 'AIP ENR 3.1 · 3.2',                         amdt: '',                          checked: '' },
+  { file: 'enr-vors.js',       name: '무선표지(VOR · VORTAC · TACAN)',              src: 'AIP ENR 4.1',                               amdt: '',                          checked: '' },
+  { file: 'ifr-fixes.js',      name: 'IFR 픽스',                                   src: 'AIP ENR 4.4',                               amdt: '',                          checked: '' },
+  { file: 'ifr-procedures.js', name: 'SID · STAR · 접근절차',                        src: 'AIP AD 2 코딩 테이블 · 차트',                amdt: '2025~2026 AMDT(공항마다 다름)', checked: '' },
+  { file: 'loc-stations.js',   name: '로컬라이저(ILS LOC) 표지소',                    src: 'AIP AD 2.19',                               amdt: 'AMDT 6/22 ~ 3/26(공항마다 — 파일 안 주석)', checked: '' },
+  { file: 'runways.js',        name: '활주로 양끝 · 폭 · 공항표고',                     src: 'OurAirports runways.csv(공개 자료)',         amdt: '',                          checked: '' },
+  { file: 'terminal-fixes.js', name: 'SID 터미널 픽스',                              src: 'AIP AD 2 코딩 테이블',                        amdt: '',                          checked: '' },
+];

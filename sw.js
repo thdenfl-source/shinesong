@@ -29,6 +29,7 @@ const CORE  = [
   './js/data/enr-routes.js',
   './js/data/airspace.js',
   './js/data/runways.js',
+  './js/data/aip-meta.js',
   // 앱 코드 — index.html 에서 분리한 조각들(로드 순서 = 실행 순서)
   './js/00-style.js',
   './js/00-style-b.js',
@@ -117,6 +118,7 @@ const CORE  = [
   './js/58-help-qr.js',
   './js/59-tapzoom.js',
   './js/60-seg7.js',
+  './js/61-admin.js',
 ];
 
 // 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
