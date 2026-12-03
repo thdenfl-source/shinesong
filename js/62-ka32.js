@@ -8,7 +8,8 @@
 //   가운데      EFIS PFD(흰수리 PFD 를 그대로 — 속도 · 고도 테이프 · 자세 · HSI · FMA) · 위 주의등 넷 · 엔진 막대 화면 둘(EDU)
 //                아래 작은 계기 줄(유압 · MGB · 연료 압력) · 연료량(kg)
 //   오른쪽(부조종사) 속도계 · 승강계 · DISS / 자세계 · HSI / 고도계 · 전파고도계 · 시계
-//   비행 모델 · 엔진 · AFCS · 항법은 흰수리 것(갈래 없음 — 00-aircraft.js) · 판은 그림만(누를 자리 없음)
+//   비행 모델 · 엔진 · AFCS · 항법은 흰수리 것(갈래 없음 — 00-aircraft.js) · 판은 그림만 — 가운데 판(EFIS · EDU · 작은 계기 · 연료)을 누르면
+//   그 판을 칸 가득 확대(kaZoom · 다시 누르면 닫는다 — PFD 창 · 조종석 계기판 · 팝아웃 모두)
 //   03-pfd.js drawPFD 가 KA-32 면 ka32Draw 로 넘긴다 · 3D 겹친 계기(계기 ON)는 ka32OverlayDraw · 조종석(15b)은 ka32DrawTo
 // ══════════════════════════════════════════════════════
 const KA_W = 1400, KA_H = 600;
@@ -16,6 +17,7 @@ const KA_COL = { panel: '#1c1f22', edge: '#3c4248', label: '#c9ced3', beige: '#b
 const _kn = (f, d) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 let ka32PfdInner = false;   // 가운데 EFIS 를 그리는 동안(03-pfd.js 가 흰수리 PFD 로 그리게)
 let _kaPfdOff = null;
+let kaZoom = false;         // 가운데 판 확대(누르면 켜고 · 다시 누르면 닫는다)
 
 // ── 값 ──
 function ka32Vals() {
@@ -181,14 +183,17 @@ function kaEdu(g, x, y, w, h, title, items) {
 // ── 판 한 장 ──
 const KA_SIDE_L = { x: 6, y: 6, w: 536, h: 470 }, KA_CTR = { x: 548, y: 6, w: 384, h: 588 }, KA_SIDE_R = { x: 938, y: 6, w: 456, h: 470 };
 const KA_EFIS = { x: 566, y: 30, w: 196, h: 318 };
-function ka32Draw(g, x, y, w, h) {
+function ka32Draw(g, x, y, w, h, noZoom) {
   if (!(w > 40 && h > 40)) return;
-  const v = ka32Vals();
+  const v = ka32Vals(), zm = kaZoom && !noZoom;
   g.save();
   g.fillStyle = '#0b0c0d'; g.fillRect(x, y, w, h);
-  const k = Math.min(w / KA_W, h / KA_H);
-  g.translate(x + (w - KA_W * k) / 2, y + (h - KA_H * k) / 2); g.scale(k, k);
-  try { const m = g.getTransform(); g.canvas._ka = { a: m.a, e: m.e, f: m.f }; } catch (e) { _swallow(e); }
+  // 확대 — 가운데 판(KA_CTR)만 칸 가득(나머지는 칸 밖으로 잘린다)
+  const Z = zm ? KA_CTR : { x: 0, y: 0, w: KA_W, h: KA_H };
+  const k = Math.min(w / Z.w, h / Z.h);
+  if (zm) { g.beginPath(); g.rect(x, y, w, h); g.clip(); }
+  g.translate(x + (w - Z.w * k) / 2 - Z.x * k, y + (h - Z.h * k) / 2 - Z.y * k); g.scale(k, k);
+  try { const m = g.getTransform(); g.canvas._ka = { a: m.a, e: m.e, f: m.f, box: [x, y, w, h], zoom: zm }; } catch (e) { _swallow(e); }
   [KA_SIDE_L, KA_CTR, KA_SIDE_R].forEach(p => _kaPlate(g, p.x, p.y, p.w, p.h));
   // 왼쪽(기장)
   kaAsi(g, 78, 92, 58, v.ias);
@@ -239,20 +244,51 @@ function ka32Draw(g, x, y, w, h) {
   kaRalt(g, 1290, 226, 52, v.ra);
   b206Clock(g, 1290, 366, 48);
   _kaText(g, 'COPILOT', 1166, 466, 9);
+  if (zm) _kaText(g, '눌러 닫기', KA_CTR.x + KA_CTR.w / 2, KA_CTR.y + KA_CTR.h - 34, 11, '#cfd6dc');   // 모델 표지(560) 위
+  else _kaText(g, '🔍 눌러 확대', KA_CTR.x + KA_CTR.w / 2, KA_CTR.y + KA_CTR.h - 4, 8, '#6f777e');
   g.restore();
 }
+// ── 누르기 — 가운데 판을 누르면 확대 · 확대 중에는 어디를 눌러도 닫는다(ka32Draw 가 캔버스에 적어 둔 변환 _ka 로 판 좌표를 되짚는다) ──
+function ka32PanelHit(ev) {
+  const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c._ka || !(typeof acIs === 'function' && acIs('ka32'))) return null;
+  const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
+  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [bx, by, bw, bh] = c._ka.box || [0, 0, c.width, c.height];
+  if (px < bx || px > bx + bw || py < by || py > by + bh) return null;          // 판 밖(PFD 창 아래 FCP 등)
+  if (c._ka.zoom) return 'close';
+  const x = (px - c._ka.e) / c._ka.a, y = (py - c._ka.f) / c._ka.a;
+  return x >= KA_CTR.x && x <= KA_CTR.x + KA_CTR.w && y >= KA_CTR.y && y <= KA_CTR.y + KA_CTR.h ? 'zoom' : null;
+}
+function ka32SetZoom(on) {
+  kaZoom = !!on;
+  try { drawPFD(); } catch (e) { _swallow(e); }
+  try { if (typeof ckpitDraw === 'function') ckpitDraw(); } catch (e) { _swallow(e); }
+}
+document.addEventListener('pointerdown', ev => {
+  if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) {   // 조종석 — 판은 그대로 · 뒤따르는 click 이 PFD 팝아웃을 연다(가운데면 확대해서)
+    ka32SetZoom(ka32PanelHit(ev) === 'zoom');
+    return;
+  }
+  const h = ka32PanelHit(ev); if (!h) return;
+  ev.stopPropagation(); ev.preventDefault();
+  ka32SetZoom(h === 'zoom');
+}, true);
+document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return; if (ka32PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);   // 따라오는 click 은 팝아웃 등으로 가지 않게
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && kaZoom) ka32SetZoom(false); });
 // 가운데 EFIS — 흰수리 PFD 를 따로 그려(03-pfd.js drawPfdTo · FCP 없이) 칸에 옮긴다
 function kaEfis(g, x, y, w, h) {
   g.save(); g.fillStyle = '#0c0d0e'; g.fillRect(x - 8, y - 8, w + 16, h + 16); g.strokeStyle = '#3a4046'; g.lineWidth = 2; g.strokeRect(x - 8, y - 8, w + 16, h + 16); g.restore();
   if (typeof drawPfdTo !== 'function') return;
   if (!_kaPfdOff) { _kaPfdOff = document.createElement('canvas'); _kaPfdOff.dataset.noFcp = '1'; }
-  const s = 2, W = Math.round(w * s), H = Math.round(h * s);
+  let s = 2; try { s = Math.max(2, Math.min(6, Math.abs(g.getTransform().a))); } catch (e) { _swallow(e); }   // 확대(kaZoom)면 더 곱게
+  const W = Math.round(w * s), H = Math.round(h * s);
   if (_kaPfdOff.width !== W || _kaPfdOff.height !== H) { _kaPfdOff.width = W; _kaPfdOff.height = H; }
   ka32PfdInner = true;
   try { drawPfdTo(_kaPfdOff); } catch (e) { _swallow(e); } finally { ka32PfdInner = false; }
   try { g.drawImage(_kaPfdOff, x, y, w, h); } catch (e) { _swallow(e); }
 }
-function ka32DrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ka32Draw(g, 0, 0, canvas.width, canvas.height); }
+// 조종석 계기판 칸(ck-scr)은 가로로 길어 확대해도 커지지 않는다 — 늘 판 한 장 그대로 · 가운데를 누르면 PFD 팝아웃(15b CKPIT_SCR_POP)에 확대해 띄운다
+function ka32DrawTo(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ka32Draw(g, 0, 0, canvas.width, canvas.height, canvas.classList.contains('ck-scr')); }
 // 3D 화면에 겹친 계기(계기 ON) — 여섯: 속도계(km/h) · 자세계 · 고도계(m) / 전파고도계(m) · HSI · 승강계(m/s)
 function ka32OverlayDraw(g, x, y, w, h) {
   if (!(w > 40 && h > 40)) return;
