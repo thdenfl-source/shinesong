@@ -11,6 +11,9 @@
 //   as565 : AS565MB Panther(팬더) — 쌍발(Arriel 2C) · 4날개 주로터 · 페네스트론 · 접이식 바퀴 · 아날로그 계기판 + CAUTION ADVISORY PANEL 7 Alpha
 //           (48-panther.js). 비행 모델 · AFCS · 엔진 계통은 흰수리 것을 쓰고(갈래 없음 — 흰수리 기본 갈래로 간다) VNE 155kt ·
 //           계기판 · 하부 콘솔(무전 스택 · ARC-210) · 3D 모형(해경 도색)만 다르다. UPPER CONSOLE · SYSTEM(유리 MFD) · Vendor 는 없다.
+//   ka32  : Ka-32C(해양경찰 · 쌍발 TV3-117 · 동축 반전 로터 — 꼬리로터 없음 · 쌍꼬리날개 · 바퀴 넷) — 계기판(62-ka32.js — 사진 배치:
+//           기장 · 부조종사 아날로그 계기(km/h · m · m/s) · 가운데 EFIS PFD · 엔진 막대 화면) · 3D 모형만 다르고, 비행 모델 · 계통 · CDU ·
+//           콘솔은 흰수리 것을 쓴다(갈래 없음 — 팬더처럼). SYSTEM(유리 MFD 계통 화면)은 없다.
 //   (흰수리 전탐석 — 따로 기종을 두지 않는다: 흰수리면 창 위 탭 'Vendor' 로 전탐석(37-mission.js)을 어느 창에나 띄운다 ·
 //    예전 기종 값 'kuhm'(LOFT) 은 흰수리로 읽는다)
 // (SHINE 저장소에서 만들어 가져왔다 — SHINE 은 b206 이 기본)
@@ -23,6 +26,7 @@ const AC_TYPES = {
   aw189: { name: 'KUH-1CG',     full: 'KUH-1CG (흰수리)',        engines: 2 },
   r22:   { name: 'R22',         full: 'R22 (단발 터빈 훈련기)',    engines: 1, family: 'b206' },
   as565: { name: 'AS565MB',     full: 'AS565MB Panther (해양경찰 팬더 · 쌍발)', engines: 2 },
+  ka32:  { name: 'KA-32',       full: 'Ka-32C (해양경찰 · 동축 반전 로터 · 쌍발)', engines: 2 },
   cn235: { name: 'CN-235',      full: 'CN-235-220 (해양경찰 고정익 · 쌍발 터보프롭)', engines: 2, fixed: true },
 };
 const AC_PREF = 'shineAc';
@@ -42,7 +46,8 @@ function acExact(k) { return AC_TYPE === k; }
 function acR22() { return AC_TYPE === 'r22'; }
 // 이 기종에 있는 화면인가 — Bell 206 은 CDU(· 비행계획 창) · UPPER CONSOLE · SYSTEM 이 없다(무전 · 항법은 LOWER CONSOLE 의 항공전자 스택)
 function acScrOk(k) { if (k === 'pwr') return false;   // PWR(동력-속도 곡선) 창은 뺐다
-  if (k === 'cdu' || k === 'plan') return acIs('aw189');   // CDU(· 비행계획) 창은 흰수리만
+  if (k === 'cdu' || k === 'plan') return acIs('aw189') || acIs('ka32');   // CDU(· 비행계획) 창은 흰수리 · KA-32(가운데 콘솔 CDU — 사진)
+  if (acIs('ka32') && k === 'sysp') return false;   // KA-32 — 유리 MFD 계통 화면이 없다(엔진은 가운데 막대 화면 · 62-ka32.js)
   if (k === 'arc') return false;   // ARC-210 창은 두지 않는다 — 팬더는 하부 콘솔에서 · CN-235 는 CONSOLE 의 V/UHF 칸을 눌러 띄움 창(49-arc210.js arcPop)
   if (k === 'povhd') return acIs('as565');   // 팬더 오버헤드(48-panther.js)   // ARC-210(49-arc210.js) — 팬더 · CN-235
   if (acIs('as565') && (k === 'ovhd' || k === 'sysp' || k === 'msn' || /^cn/.test(k))) return false;   // 팬더 — 유리 MFD 계통 · 상부 콘솔 · 전탐석이 없다   // PWR(동력-속도 곡선 · 46-pwrcurve.js) — 회전익

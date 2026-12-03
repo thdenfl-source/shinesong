@@ -232,7 +232,7 @@ function init(){
     const py   = (clientY - rect.top)  * scY;
     // 스톱워치 버튼(HSI 오른쪽 아래 — 03-pfd.js drawStopwatch)
     try { if (typeof swHitTest === 'function' && swHitTest(px, py)) return; } catch (e) { _swallow(e); }
-    if (typeof acIs === 'function' && acIs('b206')) return;   // Bell 206 아날로그 계기판에는 누를 칸(FMA · ALT 칸 · MAP/TCAS 창 등)이 없다
+    if (typeof acIs === 'function' && (acIs('b206') || acIs('ka32'))) return;   // KA-32 판(62-ka32.js — 가운데 EFIS 는 그림만) · Bell 206 아날로그 계기판에는 누를 칸(FMA · ALT 칸 · MAP/TCAS 창 등)이 없다
     // 오른쪽 아래 MAP · TCAS 창 — 누르면 서로 바꾼다(03-pfd.js drawPfdInset)
     try { if (typeof pfdInsetHit === 'function' && pfdInsetHit(px, py)) return; } catch (e) { _swallow(e); }
     // MWP 램프(WARN · CAUT — 누르면 승인) · MSG(시스템 메시지) — 03-pfd.js drawMwp
