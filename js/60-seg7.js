@@ -15,11 +15,11 @@ const SEG7S = { a: [[2, 0], [10, 0]], b: [[11, 1], [11, 9]], c: [[11, 11], [11, 
 function _seg7Of(ch) { return SEG7[ch] !== undefined ? SEG7[ch] : SEG7[String(ch).toUpperCase()] !== undefined ? SEG7[String(ch).toUpperCase()] : ''; }
 // 글의 너비(칸 단위) — 점 · 쌍점은 좁게
 function _seg7Units(s) { let u = 0; for (const ch of s) u += (ch === '.' || ch === ':') ? 7 : 16; return Math.max(12, u - 4); }
-// 캔버스 — (x, y, w, h) 상자 안에 검은 유리 창과 숫자. o: { col, align('center'|'right'|'left'), glass(false 면 바탕 없이), pad }
+// 캔버스 — (x, y, w, h) 상자 안에 검은 유리 창과 숫자. o: { col, align('center'|'right'|'left'), glass(false 면 바탕 · 유리 빛 없이), bg(false 면 바탕 없이 유리 빛만), glare(false 면 유리 빛 없이), pad }
 function seg7Draw(g, x, y, w, h, txt, o = {}) {
   const s = String(txt == null ? '' : txt), col = o.col || SEG7_COL;
   g.save();
-  if (o.glass !== false) {
+  if (o.glass !== false && o.bg !== false) {
     g.fillStyle = '#0a0304'; g.fillRect(x, y, w, h);
     const gl = g.createLinearGradient(x, y, x + w, y + h); gl.addColorStop(0, 'rgba(255,255,255,0.09)'); gl.addColorStop(0.4, 'rgba(255,255,255,0.02)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gl; g.fillRect(x, y, w, h);

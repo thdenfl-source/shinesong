@@ -80,7 +80,7 @@ const _lcLamp = (id, x, y, r = 9) => `<g transform="translate(${x} ${y})"><circl
 // 글자창 — x · y 는 왼쪽 밑 · data-ld 에 글을 넣는다
 const _lcD = (id, x, y, s, cls = '', a = 'start') => `<text class="ld ${cls}" data-ld="${id}" x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" xml:space="preserve"></text>`;
 // 일곱 조각 숫자(Collins CTL 주황 숫자) — data-l7 자리에 길(path)을 넣는다
-const _LC7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', A: 'abcefg', F: 'aefg', L: 'def', b: 'cdefg', t: 'defg', n: 'ceg', o: 'cdeg', P: 'abefg', d: 'bcdeg', '-': 'g', ' ': '' };
+const _LC7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', A: 'abcefg', F: 'aefg', L: 'def', b: 'cdefg', t: 'defg', n: 'ceg', o: 'cdeg', P: 'abefg', d: 'bcdeg', E: 'adefg', C: 'adef', H: 'bcefg', U: 'bcdef', r: 'eg', S: 'afgcd', '-': 'g', '_': 'd', ' ': '' };
 const _LC7S = { a: 'M2 0H10', b: 'M11 1V9', c: 'M11 11V19', d: 'M2 20H10', e: 'M1 11V19', f: 'M1 1V9', g: 'M2 10H10' };
 function _lc7(txt) {
   let x = 0, d = '';
@@ -91,6 +91,31 @@ function _lc7(txt) {
     d += `<g transform="translate(${x} 0)"><path d="${Object.values(_LC7S).join('')}" class="l7off"/>${P ? `<path d="${P}" class="l7on"/>` : ''}</g>`; x += 16;
   }
   return d;
+}
+// 숫자 글자창(필라멘트 일곱 조각 — 무전기 주파수와 같은 주황) — 일곱 조각으로 그릴 수 없는 글이면 같은 자리에 주황 글자로(글자는 늘 들어 있다 — 조각일 때는 감춘다)
+//   x · y 는 글자창 _lcD 와 같다(y 는 밑줄) · 숫자 높이 = s × 0.78
+const _lcD7 = (id, x, y, s, a = 'start') => { const k = s * 0.78 / 20;
+  return `<g class="ld7" data-ld7="${id}" data-a="${a}" transform="translate(${x} ${(y - 20 * k).toFixed(2)}) scale(${k.toFixed(4)})"></g>` + _lcD(id, x, y, s, 'fil', a); };
+// 커서(<tspan class="cur">) 가 섞인 글 → [글자, 커서?] 들
+function _lc7Parts(t) {
+  const out = []; String(t).split(/(<tspan class="cur">[^<]*<\/tspan>)/).forEach(p => {
+    const m = /^<tspan class="cur">([^<]*)<\/tspan>$/.exec(p);
+    for (const ch of (m ? m[1] : p)) out.push([ch, !!m]);
+  });
+  return out;
+}
+// 일곱 조각으로 그릴 수 있나(숫자 · 점 · 아는 글자만)
+const _lc7Ok = t => _lc7Parts(t).every(([c]) => c === '.' || _LC7[c] !== undefined);
+// 글자창 안에 그릴 일곱 조각(정렬 a) — 커서 자리는 노랑(l7cur)
+function _lc7Txt(t, a) {
+  const P = _lc7Parts(t); let u = 0; P.forEach(([c]) => { u += c === '.' ? 2 : 16; });
+  const w = Math.max(0, u - 4), dx = a === 'end' ? -w : a === 'middle' ? -w / 2 : 0;
+  let x = 0, d = '';
+  P.forEach(([c, cur]) => {
+    if (c === '.') { d += `<rect x="${x - 2.6}" y="19" width="2.6" height="2.6" class="l7dot${cur ? ' l7cur' : ''}"/>`; x += 2; return; }
+    d += `<g transform="translate(${x} 0)"${cur ? ' class="l7cur"' : ''}>${_lc7(c)}</g>`; x += 16;
+  });
+  return `<g transform="translate(${dx} 0) skewX(-5)">${d}</g>`;
 }
 const _lc7At = (id, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k}) skewX(-5)" data-l7="${id}"></g>`;
 
@@ -181,7 +206,7 @@ function _lcArc(x, y) {
     _lcHit('arcVol', 'k', 66, 40, '<ellipse cx="2" cy="6" rx="21" ry="20" fill="#000" opacity=".45"/><circle r="18" fill="url(#lc-white)"/><circle r="18" fill="none" stroke="#c0bbbb" stroke-width="3" stroke-dasharray="3 3"/><g data-lr="arcVol"><path d="M0 -6V-16" stroke="#222" stroke-width="3"/></g>', { t: 'VOL' }) +
     _lcBtn('arcSq', 66, 76, 60, 24, 'SQ OFF (PULL)', _lcT(0, -1, 9.6, 'SQ OFF', { c: 'bd' }) + _lcT(0, 9, 8.6, '(PULL)'), 'ghost') +
     '<rect x="108" y="10" width="204" height="84" fill="#19191b" stroke="#6c696a" stroke-width="2"/><path d="M108 10L118 26H302L312 10M108 94L118 86M312 94L302 86" stroke="#000" fill="none"/>' + _lcT(142, 22, 11, 'CHAN', { c: 'bd' }) + _lcT(228, 22, 11, 'FREQ/NET/TIME', { c: 'bd' }) +
-    '<rect x="118" y="27" width="184" height="60" fill="url(#lc-lcd)"/>' + _lcD('arcCh', 124, 55, 22, 'lcd') + _lcD('arcF', 296, 55, 24, 'lcd', 'end') + _lcD('arcS', 124, 78, 11.5, 'lcd') +
+    '<rect x="118" y="27" width="184" height="60" fill="url(#lc-fil)"/>' + _lcD('arcCh', 124, 55, 22, 'wht') + _lcD('arcF', 296, 55, 24, 'wht', 'end') + _lcD('arcS', 124, 78, 11.5, 'wht') +
     _lcConc2('arcCrs', 350, 40, 32) + _lcBtn('arcPush', 350, 38, 34, 24, 'PUSH — 커서 다음 자리', _lcT(0, -2, 6.6, 'CHAN/FREQ', { c: 'dk' }) + _lcT(0, 7, 6.6, 'CRS·PUSH', { c: 'dk' }), 'ghost') +
     _lcBtn('arc:load', 362, 100, 48, 36, 'LOAD / OFST', _lcT(0, -5, 11, 'LOAD', { c: 'bd' }) + '<path d="M-18 1H18" stroke="#fff" stroke-width="1.4"/>' + _lcT(0, 13, 11, 'OFST', { c: 'bd' }), 'gry') +
     _lcT(20, 94, 11, 'V/U', { c: 'bd' }) + _lcT(20, 107, 11, 'H', { c: 'bd' }) + _lcT(20, 120, 11, 'F', { c: 'bd' }) + '<circle cx="44" cy="106" r="4" fill="#1b1b1c" stroke="#000"/>' +
@@ -202,8 +227,8 @@ function _lcHf(x, y) {
   const wk = (id, cx, t, inn) => _lcHit(id, 'k', cx, 130, '<ellipse cx="3" cy="6" rx="27" ry="26" fill="#000" opacity=".45"/><circle r="25" style="fill:color-mix(in srgb, #d6d1d3 var(--lc-k, 100%), #000)"/><circle r="22" fill="none" stroke="#a39da0" stroke-width="5" stroke-dasharray="2.4 2.4"/><circle r="15" cx="-2" cy="-3" fill="url(#lc-white)" stroke="#bdb8b8"/><g data-lr="' + id + '"><path d="M-2 -8V-17" stroke="#666" stroke-width="2.4"/></g>', { t, in: inn });
   return _lcPlate(x, y, w, h,
     _lcT(92, 18, 11.5, 'OPR', { c: 'bd' }) + _lcT(156, 18, 11.5, 'MODE', { c: 'bd' }) + _lcT(252, 18, 11.5, 'FREQ/CHAN', { c: 'bd' }) + _lcT(326, 18, 11.5, 'PWR', { c: 'bd' }) +
-    '<rect x="52" y="24" width="300" height="60" rx="8" fill="#4c4a4d" stroke="#2c2b2d" stroke-width="2"/><rect x="62" y="32" width="280" height="44" rx="4" fill="#2a2a2c"/><rect x="68" y="36" width="126" height="36" rx="3" fill="url(#lc-lcd2)"/><rect x="202" y="36" width="134" height="36" rx="3" fill="url(#lc-lcd2)"/>' +
-    _lcD('hfO', 74, 61, 17, 'lcd') + _lcD('hfM', 188, 61, 19, 'lcd', 'end') + _lcD('hfF', 206, 61, 20, 'lcd') + _lcD('hfP', 332, 61, 14, 'lcd', 'end') +
+    '<rect x="52" y="24" width="300" height="60" rx="8" fill="#4c4a4d" stroke="#2c2b2d" stroke-width="2"/><rect x="62" y="32" width="280" height="44" rx="4" fill="#2a2a2c"/><rect x="68" y="36" width="126" height="36" rx="3" fill="url(#lc-fil)"/><rect x="202" y="36" width="134" height="36" rx="3" fill="url(#lc-fil)"/>' +
+    _lcD('hfO', 74, 61, 17, 'wht') + _lcD('hfM', 188, 61, 19, 'wht', 'end') + _lcD('hfF', 206, 61, 20, 'wht') + _lcD('hfP', 332, 61, 14, 'wht', 'end') +
     _lcT(18, 84, 13, 'H', { c: 'bd' }) + _lcT(18, 98, 13, 'F', { c: 'bd' }) + '<circle cx="42" cy="100" r="6" fill="#5a585a" stroke="#222"/><circle cx="364" cy="100" r="6" fill="#5a585a" stroke="#222"/>' +
     _lcT(92, 100, 11, 'VOL', { c: 'bd' }) + wk('hfVol', 84, '안 = VOL(0 이면 꺼짐) · 바깥 = SQL', 0.6) + _lcT(76, 174, 11, 'SQL', { c: 'bd' }) + '<path d="M92 170H146V158" class="lc-ln"/>' +
     _lcT(150, 100, 11, 'DSBL', { c: 'bd' }) + _lcHit('hfDsbl', 'b', 150, 126, '<path d="M-13 -6L-5 -13H5L13 -6V6L5 13H-5L-13 6Z" fill="url(#lc-white)" stroke="#bbb"/>', { t: 'DSBL — 스켈치 풀기' }) +
@@ -351,12 +376,12 @@ function _lcBrk(x, y, w, h) {
 function _lcWb(x, y) {
   const w = 350, h = 150;
   const row = (k, cy, t) => _lcT(22, cy + 5, 12, t, { a: 'start', c: 'bd' }) + _lcBtn(`wb:${k}-`, 112, cy, 38, 24, `${t} −`, _lcT(0, 6, 18, '&#8722;', { c: 'bd' }), 'gry') +
-    `<rect x="136" y="${cy - 12}" width="68" height="24" rx="2" fill="url(#lc-lcd)"/>` + _lcD('wb' + k, 170, cy + 6, 15, 'lcd', 'middle') + _lcBtn(`wb:${k}+`, 228, cy, 38, 24, `${t} +`, _lcT(0, 6, 18, '+', { c: 'bd' }), 'gry');
+    `<rect x="136" y="${cy - 12}" width="68" height="24" rx="2" fill="url(#lc-fil)"/>` + _lcD7('wb' + k, 170, cy + 6, 15, 'middle') + _lcBtn(`wb:${k}+`, 228, cy, 38, 24, `${t} +`, _lcT(0, 6, 18, '+', { c: 'bd' }), 'gry');
   return _lcPlate(x, y, w, h,
     _lcT(22, 19, 11.5, 'W&amp;B', { a: 'start', c: 'bd', ls: 1 }) + _lcT(70, 19, 9, '총중량 · 무게중심 (시뮬레이터)', { a: 'start' }) +
     row('crew', 40, 'CREW') + row('pax', 68, 'PAX') + row('cargo', 96, 'CARGO') + _lcT(262, 101, 9, 'kg', { a: 'start' }) +
     _lcBtn('wb:full', 302, 62, 58, 52, 'FUEL FULL — 연료 가득(앞 · 뒤 탱크)', _lcT(0, -4, 11, 'FUEL', { c: 'bd' }) + _lcT(0, 11, 11, 'FULL', { c: 'bd' }), 'gry') +
-    '<rect x="16" y="116" width="318" height="24" rx="2" fill="url(#lc-lcd)"/>' + _lcD('wbS', 24, 133, 12.5, 'lcd'),
+    '<rect x="16" y="116" width="318" height="24" rx="2" fill="url(#lc-fil)"/>' + _lcD('wbS', 24, 133, 12.5, 'lcd'),
     { blk: true, sr: 5, scr: [[9, 9], [341, 9], [9, 141], [341, 141]] });
 }
 // 사진에 없는 장비(사진에서는 컬렉티브가 가린 자리) — FUEL 3Q · ELT 를 작은 판으로
@@ -402,7 +427,7 @@ function lcDefsSvg() {
   const r = (id, s) => `<radialGradient id="${id}" cx=".4" cy=".32" r=".75">${s.map(([o, c]) => `<stop offset="${o}" style="stop-color:${mix(c)}"/>`).join('')}</radialGradient>`;
   return '<defs>' +
     g('lc-blk', [[0, '#26262a'], [0.5, '#1c1c1f'], [1, '#151517']]) + g('lc-gry', [[0, '#57555a'], [0.5, '#4b4a4e'], [1, '#424145']]) + g('lc-gry2', [[0, '#656366'], [1, '#4d4b4e']]) + g('lc-gry3', [[0, '#4a4a52'], [1, '#36363c']]) +
-    g('lc-lev', [[0, '#f2efed'], [0.4, '#aaa6a4'], [1, '#54514f']], '0 0 1 0') + g('lc-lcd', [[0, '#2b3a3b'], [1, '#1b2526']]) + g('lc-lcd2', [[0, '#1c2b2c'], [1, '#111a20']]) + g('lc-glass', [[0, '#fff', 0.1], [0.4, '#fff', 0.02], [1, '#fff', 0]], '0 0 1 1') + g('lc-acr', [[0, '#e9ecff', 0.15], [0.4, '#e9ecff', 0.03], [0.62, '#e9ecff', 0.12], [1, '#e9ecff', 0.03]], '0 0 1 1') +
+    g('lc-lev', [[0, '#f2efed'], [0.4, '#aaa6a4'], [1, '#54514f']], '0 0 1 0') + g('lc-lcd', [[0, '#2b3a3b'], [1, '#1b2526']]) + g('lc-lcd2', [[0, '#1c2b2c'], [1, '#111a20']]) + g('lc-fil', [[0, '#140806'], [1, '#070303']]) + g('lc-glass', [[0, '#fff', 0.1], [0.4, '#fff', 0.02], [1, '#fff', 0]], '0 0 1 1') + g('lc-acr', [[0, '#e9ecff', 0.15], [0.4, '#e9ecff', 0.03], [0.62, '#e9ecff', 0.12], [1, '#e9ecff', 0.03]], '0 0 1 1') +
     g('lc-hook', [[0, '#111113'], [0.45, '#5d5c60'], [0.7, '#2a2a2d'], [1, '#0c0c0e']], '0 0 1 0') +
     r('lc-screw', [[0, '#c9c5c2'], [0.6, '#827e7c'], [1, '#484543']]) + r('lc-white', [[0, '#ffffff'], [0.65, '#e7e2e1'], [1, '#b3acab']]) + r('lc-kblk', [[0, '#58585d'], [0.5, '#222225'], [1, '#0a0a0b']]) + r('lc-kgry', [[0, '#a7a3a4'], [0.6, '#757173'], [1, '#4a4749']]) + r('lc-cup', [[0, '#3a2c27'], [0.7, '#6b625e'], [1, '#8f8986']]) +
     '<pattern id="lc-grain" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1h1v1h-1zM4 3h1v1h-1zM2 5h1v1h-1z" fill="#fff" fill-opacity=".05"/><path d="M5 0h1v1h-1zM0 3h1v1h-1zM5 5.5h1v1h-1z" fill="#000" fill-opacity=".16"/></pattern>' + '</defs>';
@@ -735,12 +760,16 @@ function _plcStep10(v, d, lo, hi) { const n = d > 0 ? Math.floor(v / 10) * 10 + 
 let _plcRoot = null, _plcIdx = null;
 function _plcIndex() {
   const q = (a) => { const m = {}; _plcRoot.querySelectorAll(`[data-${a}]`).forEach(e => { const k = e.getAttribute('data-' + a); (m[k] = m[k] || []).push(e); }); return m; };
-  _plcIdx = { d: q('ld'), s: q('l7'), l: q('ll'), r: q('lr'), c: q('lc'), cap: q('lcap') };
+  _plcIdx = { d: q('ld'), d7: q('ld7'), s: q('l7'), l: q('ll'), r: q('lr'), c: q('lc'), cap: q('lcap') };
 }
 function plcRender() {
   if (!_plcRoot || !_plcIdx) return;
   const I = _plcIdx, now = performance.now(), pw = _plcPwr();
-  const txt = (k, t) => (I.d[k] || []).forEach(e => { if (e._t !== t) { e._t = t; e.innerHTML = t; } });
+  const txt = (k, t) => {
+    const g7 = I.d7[k], ok = !!g7 && _lc7Ok(t);   // 숫자 글자창 — 일곱 조각으로 그릴 수 있으면 조각으로 · 아니면 주황 글자로
+    (I.d[k] || []).forEach(e => { if (e._t !== t) { e._t = t; e.innerHTML = t; } if (g7 && e._h !== ok) { e._h = ok; e.classList.toggle('ld-hid', ok); } });   // 글은 늘 넣어 둔다(읽기 · 검사) — 조각으로 그리면 감춘다
+    (g7 || []).forEach(e => { const v = ok ? t : ''; if (e._t !== v) { e._t = v; e.innerHTML = v === '' ? '' : _lc7Txt(v, e.dataset.a); } });
+  };
   const seg = (k, t) => (I.s[k] || []).forEach(e => { if (e._t !== t) { e._t = t; e.innerHTML = t === '' ? '' : _lc7(t); } });
   const lamp = (k, on) => (I.l[k] || []).forEach(e => e.classList.toggle('on', !!on));
   const cap = (k, on) => (I.cap[k] || []).forEach(e => e.classList.toggle('on', !!on));
