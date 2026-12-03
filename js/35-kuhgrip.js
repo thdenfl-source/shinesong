@@ -103,6 +103,7 @@ function _kgSrchMove(dir) {
 // 조작 하나 — 누름(down) · 놓음은 _kgHoldStop
 function kgPress(k) {
   try { if (typeof panGripPress === 'function' && acIs('as565') && panGripPress(k)) return typeof kgRender === 'function' ? kgRender() : undefined; } catch (e) { _swallow(e); }   // 팬더 손잡이(48-panther.js)
+  try { if (typeof s92GripPress === 'function' && acIs('s92') && s92GripPress(k)) return typeof kgRender === 'function' ? kgRender() : undefined; } catch (e) { _swallow(e); }   // S-92 손잡이(63-s92.js)
   switch (k) {
     // 컬렉티브
     // COLL TRIM — VS 면 승강률 ±100 · ALT 면 기준 고도 ±10ft · CRHT 면 ±10ft(01-state.js collTrimStep)
@@ -253,7 +254,8 @@ function kgRender() {
   const set = (id, h) => { const el = document.getElementById(id); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
   // 팬더(AS565)는 제 조종간 그림(48b-panther-ovhd.js panCollSvg · panCyclicSvg — 교범 7.6) — 있으면 부른다
   const pan = typeof acIs === 'function' && acIs('as565') && typeof panCollSvg === 'function';
-  const coll = i => pan ? panCollSvg(i) : kgCollSvg(i), cyc = i => pan ? panCyclicSvg(i) : kgCyclicSvg(i);
+  const s92 = typeof acIs === 'function' && acIs('s92') && typeof s92CollSvg === 'function';   // S-92(63-s92.js)
+  const coll = i => pan ? panCollSvg(i) : s92 ? s92CollSvg(i) : kgCollSvg(i), cyc = i => pan ? panCyclicSvg(i) : s92 ? s92CyclicSvg(i) : kgCyclicSvg(i);
   set('kg-mini-coll', coll('m'));
   set('kg-mini-collL', coll('n'));
   set('kg-mini-cycR', cyc('r'));
@@ -374,6 +376,7 @@ function gripPanelRender(force) {
   let h = '';
   try {
     h = (typeof acIs === 'function' && acIs('as565') && typeof panGripHtml === 'function') ? panGripHtml() :
+        (typeof acIs === 'function' && acIs('s92') && typeof s92GripHtml === 'function') ? s92GripHtml() :
         (typeof acFixedWing === 'function' && acFixedWing() && typeof cnYokeHtml === 'function') ? cnYokeHtml() :
         kgOn() ? `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${kgCollSvg('gc')}</div></div>` +
                  `<div class="grip-cell"><div class="grip-t">CYCLIC</div><div>${kgCyclicSvg('gy')}</div></div></div>`

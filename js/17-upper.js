@@ -274,6 +274,8 @@ function _ovhdZones(it) {
 }
 // ── 콘솔 창 ── 같은 엔진으로 여러 창(UPPER · LOWER)을 그린다. 설계 크기를 창에 맞춰 통째로 줄이고 키운다.
 const OVHD_CONSOLES = { ovhd: { wrap: 'ovhd-wrap', plates: OVHD_PLATES, W: OVHD_W, H: OVHD_H, zoom: true } };   // 판을 누르면 확대(consoleZoom)
+// S-92A — 오버헤드는 eIPP 그림대로 SVG 한 장(63b-s92con.js 'S92OV') · 스위치 값은 위 흰수리 판(OVHD_PLATES — _ovhdAddPlates 로 이미 만들었다)을 함께 쓴다
+if (typeof acIs === 'function' && acIs('s92')) OVHD_CONSOLES.ovhd = { wrap: 'ovhd-wrap', plates: [{ x: 10, y: 10, w: 980, h: 1220, items: [{ t: 'html', hid: 'S92OV', x: 0, y: 0, w: 980, h: 1220 }] }], W: 1000, H: 1240 };
 function consoleRegister(key, cfg) { OVHD_CONSOLES[key] = cfg; _ovhdAddPlates(cfg.plates); }
 function consoleBuild(key) {
   const C = OVHD_CONSOLES[key];

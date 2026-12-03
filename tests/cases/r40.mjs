@@ -179,7 +179,7 @@ export async function run(page, t) {
   t.ok(I2.asi && /PITOT ICING/.test(I2.cas) && I2.asiBack, '피토 히트 OFF 로 착빙 — 속도계가 굳고, PITOT HEAT 을 켜면 풀린다');
   t.ok(I2.e1Melt && I2.melt, '방빙을 켜면 엔진 착빙이 녹고, 5°C 넘는 곳으로 나오면 착빙이 걷힌다');
 
-  // ── 공항 주기 기체 — 가까운 공항 활주로 옆에 여섯(KA-32 · 흰수리 · Bell 206 · R22 · 팬더 · CN-235 차례) · ENV 로 끈다 ──
+  // ── 공항 주기 기체 — 가까운 공항 활주로 옆에 일곱(S-92 · KA-32 · 흰수리 · Bell 206 · R22 · 팬더 · CN-235 차례) · ENV 로 끈다 ──
   const P = await page.evaluate(() => {
     const k = { la: S.lat, lo: S.lon, pk: env.parked };
     const ap = RUNWAYS.find(a => a.apt === 'RKSI') || RUNWAYS.find(a => a.rwys && a.rwys.length), r = ap.rwys[0];
@@ -195,7 +195,7 @@ export async function run(page, t) {
     envSet({ parked: k.pk }); S.lat = k.la; S.lon = k.lo; _parkedKey = '';
     return o;
   });
-  t.ok(P.n === 6 && P.kinds === 6 && P.order === 'ka32,kuh,b206,r22,as565,cn235' && P.gap > 3 && P.dmin > 100 && P.layer, `공항 주기 기체 — 활주로 옆 주기장에 여섯 기종(로터끼리 ${P.gap.toFixed(1)}m 띄움 · ${P.order} · 활주로 가운데에서 ${Math.round(P.dmin)}m 밖)`);
+  t.ok(P.n === 7 && P.kinds === 7 && P.order === 's92,ka32,kuh,b206,r22,as565,cn235' && P.gap > 3 && P.dmin > 100 && P.layer, `공항 주기 기체 — 활주로 옆 주기장에 일곱 기종(로터끼리 ${P.gap.toFixed(1)}m 띄움 · ${P.order} · 활주로 가운데에서 ${Math.round(P.dmin)}m 밖)`);
   t.ok(P.off, 'ENV 공항 주기 기체 없음이면 그리지 않는다');
 
   // ── CDU TCAS(KUH-1CG FLM) — 홈의 Checklist 자리에 TCAS · Checklist 는 Aircraft Systems 안 ──

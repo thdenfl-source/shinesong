@@ -130,6 +130,7 @@ function _h3Set(h, ty) {
     disc: _h3Upload(gl, _h3BuildDisc(SP.rotor.r, 'z')), tdisc: _h3Upload(gl, _h3BuildDisc(SP.tail.r, 'y')),
   };
   if (ty === 'as565') parts.gear = _h3Upload(gl, _h3BuildGearAS565());
+  if (ty === 's92' && typeof _h3BuildGearS92 === 'function') parts.gear = _h3Upload(gl, _h3BuildGearS92());   // S-92 — 접이식 바퀴(15c-heli3d-s92.js)
   if (ty === 'kuh') { parts.hsl = _h3Upload(gl, _h3BuildHsl()); parts.hslOff = _h3Upload(gl, _h3BuildHslLens(false)); parts.hslOn = _h3Upload(gl, _h3BuildHslLens(true)); }
   Object.values(parts).forEach(p => {
     if (vao) { p.vao = vao.create(); vao.bind(p.vao); }
@@ -277,6 +278,7 @@ const HELI3D_LAYER = {
     const pose = Object.assign({}, (pc && simExtView && now - pc.t < 60) ? pc.pose : heli3dPose(this.map));
     if (H3_CN) { try { pose.gear = cn.gearPos > 0.5; } catch (e) { _swallow(e); } }   // CN-235 — 착륙장치를 올렸으면 바퀴를 감춘다
     if (H3_PAN) { try { pose.gear = typeof panGearDown === 'function' ? panGearDown() : true; } catch (e) { _swallow(e); } }   // 팬더 — 바퀴 레버 UP 이면 감춘다
+    if (H3_S92) { try { pose.gear = typeof s92GearDown === 'function' ? s92GearDown() : true; } catch (e) { _swallow(e); } }   // S-92 — 페디스털 LDG GEAR 손잡이 UP 이면 감춘다
     _h3DrawHeli(h, h.parts, H3_SPECS[H3_OWN], main, pose, _h3Phase, _h3TPhase, k > 0, h3HslAim());
     // 외부 등화(상부 콘솔 POSITION · ANTI COLLISION LTS)
     try {
@@ -359,12 +361,12 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
 const TFC3D_MAX_M = 15000;
 function tfc3dActive() { return typeof traffic !== 'undefined' && traffic.length > 0; }
 // ── 공항 주기 기체 — 가까운 공항(내 기체 12km 안)의 활주로마다 옆 주기장에 고를 수 있는 기종을 차례로 세워 둔다
-//   KA-32 · 흰수리(KUH-1CG) · Bell 206 · R22 · 팬더 · CN-235 — 고를 수 있는 여섯 기종(로터 · 프로펠러 멈춤 · TCAS 에는 없다)
-//   활주로 가운데에서 왼쪽으로(활주로 폭 반 + 110m) · 활주로를 따라 기체 크기만큼 띄워 여섯 · 기수는 활주로 쪽
+//   S-92 · KA-32 · 흰수리(KUH-1CG) · Bell 206 · R22 · 팬더 · CN-235 — 고를 수 있는 일곱 기종(로터 · 프로펠러 멈춤 · TCAS 에는 없다)
+//   활주로 가운데에서 왼쪽으로(활주로 폭 반 + 110m) · 활주로를 따라 기체 크기만큼 띄워 일곱 · 기수는 활주로 쪽
 //   ENV '공항 주기 기체'(env.parked)로 끄고 켠다 · 내 기체가 서 있는 자리(40m 안)에는 두지 않는다
 const PARKED_KM = 12, PARKED_OFF = 110;
-// [기종, 활주로를 따라 가운데에서(m)] — KA-32(동축 로터 지름 15.9m · 흰수리와 11m 띄움) · 흰수리(로터 지름 14m) · Bell 206(10m) · R22(7.7m) · CN-235(날개폭 25.8m · 기수가 활주로 쪽이라 날개가 활주로를 따라 놓인다)
-const PARKED_SLOTS = [['ka32', -96], ['kuh', -70], ['b206', -30], ['r22', -2], ['as565', 14], ['cn235', 45]];   // 팬더(로터 11.9m)
+// [기종, 활주로를 따라 가운데에서(m)] — S-92(로터 지름 17.2m · KA-32 와 11m 띄움) · KA-32(동축 로터 지름 15.9m · 흰수리와 11m 띄움) · 흰수리(로터 지름 14m) · Bell 206(10m) · R22(7.7m) · CN-235(날개폭 25.8m · 기수가 활주로 쪽이라 날개가 활주로를 따라 놓인다)
+const PARKED_SLOTS = [['s92', -124], ['ka32', -96], ['kuh', -70], ['b206', -30], ['r22', -2], ['as565', 14], ['cn235', 45]];   // 팬더(로터 11.9m)
 let _parkedKey = '', _parkedList = [];
 function tfcParkedList() {
   if (typeof env !== 'undefined' && env.parked === false) return [];

@@ -904,9 +904,9 @@ const { kt: VRS_KT, outKt: VRS_OUT_KT, fpm: VRS_FPM, tq: VRS_TQ, sink: VRS_SINK,
 // 기종마다 원판 하중이 달라 호버 유도속도(vi = √(T / 2ρA))가 다르다 — VRS 에 드는 강하율은 vi 에 비례한다.
 // TUNE.vrs 는 흰수리 기준(vi 약 2,900fpm → 700fpm). Bell 206(약 1,600fpm) 0.55배 · R22(약 1,440fpm) 0.49배.
 // 무게가 늘면 √ 로 는다(simWtK). 잠기는 강하(sink)와 빠져나오는 기준(−300fpm)도 같은 배율.
-const VRS_VI_K = { kuh: 1, b206: 0.55, r22: 0.49, as565: 0.8, ka32: 1 };   // KA-32(11t · 지름 15.9m 두 겹 — 원판 하중이 흰수리와 비슷)   // 팬더(4.3t · 지름 11.94m) — 약 2,300fpm
+const VRS_VI_K = { kuh: 1, b206: 0.55, r22: 0.49, as565: 0.8, ka32: 1, s92: 1.05 };   // S-92(12t · 지름 17.2m — 원판 하중이 조금 크다)   // KA-32(11t · 지름 15.9m 두 겹 — 원판 하중이 흰수리와 비슷)   // 팬더(4.3t · 지름 11.94m) — 약 2,300fpm
 function vrsK() {
-  const ty = (typeof acR22 === 'function' && acR22()) ? 'r22' : (typeof acB206 === 'function' && acB206()) ? 'b206' : (typeof acIs === 'function' && acIs('as565')) ? 'as565' : (typeof acIs === 'function' && acIs('ka32')) ? 'ka32' : 'kuh';
+  const ty = (typeof acR22 === 'function' && acR22()) ? 'r22' : (typeof acB206 === 'function' && acB206()) ? 'b206' : (typeof acIs === 'function' && acIs('as565')) ? 'as565' : (typeof acIs === 'function' && acIs('ka32')) ? 'ka32' : (typeof acIs === 'function' && acIs('s92')) ? 's92' : 'kuh';
   let w = 1; try { w = 1 / simWtK(); } catch (e) { _swallow(e); }
   return VRS_VI_K[ty] * Math.sqrt(Math.max(0.5, Math.min(2, w)));
 }
@@ -926,6 +926,7 @@ function simVne(altFt = S.alt) {
     try { if (typeof panr !== 'undefined' && panr.float === 'ARMED' && !(typeof plc !== 'undefined' && plc.fltMode === 'AUTO')) v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }   // AUTO 는 80kt 넘어 무장하므로 VNE 제한은 MAN 일 때만
     return v;
   }
+  if (typeof acIs === 'function' && acIs('s92')) { const P = TUNE.s92Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // S-92 — 165kt
   if (typeof acIs === 'function' && acIs('ka32')) { const P = TUNE.ka32Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // KA-32 — 140kt(260km/h)
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
 }
@@ -1169,7 +1170,7 @@ function simTrimEff(k, stick) {
 // 끄면 그 자세를 트림으로 잡아 두어 자세가 튀지 않는다.
 const SIM_IAS_RATE = 5;        // 조종간을 놓았을 때 IAS 자세로 돌아오는 빠르기(°/s)
 // Bell 206 은 VNE 130 KIAS(25-b206panel.js B206_LIM.vne) 를 넘겨 고르지 못한다
-function simIasMax() { return (typeof acIs === 'function' && acIs('cn235')) ? 240 : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vne + 5 : (typeof acIs === 'function' && acIs('ka32')) ? TUNE.ka32Perf.vne + 5 : (typeof acIs === 'function' && acIs('b206')) ? B206P.vne : SIM_SPD_MAX; }   // R22 100
+function simIasMax() { return (typeof acIs === 'function' && acIs('cn235')) ? 240 : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vne + 5 : (typeof acIs === 'function' && acIs('ka32')) ? TUNE.ka32Perf.vne + 5 : (typeof acIs === 'function' && acIs('s92')) ? TUNE.s92Perf.vne + 5 : (typeof acIs === 'function' && acIs('b206')) ? B206P.vne : SIM_SPD_MAX; }   // R22 100
 function simIasClamp(v) { return Math.max(0, Math.min(simIasMax(), Math.round(v))); }
 function simIasEngage() {
   if (!simModeOn) return;

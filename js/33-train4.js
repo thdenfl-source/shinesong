@@ -73,7 +73,7 @@ function appSetSave() { try { localStorage.setItem('appSet', JSON.stringify(appS
 //     기종 — 원판 하중(무게)만큼: 흰수리 1 · 팬더 0.9 · Bell 206 0.55 · R22 0.35 · 고정익(CN-235)은 없다
 //   ENV 지면이 모래 · 눈이면 먼지 · 눈이 일어 시야를 가리고(브라운아웃 · 화이트아웃), 바다 위면 물보라(바다 상태가 높을수록 짙다)
 //   요구조자(24-sar.js) — 하강풍이 바깥으로 흐르는 곳(기체에서 0.5D ~ 2D)의 익수자는 바깥으로 밀려난다(최대 0.8kt) — 바로 아래는 밀지 않는다
-const DW_AC = { aw189: [14.6, 1], as565: [11.94, 0.9], ka32: [15.9, 1.25], b206: [10.16, 0.55], r22: [7.67, 0.35] };
+const DW_AC = { aw189: [14.6, 1], as565: [11.94, 0.9], ka32: [15.9, 1.25], s92: [17.17, 1.3], b206: [10.16, 0.55], r22: [7.67, 0.35] };
 function downwashAc() {
   if (typeof acFixedWing === 'function' && acFixedWing()) return null;
   const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';

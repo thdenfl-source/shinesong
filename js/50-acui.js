@@ -11,7 +11,7 @@ const ACUI_AC = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
 
 // ── ㉜ 로그인 기종 그림 ──
 const ACUI_ICONS = () => ({ aw189: typeof AC_ICON_SVG !== 'undefined' ? AC_ICON_SVG : '', b206: typeof AC_ICON_B206 !== 'undefined' ? AC_ICON_B206 : '',
-  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', ka32: typeof AC_ICON_KA32 !== 'undefined' ? AC_ICON_KA32 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
+  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', ka32: typeof AC_ICON_KA32 !== 'undefined' ? AC_ICON_KA32 : '', s92: typeof AC_ICON_S92 !== 'undefined' ? AC_ICON_S92 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
 function acuiGateIcons() {
   const I = ACUI_ICONS();
   document.querySelectorAll('.gate-ac-btn').forEach(b => {
@@ -73,6 +73,8 @@ const ACUI_TOUR_AC = {
           ['팬더 콘솔', 'UPPER 탭 = 오버헤드(엔진 전기 제어반 · 조명 노브) · LOWER 탭 = 실기 배치 하부 콘솔(GPS 2101 · ARC-210 · HF · AFCS · W&B · 차단기 — 기기를 누르면 크게, ◀ 전체 콘솔로 돌아옴) · ARC-210 탭.']],
   ka32: [['KA-32', '동축 반전 로터(꼬리로터 없음) — PFD 창에 사진 배치 계기판: 기장 · 부조종사 아날로그 계기(속도 km/h · 고도 m · 승강 m/s) · 가운데 EFIS PFD · 엔진 막대 화면.'],
          ['KA-32 콘솔', 'CDU · UPPER · LOWER 는 아직 흰수리 것을 씁니다(시동은 UPPER 의 엔진 스위치부터). 사진 배치 콘솔은 차례로 넣습니다.']],
+  s92: [['S-92A', 'GLASS Cockpit — 조종석에 DU 다섯(PFD · MFD · 가운데 EICAS) · 차양의 주경고 · 주의등 · 가운데 소화 T 손잡이 · 예비 계기. 비행 모델 · CDU · 계통은 흰수리와 같습니다.'],
+         ['S-92 콘솔', 'UPPER 탭 = 오버헤드(외부 등 · 방빙 · 전원 · 연료 · 유압 · 엔진 레버 OFF/STOP/IDLE/FLY · 로터 브레이크) · LOWER 탭 = 센터 페디스털(AFCS · 무전 · 표시 조절 · FMS · 착륙장치 손잡이)과 사이드 콘솔 — 판을 누르면 크게, ◀ 로 돌아옵니다.']],
   cn235: [['CN-235', '고정익 — CENTER · GLARE · OVHD · PED 탭 · ARC-210 탭(V/U1 · V/U2). 요크와 스로틀로 조종합니다.']],
 };
 function acuiTourSteps() { return (ACUI_TOUR_AC[ACUI_AC] || []).concat(ACUI_TOUR_COMMON); }

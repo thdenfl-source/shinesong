@@ -1468,6 +1468,14 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #inst-hint .sim-btn { width: auto; margin: 6px 0 0 8px; padding: 3px 10px; }
 #notam-btn.active.stale { border-color: #ff9800; color: #ffb74d; }
 #notam-btn.active.stale::after { content: ' !'; }
+/* S-92A 오버헤드 · 페디스털(63b-s92con.js) — SVG 한 장씩 · 판을 누르면 확대 */
+.s9-host { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+.s9-host .s9-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+.s9-host .s9-hit { cursor: pointer; }
+.s9-host .s9-flash { fill: #5a6a74 !important; }
+.s9-host:not(.s9-zoom) .s9-svg { cursor: zoom-in; }
+.s9-host .s9-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.s9-host.s9-zoom .s9-back { display: block; }
 /* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
 #kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
 #kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
