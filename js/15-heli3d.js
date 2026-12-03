@@ -31,8 +31,8 @@ const H3_SPECS = {
   cn235: { len: 21.4, fixed: true, rotor: { x: 4.75, z: 3.5, r: 1.675, blades: 4 }, tail: { x: -10.7, y: 0, z: 3.7, r: 0.01, blades: 2 }, rps: 17,
            props: [{ x: 4.75, y: -3.9, z: 3.5 }, { x: 4.75, y: 3.9, z: 3.5 }], pr: 1.675, pblades: 4 },
   // AS565MB 팬더 — 동체 길이 12.1m · 주로터 지름 11.94m(4날개 · 349rpm) · 페네스트론(지름 약 1.1m · 날개 10 · 꼬리 핀 안 · 가운데 y = 0)
-  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(3날개 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.4m(coax). 꼬리로터 없음(noTail)
-  ka32: { len: 11.3, coax: 1.4, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 3, hub: 0.50, chord: 0.36 }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
+  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(설계도대로 4날개 · 밝은 회색 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
+  ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 4, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = typeof acR22 === 'function' && acR22();
@@ -71,7 +71,32 @@ const _h3Dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const _h3Cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 function _h3Norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 
-// 격자(줄 i × 둘레 j, 둘레는 닫힘)로 매끈한 면을 만든다. 법선은 둘레 면들의 평균이고,
+// 도색 함수(col)로 칠하는 삼각형 — col.cuts([축 a, 값 c] — a·p = c 인 평면)에서 삼각형을 잘라 조각마다 한 색으로(띠 경계가 곧게)
+function _h3PutCut(m, V, N, col, mat) {
+  let polys = [V.map((p, i) => [p, N[i]])];
+  (col.cuts || []).forEach(([a, c]) => {
+    const next = [];
+    polys.forEach(poly => {
+      const A = [], B = [], f = q => _h3Dot(a, q[0]) - c;
+      poly.forEach((q, i) => {
+        const r = poly[(i + 1) % poly.length], fq = f(q), fr = f(r);
+        (fq < 0 ? A : B).push(q);
+        if (fq * fr < 0) {
+          const t = fq / (fq - fr), x = [_h3Add(q[0], _h3Mul(_h3Sub(r[0], q[0]), t)), _h3Norm(_h3Add(q[1], _h3Mul(_h3Sub(r[1], q[1]), t)))];
+          A.push(x); B.push(x);
+        }
+      });
+      if (A.length >= 3) next.push(A);
+      if (B.length >= 3) next.push(B);
+    });
+    polys = next;
+  });
+  polys.forEach(poly => {
+    const cq = col(_h3Mul(poly.reduce((s, q) => _h3Add(s, q[0]), [0, 0, 0]), 1 / poly.length));
+    for (let k = 1; k < poly.length - 1; k++) [poly[0], poly[k], poly[k + 1]].forEach(q => _h3Put(m, q[0], q[1], cq, mat));
+  });
+}
+// 격자(줄 i × 둘레 j, 둘레는 닫힘)로 매끈한 면을 만든다(col 이 함수면 면마다 가운데 자리로 색을 고른다 — 도색 띠). 법선은 둘레 면들의 평균이고,
 // 줄마다 준 가운데(ctr[i])에서 바깥을 보게 맞춘다. caps 면 양 끝을 막는다.
 function _h3Grid(m, P, ctr, col, mat, caps) {
   const I = P.length, J = P[0].length;
@@ -96,16 +121,21 @@ function _h3Grid(m, P, ctr, col, mat, caps) {
   for (let i = 0; i < I - 1; i++) {
     for (let j = 0; j < J; j++) {
       const j2 = (j + 1) % J;
+      if (typeof col === 'function') {
+        _h3PutCut(m, [P[i][j], P[i + 1][j], P[i + 1][j2]], [N[i][j], N[i + 1][j], N[i + 1][j2]], col, mat);
+        _h3PutCut(m, [P[i][j], P[i + 1][j2], P[i][j2]], [N[i][j], N[i + 1][j2], N[i][j2]], col, mat);
+        continue;
+      }
       _h3Put(m, P[i][j], N[i][j], col, mat); _h3Put(m, P[i + 1][j], N[i + 1][j], col, mat); _h3Put(m, P[i + 1][j2], N[i + 1][j2], col, mat);
       _h3Put(m, P[i][j], N[i][j], col, mat); _h3Put(m, P[i + 1][j2], N[i + 1][j2], col, mat); _h3Put(m, P[i][j2], N[i][j2], col, mat);
     }
   }
   if (caps) {
     [[0, -1], [I - 1, 1]].forEach(([i, s]) => {
-      const c = ctr[i];
+      const c = ctr[i], cc = typeof col === 'function' ? col(c) : col;
       const ax = _h3Norm(_h3Sub(ctr[i === 0 ? 0 : I - 1], ctr[i === 0 ? 1 : I - 2]));
       for (let j = 0; j < J; j++) {
-        _h3Put(m, c, ax, col, mat); _h3Put(m, P[i][j], ax, col, mat); _h3Put(m, P[i][(j + 1) % J], ax, col, mat);
+        _h3Put(m, c, ax, cc, mat); _h3Put(m, P[i][j], ax, cc, mat); _h3Put(m, P[i][(j + 1) % J], ax, cc, mat);
       }
       void s;
     });
@@ -535,89 +565,199 @@ function _h3BuildBodyAS565(SP = H3_SPECS.as565) {
   _h3Lathe(m, [5.20, 0, 0.42], H3Z, [[0, 0], [0.10, 0.01], [0.10, 0.04], [0, 0.05]], [0.98, 0.96, 0.80], 12);
   return m;
 }
-// ── Ka-32C(해양경찰) — 동체 길이 11.3m · 동축 반전 3날개 주로터 둘(지름 15.9m · 아래 3.95m · 위 5.35m) · 꼬리로터 없음 ──
-//   원점 = 동체 길이 가운데 · 바닥. 기수 +5.65m · 마스트 +0.25m · 짧은 꼬리붐 끝(−5.2m)에 수평꼬리 · 그 양끝 쌍꼬리날개(안쪽으로 조금 비튼)
-//   바퀴 넷(고정) — 앞 둘(+3.0m · 폭 1.4m) · 뒤 둘(−0.8m · 폭 3.5m · 바깥 버팀대) · 지붕 위 엔진 둘(TV3-117) · 좌우 외부 연료탱크
-//   도색: 흰 동체 · 파란 띠 · 주황 줄(해경 CN-235 와 같은 색) · 파란 꼬리날개
+// ── Ka-32C(해양경찰 · 설계도 측면 · 평면 · 정면 · 배면) — 동체 길이 11.3m · 동축 반전 3날개 주로터 둘(지름 15.9m · 아래 3.95m · 위 5.50m) · 꼬리로터 없음 ──
+//   원점 = 동체 길이 가운데 · 바닥. 기수 +5.65m · 마스트 +0.25m · 굵은 꼬리붐 끝(−5.45m) 위에 수평꼬리(흰) · 그 양끝 쌍꼬리날개
+//   바퀴 넷(고정) — 앞 둘(+3.55m · 폭 1.4m) · 뒤 둘(+0.35m · 폭 3.5m · 바깥 버팀대) · 지붕 위 엔진 둘(앞 둥근 흡입구) · 좌우 외부 연료탱크
+//   글씨(설계도): 해양경찰 · KOREA COAST GUARD(객실 옆) · 122(꼬리붐) · 태극기 · B505(꼬리날개 바깥)
+//   도색(설계도): 흰 앞 동체 · 빨간 지붕 · 엔진 덮개 → 뒤로 기운 빨강 · 노랑 띠 → 파란 뒤 동체 · 꼬리붐 · 꼬리날개(앞 위 파랑 · 뒤 아래 빨강)
 const H3P_KA_FUSE = [
   //  X      반폭   아래    위    지수
-  [ 5.65, 0.05, 0.95, 1.20, 2.0],      // 기수 끝(뭉툭)
-  [ 5.50, 0.60, 0.72, 1.55, 2.4],
-  [ 5.15, 0.86, 0.60, 1.95, 2.8],      // 앞유리 아래
-  [ 4.55, 0.98, 0.56, 2.32, 3.2],
-  [ 3.80, 1.02, 0.55, 2.48, 3.6],      // 지붕
-  [ 0.00, 1.02, 0.55, 2.50, 3.8],      // 객실
-  [-1.40, 0.98, 0.62, 2.48, 3.4],
-  [-2.40, 0.70, 1.05, 2.40, 2.8],      // 꼬리붐
-  [-3.80, 0.42, 1.55, 2.32, 2.4],
-  [-5.00, 0.32, 1.78, 2.28, 2.2],
-  [-5.30, 0.20, 1.90, 2.22, 2.0],
+  [ 5.65, 0.05, 1.45, 1.75, 2.0],      // 기수 끝(둥근)
+  [ 5.50, 0.62, 0.95, 2.05, 2.4],
+  [ 5.20, 0.88, 0.70, 2.45, 2.8],      // 앞유리 아래
+  [ 4.70, 1.00, 0.60, 2.80, 3.2],
+  [ 4.10, 1.04, 0.57, 2.95, 3.6],      // 지붕
+  [ 0.00, 1.05, 0.57, 2.98, 3.8],      // 객실
+  [-0.80, 1.02, 0.65, 2.98, 3.6],
+  [-1.50, 0.90, 0.95, 2.95, 3.0],      // 굵은 꼬리붐 시작
+  [-2.40, 0.66, 1.35, 2.85, 2.6],
+  [-3.40, 0.50, 1.58, 2.78, 2.4],
+  [-4.60, 0.38, 1.78, 2.68, 2.3],
+  [-5.45, 0.16, 1.98, 2.52, 2.0],
 ];
 const H3P_KA_COWL = [
-  [ 3.10, 0.30, 2.40, 2.55, 2.4],
-  [ 2.70, 0.80, 2.40, 3.10, 2.8],
-  [ 1.80, 0.92, 2.40, 3.42, 3.2],
-  [ 0.00, 0.95, 2.40, 3.50, 3.4],
-  [-0.90, 0.90, 2.40, 3.40, 3.2],
-  [-1.70, 0.62, 2.40, 3.00, 2.8],
-  [-2.30, 0.20, 2.38, 2.55, 2.2],
+  [ 3.95, 0.30, 2.85, 2.95, 2.4],
+  [ 3.20, 0.80, 2.85, 3.25, 2.8],
+  [ 2.20, 0.90, 2.85, 3.40, 3.2],
+  [ 0.00, 0.92, 2.85, 3.45, 3.4],
+  [-1.20, 0.85, 2.85, 3.35, 3.2],
+  [-2.00, 0.55, 2.80, 3.05, 2.8],
+  [-2.50, 0.20, 2.78, 2.85, 2.2],
 ];
+// 단면 표를 dx 간격으로 촘촘히(곡면을 곱게)
+function _h3StFine(st, dx) {
+  const out = [];
+  for (let i = 0; i < st.length - 1; i++) {
+    const a = st[i], b = st[i + 1], n = Math.max(1, Math.ceil(Math.abs(a[0] - b[0]) / dx));
+    for (let k = 0; k < n; k++) out.push(a.map((v, j) => v + (b[j] - v) * k / n));
+  }
+  out.push(st[st.length - 1].slice());
+  return out;
+}
+// 도색 — 뒤로 기운 띠(u = x + 0.6·z): 파랑 < 0.80 ≤ 노랑 < 1.31 ≤ 빨강 < 1.95 ≤ 흰(지붕 2.8m 위는 빨강)
+function _h3KaPaint(p) {
+  const x = p[0], z = p[2], u = x + 0.6 * z;
+  if (u < 0.80) return H3C.blue;
+  if (u < 1.31) return H3C.yellow;
+  if (u < 1.95) return H3C.red;
+  return z > 2.80 && x < 4.0 ? H3C.red : H3C.white;
+}
+_h3KaPaint.cuts = [[[1, 0, 0.6], 0.80], [[1, 0, 0.6], 1.31], [[1, 0, 0.6], 1.95], [[0, 0, 1], 2.80], [[1, 0, 0], 4.0]];
+// 볼록 다각형을 반평면(a·s + b·t < c)으로 자른다
+function _h3Clip(poly, a, b, c) {
+  const out = [], f = q => a * q[0] + b * q[1] - c;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length], fp = f(p), fq = f(q);
+    if (fp <= 0) out.push(p);
+    if (fp * fq < 0) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  });
+  return out;
+}
+// 글씨 · 그림 붙이기(데칼) — 캔버스에 그린 것을 화소 줄마다 같은 색끼리 이은 작은 네모들로 동체 겉에 붙인다
+//   draw(ctx, cw, ch) 는 palette 의 색으로만 그린다(가장자리 흐린 화소도 가장 가까운 색으로) · p0 → p1 이 글 읽는 쪽(왼쪽 → 오른쪽) · 위는 +Z
+//   h = 높이(m) · W = 바깥 법선. 캔버스가 없는 곳(문서 없음)에서는 붙이지 않는다
+const _h3DecalCache = {};
+function _h3Decal(m, key, cw, ch, draw, palette, p0, p1, h, W) {
+  let runs = _h3DecalCache[key];
+  if (!runs) {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const g = c.getContext('2d'); if (!g) return;
+    try { draw(g, cw, ch); } catch (e) { return; }
+    const d = g.getImageData(0, 0, cw, ch).data, P = palette.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const near = i => { let b = 0, bd = 1e9; P.forEach((q, k) => { const e = (d[i] - q[0]) ** 2 + (d[i + 1] - q[1]) ** 2 + (d[i + 2] - q[2]) ** 2; if (e < bd) { bd = e; b = k; } }); return b; };
+    runs = [];
+    for (let y = 0; y < ch; y++) {
+      let x = 0;
+      while (x < cw) {
+        const i = (y * cw + x) * 4;
+        if (d[i + 3] < 110) { x++; continue; }
+        const k = near(i); let x2 = x + 1;
+        while (x2 < cw) { const j = (y * cw + x2) * 4; if (d[j + 3] < 110 || near(j) !== k) break; x2++; }
+        runs.push([x, x2, y, k]); x = x2;
+      }
+    }
+    _h3DecalCache[key] = runs;
+  }
+  const L = Math.hypot(...(_h3Sub(p1, p0))), U = _h3Norm(_h3Sub(p1, p0)), V = H3Z, n = _h3Norm(W), su = L / cw, sv = h / ch;
+  const col = palette.map(h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]);
+  const at = (u, v) => _h3Add(p0, _h3Add(_h3Mul(U, u * su), _h3Mul(V, (ch - v) * sv)));
+  runs.forEach(([x0, x1, y, k]) => {
+    const a = at(x0, y + 1), b = at(x1, y + 1), c = at(x1, y), e = at(x0, y), cc = col[k];
+    [a, b, c, a, c, e].forEach(q => _h3Put(m, q, n, cc, 0));
+  });
+}
+// Ka-32 설계도의 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505
+const _H3KA_FONT_KR = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'NanumGothic', sans-serif";
+function _h3KaDecals(m) {
+  const fit = (g, txt, font, cw, ch, max) => { let fs = max; do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); };
+  const kr = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, '해양경찰', `900 #px ${_H3KA_FONT_KR}`, cw, ch, ch); g.fillText('해양경찰', cw / 2, ch / 2 + 1); };
+  const en = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'KOREA COAST GUARD', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('KOREA COAST GUARD', cw / 2, ch / 2 + 1); };
+  const n122 = (g, cw, ch) => { g.font = `italic 900 ${ch * 0.95}px Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
+    g.lineWidth = ch * 0.10; g.strokeStyle = '#ffffff'; g.strokeText('122', cw / 2, ch / 2 + 2); g.fillStyle = '#ffffff'; g.fillText('122', cw / 2, ch / 2 + 2); };
+  const b505 = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'B505', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('B505', cw / 2, ch / 2 + 1); };
+  const flag = (g, cw, ch) => {   // 태극기(흰 바탕 · 가운데 태극 · 네 모서리 괘)
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+    const cx = cw / 2, cy = ch / 2, r = ch * 0.25, t = Math.atan2(2, 3);
+    g.save(); g.translate(cx, cy); g.rotate(t);
+    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill();
+    g.fillStyle = '#003478'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill();
+    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(-r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#003478'; g.beginPath(); g.arc(r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.fillStyle = '#000000';
+    const gw = ch * 0.25, gh = ch * 0.042, gs = ch * 0.021, d0 = r + ch * 0.25;
+    [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [1, 0, 1]], [-1, 1, [0, 1, 0]]].forEach(([sx, sy, bars]) => {
+      const a = Math.atan2(sy * 2, sx * 3);
+      g.save(); g.translate(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0); g.rotate(a + Math.PI / 2);
+      bars.forEach((full, i) => { const y = (i - 1) * (gh + gs) - gh / 2; if (full) g.fillRect(-gw / 2, y, gw, gh); else { g.fillRect(-gw / 2, y, gw * 0.46, gh); g.fillRect(gw * 0.04, y, gw * 0.46, gh); } });
+      g.restore();
+    });
+  };
+  [-1, 1].forEach(sd => {
+    const W = [0, sd, 0], P = (x, y, z) => [x, sd * y, z];
+    // 글 읽는 쪽 — 오른쪽(+Y)에서 보면 기수가 오른쪽이라 꼬리 → 기수(+X), 왼쪽에서는 기수 → 꼬리(−X)(설계도 측면도)
+    const run = (xa, xb, ya, yb, z) => sd < 0 ? [P(xa, ya, z), P(xb, yb, z)] : [P(xb, yb, z), P(xa, ya, z)];
+    let [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.86); _h3Decal(m, 'kr', 176, 44, kr, ['#1c2e8c'], a, b, 0.34, W);
+    [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.64); _h3Decal(m, 'en', 220, 20, en, ['#1a1a1a'], a, b, 0.15, W);
+    [a, b] = run(-2.62, -3.38, 0.645, 0.53, 1.90); _h3Decal(m, '122', 96, 54, n122, ['#ffffff'], a, b, 0.42, W);
+    [a, b] = run(-4.98, -5.46, 2.075, 2.075, 2.74); _h3Decal(m, 'flag', 96, 64, flag, ['#ffffff', '#c60c30', '#003478', '#000000'], a, b, 0.32, W);
+    [a, b] = run(-4.90, -5.52, 2.075, 2.075, 2.34); _h3Decal(m, 'b505', 104, 40, b505, ['#1a1a1a'], a, b, 0.24, W);
+  });
+}
 function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
-  const m = _h3New(), R = SP.rotor, BL = [0.16, 0.30, 0.62], OR = [0.94, 0.54, 0.11];
-  _h3LoftPart(m, H3P_KA_FUSE, 5.65, -2.40, H3C.white);
-  _h3LoftPart(m, H3P_KA_FUSE, -2.40, -5.30, BL);
-  _h3Loft(m, H3P_KA_COWL, H3C.white, 0, false);
-  // 옆 띠(파랑 · 주황) — 객실 옆에 얇은 판
+  const m = _h3New(), R = SP.rotor, NAVY = [0.10, 0.16, 0.42], GOLD = [0.93, 0.74, 0.20];
+  _h3Loft(m, _h3StFine(H3P_KA_FUSE, 0.25), _h3KaPaint, 0, false);
+  _h3Loft(m, _h3StFine(H3P_KA_COWL, 0.25), _h3KaPaint, 0, false);
+  // 기수 아래 둥근 턱(레이더 · 탐조등 덮개)
+  _h3Pod(m, 4.25, 5.55, 0, 0.78, 0.46, 0.24, H3C.white, 3, 2.4);
+  // 엔진(지붕 위 둘 · 빨강) — 앞 둥근 흡입구(검은 고리 · 회색 가운데) · 배기구(바깥으로 꺾인)
   [-1, 1].forEach(sd => {
-    const y = sd * 1.025;
-    _h3Plate(m, [[5.05, 1.02], [5.05, 1.24], [-2.30, 1.24], [-2.30, 1.02]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, BL);
-    _h3Plate(m, [[5.05, 1.27], [5.05, 1.35], [-2.30, 1.35], [-2.30, 1.27]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, OR);
+    const y = sd * 0.52, z = 3.20;
+    _h3Lathe(m, [1.95, y, z], [-1, 0, 0], [[0, 0], [0.40, 0], [0.45, 0.06], [0.46, 0.30], [0.46, 2.40], [0.40, 2.95], [0.22, 3.25], [0, 3.30]], H3C.red, 20);
+    _h3Lathe(m, [1.97, y, z], H3X, [[0.40, 0], [0.40, 0.01], [0, 0.01]], H3C.black, 20);
+    _h3Lathe(m, [1.98, y, z], H3X, [[0.14, 0], [0.10, 0.08], [0, 0.12]], H3C.gray, 12);
+    _h3Rod(m, [-0.90, sd * 0.80, 3.20], [-1.40, sd * 1.15, 3.12], 0.20, H3C.dark);
+    _h3Lathe(m, [-1.40, sd * 1.15, 3.12], _h3Norm([-0.5, sd * 0.42, -0.05]), [[0.20, 0], [0.22, 0.02], [0.22, 0.10], [0, 0.10]], H3C.black, 12);
   });
-  // 엔진(지붕 위 둘) · 앞 흡입구(먼지 거르개 덮개) · 배기구(바깥으로 꺾인)
-  [-1, 1].forEach(sd => {
-    _h3Pod(m, -1.20, 2.60, sd * 0.55, 3.05, 0.42, 0.40, H3C.white, 3, 2.4);
-    _h3Lathe(m, [2.62, sd * 0.55, 3.05], H3X, [[0.30, 0], [0.30, 0.06], [0, 0.06]], H3C.dark, 14);
-    _h3Rod(m, [-1.05, sd * 0.70, 3.05], [-1.55, sd * 1.12, 3.00], 0.20, H3C.dark);
-    _h3Lathe(m, [-1.55, sd * 1.12, 3.00], _h3Norm([-0.5, sd * 0.42, -0.05]), [[0.20, 0], [0.22, 0.02], [0.22, 0.10], [0, 0.10]], H3C.black, 12);
-  });
-  // 마스트 · 두 로터 사이 축(위 로터까지)
-  _h3Lathe(m, [R.x, 0, 3.45], H3Z, [[0.34, 0], [0.24, 0.16], [0.22, R.z - 3.45 - 0.06]], H3C.dark, 16);
-  _h3Lathe(m, [R.x, 0, R.z + 0.12], H3Z, [[0.20, 0], [0.16, 0.20], [0.14, SP.coax - 0.25]], H3C.dark, 14);
-  // 유리 — 앞유리 셋(가운데 · 좌우) · 옆 조종석 볼록 창 · 객실 미닫이 문 창 · 객실 창 · 기수 아래 발밑 창
-  const ws0 = [5.42, 0, 1.62], ws1 = [4.70, 0, 2.28], U = _h3Norm(_h3Sub(ws1, ws0)), L = Math.hypot(...(_h3Sub(ws1, ws0)));
+  // 마스트 · 경사판 · 두 로터 사이 축(위 로터까지) · 위 허브 덮개
+  _h3Lathe(m, [R.x, 0, 3.55], H3Z, [[0.36, 0], [0.26, 0.12], [0.22, R.z - 3.55 - 0.06]], H3C.dark, 16);
+  _h3Lathe(m, [R.x, 0, 3.72], H3Z, [[0, 0], [0.46, 0], [0.46, 0.06], [0, 0.06]], H3C.gray, 18);
+  _h3Lathe(m, [R.x, 0, R.z + 0.12], H3Z, [[0.20, 0], [0.16, 0.20], [0.15, SP.coax - 0.30]], H3C.dark, 14);
+  _h3Lathe(m, [R.x, 0, R.z + SP.coax - 0.42], H3Z, [[0, 0], [0.36, 0], [0.36, 0.05], [0, 0.05]], H3C.gray, 18);
+  _h3Lathe(m, [R.x, 0, R.z + SP.coax + 0.12], H3Z, [[0.20, 0], [0.12, 0.18], [0, 0.24]], H3C.dark, 14);
+  // 유리 — 앞유리 셋(가운데 · 좌우) · 옆 조종석 창 · 객실 창 · 기수 아래 발밑 창
+  const ws0 = [5.45, 0, 2.06], ws1 = [4.78, 0, 2.72], U = _h3Norm(_h3Sub(ws1, ws0)), L = Math.hypot(...(_h3Sub(ws1, ws0)));
   const W = _h3Norm(_h3Cross(U, H3Y));
-  _h3Plate(m, [[0, -0.84], [L, -0.92], [L, -0.30], [0, -0.30]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
+  _h3Plate(m, [[0, -0.72], [L, -0.90], [L, -0.30], [0, -0.30]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
   _h3Plate(m, [[0, -0.26], [L, -0.26], [L, 0.26], [0, 0.26]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
-  _h3Plate(m, [[0, 0.30], [L, 0.30], [L, 0.92], [0, 0.84]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
+  _h3Plate(m, [[0, 0.30], [L, 0.30], [L, 0.90], [0, 0.72]], _h3Add(ws0, _h3Mul(W, -0.03)), U, H3Y, W, 0.02, H3C.glass);
   [-1, 1].forEach(sd => {
-    const y = sd * 1.03;
-    _h3Plate(m, [[5.05, 1.40], [4.55, 2.30], [3.70, 2.38], [3.70, 1.40]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.03, H3C.glass);   // 조종석 볼록 창
-    _h3Plate(m, [[5.35, 0.70], [5.35, 1.00], [4.80, 1.00], [4.75, 0.70]], [0, sd * 0.78, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
-    for (const x of [2.60, 1.40, 0.20, -1.00]) _h3Plate(m, [[x, 1.70], [x, 2.20], [x - 0.70, 2.20], [x - 0.70, 1.70]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 객실 창
-    _h3Plate(m, [[3.45, 0.58], [3.50, 0.58], [3.50, 2.45], [3.45, 2.45]], [0, y * 1.002, 0], H3X, H3Z, [0, sd, 0], 0.015, H3C.dark);   // 문 틀
-    // 외부 연료탱크(좌우 · 객실 아래 옆)
-    _h3Pod(m, -0.40, 2.80, sd * 1.25, 0.95, 0.30, 0.34, H3C.white, 3, 2.3);
+    const y = sd * 1.04;
+    _h3Plate(m, [[5.00, 1.62], [4.62, 2.64], [3.90, 2.74], [3.90, 1.62]], [0, sd * 1.02, 0], H3X, H3Z, [0, sd, 0], 0.03, H3C.glass);   // 조종석 창
+    _h3Plate(m, [[3.82, 1.62], [3.82, 2.70], [3.70, 2.70], [3.70, 1.62]], [0, sd * 1.045, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.dark);   // 창틀
+    _h3Plate(m, [[5.35, 0.98], [5.35, 1.30], [4.85, 1.30], [4.80, 0.98]], [0, sd * 0.84, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
+    for (const x of [3.30, 2.45, -0.15]) _h3Plate(m, [[x, 2.28], [x, 2.72], [x - 0.62, 2.72], [x - 0.62, 2.28]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 객실 창(글씨 위)
+    // 해경 표지(금 고리 · 남색 원)
+    _h3Lathe(m, [1.62, sd * 1.05, 1.92], [0, sd, 0], [[0, 0], [0.27, 0], [0.27, 0.02], [0, 0.02]], GOLD, 18);
+    _h3Lathe(m, [1.62, sd * 1.07, 1.92], [0, sd, 0], [[0, 0], [0.21, 0], [0.21, 0.01], [0, 0.01]], NAVY, 18);
+    // 외부 연료탱크(좌우 · 흰 상자형)
+    _h3Pod(m, 0.85, 3.05, sd * 1.22, 1.00, 0.28, 0.36, H3C.white, 4, 3.0);
   });
-  // 꼬리 — 수평꼬리(파랑) · 양끝 쌍꼬리날개(파랑 · 위아래로) · 꼬리 범퍼
-  _h3Plate(m, [[-4.55, -1.95], [-4.55, 1.95], [-5.30, 1.95], [-5.30, -1.95]], [0, 0, 2.20], H3X, H3Y, H3Z, 0.10, BL);
+  // 꼬리 — 수평꼬리(흰) · 양끝 쌍꼬리날개(앞 · 위 파랑 / 뒤 · 아래 빨강) · 꼬리 범퍼
+  _h3Plate(m, [[-3.85, -1.95], [-3.85, 1.95], [-5.35, 1.95], [-5.35, -1.95]], [0, 0, 2.38], H3X, H3Y, H3Z, 0.10, [0.88, 0.89, 0.91]);
+  const FIN = [[-3.78, 1.32], [-3.78, 3.22], [-3.95, 3.42], [-5.45, 3.42], [-5.65, 3.22], [-5.65, 1.35], [-5.45, 1.15], [-3.95, 1.15]];
   [-1, 1].forEach(sd => {
-    _h3Plate(m, [[-4.45, 1.55], [-4.80, 3.55], [-5.45, 3.55], [-5.40, 1.55]], [0, sd * 1.98, 0], H3X, H3Z, H3Y, 0.10, BL);
-    _h3Plate(m, [[-4.45, 3.40], [-4.80, 3.55], [-5.45, 3.55], [-5.42, 3.40]], [0, sd * 2.00, 0], H3X, H3Z, H3Y, 0.12, OR);   // 끝 주황
+    _h3Plate(m, _h3Clip(FIN, -1, -0.3, 3.91), [0, sd * 1.98, 0], H3X, H3Z, H3Y, 0.12, H3C.blue);    // x + 0.3z ≥ −3.91 → 파랑
+    _h3Plate(m, _h3Clip(FIN, 1, 0.3, -3.91), [0, sd * 1.98, 0], H3X, H3Z, H3Y, 0.12, H3C.red);      // 뒤 아래 → 빨강
   });
-  _h3Rod(m, [-4.90, 0, 1.85], [-5.10, 0, 1.30], 0.04, H3C.dark);
+  _h3Rod(m, [-4.70, 0, 1.95], [-4.95, 0, 1.45], 0.04, H3C.dark);
+  _h3KaDecals(m);   // 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505(설계도)
   // 바퀴 넷(고정) — 앞 둘 · 뒤 둘(바깥 버팀대)
   [-1, 1].forEach(sd => {
-    _h3Lathe(m, [3.00, sd * 0.70, 0.28], H3Y, [[0, -0.08], [0.18, -0.08], [0.28, -0.06], [0.28, 0.06], [0.18, 0.08], [0, 0.08]], H3C.black, 16);
-    _h3Rod(m, [3.00, sd * 0.55, 0.62], [3.00, sd * 0.70, 0.28], 0.05, H3C.gray);
-    _h3Lathe(m, [-0.80, sd * 1.75, 0.34], H3Y, [[0, -0.11], [0.22, -0.11], [0.34, -0.09], [0.34, 0.09], [0.22, 0.11], [0, 0.11]], H3C.black, 18);
-    _h3Rod(m, [-0.80, sd * 1.00, 0.85], [-0.80, sd * 1.75, 0.34], 0.06, H3C.gray);
-    _h3Rod(m, [-0.20, sd * 1.00, 0.70], [-0.80, sd * 1.68, 0.40], 0.045, H3C.gray);
+    _h3Lathe(m, [3.55, sd * 0.70, 0.27], H3Y, [[0, -0.08], [0.17, -0.08], [0.27, -0.06], [0.27, 0.06], [0.17, 0.08], [0, 0.08]], H3C.black, 16);
+    _h3Rod(m, [3.55, sd * 0.55, 0.64], [3.55, sd * 0.70, 0.27], 0.05, H3C.gray);
+    _h3Rod(m, [3.20, sd * 0.50, 0.62], [3.55, sd * 0.66, 0.30], 0.035, H3C.gray);
+    _h3Lathe(m, [0.35, sd * 1.75, 0.35], H3Y, [[0, -0.11], [0.22, -0.11], [0.35, -0.09], [0.35, 0.09], [0.22, 0.11], [0, 0.11]], H3C.black, 18);
+    _h3Rod(m, [0.35, sd * 1.00, 0.95], [0.35, sd * 1.75, 0.35], 0.06, H3C.gray);
+    _h3Rod(m, [0.95, sd * 1.00, 0.72], [0.35, sd * 1.68, 0.40], 0.045, H3C.gray);
+    _h3Rod(m, [-0.25, sd * 1.00, 0.72], [0.35, sd * 1.68, 0.40], 0.045, H3C.gray);
   });
-  // 오른쪽 구조 호이스트(문 위) · 기수 피토 · 아래 안테나 · 기수 아래 탐조등
-  _h3Pod(m, 2.40, 3.30, 1.18, 2.55, 0.15, 0.15, H3C.gray, 3, 2);
-  _h3Rod(m, [5.55, 0.40, 1.40], [6.05, 0.40, 1.40], 0.018, H3C.gray);
-  _h3Rod(m, [5.55, -0.40, 1.40], [6.05, -0.40, 1.40], 0.018, H3C.gray);
-  _h3Lathe(m, [4.80, 0, 0.55], H3Z, [[0, 0], [0.12, 0.01], [0.12, 0.05], [0, 0.06]], [0.98, 0.96, 0.80], 12);
+  // 오른쪽 구조 호이스트(문 위) · 기수 피토 · 기수 아래 탐조등
+  _h3Pod(m, 2.40, 3.30, 1.16, 2.88, 0.15, 0.15, H3C.gray, 3, 2);
+  _h3Rod(m, [5.45, 0.45, 1.75], [6.00, 0.45, 1.75], 0.018, H3C.gray);
+  _h3Rod(m, [5.45, -0.45, 1.75], [6.00, -0.45, 1.75], 0.018, H3C.gray);
+  _h3Lathe(m, [4.70, 0, 0.54], H3Z, [[0, 0], [0.12, 0.01], [0.12, 0.05], [0, 0.06]], [0.98, 0.96, 0.80], 12);
   return m;
 }
 // 팬더 착륙장치(세발 · 접이식) — 앞바퀴 둘 · 주바퀴 — 바퀴 레버(48-panther.js pano.gear) UP 이면 그리지 않는다
@@ -731,7 +871,7 @@ function _h3BuildRotor(SP = H3_SPECS[H3_OWN]) {
     const a = k / HELI3D_ROTOR.blades * 2 * Math.PI;
     const U = [Math.cos(a), Math.sin(a), 0], V = [-Math.sin(a), Math.cos(a), 0];
     _h3Plate(m, [[0.45 * hk, -0.20 * ck], [1.10 * hk, -0.27 * ck], [R - 0.15, -0.24 * ck], [R, -0.12 * ck], [R, 0.18 * ck], [1.10 * hk, 0.27 * ck], [0.45 * hk, 0.20 * ck]],
-             [0, 0, 0], U, V, H3Z, 0.08 * Math.min(1, ck * 1.5), H3C.blade);
+             [0, 0, 0], U, V, H3Z, 0.08 * Math.min(1, ck * 1.5), HELI3D_ROTOR.col || H3C.blade);
   }
   return m;
 }

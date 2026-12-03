@@ -986,6 +986,10 @@ html.ac-b206 #lcon-wrap .ov-reset-btn, html.ac-b206 #lcon-wrap .ov-zones-btn { d
 .lc-svg .ld.vfd { fill: #58ffb0; letter-spacing: 0.15px; } .lc-svg .ld.lcd { fill: #c9efd2; } .lc-svg .ld.led { fill: #ff6a3c; } .lc-svg .ld .cur { fill: #ffd451; text-decoration: underline; }
 .lc-svg .l7on { fill: none; stroke: #ff7a33; stroke-width: 2.3; stroke-linecap: round; } .lc-svg .l7off { fill: none; stroke: #ff7a33; stroke-opacity: .07; stroke-width: 2.3; stroke-linecap: round; } .lc-svg .l7dot { fill: #ff7a33; }
 .lc-svg [data-l7="afcs"] .l7on { stroke: #ff3527; } .lc-svg [data-l7="afcs"] .l7off { stroke: #ff3527; }
+.lc-svg .ld.ld-hid { opacity: 0; } .lc-svg .l7cur .l7on { stroke: #ffd451; } .lc-svg .l7cur .l7off { stroke: #ffd451; stroke-opacity: .25; } .lc-svg .l7dot.l7cur { fill: #ffd451; }
+.lc-svg .ld7 .l7on, .lc-svg [data-l7] .l7on { filter: drop-shadow(0 0 1.2px rgba(255, 122, 51, 0.85)); }
+.lc-svg .ld.wht { fill: #f4f4f2; font-family: 'Menlo', 'Consolas', 'Courier New', monospace; font-weight: 700; }   /* ARC-210 · HF — 같은 글씨체 · 흰 글자 */
+.lc-svg:not(.oc-svg) .ld.lcd, .lc-svg:not(.oc-svg) .ld.led, .lc-svg .ld.fil { fill: #ff7a33; font-family: 'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif; font-weight: 700; letter-spacing: 0.6px; filter: drop-shadow(0 0 1.2px rgba(255, 122, 51, 0.8)); }
 .lc-svg .lc-btn { fill: color-mix(in srgb, #222226 var(--lc-k, 100%), #000); stroke: #08080a; stroke-width: 2; } .lc-svg .lc-btn.gk { fill: color-mix(in srgb, #19191b var(--lc-k, 100%), #000); stroke: #5a585b; stroke-width: 1.4; } .lc-svg .lc-btn.blk { fill: #09090b; stroke: #3d3c41; } .lc-svg .lc-btn.gry { fill: color-mix(in srgb, #5b595d var(--lc-k, 100%), #000); stroke: #29282b; } .lc-svg .lc-btn.ghost { fill: #000; fill-opacity: 0; stroke: none; } .lc-svg .lc-btn.pl { fill: color-mix(in srgb, #2c2b2e var(--lc-k, 100%), #000); stroke: #77747a; stroke-width: 1; }
 .lc-svg .lc-c:active .lc-btn:not(.ghost) { filter: brightness(1.5); } .lc-svg .lc-c.on > .lc-btn.gk { stroke: #58ffb0; } .lc-svg .lc-c.on > .lc-dash { stroke: #58ffb0; } .lc-svg .lc-c.on > .lc-btn.pl { fill: #a06a00; }
 .lc-svg [data-lc="arcSq"].on .lt { fill: #ffd451; }

@@ -222,6 +222,8 @@ export async function run(page, t) {
   const box = async sel => page.locator(sel).first().boundingBox();
   const lb = await box('#lcon-wrap .ov-plate[data-pl="1"] .ov-lbl');
   await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.waitForTimeout(400);
+  // 확대 움직임이 끝날 때까지(바쁠 때 400ms 로는 덜 커진 판을 재 62% 로 실패했다 — tests/flaky.md)
+  await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8; }, null, { timeout: 6000 }).catch(() => {});
   const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
     return { i: consoleZoomed('lcon'), k: r.width / wr.width, back: getComputedStyle(document.getElementById('lcon-back')).display !== 'none' }; });
   await press('[data-ov="bdiPwr"] [data-hz="top"]'); const zOn = await get('bdiPwr');

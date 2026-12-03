@@ -317,10 +317,10 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
     return;
   }
   _h3Draw(h, parts.rotor, f32(rotorM), rotR([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]), 1);
-  // 동축 반전(Ka-32) — 위 로터는 반대로 돈다(위상 60° 엇갈려 시작) · 꼬리로터가 없다
+  // 동축 반전(Ka-32) — 위 로터는 반대로 돈다(날개 사이 반만큼 엇갈려 시작) · 꼬리로터가 없다
   let discM2 = null;
   if (SP.coax) {
-    const c2 = Math.cos(ph + Math.PI / 3), s2 = Math.sin(ph + Math.PI / 3), R2 = [[c2, -s2, 0], [s2, c2, 0], [0, 0, 1]];
+    const q2 = Math.PI / (SP.rotor.blades || 3), c2 = Math.cos(ph + q2), s2 = Math.sin(ph + q2), R2 = [[c2, -s2, 0], [s2, c2, 0], [0, 0, 1]];
     _h3Draw(h, parts.rotor, f32(_m4Mul(base, _m4From(R2, [RO.x, 0, RO.z + SP.coax]))), rotR(R2), 1);
     discM2 = _m4Mul(base, _m4From([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [RO.x, 0, RO.z + SP.coax + 0.01]));
   }

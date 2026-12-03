@@ -44,7 +44,7 @@ export async function run(page, t) {
   t.ok(A.nKa === 1 && A.nAI >= 1 && A.lit > 40 && A.efis > 20 && A.inner === false, `PFD 창 — KA-32 판 한 장 · 가운데 EFIS 에 흰수리 PFD(자세계 ${A.nAI}) · 밝은 점 ${A.lit} · EFIS 색 ${A.efis}`);
   t.ok(A.vs.join() === '-90,0,-180,80' && A.ra.join() === '-150,150,150' && Math.abs(A.ias - 100) < 1e-6, `단위 — 승강계 m/s(${A.vs}) · 전파고도계 m(${A.ra}) · 속도 값 kt 그대로(눈금이 km/h)`);
   t.ok(A.ck === 'ka32', `조종석 — 계기판 한 칸 (${A.ck})`);
-  t.ok(A.own === 'ka32' && A.icon && A.m3.body > 1000 && A.m3.blades === 3 && A.m3.coax === 1.4 && A.m3.noTail && Math.abs(A.m3.r - 7.95) < 0.01, `3D — 동축 반전 로터(3날개 둘 · 지름 15.9m) · 꼬리로터 없음 · 지도 기호`);
+  t.ok(A.own === 'ka32' && A.icon && A.m3.body > 1000 && A.m3.blades === 4 && A.m3.coax === 1.55 && A.m3.noTail && Math.abs(A.m3.r - 7.95) < 0.01, `3D — 동축 반전 로터(4날개 둘 · 지름 15.9m · 설계도) · 꼬리로터 없음 · 지도 기호`);
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
   if (process.env.KA_SHOT) {
     const b64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 600; ka32DrawTo(c); return c.toDataURL('image/png').split(',')[1]; });
@@ -61,11 +61,11 @@ export async function run(page, t) {
       const b = document.getElementById('map3d').getBoundingClientRect();
       return { x: b.left, y: b.top, width: b.width, height: b.height };
     });
-    for (const [k, pitch, bearing] of [['obl', 60, 300], ['side', 80, 270], ['top', 0, 0]]) {
-      await page.evaluate(async ([pitch, bearing]) => {
-        _ml3d.jumpTo({ center: [S.lon, S.lat], zoom: 20.3, pitch, bearing }); _update3dMarker(); _ml3d.triggerRepaint();
+    for (const [k, pitch, bearing] of [['obl', 60, 300], ['side', 85, 270], ['top', 0, 0], ['front', 85, 180], ['rear', 85, 0]]) {
+      await page.evaluate(async ([pitch, bearing, zoom]) => {
+        _ml3d.jumpTo({ center: [S.lon, S.lat], zoom, pitch, bearing }); _update3dMarker(); _ml3d.triggerRepaint();
         await new Promise(r => setTimeout(r, 700)); await __mapsIdle(8000); _ml3d.triggerRepaint(); await __mapsIdle(2000);
-      }, [pitch, bearing]);
+      }, [pitch, bearing, +(process.env.KA_Z || 20.3)]);
       await page.screenshot({ path: process.env.KA_SHOT.replace(/\.png$/, `-3d-${k}.png`), clip: box });
     }
   }
