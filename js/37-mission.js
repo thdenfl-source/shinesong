@@ -66,8 +66,6 @@ const eo = {
 };
 function eoFovBase() { return eo.sensor === 'EOW' ? eo.fovW : EO_FOV[eo.sensor][eo.step[eo.sensor]]; }
 function eoFov() { return eoFovBase() / eo.ez; }                                    // 가로 화각(°)
-function eoFocalMm() { const w = eo.sensor === 'IR' ? 12.8 : 9.6; return w / (2 * Math.tan(eoFovBase() / 2 * _mD)); }
-function eoSensorLabel() { return eo.sensor === 'IR' ? `IR ${eo.pol}` : eo.sensor === 'EON' ? `EON ${eo.ll ? 'LL' : 'DL'}` : 'EOW'; }
 
 // 시선(방위 az: 기수 기준 · 고각 el: 수평 기준)이 땅 · 바다에 닿는 자리 — 굴절 지구 · 지형
 const _losC = { k: '', t: 0, v: null };

@@ -696,7 +696,6 @@ function plcUp(id) {                                             // 스프링 �
 // 눈금 노브 — 지금 값에서 다음 눈금으로
 // 10ft 한 칸 — 10 단위가 아니면(지금 높이로 건 1,237 등) 먼저 그쪽 10 단위로(▲ 1,240 · ▼ 1,230)
 function _plcStep10(v, d, lo, hi) { const n = d > 0 ? Math.floor(v / 10) * 10 + 10 : Math.ceil(v / 10) * 10 - 10; return Math.max(lo, Math.min(hi, n)); }
-function _plcStepVal(L, v, d) { if (d > 0) return L.find(x => x > v + 0.5) || L[L.length - 1]; return L.slice().reverse().find(x => x < v - 0.5) || L[0]; }
 
 // ── 다시 그리기(바뀐 것만) ──
 let _plcRoot = null, _plcIdx = null;

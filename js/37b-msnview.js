@@ -110,11 +110,6 @@ function clnPress(k, down, side) {
   }
   msnRenderPanels(); vccpRender();
 }
-function nvPickAt(lat, lon) {
-  let best = null, bd = nv.nm * 0.12;
-  for (const c of msnContacts()) { const d = distance(lat, lon, c.lat, c.lon); if (d < bd) { bd = d; best = c.id; } }
-  return best;
-}
 let _slHold = null;
 function eoFocusBy(d) { if (eo.geo) eo.geoTrim = _mClamp(eo.geoTrim + d, -99, 99); else eo.focus = _mClamp(eo.focus + d, 0, 100); }
 function msnAct(a) {
@@ -291,7 +286,6 @@ function eoirVideoDrawTo(g, x, y, w, h) {
   try { _eoHudG(g, x, y, w, h, false); } catch (e) { _swallow(e); }
   g.restore();
 }
-function eoirVideoShown() { return !!_eoMap; }
 // 영상 필터 — 센서 · 밤낮 · 시정 · 비 · 극성 · 수동 감도 · 초점
 function eoVideoFilter() {
   const E = typeof env !== 'undefined' ? env : {};

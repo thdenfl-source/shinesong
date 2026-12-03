@@ -87,6 +87,7 @@ export async function run(page, t) {
     _ml3d.jumpTo({ center: [S.lon, S.lat], zoom: 20, pitch: 0, bearing: 0 });
     _update3dMarker(); _ml3d.triggerRepaint();
     await w(700);
+    await __mapsIdle(15000); _ml3d.triggerRepaint(); await __mapsIdle(3000);   // 다 그려진 뒤 잰다 — 바쁠 때 덜 그려진 그림을 재 색이 엷었다(tests/flaky.md)
     const b = document.getElementById('map3d').getBoundingClientRect();
     // 모형 좌표(앞 X · 오른쪽 Y, m) → 화면 좌표
     const at = (x, y) => {

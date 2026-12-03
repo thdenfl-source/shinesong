@@ -20,7 +20,7 @@ const write = s => { if (out) fs.writeFileSync(out, s + '\n'); console.log(s); }
 if (!changed) { write('ALL'); process.exit(0); }
 
 const BROAD = [/^index\.html$/, /^sw\.js$/, /^package(-lock)?\.json$/, /^vendor\//, /^tests\/lib\//, /^tests\/run\.mjs$/,
-  /^js\/00-/, /^js\/01-state\.js$/, /^js\/02-math\.js$/, /^js\/03b?-pfd/, /^js\/07[ab]?-/, /^js\/09-cdu\.js$/, /^js\/data\//];
+  /^js\/00-/, /^js\/01b?-state/, /^js\/02-math\.js$/, /^js\/03b?-pfd/, /^js\/07[ab]?-/, /^js\/09-cdu\.js$/, /^js\/data\//];
 if (changed.some(f => BROAD.some(r => r.test(f)))) { write('ALL'); process.exit(0); }
 
 const casesDir = path.join(ROOT, 'tests', 'cases');
