@@ -18,8 +18,13 @@
 - 앱 파일(js · index.html · sw.js · tests · data · vendor · 그림)은 **두 저장소가 같고 기능도 모두 같다.**
   `js/00-edition.js` 가 주소에 `flightsimulator` 가 들어 있으면 **절차 훈련판(proc)** — 다른 것은 **시작 비밀번호뿐**(절차 훈련판은 thdenfl).
   (예전의 사이클릭 피치 · 롤 잠금 `CYCLIC_LOCK` 은 이제 두 판 모두 꺼져 있다 — 검사 proccyc 만 잠가 본다.)
-- **고칠 일은 shinesong 에서 한다.** 끝나면 Flightsimulator 로 그대로 복사해 PR 을 하나 더 올린다
-  (`.git` · `.github` · `.nojekyll` · `.gitignore` · `CLAUDE.md` · `node_modules` 만 그 저장소 것을 둔다).
+- **고칠 일은 shinesong 에서 한다.** Flightsimulator 로는 **자동 복사**된다(관리 10 · `.github/workflows/sync-fs.yml`):
+  shinesong main 에 머지되면 앱 파일이 Flightsimulator main 에 곧바로 들어간다(캐시 번호 꼬리 `.sN`).
+  (`.git` · `.github` · `.nojekyll` · `.gitignore` · `CLAUDE.md` · `node_modules` · `package-lock.json` 은 그 저장소 것을 둔다)
+  - 자동 복사가 도는지: Flightsimulator main 의 마지막 커밋이 `shinesong-sync` 의 "shinesong xxxxxxx 복사 — …" 인지 본다.
+    돌면 **Flightsimulator 복사 PR 을 따로 올리지 않는다**(겹치면 서로 충돌한다).
+  - 돌지 않으면(FS_SYNC_TOKEN 없음 — docs/OPERATIONS.md) 예전처럼 `node tools/sync-fs.mjs ../flightsimulator` 로 복사해 PR 을 하나 더 올린다.
+  - Flightsimulator 의 CLAUDE.md · .github 를 고칠 때만 그 저장소에 따로 PR 을 올린다.
 - SIM 기능은 SIM 파일(14-simmode · 15-heli3d · 16-sound) 안에 두고, 다른 파일에서 부를 때는 '있으면 부른다'로 짠다.
 - 검사: 두 판 모두 모든 검사를 돌린다. 절차 훈련판을 shinesong 에서 미리 보려면 `EDITION=proc node tests/run.mjs` · 주소 `?edition=proc`.
 
@@ -59,14 +64,23 @@
   다섯을 다 돌릴 때는 `JOBS=5 node tests/run.mjs 'SIM 모드'` 처럼 함께 돌린다(묶음마다 새 페이지라 서로 간섭하지 않는다).
 
 ### 파일 구성
-- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js`(둘째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다.
+- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js`(둘째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다 · `01-state.js` → `01b-state-nav.js`(함정 TACAN · 홀딩 · NAV 무선 · ILS · DME · 코스선) · `18-system.js` → `18b-sys-cdu.js`(CDU 계통 화면)로 나눴다(관리 15 — 나눌 때 앞 조각이 읽히는 동안 뒤 조각 함수를 부르지 않는지 본다).
 - 3D 지도 그림을 재는 검사는 고정 대기 대신 `await __mapsIdle()`(tests/lib/env.mjs)로 지도가 다 그려질 때까지 기다린다.
 
 ### 캐시 버전 올리기
+- 사이트를 Actions 로 배포하게 바꾼 뒤(Settings → Pages → Source: GitHub Actions · docs/OPERATIONS.md)에는
+  `deploy.yml` 이 배포마다 번호에 꼬리를 붙이고 CI 도 '올렸는지' 검사를 건너뛴다 — 그때부터는 올리지 않아도 된다.
+  그 전('Deploy from a branch')에는 아래처럼 꼭 올린다.
 - 앱 파일을 고치면 `sw.js` 의 `CACHE`(vfr-flight-vNNN)와 `index.html` 스크립트 꼬리표(`js/…js?v=NNN`)를
   **같은 번호로 함께** 올린다 — `tests/check-swver.mjs` 가 둘이 다르면 실패시킨다.
   (배포 직후 새 index.html 이 브라우저 캐시의 옛 JS 와 섞여 버튼이 듣지 않는 일을 막는다)
   예: `sed -i "s/vfr-flight-v500/vfr-flight-v501/" sw.js && sed -i 's/\.js?v=500"/.js?v=501"/g' index.html`
   또는 `node tools/bump-cache.mjs`(하나 올림 · 둘을 함께).
-- Flightsimulator 로 복사: `node tools/sync-fs.mjs ../flightsimulator`(미리보기 `--dry`) — 그 저장소의 .git · .github · CLAUDE.md 등은 그대로 둔다.
+- Flightsimulator 로 손으로 복사(자동 복사가 안 돌 때만): `node tools/sync-fs.mjs ../flightsimulator`(미리보기 `--dry` · 같은지 `--verify`) — 그 저장소의 .git · .github · CLAUDE.md 등은 그대로 둔다.
 
+### 관리 도구 (docs/OPERATIONS.md)
+- 배포 태그 `deploy-YYYYMMDD-rN` 은 머지마다 저절로 생긴다 — 되돌리기는 docs/OPERATIONS.md '되돌리기'.
+- 항공 자료(js/data)를 고치면 `js/data/aip-meta.js` 의 `amdt` · `checked` 도 고친다(새 파일이면 줄을 넣는다).
+- `node tests/check-globals.mjs` — 파일끼리 같은 전역 이름(CI 가 돌린다) · `node tools/find-dead.mjs` — 안 쓰는 함수 후보.
+- 부하가 걸리면 가끔 실패하는 검사는 `tests/flaky.md` 에 적고 원인을 고친다(검사를 끄거나 건너뛰지 않는다).
+- node_modules 는 저장소에 넣지 않는다(.gitignore) — `npm ci` 로 설치한다.

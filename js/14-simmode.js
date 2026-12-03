@@ -121,10 +121,6 @@ function rcCollDefl() {
   return Math.max(-1, Math.min(1, d > 0 ? d / (SIM_LEVER_TOP - hov) : d / TQ_SPAN));
 }
 function rcAxes(a) { return { coll: rcCollDefl(), yaw: a.yaw }; }
-function rcLeverTq(a) {
-  const hov = hoverPowerTq();
-  return hov + a.coll * (a.coll > 0 ? SIM_LEVER_TOP - hov : TQ_SPAN);
-}
 // defl — 호버 토크에서 벗어난 컬렉티브(rcCollDefl, −1 맨 아래 … 0 호버 … +1 맨 위)
 function rcYawRate(defl) {
   if (!rcOn('collYaw') || !rcLowK() || !defl) return 0;
@@ -357,7 +353,6 @@ function tdownSet() {
 //     30kt 밑이면 롤 축을 놓는다(decouple) — 그 뒤 HDG·NAV 를 다시 거는 것은 조종사 몫.
 const TD_MIN_KT = 50, TD_MIN_AGL = 200, TD_ANG = 3, TD_AMBER_KT = 45, TD_DECPL_KT = 30;
 let tdOn = false, _tdV0 = 0, _tdH0 = 1, _tdDecpl = false, _tdDone = false;
-function tdownAvail() { return simModeOn && S.spd >= TD_MIN_KT && radarAltFt() >= TD_MIN_AGL; }
 function tdhEngage() {
   if (tdOn) { tdownRelease(); return; }
   if (!simModeOn) { try { uiToast('T/D to H 는 SIM 모드에서 씁니다', '', 2000); } catch (e) { _swallow(e); } return; }
@@ -633,8 +628,6 @@ function simEngApply(quiet) {
   }
   if (msg) { try { uiToast(msg, kind, 2500); } catch (e) { _swallow(e); } }
 }
-// 종전 이름(TRAINING 연동) — 이제는 모든 엔진 조작을 한 번에 본다
-function simTrngApply(quiet) { simEngApply(quiet); }
 function simEngAvail() {
   const m = mtaNow(), ice = typeof iceEngK === 'function' ? iceEngK() : 1;   // 엔진 착빙(29-env.js) — 엔진마다 최대 6% 덜 낸다
   if (simEng >= 2) return m * ice;

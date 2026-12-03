@@ -104,10 +104,11 @@ export async function run(page, t) {
     o.tools = getComputedStyle(tm).display === 'block' && tm.querySelectorAll('[data-tool]').length === TOOLS.length + TOOLS_LIVE.length && TOOLS.length >= 9;
     tm.querySelector('[data-tool="toggleSettings"]').click(); o.toolSet = getComputedStyle(document.getElementById('set-wrap')).display === 'flex'; document.getElementById('set-wrap').style.display = 'none';
     // 브라운아웃 — 모래 · 15ft · 호버 토크
+    const h30 = window.heli3dShown; window.heli3dShown = () => false;   // 조종석 시야(밖에서 보는 시점은 덮지 않는다)
     envSet({ surface: 'sand' }); const ra0 = window.radarAltFt; window.radarAltFt = () => 15; const tq0 = window.tqShown; window.tqShown = () => 70; const s0 = S.spd; S.spd = 3;
     for (let i = 0; i < 40; i++) envDustStep(); o.dust = envDustOp;
     envSet({ surface: 'normal' }); for (let i = 0; i < 40; i++) envDustStep(); o.dust0 = envDustOp;
-    window.radarAltFt = ra0; window.tqShown = tq0; S.spd = s0;
+    window.radarAltFt = ra0; window.tqShown = tq0; S.spd = s0; window.heli3dShown = h30;
     return o;
   });
   t.ok(M.m1.wind.dir === 320 && M.m1.wind.spd === 15 && M.m1.env.gust === 10 && M.m1.env.vis === 1.5 && M.m1.env.ceil === 1000 && M.m1.env.rain === 1 && M.m1.env.tod === 'NIGHT',

@@ -1445,6 +1445,25 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 .ntm-ph { font-weight: bold; margin-bottom: 4px; }
 .ntm-ph.on { color: #ff8a80; }
 .ntm-ph.up { color: #ffd54f; }
+/* 관리(61-admin.js) — 📚 항공 자료 · 고지 · 📒 훈련 기록부 · 홈 화면 안내 · NOTAM 오래됨 */
+#adm-wrap, #tlog-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#adm-wrap .set-box, #tlog-wrap .set-box { width: min(640px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+.adm-t { width: calc(100% - 20px); margin: 6px 10px; border-collapse: collapse; font-size: 12px; }
+.adm-t th, .adm-t td { border: 1px solid var(--c-line); padding: 3px 6px; text-align: left; vertical-align: top; } .adm-t th { color: var(--c-muted); font-weight: normal; }
+.adm-t small { display: block; color: var(--c-muted); }
+.adm-ok { color: #5fd38d; } .adm-warn { color: #ffb74d; }
+.adm-h { margin: 10px 12px 4px; font-weight: bold; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.adm-h input[type=search] { flex: 1; min-width: 120px; }
+.adm-n { margin: 0 12px 0 28px; padding: 0; font-size: 12px; color: var(--c-muted); } .adm-n li { margin: 3px 0; }
+#tlog-wrap .set-row input[type=text], #tlog-wrap textarea { flex: 1; min-width: 160px; }
+.tl-res { margin-right: 10px; }
+.tl-list { margin: 0 10px; } .tl-item { display: flex; align-items: center; gap: 6px; padding: 4px 2px; border-bottom: 1px solid var(--c-line); }
+.tl-item > div { flex: 1; } .tl-item small { display: block; color: var(--c-muted); }
+.tl-S { color: #5fd38d; } .tl-U { color: #ff6b6b; font-weight: bold; } .tl-N { color: var(--c-muted); }
+#inst-hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30010; max-width: min(560px, 94vw); background: #102030; border: 1px solid var(--c-accent); color: var(--c-text); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+#inst-hint .sim-btn { width: auto; margin: 6px 0 0 8px; padding: 3px 10px; }
+#notam-btn.active.stale { border-color: #ff9800; color: #ffb74d; }
+#notam-btn.active.stale::after { content: ' !'; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

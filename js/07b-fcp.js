@@ -263,6 +263,5 @@ function pfdSkRender() {
     Object.entries(flags).forEach(([c, v]) => { if (el.classList.contains(c) !== v) el.classList.toggle(c, v); });
   });
 }
-function pfdSkSync() { pfdSkRender(); }
 try { _pfdSkBuild(); } catch (e) { _swallow(e); }
 setInterval(() => { try { pfdSkRender(); } catch (e) { _swallow(e); } }, 250);

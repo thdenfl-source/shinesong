@@ -1,0 +1,101 @@
+name: 배포 · 태그 · 되돌리기
+
+# 관리 11 · 12 — main 에 머지되면:
+#   ① 배포 태그를 남긴다(deploy-YYYYMMDD-rN) — 문제가 생기면 그 태그로 되돌린다
+#   ② 사이트를 GitHub Actions 로 배포하게 해 두었으면(Settings → Pages → Source: GitHub Actions)
+#      줄인 배포본(tools/build-dist.mjs)을 만들고 캐시 번호에 꼬리(.N)를 붙여(tools/stamp-cache.mjs) 배포한다
+#      — 그러면 캐시 번호를 손으로 올리지 않아도 배포마다 새 번호가 된다(CI 의 번호 검사도 저절로 느슨해진다).
+#      아직 'Deploy from a branch' 이면 배포는 GitHub 이 하던 대로 하고, 여기서는 태그만 남긴다.
+# 되돌리기: Actions → 이 워크플로 → Run workflow → ref 에 되돌릴 태그(예: deploy-20261203-r57)를 넣는다.
+#   (Actions 배포일 때만 — 'Deploy from a branch' 이면 GitHub 에서 그 PR 의 Revert 단추로 되돌린다. docs/OPERATIONS.md)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '배포할 태그 · 커밋(되돌리기) — 비우면 main'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: 배포 태그
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 태그 남기기
+        run: |
+          T="deploy-$(TZ=Asia/Seoul date +%Y%m%d)-r${{ github.run_number }}"
+          git tag "$T" "${{ github.sha }}"
+          git push -q origin "$T"
+          echo "### 배포 태그 \`$T\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "되돌릴 때: Actions → 배포 · 태그 · 되돌리기 → Run workflow → ref = \`$T\`" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: 배포본 만들기
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - name: Pages 배포 방식
+        id: mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          M="$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo none)"
+          echo "mode=$M" >> "$GITHUB_OUTPUT"
+          if [ "$M" != "workflow" ]; then
+            echo "::notice::Pages 가 '$M' 방식입니다 — 배포는 GitHub 이 저장소 파일로 합니다(여기서는 하지 않음). Actions 배포로 바꾸려면 docs/OPERATIONS.md"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.mode == 'workflow'
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        if: steps.mode.outputs.mode == 'workflow'
+        with:
+          node-version: '20'
+          cache: npm
+      - if: steps.mode.outputs.mode == 'workflow'
+        run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund terser@5
+      - name: 줄인 배포본 · 캐시 번호 꼬리
+        if: steps.mode.outputs.mode == 'workflow'
+        run: |
+          node tools/build-dist.mjs "$RUNNER_TEMP/site"
+          node tools/stamp-cache.mjs "$RUNNER_TEMP/site" "${{ github.run_number }}"
+      - if: steps.mode.outputs.mode == 'workflow'
+        run: npx playwright install --with-deps chromium
+      - name: 줄인 배포본으로 검사
+        if: steps.mode.outputs.mode == 'workflow'
+        env:
+          APP_ROOT: ${{ runner.temp }}/site
+        run: node tests/run.mjs '스모크' '효율 20가지'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.mode.outputs.mode == 'workflow'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Pages 배포
+    needs: build
+    if: needs.build.outputs.mode == 'workflow'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

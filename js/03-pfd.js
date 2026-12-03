@@ -944,66 +944,6 @@ function hsiRightCol(x, y, w, h, cxC) {
   }
   return { G, sideW, fs, colW, colGap, box, bx, left: bx - 4, width: box0 + colW + colGap + 8, swH, swY: y + h - 6 - swH };
 }
-function drawHocas(x, y, w, h, cxC, RC0) {
-  if (!(w >= 40) || !(h >= 40)) return;
-  // HSI 오른쪽 아래(또는 자세계 오른쪽 칸) — 그 아래에는 스톱워치(drawStopwatch)
-  const RC = RC0 || hsiRightCol(x, y, w, h, cxC);
-  const { fs, colW, colGap, box, bx } = RC;
-  const ax = hocasAxes();
-  const clamp = v => Math.max(-1, Math.min(1, v));
-  const col = v => Math.abs(v) <= HOCAS_DEAD ? '#00ff88' : '#ffb74d';
-  const by = RC.swY - 4 - (box + fs * 3.8 + 12);   // 바탕 아래끝이 스톱워치 칸 위에서 4px
-  ctx.save();
-  // 바탕
-  ctx.fillStyle = 'rgba(0,0,0,0.72)';
-  ctx.fillRect(bx - 4, by - fs - 6, box + colW + colGap + 8, box + fs * 4.8 + 18);
-  ctx.strokeStyle = '#446688'; ctx.lineWidth = 1;
-  ctx.strokeRect(bx - 4 + 0.5, by - fs - 6 + 0.5, box + colW + colGap + 7, box + fs * 4.8 + 17);
-  ctx.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#8ac6ff';
-  ctx.fillText('HOCAS', bx + box / 2, by - 3);
-  // ── 사이클릭 ──
-  const c = box / 2, cx = bx + c, cy = by + c;
-  ctx.strokeStyle = '#555'; ctx.strokeRect(bx + 0.5, by + 0.5, box - 1, box - 1);
-  ctx.beginPath(); ctx.moveTo(cx, by); ctx.lineTo(cx, by + box); ctx.moveTo(bx, cy); ctx.lineTo(bx + box, cy); ctx.stroke();
-  // 가운데(중립) 칸
-  const dz = Math.max(3, HOCAS_DEAD * c);
-  ctx.strokeStyle = '#2f6f4f'; ctx.strokeRect(cx - dz, cy - dz, dz * 2, dz * 2);
-  if (ax.trim) {
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(cx + clamp(ax.trim.roll) * (c - 4), cy - clamp(ax.trim.pitch) * (c - 4), 4.5, 0, Math.PI * 2); ctx.stroke();
-  }
-  const dev = Math.max(Math.abs(ax.roll), Math.abs(ax.pitch));
-  ctx.fillStyle = col(dev);
-  ctx.beginPath(); ctx.arc(cx + clamp(ax.roll) * (c - 4), cy - clamp(ax.pitch) * (c - 4), 3.8, 0, Math.PI * 2); ctx.fill();
-  // 수치(% · 앞 F / 뒤 A · 좌 L / 우 R)
-  const pct = (v, p, n) => Math.abs(v) <= HOCAS_DEAD ? '0' : (v > 0 ? p : n) + Math.round(Math.abs(v) * 100);
-  ctx.font = `${fs * 0.95}px Helvetica Neue, Arial, sans-serif`;
-  ctx.fillStyle = col(dev);
-  ctx.fillText(`CYC ${pct(ax.pitch, 'F', 'A')} · ${pct(ax.roll, 'R', 'L')}`, cx, by + box + fs * 1.15);
-  // ── 페달 ──
-  const py = by + box + fs * 1.8, pw = box;
-  ctx.strokeStyle = '#555'; ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, py + 0.5, pw - 1, 7);
-  ctx.beginPath(); ctx.moveTo(cx, py - 2); ctx.lineTo(cx, py + 10); ctx.stroke();
-  ctx.fillStyle = col(ax.yaw);
-  ctx.fillRect(cx + clamp(ax.yaw) * (pw / 2 - 3) - 3, py - 1, 6, 10);
-  ctx.fillText(`PED ${pct(ax.yaw, 'R', 'L')}`, cx, py + 8 + fs * 1.15);
-  // ── 컬렉티브 막대 ── 아래가 0 · 위가 끝(SIM 140%). 흰 눈금은 호버 토크, 아래 숫자는 레버가 요구하는 토크(%)
-  if (ax.coll) {
-    const kx = bx + box + colGap, f = Math.max(0, Math.min(1, ax.coll.frac));
-    ctx.strokeStyle = '#555'; ctx.strokeRect(kx + 0.5, by + 0.5, colW - 1, box - 1);
-    ctx.fillStyle = '#8ac6ff'; ctx.fillRect(kx + 1, by + box - 1 - f * (box - 2), colW - 2, f * (box - 2));
-    if (ax.coll.hov != null) {
-      const hy = by + box - 1 - Math.max(0, Math.min(1, ax.coll.hov)) * (box - 2);
-      ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(kx - 2, hy); ctx.lineTo(kx + colW + 2, hy); ctx.stroke();
-    }
-    ctx.fillStyle = '#8ac6ff'; ctx.textAlign = 'center';
-    ctx.fillText(`COL ${Math.round(ax.coll.tq != null ? ax.coll.tq : f * 100)}%`, bx + (box + colGap + colW) / 2, py + 8 + fs * 1.15 + fs * 1.15);
-  }
-  ctx.restore();
-}
 
 // 같은 PFD 를 다른 캔버스에도 그린다 — 3D 화면에 겹쳐 띄우는 계기(07-sim.js pfdOverlayDraw).
 // 그리는 함수들이 전역 cvs·ctx 에 그리므로 잠깐 바꿔 끼웠다가 되돌린다(그리기는 상태를 남기지

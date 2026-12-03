@@ -99,8 +99,10 @@ function envDustStep() {
   if (!el) { el = document.createElement('div'); el.className = 'env-dust'; host.appendChild(el); }
   const sf = (typeof env !== 'undefined') ? env.surface : 'normal';
   const dw = downwashK();
+  // 화면을 덮는 것은 조종석(1인칭) 시야에서만 — 밖에서 기체를 보는 시점(지도 · 외부 카메라)에서는 덮지 않는다
+  const inside = typeof heli3dShown !== 'function' || !heli3dShown();
   let tgt = 0;
-  if (dw > 0) {
+  if (dw > 0 && inside) {
     if (downwashOverSea()) { envDustKind = 'spray'; const sea = (typeof env !== 'undefined' && +env.sea) || 0; tgt = Math.min(0.92, dw * (0.55 + 0.07 * sea)); }
     else if (sf === 'sand' || sf === 'snow') { envDustKind = sf; tgt = dw * (sf === 'snow' ? 0.95 : 0.9); }
   }

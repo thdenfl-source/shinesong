@@ -17,7 +17,15 @@ const walk = (root, rel = '') => fs.readdirSync(path.join(root, rel), { withFile
   if (!rel && KEEP.has(d.name)) return [];
   return d.isDirectory() ? walk(root, r) : [r];
 });
-const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch (e) { return false; } };
+// sw.js · index.html 은 자동 복사(sync-fs.yml)가 캐시 번호에 꼬리(.sN)를 붙인다 — --verify 는 꼬리를 떼고 견준다
+const _unstamp = t => t.replace(/(vfr-flight-v\d+)\.[0-9A-Za-z-]+'/, "$1'").replace(/(\?v=\d+)\.[0-9A-Za-z-]+"/g, '$1"');
+const same = (a, b) => {
+  try {
+    const x = fs.readFileSync(a), y = fs.readFileSync(b);
+    if (x.equals(y)) return true;
+    return VERIFY && /(^|\/)(sw\.js|index\.html)$/.test(a) && !a.includes('/js/') && _unstamp(x.toString()) === _unstamp(y.toString());
+  } catch (e) { return false; }
+};
 // shinesong 쪽 목록 — git 이 아는 파일(지운 것은 빼고) · git 이 없으면 폴더를 훑는다
 let src;
 try {

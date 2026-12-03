@@ -114,9 +114,9 @@ export async function run(page, t) {
 
   // ── 로터 하강풍 — 세기 · 바다 물보라 · 브라운아웃 · 요구조자 밀어내기 ──
   const DW = await page.evaluate(() => {
-    const o = {}, k = { ra: window.radarAltFt, tq: window.tqShown, sea: window._envSeaAt, spd: S.spd, lat: S.lat, lon: S.lon };
+    const o = {}, k = { ra: window.radarAltFt, tq: window.tqShown, sea: window._envSeaAt, spd: S.spd, lat: S.lat, lon: S.lon, h3: window.heli3dShown };
     try {
-      window.tqShown = () => 70; S.spd = 3;
+      window.tqShown = () => 70; S.spd = 3; window.heli3dShown = () => false;   // 조종석 시야
       const at = h => { window.radarAltFt = () => h; return +downwashK().toFixed(2); };
       o.k15 = at(15); o.k80 = at(80); o.k200 = at(200);
       window.radarAltFt = () => 15; S.spd = 40; o.fast = +downwashK().toFixed(2); S.spd = 3;
@@ -125,6 +125,7 @@ export async function run(page, t) {
       window._envSeaAt = () => true; _dwSea = false; envSet({ surface: 'normal', sea: 1 });
       for (let i = 0; i < 50; i++) envDustStep(); o.spray1 = { kind: envDustKind, op: envDustOp };
       envSet({ sea: 6 }); for (let i = 0; i < 50; i++) envDustStep(); o.spray6 = envDustOp;
+      window.heli3dShown = () => true; for (let i = 0; i < 60; i++) envDustStep(); o.extView = envDustOp; window.heli3dShown = () => false;   // 밖에서 보는 시점 — 덮지 않는다
       // 땅 위 모래 — 브라운아웃 · 보통 땅은 없다
       window._envSeaAt = () => false; envSet({ surface: 'sand', sea: 0 }); for (let i = 0; i < 50; i++) envDustStep(); o.sand = { kind: envDustKind, op: envDustOp };
       envSet({ surface: 'normal' }); for (let i = 0; i < 60; i++) envDustStep(); o.plain = envDustOp;
@@ -139,12 +140,13 @@ export async function run(page, t) {
       for (let i = 0; i < 20; i++) sarTick(0.5);
       o.moved = (sar.lon - S.lon) * 111320 * Math.cos(S.lat * Math.PI / 180) - d0;
       Object.assign(sar, sv);
-    } finally { window.radarAltFt = k.ra; window.tqShown = k.tq; window._envSeaAt = k.sea; S.spd = k.spd; envSet({ surface: 'normal', sea: 0 }); for (let i = 0; i < 60; i++) envDustStep(); }
+    } finally { window.radarAltFt = k.ra; window.tqShown = k.tq; window._envSeaAt = k.sea; S.spd = k.spd; envSet({ surface: 'normal', sea: 0 }); for (let i = 0; i < 60; i++) envDustStep(); window.heli3dShown = k.h3; }
     return o;
   });
   t.ok(DW.k15 >= 0.95 && DW.k80 > 0.3 && DW.k80 < 0.9 && DW.k200 === 0 && DW.fast === 0 && DW.idle === 0,
     `하강풍 세기 — 15ft ${DW.k15} · 80ft ${DW.k80} · 200ft 0 · 30kt 넘으면 0 · 출력을 줄이면 0`);
   t.ok(DW.spray1.kind === 'spray' && DW.spray1.op > 0.5 && DW.spray6 > DW.spray1.op, `바다 위 호버 — 물보라(${DW.spray1.op.toFixed(2)}) · 바다 상태가 높으면 더 짙다(${DW.spray6.toFixed(2)})`);
+  t.ok(DW.extView < 0.05, `밖에서 기체를 보는 시점에서는 물보라가 화면을 덮지 않는다(${DW.extView.toFixed(2)})`);
   t.ok(DW.sand.kind === 'sand' && DW.sand.op > 0.6 && DW.plain < 0.1, `모래 위 — 브라운아웃(${DW.sand.op.toFixed(2)}) · 보통 땅은 없다`);
   t.ok(DW.push.kt > 0.7 && Math.abs(DW.push.dir - 90) < 2 && DW.under === 0 && DW.far === 0, `요구조자 — 1D 둘레는 바깥으로 ${DW.push.kt}kt · 바로 아래 · 멀리는 밀지 않는다`);
   t.ok(DW.moved > 1.5, `익수자가 하강풍에 실제로 밀려난다(10초에 ${DW.moved.toFixed(1)}m)`);

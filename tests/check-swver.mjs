@@ -22,7 +22,10 @@ const now = ver(fs.readFileSync('sw.js', 'utf8'));
 let before = null;
 try { before = ver(git('show', `${base}:sw.js`)); } catch (e) { /* 새 파일 */ }
 
-if (before && now === before) {
+// --auto — 배포가 번호에 꼬리를 붙인다(.github/workflows/deploy.yml · tools/stamp-cache.mjs) → 올리지 않아도 된다
+const AUTO = process.argv.includes('--auto');
+if (before && now === before && AUTO) console.log(`캐시 번호 ${now} 그대로 — 배포할 때 꼬리가 붙습니다(--auto)`);
+else if (before && now === before) {
   console.error(`✗ 앱 파일이 바뀌었는데 sw.js 캐시 버전이 그대로입니다 (${now}).\n` +
                 `  sw.js 의 CACHE 값을 올려 주세요 — 안 올리면 사용자에게 갱신이 가지 않습니다.`);
   process.exit(1);

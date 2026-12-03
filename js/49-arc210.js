@@ -74,8 +74,6 @@ function arc833Name(f) {
   const k = Math.round((f - ARC_833_LO) / ARC_833_STEP), blk = Math.floor(k / 3), i = k - blk * 3;
   return (ARC_833_LO + blk * 0.025 + [0.005, 0.010, 0.015][i]).toFixed(3);
 }
-// 이름(118.010 등) → 실제 주파수
-function arc833FromName(n) { const blk = Math.floor((n - ARC_833_LO + 1e-6) / 0.025), r = Math.round((n - ARC_833_LO - blk * 0.025) * 1000); const i = r <= 5 ? 0 : r <= 10 ? 1 : 2; return +(ARC_833_LO + (blk * 3 + i) * ARC_833_STEP).toFixed(5); }
 // 지금 표시 · 셈에 쓰는 8.33 여부
 function _arc833On(a) { return a.frq === 'MAN' && a.s833 && arcIn833(a.man); }
 // ── 프리셋 22~25 = SCAN 목록 · 26~30 = 반이중(HDX — 수신 · 송신 주파수가 따로) ──

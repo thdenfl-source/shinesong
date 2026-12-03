@@ -342,7 +342,6 @@ function kuhSysMsgs() {
   out.push(...sysTst.msg);
   return out;
 }
-function fadecState() { return { 1: Object.assign({}, fadec.e[1]), 2: Object.assign({}, fadec.e[2]) }; }
 
 // ══════════ CDU 화면 · SYSTEM 화면 ══════════
 const _kBtn = (act, arg, txt, on, extra) => `<div class="item-btn${on ? ' on' : ''}" data-act="${act}"${arg !== undefined ? ` data-arg='${JSON.stringify(arg)}'` : ''} style="flex:1;min-width:0;height:auto;min-height:40px;padding:6px 4px;font-size:11px;${extra || ''}">${txt}${on ? '<div class="status-line"></div>' : ''}</div>`;
@@ -745,11 +744,6 @@ function afcsPftDone(res) {
   afcsPft.result = res;
   if (res !== 'OK') { afcsPft.fails++; if (afcsPft.fails >= 5 && !afcsPft.lock) { afcsPft.lock = true; _fSay('P FLT TEST 5회 실패 — AFCS 사용 불가', 'err'); } }
   else afcsPft.fails = 0;
-}
-function afcsFaultSet(k, on) {
-  if (k === 'apm1' || k === 'apm2' || k === 'collLink') afcsFault[k] = on;
-  else if (k === 'semaP2') afcsFault.sema2.P = on;
-  else if (k === 'semaPB') afcsFault.semaBoth.P = on;
 }
 
 // ── ⑥~⑩ 한 걸음 ──

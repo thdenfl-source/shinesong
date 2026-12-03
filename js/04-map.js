@@ -658,6 +658,16 @@ function _map3dStyle() {
 // 지도가 지금 어느 화질의 바탕으로 그려져 있는가 — { q: 화질, loaded: 바탕을 다 얹었나 }
 const _map3dQ = new WeakMap();
 // 이미 뜬 지도의 바탕을 지금 화질로 바꿔 얹는다(위성 사진 맨 아래 · 지형)
+// 지형 · 하늘을 얹고(이미 있으면 그대로) 다 뜨기 전에 바꾼 화질을 얹는다 — 꾸밈이 서면(style.load) · 다 뜨면(load) 부른다
+function _map3dTerrainSky(map) {
+  const st = _map3dQ.get(map);
+  if (st && st.loaded) return;
+  // Terrain is best-effort — a DEM failure must not blank the satellite view
+  try { if (!map.getTerrain()) map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); }
+  catch (e) { console.warn('[3D] terrain unavailable:', e); }
+  try { map.setSky(MAP3D_SKY); } catch (e) { /* sky optional */ }
+  if (st) { st.loaded = true; _map3dApplyQuality(map, false); }
+}
 function _map3dApplyQuality(map, chin) {
   const st = _map3dQ.get(map);
   try { map.setPixelRatio(map3dPixelRatio(chin)); } catch (e) { _swallow(e); }
@@ -870,6 +880,11 @@ function _init3dMap() {
     try { if (typeof _ship3dEnsure === 'function') _ship3dEnsure(); } catch (e) { _swallow(e); } };
   _ml3d.on('style.load', _heliAdd);
   try { if (_ml3d.isStyleLoaded()) _heliAdd(); } catch (e) { _swallow(e); }
+  // 지형 · 하늘 · 고른 화질은 꾸밈이 서는 대로 얹는다 — 'load'(보이는 타일을 다 받은 뒤)를 기다리면
+  //   망이 느리거나 기기가 바쁠 때 지형이 수십 초 늦게 서고, 그사이 고른 화질도 늦게 얹혔다(tests/flaky.md)
+  const _styleReady = () => { try { _map3dTerrainSky(_ml3d); } catch (e) { _swallow(e); } };
+  _ml3d.on('style.load', _styleReady);
+  try { if (_ml3d.isStyleLoaded()) _styleReady(); } catch (e) { _swallow(e); }
 
   _ml3d.on('error', (e) => console.warn('[3D] map error:', e && e.error ? e.error.message : e));
   // 사용자가 3D 지도를 수동 회전할 때도 마커가 실제 기수를 가리키도록 갱신
@@ -877,12 +892,7 @@ function _init3dMap() {
 
   _ml3d.on('load', () => {
     _ml3dReady = true;
-    // Terrain is best-effort — a DEM failure must not blank the satellite view
-    try { _ml3d.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); }
-    catch (e) { console.warn('[3D] terrain unavailable:', e); }
-    try { _ml3d.setSky(MAP3D_SKY); } catch (e) { /* sky optional */ }
-    // 다 뜨기 전에 화질을 바꿨으면 이제 바꿔 얹는다
-    try { _map3dQ.get(_ml3d).loaded = true; _map3dApplyQuality(_ml3d, false); } catch (e) { _swallow(e); }
+    try { _map3dTerrainSky(_ml3d); } catch (e) { _swallow(e); }   // 꾸밈이 설 때 이미 얹었으면 그대로
 
     // Aircraft marker. Maplibre controls the OUTER element's transform for
     // positioning, so heading rotation is applied to an INNER wrapper instead.

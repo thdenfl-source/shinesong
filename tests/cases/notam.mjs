@@ -78,8 +78,16 @@ export async function run(page, t) {
   await page.evaluate(() => { setSolo('map'); try { localStorage.removeItem('notamRelayCache'); } catch (e) {} });
   await page.waitForTimeout(250);
   await page.evaluate(() => leafMap.setView([37.3, 127.2], 8, { animate: false }));
-  await page.waitForTimeout(400);     // 화소 맞춤으로 중심이 살짝 움직인 뒤에 잰다
-  const center0 = await page.evaluate(() => { const c = leafMap.getCenter(); return [c.lat, c.lng, leafMap.getZoom()]; });
+  // 화소 맞춤 · 창 크기 맞춤으로 중심이 살짝 움직인 뒤에 잰다 — 바쁠 때는 400ms 보다 늦어 고정 대기로는 가끔 어긋났다(tests/flaky.md)
+  const center0 = await page.evaluate(async () => {
+    const at = () => { const c = leafMap.getCenter(); return [c.lat, c.lng, leafMap.getZoom()]; };
+    let prev = at(), still = 0;
+    for (let i = 0; i < 50 && still < 3; i++) {
+      await new Promise(r => setTimeout(r, 200));
+      const c = at(); still = (c[0] === prev[0] && c[1] === prev[1] && c[2] === prev[2]) ? still + 1 : 0; prev = c;
+    }
+    return prev;
+  });
 
   // ── ① 누르면 받아서 곧바로 그린다 ─────────────────────────────
   await page.evaluate(m => eval(m), MOCK('ok', JSON.stringify(fake(30))));

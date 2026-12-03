@@ -995,7 +995,9 @@ async function _notamFetch() {
 }
 
 // 받아서 그린다. 못 받으면 기기에 남은 마지막 자료로, 그것도 없으면 알린다.
-async function loadNotamRelay() {
+// quiet — 켜 둔 동안 저절로 다시 받을 때(61-admin.js): 창을 새로 열지 않고, 정상이면 알림도 없다
+async function loadNotamRelay(quiet) {
+  quiet = quiet === true;
   const seq = ++_notamLoadSeq;
   const btn = document.getElementById('notam-btn');
   if (btn) btn.classList.add('loading');
@@ -1011,6 +1013,7 @@ async function loadNotamRelay() {
   }
   if (seq !== _notamLoadSeq) return;            // 받는 사이에 껐다
   if (btn) btn.classList.remove('loading');
+  if (!data && quiet) { if (typeof _notamBtnMark === 'function') _notamBtnMark(); return; }   // 다시 받기 실패 — 그려 둔 것을 그대로 둔다
   if (!data) {
     _notamState = { err: _notamErrTxt(err), none: true };
     _notamSetActive(false);
@@ -1019,7 +1022,7 @@ async function loadNotamRelay() {
     return;
   }
   _notamSrc = 'relay';
-  _notamDraw(data, { fromCache, err: err ? _notamErrTxt(err) : '' });
+  _notamDraw(data, { fromCache, err: err ? _notamErrTxt(err) : '', quiet });
 }
 
 function _notamErrTxt(e) {
@@ -1125,9 +1128,11 @@ function _notamDraw(data, meta) {
   _notamState = { gen, fromCache: !!meta.fromCache, err: meta.err || '', shown, upcoming, expired, undrawn,
                   total: list.length - expired, file: !!meta.file, name: meta.name || '', flat };
   _notamSetActive(true);
-  _notamRenderPanel(true);
+  _notamRenderPanel(!meta.quiet);
+  if (typeof _notamBtnMark === 'function') _notamBtnMark();      // 오래됨 · 기기 자료 표시(61-admin.js)
   // 알림 — 오래됐거나 마지막 자료로 그렸으면 경고로
   const age = isFinite(gen) ? now - gen : NaN;
+  if (meta.quiet && !meta.fromCache && !(isFinite(age) && age > NOTAM_STALE_MS)) return;
   if (meta.fromCache) uiToast(`오프라인 — 기기에 남은 NOTAM(${isFinite(age) ? _notamDur(age) + ' 전' : '시각 모름'})으로 그렸습니다`, 'warn', 4500);
   else if (isFinite(age) && age > NOTAM_STALE_MS) uiToast(`NOTAM 자료가 ${_notamDur(age)} 전 것입니다 — 수집이 멈췄을 수 있습니다`, 'warn', 4500);
   else uiToast(`NOTAM ${shown}건 표시${upcoming ? ` (예정 ${upcoming})` : ''}`);

@@ -354,7 +354,8 @@ export async function run(page, t) {
   const q = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     let n = 0;
-    while (!(_map3dQ.get(_ml3d) || {}).loaded && n < 200) { await wait(50); n++; }
+    // 지도 스타일이 다 읽혀야 화질을 바꿔 얹는다 — 바쁜 CI(여러 검사를 함께 돌릴 때)에서는 10초를 넘기기도 했다(tests/flaky.md)
+    while (!(_map3dQ.get(_ml3d) || {}).loaded && n < 1200) { await wait(50); n++; }
     const look = () => {
       const st = _ml3d.getStyle();
       return { sat: st.sources.satellite.maxzoom, dem: st.sources.terrain.maxzoom,
@@ -367,10 +368,11 @@ export async function run(page, t) {
     cycleMap3dQuality(); const auto = { btn: document.getElementById('q3d-btn').textContent, pick: map3dQualityPick };
     cycleMap3dQuality(); const high = look();
     cycleMap3dQuality(); const mid = look();
-    return { low, auto, high, mid, dpr: window.devicePixelRatio || 1 };
+    const st0 = _map3dQ.get(_ml3d) || {};
+    return { low, auto, high, mid, dpr: window.devicePixelRatio || 1, dbg: { n, loaded: st0.loaded, stq: st0.q, q: map3dQuality, pick: map3dQualityPick, lite: map3dLite, styleLoaded: _ml3d.isStyleLoaded && _ml3d.isStyleLoaded() } };
   });
   t.ok(q.low.sat === 15 && q.low.dem === 12 && q.low.ratio <= 0.8 + 1e-9,
-    `화질 '하' — 사진 15 · 지형 12 단계까지, 해상도 ${q.low.ratio}배`);
+    `화질 '하' — 사진 15 · 지형 12 단계까지, 해상도 ${q.low.ratio}배${q.low.sat === 15 ? '' : ' ' + JSON.stringify(q.low) + JSON.stringify(q.dbg)}`);
   t.ok(q.high.sat === 19 && q.high.dem === 15 && q.high.ratio === q.dpr,
     `화질 '상' — 사진 19 · 지형 15 단계까지, 기기 해상도 그대로(${q.high.ratio}배)`);
   t.ok(q.mid.sat === 17 && q.mid.dem === 14, `화질 '중' — 사진 17 · 지형 14 단계까지`);
