@@ -525,6 +525,8 @@ const LCON_B206 = [{ x: 10, y: 10, w: 980, h: 1400, items: [{ t: 'html', hid: 'b
 if (typeof acIs === 'function' && acIs('b206')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_B206, W: 1000, H: 1420, zoom: true, zoomUnits: '.b2r-unit' });   // 기기 한 대씩 확대
 // AS565MB 팬더 — 하부 콘솔은 무전 · 항법 스택 두 줄(GPS 2101 · AP 155 · VHF 22 · ARC 210 · HF 9100 · KANNAD / TDR · FDC 155 — 48-panther.js)
 else if (typeof acIs === 'function' && acIs('as565')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 980, h: 1600, items: [{ t: 'html', hid: 'panrad', x: 0, y: 0, w: 980, h: 1600 }] }], W: 1000, H: 1620 });   // 48d LC_H 와 같은 높이
+// Ka-32C — 센터 콘솔(사진대로 SVG 한 장 — 62b-ka32con.js): 엔진 레버 · CDU · 트랙볼 · 조명판 · COM/XPDR · 연료 · 시동판 · HDG SYS(MG/DG)
+else if (typeof acIs === 'function' && acIs('ka32')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 980, h: 1380, items: [{ t: 'html', hid: 'kacon', x: 0, y: 0, w: 980, h: 1380 }] }], W: 1000, H: 1400 });
 else consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_PLATES, W: LCON_W, H: LCON_H, zoom: true });
 // MPP COM2 — 누르면(IN) CDU 의 COM2 주 · 예비 채널을 둘 다 121.500 으로 맞춰 GUARD 교신을 바로 할 수 있게 한다(09-cdu.js cduCom2Guard)
 window.addEventListener('ovhd', e => {
@@ -542,7 +544,7 @@ function avcsActive() {
 }
 // (AVCS 를 처음부터 켜 둔 판보다 먼저 저장된 꺼짐 값은 한 번 켠 쪽으로 맞춘다)
 try { if (!localStorage.getItem('avcsDefOn')) { localStorage.setItem('avcsDefOn', '1'); if (ovhdGet('avcsPower') !== 'IN') ovhdSet('avcsPower', 'IN'); } } catch (e) { _swallow(e); }
-function lconShow() { consoleBuild('lcon'); consoleFit('lcon'); if (typeof c5Build === 'function') c5Build(); if (typeof npxBuild === 'function') npxBuild(); if (typeof b206rBuild === 'function') b206rBuild(); if (typeof vccpBuild === 'function') vccpBuild(); try { sdfBuild(); iceRender(1); } catch (e) { _swallow(e); } }   // C-5000(21-c5000.js) · NPX138(22-npx138.js)
+function lconShow() { consoleBuild('lcon'); consoleFit('lcon'); if (typeof c5Build === 'function') c5Build(); if (typeof npxBuild === 'function') npxBuild(); if (typeof b206rBuild === 'function') b206rBuild(); if (typeof kaConBuild === 'function') kaConBuild(); if (typeof vccpBuild === 'function') vccpBuild(); try { sdfBuild(); iceRender(1); } catch (e) { _swallow(e); } }   // C-5000(21-c5000.js) · NPX138(22-npx138.js)
 try {
   const w = document.getElementById('lcon-wrap');
   if (w && !w.classList.contains('page-hidden')) lconShow();

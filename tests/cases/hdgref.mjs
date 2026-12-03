@@ -1,5 +1,5 @@
 // 방향 기준(MAS) — MG(Slaved) / DG
-// LOWER 창 AHRS 패널(AHRS 선택 · TG/MG DG · HIQ)과 3D 창 버튼으로 바꾼다(지도 창 버튼은 없앴다). MG 는 자이로를 지구 자기장에 맞춰 HSI = 실제 기수,
+// 기종마다 제 패널에서 바꾼다(KUH LOWER 창 AHRS 패널 — AHRS 선택 · TG/MG DG · HIQ). 3D 창 · 지도 창 버튼은 없앴다. MG 는 자이로를 지구 자기장에 맞춰 HSI = 실제 기수,
 // DG 는 방향 자이로만 — 1시간에 약 6° 어긋나고 −/+ 로 1° 씩 맞춘다.
 // HSI·HDG 표시·HDG 유지는 계기 헤딩을, 지도·3D·GPS 항법은 실제 기수를 쓴다.
 export const name = 'MG/DG 방향 기준';
@@ -8,51 +8,37 @@ export const name = 'MG/DG 방향 기준';
 const normAS = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
 
 export async function run(page, t) {
-  // ── 처음에는 MG(Slaved) — −/+ 는 죽어 있다 ──
+  // ── 처음에는 MG(Slaved) — 3D 창(Cockpit Mode) · 지도 창의 MG/DG 버튼은 없다(기종마다 제 패널에서) ──
   const start = await page.evaluate(() => {
     localStorage.removeItem('ovhdState'); ovhdReset('lcon');
-    const boxes = ['hdgref-3d'].map(id => document.getElementById(id));
     return {
-      has: boxes.every(Boolean) && !document.getElementById('hdgref-map'),
-      in3d: !!(boxes[0] && boxes[0].closest('#map3d')),
+      none: !document.getElementById('hdgref-3d') && !document.getElementById('hdgref-map') && !document.querySelector('[data-act="toggleHdgRef"]'),
       ref: hdgRef, err: dgErr,
-      txt: boxes.map(b => b && b.querySelector('.hdgref-btn').textContent),
-      dis: boxes.every(b => b && [...b.querySelectorAll('.hdgref-adj button')].every(x => x.disabled)),
       ind: Math.abs(normAS(hdgInd() - S.hdg)),
     };
   });
-  t.ok(start.has && start.in3d, '3D 창에 MG/DG 버튼이 있고 지도 창 버튼은 없다');
-  t.ok(start.ref === 'MG' && start.txt.every(s => s === 'MG (Slaved)'), `처음에는 MG (Slaved) 다 (${start.txt.join(' · ')})`);
-  t.ok(start.dis, 'MG 에서는 −/+ 가 죽어 있다');
+  t.ok(start.none, '3D 창 · 지도 창에 MG/DG 버튼이 없다 — 기종마다 제 패널에서 정한다');
+  t.ok(start.ref === 'MG', `처음에는 MG (Slaved) 다 (${start.ref})`);
   t.ok(start.err === 0 && start.ind < 1e-9, 'MG — HSI 헤딩이 실제 기수와 같다');
+  // MG 에서는 −/+ 가 듣지 않는다
+  const mgAdj = await page.evaluate(() => { dgAdjust(1); return dgErr; });
+  t.ok(mgAdj === 0, 'MG 에서는 −/+ 가 듣지 않는다');
 
-  // ── 누르면 DG — 두 창이 함께 바뀌고 −/+ 와 자기 나침반이 살아난다 ──
+  // ── AHRS 패널 DG 버튼을 누르면 DG ──
   const dg = await page.evaluate(() => {
     S.hdg = 90; syncHdgBug(); S.spd = 100; S.alt = 2000;
     ovhdSet('ahrs1Dg', 'IN');                       // LOWER 창 AHRS 1 의 TG/MG DG 버튼
-    updateDgCompass();
-    const b3 = document.getElementById('hdgref-3d'), bm = b3;
-    return {
-      ref: hdgRef,
-      txt: [b3].map(b => b.querySelector('.hdgref-btn').textContent),
-      live: [b3].every(b => [...b.querySelectorAll('.hdgref-adj button')].every(x => !x.disabled)),
-      comp: bm.querySelector('.hdgref-comp').textContent,
-      compShown: getComputedStyle(bm.querySelector('.hdgref-comp')).display !== 'none',
-      want: 'COMP ' + fmtA(toMag(S.hdg)) + '°',
-    };
+    return { ref: hdgRef };
   });
-  t.ok(dg.ref === 'DG' && dg.txt.every(s => s === 'DG'), `AHRS 패널 DG 버튼을 누르면 DG — 3D 창 버튼도 같이 바뀐다 (${dg.txt.join(' · ')})`);
-  t.ok(dg.live, 'DG 에서는 −/+ 가 살아난다');
-  t.ok(dg.compShown && dg.comp === dg.want, `맞출 때 견줄 자기 나침반을 보인다 (${dg.comp})`);
+  t.ok(dg.ref === 'DG', `AHRS 패널 DG 버튼을 누르면 DG (${dg.ref})`);
 
   // ── −/+ — HSI 를 1° 씩 ──
   const adj = await page.evaluate(() => {
     const h0 = hdgInd();
-    const [mm, mp] = document.querySelectorAll('#hdgref-3d .hdgref-adj button');
-    mp.click(); const plus = normAS(hdgInd() - h0);
-    mm.click(); mm.click(); const minus = normAS(hdgInd() - h0);
+    dgAdjust(1); const plus = normAS(hdgInd() - h0);
+    dgAdjust(-1); dgAdjust(-1); const minus = normAS(hdgInd() - h0);
     const tru = S.hdg;
-    mp.click();                                  // 제자리로
+    dgAdjust(1);                                 // 제자리로
     // AHRS 1 의 HIQ 노브 — 오른쪽 두 칸이면 +2°, 노브는 다시 가운데
     ovhdSet('ahrs1Hiq', 7); const hiq = normAS(hdgInd() - h0), hiqBack = ovhdGet('ahrs1Hiq');
     ovhdSet('ahrs1Hiq', 3); const hiq2 = normAS(hdgInd() - h0);
@@ -131,20 +117,20 @@ export async function run(page, t) {
   t.ok(pfd.seen.includes(pfd.want), `HDG 칸은 HSI(계기 헤딩)를 보인다 (${pfd.want} · 실제 ${pfd.tru})`);
   t.ok(pfd.seen.includes('DG'), 'PFD 에 DG 를 표시한다');
 
-  // ── MG 로 돌아오면 다시 자기장에 맞는다 ──
+  // ── MG 로 돌아오면 다시 자기장에 맞는다(AHRS 패널 DG 버튼을 다시 누름) ──
   const mg = await page.evaluate(() => {
-    document.querySelector('#hdgref-3d .hdgref-btn').click();
+    ovhdSet('ahrs1Dg', 'OUT');
     const seen = [], orig = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (txt, ...a) { seen.push(String(txt)); return orig.call(this, txt, ...a); };
     try { drawPFD(); } finally { CanvasRenderingContext2D.prototype.fillText = orig; }
-    const bm = document.getElementById('hdgref-3d');
-    return { ref: hdgRef, err: dgErr, txt: bm.querySelector('.hdgref-btn').textContent, panel: ovhdGet('ahrs1Dg'),
-             dis: [...bm.querySelectorAll('.hdgref-adj button')].every(x => x.disabled),
-             comp: getComputedStyle(bm.querySelector('.hdgref-comp')).display, dg: seen.includes('DG') };
+    const r = { ref: hdgRef, err: dgErr, dg: seen.includes('DG') };
+    // 다른 패널(팬더 · CN-235 · KA-32)이 toggleHdgRef 로 바꾸면 AHRS 패널 DG 버튼도 따라온다
+    toggleHdgRef(); r.panelIn = ovhdGet('ahrs1Dg'); toggleHdgRef(); r.panel = ovhdGet('ahrs1Dg');
+    return r;
   });
-  t.ok(mg.ref === 'MG' && mg.err === 0 && mg.txt === 'MG (Slaved)', 'MG 로 돌아오면 HSI 가 곧 실제 기수(자기 헤딩)에 다시 맞는다');
-  t.ok(mg.dis && mg.comp === 'none' && !mg.dg, 'MG 에서는 −/+ · 나침반 · PFD 의 DG 가 사라진다');
-  t.eq(mg.panel, 'OUT', '3D 창 버튼으로 MG 로 바꾸면 AHRS 패널의 DG 버튼도 나온다');
+  t.ok(mg.ref === 'MG' && mg.err === 0, 'MG 로 돌아오면 HSI 가 곧 실제 기수(자기 헤딩)에 다시 맞는다');
+  t.ok(!mg.dg, 'MG 에서는 PFD 의 DG 가 사라진다');
+  t.ok(mg.panelIn === 'IN' && mg.panel === 'OUT', `toggleHdgRef 로 바꾸면 AHRS 패널의 DG 버튼도 함께 (${mg.panelIn} → ${mg.panel})`);
 
   // ── AHRS 선택 — 2 로 돌리면 AHRS 2 의 DG 버튼을 따른다 ──
   const sel = await page.evaluate(() => {

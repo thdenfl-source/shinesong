@@ -185,6 +185,12 @@ export async function run(page, t) {
     panelSolo('m3d'); window._cockpitOn = true; updateSoloBtn();   // 조종 도구(FCP · 조종간)는 Cockpit Mode 에서만
     await wait(600); for (let i = 0; i < 40 && !(typeof fcp3dAvail === 'function' && fcp3dAvail()); i++) await wait(150);   // 바쁘면 3D 단독이 늦게 선다
     document.getElementById('cduov-btn').click(); await wait(300);
+    // 바쁘면 CDU 크기 맞춤이 늦다 — 창 안에 다 들어올 때까지(3초 안) 기다린 뒤 잰다(tests/flaky.md)
+    for (let i = 0; i < 30; i++) {
+      const b = document.getElementById('cdu-ov').getBoundingClientRect(), q = document.getElementById('cdu-scaler').getBoundingClientRect();
+      if (q.width > 100 && q.left >= b.left - 1 && q.right <= b.right + 1 && q.top >= b.top - 1 && q.bottom <= b.bottom + 1) break;
+      await wait(100);
+    }
     const box = document.getElementById('cdu-ov'), rc = box.getBoundingClientRect();
     const ctl = document.getElementById('ctl3d').getBoundingClientRect(), host = box.parentElement.getBoundingClientRect();
     const sc = document.getElementById('cdu-scaler').getBoundingClientRect();

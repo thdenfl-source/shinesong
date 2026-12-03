@@ -641,8 +641,7 @@ html, body {
 #ext-btn.show { display: block; }
 #ext-btn.on { color: var(--c-accent); border-color: var(--c-accent); }
 #fly3d-btn { position: absolute; top: 104px; right: 8px; z-index: 900; padding: 5px 10px; }
-/* MG(Slaved)/DG — 방향 기준(07-sim.js toggleHdgRef). 3D 창(FLY 아래)·지도 창(툴바 아래)에 같은 버튼.
-   누를 때마다 바뀌고, DG 일 때만 −/+(HSI 1°)가 살아 있고 자기 나침반(COMP)이 보인다 */
+/* MG(Slaved)/DG 버튼 모양(.hdgref) — 3D 창 버튼은 없앴다(기종마다 제 패널에서 정한다). .hdgref-adj 는 다른 −/+ 묶음도 쓴다 */
 .hdgref { position: absolute; right: 8px; z-index: 900; width: 86px;
           display: flex; flex-direction: column; gap: 3px; }
 .hdgref .sim-btn { flex: none; }
@@ -657,7 +656,6 @@ html, body {
 .hdgref.dg .hdgref-comp { display: block; }
 #snd-btn { position: absolute; top: 136px; right: 8px; z-index: 900; padding: 5px 10px; }
 #pfdov-btn { position: absolute; top: 168px; right: 8px; z-index: 900; padding: 5px 10px; }
-#hdgref-3d { top: 200px; }
 #rotor-3d { position: absolute; right: 8px; top: 310px; z-index: 900; width: 86px; display: flex; flex-direction: column; gap: 3px; }
 #rotor-3d .sim-btn { flex: none; padding: 4px 2px; font-size: 11px; }
 #rotor-3d .sim-btn.on { color: var(--c-ok2); border-color: var(--c-ok2); }
@@ -676,7 +674,6 @@ html, body {
                   background: rgba(0,0,0,0.75); color: #555; font: bold 9px 'Helvetica Neue', Arial, sans-serif; }
 #ase-3d .ase-hf.avail { color: #9aa4ae; border-color: #556; }
 #ase-3d .ase-hf.on { color: var(--c-ok2); border-color: var(--c-ok2); }
-#hdgref-map { top: 48px; }
 #simmap-btn { position: absolute; right: 8px; top: 140px; width: 86px; z-index: 900; padding: 5px 4px; }
 #map-wrap.map3d-on #simmap-btn { display: none; }
 .sim-side-btn.on { color: var(--c-ok2) !important; border-color: var(--c-ok2) !important; }
@@ -710,7 +707,6 @@ html, body {
 #map-wrap #fly3d-btn { top: 144px; }
 #map-wrap #snd-btn { top: 176px; }
 #map-wrap #pfdov-btn { top: 208px; }
-#map-wrap #hdgref-3d { top: 240px; }
 #map-wrap #rotor-3d { top: 350px; }
 
 /* ── 3D 조작 버튼 묶음(#ctl3d) — 오른쪽 한 줄, 너비는 가장 넓은 버튼(MG (Slaved)·회전익 특성)에 맞춘다 ── */
@@ -837,7 +833,6 @@ html, body {
 #map3d.sim3d .vfr-scale, #map3d.sim3d .maplibregl-ctrl-bottom-right,
 #map3d.sim3d .maplibregl-ctrl-bottom-left, #map3d.sim3d #tilt-ctrl { display: none !important; }
 /* 3D 를 지도 위에 겹쳐 쓰면 3D 쪽 버튼만 둔다 */
-#map-wrap.map3d-on #hdgref-map { display: none; }
 /* When 3D is on, hide the 2D Leaflet map so its panes never paint through */
 #map-wrap.map3d-on #map { visibility: hidden; }
 #layer-btn-3d { background: rgba(0,10,30,0.82); border: 1px solid #333; color: #aaa; }

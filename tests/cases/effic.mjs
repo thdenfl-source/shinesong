@@ -18,7 +18,7 @@ export async function run(page, t) {
     o.ds = [domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '1'), el.style.opacity];
     return o;
   });
-  t.ok(a.ac.length === 11 && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined',
+  t.ok(a.ac.length === 12 && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined',
     `1 흰수리로 열면 팬더 · CN-235 · KA-32 파일 ${a.ac.length}개를 읽지 않는다`);
   t.ok(a.zip0 === 'undefined' && a.pdf0 === 'undefined' && a.zip1 === 'function', '2 pdf.js · JSZip 은 처음에 없고 쓸 때 읽힌다');
   t.ok(a.sat, '5 바탕 타일은 첫 화면(load) 뒤에 붙는다');
@@ -38,7 +38,8 @@ export async function run(page, t) {
       return { still, hid };
     } finally { drawPFD = o0; }
   });
-  t.ok(p.still >= 3 && p.still <= 8, `8 멈춘 채 그대로면 PFD 를 초당 ${p.still}번만 그린다(전에는 20번)`);
+  // 아래 한계는 1 — 바쁘면(JOBS=6) 타이머가 늦어 1초에 한두 번밖에 못 돈다(tests/flaky.md). 재는 것은 '20번이 아니다'(위 한계)
+  t.ok(p.still >= 1 && p.still <= 8, `8 멈춘 채 그대로면 PFD 를 초당 ${p.still}번만 그린다(전에는 20번)`);
   t.ok(p.hid >= 2 && p.hid <= 6, `7 PFD 창이 안 보이면 초당 ${p.hid}번만 그린다`);
 
   // 9 — 눈금판 캐시: 두 번째부터는 찍기만 하고, 새로 그린 것과 그림이 같다
