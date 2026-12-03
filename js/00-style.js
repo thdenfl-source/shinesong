@@ -1352,10 +1352,6 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
   background: rgba(0,20,60,0.92); border-color: #4488ff; color: #88ccff;
   box-shadow: 0 0 8px rgba(68,136,255,0.4);
 }
-#gps-btn.active {
-  background: rgba(0,40,0,0.92); border-color: #00dd44; color: var(--c-ok);
-  box-shadow: 0 0 8px rgba(0,220,80,0.4);
-}
 /* MAP 상단 FULL/HALF 토글 버튼 — 눈에 띄는 노랑, 폭은 콤팩트 */
 #map-full-btn {
   flex: 0 0 auto; min-width: 58px;
@@ -1615,14 +1611,6 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
   text-align: left; line-height: 1.5; white-space: nowrap;
 }
 #map-wrap.tcut-off #gps-status { bottom: 44px; }
-#wx-btn.wx-active {
-  background: rgba(0,20,40,0.92); border-color: #00aaff; color: #66ccff;
-  box-shadow: 0 0 8px rgba(0,170,255,0.4);
-}
-#rain-btn.rain-active {
-  background: rgba(0,10,40,0.92); border-color: #4488ff; color: #88bbff;
-  box-shadow: 0 0 8px rgba(68,136,255,0.4);
-}
 #wind-btn.wind-active {
   background: rgba(0,30,20,0.92); border-color: #44cc88; color: #88ffcc;
   box-shadow: 0 0 8px rgba(68,204,136,0.4);

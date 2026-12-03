@@ -63,7 +63,6 @@ function restoreSession() {
     try { applyPanels(); } catch(e) { _swallow(e); }
     try { updateWpMarkers(); fpRender(); updateNav(); } catch(e) { _swallow(e); }
     try { updateAcOnMap(); leafMap.setView([S.lat, S.lon]); } catch(e) { _swallow(e); }
-    if (snap.gps) { try { startGPS(); } catch(e) { _swallow(e); } }   // GPS 켜져 있었으면 재개
     return true;
   } catch(e) { return false; }
 }
@@ -1083,12 +1082,12 @@ function toggleShip3d() {
 // ── METAR / TAF Weather Panel ────────────────────────────────────────────
 function openWxPanel() {
   document.getElementById('wx-panel').style.display = 'block';
-  document.getElementById('wx-btn').classList.add('wx-active');
+  document.getElementById('wx-btn')?.classList.add('wx-active');   // 버튼은 뺐다(있으면)
 }
 
 function closeWxPanel() {
   document.getElementById('wx-panel').style.display = 'none';
-  document.getElementById('wx-btn').classList.remove('wx-active');
+  document.getElementById('wx-btn')?.classList.remove('wx-active');
 }
 
 function toggleWxPanel() {

@@ -1251,7 +1251,8 @@ function _stopRainAnim() {
 }
 
 async function toggleRain() {
-  const btn = document.getElementById('rain-btn');
+  // RAIN 버튼은 뺐다(시뮬에서는 쓰지 않는다) — 다른 곳에서 부르면 빈 단추로 돈다
+  const btn = document.getElementById('rain-btn') || { textContent: '', classList: { add() {}, remove() {} } };
   if (rainActive) {
     _stopRainAnim();
     if (_rainRefreshTimer) { clearInterval(_rainRefreshTimer); _rainRefreshTimer = null; }

@@ -214,6 +214,7 @@ function decToDMS(deg, isLat) {
 function showGpsError(msg) {
   const btn = document.getElementById('gps-btn');
   const status = document.getElementById('gps-status');
+  if (!btn || !status) return;   // GPS 버튼은 뺐다 — 시뮬에서는 쓰지 않는다
   btn.textContent = '⚠ GPS';
   btn.classList.remove('active');
   btn.style.borderColor = '#aa3322';
@@ -247,6 +248,7 @@ function gpsError(err) {
 function updateGpsBtn() {
   const btn = document.getElementById('gps-btn');
   const status = document.getElementById('gps-status');
+  if (!btn || !status) return;   // GPS 버튼은 뺐다
   btn.style.borderColor = '';
   btn.style.color = '';
   status.style.borderColor = '';
