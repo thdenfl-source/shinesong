@@ -1,0 +1,128 @@
+// CHART '🔄 차트 갱신' — 단추 하나로 최신 AIRAC 차트를 받는다(js/11c-charts-relay.js)
+//
+// 수집기(Map 저장소 scripts/chart_scrape.py)가 'chart-data' 가지에 올린 charts.json · PDF 를 받는다.
+// 바깥 서버를 실제로 부르지 않게 fetch 를 가로챈다.
+// 요점: 처음엔 다 받고 · 다시 누르면 받을 것이 없고 · 판이 바뀐 것만 다시 받고 · 빠진 차트는 지우고 ·
+// 못 받으면 알리고 아무것도 지우지 않으며 · 공식 사이트(aim.koca.go.kr)는 앱이 두드리지 않는다.
+export const name = '차트 갱신 (한 번에 받기)';
+
+const PDF = '%PDF-1.4\n%fake\n';
+const idx = (charts, published = '2026-11-25') => ({
+  format: 1, published, generated: '2026-12-03T01:20:00Z', source: 'aim.koca.go.kr',
+  airac: { eff: published, next: '2026-12-23' }, charts, status: {},
+});
+const ch = (icao, num, name, sha1, extra = {}) => ({
+  icao, num, name, file: icao === 'ENRT' ? `ENR/(${num}) ${name}.pdf` : `AD/${icao}/(${num}) ${name}.pdf`,
+  src: `/eaipPub/Package/2026-11-25-AIRAC/pdf/AD/${icao}/(${num}) ${name}.pdf`, ver: '2026-11-25-AIRAC', size: PDF.length, sha1, ...extra,
+});
+const A = [
+  ch('RKSS', '2-1', 'AD CHART', 'a1'),
+  ch('RKSS', '2-29', 'INSTR APCH CHART', 'a2'),
+  ch('RKSI', '2-14', 'SID', 'a3'),
+  ch('ENRT', 'ENR 6-1', 'ENROUTE CHART', 'a4'),
+];
+
+// mode: 'ok' | 'offline' | 'badpdf'
+const mock = (page, body, mode = 'ok') => page.evaluate(([body, mode, PDF]) => {
+  window.__crHits = []; window.__crOther = [];
+  window.fetch = (u) => {
+    u = String(u);
+    if (!u.startsWith(CHART_RELAY_BASE)) { window.__crOther.push(u); return Promise.reject(new Error('blocked')); }
+    window.__crHits.push(decodeURIComponent(u.slice(CHART_RELAY_BASE.length)));
+    if (mode === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+    if (u.endsWith('charts.json')) return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(body) });
+    const txt = mode === 'badpdf' ? '<html>404</html>' : PDF;
+    return Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(txt).buffer });
+  };
+}, [JSON.stringify(body), mode, PDF]);
+
+const keys = (page) => page.evaluate(async () => (await idbGetAllKeys()).filter(k => /^(RKSS|RKSI|ENRT)\|/.test(k)).sort());
+
+export async function run(page, t) {
+  await page.waitForFunction(() => typeof chartRelayUpdate === 'function' && typeof _saveChartEntries === 'function', null, { timeout: 30000 });
+  await page.evaluate(async () => {
+    ['savedCharts', 'chartRelayVer', 'chartRelayState'].forEach(k => localStorage.removeItem(k));
+    await idbDeleteByPrefix('RKSS|'); await idbDeleteByPrefix('RKSI|'); await idbDeleteByPrefix('ENRT|');
+    window.__alerts = []; window.__confirms = []; window.__toasts = [];
+    window.uiAlert = async (m) => { window.__alerts.push(String(m)); };
+    window.uiConfirm = async (m) => { window.__confirms.push(String(m)); return window.__confirmAns !== false; };
+    window.uiToast = (m) => { window.__toasts.push(String(m)); };
+    switchMode('CHARTS');
+  });
+  await page.waitForTimeout(200);
+
+  // ── 단추가 CHART 화면에 있다 ──
+  const btn0 = await page.evaluate(() => { const b = document.getElementById('chart-relay-btn'); return b && { act: b.dataset.act, txt: b.textContent.replace(/\s+/g, ' ').trim() }; });
+  t.ok(btn0 && btn0.act === 'chartRelayUpdate' && /차트 갱신/.test(btn0.txt), `CHART 화면에 '🔄 차트 갱신' 단추 (${btn0 && btn0.txt})`);
+
+  // ── 받기 전 묻고, '아니오'면 아무것도 받지 않는다 ──
+  await mock(page, idx(A));
+  await page.evaluate(async () => { window.__confirmAns = false; await chartRelayUpdate(); window.__confirmAns = true; });
+  const no = await page.evaluate(() => ({ c: window.__confirms.slice(-1)[0] || '', pdf: window.__crHits.filter(h => h.endsWith('.pdf')).length }));
+  t.ok(/새로 받을 차트 4개/.test(no.c) && /AIRAC 2612/.test(no.c) && no.pdf === 0, `받기 전에 묻는다 — 4개 · AIRAC 2612 · 아니오면 PDF 0개 (${no.c.split('\n')[0]})`);
+
+  // ── 처음: 다 받는다 ──
+  await mock(page, idx(A));
+  await page.evaluate(() => chartRelayUpdate());
+  const k1 = await keys(page);
+  const s1 = await page.evaluate(() => {
+    const sv = loadSavedCharts().filter(c => /^(RKSS|RKSI|ENRT)$/.test(c.icao));
+    const v = JSON.parse(localStorage.getItem('chartRelayVer') || '{}');
+    return { n: sv.length, enr: sv.some(c => c.icao === 'ENRT' && c.cat === 'ENR'), airac: [...new Set(sv.map(c => c.airac))],
+             url: (sv.find(c => c.icao === 'RKSS' && c.chartNum === '2-1') || {}).url || '',
+             v: Object.keys(v).length, pdf: window.__crHits.filter(h => h.endsWith('.pdf')).length, other: window.__crOther.length,
+             alert: window.__alerts.slice(-1)[0] || '' };
+  });
+  t.ok(k1.join(',') === 'ENRT|ENR 6-1,RKSI|2-14,RKSS|2-1,RKSS|2-29', `처음 — PDF 4개가 기기에 (${k1.join(', ')})`);
+  t.ok(s1.n === 4 && s1.enr && s1.airac.join() === '2612' && s1.v === 4, `차트 목록 4줄 · 항로 차트는 ENR · AIRAC 2612 · 받은 판 4개 기록`);
+  t.ok(/^https:\/\/aim\.koca\.go\.kr\/eaipPub\/Package\/2026-11-25-AIRAC\/pdf\/AD\/RKSS\/\(2-1\)%20AD%20CHART\.pdf$/.test(s1.url), `↗ 외부 열기 주소는 eAIP 원본 (${s1.url})`);
+  t.ok(s1.pdf === 4 && s1.other === 0, `raw.githubusercontent.com 에서만 받는다 — 공식 사이트는 두드리지 않는다(PDF ${s1.pdf} · 그 밖 ${s1.other})`);
+  t.ok(/AIRAC 2612 차트 갱신/.test(s1.alert) && /PDF 저장: 4개/.test(s1.alert), `끝 알림 — ${s1.alert.split('\n').slice(0, 2).join(' / ')}`);
+
+  // ── 다시 누르면: 받을 것 없음 ──
+  await mock(page, idx(A));
+  await page.evaluate(() => chartRelayUpdate());
+  const s2 = await page.evaluate(() => ({ pdf: window.__crHits.filter(h => h.endsWith('.pdf')).length, toast: window.__toasts.slice(-1)[0] || '' }));
+  t.ok(s2.pdf === 0 && /최신/.test(s2.toast), `다시 누르면 받지 않는다 — '${s2.toast}'`);
+
+  // ── 판이 바뀐 것만 · 빠진 것은 지운다 ──
+  const B = [ch('RKSS', '2-1', 'AD CHART', 'a1'), ch('RKSS', '2-29', 'INSTR APCH CHART', 'b2'), ch('ENRT', 'ENR 6-1', 'ENROUTE CHART', 'a4'), ch('RKPC', '2-1', 'AD CHART', 'c1')];
+  await mock(page, idx(B, '2026-12-23'));
+  await page.evaluate(() => chartRelayUpdate());
+  const s3 = await page.evaluate(async () => ({
+    hits: window.__crHits.filter(h => h.endsWith('.pdf')).sort(),
+    keys: (await idbGetAllKeys()).filter(k => /^(RKSS|RKSI|RKPC|ENRT)\|/.test(k)).sort(),
+    saved: loadSavedCharts().filter(c => /^(RKSS|RKSI|RKPC|ENRT)$/.test(c.icao)).map(c => `${c.icao}|${c.chartNum}|${c.airac}`).sort(),
+    c: window.__confirms.slice(-1)[0] || '',
+  }));
+  t.ok(s3.hits.join(',') === 'AD/RKPC/(2-1) AD CHART.pdf,AD/RKSS/(2-29) INSTR APCH CHART.pdf', `바뀐 것 · 새것만 받는다 (${s3.hits.join(', ')})`);
+  t.ok(!s3.keys.includes('RKSI|2-14') && s3.keys.includes('RKPC|2-1') && !s3.saved.some(s => s.startsWith('RKSI|')), `AIP 에서 빠진 차트는 기기 · 목록에서 지운다 (${s3.keys.join(', ')})`);
+  t.ok(/빠진 차트 1개/.test(s3.c) && s3.saved.includes('RKSS|2-29|2613') && s3.saved.includes('RKSS|2-1|2612'), `새로 받은 것만 AIRAC 2613 · 그대로인 것은 2612 (${s3.saved.join(', ')})`);
+
+  // ── 못 받으면 알리고, 아무것도 지우지 않는다 ──
+  await mock(page, idx(B), 'offline');
+  const before = await keys(page);
+  await page.evaluate(() => chartRelayUpdate());
+  const s4 = await page.evaluate(() => ({ a: window.__alerts.slice(-1)[0] || '', busy: chartRelayBusy, prog: importProgress }));
+  t.ok(/차트 목록을 받지 못했습니다/.test(s4.a) && !s4.busy && !s4.prog && (await keys(page)).join() === before.join(), '통신이 끊기면 알리고 기기 차트는 그대로');
+
+  // ── PDF 가 아닌 응답은 넣지 않는다 · 다음에 다시 받는다 ──
+  await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('chartRelayVer')); v['RKPC|2-1'] = 'old'; localStorage.setItem('chartRelayVer', JSON.stringify(v)); });
+  await mock(page, idx(B), 'badpdf');
+  await page.evaluate(() => chartRelayUpdate());
+  const s5 = await page.evaluate(() => ({ v: JSON.parse(localStorage.getItem('chartRelayVer'))['RKPC|2-1'], a: window.__alerts.slice(-1)[0] || '' }));
+  t.ok(s5.v === 'old' && /건너뜀: 1개/.test(s5.a) && /PDF 가 아닙니다/.test(s5.a), `PDF 가 아니면 건너뛰고 판을 적지 않는다(다음에 다시) — ${s5.a.split('\n').slice(1, 2).join('')}`);
+
+  // ── 단추 표시 — 새 차트가 있으면 알린다 ──
+  await mock(page, idx([...B, ch('RKTU', '2-1', 'AD CHART', 'd1')]));
+  await page.evaluate(() => chartRelayAutoCheck(true));
+  await page.waitForTimeout(100);
+  const b2 = await page.evaluate(() => document.getElementById('chart-relay-btn')?.textContent.replace(/\s+/g, ' ').trim() || '');
+  t.ok(/새 차트 2개/.test(b2), `조용히 확인하면 단추에 '새 차트 N개' (${b2})`);
+
+  await page.evaluate(async () => {
+    ['savedCharts', 'chartRelayVer', 'chartRelayState'].forEach(k => localStorage.removeItem(k));
+    for (const p of ['RKSS|', 'RKSI|', 'RKPC|', 'ENRT|']) await idbDeleteByPrefix(p);
+    switchMode('HOME');
+  });
+}
