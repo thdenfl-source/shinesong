@@ -31,8 +31,8 @@ const H3_SPECS = {
   cn235: { len: 21.4, fixed: true, rotor: { x: 4.75, z: 3.5, r: 1.675, blades: 4 }, tail: { x: -10.7, y: 0, z: 3.7, r: 0.01, blades: 2 }, rps: 17,
            props: [{ x: 4.75, y: -3.9, z: 3.5 }, { x: 4.75, y: 3.9, z: 3.5 }], pr: 1.675, pblades: 4 },
   // AS565MB 팬더 — 동체 길이 12.1m · 주로터 지름 11.94m(4날개 · 349rpm) · 페네스트론(지름 약 1.1m · 날개 10 · 꼬리 핀 안 · 가운데 y = 0)
-  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(설계도대로 4날개 · 밝은 회색 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
-  ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 4, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
+  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(위아래 3날개씩 · 밝은 회색 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
+  ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 3, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = typeof acR22 === 'function' && acR22();

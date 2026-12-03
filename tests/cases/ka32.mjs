@@ -1,5 +1,5 @@
 // Ka-32C(00-aircraft.js 'ka32' · js/62-ka32.js) — 기종 · 사진 배치 계기판(km/h · m · m/s · 가운데 EFIS · 엔진 막대 화면) ·
-// 3D 모형(동축 반전 로터 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt)
+// 3D 모형(동축 반전 로터 — 위아래 3날개씩 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt) · 센터 콘솔(62b-ka32con.js — 사진대로 · HDG SYS MG/DG)
 import { writeFileSync } from 'node:fs';
 export const name = 'KA-32';
 
@@ -39,16 +39,59 @@ export async function run(page, t) {
     return o;
   });
   t.ok(A.ac === 'ka32' && A.eng === 2 && A.cls && /ka32:true/.test(A.gate) && A.gate.split(',').every(x => x.endsWith(':true')), `?ac=ka32 — KA-32(쌍발) · 시작 화면 버튼 · 기종 그림 (${A.gate})`);
-  t.ok(A.scr === 'false,true,true,true,false' && /62-ka32\.js/.test(A.loaded) && !/48-panther/.test(A.loaded), `화면 — SYSTEM 없음 · CDU · UPPER · LOWER 있음 · 62-ka32.js 만 읽음 (${A.scr} · ${A.loaded})`);
+  t.ok(A.scr === 'false,true,true,true,false' && /62-ka32\.js/.test(A.loaded) && /62b-ka32con\.js/.test(A.loaded) && !/48-panther/.test(A.loaded), `화면 — SYSTEM 없음 · CDU · UPPER · LOWER 있음 · 62-ka32.js 만 읽음 (${A.scr} · ${A.loaded})`);
   t.ok(A.vne0 === 140 && A.vne5 === 125 && A.vy === 65 && A.iasMax === 145, `성능 — VNE 140kt(260km/h) · 5,000ft ${A.vne5} · Vy ${A.vy}`);
   t.ok(A.nKa === 1 && A.nAI >= 1 && A.lit > 40 && A.efis > 20 && A.inner === false, `PFD 창 — KA-32 판 한 장 · 가운데 EFIS 에 흰수리 PFD(자세계 ${A.nAI}) · 밝은 점 ${A.lit} · EFIS 색 ${A.efis}`);
   t.ok(A.vs.join() === '-90,0,-180,80' && A.ra.join() === '-150,150,150' && Math.abs(A.ias - 100) < 1e-6, `단위 — 승강계 m/s(${A.vs}) · 전파고도계 m(${A.ra}) · 속도 값 kt 그대로(눈금이 km/h)`);
   t.ok(A.ck === 'ka32', `조종석 — 계기판 한 칸 (${A.ck})`);
-  t.ok(A.own === 'ka32' && A.icon && A.m3.body > 1000 && A.m3.blades === 4 && A.m3.coax === 1.55 && A.m3.noTail && Math.abs(A.m3.r - 7.95) < 0.01, `3D — 동축 반전 로터(4날개 둘 · 지름 15.9m · 설계도) · 꼬리로터 없음 · 지도 기호`);
+  t.ok(A.own === 'ka32' && A.icon && A.m3.body > 1000 && A.m3.blades === 3 && A.m3.coax === 1.55 && A.m3.noTail && Math.abs(A.m3.r - 7.95) < 0.01, `3D — 동축 반전 로터(3날개 둘 · 위아래 · 지름 15.9m · 설계도) · 꼬리로터 없음 · 지도 기호`);
+  // ── 센터 콘솔(LOWER CONSOLE) — 사진대로 SVG 한 장 · 누르면 스위치가 바뀌고 · HDG SYS 로 MG/DG · COM/XPDR 은 CDU 값 ──
+  const C = await page.evaluate(() => {
+    localStorage.removeItem('kaConState'); kaConReset();
+    const p0 = panelGet('right'); selectPanel('right', 'lcon', true);
+    const host = document.getElementById('kacon'), o = { host: !!host, svg: !!(host && host.querySelector('.kc-svg')) };
+    if (!host) return o;
+    const hit = k => { const g = host.querySelector(`[data-k="${k}"]`); if (!g) return false; g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: g.getBoundingClientRect().right - 2 })); return true; };
+    o.n = host.querySelectorAll('[data-k]').length;
+    o.secs = ['eng1', 'key:Q', 'ball', 'ltLand', 'comXfr', 'xd:0', 'fire1', 'rotDisc', 'pT1', 'st:START', 'hdgSys'].every(k => !!host.querySelector(`[data-k="${k}"]`));
+    // 토글 · 덮개 · 레버 — 위치가 바뀌고 기억한다
+    hit('ltLand'); hit('ltLand'); o.land = kaCon.ltLand;
+    hit('fire1'); o.fire = kaCon.fire1; hit('eng2'); o.eng = kaCon.eng2; hit('rotDisc'); o.rot = kaCon.rotDisc;
+    o.saved = JSON.parse(localStorage.getItem('kaConState') || '{}').ltLand;
+    // HDG SYS — MAG(MG) ↔ GYRO(DG) · SET +
+    const r0 = hdgRef; if (hdgRef !== 'MG') toggleHdgRef();
+    hit('hdgSys'); o.dg = hdgRef; hit('dgP'); o.err = dgErr;
+    kaConRender(true); o.hdgTxt = host.querySelector('[data-d="hdgTxt"]').textContent;
+    hit('hdgSys'); o.mg = hdgRef; o.err0 = dgErr;
+    if (hdgRef !== r0) toggleHdgRef();
+    // COM 헤드 — ⇅ 로 주 · 예비 바꿈 · 노브 오른쪽 +25kHz · XPDR 숫자 +1 · VFR 7000
+    const c0 = cduRadio('com1'); hit('comXfr'); const c1 = cduRadio('com1'); hit('comKn'); const c2 = cduRadio('com1');
+    o.xfr = c1.act === c0.stb && c1.stb === c0.act; o.kn = Math.abs(+c2.stb - +c1.stb - 0.025) < 1e-6;
+    hit('comXfr'); cduSetRadio('com1', c0.act, c0.stb);
+    const x0 = cduXpdrCode(); hit('xd:3'); o.xd = cduXpdrCode(); hit('xVfr'); o.vfr = cduXpdrCode(); cduXpdrCode(x0);
+    o.x0 = x0;
+    // 시동 — ENG 2 고르고 START 를 누르면 횟수 +1
+    hit('stSel:ENG 2'); hit('st:START'); o.st = kaCon.stSel + ':' + kaCon.starts;
+    kaConRender(true); o.com7 = host.querySelectorAll('[data-d="com"] path').length;
+    kaConReset(); selectPanel('right', p0, true);
+    return o;
+  });
+  t.ok(C.host && C.svg && C.secs && C.n > 60, `센터 콘솔 — 사진대로 한 장(엔진 레버 · CDU 자판 · 트랙볼 · 조명판 · COM/XPDR · 화재 · ROTOR DISCONN · 펌프 · 시동 · HDG SYS) · 누를 자리 ${C.n}`);
+  t.ok(C.land === 'HOVER' && C.fire === 'ON' && C.eng === 'SHUT OFF' && C.rot === 'DISCONN' && C.saved === 'HOVER', `스위치 — LAND-HOVER ${C.land} · FIRE ${C.fire} · ENG 2 ${C.eng} · ROTOR ${C.rot} · 기억 ${C.saved}`);
+  t.ok(C.dg === 'DG' && C.err === 1 && /^GYRO/.test(C.hdgTxt) && C.mg === 'MG' && C.err0 === 0, `HDG SYS — MAG/GYRO 로 MG/DG(${C.dg} → ${C.mg}) · SET + 1° (${C.err}) · 표시 ${C.hdgTxt}`);
+  t.ok(C.xfr && C.kn && C.com7 >= 2, `COM 헤드 — ⇅ 주 · 예비 바꿈 · 노브 +25kHz · 빨간 7-seg (${C.com7})`);
+  t.ok(/^[0-7]{4}$/.test(C.xd) && C.xd !== C.x0 && C.vfr === '7000', `XPDR 헤드 — 숫자 +1 (${C.x0} → ${C.xd}) · VFR ${C.vfr}`);
+  t.ok(C.st === 'ENG 2:1', `시동 — ENG 2 고르고 START (${C.st})`);
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
   if (process.env.KA_SHOT) {
     const b64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 600; ka32DrawTo(c); return c.toDataURL('image/png').split(',')[1]; });
     writeFileSync(process.env.KA_SHOT, Buffer.from(b64, 'base64'));
+    // 센터 콘솔
+    await page.evaluate(() => { selectPanel('right', 'lcon', true); kaConRender(true); });
+    await page.waitForTimeout(400);
+    const kb = await page.evaluate(() => { const b = document.getElementById('kacon').getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
+    await page.screenshot({ path: process.env.KA_SHOT.replace(/\.png$/, '-con.png'), clip: kb });
+    await page.evaluate(() => selectPanel('right', 'map', true));
     // 3D 모형 — 비스듬히 · 옆 · 위
     const box = await page.evaluate(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms));

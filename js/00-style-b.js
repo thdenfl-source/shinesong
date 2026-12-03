@@ -1468,6 +1468,14 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #inst-hint .sim-btn { width: auto; margin: 6px 0 0 8px; padding: 3px 10px; }
 #notam-btn.active.stale { border-color: #ff9800; color: #ffb74d; }
 #notam-btn.active.stale::after { content: ' !'; }
+/* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
+#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+#kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+#kacon .kc-hit { cursor: pointer; }
+#kacon .kc-lbl { fill-opacity: var(--kc-lit, 0.7); }
+#kacon .kc-test .kc-lbl, #kacon .kc-svg.kc-test .kc-lbl { fill-opacity: 1; }
+#kacon .kc-flash { fill: #5a6a74 !important; }
+#kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
