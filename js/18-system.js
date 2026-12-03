@@ -457,6 +457,8 @@ function sysEnsure() {
 function sysDraw() {
   const E = sysEnsure();
   if (!E) return;
+  // S-92 — DU 베젤째(EICAS · NAV … · 63d-s92du.js)
+  try { if (typeof s92SysDraw === 'function' && s92SysDraw(E)) return; } catch (e) { _swallow(e); }
   // MFD 꺼짐(고장 · 배터리 단독) · PFD 백업(REV) — 36-kuhsys.js
   try { if (typeof mfdSysOverride === 'function' && mfdSysOverride(E)) return; } catch (e) { _swallow(e); }
   _sysPaint(E.g, E.c, E.W, E.H, E.dpr, true);

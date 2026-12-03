@@ -176,6 +176,57 @@ export async function run(page, t) {
   }
   t.ok(CV.n === 4 && CV.place && CV.live, `조종석 콘솔 넷 — ${CV.n}개 · 실기 자리(위 오버헤드 · 아래 가운데 페디스털 · 양옆 사이드) ${CV.place} · 판 값을 따라 그림이 바뀜 ${CV.live}`);
   t.ok(CV.ped === 'lcon:true:true' && CV.sl === 's92sl:true' && CV.d0 !== CV.d1, `콘솔을 누르면 크게 — 페디스털(${CV.ped}) · 왼쪽 사이드(${CV.sl}) · COMPASS 토글 ${CV.d0} → ${CV.d1}`);
+  // ── S-92 DU(63d-s92du.js) — 베젤 라인 셀렉트 키 · 화면 단추(PFD NAV EICAS …) · 메뉴(REF ▸ · BACK) · EICAS · NAV · 조종석 키 · FCP 감춤 ──
+  const DU = await page.evaluate(async () => {
+    const o = {};
+    o.fcp = [...document.querySelectorAll('#pfd-wrap .ctrl-bar, #fcp-simple, #pfd-sk')].every(e => e.offsetHeight === 0);
+    // 창 베젤 — 캔버스를 눌러(pointerdown) 키가 듣는다
+    const c = document.createElement('canvas'); c.width = 460; c.height = 570;
+    c.style.cssText = 'position:fixed;left:0;top:0;width:460px;height:570px;z-index:99999'; document.body.appendChild(c);
+    const g = c.getContext('2d');
+    s92DuPaint(g, c, 0, 0, 460, 570, 'eic', true); _s92dBind(c, () => 'eic');
+    const L = _s92dLay.get(c), B = S92_BEZ, at = (u, v) => [L.bx + u * L.k, L.by + v * L.k];
+    const press = (u, v) => { const [x, y] = at(u, v); c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })); c.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, bubbles: true })); };
+    o.hit = [s92DuHit(...at(78, 11), L), s92DuHit(...at(B.lx, B.side[0]), L), s92DuHit(...at(B.rx, B.side[5]), L), s92DuHit(...at(B.bot[3], B.by), L), s92DuHit(...at(B.rx, 44), L), s92DuHit(...at(13, 13), L)].join(',');
+    const pg0 = s92du.eic.pg;
+    press(78, 11); o.nav = s92du.eic.pg;                       // NAV 단추
+    const r0 = s92du.nav.rng; press(B.rx, B.side[3]); o.rng = r0 + '→' + s92du.nav.rng;   // R4 RNG +
+    press(B.rx, B.side[4]); o.rngB = s92du.nav.rng;            // R5 RNG −
+    press(B.bot[1], B.by); o.terInhb = s92du.nav.terInhb; press(B.bot[1], B.by);   // TER INHB 켜고 끔
+    press(104, 11); o.eic = s92du.eic.pg;                      // EICAS 단추
+    s92du.eic.pg = pg0; c.remove();
+    // PFD 메뉴 — R4 REF ▸ → L1 HDG − · R1 HDG + · B7 BACK
+    s92DuKey('pfd', 'T:PFD');
+    const h0 = selHdg; s92DuKey('pfd', 'R4'); o.ref = s92du.pfd.menu;
+    s92DuKey('pfd', 'L1'); s92DuKey('pfd', 'L1'); const h1 = selHdg; s92DuKey('pfd', 'R1'); const h2 = selHdg;
+    o.hdg = ((h0 - h1 + 360) % 360) + ':' + ((h2 - h1 + 360) % 360) + ':' + s92DuKeyRep('pfd', 'L1');
+    s92DuKey('pfd', 'B7'); o.back = s92du.pfd.menu;
+    s92DuKey('pfd', 'R1'); o.hdgTop = selHdg === h2;              // TOP 의 빈 키는 아무 일도 안 한다
+    applyDelta('hdg', (h0 - selHdg + 540) % 360 - 180);
+    // EICAS · NAV 그림 — 녹색(막대 · 칸) · 흰(거리 고리)
+    const cnt = (pg, f) => { const d = s92du.mfd, p0 = d.pg; d.pg = pg; const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400;
+      s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'mfd', false); d.pg = p0;
+      const px = cc.getContext('2d').getImageData(0, 0, 300, 400).data; let n = 0; for (let i = 0; i < px.length; i += 4) if (f(px[i], px[i + 1], px[i + 2])) n++; return n; };
+    o.eicG = cnt('EICAS', (r, g2, b) => g2 > 160 && r < 120 && b < 140);
+    o.navW = cnt('NAV', (r, g2, b) => r > 200 && g2 > 200 && b > 200);
+    o.hlth = cnt('HLTH', (r, g2, b) => g2 > 160 && r < 120);
+    o.util = cnt('UTIL', (r, g2, b) => r + g2 + b > 150);
+    // 조종석 — DU 다섯에 키(위 6 · OFF · 양옆 12 · 아래 7 · ± 6) · 누르면 그 DU · MFD 를 누르면 SYSTEM 팝아웃에 그 DU
+    o.keys = document.querySelectorAll('#sim-ckpit .s9-dukey').length;
+    const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["mfd","T:EICAS"]\']');
+    if (kEl) { kEl.click(); o.ckKey = s92du.mfd.pg; s92DuKey('mfd', 'T:NAV'); }
+    ckS92Du('mfd'); await new Promise(r => setTimeout(r, 300)); o.pop = ckConPop + ':' + s92du.win;
+    ckS92Du('eic'); await new Promise(r => setTimeout(r, 200)); o.pop2 = ckConPop + ':' + s92du.win;
+    ckS92Du('eic'); await new Promise(r => setTimeout(r, 200)); o.pop3 = String(ckConPop);
+    return o;
+  });
+  t.ok(DU.fcp && DU.hit === 'T:NAV,L1,R6,B4,BRT+,OFF', `S-92 DU — 흰수리 FCP 감춤 ${DU.fcp} · 베젤 누른 자리 → 키 (${DU.hit})`);
+  t.ok(DU.nav === 'NAV' && DU.rng === '10→20' && DU.rngB === 10 && DU.terInhb === true && DU.eic === 'EICAS',
+    `베젤 키 — NAV 단추 ${DU.nav} · R4 RNG + ${DU.rng} · R5 RNG − ${DU.rngB} · B2 TER INHB ${DU.terInhb} · EICAS 단추 ${DU.eic}`);
+  t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R4 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
+  t.ok(DU.eicG > 400 && DU.navW > 400 && DU.hlth > 100 && DU.util > 300, `화면 — EICAS 녹색 ${DU.eicG} · NAV 흰 고리 ${DU.navW} · HLTH ${DU.hlth} · UTIL ${DU.util}`);
+  t.ok(DU.keys === 160 && DU.ckKey === 'EICAS' && DU.pop === 'sysp:mfd' && DU.pop2 === 'sysp:eic' && DU.pop3 === 'null',
+    `조종석 DU 키 ${DU.keys} · 키 누름 ${DU.ckKey} · MFD 누르면 SYSTEM 팝아웃 ${DU.pop} → EICAS ${DU.pop2} → 다시 누르면 닫힘 ${DU.pop3}`);
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
@@ -185,6 +236,12 @@ export async function run(page, t) {
     await page.screenshot({ path: P.replace(/\.png$/, '-ckpit.png') });
     { const d = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.dataset.noFcp = '1'; s92PfdDraw(c.getContext('2d'), 0, 0, 600, 800); return c.toDataURL('image/png'); });
       writeFileSync(P.replace(/\.png$/, '-pfd.png'), Buffer.from(d.split(',')[1], 'base64')); }
+    // DU 베젤째 — PFD · NAV · EICAS(63d-s92du.js)
+    for (const [du, pg] of [['pfd', 'PFD'], ['mfd', 'NAV'], ['eic', 'EICAS']]) {
+      const d = await page.evaluate(([du, pg]) => { const c = document.createElement('canvas'); c.width = 920; c.height = 1140; const p0 = s92du[du].pg; s92du[du].pg = pg;
+        s92DuPaint(c.getContext('2d'), c, 0, 0, 920, 1140, du, true); s92du[du].pg = p0; return c.toDataURL('image/png'); }, [du, pg]);
+      writeFileSync(P.replace(/\.png$/, `-du-${pg.toLowerCase()}.png`), Buffer.from(d.split(',')[1], 'base64'));
+    }
     await page.evaluate(async () => { s92CkOpen('sR'); await new Promise(r => setTimeout(r, 400)); });
     await page.screenshot({ path: P.replace(/\.png$/, '-sidepop.png') });
     await page.evaluate(async () => { s92CkOpen('ped'); await new Promise(r => setTimeout(r, 600)); });
