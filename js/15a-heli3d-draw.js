@@ -317,7 +317,14 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
     return;
   }
   _h3Draw(h, parts.rotor, f32(rotorM), rotR([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]), 1);
-  _h3Draw(h, parts.tail, f32(tailM), rotR([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]), 1);
+  // 동축 반전(Ka-32) — 위 로터는 반대로 돈다(위상 60° 엇갈려 시작) · 꼬리로터가 없다
+  let discM2 = null;
+  if (SP.coax) {
+    const c2 = Math.cos(ph + Math.PI / 3), s2 = Math.sin(ph + Math.PI / 3), R2 = [[c2, -s2, 0], [s2, c2, 0], [0, 0, 1]];
+    _h3Draw(h, parts.rotor, f32(_m4Mul(base, _m4From(R2, [RO.x, 0, RO.z + SP.coax]))), rotR(R2), 1);
+    discM2 = _m4Mul(base, _m4From([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [RO.x, 0, RO.z + SP.coax + 0.01]));
+  }
+  if (!SP.noTail) _h3Draw(h, parts.tail, f32(tailM), rotR([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]), 1);
   // 외장형 탐조등 머리 — 방위(Z 축 · +오른쪽) 다음 고각(Y 축 · −아래)
   if (parts.hsl) {
     const A = aim || { az: 0, el: -90, lit: false }, za = A.az * Math.PI / 180, ze = A.el * Math.PI / 180;
@@ -338,7 +345,8 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
   if (spin) {
     gl.depthMask(false);
     _h3Draw(h, parts.disc, f32(discM), rot3, 0.08);
-    _h3Draw(h, parts.tdisc, f32(tdiscM), rot3, 0.16);
+    if (discM2) _h3Draw(h, parts.disc, f32(discM2), rot3, 0.08);
+    if (!SP.noTail) _h3Draw(h, parts.tdisc, f32(tdiscM), rot3, 0.16);
     gl.depthMask(true);
   }
 }

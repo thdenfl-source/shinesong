@@ -28,6 +28,8 @@ const CKPIT_SCR = (typeof acIs === 'function' && acIs('cn235')) ? [
   { k: 'cnF', x: 1110, y: 8, w: 44, h: 80 }, { k: 'cnR', x: 1158, y: 8, w: 44, h: 80 }, { k: 'cnW', x: 1206, y: 8, w: 44, h: 80 },
 ] : (typeof acIs === 'function' && acIs('b206')) ? [
   { k: 'b206', x: 550, y: 492, w: 500, h: 300 },
+] : (typeof acIs === 'function' && acIs('ka32')) ? [
+  { k: 'ka32', x: 420, y: 480, w: 760, h: 312 },    // KA-32 — 사진 배치 계기판 한 장(62-ka32.js · 1400×600 비율)
 ] : (typeof acIs === 'function' && acIs('as565')) ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
@@ -367,11 +369,12 @@ function ckpitDraw() {
     const cw = c.clientWidth, ch = c.clientHeight;
     if (!(cw > 4 && ch > 4)) return;
     // 칸이 작으면 큰 크기로 그려 줄여 보인다(글자가 겹치지 않게 · 07-sim.js PFD_OV_MINW 와 같은 생각)
-    const k = Math.max(dpr, (s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'pan' ? 1200 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
+    const k = Math.max(dpr, (s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'pan' ? 1200 : s.k === 'ka32' ? 1400 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
     const W = Math.round(cw * k), H = Math.round(ch * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try {
       if (s.k === 'b206') { if (typeof b206DrawTo === 'function') b206DrawTo(c); }
+      else if (s.k === 'ka32') { if (typeof ka32DrawTo === 'function') ka32DrawTo(c); }
       else if (s.k === 'pan') { if (typeof pantherDrawWide === 'function') pantherDrawWide(c); else if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }   // 칸에 가득(좌 · 가운데 · 우 묶음을 펼친다)
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
       else if (s.k === 'pfd') { if (typeof drawPfdTo === 'function') drawPfdTo(c); }

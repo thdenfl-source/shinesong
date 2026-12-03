@@ -296,7 +296,7 @@ const CDU_PERF = (function () {
         const k = Math.pow(_b2Wt() / 3000, 1.5) * (1 + 0.015 * Math.max(-3000, _b2Da()) / 1000);   // 무게^1.5 · 밀도고도
         return { oge: B206P.hovOge * k, ige: B206P.hovIge * k, wt: 16000 * _b2Wt() / 3000 };
     };
-    perfVy = function () { return _b2() ? B206P.vy : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vy : _awVy(); };   // 팬더 — 비행교범 Vy 75kt
+    perfVy = function () { return _b2() ? B206P.vy : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vy : (typeof acIs === 'function' && acIs('ka32')) ? TUNE.ka32Perf.vy : _awVy(); };   // KA-32 65kt   // 팬더 — 비행교범 Vy 75kt
     perfMta = function (altFt) {
         if (!_b2()) return _awMta(altFt);
         const da = _b2Da(altFt);

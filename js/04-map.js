@@ -1481,6 +1481,21 @@ const AC_ICON_AS565 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="ht
   <line x1="31.4" y1="3.6" x2="8.6" y2="26.4" stroke="#3b3f45" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/>
   <circle cx="20" cy="15" r="1.1" fill="#2b2e33"/>
 </svg>`;
+// Ka-32C — 위에서 본 해경 도색(흰 몸통 · 파란 띠 · 주황 줄) · 짧고 넓은 몸통 · 짧은 꼬리 · 수평꼬리 끝 쌍꼬리날개 · 동축 3날개 로터 두 겹(서로 엇갈려 6날개로 보인다)
+const AC_ICON_KA32 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <path d="M20 4 Q24.4 4.4 24.6 9 L24.6 21 Q23.4 23.6 21.4 24 L21.2 31 L18.8 31 L18.6 24 Q16.6 23.6 15.4 21 L15.4 9 Q15.6 4.4 20 4 Z" fill="#f4f5f6" stroke="#111" stroke-width="0.55" stroke-linejoin="round"/>
+  <path d="M17.2 6.2 Q20 4.8 22.8 6.2 L23 8.6 L17 8.6 Z" fill="#5f7d96" opacity="0.95"/>
+  <rect x="15.5" y="13.2" width="9" height="2" fill="#1f4fa3"/><rect x="15.5" y="15.4" width="9" height="0.9" fill="#f08a1c"/>
+  <path d="M13.2 29.2 L26.8 29.2 L26.8 30.8 L13.2 30.8 Z" fill="#f4f5f6" stroke="#111" stroke-width="0.4"/>
+  <rect x="12.4" y="27.6" width="1.6" height="4.8" rx="0.6" fill="#1f4fa3" stroke="#111" stroke-width="0.35"/>
+  <rect x="26" y="27.6" width="1.6" height="4.8" rx="0.6" fill="#1f4fa3" stroke="#111" stroke-width="0.35"/>
+  <circle cx="20" cy="14" r="12.6" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="1.6 1.4" opacity="0.55"/>
+  <g stroke="#3b3f45" stroke-width="1" stroke-linecap="round" opacity="0.9">
+    <line x1="20" y1="14" x2="20" y2="1.6"/><line x1="20" y1="14" x2="30.7" y2="20.2"/><line x1="20" y1="14" x2="9.3" y2="20.2"/>
+    <line x1="20" y1="14" x2="20" y2="26.4"/><line x1="20" y1="14" x2="30.7" y2="7.8"/><line x1="20" y1="14" x2="9.3" y2="7.8"/>
+  </g>
+  <circle cx="20" cy="14" r="1.2" fill="#2b2e33"/>
+</svg>`;
 // R22 — 작은 거품 조종석 · 2엽 주로터(지름 7.7m) · 가는 꼬리 · 스키드
 const AC_ICON_R22 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
   <circle cx="20" cy="16" r="6.9" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="1.6 1.4" opacity="0.6"/>
@@ -1507,7 +1522,7 @@ const AC_ICON_CN235 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="ht
   <circle cx="20" cy="20" r="0.9" fill="#2b2e33"/>
 </svg>`;
 function acIconSvg() {
-  try { if (acIs('as565')) return AC_ICON_AS565; if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
+  try { if (acIs('ka32')) return AC_ICON_KA32; if (acIs('as565')) return AC_ICON_AS565; if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
   return AC_ICON_SVG;
 }
 function makeAircraftIcon(hdg) {

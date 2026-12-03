@@ -121,6 +121,14 @@ function drawPFD() {
     cnDraw(ctx, 0, 0, W, b206RoomH(cvs, H, CTRL_H));
     return;
   }
+  // Ka-32C — 사진 배치 계기판(62-ka32.js) · 가운데 EFIS 는 이 흰수리 PFD 를 따로 그려 옮긴다(ka32PfdInner 동안은 아래로 흘려보낸다)
+  if (typeof acIs === 'function' && acIs('ka32') && typeof ka32Draw === 'function' && !(typeof ka32PfdInner !== 'undefined' && ka32PfdInner)) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (cvs.id === 'pfd-ov-cvs') { ka32OverlayDraw(ctx, 0, 0, W, H); return; }
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ka32Draw(ctx, 0, 0, W, b206RoomH(cvs, H, CTRL_H));
+    return;
+  }
   // AS565MB 팬더 — 아날로그 계기판 · CAUTION ADVISORY PANEL 7 Alpha(48-panther.js)
   if (typeof acIs === 'function' && acIs('as565') && typeof pantherDraw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

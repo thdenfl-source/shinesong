@@ -910,7 +910,7 @@ function pfdOverlaySync() {
   const ov = document.getElementById('pfd-ov');
   if (!ov) return false;
   // Bell 206 — 여섯 계기 판(600×420 · 25-b206panel.js b206OverlayDraw)에 맞춰 가로로 넓게, 높이는 그 비율로
-  const b206 = typeof acIs === 'function' && (acIs('b206') || acIs('as565')), cn = typeof acIs === 'function' && acIs('cn235');   // CN-235 — PFD · 토크 · ITT 판(600×360 · 43-cn235panel.js cnOverlayDraw)
+  const b206 = typeof acIs === 'function' && (acIs('b206') || acIs('as565') || acIs('ka32')), cn = typeof acIs === 'function' && acIs('cn235');   // CN-235 — PFD · 토크 · ITT 판(600×360 · 43-cn235panel.js cnOverlayDraw)
   const w = (b206 || cn) ? `${(34 * pfdOvScale).toFixed(1)}%` : `${(25 * pfdOvScale).toFixed(1)}%`;
   let h = `${Math.min(92, 60 * pfdOvScale).toFixed(1)}%`;
   if (b206 || cn) { const pw = ov.parentElement ? ov.parentElement.clientWidth : 0; if (pw > 0) h = `${Math.round(pw * parseFloat(w) / 100 * (cn ? 360 : 420) / 600)}px`; }

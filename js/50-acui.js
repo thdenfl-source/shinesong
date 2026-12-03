@@ -11,7 +11,7 @@ const ACUI_AC = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
 
 // ── ㉜ 로그인 기종 그림 ──
 const ACUI_ICONS = () => ({ aw189: typeof AC_ICON_SVG !== 'undefined' ? AC_ICON_SVG : '', b206: typeof AC_ICON_B206 !== 'undefined' ? AC_ICON_B206 : '',
-  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
+  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', ka32: typeof AC_ICON_KA32 !== 'undefined' ? AC_ICON_KA32 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
 function acuiGateIcons() {
   const I = ACUI_ICONS();
   document.querySelectorAll('.gate-ac-btn').forEach(b => {
@@ -71,6 +71,8 @@ const ACUI_TOUR_AC = {
   r22: [['R22', '단발 아날로그 계기판 — PFD 창에 계기, LOWER 탭에 무전기가 있습니다.']],
   as565: [['AS565MB 팬더', '아날로그 계기판 — 7α · 9α 를 누르면 크게 봅니다. HARPOON 단추로 갑판 고정 · 바퀴 레버 · HYD AUX · L.G. PUMP.'],
           ['팬더 콘솔', 'UPPER 탭 = 오버헤드(엔진 전기 제어반 · 조명 노브) · LOWER 탭 = 실기 배치 하부 콘솔(GPS 2101 · ARC-210 · HF · AFCS · W&B · 차단기 — 기기를 누르면 크게, ◀ 전체 콘솔로 돌아옴) · ARC-210 탭.']],
+  ka32: [['KA-32', '동축 반전 로터(꼬리로터 없음) — PFD 창에 사진 배치 계기판: 기장 · 부조종사 아날로그 계기(속도 km/h · 고도 m · 승강 m/s) · 가운데 EFIS PFD · 엔진 막대 화면.'],
+         ['KA-32 콘솔', 'CDU · UPPER · LOWER 는 아직 흰수리 것을 씁니다(시동은 UPPER 의 엔진 스위치부터). 사진 배치 콘솔은 차례로 넣습니다.']],
   cn235: [['CN-235', '고정익 — CENTER · GLARE · OVHD · PED 탭 · ARC-210 탭(V/U1 · V/U2). 요크와 스로틀로 조종합니다.']],
 };
 function acuiTourSteps() { return (ACUI_TOUR_AC[ACUI_AC] || []).concat(ACUI_TOUR_COMMON); }
