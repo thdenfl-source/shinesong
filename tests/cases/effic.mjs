@@ -8,7 +8,7 @@ export async function run(page, t) {
   const a = await page.evaluate(async () => {
     const o = {};
     o.ac = acLoadInfo();
-    o.pan = typeof pantherDraw; o.cn = typeof cnDraw;
+    o.pan = typeof pantherDraw; o.cn = typeof cnDraw; o.ka = typeof ka32Draw;
     o.zip0 = typeof JSZip; o.pdf0 = typeof pdfjsLib;
     await libNeed('zip'); o.zip1 = typeof JSZip;
     o.sat = leafMap.hasLayer(satLayer) || leafMap.hasLayer(osmLayer);
@@ -18,8 +18,8 @@ export async function run(page, t) {
     o.ds = [domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '1'), el.style.opacity];
     return o;
   });
-  t.ok(a.ac.length === 10 && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined',
-    `1 흰수리로 열면 팬더 · CN-235 파일 ${a.ac.length}개를 읽지 않는다`);
+  t.ok(a.ac.length === 11 && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined',
+    `1 흰수리로 열면 팬더 · CN-235 · KA-32 파일 ${a.ac.length}개를 읽지 않는다`);
   t.ok(a.zip0 === 'undefined' && a.pdf0 === 'undefined' && a.zip1 === 'function', '2 pdf.js · JSZip 은 처음에 없고 쓸 때 읽힌다');
   t.ok(a.sat, '5 바탕 타일은 첫 화면(load) 뒤에 붙는다');
   t.ok(['envFx', 'envPrecip', 'sysSnd', 'q3dAuto'].every(k => a.frames.includes(k)), `6 그림 고리를 한 박자에 모은다 (${a.frames.join(' · ')})`);
