@@ -1,6 +1,6 @@
 // S-92A(00-aircraft.js 's92' · 흰수리 갈래) — 기종 · 성능(VNE 165kt · Vy 80kt) · 3D 모형(15c-heli3d-s92.js — 4날개 · 꼬리로터 · 스폰슨 · 접이식 바퀴) ·
-// 조종석(63-s92.js — 세로 DU 다섯 · 차양 주경고/주의등 · 소화 T 손잡이 · 예비 계기) · 조종간(사이클릭 · 컬렉티브) ·
-// 오버헤드 · 센터 페디스털(63b-s92con.js — 흰수리 스위치 값 · FCP 함수와 이어진다 · 판 확대)
+// 조종석(63-s92.js · 15b-ckpit.js — eIPP 계기판 모양: 세로 DU 다섯 · 양끝 MWS · 혹 위 소화 T 손잡이 · 예비 계기) · 조종간(사이클릭 · 컬렉티브) ·
+// 오버헤드 · 센터 페디스털 · 사이드 콘솔(63b-s92con.js — eIPP 배치 그대로 · 흰수리 스위치 값 · FCP 함수와 이어진다 · 토글은 누른 쪽으로 · 판 확대)
 import { writeFileSync } from 'node:fs';
 export const name = 'S-92';
 
@@ -28,8 +28,8 @@ export async function run(page, t) {
     const nm = c => Object.keys(H3C).find(k => H3C[k] === c);
     o.paint = [[6.9, 0, 1.2], [3, 0, 1.5], [-2.6, 0, 1.3], [-3.4, 0, 1.3], [-4.6, 0, 1.6], [-6, 0, 2.5], [-8.6, 0, 4.4], [2, 0, 3.0]].map(p => nm(_h3S92Paint(p))).join(',');
     // 차양 — 그림이 그려지고(밝은 점) · 소화 T 손잡이(누르면 ARM / 다시 IN) · 주경고 승인
-    const c = document.createElement('canvas'); c.width = 1600; c.height = 96; s92GlareDraw(c);
-    { const d = c.getContext('2d').getImageData(0, 0, 1600, 96).data; let lit = 0; for (let i = 0; i < d.length; i += 4 * 37) if (d[i] > 120) lit++; o.glare = lit; }
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 200; s92GlareDraw(c);
+    { const d = c.getContext('2d').getImageData(0, 0, 1600, 200).data; let lit = 0; for (let i = 0; i < d.length; i += 4 * 37) if (d[i] > 120) lit++; o.glare = lit; }
     const f0 = ovhdGet('fire1'); s92GlareAct('fire1'); o.t1 = ovhdGet('fire1'); s92GlareAct('fire1'); o.t1b = ovhdGet('fire1'); ovhdSet('fire1', f0);
     s92GlareAct('apuFire'); o.ta = ovhdGet('apuFire'); s92GlareAct('apuFire'); o.tab = ovhdGet('apuFire');
     const st = document.createElement('canvas'); st.width = 300; st.height = 300; s92StbyDraw(st);
@@ -50,7 +50,7 @@ export async function run(page, t) {
   t.ok(A.own === 's92' && A.icon && A.m3.body > 3000 && A.m3.gear > 100 && A.m3.blades === 4 && Math.abs(A.m3.r - 8.585) < 1e-6 && A.m3.tr === 1.675 && A.m3.ty > 0,
     `3D — 4날개 주로터(지름 17.17m) · 꼬리로터 오른쪽(3.35m) · 스폰슨 · 접이식 바퀴(${A.m3.gear}) · 꼭짓점 ${A.m3.body} · 지도 기호`);
   t.ok(A.paint === 'dark,white,red,yellow,blue,blue,red,red', `도색 — 레이돔 · 흰 기수 · 빨강/노랑/파랑 띠 · 파란 꼬리 · 꼬리 기둥 위 빨강 · 붉은 지붕 (${A.paint})`);
-  t.ok(A.ck === 'pfd,map,sys,map,pfd,s92G,s92S', `조종석 — 세로 DU 다섯(PFD · MFD · EICAS · MFD · PFD) · 차양 · 예비 계기 (${A.ck})`);
+  t.ok(A.ck === 'pfd,map,sys,map,pfd,s92G', `조종석 — 세로 DU 다섯(PFD · MFD · EICAS · MFD · PFD) · 계기판 윗부분(MWS · 소화 T 손잡이 · 예비 계기) (${A.ck})`);
   t.ok(A.glare > 30 && A.t1 === 'ARM' && A.t1b === 'UNARMED' && A.ta === 'PULLED' && A.tab === 'IN' && A.stby > 50,
     `차양 — 주경고 · 주의등 · LDG GEAR 램프(밝은 점 ${A.glare}) · 소화 T 손잡이 #1 ${A.t1} → ${A.t1b} · APU ${A.ta} → ${A.tab} · 예비 자세계(${A.stby})`);
   t.ok(A.g0 === 'false:true' && A.g1 === 'true:false' && A.gl === 'UP' && A.g2 === true, `착륙장치 — 땅에서는 올라가지 않음(${A.g0}) · 공중이면 UP(${A.g1}) · 다시 DOWN`);
@@ -61,7 +61,8 @@ export async function run(page, t) {
   const hitIn = (hid, k, side = 1) => page.evaluate(([hid, k, side]) => {
     const host = document.getElementById(hid), g = host && host.querySelector(`[data-k="${CSS.escape(k)}"]`); if (!g) return false;
     const b = g.getBoundingClientRect();
-    g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: side < 0 ? b.left + 2 : b.right - 2, clientY: b.top + b.height / 2, pointerType: 'mouse' }));
+    // side −1 — 왼쪽 위(노브 −1 · 토글 위로) · +1 — 오른쪽 아래(노브 +1 · 토글 아래로)
+    g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: side < 0 ? b.left + 2 : b.right - 2, clientY: side < 0 ? b.top + 2 : b.bottom - 2, pointerType: 'mouse' }));
     return true;
   }, [hid, k, side]);
   await page.evaluate(() => { localStorage.removeItem('s92ConState'); s92ConReset(); selectPanel('right', 'ovhd', true); });
@@ -72,19 +73,27 @@ export async function run(page, t) {
   await hitIn('S92OV', 'ecl1:STOP'); O.e2 = await page.evaluate(() => ovhdGet('pcd1') + ':' + s92ConGet('ecl1'));
   await hitIn('S92OV', 'start1'); O.e3 = await page.evaluate(() => ovhdGet('pcd1'));
   await hitIn('S92OV', 'ecl1:FLY'); O.e4 = await page.evaluate(() => ovhdGet('pcd1'));
-  await hitIn('S92OV', 'fuelSel1'); O.f1 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
-  await hitIn('S92OV', 'fuelSel1'); O.f2 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
-  await hitIn('S92OV', 'fltDep'); O.d1 = await page.evaluate(() => ovhdGet('floatDeploy')); await hitIn('S92OV', 'fltDep'); O.d2 = await page.evaluate(() => ovhdGet('floatDeploy'));
-  await page.evaluate(() => ovhdSet('floatDeploy', 'NORM'));
+  O.f0 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
+  await hitIn('S92OV', 'fuelSel1', -1); O.f1 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
+  await hitIn('S92OV', 'fuelSel1', -1); O.f2 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
+  await hitIn('S92OV', 'fuelSel1', 1); O.f3 = await page.evaluate(() => ovhdGet('fuel1') + ':' + s92ConGet('fuelSel1'));
+  // LIFE RAFT JETT — 덮개(처음 누름은 덮개만) · AC GEN RESET — 놓으면 돌아오는 자리(값은 그대로)
+  await hitIn('S92OV', 'raftJ'); O.d1 = await page.evaluate(() => s92ConGet('raftJ') || 'NORM'); await hitIn('S92OV', 'raftJ'); O.d2 = await page.evaluate(() => s92ConGet('raftJ'));
+  await page.evaluate(() => { s92c.raftJ = 'NORM'; });
+  // AC GEN — ON 에서 위 반을 누르면 한 칸씩(OFF → RESET) · RESET 은 놓으면 돌아오는 자리(값은 OFF 그대로)
+  O.g0 = await page.evaluate(() => ovhdGet('gen1')); await hitIn('S92OV', 'gen1', -1); O.g1 = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
+  await hitIn('S92OV', 'gen1', -1); O.gm = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
+  await page.evaluate(() => ovhdSet('gen1', 'ON'));
   await hitIn('S92OV', 'pitot'); O.p = await page.evaluate(() => ovhdGet('pitotHeat'));
   await hitIn('S92OV', 'ai1'); O.ai = await page.evaluate(() => ovhdGet('engAi1')); await hitIn('S92OV', 'ai1');
   await hitIn('S92OV', 'logo'); O.logo = await page.evaluate(() => JSON.parse(localStorage.getItem('s92ConState') || '{}').logo);
   await page.evaluate(() => s92ConRender('S92OV', true));
-  O.lev = await page.evaluate(() => document.querySelector('#S92OV [data-d="batt"]').getAttribute('d'));
+  O.lev = await page.evaluate(() => { const e = document.querySelector('#S92OV [data-d="batt"][data-tog]'); return e ? e.dataset.tog + ':' + e.querySelectorAll('line').length : 'none'; });
   t.ok(O.n > 60 && O.b0 === 'ON' && O.b1 === 'OFF', `오버헤드 — 한 장(누를 자리 ${O.n}) · BATT 는 흰수리 BATT(${O.b0} → ${O.b1}) · 레버 그림(${O.lev})`);
   t.ok(O.e1 === 'IDLE:IDLE' && O.e2 === 'OFF:STOP' && O.e3 === 'IDLE' && O.e4 === 'FLY', `엔진 조종 레버 — IDLE(${O.e1}) · STOP(${O.e2} — 흰수리 PCD OFF) · START 로 IDLE(${O.e3}) · FLY`);
-  t.ok(O.f1 === 'CLOSE:OFF' && O.f2 === 'OPEN:XFD' && O.d1 === 'NORM' && O.d2 === 'DEPLOY' && O.p !== 'AUTO' && O.ai === 'ON' && O.logo === 'ON',
-    `연료 XFD/DIRECT/OFF(${O.f1} · ${O.f2}) · FLOAT DEPLOY 덮개(${O.d1} → ${O.d2}) · PITOT HT ${O.p} · ENG ANTI-ICE ${O.ai} · LOGO 기억 ${O.logo}`);
+  t.ok(O.f0 === 'OPEN:DIRECT' && O.f1 === 'OPEN:XFD' && O.f2 === 'CLOSE:OFF' && O.f3 === 'OPEN:XFD' && O.d1 === 'NORM' && O.d2 === 'JETT' && O.p !== 'AUTO' && O.ai === 'ON' && O.logo === 'ON',
+    `연료 OFF/XFD/DIRECT — 위 반을 누르면 위로(${O.f0} → ${O.f1} → ${O.f2} → ${O.f3}) · LIFE RAFT JETT 덮개(${O.d1} → ${O.d2}) · PITOT HT ${O.p} · ENG ANTI-ICE ${O.ai} · LOGO 기억 ${O.logo}`);
+  t.ok(O.g0 === 'ON' && O.g1 === 'OFF:OFF' && O.gm === 'RESET:OFF' && O.lev === 'v:2', `AC GEN NO 1 — 한 칸씩 · RESET 은 잠깐(${O.g0} → ${O.g1} → ${O.gm}) · 토글 그림(${O.lev})`);
 
   // ── 센터 페디스털(LOWER) — AFCS 단추 · AP · 무전 · XPDR · 착륙장치 · DG/SLAVED ──
   await page.evaluate(() => selectPanel('right', 'lcon', true));
@@ -95,7 +104,7 @@ export async function run(page, t) {
   L.ap0 = await page.evaluate(() => ovhdGet('ap1')); await hitIn('S92PD', 'ap1'); L.ap1 = await page.evaluate(() => ovhdGet('ap1')); await hitIn('S92PD', 'ap1');
   const c0 = await page.evaluate(() => cduRadio('com1'));
   await hitIn('S92PD', 'xf:com1'); const c1 = await page.evaluate(() => cduRadio('com1'));
-  await hitIn('S92PD', 'up:com1'); const c2 = await page.evaluate(() => cduRadio('com1'));
+  await hitIn('S92PD', 'tn:L', 1); const c2 = await page.evaluate(() => cduRadio('com1'));
   await page.evaluate(c => cduSetRadio('com1', c.act, c.stb), c0);
   L.xfr = c1.act === c0.stb && c1.stb === c0.act; L.kn = Math.abs(+c2.stb - +c1.stb - 0.025) < 1e-6;
   const x0 = await page.evaluate(() => cduXpdrCode()); await hitIn('S92PD', 'xd:3'); L.xd = await page.evaluate(() => cduXpdrCode()); await page.evaluate(x => cduXpdrCode(x), x0);
@@ -113,7 +122,7 @@ export async function run(page, t) {
     s92ConZoom('S92PD', 'gear', 0); const a = s92ConZoomed('S92PD') + ':' + document.querySelector('#S92PD .s9-svg').getAttribute('viewBox').split(' ').map(Number).map(Math.round)[2];
     s92ConZoom('S92PD', null, 0); return a + '|' + s92ConZoomed('S92PD');
   });
-  t.ok(/^gear:\d+\|null$/.test(Z) && +Z.split(':')[1].split('|')[0] < 900, `페디스털 확대 — LANDING GEAR 판만(${Z})`);
+  t.ok(/^gear:\d+\|null$/.test(Z) && +Z.split(':')[1].split('|')[0] < 300, `페디스털 확대 — LANDING GEAR 판만(${Z})`);
 
   // ── 조종석(Cockpit) — 캔버스 일곱 · 차양을 누르면 그 자리 일(소화 T 손잡이) · 팝아웃으로 가지 않는다 ──
   await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); ckpitDraw(); });
@@ -121,12 +130,12 @@ export async function run(page, t) {
     const cs = [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')], g = cs.find(c => c._s92g);
     if (!g) return { n: cs.length };
     const r = g.getBoundingClientRect();
-    return { n: cs.length, x: r.left + r.width * 568 / 1000, y: r.top + r.height * 26 / 60, f0: ovhdGet('fire2') };
+    return { n: cs.length, x: r.left + r.width * 625 / 1160, y: r.top + r.height * 24 / 146, f0: ovhdGet('fire2') };
   });
   if (G.x) { await page.mouse.click(G.x, G.y); await page.waitForTimeout(150); }
   G.f1 = await page.evaluate(() => ovhdGet('fire2') + ':' + ckConPop);
   await page.evaluate(() => ovhdSet('fire2', 'UNARMED'));
-  t.ok(G.n === 7 && G.f0 === 'UNARMED' && G.f1 === 'ARM:null', `조종석 — 캔버스 ${G.n} · 차양의 #2 ENG 소화 T 손잡이 누르면 ${G.f1}(팝아웃 안 띄움)`);
+  t.ok(G.n === 6 && G.f0 === 'UNARMED' && G.f1 === 'ARM:null', `조종석 — 캔버스 ${G.n} · 차양의 #2 ENG 소화 T 손잡이 누르면 ${G.f1}(팝아웃 안 띄움)`);
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)

@@ -3,10 +3,9 @@
 // S-92A(해양경찰) 조종석 — 계기판(eIPP · Rockwell Collins) · 차양(글레어실드) · 예비 계기 · 조종간(사이클릭 · 컬렉티브) · 착륙장치
 //   계기판  DU 다섯(세로) — 왼쪽부터 부조종사 PFD · MFD(지도) · 가운데 EICAS(SYSTEM 화면 — CDU 가 고른 계통) · MFD(지도) · 기장 PFD
 //           (15b-ckpit.js CKPIT_SCR — 같은 그리기 함수 drawPfdTo · ckMapDraw · sysDrawTo 를 쓴다)
-//   차양    좌우 MASTER WARNING(적) · MASTER CAUTION(황) · #1 ENG OUT · FIRE · #2 ENG OUT · LO ROTOR RPM · LDG GEAR 표시
-//           가운데 소화 T 손잡이 셋(FIRE #1 ENG · APU · #2 ENG — 불이 나면 손잡이가 붉게 켜진다 · 누르면 당김/밀어 넣음)
-//           (경고 · 주의는 03-pfd.js CAS 목록 그대로 · 램프를 누르면 승인 — casAckAll)
-//   예비 계기  ESIS(자세 · 속도 · 고도 · 방위) — 기장 PFD 오른쪽
+//   차양    양끝 MWS 묶음(#1 ENG OUT · FIRE · #2 ENG OUT / LO ROTOR RPM · MSTR CAUTION · LDG GEAR — 누르면 승인 casAckAll)
+//           가운데 혹 위 소화 T 손잡이 셋(FIRE #1 ENG · APU · #2 ENG — 불이 나면 붉게 켜진다 · 누르면 당김/밀어 넣음 · ARM 창)
+//   예비 계기  고도계 · 속도계 · ESIS(자세 · 속도 · 고도 · 방위) · EMER PWR 등 — 가운데 DU 위(eIPP Instrument Panel 자리)
 //   조종간  사이클릭 — 트림 햇(beep) · TRIM REL · HOIST SHEAR(덮개) · AP DISC · CRG REL · DEP HVR · FD STBY · ICS/RADIO
 //           컬렉티브 — SRCHLT ON/OFF/STOW · 탐조등 SLEW 햇 · COLL/HDG BEEP · OEI 고르기 · EMER FLOATS(덮개) · GO AROUND
 //   착륙장치 손잡이는 센터 페디스털(63b-s92con.js) — 여기 s92s.gear 를 함께 쓴다(UP 이면 3D 바퀴를 감춘다 · 15a)
@@ -38,12 +37,14 @@ function s92GearWarn() {
   return _s92T(() => simModeOn && !_simOnGnd && S.spd < 60 && (typeof raltFt === 'function' ? raltFt() : S.alt) < 300, false);
 }
 
-// ── 차양(글레어실드) — 설계 1000×60 ──
-const S92G_W = 1000, S92G_H = 60;
+// ── 차양 · 계기판 윗부분(eIPP Instrument Panel) — 설계 1160×146(조종석 그림 x 220 · y 446 부터 1:1) ──
+//   양끝 MWS 묶음(#1 ENG OUT · FIRE · #2 ENG OUT / LO ROTOR RPM · MSTR CAUTION · LDG GEAR) · 가운데 혹 위 소화 T 손잡이 셋 ·
+//   그 아래 예비 고도계 · 속도계 · ESIS · EMER PWR 등 · 환기구
+const S92G_W = 1160, S92G_H = 146;
 // 누를 칸 [x, y, w, h, 할 일]
 const S92G_HIT = [
-  [8, 6, 72, 48, 'ack'], [84, 6, 72, 48, 'ack'], [844, 6, 72, 48, 'ack'], [920, 6, 72, 48, 'ack'],
-  [404, 4, 56, 52, 'fire1'], [472, 4, 56, 52, 'apuFire'], [540, 4, 56, 52, 'fire2'],
+  [8, 92, 126, 36, 'ack'], [1026, 92, 126, 36, 'ack'],
+  [512, 4, 44, 40, 'fire1'], [558, 4, 44, 40, 'apuFire'], [604, 4, 44, 40, 'fire2'],
 ];
 function _s92Cas() { try { if (typeof casUpdate === 'function') casUpdate(); return typeof casAct !== 'undefined' ? casAct : new Map(); } catch (e) { return new Map(); } }
 function s92GlareState() {
@@ -59,45 +60,61 @@ function s92GlareState() {
     gear: s92GearDown() ? 'DN' : 'UP', gearWarn: s92GearWarn(),
   };
 }
+// 둥근 바늘 계기(예비 고도계 · 속도계)
+function _s92Dial(g, cx, cy, r, ticks, val, lab) {
+  g.fillStyle = '#3a3d41'; g.beginPath(); g.arc(cx, cy, r + 4, 0, 7); g.fill();
+  g.fillStyle = '#0a0b0c'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.strokeStyle = '#eef1f3'; g.fillStyle = '#eef1f3'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < ticks.n; i++) { const a = ticks.a0 + i * (ticks.a1 - ticks.a0) / (ticks.n - 1), s = Math.sin(a), c = -Math.cos(a), big = i % ticks.big === 0;
+    g.lineWidth = big ? 1.4 : .7; g.beginPath(); g.moveTo(cx + s * r * (big ? .78 : .86), cy + c * r * (big ? .78 : .86)); g.lineTo(cx + s * r * .97, cy + c * r * .97); g.stroke();
+    if (big && ticks.lab) { g.font = `bold ${r * .2}px Arial`; g.fillText(ticks.lab(i / ticks.big), cx + s * r * .6, cy + c * r * .6); } }
+  g.font = `${r * .15}px Arial`; g.fillStyle = '#9aa0a6'; g.fillText(lab, cx, cy + r * .36);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(val) * r * .82, cy - Math.cos(val) * r * .82); g.stroke(); g.lineCap = 'butt';
+  g.fillStyle = '#888'; g.beginPath(); g.arc(cx, cy, 2.4, 0, 7); g.fill();
+}
 function s92GlareDraw(c) {
   const g = c.getContext('2d'); if (!g) return;
   const W = c.width, H = c.height, st = s92GlareState(), blink = Math.floor(performance.now() / 400) % 2 === 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
   g.setTransform(W / S92G_W, 0, 0, H / S92G_H, 0, 0);
-  const grd = g.createLinearGradient(0, 0, 0, S92G_H); grd.addColorStop(0, '#2c2f33'); grd.addColorStop(1, '#141618');
-  g.fillStyle = grd; g.beginPath(); g.roundRect ? g.roundRect(0, 0, S92G_W, S92G_H, 8) : g.rect(0, 0, S92G_W, S92G_H); g.fill();
-  const lamp = (x, y, w, h, t, on, col, sub) => {
-    g.fillStyle = '#07080a'; g.fillRect(x - 2, y - 2, w + 4, h + 4);
-    g.fillStyle = on ? col : '#1a1c1f'; g.fillRect(x, y, w, h);
-    if (on) { g.shadowColor = col; g.shadowBlur = 10; g.fillRect(x, y, w, h); g.shadowBlur = 0; }
-    g.fillStyle = on ? '#111' : '#5a5f66'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const L = String(t).split('\n'), fs = Math.min(h / (L.length + 0.4), 11);
-    g.font = `bold ${fs}px Arial, sans-serif`;
-    L.forEach((s, i) => g.fillText(s, x + w / 2, y + h / 2 + (i - (L.length - 1) / 2) * fs * 1.05, w - 4));
-    if (sub) { g.font = '7px Arial, sans-serif'; g.fillStyle = on ? '#222' : '#454a50'; g.fillText(sub, x + w / 2, y + h - 5); }
+  const T = (t, x, y, fs, col = '#eef1f3', a = 'center') => { g.fillStyle = col; g.font = `bold ${fs}px Arial, sans-serif`; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  // MWS 묶음 — 빨간 · 노란 글자 창(꺼지면 어둡다)
+  const lamp = (x, y, w, h, t, on, col) => {
+    g.fillStyle = '#0a0b0c'; g.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
+    g.fillStyle = on ? col : (col === '#ffb000' ? '#3c2c08' : '#3c0f0c'); g.fillRect(x, y, w, h);
+    if (on) { g.shadowColor = col; g.shadowBlur = 8; g.fillRect(x, y, w, h); g.shadowBlur = 0; }
+    T(t, x + w / 2, y + h * .42, 6.2, on ? '#1a0a00' : (col === '#ffb000' ? '#9a7420' : '#a8302a'));
+    g.font = '3.2px Arial'; g.fillStyle = on ? '#3a1a00' : '#6a4a40'; g.fillText('PRESS TO RESET', x + w / 2, y + h * .82);
   };
-  const side = (x0, mirror) => {
-    const X = x => mirror ? x0 + (370 - x) - 0 : x0 + x;   // 거울(오른쪽) — 주경고가 바깥쪽
-    lamp(X(0) - (mirror ? 72 : 0), 6, 72, 48, 'MASTER\nWARNING', st.mw && blink, '#ff2a20');
-    lamp(X(76) - (mirror ? 72 : 0), 6, 72, 48, 'MASTER\nCAUTION', st.mc && blink, '#ffb000');
-    const A = [['#1 ENG\nOUT', st.e1, '#ff2a20'], ['FIRE', st.fire, '#ff2a20'], ['#2 ENG\nOUT', st.e2, '#ff2a20'], ['LO ROTOR\nRPM', st.lo, '#ff2a20']];
-    A.forEach(([t, on, col], i) => lamp(X(156 + (i % 2) * 74) - (mirror ? 70 : 0), 6 + Math.floor(i / 2) * 25, 70, 22, t, on, col));
-    lamp(X(306) - (mirror ? 62 : 0), 6, 62, 48, st.gear === 'DN' ? 'LDG GEAR\nDOWN' : 'LDG GEAR\nUP', st.gear === 'DN' || st.gearWarn, st.gearWarn ? (blink ? '#ff2a20' : '#1a1c1f') : '#38ff6a');
+  const mws = x0 => {
+    g.fillStyle = '#2b2d30'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 4, 90, 130, 40, 3) : g.rect(x0 - 4, 90, 130, 40); g.fill();
+    const L = [['#1 ENG OUT', st.e1, '#ff2a20'], ['FIRE', st.fire, '#ff2a20'], ['#2 ENG OUT', st.e2, '#ff2a20'],
+      ['LO ROTOR RPM', st.lo || (st.mw && blink), '#ff2a20'], ['MSTR CAUTION', st.mc && blink, '#ffb000'], ['LDG GEAR', st.gearWarn && blink, '#ff2a20']];
+    L.forEach(([t, on, col], i) => lamp(x0 + (i % 3) * 41, 94 + Math.floor(i / 3) * 17, 38, 14, t, on, col));
   };
-  side(8, false); side(622, true);
-  // 가운데 소화 T 손잡이(FIRE #1 ENG · APU · #2 ENG)
-  g.fillStyle = '#0b0c0e'; g.fillRect(398, 2, 204, 56);
-  [[432, 'FIRE', '#1 ENG', st.f1, st.t1], [500, 'FIRE', 'APU', st.fa, st.ta], [568, 'FIRE', '#2 ENG', st.f2, st.t2]].forEach(([cx, a, b, fire, pulled]) => {
-    const dy = pulled ? 8 : 0;
-    g.fillStyle = '#2a2c30'; g.fillRect(cx - 4, 8, 8, 40);
-    g.fillStyle = fire ? (blink ? '#ff3a28' : '#b0140c') : '#8a1a12';
+  mws(12); mws(1030);
+  // 소화 T 손잡이(혹 위 검은 상자) — FIRE #1 ENG · FIRE APU · FIRE #2 ENG · 아래 ARM 창
+  g.fillStyle = '#1b1c1e'; g.beginPath(); g.roundRect ? g.roundRect(509, 3, 142, 42, 4) : g.rect(509, 3, 142, 42); g.fill();
+  [[535, '#1 ENG', st.f1, st.t1], [580, 'APU', st.fa, st.ta], [625, '#2 ENG', st.f2, st.t2]].forEach(([cx, b, fire, pulled]) => {
+    const dy = pulled ? 4 : 0;
+    g.fillStyle = '#0a0a0b'; g.fillRect(cx - 18, 7, 36, 34);
+    g.fillStyle = fire ? (blink ? '#ff3a28' : '#b0140c') : '#7a1610';
     if (fire) { g.shadowColor = '#ff3a28'; g.shadowBlur = 12; }
-    g.beginPath(); g.moveTo(cx - 26, 8 + dy); g.lineTo(cx + 26, 8 + dy); g.lineTo(cx + 26, 28 + dy); g.lineTo(cx + 8, 28 + dy); g.lineTo(cx + 8, 44 + dy); g.lineTo(cx - 8, 44 + dy); g.lineTo(cx - 8, 28 + dy); g.lineTo(cx - 26, 28 + dy); g.closePath(); g.fill();
-    g.shadowBlur = 0;
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 8px Arial, sans-serif';
-    g.fillText(a, cx, 13 + dy); g.fillText(b, cx, 22 + dy);
-    if (pulled) { g.fillStyle = '#ffb000'; g.font = 'bold 7px Arial, sans-serif'; g.fillText(b === 'APU' ? 'PULLED' : 'ARMED', cx, 56); }
+    g.fillRect(cx - 16, 9 + dy, 32, 17); g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(cx - 16, 9 + dy, 32, 4);
+    T('FIRE ' + b, cx, 17.5 + dy, 5.4, '#ffe2dc');
+    g.fillStyle = pulled ? '#ffb000' : '#3a2a08'; g.fillRect(cx - 9, 31, 18, 7);
+    T('ARM', cx, 34.8, 4.8, pulled ? '#1a0a00' : '#8a6a1a');
   });
+  // 예비 고도계 · 속도계 · ESIS · EMER PWR · 환기구(계기판 가운데 위)
+  const alt = _s92T(() => S.alt, 0) || 0, spd = _s92T(() => S.spd, 0) || 0;
+  _s92Dial(g, 503, 108, 27, { n: 50, a0: 0, a1: Math.PI * 2 * 49 / 50, big: 5, lab: i => String(i) }, (alt % 1000) / 1000 * Math.PI * 2, 'ALT');
+  _s92Dial(g, 578, 107, 27, { n: 31, a0: -2.6, a1: 2.6, big: 5, lab: i => String(i * 50) }, -2.6 + Math.min(300, Math.max(0, spd)) / 300 * 5.2, 'KNOTS');
+  g.fillStyle = '#3a3d41'; g.fillRect(622, 67, 74, 70);
+  g.save(); g.beginPath(); g.rect(627, 72, 64, 60); g.clip(); g.translate(627, 72); g.scale(64 / 200, 60 / 200); _s92EsisPaint(g); g.restore();
+  [['EMER PWR', '#ffb000', 88], ['GOOD', '#38ff6a', 110]].forEach(([t, col, y]) => { g.fillStyle = '#0b0c0d'; g.fillRect(702, y, 20, 14); T(t, 712, y + 7, 3.4, col); });
+  g.fillStyle = '#26282b'; g.beginPath(); g.arc(781, 111, 18, 0, 7); g.fill();
+  g.strokeStyle = '#55595e'; g.lineWidth = 1.2; for (let r = 4; r <= 15; r += 3.6) { g.beginPath(); g.arc(781, 111, r, 0, 7); g.stroke(); }
   c._s92g = true;
 }
 function s92GlareAct(a) {
@@ -118,12 +135,16 @@ function s92GlareHit(ev) {
 document.addEventListener('pointerdown', ev => { const a = s92GlareHit(ev); if (!a) return; ev.stopPropagation(); ev.preventDefault(); if (a !== 'none') s92GlareAct(a); }, true);
 document.addEventListener('click', ev => { if (s92GlareHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 
-// ── 예비 계기(ESIS) — 자세(구) · 속도 띠 · 고도 띠 · 방위 ──
+// ── 예비 계기(ESIS) — 자세(구) · 속도 띠 · 고도 띠 · 방위 · 200×200 칸에 그린다(차양 · 따로 쓰는 캔버스가 함께 쓴다) ──
 function s92StbyDraw(c) {
   const g = c.getContext('2d'); if (!g) return;
   const W = c.width, H = c.height, k = Math.min(W, H) / 200;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050607'; g.fillRect(0, 0, W, H);
   g.setTransform(k, 0, 0, k, (W - 200 * k) / 2, (H - 200 * k) / 2);
+  _s92EsisPaint(g);
+}
+function _s92EsisPaint(g) {
+  g.fillStyle = '#050607'; g.fillRect(0, 0, 200, 200);
   const pit = _s92T(() => S.pit, 0) || 0, bnk = _s92T(() => S.bnk, 0) || 0;
   g.save(); g.beginPath(); g.rect(40, 22, 120, 150); g.clip();
   g.translate(100, 97); g.rotate(-bnk * Math.PI / 180); g.translate(0, pit * 3);
