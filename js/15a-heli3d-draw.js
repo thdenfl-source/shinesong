@@ -226,7 +226,9 @@ function ckVibAmp() {
   a *= Math.min(1, nr / 100);
   // 팬더 — 흰수리 AVCS(19-lower.js · 흰수리 전원 · 위 콘솔 스위치)가 없어 진동이 그대로 실려 조종석 시야가 크게 떨렸다(흰수리의 약 25배).
   //   팬더는 로터 진동 흡수(허브 · 진동 흡수기)로 흰수리 AVCS 를 켠 만큼만 느껴지게 둔다
-  if (typeof acIs === 'function' && acIs('as565')) a *= AVCS_K;
+  //   KA-32 도 같다 — 하부 콘솔이 제 센터 콘솔(62b-ka32con.js)로 바뀐 뒤 흰수리 AVCS 스위치가 없어 진동이 그대로(흰수리의 25배) 실렸다.
+  //   동축 반전 로터는 두 로터의 진동이 서로 상쇄되고 진동 흡수기가 있어 흰수리 AVCS 를 켠 만큼으로 둔다
+  if (typeof acIs === 'function' && (acIs('as565') || acIs('ka32'))) a *= AVCS_K;
   else { try { if (typeof avcsActive === 'function' && avcsActive()) a *= AVCS_K; } catch (e) { _swallow(e); } }   // 공중(WOW 아님)에서만
   try { if (typeof iceVibAmp === 'function') a += iceVibAmp(); } catch (e) { _swallow(e); }   // 로터 착빙 — 고르지 않은 얼음 · 떨어질 때 큰 진동(29-env.js · AVCS 로도 다 못 없앤다)
   return a;

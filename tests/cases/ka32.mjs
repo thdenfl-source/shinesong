@@ -1,5 +1,6 @@
 // Ka-32C(00-aircraft.js 'ka32' · js/62-ka32.js) — 기종 · 사진 배치 계기판(km/h · m · m/s · 가운데 EFIS · 엔진 막대 화면) ·
-// 3D 모형(동축 반전 로터 — 위아래 3날개씩 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt) · 센터 콘솔(62b-ka32con.js — 사진대로 · HDG SYS MG/DG)
+// 3D 모형(동축 반전 로터 — 위아래 3날개씩 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt) · 센터 콘솔(62b-ka32con.js — 사진대로 · HDG SYS MG/DG) ·
+// 떨림(흰수리 AVCS 만큼) · 계기판 가운데 확대(PFD 창 · 조종석은 PFD 팝아웃)
 import { writeFileSync } from 'node:fs';
 export const name = 'KA-32';
 
@@ -36,8 +37,29 @@ export async function run(page, t) {
     o.ck = CKPIT_SCR.map(s => s.k).join(',');
     // 3D — 동축 반전(3날개 둘) · 꼬리로터 없음
     const SP = H3_SPECS.ka32; o.m3 = { body: _h3BuildBodyKA32().length / 10, blades: SP.rotor.blades, coax: SP.coax, noTail: SP.noTail, r: SP.rotor.r };
+    // 떨림 — 하부 콘솔이 제 것(흰수리 AVCS 스위치 없음)이라 진동이 그대로(0.28 · 흰수리의 25배) 실리던 것을 흰수리 AVCS 만큼으로(공중 · ETL 20kt · 순항 100kt)
+    { const ow = fuelWow, sp = S.spd; fuelWow = () => false;
+      try { S.spd = 20; o.vibEtl = ckVibAmp(); S.spd = 100; o.vibCr = ckVibAmp(); } finally { fuelWow = ow; S.spd = sp; } }
     return o;
   });
+  t.ok(A.vibEtl > 0 && A.vibEtl < 0.02 && A.vibCr < 0.02, `떨림 — 동축 반전 로터 · 진동 흡수 — 흰수리 AVCS 만큼(ETL ${A.vibEtl.toFixed(4)} · 순항 ${A.vibCr.toFixed(4)})`);
+  // ── 계기판 가운데(EFIS · 엔진 화면 · 연료) 확대 — PFD 창에서 가운데를 누르면 칸 가득 · 다시 누르면 닫힌다 ──
+  await page.evaluate(() => { selectPanel('left', 'pfd', true); drawPFD(); });
+  await page.waitForTimeout(200);
+  const kaPt = (sel, x, y) => page.evaluate(([sel, x, y]) => {
+    const c = sel === 'pfd' ? document.getElementById('pfd') : [...document.querySelectorAll(sel)].find(c => c._ka); if (!c || !c._ka) return null;
+    const r = c.getBoundingClientRect(), m = c._ka; return { x: r.left + (x * m.a + m.e) * r.width / c.width, y: r.top + (y * m.a + m.f) * r.height / c.height };
+  }, [sel, x, y]);
+  const P = {};
+  let kp = await kaPt('pfd', 740, 520); await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);
+  P.z1 = await page.evaluate(() => [kaZoom, document.getElementById('pfd')._ka.zoom, Math.round(document.getElementById('pfd')._ka.a * 1000)].join());
+  await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);
+  P.z2 = await page.evaluate(() => String(kaZoom));
+  kp = await kaPt('pfd', 270, 300); await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);   // 왼쪽(기장) 판 — 확대 안 함
+  P.side = await page.evaluate(() => String(kaZoom));
+  const a0 = await page.evaluate(() => { ka32SetZoom(false); return document.getElementById('pfd')._ka.a; });
+  t.ok(P.z1.startsWith('true,true,') && +P.z1.split(',')[2] > a0 * 1500 && P.z2 === 'false' && P.side === 'false',
+    `계기판 가운데 확대 — PFD 창에서 누르면 칸 가득(배율 ${P.z1.split(',')[2] / 1000} · 전체 ${a0.toFixed(3)}) · 다시 누르면 닫기(${P.z2}) · 옆 판은 그대로(${P.side})`);
   t.ok(A.ac === 'ka32' && A.eng === 2 && A.cls && /ka32:true/.test(A.gate) && A.gate.split(',').every(x => x.endsWith(':true')), `?ac=ka32 — KA-32(쌍발) · 시작 화면 버튼 · 기종 그림 (${A.gate})`);
   t.ok(A.scr === 'false,true,true,true,false' && /62-ka32\.js/.test(A.loaded) && /62b-ka32con\.js/.test(A.loaded) && !/48-panther/.test(A.loaded), `화면 — SYSTEM 없음 · CDU · UPPER · LOWER 있음 · 62-ka32.js 만 읽음 (${A.scr} · ${A.loaded})`);
   t.ok(A.vne0 === 140 && A.vne5 === 125 && A.vy === 65 && A.iasMax === 145, `성능 — VNE 140kt(260km/h) · 5,000ft ${A.vne5} · Vy ${A.vy}`);
@@ -84,7 +106,14 @@ export async function run(page, t) {
   t.ok(C.st === 'ENG 2:1', `시동 — ENG 2 고르고 START (${C.st})`);
   // ── 확대 — Cockpit LOWER CONSOLE 팝아웃에서 판의 빈 곳을 누르면 그 판이 창 가득 · 커진 판의 스위치는 듣는다 · ◀ 전체 콘솔 ──
   //   (팝아웃 창 #ck-pop 도 data-k 를 써서, 그것을 스위치로 잘못 잡아 확대가 안 되던 일이 있었다)
-  await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); toggleConsolePop('lcon'); await new Promise(r => setTimeout(r, 600)); });
+  await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); });
+  // 조종석 계기판 칸(가로로 길어 칸 안에서는 커지지 않는다) — 가운데를 누르면 PFD 팝아웃에 확대해 띄운다 · 칸은 판 한 장 그대로
+  kp = await kaPt('#sim-ckpit canvas.ck-scr', 740, 450);
+  if (kp) { await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(500); }
+  P.ck = await page.evaluate(() => [kaZoom, ckConPop, !!document.querySelector('#ck-pop #pfd'), document.getElementById('pfd')._ka.zoom, [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')].find(c => c._ka)._ka.zoom].join());
+  await page.evaluate(() => { toggleConsolePop(null); ka32SetZoom(false); });
+  t.ok(P.ck === 'true,pfd,true,true,false', `조종석 — 계기판 가운데 누르면 PFD 팝아웃에 확대(${P.ck})`);
+  await page.evaluate(async () => { toggleConsolePop('lcon'); await new Promise(r => setTimeout(r, 600)); });
   const svgPt = (x, y) => page.evaluate(([x, y]) => {
     const b = document.querySelector('#kacon .kc-svg').getBoundingClientRect(), [vx, vy, vw, vh] = KC_ZM.vb, k = Math.min(b.width / vw, b.height / vh);
     return { x: b.left + (b.width - vw * k) / 2 + (x - vx) * k, y: b.top + (b.height - vh * k) / 2 + (y - vy) * k };
