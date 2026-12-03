@@ -149,7 +149,10 @@ function drawPFD() {
   // S-92A — eIPP PFD(63c-s92pfd.js · 둥근 속도계 · 고도계 · HSI · NR/TGT/Q 호) — PFD 창 · 조종석 DU · 3D 화면에 겹친 계기(pfd-ov-cvs) 모두
   if (typeof acIs === 'function' && acIs('s92') && typeof s92PfdDraw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    s92PfdDraw(ctx, 0, 0, W, (cvs.dataset.noFcp || cvs.id === 'pfd-ov-cvs') ? H : b206RoomH(cvs, H, CTRL_H));
+    const roomH = (cvs.dataset.noFcp || cvs.id === 'pfd-ov-cvs') ? H : b206RoomH(cvs, H, CTRL_H);
+    // PFD 창은 DU 베젤째(라인 셀렉트 키 · 63d-s92du.js) · 조종석 DU 는 화면만 · 3D 에 겹친 계기는 PFD 그림만
+    if (cvs.id !== 'pfd-ov-cvs' && typeof s92PfdPaint === 'function') s92PfdPaint(ctx, cvs, W, H, roomH);
+    else s92PfdDraw(ctx, 0, 0, W, roomH, { noKeys: true });
     return;
   }
   // PFD(MFD1/2) 고장 — 본 PFD 창은 꺼진다(SYSTEM 창이 REV 로 백업 — 36-kuhsys.js)

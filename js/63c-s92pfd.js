@@ -14,7 +14,7 @@ const _spF = (s, w = 'bold') => `${w} ${s}px Arial Narrow, Roboto Condensed, Ari
 const S92P_C = { sky: '#1e9be6', gnd: '#c8955a', grn: '#3ee05a', mag: '#ff4fb4', cyn: '#2ec8ff', wht: '#ffffff', yel: '#ffe23a', red: '#ff2a2a', dial: 'rgba(0,0,0,.82)' };
 
 // 칸(W×H)에 그림 좌표를 비율대로 맞춘다 — 남는 곳은 검게
-function s92PfdDraw(g, x0, y0, W, H) {
+function s92PfdDraw(g, x0, y0, W, H, opt = {}) {
   const k = Math.min(W / S92P_W, H / S92P_H);
   g.save();
   g.fillStyle = '#000'; g.fillRect(x0, y0, W, H);
@@ -29,7 +29,7 @@ function s92PfdDraw(g, x0, y0, W, H) {
   _s92pEng(g);
   _s92pHsi(g, 300, 588, 150);
   _s92pVsi(g, 522, 430, 62);
-  _s92pNav(g);
+  _s92pNav(g, !opt.noKeys);
   g.restore();
 }
 
@@ -265,7 +265,7 @@ function _s92pVsi(g, cx, cy, r) {
 }
 
 // ── 오른쪽 항법 글자 — 바람 · 항법 원천(FMS · NAV) · 다음 점 · 거리 · DTK · TTG ──
-function _s92pNav(g) {
+function _s92pNav(g, keys = true) {
   const ws = _spV(() => windSpd, 0), wd = _spV(() => windDir, 0);
   g.textBaseline = 'alphabetic'; g.textAlign = 'right'; g.fillStyle = S92P_C.wht; g.font = _spF(22); g.fillText(String(Math.round(ws)), 404, 416);
   { const a = (wd + 180 - _spV(() => S.hdg, 0)) * Math.PI / 180, x = 424, y = 408; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2.4;
@@ -287,7 +287,8 @@ function _s92pNav(g) {
   let ttg = '--:--';
   if (dist != null && gs > 5) { const m = dist / gs * 60; ttg = `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`; }
   g.font = _spF(15); g.fillText('TTG', x, 690); g.font = _spF(21); g.fillText(ttg, x + 34, 690);
-  // 아래 소프트키 이름
+  // 아래 소프트키 이름(DU 베젤 키 이름은 63d-s92du.js 가 그린다 — noKeys)
+  if (!keys) return;
   g.fillStyle = '#000'; g.fillRect(0, 772, S92P_W, 28);
   g.font = _spF(14); g.textAlign = 'center'; g.fillStyle = S92P_C.wht;
   [['HSI', 88], ['ARC', 160], ['HOVER', 232], ['NAV SRC', 330], ['BRG', 410], ['ET', 500]].forEach(([t, xx]) => { g.strokeStyle = S92P_C.wht; g.lineWidth = 1; g.strokeRect(xx - 30, 778, 60, 18); g.fillText(t, xx, 791); });

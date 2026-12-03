@@ -1479,6 +1479,10 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #sim-ckpit .s9-ckc { background: transparent; border: 0; border-radius: 0; }   /* S-92 조종석 안 콘솔 그림(63b-s92con.js s92CkViewHtml) — 판 테두리가 그림에 있다 */
 #sim-ckpit .s9-ckc > .s9-ckv { display: block; width: 100%; height: 100%; }
 #sim-ckpit .s9-ckc:hover { outline: 2px solid rgba(120,220,255,.55); outline-offset: -2px; }
+#sim-ckpit .s9-dukey { position: absolute; cursor: pointer; pointer-events: auto; border-radius: 2px; }   /* S-92 DU 베젤 키(15b-ckpit.js _ckpitS92Keys) */
+#sim-ckpit .s9-dukey:hover { outline: 1.5px solid rgba(120,220,255,.8); }
+#sim-ckpit .s9-dukey:active { background: rgba(255,255,255,.25); }
+html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S-92 — 흰수리 FCP · 소프트키 대신 DU 베젤 라인 셀렉트 키(63d-s92du.js) */
 /* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
 #kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
 #kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
