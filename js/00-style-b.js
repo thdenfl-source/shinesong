@@ -1476,6 +1476,9 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 .s9-host:not(.s9-zoom) .s9-svg { cursor: zoom-in; }
 .s9-host .s9-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
 .s9-host.s9-zoom .s9-back { display: block; }
+#sim-ckpit .s9-ckc { background: transparent; border: 0; border-radius: 0; }   /* S-92 조종석 안 콘솔 그림(63b-s92con.js s92CkViewHtml) — 판 테두리가 그림에 있다 */
+#sim-ckpit .s9-ckc > .s9-ckv { display: block; width: 100%; height: 100%; }
+#sim-ckpit .s9-ckc:hover { outline: 2px solid rgba(120,220,255,.55); outline-offset: -2px; }
 /* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
 #kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
 #kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }

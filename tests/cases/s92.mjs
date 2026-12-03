@@ -136,12 +136,59 @@ export async function run(page, t) {
   G.f1 = await page.evaluate(() => ovhdGet('fire2') + ':' + ckConPop);
   await page.evaluate(() => ovhdSet('fire2', 'UNARMED'));
   t.ok(G.n === 6 && G.f0 === 'UNARMED' && G.f1 === 'ARM:null', `조종석 — 캔버스 ${G.n} · 차양의 #2 ENG 소화 T 손잡이 누르면 ${G.f1}(팝아웃 안 띄움)`);
+  // ── S-92 PFD(63c-s92pfd.js) — PFD 창 · 조종석 DU 가 eIPP PFD 를 그린다(속도계 · 고도계 바탕 검정 원 · 자세계 하늘) ──
+  const PF = await page.evaluate(() => {
+    let n = 0; const f = window.s92PfdDraw; window.s92PfdDraw = function (...a) { n++; return f.apply(this, a); };
+    const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.dataset.noFcp = '1';
+    S.pit = 0; S.bnk = 0; drawPfdTo(c); ckpitDraw();
+    window.s92PfdDraw = f;
+    const px = (x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
+    const dark = p => p[0] + p[1] + p[2] < 120, blue = p => p[2] > 150 && p[2] > p[0] + 60;
+    const anyDark = (cx, cy) => [[-50, 40], [50, 40], [-45, -45], [45, -45]].some(([dx, dy]) => dark(px(cx + dx, cy + dy)));
+    return { n, ias: anyDark(98, 206), alt: anyDark(502, 206), sky: blue(px(300, 120)), hsi: dark(px(300, 700)) };
+  });
+  t.ok(PF.n >= 2 && PF.ias && PF.alt && PF.sky, `S-92 PFD — 그린 곳 ${PF.n}(PFD · 조종석 DU) · 둥근 속도계 ${PF.ias} · 고도계 ${PF.alt} · 자세계 하늘 ${PF.sky}`);
+
+  // ── 조종석 ON — 콘솔 넷이 실기 자리에(오버헤드 · 페디스털 · 좌우 사이드) · 누르면 그 콘솔을 크게 띄워 조작 ──
+  const CV = await page.evaluate(async () => {
+    const o = {}, ids = ['ov', 'ped', 'sL', 'sR'], box = id => { const b = document.getElementById('ck-s9-' + id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); };
+    o.n = ids.filter(id => document.getElementById('ck-s9-' + id)).length;
+    if (o.n < 4) return o;
+    const B = Object.fromEntries(ids.map(id => [id, box(id)])), sb = document.getElementById('sim-ckpit').getBoundingClientRect();
+    o.place = B.ov[1] <= sb.top + 2 && B.ped[0] > B.sL[0] + B.sL[2] && B.sR[0] > B.ped[0] + B.ped[2] && B.ped[1] > B.ov[1] + B.ov[3] && B.sL[0] < sb.left + sb.width * 0.1;
+    // 그림이 판 값을 따른다 — 오버헤드의 BATT 토글 그림
+    const art = () => (document.querySelector('#ck-s9-ov [data-d="batt"][data-tog]') || {}).innerHTML || '';
+    const a0 = art(); s92ConSet('batt', s92ConGet('batt') === 'ON' ? 'OFF' : 'ON'); s92ConRenderAll(true); o.live = art() !== a0 && art() !== '';
+    s92ConSet('batt', s92ConGet('batt') === 'ON' ? 'OFF' : 'ON'); s92ConRenderAll(true);
+    s92CkOpen('ped'); await new Promise(r => setTimeout(r, 500));
+    o.ped = ckConPop + ':' + !!document.querySelector('#ck-pop-host #S92PD') + ':' + !!S9_SHEETS.S92PD.zm.reg;
+    s92CkOpen('sL'); await new Promise(r => setTimeout(r, 400));
+    o.sl = ckConPop + ':' + !!document.querySelector('#ck-pop-host #S92SL .s9-svg');
+    o.d0 = hdgRef;
+    return o;
+  });
+  // 왼쪽 사이드 콘솔 판(돌려 놓은 한 짝 · 앞이 오른쪽) — COMPASS DG/SLAVED 토글을 누르면 방향 기준이 바뀐다
+  if (CV.sl && CV.sl.endsWith(':true')) {
+    const r = await page.evaluate(() => { const g = document.querySelector('#S92SL [data-k="dgSl"]'); if (!g) return null; const b = g.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 3 }; });
+    if (r) { await page.mouse.click(r.x, r.y); await page.waitForTimeout(150); }
+    CV.d1 = await page.evaluate(() => hdgRef);
+    await page.evaluate(() => { if (hdgRef !== 'MG') toggleHdgRef(); toggleConsolePop(null); });
+  }
+  t.ok(CV.n === 4 && CV.place && CV.live, `조종석 콘솔 넷 — ${CV.n}개 · 실기 자리(위 오버헤드 · 아래 가운데 페디스털 · 양옆 사이드) ${CV.place} · 판 값을 따라 그림이 바뀜 ${CV.live}`);
+  t.ok(CV.ped === 'lcon:true:true' && CV.sl === 's92sl:true' && CV.d0 !== CV.d1, `콘솔을 누르면 크게 — 페디스털(${CV.ped}) · 왼쪽 사이드(${CV.sl}) · COMPASS 토글 ${CV.d0} → ${CV.d1}`);
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
   if (process.env.S92_SHOT) {
     const P = process.env.S92_SHOT;
+    await page.evaluate(() => { document.querySelectorAll('.ui-toast, #toast, .toast').forEach(e => e.remove()); });
     await page.screenshot({ path: P.replace(/\.png$/, '-ckpit.png') });
+    { const d = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.dataset.noFcp = '1'; s92PfdDraw(c.getContext('2d'), 0, 0, 600, 800); return c.toDataURL('image/png'); });
+      writeFileSync(P.replace(/\.png$/, '-pfd.png'), Buffer.from(d.split(',')[1], 'base64')); }
+    await page.evaluate(async () => { s92CkOpen('sR'); await new Promise(r => setTimeout(r, 400)); });
+    await page.screenshot({ path: P.replace(/\.png$/, '-sidepop.png') });
+    await page.evaluate(async () => { s92CkOpen('ped'); await new Promise(r => setTimeout(r, 600)); });
+    await page.screenshot({ path: P.replace(/\.png$/, '-pedpop.png') });
     await page.evaluate(async () => { toggleConsolePop(null); try { exitSolo(); } catch (e) { /* 그만 */ } try { if (simModeOn) toggleSimMode(false); } catch (e) { /* 그만 */ } });
     for (const [hid, sel] of [['S92OV', 'ovhd'], ['S92PD', 'lcon']]) {
       await page.evaluate(([hid, sel]) => { selectPanel('right', sel, true); s92ConRender(hid, true); }, [hid, sel]);
