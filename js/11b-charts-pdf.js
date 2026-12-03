@@ -807,7 +807,9 @@ function renderChartsScreen(container, footer, title) {
             ${impBtn('onclick="triggerZipImport()"', '📂', 'ZIP 가져오기', 'AIRAC 묶음', '#29b6f6', '#0a1a2a')}
             ${impBtn('onclick="triggerFolderImport()"', '📁', '폴더 가져오기', '메모리 부족시', '#ffb74d', '#1a140a')}
         </div>
+        ${typeof chartRelayBtnHtml === 'function' ? chartRelayBtnHtml() : ''}
     </div>`;
+    if (typeof chartRelayAutoCheck === 'function') chartRelayAutoCheck();   // 11c — 3시간에 한 번 조용히 새 차트 확인
 
     // ZIP 가져오기 진행 바
     if (importProgress) {
@@ -816,7 +818,7 @@ function renderChartsScreen(container, footer, title) {
         html += `
         <div style="background:#0a1020;border:1px solid #29b6f6;border-radius:4px;padding:5px 8px;margin-bottom:5px;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-                <div style="color:#29b6f6;font-size:9px;font-weight:bold;">📂 ZIP 가져오기</div>
+                <div style="color:#29b6f6;font-size:9px;font-weight:bold;">${importProgress.title || '📂 ZIP 가져오기'}</div>
                 <div style="color:#29b6f6;font-size:8px;">${label}</div>
             </div>
             <div style="background:#000;border-radius:3px;height:6px;overflow:hidden;">
@@ -828,7 +830,7 @@ function renderChartsScreen(container, footer, title) {
     // 저장된 차트 목록 — 펼침 시 스크롤 위치를 유지하려고 id를 둔다
     html += `<div id="charts-scroll" style="flex:1;overflow-y:auto;">`;
     if (saved.length === 0) {
-        html += `<div style="text-align:center;color:#444;font-size:10px;margin-top:30px;line-height:2.2;">차트 없음<br><span style="font-size:8px;color:#4caf50;">🌐 AIM eAIP — AIM Korea 사이트에서 AIRAC ZIP 다운</span><br><span style="font-size:8px;color:#29b6f6;">📂 ZIP 가져오기 — 받은 ZIP 파일 선택 후 자동 분류</span></div>`;
+        html += `<div style="text-align:center;color:#444;font-size:10px;margin-top:30px;line-height:2.2;">차트 없음<br><span style="font-size:8px;color:#ffd54f;">🔄 차트 갱신 — 최신 AIRAC 차트를 한 번에 받기</span><br><span style="font-size:8px;color:#4caf50;">🌐 AIM eAIP — AIM Korea 사이트에서 AIRAC ZIP 다운</span><br><span style="font-size:8px;color:#29b6f6;">📂 ZIP 가져오기 — 받은 ZIP 파일 선택 후 자동 분류</span></div>`;
     } else {
         // 특수 섹션(ENROUTE/GENERAL)을 맨 위로, 그 외 공항은 ICAO 이름순 정렬
         const icaoKeys = Object.keys(savedByIcao).sort((a, b) => {

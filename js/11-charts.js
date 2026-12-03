@@ -530,8 +530,9 @@ async function handleFolderImport(input) {
 }
 
 // ZIP/폴더 공용 저장 루프 — entries: [{ getBuffer:async()=>ArrayBuffer, icao, num, chartName }]
-async function _saveChartEntries(entries) {
-    importProgress = { phase: 'saving', done: 0, total: entries.length, found: 0, skipped: 0, error: null };
+// opts.title — 진행 막대 제목(기본 '📂 ZIP 가져오기') · opts.head — 끝 알림 첫 줄(11c 차트 갱신)
+async function _saveChartEntries(entries, opts) {
+    importProgress = { phase: 'saving', done: 0, total: entries.length, found: 0, skipped: 0, error: null, title: opts && opts.title };
     renderCduContent();
 
     const safeAirac = getSafeAiracInfo();
@@ -613,6 +614,7 @@ async function _saveChartEntries(entries) {
 
     // 완료 알림
     const msgs = [];
+    if (opts && opts.head) msgs.push(opts.head);
     if (importProgress.found > 0) msgs.push(`✅ PDF 저장: ${importProgress.found}개`);
     if (idbFailed) msgs.push('⚠️ 일부 PDF는 저장 공간 부족으로 메타데이터만 저장됨\n(차트 목록에서 ↗ 외부 열기 가능)');
     if (importProgress.skipped > 0) {
