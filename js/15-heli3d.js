@@ -31,8 +31,8 @@ const H3_SPECS = {
   cn235: { len: 21.4, fixed: true, rotor: { x: 4.75, z: 3.5, r: 1.675, blades: 4 }, tail: { x: -10.7, y: 0, z: 3.7, r: 0.01, blades: 2 }, rps: 17,
            props: [{ x: 4.75, y: -3.9, z: 3.5 }, { x: 4.75, y: 3.9, z: 3.5 }], pr: 1.675, pblades: 4 },
   // AS565MB 팬더 — 동체 길이 12.1m · 주로터 지름 11.94m(4날개 · 349rpm) · 페네스트론(지름 약 1.1m · 날개 10 · 꼬리 핀 안 · 가운데 y = 0)
-  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(3날개 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
-  ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 3, hub: 0.50, chord: 0.36 }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
+  // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(설계도대로 4날개 · 밝은 회색 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
+  ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 4, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = typeof acR22 === 'function' && acR22();
@@ -568,6 +568,7 @@ function _h3BuildBodyAS565(SP = H3_SPECS.as565) {
 // ── Ka-32C(해양경찰 · 설계도 측면 · 평면 · 정면 · 배면) — 동체 길이 11.3m · 동축 반전 3날개 주로터 둘(지름 15.9m · 아래 3.95m · 위 5.50m) · 꼬리로터 없음 ──
 //   원점 = 동체 길이 가운데 · 바닥. 기수 +5.65m · 마스트 +0.25m · 굵은 꼬리붐 끝(−5.45m) 위에 수평꼬리(흰) · 그 양끝 쌍꼬리날개
 //   바퀴 넷(고정) — 앞 둘(+3.55m · 폭 1.4m) · 뒤 둘(+0.35m · 폭 3.5m · 바깥 버팀대) · 지붕 위 엔진 둘(앞 둥근 흡입구) · 좌우 외부 연료탱크
+//   글씨(설계도): 해양경찰 · KOREA COAST GUARD(객실 옆) · 122(꼬리붐) · 태극기 · B505(꼬리날개 바깥)
 //   도색(설계도): 흰 앞 동체 · 빨간 지붕 · 엔진 덮개 → 뒤로 기운 빨강 · 노랑 띠 → 파란 뒤 동체 · 꼬리붐 · 꼬리날개(앞 위 파랑 · 뒤 아래 빨강)
 const H3P_KA_FUSE = [
   //  X      반폭   아래    위    지수
@@ -622,6 +623,78 @@ function _h3Clip(poly, a, b, c) {
   });
   return out;
 }
+// 글씨 · 그림 붙이기(데칼) — 캔버스에 그린 것을 화소 줄마다 같은 색끼리 이은 작은 네모들로 동체 겉에 붙인다
+//   draw(ctx, cw, ch) 는 palette 의 색으로만 그린다(가장자리 흐린 화소도 가장 가까운 색으로) · p0 → p1 이 글 읽는 쪽(왼쪽 → 오른쪽) · 위는 +Z
+//   h = 높이(m) · W = 바깥 법선. 캔버스가 없는 곳(문서 없음)에서는 붙이지 않는다
+const _h3DecalCache = {};
+function _h3Decal(m, key, cw, ch, draw, palette, p0, p1, h, W) {
+  let runs = _h3DecalCache[key];
+  if (!runs) {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const g = c.getContext('2d'); if (!g) return;
+    try { draw(g, cw, ch); } catch (e) { return; }
+    const d = g.getImageData(0, 0, cw, ch).data, P = palette.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const near = i => { let b = 0, bd = 1e9; P.forEach((q, k) => { const e = (d[i] - q[0]) ** 2 + (d[i + 1] - q[1]) ** 2 + (d[i + 2] - q[2]) ** 2; if (e < bd) { bd = e; b = k; } }); return b; };
+    runs = [];
+    for (let y = 0; y < ch; y++) {
+      let x = 0;
+      while (x < cw) {
+        const i = (y * cw + x) * 4;
+        if (d[i + 3] < 110) { x++; continue; }
+        const k = near(i); let x2 = x + 1;
+        while (x2 < cw) { const j = (y * cw + x2) * 4; if (d[j + 3] < 110 || near(j) !== k) break; x2++; }
+        runs.push([x, x2, y, k]); x = x2;
+      }
+    }
+    _h3DecalCache[key] = runs;
+  }
+  const L = Math.hypot(...(_h3Sub(p1, p0))), U = _h3Norm(_h3Sub(p1, p0)), V = H3Z, n = _h3Norm(W), su = L / cw, sv = h / ch;
+  const col = palette.map(h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]);
+  const at = (u, v) => _h3Add(p0, _h3Add(_h3Mul(U, u * su), _h3Mul(V, (ch - v) * sv)));
+  runs.forEach(([x0, x1, y, k]) => {
+    const a = at(x0, y + 1), b = at(x1, y + 1), c = at(x1, y), e = at(x0, y), cc = col[k];
+    [a, b, c, a, c, e].forEach(q => _h3Put(m, q, n, cc, 0));
+  });
+}
+// Ka-32 설계도의 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505
+const _H3KA_FONT_KR = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'NanumGothic', sans-serif";
+function _h3KaDecals(m) {
+  const fit = (g, txt, font, cw, ch, max) => { let fs = max; do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); };
+  const kr = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, '해양경찰', `900 #px ${_H3KA_FONT_KR}`, cw, ch, ch); g.fillText('해양경찰', cw / 2, ch / 2 + 1); };
+  const en = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'KOREA COAST GUARD', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('KOREA COAST GUARD', cw / 2, ch / 2 + 1); };
+  const n122 = (g, cw, ch) => { g.font = `italic 900 ${ch * 0.95}px Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
+    g.lineWidth = ch * 0.10; g.strokeStyle = '#ffffff'; g.strokeText('122', cw / 2, ch / 2 + 2); g.fillStyle = '#ffffff'; g.fillText('122', cw / 2, ch / 2 + 2); };
+  const b505 = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'B505', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('B505', cw / 2, ch / 2 + 1); };
+  const flag = (g, cw, ch) => {   // 태극기(흰 바탕 · 가운데 태극 · 네 모서리 괘)
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+    const cx = cw / 2, cy = ch / 2, r = ch * 0.25, t = Math.atan2(2, 3);
+    g.save(); g.translate(cx, cy); g.rotate(t);
+    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill();
+    g.fillStyle = '#003478'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill();
+    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(-r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#003478'; g.beginPath(); g.arc(r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.fillStyle = '#000000';
+    const gw = ch * 0.25, gh = ch * 0.042, gs = ch * 0.021, d0 = r + ch * 0.25;
+    [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [1, 0, 1]], [-1, 1, [0, 1, 0]]].forEach(([sx, sy, bars]) => {
+      const a = Math.atan2(sy * 2, sx * 3);
+      g.save(); g.translate(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0); g.rotate(a + Math.PI / 2);
+      bars.forEach((full, i) => { const y = (i - 1) * (gh + gs) - gh / 2; if (full) g.fillRect(-gw / 2, y, gw, gh); else { g.fillRect(-gw / 2, y, gw * 0.46, gh); g.fillRect(gw * 0.04, y, gw * 0.46, gh); } });
+      g.restore();
+    });
+  };
+  [-1, 1].forEach(sd => {
+    const W = [0, sd, 0], P = (x, y, z) => [x, sd * y, z];
+    // 글 읽는 쪽 — 오른쪽(+Y)에서 보면 기수가 오른쪽이라 꼬리 → 기수(+X), 왼쪽에서는 기수 → 꼬리(−X)(설계도 측면도)
+    const run = (xa, xb, ya, yb, z) => sd < 0 ? [P(xa, ya, z), P(xb, yb, z)] : [P(xb, yb, z), P(xa, ya, z)];
+    let [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.86); _h3Decal(m, 'kr', 176, 44, kr, ['#1c2e8c'], a, b, 0.34, W);
+    [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.64); _h3Decal(m, 'en', 220, 20, en, ['#1a1a1a'], a, b, 0.15, W);
+    [a, b] = run(-2.62, -3.38, 0.645, 0.53, 1.90); _h3Decal(m, '122', 96, 54, n122, ['#ffffff'], a, b, 0.42, W);
+    [a, b] = run(-4.98, -5.46, 2.075, 2.075, 2.74); _h3Decal(m, 'flag', 96, 64, flag, ['#ffffff', '#c60c30', '#003478', '#000000'], a, b, 0.32, W);
+    [a, b] = run(-4.90, -5.52, 2.075, 2.075, 2.34); _h3Decal(m, 'b505', 104, 40, b505, ['#1a1a1a'], a, b, 0.24, W);
+  });
+}
 function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
   const m = _h3New(), R = SP.rotor, NAVY = [0.10, 0.16, 0.42], GOLD = [0.93, 0.74, 0.20];
   _h3Loft(m, _h3StFine(H3P_KA_FUSE, 0.25), _h3KaPaint, 0, false);
@@ -654,11 +727,10 @@ function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
     _h3Plate(m, [[5.00, 1.62], [4.62, 2.64], [3.90, 2.74], [3.90, 1.62]], [0, sd * 1.02, 0], H3X, H3Z, [0, sd, 0], 0.03, H3C.glass);   // 조종석 창
     _h3Plate(m, [[3.82, 1.62], [3.82, 2.70], [3.70, 2.70], [3.70, 1.62]], [0, sd * 1.045, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.dark);   // 창틀
     _h3Plate(m, [[5.35, 0.98], [5.35, 1.30], [4.85, 1.30], [4.80, 0.98]], [0, sd * 0.84, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
-    for (const x of [3.30, 2.45, -0.15]) _h3Plate(m, [[x, 1.95], [x, 2.50], [x - 0.62, 2.50], [x - 0.62, 1.95]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 객실 창
-    _h3Plate(m, [[3.45, 0.62], [3.50, 0.62], [3.50, 2.78], [3.45, 2.78]], [0, y * 1.002, 0], H3X, H3Z, [0, sd, 0], 0.015, H3C.dark);   // 문 틀
+    for (const x of [3.30, 2.45, -0.15]) _h3Plate(m, [[x, 2.28], [x, 2.72], [x - 0.62, 2.72], [x - 0.62, 2.28]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 객실 창(글씨 위)
     // 해경 표지(금 고리 · 남색 원)
-    _h3Lathe(m, [1.72, sd * 1.05, 2.05], [0, sd, 0], [[0, 0], [0.27, 0], [0.27, 0.02], [0, 0.02]], GOLD, 18);
-    _h3Lathe(m, [1.72, sd * 1.07, 2.05], [0, sd, 0], [[0, 0], [0.21, 0], [0.21, 0.01], [0, 0.01]], NAVY, 18);
+    _h3Lathe(m, [1.62, sd * 1.05, 1.92], [0, sd, 0], [[0, 0], [0.27, 0], [0.27, 0.02], [0, 0.02]], GOLD, 18);
+    _h3Lathe(m, [1.62, sd * 1.07, 1.92], [0, sd, 0], [[0, 0], [0.21, 0], [0.21, 0.01], [0, 0.01]], NAVY, 18);
     // 외부 연료탱크(좌우 · 흰 상자형)
     _h3Pod(m, 0.85, 3.05, sd * 1.22, 1.00, 0.28, 0.36, H3C.white, 4, 3.0);
   });
@@ -670,6 +742,7 @@ function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
     _h3Plate(m, _h3Clip(FIN, 1, 0.3, -3.91), [0, sd * 1.98, 0], H3X, H3Z, H3Y, 0.12, H3C.red);      // 뒤 아래 → 빨강
   });
   _h3Rod(m, [-4.70, 0, 1.95], [-4.95, 0, 1.45], 0.04, H3C.dark);
+  _h3KaDecals(m);   // 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505(설계도)
   // 바퀴 넷(고정) — 앞 둘 · 뒤 둘(바깥 버팀대)
   [-1, 1].forEach(sd => {
     _h3Lathe(m, [3.55, sd * 0.70, 0.27], H3Y, [[0, -0.08], [0.17, -0.08], [0.27, -0.06], [0.27, 0.06], [0.17, 0.08], [0, 0.08]], H3C.black, 16);
@@ -798,7 +871,7 @@ function _h3BuildRotor(SP = H3_SPECS[H3_OWN]) {
     const a = k / HELI3D_ROTOR.blades * 2 * Math.PI;
     const U = [Math.cos(a), Math.sin(a), 0], V = [-Math.sin(a), Math.cos(a), 0];
     _h3Plate(m, [[0.45 * hk, -0.20 * ck], [1.10 * hk, -0.27 * ck], [R - 0.15, -0.24 * ck], [R, -0.12 * ck], [R, 0.18 * ck], [1.10 * hk, 0.27 * ck], [0.45 * hk, 0.20 * ck]],
-             [0, 0, 0], U, V, H3Z, 0.08 * Math.min(1, ck * 1.5), H3C.blade);
+             [0, 0, 0], U, V, H3Z, 0.08 * Math.min(1, ck * 1.5), HELI3D_ROTOR.col || H3C.blade);
   }
   return m;
 }
