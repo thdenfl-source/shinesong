@@ -53,7 +53,7 @@ function scnCapture(name) {
   };
 }
 // ── 훈련 세트(효율 20) — 시나리오에 창 배치까지 담아, 한 번 누르면 기종 · 창 배치 · 자리 · 기상 · 연료가 모두 같은 채로 시작한다.
-//   창 배치는 불러올 때(페이지를 새로 열 때) 잡히므로, 적어 둔 배치를 저장소에 넣고 시나리오는 sessionStorage 'scnPending' 에
+//   창 배치는 불러올 때(페이지를 새로 열 때) 잡히므로, 적어 둔 배치를 저장소에 넣고 시나리오는 'scnPending'(sessionStorage · localStorage 둘 다) 에
 //   맡긴 뒤 새로 불러온다(기종이 다르면 기종을 바꿔서). 다시 뜨면 첫 화면이 선 뒤(load) 그 시나리오를 얹는다.
 function scnLayoutKeys(ac) { return ['layout:' + ac, 'splitMode', 'tripleMode2', 'triSplit', 'quadSplit', 'splitRatio']; }
 function scnLayoutCapture() {
@@ -61,23 +61,38 @@ function scnLayoutCapture() {
   try { for (const k of scnLayoutKeys(ac)) { const v = localStorage.getItem(k); if (v != null) o[k] = v; } } catch (e) { _swallow(e); }
   return o;
 }
+// 이 페이지의 표시 — 세트를 맡긴 페이지(곧 떠난다)는 그것을 꺼내 쓰지 않는다
+//   (부하가 크면 떠나는 옛 페이지의 load 가 늦게 돌아 맡긴 세트를 먼저 꺼내 버려, 새 페이지가 출발 공항 그대로 뜨던 일)
+const _scnPageId = Math.random().toString(36).slice(2, 10);
 function scnStartSet(sc) {
   if (!sc || !sc.pos) return false;
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189', ac = sc.ac || cur;
   try {
     const lay = sc.lay || {};
     for (const k of scnLayoutKeys(ac)) { if (lay[k] != null) localStorage.setItem(k, lay[k]); else localStorage.removeItem(k); }
-    sessionStorage.setItem('scnPending', JSON.stringify(sc));
+    const txt = JSON.stringify(Object.assign({}, sc, { _from: _scnPageId, _t: Date.now() }));
+    sessionStorage.setItem('scnPending', txt);
+    localStorage.setItem('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로
   } catch (e) { _swallow(e); return scnApply(sc); }   // 저장소를 못 쓰면 지금 기종 · 배치로만
   if (ac !== cur && typeof setAircraftType === 'function') setAircraftType(ac);
-  else location.reload();
+  else setTimeout(() => location.reload(), 200);                     // 저장소가 적힐 틈을 조금 두고 다시 부른다
   return true;
 }
 // 새로 뜬 뒤 — 맡겨 둔 훈련 세트가 있으면 얹는다(출발 공항 자리 잡기(09a-start.js · load) 다음)
 function scnPendingApply() {
   let sc = null;
-  try { const t = sessionStorage.getItem('scnPending'); if (t) { sessionStorage.removeItem('scnPending'); sc = JSON.parse(t); } } catch (e) { sc = null; }
+  try {
+    let t = sessionStorage.getItem('scnPending');
+    if (!t) { const l = localStorage.getItem('scnPending'); const v = l && JSON.parse(l); if (v && Date.now() - (v._t || 0) < 120000) t = l; }
+    if (t) {
+      const v = JSON.parse(t); if (v && v._from === _scnPageId) return false;
+      sessionStorage.removeItem('scnPending'); localStorage.removeItem('scnPending'); sc = v;
+    }
+  } catch (e) { sc = null; }
   if (!sc) return false;
+  delete sc._from; delete sc._t;
+  window._scnSetApplied = true;                                     // 출발 공항 자리 잡기 · 고르기 창이 세트를 덮어쓰지 않게(09a-start.js)
+  try { if (typeof _startPicked !== 'undefined') _startPicked = true; } catch (e) { _swallow(e); }
   const ok = scnApply(sc);
   try { if (ok) uiToast(`훈련 세트 "${sc.name}" — 기종 · 창 배치 · 상태를 맞췄습니다(▶ 로 시작)`); } catch (e) { _swallow(e); }
   return ok;

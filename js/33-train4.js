@@ -66,26 +66,57 @@ const appSet = { callsign: 'Coastguard zero one', atcVoice: true, readback: true
 try { Object.assign(appSet, JSON.parse(localStorage.getItem('appSet') || '{}')); } catch (e) { _swallow(e); }
 function appSetSave() { try { localStorage.setItem('appSet', JSON.stringify(appSet)); } catch (e) { _swallow(e); } }
 
-// ── ② 브라운아웃 · 화이트아웃 — ENV 지면(모래 · 눈) 위 40ft 아래 저속 호버면 하강풍 먼지가 시야를 가린다 ──
-let envDustOp = 0, _dustWarn = false;
+// ── ② 로터 하강풍 — 브라운아웃 · 화이트아웃 · 바다 물보라 · 요구조자를 밀어낸다 ──
+//   하강풍 세기(0~1, 바로 아래 수면 · 지면) = 높이 × 출력 × 속도 × 기종:
+//     높이 — 로터 지름(D)의 1배 아래면 가득 · 3배 위면 없다(흰수리 D 14.6m · 팬더 11.9 · Bell 206 10.2 · R22 7.7)
+//     출력 — 토크 20% 아래면 없다 · 70% 면 가득 / 속도 — 10kt 아래 가득 · 30kt 넘으면 흩어진다(전이 양력)
+//     기종 — 원판 하중(무게)만큼: 흰수리 1 · 팬더 0.9 · Bell 206 0.55 · R22 0.35 · 고정익(CN-235)은 없다
+//   ENV 지면이 모래 · 눈이면 먼지 · 눈이 일어 시야를 가리고(브라운아웃 · 화이트아웃), 바다 위면 물보라(바다 상태가 높을수록 짙다)
+//   요구조자(24-sar.js) — 하강풍이 바깥으로 흐르는 곳(기체에서 0.5D ~ 2D)의 익수자는 바깥으로 밀려난다(최대 0.8kt) — 바로 아래는 밀지 않는다
+const DW_AC = { aw189: [14.6, 1], as565: [11.94, 0.9], b206: [10.16, 0.55], r22: [7.67, 0.35] };
+function downwashAc() {
+  if (typeof acFixedWing === 'function' && acFixedWing()) return null;
+  const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
+  return DW_AC[k] || (typeof acIs === 'function' && acIs('b206') ? DW_AC.b206 : DW_AC.aw189);
+}
+function downwashK() {
+  const ac = downwashAc(); if (!ac) return 0;
+  let agl = 1000; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
+  let tq = 0; try { tq = tqShown(); } catch (e) { _swallow(e); }
+  let gnd = false; try { gnd = typeof sndOnGround === 'function' && sndOnGround(); } catch (e) { _swallow(e); }
+  if (gnd && tq < 45) return 0;                                          // 땅에 앉아 출력을 줄였으면 없다
+  const Dft = ac[0] * 3.281, cl = v => Math.max(0, Math.min(1, v));
+  const hk = cl((3 * Dft - agl) / (2 * Dft)), tk = cl((tq - 20) / 50), sk = cl((30 - Math.abs(S.spd || 0)) / 20);
+  return hk * tk * sk * ac[1];
+}
+// 바로 아래가 바다인가(29-env.js 지형 높이 · 모르면 앞의 값)
+let _dwSea = false;
+function downwashOverSea() { try { if (typeof _envSeaAt === 'function') { const w = _envSeaAt(S.lat, S.lon); if (w !== null) _dwSea = w; } } catch (e) { _swallow(e); } return _dwSea; }
+let envDustOp = 0, _dustWarn = false, envDustKind = 'sand';
 function envDustStep() {
   const host = document.getElementById('map3d'); if (!host) return;
   let el = host.querySelector('.env-dust');
   if (!el) { el = document.createElement('div'); el.className = 'env-dust'; host.appendChild(el); }
   const sf = (typeof env !== 'undefined') ? env.surface : 'normal';
+  const dw = downwashK();
   let tgt = 0;
-  if (sf === 'sand' || sf === 'snow') {
-    let agl = 1000; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
-    let tq = 0; try { tq = tqShown(); } catch (e) { _swallow(e); }
-    let gnd = false; try { gnd = typeof sndOnGround === 'function' && sndOnGround(); } catch (e) { _swallow(e); }
-    const spd = Math.abs(S.spd || 0);
-    if (agl < 40 && tq > 30 && spd < 20 && !(gnd && tq < 45)) tgt = Math.min(1, (40 - agl) / 25) * Math.min(1, (20 - spd) / 10) * (sf === 'snow' ? 0.95 : 0.9);
+  if (dw > 0) {
+    if (downwashOverSea()) { envDustKind = 'spray'; const sea = (typeof env !== 'undefined' && +env.sea) || 0; tgt = Math.min(0.92, dw * (0.55 + 0.07 * sea)); }
+    else if (sf === 'sand' || sf === 'snow') { envDustKind = sf; tgt = dw * (sf === 'snow' ? 0.95 : 0.9); }
   }
   envDustOp += (tgt - envDustOp) * 0.12;
-  el.className = 'env-dust ' + (sf === 'snow' ? 'snow' : 'sand');
+  el.className = 'env-dust ' + envDustKind;
   el.style.opacity = envDustOp.toFixed(2);
-  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { if (typeof fdrNote === 'function') fdrNote(sf === 'snow' ? '화이트아웃' : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
+  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { if (typeof fdrNote === 'function') fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? '물보라(하강풍) — 시야 저하' : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
   if (envDustOp < 0.2) _dustWarn = false;
+}
+// 요구조자를 밀어내는 속도(kt · 방향 = 기체에서 요구조자 쪽) — 24-sar.js 가 부른다
+function downwashPushAt(lat, lon) {
+  const ac = downwashAc(), dw = downwashK(); if (!ac || !(dw > 0)) return { kt: 0, dir: 0 };
+  const n = (lat - S.lat) * 110540, e = (lon - S.lon) * 111320 * Math.cos(S.lat * Math.PI / 180), r = Math.hypot(n, e), D = ac[0];
+  if (r < 0.5 * D || r > 2 * D) return { kt: 0, dir: 0 };
+  const rk = r < D ? (r - 0.5 * D) / (0.5 * D) : (2 * D - r) / D;        // 0.5D 에서 오르기 시작 · 1D 에서 가장 세고 · 2D 에서 사라진다
+  return { kt: 0.8 * dw * rk, dir: (Math.atan2(e, n) * 180 / Math.PI + 360) % 360 };
 }
 setInterval(() => { try { envDustStep(); } catch (e) { _swallow(e); } }, 100);
 

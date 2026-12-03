@@ -16,6 +16,15 @@
 // PITCH)만 꺼 둔다(startStateApply) — AUTO TRIM 은 HOVER FOLLOW 만 맡는다(14-simmode.js).
 var START_APT_DEF = (() => { try { return localStorage.getItem('vfrStartAptLast') || 'RKSS'; } catch (e) { return 'RKSS'; } })();   // 지난번에 고른 출발 공항(없으면 김포)   // var — init()(이 파일 앞쪽)이 먼저 부른다
 var _startPicked = false;          // 창에서 공항을 골랐으면 load 때 기본 공항으로 되돌리지 않는다
+// 훈련 세트(30-scenario.js scnStartSet)로 새로 연 것 — 세트가 자리 · 기수를 정하므로 출발 공항으로 되돌리지 않고 고르기 창도 띄우지 않는다
+//   (부하가 크면 load 때의 기본 공항 자리 잡기가 세트보다 늦게 돌아 기수를 활주로 방향으로 덮어쓰던 일)
+function _startSetPending() {
+  try {
+    if (window._scnSetApplied || sessionStorage.getItem('scnPending')) return true;
+    const l = localStorage.getItem('scnPending'), v = l && JSON.parse(l);   // 2분 안에 맡긴 것만(오래 남은 것은 무시)
+    return !!(v && Date.now() - (v._t || 0) < 120000);
+  } catch (e) { return !!window._scnSetApplied; }
+}
 function _startPosInit(restored) {
   // init() 은 이 파일을 읽는 도중에 돈다 — 콘솔(17-upper) · SIM(14-simmode) · 무전기(21-c5000)가
   // 아직 없으므로 자리만 먼저 옮기고, 스위치 · 지면 세우기는 모두 읽은 뒤(load) 다시 한다
@@ -25,15 +34,16 @@ function _startPosInit(restored) {
   try { asked = sessionStorage.getItem('vfrStartApt') === '1'; } catch (e) { asked = false; }
   if (!restored || !asked) {
     startAirportSet(START_APT_DEF, { quiet: true });
-    const again = () => { if (!_startPicked) startAirportSet(START_APT_DEF, { quiet: true }); };
+    const again = () => { if (!_startPicked && !_startSetPending()) startAirportSet(START_APT_DEF, { quiet: true }); };
     if (document.readyState === 'complete') setTimeout(again, 0);
     else window.addEventListener('load', again, { once: true });
   }
   if (asked) return;
-  // 비밀번호 화면(00-gate.js)이 걷힌 뒤에 묻는다
+  // 비밀번호 화면(00-gate.js)이 걷힌 뒤에 묻는다(훈련 세트로 연 것이면 묻지 않는다)
   const t = setInterval(() => {
     if (window.gateLocked) return;
     clearInterval(t);
+    if (_startSetPending()) return;
     openStartAirportPicker(restored);
   }, 250);
 }

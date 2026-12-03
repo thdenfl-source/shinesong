@@ -144,6 +144,14 @@ function sarTick(dt) {
     const sd = envSeaDrift();
     if (sd.kt > 0) { const m = sd.kt * 0.514444 * dt, d = sd.dir * Math.PI / 180; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d)); }
   }
+  // 로터 하강풍(33-train4.js) — 기체 둘레(0.5D ~ 2D) 익수자는 바깥으로 밀려난다 · 바로 위에서는 밀지 않는다
+  if (sar.type === 'water' && typeof downwashPushAt === 'function') {
+    const p = downwashPushAt(sar.lat, sar.lon);
+    if (p.kt > 0) {
+      const m = p.kt * 0.514444 * dt, d = p.dir * Math.PI / 180; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
+      if (p.kt > 0.4 && !sar._dwWarned) { sar._dwWarned = true; try { uiToast('하강풍이 요구조자를 밀어냅니다 — 높이를 올리거나 바람 아래쪽에서 천천히 다가가십시오', 'warn', 4000); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote('하강풍이 요구조자를 밀어냄', 'warn'); } catch (e) { _swallow(e); } }
+    } else if (sar._dwWarned) sar._dwWarned = false;
+  }
   // 자동 결속 — 높이 차 10ft · 반경 10m 안에 20초
   const g = sarGeom();
   if (hoistPowered() && hoistFt > 0 && Math.abs(g.dh) <= SAR_CAP_DH && g.dist !== null && g.dist <= SAR_CAP_R) {

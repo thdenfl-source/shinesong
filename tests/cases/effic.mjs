@@ -110,8 +110,10 @@ export async function run(page, t) {
   });
   await page.waitForEvent('load', { timeout: 60000 }).catch(() => {});
   await page.waitForFunction(() => typeof S === 'object' && typeof scnPendingApply === 'function' && Math.abs(S.lat - 35.1795) < 1e-3, null, { timeout: 30000 }).catch(() => {});
-  const set = await page.evaluate(() => ({ lat: S.lat, lon: S.lon, hdg: Math.round(S.hdg), split: localStorage.getItem('splitMode'), pend: sessionStorage.getItem('scnPending') }));
+  const set = await page.evaluate(() => ({ lat: S.lat, lon: S.lon, hdg: Math.round(S.hdg), split: localStorage.getItem('splitMode'), pend: sessionStorage.getItem('scnPending'),
+    guard: window._scnSetApplied === true && _startPicked === true && _startSetPending() }));
   t.ok(cap.lay === '2' && cap.ac === 'aw189', `20 시나리오에 창 배치(splitMode ${cap.lay})와 기종이 담긴다`);
   t.ok(Math.abs(set.lat - 35.1795) < 1e-3 && Math.abs(set.lon - 129.0756) < 1e-3 && set.hdg === 123 && set.split === '3' && set.pend === null,
     `20 세트로 시작 — 새로 열어 창 배치(${set.split}) · 자리 · 기수(${set.hdg}°)를 맞춘다`);
+  t.ok(set.guard, '20 세트로 연 뒤에는 출발 공항 자리 잡기 · 고르기 창이 세트의 자리 · 기수를 덮어쓰지 않는다');
 }
