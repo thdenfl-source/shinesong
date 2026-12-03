@@ -58,5 +58,28 @@ export async function run(page, t) {
   t.ok(Math.abs(M.width - 1.93) < 0.1 && M.top < 2.7 && M.acLen === 9, `스키드 폭 ${M.width.toFixed(2)}m · 착함 판정 길이 ${M.acLen}m`);
   const MK = await page.evaluate(() => ({ ac: acMarker.getElement().querySelector('.ac-marker').dataset.ac, r22: acIconSvg() === AC_ICON_R22 }));
   t.ok(MK.ac === 'r22' && MK.r22, `지도 심볼 — R22 평면도 (${JSON.stringify(MK)})`);
+  // ── DG — 방향지시계 왼쪽 아래 노브(−/+ 1°) · 오른쪽 아래 SLAVE/FREE(방향 기준 MG/DG · 3D 창 버튼 대신) ──
+  {
+    await page.evaluate(() => { selectPanel('left', 'pfd', true); if (hdgRef !== 'MG') toggleHdgRef(); drawPFD(); });
+    await page.waitForTimeout(300);
+    const at = async k => page.evaluate(k => {
+      const c = [...document.querySelectorAll('canvas')].find(c => c._b206 && c.getClientRects().length); if (!c) return null;
+      const [x, y, w, h] = (acR22() ? R22_HIT : B206_HIT)[k], r = c.getBoundingClientRect(), m = c._b206;
+      return { x: r.left + ((x + w / 2) * m.a + m.e) * r.width / c.width, y: r.top + ((y + h / 2) * m.a + m.f) * r.height / c.height };
+    }, k);
+    const sw = await at('dgSw'), pp = await at('dgP'), pm = await at('dgM');
+    const D = { ok: !!(sw && pp && pm) };
+    if (D.ok) {
+      await page.mouse.click(pp.x, pp.y); D.mgAdj = await page.evaluate(() => dgErr);              // SLAVE 에서는 노브가 듣지 않는다
+      await page.mouse.click(sw.x, sw.y); D.ref = await page.evaluate(() => hdgRef);
+      await page.evaluate(() => { dgErr = 0; S.running = false; });
+      await page.mouse.click(pp.x, pp.y); await page.mouse.click(pp.x, pp.y); await page.mouse.click(pm.x, pm.y);
+      D.err = await page.evaluate(() => dgErr);
+      D.card = await page.evaluate(() => Math.abs(normAS(b206Vals().hdgI - toMag(hdgInd()))) < 1e-6 && Math.abs(normAS(b206Vals().hdgI - b206Vals().hdg - 1)) < 1e-6);
+      await page.mouse.click(sw.x, sw.y); D.back = await page.evaluate(() => [hdgRef, dgErr].join(':'));
+    }
+    t.ok(D.ok && D.mgAdj === 0 && D.ref === 'DG' && Math.abs(D.err - 1) < 1e-6 && D.card && D.back === 'MG:0',
+      `DG — SLAVE/FREE 스위치로 MG/DG(${D.ref} → ${D.back}) · 노브 +2 −1 = ${D.err}° · DG 카드는 계기 헤딩(${D.card}) · SLAVE 에서는 노브 안 들음(${D.mgAdj})`);
+  }
   t.ok(page.errors.length === 0, `오류 없음${page.errors.length ? ' — ' + page.errors.join(' / ') : ''}`);
 }

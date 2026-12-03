@@ -9,6 +9,8 @@
 //          시동 횟수(빨간 7-seg) · 시계
 //   MG/DG 는 KA-32 에서 이 판의 HDG SYS 스위치로 정한다(3D 창 버튼은 없앴다 — 07-sim.js toggleHdgRef · dgAdjust)
 //   COM · XPDR 은 CDU 무전 값(09b cduRadio · cduSetRadio · cduXpdrCode)을 그대로 쓴다 · 나머지 스위치는 위치만 기억(kaConState)
+//   판(구역)을 누르면 그 판을 창 가득 확대(viewBox) — 커진 채로 다른 판을 누르면 그 판으로 · 판 밖 · ◀ 전체 콘솔 · Esc 로 돌아온다
+//     (마우스는 스위치를 바로 누를 수 있고 빈 곳을 누르면 확대 · 손가락은 처음 누름이 확대 — 작은 스위치를 잘못 누르지 않게)
 //   19-lower.js 가 KA-32 면 LOWER CONSOLE 자리에 'kacon' 한 칸을 만들고, 이 파일이 그 안을 그린다(data-ac="ka32" 로 KA-32 만 읽는다)
 // ══════════════════════════════════════════════════════
 const KC_W = 980, KC_H = 1380;
@@ -34,6 +36,13 @@ const KC_POS = {
 };
 let kaCon = Object.assign({}, KC_DEF);
 try { const s = JSON.parse(localStorage.getItem(KC_KEY) || 'null'); if (s && typeof s === 'object') for (const k in KC_DEF) if (k in s) kaCon[k] = s[k]; } catch (e) { _swallow(e); }
+// 확대할 판(그림 좌표 — kaConSvg 의 판과 같다)
+const KC_SECS = {
+  eng: [15, 15, 220, 455], cdu: [250, 15, 495, 455], light: [760, 15, 205, 455],
+  hdg: [15, 485, 220, 215], ball: [250, 485, 360, 215], inst: [625, 485, 340, 215],
+  lt: [15, 715, 590, 245], com: [620, 715, 170, 245], xpdr: [800, 715, 165, 245], aft: [15, 975, 950, 390],
+};
+const KC_ZM = { cur: null, vb: [0, 0, KC_W, KC_H], raf: 0, tok: 0, busy: false };
 let _kcFlash = { k: '', until: 0 };   // 막 누른 자판 · 단추(잠깐 밝게)
 function _kcSave() { try { localStorage.setItem(KC_KEY, JSON.stringify(kaCon)); } catch (e) { _swallow(e); } }
 function kaConReset() { kaCon = Object.assign({}, KC_DEF); _kcSave(); kaConRender(true); }
@@ -101,6 +110,7 @@ function kaConSvg() {
     `<radialGradient id="kc-red" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".45" stop-color="#e01b10"/><stop offset="1" stop-color="#6a0500"/></radialGradient>` +
     `<pattern id="kc-hz" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#f2c200"/><rect width="14" height="28" fill="#141414"/></pattern></defs>`);
   o.push(`<rect x="0" y="0" width="${KC_W}" height="${KC_H}" rx="10" fill="url(#kc-met)"/>`);
+  for (const [k, [x, y, w, h]] of Object.entries(KC_SECS)) o.push(`<rect class="kc-sec" data-sec="${k}" x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/>`);
 
   // ── 앞: 엔진 조종 레버(왼쪽) ──
   o.push(_kcPlate(15, 15, 220, 455, { fill: '#59636c' }));
@@ -338,8 +348,53 @@ function kaConAct(k, side) {
   _kcSave();
   kaConRender(true);
 }
+// ── 확대 ──
+function _kcSvg() { const h = document.getElementById('kacon'); return h && h.querySelector('.kc-svg'); }
+function _kcVbSet(v) { KC_ZM.vb = v; const r = _kcSvg(); if (r) r.setAttribute('viewBox', v.map(n => +n.toFixed(2)).join(' ')); }
+function _kcVbTo(t, ms = 240) {
+  cancelAnimationFrame(KC_ZM.raf);
+  const f = KC_ZM.vb.slice(), t0 = performance.now(), tok = ++KC_ZM.tok;
+  if (ms <= 0 || document.hidden) { _kcVbSet(t); KC_ZM.busy = false; return; }
+  KC_ZM.busy = true;
+  const step = now => { if (tok !== KC_ZM.tok) return; const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _kcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) KC_ZM.raf = requestAnimationFrame(step); else KC_ZM.busy = false; };
+  setTimeout(() => { if (tok === KC_ZM.tok && KC_ZM.busy) { cancelAnimationFrame(KC_ZM.raf); _kcVbSet(t); KC_ZM.busy = false; } }, ms + 150);   // 그리기 신호가 멈춘 창
+  KC_ZM.raf = requestAnimationFrame(step);
+}
+// 판 하나를 창 가득(가로세로 비는 창에 맞춰 둘레를 넓힌다) · null 이면 전체
+function kaConZoom(sec, ms) {
+  const host = document.getElementById('kacon'), r = _kcSvg(); if (!host || !r) return;
+  if (!sec || !KC_SECS[sec]) { KC_ZM.cur = null; host.classList.remove('kc-zoom'); _kcVbTo([0, 0, KC_W, KC_H], ms); return; }
+  let [x, y, w, h] = KC_SECS[sec]; const pad = 10; x -= pad; y -= pad; w += 2 * pad; h += 2 * pad;
+  const b = r.getBoundingClientRect(), ar = b.width > 0 && b.height > 0 ? b.width / b.height : KC_W / KC_H;
+  if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
+  KC_ZM.cur = sec; host.classList.add('kc-zoom'); _kcVbTo([x, y, w, h], ms);
+}
+function kaConZoomed() { return KC_ZM.cur; }
+// 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤 meet)
+function _kcToSvg(cx, cy) {
+  const r = _kcSvg(); if (!r) return null;
+  const b = r.getBoundingClientRect(), [vx, vy, vw, vh] = KC_ZM.vb, k = Math.min(b.width / vw, b.height / vh);
+  if (!(k > 0)) return null;
+  return [vx + (cx - b.left - (b.width - vw * k) / 2) / k, vy + (cy - b.top - (b.height - vh * k) / 2) / k];
+}
+function _kcSecAt(cx, cy) {
+  const p = _kcToSvg(cx, cy); if (!p) return null;
+  for (const [k, [x, y, w, h]] of Object.entries(KC_SECS)) if (p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h) return k;
+  return null;
+}
+// 누르기 앞 — 확대를 먼저 가린다. true 면 이 누름은 확대에만 쓴다
+function _kcZoomTap(e, g) {
+  if (e.target.closest && e.target.closest('.kc-back')) return true;
+  const sec = _kcSecAt(e.clientX, e.clientY), touch = !!e.pointerType && e.pointerType !== 'mouse';
+  if (!KC_ZM.cur) { if (sec && (touch || !g)) { kaConZoom(sec); return true; } return false; }
+  if (sec === KC_ZM.cur) return false;
+  kaConZoom(sec || null); return true;              // 옆 판이면 그 판으로 · 판 밖이면 전체로
+}
 function _kcDown(e) {
-  const g = e.target.closest && e.target.closest('[data-k]'); if (!g) return;
+  // 콘솔 안의 누를 자리만(조종석 팝아웃 창 #ck-pop 도 data-k 를 쓴다 — 그것까지 잡으면 빈 곳 누름이 확대가 안 된다)
+  const g = e.target.closest && e.target.closest('.kc-svg [data-k]');
+  if (_kcZoomTap(e, g)) { e.preventDefault(); e.stopPropagation(); return; }
+  if (!g) return;
   e.preventDefault(); e.stopPropagation();
   let side = 1;
   if (g.dataset.knob) { const b = g.getBoundingClientRect(); side = e.clientX < b.left + b.width / 2 ? -1 : 1; }
@@ -350,12 +405,15 @@ function kaConBuild() {
   if (!host || host.dataset.built) return;
   host.dataset.built = '1';
   host.classList.add('kc-host');
-  host.innerHTML = kaConSvg();
+  host.innerHTML = kaConSvg() + '<button type="button" class="kc-back" title="전체 콘솔로 돌아가기(Esc)">◀ 전체 콘솔</button>';
   host.addEventListener('pointerdown', _kcDown);
+  host.querySelector('.kc-back').addEventListener('click', e => { e.stopPropagation(); kaConZoom(null); });
+  KC_ZM.cur = null; KC_ZM.vb = [0, 0, KC_W, KC_H];
   const rs = document.getElementById('lcon-reset');
   if (rs && !rs.dataset.kc) { rs.dataset.kc = '1'; rs.addEventListener('click', () => kaConReset()); }
   kaConRender(true);
 }
-try { appRegister({ kaConReset }); } catch (e) { _swallow(e); }
+try { appRegister({ kaConReset, kaConZoom }); } catch (e) { _swallow(e); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && KC_ZM.cur) { const r = _kcSvg(); if (r && r.getClientRects().length) kaConZoom(null); } });
 kaConBuild();
 setInterval(() => { try { kaConBuild(); kaConRender(); } catch (e) { _swallow(e); } }, 500);
