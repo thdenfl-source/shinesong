@@ -19,6 +19,8 @@ const TUNE_DEFAULT = {
   //   해경 B514 계기판 표지 'VNE LIMITED TO 150 kt I.A.S.' — 그 값이 먼저(vnePlacard) · NR 365 모드 135kt
   // Ka-32C(동축 반전 · 쌍발 TV3-117) — VNE 260km/h(140kt) · 해면에서 1,000ft 마다 3kt · Vy 120km/h(65kt) · 주로터 272rpm(4.5회/초) ·
   //   지름 15.9m · MTOW 11,000kg(외부 하중 12,700kg) — 연습용 근사(실기 비행교범 값으로 바꿔 쓴다)
+  // S-92A — VNE 165kt(해면 · 고도 1,000ft 마다 3kt) · Vy 80kt · NR 258rpm(100%) · MTOW 12,020kg(26,500lb) · 연료 약 2,300kg
+  s92Perf: { vne: 165, vneAlt: 0, vnePerKft: 3, vy: 80, nrRpm: 258, mtowKg: 12020, fuelKg: 2300 },
   ka32Perf: { vne: 140, vneAlt: 0, vnePerKft: 3, vy: 65, nrRpm: 272, mtowKg: 11000, fuelKg: 2500 },
   as565Perf: { vne: 175, vnePlacard: 150, vneNr365: 135, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },
   r22Arm: { empty: 101.0, pilot: 79, copilot: 79, rear: 79, cargo: 120, fuel: 105.0 },

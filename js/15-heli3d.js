@@ -33,13 +33,16 @@ const H3_SPECS = {
   // AS565MB 팬더 — 동체 길이 12.1m · 주로터 지름 11.94m(4날개 · 349rpm) · 페네스트론(지름 약 1.1m · 날개 10 · 꼬리 핀 안 · 가운데 y = 0)
   // Ka-32C — 동체 길이 11.3m · 동축 반전 주로터 둘(위아래 3날개씩 · 밝은 회색 · 지름 15.9m · 272rpm) — 아래 3.95m · 위 +1.55m(coax · 설계도). 꼬리로터 없음(noTail)
   ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 3, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
+  // S-92A — 동체 17.1m · 전장(로터 포함) 20.9m · 주로터 지름 17.17m(4날개 · 시위 0.53m · 258rpm) · 꼬리로터 3.35m(4날개 · 오른쪽) — 모형은 15c-heli3d-s92.js
+  s92: { len: 20.9, rotor: { x: 1.85, z: 4.45, r: 8.585, blades: 4, hub: 0.62, chord: 0.53, col: [0.70, 0.71, 0.73] }, tail: { x: -8.85, y: 0.45, z: 4.15, r: 1.675, blades: 4, hub: 0.22, chord: 0.15 }, rps: 4.3 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = typeof acR22 === 'function' && acR22();
 const H3_CN = typeof acIs === 'function' && acIs('cn235');
 const H3_PAN = typeof acIs === 'function' && acIs('as565');
 const H3_KA = typeof acIs === 'function' && acIs('ka32');
-const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_KA ? 'ka32' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
+const H3_S92 = typeof acIs === 'function' && acIs('s92');
+const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_KA ? 'ka32' : H3_S92 ? 's92' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
 const HELI3D_LEN = H3_SPECS[H3_OWN].len;      // 전장(m)
 const HELI3D_ROTOR = H3_SPECS[H3_OWN].rotor;  // 주로터
 const HELI3D_TAIL  = H3_SPECS[H3_OWN].tail;   // 꼬리로터(흰수리 오른쪽 · Bell 왼쪽)
@@ -659,6 +662,25 @@ function _h3Decal(m, key, cw, ch, draw, palette, p0, p1, h, W) {
 }
 // Ka-32 설계도의 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505
 const _H3KA_FONT_KR = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'NanumGothic', sans-serif";
+// 태극기(흰 바탕 · 가운데 태극 · 네 모서리 괘) — Ka-32 · S-92 가 함께 쓴다(데칼 캐시 열쇠 'flag')
+function _h3FlagDraw(g, cw, ch) {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
+  const cx = cw / 2, cy = ch / 2, r = ch * 0.25, t = Math.atan2(2, 3);
+  g.save(); g.translate(cx, cy); g.rotate(t);
+  g.fillStyle = '#c60c30'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill();
+  g.fillStyle = '#003478'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill();
+  g.fillStyle = '#c60c30'; g.beginPath(); g.arc(-r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#003478'; g.beginPath(); g.arc(r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
+  g.restore();
+  g.fillStyle = '#000000';
+  const gw = ch * 0.25, gh = ch * 0.042, gs = ch * 0.021, d0 = r + ch * 0.25;
+  [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [1, 0, 1]], [-1, 1, [0, 1, 0]]].forEach(([sx, sy, bars]) => {
+    const a = Math.atan2(sy * 2, sx * 3);
+    g.save(); g.translate(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0); g.rotate(a + Math.PI / 2);
+    bars.forEach((full, i) => { const y = (i - 1) * (gh + gs) - gh / 2; if (full) g.fillRect(-gw / 2, y, gw, gh); else { g.fillRect(-gw / 2, y, gw * 0.46, gh); g.fillRect(gw * 0.04, y, gw * 0.46, gh); } });
+    g.restore();
+  });
+}
 function _h3KaDecals(m) {
   const fit = (g, txt, font, cw, ch, max) => { let fs = max; do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); };
   const kr = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, '해양경찰', `900 #px ${_H3KA_FONT_KR}`, cw, ch, ch); g.fillText('해양경찰', cw / 2, ch / 2 + 1); };
@@ -666,24 +688,7 @@ function _h3KaDecals(m) {
   const n122 = (g, cw, ch) => { g.font = `italic 900 ${ch * 0.95}px Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
     g.lineWidth = ch * 0.10; g.strokeStyle = '#ffffff'; g.strokeText('122', cw / 2, ch / 2 + 2); g.fillStyle = '#ffffff'; g.fillText('122', cw / 2, ch / 2 + 2); };
   const b505 = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'B505', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('B505', cw / 2, ch / 2 + 1); };
-  const flag = (g, cw, ch) => {   // 태극기(흰 바탕 · 가운데 태극 · 네 모서리 괘)
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cw, ch);
-    const cx = cw / 2, cy = ch / 2, r = ch * 0.25, t = Math.atan2(2, 3);
-    g.save(); g.translate(cx, cy); g.rotate(t);
-    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill();
-    g.fillStyle = '#003478'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill();
-    g.fillStyle = '#c60c30'; g.beginPath(); g.arc(-r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#003478'; g.beginPath(); g.arc(r / 2, 0, r / 2, 0, Math.PI * 2); g.fill();
-    g.restore();
-    g.fillStyle = '#000000';
-    const gw = ch * 0.25, gh = ch * 0.042, gs = ch * 0.021, d0 = r + ch * 0.25;
-    [[-1, -1, [1, 1, 1]], [1, 1, [0, 0, 0]], [1, -1, [1, 0, 1]], [-1, 1, [0, 1, 0]]].forEach(([sx, sy, bars]) => {
-      const a = Math.atan2(sy * 2, sx * 3);
-      g.save(); g.translate(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0); g.rotate(a + Math.PI / 2);
-      bars.forEach((full, i) => { const y = (i - 1) * (gh + gs) - gh / 2; if (full) g.fillRect(-gw / 2, y, gw, gh); else { g.fillRect(-gw / 2, y, gw * 0.46, gh); g.fillRect(gw * 0.04, y, gw * 0.46, gh); } });
-      g.restore();
-    });
-  };
+  const flag = _h3FlagDraw;
   [-1, 1].forEach(sd => {
     const W = [0, sd, 0], P = (x, y, z) => [x, sd * y, z];
     // 글 읽는 쪽 — 오른쪽(+Y)에서 보면 기수가 오른쪽이라 꼬리 → 기수(+X), 왼쪽에서는 기수 → 꼬리(−X)(설계도 측면도)
@@ -778,6 +783,7 @@ function _h3BuildBody(ty = H3_OWN) {
   if (ty === 'cn235') return _h3BuildBodyCN235();
   if (ty === 'as565') return _h3BuildBodyAS565();
   if (ty === 'ka32') return _h3BuildBodyKA32();
+  if (ty === 's92' && typeof _h3BuildBodyS92 === 'function') return _h3BuildBodyS92();   // 15c-heli3d-s92.js
   const SP = H3_SPECS.kuh, HELI3D_ROTOR = SP.rotor, HELI3D_TAIL = SP.tail;
   const m = _h3New();
   _h3Loft(m, H3_FUSE, H3C.white, 1, false);

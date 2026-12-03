@@ -14,6 +14,9 @@
 //   ka32  : Ka-32C(해양경찰 · 쌍발 TV3-117 · 동축 반전 로터 — 꼬리로터 없음 · 쌍꼬리날개 · 바퀴 넷) — 계기판(62-ka32.js — 사진 배치:
 //           기장 · 부조종사 아날로그 계기(km/h · m · m/s) · 가운데 EFIS PFD · 엔진 막대 화면) · 3D 모형만 다르고, 비행 모델 · 계통 · CDU ·
 //           콘솔은 흰수리 것을 쓴다(갈래 없음 — 팬더처럼). SYSTEM(유리 MFD 계통 화면)은 없다.
+//   s92   : S-92A(해양경찰 · 쌍발 CT7-8A · 4날개 주로터 · 접이식 바퀴) — 흰수리 갈래(family 'aw189'): 유리 PFD · SYSTEM · CDU · 비행 모델 ·
+//           계통(상부 · 하부 콘솔 스위치 상태)을 함께 쓰고, 조종석(DU 다섯 · 차양 주의등 · 예비 계기) · 오버헤드 · 페디스털 그림 ·
+//           사이클릭 · 컬렉티브 · 3D 모형 · 성능(00-params.js s92Perf)만 다르다(63-s92.js · 63b-s92con.js · 15c-heli3d-s92.js).
 //   (흰수리 전탐석 — 따로 기종을 두지 않는다: 흰수리면 창 위 탭 'Vendor' 로 전탐석(37-mission.js)을 어느 창에나 띄운다 ·
 //    예전 기종 값 'kuhm'(LOFT) 은 흰수리로 읽는다)
 // (SHINE 저장소에서 만들어 가져왔다 — SHINE 은 b206 이 기본)
@@ -26,6 +29,7 @@ const AC_TYPES = {
   aw189: { name: 'KUH-1CG',     full: 'KUH-1CG (흰수리)',        engines: 2 },
   r22:   { name: 'R22',         full: 'R22 (단발 터빈 훈련기)',    engines: 1, family: 'b206' },
   as565: { name: 'AS565MB',     full: 'AS565MB Panther (해양경찰 팬더 · 쌍발)', engines: 2 },
+  s92:   { name: 'S-92',        full: 'S-92A (해양경찰 · 쌍발 CT7-8A)', engines: 2, family: 'aw189' },
   ka32:  { name: 'KA-32',       full: 'Ka-32C (해양경찰 · 동축 반전 로터 · 쌍발)', engines: 2 },
   cn235: { name: 'CN-235',      full: 'CN-235-220 (해양경찰 고정익 · 쌍발 터보프롭)', engines: 2, fixed: true },
 };
