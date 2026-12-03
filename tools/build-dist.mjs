@@ -6,7 +6,7 @@
 //   · index.html · sw.js · vendor · 그림 · 소리 · data 는 그대로 복사한다(캐시 번호 ?v= 도 같다).
 //   검사: APP_ROOT=<출력 폴더> node tests/run.mjs '스모크' — 줄인 배포본으로 검사를 돌린다(tests/lib/env.mjs).
 //   지금 사이트는 저장소의 파일을 그대로 배포한다(이 배포본을 쓰려면 Pages 원본을 'GitHub Actions' 로 바꾸고
-//   .github/workflows/pages-dist.yml 를 돌린다 — 그 전까지는 아무것도 바뀌지 않는다).
+//   main 에 머지될 때 .github/workflows/deploy.yml 이 이 배포본을 만들어 내보낸다 — 그 전까지는 아무것도 바뀌지 않는다).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';

@@ -18,6 +18,9 @@ jobs:
   quick:
     name: 문법 · 캐시 번호
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +31,16 @@ jobs:
           node-version: '20'
       - name: 문법 검사
         run: node tests/check-syntax.mjs
+      # 관리 11 — 사이트를 Actions 로 배포하면(deploy.yml 이 배포마다 번호에 꼬리를 붙인다) 번호를 올리지 않아도 된다:
+      #   그때는 꼬리표(?v=)가 sw.js 번호와 같은지만 본다. 'Deploy from a branch' 이면 예전처럼 올렸는지까지 본다.
       - name: 서비스워커 캐시 번호 확인
         if: github.event_name == 'pull_request'
-        run: node tests/check-swver.mjs "${{ github.event.pull_request.base.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          M="$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo none)"
+          if [ "$M" = "workflow" ]; then node tests/check-swver.mjs "${{ github.event.pull_request.base.sha }}" --auto
+          else node tests/check-swver.mjs "${{ github.event.pull_request.base.sha }}"; fi
 
   test:
     name: 회귀 검사 ${{ matrix.shard }}/8

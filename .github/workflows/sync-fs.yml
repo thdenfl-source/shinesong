@@ -1,16 +1,17 @@
 name: Flightsimulator 자동 복사
 
-# 앱 파일을 Flightsimulator 로 복사해 PR 을 연다(CLAUDE.md '두 저장소는 같은 코드다' — tools/sync-fs.mjs 와 같은 규칙).
-# 머지는 사용자가 Flightsimulator 에서 직접 한다.
+# 관리 10 — shinesong main 에 머지되면 앱 파일을 Flightsimulator main 에 곧바로 복사한다(PR 없이).
+#   → 사용자는 shinesong PR 하나만 머지하면 두 사이트가 함께 바뀐다(Flightsimulator 는 그 저장소의 Pages 가 배포).
+#   복사 규칙은 tools/sync-fs.mjs 와 같다(.git · .github · .nojekyll · .gitignore · CLAUDE.md · node_modules · package-lock.json 은 그 저장소 것).
+#   캐시 번호에는 꼬리(.N)를 붙인다(tools/stamp-cache.mjs) — 번호를 손으로 올리지 않아도 Flightsimulator 사이트가 새 판을 받는다.
+#   main 에 곧바로 못 넣으면(보호 규칙 등) auto-sync/<커밋> 가지로 올리고 PR 을 연다 — 그때만 Flightsimulator 에서 머지한다.
 #
-# 지금은 손으로만 돈다(Actions → 이 워크플로 → Run workflow). main 에 머지될 때마다 저절로 돌게 했더니,
-# 작업마다 Claude 가 올리는 복사 PR 과 겹치고 · 쌓인 자동 PR 들이 서로 충돌했다(Flightsimulator #617 · #619).
-# 지금 방식: 고칠 일마다 shinesong PR 하나 + Flightsimulator 복사 PR 하나를 Claude 가 올리고, 사용자가 하나씩 머지한다.
-#
-# 처음 한 번 준비: shinesong 저장소 Settings → Secrets and variables → Actions 에
+# 처음 한 번 준비(docs/OPERATIONS.md): shinesong 저장소 Settings → Secrets and variables → Actions 에
 #   FS_SYNC_TOKEN = Flightsimulator 에 Contents · Pull requests 쓰기 권한이 있는 개인 토큰(fine-grained PAT)
-# 토큰이 없으면 아무것도 하지 않고 안내만 남긴다.
+# 토큰이 없으면 아무것도 하지 않고 안내만 남긴다(그동안은 예전처럼 복사 PR 을 따로 올린다).
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +29,8 @@ jobs:
           T: ${{ secrets.FS_SYNC_TOKEN }}
         run: |
           if [ -z "$T" ]; then
-            echo "::notice::FS_SYNC_TOKEN 이 없어 복사를 건너뜁니다(이 파일 머리말 참고)."
+            echo "::notice::FS_SYNC_TOKEN 이 없어 복사를 건너뜁니다(docs/OPERATIONS.md)."
+            echo "### Flightsimulator 자동 복사 — 건너뜀(FS_SYNC_TOKEN 없음)" >> "$GITHUB_STEP_SUMMARY"
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -52,24 +54,31 @@ jobs:
         with:
           node-version: '20'
 
-      - name: 복사 · PR
+      - name: 복사 · 올리기
         if: steps.tok.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ secrets.FS_SYNC_TOKEN }}
           SHA: ${{ github.sha }}
+          RUN: ${{ github.run_number }}
         run: |
           cd shinesong
           node tools/sync-fs.mjs ../flightsimulator
+          node tools/stamp-cache.mjs ../flightsimulator "s$RUN"
+          SUBJ="$(git log -1 --format=%s | head -c 120)"
           cd ../flightsimulator
-          if [ -z "$(git status --porcelain)" ]; then echo "바뀐 것 없음"; exit 0; fi
-          SUBJ="$(cd ../shinesong && git log -1 --format=%s)"
-          BR="auto-sync/${SHA::7}"
+          if [ -z "$(git status --porcelain)" ]; then echo "바뀐 것 없음"; echo "### Flightsimulator — 바뀐 것 없음" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           git config user.name "shinesong-sync"
           git config user.email "actions@users.noreply.github.com"
-          git checkout -b "$BR"
           git add -A
           git commit -q -m "shinesong ${SHA::7} 복사 — ${SUBJ}"
-          git push -q origin "$BR"
-          gh pr create --repo thdenfl-source/Flightsimulator --base main --head "$BR" \
-            --title "shinesong 복사 — ${SUBJ}" \
-            --body "shinesong main 의 ${SHA} 를 자동으로 복사했습니다(tools/sync-fs.mjs). 검사가 통과하면 머지해 주세요."
+          if git push -q origin HEAD:main; then
+            echo "### Flightsimulator main 에 복사함 (shinesong ${SHA::7})" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::warning::Flightsimulator main 에 곧바로 넣지 못해 PR 로 엽니다(보호 규칙 등)."
+          BR="auto-sync/${SHA::7}"
+          git push -q origin "HEAD:refs/heads/$BR"
+          gh api "repos/thdenfl-source/Flightsimulator/pulls" -f base=main -f head="$BR" \
+            -f title="shinesong 복사 — ${SUBJ}" \
+            -f body="shinesong main 의 ${SHA} 를 자동으로 복사했습니다(tools/sync-fs.mjs). main 에 곧바로 넣지 못해 PR 로 열었습니다 — 검사가 통과하면 머지해 주세요." >/dev/null
+          echo "### Flightsimulator PR 을 열었습니다 ($BR)" >> "$GITHUB_STEP_SUMMARY"
