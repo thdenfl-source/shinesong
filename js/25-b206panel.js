@@ -56,6 +56,8 @@ function _b206ValsRest(on, tq, nr, gal, n1) {
     pit: _b206Num(() => S.pit, 0), bnk: _b206Num(() => S.bnk, 0),
     hdg: _b206Num(() => (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), 0),
     hdgBug: _b206Num(() => selHdg, 0),
+    // 방향지시계(DG)가 보이는 계기 헤딩 — SLAVE(MG)면 자기 헤딩 그대로 · FREE(DG)면 자이로만(어긋난 만큼 · 07-sim.js dgAdjust)
+    hdgI: _b206Num(() => (typeof toMag === 'function' ? toMag(typeof hdgInd === 'function' ? hdgInd() : S.hdg) : S.hdg), 0),
     slip: _b206Num(() => ((typeof gpsMode !== 'undefined' && gpsMode) ? 0 : slipBall) / (typeof SLIP_BALL_FS !== 'undefined' ? SLIP_BALL_FS : 8), 0),
     baro: _b206Num(() => (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa) ? window._qnhHpa : 1013.25) / 33.8639, 29.92),
   };
@@ -410,6 +412,28 @@ function b206Dg(g, cx, cy, R, hdg, bug) {
   g.save(); g.strokeStyle = '#fff'; g.lineWidth = R * 0.05; g.lineCap = 'round';
   g.beginPath(); g.moveTo(cx, cy - R * 0.36); g.lineTo(cx, cy + R * 0.32); g.moveTo(cx - R * 0.3, cy - R * 0.02); g.lineTo(cx + R * 0.3, cy - R * 0.02); g.moveTo(cx - R * 0.12, cy + R * 0.28); g.lineTo(cx + R * 0.12, cy + R * 0.28); g.stroke(); g.restore();
 }
+// 11-1) DG 조작부 — 왼쪽 아래 노브(누르면 왼쪽 반 −1° · 오른쪽 반 +1° — FREE 일 때만) · 오른쪽 아래 SLAVE/FREE 스위치(방향 기준 MG/DG)
+//   3D 창의 MG/DG 버튼을 없앤 뒤(기종마다 제 패널에서) Bell 206 · R22 는 여기서 정한다 — 누를 자리는 B206_HIT · R22_HIT 의 dgM · dgP · dgSw
+function b206DgCtl(g, cx, cy, R) {
+  const dg = typeof hdgRef !== 'undefined' && hdgRef === 'DG', o = R * 0.94, kr = Math.max(12, R * 0.21);
+  const kx = cx - o, ky = cy + o, sx = cx + o, sy = cy + o;
+  g.save();
+  // 노브(PUSH TO SET 꼴 — 홈 · 화살표)
+  g.fillStyle = '#0c0d0e'; g.beginPath(); g.arc(kx, ky, kr + 3, 0, 7); g.fill();
+  const gr = g.createRadialGradient(kx - kr * 0.3, ky - kr * 0.3, 1, kx, ky, kr);
+  gr.addColorStop(0, '#6b7178'); gr.addColorStop(1, '#22262a');
+  g.fillStyle = gr; g.beginPath(); g.arc(kx, ky, kr, 0, 7); g.fill();
+  g.strokeStyle = '#999'; g.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(kx + kr * 0.72 * Math.cos(a), ky + kr * 0.72 * Math.sin(a)); g.lineTo(kx + kr * 0.95 * Math.cos(a), ky + kr * 0.95 * Math.sin(a)); g.stroke(); }
+  g.fillStyle = dg ? '#fff' : '#777'; g.font = `bold ${Math.round(kr * 0.75)}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('↺↻', kx, ky + 1);
+  // SLAVE / FREE 스위치 — 검은 바탕판(밝은 206 판에서도 글자가 보이게)
+  g.fillStyle = '#141618'; g.fillRect(sx - kr * 0.8, sy - kr * 1.2, kr * 3.9, kr * 2.4);
+  g.fillStyle = '#000'; g.fillRect(sx - kr * 0.55, sy - kr, kr * 1.1, kr * 2);
+  g.fillStyle = '#d8dcdf'; g.fillRect(sx - kr * 0.45, dg ? sy : sy - kr * 0.9, kr * 0.9, kr * 0.9);
+  g.font = `bold ${Math.round(kr * 0.55)}px Arial`; g.textAlign = 'left';
+  g.fillStyle = dg ? '#888' : '#e8e8e8'; g.fillText('SLAVE', sx + kr * 0.7, sy - kr * 0.55);
+  g.fillStyle = dg ? '#ffb000' : '#888'; g.fillText('FREE', sx + kr * 0.7, sy + kr * 0.55);
+  g.restore();
+}
 // 12) CDI(VOR · GPS) — 네모 케이스 · OBS 카드(CRS 가 위) · 세로 바늘 · TO/FROM · 깃발
 function b206CdiGauge(g, cx, cy, R, c) {
   _b206Case(g, cx, cy, R, true);
@@ -483,7 +507,8 @@ function b206MasterAck() {
   b206Cautions(v, an).forEach(([k, on]) => { if (on) _b206Ack.add(k); });
 }
 // 판 그림 좌표의 단추 — CAUTION LT TEST · MASTER CAUTION · FUEL QTY(재급유)
-const B206_HIT = { test: [888, 22, 52, 52], master: [810, 26, 70, 36], fuel: [94, 340, 112, 112], mute: [12, 24, 44, 40], hyd: [890, 108, 80, 100] };
+const B206_HIT = { test: [888, 22, 52, 52], master: [810, 26, 70, 36], fuel: [94, 340, 112, 112], mute: [12, 24, 44, 40], hyd: [890, 108, 80, 100],
+  dgM: [530, 538, 24, 40], dgP: [554, 538, 24, 40], dgSw: [672, 538, 56, 40] };   // DG 노브(왼쪽 반 · 오른쪽 반) · SLAVE/FREE(b206DgCtl — DG 620,492 R72)
 
 // ── 판 전체 — g 에 (x, y, w, h) 칸으로 그린다 ──
 function b206Draw(g, x, y, w, h) {
@@ -552,7 +577,7 @@ function b206Draw(g, x, y, w, h) {
   b206Rmi(g, c3, 492, Rf, v.hdg, b206RmiRel());
   b206Attitude(g, c4, 156, Rf, v.pit, v.bnk);
   b206CdiGauge(g, c4, 324, Rf * 0.94, cdi);
-  b206Dg(g, c4, 492, Rf, v.hdg, v.hdgBug);
+  b206Dg(g, c4, 492, Rf, v.hdgI, v.hdgBug); b206DgCtl(g, c4, 492, Rf);
   b206Altimeter(g, c5, 156, Rf, v.alt, v.baro);
   b206Vsi(g, c5, 316, Rs, v.vs);
   b206Turn(g, c5, 450, Rs, rate, v.slip);
@@ -571,7 +596,8 @@ function b206Draw(g, x, y, w, h) {
 //                    3열 (빈칸) · 고도계 · 승강계 · ELT
 //   엔진 계기 2열 —  TORQUE · ENG OIL / TOT · XMSN OIL / N1 · FUEL QTY / FUEL SHUT OFF(빨간 손잡이) · LOAD/FUEL PSI
 //   그림 좌표는 Bell 판과 같은 1000×600
-const R22_HIT = { test: [930, 26, 52, 44], master: [848, 26, 76, 44], fuel: [590, 340, 104, 104], mute: [12, 24, 44, 40], hyd: [906, 300, 76, 100] };
+const R22_HIT = { test: [930, 26, 52, 44], master: [848, 26, 76, 44], fuel: [590, 340, 104, 104], mute: [12, 24, 44, 40], hyd: [906, 300, 76, 100],
+  dgM: [169, 427, 18, 32], dgP: [187, 427, 18, 32], dgSw: [282, 427, 44, 32] };   // DG 노브 · SLAVE/FREE(DG 240,390 R56)
 function _r22Ball(g, cx, cy, w, slip) {
   g.save(); g.fillStyle = '#d8d0b0'; g.beginPath(); g.ellipse(cx, cy, w, 7, 0, 0, 7); g.fill();
   g.strokeStyle = '#000'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - 7, cy - 7); g.lineTo(cx - 7, cy + 7); g.moveTo(cx + 7, cy - 7); g.lineTo(cx + 7, cy + 7); g.stroke();
@@ -613,7 +639,7 @@ function r22Draw(g, x, y, w, h) {
   _r22Clock(g, x1, y4);
   b206Attitude(g, x2, y2, Rf, v.pit, v.bnk);
   _r22Ball(g, x2, y2 + Rf * 0.66, 26, v.slip);                // 볼 — 자세계 안 아래(계기 사이가 좁다)
-  b206Dg(g, x2, y3, Rf, v.hdg, v.hdgBug);
+  b206Dg(g, x2, y3, Rf, v.hdgI, v.hdgBug); b206DgCtl(g, x2, y3, Rf);
   b206CdiGauge(g, x2, y4, Rf * 0.94, cdi);
   b206Altimeter(g, x3, y2, Rf, v.alt, v.baro);
   b206Vsi(g, x3, y3, Rf, v.vs);
@@ -698,7 +724,7 @@ function b206OverlayDraw(g, x, y, w, h) {
   g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(291, by - 9); g.lineTo(291, by + 9); g.moveTo(309, by - 9); g.lineTo(309, by + 9); g.stroke();
   g.fillStyle = '#111'; g.beginPath(); g.arc(300 + _cl(v.slip, -1, 1) * (bw - 8), by, 7.5, 0, 7); g.fill(); g.restore();
   b206Altimeter(g, 496, 108, R, v.alt, v.baro);
-  b206Dg(g, 300, 318, R * 0.98, v.hdg, v.hdgBug);
+  b206Dg(g, 300, 318, R * 0.98, v.hdgI, v.hdgBug);
   b206Vsi(g, 496, 318, R * 0.98, v.vs);
   g.restore();
   return rate;
@@ -730,6 +756,8 @@ document.addEventListener('pointerdown', ev => {
   else if (h === 'mute') { if (b206HornCond()) _b206HornMuted = true; }
   else if (h === 'hyd') b206HydSet(!b206Hyd.sw);
   else if (h === 'fuel') b206WbOpen();
+  else if (h === 'dgSw') { try { toggleHdgRef(); } catch (e) { /* 그만 */ } }
+  else if (h === 'dgM' || h === 'dgP') { try { dgAdjust(h === 'dgM' ? -1 : 1); } catch (e) { /* 그만 */ } }
   try { drawPFD(); } catch (e) { /* 그만 */ }
 }, true);
 document.addEventListener('click', ev => { if (b206PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);

@@ -1476,6 +1476,9 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #kacon .kc-test .kc-lbl, #kacon .kc-svg.kc-test .kc-lbl { fill-opacity: 1; }
 #kacon .kc-flash { fill: #5a6a74 !important; }
 #kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
+#kacon:not(.kc-zoom) .kc-svg { cursor: zoom-in; }
+#kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#kacon.kc-zoom .kc-back { display: block; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

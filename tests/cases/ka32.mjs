@@ -82,6 +82,28 @@ export async function run(page, t) {
   t.ok(C.xfr && C.kn && C.com7 >= 2, `COM 헤드 — ⇅ 주 · 예비 바꿈 · 노브 +25kHz · 빨간 7-seg (${C.com7})`);
   t.ok(/^[0-7]{4}$/.test(C.xd) && C.xd !== C.x0 && C.vfr === '7000', `XPDR 헤드 — 숫자 +1 (${C.x0} → ${C.xd}) · VFR ${C.vfr}`);
   t.ok(C.st === 'ENG 2:1', `시동 — ENG 2 고르고 START (${C.st})`);
+  // ── 확대 — Cockpit LOWER CONSOLE 팝아웃에서 판의 빈 곳을 누르면 그 판이 창 가득 · 커진 판의 스위치는 듣는다 · ◀ 전체 콘솔 ──
+  //   (팝아웃 창 #ck-pop 도 data-k 를 써서, 그것을 스위치로 잘못 잡아 확대가 안 되던 일이 있었다)
+  await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); toggleConsolePop('lcon'); await new Promise(r => setTimeout(r, 600)); });
+  const svgPt = (x, y) => page.evaluate(([x, y]) => {
+    const b = document.querySelector('#kacon .kc-svg').getBoundingClientRect(), [vx, vy, vw, vh] = KC_ZM.vb, k = Math.min(b.width / vw, b.height / vh);
+    return { x: b.left + (b.width - vw * k) / 2 + (x - vx) * k, y: b.top + (b.height - vh * k) / 2 + (y - vy) * k };
+  }, [x, y]);
+  const Z = { pop: await page.evaluate(() => ckConPop + ':' + !!document.querySelector('#ck-pop #kacon')) };
+  let q = await svgPt(270, 690); await page.mouse.click(q.x, q.y); await page.waitForFunction(() => !KC_ZM.busy, null, { timeout: 3000 }).catch(() => {});
+  Z.z1 = await page.evaluate(() => [kaConZoomed(), Math.round(KC_ZM.vb[2]), getComputedStyle(document.querySelector('#kacon .kc-back')).display].join(':'));
+  // 커진 COM 판으로 옮겨 ⇅ 를 누르면 주파수가 바뀐다
+  await page.evaluate(() => kaConZoom('com', 0));
+  const c0 = await page.evaluate(() => cduRadio('com1'));
+  q = await svgPt(666, 877); await page.mouse.click(q.x, q.y); await page.waitForTimeout(100);
+  const c1 = await page.evaluate(() => cduRadio('com1'));
+  Z.xfr = c1.act === c0.stb; await page.evaluate(c => cduSetRadio('com1', c.act, c.stb), c0);
+  // 판 밖(빈 바닥)을 누르면 전체로
+  q = await svgPt(612, 800); await page.mouse.click(q.x, q.y); await page.waitForFunction(() => !KC_ZM.busy, null, { timeout: 3000 }).catch(() => {});
+  Z.out = await page.evaluate(() => String(kaConZoomed()) + ':' + KC_ZM.vb.join(','));
+  await page.evaluate(() => { toggleConsolePop(null); try { exitSolo(); } catch (e) { /* 그만 */ } try { if (simModeOn) toggleSimMode(false); } catch (e) { /* 절차 훈련판 */ } });
+  t.ok(Z.pop === 'lcon:true' && /^ball:\d+:block$/.test(Z.z1) && +Z.z1.split(':')[1] < 700 && Z.xfr && Z.out === 'null:0,0,980,1380',
+    `확대 — Cockpit 팝아웃에서 판 누르면 그 판만(${Z.z1}) · 커진 COM ⇅ 듣는다(${Z.xfr}) · 판 밖이면 전체(${Z.out})`);
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
   if (process.env.KA_SHOT) {
     const b64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 600; ka32DrawTo(c); return c.toDataURL('image/png').split(',')[1]; });

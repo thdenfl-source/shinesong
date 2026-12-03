@@ -313,6 +313,29 @@ export async function run(page, t) {
     `엔진 고장(훈련) — 엔진이 멎고 ENG OUT 이 켜진다 · 스로틀 OFF 로 풀린다 (${CL.fail.pcd} · ${CL.fail.lbl})`);
   t.ok(CL.gov1 < 99.6 && CL.gov1 >= 97 && CL.tgt === CL.gov1 && CL.govMin === 97 && CL.govMax === 100 && CL.govIdle === 100,
     `GOV RPM — FULL OPEN 에서 DECR · INCR 로 거버너 NR 97 ~ 100% (${CL.gov1.toFixed(1)} · 최저 ${CL.govMin} · 최고 ${CL.govMax})`);
+  // ── DG — 방향지시계 왼쪽 아래 노브(−/+ 1°) · 오른쪽 아래 SLAVE/FREE(방향 기준 MG/DG · 3D 창 버튼 대신) ──
+  {
+    await page.evaluate(() => { selectPanel('left', 'pfd', true); if (hdgRef !== 'MG') toggleHdgRef(); drawPFD(); });
+    await page.waitForTimeout(300);
+    const at = async k => page.evaluate(k => {
+      const c = [...document.querySelectorAll('canvas')].find(c => c._b206 && c.getClientRects().length); if (!c) return null;
+      const [x, y, w, h] = (acR22() ? R22_HIT : B206_HIT)[k], r = c.getBoundingClientRect(), m = c._b206;
+      return { x: r.left + ((x + w / 2) * m.a + m.e) * r.width / c.width, y: r.top + ((y + h / 2) * m.a + m.f) * r.height / c.height };
+    }, k);
+    const sw = await at('dgSw'), pp = await at('dgP'), pm = await at('dgM');
+    const D = { ok: !!(sw && pp && pm) };
+    if (D.ok) {
+      await page.mouse.click(pp.x, pp.y); D.mgAdj = await page.evaluate(() => dgErr);              // SLAVE 에서는 노브가 듣지 않는다
+      await page.mouse.click(sw.x, sw.y); D.ref = await page.evaluate(() => hdgRef);
+      await page.evaluate(() => { dgErr = 0; S.running = false; });
+      await page.mouse.click(pp.x, pp.y); await page.mouse.click(pp.x, pp.y); await page.mouse.click(pm.x, pm.y);
+      D.err = await page.evaluate(() => dgErr);
+      D.card = await page.evaluate(() => Math.abs(normAS(b206Vals().hdgI - toMag(hdgInd()))) < 1e-6 && Math.abs(normAS(b206Vals().hdgI - b206Vals().hdg - 1)) < 1e-6);
+      await page.mouse.click(sw.x, sw.y); D.back = await page.evaluate(() => [hdgRef, dgErr].join(':'));
+    }
+    t.ok(D.ok && D.mgAdj === 0 && D.ref === 'DG' && Math.abs(D.err - 1) < 1e-6 && D.card && D.back === 'MG:0',
+      `DG — SLAVE/FREE 스위치로 MG/DG(${D.ref} → ${D.back}) · 노브 +2 −1 = ${D.err}° · DG 카드는 계기 헤딩(${D.card}) · SLAVE 에서는 노브 안 들음(${D.mgAdj})`);
+  }
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, `오류 없음${errs.length ? ' (' + errs.slice(0, 2).join(' | ') + ')' : ''}`);
 }
