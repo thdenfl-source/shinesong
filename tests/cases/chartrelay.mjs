@@ -22,19 +22,31 @@ const A = [
   ch('ENRT', 'ENR 6-1', 'ENROUTE CHART', 'a4'),
 ];
 
-// mode: 'ok' | 'offline' | 'badpdf'
-const mock = (page, body, mode = 'ok') => page.evaluate(([body, mode, PDF]) => {
-  window.__crHits = []; window.__crOther = [];
+// mode: 'ok' | 'offline' | 'badpdf' | '404'(목록 없음) | 'hang'(첫 PDF 에서 멈춤 — __crRelease() 로 푼다)
+// status: 수집기 진행(chart-status/status.json) — 없으면 404
+const mock = (page, body, mode = 'ok', status = null) => page.evaluate(([body, mode, PDF, status]) => {
+  window.__crHits = []; window.__crOther = []; window.__crRelease = null;
   window.fetch = (u) => {
-    u = String(u);
+    u = String(u).replace(/\?t=\d+$/, '');
+    if (u === CHART_RELAY_STATUS_URL) {
+      window.__crOther.push('status');
+      if (mode === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(status ? { ok: true, status: 200, json: async () => JSON.parse(status) } : { ok: false, status: 404 });
+    }
     if (!u.startsWith(CHART_RELAY_BASE)) { window.__crOther.push(u); return Promise.reject(new Error('blocked')); }
     window.__crHits.push(decodeURIComponent(u.slice(CHART_RELAY_BASE.length)));
     if (mode === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
-    if (u.endsWith('charts.json')) return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(body) });
+    if (u.endsWith('charts.json')) {
+      if (mode === '404') return Promise.resolve({ ok: false, status: 404 });
+      return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(body) });
+    }
     const txt = mode === 'badpdf' ? '<html>404</html>' : PDF;
-    return Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(txt).buffer });
+    const res = { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(txt).buffer };
+    if (mode === 'hang' && !window.__crHung) { window.__crHung = true; return new Promise(r => { window.__crRelease = () => r(res); }); }
+    return Promise.resolve(res);
   };
-}, [JSON.stringify(body), mode, PDF]);
+}, [JSON.stringify(body), mode, PDF, status && JSON.stringify(status)]);
+const nowIso = (min = 0) => new Date(Date.now() + min * 6e4).toISOString().replace(/\.\d+Z$/, 'Z');
 
 const keys = (page) => page.evaluate(async () => (await idbGetAllKeys()).filter(k => /^(RKSS|RKSI|ENRT)\|/.test(k)).sort());
 
@@ -104,7 +116,7 @@ export async function run(page, t) {
   const before = await keys(page);
   await page.evaluate(() => chartRelayUpdate());
   const s4 = await page.evaluate(() => ({ a: window.__alerts.slice(-1)[0] || '', busy: chartRelayBusy, prog: importProgress }));
-  t.ok(/차트 목록을 받지 못했습니다/.test(s4.a) && !s4.busy && !s4.prog && (await keys(page)).join() === before.join(), '통신이 끊기면 알리고 기기 차트는 그대로');
+  t.ok(/연결하지 못했습니다/.test(s4.a) && /인터넷/.test(s4.a) && !s4.busy && !s4.prog && (await keys(page)).join() === before.join(), `통신이 끊기면 '인터넷 연결 확인' 을 알리고 기기 차트는 그대로`);
 
   // ── PDF 가 아닌 응답은 넣지 않는다 · 다음에 다시 받는다 ──
   await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('chartRelayVer')); v['RKPC|2-1'] = 'old'; localStorage.setItem('chartRelayVer', JSON.stringify(v)); });
@@ -113,6 +125,28 @@ export async function run(page, t) {
   const s5 = await page.evaluate(() => ({ v: JSON.parse(localStorage.getItem('chartRelayVer'))['RKPC|2-1'], a: window.__alerts.slice(-1)[0] || '' }));
   t.ok(s5.v === 'old' && /건너뜀: 1개/.test(s5.a) && /PDF 가 아닙니다/.test(s5.a), `PDF 가 아니면 건너뛰고 판을 적지 않는다(다음에 다시) — ${s5.a.split('\n').slice(1, 2).join('')}`);
 
+  // ── 목록이 없을 때(404) — 서버 상태로 까닭을 알린다 ──
+  const why = async (status) => {
+    await mock(page, idx(B), '404', status);
+    await page.evaluate(() => chartRelayUpdate());
+    return page.evaluate(() => ({ a: window.__alerts.slice(-1)[0] || '', btn: document.getElementById('chart-relay-btn')?.textContent.replace(/\s+/g, ' ').trim() || '', watching: !!_chartRelayWatchT }));
+  };
+  const run = await why({ state: 'fetching', published: '2026-11-25', total: 270, done: 120, need: 270, eta_s: 360, updated: nowIso(-0.2) });
+  t.ok(/모으는 중/.test(run.a) && /120 \/ 270 \(44%\)/.test(run.a) && /약 6분 남음/.test(run.a) && !/HTTP/.test(run.a), `서버가 모으는 중 — 진행 · 남은 시간을 알린다 (${run.a.split('\n').filter(Boolean).slice(0, 2).join(' / ')})`);
+  t.ok(/서버가 차트를 모으는 중 · 44% · 약 6분/.test(run.btn) && run.watching, `모으는 동안 단추에 진행 · 30초마다 다시 본다 (${run.btn})`);
+  // 다 모이면 알린다
+  await mock(page, idx([...B, ch('RKTU', '2-1', 'AD CHART', 'd1')]), 'ok', { state: 'done', published: '2026-11-25', charts: 5, updated: nowIso() });
+  await page.evaluate(() => _chartRelayWatchTick());
+  const fin = await page.evaluate(() => ({ toast: window.__toasts.slice(-1)[0] || '', watching: !!_chartRelayWatchT, btn: document.getElementById('chart-relay-btn')?.textContent.replace(/\s+/g, ' ').trim() || '' }));
+  t.ok(/차트가 준비됐습니다 — 새 차트 2개/.test(fin.toast) && !fin.watching && /새 차트 2개/.test(fin.btn), `서버 수집이 끝나면 알린다 — '${fin.toast}'`);
+
+  const stale = await why({ state: 'fetching', total: 270, done: 10, updated: nowIso(-40) });
+  t.ok(/아직 차트를 모으지 않았습니다/.test(stale.a) && !stale.watching, '40분 넘게 소식 없는 진행은 멈춘 것으로 본다');
+  const failed = await why({ state: 'failed', reason: '사이트에 연결하지 못했습니다', updated: nowIso(-5) });
+  t.ok(/이번 수집이 실패/.test(failed.a) && /사이트에 연결하지 못했습니다/.test(failed.a) && /다음 수집: .*10:17\(한국 시각\)/.test(failed.a) && /ZIP 가져오기/.test(failed.a), `수집 실패 — 사유 · 다음 수집 시각 · 대안 (${failed.a.split('\n')[1]})`);
+  const none = await why(null);
+  t.ok(/첫 수집 전/.test(none.a) && /다음 수집: /.test(none.a), `서버에 아직 자료가 없으면 '첫 수집 전' · 다음 수집 시각`);
+
   // ── 단추 표시 — 새 차트가 있으면 알린다 ──
   await mock(page, idx([...B, ch('RKTU', '2-1', 'AD CHART', 'd1')]));
   await page.evaluate(() => chartRelayAutoCheck(true));
@@ -120,9 +154,19 @@ export async function run(page, t) {
   const b2 = await page.evaluate(() => document.getElementById('chart-relay-btn')?.textContent.replace(/\s+/g, ' ').trim() || '');
   t.ok(/새 차트 2개/.test(b2), `조용히 확인하면 단추에 '새 차트 N개' (${b2})`);
 
+  // ── 받는 동안 — 받은 MB · 지금 받는 차트를 보인다 ──
+  await page.evaluate(() => { window.__crHung = false; });
+  await mock(page, idx([...B, ch('RKTU', '2-1', 'AD CHART', 'd1')]), 'hang');
+  const pr = page.evaluate(() => chartRelayUpdate());
+  await page.waitForFunction(() => typeof window.__crRelease === 'function', null, { timeout: 5000 });
+  const mid = await page.evaluate(() => ({ box: (document.getElementById('cdu-content') || document.body).innerText.replace(/\s+/g, ' '), btn: document.getElementById('chart-relay-btn')?.textContent.replace(/\s+/g, ' ').trim() || '' }));
+  await page.evaluate(() => window.__crRelease());
+  await pr;
+  t.ok(/받는 중 0\/2 · 0\.0 \/ 0\.0 MB/.test(mid.box) && /⬇ RKPC \(2-1\) AD CHART/.test(mid.box) && /받는 중 0\/2/.test(mid.btn), `받는 동안 진행 막대에 MB · 지금 받는 차트 · 단추에 n/N (${(mid.box.match(/받는 중[^⬇]*⬇[^·]*/) || [''])[0].trim()})`);
+
   await page.evaluate(async () => {
     ['savedCharts', 'chartRelayVer', 'chartRelayState'].forEach(k => localStorage.removeItem(k));
-    for (const p of ['RKSS|', 'RKSI|', 'RKPC|', 'ENRT|']) await idbDeleteByPrefix(p);
+    for (const p of ['RKSS|', 'RKSI|', 'RKPC|', 'RKTU|', 'ENRT|']) await idbDeleteByPrefix(p);
     switchMode('HOME');
   });
 }

@@ -814,7 +814,11 @@ function renderChartsScreen(container, footer, title) {
     // ZIP 가져오기 진행 바
     if (importProgress) {
         const pct = importProgress.total > 0 ? (importProgress.done / importProgress.total * 100).toFixed(0) : 0;
-        const label = importProgress.phase === 'reading' ? 'ZIP 읽는 중...' : `저장 중 ${importProgress.done}/${importProgress.total} (PDF ${importProgress.found}개 발견)`;
+        const mb = v => (v / 1048576).toFixed(1);
+        const relay = importProgress.totalBytes != null;   // 11c 차트 갱신 — 받은 MB · 지금 받는 차트
+        const label = importProgress.phase === 'reading' ? 'ZIP 읽는 중...'
+            : relay ? `받는 중 ${importProgress.done}/${importProgress.total} · ${mb(importProgress.bytes || 0)} / ${mb(importProgress.totalBytes)} MB`
+            : `저장 중 ${importProgress.done}/${importProgress.total} (PDF ${importProgress.found}개 발견)`;
         html += `
         <div style="background:#0a1020;border:1px solid #29b6f6;border-radius:4px;padding:5px 8px;margin-bottom:5px;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
@@ -824,6 +828,7 @@ function renderChartsScreen(container, footer, title) {
             <div style="background:#000;border-radius:3px;height:6px;overflow:hidden;">
                 <div style="background:#29b6f6;height:100%;width:${pct}%;transition:width 0.1s;"></div>
             </div>
+            ${relay && importProgress.cur ? `<div id="chart-relay-cur" style="color:#7fb7d6;font-size:8px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⬇ ${importProgress.cur}${importProgress.skipped ? ` · 건너뜀 ${importProgress.skipped}` : ''}</div>` : ''}
         </div>`;
     }
 
