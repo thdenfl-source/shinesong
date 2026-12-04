@@ -585,6 +585,12 @@ function _s9Cvr(x, S, ys, rot) {
   o.push(_s9Push(x, yX, 6.5, 'cvrTst' + S, { act: () => { s92c['cvrT' + S] = Date.now() + 2500; _s9cSave(); _s9cToast('CVR/FDR TEST — 정상(녹음 · 기록)'); } }), T(x + lx, yX, 'TEST', { fs: 3.4, rot }));
   return o.join('');
 }
+// 크로노미터 숫자 — 초록 필라멘트(팬더 무전기 일곱 조각 꼴)
+const S9_CHR_COL = '#5dff7a';
+// 숫자창 덮개 유리의 빛(비스듬한 엷은 줄기)
+function _s9Glass(x, y, w, h) {
+  return `<path d="M${x} ${y}H${x + w}V${y + h * .2}Q${x + w * .5} ${y + h * .44} ${x} ${y + h * .3}Z" fill="#fff" fill-opacity=".07"/><path d="M${x + w * .55} ${y}H${x + w * .72}L${x + w * .4} ${y + h}H${x + w * .23}Z" fill="#e9ecff" fill-opacity=".05"/>`;
+}
 function _s92PdSvg() {
   const o = [], T = _s9Txt;
   // ── 사이드 콘솔(양쪽) ──
@@ -595,14 +601,14 @@ function _s92PdSvg() {
   // 크로노미터(디지털 — SELECT 로 UT · LT · FT · ET · CONTROL 로 ET 시작 · 멈춤 · 0)
   o.push(`<rect x="505" y="92" width="57" height="64" rx="5" fill="#2a2c2f" stroke="#0c0d0e" stroke-width=".9"/>` + [[509, 96], [558, 96], [509, 152], [558, 152]].map(([a, b]) => _s9Sc(a, b, 1.6)).join('') +
     T(533.5, 103, 'M850', { fs: 2.4, w: 'normal' }) + T(533.5, 108.5, 'CHRONOMETER', { fs: 3 }));
-  o.push(_s9Disp(516, 111, 35, 18, 'chrono', { at: [[533.5, 125, 'middle', '#ff8a1e', 11.5]], bg: '#140a04', text: () => {
+  o.push(_s9Disp(516, 111, 35, 18, 'chrono', { seg7: S9_CHR_COL, glass: true, bg: '#020a04', text: () => {
     const m = s92c.chrMode || 'UT', u = new Date(), p = v => String(v).padStart(2, '0');
     if (m === 'UT') return [p(u.getUTCHours()) + ':' + p(u.getUTCMinutes())];
     if (m === 'LT') return [p(u.getHours()) + ':' + p(u.getMinutes())];
     const ms = m === 'FT' ? Date.now() - (window.__s92ft0 || (window.__s92ft0 = Date.now())) : (s92c.chrT0 ? (s92c.chrStop || Date.now()) - s92c.chrT0 : 0), sec = Math.floor(ms / 1000);
     return [m === 'FT' ? p(Math.floor(sec / 3600)) + ':' + p(Math.floor(sec / 60) % 60) : p(Math.floor(sec / 60) % 100) + ':' + p(sec % 60)];
   } }));
-  ['UT', 'LT', 'FT', 'ET'].forEach((m, i) => o.push(_s9Leg(519 + i * 9.5, 134, 'chm:' + m, m, () => (s92c.chrMode || 'UT') === m, '#ff8a1e', { fs: 2.8, off: '#8c9298' })));
+  ['UT', 'LT', 'FT', 'ET'].forEach((m, i) => o.push(_s9Leg(519 + i * 9.5, 134, 'chm:' + m, m, () => (s92c.chrMode || 'UT') === m, S9_CHR_COL, { fs: 2.8, off: '#8c9298' })));
   o.push(T(525, 139.5, 'SELECT', { fs: 2.4 }), T(543, 139.5, 'CONTROL', { fs: 2.4 }));
   o.push(_s9Key(525, 145, 11, 5.5, 'chrSel', '', { fill: '#d0d4d7', act: () => { const P = ['UT', 'LT', 'FT', 'ET']; s92c.chrMode = P[(P.indexOf(s92c.chrMode || 'UT') + 1) % 4]; _s9cSave(); } }));
   o.push(_s9Key(543, 145, 11, 5.5, 'chrCtl', '', { fill: '#d0d4d7', act: () => {
@@ -744,8 +750,31 @@ window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { s92sl: 's92sl-wra
 
 // ── 바뀌는 곳 그리기 ──
 const _s9ElY = { STOP: 517, IDLE: 529, FLY: 564 };
+// 필라멘트 일곱 조각(팬더 무전기 60-seg7.js 와 같은 조각 꼴 · 꺼진 조각이 엷게 비친다 · 5° 기울임) — SVG 안에 그린다 · 색은 받는다
+function _s9Seg7(x, y, w, h, txt, col) {
+  const t = String(txt == null ? '' : txt), U = typeof _seg7Units === 'function' ? _seg7Units(t) : t.length * 16;
+  if (typeof SEG7S === 'undefined' || typeof _seg7Of !== 'function') return _s9Txt(x + w / 2, y + h * .72, t, { fs: h * .62, col, w: 'bold' });
+  const k = Math.min((h * .8) / 21, (w * .9) / (U + 2)), sk = Math.tan(5 * Math.PI / 180), x0 = x + (w - U * k) / 2, y0 = y + (h - 20 * k) / 2;
+  const P = (cx, ax, ay) => `${(x0 + (cx + ax) * k + (20 - ay) * k * sk).toFixed(2)} ${(y0 + ay * k).toFixed(2)}`;
+  let cx = 0, off = '', on = '', dot = '';
+  for (const ch of t) {
+    if (ch === '.' || ch === ':') {
+      (ch === '.' ? [18.6] : [6, 14]).forEach(yy => { const [a, b] = P(cx, 1.2, yy).split(' '); dot += `<rect x="${a}" y="${b}" width="${(2.4 * k).toFixed(2)}" height="${(2.4 * k).toFixed(2)}" rx="${(.6 * k).toFixed(2)}"/>`; });
+      cx += 7; continue;
+    }
+    const lit = _seg7Of(ch);
+    for (const [q, [[ax, ay], [bx, by]]] of Object.entries(SEG7S)) { const d = `M${P(cx, ax, ay)}L${P(cx, bx, by)}`; if (lit.includes(q)) on += d; else off += d; }
+    cx += 16;
+  }
+  const sw = (2.3 * k).toFixed(2);
+  return `<path d="${off}" fill="none" stroke="${col}" stroke-opacity=".08" stroke-width="${sw}" stroke-linecap="round"/>` +
+    `<g style="filter:drop-shadow(0 0 ${(1.4 * k).toFixed(2)}px ${col})"><path d="${on}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/><g fill="${col}">${dot}</g>` +
+    `<path d="${on}" fill="none" stroke="#d6ffdc" stroke-opacity=".4" stroke-width="${(.55 * k).toFixed(2)}" stroke-linecap="round"/></g>` +
+    `<text x="${x + w / 2}" y="${y + h / 2}" opacity="0" font-size="1">${t.replace(/[&<>]/g, '')}</text>`;
+}
 function _s9DispHtml(s, el, L) {
   const x = +el.dataset.x, y = +el.dataset.y, w = +el.dataset.w, h = +el.dataset.h, fs = s.fs || 6;
+  if (s.seg7) return _s9Seg7(x, y, w, h, L[0], s.seg7) + (s.glass ? _s9Glass(x, y, w, h) : '');
   if (s.at) return L.map((t, i) => { const a = s.at[i] || s.at[s.at.length - 1]; return _s9Txt(a[0], a[1], t, { fs: a[4] || fs, col: a[3] || s.col || S9C.grn, a: a[2] || 'middle', w: 'bold', rot: s.rot }); }).join('');
   if (s.lines) return L.map((t, i) => _s9Txt(x + fs * .55, y + fs * 1.35 + i * fs * 1.28, t, { fs, col: (s.cols && s.cols[i]) || s.col || S9C.grn, a: 'start', w: 'bold' })).join('');
   return L.map((t, i) => _s9Txt(x + w / 2, y + h / 2 + fs * .36 + (i - (L.length - 1) / 2) * fs * 1.1, t, { fs, col: s.col || S9C.grn, w: 'normal' })).join('');

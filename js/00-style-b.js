@@ -1479,6 +1479,7 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #sim-ckpit .s9-ckc { background: transparent; border: 0; border-radius: 0; }   /* S-92 조종석 안 콘솔 그림(63b-s92con.js s92CkViewHtml) — 판 테두리가 그림에 있다 */
 #sim-ckpit .s9-ckc > .s9-ckv { display: block; width: 100%; height: 100%; }
 #sim-ckpit .s9-ckc:hover { outline: 2px solid rgba(120,220,255,.55); outline-offset: -2px; }
+#sim-ckpit canvas.ck-scr.ck-tr { background: transparent; }   /* S-92 계기판 윗부분(차양 칸) — 바탕은 SVG 카울(투명도를 따른다)이 보이게 */
 #sim-ckpit .s9-dukey { position: absolute; cursor: pointer; pointer-events: auto; border-radius: 2px; }   /* S-92 DU 베젤 키(15b-ckpit.js _ckpitS92Keys) */
 #sim-ckpit .s9-dukey:hover { outline: 1.5px solid rgba(120,220,255,.8); }
 #sim-ckpit .s9-dukey:active { background: rgba(255,255,255,.25); }
