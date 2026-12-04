@@ -63,6 +63,7 @@ export async function run(page, t) {
     const b = g.getBoundingClientRect();
     // side −1 — 왼쪽 위(노브 −1 · 토글 위로) · +1 — 오른쪽 아래(노브 +1 · 토글 아래로)
     g.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: side < 0 ? b.left + 2 : b.right - 2, clientY: side < 0 ? b.top + 2 : b.bottom - 2, pointerType: 'mouse' }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));   // 놓기(누르고 있으면 되풀이하는 단추 — NPX CHAN · SQ)
     return true;
   }, [hid, k, side]);
   await page.evaluate(() => { localStorage.removeItem('s92ConState'); s92ConReset(); selectPanel('right', 'ovhd', true); });
@@ -123,6 +124,24 @@ export async function run(page, t) {
     s92ConZoom('S92PD', null, 0); return a + '|' + s92ConZoomed('S92PD');
   });
   t.ok(/^gear:\d+\|null$/.test(Z) && +Z.split(':')[1].split('|')[0] < 300, `페디스털 확대 — LANDING GEAR 판만(${Z})`);
+  // FCP 사이 — NPX138(흰수리와 같은 npx 상태) · HF 조절기(주파수 · 채널 · TUNE · VOL OFF)
+  const NX = await page.evaluate(() => { const p = { on: npx.on, mn: npx.mn, ch: npx.ch, edit: npx.edit }; npx.on = true; npx.mn = Math.max(1, npx.mn); npx.edit = 'NORM'; npx.scanSw = 'NORM'; npx.msg = null; npx.helpUntil = 0; npx.helpPg = -1; return p; });
+  NX.c0 = await page.evaluate(() => npx.ch); await hitIn('S92PD', 'npxChan', 1); NX.c1 = await page.evaluate(() => npx.ch);
+  await hitIn('S92PD', 'npxEdit', 1); NX.e1 = await page.evaluate(() => npx.edit); await hitIn('S92PD', 'npxEdit', -1); NX.e2 = await page.evaluate(() => npx.edit);
+  NX.lcd = await page.evaluate(() => { s92ConRender('S92PD', true); return document.querySelector('#S92PD [data-d="npxLcd"]').textContent; });
+  NX.want = await page.evaluate(() => npxLines().l[0].replace(/[§¶]/g, '').replace(/\s+/g, ''));
+  await page.evaluate(p => { npx.ch = p.c0; npx.on = p.on; npx.mn = p.mn; npxRender(); }, NX);
+  t.ok(NX.c1 === NX.c0 % 99 + 1 && NX.e1 === 'ST' && NX.e2 === 'NORM' && NX.lcd.replace(/\s+/g, '').includes(NX.want.slice(0, 6)),
+    `NPX138 — CHAN +(${NX.c0} → ${NX.c1}) · EDIT(${NX.e1} → ${NX.e2}) · LCD '${NX.lcd.trim().slice(0, 24)}'`);
+  const HF = {};
+  HF.f0 = await page.evaluate(() => s92HfFreq()); await hitIn('S92PD', 'hfTn', 1); HF.f1 = await page.evaluate(() => s92HfFreq());
+  HF.tune = await page.evaluate(() => { s92ConRender('S92PD', true); return document.querySelector('#S92PD [data-d="hfDisp"]').textContent; });
+  await hitIn('S92PD', 'hfkCm'); await hitIn('S92PD', 'hfTn', 1); HF.ch = await page.evaluate(() => s92c.hfCh + ':' + s92HfFreq());
+  await hitIn('S92PD', 'hfkMode'); HF.mode = await page.evaluate(() => s92c.hfMode);
+  await page.evaluate(() => { s92c.hfVol = 0; s92ConRender('S92PD', true); }); HF.off = await page.evaluate(() => s92HfOn() + ':' + document.querySelector('#S92PD [data-d="hfDisp"]').textContent.trim());
+  await page.evaluate(() => { s92c.hfVol = 5; s92c.hfCm = 'FREQ'; s92c.hfCh = 1; s92c.hfF = 2182; s92c.hfMode = 'USB'; });
+  t.ok(HF.f0 === 2182 && HF.f1 === 3182 && /TUNE/.test(HF.tune) && /3182\.0 KHZ/.test(HF.tune) && HF.ch === '2:4125' && HF.mode === 'LSB' && HF.off === 'false:',
+    `HF 조절기 — TUNE +1000(${HF.f0} → ${HF.f1}) · 표시(${HF.tune.trim()}) · CH(${HF.ch}) · MODE ${HF.mode} · VOL OFF(${HF.off})`);
 
   // ── 조종석(Cockpit) — 캔버스 일곱 · 차양을 누르면 그 자리 일(소화 T 손잡이) · 팝아웃으로 가지 않는다 ──
   await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); ckpitDraw(); });
@@ -233,6 +252,7 @@ export async function run(page, t) {
     // 조종석 — 라인 셀렉트 키는 DU 넷(가운데 레이더 DU 없음 · 위 6 · OFF · 양옆 12 · 아래 7 · ± 6) · 누르면 그 DU · DU 를 누르면 SYSTEM 팝아웃에 그 DU
     o.keys = document.querySelectorAll('#sim-ckpit .s9-dukey').length;
     o.rdrKeys = document.querySelectorAll('#sim-ckpit .s9-dukey[data-arg^=\'["du3"\']').length;
+    o.rdrBtn = document.querySelectorAll('#sim-ckpit .s9-rdrbtn').length;
     const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["du2","T:EICAS"]\']');
     if (kEl) { kEl.click(); o.ckKey = s92du.du2.pg + ':' + s92du.du4.pg; s92DuKey('du2', 'T:NAV'); }
     ckS92Du('du2'); await new Promise(r => setTimeout(r, 300)); o.pop = ckConPop + ':' + s92du.win;
@@ -244,6 +264,11 @@ export async function run(page, t) {
     const n1 = s92du.du1.nav.rng, n2 = s92du.du2.nav.rng; s92DuKey('du1', 'L1'); o.ind += '|' + (s92du.du1.nav.rng !== n1) + ',' + (s92du.du2.nav.rng === n2);
     s92DuKey('du1', 'L2');
     s92DuKey('du1', 'T:PFD'); s92DuKey('du1', 'B2'); o.ind += '|' + s92du.du1.pfdFmt + ',' + s92du.du5.pfdFmt; s92DuKey('du1', 'B1');
+    // VIDEO — 누를 때마다 HOIST → EO/IR → MAP → HOIST (DU 마다 따로)
+    s92du.du2.vid = 'HOIST'; s92du.du4.vid = 'HOIST'; o.vid = [];
+    for (let i = 0; i < 4; i++) { s92DuKey('du2', 'T:VIDEO'); o.vid.push(s92du.du2.vid); }
+    { const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400; s92du.du2.vid = 'MAP'; s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'du2', false); s92du.du2.vid = 'HOIST'; }
+    o.vid = o.vid.join() + '|' + s92du.du4.vid;
     s92DuKey('du2', 'T:EICAS');
     // 가운데 — 레이더 전용(화면 단추 · 라인 셀렉트 키가 듣지 않는다) · 가로 칸
     o.rdr = [s92du.du3.pg, s92DuKey('du3', 'T:NAV'), s92DuKey('du3', 'L1'), s92du.du3.pg].join();
@@ -258,7 +283,8 @@ export async function run(page, t) {
   t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R1 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
   t.ok(DU.cold === 'PFD,EICAS,RADAR,EICAS,PFD,2', `전원 넣을 때 화면 — PFD · EICAS · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
-  t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0, `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys}`);
+  t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid})`);
+  t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5, `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn}`);
   t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
   t.ok(DU.hl === 'HUMS,VIB,TOP,SUB,TOP', `HLTH — B6 HUMS ▸ · L3 VIB DIAG · B6 돌아옴 · B1 SUB STAT ▸ · B3 RTN (${DU.hl})`);
@@ -277,10 +303,11 @@ export async function run(page, t) {
     { const d = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.dataset.noFcp = '1'; s92PfdDraw(c.getContext('2d'), 0, 0, 600, 800); return c.toDataURL('image/png'); });
       writeFileSync(P.replace(/\.png$/, '-pfd.png'), Buffer.from(d.split(',')[1], 'base64')); }
     // DU 베젤째 — PFD · NAV · EICAS(63d-s92du.js)
-    for (const [du, pg] of [['du5', 'PFD'], ['du2', 'NAV'], ['du4', 'EICAS'], ['du3', 'RADAR']]) {
-      const d = await page.evaluate(([du, pg]) => { const c = document.createElement('canvas'); c.width = 920; c.height = 1140; const p0 = s92du[du].pg; s92du[du].pg = pg;
-        s92DuPaint(c.getContext('2d'), c, 0, 0, 920, 1140, du, true); s92du[du].pg = p0; return c.toDataURL('image/png'); }, [du, pg]);
-      writeFileSync(P.replace(/\.png$/, `-du-${pg.toLowerCase()}.png`), Buffer.from(d.split(',')[1], 'base64'));
+    for (const [du, pg, vid] of [['du5', 'PFD'], ['du2', 'NAV'], ['du4', 'EICAS'], ['du3', 'RADAR'], ['du2', 'VIDEO', 'HOIST'], ['du2', 'VIDEO', 'EO/IR'], ['du2', 'VIDEO', 'MAP']]) {
+      const d = await page.evaluate(async ([du, pg, vid]) => { const c = document.createElement('canvas'); c.width = 920; c.height = 1140; const p0 = s92du[du].pg, v0 = s92du[du].vid; s92du[du].pg = pg; if (vid) s92du[du].vid = vid;
+        const go = () => s92DuPaint(c.getContext('2d'), c, 0, 0, 920, 1140, du, true); go(); if (vid) { await new Promise(r => setTimeout(r, 1500)); go(); }
+        s92du[du].pg = p0; s92du[du].vid = v0; return c.toDataURL('image/png'); }, [du, pg, vid]);
+      writeFileSync(P.replace(/\.png$/, `-du-${(vid ? 'vid-' + vid.replace('/', '') : pg).toLowerCase()}.png`), Buffer.from(d.split(',')[1], 'base64'));
     }
     await page.evaluate(async () => { s92CkOpen('sR'); await new Promise(r => setTimeout(r, 400)); });
     await page.screenshot({ path: P.replace(/\.png$/, '-sidepop.png') });

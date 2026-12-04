@@ -6,7 +6,7 @@
 //   키는 흰수리 PFD 소프트키(07b-fcp.js SK_MENUS)처럼 화면(PFD · NAV · EICAS …)과 메뉴에 따라 일이 바뀐다 —
 //   키 이름은 화면 가장자리 키 옆에 보인다(켜진 것은 반전 · 하위 메뉴는 테두리 · 못 쓰는 것은 회색).
 //   DU 다섯(왼쪽부터 du1 ~ du5) — 저마다 따로 움직인다(화면 · 메뉴 · 거리 · 서브포맷 · 겹 · 밝기):
-//     du1 부조종사 PFD · du2 MFD · du3 가운데(해경 옵션 — 레이더 전용 · 가로 · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 넷) ·
+//     du1 부조종사 PFD · du2 MFD · du3 가운데(해경 옵션 — 레이더 전용 · 가로 · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 다섯) ·
 //     du4 MFD · du5 기장 PFD(PFD 창).
 //   SYSTEM 창은 s92du.win 의 DU 를 베젤째 보인다(조종석 DU 를 누르면 그 DU 로 · s92DuPop).
 //   S-92 에서는 흰수리 FCP(#pfd-wrap .ctrl-bar)를 감춘다(00-style-b.js) — 그 일은 PFD 의 REF ▸ · CTL ▸ 메뉴와 페디스털 AFCS 패널로.
@@ -18,7 +18,7 @@ const S92D_IDLE_MS = 45000;
 // DU 하나의 상태 — 화면 · 메뉴 · 밝기와 그 화면의 설정(NAV 거리 · 모양 · 겹 · PFD 서브포맷 · CAS 쪽 · UTIL 고른 것)을 저마다 가진다
 const _s92dDu = pg => ({ pg, menu: 'TOP', stack: [], t: 0, brt: 1, lum: 1, cont: 1, off: false,
   nav: { rng: 10, fmt: 'FULL', dc: false, ovly: 'TER', cursor: false, terInhb: false, lowAlt: false, audInhb: false, gsCncl: false, tfc: true },
-  pfdFmt: 'FULL', povl: { wxr: false, tcas: false, egpws: false }, cwm: false, obe: false, casPg: 0, util: 'asys_fuel', uf: 'AGW', cf: 'ACFT' });
+  pfdFmt: 'FULL', povl: { wxr: false, tcas: false, egpws: false }, cwm: false, obe: false, casPg: 0, util: 'asys_fuel', uf: 'AGW', cf: 'ACFT', vid: 'HOIST' });
 // 전원 넣을 때(Cold Power-up) 화면 — 왼쪽부터 PFD · EICAS · RADAR(가운데 · 해경 옵션) · EICAS · PFD
 //   앱을 열 때마다 이 화면으로 켜진다(밝기 · 거리 같은 설정만 기억)
 const S92D_IDS = ['du1', 'du2', 'du3', 'du4', 'du5'];
@@ -33,7 +33,9 @@ function s92DuCur() { return _s92dCur; }
 function s92DuUse(du) { if (s92du[du] && S92D_IDS.includes(du)) _s92dCur = du; return s92du[_s92dCur]; }
 const S92D_OWN = ['nav', 'pfdFmt', 'povl', 'cwm', 'obe', 'casPg', 'util', 'uf', 'cf'];
 S92D_OWN.forEach(k => Object.defineProperty(s92du, k, { get() { return s92du[_s92dCur][k]; }, set(v) { s92du[_s92dCur][k] = v; }, enumerable: false }));
-const S92D_SAVE = ['brt', 'lum', 'cont', 'nav', 'povl', 'pfdFmt', 'obe', 'cwm', 'util'];
+const S92D_SAVE = ['brt', 'lum', 'cont', 'nav', 'povl', 'pfdFmt', 'obe', 'cwm', 'util', 'vid'];
+// VIDEO 화면 — 위 VIDEO 단추를 (이미 VIDEO 일 때) 누를 때마다 HOIST → EO/IR → MAP 차례로(DU 마다 따로 기억)
+const S92D_VID = ['HOIST', 'EO/IR', 'MAP'];
 try {
   const v = JSON.parse(localStorage.getItem(S92D_KEY) || 'null');
   if (v) {
@@ -43,7 +45,7 @@ try {
       if (o.nav) ['rng', 'fmt', 'dc', 'ovly', 'tfc', 'terInhb', 'lowAlt', 'audInhb', 'gsCncl'].forEach(n => { if (o.nav[n] !== undefined) d.nav[n] = o.nav[n]; });
       if (o.povl) Object.assign(d.povl, o.povl);
       if (typeof o.pfdFmt === 'string') d.pfdFmt = o.pfdFmt;
-      d.obe = !!o.obe; d.cwm = !!o.cwm; if (typeof o.util === 'string') d.util = o.util;
+      d.obe = !!o.obe; d.cwm = !!o.cwm; if (typeof o.util === 'string') d.util = o.util; if (S92D_VID.includes(o.vid)) d.vid = o.vid;
     });
     if (S92D_IDS.includes(v.win)) s92du.win = v.win;
   }
@@ -204,7 +206,9 @@ function s92DuKey(du, key) {
   if (!d || !key || !S92D_IDS.includes(du)) return false;
   s92DuUse(du);
   if (du === S92D_RDR && (key.startsWith('T:') || /^[LRB]\d$/.test(key))) return false;   // 레이더 전용 — 화면 단추 · 라인 셀렉트 키 없음
-  if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) { d.pg = pg; d.menu = 'TOP'; d.stack = []; d.off = false; } }
+  if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) {
+    if (pg === 'VIDEO' && d.pg === 'VIDEO' && !d.off) d.vid = S92D_VID[(S92D_VID.indexOf(d.vid) + 1) % S92D_VID.length];
+    d.pg = pg; d.menu = 'TOP'; d.stack = []; d.off = false; } }
   else if (key === 'OFF') d.off = !d.off;
   else if (/^(BRT|LUM|CONT)[+-]$/.test(key)) { const b = key.slice(0, -1).toLowerCase(), s = key.endsWith('+') ? 0.1 : -0.1; d[b] = Math.round(Math.max(0.3, Math.min(1, d[b] + s)) * 10) / 10; }
   else if (/^[LRB]\d$/.test(key)) {
@@ -292,7 +296,7 @@ function s92DuScreen(g, x, y, w, h, du) {
       else if (d.pg === 'EICAS') _s92dEicas(g);
       else if (d.pg === 'HLTH') { if (typeof s92HlthDraw === 'function') s92HlthDraw(g, d); }
       else if (d.pg === 'UTIL') { if (typeof s92UtilDraw === 'function') s92UtilDraw(g, d); }
-      else _s92dVideo(g);
+      else _s92dVideo(g, d);
       g.restore();
     }
   } catch (e) { _swallow(e); }
@@ -308,8 +312,8 @@ function _s92dDim(g, d, x, y, w, h) {
   if (d.cont < 1) { g.fillStyle = `rgba(60,60,60,${((1 - d.cont) * 0.6).toFixed(2)})`; g.fillRect(x, y, w, h); }
 }
 // ── 가운데 DU — 레이더 전용(해경 옵션) ──
-//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 넷(자리만 — 일은 다음에)
-const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [74, 122, 168, 216], by: 230 };
+//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 다섯(자리만 — 일은 다음에)
+const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [89, 117, 145, 173, 201], bw: 18, by: 230 };
 function _s92dRadar(g, x, y, w, h) {
   if (typeof rdrDrawTo === 'function') { try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); } }
   g.fillStyle = '#000'; g.fillRect(x, y, w, h);
@@ -323,8 +327,8 @@ function _s92dRBezel(g, d) {
   const gr = g.createLinearGradient(0, 0, 0, B.h); gr.addColorStop(0, '#55585d'); gr.addColorStop(0.3, '#4a4d52'); gr.addColorStop(1, '#3c3f43');
   rr(0, 0, B.w, B.h, 6); g.fillStyle = gr; g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1.6; g.stroke();
   g.fillStyle = '#0a0b0c'; g.fillRect(B.sx - 3, B.sy - 3, B.sw + 6, B.sh + 6);
-  // 레이더 조작 단추 넷 — 자리만(이름 없음)
-  B.btn.forEach(bx => { rr(bx - 17, B.by - 7, 34, 14, 2); g.fillStyle = '#2a2d31'; g.fill(); g.strokeStyle = '#121416'; g.lineWidth = 0.8; g.stroke(); });
+  // 레이더 조작 단추 다섯 — 자리만(이름 없음)
+  B.btn.forEach(bx => { rr(bx - B.bw / 2, B.by - 7, B.bw, 14, 2); g.fillStyle = '#2a2d31'; g.fill(); g.strokeStyle = '#121416'; g.lineWidth = 0.8; g.stroke(); });
   g.font = 'bold 5px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d9dcdf';
   g.fillText('RADAR', B.w / 2, B.by + 13);
   [[6, 6], [B.w - 6, 6], [6, B.h - 6], [B.w - 6, B.h - 6]].forEach(([sx, sy]) => { g.strokeStyle = '#0d0e10'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); });
@@ -759,11 +763,19 @@ function _s92dEicas(g) {
   if (_s92dCasPages() > 1) _s92dT(g, `PAGE ${s92du.casPg + 1}/${_s92dCasPages()}`, 300, 706, 16, S92P_C.wht);
 }
 
-// ── VIDEO — 호이스트 카메라(24-sar.js)가 있으면 · 없으면 신호 없음 ──
-function _s92dVideo(g) {
+// ── VIDEO — VIDEO 단추를 누를 때마다 HOIST(호이스트 카메라 · 24-sar.js) → EO/IR(전탐석 터릿 영상 · 37b-msnview.js) → MAP(움직이는 지도 · 15b-ckpit.js) ──
+function _s92dVideo(g, d) {
+  const v = (d && S92D_VID.includes(d.vid)) ? d.vid : 'HOIST', X = 12, Y = 84, W = 576, H = 640;
   g.fillStyle = '#000'; g.fillRect(0, 0, 600, 800);
-  _s92dT(g, 'VIDEO', 300, 46, 24);
+  _s92dT(g, 'VIDEO', 300, 40, 22);
+  S92D_VID.forEach((n, i) => { const cx = 150 + i * 150, on = n === v;
+    if (on) { g.strokeStyle = S92P_C.cyn; g.lineWidth = 2; g.strokeRect(cx - 60, 52, 120, 26); }
+    _s92dT(g, n, cx, 72, 18, on ? S92P_C.cyn : '#7d848a'); });
   let drawn = false;
-  try { if (typeof sarHoistCamDrawTo === 'function' && typeof videoCfg !== 'undefined' && videoCfg.ch === 'HOIST') { sarHoistCamDrawTo(g, 20, 120, 560, 420); drawn = true; } } catch (e) { _swallow(e); }
-  if (!drawn) { g.strokeStyle = '#3a3e43'; g.lineWidth = 2; g.strokeRect(20, 120, 560, 420); _s92dT(g, 'NO VIDEO SIGNAL', 300, 340, 26, S92P_C.yel); }
+  try {
+    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { sarHoistCamDrawTo(g, X, Y, W, H); drawn = true; }
+    else if (v === 'EO/IR' && typeof eoirVideoDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) { eoirVideoDrawTo(g, X, Y, W, H); drawn = true; }
+    else if (v === 'MAP' && typeof ckMapDraw === 'function') { ckMapDraw(g, X, Y, W, H); drawn = true; }
+  } catch (e) { _swallow(e); }
+  if (!drawn) { g.strokeStyle = '#3a3e43'; g.lineWidth = 2; g.strokeRect(X, Y, W, H); _s92dT(g, 'NO VIDEO SIGNAL', 300, Y + H / 2, 26, S92P_C.yel); }
 }
