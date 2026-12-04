@@ -657,9 +657,15 @@ let _pdfCalPts = [];          // 보정 수집 중 임시 점 목록
 let _pdfAcTimer = null;       // 항공기 위치 갱신 타이머
 let _pdfFixList = [];         // 현재 PDF에서 추출한 픽스 목록 [{name,lat,lon}]
 
-function _loadChartCalib(key) {
+// 직접 맞춘 위치는 쪽마다 따로 둔다('ICAO|번호#쪽'). 한 PDF 에 접근 절차 20여 장이 들어 있어
+// 쪽마다 그림이 다르다 — 예전처럼 PDF 하나에 하나만 두면 3쪽에서 맞춘 것이 다른 쪽에도 덮여
+// 엉뚱한 자리에 항공기가 그려졌다. 쪽 표시가 없는 예전 기록('ICAO|번호')은 쪽을 모르는 것으로 둔다.
+function _loadChartCalib(key, page) {
     try {
-        const cal = (JSON.parse(localStorage.getItem('chartCalib') || '{}'))[key] || null;
+        const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
+        let cal = page != null ? m[`${key}#${page}`] : null;
+        if (cal) cal.page = page;
+        else { cal = m[key] || null; if (cal) cal.page = null; }
         if (!cal) return null;
         // 구버전({p1,p2}) 호환 → pts 배열로 변환
         if (!cal.pts && cal.p1 && cal.p2) cal.pts = [cal.p1, cal.p2];
@@ -671,16 +677,18 @@ function _loadChartCalib(key) {
 function _saveChartCalib(key, cal) {
     try {
         const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
-        m[key] = { pts: cal.pts };   // 원자료(점들)만 저장 — fit은 로드 시 재계산
+        m[cal.page != null ? `${key}#${cal.page}` : key] = { pts: cal.pts };   // 원자료(점들)만 저장 — fit은 로드 시 재계산
         localStorage.setItem('chartCalib', JSON.stringify(m));
     } catch(e) { _swallow(e); }
 }
 function _pdfClearCalib() {
     try {
         const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
-        delete m[_pdfChartKey]; localStorage.setItem('chartCalib', JSON.stringify(m));
+        const cal = _pdfCalibration;
+        delete m[cal && cal.page != null ? `${_pdfChartKey}#${cal.page}` : _pdfChartKey];
+        localStorage.setItem('chartCalib', JSON.stringify(m));
     } catch(e) { _swallow(e); }
-    _pdfCalibration = null; _pdfUpdateAcMarker();
+    _pdfCalibration = _loadChartCalib(_pdfChartKey, _pdfCurPage); _pdfUpdateAcMarker();
 }
 
 // 위/경도 입력 파서 — 십진수(37.46) 또는 DMS(37 27 47 N / N37°27′) 허용
@@ -868,9 +876,12 @@ function _pdfFit(points) {
     return pick;
 }
 
+// 위경도 → 지금 쪽의 비율 자리 { fx, fy, inside } — 직접 맞춘 것 또는 차트 눈금 자동 맞춤(11d-chartgeo)
 function _pdfLatLonToFrac(lat, lon) {
-    const cal = _pdfCalibration; if (!cal || !cal.fit) return null;
-    return _pdfApply(cal.fit, lat, lon);
+    const a = _pdfActiveGeo(); if (!a) return null;
+    if (a.kind === 'auto') return chartGeoToFrac(a.g, lat, lon);
+    const f = _pdfApply(a.cal.fit, lat, lon);
+    return f ? Object.assign(f, { inside: true }) : null;
 }
 
 // 보정점 중 유난히 어긋난 점 찾기(4점 이상). 한 점을 잘못 찍으면 전체가 끌려간다.
