@@ -236,6 +236,8 @@ export async function run(page, t) {
     s92DuKey('du5', 'B2'); o.fmt = s92du.pfdFmt; s92DuKey('du5', 'B1'); o.fmt += ',' + s92du.pfdFmt;
     s92DuKey('du5', 'R4'); o.ovly = s92du.du5.menu; s92DuKey('du5', 'B2'); o.ovly += ',' + s92du.povl.tcas; s92DuKey('du5', 'R4'); o.ovly += ',' + s92du.du5.menu;
     s92du.pfdFmt = v0[0]; s92du.povl.tcas = v0[1];
+    // 늦게 읽기 경쟁 — 63e(HLTH · UTIL 메뉴)가 읽히기 전에 그리기가 메뉴를 먼저 만들어도 63e 가 읽힌 뒤에는 키가 듣는다(CI 에서만 났다)
+    { const hm = s92HlthMenus; _s92dM = null; s92HlthMenus = undefined; try { _s92dMenu(s92du.du2); } finally { s92HlthMenus = hm; } }
     const m0 = s92du.du2.pg;
     s92DuKey('du2', 'T:HLTH'); s92DuKey('du2', 'B6'); o.hl = s92du.du2.menu; s92DuKey('du2', 'L3'); o.hl += ',' + s92m.hl.hums;
     s92DuKey('du2', 'B6'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B1'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B3'); o.hl += ',' + s92du.du2.menu;

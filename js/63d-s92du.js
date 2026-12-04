@@ -175,8 +175,11 @@ function _s92dMenus() {
   };
 }
 let _s92dM = null;
+// HLTH · UTIL 메뉴는 63e-s92mfd.js 가 만든다 — S-92 파일은 기종을 고를 때 늦게 읽혀 63d 와 63e 사이에 그리기가 돌 수 있다.
+//   그때 만든 메뉴(HLTH · UTIL 이 빈 것)를 굳혀 두면 끝까지 키가 듣지 않는다 — 63e 가 읽힐 때까지는 굳히지 않는다.
+const _s92dFull = () => typeof s92HlthMenus === 'function' && typeof s92UtilMenus === 'function';
 function _s92dMenu(d) {
-  if (!_s92dM) _s92dM = _s92dMenus();
+  if (!_s92dM || (!_s92dM._full && _s92dFull())) { _s92dM = _s92dMenus(); _s92dM._full = _s92dFull(); }
   if ((d.menu === 'REF' || d.menu === 'CTL') && d.pg === 'PFD' && d.t && performance.now() - d.t > S92D_IDLE_MS) { d.menu = 'TOP'; d.stack = []; }   // REF · CTL 은 45초 동안 누르지 않으면 맨 위로
   const P = _s92dM[d.pg] || _s92dM.PFD;
   return P[d.menu] || P.TOP;
