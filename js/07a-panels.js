@@ -1077,6 +1077,19 @@ function toggleMapOverlay() {
   syncMapOverlay();
 }
 window.addEventListener('resize', () => { const b = document.getElementById('map-ov'); if (b && b.classList.contains('show')) _mapOvPlace(b); });
+// 10 화면 돌리기 — 휴대폰을 돌린 직후(orientationchange)에는 브라우저가 옛 크기를 주는 일이 있다(iOS Safari).
+//   자리가 잡힌 뒤(0.35초) 한 번 더 resize 를 내어 PFD · 콘솔 · 지도가 새 크기로 맞춘다 · 잇단 신호는 한 번으로 묶는다
+let _rotT = 0, rotRefitN = 0;
+function _rotRefit() {
+  clearTimeout(_rotT);
+  _rotT = setTimeout(() => {
+    rotRefitN++;
+    try { window.dispatchEvent(new Event('resize')); } catch (e) { _swallow(e); }
+    try { if (typeof resizePFD === 'function') { resizePFD(); drawPFD(); } } catch (e) { _swallow(e); }
+  }, 350);
+}
+window.addEventListener('orientationchange', _rotRefit);
+try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', _rotRefit); } catch (e) { _swallow(e); }
 // 겹친 CDU 안에서 화면 바꾸기(setSolo 가 부른다) — 바꿨으면 true
 function cduOvRoute(screen) {
   if (!cduOvActive() || (screen !== 'cdu' && screen !== 'plan')) return false;
