@@ -600,62 +600,93 @@ function _s9Glass(x, y, w, h) {
 }
 // FD SELECT — 처음(설정 없음)은 2번 계통 · PFD 윗줄 'FD2' 도 이 값을 따른다
 function s92FdSel() { return (typeof s92c !== 'undefined' && s92c.fdSel) || '2'; }
-// ── NPX138 FM 무전기 — 흰수리 하부 콘솔 ⑧ 과 같은 기기(22-npx138.js 의 npx 상태 · 조작 함수를 그대로 쓴다) ──
-//   (ox, oy) 왼쪽 위 · sc 줄임 — 안쪽은 232 × 83 칸으로 그린다
+// ── NPX138 FM 무전기 — 흰수리 하부 콘솔 ⑧ 과 같은 기기 · 같은 모양(22-npx138.js 의 npx 상태 · 조작 함수를 그대로 쓴다) ──
+//   흰수리 #npx(480 × 120 · 00-style-c.js '.npx-…')의 자리 · 색 · 크기를 그대로 SVG 로 옮겼다 — (ox, oy) 왼쪽 위 · sc 줄임
 const _s9NpxOk = () => typeof npx !== 'undefined' && npx && typeof npxLines === 'function';
+// LCD — 2줄 × 16자(흰수리 .npx-lcd: 19px 굵은 Courier · 칸 17.4 · 줄 22 · 밝기 0.3 + 0.1 × BRIGHT · 커서는 밑줄)
 function _s9NpxLcd(x, y, w, h, L) {
   if (!L.length) return '';
-  const cw = (w - 3) / 16, fs = h * .4, op = (.3 + (+L[3] || 5) * .1).toFixed(2), cur = L[2] ? L[2].split(',').map(Number) : null, col = '#66e07a';
-  let s = `<g opacity="${op}">`;
+  const cw = 17.4, op = (.3 + (+L[3] || 5) * .1).toFixed(2), cur = L[2] ? L[2].split(',').map(Number) : null, col = '#66e07a';
+  let s = `<g opacity="${op}" style="filter:drop-shadow(0 0 1.5px rgba(102,224,122,.5))">`;
   [L[0], L[1]].forEach((line, li) => [...String(line).padEnd(16).slice(0, 16)].forEach((ch, ci) => {
-    const cx = x + 1.5 + cw * (ci + .5), by = y + h * (li ? .86 : .42), on = cur && cur[0] === li && ci >= cur[1] && ci < cur[1] + cur[2];
-    if (on) s += `<rect x="${(cx - cw / 2 + .2).toFixed(2)}" y="${(by + fs * .14).toFixed(2)}" width="${(cw - .4).toFixed(2)}" height="${(fs * .12).toFixed(2)}" fill="${col}"/>`;
+    const cx = x + 5 + cw * (ci + .5), by = y + 18 + li * 22, on = cur && cur[0] === li && ci >= cur[1] && ci < cur[1] + cur[2];
+    if (on) s += `<rect x="${(cx - cw / 2 + 1).toFixed(2)}" y="${by + 2}" width="${(cw - 2).toFixed(2)}" height="2" fill="${col}"/>`;
     const t = ch === '§' ? 'sc' : ch === '¶' ? 'P1' : on && ch === ' ' ? '_' : ch;
-    if (t.trim()) s += `<text x="${cx.toFixed(2)}" y="${by.toFixed(2)}" font-size="${(t.length > 1 ? fs * .62 : fs).toFixed(2)}" fill="${col}" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-weight="bold">${_s9cEsc(t)}</text>`;
+    if (t.trim()) s += `<text x="${cx.toFixed(2)}" y="${(t.length > 1 ? by - 4 : by).toFixed(2)}" font-size="${t.length > 1 ? 9 : 19}" fill="${col}" text-anchor="middle" font-family="'Courier New', Consolas, monospace" font-weight="bold">${_s9cEsc(t)}</text>`;
   }));
   return s + '</g>';
 }
+// 흰수리 .npx-tog — 둥근 은색 받침(16) · 흰 공(10)이 자리 쪽으로 6 비껴 선다
+const _S9_NPX_OFF = { ID: [-6, 0], CH: [-6, 0], TX: [6, 0], ST: [6, 0], RX: [0, 6], GDTX: [0, 6], GD2: [0, 6], SCAN: [0, -6], GD1: [0, -6] };
+const _s9NpxTogArt = P => (v, cx, cy) => { const [dx, dy] = _S9_NPX_OFF[v] || [0, 0];
+  return `<circle cx="${cx}" cy="${cy}" r="8" fill="url(#${P}-tb)" stroke="#000" stroke-width="1"/><circle cx="${cx + dx}" cy="${cy + dy}" r="5" fill="url(#${P}-ball)" stroke="#333" stroke-width="1"/>`; };
 function _s9Npx(ox, oy, sc) {
-  const T = (x, y, t, fs = 4.2, a = 'middle') => _s9Txt(x, y, t, { fs, a }), ok = _s9NpxOk;
+  const ok = _s9NpxOk, P = 'npx' + _s9P;
   const run = f => () => { if (ok()) { f(); _s9cT(() => npxRender()); } };
-  // 바탕 · 제목 · LCD(2줄 × 16자 — 흰수리 #npx-lcd 와 같은 글자 · 커서 · 밝기)
-  let s = `<g transform="translate(${ox} ${oy}) scale(${sc})"><rect x="0" y="0" width="232" height="83" rx="3" fill="#151618" stroke="#000" stroke-width="1.2"/>` +
-    `<rect x="1.5" y="1.5" width="229" height="80" rx="2.4" fill="none" stroke="#3a3c40" stroke-width=".6"/>` + [[4.5, 4.5], [227.5, 4.5], [4.5, 78.5], [227.5, 78.5]].map(([a, b]) => _s9Dz(a, b, 2)).join('') +
-    T(73, 7.6, 'NPX  FM  TRANSCEIVER', 4.4) + `<rect x="6" y="9.5" width="134" height="26" rx="1.5" fill="#050906" stroke="#000" stroke-width=".8"/>` +
-    _s9Disp(7.5, 11, 131, 23, 'npxLcd', { bg: '#0a160d', html: _s9NpxLcd, text: () => {
+  // 글자 — 흰수리 .npx-l(굵은 7.5px · 가운데) · .s(8px)
+  const L = (x, y, t, fs = 7.5) => `<text x="${x}" y="${y + 7}" font-size="${fs}" fill="#ddd" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" pointer-events="none">${t}</text>`;
+  const line = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="1" fill="#bbb" pointer-events="none"/>`;
+  const art = _s9NpxTogArt(P);
+  // 토글 — 누른 쪽으로(가로: 왼쪽 반 · 오른쪽 반 / 세로: 위 반 · 아래 반) · 그림은 흰수리 토글
+  const tog = (k, x, y, h, pos, name, get, set) => {
+    _s9cReg(k, { tog: true, name, pos, art, get: () => ok() ? get() : (pos.includes('NORM') ? 'NORM' : pos[0]), set: v => run(() => set(v))() });
+    return `<g data-k="${k}" class="s9-hit" data-tg="${h ? 'h' : 'v'}"><rect x="${x - 15}" y="${y - 15}" width="30" height="30" fill="transparent"/>` +
+      `<g data-d="${k}" data-tog="npx" data-cx="${x}" data-cy="${y}" data-n="${pos.length}" pointer-events="none"></g></g>`;
+  };
+  // 로커(CHAN · BRIGHT) — 은색 세로 단추 · 왼쪽 반 −, 오른쪽 반 + · 누르고 있으면 되풀이(CHAN 은 빨리)
+  const rock = (k, x, y, fn, name, rep) => {
+    _s9cReg(k, { name, rep, act: side => run(() => fn(side))() });
+    return `<g data-k="${k}" data-knob="1" class="s9-hit"><rect x="${x - 15}" y="${y - 13}" width="30" height="26" fill="transparent"/>` +
+      `<rect data-d="${k}" data-btn="1" x="${x - 8}" y="${y - 11}" width="16" height="22" rx="8" fill="url(#${P}-rk)" stroke="#000" stroke-width="1"/>` +
+      `<path d="M${x - 2} ${y - 7}V${y + 7}M${x + 2} ${y - 7}V${y + 7}" stroke="#555" stroke-width="1" pointer-events="none"/></g>`;
+  };
+  // 노브(MN · GD) — 검은 테 · 회색 덮개 · 흰 금 · 글자 · 돌린 만큼 덮개째 돈다(흰수리: −120 + 24 × 값 · MN 꺼짐 −150)
+  const knob = (k, x, y, t, name, get, fn) => {
+    _s9cReg(k, { name, rep: 160, get, act: side => run(() => fn(side))(), rot: v => -120 + 24 * (+v || 0) });
+    return `<g data-k="${k}" data-knob="1" class="s9-hit"><circle cx="${x}" cy="${y}" r="20" fill="transparent"/><circle cx="${x}" cy="${y}" r="19" fill="#050505"/><circle cx="${x}" cy="${y}" r="18" fill="#111"/>` +
+      `<g data-d="${k}" data-rot="1" data-cx="${x}" data-cy="${y}" pointer-events="none"><circle cx="${x}" cy="${y}" r="15" fill="url(#${P}-cap)"/><rect x="${x - 1}" y="${y - 14}" width="2" height="7" fill="#fff"/>` +
+      `<text x="${x}" y="${y + 3.2}" font-size="9" fill="#eee" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold">${t}</text></g></g>`;
+  };
+  // 등(RX/TX · GUARD) — 꺼지면 회색 유리 · 켜지면 호박색
+  const led = (k, x, y, on) => { _S9C[k] = { lamp: true, on, col: '#ffa000', off: `url(#${P}-led)` };
+    return `<circle cx="${x}" cy="${y}" r="10" fill="#888"/><circle cx="${x}" cy="${y}" r="9" fill="#222"/><circle data-d="${k}" cx="${x}" cy="${y}" r="7" fill="url(#${P}-led)"/>`; };
+  let s = `<g transform="translate(${ox} ${oy}) scale(${sc})"><defs>` +
+    `<linearGradient id="${P}-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c2f"/><stop offset="1" stop-color="#1b1c1f"/></linearGradient>` +
+    `<linearGradient id="${P}-rk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9095"/><stop offset=".45" stop-color="#e9ebed"/><stop offset="1" stop-color="#8d9095"/></linearGradient>` +
+    `<radialGradient id="${P}-tb"><stop offset="0" stop-color="#d8dadc"/><stop offset="1" stop-color="#7d8085"/></radialGradient>` +
+    `<radialGradient id="${P}-ball" cx=".35" cy=".35" r=".75"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#a9adb2"/></radialGradient>` +
+    `<radialGradient id="${P}-sq" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#c9cbce"/><stop offset="1" stop-color="#8d9095"/></radialGradient>` +
+    `<radialGradient id="${P}-cap" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#6a6d72"/><stop offset="1" stop-color="#33363a"/></radialGradient>` +
+    `<radialGradient id="${P}-led" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#c7c9cc"/><stop offset="1" stop-color="#6c6f73"/></radialGradient></defs>` +
+    // 바탕(위에서 아래로 어두워지는 판 · 안쪽 테 둘) · 제목 · LCD
+    `<rect x="0" y="0" width="480" height="120" rx="4" fill="url(#${P}-bg)"/><rect x="1" y="1" width="478" height="118" rx="3.5" fill="none" stroke="#0c0d0f" stroke-width="2"/>` +
+    `<rect x="2.5" y="2.5" width="475" height="115" rx="2.5" fill="none" stroke="#3a3e44" stroke-width="1"/>` +
+    `<text x="159" y="10" font-size="9" fill="#e8e8e8" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" letter-spacing=".5">NPX  FM  TRANSCEIVER</text>` +
+    `<rect x="15.5" y="13.5" width="287" height="47" rx="3" fill="#08090a"/>` +
+    _s9Disp(17, 15, 284, 44, 'npxLcd', { bg: '#0a1a0c', edge: '#08090a', html: (x, y, w, h, Ls) => _s9NpxLcd(x - .5, y + .5, w, h, Ls), text: () => {
       if (!ok() || !npx.on || !_npxPwr()) return [];
       const { l, cur } = npxLines(); return [l[0], l[1], cur ? cur.join(',') : '', String(npx.bright)];
-    } }) + _s9Glass(7.5, 11, 131, 23);
-  // 아래 줄 — DISP(ID · RX · TX) · CHAN/SELECT(− +) · BRIGHT/NEXT(− +) · EDIT(CH · 가운데 · ST) · SQ/HELP
-  const Y = 54;
-  s += T(17, 43, 'DISP') + T(48, 43, 'CHAN') + T(82, 43, 'BRIGHT') + T(112, 43, 'EDIT') + T(133, 43, 'SQ') +
-    T(8, 48.6, 'ID', 3.3) + T(26, 48.6, 'TX', 3.3) + T(17, 67, 'RX', 3.5) + T(104, 48.6, 'CH', 3.3) + T(120, 48.6, 'ST', 3.3) +
-    T(38, Y + 1.6, '−', 4.6) + T(58, Y + 1.6, '+', 4.6) + T(72, Y + 1.6, '−', 4.6) + T(92, Y + 1.6, '+', 4.6) +
-    T(48, 67, 'SELECT', 3.5) + T(82, 67, 'NEXT', 3.5) + T(133, 67, 'HELP', 3.5) +
-    `<path d="M59 65.6H67M93 65.6H125" stroke="#d8dcdf" stroke-width=".4"/>`;
-  s += _s9Tog(17, Y, 'npxDisp', '', { h: true, pos: ['ID', 'RX', 'TX'], txt: false, name: 'NPX DISP', get: () => ok() ? npx.disp : 'ID', set: v => run(() => npxDispSw(v))() });
-  s += _s9Tog(112, Y, 'npxEdit', '', { h: true, pos: ['CH', 'NORM', 'ST'], txt: false, name: 'NPX EDIT', get: () => ok() ? npx.edit : 'NORM', set: v => run(() => npxEditSw(v))() });
-  // 로커(CHAN · BRIGHT) — 왼쪽 반 −, 오른쪽 반 + · 누르고 있으면 되풀이(CHAN 은 빨리)
-  const rock = (k, x, fn, name, rep) => {
-    _s9cReg(k, { name, rep, act: side => run(() => fn(side))() });
-    return `<g data-k="${k}" data-knob="1" class="s9-hit"><rect x="${x - 10}" y="${Y - 8}" width="20" height="16" fill="transparent"/>` +
-      `<rect data-d="${k}" data-btn="1" x="${x - 7}" y="${Y - 5}" width="14" height="10" rx="1.8" fill="#1d2023" stroke="#5f656b" stroke-width=".6"/>` +
-      `<path d="M${x} ${Y - 4.4}V${Y + 4.4}" stroke="#08090a" stroke-width=".8"/><path d="M${x - 6} ${Y - 4.1}H${x - 1}M${x + 1} ${Y - 4.1}H${x + 6}" stroke="#4d5257" stroke-width=".5"/></g>`;
-  };
-  s += rock('npxChan', 48, d => npxChanSw(d), 'NPX CHAN/SELECT', 90) + rock('npxBrt', 82, d => npxBrightSw(d), 'NPX BRIGHT/NEXT', 160);
-  // SQ — 흰 둥근 단추 · 누르는 동안 스켈치 열림(편집 중 · 켠 직후에는 HELP)
-  s += _s9Push(133, Y, 5.4, 'npxSq', { name: 'NPX SQ/HELP', fill: '#eef0f2', act: () => { if (ok()) npxSq(true); }, up: () => { if (ok() && npx.sq) npxSq(false); } });
-  // 오른쪽 — MN(전원 겸 주 수신 음량 · 왼쪽 끝 OFF) · GD(가드 음량) 노브 · RX/TX · GUARD 등 · SCAN/NORM/GD TX · GD1/GD2
-  const cap = (x, y, t) => `<text x="${x}" y="${y + 4.6}" font-size="4.4" fill="#f2f4f5" text-anchor="middle" font-family="${S9F}" font-weight="bold" font-style="italic" pointer-events="none">${t}</text>`;
-  s += `<path d="M146 5V78" stroke="#2c2e31" stroke-width=".8"/>` + T(153, 41.5, 'OFF', 3.2) + T(170, 78.5, 'MIN', 3.2) +
-    _s9Knob(164, 22, 'npxMn', '', { black: true, name: 'NPX MN', rep: 160, get: () => ok() ? (npx.on ? npx.mn : -.6) : 0, act: side => run(() => npxMn(side))() }, 11) + cap(164, 22, 'MN') +
-    _s9Knob(164, 60, 'npxGd', '', { black: true, name: 'NPX GD', rep: 160, get: () => ok() ? npx.gd : 0, act: side => run(() => npxGd(side))() }, 11) + cap(164, 60, 'GD');
-  s += `<path d="M175.5 22H186M175.5 60H186" stroke="#2c2e31" stroke-width=".8"/>` +
-    _s9Lamp(189, 22, 3.2, 'npxLed', () => ok() && npx.on && npx.sq && _npxPwr(), '#ffb21e') + _s9Lamp(189, 60, 3.2, 'npxGdLed', () => false, '#ffb21e');
-  s += T(211, 7.8, 'SCAN', 3.4) + T(219, 23.4, 'NORM', 3.2, 'start') + T(211, 39.4, 'GD TX', 3.4) + T(211, 47.4, 'GD1', 3.4) + T(211, 78.5, 'GD2', 3.4) +
-    _s9Tog(211, 23, 'npxScan', '', { pos: ['SCAN', 'NORM', 'GDTX'], txt: false, name: 'NPX SCAN', get: () => ok() ? npx.scanSw : 'NORM', set: v => run(() => npxScanSw(v))() }) +
-    _s9Tog(211, 62, 'npxGdSel', '', { pos: ['GD1', 'GD2'], txt: false, name: 'NPX GD1/GD2', get: () => ok() ? npx.gdSel : 'GD1', set: v => run(() => npxGdSel(v))() });
-  return s + `<text x="229" y="71.5" font-size="5" fill="#e8ecef" text-anchor="end" font-family="${S9F}" font-style="italic" font-weight="bold">✻nat</text></g>`;
+    } });
+  // 아래 줄 — 흰수리와 같은 글자 자리
+  s += L(38, 64, 'DISP') + L(102, 64, 'CHAN') + L(160, 64, 'BRIGHT') + L(218, 64, 'EDIT') + L(276, 64, 'SQ') +
+    L(17, 80, 'ID', 8) + L(60, 80, 'TX', 8) + L(38, 104, 'RX') + L(84, 80, '−', 8) + L(120, 80, '+', 8) + L(142, 80, '−', 8) + L(178, 80, '+', 8) +
+    L(196, 80, 'CH', 8) + L(240, 80, 'ST', 8) + L(102, 104, 'SELECT') + L(160, 104, 'NEXT') + L(276, 104, 'HELP') + line(126, 110, 16) + line(180, 110, 76);
+  s += tog('npxDisp', 38, 86, true, ['ID', 'RX', 'TX'], 'NPX DISP', () => npx.disp, v => npxDispSw(v));
+  s += rock('npxChan', 102, 86, d => npxChanSw(d), 'NPX CHAN/SELECT', 90) + rock('npxBrt', 160, 86, d => npxBrightSw(d), 'NPX BRIGHT/NEXT', 160);
+  s += tog('npxEdit', 218, 86, true, ['CH', 'NORM', 'ST'], 'NPX EDIT', () => npx.edit, v => npxEditSw(v));
+  // SQ — 큰 흰 둥근 단추 · 누르는 동안 스켈치 열림(편집 중 · 켠 직후에는 HELP)
+  _s9cReg('npxSq', { name: 'NPX SQ/HELP', act: () => { if (ok()) npxSq(true); }, up: () => { if (ok() && npx.sq) npxSq(false); } });
+  s += `<g data-k="npxSq" class="s9-hit"><circle cx="276" cy="88" r="16" fill="transparent"/><circle cx="276" cy="89.5" r="13.5" fill="#000" opacity=".6"/>` +
+    `<circle data-d="npxSq" data-btn="1" cx="276" cy="88" r="13" fill="url(#${P}-sq)" stroke="#000" stroke-width="1"/></g>`;
+  // 오른쪽 — MN(전원 겸 주 수신 음량 · 왼쪽 끝 OFF) · GD(가드 음량) · RX/TX · GUARD 등 · SCAN/NORM/GD TX · GD1/GD2 · 로고
+  s += knob('npxMn', 330, 30, 'MN', 'NPX MN', () => ok() ? (npx.on ? npx.mn : -1.25) : 0, d => npxMn(d)) +
+    knob('npxGd', 330, 88, 'GD', 'NPX GD', () => ok() ? npx.gd : 0, d => npxGd(d)) + L(330, 51, 'OFF') + L(352, 106, 'MIN') +
+    line(348, 30, 52) + line(348, 88, 52) +
+    led('npxLed', 372, 30, () => ok() && npx.on && npx.sq && _npxPwr()) + led('npxGdLed', 372, 88, () => false);
+  s += tog('npxScan', 412, 31, false, ['SCAN', 'NORM', 'GDTX'], 'NPX SCAN', () => npx.scanSw, v => npxScanSw(v)) +
+    tog('npxGdSel', 412, 89, false, ['GD1', 'GD2'], 'NPX GD1/GD2', () => npx.gdSel, v => npxGdSel(v)) +
+    L(412, 5, 'SCAN') + L(449, 27, 'NORM', 8) + L(412, 49, 'GD TX') + L(412, 63, 'GD1') + L(412, 106, 'GD2');
+  return s + `<text x="436" y="110" font-size="14" fill="#eee" font-family="Arial, sans-serif" font-weight="bold" font-style="italic" letter-spacing="-.5" pointer-events="none">✻nat</text></g>`;
 }
 // ── HF 조절기(크로노미터 오른쪽) — 주파수(2.000 ~ 29.9999 MHz) · 채널 · 변조(USB · LSB · AM) · 바꾸면 안테나 정합(TUNE 2초)
 //   실제 송수신은 하지 않는다(조작 연습용) · 값은 콘솔 상태(s92c)에 남는다 · 전원 DC 버스 + VOL 노브(왼쪽 끝 OFF)
@@ -705,7 +736,7 @@ function _s92PdSvg() {
   o.push(`<path d="M272 84H800C784 88 773 100 772 124V362H667V642H302V124C301 100 290 88 272 84Z" fill="#151517" stroke="${S9C.edge}" stroke-width="1"/>`);
   o.push(_s9Afcs(0, '', false), _s9Afcs(293, '2', true));
   // 좌우 FCP 사이 — 위 NPX138 FM 무전기(흰수리와 같은 기기 · 22-npx138.js) · 아래 왼쪽 크로노미터 · 오른쪽 HF 조절기
-  o.push(_s9Npx(464, 88, .6), _s9Hf(530, 142, .6));
+  o.push(_s9Npx(464, 96, .29), _s9Hf(530, 142, .6));
   o.push('<g transform="translate(-38 50)">');
   // 크로노미터(디지털 — SELECT 로 UT · LT · FT · ET · CONTROL 로 ET 시작 · 멈춤 · 0)
   o.push(`<rect x="505" y="92" width="57" height="64" rx="5" fill="#2a2c2f" stroke="#0c0d0e" stroke-width=".9"/>` + [[509, 96], [558, 96], [509, 152], [558, 152]].map(([a, b]) => _s9Sc(a, b, 1.6)).join('') +
@@ -913,7 +944,7 @@ function _s9RenderRoot(root, pfx) {
     if (d === 'dome:lens') { setA(el, 'fill', s92c.dome === 'ON' ? '#fff6d6' : '#d7dadc'); return; }
     if (d === 'raftJ:h') { setA(el, 'transform', s92c.raftJ === 'JETT' ? 'translate(0 -10)' : ''); return; }
     const s = _S9C[d]; if (!s) return;
-    if (s.lamp) { setA(el, 'fill', test || _s9cT(s.on, false) ? s.col : '#1a1d20'); return; }
+    if (s.lamp) { setA(el, 'fill', test || _s9cT(s.on, false) ? s.col : (s.off || '#1a1d20')); return; }
     if (s.leg) { setA(el, 'fill', test || _s9cT(s.on, false) ? s.col : s.off); return; }
     if (s.disp) {
       const L = _s9cT(s.text, []) || [], key = L.join('|');
@@ -928,10 +959,12 @@ function _s9RenderRoot(root, pfx) {
       let html;
       if (art === 'rock') { const on = v === 'ON'; html = `<rect x="${cx - 6}" y="${cy - 12}" width="12" height="24" rx="1.5" fill="url(#s9rd-${_s9P})" stroke="#4a0703" stroke-width=".6"/>` +
         `<rect x="${cx - 6}" y="${on ? cy - 12 : cy}" width="12" height="12" rx="1.5" fill="rgba(0,0,0,.35)"/><line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#4a0703" stroke-width=".6"/>`; }
+      else if (s.art) html = s.art(v, cx, cy, n);
       else html = _s9TogArt(art, cx, cy, Math.max(0, (s.pos || ['OFF', 'ON']).indexOf(v)), n);
       if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; }
       return;
     }
+    if (el.dataset.rot && s.rot) { setA(el, 'transform', `rotate(${(+s.rot(v) || 0).toFixed(1)} ${el.dataset.cx} ${el.dataset.cy})`); return; }
     if (el.tagName === 'line' && el.dataset.r) {   // 노브 — 숫자는 7시 반(0) … 4시 반(10) · 위치 목록은 ang(없으면 고르게)
       const r = +el.dataset.r, cx = +el.dataset.cx, cy = +el.dataset.cy, i = s.pos ? Math.max(0, s.pos.indexOf(v)) : 0;
       const a = (s.pos ? (s.ang ? s.ang[i] : -120 + 240 * i / Math.max(1, s.pos.length - 1)) : (s.knob ? -135 + 27 * (+v || 0) : 0)) * Math.PI / 180;

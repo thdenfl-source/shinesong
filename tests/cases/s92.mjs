@@ -136,9 +136,23 @@ export async function run(page, t) {
   await hitIn('S92PD', 'npxEdit', 1); NX.e1 = await page.evaluate(() => npx.edit); await hitIn('S92PD', 'npxEdit', -1); NX.e2 = await page.evaluate(() => npx.edit);
   NX.lcd = await page.evaluate(() => { s92ConRender('S92PD', true); return document.querySelector('#S92PD [data-d="npxLcd"]').textContent; });
   NX.want = await page.evaluate(() => npxLines().l[0].replace(/[§¶]/g, '').replace(/\s+/g, ''));
+  // 모양 — 흰수리 #npx 와 같은 판(480 × 120 · 흰 공 토글이 자리 쪽으로 · 은색 로커 · 큰 흰 SQ · 회색 덮개 노브가 값만큼 돈다)
+  NX.look = await page.evaluate(() => {
+    const r = document.querySelector('#S92PD .s9-svg'), q = k => r.querySelector(`[data-d="${k}"]`), o = {};
+    const d0 = npx.disp; npx.disp = 'TX'; s92ConRender('S92PD', true);
+    const ball = q('npxDisp').querySelectorAll('circle'); o.tx = ball.length === 2 && +ball[1].getAttribute('cx') - +ball[0].getAttribute('cx') === 6;
+    npx.disp = d0; s92ConRender('S92PD', true);
+    o.panel = !!r.querySelector('rect[width="480"][height="120"]');
+    o.rock = /npx\w*-rk/.test(q('npxChan').getAttribute('fill') || '') && +q('npxChan').getAttribute('rx') === 8;
+    o.sq = /npx\w*-sq/.test(q('npxSq').getAttribute('fill') || '') && +q('npxSq').getAttribute('r') === 13;
+    o.mn = q('npxMn').getAttribute('transform') || '';
+    return o;
+  });
   await page.evaluate(p => { npx.ch = p.c0; npx.on = p.on; npx.mn = p.mn; npxRender(); }, NX);
   t.ok(NX.c1 === NX.c0 % 99 + 1 && NX.e1 === 'ST' && NX.e2 === 'NORM' && NX.lcd.replace(/\s+/g, '').includes(NX.want.slice(0, 6)),
     `NPX138 — CHAN +(${NX.c0} → ${NX.c1}) · EDIT(${NX.e1} → ${NX.e2}) · LCD '${NX.lcd.trim().slice(0, 24)}'`);
+  t.ok(NX.look.panel && NX.look.tx && NX.look.rock && NX.look.sq && /^rotate\(-?\d/.test(NX.look.mn),
+    `NPX138 — 흰수리와 같은 모양(판 480×120 · 토글 공 · 은색 로커 · 흰 SQ · 노브 ${NX.look.mn})`);
   const HF = {};
   HF.f0 = await page.evaluate(() => s92HfFreq()); await hitIn('S92PD', 'hfTn', 1); HF.f1 = await page.evaluate(() => s92HfFreq());
   HF.tune = await page.evaluate(() => { s92ConRender('S92PD', true); return document.querySelector('#S92PD [data-d="hfDisp"]').textContent; });
