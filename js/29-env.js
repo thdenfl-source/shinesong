@@ -19,7 +19,7 @@ const ENV_VIS = [0, 10, 5, 3, 1.5, 0.8, 0.4];                 // km(0 = 무제�
 const ENV_SEA_ROLL = [0, 1, 2, 4, 6, 8, 10], ENV_SEA_PITCH = [0, 0.5, 1, 2, 3, 4, 5];
 const ENV_SEA_DRIFT = [0, 0.1, 0.3, 0.6, 0.9, 1.3, 1.8];      // 익수자 바람 쪽 표류(kt) — 파도 · 바람에 밀린다
 const ENV_SEA_NAME = ['0 잔잔', '1 잔물결', '2 약', '3 보통', '4 약간 높음', '5 높음', '6 매우 높음'];
-const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false };
+const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false, ts: 0 };
 try { Object.assign(env, JSON.parse(localStorage.getItem(ENV_KEY) || '{}')); } catch (e) { _swallow(e); }
 function _envSave() { try { localStorage.setItem(ENV_KEY, JSON.stringify(env)); } catch (e) { _swallow(e); } }
 // 시정(km) → 안개가 짙어지는 자리(0 = 화면 가운데 · 1 = 지평선)
@@ -65,11 +65,13 @@ function envApply() {
   } catch (e) { _swallow(e); }
 }
 function envSet(o) {
-  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc']) if (o[k] !== undefined) env[k] = o[k];
+  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc', 'ts']) if (o[k] !== undefined) env[k] = o[k];
   if (o.oat !== undefined && o.oat !== 'auto' && Number.isFinite(+o.oat)) window._oatSurfaceC = +o.oat;   // 지면 기온을 손으로(결빙 연습) — 'auto' 면 METAR 대로
   env.sea = Math.max(0, Math.min(6, env.sea | 0)); env.rain = Math.max(0, Math.min(2, env.rain | 0)); env.snow = Math.max(0, Math.min(2, env.snow | 0));
   env.iceSev = Math.max(1, Math.min(3, (+env.iceSev || 2) | 0)); env.seaFog = Math.max(0, Math.min(3000, +env.seaFog || 0));
+  env.ts = Math.max(0, Math.min(2, (+env.ts || 0) | 0));
   if (o.sea !== undefined) env._seaApplied = -1;
+  if (o.ts !== undefined) { try { if (typeof tsReset === 'function') tsReset(); } catch (e) { _swallow(e); } }   // 뇌우 — 세기를 바꾸면 셀을 새로(29b-storm.js)
   _envSave(); envApply(); envPanelRender();
 }
 // ── 결빙 — 외기온도 5°C 이하에서 습기(구름 속 · 비 · 1.6km 아래 안개)에 들면 결빙 조건(ICE DETECTED)
@@ -248,6 +250,8 @@ function envPanelRender() {
   if (cn) { const b = +env.ceil || 0, t = envCloudTop(); cn.textContent = b ? `구름층 ${b.toLocaleString()} ~ ${t.toLocaleString()}ft — 그 사이는 구름 속(IMC)${env.ctop && +env.ctop <= b ? ' · 윗면이 밑면보다 낮아 자동(+1,500ft)으로' : ''}` : '구름 없음 — 밑면을 고르면 윗면까지 구름 속'; }
   const sfn = w.querySelector('[data-envv="seafog"]');
   if (sfn) sfn.textContent = +env.seaFog ? `바다 위 ${(+env.seaFog).toLocaleString()}ft 까지 안개(시정 ${Math.round(envSeaFogVisKm() * 1000)}m) · 땅 위는 맑다 — 지금 ${envSeaFog.d > 0.6 ? '안개 속' : envSeaFog.d > 0.05 ? '안개 가장자리' : '안개 밖'}${env.seaFogIimc ? ' · 들어가면 IIMC 판정' : ''}` : '해무 없음 — 윗면을 고르면 바다 위에 안개층이 깔린다(해안선에서 시정이 갑자기 나빠진다)';
+  const tsn = w.querySelector('[data-envv="ts"]');
+  if (tsn) { try { tsn.textContent = typeof tsNote === 'function' ? tsNote() : ''; } catch (e) { _swallow(e); } }
   const s = w.querySelector('[data-envv="sea"]');
   if (s) s.textContent = `${ENV_SEA_NAME[env.sea]} — 함정 롤 ${ENV_SEA_ROLL[env.sea]}° · 피칭 ${ENV_SEA_PITCH[env.sea]}° · 익수자 표류 ${ENV_SEA_DRIFT[env.sea]}kt(바람 쪽)`;
   const ic = w.querySelector('[data-envv="ice"]');
@@ -265,6 +269,8 @@ function toggleEnvPanel() {
       grp('비', 'rain', [[0, '없음'], [1, '약'], [2, '강']]) +
       grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
       grp('바다 상태', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) +
+      grp('뇌우(번개)', 'ts', [[0, '없음'], [1, '고립 셀'], [2, '산재 셀']]) +
+      `<div class="env-note" data-envv="ts"></div>` +
       grp('돌풍', 'gust', [0, 5, 10, 15, 20].map(v => [v, v ? '+' + v + 'kt' : '없음'])) +
       grp('구름 밑면', 'ceil', [0, 500, 1000, 1500, 2500, 4000].map(v => [v, v ? v + 'ft' : '없음'])) +
       grp('구름 윗면', 'ctop', [[0, '자동(+1,500)'], ...[1500, 2500, 4000, 6000, 9000, 12000].map(v => [v, v.toLocaleString() + 'ft'])]) +

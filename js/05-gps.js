@@ -1031,7 +1031,7 @@ function _ml3dSimCamera() {
   const vis = simVisAlt();
   const drawnM = vis.drawn;
   // 종전에는 '땅 + 8m' 아래로 내려가지 않아 26ft 까지 떠도 화면이 그대로였다 — 이제 기체 높이 + 눈높이
-  const camAlt = Math.max(vis.alt, drawnM + _simEyeFloorM(vis.phys)) + SIM_EYE_MIN_M;
+  const camAlt = Math.max(vis.alt, drawnM + _simEyeFloorM(vis.phys)) + (typeof simEyeM === 'function' ? simEyeM() : SIM_EYE_MIN_M);   // 기종마다 눈높이(14-simmode.js)
   const aglM = camAlt - drawnM;
   // 시선(둘러보기)을 기체 자세 위에 얹는다
   let look = { yaw: 0, pitch: 0 };

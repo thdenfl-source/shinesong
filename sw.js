@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v888';
+const CACHE = 'vfr-flight-v889';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -84,6 +84,7 @@ const CORE  = [
   './js/27-b206coll.js',
   './js/28-debrief.js',
   './js/29-env.js',
+  './js/29b-storm.js',
   './js/30-scenario.js',
   './js/31-help.js',
   './js/32-callout.js',
@@ -146,6 +147,10 @@ const LATER = [
   './sounds/cn235-flight.wav',
   './sounds/as565-ground.wav',
   './sounds/as565-flight.wav',
+  './sounds/s92-ground.wav',
+  './sounds/s92-flight.wav',
+  './sounds/ka32-ground.wav',
+  './sounds/ka32-flight.wav',
 ];
 
 // 설치 시 핵심 파일 캐시 (HTTP 캐시 우회로 항상 최신본 저장)

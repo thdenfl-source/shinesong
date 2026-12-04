@@ -43,7 +43,8 @@ const TUNE_DEFAULT = {
   // 오토로테이션 착지 평가 — 좋음(강하 · 속도 · NR) · 거침(강하 · 속도) · 나머지는 손상
   autoTd: { goodFpm: 300, goodKt: 15, goodNr: 90, roughFpm: 600, roughKt: 25 },
   // 착수(물 위) — 플로트 ARMED 로 성공하는 강하 · 속도, 공항 몇 NM 안은 물로 보지 않는다
-  ditch: { fpm: 300, kt: 20, aptNm: 2 },
+  eyeM: { s92: 3.4, ka32: 3.3 },   // 조종석 눈높이(m · 바퀴 밑에서) — 없는 기종은 05-gps.js SIM_EYE_MIN_M(3) · 큰 기체일수록 높다(14-simmode.js simEyeM)
+  ditch: { fpm: 300, kt: 20, aptNm: 2, seaMax: 4 },   // seaMax — 플로트가 견디는 해상 상태(넘으면 전복 · 29b-storm.js)
   // 함정 HAPI — 접근각(°) 경계: 높음 > high · 정상 ≥ ok · 조금 낮음 ≥ slight · 그 아래 낮음
   hapi: { high: 4.5, ok: 2.5, slight: 1.5 },
   // TCAS — RA(거리 NM · 상대고도 ft · 남은 시간 s) · TA

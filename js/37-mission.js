@@ -413,14 +413,15 @@ function rdrDetNm(c) {
 }
 // 강수 구역(비가 오면 둘레에 몇 개) — WX 모드 · WXR 겹
 function _rdrWxCells() {
+  const ts = typeof tsCellsWx === 'function' ? tsCellsWx() : [];   // 뇌우 셀(29b-storm.js)
   const rain = (typeof env !== 'undefined' && env.rain) || 0;
-  if (!rain) { rdr.wx = null; return []; }
+  if (!rain) { rdr.wx = null; return ts; }
   if (!rdr.wx || rdr.wx.rain !== rain) {
     const cells = [];
     for (let i = 0; i < 3 + rain * 2; i++) { const [la, lo] = destPoint(S.lat, S.lon, (i * 137) % 360, 6 + (i * 23) % 60); cells.push({ lat: la, lon: lo, r: 3 + (i % 3) * 3, k: Math.min(1, 0.35 + rain * 0.25 + (i % 2) * 0.2) }); }
     rdr.wx = { rain, cells };
   }
-  return rdr.wx.cells;
+  return ts.length ? rdr.wx.cells.concat(ts) : rdr.wx.cells;
 }
 function rdrStep(dt) {
   if (rdr.pwr && rdr.warm > 0) rdr.warm = Math.max(0, rdr.warm - dt);
@@ -518,6 +519,15 @@ function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
     const sz = p.kind === 'surv' ? 2.5 : Math.min(8, 2.2 + p.rcs / 6) * Math.max(0.5, 20 / rdr.rng);
     g.fillStyle = p.kind === 'air' ? 'rgba(160,255,255,0.95)' : rdr.grey ? 'rgba(235,235,235,1)' : 'rgba(190,255,190,1)';
     g.beginPath(); g.arc(c + Math.sin(rel * _mD) * r, c - Math.cos(rel * _mD) * r, Math.max(1.8, sz), 0, 2 * Math.PI); g.fill();
+  }
+  // 낙뢰 자리(뇌우 · 29b-storm.js) — WX · TURB 에서 노란 × 로 3초
+  if (cells.length && typeof tsStrikesRecent === 'function') {
+    g.strokeStyle = 'rgba(255,240,60,0.95)'; g.lineWidth = 1.6;
+    for (const k of tsStrikesRecent(3000)) {
+      const nm = distance(S.lat, S.lon, k.lat, k.lon); if (nm > rdr.rng) continue;
+      const rel = normAS(bearing(S.lat, S.lon, k.lat, k.lon) - S.hdg), r = R * nm / rdr.rng, x = c + Math.sin(rel * _mD) * r, y = c - Math.cos(rel * _mD) * r;
+      g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
+    }
   }
 }
 function rdrClearPicture() { if (rdr.pcv) rdr.pcv.getContext('2d').clearRect(0, 0, rdr.pcv.width, rdr.pcv.height); }

@@ -134,6 +134,9 @@ export async function run(page, t) {
   t.ok(Z.pop === 'lcon:true' && /^ball:\d+:block$/.test(Z.z1) && +Z.z1.split(':')[1] < 700 && Z.xfr && Z.out === 'null:0,0,980,1380',
     `확대 — Cockpit 팝아웃에서 판 누르면 그 판만(${Z.z1}) · 커진 COM ⇅ 듣는다(${Z.xfr}) · 판 밖이면 전체(${Z.out})`);
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
+  t.eq(await page.evaluate(() => [!!document.querySelector('#sim-ckpit #ck-frm-ka32'), !document.querySelector('#sim-ckpit #ck-frm-s92'), simEyeM()].join()), 'true,true,3.3',
+    '조종석 창틀 — KA-32 평면 유리(눈썹 창 가로대 · 곧은 문 기둥 · 발밑 창 틀) · 눈높이 3.3m');
+  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/ka32-ground.wav sounds/ka32-flight.wav', '소리 — 동축 반전 합성 소리(sounds/ka32-synth.py)');
   // 동축 반전 특성(14-simmode.js simHand · simCoax) — 꼬리로터 현상이 없고 · 오토로테이션 저속에서 페달이 거꾸로 · 속도가 붙으면 방향타
   const CX = await page.evaluate(() => {
     const rc0 = rotorChar; rotorChar = true; rcOpt.collYaw = true;

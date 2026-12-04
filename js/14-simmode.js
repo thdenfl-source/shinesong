@@ -755,12 +755,20 @@ function simWaterBelow() {
   try { if (typeof AIRPORTS_KR !== 'undefined' && AIRPORTS_KR.some(a => distance(S.lat, S.lon, a.lat, a.lon) < TUNE.ditch.aptNm)) return false; } catch (e) { _swallow(e); }
   return true;
 }
+// 조종석 눈높이(m) — 기종마다(TUNE.eyeM) · 없으면 3m(05-gps.js SIM_EYE_MIN_M)
+function simEyeM() {
+  const E = (typeof TUNE !== 'undefined' && TUNE.eyeM) || {};
+  for (const k of Object.keys(E)) { try { if (acIs(k)) return E[k]; } catch (e) { _swallow(e); } }
+  return typeof SIM_EYE_MIN_M !== 'undefined' ? SIM_EYE_MIN_M : 3;
+}
 function simDitchCheck(vs, spd) {
   if (!simWaterBelow()) return false;
   const v = Math.max(0, -vs), gs = Math.max(0, spd), b2 = typeof acB206 === 'function' && acB206();
   let armed = false; try { armed = !b2 && typeof ovhdGet === 'function' && (ovhdGet('fltArmSw') === 'ARMED' || ovhdGet('floatDeploy') === 'DEPLOY'); } catch (e) { _swallow(e); }
   try { if (typeof panr !== 'undefined' && acIs('as565')) armed = panr.float === 'ARMED' || !!panr.floatInfl; } catch (e) { _swallow(e); }   // 팬더 — 콘솔 EMER FLOAT · 컬렉티브 FLOAT(48-panther.js)
-  const grade = armed ? (v <= TUNE.ditch.fpm && gs <= TUNE.ditch.kt ? '성공 — 플로트 전개' : '플로트 손상 — 너무 세게') : (b2 ? '침수 — 플로트 없음' : '전복 · 침수 — 플로트 미전개(ARMED 아님)');
+  const sea = (typeof env !== 'undefined' && env.sea) || 0, seaMax = TUNE.ditch.seaMax != null ? TUNE.ditch.seaMax : 4;
+  let grade = armed ? (v <= TUNE.ditch.fpm && gs <= TUNE.ditch.kt ? '성공 — 플로트 전개' : '플로트 손상 — 너무 세게') : (b2 ? '침수 — 플로트 없음' : '전복 · 침수 — 플로트 미전개(ARMED 아님)');
+  if (/성공/.test(grade) && sea > seaMax) grade = `전복 — 해상 상태 ${sea}(플로트 한계 ${seaMax})`;   // 높은 파도 — 플로트가 펴져도 넘어간다
   simDitchLast = { vs: v, spd: gs, armed, grade };
   const txt = `착수 ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(gs)}kt`;
   try { uiToast(txt, /성공/.test(grade) ? '' : 'err', 6000); } catch (e) { _swallow(e); }
@@ -772,7 +780,7 @@ function simDitchCheck(vs, spd) {
 // 돌풍(29-env.js env.gust kt): 바람 세기가 흔들리고(simWindRel) 자세도 조금씩 흔들린다 — 공중에서만
 const simTurb = { r: 0, p: 0, ph: Math.random() * 100 };
 function simTurbStep(dt, onGnd) {
-  const g = (typeof envGustKt === 'function') ? envGustKt() : 0;
+  const g = Math.max((typeof envGustKt === 'function') ? envGustKt() : 0, (typeof tsTurbKt === 'function') ? tsTurbKt() : 0);   // 돌풍 · 뇌우 셀 안(29b-storm.js)
   if (!(g > 0) || onGnd) { simTurb.r *= 0.9; simTurb.p *= 0.9; return; }
   simTurb.ph += dt;
   const t = simTurb.ph, k = Math.min(1, g / 25);

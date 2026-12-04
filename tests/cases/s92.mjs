@@ -326,6 +326,9 @@ export async function run(page, t) {
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
+  t.eq(await page.evaluate(() => { if (!document.getElementById('sim-ckpit')) { cockpitStart(); } return [!!document.querySelector('#sim-ckpit #ck-frm-s92'), !document.querySelector('#sim-ckpit #ck-frm-ka32'), simEyeM()].join(); }), 'true,true,3.4',
+    '조종석 창틀 — S-92 큰 앞유리 · 곧은 문 기둥 · 문 창 아래 턱 · 눈높이 3.4m');
+  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/s92-ground.wav sounds/s92-flight.wav', '소리 — S-92 합성 소리(sounds/s92-synth.py)');
   // 대형기(12t) 조종 특성(14-simmode.js simHand) — 가감속 · 자세 · 요 · 토크가 흰수리보다 더디다 · 꼬리로터 현상은 그대로
   const HV = await page.evaluate(() => ({ ty: simHandTy(), coax: simCoax(), acc: simGspdFly(0, 1, 1, -300, 300), accRef: GSPD_FLY_ACC,
     roll: simHand('roll'), yawTau: simHand('yawTau'), tqTau: simHand('tqTau'), yawK: simCoaxYawK(5, 0) }));

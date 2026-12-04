@@ -301,7 +301,7 @@ function _ckpitSvg() {
   <!-- 앞유리 틀 — 위 띠 · 가운데 기둥 · 좌우 문 기둥 · 와이퍼 -->
   <path d="M0 0 H1600 V20 Q800 36 0 20 Z" fill="#141518"/>
   <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 476 + S92_DY : 520} H780 Z" fill="url(#ck-post)"/>
-  ${PAN ? _ckpitPanFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
+  ${PAN ? _ckpitPanFrame() : S92 ? _ckpitS92Frame() : CKPIT_SCR[0].k === 'ka32' ? _ckpitKaFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
   <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>`}
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
        가운데가 끊겨 보였다. 상부 콘솔 WINDSLD WIPER 스위치(LOW · HI · WASH)를 따라 밑동을 축으로 쓸어 움직인다(index.html ckWipe*).
@@ -333,6 +333,32 @@ function _ckpitSvg() {
   <rect x="764" y="528" width="72" height="24" fill="#123a5a"/><rect x="764" y="540" width="72" height="12" fill="#5a3a1a"/><line x1="764" y1="540" x2="836" y2="540" stroke="#fff" stroke-width="1.2"/>`}
   <!-- 사이클릭(좌 · 우) — 실기 그립 모양으로 35-kuhgrip.js 가 그 자리에 그린다(누르면 크게) -->
 </svg>`}`;
+}
+// 기종마다 앞유리 틀(26) — 좌우 대칭으로 왼쪽 도형만 주면 오른쪽은 거울로 그린다
+function _ckMirror(d) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => `${(1600 - +x).toFixed(0)} ${y}`); }   // 'x y' 짝마다(H · V 는 쓰지 않는다)
+function _ckFramePair(dL, fill) { return `<path d="${dL}" fill="${fill || 'url(#ck-post)'}"/><path d="${_ckMirror(dL)}" fill="${fill || 'url(#ck-post)'}"/>`; }
+// S-92 — 큰 앞유리 둘(가운데 기둥) · 위 오버헤드 콘솔이 앞유리 위로 내려온다 · 문 기둥이 곧게 서고 그 바깥은 문 창(아래로 길다) ·
+//   문 창 아래 턱(발밑 창 틀 — 실기의 아래 문 창)이 사이드 콘솔 위로 보인다
+function _ckpitS92Frame() {
+  return `<g id="ck-frm-s92">
+  <path d="M0 0 H1600 V44 Q800 70 0 44 Z" fill="#141518"/>
+  ${_ckFramePair('M150 40 L196 40 L264 ' + (540 + S92_DY) + ' L216 ' + (556 + S92_DY) + ' Z')}   <!-- 문 기둥 — 카울 어깨(y≈420)에 닿는다 -->
+  ${_ckFramePair('M0 300 L150 300 L150 316 L0 322 Z', '#1a1c1f')}
+  ${_ckFramePair('M60 640 L150 640 L150 900 L138 900 L138 652 L60 652 Z', '#1a1c1f')}
+  </g>`;
+}
+// KA-32 — 평면 유리 여러 장: 가운데 기둥 · 위 눈썹 창 띠(가로대)와 짧은 기둥 둘 · 곧은 문 기둥 · 문의 볼록 창 틀 ·
+//   계기판 아래 발밑 창(CHIN) 틀이 좌우 아래 구석에 보인다
+function _ckpitKaFrame() {
+  return `<g id="ck-frm-ka32">
+  <path d="M0 0 H1600 V30 Q800 46 0 30 Z" fill="#141518"/>
+  <path d="M230 128 Q800 108 1370 128 L1370 142 Q800 122 230 142 Z" fill="url(#ck-post)"/>
+  ${_ckFramePair('M520 20 L540 20 L546 128 L526 130 Z')}
+  ${_ckFramePair('M170 20 L214 20 L290 520 L246 530 Z')}
+  ${_ckFramePair('M0 210 Q110 190 190 230 L194 252 Q110 214 0 232 Z', '#1a1c1f')}
+  ${_ckFramePair('M80 800 L380 800 L384 812 L92 812 L92 900 L80 900 Z', '#1a1c1f')}
+  ${_ckFramePair('M380 800 L392 800 L404 900 L392 900 Z', '#1a1c1f')}
+  </g>`;
 }
 // S-92 계기판(eIPP Instrument Panel) — 검은 카울(가운데 혹 · 소화 T 손잡이 자리) · 회색 앞면 · 운용 한계 표지판 · 빛 감지기 · PED/ADJ 손잡이
 function _ckpitS92Face() {

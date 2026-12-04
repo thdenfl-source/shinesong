@@ -22,7 +22,11 @@ const SND_FILES_B206 = { gnd: 'sounds/b206-ground.wav', air: 'sounds/b206-flight
 const SND_FILES_CN = { gnd: 'sounds/cn235-ground.wav', air: 'sounds/cn235-flight.wav' };
 // AS565MB 팬더 — 4날개 주로터 23.3Hz 'whop' · 페네스트론(꼬리 덕트 팬) 780Hz 언저리 · 아리엘 2C 휘파람(sounds/as565-synth.py)
 const SND_FILES_AS = { gnd: 'sounds/as565-ground.wav', air: 'sounds/as565-flight.wav' };
-function sndFiles() { return (typeof acIs === 'function' && acIs('as565')) ? SND_FILES_AS : (typeof acIs === 'function' && acIs('cn235')) ? SND_FILES_CN : (typeof acIs === 'function' && acIs('b206')) ? SND_FILES_B206 : SND_FILES_AW; }
+// S-92A — 4날개 주로터 17.2Hz 묵직한 'whop' · 꼬리로터 84.5Hz · MGB 기어 울림 1.1/1.65kHz · CT7-8A 휘파람(sounds/s92-synth.py)
+const SND_FILES_S92 = { gnd: 'sounds/s92-ground.wav', air: 'sounds/s92-flight.wav' };
+// Ka-32 — 동축 반전(위아래 3날개) 13.7Hz · 날개 엇갈림 27.3Hz '쿵쿵' · 꼬리로터 없음 · TV3-117 휘파람(sounds/ka32-synth.py)
+const SND_FILES_KA = { gnd: 'sounds/ka32-ground.wav', air: 'sounds/ka32-flight.wav' };
+function sndFiles() { return (typeof acIs === 'function' && acIs('s92')) ? SND_FILES_S92 : (typeof acIs === 'function' && acIs('ka32')) ? SND_FILES_KA : (typeof acIs === 'function' && acIs('as565')) ? SND_FILES_AS : (typeof acIs === 'function' && acIs('cn235')) ? SND_FILES_CN : (typeof acIs === 'function' && acIs('b206')) ? SND_FILES_B206 : SND_FILES_AW; }
 const SND_XFADE = 2.5;    // 땅 ↔ 공중 소리가 겹쳐 바뀌는 시간(s)
 const SND_LIGHT = 0.3;    // LIGHT ON WHEELS — 바퀴가 떨어지기 직전 미리 섞는 이륙 후 소리의 몫
 const SND_VOL   = 0.8;    // 전체 크기(100% — 두 소리가 겹쳐도 넘치지 않게 조금 낮춰 둔다)
