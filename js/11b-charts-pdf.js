@@ -22,11 +22,17 @@ function _pdfAddFix(info, lat, lon, seen) {
 }
 
 // 차트 위 항공기 심볼 갱신 (현재 위치 S.lat/lon, 방향 S.hdg)
+//  · 평면도 밖(단면도 · 표 · 확대도 자리)이면 그리지 않는다
+//  · 차트가 돌아가 있으면(가로로 눕힌 SID 등) 기호도 그만큼 돌려 진북을 맞춘다
 function _pdfUpdateAcMarker() {
     const area = document.getElementById('pdfViewArea'); if (!area) return;
     let m = document.getElementById('pdfAcMarker');
-    if (!_pdfCalibration || typeof S === 'undefined' || S.lat == null) { if (m) m.style.display = 'none'; return; }
-    const f = _pdfLatLonToFrac(S.lat, S.lon); if (!f) { if (m) m.style.display = 'none'; return; }
+    const act = _pdfActiveGeo();
+    const has = typeof S !== 'undefined' && S && S.lat != null && isFinite(S.lat) && isFinite(S.lon);
+    const f = act && has ? _pdfLatLonToFrac(S.lat, S.lon) : null;
+    _pdfGeoChip(act, f);
+    _pdfCalBtnState(act);
+    if (!f || !f.inside) { if (m) m.style.display = 'none'; return; }
     const fitX = f.fx * _pdfBaseW, fitY = f.fy * _pdfBaseH;
     const sx = _pdfOx + _pdfTx + fitX * _pdfScale;
     const sy = _pdfOy + _pdfTy + fitY * _pdfScale;
@@ -40,13 +46,66 @@ function _pdfUpdateAcMarker() {
     m.style.display = 'block';
     m.style.left = sx + 'px';
     m.style.top  = sy + 'px';
+    const north = chartGeoNorthDeg(_pdfLatLonToFrac, S.lat, S.lon, _pdfBaseW, _pdfBaseH);
+    m.dataset.north = String(Math.round(north));
     const svg = m.firstChild;
-    if (svg) svg.style.transform = `rotate(${S.hdg || 0}deg)`;
+    if (svg) svg.style.transform = `rotate(${(S.hdg || 0) + north}deg)`;
+}
+
+// 차트 아래 왼쪽의 작은 띠 — 이 쪽에 위치를 어떻게 맞췄는지(자동 · 직접 · 못 함) · 지금 위치가 차트 안인지
+function _pdfGeoChip(act, f) {
+    const area = document.getElementById('pdfViewArea'); if (!area) return;
+    let c = document.getElementById('pdfGeoChip');
+    let txt = '', col = '#9e9e9e';
+    if (act && act.kind === 'auto') {
+        txt = `📍 차트 눈금으로 자동 맞춤 · 오차 약 ${_pdfGeoErrTxt(act.g.errM)}`;
+        col = '#00e676';
+    } else if (act) {
+        txt = '📍 직접 맞춘 위치'; col = '#00e5ff';
+    } else if (_pdfGeoInfo && !_pdfGeoInfo.ok && _pdfGeoInfo.page === _pdfCurPage) {
+        const why = _pdfGeoInfo.why;
+        if (why === 'nts') txt = '📍 축척 없는 차트(NOT TO SCALE) — 위치를 그리지 않습니다';
+        else if (why === 'fit' || why === 'check') txt = '📍 차트 눈금이 서로 맞지 않아 자동 맞춤을 하지 않았습니다';
+    }
+    if (act && f && !f.inside) txt += f.hole ? ' · 지금 위치는 확대도 자리라 그리지 않음' : ' · 지금 위치는 이 차트 밖';
+    else if (act && !f && !(typeof S !== 'undefined' && S && S.lat != null)) txt += ' · 위치 없음';
+    if (!txt) { if (c) c.remove(); return; }
+    if (!c) {
+        c = document.createElement('div');
+        c.id = 'pdfGeoChip';
+        c.style.cssText = 'position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);z-index:7;pointer-events:none;'
+            + 'background:rgba(0,0,0,0.78);border:1px solid #333;border-radius:4px;padding:3px 7px;font-size:10px;line-height:1.35;';
+        area.appendChild(c);
+    }
+    c.style.color = col;
+    c.textContent = txt;
+}
+function _pdfGeoErrTxt(m) {
+    if (!(m > 0)) return '-';
+    return m >= 1852 ? `${(m / 1852).toFixed(1)} NM` : `${m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)} m`;
+}
+// 📍 단추 색 — 위치를 그릴 수 있는 쪽이면 초록
+function _pdfCalBtnState(act) {
+    const b = document.getElementById('pdfCalBtn'); if (!b) return;
+    const on = !!act;
+    b.style.color = on ? '#00e676' : '#ff5252';
+    b.style.borderColor = on ? '#00e676' : '#ff5252';
+    b.style.background = on ? '#0d1a10' : '#1a1010';
 }
 
 // 보정 시작/재보정/삭제 토글
 async function _pdfToggleCalibration() {
     if (_pdfCalActive) { _pdfCancelCalibration(); return; }
+    const act = _pdfActiveGeo();
+    // 이 쪽은 차트 눈금으로 자동 맞춤했다 — 알려 주고, 원하면 직접 맞춘다
+    if (act && act.kind === 'auto') {
+        const g = act.g;
+        if (await uiConfirm(`이 쪽은 차트 테두리의 경위도 눈금(${g.n}개)을 읽어 위치를 자동으로 맞췄습니다.\n` +
+              `예상 오차: 약 ${_pdfGeoErrTxt(g.errM)} (눈금 글자 어긋남 ${g.rmsPt.toFixed(1)}pt)\n\n` +
+              `평면도 안에서만 현재 위치(▲)를 그립니다.\n⚠ 참고용입니다. 실제 항법에 사용하지 마세요.\n\n직접 점을 찍어 맞추시겠습니까?`,
+              { okText: '직접 맞추기', cancelText: '닫기' })) _pdfStartCalibration();
+        return;
+    }
     if (_pdfCalibration) {
         if (await uiConfirm('이 차트는 이미 위치 보정되어 있습니다.',
               { okText: '다시 보정', cancelText: '보정 삭제' })) _pdfStartCalibration();
@@ -280,7 +339,7 @@ async function _pdfCalFinish() {
         }
     }
 
-    _pdfCalibration = { pts, fit };
+    _pdfCalibration = { pts, fit, page: _pdfCurPage };
     _saveChartCalib(_pdfChartKey, _pdfCalibration);
     _pdfCancelCalibration();
     _pdfUpdateAcMarker();
@@ -331,8 +390,9 @@ async function openChart(icao, chartNum, url) {
     if (!blob) { await _offerExternalChart(icao, chartNum, url); return; }
 
     _pdfChartKey = key;
-    _pdfCalibration = _loadChartCalib(key);
+    _pdfCalibration = _loadChartCalib(key, 1);
     _pdfCalActive = false; _pdfCalPts = []; _pdfFixList = [];
+    _pdfGeoReset();
 
     const ex = document.getElementById('pdfViewerOverlay');
     if (ex) ex.remove();
@@ -361,7 +421,7 @@ async function openChart(icao, chartNum, url) {
                 <div id="pdfZoomLabel" style="color:#aaa;font-size:9px;min-width:36px;text-align:center;padding:3px 2px;"></div>
                 <div data-act="_pdfZoomIn"  title="확대" style="color:#fff;font-size:16px;font-weight:bold;cursor:pointer;padding:2px 9px;background:#1a1a1a;border:1px solid #444;border-radius:3px;line-height:1;user-select:none;">+</div>
                 <div data-act="_pdfZoomReset" title="배율 초기화" style="color:#888;font-size:9px;cursor:pointer;padding:3px 6px;background:#111;border:1px solid #333;border-radius:3px;margin-left:2px;white-space:nowrap;">1:1</div>
-                <div data-act="_pdfToggleCalibration" id="pdfCalBtn" title="현재 위치 보정/표시" style="color:#ff5252;font-size:13px;cursor:pointer;padding:2px 8px;background:#1a1010;border:1px solid #ff5252;border-radius:3px;margin-left:2px;line-height:1;user-select:none;">📍</div>
+                <div data-act="_pdfToggleCalibration" id="pdfCalBtn" title="현재 위치 표시 · 위치 맞춤" style="color:#ff5252;font-size:13px;cursor:pointer;padding:2px 8px;background:#1a1010;border:1px solid #ff5252;border-radius:3px;margin-left:2px;line-height:1;user-select:none;">📍</div>
             </div>
             <span id="pdfPageNum" style="color:#888;font-size:9px;white-space:nowrap;"></span>
         </div>
@@ -420,6 +480,8 @@ async function _pdfRender() {
     // 페이지가 1장뿐이면 ◀/▶ 네비게이션 바 숨김
     const nav = document.getElementById('pdfNavBar');
     if (nav) nav.style.display = _pdfDoc.numPages > 1 ? 'flex' : 'none';
+    // 이 쪽의 위치 맞춤(직접 맞춘 것 · 차트 눈금으로 자동) — 뒤에서 풀고 항공기 기호를 올린다
+    _pdfGeoRefresh();
 }
 
 // 현재 페이지를 _pdfRenderQ 품질(비트맵 해상도)로 그린다.
@@ -697,6 +759,7 @@ function closePdfViewer() {
     if (_pdfResizeObs) { try { _pdfResizeObs.disconnect(); } catch(e){ _swallow(e); } _pdfResizeObs = null; }
     if (_pdfResizeT) { clearTimeout(_pdfResizeT); _pdfResizeT = null; }
     _pdfCalActive = false; _pdfCalPts = []; _pdfFixList = [];
+    _pdfGeoReset();
     _pdfRenderToken++;   // 진행 중 렌더 무효화
     const ov = document.getElementById('pdfViewerOverlay'); if (ov) ov.remove();
 }
