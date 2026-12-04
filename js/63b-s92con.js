@@ -226,6 +226,21 @@ function _s9MapLt(cx, cy, ang) {
 
 // ── 판(시트) ── 두 장이 같은 엔진(확대 · 누름 · 그리기)을 쓴다 · x0 · y0 — 그림 자료 점에서 판이 비추는 자리
 const S9_SHEETS = {};
+// 13 야간 조명 — 오버헤드 COCKPIT LIGHTS 노브(0 OFF ~ 10 BRT)가 판마다 밝기를 정한다(야간 모드일 때만 — 낮에는 판 조명이 안 보인다)
+//   OVHD → 오버헤드 · LWR → 센터 페디스털 · SIDE → 양쪽 사이드 콘솔 · INSTR PNL → DU 화면(63d-s92du.js _s92dDim)
+//   s92LtFactor(k) — 0.3(노브 OFF) ~ 1(BRT) · 낮이면 늘 1
+function s92LtFactor(k) {
+  if (!document.body.classList.contains('night-mode')) return 1;
+  const v = Math.max(0, Math.min(10, +(typeof s92c !== 'undefined' && s92c[k] != null ? s92c[k] : 6)));
+  return +(0.3 + 0.07 * v).toFixed(3);
+}
+// 판 위에 덮는 검은 막(눌림은 통과) — [노브, x, y, w, h]
+function _s9DimRects(hid) {
+  const Z = hid === 'S92OV' ? [['ltOvhd', -500, -500, 3000, 3000]]
+    : hid === 'S92PD' ? [['ltSide', -500, -500, 770, 3000], ['ltLwr', 270, -500, 530, 3000], ['ltSide', 800, -500, 1000, 3000]]
+    : [['ltSide', -500, -500, 3000, 3000]];
+  return Z.map(([k, x, y, w, h]) => `<rect data-dim="${k}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity="0" pointer-events="none"/>`).join('');
+}
 function _s9Sheet(hid, x0, y0, W, H, secs, svg) { S9_SHEETS[hid] = { hid, x0, y0, W, H, secs, svg, zm: { cur: null, vb: [x0, y0, W, H], raf: 0, tok: 0 } }; }
 const _s9OnOff = (ov, on = 'ON') => ({ ov, pos: ['OFF', 'ON'], from: v => v === on ? 'ON' : 'OFF', to: v => v === 'ON' ? on : 'OFF' });
 const _s9Fcp = f => () => { try { f(); } catch (e) { _swallow(e); } try { if (typeof fcpsSync === 'function') fcpsSync(); if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); } };
@@ -439,10 +454,13 @@ function _s9Afcs(ox, sfx, right) {
     .forEach(([k, l, act, lit], i) => { o.push(T(X[i], 91, l, { fs: 3.4 })); o.push(_s9Key(X[i], 97, 13, 7, k + sfx, 'ON', { act, lit: lit || (() => false), fs: 3.6, fill: '#202325' })); });
   o.push(_s9Disp(336 + ox, 116, 104, 57, 'afd' + sfx, { text: () => [] }));
   const legs = [['mAltp', 'ALTP', _s9Fcp(() => altaPush()), () => altArmed], ['mRalt', 'RALT', _s9Fcp(() => crhtPush()), () => crhtOn],
-    ['mVs', 'VS', _s9Fcp(() => vsPush()), () => vsModeOn], ['mGa', 'GA', () => _s9cToast('GO AROUND — 상승 자세 · 속도 잡기'), () => false]];
+    ['mVs', 'VS', _s9Fcp(() => vsPush()), () => vsModeOn], ['mGa', 'GA', _s9Fcp(() => s92TransUp()), () => _s9cT(() => gaOn, false)]];
   const bot = right ? [['mLoc', 'LOC', _s9Fcp(() => navCplPush()), () => navApOn, 'CAP'], ['mGs', 'G/S', _s9Fcp(() => navCplPush()), () => navApOn, 'ARM'],
-    ['mDcl', 'DCL', _s9Fcp(() => tdhEngage()), () => tdOn], ['mRtn', 'RTN', () => _s9cToast('RTN — 표시한 점으로 돌아가기(MARK ON TOP)'), () => false]]
-    : [['mNav', 'NAV', _s9Fcp(() => navCplPush()), () => navApOn]];
+    ['mDcl', 'DCL', _s9Fcp(() => tdhEngage()), () => tdOn], ['mRtn', 'RTN', _s9Fcp(() => s92RtnPush()), () => _s9cT(() => s92sar.rtn, false)]]
+    // 15 SAR — 왼쪽 FCP 아래 줄: NAV · HOV(호버 유지) · TDN(내려가기 80kt/200ft) · MRK(자리 표시 — RTN 이 돌아온다)
+    : [['mNav', 'NAV', _s9Fcp(() => navCplPush()), () => navApOn], ['mHov', 'HOV', _s9Fcp(() => s92HovHold()), () => _s9cT(() => s92HovOn(), false)],
+      ['mTdn', 'TDN', _s9Fcp(() => s92Tdown()), () => _s9cT(() => crhtOn && !hhtOn && selCrht === TDN_AGL && selSpd === TDN_SPD, false)],
+      ['mMrk', 'MRK', () => s92Mark(), () => _s9cT(() => !!s92sar.mk, false)]];
   legs.forEach(([k, l, act, lit], i) => { o.push(_s9Key(X[i], 110, 8, 3.6, k + sfx, '', { act })); o.push(_s9Leg(X[i], 129, 'lg:' + k + sfx, l, lit, S9C.grn, { fs: 5, off: '#eef1f3' })); });
   bot.forEach(([k, l, act, lit, cap], i) => {
     o.push(_s9Key(X[i], 180, 8, 3.6, k + sfx, '', { act })); o.push(_s9Leg(X[i], 169, 'lg:' + k + sfx, l, lit, S9C.grn, { fs: 5, off: '#eef1f3' }));
@@ -736,7 +754,9 @@ function _s92PdSvg() {
   o.push(`<path d="M272 84H800C784 88 773 100 772 124V362H667V642H302V124C301 100 290 88 272 84Z" fill="#151517" stroke="${S9C.edge}" stroke-width="1"/>`);
   o.push(_s9Afcs(0, '', false), _s9Afcs(293, '2', true));
   // 좌우 FCP 사이 — 위 NPX138 FM 무전기(흰수리와 같은 기기 · 22-npx138.js) · 아래 왼쪽 크로노미터 · 오른쪽 HF 조절기
-  o.push(_s9Npx(464, 96, .29), _s9Hf(530, 142, .6));
+  // 12 — 두 FCP 사이 칸(x 460~607 · y 86~209)을 장착판 두 장으로 채운다: 위 NPX(4:1 — 위아래 빈틈 없이 판 가운데) · 아래 크로노 · HF
+  o.push(_s9Pnl(460, 86, 607, 140, { dz: 0, sc: [[463.4, 98], [463.4, 128], [603.6, 98], [603.6, 128]] }), _s9Pnl(460, 140, 607, 209, { dz: 0, sc: [[463.4, 147], [463.4, 202], [603.6, 147], [603.6, 202]] }));
+  o.push(_s9Npx(466.3, 96.2, .28), _s9Hf(530, 142, .6));
   o.push('<g transform="translate(-38 50)">');
   // 크로노미터(디지털 — SELECT 로 UT · LT · FT · ET · CONTROL 로 ET 시작 · 멈춤 · 0)
   o.push(`<rect x="505" y="92" width="57" height="64" rx="5" fill="#2a2c2f" stroke="#0c0d0e" stroke-width=".9"/>` + [[509, 96], [558, 96], [509, 152], [558, 152]].map(([a, b]) => _s9Sc(a, b, 1.6)).join('') +
@@ -986,6 +1006,7 @@ function _s9RenderRoot(root, pfx) {
     if (d === 'gear') { setA(el, 'transform', v === 'UP' ? '' : 'translate(0 19)'); return; }
     if (d === 'pkBrk') { setA(el, 'transform', v === 'SET' ? 'translate(0 5)' : ''); return; }
   });
+  root.querySelectorAll('[data-dim]').forEach(el => setA(el, 'fill-opacity', (1 - s92LtFactor(el.dataset.dim)).toFixed(2)));
   root.classList.toggle('s9-test', test);
 }
 function s92ConRenderAll(force) { Object.keys(S9_SHEETS).forEach(h => s92ConRender(h, force)); }
@@ -1056,7 +1077,7 @@ function s92ConBuild() {
     host.dataset.built = '1'; host.classList.add('s9-host');
     _s9P = _s9Pfx(SH.hid);
     host.innerHTML = `<svg class="s9-svg" viewBox="${SH.x0} ${SH.y0} ${SH.W} ${SH.H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">` +
-      _s9cDefs() + `<rect x="${SH.x0}" y="${SH.y0}" width="${SH.W}" height="${SH.H}" fill="${S9C.bg}"/>` + SH.svg() + '</svg>' +
+      _s9cDefs() + `<rect x="${SH.x0}" y="${SH.y0}" width="${SH.W}" height="${SH.H}" fill="${S9C.bg}"/>` + SH.svg() + _s9DimRects(SH.hid) + '</svg>' +
       '<button type="button" class="s9-back" title="전체 콘솔로 돌아가기(Esc)">◀ 전체 콘솔</button>';
     _s9cSave();
     host.addEventListener('pointerdown', e => _s9Down(SH, e));
@@ -1092,7 +1113,7 @@ function s92CkViewHtml(k, style) {
   const V = S92_CKV[k], SH = V && S9_SHEETS[V.hid]; if (!SH) return '';
   const p0 = _s9P; _s9P = 'v' + k;
   const svg = `<svg class="s9-svg s9-ckv" data-h="${V.hid}" data-p="${_s9P}" viewBox="${V.vb.join(' ')}" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg">` +
-    _s9cDefs() + SH.svg() + '</svg>';
+    _s9cDefs() + SH.svg() + _s9DimRects(SH.hid) + '</svg>';
   _s9P = p0;
   return `<div class="ck-con s9-ckc" id="ck-s9-${k}" data-act="ckS92Open" data-arg='["${k}"]' title="${V.name} — 눌러 크게(조작)" style="${style}">${svg}</div>`;
 }

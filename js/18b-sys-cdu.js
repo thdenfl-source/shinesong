@@ -266,7 +266,8 @@ function hydEmerPump() {
 }
 function hydPsi() {
   const rot = _sysRotor(), emer = hydEmerPump();
-  return { 1: emer ? Math.max(rot ? 2960 : 0, HYD_EMER_PSI) : (rot ? 2960 : 0), 2: rot ? 3060 : 0 };
+  const h = { 1: emer ? Math.max(rot ? 2960 : 0, HYD_EMER_PSI) : (rot ? 2960 : 0), 2: rot ? 3060 : 0 };
+  return typeof s92HydAdj === 'function' ? s92HydAdj(h) : h;   // S-92 유압 고장(63-s92.js · 그 기종일 때만 있다)
 }
 function hydNormal() { const h = hydPsi(); return [1, 2].every(n => h[n] >= HYD_NORM[0] && h[n] <= HYD_NORM[1]); }
 function _sysOatC() {

@@ -250,7 +250,7 @@ function s92CyclicSvg(id = '') {
   <!-- AP DISC(빨강) · CRG REL · DEP HVR · FD STBY -->
   ${_s9GBtn('apCut', 140, 40, 7, `url(#kg-red${id})`)}${_s9L(140, 58, 'AP DISC', 5.6)}
   ${_s9GBtn('hook', 132, 84, 6, `url(#kg-knob${id})`)}${_s9L(150, 96, 'CRG REL', 5.6)}
-  ${_s9GBtn('depHvr', 94, 94, 5.5, `url(#kg-white${id})`, s92s.depHvr ? '#3cff6a' : '')}${_s9L(94, 110, 'DEP HVR', 5.4, 'middle', s92s.depHvr ? '#3cff6a' : '#e9ecef')}
+  ${_s9GBtn('depHvr', 94, 94, 5.5, `url(#kg-white${id})`, _s92T(() => gaOn, false) ? '#3cff6a' : '')}${_s9L(94, 110, 'DEP HVR', 5.4, 'middle', _s92T(() => gaOn, false) ? '#3cff6a' : '#e9ecef')}
   ${_s9GBtn('apDis', 112, 140, 6, `url(#kg-knob${id})`)}${_s9L(150, 142, 'FD STBY', 5.6, 'start')}
   <!-- 손잡이 앞 — TRIM REL(방아쇠) · ICS/RADIO -->
   <g data-kg="ftr" style="cursor:pointer"><path d="M74 150 Q62 160 66 178 L78 176 Q76 164 84 156 Z" fill="${_s9Hot('ftr') ? '#4a5a3a' : '#2a2b2e'}" stroke="#000"/></g>${_s9L(58, 190, 'TRIM REL', 5.6, 'end')}
@@ -279,9 +279,138 @@ function s92GripPress(k) {
     } else { s92GripPress._fc = now + 4000; _s92Toast('EMER FLOATS — 덮개 열림 · 다시 누르면 ARM / SAFE', 'warn', 2500); }
     return true;
   }
-  if (k === 'depHvr') { s92s.depHvr = !s92s.depHvr; _s92Save(); _s92Toast(s92s.depHvr ? 'DEPART HOVER — 호버에서 가속 · 상승(AFCS)' : 'DEPART HOVER 풀림'); return true; }
+  if (k === 'depHvr') { s92TransUp(); return true; }   // 15 — DEP HVR 은 TRANS UP(G/A) 과 같은 길
   if (k === 'ga') { try { if (typeof gaOn !== 'undefined' && gaOn) { gaRelease(); _s92Toast('GO AROUND 풀림'); } else if (typeof gaEngage === 'function') { gaEngage(); _s92Toast('GO AROUND'); } } catch (e) { _swallow(e); } return true; }
   if (k === 'hook') { _s92Toast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { if (typeof fdrNote === 'function') fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } return true; }
   return false;
 }
-try { appRegister({ s92GearSet }); } catch (e) { _swallow(e); }
+
+// ══════════════════════════════════════════════════════
+// 14 S-92 계통 고장 — 유압 1 · 2 · 3(백업) · 발전기 1 · 2 · MGB 오일 새기
+//   s92FailSet(k, on) — k: hyd1 · hyd2 · hyd3 · gen1 · gen2 · mgb · 'clear'(모두 풀기) · DU UTIL ▸ FAIL 쪽에서 고른다
+//   유압   그 계통 압력 0(EICAS HYD PRESSURE 바늘 · HLTH STATUS) — 1 · 2 가운데 하나가 빠지면 백업 펌프(3)가 저절로 돌아
+//          그 쪽 서보를 맡는다(BACKUP PUMP ON 조언). 백업까지 빠지면 BACKUP HYD PRES(주의)
+//   발전기 GCU 가 저전압으로 4.5초 뒤 떼어 낸다(36-kuhsys.js elecFault — '1 GEN' 주의 · 남은 발전기가 두 버스를 맡는다)
+//   MGB    오일이 샌다 — 압력이 약 2분 반에 걸쳐 0 으로 · 온도가 오른다. 오버헤드 MGB OIL BYP 를 BYP 로 두면
+//          새는 냉각기를 건너뛰어 압력이 그 자리에 멎는다(MGB BYP ON 조언). 25 PSI 아래 MGB OIL PRES · 120 °C 넘으면 MGB OIL TEMP(경고)
+// ══════════════════════════════════════════════════════
+const S92F_NAME = { hyd1: '1번 유압', hyd2: '2번 유압', hyd3: '3번(백업) 유압', gen1: '1번 발전기', gen2: '2번 발전기', mgb: 'MGB 오일 새기' };
+const S92F_MGB = { p: 43, t: 91, lowP: 25, hiT: 120, leak: 43 / 150 };   // 정상 압력 · 온도 · 경고 · 새는 빠르기(PSI/s)
+const s92f = { hyd1: false, hyd2: false, hyd3: false, gen1: false, gen2: false, mgb: false, mgbP: S92F_MGB.p, mgbT: S92F_MGB.t };
+function s92FailSet(k, on = true) {
+  if (k === 'clear') { Object.keys(S92F_NAME).forEach(n => s92FailSet(n, false)); return; }
+  if (!(k in S92F_NAME)) return;
+  s92f[k] = !!on;
+  if (k === 'gen1' || k === 'gen2') {
+    try { if (typeof elecFaultSet === 'function') elecFaultSet(k, on ? 'UV' : null); if (!on && typeof elecGcu !== 'undefined') elecGcu.trip[k === 'gen1' ? 1 : 2] = false; } catch (e) { _swallow(e); }
+  }
+  if (k === 'mgb' && !on) { s92f.mgbP = S92F_MGB.p; s92f.mgbT = S92F_MGB.t; }
+  if (on) { try { if (typeof fdrNote === 'function') fdrNote(`S-92 고장 — ${S92F_NAME[k]}`, 'err'); } catch (e) { _swallow(e); } }
+}
+function s92FailAny() { return Object.keys(S92F_NAME).some(k => s92f[k]); }
+const _s92Rot = () => _s92T(() => (engParams().nr || 0) > 40, true);
+const _s92Byp = () => _s92T(() => s92ConGet('mgbByp') === 'BYP', false);
+// 유압 압력(18b-sys-cdu.js hydPsi 가 부른다) — 고장난 계통은 0
+function s92HydAdj(h) { if (s92f.hyd1) h[1] = 0; if (s92f.hyd2) h[2] = 0; return h; }
+function s92Hyd3Psi(rot) { return rot && !s92f.hyd3 ? 3010 : 0; }
+// EICAS 값(18-system.js eisData 가 부른다) — MGB 오일 압력 · 온도
+function s92EisAdj(D) { if (s92f.mgb && D.rot) D.mgb = [Math.round(s92f.mgbT), Math.round(s92f.mgbP)]; D.hyd3 = s92Hyd3Psi(D.rot); return D; }
+function s92FailStep(dt) {
+  if (!s92f.mgb || !_s92Rot()) return;
+  const byp = _s92Byp();
+  if (!byp) s92f.mgbP = Math.max(0, s92f.mgbP - S92F_MGB.leak * dt);
+  s92f.mgbT = Math.min(150, s92f.mgbT + (s92f.mgbP < S92F_MGB.lowP ? 0.5 : byp ? 0.03 : 0.12) * dt);
+}
+setInterval(() => { try { s92FailStep(1); } catch (e) { _swallow(e); } }, 1000);
+// CAS(03-pfd.js pfdMsgs 가 부른다)
+function s92FailCas() {
+  const A = '#ffb000', G = '#22e022', R = '#ff3030', out = [];
+  if (s92f.hyd1) out.push({ t: '1 HYD PRES', c: A });
+  if (s92f.hyd2) out.push({ t: '2 HYD PRES', c: A });
+  if (s92f.hyd3) out.push({ t: 'BACKUP HYD PRES', c: A });
+  else if ((s92f.hyd1 || s92f.hyd2) && _s92Rot()) out.push({ t: 'BACKUP PUMP ON', c: G });
+  if (s92f.mgb && _s92Rot()) {
+    if (s92f.mgbP < S92F_MGB.lowP) out.push({ t: 'MGB OIL PRES', c: R });
+    if (s92f.mgbT > S92F_MGB.hiT) out.push({ t: 'MGB OIL TEMP', c: R });
+  }
+  if (_s92Byp()) out.push({ t: 'MGB BYP ON', c: G });
+  return out;
+}
+try { if (typeof CAS_VOICE === 'object') Object.assign(CAS_VOICE, { 'MGB OIL PRES': ['MGB PRESSURE, MGB PRESSURE', true], 'MGB OIL TEMP': ['MGB TEMPERATURE, MGB TEMPERATURE', true] }); } catch (e) { _swallow(e); }
+
+// ══════════════════════════════════════════════════════
+// 15 SAR 커플 모드(S-92 FCP · 컬렉티브) — 흰수리 FCP 의 T/D · G/A · HHT · GSPD 를 같은 길로 쓴다(14-simmode.js · 01-state.js)
+//   HOV  호버 유지 — 지상속도 0(GSPD · 바람이 불어도 제자리) + 지금 전파고도(HHT) · 지상속도 30kt 아래에서
+//   TDN  내려가기(Transition Down) — IAS 80kt · 전파고도 200ft(tdownSet)
+//   DCL  호버로 내려가기(Approach to Hover) — 3° 로 내려가 HHT 에서 제자리 호버(tdhEngage)
+//   GA · DEP HVR  올라가기(Transition Up · Go Around) — 호버면 기수를 숙여 가속 · 상승(gaEngage)
+//   MRK  지금 자리 표시(호버 페이지 □) · RTN  표시한 자리로 돌아가 그 위에서 호버(지금 전파고도를 지키며 · 가까워지면 속도를 줄인다)
+//   (SIM 모드에서 기체를 몰 때 쓴다 — 아니면 알림만)
+// ══════════════════════════════════════════════════════
+const S92_RTN = { vmax: 80, vmin: 15, slowNm: 0.6, capNm: 0.05, capKt: 30 };
+const s92sar = { rtn: false, mk: null };
+const _s92Sim = n => { if (_s92T(() => simModeOn, false)) return true; _s92Toast(`${n} — SIM 모드에서 기체를 몰 때 씁니다`); return false; };
+const _s92Btns = () => { try { updateHoverBtns(); updateApInhibit(); updateGaBtn(); } catch (e) { _swallow(e); } };
+function s92GsKt() { return _s92T(() => Math.hypot(gspdOn ? gspdActFwd : S.spd, gspdOn ? gspdActLat : 0), S.spd || 0); }
+function s92HovOn() { return _s92T(() => gspdOn && hhtOn && crhtOn, false); }
+function s92HovHold() {
+  if (s92HovOn()) { try { toggleGspd(); hhtOn = false; crhtOn = false; } catch (e) { _swallow(e); } _s92Btns(); _s92Toast('HOVER HOLD 풀림'); return false; }
+  if (!_s92Sim('HOVER HOLD')) return false;
+  if (s92GsKt() > S92_RTN.capKt) { _s92Toast(`HOVER HOLD — 지상속도 ${S92_RTN.capKt}kt 아래에서 겁니다`, 'warn'); return false; }
+  s92sar.rtn = false;
+  try {
+    if (typeof tdOn !== 'undefined' && tdOn) tdownRelease();
+    if (typeof gaOn !== 'undefined' && gaOn) gaRelease();
+    selHht = Math.max(10, Math.round(radarAltFt() / 10) * 10);
+    altHoldOn = false; vsModeOn = false; crhtOn = true; hhtOn = true;
+    if (!gspdOn) toggleGspd();
+    gspdRefFwd = 0; gspdRefLat = 0;
+  } catch (e) { _swallow(e); }
+  _s92Btns(); _s92Toast(`HOVER HOLD — 제자리 · 전파고도 ${_s92T(() => selHht, 0)} ft`);
+  return true;
+}
+function s92Tdown() { if (!_s92Sim('TRANS DOWN')) return; try { tdownSet(); } catch (e) { _swallow(e); } _s92Toast('TRANS DOWN — 80kt · 전파고도 200ft'); }
+function s92TransUp() {
+  if (_s92T(() => gaOn, false)) { try { gaRelease(); } catch (e) { _swallow(e); } _s92Toast('TRANS UP 풀림'); return; }
+  if (!_s92Sim('TRANS UP')) return;
+  s92sar.rtn = false;
+  try { gaEngage(); } catch (e) { _swallow(e); }
+  _s92Toast('TRANS UP — 가속 · 상승(GO AROUND)');
+}
+function s92Mark() {
+  s92sar.mk = { lat: S.lat, lon: S.lon };
+  try { hoverPosOn = true; hoverPosLat = S.lat; hoverPosLon = S.lon; const b = document.getElementById('hover-pos-btn'); if (b) b.classList.add('on'); } catch (e) { _swallow(e); }
+  _s92Toast('MARK — 지금 자리를 표시(RTN 으로 돌아온다)');
+}
+function s92RtnPush() {
+  if (s92sar.rtn) { s92sar.rtn = false; _s92Toast('RTN 풀림'); return; }
+  if (!s92sar.mk) { _s92Toast('RTN — 먼저 MRK 로 자리를 표시하십시오', 'warn'); return; }
+  if (!_s92Sim('RTN')) return;
+  try {
+    if (gspdOn) toggleGspd();
+    if (typeof tdOn !== 'undefined' && tdOn) tdownRelease();
+    if (typeof gaOn !== 'undefined' && gaOn) gaRelease();
+    if (!crhtOn) { selCrht = Math.max(50, Math.round(radarAltFt() / 10) * 10); crhtOn = true; hhtOn = false; altHoldOn = false; }
+    simIasOn = true; hdgSelOn = true; rollApOn = true; bankTarget = 0;
+  } catch (e) { _swallow(e); }
+  s92sar.rtn = true; _s92Btns(); s92RtnStep();
+  _s92Toast(`RTN — 표시한 자리로(${s92RtnInfo().nm.toFixed(2)} NM)`);
+}
+function s92RtnInfo() {
+  const m = s92sar.mk; if (!m) return { nm: 0, brg: 0 };
+  return { nm: distance(S.lat, S.lon, m.lat, m.lon), brg: bearing(S.lat, S.lon, m.lat, m.lon) };
+}
+function s92RtnStep() {
+  if (!s92sar.rtn) return;
+  if (!_s92T(() => simModeOn && simIasOn && crhtOn && !gspdOn, false)) { s92sar.rtn = false; return; }   // 조종사가 축을 가져갔다
+  const { nm, brg } = s92RtnInfo();
+  if (nm < S92_RTN.capNm && S.spd < S92_RTN.capKt) { s92sar.rtn = false; s92HovHold(); return; }
+  try {
+    selHdg = ((Math.round(brg) + 359) % 360) + 1; hdgSelOn = true; rollApOn = true;   // selHdg 는 진방위(09-cdu.js 가 toTrue 로 넣는다)
+    selSpd = Math.round(Math.max(S92_RTN.vmin, Math.min(S92_RTN.vmax, S92_RTN.vmax * nm / S92_RTN.slowNm)));
+    if (nm < S92_RTN.capNm * 3) selSpd = Math.min(selSpd, S92_RTN.capKt - 5);
+  } catch (e) { _swallow(e); }
+}
+setInterval(() => { try { s92RtnStep(); } catch (e) { _swallow(e); } }, 250);
+
+try { appRegister({ s92GearSet, s92FailSet, s92HovHold, s92Tdown, s92TransUp, s92Mark, s92RtnPush }); } catch (e) { _swallow(e); }

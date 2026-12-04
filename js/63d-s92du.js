@@ -314,8 +314,10 @@ function s92DuScreen(g, x, y, w, h, du) {
   g.restore();
 }
 // 밝기(BRT) — 검은 막을 덮는다 · 대비(CONT) — 흐린 회색 막
+//   야간에는 오버헤드 INSTR PNL 노브가 함께 줄인다(63b-s92con.js s92LtFactor)
 function _s92dDim(g, d, x, y, w, h) {
-  if (d.brt < 1) { g.fillStyle = `rgba(0,0,0,${(1 - d.brt).toFixed(2)})`; g.fillRect(x, y, w, h); }
+  const b = d.brt * (typeof s92LtFactor === 'function' ? s92LtFactor('ltInstr') : 1);
+  if (b < 1) { g.fillStyle = `rgba(0,0,0,${(1 - b).toFixed(2)})`; g.fillRect(x, y, w, h); }
   if (d.cont < 1) { g.fillStyle = `rgba(60,60,60,${((1 - d.cont) * 0.6).toFixed(2)})`; g.fillRect(x, y, w, h); }
 }
 // ── 가운데 DU — 레이더 전용(해경 옵션) ──
@@ -753,7 +755,7 @@ function _s92dEicas(g) {
   const hyd = E ? E.hyd : [0, 0], rot = (P.nr || 0) > 40;
   // 유압
   _s92dT(g, 'HYD PRESSURE', 302, 46, 19);
-  [[hyd[0], 1], [hyd[1], 2], [rot ? 3010 : 0, 3]].forEach(([psi, n], i) => _s92dHyd(g, 254 + i * 52, 98, psi, n));
+  [[hyd[0], 1], [hyd[1], 2], [E && E.hyd3 != null ? E.hyd3 : (rot ? 3010 : 0), 3]].forEach(([psi, n], i) => _s92dHyd(g, 254 + i * 52, 98, psi, n));
   // OBE — 숨겨 둔 값(NR · NP · TQ)
   if (s92du.obe) {
     _s92dT(g, 'NR', 430, 40, 16, S92P_C.wht, 'left'); _s92dT(g, String(Math.round(P.nr || 0)), 590, 40, 20, S92P_C.grn, 'right');
