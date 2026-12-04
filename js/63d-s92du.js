@@ -775,6 +775,9 @@ function _s92dEicas(g) {
 }
 
 // ── VIDEO — VIDEO 단추를 누를 때마다 HOIST(호이스트 카메라 · 24-sar.js) → EO/IR(전탐석 터릿 영상 · 37b-msnview.js) → MAP(움직이는 지도 · 15b-ckpit.js) ──
+//   HOIST 를 그리는 동안은 호이스트 카메라(화면 밖 3D 지도)를 거두지 말라고 알린다(24-sar.js _sarCamUpdate 가 본다 · 1.5초)
+let _s92HoistT = -1e9;
+function s92HoistWant() { return performance.now() - _s92HoistT < 1500; }
 function _s92dVideo(g, d) {
   const v = (d && S92D_VID.includes(d.vid)) ? d.vid : 'HOIST', X = 12, Y = 84, W = 576, H = 640;
   g.fillStyle = '#000'; g.fillRect(0, 0, 600, 800);
@@ -784,7 +787,7 @@ function _s92dVideo(g, d) {
     _s92dT(g, n, cx, 72, 18, on ? S92P_C.cyn : '#7d848a'); });
   let drawn = false;
   try {
-    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { sarHoistCamDrawTo(g, X, Y, W, H); drawn = true; }
+    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { _s92HoistT = performance.now(); sarHoistCamDrawTo(g, X, Y, W, H); drawn = true; }
     else if (v === 'EO/IR' && typeof eoirVideoDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) { eoirVideoDrawTo(g, X, Y, W, H); drawn = true; }
     else if (v === 'MAP' && typeof ckMapDraw === 'function') { ckMapDraw(g, X, Y, W, H); drawn = true; }
   } catch (e) { _swallow(e); }

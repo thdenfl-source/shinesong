@@ -272,6 +272,15 @@ export async function run(page, t) {
     for (let i = 0; i < 4; i++) { s92DuKey('du2', 'T:VIDEO'); o.vid.push(s92du.du2.vid); }
     { const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400; s92du.du2.vid = 'MAP'; s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'du2', false); s92du.du2.vid = 'HOIST'; }
     o.vid = o.vid.join() + '|' + s92du.du4.vid;
+    // HOIST — 호이스트 카메라(화면 밖 3D 지도)가 SYSTEM 창이 HOIST 가 아니어도 살아 있다(종전: 50ms 마다 거둬 까맸다)
+    { const sp0 = sysPage; try { sysPageSet('asys_fuel'); } catch (e) { /* */ }
+      const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400; s92du.du2.vid = 'HOIST';
+      const paint = () => s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'du2', false);
+      // 그리는 동안 같은 카메라여야 한다 — 종전에는 거의 매번 다시 만들어 늘 빈 화면이었다(바쁠 때 그래픽 문맥을 한 번 잃는 것은 견딘다)
+      paint(); let m = _sarCam.map, re = 0, lg = '';
+      for (let i = 0; i < 10; i++) { await new Promise(r => setTimeout(r, 120)); if (_sarCam.map !== m) { re++; m = _sarCam.map; } lg += _sarCam.map ? 1 : 0; paint(); if (_sarCam.map !== m) { re++; m = _sarCam.map; } }
+      const ok = !!_sarCam.map && re <= 1;
+      o.hcam = typeof maplibregl === 'undefined' ? 'nogl' : String(ok); if (!ok) o.hcam += ` 다시 만듦 ${re} · ${lg} ${_sarCam.mode} ${sysPage}`; try { sysPageSet(sp0); } catch (e) { /* */ } }
     s92DuKey('du2', 'T:EICAS');
     // 가운데 — 레이더 전용(화면 단추 · 라인 셀렉트 키가 듣지 않는다) · 가로 칸
     o.rdr = [s92du.du3.pg, s92DuKey('du3', 'T:NAV'), s92DuKey('du3', 'L1'), s92du.du3.pg].join();
@@ -286,7 +295,7 @@ export async function run(page, t) {
   t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R1 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
   t.ok(DU.cold === 'PFD,EICAS,RADAR,EICAS,PFD,2', `전원 넣을 때 화면 — PFD · EICAS · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
-  t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid})`);
+  t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST' && DU.hcam === 'true', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid}) · HOIST 카메라가 꺼지지 않고 그려진다(${DU.hcam})`);
   t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5 && DU.rdrChart === 'true,true,true,false' && DU.rdrCmd === 'SHARED,SHARE,true,true', `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn} · CHART ${DU.rdrChart} · 시작 권한 ${DU.rdrCmd}`);
   t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
