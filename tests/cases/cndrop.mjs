@@ -1,9 +1,8 @@
 // CN-235 투하 · CARP(js/57-cn-drop.js) — 셈한 CARP 에서 놓으면 목표에 떨어진다 · 바람 표류 · DROP 신호 · 남은 수 · 도구 메뉴
 export const name = 'CN-235 투하 · CARP';
+export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'cn235');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof dropCarp === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(400);

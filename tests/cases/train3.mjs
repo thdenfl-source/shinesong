@@ -1,11 +1,11 @@
 // 훈련 보강 3 — 유압 · 무게중심 · 호버 성능(Bell) · 밤 불빛 · 구름 · 돌풍 · RA 콜아웃 · 체크리스트 자동 확인 · 관제 응답 ·
 // 비행 저장 · 보고서 · 도움말
+import { reopenApp } from '../lib/env.mjs';
 export const name = '훈련 보강 3';
+export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   // ── Bell — 유압 · 무게중심 · 호버 성능 ──
-  const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);
@@ -124,7 +124,7 @@ export async function run(page, t) {
     '체크리스트 — 콘솔 스위치 항목은 지금 상태로 자동 확인(맞으면 ✓ · 다르면 지금 값) · 확인할 수 없는 항목은 그대로');
 
   // ── 흰수리로 — 밤 불빛 · 구름 · RA 콜아웃 · 비행 저장 · 보고서 · 도움말 ──
-  u.searchParams.set('ac', 'aw189'); await page.goto(u.toString());
+  page = await reopenApp(page, { ac: 'aw189' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof envSet === 'function', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);

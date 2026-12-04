@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v894';
+const CACHE = 'vfr-flight-v895';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -47,6 +47,7 @@ const CORE  = [
   './js/03-pfd.js',
   './js/03b-pfd-draw.js',
   './js/04-map.js',
+  './js/04b-map-ui.js',
   './js/05-gps.js',
   './js/06-nav.js',
   './js/07-sim.js',
@@ -58,8 +59,10 @@ const CORE  = [
   './js/09a-cdu-perf.js',
   './js/09c-cdu-checklist.js',
   './js/09d-cdu-track.js',
+  './js/09e-cdu-util.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
+  './js/10b-notam.js',
   './js/11-charts.js',
   './js/11b-charts-pdf.js',
   './js/11c-charts-relay.js',
@@ -97,6 +100,7 @@ const CORE  = [
   './js/36-kuhsys.js',
   './js/36a-fire.js',
   './js/37-mission.js',
+  './js/37c-msn-light.js',
   './js/37a-dvr.js',
   './js/37b-msnview.js',
   './js/38-mirror.js',
@@ -133,6 +137,7 @@ const CORE  = [
   './js/65-find.js',
   './js/66-gnss.js',
   './js/67-offline.js',
+  './js/69-wire.js',
   './js/62-ka32.js',
   './js/62b-ka32con.js',
   './js/63-s92.js',
@@ -141,6 +146,7 @@ const CORE  = [
   './js/63c-s92pfd.js',
   './js/63d-s92du.js',
   './js/63e-s92mfd.js',
+  './js/68-wb.js',
 ];
 
 // 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다

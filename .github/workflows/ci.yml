@@ -35,6 +35,11 @@ jobs:
         run: node tests/check-syntax.mjs
       - name: 전역 이름 겹침 검사
         run: node tests/check-globals.mjs
+      - name: 파일 크기 상한
+        run: node tests/check-size.mjs
+      # 관리 24 — 안 쓰는 함수 · 검사 손잡이 목록(tests/test-hooks.json)에 없는 검사 전용 함수가 생기면 멈춘다
+      - name: 안 쓰는 함수
+        run: node tools/find-dead.mjs --strict
       # 관리 11 — 사이트를 Actions 로 배포하면(deploy.yml 이 배포마다 번호에 꼬리를 붙인다) 번호를 올리지 않아도 된다:
       #   그때는 꼬리표(?v=)가 sw.js 번호와 같은지만 본다. 'Deploy from a branch' 이면 예전처럼 올렸는지까지 본다.
       - name: 서비스워커 캐시 번호 확인

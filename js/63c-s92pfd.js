@@ -270,7 +270,17 @@ function _s92pHsi(g, cx, cy, r, arc = false) {
     g.textAlign = 'center'; g.fillText([P.egpws ? 'TERR' : P.wxr ? 'WX' : '', P.tcas ? 'TFC' : ''].filter(Boolean).join(' '), arc ? -r * .55 : 0, arc ? -r * .45 : r * .52); }
   g.restore();
 }
+// 호버 기준점(HOV POS — 01-state.js hoverPosLat/Lon)까지 — 기체 축(앞 · 오른쪽 ft) · 거리. 기준점이 없으면 null
+function s92HoverRef() {
+  if (typeof hoverPosOn === 'undefined' || !hoverPosOn || !Number.isFinite(hoverPosLat) || !Number.isFinite(hoverPosLon)) return null;
+  const FT = 6076.12 * 60, D = Math.PI / 180, h = (Number.isFinite(S.hdg) ? S.hdg : 0) * D;
+  const dN = (hoverPosLat - S.lat) * FT, dE = (hoverPosLon - S.lon) * FT * Math.cos(S.lat * D);
+  const fwd = dN * Math.cos(h) + dE * Math.sin(h), rt = -dN * Math.sin(h) + dE * Math.cos(h);
+  return { fwd, rt, dist: Math.hypot(fwd, rt) };
+}
+const S92_HOV_REF_FT = 100;   // HOVER 화면 바깥 고리 = 기준점까지 100ft(안 고리 50ft)
 // HOVER — 호버 속도 벡터(기체 축 · 위가 앞) · 고리 10 · 20kt · 땅속도 · 전파고도
+//   HOV POS(호버 위치)를 걸면 기준점(초록 네모)과 드리프트(거리 · 앞뒤 · 좌우 ft)를 함께 — 고리 50 · 100ft
 function _s92pHover(g, cx, cy, r) {
   const hdg = _spV(() => S.hdg, 0), D = Math.PI / 180;
   let fw = 0, rt = 0;
@@ -294,6 +304,20 @@ function _s92pHover(g, cx, cy, r) {
   g.fillStyle = S92P_C.wht; g.font = _spF(24); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.round(H) % 360 || 360).padStart(3, '0'), 0, -r - 30);
   g.textBaseline = 'alphabetic'; g.font = _spF(17); g.fillStyle = S92P_C.cyn; g.textAlign = 'left'; g.fillText('HOVER', -r - 10, r + 6);
   g.fillStyle = S92P_C.wht; g.textAlign = 'right'; g.fillText(`GS ${Math.round(Math.hypot(fw, rt))} KT`, r + 10, r + 6);
+  // 기준점 · 드리프트(HOV POS)
+  const R = s92HoverRef();
+  if (R) {
+    const q = r / S92_HOV_REF_FT, px = R.rt * q, py = -R.fwd * q, Lr = Math.hypot(px, py), out = Lr > r, c2 = out ? r / Lr : 1;
+    const gx = px * c2, gy = py * c2, col = R.dist < 20 ? S92P_C.grn : R.dist < 60 ? S92P_C.yel : S92P_C.red;
+    g.strokeStyle = col; g.lineWidth = 3;
+    if (out) { const a = Math.atan2(gy, gx); g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx - Math.cos(a - 0.5) * 14, gy - Math.sin(a - 0.5) * 14); g.moveTo(gx, gy); g.lineTo(gx - Math.cos(a + 0.5) * 14, gy - Math.sin(a + 0.5) * 14); g.stroke(); }
+    else g.strokeRect(gx - 9, gy - 9, 18, 18);
+    g.font = _spF(15); g.fillStyle = col; g.textAlign = 'left';
+    g.fillText(`REF ${Math.round(R.dist)} FT`, -r - 10, -r - 8);
+    g.fillStyle = S92P_C.wht; g.textAlign = 'right';
+    g.fillText(`${R.fwd >= 0 ? 'FWD' : 'AFT'} ${Math.abs(Math.round(R.fwd))}  ${R.rt >= 0 ? 'R' : 'L'} ${Math.abs(Math.round(R.rt))}`, r + 10, -r - 8);
+    g.font = _spF(13); g.fillStyle = S92P_C.wht; g.textAlign = 'left'; g.fillText('50', r * 0.5 * 0.72 + 4, r * 0.5 * 0.72 + 14); g.fillText('100 FT', r * 0.72 + 4, r * 0.72 + 14);
+  }
   g.restore();
 }
 // COMP — 두 계통 값 견주기(AHRS · ADC) · 어긋나면 노랑

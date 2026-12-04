@@ -12,6 +12,18 @@
 //   그 판을 칸 가득 확대(kaZoom · 다시 누르면 닫는다 — PFD 창 · 조종석 계기판 · 팝아웃 모두)
 //   03-pfd.js drawPFD 가 KA-32 면 ka32Draw 로 넘긴다 · 3D 겹친 계기(계기 ON)는 ka32OverlayDraw · 조종석(15b)은 ka32DrawTo
 // ══════════════════════════════════════════════════════
+// 기종 전용 꾸밈(00-style-c.js appStyleAdd) — KA-32 센터 콘솔(62b-ka32con.js) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
+try { if (typeof appStyleAdd === 'function') appStyleAdd('ka32', String.raw`#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+#kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+#kacon .kc-hit { cursor: pointer; }
+#kacon .kc-lbl { fill-opacity: var(--kc-lit, 0.7); }
+#kacon .kc-test .kc-lbl, #kacon .kc-svg.kc-test .kc-lbl { fill-opacity: 1; }
+#kacon .kc-flash { fill: #5a6a74 !important; }
+#kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
+#kacon:not(.kc-zoom) .kc-svg { cursor: zoom-in; }
+#kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#kacon.kc-zoom .kc-back { display: block; }
+`); } catch (e) { _swallow(e); }
 const KA_W = 1400, KA_H = 600;
 const KA_COL = { panel: '#1c1f22', edge: '#3c4248', label: '#c9ced3', beige: '#b9b2a2', lcd: '#04120a', bar: '#2fe05a', amber: '#ffb000', red: '#ff3a2a' };
 const _kn = (f, d) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
@@ -306,3 +318,16 @@ function ka32OverlayDraw(g, x, y, w, h) {
   kaVsi(g, 496, 318, R * 0.98, v.vs);
   g.restore();
 }
+
+// ── KA-32 고유 비상 — 방향 조종 고장(위 · 아래 로터 차동 피치 · 페달이 굳는다 — 14-simmode.js simTrFailSet('coax')) ──
+//   꼬리로터가 없으므로 꼬리로터 고장 대신 이것을 건다. 🧰 도구 → ⚠ 방향 조종 고장 · 기능 찾기 · 점검표 비상 절차(09c CDU_CL_AC.ka32)
+function ka32DirFail(on) {
+  if (typeof simTrFailSet !== 'function') return false;
+  const want = on === undefined ? !(typeof simTrFail !== 'undefined' && simTrFail === 'coax') : !!on;
+  simTrFailSet(want ? 'coax' : null);
+  return typeof simTrFail !== 'undefined' && simTrFail === 'coax';
+}
+try { appRegister({ ka32DirFail }); } catch (e) { _swallow(e); }
+try { if (typeof TOOLS !== 'undefined' && acIs('ka32')) { const i = TOOLS.findIndex(t => t[1] === 'toggleFirePanel'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail']); } } catch (e) { _swallow(e); }
+// 기능 찾기(65-find.js)는 이 파일보다 뒤에 읽힌다 — 먼저 읽히면 window.FIND_ITEMS_AC 에 두고 65-find 가 합친다
+try { if (acIs('ka32')) (typeof FIND_ITEMS !== 'undefined' ? FIND_ITEMS : (window.FIND_ITEMS_AC = window.FIND_ITEMS_AC || [])).push(['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail', 'KA-32 동축 페달 차동 피치 방향 조종 고장 비상 요 yaw']); } catch (e) { _swallow(e); }

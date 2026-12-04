@@ -17,6 +17,8 @@ const appSrc = Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(R
 const other = [html, fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')].join('\n');
 const testSrc = walk(path.join(ROOT, 'tests')).filter(f => /\.(m?js)$/.test(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n');
 const SHOW_TESTS = process.argv.includes('--tests');
+// 관리 24 — 검사 손잡이로 적어 둔 함수(tests/test-hooks.json · 까닭과 함께)는 따로 센다
+let HOOKS = {}; try { HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'test-hooks.json'), 'utf8')); } catch (e) { HOOKS = {}; }
 
 const decl = [];
 for (const [f, s] of Object.entries(appSrc)) s.split('\n').forEach((ln, i) => {
@@ -33,5 +35,11 @@ for (const d of decl) {
 }
 const show = a => a.forEach(d => console.log(`  ${d.file}:${d.line}  ${d.name}`));
 console.log(`안 쓰는 함수 후보 ${dead.length}개 (맨 위 함수 ${decl.length}개 중)`); show(dead);
-if (SHOW_TESTS) { console.log(`\n검사에서만 부르는 함수 ${testOnly.length}개`); show(testOnly); }
-else if (testOnly.length) console.log(`(검사에서만 부르는 함수 ${testOnly.length}개 — --tests 로 본다)`);
+const unlisted = testOnly.filter(d => !HOOKS[d.name]), stale = Object.keys(HOOKS).filter(k => !k.startsWith('_') && !testOnly.some(d => d.name === k));
+if (SHOW_TESTS) {
+  console.log(`\n검사에서만 부르는 함수 ${testOnly.length}개 — 검사 손잡이로 적어 둔 것 ${testOnly.length - unlisted.length}개(tests/test-hooks.json)`);
+  testOnly.forEach(d => console.log(`  ${d.file}:${d.line}  ${d.name}${HOOKS[d.name] ? '  — ' + HOOKS[d.name] : '  ← 적지 않음'}`));
+} else if (testOnly.length) console.log(`(검사에서만 부르는 함수 ${testOnly.length}개 · 적지 않은 것 ${unlisted.length}개 — --tests 로 본다)`);
+if (unlisted.length) console.log(`\n검사 손잡이 목록에 없는 함수 ${unlisted.length}개 — 앱에서 쓰지 않으면 지우고, 검사용이면 tests/test-hooks.json 에 까닭과 함께: ${unlisted.map(d => d.name).join(', ')}`);
+if (stale.length) console.log(`\n목록에 있지만 이제 앱에서도 쓰거나 없어진 함수 — tests/test-hooks.json 에서 지운다: ${stale.join(', ')}`);
+if (process.argv.includes('--strict') && (dead.length || unlisted.length || stale.length)) process.exit(1);

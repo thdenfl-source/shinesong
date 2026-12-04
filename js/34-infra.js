@@ -77,15 +77,34 @@ window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diag
 // 파일 → 기능 이름(진단 기록에서 '어느 기능에서 몇 번' 으로 읽히게)
 const DIAG_FILE_LABEL = {
   '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자',
-  '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
-  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '11-charts': '차트',
+  '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
+  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
   '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
-  '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
+  '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산 · 협동 비행', '41-atc': 'ATC 관제석',
+  // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
+  '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',
+  '01b-state-nav': '함정 TACAN · 홀딩 · NAV 무선', '03b-pfd-draw': 'PFD 그리기', '07a-panels': '창 배치 · 화면 모드', '07b-fcp': 'FCP · PFD 소프트키',
+  '09a-cdu-perf': 'CDU 성능 자료', '09c-cdu-checklist': 'CDU 점검표', '09d-cdu-track': 'CDU TRACK & POINT', '09e-cdu-util': 'CDU Utilities(단위 환산기)',
+  '11b-charts-pdf': 'PDF 차트', '11c-charts-relay': '차트 갱신', '14a-simview': 'SIM 시야 · 화면 조종간', '14b-simgnd': 'SIM 지면 · 함정 갑판',
+  '15a-heli3d-draw': '3D 그리기 · 교통', '15b-ckpit': '3D 조종석 패널', '15c-heli3d-s92': 'S-92 3D 모형', '18b-sys-cdu': 'CDU 계통 화면',
+  '29b-storm': '뇌우 · 해상 상태', '36a-fire': '엔진 화재 · 소화', '42-cn235': 'CN-235', '43-cn235panel': 'CN-235 계기판', '44-cn235sys': 'CN-235 계통',
+  '45-cn235fms': 'CN-235 FMS', '47-gns430': 'GNS 430', '48-panther': '팬더 계기판', '48a-panther-con': '팬더 하부 콘솔', '48b-panther-ovhd': '팬더 오버헤드',
+  '48c-panther-sys': '팬더 계통', '48d-panther-lowcon': '팬더 하부 콘솔(실기 배치)', '48e-panther-ovsvg': '팬더 오버헤드 그림', '48f-panther-lowcon-op': '팬더 하부 콘솔 조작',
+  '49-arc210': 'ARC-210', '50-acui': '기종별 화면', '51-touch': '휴대폰 · 태블릿', '52-design': '디자인 A', '53-design-b': '디자인 B', '54-design-c': '디자인 C',
+  '55-sar-pattern': '수색 패턴', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
+  '60-seg7': '숫자창', '61-admin': '관리', '62-ka32': 'KA-32 계기', '62b-ka32con': 'KA-32 콘솔', '63-s92': 'S-92 계통', '63b-s92con': 'S-92 콘솔',
+  '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
+  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블',
 };
+// 이름표가 없는 앱 파일(검사 · 진단 기록 화면) — index.html 이 읽는 js/ 파일 가운데
+function diagLabelMissing() {
+  return [...document.querySelectorAll('script[src]')].map(e => (e.getAttribute('src') || '').match(/js\/([^/?]+)\.js/)).filter(Boolean).map(m => m[1])
+    .filter(k => !/^data$/.test(k) && !DIAG_FILE_LABEL[k]);
+}
 function diagFileLabel(f) { const k = String(f).replace(/^js\//, '').replace(/\.js$/, ''); return DIAG_FILE_LABEL[k] || k; }
 // 반복 고장 의심 — 10초 동안 한 파일에서 100번 넘게 삼키면(매 프레임 터지는 숨은 고장) 화면 오류 목록에 한 번 남긴다(5분에 한 번)
 const DIAG_SPIKE_N = 100, DIAG_SPIKE_MS = 10000, DIAG_SPIKE_QUIET = 300000;

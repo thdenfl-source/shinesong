@@ -2,6 +2,7 @@
 //   1 Simple 막대 글자가 겹치지 않는다(줄인 이름 · 옆으로 밀기) · 25 세로에서는 막대가 아래 · 가로에서는 위
 //   2 · 3 S-92 콘솔 판이 창을 가득 쓰고(작은 가로 칸에 갇히지 않는다) · 확대는 판 안으로(빈 곳 · 잘림 없음)
 //   4 새 판 확인(🩺 진단 기록 · 기능 찾기)
+import { reopenApp } from '../lib/env.mjs';
 export const name = '휴대폰 화면';
 
 export async function run(page, t) {
@@ -41,8 +42,7 @@ export async function run(page, t) {
   await page.evaluate(() => simpleExit());
 
   // ── S-92 · 세로 휴대폰 — 하부 콘솔(페디스털)이 창을 가득 · 확대는 판 안으로 ──
-  const u = new URL(page.url()); u.searchParams.set('ac', 's92');
-  await page.goto(u.toString());
+  page = await reopenApp(page, { ac: 's92' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForFunction(() => typeof s92ConZoom === 'function', null, { timeout: 30000 });

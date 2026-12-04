@@ -1,10 +1,9 @@
 // Garmin GNS 430 페이지 체계(js/47-gns430.js) — Bell 206 하부 콘솔 항공전자 스택
 //   페이지 그룹(NAV · WPT · AUX · NRST) · 무빙맵 · NRST → D→ · DIRECT TO 식별부호 · FPL 메뉴 · PROC · OBS · MSG · CDI 감도 · 121.5
 export const name = 'GNS 430 페이지';
+export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof gnsKey === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);

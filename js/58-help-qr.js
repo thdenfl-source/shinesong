@@ -105,6 +105,7 @@ async function sqrShow() {
       if (k === 'prev' || k === 'next') { _sqrPage = Math.max(0, Math.min(_sqrParts.length - 1, _sqrPage + (k === 'next' ? 1 : -1))); _sqrDraw(); }
       else if (k === 'copy') { try { await navigator.clipboard.writeText(_sqrParts.join('\n')); uiToast('설정 코드를 복사했습니다 — 다른 기기의 붙여 넣기 칸에', 'ok', 2500); } catch (er) { _swallow(er); } }
       else if (k === 'scan') sqrScan();
+      else if (k === 'backup') { try { settingsExport(); } catch (er) { _swallow(er); uiToast('전체 백업은 ⚙ 설정 → 전체 백업 내보내기에서', 'warn', 3000); } }   // 빠지는 것까지 한 파일로(33-train4.js · 61-admin 이 백업 시각을 적는다)
       else if (k === 'paste') { const t = w.querySelector('textarea').value; let last = null; for (const l of t.split(/\s*\n\s*/)) if (l) last = await sqrFeed(l); _sqrStatus(last); }
     });
   }
@@ -113,7 +114,7 @@ async function sqrShow() {
     <div class="sqr-qr"></div><div class="sqr-pg"><button class="sim-btn" data-sqr="prev">◀</button><span></span><button class="sim-btn" data-sqr="next">▶</button></div>
     <div class="set-note">설정 ${r.keys}가지(${(r.bytes / 1024).toFixed(1)}KB) — 다른 기기에서 ⚙ 설정 → 연결 · 자료 → <b>QR 읽기</b>로 차례로 찍습니다. 카메라가 없으면 <button class="sim-btn" data-sqr="copy">코드 복사</button> 해 붙여 넣기 칸에.</div>
     ${(() => { const o = sqrPayload(); return typeof settingsSummary === 'function' ? `<div class="set-note">옮기는 것 — ${settingsSummary(o)}${['npx138', 's92ConState', 'panlowcon'].some(k => k in o) ? ' (무전 채널 · 콘솔 스위치 자리 포함)' : ''}</div>` : ''; })()}
-    <div class="set-note">시나리오 · 저장 비행 · 비행계획 · 차트는 크기 때문에 빠집니다 — 그것은 '내보내기' 파일로 옮기세요.${(() => { const L = sqrLeftOut(); return L.length ? ` 이번에 빠지는 것 ${L.length}가지: ${L.slice(0, 8).map(k => k.replace(/[<>&"]/g, '')).join(' · ')}${L.length > 8 ? ' …' : ''}` : ''; })()}</div></div>`;
+    <div class="set-note">시나리오 · 저장 비행 · 비행계획 · 차트는 크기 때문에 빠집니다 — 그것은 '내보내기' 파일로 옮기세요.${(() => { const L = sqrLeftOut(); return L.length ? ` 이번에 빠지는 것 ${L.length}가지: ${L.slice(0, 8).map(k => k.replace(/[<>&"]/g, '')).join(' · ')}${L.length > 8 ? ' …' : ''}` : ''; })()} <button class="sim-btn" data-sqr="backup">💾 전체 백업 파일로</button></div></div>`;
   _sqrDraw();
   return r;
 }

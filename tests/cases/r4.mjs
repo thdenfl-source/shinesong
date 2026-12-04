@@ -1,5 +1,6 @@
 // 보강 4차 — 조정값 한곳(TUNE) · 타이머 하나로 · 계기 고장 표시 안전 · 지도 단추줄 접기 · 진단 기록 · 저장 공간 ·
 //           새 버전 알림 · 흰수리 PTT · 산 뒤 불빛 가림 · 물 판정 · Bell 3D 모형
+import { reopenApp } from '../lib/env.mjs';
 export const name = '보강 4차';
 
 export async function run(page, t) {
@@ -77,8 +78,7 @@ export async function run(page, t) {
   t.ok(A.water.sea && A.water.lowland && A.water.land && A.water.unknown, '물 판정 — 바다(수심)는 물 · 들쭉날쭉한 해수면 근처 낮은 땅 · 높은 땅 · 모르는 곳은 물이 아니다');
 
   // ── Bell — 3D 모형 ──
-  const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
-  await page.goto(u.toString());
+  page = await reopenApp(page, { ac: 'b206' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof _h3BuildBody === 'function' && typeof b206Draw === 'function', null, { timeout: 20000 });
   const B = await page.evaluate(() => {
     const b = _h3BuildBody(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9;

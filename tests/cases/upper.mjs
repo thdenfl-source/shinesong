@@ -67,11 +67,18 @@ export async function run(page, t) {
   // 연속 노브(밝기)
   for (let i = 0; i < 3; i++) await press('[data-ov="instPlt"] .ov-knob', 'r');
   t.eq(await get('instPlt'), 3, '밝기 노브는 0~10 으로 한 칸씩 오른다');
+  // 덮개가 다 젖혀질 때까지(0.15초 움직임) — 고정 대기 대신 덮개 그림이 실제로 줄어든 것을 본다(바쁠 때 0.25초로는 모자랐다 · tests/flaky.md)
+  const coverOpen = id => page.waitForFunction(i => {
+    const c = document.querySelector(`[data-ov-cover="${i}"]`); if (!c) return true;
+    const m = getComputedStyle(c).transform; if (!m || m === 'none') return false;
+    const v = m.match(/matrix\(([^)]+)\)/); if (!v) return false;
+    const sy = parseFloat(v[1].split(',')[3]); return sy < 0.4;
+  }, id, { timeout: 5000 }).catch(() => {});
   // 덮개 스위치 — 닫혀 있으면 스위치 자리를 눌러도 덮개만 열리고, 열고 나서 움직이고, 닫으면 제자리로
   await press('[data-ov="trng1"] .ov-bez', 'd');
   const g0 = await get('trng1');
   const open = await page.evaluate(() => document.querySelector('[data-ov="trng1"]').classList.contains('open'));
-  await page.waitForTimeout(250);          // 덮개가 다 젖혀질 때까지(0.15초 움직임)
+  await coverOpen('trng1');
   await press('[data-ov="trng1"] .ov-bez', 'd');
   const g1 = await get('trng1');
   await press('[data-ov-cover="trng1"]', 'c');
@@ -86,7 +93,7 @@ export async function run(page, t) {
   const fc0 = await fcas();
   await press('[data-ov="fireExtRes"] .ov-bez', 'u');                    // 덮개 닫힘 — 덮개만 열린다
   const fxClosed = await get('fireExtRes');
-  await page.waitForTimeout(250);
+  await coverOpen('fireExtRes');
   await press('[data-ov="fireExtRes"] .ov-pl.top');                       // ARM 없이 MAIN — 방출되지 않는다
   const noArm = await page.evaluate(() => ({ v: ovhdGet('fireExtRes'), main: fireSys.btl.MAIN, fire: fireSys.on.e1 }));
   await press('[data-ov="fireExtRes"] .ov-pl.side');                      // 가운데 OFF

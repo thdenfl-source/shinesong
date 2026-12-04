@@ -2,10 +2,9 @@
 //   12 NPX — 두 FCP 사이 칸을 장착판 두 장으로 채우고 NPX 는 위 판 안에 · 13 밤 — 조명 노브대로 콘솔 · DU 가 어두워진다
 //   14 계통 고장 — 유압 1 · 2 · 3 · 발전기 · MGB 오일(EICAS · CAS · UTIL ▸ FAIL) · 15 SAR 커플 모드(HOV · TDN · GA · MRK · RTN)
 export const name = 'S-92 계통 · SAR';
+export const ac = 's92';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 's92');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForFunction(() => typeof s92FailSet === 'function' && typeof s92ConAct === 'function' && typeof s92UtilMenus === 'function', null, { timeout: 30000 });

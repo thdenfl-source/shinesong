@@ -1,11 +1,10 @@
 // 팬더 PFD — HSI 12시 선택 헤딩 창 · 속도계 12시 선택 속도 창(하부 콘솔 무전기처럼 주황 일곱 조각 숫자) ·
 //   A/S 커플러를 걸 때의 속도가 기준 · 사이클릭 전후 BEEP 트림으로 1kt · HDG 노브 1° · 누르고 있으면 빨라진다
 export const name = '팬더 선택 속도 · 헤딩 창';
+export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 import { pngOf } from './map3d.mjs';
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof pantherDraw === 'function' && typeof plcCdv === 'function', null, { timeout: 30000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);

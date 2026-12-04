@@ -28,18 +28,10 @@
 .arc-bt button.on { background: var(--c-caution); color: #000; }
 /* 팬더 오버헤드(48-panther.js) */
 .povhd-wrap { overflow: hidden; background: #0b0b0c; }
-#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
-#panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
 .lc-svg .lc-cap.red.on { fill: #e8231c; }
-.pan-part { background: #101214; overflow: hidden; } .pan-part-cv { display: block; width: 100%; height: 100%; touch-action: none; }   /* 팬더 계기판 부분 팝아웃(48-panther.js PAN_PARTS) */
 /* 팬더 하부 콘솔(48-panther.js) */
-#panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
 /* AS565MB 팬더 하부 콘솔 실기 배치(js/48d-panther-lowcon.js) — SVG 한 장 · 판을 누르면 확대(.lc-zoom · viewBox) */
-#panrad .lc-root { display: block; position: absolute; inset: 0; }
 .lc-root:not(.lc-zoom) .lc-pl { cursor: zoom-in; } .lc-root:not(.lc-zoom) .lc-pl .lc-c { cursor: pointer; }
-#panrad .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-#panrad .lc-root.lc-zoom .lc-back { display: block; }
-#panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
 .lc-svg .lc-c { cursor: pointer; } .lc-svg .lc-ln { fill: none; stroke: #f1eeec; stroke-width: 1.8; }
 .lc-svg .lt { fill: #f4f1ee; font-family: var(--f-ui); font-weight: 600; pointer-events: none; } .lc-svg .lt.bd { font-weight: 700; } .lc-svg .lt.dk { fill: #4b4748; font-weight: 700; }
 .lc-svg .ld { font-family: 'Menlo', 'Consolas', 'Courier New', monospace; font-weight: 700; pointer-events: none; white-space: pre; }
@@ -257,29 +249,8 @@ body.simple-mode #simple-view { display: flex; position: fixed; left: 0; right: 
 #pfdov-size { position: static; align-items: center; }
 /* CN-235 — 흰수리 FCP(소프트키 · FCP SIMPLE · 아래 줄) 대신 AP 모드 · 페데스탈 노브 띠(#cn-fcp · 43-cn235panel.js) */
 html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctrl-sub-row { display: none !important; }
-#cn-fcp { display: flex; flex-direction: column; gap: 3px; padding: 3px 4px; background: #16181b; border-top: 1px solid #2a2f35; font: bold 10px Arial, sans-serif; color: #e6e9ec; user-select: none; }
-#cn-fcp .cnf-row { display: flex; flex-wrap: nowrap; gap: 2px; align-items: stretch; }
-#cn-fcp .cnf-b { flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 6px 1px; background: #2a2d30; color: #e6e9ec; border: 1px solid #4d545a; border-radius: 3px; text-align: center; cursor: pointer; white-space: nowrap; }
-#cn-fcp .cnf-b.on { background: #1d5b2c; border-color: #3cff6a; color: #fff; }
-#cn-fcp .cnf-b.ap.on { background: #1d5b2c; } #cn-fcp .cnf-b.red { background: #5a1a1a; border-color: #c33; }
-#cn-fcp .cnf-sep { width: 4px; flex: none; }
-#cn-fcp .cnf-row:last-child > .cnf-b { flex: 0.8 1 0; }
-#cn-fcp .cnf-k { flex: 2.3 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; background: #0f1113; border: 1px solid #3a4046; border-radius: 3px; padding: 2px; }
-#cn-fcp .cnf-k > i { flex: 1; font-style: normal; text-align: center; line-height: 1.1; }
-#cn-fcp .cnf-k > i { overflow: hidden; white-space: nowrap; }
-#cn-fcp .cnf-k > i small { display: block; color: #8fa2ad; font-size: 8px; }
-#cn-fcp .cnf-k > i b { color: #3cf; font-size: 12px; }
-#cn-fcp .cnf-k .cnf-b { flex: 0 0 16px; min-width: 16px; padding: 6px 0; }
 /* CN-235 화면(위 창 탭 — CENTER · GLARE · OVHD · C/B · CONSOLE · W&B · FMS · RTU · PED · 43-cn235panel.js) */
-.cnp-wrap { position: relative; background: #1b1d1f; overflow: hidden; }
-.cnp-wrap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 /* CN-235 페데스탈(43-cn235panel.js · 그림 1-1-10) — 캔버스 한 장(700×1000) */
-#cn-ped { display: none; position: fixed; z-index: 9000; right: 8px; top: 48px; flex-direction: column; background: #1b1d1f; border: 1px solid #4a5157; border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0,0,0,0.6); color: #e6e9ec; font: 12px Arial, sans-serif; max-width: calc(100vw - 16px); }
-#cn-ped .cnp-bar { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; background: #2a2e32; border-radius: 8px 8px 0 0; }
-#cn-ped .cnp-k { flex: 1; color: #8a96a0; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cn-ped .cnp-x { width: 32px; padding: 2px 0; background: #2f3439; color: #e6e9ec; border: 1px solid #555d64; border-radius: 4px; cursor: pointer; }
-#cn-ped .cnp-cv { display: block; height: min(calc(100vh - 90px), 900px); width: auto; aspect-ratio: 700 / 1000; max-width: calc(100vw - 18px); touch-action: none; cursor: pointer; }
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
 /* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
 @media (pointer: coarse) {
@@ -560,19 +531,9 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #sim-ckpit .s9-dukey:active, #sim-ckpit .s9-rdrkey:active { background: rgba(255,255,255,.25); }
 html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S-92 — 흰수리 FCP · 소프트키 대신 DU 베젤 라인 셀렉트 키(63d-s92du.js) */
 /* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
-#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
-#kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
-#kacon .kc-hit { cursor: pointer; }
-#kacon .kc-lbl { fill-opacity: var(--kc-lit, 0.7); }
-#kacon .kc-test .kc-lbl, #kacon .kc-svg.kc-test .kc-lbl { fill-opacity: 1; }
-#kacon .kc-flash { fill: #5a6a74 !important; }
-#kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
-#kacon:not(.kc-zoom) .kc-svg { cursor: zoom-in; }
-#kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-#kacon.kc-zoom .kc-back { display: block; }
 /* ── 🔍 기능 찾기(65-find.js) · 🔥 화재 · 소화(36a-fire.js) — 다른 도구 창과 같은 겹창 ── */
-#find-wrap, #fire-wrap, #npxtab-wrap, #aisf-wrap, #gnss-wrap, #offn-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#find-wrap .set-box, #fire-wrap .set-box, #npxtab-wrap .set-box, #aisf-wrap .set-box, #gnss-wrap .set-box, #offn-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
+#find-wrap, #fire-wrap, #npxtab-wrap, #aisf-wrap, #gnss-wrap, #offn-wrap, #acwb-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#find-wrap .set-box, #fire-wrap .set-box, #npxtab-wrap .set-box, #aisf-wrap .set-box, #gnss-wrap .set-box, #offn-wrap .set-box, #acwb-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
 #npxtab-wrap .set-box { width: min(720px, 98vw); }
 #offn-wrap .ok { color: #7dff3a; } #offn-wrap .warn { color: var(--c-warn); } #offn-wrap .offn-need i { color: var(--c-muted); font-style: normal; font-size: 12px; }
 #find-wrap .find-box { align-self: flex-start; margin-top: 10vh; max-height: 80vh; }
@@ -582,3 +543,14 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
 })();
+// 기종 전용 꾸밈(20) — 그 기종 파일(index.html data-ac)이 읽힐 때 같은 <style id="app-style"> 에 이어 붙인다
+//   흰수리로 열면 팬더 · CN-235 · KA-32 화면 꾸밈 규칙이 아예 없다(꾸밈 계산이 가볍다). 같은 이름표로 두 번 붙이지 않는다
+const _appStyleAc = new Set();
+function appStyleAdd(tag, css) {
+  if (_appStyleAc.has(tag)) return false;
+  _appStyleAc.add(tag);
+  const st = document.getElementById('app-style');
+  if (st) st.textContent += '\n/* ' + tag + ' */\n' + css;
+  return true;
+}
+function appStyleTags() { return [..._appStyleAc]; }

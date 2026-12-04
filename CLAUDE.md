@@ -16,7 +16,7 @@
 
 ## 두 저장소는 같은 코드다 — shinesong 에서만 고친다
 - 앱 파일(js · index.html · sw.js · tests · data · vendor · 그림)은 **두 저장소가 같고 기능도 모두 같다.**
-  `js/00-edition.js` 가 주소에 `flightsimulator` 가 들어 있으면 **절차 훈련판(proc)** — 다른 것은 **시작 비밀번호뿐**(절차 훈련판은 thdenfl).
+  `js/00-edition.js` 가 주소에 `flightsimulator` 가 들어 있으면 **절차 훈련판(proc)** — 다른 것은 **시작 비밀번호뿐**(비밀번호는 SHA-256 해시로만 둔다 — js/00-gate.js · 평문은 코드 · 검사 · 문서 어디에도 적지 않는다).
   (예전의 사이클릭 피치 · 롤 잠금 `CYCLIC_LOCK` 은 이제 두 판 모두 꺼져 있다 — 검사 proccyc 만 잠가 본다.)
 - **고칠 일은 shinesong 에서 한다.** Flightsimulator 로는 **자동 복사**된다(관리 10 · `.github/workflows/sync-fs.yml`):
   shinesong main 에 머지되면 앱 파일이 Flightsimulator main 에 곧바로 들어간다(캐시 번호 꼬리 `.sN`).
@@ -55,6 +55,11 @@
   머지됐으면 **반드시 새 PR을 만든다.** (브랜치에만 쌓으면 main에 안 들어감)
 
 ### 테스트 실행 원칙 (시간 절약)
+- **무엇을 돌릴지는 도구가 고른다** — `npm run test:changed`(= `node tools/pick-tests.mjs --local --run`: origin/main 에서 갈라진 뒤
+  고친 파일 · 커밋 안 한 것까지 보고 그 파일의 이름을 쓰는 묶음을 고른다 · `npm run test:why` 는 왜 골랐는지). 파일을 나누거나
+  옮길 때도 이것으로 돌린다(손으로 고르다 '효율 20가지'를 빠뜨려 머지 뒤 CI 가 깨진 일이 있었다). PR CI 도 같은 도구로 고른다.
+- 기종 · 판을 바꾸려고 검사에서 `page.goto` 로 다시 불러오지 않는다 — 처음부터면 `export const ac = 'b206'`, 중간이면
+  `page = await reopenApp(page, { ac })`(tests/lib/env.mjs · 같은 저장소의 새 탭). 개수는 숫자로 못 박지 않고 자료에서 센다.
 - 기본은 **고친 부분과 관련된 검사 묶음만** 돌린다(`node tests/run.mjs '<이름>'`, 몇 분). 통과하면 바로 PR 을 올려
   사용자가 직접 확인하게 한다. 전체 실행(약 40분)을 기다리지 않는다.
 - 버튼·화면(index.html · data-act)을 건드렸으면 **'스모크' '액션 위임'** 도 함께 돌린다(1분 안팎) —
@@ -64,7 +69,9 @@
   다섯을 다 돌릴 때는 `JOBS=5 node tests/run.mjs 'SIM 모드'` 처럼 함께 돌린다(묶음마다 새 페이지라 서로 간섭하지 않는다).
 
 ### 파일 구성
-- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js` · `js/00-style-c.js`(둘째 · 셋째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다 · `01-state.js` → `01b-state-nav.js`(함정 TACAN · 홀딩 · NAV 무선 · ILS · DME · 코스선) · `18-system.js` → `18b-sys-cdu.js`(CDU 계통 화면) · CDU 점검표 자료는 `09c-cdu-checklist.js`(CDU_CL — 09b 보다 먼저 읽힌다)로 나눴다(관리 15 — 나눌 때 앞 조각이 읽히는 동안 뒤 조각 함수를 부르지 않는지 본다).
+- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js` · `js/00-style-c.js`(둘째 · 셋째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다 · `01-state.js` → `01b-state-nav.js`(함정 TACAN · 홀딩 · NAV 무선 · ILS · DME · 코스선) · `18-system.js` → `18b-sys-cdu.js`(CDU 계통 화면) · CDU 점검표 자료는 `09c-cdu-checklist.js`(CDU_CL — 09b 보다 먼저 읽힌다)로 나눴다 · `10-tools.js` → `10b-notam.js`(NOTAM · 파일 겹치기 · FDR 파일 재생 · 지명 검색) · `37-mission.js` → `37c-msn-light.js`(탐조등 · 전탐석 화면) · `04-map.js` → `04b-map-ui.js`(3D 화면 FCP · 비 · 바람 · 기체 기호)(관리 15 — 나눌 때 앞 조각이 읽히는 동안 뒤 조각 함수를 부르지 않는지 본다).
+- 파일 크기 상한: `node tests/check-size.mjs`(CI · `npm run check`) — js/ 파일은 120KB 아래(따로 적은 것만 예외). 넘으면 조각으로 나눈다(index.html 순서 · sw.js CORE · 34-infra.js 진단 이름표를 함께).
+- 기종 전용 꾸밈(팬더 · CN-235 · KA-32 콘솔 등)은 00-style 에 두지 않고 그 기종 첫 파일에서 `appStyleAdd('<기종>', String.raw\`…\`)`로 붙인다(그 기종일 때만 읽힌다).
 - 3D 지도 그림을 재는 검사는 고정 대기 대신 `await __mapsIdle()`(tests/lib/env.mjs)로 지도가 다 그려질 때까지 기다린다.
 
 ### 캐시 버전 올리기

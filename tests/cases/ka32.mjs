@@ -2,12 +2,13 @@
 // 3D 모형(동축 반전 로터 — 위아래 3날개씩 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt) · 센터 콘솔(62b-ka32con.js — 사진대로 · HDG SYS MG/DG) ·
 // 떨림(흰수리 AVCS 만큼) · 계기판 가운데 확대(PFD 창 · 조종석은 PFD 팝아웃)
 import { writeFileSync } from 'node:fs';
+import { reopenApp } from '../lib/env.mjs';
 export const name = 'KA-32';
+export const ac = 'ka32';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
 export async function run(page, t) {
   const go = async ac => {
-    const u = new URL(page.url()); u.searchParams.set('ac', ac);
-    await page.goto(u.toString());
+    if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
     await page.waitForFunction(() => typeof S === 'object' && typeof drawPFD === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await page.getByText('시작하기').click().catch(() => {});
     await page.waitForTimeout(300);

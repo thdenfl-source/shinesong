@@ -1,15 +1,18 @@
 // 팬더 무전기 숫자창(60-seg7.js) — CN-235 숫자창 · 페데스탈 무전기 판 · Bell 206 무전 · 항법 스택이 같은 주황 일곱 조각으로
+import { reopenApp } from '../lib/env.mjs';
 export const name = '필라멘트 숫자창';
+export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
+// 기종을 바꿔 새 탭으로 연다(다시 불러오지 않는다 — tests/lib/env.mjs reopenApp) · 새 탭을 돌려준다: page = await open(page, 'b206')
 async function open(page, ac) {
-  const u = new URL(page.url()); u.searchParams.set('ac', ac);
-  await page.goto(u.toString());
+  if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
   await page.waitForFunction(() => typeof selectPanel === 'function' && typeof seg7Draw === 'function' && typeof S === 'object', null, { timeout: 30000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(800);
+  return page;
 }
 export async function run(page, t) {
-  await open(page, 'cn235');
+  page = await open(page, 'cn235');
   const cn = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
     const h = seg7Html('118.85', 40); o.html = /<svg/.test(h) && /seg7-txt">118\.85</.test(h);
@@ -29,7 +32,7 @@ export async function run(page, t) {
   t.ok(cn.html && cn.strokes === 28 && cn.lit > 80, `일곱 조각 — 글자마다 7 획(꺼진 조각은 엷게 · ${cn.strokes}) · 주황으로 켜진다 · HTML 판은 숨은 글자를 함께`);
   t.ok(cn.ped.length >= 10 && cn.ped.some(s => /^\d{3}\.\d{2,3}$/.test(s)) && cn.conc === 4, `CN-235 페데스탈 — NAV · COM 넷(사용 · 예비) · 토크 · ATC 가 팬더 숫자창 · NAV · COM 넷이 RTU 와 같은 팬더 제어기 (${cn.ped.slice(0, 6).join(' / ')})`);
 
-  await open(page, 'b206');
+  page = await open(page, 'b206');
   const bb = await page.evaluate(async () => {
     selectPanel('right', 'lcon', true); await new Promise(r => setTimeout(r, 900));
     b206r.com.on = true; b206rRender();
@@ -39,7 +42,7 @@ export async function run(page, t) {
   t.ok(bb.svg === 2 && /\d{3}\.\d{2}/.test(bb.txt), `Bell 206 COMM — 사용 · 예비 주파수가 팬더 숫자창(${bb.svg}개 · ${bb.txt})`);
 
   // CN-235 RTU 창 — 네 대가 팬더 제어기 · 누를 자리(XFR · MEM · STO · TEST · ACT · GUARD · 겹노브 넷)가 그대로
-  await open(page, 'cn235');
+  page = await open(page, 'cn235');
   const rtu = await page.evaluate(() => {
     let n = 0; const oc = window.pnlBigKnob; window.pnlBigKnob = function () { n++; return oc.apply(this, arguments); };
     const c = document.createElement('canvas'); c.width = 1000; c.height = 640;

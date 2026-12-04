@@ -19,6 +19,29 @@
 // SIM 이 아닐 때(절차 훈련 — 속도 · 고도를 노브로 고르는 비행)도 고정익의 한계를 지킨다:
 //   공중에서는 최소 속도(실속 × 1.2) 아래로 내려가지 않고, 자세 · 토크 계기는 위 식의 평형값을 보인다.
 // ══════════════════════════════════════════════════════
+// 기종 전용 꾸밈(00-style-c.js appStyleAdd) — CN-235 AP 노브 띠 · 위 창 탭 · 페데스탈(43-cn235panel.js) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
+try { if (typeof appStyleAdd === 'function') appStyleAdd('cn235', String.raw`#cn-fcp { display: flex; flex-direction: column; gap: 3px; padding: 3px 4px; background: #16181b; border-top: 1px solid #2a2f35; font: bold 10px Arial, sans-serif; color: #e6e9ec; user-select: none; }
+#cn-fcp .cnf-row { display: flex; flex-wrap: nowrap; gap: 2px; align-items: stretch; }
+#cn-fcp .cnf-b { flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 6px 1px; background: #2a2d30; color: #e6e9ec; border: 1px solid #4d545a; border-radius: 3px; text-align: center; cursor: pointer; white-space: nowrap; }
+#cn-fcp .cnf-b.on { background: #1d5b2c; border-color: #3cff6a; color: #fff; }
+#cn-fcp .cnf-b.ap.on { background: #1d5b2c; } #cn-fcp .cnf-b.red { background: #5a1a1a; border-color: #c33; }
+#cn-fcp .cnf-sep { width: 4px; flex: none; }
+#cn-fcp .cnf-row:last-child > .cnf-b { flex: 0.8 1 0; }
+#cn-fcp .cnf-k { flex: 2.3 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; background: #0f1113; border: 1px solid #3a4046; border-radius: 3px; padding: 2px; }
+#cn-fcp .cnf-k > i { flex: 1; font-style: normal; text-align: center; line-height: 1.1; }
+#cn-fcp .cnf-k > i { overflow: hidden; white-space: nowrap; }
+#cn-fcp .cnf-k > i small { display: block; color: #8fa2ad; font-size: 8px; }
+#cn-fcp .cnf-k > i b { color: #3cf; font-size: 12px; }
+#cn-fcp .cnf-k .cnf-b { flex: 0 0 16px; min-width: 16px; padding: 6px 0; }
+.cnp-wrap { position: relative; background: #1b1d1f; overflow: hidden; }
+.cnp-wrap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#cn-ped { display: none; position: fixed; z-index: 9000; right: 8px; top: 48px; flex-direction: column; background: #1b1d1f; border: 1px solid #4a5157; border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.6); color: #e6e9ec; font: 12px Arial, sans-serif; max-width: calc(100vw - 16px); }
+#cn-ped .cnp-bar { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; background: #2a2e32; border-radius: 8px 8px 0 0; }
+#cn-ped .cnp-k { flex: 1; color: #8a96a0; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cn-ped .cnp-x { width: 32px; padding: 2px 0; background: #2f3439; color: #e6e9ec; border: 1px solid #555d64; border-radius: 4px; cursor: pointer; }
+#cn-ped .cnp-cv { display: block; height: min(calc(100vh - 90px), 900px); width: auto; aspect-ratio: 700 / 1000; max-width: calc(100vw - 18px); touch-action: none; cursor: pointer; }
+`); } catch (e) { _swallow(e); }
 const CN_ON = typeof acIs === 'function' && acIs('cn235');
 function acCn235() { return CN_ON; }
 function acFixedWing() { return CN_ON; }

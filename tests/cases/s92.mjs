@@ -2,12 +2,13 @@
 // 조종석(63-s92.js · 15b-ckpit.js — eIPP 계기판 모양: 세로 DU 다섯 · 양끝 MWS · 혹 위 소화 T 손잡이 · 예비 계기) · 조종간(사이클릭 · 컬렉티브) ·
 // 오버헤드 · 센터 페디스털 · 사이드 콘솔(63b-s92con.js — eIPP 배치 그대로 · 흰수리 스위치 값 · FCP 함수와 이어진다 · 토글은 누른 쪽으로 · 판 확대)
 import { writeFileSync } from 'node:fs';
+import { reopenApp } from '../lib/env.mjs';
 export const name = 'S-92';
+export const ac = 's92';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
 export async function run(page, t) {
   const go = async ac => {
-    const u = new URL(page.url()); u.searchParams.set('ac', ac);
-    await page.goto(u.toString());
+    if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
     await page.waitForFunction(() => typeof S === 'object' && typeof drawPFD === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await page.getByText('시작하기').click().catch(() => {});
     await page.waitForTimeout(300);
