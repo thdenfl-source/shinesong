@@ -17,21 +17,31 @@
 const ENV_KEY = 'envSet';
 const ENV_VIS = [0, 10, 5, 3, 1.5, 0.8, 0.4];                 // km(0 = 무제한)
 const ENV_SEA_ROLL = [0, 1, 2, 4, 6, 8, 10], ENV_SEA_PITCH = [0, 0.5, 1, 2, 3, 4, 5];
+const ENV_SEA_HEAVE = [0, 0.1, 0.3, 0.6, 1.0, 1.6, 2.4];   // 함정 상하 운동(m · 09-cdu.js shipMotion)
 const ENV_SEA_DRIFT = [0, 0.1, 0.3, 0.6, 0.9, 1.3, 1.8];      // 익수자 바람 쪽 표류(kt) — 파도 · 바람에 밀린다
 const ENV_SEA_NAME = ['0 잔잔', '1 잔물결', '2 약', '3 보통', '4 약간 높음', '5 높음', '6 매우 높음'];
-const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false, ts: 0 };
+const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false, ts: 0, moon: 0 };
 try { Object.assign(env, JSON.parse(localStorage.getItem(ENV_KEY) || '{}')); } catch (e) { _swallow(e); }
 function _envSave() { try { localStorage.setItem(ENV_KEY, JSON.stringify(env)); } catch (e) { _swallow(e); } }
 // 시정(km) → 안개가 짙어지는 자리(0 = 화면 가운데 · 1 = 지평선)
 function envFogBlend(km) { if (!(km > 0)) return 0.9; return Math.max(0.02, Math.min(0.9, 0.06 * km)); }
+// 18 블랙홀 — 달 없는 밤 · 바다 위 · NVG 없이: 하늘 · 수평선 · 바다가 한 빛(검정)이라 수평선이 사라진다(공간정위상실)
+//   달(env.moon 0 없음 · 1 반달 · 2 보름)이 있으면 수평선이 엷게 · NVG 를 쓰면 별빛을 키워 보인다 · 땅 위(불빛)는 아니다
+const ENV_MOON_HZ = ['#0a0f1a', '#1b2534', '#2c3a4e'];
+let envBhOn = false;
+function envBlackHole() {
+  if (env.tod !== 'NIGHT' || env.nvg || (+env.moon || 0) > 0 || typeof S === 'undefined') return false;
+  try { return typeof _envSeaAt === 'function' && _envSeaAt(S.lat, S.lon) === true; } catch (e) { return false; }
+}
 function envSky() {
   const vis = typeof envVisKm === 'function' ? envVisKm() : env.vis;   // 해무를 섞은 시정
   const night = env.tod === 'NIGHT', dusk = env.tod === 'DUSK', lowVis = vis > 0 && vis < 25;
-  const fogCol = night ? '#0b0f16' : dusk ? '#6b5a5a' : lowVis ? '#b8c0c8' : '#aabbcc';
+  const bh = night && envBhOn, mz = ENV_MOON_HZ[Math.max(0, Math.min(2, +env.moon || 0))];
+  const fogCol = bh ? '#02040a' : night ? (env.moon ? mz : '#0b0f16') : dusk ? '#6b5a5a' : lowVis ? '#b8c0c8' : '#aabbcc';
   return {
     'sky-color': night ? '#02040a' : dusk ? '#3a2a4a' : (lowVis ? '#8f99a3' : '#1a2a4a'),
     'sky-horizon-blend': 0.5,
-    'horizon-color': night ? '#0a0f1a' : dusk ? '#d07a4a' : (lowVis ? '#b8c0c8' : '#6699bb'),
+    'horizon-color': bh ? '#02040a' : night ? mz : dusk ? '#d07a4a' : (lowVis ? '#b8c0c8' : '#6699bb'),
     'horizon-fog-blend': lowVis ? 0.9 : 0.3,
     'fog-color': fogCol,
     'fog-ground-blend': envFogBlend(vis),
@@ -48,24 +58,26 @@ function envApply() {
   const h = document.documentElement;
   h.classList.toggle('env-dusk', env.tod === 'DUSK'); h.classList.toggle('env-night', env.tod === 'NIGHT');
   h.classList.toggle('env-nvg', !!env.nvg);
+  h.classList.toggle('env-moon', env.tod === 'NIGHT' && (+env.moon || 0) > 0);
   h.classList.toggle('env-rain1', env.rain === 1); h.classList.toggle('env-rain2', env.rain === 2);
   // 빗줄기 — 3D 창 위(누름은 아래로 지나간다)
   const host = document.getElementById('map3d');
   if (host && !host.querySelector('.env-rain')) { const r = document.createElement('div'); r.className = 'env-rain'; host.appendChild(r); }
   // NVG 관 시야 · 알갱이(CSS html.env-nvg #map3d .env-nvg)
   if (host && !host.querySelector('.env-nvg')) { const r = document.createElement('div'); r.className = 'env-nvg'; host.appendChild(r); }
+  try { envBhStep(); } catch (e) { _swallow(e); }
   envApply3d();
   // 바다 상태 → 함정 롤 · 피칭
   try {
     if (typeof shipRollAmp !== 'undefined' && env._seaApplied !== env.sea) {
-      shipRollAmp = ENV_SEA_ROLL[env.sea] || 0; shipPitchAmp = ENV_SEA_PITCH[env.sea] || 0;
-      try { localStorage.setItem('shipMotion', JSON.stringify({ r: shipRollAmp, p: shipPitchAmp })); } catch (e) { _swallow(e); }
+      shipRollAmp = ENV_SEA_ROLL[env.sea] || 0; shipPitchAmp = ENV_SEA_PITCH[env.sea] || 0; shipHeaveAmp = ENV_SEA_HEAVE[env.sea] || 0;
+      if (typeof shipMotionSave === 'function') shipMotionSave();
       env._seaApplied = env.sea;
     }
   } catch (e) { _swallow(e); }
 }
 function envSet(o) {
-  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc', 'ts']) if (o[k] !== undefined) env[k] = o[k];
+  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc', 'ts', 'moon']) if (o[k] !== undefined) env[k] = o[k];
   if (o.oat !== undefined && o.oat !== 'auto' && Number.isFinite(+o.oat)) window._oatSurfaceC = +o.oat;   // 지면 기온을 손으로(결빙 연습) — 'auto' 면 METAR 대로
   env.sea = Math.max(0, Math.min(6, env.sea | 0)); env.rain = Math.max(0, Math.min(2, env.rain | 0)); env.snow = Math.max(0, Math.min(2, env.snow | 0));
   env.iceSev = Math.max(1, Math.min(3, (+env.iceSev || 2) | 0)); env.seaFog = Math.max(0, Math.min(3000, +env.seaFog || 0));
@@ -252,8 +264,10 @@ function envPanelRender() {
   if (sfn) sfn.textContent = +env.seaFog ? `바다 위 ${(+env.seaFog).toLocaleString()}ft 까지 안개(시정 ${Math.round(envSeaFogVisKm() * 1000)}m) · 땅 위는 맑다 — 지금 ${envSeaFog.d > 0.6 ? '안개 속' : envSeaFog.d > 0.05 ? '안개 가장자리' : '안개 밖'}${env.seaFogIimc ? ' · 들어가면 IIMC 판정' : ''}` : '해무 없음 — 윗면을 고르면 바다 위에 안개층이 깔린다(해안선에서 시정이 갑자기 나빠진다)';
   const tsn = w.querySelector('[data-envv="ts"]');
   if (tsn) { try { tsn.textContent = typeof tsNote === 'function' ? tsNote() : ''; } catch (e) { _swallow(e); } }
+  const mn = w.querySelector('[data-envv="moon"]');
+  if (mn) mn.textContent = env.tod !== 'NIGHT' ? '밤에만 — 달이 없으면 바다 위에서 수평선이 사라진다(블랙홀)' : env.nvg ? 'NVG — 별빛을 키워 수평선이 보인다' : (+env.moon || 0) ? `${['', '반달', '보름달'][+env.moon]} — 수평선이 엷게 보인다` : `달 없음 — 바다 위면 하늘과 바다가 하나(블랙홀)${envBhOn ? ' · 지금 블랙홀' : ''}`;
   const s = w.querySelector('[data-envv="sea"]');
-  if (s) s.textContent = `${ENV_SEA_NAME[env.sea]} — 함정 롤 ${ENV_SEA_ROLL[env.sea]}° · 피칭 ${ENV_SEA_PITCH[env.sea]}° · 익수자 표류 ${ENV_SEA_DRIFT[env.sea]}kt(바람 쪽)`;
+  if (s) s.textContent = `${ENV_SEA_NAME[env.sea]} — 함정 롤 ${ENV_SEA_ROLL[env.sea]}° · 피칭 ${ENV_SEA_PITCH[env.sea]}° · 상하 ±${ENV_SEA_HEAVE[env.sea]}m · 익수자 표류 ${ENV_SEA_DRIFT[env.sea]}kt(바람 쪽)`;
   const ic = w.querySelector('[data-envv="ice"]');
   if (ic) { const o = oatNowC(); ic.textContent = `외기 ${o.toFixed(0)}°C · ${envIce.cond ? '결빙 조건(습기 · 5°C 이하)' : '결빙 조건 아님'} · 착빙 ${Math.round(envIce.acc * 100)}% · 엔진 ${Math.round(envIce.eng[1] * 100)} / ${Math.round(envIce.eng[2] * 100)}% · 앞유리 ${Math.round(envIce.ws.L * 100)} / ${Math.round(envIce.ws.R * 100)}%${envIce.shedN ? ` · 로터 얼음 떨어짐 ${envIce.shedN}번` : ''}${typeof bdiStatusText === 'function' && (typeof acIs !== 'function' || acIs('aw189')) ? ' · ' + bdiStatusText() : ''}`; }
 }
@@ -267,6 +281,8 @@ function toggleEnvPanel() {
       grp('시간대', 'tod', [['DAY', '주간'], ['DUSK', '황혼'], ['NIGHT', '야간']]) +
       grp('시정', 'vis', ENV_VIS.map(v => [v, v === 0 ? '무제한' : v >= 1 ? v + 'km' : Math.round(v * 1000) + 'm'])) +
       grp('비', 'rain', [[0, '없음'], [1, '약'], [2, '강']]) +
+      grp('달', 'moon', [[0, '없음'], [1, '반달'], [2, '보름']]) +
+      `<div class="env-note" data-envv="moon"></div>` +
       grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
       grp('바다 상태', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) +
       grp('뇌우(번개)', 'ts', [[0, '없음'], [1, '고립 셀'], [2, '산재 셀']]) +
@@ -307,7 +323,14 @@ function toggleEnvPanel() {
   w.style.display = 'flex'; envPanelRender();
 }
 // 3D 지도가 늦게 뜨거나 바탕을 다시 그리면(화질 바꾸기 등) 하늘이 04-map.js 기본으로 돌아간다 — 2초마다 맞춘다
-setInterval(() => { if (env.tod !== 'DAY' || env.vis > 0 || envSeaFog.d > 0) envApply3d(); }, 2000);
+// 18 블랙홀에 들고 나기 — 하늘을 다시 걸고(수평선 빛) · 처음 들 때 비행 기록 · 조종석이면 알림
+function envBhStep() {
+  const b = envBlackHole();
+  if (b === envBhOn) return;
+  envBhOn = b; document.documentElement.classList.toggle('env-bh', b); envApply3d();
+  if (b) { try { if (typeof fdrNote === 'function') fdrNote('블랙홀 — 달 없는 밤바다 · 수평선 없음(계기 비행)', 'warn'); } catch (e) { _swallow(e); } }
+}
+setInterval(() => { try { envBhStep(); } catch (e) { _swallow(e); } if (env.tod !== 'DAY' || env.vis > 0 || envSeaFog.d > 0) envApply3d(); }, 2000);
 try { envApply(); } catch (e) { _swallow(e); }
 try { appRegister({ toggleEnvPanel }); } catch (e) { _swallow(e); }
 

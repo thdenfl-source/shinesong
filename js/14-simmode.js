@@ -567,10 +567,15 @@ const OEI_25_FRAC = 0.73, OEI_CONT_FRAC = 0.64, OEI_25_SEC = 150;
 const OEI_LO_FRAC = 0.68, OEI_LO_SEC = 600, OEI_HI_ADD = 11, OEI_LO_ADD = 7;
 // 남은 엔진 하나가 지금 낼 수 있는 토크(%) — PERF 의 MTA(2.5) · MTA(10) · MTA(30)
 function simOeiTqLim() {
-  const m = mtaNow();
-  if (simOeiT >= simOeiLim()) return m;
-  return m + (simOeiMode === 'LOW' ? OEI_LO_ADD : OEI_HI_ADD);
+  const m = mtaNow(), k = simOeiAcK();
+  if (simOeiT >= simOeiLim()) return m * k;
+  return (m + (simOeiMode === 'LOW' ? OEI_LO_ADD : OEI_HI_ADD)) * k;
 }
+// 20 기종 — 남은 엔진 하나가 낼 수 있는 몫(흰수리 1 기준 · 엔진 비상 정격 ÷ 같은 무게 호버에 드는 동력):
+//    S-92(CT7-8A) 1.12 · KA-32(TV3-117 비상 정격) 1.1 · 흰수리 1 · 팬더(Arriel 2C) 0.88
+//    → 같은 무게 · 고도에서 OEI 호버(지면 효과 밖)를 S-92 · KA-32 는 버티고 팬더는 먼저 내려앉는다
+const OEI_AC = { s92: 1.12, ka32: 1.1, aw189: 1, as565: 0.88 };
+function simOeiAcK() { const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; return OEI_AC[k] != null ? OEI_AC[k] : 1; }
 let simEng = 2, simOeiT = 0, simOeiMode = 'HI';
 // OEI 정격 시간은 그 범위의 출력(연속 정격 MTA(30) 위 · 2.5분/10분 정격 띠)을 쓰는 동안만 줄어든다
 function simOeiInBand() {
@@ -778,12 +783,21 @@ function simDitchCheck(vs, spd) {
 }
 // ── 돌풍 난류 · 유압 · 무게중심 ──
 // 돌풍(29-env.js env.gust kt): 바람 세기가 흔들리고(simWindRel) 자세도 조금씩 흔들린다 — 공중에서만
+// 19 기종 — 무게(원판 하중)가 가벼울수록 같은 돌풍에 더 크고 빠르게 흔들린다(흰수리 1 기준 · 대략 √(8.3t / 최대이륙중량))
+//    R22 2.0 · Bell 206 1.7 · 팬더 1.35 · 흰수리 1 · CN-235 0.9 · KA-32 0.85 · S-92 0.8
+const TURB_AC = { r22: 2.0, b206: 1.7, as565: 1.35, aw189: 1, cn235: 0.9, ka32: 0.85, s92: 0.8 };
+function simTurbAcK() {
+  const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
+  if (TURB_AC[k] != null) return TURB_AC[k];
+  return typeof acIs === 'function' && acIs('b206') ? TURB_AC.b206 : 1;
+}
 const simTurb = { r: 0, p: 0, ph: Math.random() * 100 };
 function simTurbStep(dt, onGnd) {
   const g = Math.max((typeof envGustKt === 'function') ? envGustKt() : 0, (typeof tsTurbKt === 'function') ? tsTurbKt() : 0);   // 돌풍 · 뇌우 셀 안(29b-storm.js)
   if (!(g > 0) || onGnd) { simTurb.r *= 0.9; simTurb.p *= 0.9; return; }
-  simTurb.ph += dt;
-  const t = simTurb.ph, k = Math.min(1, g / 25);
+  const a = simTurbAcK();
+  simTurb.ph += dt * (0.85 + 0.15 * a);                     // 가벼우면 더 잦게
+  const t = simTurb.ph, k = Math.min(1, g / 25) * a;
   simTurb.r = k * 6 * (0.6 * Math.sin(t * 1.3) + 0.3 * Math.sin(t * 3.1 + 1) + 0.1 * Math.sin(t * 7.7));
   simTurb.p = k * 2.5 * (0.6 * Math.sin(t * 0.9 + 2) + 0.4 * Math.sin(t * 2.7));
 }
