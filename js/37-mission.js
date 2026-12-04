@@ -376,10 +376,20 @@ const RDR_SECTORS = [180, 120, 60, 20];
 const RDR_REFRESH_S = 0.5;                            // 전 방향 그림이 한 번 다 새로 그려지는 시간(초) — 회전 스캔이 아니라 화면 전체를 고르게 나눠 그린다
 const RDR_WARM_S = 90;                                 // 다시 켠 뒤 예열(초)
 const RDR_RPM_S = 1;                                   // 칠해진 표적이 살아 있는 시간(초)의 바탕 — 전 방향 동시 갱신이라 짧다
-const rdr = { pwr: true, warm: 0, tx: false, mode: 'LRS', cmd: 'CKPT', rng: 20, tilt: 0, gain: 15, sector: 180, frz: false, ronly: false, wxr: false, tws: true,
+// 해도 바탕(CHART) — 레이더 그림을 해도 위에 겹친다(기종 공통 · 37b-msnview.js _rdrChart) · 켜고 끈 것은 이 기기에 남는다
+let _rdrChart0 = true;
+try { const v = localStorage.getItem('rdrChart'); if (v !== null) _rdrChart0 = v === '1'; } catch (e) { _swallow(e); }
+const rdr = { pwr: true, chart: _rdrChart0, warm: 0, tx: false, mode: 'LRS', cmd: 'CKPT', rng: 20, tilt: 0, gain: 15, sector: 180, frz: false, ronly: false, wxr: false, tws: true,
   az: 0, dir: 1, cur: { az: 0, nm: 10 }, tgt: null, trkNo: {}, nTrk: 0, menu: null, menuI: 0, paint: {}, trk: {}, pcv: null, wx: null,
   sub: null, subI: 0, menuT: 0, agc: false, sts: false, tails: false, grey: false, link: false, flt: 'ALL', lblAll: true, ais: true, info: '', infoT: 0 };
 // 전탐석 VCCP 가 다룰 수 있는가 — 제어 권한
+function rdrChartSet(on) {
+  rdr.chart = !!on;
+  try { localStorage.setItem('rdrChart', rdr.chart ? '1' : '0'); } catch (e) { _swallow(e); }
+  _mToast(`레이더 해도 ${rdr.chart ? 'ON — 해도 위에 레이더' : 'OFF'}`);
+  document.querySelectorAll('.s9-rdrchart').forEach(e => e.setAttribute('fill', rdr.chart ? '#5dff7e' : '#d9dcdf'));   // S-92 조종석 레이더 DU 첫 단추 글자
+  return rdr.chart;
+}
 function rdrCabinOk() { return rdr.cmd !== 'CKPT'; }
 function rdrPower(on) { rdr.pwr = !!on; if (rdr.pwr) rdr.warm = RDR_WARM_S; else { rdr.tx = false; rdr.warm = 0; } }
 function rdrTx(on) {
@@ -445,7 +455,9 @@ function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
   const N = 360;
   if (!rdr.pcv) { rdr.pcv = document.createElement('canvas'); rdr.pcv.width = rdr.pcv.height = N; }
   const g = rdr.pcv.getContext('2d'), c = N / 2, R = N / 2 - 2;
-  g.fillStyle = `rgba(0,0,0,${(1 - Math.exp(-dt / (rdr.sts ? 7 : 2.4))).toFixed(3)})`; g.fillRect(0, 0, N, N);   // STS(Scan-To-Scan) — 잔상을 오래
+  // 잔상이 사라진다 — 검게 덮지 않고 투명하게 지운다(아래 해도가 비쳐 보이게) · STS(Scan-To-Scan) — 잔상을 오래
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = `rgba(0,0,0,${(1 - Math.exp(-dt / (rdr.sts ? 7 : 2.4))).toFixed(3)})`; g.fillRect(0, 0, N, N); g.restore();
   const sea = (typeof env !== 'undefined' && env.sea) || 0, gk = rdr.gain / 30;
   const clutNm = rdr.mode === 'MTI' ? 0 : (0.3 + sea * 0.45) * (rdr.mode === 'LRS' ? 0.35 : 1) * Math.max(0.2, 1 - rdr.tilt / 30);   // MTI — 해면 반사 · 육지는 걸러 낸다
   const cells = (_rdrWx() || rdr.wxr) ? _rdrWxCells() : [];
@@ -585,6 +597,7 @@ const RDR_MENU = {
     { n: 'TWS TERRAIN', v: () => rdr.tws ? 'ON' : 'OFF', set: () => { rdr.tws = !rdr.tws; } },
     { n: 'R ONLY', v: () => rdr.ronly ? 'ON' : 'OFF', set: () => { rdr.ronly = !rdr.ronly; } },
     { n: 'RANGE', v: () => `${rdr.rng} NM`, set: d => rdrRngStep(d || 1), def: () => { rdr.rng = 20; rdrClearPicture(); } },
+    { n: 'CHART', v: () => rdr.chart ? 'ON' : 'OFF', set: () => { rdrChartSet(!rdr.chart); } },
   ],
 };
 

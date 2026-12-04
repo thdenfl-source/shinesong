@@ -578,6 +578,52 @@ function _rdrAis(g, P, half, k) {
     g.fillText(c.ais.sart ? 'AIS-SART' : c.ais.name, x + s2 + 3, y + s2 + 6 * k);
   }
 }
+// ── 해도 바탕(CHART · MAP 메뉴 · S-92 레이더 DU 첫 단추) — 기종 공통 ──
+//   바탕: Esri Ocean Base(수심 · 해저 지형 · 해안 · 지명) · 그 위: OpenSeaMap 항로표지(부표 · 등대 · 항로 · 묘박지)
+//   레이더와 같은 축척(rdr.rng 가 부채꼴 반지름) · 기수 위(heading-up)로 돌린다 · 레이더가 잘 보이게 어둡게 깐다
+//   타일은 CORS 로 받는다(DVR 이 레이더 그림을 저장할 때 캔버스가 '오염'되지 않게) · 받는 동안은 넓은 단계 그림을 늘려 메운다
+const _rdcTiles = new Map();
+const RDR_CHART_L = [
+  { id: 'b', zMax: 13, url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/${z}/${y}/${x}`, a: 0.62 },
+  { id: 's', zMax: 16, zMin: 9, url: (z, x, y) => `https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png`, a: 0.95 },
+];
+function _rdcTile(L, z, x, y, load) {
+  const n = 1 << z; x = ((x % n) + n) % n; if (y < 0 || y >= n) return null;
+  const key = `${L.id}/${z}/${x}/${y}`; let im = _rdcTiles.get(key);
+  if (im && im._f && performance.now() - im._f > 15000) { _rdcTiles.delete(key); im = null; }   // 실패 — 15초 뒤 다시
+  if (!im) {
+    if (!load) return null;
+    im = new Image(); im.crossOrigin = 'anonymous'; im.onerror = () => { im._f = performance.now(); }; im.src = L.url(z, x, y);
+    _rdcTiles.set(key, im); if (_rdcTiles.size > 300) _rdcTiles.delete(_rdcTiles.keys().next().value);
+  } else if (load) { _rdcTiles.delete(key); _rdcTiles.set(key, im); }
+  return im.complete && im.naturalWidth > 0 ? im : null;
+}
+function _rdrChart(g, ox, oy, R) {
+  if (!Number.isFinite(S.lat) || !Number.isFinite(S.lon) || !(R > 10)) return;
+  const pxNm = R / rdr.rng, cosL = Math.cos(S.lat * _mD), w2 = (lat, lon, z) => { const sc = 256 * Math.pow(2, z), r = lat * _mD; return [(lon + 180) / 360 * sc, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * sc]; };
+  g.save(); g.translate(ox, oy); g.rotate(-(Number(S.hdg) || 0) * _mD);
+  for (const L of RDR_CHART_L) {
+    // 화면 1px 에 가장 가까운 단계(타일 1px = 156543·cos(위도)/2^z m)
+    let z = Math.round(Math.log2(156543.03 * cosL * pxNm / 1852)); z = Math.max(L.zMin || 3, Math.min(L.zMax, z));
+    if (L.zMin && 156543.03 * cosL / Math.pow(2, z) * pxNm / 1852 > 3) continue;   // 항로표지 — 너무 넓은 거리(작은 기호가 뭉개진다)는 건너뛴다
+    const s = pxNm / (1852 / (156543.03 * cosL / Math.pow(2, z))), [ax, ay] = w2(S.lat, S.lon, z), rT = R / s;
+    const t0x = Math.floor((ax - rT) / 256), t1x = Math.floor((ax + rT) / 256), t0y = Math.floor((ay - rT) / 256), t1y = Math.floor((ay + rT) / 256);
+    if ((t1x - t0x + 1) * (t1y - t0y + 1) > 64) continue;
+    g.save(); g.scale(s, s); g.globalAlpha = L.a;
+    for (let ty = t0y; ty <= t1y; ty++) for (let tx = t0x; tx <= t1x; tx++) {
+      const im = _rdcTile(L, z, tx, ty, true);
+      if (im) { g.drawImage(im, tx * 256 - ax, ty * 256 - ay, 256.5, 256.5); continue; }
+      if (L.zMin) continue;
+      for (let d = 1; d <= 3 && z - d >= 0; d++) {   // 받는 동안 — 받아 둔 넓은 단계를 늘려 메운다
+        const f = 1 << d, px = Math.floor(tx / f), py = Math.floor(ty / f), pim = _rdcTile(L, z - d, px, py, false); if (!pim) continue;
+        const q = 256 / f; g.drawImage(pim, (tx - px * f) * q, (ty - py * f) * q, q, q, tx * 256 - ax, ty * 256 - ay, 256.5, 256.5); break;
+      }
+    }
+    g.restore();
+    if (!L.zMin) { g.fillStyle = 'rgba(0,10,20,0.38)'; g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3); }   // 바탕을 어둡게 — 레이더 반사 · 표적이 먼저 보이게
+  }
+  g.restore();
+}
 // 탐색레이더 화면 한 장 — (0,0)~(W,H) 에 그린다
 function _rdrPaint(g, W, H) {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
@@ -586,7 +632,8 @@ function _rdrPaint(g, W, H) {
   const sectorPath = () => { g.beginPath(); g.moveTo(ox, oy); g.arc(ox, oy, R, (-90 - half) * _mD, (-90 + half) * _mD); g.closePath(); };
   // 바탕 · 지형(TWS) · 레이더 잔상
   g.save(); sectorPath(); g.clip();
-  if (!rdr.ronly && rdr.tws) { g.fillStyle = '#0a1430'; g.fill(); _rdrTws(g, ox, oy, R); }
+  if (rdr.chart && !rdr.ronly) { g.fillStyle = '#061018'; g.fill(); try { _rdrChart(g, ox, oy, R); } catch (e) { _swallow(e); } }   // 해도 위에 레이더(지형 겹 TWS 는 해도가 대신한다)
+  else if (!rdr.ronly && rdr.tws) { g.fillStyle = '#0a1430'; g.fill(); _rdrTws(g, ox, oy, R); }
   if (rdr.tx && rdr.pcv) { const N = rdr.pcv.width, s2 = R / (N / 2 - 2); g.drawImage(rdr.pcv, ox - N / 2 * s2, oy - N / 2 * s2, N * s2, N * s2); }
   g.restore();
   // 거리 호 · 방위 살
@@ -624,7 +671,7 @@ function _rdrPaint(g, W, H) {
   const trk = Number.isFinite(S.trk) ? S.trk : S.hdg;
   const h1 = `Hdg ${fmtA(S.hdg)}°  Trk ${fmtA(trk)}°  SRV RDR CMD `; T2(h1, 8 * k, 38 * k); T2(rdr.cmd, 8 * k + g.measureText(h1).width, 38 * k, rdr.cmd === 'CKPT' ? A : C);
   T2(`${rdr.mode}  RNG ${rdr.rng}NM  Tilt ${rdr.tilt > 0 ? '+' : ''}${rdr.tilt.toFixed(1)}°  Gain ${rdr.gain}  SCN ${rdr.sector}°`, 8 * k, 54 * k);
-  const fl = []; if (rdr.frz) fl.push(['FREEZE', '#ff5050']); if (rdr.ronly) fl.push(['R ONLY', '#5ef']); if (rdr.wxr) fl.push(['WXR', C]); if (!rdr.tws) fl.push(['TWS OFF', '#888']);
+  const fl = []; if (rdr.frz) fl.push(['FREEZE', '#ff5050']); if (rdr.ronly) fl.push(['R ONLY', '#5ef']); if (rdr.chart) fl.push(['CHART', '#5ef']); if (rdr.wxr) fl.push(['WXR', C]); if (!rdr.tws) fl.push(['TWS OFF', '#888']);
   try { if (typeof instFail !== 'undefined') { if (instFail.alt !== null) fl.push(['NO ALT', A]); if (instFail.hdg) fl.push(['NO HDG', A]); } } catch (e) { _swallow(e); }
   T2(!rdr.pwr ? 'RDR OFF' : rdr.warm > 0 ? `RDR WARM ${Math.ceil(rdr.warm)}` : rdr.tx ? 'RDR TX' : 'RDR STBY', W - 8 * k, 18 * k, rdr.tx ? C : A, 'right', 13);
   T2(fl.map(f => f[0]).join('  '), W - 8 * k, 38 * k, fl.length ? fl[0][1] : C, 'right');

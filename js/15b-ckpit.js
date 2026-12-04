@@ -195,7 +195,12 @@ function _ckpitS92Keys(pct) {
   const B = S92_BEZ, PG = ['PFD', 'NAV', 'EICAS', 'HLTH', 'UTIL', 'VIDEO'];
   let h = '';
   CKPIT_SCR.forEach(s => {
-    const du = s.du; if (!du || du === CKPIT_S92RDR) return;
+    const du = s.du; if (!du) return;
+    if (du === CKPIT_S92RDR) {   // 가운데 레이더 DU — 라인 셀렉트 키 없음 · 아래 첫 단추 CHART(해도 켜고 끄기)
+      const rx = s.x - 15, ry = s.y - 15;
+      h += `<div class="s9-rdrkey" data-act="ckS92Key" data-arg='["${du}","RB1"]' title="CHART — 레이더 해도 켜고 끄기" style="${pct(rx + 80, ry + 223, 18, 14)}"></div>`;
+      return;
+    }
     const x0 = s.x - B.sx, y0 = s.y - B.sy;
     const k = (n, x, y, w, ht, t) => { h += `<div class="s9-dukey" data-act="ckS92Key" data-arg='["${du}","${n}"]' title="${t}" style="${pct(x0 + x, y0 + y, w, ht)}"></div>`; };
     k('OFF', 6, 6, 14, 14, 'OFF');
@@ -356,6 +361,7 @@ const S92_BEZ = { w: 230, h: 285, sx: 29, sy: 29, sw: 172, sh: 226, side: [81, 1
 function _ckpitS92RBez(x, y) {
   let s = `<rect x="${x}" y="${y}" width="290" height="252" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 12}" y="${y + 12}" width="266" height="202" fill="#050607"/>`;
   for (const bx of [89, 117, 145, 173, 201]) s += `<rect class="s9-rdrbtn" x="${x + bx - 9}" y="${y + 223}" width="18" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
+  s += `<text class="s9-rdrchart" x="${x + 89}" y="${y + 231.5}" font-size="4.2" font-family="Arial" font-weight="bold" fill="${typeof rdr !== 'undefined' && rdr.chart ? '#5dff7e' : '#d9dcdf'}" text-anchor="middle">CHART</text>`;
   s += `<text x="${x + 145}" y="${y + 246}" font-size="5" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">RADAR</text>`;
   for (const [sx, sy] of [[x + 6, y + 6], [x + 284, y + 6], [x + 6, y + 246], [x + 284, y + 246]]) s += `<path d="M${sx - 2.5} ${sy}H${sx + 2.5}M${sx} ${sy - 2.5}V${sy + 2.5}" stroke="#0d0e10" stroke-width="1.2"/>`;
   return s;

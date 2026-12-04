@@ -206,7 +206,11 @@ function s92DuKey(du, key) {
   if (!d || !key || !S92D_IDS.includes(du)) return false;
   s92DuUse(du);
   if (du === S92D_RDR && (key.startsWith('T:') || /^[LRB]\d$/.test(key))) return false;   // 레이더 전용 — 화면 단추 · 라인 셀렉트 키 없음
-  if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) {
+  if (/^RB[1-5]$/.test(key)) {   // 레이더 DU 아래 단추 — RB1 해도(CHART) 켜고 끄기 · 나머지는 자리만
+    if (du !== S92D_RDR || key !== 'RB1' || typeof rdrChartSet !== 'function') return false;
+    rdrChartSet(!rdr.chart);
+  }
+  else if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) {
     if (pg === 'VIDEO' && d.pg === 'VIDEO' && !d.off) d.vid = S92D_VID[(S92D_VID.indexOf(d.vid) + 1) % S92D_VID.length];
     d.pg = pg; d.menu = 'TOP'; d.stack = []; d.off = false; } }
   else if (key === 'OFF') d.off = !d.off;
@@ -312,7 +316,7 @@ function _s92dDim(g, d, x, y, w, h) {
   if (d.cont < 1) { g.fillStyle = `rgba(60,60,60,${((1 - d.cont) * 0.6).toFixed(2)})`; g.fillRect(x, y, w, h); }
 }
 // ── 가운데 DU — 레이더 전용(해경 옵션) ──
-//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 다섯(자리만 — 일은 다음에)
+//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 다섯(첫째 CHART — 해도 켜고 끄기 · 나머지는 자리만)
 const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [89, 117, 145, 173, 201], bw: 18, by: 230 };
 function _s92dRadar(g, x, y, w, h) {
   if (typeof rdrDrawTo === 'function') { try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); } }
@@ -327,9 +331,11 @@ function _s92dRBezel(g, d) {
   const gr = g.createLinearGradient(0, 0, 0, B.h); gr.addColorStop(0, '#55585d'); gr.addColorStop(0.3, '#4a4d52'); gr.addColorStop(1, '#3c3f43');
   rr(0, 0, B.w, B.h, 6); g.fillStyle = gr; g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1.6; g.stroke();
   g.fillStyle = '#0a0b0c'; g.fillRect(B.sx - 3, B.sy - 3, B.sw + 6, B.sh + 6);
-  // 레이더 조작 단추 다섯 — 자리만(이름 없음)
+  // 레이더 조작 단추 다섯 — 첫째 CHART(해도 켜고 끄기 · 켜지면 초록 글자) · 나머지는 자리만
   B.btn.forEach(bx => { rr(bx - B.bw / 2, B.by - 7, B.bw, 14, 2); g.fillStyle = '#2a2d31'; g.fill(); g.strokeStyle = '#121416'; g.lineWidth = 0.8; g.stroke(); });
-  g.font = 'bold 5px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d9dcdf';
+  g.font = 'bold 4.2px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = typeof rdr !== 'undefined' && rdr.chart ? '#5dff7e' : '#d9dcdf'; g.fillText('CHART', B.btn[0], B.by);
+  g.font = 'bold 5px Arial, Helvetica, sans-serif'; g.fillStyle = '#d9dcdf';
   g.fillText('RADAR', B.w / 2, B.by + 13);
   [[6, 6], [B.w - 6, 6], [6, B.h - 6], [B.w - 6, B.h - 6]].forEach(([sx, sy]) => { g.strokeStyle = '#0d0e10'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); });
 }
@@ -415,7 +421,12 @@ function _s92dBezel(g, d) {
 }
 // 누른 자리(캔버스 px) → 키 이름
 function s92DuHit(px, py, lay) {
-  if (!lay || lay.rdr) return null;   // 가운데 레이더 DU — 누를 키가 없다
+  if (!lay) return null;
+  if (lay.rdr) {   // 가운데 레이더 DU — 라인 셀렉트 키는 없고 아래 단추 다섯(RB1 = 해도 CHART)
+    const B = S92D_RBEZ, u = (px - lay.bx) / lay.k, v = (py - lay.by) / lay.k;
+    if (Math.abs(v - B.by) > 8) return null;
+    const i = B.btn.findIndex(bx => Math.abs(u - bx) <= B.bw / 2 + 1); return i < 0 ? null : 'RB' + (i + 1);
+  }
   const B = _s92dBez(), u = (px - lay.bx) / lay.k, v = (py - lay.by) / lay.k;
   if (u < 0 || v < 0 || u > B.w || v > B.h) return null;
   if (Math.hypot(u - 13, v - 13) < 9) return 'OFF';
