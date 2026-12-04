@@ -581,6 +581,7 @@ function _rdrAis(g, P, half, k) {
 // ── 해도 바탕(CHART · MAP 메뉴 · S-92 레이더 DU 첫 단추) — 기종 공통 ──
 //   바탕: Esri Ocean Base(수심 · 해저 지형 · 해안 · 지명) · 그 위: OpenSeaMap 항로표지(부표 · 등대 · 항로 · 묘박지)
 //   레이더와 같은 축척(rdr.rng 가 부채꼴 반지름) · 기수 위(heading-up)로 돌린다 · 레이더가 잘 보이게 어둡게 깐다
+//   해도는 화면 전체(W×H)에 깐다 — 레이더 반사는 부채꼴(거리 호 = 레이더 반경) 안에만
 //   타일은 CORS 로 받는다(DVR 이 레이더 그림을 저장할 때 캔버스가 '오염'되지 않게) · 받는 동안은 넓은 단계 그림을 늘려 메운다
 const _rdcTiles = new Map();
 const RDR_CHART_L = [
@@ -598,17 +599,19 @@ function _rdcTile(L, z, x, y, load) {
   } else if (load) { _rdcTiles.delete(key); _rdcTiles.set(key, im); }
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
-function _rdrChart(g, ox, oy, R) {
+function _rdrChart(g, ox, oy, R, W, H) {
   if (!Number.isFinite(S.lat) || !Number.isFinite(S.lon) || !(R > 10)) return;
+  W = W || 2 * R; H = H || 2 * R;
+  const Rc = Math.max(R, Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)));   // 화면 네 귀퉁이까지 — 어느 기수로 돌려도 빈 데가 없게
   const pxNm = R / rdr.rng, cosL = Math.cos(S.lat * _mD), w2 = (lat, lon, z) => { const sc = 256 * Math.pow(2, z), r = lat * _mD; return [(lon + 180) / 360 * sc, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * sc]; };
   g.save(); g.translate(ox, oy); g.rotate(-(Number(S.hdg) || 0) * _mD);
   for (const L of RDR_CHART_L) {
     // 화면 1px 에 가장 가까운 단계(타일 1px = 156543·cos(위도)/2^z m)
     let z = Math.round(Math.log2(156543.03 * cosL * pxNm / 1852)); z = Math.max(L.zMin || 3, Math.min(L.zMax, z));
     if (L.zMin && 156543.03 * cosL / Math.pow(2, z) * pxNm / 1852 > 3) continue;   // 항로표지 — 너무 넓은 거리(작은 기호가 뭉개진다)는 건너뛴다
-    const s = pxNm / (1852 / (156543.03 * cosL / Math.pow(2, z))), [ax, ay] = w2(S.lat, S.lon, z), rT = R / s;
+    const s = pxNm / (1852 / (156543.03 * cosL / Math.pow(2, z))), [ax, ay] = w2(S.lat, S.lon, z), rT = Rc / s;
     const t0x = Math.floor((ax - rT) / 256), t1x = Math.floor((ax + rT) / 256), t0y = Math.floor((ay - rT) / 256), t1y = Math.floor((ay + rT) / 256);
-    if ((t1x - t0x + 1) * (t1y - t0y + 1) > 64) continue;
+    if ((t1x - t0x + 1) * (t1y - t0y + 1) > 100) continue;
     g.save(); g.scale(s, s); g.globalAlpha = L.a;
     for (let ty = t0y; ty <= t1y; ty++) for (let tx = t0x; tx <= t1x; tx++) {
       const im = _rdcTile(L, z, tx, ty, true);
@@ -620,7 +623,7 @@ function _rdrChart(g, ox, oy, R) {
       }
     }
     g.restore();
-    if (!L.zMin) { g.fillStyle = 'rgba(0,10,20,0.38)'; g.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3); }   // 바탕을 어둡게 — 레이더 반사 · 표적이 먼저 보이게
+    if (!L.zMin) { g.fillStyle = 'rgba(0,10,20,0.38)'; g.fillRect(-Rc, -Rc, Rc * 2, Rc * 2); }   // 바탕을 어둡게 — 레이더 반사 · 표적이 먼저 보이게
   }
   g.restore();
 }
@@ -632,7 +635,7 @@ function _rdrPaint(g, W, H) {
   const sectorPath = () => { g.beginPath(); g.moveTo(ox, oy); g.arc(ox, oy, R, (-90 - half) * _mD, (-90 + half) * _mD); g.closePath(); };
   // 바탕 · 지형(TWS) · 레이더 잔상
   g.save(); sectorPath(); g.clip();
-  if (rdr.chart && !rdr.ronly) { g.fillStyle = '#061018'; g.fill(); try { _rdrChart(g, ox, oy, R); } catch (e) { _swallow(e); } }   // 해도 위에 레이더(지형 겹 TWS 는 해도가 대신한다)
+  if (rdr.chart && !rdr.ronly) { g.restore(); g.fillStyle = '#061018'; g.fillRect(0, 0, W, H); try { _rdrChart(g, ox, oy, R, W, H); } catch (e) { _swallow(e); } g.save(); sectorPath(); g.clip(); }   // 해도는 화면 전체 · 그 위에 레이더(지형 겹 TWS 는 해도가 대신한다)
   else if (!rdr.ronly && rdr.tws) { g.fillStyle = '#0a1430'; g.fill(); _rdrTws(g, ox, oy, R); }
   if (rdr.tx && rdr.pcv) { const N = rdr.pcv.width, s2 = R / (N / 2 - 2); g.drawImage(rdr.pcv, ox - N / 2 * s2, oy - N / 2 * s2, N * s2, N * s2); }
   g.restore();
