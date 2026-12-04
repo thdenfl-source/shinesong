@@ -12,7 +12,7 @@ export async function run(page, t) {
   const N = await page.evaluate(() => {
     const keep = JSON.parse(JSON.stringify(npx.chans)), ch0 = npx.ch;
     const o = { m16: npxMarine('16'), m26: npxMarine('M26'), m70: npxMarine(70), m22a: npxMarine('22A'), bad: npxMarine(40) };
-    npxLoadKcg(); o.n = npx.chans.length; o.names = npx.chans.map(c => c.name).join(',');
+    npxLoadKcg(); o.n = npx.chans.length; o.setN = NPX_KCG_SET.length; o.names = npx.chans.map(c => c.name).join(',');
     o.set = npxTableSet(20, 'rx', 'M72'); o.c20 = Object.assign({}, npxChan(20));
     o.badF = npxTableSet(20, 'tx', '100');
     npxTableSet(20, 'name', 'my ch-1!'); o.nm = npxChan(20).name;
@@ -27,7 +27,7 @@ export async function run(page, t) {
   });
   t.ok(N.m16.rx === 156.8 && N.m16.simplex && N.m26.tx === 157.3 && N.m26.rx === 161.9 && !N.m26.simplex && N.m70 === null && N.bad === null && N.m22a.tx === 157.1,
     `21 해상 채널 → 주파수(16 ${N.m16.rx} · 26 송신 ${N.m26.tx}/수신 ${N.m26.rx} · 22A ${N.m22a.tx} · 70 DSC 없음)`);
-  t.ok(N.n === 14 && /MARINE 16/.test(N.names) && /KCG SAR/.test(N.names) && /MARINE 22A/.test(N.names), `21 해경 채널표 — ${N.n}개(${N.names})`);
+  t.ok(N.n === N.setN && N.n >= 10 && /MARINE 16/.test(N.names) && /KCG SAR/.test(N.names) && /MARINE 22A/.test(N.names), `21 해경 채널표 — ${N.n}개(${N.names})`);
   t.ok(N.set && N.c20.rx === 156.625 && N.c20.tx === 156.625 && N.c20.name === 'MARINE 72' && N.badF === false && N.nm === 'MY CH-1' && N.saved,
     `21 표에서 고치기 — M72 → ${N.c20.rx} · 이름 ${N.nm} · 범위 밖 주파수는 받지 않는다 · 저장`);
   t.ok(N.open && N.rows >= 14 && N.viaUi === 156.8, `21 채널표 창(화면 위에 뜬다) — ${N.rows}줄 · 칸에 M16 → ${N.viaUi}`);

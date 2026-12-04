@@ -65,7 +65,8 @@ export async function run(page, t) {
                              gp: v.gp ? { lat: v.gp.lat, lon: v.gp.lon } : null,
                              dme: v.dme ? { ch: v.dme.ch, elev: v.dme.elev } : null }))));
   const apts = new Set(list.map(v => v.apt));
-  t.ok(list && list.length === 43, `LOC ${list ? list.length : 0}개소가 실려 있다`);
+  // 아래 한계 — AIP 개정으로 늘면 그대로 통과(숫자를 고치지 않아도 된다) · 줄면 자료가 잘린 것이 아닌지 본다
+  t.ok(list && list.length >= 43, `LOC ${list ? list.length : 0}개소가 실려 있다(43 이상)`);
   t.eq(apts.size, 18, `${apts.size}개 공항`);
   t.eq(list.filter(v => AIP[v.id] === undefined).map(v => v.id).join(','), '',
     '원문에 없는 식별부호가 없다');

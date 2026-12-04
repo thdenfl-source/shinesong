@@ -1,11 +1,10 @@
 // 기종별 화면(js/50-acui.js) — ㉙ 창 배치를 기종마다 기억 · ㉛ 처음 안내 카드 · ㉜ 로그인 기종 단추 그림
+import { reopenApp } from '../lib/env.mjs';
 export const name = '기종별 화면';
 
 export async function run(page, t) {
   const go = async (ac, extra = {}) => {
-    const u = new URL(page.url()); u.searchParams.set('ac', ac); u.searchParams.delete('tour');
-    for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
-    await page.goto(u.toString());
+    page = await reopenApp(page, { ac, tour: null, ...extra });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
     await page.waitForFunction(() => typeof S === 'object' && typeof tourStart === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await page.getByText('시작하기').click().catch(() => {});
     await page.waitForTimeout(500);

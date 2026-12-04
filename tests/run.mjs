@@ -158,6 +158,9 @@ const browser = await chromium.launch({
 });
 
 let total = 0, failed = 0;
+const TIMES = [];   // 관리 30 — 묶음마다 걸린 시간
+let FLAKY = [];
+try { FLAKY = fs.readFileSync(new URL('./flaky.md', import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('| ') && !l.startsWith('| 검사 |')).map(l => l.split('|')[1].trim()); } catch (e) { FLAKY = []; }
 try {
   buildEnv();   // Leaflet 등 사전 점검(문제가 있으면 여기서 명확히 실패)
   // JOBS=n 이면 n 개 묶음을 함께 돌린다(페이지가 따로라 서로 간섭하지 않는다 · 기본 1)
@@ -195,9 +198,11 @@ try {
     const t0 = Date.now();
     // 앱을 못 열면(바깥 사정으로 page.goto 가 늦는 등) 한 번 더 열어 보고, 그래도 안 되면 그 묶음만 실패로 적는다(효율 17 — 전에는 실행 전체가 죽었다)
     let page;
-    try { page = await openApp(browser, {}); }
+    // 검사 파일이 export const ac(기종) · params(주소 꼬리)를 두면 처음부터 그렇게 연다(다시 불러오지 않는다)
+    const o = { ac: s.ac || null, params: s.params || null };
+    try { page = await openApp(browser, o); }
     catch (e1) {
-      try { page = await openApp(browser, {}); }
+      try { page = await openApp(browser, o); }
       catch (e2) { total++; failed++; console.log(`\n✗ ${s.name}  — 앱을 열지 못함: ${e2.message.split('\n')[0]}`); return; }
     }
     const [T, rows] = makeT();
@@ -210,6 +215,9 @@ try {
     rows.forEach(r => { if (!r.pass) console.log(`    ✗ ${r.msg}`); });
     if (process.env.VERBOSE) rows.forEach(r => { if (r.pass) console.log(`    ✓ ${r.msg}`); });
     if (err) console.log(`    ✗ 예외: ${err.message}`);
+    // 관리 29 — 가끔 실패하던 검사(tests/flaky.md)가 다시 실패하면 알려 준다(고친 것이 모자랐는지 보게)
+    if (bad && FLAKY.some(f => f.startsWith(s.name) || s.name.startsWith(f.split(' — ')[0]))) console.log('    ↳ tests/flaky.md 에 있는 검사 — 다시 났으면 그 줄 \'다시 났나\' 칸에 적는다');
+    TIMES.push({ name: s.name, sec: (Date.now() - t0) / 1000, bad });
   };
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(jobs, picked.length || 1) }, async () => {
@@ -219,6 +227,16 @@ try {
   await browser.close();
 }
 
+// 관리 30 — 오래 걸린 묶음(TIMING=1 이면 늘 · 아니면 2분 넘는 것만) · TIMING_OUT=파일 이면 {이름: 초} 로 남긴다(tools/update-timings.mjs 가 읽는다)
+{
+  const slow = TIMES.slice().sort((a, b) => b.sec - a.sec), SLOW_S = 120;
+  const show = process.env.TIMING ? slow.slice(0, 10) : slow.filter(x => x.sec > SLOW_S);
+  if (show.length) console.log(`\n오래 걸린 묶음 — ${show.map(x => `${x.name} ${Math.round(x.sec)}초${x.sec > SLOW_S ? '(2분 넘음 — 나누거나 기다림을 줄인다)' : ''}`).join(' · ')}`);
+  if (process.env.TIMING_OUT) { try { fs.writeFileSync(process.env.TIMING_OUT, JSON.stringify(Object.fromEntries(slow.map(x => [x.name, Math.round(x.sec)])), null, 1) + '\n'); } catch (e) { console.log(`TIMING_OUT 을 쓰지 못함: ${e.message}`); } }
+  if (process.env.GITHUB_STEP_SUMMARY && slow.length) {
+    try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### 오래 걸린 묶음(${process.env.SHARD || '전부'})\n${slow.slice(0, 10).map(x => `- ${x.name} — ${Math.round(x.sec)}초${x.bad ? ' ✗' : ''}`).join('\n')}\n`); } catch (e) { /* 그만 */ }
+  }
+}
 if (process.env.TIMING) console.log(`바깥 요청 — 디스크에서 ${netStats.hit} · 새로 받음 ${netStats.got} · 브라우저로 넘김 ${netStats.miss} · 막음 ${netStats.block}`);
 console.log(`\n${failed ? '실패' : '통과'}: ${total - failed}/${total}`);
 process.exit(failed ? 1 : 0);

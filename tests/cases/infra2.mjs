@@ -1,5 +1,6 @@
 // 보완 묶음 — 공항 접근코드 해시 · 삼킨 예외 기능별 집계 · NVG 관 시야 · 지도 미리 받기(오프라인) · 타일 캐시 보존
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
 export const name = '보완 — 접근코드 · 진단 · NVG · 지도 미리 받기';
@@ -9,8 +10,12 @@ const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQV
 export async function run(page, t) {
   // ── ① 공항 ALL 접근코드 — 소스에 평문이 없고, 해시로 견준다 ──
   const src = fs.readFileSync(path.join(ROOT, 'js/09b-cdu-screens.js'), 'utf8');
-  t.ok(!/['"]thdenfl['"]/.test(src), '공항 ALL 접근코드가 소스에 평문으로 없다');
-  const ac = await page.evaluate(async () => {
+  // 평문 대신 — 소스의 모든 글자열 가운데 해시가 AFLD_ALL_HASH 와 같은 것이 없다(평문 코드는 검사에도 적지 않는다)
+  const AH = (src.match(/AFLD_ALL_HASH\s*=\s*'([0-9a-f]{64})'/) || [])[1] || '';
+  const lits = src.match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) || [];
+  const leak = lits.map(x => x.slice(1, -1)).filter(x => x.length < 40 && crypto.createHash('sha256').update(x).digest('hex') === AH);
+  t.ok(AH && lits.length > 1000 && leak.length === 0, `공항 ALL 접근코드가 소스에 평문으로 없다(글자열 ${lits.length}개의 해시를 견줌)`);
+  const ac = await page.evaluate(async (AH) => {
     const w = ms => new Promise(r => setTimeout(r, ms));
     selectPanel('right', 'cdu'); await w(200);
     switchMode('AIRFIELD'); await w(150);
@@ -19,12 +24,15 @@ export async function run(page, t) {
     const o = { hasBtn: !!btn() };
     window.uiAlert = () => Promise.resolve();
     window.uiPrompt = () => Promise.resolve('wrong'); btn().click(); await w(200); o.bad = btn().textContent.trim();
-    window.uiPrompt = () => Promise.resolve('thdenfl'); btn().click(); await w(200); o.good = btn().textContent.trim();
+    // 맞는 코드 — 평문 대신 검사용 글자를 그 해시로 맞춰 넣는다(앱은 window.vfrSha256(입력) === 해시 로만 견준다)
+    const realH = window.vfrSha256; window.vfrSha256 = x => x === 'afld-test-right' ? AH : realH(x);
+    window.uiPrompt = () => Promise.resolve('afld-test-right'); btn().click(); await w(200); o.good = btn().textContent.trim();
+    window.vfrSha256 = realH;
     btn().click(); await w(150); o.off = btn().textContent.trim();
     window.uiPrompt = keepP; window.uiAlert = keepA;
     o.hash = window.vfrSha256('abc');
     return o;
-  });
+  }, AH);
   t.ok(ac.hasBtn && ac.bad === 'ALL' && ac.good === 'ALL ✓' && ac.off === 'ALL', `틀린 코드는 열리지 않고 맞는 코드는 열린다 (${ac.bad} → ${ac.good} → ${ac.off})`);
   t.eq(ac.hash, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'SHA-256 셈이 맞다(abc)');
 

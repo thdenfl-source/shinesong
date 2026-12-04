@@ -1,10 +1,9 @@
 // Bell 206B-3 계통 — 성능(01-state.js B206P · 09-cdu.js PERF 접근자) · 경고/주의등 · MASTER CAUTION · CAUTION LT TEST ·
 // 연료(91 갤런) · 경고음 · 오디오 패널 송신(PTT) — 25-b206panel.js · 26-b206radio.js
 export const name = 'Bell 206 계통';
+export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);

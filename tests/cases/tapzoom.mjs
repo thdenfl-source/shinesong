@@ -1,5 +1,6 @@
 // 모든 패널 — 누르면 확대(17-upper.js consoleZoom · 59-tapzoom.js tzkZoom)
 // 흰수리 UPPER · Bell 206 LOWER(기기 한 대씩) · CONTROL · Vendor · ARC-210 · CN-235 판 그림이 팬더 콘솔처럼 커진다.
+import { reopenApp } from '../lib/env.mjs';
 export const name = '모든 패널 확대';
 
 const tap = (sel, type = 'touch') => {
@@ -8,18 +9,19 @@ const tap = (sel, type = 'touch') => {
   el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o));
   return 'ok';
 };
+// 기종을 바꿔 새 탭으로 연다(다시 불러오지 않는다 — tests/lib/env.mjs reopenApp) · 새 탭을 돌려준다: page = await open(page, 'b206')
 async function open(page, ac) {
-  const u = new URL(page.url()); u.searchParams.set('ac', ac);
-  await page.goto(u.toString());
+  if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
   await page.waitForFunction(() => typeof selectPanel === 'function' && typeof tzkZoom === 'function' && typeof S === 'object', null, { timeout: 30000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(800);
+  return page;
 }
 const W = ms => new Promise(r => setTimeout(r, ms));
 
 export async function run(page, t) {
   // ── 흰수리 — UPPER(판) · CONTROL · Vendor ──
-  await open(page, 'aw189');
+  page = await open(page, 'aw189');
   const aw = await page.evaluate(`(async () => {
     const tap = ${tap.toString()}, w = ${W.toString()}, o = {};
     selectPanel('right', 'ovhd', true); await w(600);
@@ -44,7 +46,7 @@ export async function run(page, t) {
   t.ok(aw.msn && !aw.msn0, `흰수리 Vendor — 조작반 칸을 누르면 확대 · Esc 로 전체 (${aw.tapM})`);
 
   // ── Bell 206 — LOWER 무전 · 항법 스택(기기 한 대씩) ──
-  await open(page, 'b206');
+  page = await open(page, 'b206');
   const bb = await page.evaluate(`(async () => {
     const tap = ${tap.toString()}, w = ${W.toString()}, o = {};
     selectPanel('right', 'lcon', true);
@@ -64,7 +66,7 @@ export async function run(page, t) {
   t.ok(bb.z === 99 && (bb.k > 1.5 || bb.fill > 0.75) && bb.z0 === -1, `Bell 206 LOWER — GNS 430 한 대를 누르면 ${bb.k.toFixed(1)}배 · ◀ 전체 콘솔 ${bb.z === 99 ? "" : JSON.stringify(bb)}`);
 
   // ── CN-235 — 판 그림(누른 자리 둘레를 2.4 배 · 촘촘히 다시 그림) ──
-  await open(page, 'cn235');
+  page = await open(page, 'cn235');
   const cn = await page.evaluate(`(async () => {
     const tap = ${tap.toString()}, w = ${W.toString()}, o = {};
     selectPanel('right', 'cnovhd', true); await w(800);

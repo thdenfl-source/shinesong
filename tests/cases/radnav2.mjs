@@ -1,11 +1,10 @@
 // 무전 · 항법 보완 — ARC-210 8.33kHz · SCAN(22~25) · 반이중 HDX(26~30) · GPS 2101(WPT → FPL · CLR · CALC 3쪽) ·
 // VOR/LOC 수신 범위(가시선 · 사용 범위 — HSI NAV 깃발)
+import { reopenApp } from '../lib/env.mjs';
 export const name = '무전 · 항법 보완';
+export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
-  await page.evaluate(() => { localStorage.removeItem('arc210'); localStorage.removeItem('panrad'); });
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof arcFreq === 'function' && typeof navInRange === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);
@@ -56,8 +55,7 @@ export async function run(page, t) {
   t.ok(r.locOn && !r.locOff && !r.locFar, 'LOC — 코스 위 20NM 받음 · 40° 옆 · 30NM 밖은 못 받음');
 
   // HSI NAV 깃발 — 흰수리(유리 PFD)
-  const u2 = new URL(page.url()); u2.searchParams.set('ac', 'aw189');
-  await page.goto(u2.toString());
+  page = await reopenApp(page, { ac: 'aw189' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof navInRange === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   const fl2 = await page.evaluate(() => {

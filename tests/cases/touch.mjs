@@ -1,10 +1,9 @@
 // 휴대폰 · 태블릿(js/51-touch.js) — 계기판 두 손가락 확대 · 끌기 · 두 번 톡 · 확대한 채 단추 누르기 · 손가락 기기 큰 단추 · 좁은 세로 화면 2분할
 export const name = '휴대폰 · 태블릿 화면';
+export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   // ── 팬더 판 확대 · 누르기 ──
-  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof tzZoomAt === 'function' && typeof pantherPanelHit === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(400);

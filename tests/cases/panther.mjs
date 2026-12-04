@@ -1,11 +1,11 @@
 // AS565MB 팬더(00-aircraft.js 'as565' · js/48-panther.js) — 기종 · 아날로그 계기판 · CAUTION ADVISORY PANEL 7 Alpha ·
 // 하부 콘솔(VHF 22 · TDR) · 3D 모형(해경 도색) · AN/ARC-210(js/49-arc210.js — 팬더 · CN-235 공통)
+import { reopenApp } from '../lib/env.mjs';
 export const name = 'AS565MB 팬더 · ARC-210';
 
 export async function run(page, t) {
   const go = async ac => {
-    const u = new URL(page.url()); u.searchParams.set('ac', ac);
-    await page.goto(u.toString());
+    if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
     await page.waitForFunction(() => typeof S === 'object' && typeof arcFreq === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await page.getByText('시작하기').click().catch(() => {});
     await page.waitForTimeout(300);

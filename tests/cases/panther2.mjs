@@ -1,6 +1,7 @@
 // AS565MB 팬더 계통(js/48c-panther-sys.js) — 9α 실제 값 · 연료 두 묶음 · W&B · 무게에 따른 성능 · 경사/고온 경고 · 바퀴 ·
 // HYD AUX · L.G. PUMP · 차단기 · HF 9100 · FDC 155 · 소리 · HARPOON · 7α/9α 확대 · 조종석 UPPER · 조명 노브
 export const name = '팬더 계통';
+export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,9 +9,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export async function run(page, t) {
-  const u = new URL(page.url()); u.searchParams.set('ac', 'as565');
-  await page.evaluate(() => { ['pansys', 'panovhd', 'panrad'].forEach(k => localStorage.removeItem(k)); });
-  await page.goto(u.toString());
   await page.waitForFunction(() => typeof S === 'object' && typeof panSysTick === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(500);

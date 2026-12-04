@@ -1,5 +1,6 @@
 // 비행 모델 다듬기 — 지면효과 곡선(꺾임 없이) · 감속 플레어 운동에너지 예산 · 흰수리 LTE · 기종별 VRS
 import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
+import { reopenApp } from '../lib/env.mjs';
 export const name = '비행 모델 · 지면효과 · LTE · VRS';
 
 export async function run(page, t) {
@@ -56,8 +57,7 @@ export async function run(page, t) {
   t.ok(Math.abs(r.vrsK - 1) < 0.15, `흰수리 VRS 배율 ${r.vrsK.toFixed(2)}(기준 700fpm)`);
 
   // ── Bell 206 — VRS 는 원판 하중이 작아 더 얕은 강하에서 ──
-  const u = new URL(page.url()); u.searchParams.set('ac', 'b206');
-  await page.goto(u.toString());
+  page = await reopenApp(page, { ac: 'b206' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);

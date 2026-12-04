@@ -1,19 +1,29 @@
 // 판(js/00-edition.js) — 같은 파일로 shinesong(full)과 Flightsimulator(proc)를 낸다 · 다른 것은 시작 비밀번호뿐(기능은 모두 같다)
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT, reopenApp } from '../lib/env.mjs';
 export const name = '판(edition)';
 
 export async function run(page, t) {
   // 비밀번호 글자는 저장소에 새로 적지 않는다 — shinesong 비밀번호는 돌리는 사람이 환경 변수로 준다(VFR_GATE_PW · lock.mjs 와 같다)
   const GPW = process.env.VFR_GATE_PW || '';
-  const cur = await page.evaluate(gpw => ({ ed: APP_EDITION, sim: SIM_ENABLED, pwProc: window.lockCheck('thdenfl'),
-    full: gpw ? [gpw, gpw.normalize('NFD')].map(p => window.lockCheck(p)) : [true], fullNo: ['thdenfl', '', ...(gpw ? [' ' + gpw, gpw + ' ', gpw.toUpperCase() === gpw ? '' : gpw.toUpperCase()] : [])].map(p => window.lockCheck(p)) }), GPW);
+  // 절차 훈련판 비밀번호도 마찬가지(VFR_PROC_PW) — 없으면 평문 없이 해시로만 본다(js/00-gate.js LOCK_HASH_FULL · _PROC)
+  const PPW = process.env.VFR_PROC_PW || '';
+  const gsrc = fs.readFileSync(path.join(ROOT, 'js/00-gate.js'), 'utf8');
+  const hashesOf = k => ((gsrc.match(new RegExp(k + "\\s*=\\s*\\[([^\\]]*)\\]")) || [])[1] || '').match(/[0-9a-f]{64}/g) || [];
+  const H_FULL = hashesOf('LOCK_HASH_FULL'), H_PROC = hashesOf('LOCK_HASH_PROC');
+  const cur = await page.evaluate(([gpw, ppw]) => ({ ed: APP_EDITION, sim: SIM_ENABLED, hashes: window.lockHashes(), pwProc: ppw ? window.lockCheck(ppw) : false,
+    full: gpw ? [gpw, gpw.normalize('NFD')].map(p => window.lockCheck(p)) : [true],
+    fullNo: [ppw, '', ...(gpw ? [' ' + gpw, gpw + ' ', gpw.toUpperCase() === gpw ? '' : gpw.toUpperCase()] : [])].filter((p, i) => i > 0 || p).map(p => window.lockCheck(p)) }), [GPW, PPW]);
   // 절차 훈련판으로 다시 띄운다(?edition=proc — 주소에 flightsimulator 가 들어 있을 때와 같다)
-  const base = page.url().split('?')[0];
-  await page.goto(base + '?edition=proc&ac=aw189');
+  //   새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs reopenApp) · 다른 꼬리는 지운다
+  { const keep = new URL(page.url()).searchParams, drop = {}; for (const k of keep.keys()) drop[k] = null;
+    page = await reopenApp(page, { ...drop, edition: 'proc', ac: 'aw189' }); }
   await page.waitForFunction(() => typeof S === 'object' && typeof toggleSimMode === 'function', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForTimeout(300);
-  const P = await page.evaluate(() => {
-    const o = { ed: APP_EDITION, sim: SIM_ENABLED, lock: CYCLIC_LOCK, cls: document.documentElement.classList.contains('ed-proc'), pw: window.lockCheck('thdenfl'), pwAll: ['thdenfl'].map(p => window.lockCheck(p)), pwNo: ['', 'THDENFL', 'Thdenfl', ' thdenfl', 'thdenfl '].map(p => window.lockCheck(p)) };
+  const P = await page.evaluate(ppw => {
+    const o = { ed: APP_EDITION, sim: SIM_ENABLED, lock: CYCLIC_LOCK, cls: document.documentElement.classList.contains('ed-proc'), hashes: window.lockHashes(), pwNo0: ['', ' ', 'x'].map(p => window.lockCheck(p)), ...(ppw ? { pw: window.lockCheck(ppw), pwNo: [ppw.toUpperCase(), ppw[0].toUpperCase() + ppw.slice(1), ' ' + ppw, ppw + ' '].filter(p => p !== ppw).map(p => window.lockCheck(p)) } : {}) };
     toggleSimMode(true); o.on1 = simModeOn;
     const vis = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
     o.shown = ['sim3d-btn', 'simmap-btn', 'rotor-3d', 'vstick-btn'].filter(id => !vis(id));
@@ -35,12 +45,15 @@ export async function run(page, t) {
     try { selectPanel('right', 'lcon', true); selectPanel('right', 'sysp', true); sysDraw(); o.panels = true; } catch (e) { o.panels = String(e); }
     toggleSimMode(false);
     return o;
-  });
+  }, PPW);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(cur.sim, `지금 판(${cur.ed}) — SIM 있음`);
   t.ok(P.ed === 'proc' && P.sim && !P.lock && !P.cls, `?edition=proc(또는 주소에 flightsimulator) — 절차 훈련판 · SIM 있음 · 사이클릭 잠금 없음 (${P.ed})`);
-  t.ok(P.pw && (cur.ed === 'proc' || !cur.pwProc), '시작 비밀번호 — 절차 훈련판은 thdenfl, shinesong 판은 그대로(thdenfl 로는 안 열림)');
-  t.ok(P.pwAll.every(Boolean) && !P.pwNo.some(Boolean), `절차 훈련판 — 글자 그대로만 열리고 대문자 · 앞뒤 빈칸 · 빈 칸으로는 안 열린다 (${P.pwAll} / ${P.pwNo})`);
+  const same = (a, b) => a.length === b.length && a.every(h => b.includes(h));
+  t.ok(H_FULL.length >= 1 && H_PROC.length >= 1 && same(P.hashes, H_PROC) && same(cur.hashes, cur.ed === 'proc' ? H_PROC : H_FULL) && !H_FULL.some(h => H_PROC.includes(h)),
+    `시작 비밀번호 — 판마다 다른 해시(평문은 저장소에 없다) · 절차 훈련판은 PROC 해시 ${P.hashes.length}개 · 지금 판(${cur.ed})은 제 것`);
+  t.ok(!P.pwNo0.some(Boolean), `빈 칸 · 빈칸 · 아무 글자로는 안 열린다 (${P.pwNo0})`);
+  if (PPW) t.ok(P.pw && !P.pwNo.some(Boolean) && (cur.ed === 'proc' || !cur.pwProc), `절차 훈련판(VFR_PROC_PW) — 글자 그대로만 열리고 대문자 · 앞뒤 빈칸으로는 안 열린다 · shinesong 판에서는 안 열린다 (${P.pwNo})`);
   if (cur.ed === 'full') t.ok(cur.full.every(Boolean) && !cur.fullNo.some(Boolean), `shinesong — 비밀번호(VFR_GATE_PW 를 주면 그것 · 풀어 쓴 한글도)는 열리고, 절차 훈련판 비밀번호 · 빈 칸 · 대문자 · 앞뒤 빈칸으로는 안 열린다 (${cur.full} / ${cur.fullNo})`);
   t.ok(P.on1, '절차 훈련판에서도 SIM 모드가 켜진다');
   t.ok(P.shown.length === 0 && !P.gyro && P.sk, `SIM 조작 버튼(GYRO 포함) · PFD 소프트키 SIM 은 종합판과 같다${P.shown.length ? ' (안 보임: ' + P.shown.join(', ') + ')' : ''}`);
