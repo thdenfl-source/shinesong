@@ -365,11 +365,11 @@ function msnContacts() {
 //   안테나: 회전하지 않는다 — 전방 180°(좌우 90°씩)로 동시에 전파를 내 그 안에 음영 구역이 없다(스캔선 없이 화면 전체가 한꺼번에 새로 그려진다)
 //   화면: 처음 180°(반원) · SCN/BLK 로 120 · 60 · 20° 부채꼴만 볼 수도 있다
 //   모드: LRS(장거리 해상 · 해면 클러터 억제 · FREEZE) · WX(강수 밀도 색) · PT(소형 표적 자동 추적) · SART(수색구조 트랜스폰더) · ISAR(표적 영상)
-//   제어 권한(RDR > CMD): CKPT(조종실) · CABIN(전탐석) · SHARED(함께 · 처음 — 기종 공통) — CKPT 이면 전탐석 VCCP 는 CMD 말고는 듣지 않는다
+//   제어 권한(RDR > CMD): CKPT(조종실) · CABIN(전탐석) · SHARED(함께 · 처음 — 기종 공통 · 글자는 흰수리 INTRLV · 그 밖 SHARE) — CKPT 이면 전탐석 VCCP 는 CMD 말고는 듣지 않는다
 //   화면: 위 Hdg · Trk · SRV RDR CMD · RNG · Tilt · Gain / 아래 Alt · RAlt · GS · 위경도 · 커서 거리 · 방위 / RDR TX · STBY · FREEZE · R ONLY · NO ALT · NO HDG · NO POS
 const RDR_RNG = [10, 20, 50, 100, 200];
 const RDR_MODES = ['PT', 'LRS', 'WX', 'TURB', 'SART', 'STM', 'MTI', 'ISAR'];   // FLM 5.20 표 4 — PT · LRS · WX · TURB · SART · STM(탐색 · 추적) · MTI(움직이는 표적) · ISAR
-const RDR_CMD_NM = { CKPT: 'CKPT', CABIN: 'CABIN', SHARED: 'INTRLV' };   // RDR > CMD — INTRLV(번갈아 · 함께 쓰기)는 안에서 SHARED
+const RDR_CMD_NM = { CKPT: 'CKPT', CABIN: 'CABIN', SHARED: acExact('aw189') ? 'INTRLV' : 'SHARE' };   // RDR > CMD — 함께 쓰기(안에서 SHARED)는 기종마다 글자가 다르다: 흰수리 INTRLV · 그 밖 SHARE · 화면 글자는 모두 이 이름
 const _rdrWx = () => rdr.mode === 'WX' || rdr.mode === 'TURB';
 const RDR_CMDS = ['CKPT', 'CABIN', 'SHARED'];
 const RDR_SECTORS = [180, 120, 60, 20];
@@ -949,7 +949,7 @@ function vccpRender() {
   const host = document.getElementById('vccpL'); if (!host || !host.dataset.built) return;
   const key = `${rdr.wxr}${rdr.tws}${rdr.menu}${rdr.cmd}`; if (key === _vccpKey) return; _vccpKey = key;
   _clnLeds(host);
-  const c = host.querySelector('[data-m="vccmd"]'); if (c) { c.textContent = `RDR CMD ${rdr.cmd}`; c.classList.toggle('lock', !rdrCkptOk()); }
+  const c = host.querySelector('[data-m="vccmd"]'); if (c) { c.textContent = `RDR CMD ${RDR_CMD_NM[rdr.cmd]}`; c.classList.toggle('lock', !rdrCkptOk()); }
 }
 function _msnBuild() {
   if (_msnEl) return _msnEl;
