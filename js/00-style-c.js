@@ -232,11 +232,26 @@ body.simple-mode #app, body.simple-mode #solo-bar, body.simple-mode #solo-half-b
 body.simple-mode #simple-bar { display: flex; position: fixed; left: 0; right: 0; top: 0; height: calc(40px + env(safe-area-inset-top)); z-index: 20000;
   padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); box-sizing: border-box;
   background: #0b0e12; border-bottom: 1px solid #263240; }
-#simple-bar button { flex: 1 1 0; min-width: 0; background: transparent; border: none; border-right: 1px solid #1e2732; color: #9fb4c6;
+#simple-bar button { flex: 1 0 auto; min-width: 0; padding: 0 6px; white-space: nowrap; background: transparent; border: none; border-right: 1px solid #1e2732; color: #9fb4c6;
   font: bold 12px 'Helvetica Neue', Arial, sans-serif; letter-spacing: 0.5px; cursor: pointer; }
+/* 좁은 화면(휴대폰) — 줄인 이름(CKPT · UPR · LWR …)을 쓰고, 그래도 넘치면 옆으로 밀어 본다(글자가 겹치던 일) */
+#simple-bar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#simple-bar::-webkit-scrollbar { display: none; }
+#simple-bar .sb-s { display: none; }
+#simple-bar .sb-s::before { content: attr(data-s); }
+@media (max-width: 720px) { #simple-bar .sb-l { display: none; } #simple-bar .sb-s { display: inline; } #simple-bar button { padding: 0 7px; font-size: 11px; letter-spacing: 0; } }
+@media (max-width: 420px) { #simple-bar button { padding: 0 4px; font-size: 10.5px; } body #simple-bar button.simple-exit { padding: 0 6px; } }
+#simple-bar button.simple-exit { position: sticky; right: 0; background: #0b0e12; box-shadow: -6px 0 8px #0b0e12; }
 #simple-bar button.on { color: var(--c-accent); background: rgba(0,229,255,0.10); box-shadow: inset 0 -3px 0 var(--c-accent); }
 #simple-bar button.simple-exit { flex: 0 0 auto; padding: 0 12px; color: var(--c-caution); border-right: none; }
 body.simple-mode #simple-view { display: flex; position: fixed; left: 0; right: 0; top: calc(40px + env(safe-area-inset-top)); bottom: 0; background: #000; }
+/* 휴대폰 세로(25) — 화면 고르기 막대를 아래로(엄지가 닿는 곳 · 홈 막대만큼 띄운다) · 위는 상태바만큼만 비운다 */
+@media (max-width: 520px) and (orientation: portrait) {
+  body.simple-mode #simple-bar { top: auto; bottom: 0; height: calc(48px + env(safe-area-inset-bottom)); padding-top: 0; padding-bottom: env(safe-area-inset-bottom);
+    border-bottom: none; border-top: 1px solid #263240; }
+  #simple-bar button.on { box-shadow: inset 0 3px 0 var(--c-accent); }
+  body.simple-mode #simple-view { top: env(safe-area-inset-top); bottom: calc(48px + env(safe-area-inset-bottom)); }
+}
 #simple-host { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #simple-host > .page-content, #simple-host > #pfd-wrap { flex: 1 1 0; }
 #pfdov-size { position: static; align-items: center; }
@@ -529,7 +544,7 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 #notam-btn.active.stale { border-color: #ff9800; color: #ffb74d; }
 #notam-btn.active.stale::after { content: ' !'; }
 /* S-92A 오버헤드 · 페디스털(63b-s92con.js) — SVG 한 장씩 · 판을 누르면 확대 */
-.s9-host { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+.s9-host { display: block; position: relative; height: 100%; background: #09090a; overflow: hidden; }
 .s9-host .s9-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
 .s9-host .s9-hit { cursor: pointer; }
 .s9-host .s9-flash { fill: #5a6a74 !important; }

@@ -133,6 +133,7 @@ function toggleDiag() {
       else if (k === 'clear') { if (typeof _SWALLOW_LOG !== 'undefined') _SWALLOW_LOG.length = 0; if (typeof _SWALLOW_BY !== 'undefined') { Object.keys(_SWALLOW_BY).forEach(k2 => delete _SWALLOW_BY[k2]); _SWALLOW_N = 0; Object.keys(_diagSpikePrev).forEach(k2 => delete _diagSpikePrev[k2]); } _DIAG_ERR.length = 0; _diagRender(); }
       else if (k === 'tune') { tuneReset(); uiToast('조정값을 기본으로 돌렸습니다 — 다시 열면 반영됩니다'); }
       else if (k === 'refresh') _diagRender();
+      else if (k === 'upd') swCheckNow();
       else if (k === 'offline') { b.disabled = true; b.textContent = '받는 중…'; offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '오프라인 준비 완료 — 인터넷 없이도 앱이 열립니다'); _diagRender(); }); }
     });
   }
@@ -143,7 +144,7 @@ function _diagRender() {
   const r = diagReport(), td = Object.entries(r.tune);
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🩺 진단 기록</b><button class="sim-btn" data-diag="x">✕</button></div>
-    ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)}`)}
+    ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)} <button class="sim-btn" data-diag="upd">새 판 확인</button>`)}
     ${row('저장 공간', '<span id="diag-quota">재는 중…</span>')}
     ${row('오프라인 준비', '<span id="diag-offline">확인 중…</span> <button class="sim-btn" data-diag="offline">지금 모두 받아 두기</button>')}
     ${row('저장 비행', `${typeof fdrSavedList === 'function' ? fdrSavedList().length : 0}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
@@ -232,6 +233,16 @@ function swUpdateBanner() {
   });
   document.body.appendChild(b);
 }
+// 지금 새 판을 묻는다(🩺 진단 기록 '새 판 확인') — 받으면 '새 버전' 띠 · 없으면 지금 판 번호를 알린다
+function swCheckNow() {
+  const ver = (() => { const e = document.querySelector('script[src*="?v="]'); return e ? 'v' + (e.getAttribute('src').split('?v=')[1] || '') : ''; })();
+  if (!('serviceWorker' in navigator)) { try { uiToast(`이 브라우저는 오프라인 판을 쓰지 않습니다 — 새로고침하면 새 판입니다 ${ver}`); } catch (e) { _swallow(e); } return Promise.resolve(false); }
+  return navigator.serviceWorker.getRegistration().then(r => r ? r.update().then(() => r) : null).then(r => {
+    const neu = !!(r && (r.installing || r.waiting));
+    if (neu) swUpdateBanner(); else uiToast(`지금이 최신 판입니다 (${ver})`, '', 2500);
+    return neu;
+  }).catch(() => { uiToast('새 판을 묻지 못했습니다 — 인터넷을 확인하십시오', 'warn'); return false; });
+}
 (function swWatch() {
   if (!('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;           // 처음 여는 것이면(조종하는 워커가 없으면) 알리지 않는다
@@ -248,7 +259,7 @@ function swUpdateBanner() {
 
 // ── ⑤ 교관 교범(docs/instructor-manual.html · 인쇄하면 PDF) ──
 function openManual() { try { uiOpenExternal('docs/instructor-manual.html'); } catch (e) { _swallow(e); } }
-try { appRegister({ toggleMapBarMore, toggleDiag, openManual }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleMapBarMore, toggleDiag, openManual, swCheckNow }); } catch (e) { _swallow(e); }
 
 // ── 작전 구역 지도 미리 받기(오프라인) ──
 //   지금 자리(또는 고른 곳) 둘레 반경 R NM 의 위성 사진(8~14 단계)과 3D 지형(8~12 단계)을 받아 서비스 워커의

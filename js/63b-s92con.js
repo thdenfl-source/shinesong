@@ -1008,6 +1008,9 @@ function s92ConZoom(hid, sec, ms, rect) {
   let [x, y, w, h] = rect || SH.secs[sec]; const pad = 5; x -= pad; y -= pad; w += 2 * pad; h += 2 * pad;
   const b = r.getBoundingClientRect(), ar = b.width > 0 && b.height > 0 ? b.width / b.height : SH.W / SH.H;
   if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
+  // 판 밖(빈 곳)이 보이지 않게 판 안으로 민다 — 창 비율 때문에 늘어난 쪽은 판의 이웃 장비로 채운다(판보다 크면 가운데)
+  const inb = (v, n, a, A) => (n >= A ? a + (A - n) / 2 : Math.max(a, Math.min(a + A - n, v)));
+  x = inb(x, w, SH.x0, SH.W); y = inb(y, h, SH.y0, SH.H);
   SH.zm.cur = sec; host.classList.add('s9-zoom'); _s9VbTo(SH, [x, y, w, h], ms);
 }
 function s92ConZoomed(hid) { const SH = S9_SHEETS[hid]; return SH ? SH.zm.cur : null; }

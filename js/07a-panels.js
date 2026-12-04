@@ -1205,6 +1205,7 @@ const SIMPLE_SCREENS = [['pfd', 'PFD'], ['map', 'MAP'], ['cdu', 'CDU'], ['ovhd',
   .filter(([k]) => typeof acScrOk !== 'function' || acScrOk(k));   // Bell 206 — CDU · UPPER 없음
 // 위 막대의 두 번째 칸은 COCKPIT — Cockpit Mode(3D 조종석)로 들어가고, 끝내면(Split screen) 이 Simple 화면으로 돌아온다.
 // (3D 지도 자체는 MAP 의 '3D' 버튼으로 본다)
+const SIMPLE_SHORT = { COCKPIT: 'CKPT', UPPER: 'UPR', LOWER: 'LWR', SYSTEM: 'SYS', CONTROL: 'CTRL', Vendor: 'VND', 'PC 모드': 'PC' };
 let _ckFromSimple = null;
 function simpleCockpit() {
   _ckFromSimple = window._simpleScr || 'pfd';
@@ -1214,9 +1215,11 @@ let simpleOn = false;
 function _simpleEnsure() {
   if (document.getElementById('simple-bar')) return;
   const bar = document.createElement('div'); bar.id = 'simple-bar';
-  bar.innerHTML = SIMPLE_SCREENS.map(([k, n]) => `<button type="button" data-act="simpleSet" data-arg='["${k}"]' data-scr="${k}">${n}</button>`)
-      .map((h, i) => i === 1 ? `<button type="button" data-act="simpleCockpit" data-scr="cockpit" title="Cockpit Mode — 3D 조종석(끝내면 이 화면으로 돌아온다)">COCKPIT</button>` + h : h).join('') +
-    `<button type="button" class="simple-exit" data-act="simpleExit" title="Simple mode 끝내기 — 분할 화면(PC 모드)으로">PC 모드</button>`;
+  // 이름 둘 — 넓은 화면은 긴 이름(sb-l) · 휴대폰은 줄인 이름(sb-s · PC 모드 화면의 탭과 같은 줄임)
+  const nm = n => `<span class="sb-l">${n}</span><span class="sb-s" aria-hidden="true" data-s="${SIMPLE_SHORT[n] || n}"></span>`;   // 줄인 이름은 CSS 로 그린다(글자 내용은 긴 이름 하나)
+  bar.innerHTML = SIMPLE_SCREENS.map(([k, n]) => `<button type="button" data-act="simpleSet" data-arg='["${k}"]' data-scr="${k}" title="${n}">${nm(n)}</button>`)
+      .map((h, i) => i === 1 ? `<button type="button" data-act="simpleCockpit" data-scr="cockpit" title="Cockpit Mode — 3D 조종석(끝내면 이 화면으로 돌아온다)">${nm('COCKPIT')}</button>` + h : h).join('') +
+    `<button type="button" class="simple-exit" data-act="simpleExit" title="Simple mode 끝내기 — 분할 화면(PC 모드)으로">${nm('PC 모드')}</button>`;
   const view = document.createElement('div'); view.id = 'simple-view';
   view.innerHTML = '<div id="simple-host"></div>';
   document.body.appendChild(bar); document.body.appendChild(view);
@@ -1234,6 +1237,7 @@ function simpleSet(k) {
   window._simpleScr = k;
   try { applyPanels(); } catch (e) { _swallow(e); }
   document.querySelectorAll('#simple-bar [data-scr]').forEach(b => b.classList.toggle('on', b.dataset.scr === k));
+  try { const on = document.querySelector('#simple-bar button.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { _swallow(e); }
   const kick = () => {
     try { window.dispatchEvent(new Event('resize')); } catch (e) { _swallow(e); }
     try { if (k === 'pfd' && typeof resizePFD === 'function') { resizePFD(); drawPFD(); } } catch (e) { _swallow(e); }

@@ -528,7 +528,7 @@ else if (typeof acIs === 'function' && acIs('as565')) consoleRegister('lcon', { 
 // Ka-32C — 센터 콘솔(사진대로 SVG 한 장 — 62b-ka32con.js): 엔진 레버 · CDU · 트랙볼 · 조명판 · COM/XPDR · 연료 · 시동판 · HDG SYS(MG/DG)
 else if (typeof acIs === 'function' && acIs('ka32')) consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 980, h: 1380, items: [{ t: 'html', hid: 'kacon', x: 0, y: 0, w: 980, h: 1380 }] }], W: 1000, H: 1400 });
 // S-92A — 센터 페디스털 · 사이드 콘솔(eIPP 그림대로 SVG 한 장 — 63b-s92con.js 'S92PD') · 흰수리 하부 스위치 값(AP1/2 · 뜸주머니 · 주기 브레이크 …)은 그대로 둔다
-else if (typeof acIs === 'function' && acIs('s92')) { _ovhdAddPlates(LCON_PLATES); consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 1700, h: 1276, items: [{ t: 'html', hid: 'S92PD', x: 0, y: 0, w: 1700, h: 1276 }] }], W: 1720, H: 1296 }); }
+else if (typeof acIs === 'function' && acIs('s92')) { _ovhdAddPlates(LCON_PLATES); consoleRegister('lcon', { wrap: 'lcon-wrap', plates: [{ x: 10, y: 10, w: 1700, h: 1276, items: [{ t: 'html', hid: 'S92PD', x: 0, y: 0, w: 1700, h: 1276 }] }], W: 1720, H: 1296, fill: true }); }
 else consoleRegister('lcon', { wrap: 'lcon-wrap', plates: LCON_PLATES, W: LCON_W, H: LCON_H, zoom: true });
 // MPP COM2 — 누르면(IN) CDU 의 COM2 주 · 예비 채널을 둘 다 121.500 으로 맞춰 GUARD 교신을 바로 할 수 있게 한다(09-cdu.js cduCom2Guard)
 window.addEventListener('ovhd', e => {

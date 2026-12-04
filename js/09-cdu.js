@@ -1398,7 +1398,9 @@ init();
 // ── Service Worker 등록 (PWA 오프라인 지원) ──
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
+    // updateViaCache:'none' — sw.js 를 브라우저 캐시를 거치지 않고 물어본다(배포 뒤 몇 분 동안 옛 판이 보이던 일) · 연 지 5초 뒤 새 판을 한 번 묻는다
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(r => setTimeout(() => { try { r.update(); } catch (e) { /* 다음에 */ } }, 5000))
       .catch(err => console.warn('SW 등록 실패:', err));
   });
 }
