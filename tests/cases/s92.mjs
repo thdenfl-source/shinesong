@@ -130,7 +130,7 @@ export async function run(page, t) {
     const cs = [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')], g = cs.find(c => c._s92g);
     if (!g) return { n: cs.length };
     const r = g.getBoundingClientRect();
-    return { n: cs.length, x: r.left + r.width * 625 / 1160, y: r.top + r.height * 24 / 146, f0: ovhdGet('fire2') };
+    return { n: cs.length, x: r.left + r.width * 625 / 1160, y: r.top + r.height * 48 / 146, f0: ovhdGet('fire2') };
   });
   if (G.x) { await page.mouse.click(G.x, G.y); await page.waitForTimeout(150); }
   G.f1 = await page.evaluate(() => ovhdGet('fire2') + ':' + ckConPop);

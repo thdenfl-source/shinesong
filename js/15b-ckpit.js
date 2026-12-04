@@ -294,7 +294,7 @@ function _ckpitSvg() {
   </defs>
   <!-- 앞유리 틀 — 위 띠 · 가운데 기둥 · 좌우 문 기둥 · 와이퍼 -->
   <path d="M0 0 H1600 V20 Q800 36 0 20 Z" fill="#141518"/>
-  <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 455 + S92_DY : 520} H780 Z" fill="url(#ck-post)"/>
+  <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 476 + S92_DY : 520} H780 Z" fill="url(#ck-post)"/>
   ${PAN ? _ckpitPanFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
   <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>`}
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
@@ -332,14 +332,14 @@ function _ckpitSvg() {
 function _ckpitS92Face() {
   const sc = (x, y) => `<path d="M${x - 3} ${y}H${x + 3}M${x} ${y - 3}V${y + 3}" stroke="#16181a" stroke-width="1.4"/>`;
   return `<!-- S-92 계기판 — 카울 · 앞면 -->
-  <path d="M114 900 V590 C114 540 140 516 190 512 L575 496 C630 492 668 460 729 451 H871 C932 460 970 492 1025 496 L1410 512 C1460 516 1486 540 1486 590 V900 Z" fill="#0d0e10" stroke="#000" stroke-width="2"/>
-  <path d="M150 898 V600 C150 556 178 538 230 534 L600 524 C650 520 680 506 712 492 H888 C920 506 950 520 1000 524 L1370 534 C1422 538 1450 556 1450 600 V898 Z" fill="url(#ck-s92face)" stroke="#0b0c0e" stroke-width="2"/>
-  <path d="M230 534 L600 524 C650 520 680 506 712 492 H888 C920 506 950 520 1000 524 L1370 534" fill="none" stroke="#6a6e74" stroke-width="1.2" opacity=".7"/>
-  <rect x="465" y="572" width="157" height="24" fill="#f2f2ee" stroke="#222" stroke-width="1"/>
-  ${[0, 1, 2, 3].map(i => `<rect x="${470}" y="${576 + i * 4.6}" width="${i === 3 ? 96 : 147}" height="2" fill="#5a5c5e"/>`).join('')}
-  <circle cx="660" cy="605" r="7" fill="#1b1c1e" stroke="#55595e" stroke-width="1.5"/><circle cx="660" cy="605" r="3" fill="#3a3d41"/>
-  <circle cx="938" cy="605" r="7" fill="#1b1c1e" stroke="#55595e" stroke-width="1.5"/><circle cx="938" cy="605" r="3" fill="#3a3d41"/>
-  ${[[380, 545], [560, 538], [1040, 538], [1220, 545], [700, 520], [900, 520]].map(([x, y]) => sc(x, y)).join('')}
+  <path d="M138 900 V600 C138 566 150 546 176 540 C186 538 196 537 208 536 C380 522 520 486 610 478 C626 476 636 475 652 475 H948 C964 475 974 476 990 478 C1080 486 1220 522 1392 536 C1404 537 1414 538 1424 540 C1450 546 1462 566 1462 600 V900 Z" fill="#0d0e10" stroke="#000" stroke-width="2"/>
+  <path d="M150 898 V578 C150 567 158 561 172 561 C360 548 560 518 690 514 H728 V480 C728 477 730 475 733 475 H867 C870 475 872 477 872 480 V514 H910 C1040 518 1240 548 1428 561 C1442 561 1450 567 1450 578 V898 Z" fill="url(#ck-s92face)" stroke="#0b0c0e" stroke-width="2"/>
+  <path d="M172 561 C360 548 560 518 690 514 H728 V480 M872 480 V514 H910 C1040 518 1240 548 1428 561" fill="none" stroke="#6a6e74" stroke-width="1.2" opacity=".7"/>
+  <rect x="478" y="546" width="150" height="22" fill="#f2f2ee" stroke="#222" stroke-width="1"/>
+  ${[0, 1, 2, 3].map(i => `<rect x="${483}" y="${550 + i * 4.4}" width="${i === 3 ? 90 : 140}" height="1.8" fill="#5a5c5e"/>`).join('')}
+  <circle cx="664" cy="578" r="7" fill="#1b1c1e" stroke="#55595e" stroke-width="1.5"/><circle cx="664" cy="578" r="3" fill="#3a3d41"/>
+  <circle cx="932" cy="578" r="7" fill="#1b1c1e" stroke="#55595e" stroke-width="1.5"/><circle cx="932" cy="578" r="3" fill="#3a3d41"/>
+  ${[[438, 556], [636, 534], [964, 534], [1162, 556], [700, 566], [900, 566]].map(([x, y]) => sc(x, y)).join('')}
   <rect x="104" y="840" width="48" height="13" rx="2" fill="#bfc3c7" stroke="#222"/><text x="114" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">PED</text><text x="140" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">ADJ</text>
   <rect x="1448" y="840" width="48" height="13" rx="2" fill="#bfc3c7" stroke="#222"/><text x="1460" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">PED</text><text x="1486" y="850" font-size="8" font-family="Arial" font-weight="bold" fill="#222" text-anchor="middle">ADJ</text>`;
 }
@@ -388,7 +388,7 @@ function _ckpitEl() {
   const pct = (x, y, w, h) => `left:${(x / 16).toFixed(3)}%;top:${(y / 9).toFixed(3)}%;width:${(w / 16).toFixed(3)}%;height:${(h / 9).toFixed(3)}%`;
   el.innerHTML = _ckpitSvg() + _ckHeelsSvg() + CKPIT_SCR.map((s, i) => (CKPIT_S92DU[s.k] && s.k !== 'pfd')
     ? `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="ckS92Du" data-arg='["${CKPIT_S92DU[s.k]}"]' title="${s.k === 'map' ? 'MFD' : 'EICAS'} — 눌러 크게(SYSTEM 팝아웃 · 베젤 키째)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
-    : `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
+    : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
     _ckpitS92Keys(pct) +
     Object.entries(CKPIT_CON).map(([k, c]) =>
       `<div class="ck-con" id="ck-mini-${k}" data-act="toggleConsolePop" data-arg='["${k}"]' title="${c.name} — 눌러 크게(팝아웃)" style="${pct(c.x, c.y, c.w, c.h)}"></div>`).join('') +

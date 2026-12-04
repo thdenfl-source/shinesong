@@ -43,8 +43,8 @@ function s92GearWarn() {
 const S92G_W = 1160, S92G_H = 146;
 // 누를 칸 [x, y, w, h, 할 일]
 const S92G_HIT = [
-  [8, 92, 126, 36, 'ack'], [1026, 92, 126, 36, 'ack'],
-  [512, 4, 44, 40, 'fire1'], [558, 4, 44, 40, 'apuFire'], [604, 4, 44, 40, 'fire2'],
+  [24, 100, 130, 40, 'ack'], [1006, 100, 130, 40, 'ack'],
+  [512, 28, 44, 40, 'fire1'], [558, 28, 44, 40, 'apuFire'], [604, 28, 44, 40, 'fire2'],
 ];
 function _s92Cas() { try { if (typeof casUpdate === 'function') casUpdate(); return typeof casAct !== 'undefined' ? casAct : new Map(); } catch (e) { return new Map(); } }
 function s92GlareState() {
@@ -87,24 +87,25 @@ function s92GlareDraw(c) {
     g.font = '3.2px Arial'; g.fillStyle = on ? '#3a1a00' : '#6a4a40'; g.fillText('PRESS TO RESET', x + w / 2, y + h * .82);
   };
   const mws = x0 => {
-    g.fillStyle = '#2b2d30'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 4, 90, 130, 40, 3) : g.rect(x0 - 4, 90, 130, 40); g.fill();
+    g.fillStyle = '#8a8e93'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 7, 97, 136, 46, 4) : g.rect(x0 - 7, 97, 136, 46); g.fill();   // 회색 테(사진 — 판 윗변에 걸친 작은 판)
+    g.fillStyle = '#16171a'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 4, 100, 130, 40, 3) : g.rect(x0 - 4, 100, 130, 40); g.fill();
     const L = [['#1 ENG OUT', st.e1, '#ff2a20'], ['FIRE', st.fire, '#ff2a20'], ['#2 ENG OUT', st.e2, '#ff2a20'],
       ['LO ROTOR RPM', st.lo || (st.mw && blink), '#ff2a20'], ['MSTR CAUTION', st.mc && blink, '#ffb000'], ['LDG GEAR', st.gearWarn && blink, '#ff2a20']];
-    L.forEach(([t, on, col], i) => lamp(x0 + (i % 3) * 41, 94 + Math.floor(i / 3) * 17, 38, 14, t, on, col));
+    L.forEach(([t, on, col], i) => lamp(x0 + (i % 3) * 41, 104 + Math.floor(i / 3) * 17, 38, 14, t, on, col));
   };
-  mws(12); mws(1030);
-  // 소화 T 손잡이(혹 위 검은 상자) — FIRE #1 ENG · FIRE APU · FIRE #2 ENG · 아래 ARM 창
-  g.fillStyle = '#1b1c1e'; g.beginPath(); g.roundRect ? g.roundRect(509, 3, 142, 42, 4) : g.rect(509, 3, 142, 42); g.fill();
+  mws(28); mws(1010);
+  // 소화 T 손잡이(카울 혹 위 회색 판 — 계기판에서 솟은 자리) — FIRE #1 ENG · FIRE APU · FIRE #2 ENG · 아래 ARM 창
+  g.fillStyle = '#5c6065'; g.beginPath(); g.roundRect ? g.roundRect(509, 27, 142, 42, 4) : g.rect(509, 27, 142, 42); g.fill();
   [[535, '#1 ENG', st.f1, st.t1], [580, 'APU', st.fa, st.ta], [625, '#2 ENG', st.f2, st.t2]].forEach(([cx, b, fire, pulled]) => {
     const dy = pulled ? 4 : 0;
-    g.fillStyle = '#0a0a0b'; g.fillRect(cx - 18, 7, 36, 34);
+    g.fillStyle = '#0a0a0b'; g.fillRect(cx - 18, 31, 36, 34);
     g.fillStyle = fire ? (blink ? '#ff3a28' : '#b0140c') : '#7a1610';
     if (fire) { g.shadowColor = '#ff3a28'; g.shadowBlur = 12; }
-    g.fillRect(cx - 16, 9 + dy, 32, 17); g.shadowBlur = 0;
-    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(cx - 16, 9 + dy, 32, 4);
-    T('FIRE ' + b, cx, 17.5 + dy, 5.4, '#ffe2dc');
-    g.fillStyle = pulled ? '#ffb000' : '#3a2a08'; g.fillRect(cx - 9, 31, 18, 7);
-    T('ARM', cx, 34.8, 4.8, pulled ? '#1a0a00' : '#8a6a1a');
+    g.fillRect(cx - 16, 33 + dy, 32, 17); g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(cx - 16, 33 + dy, 32, 4);
+    T('FIRE ' + b, cx, 41.5 + dy, 5.4, '#ffe2dc');
+    g.fillStyle = pulled ? '#ffb000' : '#3a2a08'; g.fillRect(cx - 9, 55, 18, 7);
+    T('ARM', cx, 58.8, 4.8, pulled ? '#1a0a00' : '#8a6a1a');
   });
   // 예비 고도계 · 속도계 · ESIS · EMER PWR · 환기구(계기판 가운데 위)
   const alt = _s92T(() => S.alt, 0) || 0, spd = _s92T(() => S.spd, 0) || 0;
