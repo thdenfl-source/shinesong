@@ -14,7 +14,13 @@ const _spF = (s, w = 'bold') => `${w} ${s}px Arial Narrow, Roboto Condensed, Ari
 const S92P_C = { sky: '#1e9be6', gnd: '#c8955a', grn: '#3ee05a', mag: '#ff4fb4', cyn: '#2ec8ff', wht: '#ffffff', yel: '#ffe23a', red: '#ff2a2a', dial: 'rgba(0,0,0,.82)' };
 
 // 칸(W×H)에 그림 좌표를 비율대로 맞춘다 — 남는 곳은 검게
+// 어느 DU 의 서브포맷 · 겹인가(opt.du · 63d-s92du.js — 없으면 기장 PFD) — 그린 뒤 '지금 다루는 DU' 를 되돌린다
 function s92PfdDraw(g, x0, y0, W, H, opt = {}) {
+  const prev = typeof s92DuCur === 'function' ? s92DuCur() : null;
+  if (typeof s92DuUse === 'function') s92DuUse(opt.du || 'du5');
+  try { _s92PfdDraw(g, x0, y0, W, H, opt); } finally { if (prev && typeof s92DuUse === 'function') s92DuUse(prev); }
+}
+function _s92PfdDraw(g, x0, y0, W, H, opt) {
   const k = Math.min(W / S92P_W, H / S92P_H);
   g.save();
   g.fillStyle = '#000'; g.fillRect(x0, y0, W, H);

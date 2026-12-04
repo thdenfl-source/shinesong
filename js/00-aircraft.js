@@ -50,7 +50,7 @@ function acExact(k) { return AC_TYPE === k; }
 function acR22() { return AC_TYPE === 'r22'; }
 // 이 기종에 있는 화면인가 — Bell 206 은 CDU(· 비행계획 창) · UPPER CONSOLE · SYSTEM 이 없다(무전 · 항법은 LOWER CONSOLE 의 항공전자 스택)
 function acScrOk(k) { if (k === 'pwr') return false;   // PWR(동력-속도 곡선) 창은 뺐다
-  if (k === 'cdu' || k === 'plan') return acIs('aw189') || acIs('ka32');   // CDU(· 비행계획) 창은 흰수리 · KA-32(가운데 콘솔 CDU — 사진)
+  if (k === 'cdu' || k === 'plan') return (acIs('aw189') && AC_TYPE !== 's92') || acIs('ka32');   // CDU(· 비행계획) 창은 흰수리 · KA-32(가운데 콘솔 CDU — 사진) · S-92 는 없다(항법 · 무전은 페디스털 RTU · FMS)
   if (acIs('ka32') && k === 'sysp') return false;   // KA-32 — 유리 MFD 계통 화면이 없다(엔진은 가운데 막대 화면 · 62-ka32.js)
   if (k === 'arc') return false;   // ARC-210 창은 두지 않는다 — 팬더는 하부 콘솔에서 · CN-235 는 CONSOLE 의 V/UHF 칸을 눌러 띄움 창(49-arc210.js arcPop)
   if (k === 'povhd') return acIs('as565');   // 팬더 오버헤드(48-panther.js)   // ARC-210(49-arc210.js) — 팬더 · CN-235

@@ -5,36 +5,53 @@
 //   양옆 라인 셀렉트 키 여섯씩(L1~L6 · R1~R6) · 아래 일곱(B1~B7) · BRT/LUM/CONT ±.
 //   키는 흰수리 PFD 소프트키(07b-fcp.js SK_MENUS)처럼 화면(PFD · NAV · EICAS …)과 메뉴에 따라 일이 바뀐다 —
 //   키 이름은 화면 가장자리 키 옆에 보인다(켜진 것은 반전 · 하위 메뉴는 테두리 · 못 쓰는 것은 회색).
-//   DU 셋: pfd(PFD 창 · 조종석 양끝) · mfd(조종석 MFD 둘) · eic(조종석 가운데 · SYSTEM 창 기본).
-//   SYSTEM 창은 s92du.win 의 DU 를 베젤째 보인다(조종석 MFD 를 누르면 그 MFD 로 · s92DuPop).
+//   DU 다섯(왼쪽부터 du1 ~ du5) — 저마다 따로 움직인다(화면 · 메뉴 · 거리 · 서브포맷 · 겹 · 밝기):
+//     du1 부조종사 PFD · du2 MFD · du3 가운데(해경 옵션 — 레이더 전용 · 가로 · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 넷) ·
+//     du4 MFD · du5 기장 PFD(PFD 창).
+//   SYSTEM 창은 s92du.win 의 DU 를 베젤째 보인다(조종석 DU 를 누르면 그 DU 로 · s92DuPop).
 //   S-92 에서는 흰수리 FCP(#pfd-wrap .ctrl-bar)를 감춘다(00-style-b.js) — 그 일은 PFD 의 REF ▸ · CTL ▸ 메뉴와 페디스털 AFCS 패널로.
 //   (data-ac="s92" — S-92 일 때만 읽는다 · 00-acload.js)
 // ══════════════════════════════════════════════════════
 const S92D_PAGES = ['PFD', 'NAV', 'EICAS', 'HLTH', 'UTIL', 'VIDEO'];
 const S92D_KEY = 's92du';
 const S92D_IDLE_MS = 45000;
-const _s92dDu = pg => ({ pg, menu: 'TOP', stack: [], t: 0, brt: 1, lum: 1, cont: 1, off: false });
-// 전원 넣을 때(Cold Power-up) 화면 — MFD #1(왼쪽 바깥) PFD · #2(왼쪽 안) EICAS · #3(오른쪽 안) EICAS · #4(오른쪽 바깥) PFD · #5(가운데) NAV
-//   DU 셋: pfd(#1 · #4 · PFD 창) · mfd(#2 · #3) · eic(#5 가운데 · SYSTEM 창 기본) — 앱을 열 때마다 이 화면으로 켜진다(밝기만 기억)
-const S92D_COLD = { pfd: 'PFD', mfd: 'EICAS', eic: 'NAV' };
-const s92du = { pfd: _s92dDu(S92D_COLD.pfd), mfd: _s92dDu(S92D_COLD.mfd), eic: _s92dDu(S92D_COLD.eic), win: 'eic',
+// DU 하나의 상태 — 화면 · 메뉴 · 밝기와 그 화면의 설정(NAV 거리 · 모양 · 겹 · PFD 서브포맷 · CAS 쪽 · UTIL 고른 것)을 저마다 가진다
+const _s92dDu = pg => ({ pg, menu: 'TOP', stack: [], t: 0, brt: 1, lum: 1, cont: 1, off: false,
   nav: { rng: 10, fmt: 'FULL', dc: false, ovly: 'TER', cursor: false, terInhb: false, lowAlt: false, audInhb: false, gsCncl: false, tfc: true },
-  pfdFmt: 'FULL', povl: { wxr: false, tcas: false, egpws: false }, cwm: false,
-  obe: false, casPg: 0, util: 'asys_fuel', uf: 'AGW', cf: 'ACFT' };
+  pfdFmt: 'FULL', povl: { wxr: false, tcas: false, egpws: false }, cwm: false, obe: false, casPg: 0, util: 'asys_fuel', uf: 'AGW', cf: 'ACFT' });
+// 전원 넣을 때(Cold Power-up) 화면 — 왼쪽부터 PFD · EICAS · RADAR(가운데 · 해경 옵션) · EICAS · PFD
+//   앱을 열 때마다 이 화면으로 켜진다(밝기 · 거리 같은 설정만 기억)
+const S92D_IDS = ['du1', 'du2', 'du3', 'du4', 'du5'];
+const S92D_RDR = 'du3';            // 가운데 — 레이더 전용(가로 화면 · 라인 셀렉트 키 없음)
+const S92D_PFDWIN = 'du5';         // PFD 창 — 기장(오른쪽) PFD
+const S92D_COLD = { du1: 'PFD', du2: 'EICAS', du3: 'RADAR', du4: 'EICAS', du5: 'PFD' };
+const s92du = { win: 'du4' };
+S92D_IDS.forEach(k => { s92du[k] = _s92dDu(S92D_COLD[k]); });
+// 지금 다루는 DU — 키 누름 · 그리기가 정한다. s92du.nav · pfdFmt … 는 그 DU 의 것을 읽고 쓴다(메뉴 · 63c · 63e 가 그대로 쓴다)
+let _s92dCur = S92D_PFDWIN;
+function s92DuCur() { return _s92dCur; }
+function s92DuUse(du) { if (s92du[du] && S92D_IDS.includes(du)) _s92dCur = du; return s92du[_s92dCur]; }
+const S92D_OWN = ['nav', 'pfdFmt', 'povl', 'cwm', 'obe', 'casPg', 'util', 'uf', 'cf'];
+S92D_OWN.forEach(k => Object.defineProperty(s92du, k, { get() { return s92du[_s92dCur][k]; }, set(v) { s92du[_s92dCur][k] = v; }, enumerable: false }));
+const S92D_SAVE = ['brt', 'lum', 'cont', 'nav', 'povl', 'pfdFmt', 'obe', 'cwm', 'util'];
 try {
   const v = JSON.parse(localStorage.getItem(S92D_KEY) || 'null');
   if (v) {
-    ['pfd', 'mfd', 'eic'].forEach(k => { if (v[k]) ['brt', 'lum', 'cont'].forEach(b => { if (Number.isFinite(v[k][b])) s92du[k][b] = v[k][b]; }); });
-    if (v.nav) ['rng', 'fmt', 'dc', 'ovly', 'tfc', 'terInhb', 'lowAlt', 'audInhb', 'gsCncl'].forEach(k => { if (v.nav[k] !== undefined) s92du.nav[k] = v.nav[k]; });
-    if (v.povl) Object.assign(s92du.povl, v.povl);
-    if (['pfd', 'mfd', 'eic'].includes(v.win)) s92du.win = v.win;
-    s92du.obe = !!v.obe; s92du.cwm = !!v.cwm; if (typeof v.util === 'string') s92du.util = v.util;
+    S92D_IDS.forEach(k => {
+      const o = v[k], d = s92du[k]; if (!o || typeof o !== 'object') return;
+      ['brt', 'lum', 'cont'].forEach(b => { if (Number.isFinite(o[b])) d[b] = o[b]; });
+      if (o.nav) ['rng', 'fmt', 'dc', 'ovly', 'tfc', 'terInhb', 'lowAlt', 'audInhb', 'gsCncl'].forEach(n => { if (o.nav[n] !== undefined) d.nav[n] = o.nav[n]; });
+      if (o.povl) Object.assign(d.povl, o.povl);
+      if (typeof o.pfdFmt === 'string') d.pfdFmt = o.pfdFmt;
+      d.obe = !!o.obe; d.cwm = !!o.cwm; if (typeof o.util === 'string') d.util = o.util;
+    });
+    if (S92D_IDS.includes(v.win)) s92du.win = v.win;
   }
 } catch (e) { _swallow(e); }
 function _s92dSave() {
   try {
-    const o = { win: s92du.win, nav: s92du.nav, povl: s92du.povl, obe: s92du.obe, cwm: s92du.cwm, util: s92du.util };
-    ['pfd', 'mfd', 'eic'].forEach(k => { const d = s92du[k]; o[k] = { brt: d.brt, lum: d.lum, cont: d.cont }; });
+    const o = { win: s92du.win };
+    S92D_IDS.forEach(k => { const d = s92du[k]; o[k] = {}; S92D_SAVE.forEach(n => { o[k][n] = d[n]; }); });
     localStorage.setItem(S92D_KEY, JSON.stringify(o));
   } catch (e) { _swallow(e); }
 }
@@ -52,7 +69,8 @@ const _s92dBack = { lbl: 'BACK', back: true };
 const _s92dNavT = k => () => { s92du.nav[k] = !s92du.nav[k]; _s92dSave(); };
 const _s92dAck = () => (typeof casAckPending === 'function' ? casAckPending() : '');
 function _s92dMenus() {
-  const N = s92du.nav;
+  // N — 지금 다루는 DU 의 NAV 설정(메뉴는 한 번 만들어 DU 다섯이 함께 쓴다)
+  const N = new Proxy({}, { get: (t, k) => s92du.nav[k], set: (t, k, v) => { s92du.nav[k] = v; return true; } });
   const ref = [
     _s92dRow('HDG', () => _s92d3(_spV(() => selHdg, 360)), () => _s92dCall('applyDelta', 'hdg', -1), () => _s92dCall('applyDelta', 'hdg', 1)),
     _s92dRow('CRS', () => _s92d3(_spV(() => toMag(activeCrs()), 360)), () => _s92dCall('applyDelta', 'crs', -1), () => _s92dCall('applyDelta', 'crs', 1)),
@@ -151,6 +169,7 @@ function _s92dMenus() {
     HLTH: typeof s92HlthMenus === 'function' ? s92HlthMenus() : { TOP: { L: [], R: [], B: [] } },
     UTIL: typeof s92UtilMenus === 'function' ? s92UtilMenus() : { TOP: { L: [], R: [], B: [] } },
     VIDEO: { TOP: { L: [], R: [], B: [] } },
+    RADAR: { TOP: { L: [], R: [], B: [] } },   // 가운데 DU — 라인 셀렉트 키가 없다(아래 레이더 조작 단추)
   };
 }
 let _s92dM = null;
@@ -173,7 +192,8 @@ function _s92dRng(s) {
 const _s92dSide = (m, k) => { const v = m && m[k]; try { return (typeof v === 'function' ? v() : v) || []; } catch (e) { return []; } };
 const _s92dVal = (f, d = '') => { try { return typeof f === 'function' ? f() : (f === undefined ? d : f); } catch (e) { return d; } };
 function _s92dItem(du, key) {
-  const d = s92du[du]; if (!d) return null;
+  const d = s92du[du]; if (!d || !S92D_IDS.includes(du)) return null;
+  s92DuUse(du);
   const m = _s92dMenu(d), side = key[0], i = +key.slice(1) - 1;
   return (_s92dSide(m, side)[i]) || null;
 }
@@ -181,7 +201,9 @@ function _s92dItem(du, key) {
 // ── 키 누름 — 'T:PFD'(화면 단추) · 'OFF' · 'BRT+' … · 'L1'~'L6' · 'R1'~'R6' · 'B1'~'B7' ──
 function s92DuKey(du, key) {
   const d = s92du[du];
-  if (!d || !key) return false;
+  if (!d || !key || !S92D_IDS.includes(du)) return false;
+  s92DuUse(du);
+  if (du === S92D_RDR && (key.startsWith('T:') || /^[LRB]\d$/.test(key))) return false;   // 레이더 전용 — 화면 단추 · 라인 셀렉트 키 없음
   if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) { d.pg = pg; d.menu = 'TOP'; d.stack = []; d.off = false; } }
   else if (key === 'OFF') d.off = !d.off;
   else if (/^(BRT|LUM|CONT)[+-]$/.test(key)) { const b = key.slice(0, -1).toLowerCase(), s = key.endsWith('+') ? 0.1 : -0.1; d[b] = Math.round(Math.max(0.3, Math.min(1, d[b] + s)) * 10) / 10; }
@@ -208,7 +230,7 @@ function s92DuRedraw() {
 }
 // 조종석 MFD · EICAS 를 누르면 — SYSTEM 팝아웃에 그 DU 를(이미 떠 있으면 DU 만 바꾼다 · 같은 DU 면 닫는다)
 function s92DuPop(du) {
-  if (!s92du[du]) return;
+  if (!S92D_IDS.includes(du)) return;
   const open = typeof ckConPop !== 'undefined' && ckConPop === 'sysp';
   if (open && s92du.win !== du) { s92du.win = du; _s92dSave(); s92DuRedraw(); return; }
   s92du.win = du; _s92dSave();
@@ -218,10 +240,26 @@ function s92DuPop(du) {
 // ── 그리기 ──
 const _s92dLay = new WeakMap();   // 캔버스 → 베젤 자리 { bx, by, k }(누름 셈)
 // 칸(x,y,w,h)에 DU 를 — bezel 이 참이면 베젤째(창) · 거짓이면 화면만(조종석 · 베젤은 SVG)
+// 그린 뒤 '지금 다루는 DU' 를 되돌린다(키를 누른 뒤 모든 DU 를 다시 그려도 누른 DU 가 그대로 — 63c · 63e 가 읽는 값)
 function s92DuPaint(g, c, x, y, w, h, du, bezel) {
+  const prev = _s92dCur;
+  try { _s92dPaint(g, c, x, y, w, h, du, bezel); } finally { _s92dCur = prev; }
+}
+function _s92dPaint(g, c, x, y, w, h, du, bezel) {
   if (!(w > 20 && h > 20)) return;
-  const d = s92du[du] || s92du.pfd;
+  if (!S92D_IDS.includes(du)) du = S92D_PFDWIN;
+  const d = s92DuUse(du);
   g.save();
+  if (du === S92D_RDR) {   // 가운데 — 가로 화면 · 아래 레이더 조작 단추(베젤째일 때)
+    if (bezel) {
+      const B = S92D_RBEZ, k = Math.min(w / B.w, h / B.h), bx = x + (w - B.w * k) / 2, by = y + (h - B.h * k) / 2;
+      g.fillStyle = '#17181a'; g.fillRect(x, y, w, h);
+      g.save(); g.translate(bx, by); g.scale(k, k); _s92dRBezel(g, d); g.restore();
+      if (c) _s92dLay.set(c, { bx, by, k, rdr: true });
+      s92DuScreen(g, bx + B.sx * k, by + B.sy * k, B.sw * k, B.sh * k, du);
+    } else { if (c) _s92dLay.delete(c); s92DuScreen(g, x, y, w, h, du); }
+    g.restore(); return;
+  }
   if (bezel) {
     const B = _s92dBez(), k = Math.min(w / B.w, h / B.h), bx = x + (w - B.w * k) / 2, by = y + (h - B.h * k) / 2;
     g.fillStyle = '#17181a'; g.fillRect(x, y, w, h);
@@ -236,14 +274,16 @@ function s92DuPaint(g, c, x, y, w, h, du, bezel) {
 }
 // 화면만 — 그림 좌표 600×800 을 칸에 비율대로 · 키 이름은 베젤 키 자리에 맞춰
 function s92DuScreen(g, x, y, w, h, du) {
-  const d = s92du[du] || s92du.pfd;
+  if (!S92D_IDS.includes(du)) du = S92D_PFDWIN;
+  const d = s92DuUse(du);
   g.save();
   g.beginPath(); g.rect(x, y, w, h); g.clip();
   g.fillStyle = '#000'; g.fillRect(x, y, w, h);
   if (d.off) { g.restore(); return; }
+  if (du === S92D_RDR) { _s92dRadar(g, x, y, w, h); _s92dDim(g, d, x, y, w, h); g.restore(); return; }
   const k = Math.min(w / 600, h / 800), ox = x + (w - 600 * k) / 2, oy = y + (h - 800 * k) / 2;
   try {
-    if (d.pg === 'PFD') { if (typeof s92PfdDraw === 'function') s92PfdDraw(g, x, y, w, h, { noKeys: true }); }
+    if (d.pg === 'PFD') { if (typeof s92PfdDraw === 'function') s92PfdDraw(g, x, y, w, h, { noKeys: true, du }); }
     else {
       g.save(); g.translate(ox, oy); g.scale(k, k);
       g.beginPath(); g.rect(0, 0, 600, 800); g.clip();
@@ -259,10 +299,35 @@ function s92DuScreen(g, x, y, w, h, du) {
   g.save(); g.translate(ox, oy); g.scale(k, k);
   try { _s92dLabels(g, d, du, w / k, h / k, ox, oy, x, y, k); } catch (e) { _swallow(e); }
   g.restore();
-  // 밝기(BRT) — 검은 막을 덮는다 · 대비(CONT) — 흐린 회색 막
+  _s92dDim(g, d, x, y, w, h);
+  g.restore();
+}
+// 밝기(BRT) — 검은 막을 덮는다 · 대비(CONT) — 흐린 회색 막
+function _s92dDim(g, d, x, y, w, h) {
   if (d.brt < 1) { g.fillStyle = `rgba(0,0,0,${(1 - d.brt).toFixed(2)})`; g.fillRect(x, y, w, h); }
   if (d.cont < 1) { g.fillStyle = `rgba(60,60,60,${((1 - d.cont) * 0.6).toFixed(2)})`; g.fillRect(x, y, w, h); }
-  g.restore();
+}
+// ── 가운데 DU — 레이더 전용(해경 옵션) ──
+//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 넷(자리만 — 일은 다음에)
+const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [74, 122, 168, 216], by: 230 };
+function _s92dRadar(g, x, y, w, h) {
+  if (typeof rdrDrawTo === 'function') { try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); } }
+  g.fillStyle = '#000'; g.fillRect(x, y, w, h);
+  const fs = Math.max(10, Math.round(h / 12));
+  g.font = `bold ${fs}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3dff6a';
+  g.fillText('RADAR', x + w / 2, y + h / 2);
+}
+function _s92dRBezel(g, d) {
+  const B = S92D_RBEZ;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const gr = g.createLinearGradient(0, 0, 0, B.h); gr.addColorStop(0, '#55585d'); gr.addColorStop(0.3, '#4a4d52'); gr.addColorStop(1, '#3c3f43');
+  rr(0, 0, B.w, B.h, 6); g.fillStyle = gr; g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1.6; g.stroke();
+  g.fillStyle = '#0a0b0c'; g.fillRect(B.sx - 3, B.sy - 3, B.sw + 6, B.sh + 6);
+  // 레이더 조작 단추 넷 — 자리만(이름 없음)
+  B.btn.forEach(bx => { rr(bx - 17, B.by - 7, 34, 14, 2); g.fillStyle = '#2a2d31'; g.fill(); g.strokeStyle = '#121416'; g.lineWidth = 0.8; g.stroke(); });
+  g.font = 'bold 5px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d9dcdf';
+  g.fillText('RADAR', B.w / 2, B.by + 13);
+  [[6, 6], [B.w - 6, 6], [6, B.h - 6], [B.w - 6, B.h - 6]].forEach(([sx, sy]) => { g.strokeStyle = '#0d0e10'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); });
 }
 // 키 자리(그림 좌표) — 베젤의 화면(172×226)에 600×800 을 맞춘 것과 같은 셈
 function _s92dKeyPos() {
@@ -346,7 +411,7 @@ function _s92dBezel(g, d) {
 }
 // 누른 자리(캔버스 px) → 키 이름
 function s92DuHit(px, py, lay) {
-  if (!lay) return null;
+  if (!lay || lay.rdr) return null;   // 가운데 레이더 DU — 누를 키가 없다
   const B = _s92dBez(), u = (px - lay.bx) / lay.k, v = (py - lay.by) / lay.k;
   if (u < 0 || v < 0 || u > B.w || v > B.h) return null;
   if (Math.hypot(u - 13, v - 13) < 9) return 'OFF';
@@ -400,8 +465,8 @@ function s92SysDraw(E) {
 // PFD 창(03-pfd.js drawPFD) — #pfd 는 베젤째 · 조종석 DU 는 화면만
 function s92PfdPaint(g, c, W, H, roomH) {
   const own = c && c.id === 'pfd';
-  s92DuPaint(g, c, 0, 0, W, own ? roomH : H, 'pfd', own);
-  if (own) _s92dBind(c, () => 'pfd');
+  s92DuPaint(g, c, 0, 0, W, own ? roomH : H, S92D_PFDWIN, own);
+  if (own) _s92dBind(c, () => S92D_PFDWIN);
 }
 
 // ── 공용 그림 조각 ──

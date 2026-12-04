@@ -91,7 +91,7 @@ function dvrView() {
 }
 function dvrStep(dt) {
   if (!dvr.pwr) return;
-  if (!msnDmmPwr()) { dvr.pwr = false; dvr.rec = false; dvr.play = false; dvr.menu = null; dvr.boot = 0; _mNote('DMM 전원 꺼짐 — 녹화기 · 표시기 꺼짐'); try { dvrRender(); } catch (e) { _swallow(e); } return; }
+  if (!msnDmmPwr()) { dvr.pwr = false; dvr.rec = false; dvr.play = false; dvr.menu = null; dvr.boot = 0; _mNote(typeof s92VendorPwr === 'function' ? 'AC 전원 꺼짐 — 녹화기 · 표시기 꺼짐' : 'DMM 전원 꺼짐 — 녹화기 · 표시기 꺼짐'); try { dvrRender(); } catch (e) { _swallow(e); } return; }
   if (dvr.boot > 0) { dvr.boot -= dt; return; }
   const now = Date.now();
   if (dvr.rec && now - dvr.capT >= DVR_DT) { dvr.capT = now; try { dvrCapture(now); } catch (e) { _swallow(e); } }
@@ -110,7 +110,7 @@ function _dvrSpeedStep(dir) {
 }
 function dvrPress(k) {
   if (k === 'power') {
-    if (!dvr.pwr && !msnDmmPwr()) { _mToast('DMM 전원이 없습니다 — 하부 콘솔 MPP 패널 DMM ON'); return; }
+    if (!dvr.pwr && !msnDmmPwr()) { _mToast(`전원이 없습니다 — ${msnPwrHint()}`); return; }
     dvr.pwr = !dvr.pwr;
     if (dvr.pwr) dvr.boot = DVR_BOOT_S; else { dvr.rec = false; dvr.play = false; dvr.menu = null; dvr.boot = 0; }
     _mNote(`녹화기 POWER ${dvr.pwr ? 'ON' : 'OFF'}`); dvrRender(); return;

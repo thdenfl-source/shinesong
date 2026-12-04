@@ -1,8 +1,9 @@
 'use strict';
 // ══════════════════════════════════════════════════════
 // S-92A(해양경찰) 조종석 — 계기판(eIPP · Rockwell Collins) · 차양(글레어실드) · 예비 계기 · 조종간(사이클릭 · 컬렉티브) · 착륙장치
-//   계기판  DU 다섯(세로) — 왼쪽부터 부조종사 PFD · MFD(지도) · 가운데 EICAS(SYSTEM 화면 — CDU 가 고른 계통) · MFD(지도) · 기장 PFD
-//           (15b-ckpit.js CKPIT_SCR — 같은 그리기 함수 drawPfdTo · ckMapDraw · sysDrawTo 를 쓴다)
+//   계기판  DU 다섯 — 왼쪽부터 부조종사 PFD · MFD · 가운데 RADAR(해경 옵션 · 가로 · 아래 레이더 조작 단추) · MFD · 기장 PFD
+//           저마다 따로 움직인다(15b-ckpit.js CKPIT_SCR 의 du · 63d-s92du.js s92du.du1 ~ du5)
+//   Vendor(전탐석 · 37-mission.js) 전원 — 기체 AC 전기가 있으면 언제나 들어온다(s92VendorPwr)
 //   차양    양끝 MWS 묶음(#1 ENG OUT · FIRE · #2 ENG OUT / LO ROTOR RPM · MSTR CAUTION · LDG GEAR — 누르면 승인 casAckAll)
 //           가운데 혹 위 소화 T 손잡이 셋(FIRE #1 ENG · APU · #2 ENG — 불이 나면 붉게 켜진다 · 누르면 당김/밀어 넣음 · ARM 창)
 //   예비 계기  고도계 · 속도계 · ESIS(자세 · 속도 · 고도 · 방위) · EMER PWR 등 — 가운데 DU 위(eIPP Instrument Panel 자리)
@@ -18,6 +19,22 @@ try { const v = JSON.parse(localStorage.getItem(S92_KEY) || 'null'); if (v && ty
 function _s92Save() { try { localStorage.setItem(S92_KEY, JSON.stringify(s92s)); } catch (e) { _swallow(e); } }
 const _s92T = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _s92Toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+
+// ── Vendor(전탐석 — EO/IR · 탐색레이더 · 녹화기 · 표시기) 전원 ──
+//   흰수리는 하부 콘솔 MPP 패널 DMM 스위치를 거치지만 S-92 에는 그 패널이 없다 — 기체 AC 전기(발전기 · APU · 지상 전원)가 있으면 언제나 들어온다.
+//   AC 가 들어오는 때마다 녹화기도 저절로 켜진다(시동 몇 초 뒤 표시기 화면이 뜬다 — 사용자가 끄면 다음에 AC 가 다시 들어올 때까지 꺼 둔다)
+function s92VendorPwr() { try { return typeof elecState !== 'function' || !!elecState().ac; } catch (e) { return true; } }
+let _s92VAc = null;
+function s92VendorStep() {
+  const ac = s92VendorPwr();
+  if (ac && _s92VAc !== true && typeof dvr !== 'undefined' && !dvr.pwr) {
+    dvr.pwr = true; dvr.boot = typeof DVR_BOOT_S !== 'undefined' ? DVR_BOOT_S : 3;
+    if (typeof disp !== 'undefined') disp.pwr = true;
+    try { if (typeof dvrRender === 'function') dvrRender(); } catch (e) { _swallow(e); }
+  }
+  _s92VAc = ac;
+}
+setInterval(() => { try { s92VendorStep(); } catch (e) { _swallow(e); } }, 1000);
 
 // ── 착륙장치 ── 땅(바퀴에 무게)에서는 올리지 않는다(WOW 잠금)
 function s92GearDown() { return s92s.gear !== 'UP'; }
