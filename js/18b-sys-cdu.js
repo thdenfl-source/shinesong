@@ -600,9 +600,9 @@ function sysCduHtml(id) {
       `${b('hocasDefault', 'DEFAULT<span style="font-size:10px;line-height:13px;height:auto;color:#9ab">저장한 가운데 지우기</span>')}</div>` +
       `<div id="hocasc" style="font-size:12px"></div></div>`;
   }
-  if (id === 'asys_eng' || id === 'asys_status') return `<div style="padding:12px 8px;color:#cde;font-size:12px">` +
-    `<div style="margin-bottom:8px">${id === 'asys_eng' ? 'Engine — 엔진 제어기(EHC) 자료 · PCD 위치 · MGB/IGB/TGB 온도' : 'Aircraft Status — 유압 · 연료(FQMS) · 화재 탐지/소화 · ADS 가열 · 방빙'}</div>` +
-    `<div style="color:#567;font-size:10px">SYSTEM 창(탭 'SYSTEM')에 이 화면이 보입니다. 엔진은 UPPER 창 아래 TQS(PCD · 연료차단 · 화재소화 레버)로 조작합니다.</div></div>`;
+  // Engines · Aircraft Status — SYSTEM 창과 같은 자료를 CDU 표로(0.2초마다 _engCduRefresh · _statCduRefresh)
+  if (id === 'asys_eng') return `<div id="engc" style="padding:10px 8px;color:#cde;font-size:12px"></div>`;
+  if (id === 'asys_status') return `<div id="statc" style="padding:10px 8px;color:#cde;font-size:12px"></div>`;
   return '';
 }
 function _elecCduRefresh() {
@@ -622,6 +622,57 @@ function _elecCduRefresh() {
     row('DC N-ESS', E.dcNess, E.dcNess ? 'ON' : E.dc ? 'SHED(APU 전원)' : 'OFF') +
     row('BATT', E.batt, `${E.bat.a}A · ${E.bat.v}V`) +
     `<div style="color:#567;font-size:10px;margin-top:12px">SYSTEM 창(탭 'SYSTEM')에 Electrical 계통도가 보입니다.</div>`;
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
+
+// CDU Engines · Aircraft Status 칸 — SYSTEM 창(_sysEnginePage · _sysStatusPage)과 같은 값을 표로
+const _CDU_G = '#3ad13a', _CDU_Y = '#ffb000', _CDU_R = '#ff4040';
+function _cduRow(k, v, col) { return `<div style="display:flex;justify-content:space-between;padding:4px 4px;border-bottom:1px solid #1e2a33"><span>${k}</span><b style="color:${col || '#fff'}">${v}</b></div>`; }
+function _cduHead(t) { return `<div style="color:#00cfff;font-weight:bold;font-size:11px;margin:8px 0 2px">${t}</div>`; }
+function engCduRows() {
+  const P = engParams(), out = [];
+  [1, 2].forEach(n => {
+    const e = n === 1 ? P.e1 : P.e2, st = _sysEngSt(n), pcd = _ov('pcd' + n, 'FLY');
+    let ph = 'Run'; try { ph = { RUN: 'Run', OFF: 'Off', CRANK: 'Crank', IGN: 'Ignition', ABORT: 'Abort', MOTOR: 'Motoring' }[fadec.e[n].ph] || 'Run'; } catch (er) { ph = st === 'OFF' ? 'Off' : 'Run'; }
+    out.push({ n, st, tq: Math.round(e.tq || 0), ng: +(e.ng || 0).toFixed(1), tgt: Math.round(e.tgt || 0), np: Math.round(e.np || 0),
+      pcd: pcd === 'OFF' ? 'Stop' : pcd === 'IDLE' ? 'Idle' : 'Fly', fadec: ph, ai: _ov('engAi' + n, 'OFF') === 'ON' });
+  });
+  return { e: out, nr: Math.round(P.nr || 0), rot: _sysRotor(), oat: _sysOatC() };
+}
+function _engCduRefresh() {
+  const el = document.getElementById('engc');
+  if (!el) return;
+  const D = engCduRows();
+  let h = `<div style="color:#567;font-size:10px;margin-bottom:4px">엔진 제어기(EHC) 자료 — PCD · 연료차단 · 소화 레버는 UPPER 창 아래 TQS</div>` +
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">`;
+  D.e.forEach(e => {
+    const run = e.st !== 'OFF';
+    h += `<div>${_cduHead('ENGINE ' + e.n)}` +
+      _cduRow('State', e.st, run ? _CDU_G : '#888') + _cduRow('PCD', e.pcd, e.pcd === 'Fly' ? _CDU_G : _CDU_Y) + _cduRow('FADEC', e.fadec, /Abort/.test(e.fadec) ? _CDU_R : '#fff') +
+      _cduRow('TQ', run ? e.tq + ' %' : '—', e.tq > 100 ? _CDU_R : null) + _cduRow('NG', run ? e.ng + ' %' : '—') + _cduRow('TGT', run ? e.tgt + ' °C' : '—') +
+      _cduRow('NP', run ? e.np + ' %' : '—') + _cduRow('Anti-Ice', e.ai ? 'On' : 'Off', e.ai ? _CDU_G : '#888') + `</div>`;
+  });
+  h += `</div>${_cduHead('ROTOR · GEARBOX')}` + _cduRow('NR', D.nr + ' %', D.nr < 90 && D.rot ? _CDU_Y : null) + _cduRow('OAT', D.oat + ' °C') +
+    _cduRow('MGB · IGB · TGB', D.rot ? '91 · 68 · 72 °C' : '—') +
+    `<div style="color:#567;font-size:10px;margin-top:8px">SYSTEM 창(탭 'SYSTEM')에 Engines 화면이 보입니다.</div>`;
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
+function statusCduRows() {
+  const H = hydPsi(), fire = (typeof fireSys === 'object' && fireSys) ? Object.keys(fireSys.on).filter(k => fireSys.on[k]) : [];
+  return { hyd1: H[1], hyd2: H[2], emer: hydEmerPump(), tot: Math.round(fuelTotal()), left: Math.round(fuelLeft()), right: Math.round(fuelRight()), aux: Math.round(fuelAux()),
+    fp1: fuelPress(1), fp2: fuelPress(2), fpLow1: fuelPresLow(1), fpLow2: fuelPresLow(2), xfeed: fuelXfeedOn(), fire, low: fuelTotal() < 2 * FUEL_LOW_LBS };
+}
+function _statCduRefresh() {
+  const el = document.getElementById('statc');
+  if (!el) return;
+  const D = statusCduRows();
+  const hc = p => p < 1500 ? _CDU_R : (p < 2600 || p > 3300) ? _CDU_Y : _CDU_G;
+  const h = `<div style="color:#567;font-size:10px;margin-bottom:4px">유압 · 연료(FQMS) · 화재 탐지 — 스위치는 UPPER 창</div>` +
+    _cduHead('HYDRAULIC') + _cduRow('HYD 1', D.hyd1 + ' PSI', hc(D.hyd1)) + _cduRow('HYD 2', D.hyd2 + ' PSI', hc(D.hyd2)) + _cduRow('EMER PUMP', D.emer ? 'On' : 'Off', D.emer ? _CDU_G : '#888') +
+    _cduHead('FUEL') + _cduRow('Total', D.tot + ' lb', D.low ? _CDU_R : null) + _cduRow('Left · Right', `${D.left} · ${D.right} lb`) + _cduRow('AUX', D.aux + ' lb') +
+    _cduRow('Feed PRESS 1 · 2', `${D.fp1} · ${D.fp2} PSI`, D.fpLow1 || D.fpLow2 ? _CDU_Y : null) + _cduRow('X-FEED', D.xfeed ? 'Open' : 'Closed', D.xfeed ? _CDU_Y : null) +
+    _cduHead('FIRE') + _cduRow('Detect', D.fire.length ? D.fire.join(' · ') : 'Normal', D.fire.length ? _CDU_R : _CDU_G) +
+    `<div style="color:#567;font-size:10px;margin-top:8px">SYSTEM 창(탭 'SYSTEM')에 Aircraft Status 화면이 보입니다.</div>`;
   if (el.innerHTML !== h) el.innerHTML = h;
 }
 

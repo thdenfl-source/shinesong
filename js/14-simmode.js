@@ -697,10 +697,13 @@ function _bump(x, c, w) { const d = Math.abs(((x - c + 540) % 360) - 180); retur
 //   'fixed'  — 피치 고정: 페달이 그 자리에 굳는다. 고장 때 토크보다 출력을 올리면 반작용 쪽으로, 내리면 반대쪽으로 돈다.
 let simTrFail = null, _trFailTq = 0, simTrYaw = 0, _simLastDt = 0.05;
 function simTrFailSet(mode) {
-  if (mode && simCoax()) { try { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 꼬리로터 고장은 걸리지 않습니다', 'warn', 3000); } catch (e) { _swallow(e); } mode = null; }
+  // KA-32(동축 반전) — 꼬리로터가 없다. 그 기종의 방향 조종은 위 · 아래 로터 피치 차(페달) — 이것이 굳는 'coax'(방향 조종 고장)만 걸린다
+  if (mode && simCoax() && mode !== 'coax') { try { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 대신 방향 조종 고장(페달 차동 피치)을 거십시오', 'warn', 3000); } catch (e) { _swallow(e); } mode = null; }
+  if (mode === 'coax' && !simCoax()) mode = null;
   simTrFail = mode || null; _trFailTq = S.tq; simTrYaw = 0;
-  try { if (typeof fdrNote === 'function') fdrNote(mode ? `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}` : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
-  if (mode) try { uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000); } catch (e) { _swallow(e); }
+  try { if (typeof fdrNote === 'function') fdrNote(mode ? (mode === 'coax' ? 'KA-32 방향 조종 고장(페달 차동 피치)' : `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}`) : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
+  if (mode === 'coax') try { uiToast('KA-32 방향 조종 고장 — 페달이 굳었다: 출력을 천천히 · 속도 40kt 넘게(꼬리날개) · 활주 착륙', 'err', 6000); } catch (e) { _swallow(e); }
+  else if (mode) try { uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000); } catch (e) { _swallow(e); }
 }
 function simTrFailStep(dt, onGnd) {
   if (!simTrFail || onGnd) { simTrYaw *= Math.max(0, 1 - dt * 2); return; }
@@ -708,6 +711,8 @@ function simTrFailStep(dt, onGnd) {
   const T = TUNE.trFail, vane = Math.max(0, Math.min(1, (V - T.vaneKt) / T.vaneSpan));    // 25 → 50kt 사이에서 꼬리날개가 잡는다
   let tgt;
   if (simTrFail === 'drive') tgt = dir * (S.tq / 100) * T.driveRate * (1 - T.driveVane * vane);
+  // 동축 방향 조종 고장 — 페달(차동 피치)이 굳어 고장 때 출력에서 벗어난 만큼 위 · 아래 로터 돌림힘이 어긋난다. 쌍꼬리날개가 속도에서 잡는다
+  else if (simTrFail === 'coax') tgt = (S.tq - _trFailTq) * T.coaxK * (1 - T.coaxVane * vane);
   else tgt = dir * (S.tq - _trFailTq) * T.fixedK * (1 - T.fixedVane * vane);
   simTrYaw += (tgt - simTrYaw) * Math.min(1, dt / 1.0);
   if (Math.abs(simTrYaw) > 0.05) { S.hdg = normA(S.hdg + simTrYaw * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; }

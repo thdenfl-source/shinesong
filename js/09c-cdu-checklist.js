@@ -486,3 +486,44 @@ const CDU_CL = {
     ]},
   ]},
 };
+
+// ── 기종별 점검표(연습용) — S-92 · KA-32 ──
+//   기종 교범 점검표가 아니다(교범 문구 · 수치는 넣지 않았다). 흐름을 연습하는 줄거리 — 실제 운용은 그 기종 교범으로.
+//   CDU CHECK LIST · 가상 부조종사(40-crew.js PM)가 그 기종일 때 이것을 읽는다(cduClSet). 다른 기종은 KUH-1CG 점검표(CDU_CL)
+const CDU_CL_AC = {
+  s92: {
+    normal: { name:'정상 절차 (S-92 연습용)', color:'#00e07a', children:[
+      { name:'시동 전', items:[ '배터리 – ON', '연료 – 점검. 임무 필요량', '화재 탐지 – 시험', 'ECL(엔진 조종 레버) – OFF', '로터 브레이크 – 걸림', 'NPX · 무전 – 설정' ]},
+      { name:'엔진 시동', items:[ 'APU – 시동 · 발전기 ON', 'ECL 1 – IDLE', 'NG · TGT – 감시', 'ECL 2 – IDLE', '로터 브레이크 – 풀림', 'ECL 1 · 2 – FLY' ]},
+      { name:'이륙 전', items:[ 'EICAS – 주의 · 경고 없음', 'AFCS – 결합', '연료 – 확인', '바퀴 – 내림 · 잠김', '승무원 · 승객 – 벨트' ]},
+      { name:'착륙 전', items:[ '바퀴 – 내림 · 3 GREEN', 'RAD ALT 경고 – 설정', '갑판 · 착륙장 – 확인', '승무원 – 준비' ]},
+    ]},
+    special: { name:'특수 절차 (S-92 연습용)', color:'#ffaa33', children:[
+      { name:'해상 호버(SAR)', items:[ 'HOVER 화면 – 확인(드리프트 · 기준점)', 'SAR 커플 모드 – 선택', '호이스트 – 준비', '연료 – BINGO 확인' ]},
+    ]},
+    emerg: { name:'비상 절차 (S-92 연습용)', color:'#ff5555', children:[
+      { name:'엔진 화재', items:[ '해당 ECL – OFF', '연료 차단 – 당김', '소화기 – MAIN, 필요하면 RES', 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'한 엔진 꺼짐', items:[ 'NR – 유지(컬렉티브)', '속도 – 단발 최적 속도', '꺼진 엔진 ECL – OFF', 'LAND AS SOON AS PRACTICABLE' ]},
+      { name:'주 기어박스 기름 압력 낮음', items:[ '기름 압력 · 온도 – 확인', 'LAND IMMEDIATELY(해상이면 착수 준비)' ]},
+      { name:'유압 계통 고장', items:[ '해당 유압 – 확인', '조종 – 부드럽게', 'LAND AS SOON AS PRACTICABLE' ]},
+    ]},
+  },
+  ka32: {
+    normal: { name:'정상 절차 (KA-32 연습용)', color:'#00e07a', children:[
+      { name:'시동 전', items:[ '배터리 – ON', '연료 – 점검. 임무 필요량', '조종간 · 페달 – 자유 움직임', '로터 브레이크 – 걸림', '무전 – 설정' ]},
+      { name:'엔진 시동', items:[ 'APU(AI-9) – 시동', '엔진 1 – 시동 · 감시', '엔진 2 – 시동 · 감시', '로터 브레이크 – 풀림', '엔진 – 비행 위치' ]},
+      { name:'이륙 전', items:[ '주의등 – 없음', '자동 조종 – 결합', '연료 – 확인', '승무원 · 승객 – 벨트' ]},
+      { name:'착륙 전', items:[ '착륙장 – 확인', '속도 · 강하율 – 확인', '승무원 – 준비' ]},
+    ]},
+    special: { name:'특수 절차 (KA-32 연습용)', color:'#ffaa33', children:[
+      { name:'동축 로터 — 방향 조종', items:[ '› 꼬리로터가 없다 — 방향은 위 · 아래 로터의 피치 차(페달)로', '페달 – 부드럽게', '호버 · 저속 – 페달 응답 확인' ]},
+    ]},
+    emerg: { name:'비상 절차 (KA-32 연습용)', color:'#ff5555', children:[
+      { name:'엔진 화재', items:[ '해당 엔진 – 정지', '연료 차단 – 닫음', '소화기 – 작동', 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'한 엔진 꺼짐', items:[ 'NR – 유지(컬렉티브)', '속도 – 단발 최적 속도', 'LAND AS SOON AS PRACTICABLE' ]},
+      { name:'방향 조종 고장(페달 차동 피치)', items:[ '› 기수가 한쪽으로 돈다 · 페달이 듣지 않는다', '속도 – 40kt 넘게 유지(꼬리날개가 방향을 잡는다)', '컬렉티브 – 천천히(돌림힘 바꿈을 줄인다)', '착륙 – 맞바람 · 활주 착륙(속도를 두고)', 'LAND AS SOON AS PRACTICABLE' ]},
+    ]},
+  },
+};
+// 지금 기종의 점검표(CDU CHECK LIST · PM)
+function cduClSet() { try { return (typeof AC_TYPE !== 'undefined' && CDU_CL_AC[AC_TYPE]) || CDU_CL; } catch (e) { return CDU_CL; } }

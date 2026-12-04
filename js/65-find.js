@@ -33,6 +33,8 @@ const FIND_ITEMS = [
   ['🖼 3D 화질 바꾸기', 'cycleMap3dQuality', '화질 3D 그래픽 해상도 느림 끊김 FPS'],
   ['🔄 새 판 확인(업데이트)', 'swCheckNow', '업데이트 새판 새버전 버전 최신 반영 캐시 새로고침'],
 ];
+// 기종 전용 파일(68-wb · 62-ka32 …)은 이 파일보다 먼저 읽혀 window.FIND_ITEMS_AC 에 둔다
+try { if (Array.isArray(window.FIND_ITEMS_AC)) FIND_ITEMS.push(...window.FIND_ITEMS_AC); } catch (e) { _swallow(e); }
 const _FIND_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 // 한글을 초성으로(그 밖의 글자는 그대로 · 소문자)
 function findCho(s) {

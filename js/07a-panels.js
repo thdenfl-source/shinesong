@@ -3,6 +3,7 @@
 // INIT
 // ══════════════════════════════════════════════════════
 let currentPage = 0;
+let poRatio = 50;      // 새 창으로 띄운 뒤 남은 두 패널의 비율(%) — applyPoRatio 가 읽히는 동안 불리므로 맨 앞에 둔다
 let leftPage = 0;
 // 354×567 규격의 화면(CDU · Flight Plan)을 패널 크기에 맞춰 축소·중앙정렬
 // CDU 화면(354×567 규격)이 패널 안에서 실제로 차지하는 사각형.
@@ -415,7 +416,6 @@ function setPage(n) { selectPanel('right', ['map', 'plan', 'cdu'][n] || 'map', t
 // 3분할: 두 경계선을 각각 드래그. 인접한 두 창만 서로 크기를 주고받는다.
 // ── 패널을 새 창으로 띄운 뒤 본 창에 남은 패널(00-popout.js) ──
 // 둘이 남으면 그 사이 경계를 끌어 비율을 고른다 — 앞쪽 패널이 poRatio(%)를 갖고 뒤쪽이 나머지를 채운다
-let poRatio = 50;
 function poRemaining() {
   const sides = (typeof popoutSides === 'function') ? popoutSides() : [];
   if (!sides.length) return [];

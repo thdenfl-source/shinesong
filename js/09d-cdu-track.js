@@ -507,5 +507,5 @@
       footer.innerHTML = cduFooter("switchMode('HOME')");
     }
 
-    Object.assign(window, { _tpRenderMapPoints, renderTrackPointScreen, tpAddPoint, tpApplyIcon, tpDelPoint, tpDelTrack, tpExportPoints, tpExportTrack, tpFolderAdd, tpFolderBack, tpFolderDel, tpFolderOpen, tpFolderRename, tpHideTrack, tpIconCancel, tpImportPoints, tpImportTrack, tpLoadTrack, tpMapAddFpl, tpMapDirect, tpMapHide, tpNavPoint, tpPickIcon, tpRepoBack, tpRepoImport, tpRepoOpen, tpSaveTrackFromFP, tpSelAll, tpSelNone, tpSelToggle, tpSetColor, tpSetTab, tpShowTrack });
+    Object.assign(window, { tpFolders, _tpRenderMapPoints, renderTrackPointScreen, tpAddPoint, tpApplyIcon, tpDelPoint, tpDelTrack, tpExportPoints, tpExportTrack, tpFolderAdd, tpFolderBack, tpFolderDel, tpFolderOpen, tpFolderRename, tpHideTrack, tpIconCancel, tpImportPoints, tpImportTrack, tpLoadTrack, tpMapAddFpl, tpMapDirect, tpMapHide, tpNavPoint, tpPickIcon, tpRepoBack, tpRepoImport, tpRepoOpen, tpSaveTrackFromFP, tpSelAll, tpSelNone, tpSelToggle, tpSetColor, tpSetTab, tpShowTrack });
 })();

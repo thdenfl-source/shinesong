@@ -306,3 +306,16 @@ function ka32OverlayDraw(g, x, y, w, h) {
   kaVsi(g, 496, 318, R * 0.98, v.vs);
   g.restore();
 }
+
+// ── KA-32 고유 비상 — 방향 조종 고장(위 · 아래 로터 차동 피치 · 페달이 굳는다 — 14-simmode.js simTrFailSet('coax')) ──
+//   꼬리로터가 없으므로 꼬리로터 고장 대신 이것을 건다. 🧰 도구 → ⚠ 방향 조종 고장 · 기능 찾기 · 점검표 비상 절차(09c CDU_CL_AC.ka32)
+function ka32DirFail(on) {
+  if (typeof simTrFailSet !== 'function') return false;
+  const want = on === undefined ? !(typeof simTrFail !== 'undefined' && simTrFail === 'coax') : !!on;
+  simTrFailSet(want ? 'coax' : null);
+  return typeof simTrFail !== 'undefined' && simTrFail === 'coax';
+}
+try { appRegister({ ka32DirFail }); } catch (e) { _swallow(e); }
+try { if (typeof TOOLS !== 'undefined' && acIs('ka32')) { const i = TOOLS.findIndex(t => t[1] === 'toggleFirePanel'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail']); } } catch (e) { _swallow(e); }
+// 기능 찾기(65-find.js)는 이 파일보다 뒤에 읽힌다 — 먼저 읽히면 window.FIND_ITEMS_AC 에 두고 65-find 가 합친다
+try { if (acIs('ka32')) (typeof FIND_ITEMS !== 'undefined' ? FIND_ITEMS : (window.FIND_ITEMS_AC = window.FIND_ITEMS_AC || [])).push(['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail', 'KA-32 동축 페달 차동 피치 방향 조종 고장 비상 요 yaw']); } catch (e) { _swallow(e); }

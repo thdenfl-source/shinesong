@@ -58,6 +58,7 @@ const CORE  = [
   './js/09a-cdu-perf.js',
   './js/09c-cdu-checklist.js',
   './js/09d-cdu-track.js',
+  './js/09e-cdu-util.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
   './js/11-charts.js',
@@ -133,6 +134,7 @@ const CORE  = [
   './js/65-find.js',
   './js/66-gnss.js',
   './js/67-offline.js',
+  './js/69-wire.js',
   './js/62-ka32.js',
   './js/62b-ka32con.js',
   './js/63-s92.js',
@@ -141,6 +143,7 @@ const CORE  = [
   './js/63c-s92pfd.js',
   './js/63d-s92du.js',
   './js/63e-s92mfd.js',
+  './js/68-wb.js',
 ];
 
 // 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다

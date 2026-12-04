@@ -735,7 +735,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
   try { updateSuspBtn(); } catch(e) { _swallow(e); }
   try { updateGsBtn(); } catch(e) { _swallow(e); }
   try { updateDgCompass(); } catch(e) { _swallow(e); }
-  try { sndFrame(); } catch(e) { _swallow(e); }   // 로터 소리(16-sound.js)
+  try { if (typeof sndFrame === 'function') sndFrame(); } catch(e) { _swallow(e); }   // 로터 소리(16-sound.js — 뒤에 읽힌다)
   try { fpWptLiveTick(ts); } catch(e) { _swallow(e); }
   // 스톱워치에 흘려 넣을 시간 — 기체가 겪는 시간과 같아야 한다.
   // 배속이 걸리면 그만큼 빨리, 시뮬이 멈춰 있으면 함께 멈춘다.

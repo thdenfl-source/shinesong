@@ -6,6 +6,7 @@
 // 노브: 왼쪽(‹)/오른쪽(›)을 누르면 돌린다(누르고 있으면 계속) · 가운데를 누르면 노브 누름(PUSH).
 // 기능은 지금 FCP 와 같은 함수(applyDelta · fcpSync · toggleAltHold …)를 부른다.
 // UPLIM · DH 와 빈 버튼 둘은 아직 기능이 없다(자리만).
+let pfdBaroUnit = 'HPA';      // PFD 기압 칸 단위(UNITS 메뉴의 IN · HPA) — FCP 그리기가 읽기 전에 둔다(늦게 두면 TDZ)
 const FCPS_KNOBS = {
   ias:  { lbl: 'IAS',   rot: ['spd', 1],   push: ['fcpSync', 'ias'] },
   hdg:  { lbl: 'HDG',   rot: ['hdg', 1],   push: ['fcpSync', 'hdg'] },
@@ -111,7 +112,7 @@ function fcpsSync() {
   { const L = g(() => altLim, null), f = x => (x && x.v > 0) ? `${x.v} ${x.src}` : `OFF ${x ? x.src : ''}`;   // UPLIM · DH — 경계 · 기준(RA/BARO)
     if (L) { set('uplim', f(L.up)); set('dh', f(L.dh)); on('uplim', L.up.v > 0); on('dh', L.dh.v > 0); } }
   { const q = g(() => (Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD), QNH_STD);
-    set('baro', (typeof pfdBaroUnit !== 'undefined' && pfdBaroUnit === 'IN') ? (q / HPA_PER_IN).toFixed(2) : String(Math.round(q))); }
+    set('baro', pfdBaroUnit === 'IN' ? (q / HPA_PER_IN).toFixed(2) : String(Math.round(q))); }
   set('crs', fmtA(g(() => toMag(activeCrs()), S.crs)) + '°');   // 자북(PFD CRS 칸과 같게) — 안의 코스(vorObsCrs · S.crs)는 진방위
   on('ias', g(() => iasModeOn(), false));
   on('hdg', g(() => hdgSelOn, false));
@@ -141,7 +142,6 @@ setInterval(() => { try { fcpsSync(); } catch (e) { _swallow(e); } }, 250);
 const SK_IDLE_MS = 45000;
 const skState = { tfcMap: false, traffic: false, detail: 'ALL', terrain: 'OFF', wx: false, ltg: false, layout: 'Inset Map',
                   meters: false, ra: 'RA1' };
-let pfdBaroUnit = 'HPA';      // PFD 기압 칸 단위(UNITS 메뉴의 IN · HPA)
 try { const v = JSON.parse(localStorage.getItem('pfdSk') || 'null'); if (v) { Object.assign(skState, v.s || {}); if (v.baro) pfdBaroUnit = v.baro; } } catch (e) { _swallow(e); }
 function _skSave() { try { localStorage.setItem('pfdSk', JSON.stringify({ s: skState, baro: pfdBaroUnit })); } catch (e) { _swallow(e); } }
 const _skCyc = (k, arr) => () => { skState[k] = arr[(arr.indexOf(skState[k]) + 1) % arr.length]; _skSave(); };

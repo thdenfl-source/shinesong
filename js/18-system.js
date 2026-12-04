@@ -2,7 +2,7 @@
 // 탭의 'SYSTEM' 으로 연다. CDU 의 Aircraft Systems 아홉 버튼이 이 창의 화면을 고른다(sysPageSet).
 // 왼쪽은 엔진·계통 띠(TGT · NG · EOT · EOP · MGB · Fuel F · Fuel P · HYD P · Fuel QTY · Battery · ACCP),
 // 위는 정보 줄(FOD · END · VSR · FLT · DNALT · CCG · TOD · MSA), 가운데 큰 칸이 고른 계통 화면이다.
-// 지금 갖춘 화면은 Fuel — 나머지는 이름과 '준비 중'.
+// SYS_PAGES 의 화면은 모두 제 그림이 있다(없으면 이름만 그리고 sysFallbackPages 에 남긴다).
 //
 // 그림은 1000×630 의 설계 크기로 그려 창에 맞춰 줄이고 키운다(실기 MFD 사진의 비율).
 
@@ -13,6 +13,8 @@ const SYS_PAGES = {
   tcas: 'TCAS', perf: 'Helicopter Performance',
 };
 let sysPage = 'asys_fuel';
+const _sysFallback = new Set();   // 제 그림 없이 이름만 그린 화면(있으면 안 된다)
+function sysFallbackPages() { return [..._sysFallback]; }
 // ── 큰 칸 나누기 — FULL(한 화면) · HALF(왼쪽 · 오른쪽 반쪽 둘). CDU Aircraft Systems 아래 FULL/HALF 단추로 바꾼다 ──
 //   HALF 에서는 CDU 아래 가운데 노브로 고른 쪽(sysSel — 청록 테두리)에 다음에 고른 계통 화면이 들어간다.
 //   HOCAS 는 반쪽 크기 화면이라 HALF 에서 다른 쪽이 비거나 같은 HOCAS 면 TCAS(교통)를 띄운다.
@@ -428,6 +430,8 @@ function sysTick() {
   if (w && !w.classList.contains('page-hidden')) sysDraw();
   _fuelCduRefresh();
   _elecCduRefresh();
+  _engCduRefresh();
+  _statCduRefresh();
   _hocasCduRefresh();
   const ac = document.getElementById('afcsc');
   if (ac) {
@@ -543,10 +547,12 @@ function _sysPaint(g, c, W, H, dpr, own, half) {
   }
   else if (typeof kuhSysDraw === 'function' && kuhSysDraw(g, sysPage, 224, 32, 772, 594)) { /* 36-kuhsys.js */ }
   else {
+    // 그릴 것이 없는 화면 — 지금은 없다(SYS_PAGES 모두 제 그림이 있다 · 검사 '진단 · 코드 묶음'이 sysFallbackPages 로 본다)
+    _sysFallback.add(sysPage);
     g.fillStyle = '#4a6a7a'; g.font = 'bold 26px Helvetica Neue, Arial, sans-serif';
     g.fillText(name.toUpperCase(), 610, 310);
     g.font = '14px Helvetica Neue, Arial, sans-serif'; g.fillStyle = '#567';
-    g.fillText('준비 중 — 이 계통 화면은 차차 갖춥니다', 610, 340);
+    g.fillText('이 기종에서는 이 계통 화면이 없습니다', 610, 340);
   }
 }
 // 칸 테두리 · 위 가운데 이름표
@@ -584,7 +590,7 @@ function _sysPaintHalf(g, F, own = true) {
         if (id === 'asys_fuel') _sysFuelPage(g, F); else if (id === 'asys_elec') _sysElecPage(g, F); else if (id === 'asys_afcs') _sysAfcsPage(g);
         else if (id === 'asys_eng') _sysEnginePage(g, F); else if (id === 'asys_status') _sysStatusPage(g, F);
         else if (typeof kuhSysDraw === 'function' && kuhSysDraw(g, id, 224, 32, 772, 594)) { /* 36-kuhsys.js */ }
-        else { g.fillStyle = '#4a6a7a'; g.textAlign = 'center'; g.font = 'bold 26px Helvetica Neue, Arial, sans-serif'; g.fillText((SYS_PAGES[id] || '').toUpperCase(), 610, 310); }
+        else { _sysFallback.add(id); g.fillStyle = '#4a6a7a'; g.textAlign = 'center'; g.font = 'bold 26px Helvetica Neue, Arial, sans-serif'; g.fillText((SYS_PAGES[id] || '').toUpperCase(), 610, 310); }
       } finally { sysPage = p0; }
     }
     g.restore();
