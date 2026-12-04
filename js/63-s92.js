@@ -198,11 +198,12 @@ function s92CollSvg(id = '') {
   ${_s9L(64, 33, 'ON', 5.4, 'start', lt ? '#7dff3a' : '#c9ccd0')}${_s9L(64, 47, 'OFF', 5.4, 'start')}${_s9L(64, 61, 'STOW', 5.4, 'start')}
   <!-- SRCHLT SLEW 햇 -->
   ${_s9L(120, 18, 'SRCHLT SLEW', 6)}${_s9Hat(120, 46, 18, ['srchU', 'srchD', 'srchL', 'srchR'], id)}
-  <!-- COLL/HDG BEEP(위 · 아래 = 컬렉티브 트림) -->
+  <!-- COLL/HDG BEEP — 앞(FWD)으로 밀면 파워 · 기준 고도(ALT · RALT · VS) 내림 · 뒤(AFT)로 당기면 올림(collTrimStep) -->
   ${_s9L(40, 84, 'COLL/HDG', 6)}
   <g style="cursor:pointer"><rect x="26" y="90" width="28" height="52" rx="3" fill="#050506" stroke="#3a3c40"/>
-    <g data-kg="collUp"><rect x="29" y="93" width="22" height="22" rx="2" fill="${_s9Hot('collUp') ? '#4a5a3a' : '#8e9196'}" stroke="#222"/><text x="40" y="108" font-size="9" text-anchor="middle" fill="#111">▲</text></g>
-    <g data-kg="collDn"><rect x="29" y="117" width="22" height="22" rx="2" fill="${_s9Hot('collDn') ? '#4a5a3a' : '#a7aaae'}" stroke="#222"/><text x="40" y="132" font-size="9" text-anchor="middle" fill="#111">▼</text></g></g>
+    <g data-kg="collDn"><rect x="29" y="93" width="22" height="22" rx="2" fill="${_s9Hot('collDn') ? '#4a5a3a' : '#8e9196'}" stroke="#222"/><text x="40" y="108" font-size="9" text-anchor="middle" fill="#111">▼</text></g>
+    <g data-kg="collUp"><rect x="29" y="117" width="22" height="22" rx="2" fill="${_s9Hot('collUp') ? '#4a5a3a' : '#a7aaae'}" stroke="#222"/><text x="40" y="132" font-size="9" text-anchor="middle" fill="#111">▲</text></g></g>
+  ${_s9L(15, 106, 'FWD', 4.6)}${_s9L(15, 130, 'AFT', 4.6)}
   <!-- OEI 고르기(HI/LO) · GO AROUND -->
   ${_s9L(88, 84, 'OEI', 6)}${_s9GBtn('oei', 88, 104, 7.5, `url(#kg-knob${id})`, oei !== 'AEO' ? '#ffd23a' : '')}${_s9L(88, 124, oei, 5.2, 'middle', oei !== 'AEO' ? '#ffd23a' : '#7d858c')}
   ${_s9L(88, 142, 'GO AROUND', 5.6)}${_s9GBtn('ga', 88, 158, 6.5, `url(#kg-white${id})`)}

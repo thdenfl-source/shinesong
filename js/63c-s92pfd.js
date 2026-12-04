@@ -27,9 +27,14 @@ function s92PfdDraw(g, x0, y0, W, H, opt = {}) {
   _s92pAlt(g, 502, 206, 86);
   _s92pAttTxt(g);
   _s92pEng(g);
-  _s92pHsi(g, 300, 588, 150);
+  // 아래 서브포맷(63d-s92du.js s92du.pfdFmt) — FULL(둥근 HSI) · ARC(앞쪽 호) · HOVER(호버 속도 벡터) · COMP(비교 감시) · CAT A(이륙 성능)
+  const D = typeof s92du !== 'undefined' ? s92du : null, fm = D ? D.pfdFmt : 'FULL';
+  if (fm === 'HOVER') _s92pHover(g, 300, 588, 150);
+  else if (fm === 'ARC') _s92pHsi(g, 300, 760, 290, true);
+  else _s92pHsi(g, 300, 588, 150);
   _s92pVsi(g, 522, 430, 62);
-  _s92pNav(g, !opt.noKeys);
+  if (fm === 'COMP') _s92pComp(g); else if (fm === 'CATA') _s92pCatA(g); else _s92pNav(g, !opt.noKeys);
+  if (D && D.cwm) { g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = _spF(15); g.fillStyle = S92P_C.cyn; g.fillText('CWM', 592, 376); }
   g.restore();
 }
 
@@ -42,7 +47,7 @@ function _s92pFma(g) {
     C = alt ? 'ALT' : crht ? 'RALT' : '', Ca = arm ? 'ALTP' : '';
   const cpl = ias || vs || hdg || nav || alt || crht;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = S92P_C.grn; g.font = _spF(24); g.fillText('FD1', 62, 28);
+  g.fillStyle = S92P_C.grn; g.font = _spF(24); g.fillText('FD' + (typeof s92FdSel === 'function' ? s92FdSel() : '2'), 62, 28);
   if (cpl) { g.font = _spF(15); g.fillText('CPL', 62, 46); }
   const col = (x, tag, a, b) => { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(tag, x - 34, 28);
     g.font = _spF(24); g.fillStyle = S92P_C.grn; if (a) g.fillText(a, x, 28); if (b) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(b, x, 46); } };
@@ -202,9 +207,18 @@ function _s92pEng(g) {
 }
 
 // ── HSI — 나침반 장미(기수 위) · 기수 칸 · HDG 표지(시안) · 코스 화살 · CDI · 기체 기호 ──
-function _s92pHsi(g, cx, cy, r) {
+function _s92pHsi(g, cx, cy, r, arc = false) {
   const hdg = _spV(() => hdgInd(), _spV(() => S.hdg, 0)), H = _spV(() => toMag(hdg), hdg), D = Math.PI / 180;
-  g.save(); g.translate(cx, cy);
+  g.save();
+  if (arc) { g.beginPath(); g.rect(118, 400, 352, 372); g.clip(); }   // ARC — 앞쪽 호만(왼쪽 엔진 호 · 오른쪽 항법 글자 사이)
+  // 겹(OVLY ▸ — 63d-s92du.js): EGPWS 지형 · WXR 기상 · TCAS 표적(HSI 거리 6NM)
+  const P = typeof s92du !== 'undefined' ? s92du.povl : null;
+  if (P && typeof _s92dLayer === 'function') {
+    if (P.egpws) _s92dLayer(g, 'TER', cx, cy, r, 6, _spV(() => S.alt, 0), hdg, false);
+    else if (P.wxr) _s92dLayer(g, 'WXR', cx, cy, r, 6, 0, hdg, false);
+    if (P.tcas && typeof _s92dTfc === 'function') { g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip(); _s92dTfc(g, cx, cy, r / 6, hdg); g.restore(); }
+  }
+  g.translate(cx, cy);
   g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.save(); g.rotate(-H * D);
   for (let d = 0; d < 360; d += 5) {
@@ -246,7 +260,54 @@ function _s92pHsi(g, cx, cy, r) {
   g.fillStyle = '#000'; g.fillRect(-30, -r - 46, 60, 30); g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.strokeRect(-30, -r - 46, 60, 30);
   g.fillStyle = S92P_C.wht; g.font = _spF(24); g.fillText(String(Math.round(H) % 360 || 360).padStart(3, '0'), 0, -r - 30);
   g.fillStyle = S92P_C.mag; g.beginPath(); g.moveTo(0, -r + 1); g.lineTo(-9, -r - 13); g.lineTo(9, -r - 13); g.closePath(); g.fill();
+  if (P && (P.egpws || P.wxr || P.tcas)) { g.font = _spF(15); g.textAlign = 'left'; g.fillStyle = P.egpws ? S92P_C.grn : P.wxr ? S92P_C.grn : S92P_C.cyn;
+    g.textAlign = 'center'; g.fillText([P.egpws ? 'TERR' : P.wxr ? 'WX' : '', P.tcas ? 'TFC' : ''].filter(Boolean).join(' '), arc ? -r * .55 : 0, arc ? -r * .45 : r * .52); }
   g.restore();
+}
+// HOVER — 호버 속도 벡터(기체 축 · 위가 앞) · 고리 10 · 20kt · 땅속도 · 전파고도
+function _s92pHover(g, cx, cy, r) {
+  const hdg = _spV(() => S.hdg, 0), D = Math.PI / 180;
+  let fw = 0, rt = 0;
+  try {
+    const w = effectiveWindSpd(), vT = tasKt(S.spd), wt = (windDir + 180) * D, h = hdg * D;
+    const gN = vT * Math.cos(h) + w * Math.cos(wt), gE = vT * Math.sin(h) + w * Math.sin(wt);
+    fw = gN * Math.cos(h) + gE * Math.sin(h); rt = -gN * Math.sin(h) + gE * Math.cos(h);
+  } catch (e) { _swallow(e); }
+  g.save(); g.translate(cx, cy);
+  g.strokeStyle = S92P_C.wht; g.lineWidth = 2;
+  [0.5, 1].forEach(f => { g.beginPath(); g.arc(0, 0, r * f, 0, Math.PI * 2); g.stroke(); });
+  g.setLineDash([6, 6]); g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(0, -r); g.lineTo(0, r); g.stroke(); g.setLineDash([]);
+  g.fillStyle = S92P_C.wht; g.font = _spF(15); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('10', r * 0.5 * 0.72 + 4, -r * 0.5 * 0.72); g.fillText('20', r * 0.72 + 4, -r * 0.72);
+  // 벡터 — 20kt 가 바깥 고리 · 넘으면 끝에 화살
+  const k = r / 20, vx = rt * k, vy = -fw * k, L = Math.hypot(vx, vy), cl = L > r ? r / L : 1, ex = vx * cl, ey = vy * cl;
+  g.strokeStyle = S92P_C.mag; g.fillStyle = S92P_C.mag; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(ex, ey); g.stroke();
+  if (L > 6) { const a = Math.atan2(ey, ex); g.beginPath(); g.moveTo(ex + Math.cos(a) * 6, ey + Math.sin(a) * 6); g.lineTo(ex + Math.cos(a + 2.5) * 14, ey + Math.sin(a + 2.5) * 14); g.lineTo(ex + Math.cos(a - 2.5) * 14, ey + Math.sin(a - 2.5) * 14); g.closePath(); g.fill(); }
+  g.strokeStyle = S92P_C.wht; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -16); g.lineTo(0, 16); g.moveTo(-14, 0); g.lineTo(14, 0); g.stroke();
+  const H = _spV(() => toMag(hdg), hdg);
+  g.fillStyle = '#000'; g.fillRect(-30, -r - 46, 60, 30); g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.strokeRect(-30, -r - 46, 60, 30);
+  g.fillStyle = S92P_C.wht; g.font = _spF(24); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.round(H) % 360 || 360).padStart(3, '0'), 0, -r - 30);
+  g.textBaseline = 'alphabetic'; g.font = _spF(17); g.fillStyle = S92P_C.cyn; g.textAlign = 'left'; g.fillText('HOVER', -r - 10, r + 6);
+  g.fillStyle = S92P_C.wht; g.textAlign = 'right'; g.fillText(`GS ${Math.round(Math.hypot(fw, rt))} KT`, r + 10, r + 6);
+  g.restore();
+}
+// COMP — 두 계통 값 견주기(AHRS · ADC) · 어긋나면 노랑
+function _s92pComp(g) {
+  const x = 462, row = (i, n, a, b, tol) => { const y = 574 + i * 30, bad = Math.abs(a - b) > tol;
+    g.textAlign = 'left'; g.fillStyle = S92P_C.wht; g.font = _spF(16); g.fillText(n, x, y);
+    g.textAlign = 'right'; g.fillStyle = bad ? S92P_C.yel : S92P_C.grn; g.font = _spF(17); g.fillText(`${Math.round(a)}  ${Math.round(b)}`, 594, y); };
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = S92P_C.cyn; g.font = _spF(17); g.fillText('COMP  1   2', x, 546);
+  // 연습기는 두 계통이 같은 값을 준다(센서 고장 훈련이 생기면 2번 값을 따로 받는다) — 허용 차를 넘으면 노랑
+  [['HDG', () => toMag(S.hdg), 6], ['PIT', () => S.pit, 4], ['ROL', () => S.bnk, 4], ['IAS', () => S.spd, 10], ['ALT', () => S.alt, 200], ['RA', () => radarAltFt(), 50]]
+    .forEach(([n, f, tol], i) => { const v = _spV(f, 0); row(i, n, v, v, tol); });
+}
+// CAT A — 1등급 성능 이륙 · 착륙 기준(연습용 — 실제 값은 비행교범 CAT A 절을 따른다)
+function _s92pCatA(g) {
+  const x = 462, ra = _spV(() => radarAltFt(), 0), ias = _spV(() => S.spd, 0);
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = S92P_C.cyn; g.font = _spF(18); g.fillText('CAT A', x, 548);
+  g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText('CLEAR HELIPORT', x, 568);
+  [['TDP', '35 FT', ra >= 35], ['VTOSS', '35 KT', ias >= 35], ['VY', '80 KT', ias >= 80], ['LDP', '100 FT', ra >= 100]].forEach(([n, v, ok], i) => {
+    const y = 600 + i * 30; g.textAlign = 'left'; g.fillStyle = S92P_C.wht; g.font = _spF(16); g.fillText(n, x, y);
+    g.textAlign = 'right'; g.fillStyle = ok ? S92P_C.grn : S92P_C.mag; g.font = _spF(18); g.fillText(v, 594, y); });
 }
 
 // ── 둥근 승강계 — 0 이 9시 · 위로 오름(1 2 3 4 천 ft/min) ──
