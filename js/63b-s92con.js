@@ -73,7 +73,8 @@ function s92ConAct(k, side = 1) {
 }
 
 // ── 그림 조각 ── (data-k = 누를 자리 · data-d = 바뀌는 곳) — 단위는 그림 자료의 점(글자 4 안팎)
-const S9C = { grn: '#4dff7a', wht: '#f2f4f5', pnl: '#4b4e53', pnlD: '#3f4246', edge: '#1c1e21', bg: '#232629', amb: '#ffb21e' };
+// 판 색 — 팬더 하부 패널 색감(48d lc-gry): 위가 밝은 진회색 판 · 검은 받침 · 은빛 나사(판 바탕은 _s9cDefs 의 s9pl 그라디언트)
+const S9C = { grn: '#4dff7a', wht: '#f2f4f5', pnl: '#4b4a4e', pnlD: '#424145', edge: '#0b0b0c', bg: '#09090a', amb: '#ffb21e' };
 const S9F = 'Arial Narrow, Roboto Condensed, Arial, Helvetica, sans-serif';
 let _s9P = 'o';                  // 줄무늬 무늬 이름(판마다 다르게)
 function _s9Txt(x, y, s, o = {}) {
@@ -85,19 +86,24 @@ const _s9Lbl = (x, y, s, o = {}) => String(s).split('\n').map((l, i, a) => _s9Tx
 // 세로로 한 글자씩(O F F)
 const _s9Vert = (x, y, s, o = {}) => [...String(s)].map((c, i, a) => _s9Txt(x, y + 1.5 + (i - (a.length - 1) / 2) * (o.lh || 4), c, Object.assign({ fs: 3.6 }, o))).join('');
 // 고정 나사(Dzus — 홈 있는 동그라미) · + 나사
-const _s9Dz = (x, y, r = 3.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#3a3d41" stroke="#16181a" stroke-width=".7"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="#5c6066"/><line x1="${x - r * .6}" y1="${y}" x2="${x + r * .6}" y2="${y}" stroke="#151719" stroke-width="${r * .28}"/>`;
+const _s9Dz = (x, y, r = 3.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1a1a1c" stroke="#060607" stroke-width=".7"/><circle cx="${x}" cy="${y}" r="${r * .74}" fill="url(#s9sc-${_s9P})"/><line x1="${x - r * .6}" y1="${y}" x2="${x + r * .6}" y2="${y}" stroke="#2a2827" stroke-width="${r * .26}"/>`;
 const _s9Sc = (x, y, r = 2.2) => `<path d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}" stroke="#141618" stroke-width="${r * .55}"/>`;
 // 판 — 회색 바탕 · 모서리 Dzus · 안쪽 흰 테두리(o.box · 제목은 테두리 위)
 function _s9Pnl(x1, y1, x2, y2, o = {}) {
-  let s = `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="${o.rx || 1.5}" fill="${o.fill || S9C.pnl}" stroke="${S9C.edge}" stroke-width=".9"/>`;
+  let s = `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="${o.rx || 1.5}" fill="${o.fill || `url(#s9pl-${_s9P})`}" stroke="${S9C.edge}" stroke-width="1.4"/>` +
+    `<path d="M${x1 + 1.5} ${y1 + .9}H${x2 - 1.5}" stroke="rgba(255,255,255,.16)" stroke-width=".7"/>`;   // 위 가장자리에 비치는 빛
   if (o.dz !== 0) { const d = o.dzIn || 5.5; s += [[x1 + d, y1 + d], [x2 - d, y1 + d], [x1 + d, y2 - d], [x2 - d, y2 - d]].map(([a, b]) => _s9Dz(a, b, o.dzR || 3.2)).join(''); }
   (o.sc || []).forEach(([a, b]) => { s += _s9Sc(a, b); });
   if (o.box) s += _s9Box(...o.box, o.title);
   return s;
 }
 function _s9Box(x1, y1, x2, y2, title) {
-  let s = `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="1.4" fill="none" stroke="#e9ecee" stroke-width=".7"/>`;
-  if (title) { const w = title.length * 2.3 + 4; s += `<rect x="${(x1 + x2) / 2 - w / 2}" y="${y1 - 2}" width="${w}" height="4" fill="${S9C.pnl}"/>` + _s9Txt((x1 + x2) / 2, y1 + 1.5, title, { fs: 4.2 }); }
+  // 제목이 있으면 윗줄을 제목 폭만큼 끊는다(판 바탕이 그라디언트라 덮개 사각형 대신)
+  const w = title ? title.length * 2.3 + 4 : 0, m = (x1 + x2) / 2, r = 1.4;
+  let s = title
+    ? `<path d="M${m - w / 2} ${y1}H${x1 + r}Q${x1} ${y1} ${x1} ${y1 + r}V${y2 - r}Q${x1} ${y2} ${x1 + r} ${y2}H${x2 - r}Q${x2} ${y2} ${x2} ${y2 - r}V${y1 + r}Q${x2} ${y1} ${x2 - r} ${y1}H${m + w / 2}" fill="none" stroke="#e9ecee" stroke-width=".7"/>`
+    : `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="${r}" fill="none" stroke="#e9ecee" stroke-width=".7"/>`;
+  if (title) s += _s9Txt(m, y1 + 1.5, title, { fs: 4.2 });
   return s;
 }
 // 꺾쇠 제목 — ┌── 제목 ──┐
@@ -111,7 +117,8 @@ function _s9Stripe(x1, y1, x2, y2, o = {}) {
   return `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" fill="url(#s9st-${_s9P})" stroke="#111" stroke-width=".5"/>` +
     (o.solid ? '' : `<rect x="${x1 + t}" y="${y1 + t}" width="${x2 - x1 - 2 * t}" height="${y2 - y1 - 2 * t}" fill="${o.fill || S9C.pnl}"/>`);
 }
-const _s9cDefs = () => `<defs><pattern id="s9st-${_s9P}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f2c613"/><rect width="3.4" height="7" fill="#141414"/></pattern>` +
+const _s9cDefs = () => `<defs><linearGradient id="s9pl-${_s9P}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57555a"/><stop offset=".5" stop-color="#4b4a4e"/><stop offset="1" stop-color="#424145"/></linearGradient>` +
+  `<radialGradient id="s9sc-${_s9P}" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#c9c5c2"/><stop offset=".6" stop-color="#827e7c"/><stop offset="1" stop-color="#484543"/></radialGradient><pattern id="s9st-${_s9P}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f2c613"/><rect width="3.4" height="7" fill="#141414"/></pattern>` +
   `<radialGradient id="s9kn-${_s9P}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#e4e7ea"/><stop offset=".7" stop-color="#a9afb5"/><stop offset="1" stop-color="#6d7379"/></radialGradient>` +
   `<radialGradient id="s9bk-${_s9P}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#55595e"/><stop offset=".8" stop-color="#1b1d20"/><stop offset="1" stop-color="#0c0d0e"/></radialGradient>` +
   `<radialGradient id="s9rd-${_s9P}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ff8c7c"/><stop offset=".6" stop-color="#d4180c"/><stop offset="1" stop-color="#7a0b05"/></radialGradient>` +
@@ -591,12 +598,14 @@ const S9_CHR_COL = '#5dff7a';
 function _s9Glass(x, y, w, h) {
   return `<path d="M${x} ${y}H${x + w}V${y + h * .2}Q${x + w * .5} ${y + h * .44} ${x} ${y + h * .3}Z" fill="#fff" fill-opacity=".07"/><path d="M${x + w * .55} ${y}H${x + w * .72}L${x + w * .4} ${y + h}H${x + w * .23}Z" fill="#e9ecff" fill-opacity=".05"/>`;
 }
+// FD SELECT — 처음(설정 없음)은 2번 계통 · PFD 윗줄 'FD2' 도 이 값을 따른다
+function s92FdSel() { return (typeof s92c !== 'undefined' && s92c.fdSel) || '2'; }
 function _s92PdSvg() {
   const o = [], T = _s9Txt;
   // ── 사이드 콘솔(양쪽) ──
   o.push(`<g transform="translate(-94 0)">${_s9SideL()}</g>`, `<g transform="translate(94 0)">${_s9SideR()}</g>`);
   // ── 페디스털 바탕(귀 모양 위 · 오른쪽 LDG GEAR 자리) ──
-  o.push(`<path d="M272 84H800C784 88 773 100 772 124V362H667V642H302V124C301 100 290 88 272 84Z" fill="${S9C.pnl}" stroke="${S9C.edge}" stroke-width="1"/>`);
+  o.push(`<path d="M272 84H800C784 88 773 100 772 124V362H667V642H302V124C301 100 290 88 272 84Z" fill="#151517" stroke="${S9C.edge}" stroke-width="1"/>`);
   o.push(_s9Afcs(0, '', false), _s9Afcs(293, '2', true));
   // 크로노미터(디지털 — SELECT 로 UT · LT · FT · ET · CONTROL 로 ET 시작 · 멈춤 · 0)
   o.push(`<rect x="505" y="92" width="57" height="64" rx="5" fill="#2a2c2f" stroke="#0c0d0e" stroke-width=".9"/>` + [[509, 96], [558, 96], [509, 152], [558, 152]].map(([a, b]) => _s9Sc(a, b, 1.6)).join('') +
@@ -671,7 +680,7 @@ function _s92PdSvg() {
   o.push(_s9Brk(450, 520, 376, 'FD'), T(460, 383, 'COUPLE', { fs: 3.2 }), T(512, 383, 'SELECT', { fs: 3.2 }));
   const loc = (k, d = 'ON') => ({ lit: () => (s92c[k] || d) === 'ON', act: () => { s92c[k] = (s92c[k] || d) === 'ON' ? 'OFF' : 'ON'; _s9cSave(); } });
   o.push(_s9Key(460, 391, 15, 9, 'fdCpl', 'ON', { fs: 3.4, lit: () => _s9cT(() => navApOn || altHoldOn || hdgSelOn || iasModeOn(), false), act: () => { try { afcsReleaseAll(); _s9cToast('FD COUPLE 풀림 — AFCS 모드 모두 해제'); } catch (e) { _swallow(e); } } }));
-  o.push(_s9Key(512, 391, 15, 9, 'fdSel', '1', { def: '1', pos: ['1', '2'], fs: 4.4, legTxt: () => s92c.fdSel || '1', lit: () => true, act: () => { s92c.fdSel = (s92c.fdSel || '1') === '1' ? '2' : '1'; _s9cSave(); _s9cToast(`FD SELECT ${s92c.fdSel} — 비행지시 ${s92c.fdSel}번 계통`); } }));
+  o.push(_s9Key(512, 391, 15, 9, 'fdSel', '2', { def: '2', pos: ['1', '2'], fs: 4.4, legTxt: () => s92FdSel(), lit: () => true, act: () => { s92c.fdSel = s92FdSel() === '1' ? '2' : '1'; _s9cSave(); _s9cToast(`FD SELECT ${s92c.fdSel} — 비행지시 ${s92c.fdSel}번 계통`); } }));
   o.push(_s9Txt(444, 418, 'AFCS', { fs: 4, rot: -90, ls: 1.2 }));
   const lpb = ov => ({ ov, act: () => { try { ovhdSet(ov, ovhdGet(ov) === 'IN' ? 'OUT' : 'IN'); } catch (e) { _swallow(e); } }, lit: () => _s9cT(() => ovhdGet(ov) === 'IN', false) });
   o.push(T(459, 403, 'AP 1', { fs: 3.4 }), T(512, 403, 'AP 2', { fs: 3.4 }));

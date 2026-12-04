@@ -15,7 +15,7 @@
 // ══════════════════════════════════════════════════════
 const KC_W = 980, KC_H = 1380;
 const KC_KEY = 'kaConState';
-const KC_COL = { metal: '#56606a', metal2: '#6b757e', plate: '#1b1f22', edge: '#0c0e10', grn: '#4dff7a', red: '#ff3020', lcd: '#1b2fbf', lcdTxt: '#e8f0ff' };
+const KC_COL = { plate: '#1b1f22', edge: '#060607', grn: '#4dff7a', red: '#ff3020', lcd: '#1b2fbf', lcdTxt: '#e8f0ff' };
 // 스위치 위치(처음 값) — 위치 글자 목록의 하나
 const KC_DEF = {
   eng1: 'OPEN', eng2: 'OPEN',
@@ -53,9 +53,14 @@ const _kcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt
 function _kcTxt(x, y, s, o = {}) {
   return `<text x="${x}" y="${y}" font-size="${o.fs || 11}" fill="${o.col || KC_COL.grn}" text-anchor="${o.a || 'middle'}"${o.cls ? ` class="${o.cls}"` : ''}${o.id ? ` data-d="${o.id}"` : ''} font-family="Arial, Helvetica, sans-serif" font-weight="${o.w || 'bold'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${_kcEsc(s)}</text>`;
 }
+// 판 — 팬더 하부 패널 색감(48d lc-gry · lc-blk): 밝은 판은 진회색 · 어두운 판은 검정 그라디언트 · 위 가장자리 빛 · 검은 받침 · 은빛 홈 나사
 function _kcPlate(x, y, w, h, o = {}) {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx || 6}" fill="${o.fill || KC_COL.plate}" stroke="${o.st || KC_COL.edge}" stroke-width="2"/>` +
-    [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3.2" fill="#8a939b" stroke="#2a2f33"/>`).join('');
+  const f = o.fill || KC_COL.plate, lum = parseInt(f.slice(1, 3), 16) + parseInt(f.slice(3, 5), 16) + parseInt(f.slice(5, 7), 16);
+  const g = /^#[0-9a-f]{6}$/i.test(f) ? (lum > 200 ? 'url(#kc-gry)' : 'url(#kc-blk)') : f;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx || 6}" fill="${g}" stroke="${o.st || KC_COL.edge}" stroke-width="3"/>` +
+    `<path d="M${x + 5} ${y + 2.5}H${x + w - 5}" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>` +
+    [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]].map(([a, b]) =>
+      `<circle cx="${a}" cy="${b}" r="3.6" fill="url(#kc-scr)" stroke="#2a2827"/><path d="M${a - 2.6} ${b}H${a + 2.6}" stroke="#2a2827" stroke-width="1"/>`).join('');
 }
 // 토글(레버) — 위면 처음 위치 · 아래면 다음 위치(셋이면 가운데)
 function _kcTog(x, y, k, label, o = {}) {
@@ -105,11 +110,13 @@ function _kcSeg(x, y, h, txt, col) {
 // ── 판 전체(움직이지 않는 부분) — 바뀌는 곳은 data-d 로 표시해 kaConRender 가 고친다 ──
 function kaConSvg() {
   const o = [];
-  o.push(`<defs><linearGradient id="kc-met" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a535b"/><stop offset=".5" stop-color="${KC_COL.metal2}"/><stop offset="1" stop-color="#4a535b"/></linearGradient>` +
+  o.push(`<defs><linearGradient id="kc-gry" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#57555a"/><stop offset=".5" stop-color="#4b4a4e"/><stop offset="1" stop-color="#424145"/></linearGradient>` +
+    `<linearGradient id="kc-blk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262a"/><stop offset=".5" stop-color="#1c1c1f"/><stop offset="1" stop-color="#151517"/></linearGradient>` +
+    `<radialGradient id="kc-scr" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#c9c5c2"/><stop offset=".6" stop-color="#827e7c"/><stop offset="1" stop-color="#484543"/></radialGradient>` +
     `<radialGradient id="kc-ball" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#9aa0a6"/><stop offset=".35" stop-color="#2a2d30"/><stop offset="1" stop-color="#050607"/></radialGradient>` +
     `<radialGradient id="kc-red" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".45" stop-color="#e01b10"/><stop offset="1" stop-color="#6a0500"/></radialGradient>` +
     `<pattern id="kc-hz" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#f2c200"/><rect width="14" height="28" fill="#141414"/></pattern></defs>`);
-  o.push(`<rect x="0" y="0" width="${KC_W}" height="${KC_H}" rx="10" fill="url(#kc-met)"/>`);
+  o.push(`<rect x="0" y="0" width="${KC_W}" height="${KC_H}" rx="10" fill="#09090a"/>`);   // 판 사이 검은 틈(팬더처럼)
   for (const [k, [x, y, w, h]] of Object.entries(KC_SECS)) o.push(`<rect class="kc-sec" data-sec="${k}" x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/>`);
 
   // ── 앞: 엔진 조종 레버(왼쪽) ──

@@ -179,6 +179,7 @@ export async function run(page, t) {
   // ── S-92 DU(63d-s92du.js) — 베젤 라인 셀렉트 키 · 화면 단추(PFD NAV EICAS …) · 메뉴(REF ▸ · BACK) · EICAS · NAV · 조종석 키 · FCP 감춤 ──
   const DU = await page.evaluate(async () => {
     const o = {};
+    o.cold = [S92D_COLD.pfd, S92D_COLD.mfd, S92D_COLD.eic, s92FdSel()].join(',');   // 전원 넣을 때 — #1 · #4 PFD · #2 · #3 EICAS · #5 NAV · FD SELECT 2
     o.fcp = [...document.querySelectorAll('#pfd-wrap .ctrl-bar, #fcp-simple, #pfd-sk')].every(e => e.offsetHeight === 0);
     // 창 베젤 — 캔버스를 눌러(pointerdown) 키가 듣는다
     const c = document.createElement('canvas'); c.width = 460; c.height = 570;
@@ -190,19 +191,37 @@ export async function run(page, t) {
     o.hit = [s92DuHit(...at(78, 11), L), s92DuHit(...at(B.lx, B.side[0]), L), s92DuHit(...at(B.rx, B.side[5]), L), s92DuHit(...at(B.bot[3], B.by), L), s92DuHit(...at(B.rx, 44), L), s92DuHit(...at(13, 13), L)].join(',');
     const pg0 = s92du.eic.pg;
     press(78, 11); o.nav = s92du.eic.pg;                       // NAV 단추
-    const r0 = s92du.nav.rng; press(B.rx, B.side[3]); o.rng = r0 + '→' + s92du.nav.rng;   // R4 RNG +
-    press(B.rx, B.side[4]); o.rngB = s92du.nav.rng;            // R5 RNG −
-    press(B.bot[1], B.by); o.terInhb = s92du.nav.terInhb; press(B.bot[1], B.by);   // TER INHB 켜고 끔
+    const r0 = s92du.nav.rng; press(B.lx, B.side[0]); o.rng = r0 + '→' + s92du.nav.rng;   // L1 RNG +
+    press(B.lx, B.side[1]); o.rngB = s92du.nav.rng;            // L2 RNG −
+    press(B.rx, B.side[4]); o.navCtl = s92du.eic.menu;         // R5 CTL ▸
+    press(B.lx, B.side[0]); o.terInhb = s92du.nav.terInhb; press(B.lx, B.side[0]);   // L1 TER INHB 켜고 끔
+    press(B.bot[6], B.by); o.navBack = s92du.eic.menu;         // B7 BACK
     press(104, 11); o.eic = s92du.eic.pg;                      // EICAS 단추
     s92du.eic.pg = pg0; c.remove();
-    // PFD 메뉴 — R4 REF ▸ → L1 HDG − · R1 HDG + · B7 BACK
+    // PFD 메뉴 — R1 REF ▸ → L1 HDG − · R1 HDG + · B7 BACK
     s92DuKey('pfd', 'T:PFD');
-    const h0 = selHdg; s92DuKey('pfd', 'R4'); o.ref = s92du.pfd.menu;
+    const h0 = selHdg; s92DuKey('pfd', 'R1'); o.ref = s92du.pfd.menu;
     s92DuKey('pfd', 'L1'); s92DuKey('pfd', 'L1'); const h1 = selHdg; s92DuKey('pfd', 'R1'); const h2 = selHdg;
     o.hdg = ((h0 - h1 + 360) % 360) + ':' + ((h2 - h1 + 360) % 360) + ':' + s92DuKeyRep('pfd', 'L1');
     s92DuKey('pfd', 'B7'); o.back = s92du.pfd.menu;
-    s92DuKey('pfd', 'R1'); o.hdgTop = selHdg === h2;              // TOP 의 빈 키는 아무 일도 안 한다
+    s92DuKey('pfd', 'B7'); o.hdgTop = selHdg === h2 && s92du.pfd.menu === 'TOP';   // TOP 의 빈 키(B7)는 아무 일도 안 한다
     applyDelta('hdg', (h0 - selHdg + 540) % 360 - 180);
+    // 계층 — PFD 서브포맷 · OVLY ▸ · HLTH(HUMS ▸ · SUB STAT ▸ · RTN) · UTIL(AGW ENTER · CONFIG ▸ REJECT · RTN) · EICAS OBE
+    const v0 = [s92du.pfdFmt, s92du.povl.tcas];
+    s92DuKey('pfd', 'B2'); o.fmt = s92du.pfdFmt; s92DuKey('pfd', 'B1'); o.fmt += ',' + s92du.pfdFmt;
+    s92DuKey('pfd', 'R4'); o.ovly = s92du.pfd.menu; s92DuKey('pfd', 'B2'); o.ovly += ',' + s92du.povl.tcas; s92DuKey('pfd', 'R4'); o.ovly += ',' + s92du.pfd.menu;
+    s92du.pfdFmt = v0[0]; s92du.povl.tcas = v0[1];
+    const m0 = s92du.mfd.pg;
+    s92DuKey('mfd', 'T:HLTH'); s92DuKey('mfd', 'B6'); o.hl = s92du.mfd.menu; s92DuKey('mfd', 'L3'); o.hl += ',' + s92m.hl.hums;
+    s92DuKey('mfd', 'B6'); o.hl += ',' + s92du.mfd.menu; s92DuKey('mfd', 'B1'); o.hl += ',' + s92du.mfd.menu; s92DuKey('mfd', 'B3'); o.hl += ',' + s92du.mfd.menu;
+    s92DuKey('mfd', 'T:UTIL'); o.uf = s92du.uf;
+    const pax0 = s92m.ag.pax, gw0 = s92Agw().gw;
+    s92DuKey('mfd', 'L2'); s92DuKey('mfd', 'R1'); s92DuKey('mfd', 'R1'); o.agw = s92m.ag.pend; s92DuKey('mfd', 'R6'); o.agw += ',' + (s92m.ag.pax - pax0) + ',' + Math.round(s92Agw().gw - gw0);
+    s92m.ag.pax = pax0;
+    s92DuKey('mfd', 'B3'); s92DuKey('mfd', 'B2'); const a0 = s92m.cfg.altGw; s92DuKey('mfd', 'L1'); o.cfg = s92du.mfd.menu + ',' + (!!s92m.cfgP && s92m.cfgP.altGw !== a0);
+    s92DuKey('mfd', 'R2'); o.cfg += ',' + (s92m.cfgP === null && s92m.cfg.altGw === a0); s92DuKey('mfd', 'B7'); o.cfg += ',' + s92du.mfd.menu;
+    s92DuKey('mfd', 'T:EICAS'); const ob0 = s92du.obe; s92DuKey('mfd', 'B3'); o.obe = (s92du.obe !== ob0) + ',' + _s92dVal(_s92dItem('mfd', 'B3').lbl); s92DuKey('mfd', 'B3');
+    s92du.mfd.pg = m0;
     // EICAS · NAV 그림 — 녹색(막대 · 칸) · 흰(거리 고리)
     const cnt = (pg, f) => { const d = s92du.mfd, p0 = d.pg; d.pg = pg; const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400;
       s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'mfd', false); d.pg = p0;
@@ -221,9 +240,14 @@ export async function run(page, t) {
     return o;
   });
   t.ok(DU.fcp && DU.hit === 'T:NAV,L1,R6,B4,BRT+,OFF', `S-92 DU — 흰수리 FCP 감춤 ${DU.fcp} · 베젤 누른 자리 → 키 (${DU.hit})`);
-  t.ok(DU.nav === 'NAV' && DU.rng === '10→20' && DU.rngB === 10 && DU.terInhb === true && DU.eic === 'EICAS',
-    `베젤 키 — NAV 단추 ${DU.nav} · R4 RNG + ${DU.rng} · R5 RNG − ${DU.rngB} · B2 TER INHB ${DU.terInhb} · EICAS 단추 ${DU.eic}`);
-  t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R4 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
+  t.ok(DU.nav === 'NAV' && DU.rng === '10→20' && DU.rngB === 10 && DU.navCtl === 'CTL' && DU.terInhb === true && DU.navBack === 'TOP' && DU.eic === 'EICAS',
+    `베젤 키 — NAV 단추 ${DU.nav} · L1 RNG + ${DU.rng} · L2 RNG − ${DU.rngB} · R5 CTL ▸ ${DU.navCtl} · L1 TER INHB ${DU.terInhb} · BACK ${DU.navBack} · EICAS 단추 ${DU.eic}`);
+  t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R1 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
+  t.ok(DU.cold === 'PFD,EICAS,NAV,2', `전원 넣을 때 화면 — PFD · EICAS · NAV(가운데) · FD SELECT (${DU.cold})`);
+  t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
+  t.ok(DU.hl === 'HUMS,VIB,TOP,SUB,TOP', `HLTH — B6 HUMS ▸ · L3 VIB DIAG · B6 돌아옴 · B1 SUB STAT ▸ · B3 RTN (${DU.hl})`);
+  t.ok(DU.uf === 'AGW' && DU.agw === '2,2,400' && DU.cfg === 'CONFIG,true,true,TOP' && DU.obe === 'true,HIDE OBE',
+    `UTIL — 기본 ${DU.uf} · PAX + 두 번 · ENTER (${DU.agw}) · CONFIG ▸ ACFT · 고침 · REJECT · RTN (${DU.cfg}) · EICAS B3 (${DU.obe})`);
   t.ok(DU.eicG > 400 && DU.navW > 400 && DU.hlth > 100 && DU.util > 300, `화면 — EICAS 녹색 ${DU.eicG} · NAV 흰 고리 ${DU.navW} · HLTH ${DU.hlth} · UTIL ${DU.util}`);
   t.ok(DU.keys === 160 && DU.ckKey === 'EICAS' && DU.pop === 'sysp:mfd' && DU.pop2 === 'sysp:eic' && DU.pop3 === 'null',
     `조종석 DU 키 ${DU.keys} · 키 누름 ${DU.ckKey} · MFD 누르면 SYSTEM 팝아웃 ${DU.pop} → EICAS ${DU.pop2} → 다시 누르면 닫힘 ${DU.pop3}`);
