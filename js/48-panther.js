@@ -10,6 +10,16 @@
 //   값은 흰수리 비행 모델(03-pfd.js engParams — 엔진 둘의 TQ · NG · TGT(=T4) · NP(=NTL) · NR)에서 온다.
 //   7 Alpha — TEST(누르는 동안 모두 켠다) · DIM(밝기 반) · 등은 계통 상태로 켜진다(엔진 · 발전기 · MGB · 유압 · NR · 연료 · AP).
 // ══════════════════════════════════════════════════════
+// 기종 전용 꾸밈(00-style-c.js appStyleAdd) — 팬더 오버헤드 · 하부 콘솔(48-panther.js · 48b · 48d) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
+try { if (typeof appStyleAdd === 'function') appStyleAdd('as565', String.raw`#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
+#panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
+.pan-part { background: #101214; overflow: hidden; } .pan-part-cv { display: block; width: 100%; height: 100%; touch-action: none; }   /* 팬더 계기판 부분 팝아웃(48-panther.js PAN_PARTS) */
+#panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
+#panrad .lc-root { display: block; position: absolute; inset: 0; }
+#panrad .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#panrad .lc-root.lc-zoom .lc-back { display: block; }
+#panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+`); } catch (e) { _swallow(e); }
 const PAN_ON = typeof acIs === 'function' && acIs('as565');
 const PAN_W = 1200, PAN_H = 456;   // 배치도(Instrument panel) — 넓고 납작한 판: 좌우 계기판 · 가운데 콘솔 키 372 · 그 아래 전기판(PAN_SH ~ PAN_H)
 const PAN_SH = 372;   // 아래 104 — 가운데 전기 관리 패널(교범 7.8)

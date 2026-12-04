@@ -12,6 +12,18 @@
 //   그 판을 칸 가득 확대(kaZoom · 다시 누르면 닫는다 — PFD 창 · 조종석 계기판 · 팝아웃 모두)
 //   03-pfd.js drawPFD 가 KA-32 면 ka32Draw 로 넘긴다 · 3D 겹친 계기(계기 ON)는 ka32OverlayDraw · 조종석(15b)은 ka32DrawTo
 // ══════════════════════════════════════════════════════
+// 기종 전용 꾸밈(00-style-c.js appStyleAdd) — KA-32 센터 콘솔(62b-ka32con.js) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
+try { if (typeof appStyleAdd === 'function') appStyleAdd('ka32', String.raw`#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+#kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+#kacon .kc-hit { cursor: pointer; }
+#kacon .kc-lbl { fill-opacity: var(--kc-lit, 0.7); }
+#kacon .kc-test .kc-lbl, #kacon .kc-svg.kc-test .kc-lbl { fill-opacity: 1; }
+#kacon .kc-flash { fill: #5a6a74 !important; }
+#kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
+#kacon:not(.kc-zoom) .kc-svg { cursor: zoom-in; }
+#kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#kacon.kc-zoom .kc-back { display: block; }
+`); } catch (e) { _swallow(e); }
 const KA_W = 1400, KA_H = 600;
 const KA_COL = { panel: '#1c1f22', edge: '#3c4248', label: '#c9ced3', beige: '#b9b2a2', lcd: '#04120a', bar: '#2fe05a', amber: '#ffb000', red: '#ff3a2a' };
 const _kn = (f, d) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };

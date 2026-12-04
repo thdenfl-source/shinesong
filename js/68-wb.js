@@ -65,9 +65,9 @@ function _acwbRender() {
   const w = document.getElementById('acwb-wrap'); if (!w || w.style.display !== 'flex') return;
   const R = acWb(); if (!R) return;
   const W = R.spec, L = R.load, kg = v => `${Math.round(v).toLocaleString()} kg`;
-  const step = (k, lbl, v, d) => `<div class="set-row"><span>${lbl}</span><div><button class="sim-btn" data-act="acwbSet" data-arg='["${k}", ${-d}]'>−</button> <b style="display:inline-block;min-width:76px;text-align:center">${v}</b> <button class="sim-btn" data-act="acwbSet" data-arg='["${k}", ${d}]'>+</button></div></div>`;
+  const step = (k, lbl, v, d) => `<div class="set-row"><span>${lbl}</span><div><button class="sim-btn" data-wb='["${k}", ${-d}]'>−</button> <b style="display:inline-block;min-width:76px;text-align:center">${v}</b> <button class="sim-btn" data-wb='["${k}", ${d}]'>+</button></div></div>`;
   const gwCol = R.over ? 'warn' : 'ok', cgCol = R.cgOk ? 'ok' : 'warn';
-  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>⚖ ${W.name} 무게 · 무게중심</b><button class="sim-btn" data-act="toggleAcWb">✕</button></div>
+  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>⚖ ${W.name} 무게 · 무게중심</b><button class="sim-btn" data-wb="x">✕</button></div>
     <div class="set-note">연습용 근사값입니다 — 실제 운용은 그 기체의 W&amp;B 표로 하십시오. 총중량은 SIM 의 호버 토크 · 상승률에 들어갑니다.</div>
     <div class="set-row"><span>빈 무게</span><div>${kg(R.empty)}${R.ac === 's92' ? ' <i>(MFD UTIL → AGW 와 같은 값)</i>' : ''}</div></div>
     ${step('crew', `승무원(${W.person}kg)`, `${L.crew}명`, 1)}
@@ -83,7 +83,13 @@ function toggleAcWb(force) {
   if (w && w.style.display === 'flex' && force !== true) { w.style.display = 'none'; return false; }
   if (!w) {
     w = document.createElement('div'); w.id = 'acwb-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => { if (e.target === w) w.style.display = 'none'; });
+    // 창 안 단추는 이 창이 받는다(기종 전용 파일이라 data-act 로 두지 않는다 — 흰수리 화면에는 이 이름이 없다)
+    w.addEventListener('click', e => {
+      if (e.target === w) { w.style.display = 'none'; return; }
+      const b = e.target.closest('[data-wb]'); if (!b) return;
+      if (b.dataset.wb === 'x') { w.style.display = 'none'; return; }
+      try { const [k, d] = JSON.parse(b.dataset.wb); acwbSet(k, d); } catch (er) { _swallow(er); }
+    });
   }
   w.style.display = 'flex'; _acwbRender();
   return true;
@@ -103,7 +109,6 @@ function _acwbPerfWrap() {
 }
 try { _acwbPerfWrap(); } catch (e) { _swallow(e); }
 if (acwbKey()) setInterval(() => { try { _acwbRender(); } catch (e) { _swallow(e); } }, 1000);   // 연료가 타면 창 숫자도
-try { appRegister({ toggleAcWb, acwbSet }); } catch (e) { _swallow(e); }
 try { if (typeof TOOLS !== 'undefined' && acwbKey()) { const i = TOOLS.findIndex(t => t[1] === 'toggleBingo'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚖ 무게 · 무게중심', 'toggleAcWb']); } } catch (e) { _swallow(e); }
 // 기능 찾기(65-find.js)는 이 파일보다 뒤에 읽힌다 — 먼저 읽히면 window.FIND_ITEMS_AC 에 두고 65-find 가 합친다
 try { if (acwbKey()) (typeof FIND_ITEMS !== 'undefined' ? FIND_ITEMS : (window.FIND_ITEMS_AC = window.FIND_ITEMS_AC || [])).push(['⚖ 무게 · 무게중심(W&B)', 'toggleAcWb', '무게 무게중심 W&B 총중량 승객 화물 S-92 KA-32 성능']); } catch (e) { _swallow(e); }

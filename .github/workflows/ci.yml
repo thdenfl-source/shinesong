@@ -35,6 +35,8 @@ jobs:
         run: node tests/check-syntax.mjs
       - name: 전역 이름 겹침 검사
         run: node tests/check-globals.mjs
+      - name: 파일 크기 상한
+        run: node tests/check-size.mjs
       # 관리 24 — 안 쓰는 함수 · 검사 손잡이 목록(tests/test-hooks.json)에 없는 검사 전용 함수가 생기면 멈춘다
       - name: 안 쓰는 함수
         run: node tools/find-dead.mjs --strict

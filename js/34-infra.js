@@ -77,13 +77,13 @@ window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diag
 // 파일 → 기능 이름(진단 기록에서 '어느 기능에서 몇 번' 으로 읽히게)
 const DIAG_FILE_LABEL = {
   '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자',
-  '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
-  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '11-charts': '차트',
+  '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
+  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
   '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
-  '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
+  '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산 · 협동 비행', '41-atc': 'ATC 관제석',
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
   '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',

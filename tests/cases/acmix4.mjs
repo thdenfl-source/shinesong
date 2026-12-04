@@ -15,20 +15,28 @@ const fakeOverpass = (lat, lon) => ({ elements: [
 export async function run(page, t) {
   await page.waitForFunction(() => typeof acWb === 'function' && typeof ka32DirFail === 'function' && typeof toggleWires === 'function', null, { timeout: 30000 });
 
+  // ── 20 KA-32 전용 꾸밈 — 이 기종일 때만 붙는다(00-style-c.js appStyleAdd) ──
+  const CS = await page.evaluate(() => {
+    const css = (document.getElementById('app-style') || {}).textContent || '', k = document.getElementById('kacon');
+    return { tags: appStyleTags(), kacon: css.includes('#kacon {'), other: css.includes('#cn-fcp {') || css.includes('#panrad {'), bg: k ? getComputedStyle(k).backgroundColor : '' };
+  });
+  t.ok(CS.tags.join() === 'ka32' && CS.kacon && !CS.other && (!CS.bg || CS.bg === 'rgb(44, 50, 55)'), `20 KA-32 꾸밈만 붙는다(${CS.tags.join()}${CS.bg ? ' · 센터 콘솔 ' + CS.bg : ''})`);
+
   // ── 10 KA-32 W&B ──
   const W = await page.evaluate(() => {
     const keep = JSON.stringify(acwb);
     const a = acWb(); const lb0 = perfWeightLb();
     toggleAcWb(true); const w = document.getElementById('acwb-wrap');
     const o = { ac: a.ac, gw: a.gw, cgOk: a.cgOk, open: w && w.style.display === 'flex', txt: w ? w.textContent : '' };
-    acwbSet('pax', 2); const b = acWb(); o.dGw = Math.round(b.gw - a.gw); o.dLb = Math.round(perfWeightLb() - lb0);
+    const plus = () => [...w.querySelectorAll('[data-wb]')].find(x => x.dataset.wb === '["pax", 1]');   // 창의 + 단추(창이 받는다)
+    plus().click(); plus().click(); const b = acWb(); o.dGw = Math.round(b.gw - a.gw); o.dLb = Math.round(perfWeightLb() - lb0);
     o.tool = TOOLS.some(x => x[1] === 'toggleAcWb') && FIND_ITEMS.some(x => x[1] === 'toggleAcWb');
     toggleAcWb(); Object.assign(acwb, JSON.parse(keep)); localStorage.setItem('acwb', keep);
     return o;
   });
   t.ok(W.ac === 'ka32' && W.gw > 6600 && W.cgOk && W.open && /KA-32 무게/.test(W.txt) && /연습용 근사/.test(W.txt) && W.tool,
     `10 KA-32 W&B — 총중량 ${Math.round(W.gw)}kg · 무게중심 허용 안 · 🧰 도구 · 기능 찾기`);
-  t.ok(W.dGw === 170 && W.dLb > 0, `10 승객 둘(+${W.dGw}kg) → SIM 성능 무게도 늘어난다(+${W.dLb}lb 몫)`);
+  t.ok(W.dGw === 170 && W.dLb > 0, `10 창의 + 단추로 승객 둘(+${W.dGw}kg) → SIM 성능 무게도 늘어난다(+${W.dLb}lb 몫)`);
 
   // ── 11 PM 점검표 · 편대 기종 ──
   const P = await page.evaluate(() => ({ cl: pmChecklists().map(c => c.name), root: cduChecklistRoot().children.map(c => c.name), wing: wingAcKey(), list: WING_ACS }));

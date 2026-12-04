@@ -4,7 +4,8 @@
 //   처음 쓰는 기기에서 한 번 — 인터넷 없이 무엇이 되고 무엇이 안 되는지, 지금 이 기기에 무엇이 받아져 있는지 알려 준다
 //     · 앱 파일(서비스 워커 캐시 — 34-infra.js offlineCheck) · 위성 지도 · 3D 지형(🗺 지도 미리 받기 — tileAreas)
 //     · 인터넷이 있어야 하는 것(실시간 기상 · 일반 지도(OSM) · 편대 방 · 원격 IOS · 미러 · 차트 갱신 · 공용 포인트)
-//   시작 안내(help-overlay)가 닫힌 뒤에 띄운다 · 인터넷이 끊기는 순간에 아직 안 봤으면 그때 띄운다
+//   시작 안내(help-overlay)가 닫힌 뒤에 띄운다(닫히는 일을 지켜본다 — 전에는 5초마다 물었다) · 인터넷이 끊기는 순간에 아직 안 봤으면 그때
+//   끊긴 채 받아 둔 지도 지역 밖으로 나가면 알린다(offlineAreaCheck)
 //   다시 보기: 🧰 도구 → 📴 오프라인 안내 · 기능 찾기 · 🩺 진단 기록
 // ══════════════════════════════════════════════════════
 const OFFN_KEY = 'offlineNoteSeen';
@@ -65,17 +66,55 @@ function offlineNoteAuto(now) {
   if (help && getComputedStyle(help).display !== 'none') return false;
   toggleOfflineNote(true); return true;
 }
+// 받아 둔 지역(🗺 지도 미리 받기 — 34-infra.js tileAreas: 가운데 · 반경 NM · 받은 날 at) 안인가 — 받은 곳만 센다
+function offlineAreaAt(lat = S.lat, lon = S.lon) {
+  const got = (typeof tileAreas === 'function' ? tileAreas() : []).filter(a => a.at && Number.isFinite(+a.lat) && Number.isFinite(+a.lon));
+  let best = null;
+  for (const a of got) {
+    const d = typeof distance === 'function' ? distance(lat, lon, +a.lat, +a.lon) : Infinity;
+    if (d <= (+a.nm || 0) && (!best || d < best.d)) best = { name: a.name, d };
+  }
+  return { got: got.length, inside: best };
+}
+// 인터넷이 끊긴 채 받아 둔 지역 밖으로 나가면 한 번 알린다(다시 들어갔다 나가면 또) — 묶음 5 · 25
+const _offArea = { out: false };
+function offlineAreaCheck() {
+  if (navigator.onLine !== false) { _offArea.out = false; return null; }
+  const A = offlineAreaAt();
+  const out = !A.inside;
+  if (out && !_offArea.out) {
+    try { uiToast(A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000); } catch (e) { _swallow(e); }
+    try { if (typeof fdrNote === 'function') fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn'); } catch (e) { _swallow(e); }
+  }
+  _offArea.out = out;
+  return A;
+}
+// 처음 안내 — 5초마다 묻던 것을 일(이벤트)로: 시작 안내(help-overlay)가 닫히는 순간 · 화면을 다 읽은 뒤 한 번 · 끊기는 순간 (묶음 5 · 26)
+const _offnWatch = { obs: null, done: false };
+function _offnTry() {
+  if (_offnWatch.done) return true;
+  try { if (offlineNoteSeen() || offlineNoteAuto()) { _offnWatch.done = true; if (_offnWatch.obs) { _offnWatch.obs.disconnect(); _offnWatch.obs = null; } } } catch (e) { _swallow(e); }
+  return _offnWatch.done;
+}
 (function offlineNoteWatch() {
-  let n = 0;
-  const id = setInterval(() => { try { if (offlineNoteAuto() || offlineNoteSeen() || ++n > 120) clearInterval(id); } catch (e) { _swallow(e); clearInterval(id); } }, 5000);
-  // 인터넷이 끊기는 순간 — 아직 안 봤으면 지금 · 봤어도 지도를 받아 둔 곳이 없으면 짧게 알린다
+  const watchHelp = () => {
+    const h = document.getElementById('help-overlay');
+    if (!h || _offnWatch.obs || _offnTry()) return;
+    _offnWatch.obs = new MutationObserver(() => { if (getComputedStyle(h).display === 'none') _offnTry(); });
+    _offnWatch.obs.observe(h, { attributes: true, attributeFilter: ['style', 'class'] });
+  };
+  if (document.readyState === 'complete') setTimeout(() => { _offnTry(); watchHelp(); }, 1500);
+  else window.addEventListener('load', () => setTimeout(() => { _offnTry(); watchHelp(); }, 1500), { once: true });
+  // 인터넷이 끊기는 순간 — 아직 안 봤으면 지금 · 봤으면 받아 둔 지역 밖인지 알린다
   window.addEventListener('offline', () => {
     try {
       if (!offlineNoteSeen()) { if (!navigator.webdriver) toggleOfflineNote(true); return; }
-      const got = typeof tileAreas === 'function' ? tileAreas().filter(a => a.at).length : 0;
-      if (!got) uiToast('받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000);
+      _offArea.out = false; offlineAreaCheck();
     } catch (e) { _swallow(e); }
   });
+  window.addEventListener('online', () => { _offArea.out = false; });
+  // 끊긴 동안만 — 10초마다 지역 밖으로 나갔는지(인터넷이 있으면 바로 돌아간다)
+  setInterval(() => { try { if (navigator.onLine === false) offlineAreaCheck(); } catch (e) { _swallow(e); } }, 10000);
 })();
 try { appRegister({ toggleOfflineNote }); } catch (e) { _swallow(e); }
 try { if (typeof TOOLS !== 'undefined') { const i = TOOLS.findIndex(t => t[1] === 'toggleTilePrep'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['📴 오프라인 안내', 'toggleOfflineNote']); } } catch (e) { _swallow(e); }

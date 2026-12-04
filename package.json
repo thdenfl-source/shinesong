@@ -6,7 +6,7 @@
     "test": "node tests/run.mjs",
     "test:changed": "node tools/pick-tests.mjs --local --run",
     "test:why": "node tools/pick-tests.mjs --local --why",
-    "check": "node tests/check-syntax.mjs && node tests/check-globals.mjs && node tools/find-dead.mjs --strict",
+    "check": "node tests/check-syntax.mjs && node tests/check-globals.mjs && node tests/check-size.mjs && node tools/find-dead.mjs --strict",
     "bump": "node tools/bump-cache.mjs",
     "sync-fs": "node tools/sync-fs.mjs ../flightsimulator"
   },

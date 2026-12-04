@@ -6,7 +6,6 @@
  "fpMoveWp": "Flight Plan 지점 옮기기 — 끌어 옮기기와 같은 결과를 검사가 직접",
  "pfdSkGo": "PFD 소프트키 쪽 바로 가기",
  "joyStop": "조이스틱 읽기 멈춤 — 검사가 가짜 조종 장치를 끼운다",
- "simTrFailSet": "꼬리로터 고장 넣기(구동 상실 · 피치 고정)",
  "simClimbMax": "기종별 최대 상승률",
  "sndAutoOn": "소리 자동 켜짐 여부",
  "ovhdGuardOpen": "오버헤드 스위치 덮개 열림 여부",
@@ -27,5 +26,7 @@
  "kaConZoomed": "KA-32 콘솔 판 확대 여부",
  "s92StbyDraw": "S-92 예비 계기 그리기(그림 비교)",
  "s92ConZoomed": "S-92 콘솔 판 확대 여부",
- "tzkZoomed": "판 확대(탭 확대) 여부"
+ "tzkZoomed": "판 확대(탭 확대) 여부",
+ "diagLabelMissing": "진단 이름표가 없는 읽힌 파일(진단 · 코드 묶음 2)",
+ "appStyleTags": "기종 전용 꾸밈이 그 기종 것만 붙었는지(검사 infra8 · acmix4)"
 }
