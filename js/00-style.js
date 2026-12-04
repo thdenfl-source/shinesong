@@ -1119,6 +1119,8 @@ body.solo-mode .solo-panel-visible {
 /* 환경(29-env.js) — 시간대 · 시정 · 비 · NVG */
 html.env-dusk .maplibregl-canvas { filter: brightness(0.62) sepia(0.25) saturate(0.9); }
 html.env-night .maplibregl-canvas { filter: brightness(0.22) saturate(0.5) contrast(1.1); }
+html.env-night.env-moon .maplibregl-canvas { filter: brightness(0.32) saturate(0.45) contrast(1.05); }   /* 달빛 — 바다 · 수평선이 엷게 */
+html.env-night.env-bh:not(.env-nvg) .maplibregl-canvas { filter: brightness(0.1) saturate(0.3) contrast(0.9); }   /* 18 블랙홀 — 바다가 하늘만큼 검다 */
 html.env-nvg .maplibregl-canvas { filter: grayscale(1) brightness(1.5) contrast(1.25) sepia(1) hue-rotate(55deg) saturate(3.5) !important; }
 .env-rain { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background-image: repeating-linear-gradient(105deg, rgba(200,215,230,0.0) 0 9px, rgba(200,215,230,0.35) 9px 10px, rgba(200,215,230,0) 10px 23px);
@@ -1157,7 +1159,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
   background: radial-gradient(circle at 30% 70%, rgba(255,255,255,0.25) 0 12%, transparent 30%), radial-gradient(circle at 70% 40%, rgba(255,255,255,0.2) 0 10%, transparent 28%), #c8a76a;
   background-size: 220px 220px, 300px 300px, auto; animation: env-dust 1.6s linear infinite; }
 #map3d .env-dust.snow { background-color: #eef1f4; }
-#map3d .env-dust.spray { background-color: rgba(214,232,240,0.88); }   /* 바다 물보라(하강풍) */
+#map3d .env-dust.spray { background-color: rgba(214,232,240,0.88);   /* 바다 물보라(하강풍) — 수면에서 일어 아래(턱 유리 · 발밑)가 먼저 짙다 */
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.8) 40%, #000 70%); mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.8) 40%, #000 70%); }
 @keyframes env-dust { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 220px -60px, -300px 80px, 0 0; } }
 /* 훈련 단추(시나리오 · 환경 · 강평 · 교관 화면 · 설정 · 도움말)는 🧰 도구 하나로 모은다 —
    지도 창 아래 단추 줄에 늘어놓으니 칸이 모자라 손톱만 하게 찌그러져 보이지 않았다. 낱 단추는 남겨 두되(검사 · 바로가기) 감춘다 */
@@ -1178,6 +1181,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-gap { width: 10px; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }
 .set-box .sim-btn.on { border-color: var(--c-accent); color: var(--c-accent); } .set-box .set-note { padding: 6px 12px; color: var(--c-muted); font-size: 12px; }
+.npxtab { border-collapse: collapse; margin: 4px 12px; font-size: 12px; } .npxtab th { color: var(--c-muted); font-weight: normal; padding: 2px 4px; text-align: left; }   /* 21 NPX 채널표(22-npx138.js) */
+.npxtab td { padding: 2px 3px; } .npxtab tr.on td { background: rgba(80,160,255,0.12); } .npxtab input { background: #111; color: #e8ecef; border: 1px solid #444; border-radius: 3px; padding: 2px 4px; font-family: monospace; }
 .set-box select { flex: 1; min-width: 0; max-width: 100%; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 6px; font-size: 13px; }
 .set-box input[type=text] { flex: 1; min-width: 0; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 8px; font-size: 14px; }
 .set-box textarea { width: 100%; height: 70px; background: #0b1218; color: #cfe; border: 1px solid var(--c-line); border-radius: 4px; font: 11px monospace; }

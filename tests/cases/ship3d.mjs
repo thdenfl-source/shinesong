@@ -534,7 +534,7 @@ export async function run(page, t) {
     shipRollAmp = 10; shipPitchAmp = 5; shipMotT = SHIP_ROLL_T / 4;      // 롤이 우현으로 다 기운 때
     const m = shipMotion();
     const at = (x, f) => shipDeckTopM(shipLat + f / 111320, shipLon + x / (111320 * Math.cos(shipLat * Math.PI / 180)));
-    const o = { roll: m.roll, right: at(8, -30), left: at(-8, -30), n: _ship3dGeo().features.length, n0,
+    const o = { roll: m.roll, g: m.group || 1, right: at(8, -30), left: at(-8, -30), n: _ship3dGeo().features.length, n0,
                 layer: !!(_ml3d && _ml3d.getLayer('ship-3d-model')), tri: _ship3dBuildMesh().length / 30 };
     shipRollAmp = 0; shipPitchAmp = 0; shipMotT = 0;
     shipSetLvl('HI'); let k = 0; const rnd = () => (k++ % 2 ? 0.9 : 0.1);
@@ -542,8 +542,8 @@ export async function run(page, t) {
     o.var = shipSpdNow(); shipSetLvl('LO'); o.lo = shipSpdNow(); shipSpd = 0;
     return o;
   });
-  t.ok(Math.abs(mot.roll - 10) < 0.01 && mot.left - mot.right > 2.5,
-    `롤 10° 면 우현 갑판이 내려간다 (좌 ${mot.left.toFixed(1)} · 우 ${mot.right.toFixed(1)}m)`);
+  t.ok(Math.abs(mot.roll - 10 * mot.g) < 0.01 && mot.g > 0.75 && mot.g < 1.25 && mot.left - mot.right > 2.5,
+    `롤 10°(파군 배율 ${mot.g.toFixed(2)} → ${mot.roll.toFixed(1)}°) 면 우현 갑판이 내려간다 (좌 ${mot.left.toFixed(1)} · 우 ${mot.right.toFixed(1)}m)`);
   t.ok(mot.layer && mot.tri > 100 && mot.n === mot.n0,
     `흔들려도 칸으로 자르지 않고 한 덩어리 3D 모형(${mot.tri}삼각형)을 통째로 기울여 그린다 (면 ${mot.n0} 그대로)`);
   // 갑판에 앉은 헬기 — 자세(계기)·높이가 갑판과 한 몸으로 흔들린다 · 수평 지시등

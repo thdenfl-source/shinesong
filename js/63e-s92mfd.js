@@ -232,13 +232,15 @@ function s92UtilMenus() {
       L: () => uf() === 'AGW' ? S92M_FLD.map(([n]) => ({ lbl: n, on: () => A.sel === n, act: () => { A.sel = n; A.pend = null; } })).concat([{}, {}])
         : uf() === 'EPAC' ? [1, 2].map(n => ({ lbl: `ENG ${n}`, on: () => EP.eng === n, act: () => { EP.eng = n; EP.t0 = 0; EP.res = null; } })).concat([{}, {}, {}, {}])
         : uf() === 'SYS' ? SYS.map(([l, p]) => ({ lbl: l, on: () => s92du.util === p, act: () => { s92du.util = p; if (typeof _s92dSave === 'function') _s92dSave(); } }))
+        : uf() === 'FAIL' ? S92M_FAIL.map(([k, l]) => ({ lbl: l, on: () => typeof s92f === 'object' && s92f[k], act: () => { if (typeof s92FailSet === 'function') s92FailSet(k, !s92f[k]); } }))
         : [],
       R: () => uf() === 'AGW' ? [{ lbl: '+', act: step(1), rep: true }, { lbl: '−', act: step(-1), rep: true }, {}, {},
         { lbl: 'CLEAR', dim: () => A.pend == null, act: () => { A.pend = null; } },
         { lbl: 'ENTER', dim: () => A.pend == null, act: () => { const f = S92M_FLD.find(r => r[0] === A.sel); if (f && A.pend != null) { A[f[1]] = A.pend; A.pend = null; _s92mSave(); } } }]
         : uf() === 'EPAC' ? [{}, {}, {}, {}, { lbl: 'CLEAR', act: () => { EP.t0 = 0; EP.res = null; } }, { lbl: 'ENTER', on: () => EP.t0 && !EP.res, act: () => { EP.t0 = performance.now(); EP.res = null; EP.acc = []; } }]
+        : uf() === 'FAIL' ? [{}, {}, {}, {}, {}, { lbl: 'CLEAR ALL', dim: () => typeof s92FailAny !== 'function' || !s92FailAny(), act: () => { if (typeof s92FailSet === 'function') s92FailSet('clear'); } }]
         : [],
-      B: [fmtK('AGW', 'AGW'), fmtK('EPAC', 'EPAC'), { lbl: 'CONFIG', go: 'CONFIG' }, fmtK('SYS', 'SYS'), {}, {}, {}],
+      B: [fmtK('AGW', 'AGW'), fmtK('EPAC', 'EPAC'), { lbl: 'CONFIG', go: 'CONFIG' }, fmtK('SYS', 'SYS'), fmtK('FAIL', 'FAIL'), {}, {}],
     },
     CONFIG: {
       L: () => (s92du.cf === 'ACFT' ? S92M_CFG.map(([k, l]) => ({ lbl: l.split(' ')[0] === 'ALT' ? 'ALT GW' : l.split(' ')[0], on: () => (s92m.cfgP || s92m.cfg)[k], act: () => { cfgSel()[k] = !cfgSel()[k]; } })) : []),
@@ -262,6 +264,7 @@ function s92UtilDraw(g, d) {
     return;
   }
   if (uf === 'EPAC') return _s92mEpac(g);
+  if (uf === 'FAIL') return _s92mFail(g);
   // AGW — 총중량
   const A = s92m.ag, W = s92Agw(), x0 = 130, x1 = 500;
   _s92mTitle(g, 'AIRCRAFT GROSS WEIGHT', 'AGW');
@@ -282,6 +285,23 @@ function s92UtilDraw(g, d) {
   row(560, 'MAX GROSS WEIGHT', `${W.max.toLocaleString('en-US')} LB`);
   row(606, 'MARGIN', `${W.margin < 0 ? '−' : ''}${Math.abs(Math.round(W.margin)).toLocaleString('en-US')} LB`, col);
   if (A.pend != null) _s92mT(g, 'ENTER TO ACCEPT · CLEAR TO CANCEL', 300, 660, 16, S92P_C.cyn, 'center');
+}
+// 14 UTIL ▸ FAIL — 연습용 계통 고장 넣기 · 풀기(63-s92.js s92FailSet) · 지금 값
+const S92M_FAIL = [['hyd1', 'HYD 1'], ['hyd2', 'HYD 2'], ['hyd3', 'HYD 3'], ['gen1', 'GEN 1'], ['gen2', 'GEN 2'], ['mgb', 'MGB OIL']];
+function _s92mFail(g) {
+  _s92mTitle(g, 'SYSTEM FAILURES (TRAINING)', 'FAIL');
+  const F = typeof s92f === 'object' ? s92f : {}, E = _s92mE() || {};
+  const hp = (() => { try { return typeof hydPsi === 'function' ? hydPsi() : null; } catch (e) { return null; } })();
+  const val = { hyd1: hp ? `${Math.round(hp[1] || 0)} PSI` : '', hyd2: hp ? `${Math.round(hp[2] || 0)} PSI` : '', hyd3: E.hyd3 != null ? `${Math.round(E.hyd3)} PSI` : '',
+    gen1: _spV(() => (gcuTripped(1) ? 'OFF LINE' : 'ON LINE'), ''), gen2: _spV(() => (gcuTripped(2) ? 'OFF LINE' : 'ON LINE'), ''),
+    mgb: E.mgb ? `${E.mgb[1]} PSI · ${E.mgb[0]} °C` : '' };
+  S92M_FAIL.forEach(([k, l], i) => {
+    const y = 140 + i * 66, on = !!F[k];
+    _s92mT(g, l, 130, y, 22); _s92mT(g, on ? 'FAILED' : 'NORMAL', 330, y, 22, on ? S92P_C.yel : S92P_C.grn, 'center');
+    _s92mT(g, val[k] || '', 560, y, 19, S92P_C.wht, 'right');
+  });
+  _s92mT(g, 'LEFT KEYS — FAIL / RESTORE · CLEAR ALL — RESTORE ALL', 300, 560, 16, S92P_C.cyn, 'center');
+  if (F.mgb) _s92mT(g, 'MGB OIL BYP (OVHD) — BYP STOPS THE LEAK', 300, 600, 16, S92P_C.yel, 'center');
 }
 function _s92mEpac(g) {
   const EP = s92m.ep, P = _s92mP(), e = EP.eng === 2 ? P.e2 : P.e1, now = performance.now(), dur = 30000;

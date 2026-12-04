@@ -22,6 +22,10 @@ export async function run(page, t) {
       S.lat = c.lat; S.lon = c.lon; tsStep(0.25);
       o.turb = tsTurbKt(); o.inCell = !!tsSt.inCell; o.warned = tsSt.warned;
       simTurbStep(1, false); simTurbStep(1, false); o.turbR = Math.abs(simTurb.r) + Math.abs(simTurb.p);
+      // 셀이 겹쳐도 — 가장 깊이 들어간 셀로 잰다(다른 셀 가장자리에 걸쳐 있어도 한가운데의 세기)
+      const c2 = tsSt.cells.find(k => k !== c); const k0 = { lat: c2.lat, lon: c2.lon, r: c2.r };
+      [c2.lat, c2.lon] = destPoint(c.lat, c.lon, 90, c2.r * 0.9); tsSt.cells.push(tsSt.cells.splice(tsSt.cells.indexOf(c2), 1)[0]);
+      S.lat = c.lat; S.lon = c.lon; tsStep(0.01); o.overlap = tsSt.inCell === c && tsTurbKt() > 24; Object.assign(c2, { lat: k0.lat, lon: k0.lon });
       // 번개 — 가까우면 화면이 번쩍 · 레이더에 3초
       tsSt.strikes = []; const d = tsStrike(c);
       o.strikeD = d; o.flash = !!document.getElementById('ts-flash'); o.recent = tsStrikesRecent(3000).length; o.old = tsStrikesRecent(0).length;
@@ -37,6 +41,7 @@ export async function run(page, t) {
   t.ok(T.wx === 5, `기상 레이더(WX) — 비가 없어도 뇌우 셀이 잡힌다 (${T.wx})`);
   t.ok(/가장 가까운 셀 \d{3}°/.test(T.note) && /뇌우 없음/.test(T.noteNone), `환경 설명 — ${T.note.slice(0, 40)}…`);
   t.ok(T.drift > 1.6 && T.drift < 2.4, `셀이 바람을 따라 흐른다(20kt · 6분 → ${T.drift.toFixed(2)}NM 동쪽)`);
+  t.ok(T.overlap, '셀이 겹쳐도 가장 깊이 들어간 셀의 난기류(겹친 셀을 뒤에 두어도)');
   t.ok(T.inCell && T.warned && T.turb >= 20 && T.turbR > 0.5, `셀 안 — 심한 난기류(${T.turb.toFixed(0)}kt 몫 · 자세 흔들림 ${T.turbR.toFixed(2)}) · 한 번 알린다`);
   t.ok(T.flash && T.recent === 1 && T.old === 0 && T.strikeD < 5, `번개 — 화면이 번쩍 · 레이더에 3초 남는다`);
   t.ok(T.after === 0 && T.turbAfter === 0, '뇌우를 끄면 셀 · 난기류가 사라진다');

@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v892';
+const CACHE = 'vfr-flight-v894';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -57,6 +57,7 @@ const CORE  = [
   './js/09-cdu.js',
   './js/09a-cdu-perf.js',
   './js/09c-cdu-checklist.js',
+  './js/09d-cdu-track.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
   './js/11-charts.js',
@@ -114,6 +115,7 @@ const CORE  = [
   './js/48c-panther-sys.js',
   './js/49-arc210.js',
   './js/48d-panther-lowcon.js',
+  './js/48f-panther-lowcon-op.js',
   './js/48e-panther-ovsvg.js',
   './js/50-acui.js',
   './js/51-touch.js',
@@ -129,10 +131,13 @@ const CORE  = [
   './js/61-admin.js',
   './js/64-gl3d.js',
   './js/65-find.js',
+  './js/66-gnss.js',
+  './js/67-offline.js',
   './js/62-ka32.js',
   './js/62b-ka32con.js',
   './js/63-s92.js',
   './js/63b-s92con.js',
+  './js/63f-s92con-ped.js',
   './js/63c-s92pfd.js',
   './js/63d-s92du.js',
   './js/63e-s92mfd.js',

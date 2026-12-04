@@ -64,6 +64,11 @@ async function _sqrZip(text, inflate) {
   const out = new Response(new Blob([data]).stream().pipeThrough(S0));
   return inflate ? await out.text() : new Uint8Array(await out.arrayBuffer());
 }
+// QR 로 가지 않는 것 — 큰 자료(4,000자 넘는 항목) · 시나리오 · 저장 비행 · 비행계획 · 차트(이름만 보인다)
+function sqrLeftOut() {
+  const all = typeof settingsCollect === 'function' ? settingsCollect() : {};
+  return Object.keys(all).filter(k => SQR_SKIP.test(k) || typeof all[k] !== 'string' || all[k].length > 4000);
+}
 // 설정 → 'SSET|i|n|id|z|조각' 줄들(z: 1 = 줄임 · 0 = 그대로)
 async function sqrEncode(o = sqrPayload()) {
   const json = JSON.stringify(o), z = await _sqrZip(json).catch(() => null);
@@ -107,7 +112,8 @@ async function sqrShow() {
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📲 설정을 다른 기기로</b><button class="sim-btn" data-sqr="x">✕</button></div>
     <div class="sqr-qr"></div><div class="sqr-pg"><button class="sim-btn" data-sqr="prev">◀</button><span></span><button class="sim-btn" data-sqr="next">▶</button></div>
     <div class="set-note">설정 ${r.keys}가지(${(r.bytes / 1024).toFixed(1)}KB) — 다른 기기에서 ⚙ 설정 → 연결 · 자료 → <b>QR 읽기</b>로 차례로 찍습니다. 카메라가 없으면 <button class="sim-btn" data-sqr="copy">코드 복사</button> 해 붙여 넣기 칸에.</div>
-    <div class="set-note">시나리오 · 저장 비행 · 비행계획 · 차트는 크기 때문에 빠집니다 — 그것은 '내보내기' 파일로 옮기세요.</div></div>`;
+    ${(() => { const o = sqrPayload(); return typeof settingsSummary === 'function' ? `<div class="set-note">옮기는 것 — ${settingsSummary(o)}${['npx138', 's92ConState', 'panlowcon'].some(k => k in o) ? ' (무전 채널 · 콘솔 스위치 자리 포함)' : ''}</div>` : ''; })()}
+    <div class="set-note">시나리오 · 저장 비행 · 비행계획 · 차트는 크기 때문에 빠집니다 — 그것은 '내보내기' 파일로 옮기세요.${(() => { const L = sqrLeftOut(); return L.length ? ` 이번에 빠지는 것 ${L.length}가지: ${L.slice(0, 8).map(k => k.replace(/[<>&"]/g, '')).join(' · ')}${L.length > 8 ? ' …' : ''}` : ''; })()}</div></div>`;
   _sqrDraw();
   return r;
 }

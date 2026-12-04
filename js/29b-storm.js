@@ -75,11 +75,11 @@ function tsStep(dt) {
   tsSt.t += dt;
   // 바람을 따라 흐른다(바람이 불어 가는 쪽)
   const wk = (typeof windSpd !== 'undefined' ? windSpd : 0) * dt / 3600, wto = normA((typeof windDir !== 'undefined' ? windDir : 0) + 180);
-  let inC = null;
+  let inC = null, inF = 1;   // 셀이 겹치면 가장 깊이 들어간 셀(가운데에 가까운 몫 d/r 이 가장 작은 것) — 난기류가 가장 세다
   tsSt.cells.forEach(c => {
     if (wk > 0) { const p = destPoint(c.lat, c.lon, wto, wk); c.lat = p[0]; c.lon = p[1]; }
     c.next -= dt; if (c.next <= 0) { c.next = 3 + Math.random() * 9; tsStrike(c); }
-    if (distance(S.lat, S.lon, c.lat, c.lon) < c.r) inC = c;
+    const f = distance(S.lat, S.lon, c.lat, c.lon) / c.r; if (f < inF) { inF = f; inC = c; }
   });
   tsSt.inCell = inC;
   if (inC && !tsSt.warned) {

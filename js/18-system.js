@@ -725,12 +725,14 @@ function eisData(F) {
   let bat = { a: 0, v: 25 };
   try { bat = elecState().bat; } catch (e) { _swallow(e); }
   const hp = hydPsi();
-  return {
+  const D = {
     P, rot,
     eot: [run1 ? 91 : 30, run2 ? 93 : 30], eop: [_eopOf(1, run1, 68), _eopOf(2, run2, 66)], mgb: [rot ? 91 : 30, rot ? 43 : 0],
     ff: [F.f1, F.f2], fp: [fuelPress(1), fuelPress(2)], hyd: [hp[1], hp[2]],
     qty: { l: fuelLeft(), r: fuelRight(), aux: fuelAux(), tot: fuelTotal() }, bat, accp: rot ? 2837 : 0,
   };
+  try { if (typeof s92EisAdj === 'function') s92EisAdj(D); } catch (e) { _swallow(e); }   // S-92 MGB 오일 · 3번 유압(63-s92.js)
+  return D;
 }
 // SYSTEM 창(SYSTEM 탭 · Cockpit Mode 의 SYSTEM MFD)이 지금 화면에 있나 — 없으면 PFD 가 대체 모드 EIS 로 그린다(03-pfd.js)
 let _sysShownT = 0, _sysShownV = true;

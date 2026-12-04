@@ -45,8 +45,35 @@ function toggleMapBarMore() {
 
 // ── ② 진단 기록 ──
 const _DIAG_ERR = [];                        // 잡히지 않은 오류(화면 오류 · 약속 거절)
-window.addEventListener('error', e => { _DIAG_ERR.push({ t: Date.now(), msg: (e && e.message) || String(e), at: e && e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : '' }); if (_DIAG_ERR.length > 100) _DIAG_ERR.shift(); });
-window.addEventListener('unhandledrejection', e => { const r = e && e.reason; _DIAG_ERR.push({ t: Date.now(), msg: '약속 거절: ' + ((r && r.message) || String(r)), at: '' }); if (_DIAG_ERR.length > 100) _DIAG_ERR.shift(); });
+// 오류 자동 기록(묶음 6 · 29) — 잡히지 않은 오류 · 반복 고장 · 계기 보호를 이 기기(localStorage 'diagErrLog')에도 남겨
+//   앱을 다시 열어도 '지난 실행 오류'로 본다(최근 DIAG_LOG_MAX 건 · 판 · 기종과 함께). 🩺 진단 기록 → 💾 파일로 저장 · 📤 보내기
+const DIAG_LOG_KEY = 'diagErrLog', DIAG_LOG_MAX = 60, DIAG_TOAST_GAP = 60000;
+const _diagT0 = Date.now();
+const _diagPrev = (() => { try { const a = JSON.parse(localStorage.getItem(DIAG_LOG_KEY) || '[]'); return Array.isArray(a) ? a.filter(e => e && e.t < _diagT0).slice(-DIAG_LOG_MAX) : []; } catch (e) { return []; } })();
+let _diagSaveT = 0, _diagToastAt = 0;
+function _diagVer() { const s = [...document.scripts].map(x => x.src).find(u => /\?v=\d+/.test(u)); return s ? 'v' + s.match(/\?v=(\d+)/)[1] : '?'; }
+function diagLogSave() {
+  _diagSaveT = 0;
+  try {
+    const ver = _diagVer(), ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : '';
+    const now = _DIAG_ERR.map(e => ({ t: e.t, msg: String(e.msg).slice(0, 300), at: e.at || '', v: e.v || ver, ac: e.ac || ac }));
+    localStorage.setItem(DIAG_LOG_KEY, JSON.stringify(_diagPrev.concat(now).slice(-DIAG_LOG_MAX)));
+  } catch (e) { /* 저장 공간이 없어도 앱은 돈다 */ }
+}
+// kind 'err' = 잡히지 않은 화면 오류(알림 띠를 한 번 띄운다 · 1분에 한 번 · 자동 검사에서는 띄우지 않는다)
+function diagErrAdd(o, kind) {
+  _DIAG_ERR.push(o); if (_DIAG_ERR.length > 100) _DIAG_ERR.shift();
+  if (!_diagSaveT) _diagSaveT = setTimeout(diagLogSave, 1000);
+  if (kind === 'err' && !navigator.webdriver && Date.now() - _diagToastAt > DIAG_TOAST_GAP) {
+    _diagToastAt = Date.now();
+    try { uiToast('오류를 기록했습니다 — 🧰 → 🩺 진단 기록에서 보고 파일로 보낼 수 있습니다', 'warn', 3500); } catch (e) { /* 진단이 진단을 부르지 않게 */ }
+  }
+  return o;
+}
+function diagLogClear() { _diagPrev.length = 0; _DIAG_ERR.length = 0; try { localStorage.removeItem(DIAG_LOG_KEY); } catch (e) { _swallow(e); } }
+window.addEventListener('error', e => { diagErrAdd({ t: Date.now(), msg: (e && e.message) || String(e), at: e && e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : '' }, 'err'); });
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; diagErrAdd({ t: Date.now(), msg: '약속 거절: ' + ((r && r.message) || String(r)), at: '' }, 'err'); });
+window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diagSaveT); diagLogSave(); } });
 // 파일 → 기능 이름(진단 기록에서 '어느 기능에서 몇 번' 으로 읽히게)
 const DIAG_FILE_LABEL = {
   '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자',
@@ -71,8 +98,7 @@ function diagSpikeCheck(now = Date.now()) {
     if (d > DIAG_SPIKE_N && !(now - (_diagSpikeAt[r.file] || -Infinity) < DIAG_SPIKE_QUIET)) {
       _diagSpikeAt[r.file] = now; hit.push(r.file);
       const top = r.top[0];
-      _DIAG_ERR.push({ t: now, msg: `반복 고장 의심 — ${diagFileLabel(r.file)}: 10초에 ${d}번${top ? ` (${top.msg})` : ''}`, at: top ? `${r.file.replace(/^js\//, '')}:${top.line}` : r.file });
-      if (_DIAG_ERR.length > 100) _DIAG_ERR.shift();
+      diagErrAdd({ t: now, msg: `반복 고장 의심 — ${diagFileLabel(r.file)}: 10초에 ${d}번${top ? ` (${top.msg})` : ''}`, at: top ? `${r.file.replace(/^js\//, '')}:${top.line}` : r.file });
     }
   }
   return hit;
@@ -97,7 +123,7 @@ function diagReport() {
     swallowed: typeof _swallowSummary === 'function' ? _swallowSummary().slice(0, 30) : [],
     byFile: typeof _swallowByFile === 'function' ? _swallowByFile() : [], swallowN: typeof _SWALLOW_N !== 'undefined' ? _SWALLOW_N : 0,
     recent: typeof _swallowed === 'function' ? _swallowed().slice(-20) : [],
-    errors: _DIAG_ERR.slice(-20),
+    errors: _DIAG_ERR.slice(-20), prev: _diagPrev.slice(-30),
     timers: typeof schedStats === 'function' ? schedStats() : null,
     tune: typeof tuneDiff === 'function' ? tuneDiff() : {},
     storage: storageLocalSizes(),
@@ -108,6 +134,7 @@ function diagText(r) {
   r = r || diagReport();
   const L = [`shinesong 진단 기록 · ${r.at} · ${r.ver} · ${r.ac} · ${r.edition}`, r.ua, ''];
   L.push(`[화면 오류 ${r.errors.length}]`); r.errors.forEach(e => L.push(`  ${new Date(e.t).toLocaleTimeString()} ${e.msg} ${e.at}`));
+  const pv = r.prev || []; L.push(`[지난 실행 오류 ${pv.length}]`); pv.forEach(e => L.push(`  ${new Date(e.t).toLocaleString()} ${e.v || ''} ${e.ac || ''} ${e.msg} ${e.at || ''}`));
   L.push(`[삼킨 예외 — 기능별 누적 ${r.swallowN}회]`); r.byFile.forEach(f => L.push(`  ${f.n}× ${diagFileLabel(f.file)}(${f.file}) — ${f.top.map(x => `${x.line}줄 ${x.n}× ${x.msg}`).join(' · ')}`));
   L.push(`[삼킨 예외 — 종류별 ${r.swallowed.length}]`); r.swallowed.forEach(([m, n]) => L.push(`  ${n}× ${m}`));
   L.push(`[최근 삼킨 예외 ${r.recent.length}]`); r.recent.forEach(e => L.push(`  ${new Date(e.t).toLocaleTimeString()} ${e.msg} ${e.at}`));
@@ -130,9 +157,12 @@ function toggleDiag() {
       const k = b.dataset.diag;
       if (k === 'x') w.style.display = 'none';
       else if (k === 'copy') { const t = diagText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => uiToast('진단 기록을 복사했습니다 — 개발자에게 붙여 보내십시오'), () => { const ta = w.querySelector('textarea'); if (ta) { ta.style.display = 'block'; ta.value = t; ta.select(); } }); }
-      else if (k === 'clear') { if (typeof _SWALLOW_LOG !== 'undefined') _SWALLOW_LOG.length = 0; if (typeof _SWALLOW_BY !== 'undefined') { Object.keys(_SWALLOW_BY).forEach(k2 => delete _SWALLOW_BY[k2]); _SWALLOW_N = 0; Object.keys(_diagSpikePrev).forEach(k2 => delete _diagSpikePrev[k2]); } _DIAG_ERR.length = 0; _diagRender(); }
+      else if (k === 'clear') { if (typeof _SWALLOW_LOG !== 'undefined') _SWALLOW_LOG.length = 0; if (typeof _SWALLOW_BY !== 'undefined') { Object.keys(_SWALLOW_BY).forEach(k2 => delete _SWALLOW_BY[k2]); _SWALLOW_N = 0; Object.keys(_diagSpikePrev).forEach(k2 => delete _diagSpikePrev[k2]); } diagLogClear(); _diagRender(); }
+      else if (k === 'save') diagSaveFile();
+      else if (k === 'share') diagShare();
       else if (k === 'tune') { tuneReset(); uiToast('조정값을 기본으로 돌렸습니다 — 다시 열면 반영됩니다'); }
       else if (k === 'refresh') _diagRender();
+      else if (k === 'upd') swCheckNow();
       else if (k === 'offline') { b.disabled = true; b.textContent = '받는 중…'; offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '오프라인 준비 완료 — 인터넷 없이도 앱이 열립니다'); _diagRender(); }); }
     });
   }
@@ -143,25 +173,47 @@ function _diagRender() {
   const r = diagReport(), td = Object.entries(r.tune);
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🩺 진단 기록</b><button class="sim-btn" data-diag="x">✕</button></div>
-    ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)}`)}
+    ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)} <button class="sim-btn" data-diag="upd">새 판 확인</button>`)}
     ${row('저장 공간', '<span id="diag-quota">재는 중…</span>')}
-    ${row('오프라인 준비', '<span id="diag-offline">확인 중…</span> <button class="sim-btn" data-diag="offline">지금 모두 받아 두기</button>')}
+    ${row('오프라인 준비', '<span id="diag-offline">확인 중…</span> <button class="sim-btn" data-diag="offline">지금 모두 받아 두기</button>' + (typeof toggleOfflineNote === 'function' ? ' <button class="sim-btn" data-act="toggleOfflineNote">📴 안내</button>' : ''))}
     ${row('저장 비행', `${typeof fdrSavedList === 'function' ? fdrSavedList().length : 0}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
     ${row('3D 지도(WebGL)', r.maps.length ? r.maps.map(m => `${m.name} <i>${m.shown ? '보임' : '숨김'} · ${m.w}×${m.h}</i>`).join(' · ') + ' — 숨은 EO/IR · 전탐석 지도 · 호이스트 카메라는 몇 초 뒤 저절로 거둡니다' : '없음')}${typeof gl3dStatus === 'function' ? ' · <b>' + _dgEsc(gl3dStatus()) + '</b>' : ''}
     ${row('타이머', r.timers ? `${r.timers.tasks}개를 한 박자로 · 오류 ${r.timers.list.reduce((a, t) => a + t.err, 0)}` : '—')}
     ${row('바꾼 조정값', td.length ? td.map(([k, v]) => `${_dgEsc(k)}=${_dgEsc(v)}`).join(' · ') + ' <button class="sim-btn" data-diag="tune">기본으로</button>' : '없음(00-params.js 기본)')}
     <div class="diag-h">화면 오류 ${r.errors.length}</div>
     <div class="diag-list">${r.errors.slice().reverse().map(e => `<div>${new Date(e.t).toLocaleTimeString()} · ${_dgEsc(e.msg)} <i>${_dgEsc(e.at)}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
+    <div class="diag-h">지난 실행에서 남은 오류 ${r.prev.length}(이 기기에 최근 ${DIAG_LOG_MAX}건까지)</div>
+    <div class="diag-list">${r.prev.slice().reverse().slice(0, 15).map(e => `<div>${new Date(e.t).toLocaleString()} · ${_dgEsc(e.msg)} <i>${_dgEsc(e.at || '')} ${_dgEsc(e.v || '')} ${_dgEsc(e.ac || '')}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">삼킨 예외 — 기능별 누적 ${r.swallowN}회(많은 것이 숨은 고장)</div>
     <div class="diag-list">${r.byFile.slice(0, 15).map(f => `<div><b>${f.n}×</b> ${_dgEsc(diagFileLabel(f.file))} <i>${_dgEsc(f.file.replace(/^js\//, ''))}</i>${f.top.length ? ` — ${f.top.map(x => `${_dgEsc(x.line)}줄 ${x.n}× ${_dgEsc(x.msg)}`).join(' · ')}` : ''}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">삼킨 예외(앱은 계속 돈다) — 종류별(최근 200건)</div>
     <div class="diag-list">${r.swallowed.map(([m, n]) => `<div><b>${n}×</b> ${_dgEsc(m)}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
-    <div class="set-row"><span></span><div><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="clear">지우기</button></div></div>
+    <div class="set-row"><span></span><div><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="save">💾 파일로 저장</button>${navigator.share ? '<button class="sim-btn" data-diag="share">📤 보내기</button>' : ''}<button class="sim-btn" data-diag="clear">지우기</button></div></div>
     <textarea readonly style="display:none"></textarea></div>`;
   storageEstimate().then(q => { const el = document.getElementById('diag-quota'); if (el) el.textContent = storageText(q); });
   offlineCheck().then(r => { const el = document.getElementById('diag-offline'); if (el) el.textContent = r.cache ? (r.missing.length ? `${r.total - r.missing.length}/${r.total} — ${r.missing.length}개 아직 없음` : `준비됨(${r.total}개)`) : '서비스 워커 캐시 없음(처음 열었거나 지원 안 함)'; });
 }
 
+// 진단 기록을 파일로 — 'shinesong-diag-날짜-시각.txt'(지난 실행 오류까지) · 보내기는 기기의 공유(메일 · 메신저)
+function diagFileName(d = new Date()) { const p = n => String(n).padStart(2, '0'); return `shinesong-diag-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`; }
+function diagSaveFile() {
+  const txt = diagText(), name = diagFileName();
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    uiToast(`진단 기록을 저장했습니다 — ${name}`, '', 3000);
+  } catch (e) { _swallow(e); }
+  return { name, bytes: txt.length };
+}
+async function diagShare() {
+  const txt = diagText(), name = diagFileName();
+  try {
+    const f = typeof File === 'function' ? new File([txt], name, { type: 'text/plain' }) : null;
+    if (f && navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ title: 'shinesong 진단 기록', files: [f] });
+    else await navigator.share({ title: 'shinesong 진단 기록', text: txt.slice(0, 20000) });
+    return true;
+  } catch (e) { if (!e || e.name !== 'AbortError') diagSaveFile(); return false; }
+}
 // ── 계기 보호 — 비행 값(S.*)이 계산 오류로 숫자가 아니게(NaN · 무한) 되면 계기 · 3D 가 통째로 멎는다.
 //   0.1초마다 보고 깨진 값은 마지막 정상 값으로 되돌리고 진단 기록에 남긴다(한 번만 알림) ──
 const INST_GUARD_KEYS = ['lat', 'lon', 'alt', 'spd', 'hdg', 'vs', 'pit', 'bnk', 'tq'];
@@ -172,7 +224,7 @@ function instGuardCheck() {
   if (!bad.length) { _instGood = {}; INST_GUARD_KEYS.forEach(k => { if (k in S) _instGood[k] = S[k]; }); return 0; }
   bad.forEach(k => { S[k] = _instGood && Number.isFinite(_instGood[k]) ? _instGood[k] : 0; });
   instGuardHits++;
-  _DIAG_ERR.push({ t: Date.now(), msg: `계기 보호 — 숫자가 아닌 값을 되돌림(${bad.join(' · ')})`, at: 'instGuard' }); if (_DIAG_ERR.length > 100) _DIAG_ERR.shift();
+  diagErrAdd({ t: Date.now(), msg: `계기 보호 — 숫자가 아닌 값을 되돌림(${bad.join(' · ')})`, at: 'instGuard' });
   if (Date.now() - _instGuardToast > 30000) { _instGuardToast = Date.now(); try { uiToast(`계기 보호 — 잘못된 비행 값(${bad.join(' · ')})을 직전 값으로 되돌렸습니다(🩺 진단 기록)`, 'warn', 4000); } catch (e) { _swallow(e); } }
   return bad.length;
 }
@@ -232,6 +284,16 @@ function swUpdateBanner() {
   });
   document.body.appendChild(b);
 }
+// 지금 새 판을 묻는다(🩺 진단 기록 '새 판 확인') — 받으면 '새 버전' 띠 · 없으면 지금 판 번호를 알린다
+function swCheckNow() {
+  const ver = (() => { const e = document.querySelector('script[src*="?v="]'); return e ? 'v' + (e.getAttribute('src').split('?v=')[1] || '') : ''; })();
+  if (!('serviceWorker' in navigator)) { try { uiToast(`이 브라우저는 오프라인 판을 쓰지 않습니다 — 새로고침하면 새 판입니다 ${ver}`); } catch (e) { _swallow(e); } return Promise.resolve(false); }
+  return navigator.serviceWorker.getRegistration().then(r => r ? r.update().then(() => r) : null).then(r => {
+    const neu = !!(r && (r.installing || r.waiting));
+    if (neu) swUpdateBanner(); else uiToast(`지금이 최신 판입니다 (${ver})`, '', 2500);
+    return neu;
+  }).catch(() => { uiToast('새 판을 묻지 못했습니다 — 인터넷을 확인하십시오', 'warn'); return false; });
+}
 (function swWatch() {
   if (!('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;           // 처음 여는 것이면(조종하는 워커가 없으면) 알리지 않는다
@@ -248,7 +310,7 @@ function swUpdateBanner() {
 
 // ── ⑤ 교관 교범(docs/instructor-manual.html · 인쇄하면 PDF) ──
 function openManual() { try { uiOpenExternal('docs/instructor-manual.html'); } catch (e) { _swallow(e); } }
-try { appRegister({ toggleMapBarMore, toggleDiag, openManual }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleMapBarMore, toggleDiag, openManual, swCheckNow, diagSaveFile }); } catch (e) { _swallow(e); }
 
 // ── 작전 구역 지도 미리 받기(오프라인) ──
 //   지금 자리(또는 고른 곳) 둘레 반경 R NM 의 위성 사진(8~14 단계)과 3D 지형(8~12 단계)을 받아 서비스 워커의

@@ -1,0 +1,95 @@
+// 묶음 2 — 코드 위험(늦게 읽기 · 화면을 여닫을 때 타이머/그래픽 문맥이 쌓이지 않는가 · NPX 상태 공유 · 화면 돌리기)
+//   5 기종 전용 파일이 모두 읽혔다(acReady · acLoadInfo) · 6 화면을 여닫아도 타이머 · 그림 박자가 늘지 않는다
+//   9 전탐석(EO/IR · NAVI · 호이스트 카메라) 3D 지도를 닫으면 그래픽 문맥(WebGL)을 돌려준다 — 여닫아도 쌓이지 않는다
+//   10 휴대폰을 돌리면(세로 → 가로) 새로 연 것과 같은 크기 · orientationchange 뒤 한 번 더 맞춘다
+//   8 NPX138 — 흰수리 · S-92 가 같은 무전기 상태(localStorage 'npx138')를 쓴다(한쪽에서 바꾸면 다른 기종에서도)
+export const name = '코드 위험';
+
+export async function run(page, t) {
+  await page.waitForFunction(() => typeof schedStats === 'function' && typeof gl3dMaps === 'function', null, { timeout: 30000 });
+
+  // ── 5 늦게 읽기 ──
+  const A = await page.evaluate(() => ({ ready: acReady(), left: acLoadInfo().filter(s => !s.st).map(s => s.src) }));
+  t.ok(A.ready && A.left.length === 0, `기종 전용 파일 — 모두 처리됐다(acReady ${A.ready} · 남은 것 ${A.left.join(',') || '없음'})`);
+
+  // ── 6 · 9 화면 여닫기 — 타이머 · 그림 박자 · 3D 그래픽 문맥 ──
+  const cycle = () => page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    SIMPLE_SCREENS.map(s => s[0]).filter(k => k !== 'msn' && k !== 'map').forEach(k => { try { simpleModeStart(k); } catch (e) { _swallow(e); } });
+    simpleExit();
+    cockpitStart(); await w(600); cockpitExit(); await w(300);
+    // 전탐석 — 전원을 넣고 네 칸(NAVI 지도 · 호이스트 카메라 · 레이더 · EO/IR)
+    simpleModeStart('msn'); ovhdSet('mpp2', 'IN'); dvr.pwr = false; dvrPress('power'); dvr.boot = 0; disp.pwr = true; dispSet({ lay: 'quad' });
+    let maps = [];
+    for (let i = 0; i < 40 && maps.length < 2; i++) { await w(200); maps = gl3dMaps().filter(m => m.id !== 'main'); }
+    const ids = maps.map(m => m.id).sort().join(','), gls = maps.map(m => { const c = m.map.getCanvas(); return c.getContext('webgl2') || c.getContext('webgl'); }).filter(Boolean);
+    simpleExit();
+    for (let i = 0; i < 50 && gl3dMaps().some(m => m.id !== 'main'); i++) await w(200);   // EO/IR 는 5초 쉬면 거둔다(EO_IDLE_MS)
+    return { ids, gl: gls.length, lost: gls.filter(g => g.isContextLost()).length, left: gl3dMaps().filter(m => m.id !== 'main').map(m => m.id).join(','),
+      sched: schedStats().tasks, frame: frameStats().list.length };
+  });
+  const c1 = await cycle(), c2 = await cycle(), c3 = await cycle();
+  t.ok(c3.sched <= c1.sched && c3.frame <= c1.frame, `화면을 세 번 여닫아도 타이머 · 그림 박자가 늘지 않는다(타이머 ${c1.sched} → ${c3.sched} · 박자 ${c1.frame} → ${c3.frame})`);
+  const glOk = c => c.gl >= 2 && c.lost === c.gl && c.left === '';
+  if (c1.gl === 0) t.ok(true, `(이 브라우저는 3D 지도를 만들지 못한다 — 건너뜀 · ${c1.ids})`);
+  else t.ok(glOk(c1) && glOk(c2) && glOk(c3),
+    `전탐석 3D 지도(${c1.ids}) — 닫으면 그래픽 문맥을 돌려준다(세 번 모두 ${[c1, c2, c3].map(c => c.lost + '/' + c.gl).join(' · ')} · 남은 지도 ${c3.left || '없음'})`);
+
+  // ── 10 화면 돌리기 ──
+  const fit = () => page.evaluate(() => {
+    const v = document.getElementById('simple-view'), vr = v.getBoundingClientRect();
+    const ks = [...v.querySelectorAll('canvas, svg, .ov-stage, .s9-host')].filter(e => e.getBoundingClientRect().width > 50).slice(0, 4);
+    return [Math.round(vr.width), Math.round(vr.height)].concat(ks.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), e.tagName === 'CANVAS' ? e.width + 'x' + e.height : ''].join(' '); })).join(' | ');
+  });
+  // 크기가 자리 잡을 때까지(0.25초 간격으로 두 번 같으면) — 고정 대기는 부하가 걸리면 모자란다(tests/flaky.md)
+  const settle = async (not) => { let p = null; for (let i = 0; i < 24; i++) { await page.waitForTimeout(250); const q = await fit(); if (q === p && q !== not) return q; p = q; } return p; };
+  const bad = [];
+  for (const k of ['pfd', 'cdu', 'ovhd', 'lcon']) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(k => simpleModeStart(k), k);
+    const p = await settle();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const a = await settle(p);
+    await page.evaluate(k => { simpleExit(); simpleModeStart(k); }, k);
+    const b = await settle();
+    if (a !== b) bad.push(`${k}: ${a} ≠ ${b}`);
+    await page.evaluate(() => simpleExit());
+  }
+  t.ok(bad.length === 0, `휴대폰을 돌리면(390×844 → 844×390) 새로 연 것과 같은 크기 — PFD · CDU · UPPER · LOWER` + (bad.length ? ' — ' + bad.join(' / ') : ''));
+  const R = await page.evaluate(async () => {
+    const n0 = rotRefitN; let rs = 0; const on = () => rs++;
+    window.addEventListener('resize', on);
+    window.dispatchEvent(new Event('orientationchange')); window.dispatchEvent(new Event('orientationchange'));
+    await new Promise(r => setTimeout(r, 600));
+    window.removeEventListener('resize', on);
+    return { n: rotRefitN - n0, rs };
+  });
+  t.ok(R.n === 1 && R.rs >= 1, `돌린 뒤(orientationchange 두 번) — 자리 잡고 한 번 더 맞춘다(${R.n}번 · resize ${R.rs})`);
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  // ── 8 NPX138 — 흰수리 · S-92 같은 상태 ──
+  const N1 = await page.evaluate(() => {
+    if (!npx.on) npxMn(1);
+    npx.edit = 'NORM'; npx.scanSw = 'NORM'; npx.ch = 1; npxChanSw(1); npxChanSw(1);
+    const v = JSON.parse(localStorage.getItem('npx138') || '{}');
+    return { ch: npx.ch, saved: v.ch, ac: AC_TYPE };
+  });
+  t.ok(N1.ch === 3 && N1.saved === 3, `흰수리 NPX — CHAN 두 번 → CH ${N1.ch}(저장 ${N1.saved})`);
+  const u = new URL(page.url()); u.searchParams.set('ac', 's92');
+  // 검사 틀(tests/lib/env.mjs)처럼 문서까지만 기다린다 — 'load' 는 브라우저로 넘긴 바깥 요청(지도 타일 등)까지 기다려 CI 에서 30초를 넘겼다(tests/flaky.md)
+  await page.goto(u.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
+  await page.getByText('시작하기').click().catch(() => {});
+  await page.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
+  const N2 = await page.evaluate(() => {
+    const o = { ac: AC_TYPE, ch: npx.ch, lcd: (npxLines().l || []).join('/') };
+    s92ConAct('npxChan', 1); o.ch2 = npx.ch; o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;
+    npx.ch = 1; _npxSave();                       // 처음대로
+    return o;
+  });
+  t.ok(N2.ac === 's92' && N2.ch === 3 && /\b03\b|CH ?3\b/.test(N2.lcd), `S-92 NPX — 흰수리에서 고른 CH 3 그대로(${N2.lcd})`);
+  t.ok(N2.ch2 === 4 && N2.saved === 4, `S-92 에서 CHAN → CH ${N2.ch2} · 같은 저장(${N2.saved}) — 흰수리로 돌아가도 이어진다`);
+
+  const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile|WebGL|webgl/i.test(e));
+  t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
+}

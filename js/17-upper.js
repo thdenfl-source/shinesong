@@ -277,7 +277,7 @@ function _ovhdZones(it) {
 // ── 콘솔 창 ── 같은 엔진으로 여러 창(UPPER · LOWER)을 그린다. 설계 크기를 창에 맞춰 통째로 줄이고 키운다.
 const OVHD_CONSOLES = { ovhd: { wrap: 'ovhd-wrap', plates: OVHD_PLATES, W: OVHD_W, H: OVHD_H, zoom: true } };   // 판을 누르면 확대(consoleZoom)
 // S-92A — 오버헤드는 eIPP 그림대로 SVG 한 장(63b-s92con.js 'S92OV') · 스위치 값은 위 흰수리 판(OVHD_PLATES — _ovhdAddPlates 로 이미 만들었다)을 함께 쓴다
-if (typeof acIs === 'function' && acIs('s92')) OVHD_CONSOLES.ovhd = { wrap: 'ovhd-wrap', plates: [{ x: 10, y: 10, w: 1704, h: 1310, items: [{ t: 'html', hid: 'S92OV', x: 0, y: 0, w: 1704, h: 1310 }] }], W: 1724, H: 1330 };
+if (typeof acIs === 'function' && acIs('s92')) OVHD_CONSOLES.ovhd = { wrap: 'ovhd-wrap', plates: [{ x: 10, y: 10, w: 1704, h: 1310, items: [{ t: 'html', hid: 'S92OV', x: 0, y: 0, w: 1704, h: 1310 }] }], W: 1724, H: 1330, fill: true };
 function consoleRegister(key, cfg) { OVHD_CONSOLES[key] = cfg; _ovhdAddPlates(cfg.plates); }
 function consoleBuild(key) {
   const C = OVHD_CONSOLES[key];
@@ -324,6 +324,15 @@ function consoleFit(key) {
   if (!wrap || !st) return;
   const W = wrap.clientWidth, H = wrap.clientHeight;
   if (!(W > 0 && H > 0)) return;
+  // 그림 한 장짜리 콘솔(C.fill — S-92 · 63b-s92con.js) — 판을 창 크기 그대로(배율 1) 둔다.
+  //   그림(SVG)이 제 비율로 맞추고 확대도 창 비율로 한다 — 휴대폰 세로 화면에서 작은 가로 칸에 갇혀 확대가 잘리던 일
+  if (C.fill) {
+    const px = v => v + 'px', fit = el => { if (el) Object.assign(el.style, { left: '0px', top: '0px', width: px(W), height: px(H) }); };
+    st.style.width = px(W); st.style.height = px(H); st.style.transform = 'none';
+    fit(st.querySelector('.ov-plate'));
+    C.plates[0].items.forEach(it => fit(it.hid && document.getElementById(it.hid)));
+    return;
+  }
   const [bx, by, bw, bh] = C.zm ? C.zm.box : [0, 0, C.W, C.H];
   const k = Math.min(W / bw, H / bh);
   st.style.transform = `translate(${(W / 2 - (bx + bw / 2) * k).toFixed(1)}px, ${(H / 2 - (by + bh / 2) * k).toFixed(1)}px) scale(${k.toFixed(4)})`;

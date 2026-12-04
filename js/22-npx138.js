@@ -333,3 +333,78 @@ function npxBuild() {
   npxRender();
 }
 if (document.getElementById('npx')) npxBuild();
+
+// ══════════════════════════════════════════════════════
+// 21 해상 VHF 채널표 — 🧰 도구 → 📻 NPX 채널표(기능 찾기 'NPX 채널')
+//   NPX 의 채널(1~99)을 표로 보고 고친다: 이름 · 수신 · 송신 주파수 · 스캔 · 협대역. 주파수 칸에 'M16' 처럼 해상 채널
+//   번호를 쓰면 그 채널 주파수(ITU 부록 18 — 단신은 선박 주파수 · 쌍신은 수신 = 해안국 +4.6MHz · 송신 = 선박국)로 채운다.
+//   '해경 채널표' — 해상 16 · 06 · 67 · 73 · 09 · 08 · 12 · 13 · 14 · 72 · 77 · 22A 와 해경 작전 · SAR(앞 7개는 처음 채널표와 같다)
+//   고친 채널은 기기 상태(localStorage 'npx138')에 남고 흰수리 · S-92 가 같이 쓴다
+// ══════════════════════════════════════════════════════
+const NPX_MAR_SIMPLEX = [6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 67, 68, 69, 71, 72, 73, 74, 77];
+function npxMarine(ch) {
+  const s = String(ch).toUpperCase().replace(/^M/, ''), a = /A$/.test(s), n = parseInt(s, 10);
+  if (!(n >= 1 && n <= 28) && !(n >= 60 && n <= 88)) return null;
+  if (n === 70) return null;                                                  // DSC 전용 — 음성 없음
+  const ship = n <= 28 ? 156 + 0.05 * n : 156.025 + 0.05 * (n - 60);
+  const f = v => Math.round(v * 1000) / 1000;
+  if (a || NPX_MAR_SIMPLEX.includes(n)) return { rx: f(ship), tx: f(ship), simplex: true };
+  return { rx: f(ship + 4.6), tx: f(ship), simplex: false };
+}
+const NPX_KCG_SET = NPX_PRESET.map(c => Object.assign({}, c)).concat([
+  [8, 'MARINE 08'], [12, 'MARINE 12'], [13, 'MARINE 13'], [14, 'MARINE 14'], [72, 'MARINE 72'], [77, 'MARINE 77'], ['22A', 'MARINE 22A']]
+  .map(([m, name], i) => { const f = npxMarine(m); return { n: 8 + i, name, rx: f.rx, tx: f.tx, rxT: 0, txT: 0, nb: false, sc: false }; }));
+function npxLoadKcg() { npx.chans = NPX_KCG_SET.map(c => Object.assign({}, c)); _npxSave(); try { npxRender(); } catch (e) { _swallow(e); } }
+// 표의 한 칸을 고친다 — k: name · rx · tx · sc · nb · del
+function npxTableSet(n, k, v) {
+  const c = Object.assign({}, npxChan(n));
+  if (k === 'del') { npx.chans = npx.chans.filter(x => x.n !== n); _npxSave(); return true; }
+  if (k === 'name') c.name = String(v).toUpperCase().split('').filter(ch => NPX_ALPH.includes(ch)).join('').slice(0, 12);
+  else if (k === 'rx' || k === 'tx') {
+    const m = /^M?\d{1,2}A?$/i.test(String(v).trim()) && /^M/i.test(String(v).trim()) ? npxMarine(String(v).trim()) : null;
+    if (m) { c.rx = m.rx; c.tx = m.tx; if (!c.name) c.name = 'MARINE ' + String(v).trim().slice(1).toUpperCase().padStart(2, '0'); }
+    else { const f = parseFloat(v); if (!(f >= NPX_FMIN && f <= NPX_FMAX)) return false; c[k] = npxSnap(f); }
+  } else if (k === 'sc' || k === 'nb') c[k] = !!v;
+  _npxPut(c); _npxSave(); try { npxRender(); } catch (e) { _swallow(e); }
+  return true;
+}
+function toggleNpxTable() {
+  let w = document.getElementById('npxtab-wrap');
+  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
+  if (!w) {
+    w = document.createElement('div'); w.id = 'npxtab-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
+    w.addEventListener('click', e => {
+      if (e.target === w) { w.style.display = 'none'; return; }
+      const b = e.target.closest('[data-nt]'); if (!b) return;
+      const [k, n] = b.dataset.nt.split(':');
+      if (k === 'x') { w.style.display = 'none'; return; }
+      if (k === 'kcg') npxLoadKcg();
+      else if (k === 'add') { const used = npx.chans.map(c => c.n); let m = 1; while (used.includes(m) && m < 99) m++; npxTableSet(m, 'name', 'NEW'); }
+      else if (k === 'del') npxTableSet(+n, 'del');
+      else if (k === 'go') { npx.ch = +n; _npxSave(); try { npxRender(); } catch (er) { _swallow(er); } }
+      else if (k === 'sc' || k === 'nb') npxTableSet(+n, k, !npxChan(+n)[k]);
+      _npxTableRender();
+    });
+    w.addEventListener('change', e => {
+      const i = e.target.closest('[data-nti]'); if (!i) return;
+      const [k, n] = i.dataset.nti.split(':');
+      if (!npxTableSet(+n, k, i.value)) { try { uiToast(`주파수는 ${NPX_FMIN} ~ ${NPX_FMAX} MHz · 해상 채널은 M16 처럼`, 'warn', 2500); } catch (er) { _swallow(er); } }
+      _npxTableRender();
+    });
+  }
+  w.style.display = 'flex'; _npxTableRender();
+}
+function _npxTableRender() {
+  const w = document.getElementById('npxtab-wrap'); if (!w) return;
+  const f = v => (+v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0');
+  const rows = npx.chans.map(c => `<tr class="${c.n === npx.ch ? 'on' : ''}"><td><button class="sim-btn" data-nt="go:${c.n}" title="이 채널로">${_npx2(c.n)}</button></td>` +
+    `<td><input data-nti="name:${c.n}" value="${c.name}" maxlength="12" size="10"></td>` +
+    `<td><input data-nti="rx:${c.n}" value="${f(c.rx)}" size="8"></td><td><input data-nti="tx:${c.n}" value="${f(c.tx)}" size="8"></td>` +
+    `<td><button class="sim-btn ${c.sc ? 'on' : ''}" data-nt="sc:${c.n}">SCAN</button></td><td><button class="sim-btn ${c.nb ? 'on' : ''}" data-nt="nb:${c.n}">NB</button></td>` +
+    `<td><button class="sim-btn" data-nt="del:${c.n}" title="지우기">✕</button></td></tr>`).join('');
+  w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>📻 NPX138 채널표</b><button class="sim-btn" data-nt="x">✕</button></div>
+    <div class="set-row"><span>채널표</span><div><button class="sim-btn" data-nt="kcg">해경 채널표 불러오기</button><button class="sim-btn" data-nt="add">채널 더하기</button></div></div>
+    <div style="overflow:auto;max-height:55vh"><table class="npxtab"><tr><th>CH</th><th>이름</th><th>수신 MHz</th><th>송신 MHz</th><th></th><th></th><th></th></tr>${rows}</table></div>
+    <div class="set-note">주파수 칸에 M16 · M06 · M22A 처럼 쓰면 해상 VHF 채널 주파수로 채웁니다(쌍신 채널은 수신 = 해안국). 가드 수신기는 GD1 = 16번 · GD2 = 06번. 흰수리 · S-92 의 NPX 가 같은 채널표를 씁니다.</div></div>`;
+}
+try { appRegister({ toggleNpxTable }); } catch (e) { _swallow(e); }

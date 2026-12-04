@@ -343,19 +343,27 @@ function shipSetLvl(lvl) {
 // ── 롤·피칭(너울에 흔들리는 갑판) — 설정창 ROLL(최대 10°) · PITCH(최대 5°) ──
 // 롤은 9초, 피칭은 6.5초 주기로 흔든다. 갑판 높이(착함 바닥)와 3D 모형이 함께 기울고,
 // 갑판에 앉은 헬기도 그 자세로 기운다.
+// 16 상하 운동(heave) — 바다 상태(29-env.js ENV_SEA_HEAVE)만큼 함정 전체가 오르내린다(m · 7.5초 + 11.3초 두 물결을 섞어
+//    매번 조금씩 다르게). 롤 · 피칭도 느린 물결(23초)이 세기를 0.75 ~ 1.25 배로 바꾼다 — 잔잔한 틈(quiescent period)이 생긴다
 const SHIP_ROLL_MAX = 10, SHIP_PITCH_MAX = 5, SHIP_ROLL_T = 9, SHIP_PITCH_T = 6.5;
-let shipRollAmp = 0, shipPitchAmp = 0, shipMotT = 0;
+const SHIP_HEAVE_MAX = 3, SHIP_HEAVE_T = [7.5, 11.3], SHIP_GROUP_T = 23;
+let shipRollAmp = 0, shipPitchAmp = 0, shipHeaveAmp = 0, shipMotT = 0;
 try {
   const a = JSON.parse(localStorage.getItem('shipMotion') || 'null');
   if (a && Number.isFinite(a.r) && Number.isFinite(a.p)) {
     shipRollAmp = Math.max(0, Math.min(SHIP_ROLL_MAX, a.r)); shipPitchAmp = Math.max(0, Math.min(SHIP_PITCH_MAX, a.p));
+    if (Number.isFinite(a.h)) shipHeaveAmp = Math.max(0, Math.min(SHIP_HEAVE_MAX, a.h));
   }
 } catch (e) { _swallow(e); }
-function shipMotionOn() { return shipRollAmp > 0 || shipPitchAmp > 0; }
-// 지금 함정의 롤(°, 우현이 내려가면 +) · 피치(°, 함수가 들리면 +)
+function shipMotionOn() { return shipRollAmp > 0 || shipPitchAmp > 0 || shipHeaveAmp > 0; }
+function shipMotionSave() { try { localStorage.setItem('shipMotion', JSON.stringify({ r: shipRollAmp, p: shipPitchAmp, h: shipHeaveAmp })); } catch (e) { _swallow(e); } }
+// 지금 함정의 롤(°, 우현이 내려가면 +) · 피치(°, 함수가 들리면 +) · 상하(m, 올라가면 +)
 function shipMotion() {
-  return { roll: shipRollAmp * Math.sin(2 * Math.PI * shipMotT / SHIP_ROLL_T),
-           pitch: shipPitchAmp * Math.sin(2 * Math.PI * shipMotT / SHIP_PITCH_T + 1) };
+  const t = shipMotT, w = 2 * Math.PI, g = 1 + 0.25 * Math.sin(w * t / SHIP_GROUP_T);
+  return { roll: shipRollAmp * g * Math.sin(w * t / SHIP_ROLL_T),
+           pitch: shipPitchAmp * g * Math.sin(w * t / SHIP_PITCH_T + 1),
+           heave: shipHeaveAmp * (0.75 * Math.sin(w * t / SHIP_HEAVE_T[0] + 2) + 0.25 * Math.sin(w * t / SHIP_HEAVE_T[1])),
+           group: g };   // 파군 — 롤 · 피칭 세기가 23초 주기로 ±25% 바뀐다
 }
 // 함정 좌표 [오른쪽 +, 함미 쪽 +](m) · 높이 h(m, 기본 갑판)의 점이 롤·피칭으로 오르내린 높이(m).
 // 3D 모형(_ship3dLayer)과 똑같은 회전(갑판 높이 · 함정 가운데를 축으로)으로 셈한다 — 그래야 갑판에
@@ -364,7 +372,7 @@ function shipHeaveAt(x, y, h) {
   if (!shipMotionOn()) return 0;
   const m = shipMotion(), R = heli3dRot(0, m.pitch, m.roll);
   const v = [-y, x, (h == null ? SHIP3D_DECK : h) - SHIP3D_DECK];
-  return R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2] - v[2];
+  return R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2] - v[2] + (m.heave || 0);
 }
 let _shipMot3dT = 0;
 // 시뮬 시간만큼 흔들림을 진행한다(07-sim.js — 일시정지 중에는 멈춘다)
@@ -566,7 +574,7 @@ function shipKey(k) {
       else if (shipInputMode === 'ROLL' || shipInputMode === 'PITCH') {
         if (shipInputMode === 'ROLL') shipRollAmp = Math.min(SHIP_ROLL_MAX, Math.max(0, v));
         else shipPitchAmp = Math.min(SHIP_PITCH_MAX, Math.max(0, v));
-        try { localStorage.setItem('shipMotion', JSON.stringify({ r: shipRollAmp, p: shipPitchAmp })); } catch (e) { _swallow(e); }
+        shipMotionSave();
         try { updateShip3d(); } catch (e) { _swallow(e); }
       }
       else if (shipInputMode === 'CRS') {
@@ -914,8 +922,8 @@ function _ship3dLayer() {
       if (!main || main.length !== 16) return;
       let sea = 0;
       try { const z = this.map.queryTerrainElevation([shipLon, shipLat]); if (Number.isFinite(z)) sea = z; } catch (e) { _swallow(e); }
-      const mo = shipMotionOn() ? shipMotion() : { roll: 0, pitch: 0 };
-      const mc = maplibregl.MercatorCoordinate.fromLngLat([shipLon, shipLat], sea + SHIP3D_DECK);   // 축 = 갑판 높이
+      const mo = shipMotionOn() ? shipMotion() : { roll: 0, pitch: 0, heave: 0 };
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([shipLon, shipLat], sea + SHIP3D_DECK + (mo.heave || 0));   // 상하 운동만큼   // 축 = 갑판 높이
       const sc = mc.meterInMercatorCoordinateUnits(), Sc = [[sc, 0, 0], [0, -sc, 0], [0, 0, sc]];
       const R = heli3dRot(shipHdg, mo.pitch, mo.roll);
       const r3 = R => new Float32Array([R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]);
@@ -1398,7 +1406,9 @@ init();
 // ── Service Worker 등록 (PWA 오프라인 지원) ──
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
+    // updateViaCache:'none' — sw.js 를 브라우저 캐시를 거치지 않고 물어본다(배포 뒤 몇 분 동안 옛 판이 보이던 일) · 연 지 5초 뒤 새 판을 한 번 묻는다
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(r => setTimeout(() => { try { r.update(); } catch (e) { /* 다음에 */ } }, 5000))
       .catch(err => console.warn('SW 등록 실패:', err));
   });
 }

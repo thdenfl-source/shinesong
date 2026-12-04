@@ -75,6 +75,11 @@ function setAircraftType(k, reload = true, extra = null) {
   return true;
 }
 try { document.documentElement.classList.add('ac-' + AC_TYPE); if (AC_TYPES[AC_TYPE].family) document.documentElement.classList.add('ac-' + AC_TYPES[AC_TYPE].family); } catch (e) { /* 그만 */ }
+// 5 늦게 읽기 — 기종 전용 파일(00-acload.js)은 document.write 로 차례대로 읽히지만, 파일 사이사이에 타이머 · 그림 박자가 돌 수 있다.
+//   그때 뒤 파일의 함수를 부르면 아직 없다(S-92 DU 메뉴가 HLTH · UTIL 없이 굳은 일 — 63d-s92du.js).
+//   acReady() — 페이지의 모든 파일을 다 읽었는가(그 전에 만든 것은 굳히지 말고 다시 만든다) · 다 읽으면 'acready' 신호
+function acReady() { return document.readyState !== 'loading'; }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { window.dispatchEvent(new Event('acready')); } catch (e) { /* 그만 */ } }, { once: true });
 // 지금 페이지가 읽은(또는 건너뛴) 기종 전용 파일(00-acload.js) — 진단 · 검사용
 function acLoadInfo() {
   return [...document.querySelectorAll('script[data-ac]')].map(s => ({ src: s.getAttribute('src'), ac: s.dataset.ac, st: s.dataset.acdone || '' }));
