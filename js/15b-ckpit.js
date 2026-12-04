@@ -34,11 +34,12 @@ const CKPIT_SCR = (typeof acIs === 'function' && acIs('cn235')) ? [
   // S-92A(eIPP Instrument Panel · 63-s92.js) — 세로 DU 다섯(베젤 230×285 · S92_BEZ): 부조종사 PFD · MFD · 가운데 EICAS(SYSTEM) · MFD · 기장 PFD /
   //   계기판 윗부분 한 장(s92G — 양끝 MWS · 혹 위 소화 T 손잡이 · 예비 고도계 · 속도계 · ESIS · EMER PWR)
   //   계기판은 위로 올려(S92_DY) 그 아래에 센터 페디스털 · 양옆에 사이드 콘솔이 보이게 한다(실기 배치 — 63b-s92con.js s92CkViewHtml)
-  { k: 'pfd', x: 201, y: 509, w: 172, h: 226 },
-  { k: 'map', x: 438, y: 509, w: 172, h: 226 },
-  { k: 'sys', x: 714, y: 509, w: 172, h: 226 },
-  { k: 'map', x: 991, y: 509, w: 172, h: 226 },
-  { k: 'pfd', x: 1227, y: 509, w: 172, h: 226 },
+  //   DU 다섯은 저마다 따로(du — 63d-s92du.js s92du.du1 ~ du5) · 가운데(du3)는 해경 옵션 레이더 전용 — 가로 화면 · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 넷
+  { k: 'pfd', du: 'du1', x: 201, y: 509, w: 172, h: 226 },
+  { k: 'map', du: 'du2', x: 438, y: 509, w: 172, h: 226 },
+  { k: 's92R', du: 'du3', x: 670, y: 509, w: 260, h: 196 },
+  { k: 'map', du: 'du4', x: 991, y: 509, w: 172, h: 226 },
+  { k: 'pfd', du: 'du5', x: 1227, y: 509, w: 172, h: 226 },
   { k: 's92G', x: 220, y: 326, w: 1160, h: 146 },
 ] : (typeof acIs === 'function' && acIs('as565')) ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
@@ -187,15 +188,14 @@ function toggleConsolePop(k) {
 // MFD 를 누르면 띄울 화면
 const CKPIT_SCR_POP = { pfd: 'pfd', sys: 'sysp', map: 'map', b206: 'pfd', ka32: 'pfd', s92G: 'pfd', cnG: 'cnglr', cnL: 'pfd', cnRH: 'pfd', cnC: 'cnctr', cnO: 'cnovhd',
   cnF: 'cnfms', cnR: 'cnrtu', cnP: 'cnped', cnSL: 'cncons', cnSR: 'cncons', cnB: 'cncb', cnW: 'cnwb' };
-// S-92 — 조종석 칸 → DU(63d-s92du.js s92du: pfd · mfd · eic)
-const CKPIT_S92DU = (typeof acIs === 'function' && acIs('s92')) ? { pfd: 'pfd', map: 'mfd', sys: 'eic' } : {};
+// S-92 — 조종석 칸마다 제 DU(CKPIT_SCR 의 du · 63d-s92du.js s92du.du1 ~ du5) · 가운데 레이더 DU 는 라인 셀렉트 키가 없다
+const CKPIT_S92RDR = 'du3';
 // S-92 베젤 키 — 칸마다 투명 단추(위 화면 단추 · OFF · 양옆 · 아래 · BRT/LUM/CONT ±)를 베젤 그림(_ckpitS92Bez) 자리에
 function _ckpitS92Keys(pct) {
-  if (!CKPIT_S92DU.pfd) return '';
   const B = S92_BEZ, PG = ['PFD', 'NAV', 'EICAS', 'HLTH', 'UTIL', 'VIDEO'];
   let h = '';
   CKPIT_SCR.forEach(s => {
-    const du = CKPIT_S92DU[s.k]; if (!du) return;
+    const du = s.du; if (!du || du === CKPIT_S92RDR) return;
     const x0 = s.x - B.sx, y0 = s.y - B.sy;
     const k = (n, x, y, w, ht, t) => { h += `<div class="s9-dukey" data-act="ckS92Key" data-arg='["${du}","${n}"]' title="${t}" style="${pct(x0 + x, y0 + y, w, ht)}"></div>`; };
     k('OFF', 6, 6, 14, 14, 'OFF');
@@ -269,7 +269,7 @@ function _ckpitSvg() {
   const PAN = CKPIT_SCR[0].k === 'pan', S92 = CKPIT_SCR.some(s => s.k === 's92G');   // S-92 — 차양 칸이 따로(63-s92.js) · 노브 줄 · 흰수리 주의등 없음
   const bez = CKPIT_SCR.map(s => {
     if (s.k === 's92G') return '';
-    if (S92) return _ckpitS92Bez(s.x - 29, s.y - 29);
+    if (S92) return s.du === CKPIT_S92RDR ? _ckpitS92RBez(s.x - 15, s.y - 15) : _ckpitS92Bez(s.x - 29, s.y - 29);
     const x = s.x - 14, y = s.y - 12, w = s.w + 28, h = s.h + (PAN ? 24 : 40);   // 팬더 — 아래 소프트키 띠가 없다(계기판 한 장)
     let keys = '';
     if (PAN) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${s.x - 2}" y="${s.y - 2}" width="${s.w + 4}" height="${s.h + 4}" fill="#050607"/>`;
@@ -352,6 +352,14 @@ function _ckpitS92Ped() {
 //   화면(172×226)이 29,29 에 · 라인 셀렉트 키 자리(side 가운데 y · bot 가운데 x) — 63d-s92du.js(창의 베젤 · 키 이름 · 누름)도 이 자리를 쓴다
 const S92_BEZ = { w: 230, h: 285, sx: 29, sy: 29, sw: 172, sh: 226, side: [81, 106, 131, 156, 180, 205],
   bot: [46.5, 70.5, 94.5, 118.5, 142.5, 166.5, 190.5], lx: 13, rx: 217, by: 270 };
+// S-92 가운데 레이더 DU 베젤(290×252 — 63d-s92du.js S92D_RBEZ) — 가로 화면(260×196 이 15,15 에) · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 넷(자리만)
+function _ckpitS92RBez(x, y) {
+  let s = `<rect x="${x}" y="${y}" width="290" height="252" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 12}" y="${y + 12}" width="266" height="202" fill="#050607"/>`;
+  for (const bx of [74, 122, 168, 216]) s += `<rect class="s9-rdrbtn" x="${x + bx - 17}" y="${y + 223}" width="34" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
+  s += `<text x="${x + 145}" y="${y + 246}" font-size="5" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">RADAR</text>`;
+  for (const [sx, sy] of [[x + 6, y + 6], [x + 284, y + 6], [x + 6, y + 246], [x + 284, y + 246]]) s += `<path d="M${sx - 2.5} ${sy}H${sx + 2.5}M${sx} ${sy - 2.5}V${sy + 2.5}" stroke="#0d0e10" stroke-width="1.2"/>`;
+  return s;
+}
 function _ckpitS92Bez(x, y) {
   const T = (tx, ty, t, fs = 5) => `<text x="${tx}" y="${ty}" font-size="${fs}" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">${t}</text>`;
   let s = `<rect x="${x}" y="${y}" width="230" height="285" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 27}" y="${y + 27}" width="176" height="230" fill="#050607"/>`;
@@ -386,8 +394,8 @@ function _ckpitEl() {
   el = document.createElement('div');
   el.id = 'sim-ckpit'; el.setAttribute('aria-hidden', 'true');
   const pct = (x, y, w, h) => `left:${(x / 16).toFixed(3)}%;top:${(y / 9).toFixed(3)}%;width:${(w / 16).toFixed(3)}%;height:${(h / 9).toFixed(3)}%`;
-  el.innerHTML = _ckpitSvg() + _ckHeelsSvg() + CKPIT_SCR.map((s, i) => (CKPIT_S92DU[s.k] && s.k !== 'pfd')
-    ? `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="ckS92Du" data-arg='["${CKPIT_S92DU[s.k]}"]' title="${s.k === 'map' ? 'MFD' : 'EICAS'} — 눌러 크게(SYSTEM 팝아웃 · 베젤 키째)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
+  el.innerHTML = _ckpitSvg() + _ckHeelsSvg() + CKPIT_SCR.map((s, i) => s.du
+    ? `<canvas class="ck-scr" data-i="${i}" data-du="${s.du}" data-no-fcp="1" data-act="ckS92Du" data-arg='["${s.du}"]' title="${s.du === CKPIT_S92RDR ? 'RADAR' : 'DU ' + s.du.slice(2)} — 눌러 크게(${s.du === 'du5' ? 'PFD' : 'SYSTEM'} 팝아웃 · 베젤 키째)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
     : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
     _ckpitS92Keys(pct) +
     Object.entries(CKPIT_CON).map(([k, c]) =>
@@ -456,7 +464,7 @@ function ckpitDraw() {
       else if (s.k === 's92G') { if (typeof s92GlareDraw === 'function') s92GlareDraw(c); }   // S-92 차양(63-s92.js)
       else if (s.k === 'pan') { if (typeof pantherDrawWide === 'function') pantherDrawWide(c); else if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }   // 칸에 가득(좌 · 가운데 · 우 묶음을 펼친다)
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
-      else if (CKPIT_S92DU[s.k] && s.k !== 'pfd' && typeof s92DuPaint === 'function') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); s92DuPaint(g, c, 0, 0, W, H, CKPIT_S92DU[s.k], false); }   // S-92 MFD · EICAS(63d-s92du.js)
+      else if (s.du) { if (typeof s92DuPaint === 'function') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); s92DuPaint(g, c, 0, 0, W, H, s.du, false); } }   // S-92 DU 다섯 — 저마다 제 화면(63d-s92du.js)
       else if (s.k === 'pfd') { if (typeof drawPfdTo === 'function') drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }
       else if (s.k === 'sys') {
@@ -764,7 +772,8 @@ try { CKPIT_POP.atc = 'ATC'; CKPIT_POP_AR.atc = 1.6; } catch (e) { _swallow(e); 
 function ckS92Open(k) { if (typeof s92CkOpen === 'function') s92CkOpen(k); }
 // S-92 DU — 베젤 라인 셀렉트 키(조종석 · 63d-s92du.js s92DuKey) · MFD/EICAS 를 누르면 SYSTEM 팝아웃에 그 DU(s92DuPop)
 function ckS92Key(du, k) { if (typeof s92DuKey === 'function') s92DuKey(du, k); }
-function ckS92Du(du) { if (typeof s92DuPop === 'function') s92DuPop(du); else toggleConsolePop('sysp'); }
+//   기장 PFD(du5)는 PFD 창(그 창이 du5 를 베젤째 보인다) · 나머지는 SYSTEM 팝아웃에 그 DU
+function ckS92Du(du) { if (du === 'du5') toggleConsolePop('pfd'); else if (typeof s92DuPop === 'function') s92DuPop(du); else toggleConsolePop('sysp'); }
 try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup, ckS92Open, ckS92Key, ckS92Du }); } catch (e) { _swallow(e); }
 
 // 화면 버튼(data-act) 연결 — 11-charts.js 보다 나중에 로드되므로 여기서 직접 등록한다

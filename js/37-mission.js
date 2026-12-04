@@ -848,9 +848,13 @@ const DISP_PAIRS = [['map', 'eo'], ['rdr', 'eo'], ['hoist', 'eo'], ['map', 'rdr'
 const disp = { lay: 'quad', ch: 1, pair: 0, bri: 100, pwr: true };
 // ── 전원 — 표시기 · 녹화기는 하부 콘솔 MPP 패널의 DMM 전원(⑩ MPP · DMM ON)에 물려 있다 ──
 //   DMM ON(기체 DC 전원 있음) → 녹화기 POWER 를 누르면(3초 시동) → 표시기 화면 전체가 들어온다. DMM 을 끄면 녹화기 · 화면이 함께 꺼진다
+//   S-92 — MPP 패널이 없다: 기체 AC 전기가 있으면 언제나 전원이 들어온다(63-s92.js s92VendorPwr)
 function msnDmmPwr() {
+  if (typeof s92VendorPwr === 'function') return s92VendorPwr();
   try { if (typeof ovhdGet !== 'function') return true; return ovhdGet('mpp2') === 'IN' && (typeof pwrDc !== 'function' || !!pwrDc()); } catch (e) { return true; }
 }
+// 전원이 없을 때 켤 곳(안내 글)
+function msnPwrHint() { return typeof s92VendorPwr === 'function' ? '기체 AC 전원(발전기 · APU · 지상 전원)' : '하부 콘솔 MPP 패널 — DMM ON'; }
 function msnScreenOn() { return disp.pwr && dvr.pwr && dvr.boot <= 0 && msnDmmPwr(); }
 // 화면이 꺼져 있으면 까맣게 · 무엇을 켜야 하는지 적어 둔다(표시기 M-PWR · 녹화기 POWER · DMM 전원)
 function _msnScrPwr() {
@@ -861,7 +865,7 @@ function _msnScrPwr() {
   scr.style.filter = on && disp.bri !== 100 ? `brightness(${disp.bri / 100})` : '';
   if (np) {
     const L = (a, b) => `<div>${a}</div><div>${b}</div>`;
-    const t = on ? '' : !msnDmmPwr() ? L('NO POWER', '<b>하부 콘솔 MPP 패널 — DMM ON</b>')
+    const t = on ? '' : !msnDmmPwr() ? L('NO POWER', `<b>${msnPwrHint()}</b>`)
       : !dvr.pwr ? L('NO POWER', '<b>녹화기(가운데) POWER</b> 를 누르십시오')
       : dvr.boot > 0 ? L('녹화기 시동 중', `${Math.ceil(dvr.boot)}초`) : L('표시기 꺼짐', '<b>M-PWR</b>');
     np.classList.toggle('on', !on); if (np.innerHTML !== t) np.innerHTML = t;

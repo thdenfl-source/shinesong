@@ -45,12 +45,12 @@ export async function run(page, t) {
     return o;
   });
   t.ok(A.ac === 's92' && A.eng === 2 && A.cls && /s92:true/.test(A.gate) && A.gate.split(',').every(x => x.endsWith(':true')), `?ac=s92 — S-92A(쌍발 · 흰수리 갈래) · 시작 화면 버튼 · 기종 그림 (${A.gate})`);
-  t.ok(A.scr === 'true,true,true,true' && /63-s92\.js/.test(A.loaded) && /63b-s92con\.js/.test(A.loaded) && !/62-ka32|48-panther/.test(A.loaded), `화면 — SYSTEM · CDU · UPPER · LOWER · 63-s92 파일만 읽음 (${A.loaded})`);
+  t.ok(A.scr === 'true,false,true,true' && /63-s92\.js/.test(A.loaded) && /63b-s92con\.js/.test(A.loaded) && !/62-ka32|48-panther/.test(A.loaded), `화면 — SYSTEM · UPPER · LOWER(CDU 창은 없다 ${A.scr}) · 63-s92 파일만 읽음 (${A.loaded})`);
   t.ok(A.vne0 === 165 && A.vne5 === 150 && A.vy === 80 && A.iasMax === 170 && A.dw === '17.17,1.3', `성능 — VNE 165kt · 5,000ft ${A.vne5} · Vy ${A.vy} · 하강풍 로터 지름 ${A.dw}`);
   t.ok(A.own === 's92' && A.icon && A.m3.body > 3000 && A.m3.gear > 100 && A.m3.blades === 4 && Math.abs(A.m3.r - 8.585) < 1e-6 && A.m3.tr === 1.675 && A.m3.ty > 0,
     `3D — 4날개 주로터(지름 17.17m) · 꼬리로터 오른쪽(3.35m) · 스폰슨 · 접이식 바퀴(${A.m3.gear}) · 꼭짓점 ${A.m3.body} · 지도 기호`);
   t.ok(A.paint === 'dark,white,red,yellow,blue,blue,red,red', `도색 — 레이돔 · 흰 기수 · 빨강/노랑/파랑 띠 · 파란 꼬리 · 꼬리 기둥 위 빨강 · 붉은 지붕 (${A.paint})`);
-  t.ok(A.ck === 'pfd,map,sys,map,pfd,s92G', `조종석 — 세로 DU 다섯(PFD · MFD · EICAS · MFD · PFD) · 계기판 윗부분(MWS · 소화 T 손잡이 · 예비 계기) (${A.ck})`);
+  t.ok(A.ck === 'pfd,map,s92R,map,pfd,s92G', `조종석 — DU 다섯(PFD · MFD · 가운데 가로 RADAR · MFD · PFD) · 계기판 윗부분(MWS · 소화 T 손잡이 · 예비 계기) (${A.ck})`);
   t.ok(A.glare > 30 && A.t1 === 'ARM' && A.t1b === 'UNARMED' && A.ta === 'PULLED' && A.tab === 'IN' && A.stby > 50,
     `차양 — 주경고 · 주의등 · LDG GEAR 램프(밝은 점 ${A.glare}) · 소화 T 손잡이 #1 ${A.t1} → ${A.t1b} · APU ${A.ta} → ${A.tab} · 예비 자세계(${A.stby})`);
   t.ok(A.g0 === 'false:true' && A.g1 === 'true:false' && A.gl === 'UP' && A.g2 === true, `착륙장치 — 땅에서는 올라가지 않음(${A.g0}) · 공중이면 UP(${A.g1}) · 다시 DOWN`);
@@ -179,78 +179,94 @@ export async function run(page, t) {
   // ── S-92 DU(63d-s92du.js) — 베젤 라인 셀렉트 키 · 화면 단추(PFD NAV EICAS …) · 메뉴(REF ▸ · BACK) · EICAS · NAV · 조종석 키 · FCP 감춤 ──
   const DU = await page.evaluate(async () => {
     const o = {};
-    o.cold = [S92D_COLD.pfd, S92D_COLD.mfd, S92D_COLD.eic, s92FdSel()].join(',');   // 전원 넣을 때 — #1 · #4 PFD · #2 · #3 EICAS · #5 NAV · FD SELECT 2
+    o.cold = [...S92D_IDS.map(k => S92D_COLD[k]), s92FdSel()].join(',');   // 전원 넣을 때 — 왼쪽부터 PFD · EICAS · RADAR · EICAS · PFD · FD SELECT 2
     o.fcp = [...document.querySelectorAll('#pfd-wrap .ctrl-bar, #fcp-simple, #pfd-sk')].every(e => e.offsetHeight === 0);
     // 창 베젤 — 캔버스를 눌러(pointerdown) 키가 듣는다
     const c = document.createElement('canvas'); c.width = 460; c.height = 570;
     c.style.cssText = 'position:fixed;left:0;top:0;width:460px;height:570px;z-index:99999'; document.body.appendChild(c);
     const g = c.getContext('2d');
-    s92DuPaint(g, c, 0, 0, 460, 570, 'eic', true); _s92dBind(c, () => 'eic');
+    s92DuPaint(g, c, 0, 0, 460, 570, 'du4', true); _s92dBind(c, () => 'du4');
     const L = _s92dLay.get(c), B = S92_BEZ, at = (u, v) => [L.bx + u * L.k, L.by + v * L.k];
     const press = (u, v) => { const [x, y] = at(u, v); c.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })); c.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, bubbles: true })); };
     o.hit = [s92DuHit(...at(78, 11), L), s92DuHit(...at(B.lx, B.side[0]), L), s92DuHit(...at(B.rx, B.side[5]), L), s92DuHit(...at(B.bot[3], B.by), L), s92DuHit(...at(B.rx, 44), L), s92DuHit(...at(13, 13), L)].join(',');
-    const pg0 = s92du.eic.pg;
-    press(78, 11); o.nav = s92du.eic.pg;                       // NAV 단추
+    const pg0 = s92du.du4.pg;
+    press(78, 11); o.nav = s92du.du4.pg;                       // NAV 단추
     const r0 = s92du.nav.rng; press(B.lx, B.side[0]); o.rng = r0 + '→' + s92du.nav.rng;   // L1 RNG +
     press(B.lx, B.side[1]); o.rngB = s92du.nav.rng;            // L2 RNG −
-    press(B.rx, B.side[4]); o.navCtl = s92du.eic.menu;         // R5 CTL ▸
+    press(B.rx, B.side[4]); o.navCtl = s92du.du4.menu;         // R5 CTL ▸
     press(B.lx, B.side[0]); o.terInhb = s92du.nav.terInhb; press(B.lx, B.side[0]);   // L1 TER INHB 켜고 끔
-    press(B.bot[6], B.by); o.navBack = s92du.eic.menu;         // B7 BACK
-    press(104, 11); o.eic = s92du.eic.pg;                      // EICAS 단추
-    s92du.eic.pg = pg0; c.remove();
+    press(B.bot[6], B.by); o.navBack = s92du.du4.menu;         // B7 BACK
+    press(104, 11); o.eic = s92du.du4.pg;                      // EICAS 단추
+    s92du.du4.pg = pg0; c.remove();
     // PFD 메뉴 — R1 REF ▸ → L1 HDG − · R1 HDG + · B7 BACK
-    s92DuKey('pfd', 'T:PFD');
-    const h0 = selHdg; s92DuKey('pfd', 'R1'); o.ref = s92du.pfd.menu;
-    s92DuKey('pfd', 'L1'); s92DuKey('pfd', 'L1'); const h1 = selHdg; s92DuKey('pfd', 'R1'); const h2 = selHdg;
-    o.hdg = ((h0 - h1 + 360) % 360) + ':' + ((h2 - h1 + 360) % 360) + ':' + s92DuKeyRep('pfd', 'L1');
-    s92DuKey('pfd', 'B7'); o.back = s92du.pfd.menu;
-    s92DuKey('pfd', 'B7'); o.hdgTop = selHdg === h2 && s92du.pfd.menu === 'TOP';   // TOP 의 빈 키(B7)는 아무 일도 안 한다
+    s92DuKey('du5', 'T:PFD');
+    const h0 = selHdg; s92DuKey('du5', 'R1'); o.ref = s92du.du5.menu;
+    s92DuKey('du5', 'L1'); s92DuKey('du5', 'L1'); const h1 = selHdg; s92DuKey('du5', 'R1'); const h2 = selHdg;
+    o.hdg = ((h0 - h1 + 360) % 360) + ':' + ((h2 - h1 + 360) % 360) + ':' + s92DuKeyRep('du5', 'L1');
+    s92DuKey('du5', 'B7'); o.back = s92du.du5.menu;
+    s92DuKey('du5', 'B7'); o.hdgTop = selHdg === h2 && s92du.du5.menu === 'TOP';   // TOP 의 빈 키(B7)는 아무 일도 안 한다
     applyDelta('hdg', (h0 - selHdg + 540) % 360 - 180);
     // 계층 — PFD 서브포맷 · OVLY ▸ · HLTH(HUMS ▸ · SUB STAT ▸ · RTN) · UTIL(AGW ENTER · CONFIG ▸ REJECT · RTN) · EICAS OBE
     const v0 = [s92du.pfdFmt, s92du.povl.tcas];
-    s92DuKey('pfd', 'B2'); o.fmt = s92du.pfdFmt; s92DuKey('pfd', 'B1'); o.fmt += ',' + s92du.pfdFmt;
-    s92DuKey('pfd', 'R4'); o.ovly = s92du.pfd.menu; s92DuKey('pfd', 'B2'); o.ovly += ',' + s92du.povl.tcas; s92DuKey('pfd', 'R4'); o.ovly += ',' + s92du.pfd.menu;
+    s92DuKey('du5', 'B2'); o.fmt = s92du.pfdFmt; s92DuKey('du5', 'B1'); o.fmt += ',' + s92du.pfdFmt;
+    s92DuKey('du5', 'R4'); o.ovly = s92du.du5.menu; s92DuKey('du5', 'B2'); o.ovly += ',' + s92du.povl.tcas; s92DuKey('du5', 'R4'); o.ovly += ',' + s92du.du5.menu;
     s92du.pfdFmt = v0[0]; s92du.povl.tcas = v0[1];
-    const m0 = s92du.mfd.pg;
-    s92DuKey('mfd', 'T:HLTH'); s92DuKey('mfd', 'B6'); o.hl = s92du.mfd.menu; s92DuKey('mfd', 'L3'); o.hl += ',' + s92m.hl.hums;
-    s92DuKey('mfd', 'B6'); o.hl += ',' + s92du.mfd.menu; s92DuKey('mfd', 'B1'); o.hl += ',' + s92du.mfd.menu; s92DuKey('mfd', 'B3'); o.hl += ',' + s92du.mfd.menu;
-    s92DuKey('mfd', 'T:UTIL'); o.uf = s92du.uf;
+    const m0 = s92du.du2.pg;
+    s92DuKey('du2', 'T:HLTH'); s92DuKey('du2', 'B6'); o.hl = s92du.du2.menu; s92DuKey('du2', 'L3'); o.hl += ',' + s92m.hl.hums;
+    s92DuKey('du2', 'B6'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B1'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B3'); o.hl += ',' + s92du.du2.menu;
+    s92DuKey('du2', 'T:UTIL'); o.uf = s92du.uf;
     const pax0 = s92m.ag.pax, gw0 = s92Agw().gw;
-    s92DuKey('mfd', 'L2'); s92DuKey('mfd', 'R1'); s92DuKey('mfd', 'R1'); o.agw = s92m.ag.pend; s92DuKey('mfd', 'R6'); o.agw += ',' + (s92m.ag.pax - pax0) + ',' + Math.round(s92Agw().gw - gw0);
+    s92DuKey('du2', 'L2'); s92DuKey('du2', 'R1'); s92DuKey('du2', 'R1'); o.agw = s92m.ag.pend; s92DuKey('du2', 'R6'); o.agw += ',' + (s92m.ag.pax - pax0) + ',' + Math.round(s92Agw().gw - gw0);
     s92m.ag.pax = pax0;
-    s92DuKey('mfd', 'B3'); s92DuKey('mfd', 'B2'); const a0 = s92m.cfg.altGw; s92DuKey('mfd', 'L1'); o.cfg = s92du.mfd.menu + ',' + (!!s92m.cfgP && s92m.cfgP.altGw !== a0);
-    s92DuKey('mfd', 'R2'); o.cfg += ',' + (s92m.cfgP === null && s92m.cfg.altGw === a0); s92DuKey('mfd', 'B7'); o.cfg += ',' + s92du.mfd.menu;
-    s92DuKey('mfd', 'T:EICAS'); const ob0 = s92du.obe; s92DuKey('mfd', 'B3'); o.obe = (s92du.obe !== ob0) + ',' + _s92dVal(_s92dItem('mfd', 'B3').lbl); s92DuKey('mfd', 'B3');
-    s92du.mfd.pg = m0;
+    s92DuKey('du2', 'B3'); s92DuKey('du2', 'B2'); const a0 = s92m.cfg.altGw; s92DuKey('du2', 'L1'); o.cfg = s92du.du2.menu + ',' + (!!s92m.cfgP && s92m.cfgP.altGw !== a0);
+    s92DuKey('du2', 'R2'); o.cfg += ',' + (s92m.cfgP === null && s92m.cfg.altGw === a0); s92DuKey('du2', 'B7'); o.cfg += ',' + s92du.du2.menu;
+    s92DuKey('du2', 'T:EICAS'); const ob0 = s92du.obe; s92DuKey('du2', 'B3'); o.obe = (s92du.obe !== ob0) + ',' + _s92dVal(_s92dItem('du2', 'B3').lbl); s92DuKey('du2', 'B3');
+    s92du.du2.pg = m0;
     // EICAS · NAV 그림 — 녹색(막대 · 칸) · 흰(거리 고리)
-    const cnt = (pg, f) => { const d = s92du.mfd, p0 = d.pg; d.pg = pg; const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400;
-      s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'mfd', false); d.pg = p0;
+    const cnt = (pg, f) => { const d = s92du.du2, p0 = d.pg; d.pg = pg; const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400;
+      s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'du2', false); d.pg = p0;
       const px = cc.getContext('2d').getImageData(0, 0, 300, 400).data; let n = 0; for (let i = 0; i < px.length; i += 4) if (f(px[i], px[i + 1], px[i + 2])) n++; return n; };
     o.eicG = cnt('EICAS', (r, g2, b) => g2 > 160 && r < 120 && b < 140);
     o.navW = cnt('NAV', (r, g2, b) => r > 200 && g2 > 200 && b > 200);
     o.hlth = cnt('HLTH', (r, g2, b) => g2 > 160 && r < 120);
     o.util = cnt('UTIL', (r, g2, b) => r + g2 + b > 150);
-    // 조종석 — DU 다섯에 키(위 6 · OFF · 양옆 12 · 아래 7 · ± 6) · 누르면 그 DU · MFD 를 누르면 SYSTEM 팝아웃에 그 DU
+    // 조종석 — 라인 셀렉트 키는 DU 넷(가운데 레이더 DU 없음 · 위 6 · OFF · 양옆 12 · 아래 7 · ± 6) · 누르면 그 DU · DU 를 누르면 SYSTEM 팝아웃에 그 DU
     o.keys = document.querySelectorAll('#sim-ckpit .s9-dukey').length;
-    const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["mfd","T:EICAS"]\']');
-    if (kEl) { kEl.click(); o.ckKey = s92du.mfd.pg; s92DuKey('mfd', 'T:NAV'); }
-    ckS92Du('mfd'); await new Promise(r => setTimeout(r, 300)); o.pop = ckConPop + ':' + s92du.win;
-    ckS92Du('eic'); await new Promise(r => setTimeout(r, 200)); o.pop2 = ckConPop + ':' + s92du.win;
-    ckS92Du('eic'); await new Promise(r => setTimeout(r, 200)); o.pop3 = String(ckConPop);
+    o.rdrKeys = document.querySelectorAll('#sim-ckpit .s9-dukey[data-arg^=\'["du3"\']').length;
+    const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["du2","T:EICAS"]\']');
+    if (kEl) { kEl.click(); o.ckKey = s92du.du2.pg + ':' + s92du.du4.pg; s92DuKey('du2', 'T:NAV'); }
+    ckS92Du('du2'); await new Promise(r => setTimeout(r, 300)); o.pop = ckConPop + ':' + s92du.win;
+    ckS92Du('du4'); await new Promise(r => setTimeout(r, 200)); o.pop2 = ckConPop + ':' + s92du.win;
+    ckS92Du('du4'); await new Promise(r => setTimeout(r, 200)); o.pop3 = String(ckConPop);
+    // 따로 움직인다 — 양끝 PFD(du1 · du5) · MFD 둘(du2 · du4) · 거리 · 서브포맷도 저마다
+    s92DuKey('du1', 'T:NAV'); o.ind = [s92du.du1.pg, s92du.du5.pg].join();
+    s92DuKey('du2', 'T:HLTH'); s92DuKey('du4', 'T:EICAS'); o.ind += '|' + [s92du.du2.pg, s92du.du4.pg].join();
+    const n1 = s92du.du1.nav.rng, n2 = s92du.du2.nav.rng; s92DuKey('du1', 'L1'); o.ind += '|' + (s92du.du1.nav.rng !== n1) + ',' + (s92du.du2.nav.rng === n2);
+    s92DuKey('du1', 'L2');
+    s92DuKey('du1', 'T:PFD'); s92DuKey('du1', 'B2'); o.ind += '|' + s92du.du1.pfdFmt + ',' + s92du.du5.pfdFmt; s92DuKey('du1', 'B1');
+    s92DuKey('du2', 'T:EICAS');
+    // 가운데 — 레이더 전용(화면 단추 · 라인 셀렉트 키가 듣지 않는다) · 가로 칸
+    o.rdr = [s92du.du3.pg, s92DuKey('du3', 'T:NAV'), s92DuKey('du3', 'L1'), s92du.du3.pg].join();
+    const rc = document.querySelector('#sim-ckpit canvas.ck-scr[data-du="du3"]'); o.rdrWide = !!rc && rc.clientWidth > rc.clientHeight;
+    // Vendor 전원 — AC 가 있으면 들어온다(MPP · DMM 스위치 없이)
+    o.vend = [typeof s92VendorPwr === 'function' && s92VendorPwr() === !!elecState().ac, msnDmmPwr() === s92VendorPwr()].join();
     return o;
   });
   t.ok(DU.fcp && DU.hit === 'T:NAV,L1,R6,B4,BRT+,OFF', `S-92 DU — 흰수리 FCP 감춤 ${DU.fcp} · 베젤 누른 자리 → 키 (${DU.hit})`);
   t.ok(DU.nav === 'NAV' && DU.rng === '10→20' && DU.rngB === 10 && DU.navCtl === 'CTL' && DU.terInhb === true && DU.navBack === 'TOP' && DU.eic === 'EICAS',
     `베젤 키 — NAV 단추 ${DU.nav} · L1 RNG + ${DU.rng} · L2 RNG − ${DU.rngB} · R5 CTL ▸ ${DU.navCtl} · L1 TER INHB ${DU.terInhb} · BACK ${DU.navBack} · EICAS 단추 ${DU.eic}`);
   t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R1 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
-  t.ok(DU.cold === 'PFD,EICAS,NAV,2', `전원 넣을 때 화면 — PFD · EICAS · NAV(가운데) · FD SELECT (${DU.cold})`);
+  t.ok(DU.cold === 'PFD,EICAS,RADAR,EICAS,PFD,2', `전원 넣을 때 화면 — PFD · EICAS · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
+  t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
+  t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0, `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys}`);
+  t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
   t.ok(DU.hl === 'HUMS,VIB,TOP,SUB,TOP', `HLTH — B6 HUMS ▸ · L3 VIB DIAG · B6 돌아옴 · B1 SUB STAT ▸ · B3 RTN (${DU.hl})`);
   t.ok(DU.uf === 'AGW' && DU.agw === '2,2,400' && DU.cfg === 'CONFIG,true,true,TOP' && DU.obe === 'true,HIDE OBE',
     `UTIL — 기본 ${DU.uf} · PAX + 두 번 · ENTER (${DU.agw}) · CONFIG ▸ ACFT · 고침 · REJECT · RTN (${DU.cfg}) · EICAS B3 (${DU.obe})`);
   t.ok(DU.eicG > 400 && DU.navW > 400 && DU.hlth > 100 && DU.util > 300, `화면 — EICAS 녹색 ${DU.eicG} · NAV 흰 고리 ${DU.navW} · HLTH ${DU.hlth} · UTIL ${DU.util}`);
-  t.ok(DU.keys === 160 && DU.ckKey === 'EICAS' && DU.pop === 'sysp:mfd' && DU.pop2 === 'sysp:eic' && DU.pop3 === 'null',
-    `조종석 DU 키 ${DU.keys} · 키 누름 ${DU.ckKey} · MFD 누르면 SYSTEM 팝아웃 ${DU.pop} → EICAS ${DU.pop2} → 다시 누르면 닫힘 ${DU.pop3}`);
+  t.ok(DU.keys === 128 && DU.ckKey === 'EICAS:EICAS' && DU.pop === 'sysp:du2' && DU.pop2 === 'sysp:du4' && DU.pop3 === 'null',
+    `조종석 DU 키 ${DU.keys} · 키 누름 ${DU.ckKey} · DU2 누르면 SYSTEM 팝아웃 ${DU.pop} → DU4 ${DU.pop2} → 다시 누르면 닫힘 ${DU.pop3}`);
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
@@ -261,7 +277,7 @@ export async function run(page, t) {
     { const d = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.dataset.noFcp = '1'; s92PfdDraw(c.getContext('2d'), 0, 0, 600, 800); return c.toDataURL('image/png'); });
       writeFileSync(P.replace(/\.png$/, '-pfd.png'), Buffer.from(d.split(',')[1], 'base64')); }
     // DU 베젤째 — PFD · NAV · EICAS(63d-s92du.js)
-    for (const [du, pg] of [['pfd', 'PFD'], ['mfd', 'NAV'], ['eic', 'EICAS']]) {
+    for (const [du, pg] of [['du5', 'PFD'], ['du2', 'NAV'], ['du4', 'EICAS'], ['du3', 'RADAR']]) {
       const d = await page.evaluate(([du, pg]) => { const c = document.createElement('canvas'); c.width = 920; c.height = 1140; const p0 = s92du[du].pg; s92du[du].pg = pg;
         s92DuPaint(c.getContext('2d'), c, 0, 0, 920, 1140, du, true); s92du[du].pg = p0; return c.toDataURL('image/png'); }, [du, pg]);
       writeFileSync(P.replace(/\.png$/, `-du-${pg.toLowerCase()}.png`), Buffer.from(d.split(',')[1], 'base64'));

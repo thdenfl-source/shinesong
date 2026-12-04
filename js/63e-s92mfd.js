@@ -17,6 +17,14 @@ const s92m = {
   cfg: { altGw: false, hoist: true, floats: true, aux: false, srch: true, flir: true }, cfgP: null,
   exc: [],
 };
+// HLTH 화면에서 보는 곳(보기 · 줄 · 쪽 · HUMS 쪽)은 DU 마다 따로 — 63d-s92du.js 가 지금 다루는 DU(s92DuUse)의 것을 읽고 쓴다
+//   (시험 시각 · 기록처럼 기체 전체의 것은 하나)
+['view', 'line', 'ssPg', 'hums'].forEach(k => {
+  const d0 = s92m.hl[k];
+  Object.defineProperty(s92m.hl, k, { enumerable: true,
+    get() { const d = typeof s92DuUse === 'function' ? s92DuUse() : null; if (!d) return d0; if (!d.hlv) d.hlv = { view: 'STAT', line: 0, ssPg: 0, hums: 'ENG' }; return d.hlv[k]; },
+    set(v) { const d = typeof s92DuUse === 'function' ? s92DuUse() : null; if (!d) return; if (!d.hlv) d.hlv = { view: 'STAT', line: 0, ssPg: 0, hums: 'ENG' }; d.hlv[k] = v; } });
+});
 try {
   const v = JSON.parse(localStorage.getItem(S92M_KEY) || 'null');
   if (v) {
