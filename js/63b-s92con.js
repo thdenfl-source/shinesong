@@ -600,6 +600,103 @@ function _s9Glass(x, y, w, h) {
 }
 // FD SELECT — 처음(설정 없음)은 2번 계통 · PFD 윗줄 'FD2' 도 이 값을 따른다
 function s92FdSel() { return (typeof s92c !== 'undefined' && s92c.fdSel) || '2'; }
+// ── NPX138 FM 무전기 — 흰수리 하부 콘솔 ⑧ 과 같은 기기(22-npx138.js 의 npx 상태 · 조작 함수를 그대로 쓴다) ──
+//   (ox, oy) 왼쪽 위 · sc 줄임 — 안쪽은 232 × 83 칸으로 그린다
+const _s9NpxOk = () => typeof npx !== 'undefined' && npx && typeof npxLines === 'function';
+function _s9NpxLcd(x, y, w, h, L) {
+  if (!L.length) return '';
+  const cw = (w - 3) / 16, fs = h * .4, op = (.3 + (+L[3] || 5) * .1).toFixed(2), cur = L[2] ? L[2].split(',').map(Number) : null, col = '#66e07a';
+  let s = `<g opacity="${op}">`;
+  [L[0], L[1]].forEach((line, li) => [...String(line).padEnd(16).slice(0, 16)].forEach((ch, ci) => {
+    const cx = x + 1.5 + cw * (ci + .5), by = y + h * (li ? .86 : .42), on = cur && cur[0] === li && ci >= cur[1] && ci < cur[1] + cur[2];
+    if (on) s += `<rect x="${(cx - cw / 2 + .2).toFixed(2)}" y="${(by + fs * .14).toFixed(2)}" width="${(cw - .4).toFixed(2)}" height="${(fs * .12).toFixed(2)}" fill="${col}"/>`;
+    const t = ch === '§' ? 'sc' : ch === '¶' ? 'P1' : on && ch === ' ' ? '_' : ch;
+    if (t.trim()) s += `<text x="${cx.toFixed(2)}" y="${by.toFixed(2)}" font-size="${(t.length > 1 ? fs * .62 : fs).toFixed(2)}" fill="${col}" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-weight="bold">${_s9cEsc(t)}</text>`;
+  }));
+  return s + '</g>';
+}
+function _s9Npx(ox, oy, sc) {
+  const T = (x, y, t, fs = 4.2, a = 'middle') => _s9Txt(x, y, t, { fs, a }), ok = _s9NpxOk;
+  const run = f => () => { if (ok()) { f(); _s9cT(() => npxRender()); } };
+  // 바탕 · 제목 · LCD(2줄 × 16자 — 흰수리 #npx-lcd 와 같은 글자 · 커서 · 밝기)
+  let s = `<g transform="translate(${ox} ${oy}) scale(${sc})"><rect x="0" y="0" width="232" height="83" rx="3" fill="#151618" stroke="#000" stroke-width="1.2"/>` +
+    `<rect x="1.5" y="1.5" width="229" height="80" rx="2.4" fill="none" stroke="#3a3c40" stroke-width=".6"/>` + [[4.5, 4.5], [227.5, 4.5], [4.5, 78.5], [227.5, 78.5]].map(([a, b]) => _s9Dz(a, b, 2)).join('') +
+    T(73, 7.6, 'NPX  FM  TRANSCEIVER', 4.4) + `<rect x="6" y="9.5" width="134" height="26" rx="1.5" fill="#050906" stroke="#000" stroke-width=".8"/>` +
+    _s9Disp(7.5, 11, 131, 23, 'npxLcd', { bg: '#0a160d', html: _s9NpxLcd, text: () => {
+      if (!ok() || !npx.on || !_npxPwr()) return [];
+      const { l, cur } = npxLines(); return [l[0], l[1], cur ? cur.join(',') : '', String(npx.bright)];
+    } }) + _s9Glass(7.5, 11, 131, 23);
+  // 아래 줄 — DISP(ID · RX · TX) · CHAN/SELECT(− +) · BRIGHT/NEXT(− +) · EDIT(CH · 가운데 · ST) · SQ/HELP
+  const Y = 54;
+  s += T(17, 43, 'DISP') + T(48, 43, 'CHAN') + T(82, 43, 'BRIGHT') + T(112, 43, 'EDIT') + T(133, 43, 'SQ') +
+    T(8, 48.6, 'ID', 3.3) + T(26, 48.6, 'TX', 3.3) + T(17, 67, 'RX', 3.5) + T(104, 48.6, 'CH', 3.3) + T(120, 48.6, 'ST', 3.3) +
+    T(38, Y + 1.6, '−', 4.6) + T(58, Y + 1.6, '+', 4.6) + T(72, Y + 1.6, '−', 4.6) + T(92, Y + 1.6, '+', 4.6) +
+    T(48, 67, 'SELECT', 3.5) + T(82, 67, 'NEXT', 3.5) + T(133, 67, 'HELP', 3.5) +
+    `<path d="M59 65.6H67M93 65.6H125" stroke="#d8dcdf" stroke-width=".4"/>`;
+  s += _s9Tog(17, Y, 'npxDisp', '', { h: true, pos: ['ID', 'RX', 'TX'], txt: false, name: 'NPX DISP', get: () => ok() ? npx.disp : 'ID', set: v => run(() => npxDispSw(v))() });
+  s += _s9Tog(112, Y, 'npxEdit', '', { h: true, pos: ['CH', 'NORM', 'ST'], txt: false, name: 'NPX EDIT', get: () => ok() ? npx.edit : 'NORM', set: v => run(() => npxEditSw(v))() });
+  // 로커(CHAN · BRIGHT) — 왼쪽 반 −, 오른쪽 반 + · 누르고 있으면 되풀이(CHAN 은 빨리)
+  const rock = (k, x, fn, name, rep) => {
+    _s9cReg(k, { name, rep, act: side => run(() => fn(side))() });
+    return `<g data-k="${k}" data-knob="1" class="s9-hit"><rect x="${x - 10}" y="${Y - 8}" width="20" height="16" fill="transparent"/>` +
+      `<rect data-d="${k}" data-btn="1" x="${x - 7}" y="${Y - 5}" width="14" height="10" rx="1.8" fill="#1d2023" stroke="#5f656b" stroke-width=".6"/>` +
+      `<path d="M${x} ${Y - 4.4}V${Y + 4.4}" stroke="#08090a" stroke-width=".8"/><path d="M${x - 6} ${Y - 4.1}H${x - 1}M${x + 1} ${Y - 4.1}H${x + 6}" stroke="#4d5257" stroke-width=".5"/></g>`;
+  };
+  s += rock('npxChan', 48, d => npxChanSw(d), 'NPX CHAN/SELECT', 90) + rock('npxBrt', 82, d => npxBrightSw(d), 'NPX BRIGHT/NEXT', 160);
+  // SQ — 흰 둥근 단추 · 누르는 동안 스켈치 열림(편집 중 · 켠 직후에는 HELP)
+  s += _s9Push(133, Y, 5.4, 'npxSq', { name: 'NPX SQ/HELP', fill: '#eef0f2', act: () => { if (ok()) npxSq(true); }, up: () => { if (ok() && npx.sq) npxSq(false); } });
+  // 오른쪽 — MN(전원 겸 주 수신 음량 · 왼쪽 끝 OFF) · GD(가드 음량) 노브 · RX/TX · GUARD 등 · SCAN/NORM/GD TX · GD1/GD2
+  const cap = (x, y, t) => `<text x="${x}" y="${y + 4.6}" font-size="4.4" fill="#f2f4f5" text-anchor="middle" font-family="${S9F}" font-weight="bold" font-style="italic" pointer-events="none">${t}</text>`;
+  s += `<path d="M146 5V78" stroke="#2c2e31" stroke-width=".8"/>` + T(153, 41.5, 'OFF', 3.2) + T(170, 78.5, 'MIN', 3.2) +
+    _s9Knob(164, 22, 'npxMn', '', { black: true, name: 'NPX MN', rep: 160, get: () => ok() ? (npx.on ? npx.mn : -.6) : 0, act: side => run(() => npxMn(side))() }, 11) + cap(164, 22, 'MN') +
+    _s9Knob(164, 60, 'npxGd', '', { black: true, name: 'NPX GD', rep: 160, get: () => ok() ? npx.gd : 0, act: side => run(() => npxGd(side))() }, 11) + cap(164, 60, 'GD');
+  s += `<path d="M175.5 22H186M175.5 60H186" stroke="#2c2e31" stroke-width=".8"/>` +
+    _s9Lamp(189, 22, 3.2, 'npxLed', () => ok() && npx.on && npx.sq && _npxPwr(), '#ffb21e') + _s9Lamp(189, 60, 3.2, 'npxGdLed', () => false, '#ffb21e');
+  s += T(211, 7.8, 'SCAN', 3.4) + T(219, 23.4, 'NORM', 3.2, 'start') + T(211, 39.4, 'GD TX', 3.4) + T(211, 47.4, 'GD1', 3.4) + T(211, 78.5, 'GD2', 3.4) +
+    _s9Tog(211, 23, 'npxScan', '', { pos: ['SCAN', 'NORM', 'GDTX'], txt: false, name: 'NPX SCAN', get: () => ok() ? npx.scanSw : 'NORM', set: v => run(() => npxScanSw(v))() }) +
+    _s9Tog(211, 62, 'npxGdSel', '', { pos: ['GD1', 'GD2'], txt: false, name: 'NPX GD1/GD2', get: () => ok() ? npx.gdSel : 'GD1', set: v => run(() => npxGdSel(v))() });
+  return s + `<text x="229" y="71.5" font-size="5" fill="#e8ecef" text-anchor="end" font-family="${S9F}" font-style="italic" font-weight="bold">✻nat</text></g>`;
+}
+// ── HF 조절기(크로노미터 오른쪽) — 주파수(2.000 ~ 29.9999 MHz) · 채널 · 변조(USB · LSB · AM) · 바꾸면 안테나 정합(TUNE 2초)
+//   실제 송수신은 하지 않는다(조작 연습용) · 값은 콘솔 상태(s92c)에 남는다 · 전원 DC 버스 + VOL 노브(왼쪽 끝 OFF)
+const S92_HF_CH = [2182, 4125, 6215, 8291, 8364, 12290];   // kHz — 조난 2182 · 해상 HF 호출 · 국제 조난(8364) …
+const S92_HF_STEP = [1000, 100, 10, 1, .1];
+const _s9HfChs = () => (Array.isArray(s92c.hfChs) && s92c.hfChs.length === S92_HF_CH.length ? s92c.hfChs : S92_HF_CH.slice());
+function s92HfOn() { return (s92c.hfVol != null ? +s92c.hfVol : 5) > 0 && _s9cT(() => (typeof pwrDc === 'function' ? pwrDc() : true), true); }
+function s92HfFreq() { return +s92c.hfF || 2182; }
+function _s9HfRetune() { s92c.hfTune = Date.now() + 2000; _s9cSave(); setTimeout(() => s92ConRenderAll(true), 2050); }
+function _s9HfTurn(side) {
+  if (!s92HfOn()) return;
+  if (s92c.hfCm === 'CH') { const n = S92_HF_CH.length; s92c.hfCh = (((+s92c.hfCh || 1) - 1 + side + n) % n) + 1; s92c.hfF = _s9HfChs()[s92c.hfCh - 1]; }
+  else s92c.hfF = Math.round(Math.max(2000, Math.min(29999.9, s92HfFreq() + side * S92_HF_STEP[+s92c.hfStep || 0])) * 10) / 10;
+  _s9HfRetune();
+}
+function _s9Hf(ox, oy, sc) {
+  const T = (x, y, t, fs = 4.2) => _s9Txt(x, y, t, { fs }), on = s92HfOn;
+  let s = `<g transform="translate(${ox} ${oy}) scale(${sc})"><rect x="0" y="0" width="122" height="107" rx="3" fill="#151618" stroke="#000" stroke-width="1.2"/>` +
+    `<rect x="1.5" y="1.5" width="119" height="104" rx="2.4" fill="none" stroke="#3a3c40" stroke-width=".6"/>` + [[5, 5], [117, 5], [5, 102], [117, 102]].map(([a, b]) => _s9Dz(a, b, 2.3)).join('') +
+    T(61, 8.6, 'HF  CONTROL', 4.6) + `<rect x="8" y="11" width="106" height="33" rx="1.5" fill="#050906" stroke="#000" stroke-width=".8"/>` +
+    _s9Disp(9.5, 12.5, 103, 30, 'hfDisp', { bg: '#0a160d', lines: true, fs: 7, cols: ['#66e07a', '#66e07a', '#43d8ff'], text: () => {
+      if (!on()) return [];
+      const cm = s92c.hfCm === 'CH', tune = (s92c.hfTune || 0) > Date.now(), st = S92_HF_STEP[+s92c.hfStep || 0];
+      return [`${cm ? 'CH ' + String(+s92c.hfCh || 1).padStart(2, '0') : 'FREQ '} ${s92c.hfMode || 'USB'}${tune ? '  TUNE' : ''}`,
+        `${s92HfFreq().toFixed(1)} KHZ`, cm ? 'PRESET' : `STEP ${st >= 1 ? st : '0.1'}`];
+    } }) + _s9Glass(9.5, 12.5, 103, 30);
+  const K = (x, k, l, act) => _s9Key(x, 55, 23, 9, k, l, { fs: 4, act: () => { if (on()) { act(); _s9cSave(); } } });
+  s += K(17, 'hfkMode', 'MODE', () => { const P = ['USB', 'LSB', 'AM']; s92c.hfMode = P[(P.indexOf(s92c.hfMode || 'USB') + 1) % P.length]; });
+  s += K(45, 'hfkCm', 'CH/FR', () => { s92c.hfCm = s92c.hfCm === 'CH' ? 'FREQ' : 'CH'; if (s92c.hfCm === 'CH') { s92c.hfF = _s9HfChs()[(+s92c.hfCh || 1) - 1]; _s9HfRetune(); } });
+  s += K(73, 'hfkStep', 'STEP', () => { s92c.hfStep = ((+s92c.hfStep || 0) + 1) % S92_HF_STEP.length; });
+  s += K(101, 'hfkSto', 'STO', () => {
+    if (s92c.hfCm === 'CH') return _s9cToast('HF STO — FREQ 로 맞춘 뒤 누르면 지금 채널에 저장');
+    const c = _s9HfChs().slice(), n = +s92c.hfCh || 1; c[n - 1] = s92HfFreq(); s92c.hfChs = c;
+    _s9cToast(`HF CH ${String(n).padStart(2, '0')} ← ${s92HfFreq().toFixed(1)} kHz 저장`);
+  });
+  s += T(20, 72.5, 'OFF/VOL', 3.4) + T(56, 75.5, 'SQL', 3.4) + T(95, 70.5, 'TUNE', 3.6) +
+    _s9Knob(20, 86, 'hfVol', '', { def: 5, black: true, name: 'HF VOL' }, 8) +
+    _s9Knob(56, 86, 'hfSq', '', { def: 5, black: true, name: 'HF SQL' }, 6) +
+    _s9Knob(95, 87, 'hfTn', '', { black: true, name: 'HF TUNE', get: () => Math.round(s92HfFreq() * 10) % 11, act: side => _s9HfTurn(side) }, 11);
+  return s + '</g>';
+}
 function _s92PdSvg() {
   const o = [], T = _s9Txt;
   // ── 사이드 콘솔(양쪽) ──
@@ -607,6 +704,9 @@ function _s92PdSvg() {
   // ── 페디스털 바탕(귀 모양 위 · 오른쪽 LDG GEAR 자리) ──
   o.push(`<path d="M272 84H800C784 88 773 100 772 124V362H667V642H302V124C301 100 290 88 272 84Z" fill="#151517" stroke="${S9C.edge}" stroke-width="1"/>`);
   o.push(_s9Afcs(0, '', false), _s9Afcs(293, '2', true));
+  // 좌우 FCP 사이 — 위 NPX138 FM 무전기(흰수리와 같은 기기 · 22-npx138.js) · 아래 왼쪽 크로노미터 · 오른쪽 HF 조절기
+  o.push(_s9Npx(464, 88, .6), _s9Hf(530, 142, .6));
+  o.push('<g transform="translate(-38 50)">');
   // 크로노미터(디지털 — SELECT 로 UT · LT · FT · ET · CONTROL 로 ET 시작 · 멈춤 · 0)
   o.push(`<rect x="505" y="92" width="57" height="64" rx="5" fill="#2a2c2f" stroke="#0c0d0e" stroke-width=".9"/>` + [[509, 96], [558, 96], [509, 152], [558, 152]].map(([a, b]) => _s9Sc(a, b, 1.6)).join('') +
     T(533.5, 103, 'M850', { fs: 2.4, w: 'normal' }) + T(533.5, 108.5, 'CHRONOMETER', { fs: 3 }));
@@ -627,6 +727,7 @@ function _s92PdSvg() {
     else { s92c.chrT0 = Date.now(); s92c.chrStop = 0; }
     _s9cSave();
   } }));
+  o.push('</g>');
   // RTU · REVERSION · LDG GEAR
   o.push(_s9Rtu(0, 1), _s9Rtu(230, 2));
   o.push(_s9Pnl(437, 209, 532, 287, { dzIn: 5.5 }), T(485, 215, 'REVERSION CONTROL', { fs: 3.6 }), _s9Brk(457, 512, 219, '', {}));
@@ -730,7 +831,7 @@ function _s92PdSvg() {
 function _s9Cfms(l) { s92c.fmsPg = l; _s9cSave(); _s9cToast(`FMS ${l}`); }
 _s9Sheet('S92PD', 110, 76, 850, 638, {
   scLc: [120, 81, 136, 209], scLa: [120, 290, 136, 208], scLv: [120, 498, 136, 209], scRc: [815, 81, 136, 209], scRa: [815, 290, 136, 208], scRv: [815, 498, 136, 209],
-  afcsL: [314, 86, 146, 120], chr: [505, 92, 57, 64], afcsR: [607, 86, 146, 120], rtuL: [302, 209, 135, 88], rev: [437, 209, 95, 78], rtuR: [532, 209, 135, 88],
+  afcsL: [314, 86, 146, 120], npx: [462, 86, 143, 54], chr: [465, 140, 61, 68], hf: [528, 140, 77, 68], afcsR: [607, 86, 146, 120], rtuL: [302, 209, 135, 88], rev: [437, 209, 95, 78], rtuR: [532, 209, 135, 88],
   gear: [683, 228, 82, 94], dcpL: [302, 297, 135, 58], flt: [437, 287, 95, 53], dcpR: [532, 297, 135, 58], fms: [302, 355, 135, 150], afcs: [437, 370, 95, 117],
   oei: [437, 487, 95, 65], knob: [532, 355, 135, 38], wx: [532, 393, 135, 47], cpi: [532, 440, 135, 34], hook: [276, 218, 22, 76], pkb: [674, 524, 28, 80],
 }, _s92PdSvg);
@@ -783,6 +884,7 @@ function _s9Seg7(x, y, w, h, txt, col) {
 }
 function _s9DispHtml(s, el, L) {
   const x = +el.dataset.x, y = +el.dataset.y, w = +el.dataset.w, h = +el.dataset.h, fs = s.fs || 6;
+  if (s.html) return s.html(x, y, w, h, L);
   if (s.seg7) return _s9Seg7(x, y, w, h, L[0], s.seg7) + (s.glass ? _s9Glass(x, y, w, h) : '');
   if (s.at) return L.map((t, i) => { const a = s.at[i] || s.at[s.at.length - 1]; return _s9Txt(a[0], a[1], t, { fs: a[4] || fs, col: a[3] || s.col || S9C.grn, a: a[2] || 'middle', w: 'bold', rot: s.rot }); }).join('');
   if (s.lines) return L.map((t, i) => _s9Txt(x + fs * .55, y + fs * 1.35 + i * fs * 1.28, t, { fs, col: (s.cols && s.cols[i]) || s.col || S9C.grn, a: 'start', w: 'bold' })).join('');
@@ -901,6 +1003,15 @@ function _s9Down(SH, e) {
   else if (tg === 'h') side = rot === 90 ? U : rot === -90 ? -U : L;
   else if (tg === 'v') side = rot === 90 ? -L : rot === -90 ? L : U;
   s92ConAct(g.dataset.k, side);
+  // 누르고 있는 동안 — spec.rep(ms 마다 되풀이 · 0.45초 뒤부터) · spec.up(놓을 때 할 일 — NPX SQ)
+  const sp = _S9C[g.dataset.k];
+  if (sp && (sp.rep || sp.up)) {
+    const k = g.dataset.k; let t0 = 0, rep = 0;
+    if (sp.rep) t0 = setTimeout(() => { rep = setInterval(() => s92ConAct(k, side), sp.rep); }, 450);
+    const stop = () => { clearTimeout(t0); clearInterval(rep); ['pointerup', 'pointercancel', 'blur'].forEach(ev => window.removeEventListener(ev, stop));
+      if (sp.up) { try { sp.up(); } catch (er) { _swallow(er); } s92ConRenderAll(true); } };
+    ['pointerup', 'pointercancel', 'blur'].forEach(ev => window.addEventListener(ev, stop));
+  }
 }
 function s92ConBuild() {
   Object.values(S9_SHEETS).forEach(SH => {

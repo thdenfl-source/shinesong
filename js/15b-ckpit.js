@@ -352,10 +352,10 @@ function _ckpitS92Ped() {
 //   화면(172×226)이 29,29 에 · 라인 셀렉트 키 자리(side 가운데 y · bot 가운데 x) — 63d-s92du.js(창의 베젤 · 키 이름 · 누름)도 이 자리를 쓴다
 const S92_BEZ = { w: 230, h: 285, sx: 29, sy: 29, sw: 172, sh: 226, side: [81, 106, 131, 156, 180, 205],
   bot: [46.5, 70.5, 94.5, 118.5, 142.5, 166.5, 190.5], lx: 13, rx: 217, by: 270 };
-// S-92 가운데 레이더 DU 베젤(290×252 — 63d-s92du.js S92D_RBEZ) — 가로 화면(260×196 이 15,15 에) · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 넷(자리만)
+// S-92 가운데 레이더 DU 베젤(290×252 — 63d-s92du.js S92D_RBEZ) — 가로 화면(260×196 이 15,15 에) · 라인 셀렉트 키 없음 · 아래 레이더 조작 단추 다섯(자리만 · 사진대로 작은 네모)
 function _ckpitS92RBez(x, y) {
   let s = `<rect x="${x}" y="${y}" width="290" height="252" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 12}" y="${y + 12}" width="266" height="202" fill="#050607"/>`;
-  for (const bx of [74, 122, 168, 216]) s += `<rect class="s9-rdrbtn" x="${x + bx - 17}" y="${y + 223}" width="34" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
+  for (const bx of [89, 117, 145, 173, 201]) s += `<rect class="s9-rdrbtn" x="${x + bx - 9}" y="${y + 223}" width="18" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
   s += `<text x="${x + 145}" y="${y + 246}" font-size="5" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">RADAR</text>`;
   for (const [sx, sy] of [[x + 6, y + 6], [x + 284, y + 6], [x + 6, y + 246], [x + 284, y + 246]]) s += `<path d="M${sx - 2.5} ${sy}H${sx + 2.5}M${sx} ${sy - 2.5}V${sy + 2.5}" stroke="#0d0e10" stroke-width="1.2"/>`;
   return s;
