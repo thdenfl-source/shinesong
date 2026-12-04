@@ -408,6 +408,31 @@ export async function run(page, t) {
   t.ok(/HANRA 7/.test(AI.tdA) && /MMSI 440123456/.test(AI.tdA) && /NO AIS/.test(AI.tdB) && AI.layer && AI.off,
     `지정 표적 정보에 AIS 이름 · MMSI / NO AIS · 2D 지도 AIS 겹 켜고 끄기 (${AI.tdA.split('\n').pop()} / ${AI.tdB.split('\n').pop()})`);
   if (process.env.MSN_SHOT) { await page.evaluate(() => { msnSpawn(4); rdr.tx = true; }); await page.waitForTimeout(3500); await page.screenshot({ path: process.env.MSN_SHOT }); }
+  // 레이더 지형 반사 · 해면 클러터(37-mission.js rdrLandRow · rdrSeaClut) — 가짜 DEM(정북 방위만 땅):
+  //   3.75~4.75NM 해안 언덕 100m · ~6.75NM 낮은 땅 20m(언덕 뒤 그림자) · ~8.75NM 산 400m · 다른 방위는 바다
+  const LR = await page.evaluate(() => {
+    const keep = { tc: window._tcElev, lat: S.lat, lon: S.lon, alt: S.alt, sea: env.sea, wd: windDir, ws: windSpd, mode: rdr.mode, tilt: rdr.tilt };
+    const la0 = 35, lo0 = 129; S.lat = la0; S.lon = lo0; S.alt = 500;
+    window._tcElev = (la, lo) => { if (Math.abs(lo - lo0) > 0.01) return 0; const nm = (la - la0) * 60; return nm >= 3.75 && nm < 4.75 ? 100 : nm >= 4.75 && nm < 6.75 ? 20 : nm >= 6.75 && nm < 8.75 ? 400 : 0; };
+    const row = rdrLandRow(0, 10, 20), o = {};   // 반 NM 마다
+    o.sea = row.slice(1, 8).every(v => v === 0); o.coast = row[8]; o.hill = row[9]; o.shadow = row.slice(10, 14).every(v => v === 0); o.mtn = row[14] > 0; o.plateau = row[17];
+    o.east = rdrLandRow(90, 10, 20).every(v => v === 0);
+    // 수평선 — 고도 30ft 에서 30NM 밖 20m 낮은 섬은 수평선 아래(안 보인다) · 2,000ft 에서는 보인다
+    window._tcElev = (la, lo) => Math.abs(lo - lo0) < 0.01 && (la - la0) * 60 > 30 && (la - la0) * 60 < 34 ? 20 : 0;
+    S.alt = 30; o.hzLow = rdrLandRow(0, 50, 50).some(v => v > 0); S.alt = 2000; o.hzHigh = rdrLandRow(0, 50, 50).some(v => v > 0);
+    // 해면 클러터 — 해상 상태 · 풍상 · MTI
+    rdr.mode = 'PT'; rdr.tilt = 0; windDir = 0; windSpd = 20; S.alt = 500;
+    const ext = (brg) => { let n = 0; for (let d = 0.05; d < 8; d += 0.05) if (rdrSeaClut(d, brg) > 0) n = d; return n; };
+    env.sea = 1; o.s1 = ext(0); env.sea = 5; o.s5 = ext(0); o.s5down = ext(180);
+    rdr.mode = 'MTI'; o.mti = ext(0); rdr.mode = 'LRS'; o.lrs = ext(0);
+    window._tcElev = keep.tc; Object.assign(S, { lat: keep.lat, lon: keep.lon, alt: keep.alt }); env.sea = keep.sea; windDir = keep.wd; windSpd = keep.ws; rdr.mode = keep.mode; rdr.tilt = keep.tilt;
+    return o;
+  });
+  t.ok(LR.sea && LR.coast === 1 && LR.hill === 0.6 && LR.shadow && LR.mtn && LR.east,
+    `레이더 지형 반사 — 해안선 첫 반사가 가장 밝고(${LR.coast}) · 언덕 뒤 낮은 땅은 그림자 · 그 뒤 산은 보인다 · 바다 방위는 없다 (${JSON.stringify(LR)})`);
+  t.ok(!LR.hzLow && LR.hzHigh, `수평선 — 30ft 에서 30NM 밖 낮은 섬은 안 보이고 2,000ft 에서는 보인다`);
+  t.ok(LR.s5 > LR.s1 * 2 && LR.s5 > LR.s5down * 1.3 && LR.mti === 0 && LR.lrs < LR.s5 * 0.5,
+    `해면 클러터 — 해상 상태 1 ${LR.s1.toFixed(2)}NM → 5 ${LR.s5.toFixed(2)}NM · 풍상이 풍하(${LR.s5down.toFixed(2)})보다 넓고 · MTI 0 · LRS 줄어듦(${LR.lrs.toFixed(2)})`);
   // 다음 묶음이 전탐석을 물려받지 않게
   await page.evaluate(() => { msnShow(false); msnVslClear(); rdr.tx = false; });
 }

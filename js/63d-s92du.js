@@ -175,8 +175,11 @@ function _s92dMenus() {
   };
 }
 let _s92dM = null;
+// HLTH · UTIL 메뉴는 63e-s92mfd.js 가 만든다 — S-92 파일은 기종을 고를 때 늦게 읽혀 63d 와 63e 사이에 그리기가 돌 수 있다.
+//   그때 만든 메뉴(HLTH · UTIL 이 빈 것)를 굳혀 두면 끝까지 키가 듣지 않는다 — 63e 가 읽힐 때까지는 굳히지 않는다.
+const _s92dFull = () => typeof s92HlthMenus === 'function' && typeof s92UtilMenus === 'function';
 function _s92dMenu(d) {
-  if (!_s92dM) _s92dM = _s92dMenus();
+  if (!_s92dM || (!_s92dM._full && _s92dFull())) { _s92dM = _s92dMenus(); _s92dM._full = _s92dFull(); }
   if ((d.menu === 'REF' || d.menu === 'CTL') && d.pg === 'PFD' && d.t && performance.now() - d.t > S92D_IDLE_MS) { d.menu = 'TOP'; d.stack = []; }   // REF · CTL 은 45초 동안 누르지 않으면 맨 위로
   const P = _s92dM[d.pg] || _s92dM.PFD;
   return P[d.menu] || P.TOP;
@@ -206,9 +209,9 @@ function s92DuKey(du, key) {
   if (!d || !key || !S92D_IDS.includes(du)) return false;
   s92DuUse(du);
   if (du === S92D_RDR && (key.startsWith('T:') || /^[LRB]\d$/.test(key))) return false;   // 레이더 전용 — 화면 단추 · 라인 셀렉트 키 없음
-  if (/^RB[1-5]$/.test(key)) {   // 레이더 DU 아래 단추 — RB1 해도(CHART) 켜고 끄기 · 나머지는 자리만
-    if (du !== S92D_RDR || key !== 'RB1' || typeof rdrChartSet !== 'function') return false;
-    rdrChartSet(!rdr.chart);
+  if (/^RB[1-5]$/.test(key)) {   // 레이더 DU 아래 단추 — s92RdrBtn(RB1 CHART · RB2 RANGE · RB3 MODE · RB4 GAIN · RB5 TX/STBY)
+    if (du !== S92D_RDR) return false;
+    return s92RdrBtn(+key.slice(2));
   }
   else if (key.startsWith('T:')) { const pg = key.slice(2); if (S92D_PAGES.includes(pg)) {
     if (pg === 'VIDEO' && d.pg === 'VIDEO' && !d.off) d.vid = S92D_VID[(S92D_VID.indexOf(d.vid) + 1) % S92D_VID.length];
@@ -316,14 +319,47 @@ function _s92dDim(g, d, x, y, w, h) {
   if (d.cont < 1) { g.fillStyle = `rgba(60,60,60,${((1 - d.cont) * 0.6).toFixed(2)})`; g.fillRect(x, y, w, h); }
 }
 // ── 가운데 DU — 레이더 전용(해경 옵션) ──
-//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 다섯(첫째 CHART — 해도 켜고 끄기 · 나머지는 자리만)
+//   화면은 전탐석(Vendor)의 탐색레이더 그림(37b-msnview.js rdrDrawTo) · 베젤은 가로(라인 셀렉트 키 없음) · 아래 레이더 조작 단추 다섯(s92RdrBtn — CHART · RANGE · MODE · GAIN · TX)
 const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [89, 117, 145, 173, 201], bw: 18, by: 230 };
 function _s92dRadar(g, x, y, w, h) {
+  try { s92RdrLblSync(); } catch (e) { _swallow(e); }
   if (typeof rdrDrawTo === 'function') { try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); } }
   g.fillStyle = '#000'; g.fillRect(x, y, w, h);
   const fs = Math.max(10, Math.round(h / 12));
   g.font = `bold ${fs}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3dff6a';
   g.fillText('RADAR', x + w / 2, y + h / 2);
+}
+// 레이더 DU 아래 단추 다섯 — 전탐석과 같은 레이더(37-mission.js rdr)를 조종석에서 다룬다.
+//   RB1 CHART(해도 — 권한과 상관없이 화면만) · RB2 RANGE(10 → 20 → 50 → 100 → 200 → 10NM) · RB3 MODE(PT · LRS · WX · … 차례로) ·
+//   RB4 GAIN(AUTO → 5 → 10 → … → 30 → AUTO) · RB5 TX ↔ STBY. RB2~5 는 레이더 권한(RDR CMD)이 CABIN 이면 듣지 않는다
+const S92D_RB_GAIN = [5, 10, 15, 20, 25, 30];
+function s92RdrLbl(i) {
+  if (typeof rdr === 'undefined') return '';
+  return ['CHART', `RNG ${rdr.rng}`, rdr.mode, rdr.agc ? 'G AUTO' : `G ${rdr.gain}`, rdr.tx ? 'TX' : 'STBY'][i - 1] || '';
+}
+// 조종석 그림(15b-ckpit.js)의 단추 글자 — 값이 바뀌었을 때만 고친다(전탐석에서 바꿔도 DU 를 그릴 때 따라온다)
+let _s92RdrSig = '';
+function s92RdrLblSync() {
+  if (typeof rdr === 'undefined') return;
+  const sig = [2, 3, 4, 5].map(s92RdrLbl).join('|'); if (sig === _s92RdrSig) return; _s92RdrSig = sig;
+  document.querySelectorAll('.s9-rdrlbl').forEach(e => { const i = +e.dataset.i; e.textContent = s92RdrLbl(i); e.setAttribute('fill', i === 5 && rdr.tx ? '#5dff7e' : '#d9dcdf'); });
+}
+function s92RdrBtn(n) {
+  if (typeof rdr === 'undefined') return false;
+  if (n === 1) { if (typeof rdrChartSet !== 'function') return false; rdrChartSet(!rdr.chart); return true; }
+  if (typeof rdrCkptOk === 'function' && !rdrCkptOk()) {
+    try { uiToast('레이더 권한이 전탐석(CABIN)에 있습니다 — RDR CMD 를 SHARE · CKPT 로', 'warn', 2500); } catch (e) { _swallow(e); }
+    return false;
+  }
+  if (n === 2) { const i = RDR_RNG.indexOf(rdr.rng); rdrRngStep(i >= RDR_RNG.length - 1 ? -(RDR_RNG.length - 1) : 1); }
+  else if (n === 3) { rdr.mode = RDR_MODES[(RDR_MODES.indexOf(rdr.mode) + 1) % RDR_MODES.length]; rdrClearPicture(); }
+  else if (n === 4) {
+    if (rdr.agc) { rdr.agc = false; rdr.gain = S92D_RB_GAIN[0]; }
+    else { const i = S92D_RB_GAIN.findIndex(v => v > rdr.gain); if (i < 0) rdr.agc = true; else rdr.gain = S92D_RB_GAIN[i]; }
+  }
+  else if (n === 5) rdrTx(!rdr.tx);
+  s92RdrLblSync();
+  return true;
 }
 function _s92dRBezel(g, d) {
   const B = S92D_RBEZ;
@@ -331,10 +367,13 @@ function _s92dRBezel(g, d) {
   const gr = g.createLinearGradient(0, 0, 0, B.h); gr.addColorStop(0, '#55585d'); gr.addColorStop(0.3, '#4a4d52'); gr.addColorStop(1, '#3c3f43');
   rr(0, 0, B.w, B.h, 6); g.fillStyle = gr; g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1.6; g.stroke();
   g.fillStyle = '#0a0b0c'; g.fillRect(B.sx - 3, B.sy - 3, B.sw + 6, B.sh + 6);
-  // 레이더 조작 단추 다섯 — 첫째 CHART(해도 켜고 끄기 · 켜지면 초록 글자) · 나머지는 자리만
+  // 레이더 조작 단추 다섯 — CHART · RANGE · MODE · GAIN · TX/STBY(켜지면 초록 글자)
   B.btn.forEach(bx => { rr(bx - B.bw / 2, B.by - 7, B.bw, 14, 2); g.fillStyle = '#2a2d31'; g.fill(); g.strokeStyle = '#121416'; g.lineWidth = 0.8; g.stroke(); });
   g.font = 'bold 4.2px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = typeof rdr !== 'undefined' && rdr.chart ? '#5dff7e' : '#d9dcdf'; g.fillText('CHART', B.btn[0], B.by);
+  B.btn.forEach((bx, i) => {   // 단추 글자 — 지금 값(CHART 켜짐 · TX 는 초록)
+    const on = typeof rdr !== 'undefined' && (i === 0 ? rdr.chart : i === 4 ? rdr.tx : false);
+    g.fillStyle = on ? '#5dff7e' : '#d9dcdf'; g.fillText(s92RdrLbl(i + 1), bx, B.by);
+  });
   g.font = 'bold 5px Arial, Helvetica, sans-serif'; g.fillStyle = '#d9dcdf';
   g.fillText('RADAR', B.w / 2, B.by + 13);
   [[6, 6], [B.w - 6, 6], [6, B.h - 6], [B.w - 6, B.h - 6]].forEach(([sx, sy]) => { g.strokeStyle = '#0d0e10'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); });

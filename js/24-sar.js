@@ -640,7 +640,9 @@ function _sarCamUpdate() {
   const [hl, ho] = sarHookLL();
   // 시점이 그대로면 움직이지 않는다(jumpTo 가 지도를 다시 그리게 해 — 멈춰 있어도 초당 20번 그렸다)
   const z = sarHoistCamZoom(w), view = `${ho.toFixed(7)},${hl.toFixed(7)},${z.toFixed(3)},${(+S.hdg).toFixed(1)}`;
-  if (view !== _sarCam.view) { _sarCam.view = view; _sarCam.repT = performance.now(); try { map.jumpTo({ center: [ho, hl], zoom: z, bearing: S.hdg, pitch: 0 }); } catch (e) { _swallow(e); } }
+  const slow = typeof gl3dSlowSkip === 'function' && view !== _sarCam.view && gl3dSlowSkip(map, performance.now());   // 3D 화면이 많이 떠 있으면 시점 옮기기도 초당 4번(64-gl3d.js · HUD 는 그대로)
+  if (slow) { /* 이번에는 건너뛴다 */ }
+  else if (view !== _sarCam.view) { _sarCam.view = view; _sarCam.repT = performance.now(); try { map.jumpTo({ center: [ho, hl], zoom: z, bearing: S.hdg, pitch: 0 }); } catch (e) { _swallow(e); } }
   else if (performance.now() - (_sarCam.repT || 0) > 250) { _sarCam.repT = performance.now(); try { map.jumpTo({ center: [ho, hl], zoom: z, bearing: S.hdg, pitch: 0 }); } catch (e) { _swallow(e); } }   // 요구조자 · 함정이 움직인다 — 그대로여도 초당 4번
   // HUD — 가운데 십자(바로 아래 = 고리가 내려가는 자리) · 케이블 · 높이 차 · 거리 · 유지 시간
   const c = _sarCam.hud; if (!c || !(w > 0 && H > 0)) return;

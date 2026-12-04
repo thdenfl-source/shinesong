@@ -85,6 +85,11 @@ export async function run(page, t) {
   O.g0 = await page.evaluate(() => ovhdGet('gen1')); await hitIn('S92OV', 'gen1', -1); O.g1 = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
   await hitIn('S92OV', 'gen1', -1); O.gm = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
   await page.evaluate(() => ovhdSet('gen1', 'ON'));
+  // FIRE EXTG(덮개 3단) — 흰수리 FIRE EXTGH 와 같은 스위치 · #1 T-HANDLE(ARM) 하고 RESERVE 로 → 2번 병이 나간다(36a-fire.js)
+  O.fx = await page.evaluate(() => { fireReset(); fireStart('e1', 1); s92GlareAct('fire1'); return ''; });
+  await hitIn('S92OV', 'fireExt', -1); await hitIn('S92OV', 'fireExt', -1);            // 덮개 · 위(RESERVE)
+  O.fx = await page.evaluate(() => { const o = ovhdGet('fireExtRes') + ':' + s92ConGet('fireExt') + ':' + fireSys.btl.MAIN + ':' + fireSys.btl.RESERVE;
+    ovhdGuardSet('fireExtRes', false); ovhdSet('fire1', 'UNARMED'); fireReset(); return o; });
   await hitIn('S92OV', 'pitot'); O.p = await page.evaluate(() => ovhdGet('pitotHeat'));
   await hitIn('S92OV', 'ai1'); O.ai = await page.evaluate(() => ovhdGet('engAi1')); await hitIn('S92OV', 'ai1');
   await hitIn('S92OV', 'logo'); O.logo = await page.evaluate(() => JSON.parse(localStorage.getItem('s92ConState') || '{}').logo);
@@ -94,6 +99,7 @@ export async function run(page, t) {
   t.ok(O.e1 === 'IDLE:IDLE' && O.e2 === 'OFF:STOP' && O.e3 === 'IDLE' && O.e4 === 'FLY', `엔진 조종 레버 — IDLE(${O.e1}) · STOP(${O.e2} — 흰수리 PCD OFF) · START 로 IDLE(${O.e3}) · FLY`);
   t.ok(O.f0 === 'OPEN:DIRECT' && O.f1 === 'OPEN:XFD' && O.f2 === 'CLOSE:OFF' && O.f3 === 'OPEN:XFD' && O.d1 === 'NORM' && O.d2 === 'JETT' && O.p !== 'AUTO' && O.ai === 'ON' && O.logo === 'ON',
     `연료 OFF/XFD/DIRECT — 위 반을 누르면 위로(${O.f0} → ${O.f1} → ${O.f2} → ${O.f3}) · LIFE RAFT JETT 덮개(${O.d1} → ${O.d2}) · PITOT HT ${O.p} · ENG ANTI-ICE ${O.ai} · LOGO 기억 ${O.logo}`);
+  t.ok(O.fx === 'RESERVE:RESERVE:true:false', `FIRE EXTG — 덮개 열고 RESERVE 쪽 → 흰수리 FIRE EXTGH RESERVE · ARM 된 #1 에 2번 병 방출 (${O.fx})`);
   t.ok(O.g0 === 'ON' && O.g1 === 'OFF:OFF' && O.gm === 'RESET:OFF' && O.lev === 'v:2', `AC GEN NO 1 — 한 칸씩 · RESET 은 잠깐(${O.g0} → ${O.g1} → ${O.gm}) · 토글 그림(${O.lev})`);
 
   // ── 센터 페디스털(LOWER) — AFCS 단추 · AP · 무전 · XPDR · 착륙장치 · DG/SLAVED ──
@@ -230,6 +236,8 @@ export async function run(page, t) {
     s92DuKey('du5', 'B2'); o.fmt = s92du.pfdFmt; s92DuKey('du5', 'B1'); o.fmt += ',' + s92du.pfdFmt;
     s92DuKey('du5', 'R4'); o.ovly = s92du.du5.menu; s92DuKey('du5', 'B2'); o.ovly += ',' + s92du.povl.tcas; s92DuKey('du5', 'R4'); o.ovly += ',' + s92du.du5.menu;
     s92du.pfdFmt = v0[0]; s92du.povl.tcas = v0[1];
+    // 늦게 읽기 경쟁 — 63e(HLTH · UTIL 메뉴)가 읽히기 전에 그리기가 메뉴를 먼저 만들어도 63e 가 읽힌 뒤에는 키가 듣는다(CI 에서만 났다)
+    { const hm = s92HlthMenus; _s92dM = null; s92HlthMenus = undefined; try { _s92dMenu(s92du.du2); } finally { s92HlthMenus = hm; } }
     const m0 = s92du.du2.pg;
     s92DuKey('du2', 'T:HLTH'); s92DuKey('du2', 'B6'); o.hl = s92du.du2.menu; s92DuKey('du2', 'L3'); o.hl += ',' + s92m.hl.hums;
     s92DuKey('du2', 'B6'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B1'); o.hl += ',' + s92du.du2.menu; s92DuKey('du2', 'B3'); o.hl += ',' + s92du.du2.menu;
@@ -254,7 +262,17 @@ export async function run(page, t) {
     o.rdrKeys = document.querySelectorAll('#sim-ckpit .s9-dukey[data-arg^=\'["du3"\']').length;
     o.rdrBtn = document.querySelectorAll('#sim-ckpit .s9-rdrbtn').length;
     { const c0 = rdr.chart, kd = document.querySelector('#sim-ckpit .s9-rdrkey[data-arg=\'["du3","RB1"]\']'); if (kd) kd.click();
-      o.rdrChart = [!!kd, rdr.chart === !c0, document.querySelector('#sim-ckpit .s9-rdrchart').getAttribute('fill') === (rdr.chart ? '#5dff7e' : '#d9dcdf'), s92DuKey('du3', 'RB2')].join(); rdrChartSet(c0); }
+      o.rdrChart = [!!kd, rdr.chart === !c0, document.querySelector('#sim-ckpit .s9-rdrchart').getAttribute('fill') === (rdr.chart ? '#5dff7e' : '#d9dcdf'), s92DuKey('du3', 'L1')].join(); rdrChartSet(c0); }
+    // RB2~5 — RANGE · MODE · GAIN · TX(권한이 CABIN 이면 듣지 않는다) · 조종석 단추 글자가 따라온다
+    { const k0 = { rng: rdr.rng, mode: rdr.mode, gain: rdr.gain, agc: rdr.agc, tx: rdr.tx, cmd: rdr.cmd, warm: rdr.warm, pwr: rdr.pwr };
+      rdr.pwr = true; rdr.warm = 0; rdr.rng = 200; rdr.mode = 'LRS'; rdr.agc = false; rdr.gain = 15; rdr.tx = false;
+      const key = n => { const e = document.querySelector(`#sim-ckpit .s9-rdrkey[data-arg='["du3","RB${n}"]']`); if (e) e.click(); return !!e; };
+      const lbl = i => { const e = document.querySelector(`#sim-ckpit .s9-rdrlbl[data-i="${i}"]`); return e ? e.textContent : '-'; };
+      const ks = [2, 3, 4, 5].map(key).every(Boolean);
+      o.rb = [ks, rdr.rng, rdr.mode, rdr.agc ? 'AUTO' : rdr.gain, rdr.tx, lbl(2), lbl(3), lbl(4), lbl(5)].join();
+      s92DuKey('du3', 'RB4'); s92DuKey('du3', 'RB4'); s92DuKey('du3', 'RB4'); o.rbAuto = rdr.agc;
+      rdr.cmd = 'CABIN'; const r0 = rdr.rng; o.rbCabin = s92DuKey('du3', 'RB2') === false && rdr.rng === r0; rdr.cmd = k0.cmd;
+      Object.assign(rdr, k0); }
       o.rdrCmd = `${rdr.cmd},${RDR_CMD_NM[rdr.cmd]},${rdrCkptOk()},${rdrCabinOk()}`;   // 시작 — 조종석 · 전탐석이 권한을 함께(S-92 글자 SHARE)
     const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["du2","T:EICAS"]\']');
     if (kEl) { kEl.click(); o.ckKey = s92du.du2.pg + ':' + s92du.du4.pg; s92DuKey('du2', 'T:NAV'); }
@@ -296,6 +314,8 @@ export async function run(page, t) {
   t.ok(DU.cold === 'PFD,NAV,RADAR,EICAS,PFD,2|PFD,NAV,RADAR,EICAS,PFD', `전원 넣을 때 화면 — 왼쪽부터 PFD · NAV · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
   t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST' && DU.hcam === 'true', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid}) · HOIST 카메라가 꺼지지 않고 그려진다(${DU.hcam})`);
+  t.ok(DU.rb === 'true,10,WX,20,true,RNG 10,WX,G 20,TX' && DU.rbAuto && DU.rbCabin,
+    `레이더 DU 단추 — RB2 RANGE(200 → 10) · RB3 MODE(LRS → WX) · RB4 GAIN(15 → 20 · 30 다음 AUTO) · RB5 TX · 조종석 글자 · 권한 CABIN 이면 듣지 않음 (${DU.rb} · ${DU.rbAuto} · ${DU.rbCabin})`);
   t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5 && DU.rdrChart === 'true,true,true,false' && DU.rdrCmd === 'SHARED,SHARE,true,true', `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn} · CHART ${DU.rdrChart} · 시작 권한 ${DU.rdrCmd}`);
   t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
@@ -308,6 +328,14 @@ export async function run(page, t) {
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
+  t.eq(await page.evaluate(() => { if (!document.getElementById('sim-ckpit')) { cockpitStart(); } return [!!document.querySelector('#sim-ckpit #ck-frm-s92'), !document.querySelector('#sim-ckpit #ck-frm-ka32'), simEyeM()].join(); }), 'true,true,3.4',
+    '조종석 창틀 — S-92 큰 앞유리 · 곧은 문 기둥 · 문 창 아래 턱 · 눈높이 3.4m');
+  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/s92-ground.wav sounds/s92-flight.wav', '소리 — S-92 합성 소리(sounds/s92-synth.py)');
+  // 대형기(12t) 조종 특성(14-simmode.js simHand) — 가감속 · 자세 · 요 · 토크가 흰수리보다 더디다 · 꼬리로터 현상은 그대로
+  const HV = await page.evaluate(() => ({ ty: simHandTy(), coax: simCoax(), acc: simGspdFly(0, 1, 1, -300, 300), accRef: GSPD_FLY_ACC,
+    roll: simHand('roll'), yawTau: simHand('yawTau'), tqTau: simHand('tqTau'), yawK: simCoaxYawK(5, 0) }));
+  t.ok(HV.ty === 's92' && !HV.coax && HV.acc < HV.accRef * 0.8 && HV.roll < 1 && HV.yawTau > 1 && HV.tqTau > 1 && HV.yawK === 1,
+    `S-92 — 조종간 가감속 ${HV.acc.toFixed(1)}kt/s(흰수리 ${HV.accRef}) · 롤 ×${HV.roll} · 요 시간 ×${HV.yawTau} · 토크 시간 ×${HV.tqTau} · 페달은 오토로테이션에서도 그대로`);
   if (process.env.S92_SHOT) {
     const P = process.env.S92_SHOT;
     await page.evaluate(() => { document.querySelectorAll('.ui-toast, #toast, .toast').forEach(e => e.remove()); });

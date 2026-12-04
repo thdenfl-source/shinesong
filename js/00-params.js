@@ -43,7 +43,8 @@ const TUNE_DEFAULT = {
   // 오토로테이션 착지 평가 — 좋음(강하 · 속도 · NR) · 거침(강하 · 속도) · 나머지는 손상
   autoTd: { goodFpm: 300, goodKt: 15, goodNr: 90, roughFpm: 600, roughKt: 25 },
   // 착수(물 위) — 플로트 ARMED 로 성공하는 강하 · 속도, 공항 몇 NM 안은 물로 보지 않는다
-  ditch: { fpm: 300, kt: 20, aptNm: 2 },
+  eyeM: { s92: 3.4, ka32: 3.3 },   // 조종석 눈높이(m · 바퀴 밑에서) — 없는 기종은 05-gps.js SIM_EYE_MIN_M(3) · 큰 기체일수록 높다(14-simmode.js simEyeM)
+  ditch: { fpm: 300, kt: 20, aptNm: 2, seaMax: 4 },   // seaMax — 플로트가 견디는 해상 상태(넘으면 전복 · 29b-storm.js)
   // 함정 HAPI — 접근각(°) 경계: 높음 > high · 정상 ≥ ok · 조금 낮음 ≥ slight · 그 아래 낮음
   hapi: { high: 4.5, ok: 2.5, slight: 1.5 },
   // TCAS — RA(거리 NM · 상대고도 ft · 남은 시간 s) · TA
@@ -53,6 +54,16 @@ const TUNE_DEFAULT = {
   afcs: { altPitchK: 0.0025, altPitchMax: 4, altPitchHys: 5, altPitchGuard: 15, crhtGndTau: 2 },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },
+  // 기종별 조종 특성(14-simmode.js simHand) — 흰수리 기준 1 · 큰 값일수록(시간) 굼뜨고 · 작은 값일수록(빠르기) 굼뜨다
+  //   acc 조종간 가감속 · roll/pitch 자세가 따라가는 빠르기 · yawTau 페달 요율이 붙는 시간 · tqTau 토크가 레버를 따라가는 시간
+  //   S-92(12t · 관성이 크다) — 가감속 · 자세 · 요 · 토크가 모두 느리다
+  //   KA-32(동축 반전) — 꼬리로터가 없어 요는 위아래 로터의 피치 차이로 낸다: 페달이 빨리 듣고(yawTau) 토크 반작용 요 · LTE ·
+  //     전이성향 · 횡류 구름이 없다(coax). 출력을 뺀 오토로테이션 저속에서는 페달이 약해지다 거꾸로 듣고(coaxRev),
+  //     속도가 붙으면 쌍꼬리날개 방향타가 페달을 돕는다(coaxRudKt 에서 다)
+  hand: {
+    s92: { acc: 0.7, roll: 0.7, pitch: 0.75, yawTau: 1.35, tqTau: 1.6 },
+    ka32: { acc: 0.85, roll: 0.85, pitch: 0.85, yawTau: 0.6, tqTau: 1.3, coax: 1, coaxTq0: 15, coaxTq1: 40, coaxRev: 0.35, coaxRudKt: 80, coaxRud: 0.7 },
+  },
   // 화면 조종간(STICK) — 사이클릭 감도(배) · 데드존(0~1)
   vstick: { pitchK: 1, rollK: 1, dead: 0 },
 };

@@ -54,7 +54,9 @@ function _navShipBank(L) {
   return Math.max(-25, Math.min(25, hdgErr * 2));
 }
 function navApBankTarget() {
-  const L = activeCourseLine();
+  let L = activeCourseLine();
+  // 백코스 — 국(LOC 안테나)을 지나는 같은 선을 반대로(전방 코스 + 180°) 따라간다. HSI 는 그대로 전방 코스
+  if (L && navBcOn && navSrc !== 'FMS') L = { from: destPoint(L.to[0], L.to[1], L.crs, 100), to: L.to, crs: normA(L.crs + 180) };
   if (!L) { _navDirectTo = false; return 0; }
   if (_navShipTacan()) return _navShipBank(L);
   const crs = courseCrsHere(L);    // 현재 위치에서 본 코스 방위(대권 보정)

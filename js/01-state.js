@@ -1005,6 +1005,9 @@ let vorObsCrs = 360; // VOR/LOC 전용 OBS 코스 — S.crs(FMS) 와 완전 분�
 
 // ── NAV AP (Course Tracking Autopilot) ──
 let navApOn = false;
+// 백코스(B/C) — LOC 뒤쪽 코스로 들어갈 때 NAV AP 가 코스를 거꾸로(전방 코스 + 180°) 잡는다(01b-state-nav.js navApBankTarget).
+// HSI 에는 전방 코스를 그대로 두면 바늘 감도가 맞다(실기와 같다). NAV AP 를 풀면 같이 풀린다
+let navBcOn = false;
 
 // ── Wind ──
 let windDir = 270; // direction FROM which wind blows (0-359°)
@@ -1140,6 +1143,7 @@ function toggleNavAp() {
   _shipNavPhase = null;              // 함정 접근 차례는 걸 때마다 처음부터 고른다
   { const b = document.getElementById('nav-ap-btn'); if (b) b.classList.toggle('on', navApOn); }   // FCP NAV 는 없앴다(SIMPLE 패널 NAVD CPL)
   if (!navApOn) {
+    navBcOn = false;                 // 백코스도 함께 푼다
     if (holdOn) holdExit();          // NAV 해제 시 홀딩도 해제
     bankTarget = 0;
     selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;   // 현재 헤딩 유지로 복귀

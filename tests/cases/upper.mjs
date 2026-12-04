@@ -78,6 +78,45 @@ export async function run(page, t) {
   const g2 = await get('trng1');
   t.ok(g0 === 'NORM' && open && g1 === 'TRNG' && g2 === 'NORM',
     `TRAINING 덮개 — 닫힘이면 그대로 · 열고 TRNG · 닫으면 OFF 로 (${g0} · ${open} · ${g1} · ${g2})`);
+
+  // 소화(36a-fire.js) — FIRE EXTGH 는 덮개 3단(MAIN · OFF · RESERVE) · ARM 된 곳에만 방출 · 병은 한 번 쓰면 빈다
+  await page.evaluate(() => { fireReset(); fireStart('e1', 1); ovhdSet('fire1', 'UNARMED'); ovhdSet('fire2', 'UNARMED'); });
+  const fx0 = await get('fireExtRes');
+  const fcas = () => page.evaluate(() => pfdMsgs().map(m => m.t).filter(x => /FIRE/.test(x)).join(','));
+  const fc0 = await fcas();
+  await press('[data-ov="fireExtRes"] .ov-bez', 'u');                    // 덮개 닫힘 — 덮개만 열린다
+  const fxClosed = await get('fireExtRes');
+  await page.waitForTimeout(250);
+  await press('[data-ov="fireExtRes"] .ov-pl.top');                       // ARM 없이 MAIN — 방출되지 않는다
+  const noArm = await page.evaluate(() => ({ v: ovhdGet('fireExtRes'), main: fireSys.btl.MAIN, fire: fireSys.on.e1 }));
+  await press('[data-ov="fireExtRes"] .ov-pl.side');                      // 가운데 OFF
+  const fmid = await get("fireExtRes");
+  await page.evaluate(() => ovhdSet('fire1', 'ARM'));                     // T 핸들 ARM — 연료 차단
+  await press('[data-ov="fireExtRes"] .ov-pl.top');                       // MAIN 방출
+  const m1 = await page.evaluate(() => ({ main: fireSys.btl.MAIN, res: fireSys.btl.RESERVE, fire: fireSys.on.e1 }));
+  await page.waitForTimeout(3400);
+  const fc1 = await fcas();
+  await press('[data-ov-cover="fireExtRes"]', 'c');                       // 덮개 닫으면 OFF
+  const closed = await get('fireExtRes');
+  t.ok(fx0 === 'OFF' && fxClosed === 'OFF' && fc0 === "1 ENGINE FIRE", `불이 나면 '1 ENGINE FIRE' · FIRE EXTGH 는 처음 OFF(덮개 닫힘) (${fx0} · ${fc0})`);
+  t.ok(noArm.v === 'MAIN' && noArm.main && noArm.fire, `T 핸들을 ARM 하지 않고 MAIN 으로 올리면 방출되지 않는다 — 병이 남고 불도 그대로 (${JSON.stringify(noArm)})`);
+  t.ok(fmid === "OFF" && !m1.main && m1.res && m1.fire, `가운데 OFF → ARM 하고 MAIN — 1번 병만 비고 불은 잠깐 뒤에 꺼진다 (${fmid} · ${JSON.stringify(m1)})`);
+  t.ok(fc1 === "FIRE EXTG M" && closed === 'OFF', `3초 뒤 불이 꺼지고 FIRE EXTG M(조언)만 남는다 · 덮개를 닫으면 OFF (${fc1} · ${closed})`);
+  // 잘 안 꺼지는 불 — MAIN 한 병으로는 남고 RESERVE 까지 들어가야 꺼진다 · APU 는 APU T 핸들(PULLED)
+  const two = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    fireReset(); ovhdSet('fire1', 'UNARMED'); fireStart('e2', 2); fireStart('apu', 1);
+    ovhdSet('fire2', 'ARM'); ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', 'MAIN'); ovhdSet('fireExtRes', 'OFF');
+    await w(3300); const after1 = fireSys.on.e2;
+    ovhdSet('apuFire', 'PULLED'); ovhdSet('fireExtRes', 'RESERVE');
+    await w(3300); const o = { after1, e2: fireSys.on.e2, apu: fireSys.on.apu, cas: pfdMsgs().map(m => m.t).filter(x => /FIRE/.test(x)).join(',') };
+    ovhdSet('fireExtRes', 'MAIN'); o.empty = fireSys.btl.MAIN === false;             // 빈 병은 다시 나가지 않는다
+    ovhdGuardSet('fireExtRes', false); ovhdSet('fire2', 'UNARMED'); ovhdSet('apuFire', 'IN'); fireReset();
+    o.reset = !fireSys.on.e2 && fireSys.btl.MAIN && fireSys.btl.RESERVE && !pfdMsgs().some(m => /FIRE/.test(m.t));
+    return o;
+  });
+  t.ok(two.after1 && !two.e2 && !two.apu && two.cas === 'FIRE EXTG M,FIRE EXTG R' && two.empty && two.reset,
+    `잘 안 꺼지는 불은 MAIN · RESERVE 두 병이 들어가야 꺼지고 · RESERVE 는 APU(PULLED)에도 들어간다 · 병 채우기로 처음처럼 (${JSON.stringify(two)})`);
   // 스프링 복귀 — 누르는 동안만 TEST
   const during = await press('[data-ov="chipTest"] .ov-bez', 'd', 60);
   t.ok(/"TEST"/.test(during) && await get('chipTest') === 'NORM', `CHIP DETECTOR TEST 는 누르는 동안만 (${during} → ${await get('chipTest')})`);

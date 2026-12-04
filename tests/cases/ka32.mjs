@@ -134,6 +134,22 @@ export async function run(page, t) {
   t.ok(Z.pop === 'lcon:true' && /^ball:\d+:block$/.test(Z.z1) && +Z.z1.split(':')[1] < 700 && Z.xfr && Z.out === 'null:0,0,980,1380',
     `확대 — Cockpit 팝아웃에서 판 누르면 그 판만(${Z.z1}) · 커진 COM ⇅ 듣는다(${Z.xfr}) · 판 밖이면 전체(${Z.out})`);
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
+  t.eq(await page.evaluate(() => [!!document.querySelector('#sim-ckpit #ck-frm-ka32'), !document.querySelector('#sim-ckpit #ck-frm-s92'), simEyeM()].join()), 'true,true,3.3',
+    '조종석 창틀 — KA-32 평면 유리(눈썹 창 가로대 · 곧은 문 기둥 · 발밑 창 틀) · 눈높이 3.3m');
+  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/ka32-ground.wav sounds/ka32-flight.wav', '소리 — 동축 반전 합성 소리(sounds/ka32-synth.py)');
+  // 동축 반전 특성(14-simmode.js simHand · simCoax) — 꼬리로터 현상이 없고 · 오토로테이션 저속에서 페달이 거꾸로 · 속도가 붙으면 방향타
+  const CX = await page.evaluate(() => {
+    const rc0 = rotorChar; rotorChar = true; rcOpt.collYaw = true;
+    const o = { ty: simHandTy(), coax: simCoax(), collYaw: rcYawRate(1), hover: simCoaxYawK(70, 0), auto: simCoaxYawK(5, 0), autoFast: simCoaxYawK(5, 80),
+      trL: simTrTq({ yaw: -1 }, 0), trR: simTrTq({ yaw: 1 }, 0) };
+    rotorChar = rc0;
+    simTrFailSet('drive'); o.trFail = simTrFail; simTrFailSet(null);
+    return o;
+  });
+  t.ok(CX.ty === 'ka32' && CX.coax && CX.collYaw === 0 && CX.trFail === null,
+    `KA-32 동축 반전 — 컬렉티브를 움직여도 토크 반작용 요가 없고(${CX.collYaw}) · 꼬리로터 고장은 걸리지 않는다(${CX.trFail})`);
+  t.ok(CX.hover === 1 && CX.auto < 0 && CX.autoFast > 0 && CX.trL === CX.trR && CX.trL > 0,
+    `페달 — 호버 ${CX.hover} · 오토로테이션 저속 ${CX.auto.toFixed(2)}(거꾸로) · 80kt ${CX.autoFast.toFixed(2)}(방향타) · 차동 피치 토크는 좌우 같다(${CX.trL.toFixed(1)}/${CX.trR.toFixed(1)})`);
   if (process.env.KA_SHOT) {
     const b64 = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 600; ka32DrawTo(c); return c.toDataURL('image/png').split(',')[1]; });
     writeFileSync(process.env.KA_SHOT, Buffer.from(b64, 'base64'));

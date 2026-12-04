@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v886';
+const CACHE = 'vfr-flight-v891';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -33,6 +33,7 @@ const CORE  = [
   // 앱 코드 — index.html 에서 분리한 조각들(로드 순서 = 실행 순서)
   './js/00-style.js',
   './js/00-style-b.js',
+  './js/00-style-c.js',
   './js/00-edition.js',
   './js/00-aircraft.js',
   './js/00-params.js',
@@ -55,6 +56,7 @@ const CORE  = [
   './js/09a-start.js',
   './js/09-cdu.js',
   './js/09a-cdu-perf.js',
+  './js/09c-cdu-checklist.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
   './js/11-charts.js',
@@ -84,6 +86,7 @@ const CORE  = [
   './js/27-b206coll.js',
   './js/28-debrief.js',
   './js/29-env.js',
+  './js/29b-storm.js',
   './js/30-scenario.js',
   './js/31-help.js',
   './js/32-callout.js',
@@ -91,6 +94,7 @@ const CORE  = [
   './js/34-infra.js',
   './js/35-kuhgrip.js',
   './js/36-kuhsys.js',
+  './js/36a-fire.js',
   './js/37-mission.js',
   './js/37a-dvr.js',
   './js/37b-msnview.js',
@@ -123,6 +127,8 @@ const CORE  = [
   './js/59-tapzoom.js',
   './js/60-seg7.js',
   './js/61-admin.js',
+  './js/64-gl3d.js',
+  './js/65-find.js',
   './js/62-ka32.js',
   './js/62b-ka32con.js',
   './js/63-s92.js',
@@ -145,6 +151,10 @@ const LATER = [
   './sounds/cn235-flight.wav',
   './sounds/as565-ground.wav',
   './sounds/as565-flight.wav',
+  './sounds/s92-ground.wav',
+  './sounds/s92-flight.wav',
+  './sounds/ka32-ground.wav',
+  './sounds/ka32-flight.wav',
 ];
 
 // 설치 시 핵심 파일 캐시 (HTTP 캐시 우회로 항상 최신본 저장)

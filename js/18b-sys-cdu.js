@@ -515,15 +515,16 @@ function _sysStatusPage(g, F) {
   // 화재 탐지 — FIRE DETECTOR 노브를 시험 자리로 돌리면 그 항목이 FIRE(붉게)
   const det = _ov('fireDet', 'OPER');
   panel(615, 30, 800, 136, 'Fire Detection');
-  ['ENG1', 'ENG2', 'APU', 'MGB'].forEach((n, i) => kv(625, 790, 58 + i * 20, n, det === n ? 'FIRE' : 'OK', det === n ? R : '#fff'));
+  const fz = { ENG1: 'e1', ENG2: 'e2', APU: 'apu' }, fon = n => det === n || (typeof fireSys !== 'undefined' && !!fireSys.on[fz[n]]);
+  ['ENG1', 'ENG2', 'APU', 'MGB'].forEach((n, i) => kv(625, 790, 58 + i * 20, n, fon(n) ? 'FIRE' : 'OK', fon(n) ? R : '#fff'));
   // 화재 소화 — TQS T HANDLE(ARM) · APU T-핸들 · RESERVE 스위치
   const f1 = _ov('fire1', 'UNARMED'), f2 = _ov('fire2', 'UNARMED'), res = _ov('fireExtRes', 'OFF');
   const on = (b, c) => [b ? 'On' : 'Off', b ? (c || R) : '#fff'];
-  const main = false, rsrv = res !== 'OFF';            // 주 소화기 방출 조작은 아직 없다(T HANDLE 은 ARM 까지)
+  const btl = typeof fireSys !== 'undefined' ? fireSys.btl : { MAIN: true, RESERVE: true };   // 36a-fire.js — 쓴 병은 DISCHRG
   panel(615, 158, 800, 386, 'Fire Extinguishing');
   [[186, 'ENG1 CMD', on(f1 === 'ARM', Y)], [205, 'ENG2 CMD', on(f2 === 'ARM', Y)], [224, 'APU CMD', on(_ov('apuFire', 'IN') === 'PULLED', Y)],
-   [279, 'MAIN DISCHRG', on(main)], [299, 'RSRV DISCHRG', on(rsrv)],
-   [342, 'MAIN Switch Position', main ? ['Disch', R] : ['Off', '#fff']], [365, 'RSRV Switch Position', rsrv ? [res, R] : ['Off', '#fff']]]
+   [279, 'MAIN DISCHRG', on(!btl.MAIN)], [299, 'RSRV DISCHRG', on(!btl.RESERVE)],
+   [342, 'MAIN Switch Position', res === 'MAIN' ? ['Disch', R] : ['Off', '#fff']], [365, 'RSRV Switch Position', res === 'RESERVE' ? ['Disch', R] : ['Off', '#fff']]]
     .forEach(([y, l, v]) => kv(625, 790, y, l, v[0], v[1]));
   // ADS 가열 — PITOT HEAT 스위치
   const ph = _ov('pitotHeat', 'AUTO');

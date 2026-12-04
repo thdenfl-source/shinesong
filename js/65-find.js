@@ -1,0 +1,137 @@
+// ═══ 65-find.js — 🔍 기능 찾기(27) ═══
+// 단추 · 창이 많아 어디 있는지 찾기 어렵다 — 이름 · 뜻 · 초성으로 찾아 곧바로 연다.
+//   여는 법: 🧰 도구 → 🔍 기능 찾기 · 단축키 Ctrl+K(맥 ⌘K) · 글 입력 칸이 아닐 때 '/'
+//   찾는 곳: ① 아래 FIND_ITEMS(뜻 · 다른 이름을 붙여 둔 목록) ② 🧰 도구 메뉴(33-train4.js TOOLS)
+//            ③ 지금 화면에 있는 단추(data-act — 이름 · 제목) — 같은 일은 한 번만
+//   ↑ ↓ 로 고르고 Enter 로 연다 · Esc 로 닫는다. 초성만 쳐도 된다(ㅅㅎ → 소화).
+const FIND_ITEMS = [
+  ['🌙 환경(날씨 · 시정 · 바다 상태 · 뇌우 · 해무 · 착빙 · 돌풍)', 'toggleEnvPanel', '날씨 기상 비 눈 안개 구름 실링 시정 야간 NVG 바다 파도 해상상태 뇌우 번개 천둥 난기류 돌풍 해무 착빙 결빙 외기온도'],
+  ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기)', 'toggleFirePanel', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU'],
+  ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
+  ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR'],
+  ['🎬 시나리오', 'toggleScenario', '시나리오 고장 비상 훈련 문제'],
+  ['⚙ 설정(조이스틱 · 단위 · 내보내기)', 'toggleSettings', '설정 옵션 조이스틱 단위 백업 내보내기 들여오기 키'],
+  ['📻 교신 연습', 'toggleRadioPractice', '교신 무선 ATC 관제 MAYDAY 무전'],
+  ['👨‍✈️ 부조종사(PM) — 콜아웃 · 체크리스트', 'toggleCrewPm', '부조종사 PM 콜아웃 체크리스트 승무원'],
+  ['🚤 협동 자산(함정 · 고속단정)', 'toggleAssets', '함정 고속단정 협동 구조 자산 인계'],
+  ['✈ 협동 비행(편대)', 'toggleWing', '편대 협동비행 두대 윙맨'],
+  ['📡 ATC 관제석', 'openAtc', 'ATC 관제 관제석 교관'],
+  ['🩺 진단 기록', 'toggleDiag', '진단 오류 로그 성능 FPS 3D 지도'],
+  ['🆘 SAR(요구조자)', 'toggleSarPanel', 'SAR 수색 구조 요구조자 익수자 호이스트 생존자'],
+  ['🧭 수색 패턴', 'toggleSarPattern', '수색 패턴 확장 사각 섹터 크리핑 라인'],
+  ['🔊 소리 켜기 · 끄기', 'toggleSound', '소리 사운드 음량 엔진소리 로터소리'],
+  ['🕹 SIM 모드(조이스틱 직접 조종)', 'toggleSimMode', 'SIM 시뮬 조이스틱 직접조종 수동 비행모델'],
+  ['🛩 조종석 보기(Cockpit)', 'toggleCockpitView', '조종석 칵핏 1인칭 계기판 앞유리'],
+  ['👁 밖에서 보기(EXT)', 'toggleExtView', '외부 시점 EXT 3인칭 밖'],
+  ['🌀 회전익 특성(LTE · 꼬리로터 고장)', 'toggleRotorChar', '회전익 특성 LTE 꼬리로터 토크 드리프트 전이양력'],
+  ['📘 교관 교범', 'openManual', '교범 매뉴얼 교관'],
+  ['❓ 도움말', 'toggleHelp', '도움말 사용법 안내 단축키'],
+  ['🗺 지도 미리 받기(오프라인)', 'toggleTilePrep', '오프라인 지도 타일 미리받기 저장'],
+  ['🖼 3D 화질 바꾸기', 'cycleMap3dQuality', '화질 3D 그래픽 해상도 느림 끊김 FPS'],
+];
+const _FIND_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+// 한글을 초성으로(그 밖의 글자는 그대로 · 소문자)
+function findCho(s) {
+  let o = '';
+  for (const ch of String(s).toLowerCase()) { const c = ch.charCodeAt(0) - 0xAC00; o += c >= 0 && c < 11172 ? _FIND_CHO[Math.floor(c / 588)] : ch; }
+  return o;
+}
+const _findNorm = s => String(s).toLowerCase().replace(/\s+/g, '');
+function _findFn(name) {
+  try { if (typeof APP_ACT !== 'undefined' && typeof APP_ACT[name] === 'function') return APP_ACT[name]; } catch (e) { _swallow(e); }
+  return typeof window[name] === 'function' ? window[name] : null;
+}
+// 찾을 거리 모으기 — { label, keys, run(), src }
+function findIndex() {
+  const out = [], seen = new Set();
+  const push = (label, keys, act, args, src) => {
+    const k = act + '|' + JSON.stringify(args || []);
+    if (seen.has(k) || !_findFn(act)) return;
+    seen.add(k); out.push({ label, keys: keys || '', act, args: args || [], src });
+  };
+  FIND_ITEMS.forEach(([l, f, k]) => push(l, k, f, [], 'list'));
+  try { if (typeof TOOLS !== 'undefined') TOOLS.forEach(([l, f]) => push(l, '', f, [], 'tools')); } catch (e) { _swallow(e); }
+  // 지금 화면에 있는 단추 — 조종석 · CDU · 콘솔 그림 안 단추는 빼고(이름이 짧은 스위치가 너무 많다)
+  document.querySelectorAll('button[data-act], .sim-btn[data-act], [data-act][title]').forEach(b => {
+    if (b.closest('#find-wrap, #cdu-wrap, #sim-ckpit, #ck-pop, svg')) return;
+    let args = [];
+    if (b.dataset.arg) { try { args = JSON.parse(b.dataset.arg); } catch (e) { return; } }
+    if (args.some(a => a === '$event' || a === '$el')) return;
+    const t = (b.getAttribute('title') || '').trim(), x = (b.textContent || '').replace(/\s+/g, ' ').trim();
+    const label = x && x.length <= 40 ? (t && t !== x ? `${x} — ${t.slice(0, 50)}` : x) : t.slice(0, 60);
+    if (!label || label.length < 2) return;
+    push(label, '', b.dataset.act, args, 'dom');
+  });
+  return out;
+}
+// 점수 — 이름 앞 · 이름 안 · 다른 이름 · 초성
+function findScore(it, q) {
+  const n = _findNorm(q); if (!n) return 0;
+  const L = _findNorm(it.label), K = _findNorm(it.keys), all = L + ' ' + K;
+  let s = 0;
+  if (L.replace(/^[^\w가-힣]+/, '').startsWith(n)) s = 100;
+  else if (L.includes(n)) s = 80;
+  else if (K.includes(n)) s = 60;
+  else if (/^[ㄱ-ㅎ]+$/.test(n) && findCho(all).includes(n)) s = 40;
+  else {
+    // 낱말 여러 개 — 모두 들어 있으면
+    const ws = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+    if (ws.length > 1 && ws.every(w => all.includes(w))) s = 50;
+  }
+  if (s && it.src === 'list') s += 5;            // 뜻을 붙여 둔 목록을 먼저
+  return s;
+}
+function findSearch(q, max = 12) {
+  return findIndex().map(it => ({ it, s: findScore(it, q) })).filter(o => o.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map(o => o.it);
+}
+function findRun(it) {
+  const fn = it && _findFn(it.act);
+  if (!fn) return false;
+  toggleFind(false);
+  try { fn(...it.args); } catch (e) { _swallow(e); }
+  return true;
+}
+let _findSel = 0, _findRes = [];
+function toggleFind(on) {
+  let w = document.getElementById('find-wrap');
+  const show = on === undefined ? !(w && w.style.display === 'flex') : !!on;
+  if (!show) { if (w) w.style.display = 'none'; return; }
+  if (!w) {
+    w = document.createElement('div'); w.id = 'find-wrap'; w.className = 'diag-like';
+    w.innerHTML = `<div class="set-box find-box"><div class="set-bar"><b>🔍 기능 찾기</b><button class="sim-btn" data-fx="x">✕</button></div>
+      <input id="find-q" type="search" autocomplete="off" placeholder="무엇을 찾을까요? (예: 뇌우 · 소화 · 화질 · ㅇㄹ)" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin:6px 0">
+      <div id="find-list"></div><div class="set-note">↑ ↓ 고르기 · Enter 열기 · Esc 닫기 · 단축키 Ctrl+K · /</div></div>`;
+    document.body.appendChild(w);
+    const q = w.querySelector('#find-q');
+    q.addEventListener('input', () => { _findSel = 0; findRender(); });
+    q.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { _findSel = Math.min(_findRes.length - 1, _findSel + 1); findRender(true); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { _findSel = Math.max(0, _findSel - 1); findRender(true); e.preventDefault(); }
+      else if (e.key === 'Enter') { findRun(_findRes[_findSel]); e.preventDefault(); }
+      else if (e.key === 'Escape') { toggleFind(false); e.preventDefault(); }
+    });
+    w.addEventListener('click', e => {
+      if (e.target === w || e.target.closest('[data-fx="x"]')) { toggleFind(false); return; }
+      const r = e.target.closest('[data-fi]'); if (r) findRun(_findRes[+r.dataset.fi]);
+    });
+  }
+  w.style.display = 'flex';
+  const q = w.querySelector('#find-q'); q.value = ''; _findSel = 0; findRender();
+  setTimeout(() => { try { q.focus(); } catch (e) { _swallow(e); } }, 0);
+}
+function findRender(keepRes) {
+  const w = document.getElementById('find-wrap'); if (!w) return;
+  const q = w.querySelector('#find-q').value;
+  if (!keepRes) _findRes = q.trim() ? findSearch(q) : FIND_ITEMS.filter(([, f]) => _findFn(f)).slice(0, 8).map(([l, f, k]) => ({ label: l, keys: k, act: f, args: [], src: 'list' }));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  w.querySelector('#find-list').innerHTML = _findRes.length
+    ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${esc(it.label)}</button>`).join('')
+    : '<div class="set-note">찾은 것이 없습니다 — 다른 말로 찾아 보십시오</div>';
+}
+// 단축키 — Ctrl+K · ⌘K · (글 입력 칸이 아닐 때) '/'
+document.addEventListener('keydown', e => {
+  const typing = e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); toggleFind(); return; }
+  if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFind(true); }
+});
+try { appRegister({ toggleFind }); } catch (e) { _swallow(e); }

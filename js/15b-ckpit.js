@@ -198,7 +198,8 @@ function _ckpitS92Keys(pct) {
     const du = s.du; if (!du) return;
     if (du === CKPIT_S92RDR) {   // 가운데 레이더 DU — 라인 셀렉트 키 없음 · 아래 첫 단추 CHART(해도 켜고 끄기)
       const rx = s.x - 15, ry = s.y - 15;
-      h += `<div class="s9-rdrkey" data-act="ckS92Key" data-arg='["${du}","RB1"]' title="CHART — 레이더 해도 켜고 끄기" style="${pct(rx + 80, ry + 223, 18, 14)}"></div>`;
+      ['CHART — 레이더 해도 켜고 끄기', 'RANGE — 10 · 20 · 50 · 100 · 200NM', 'MODE — PT · LRS · WX · …', 'GAIN — AUTO · 5 ~ 30', 'TX ↔ STBY']
+        .forEach((t, i) => { h += `<div class="s9-rdrkey" data-act="ckS92Key" data-arg='["${du}","RB${i + 1}"]' title="${t}" style="${pct(rx + 80 + i * 28, ry + 223, 18, 14)}"></div>`; });
       return;
     }
     const x0 = s.x - B.sx, y0 = s.y - B.sy;
@@ -300,7 +301,7 @@ function _ckpitSvg() {
   <!-- 앞유리 틀 — 위 띠 · 가운데 기둥 · 좌우 문 기둥 · 와이퍼 -->
   <path d="M0 0 H1600 V20 Q800 36 0 20 Z" fill="#141518"/>
   <path d="M786 0 H814 L820 ${PAN ? CKPIT_SCR[0].y - 14 : S92 ? 476 + S92_DY : 520} H780 Z" fill="url(#ck-post)"/>
-  ${PAN ? _ckpitPanFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
+  ${PAN ? _ckpitPanFrame() : S92 ? _ckpitS92Frame() : CKPIT_SCR[0].k === 'ka32' ? _ckpitKaFrame() : `<path d="M0 150 L0 250 L196 600 L246 570 Z" fill="url(#ck-post)"/>
   <path d="M1600 150 L1600 250 L1404 600 L1354 570 Z" fill="url(#ck-post)"/>`}
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
        가운데가 끊겨 보였다. 상부 콘솔 WINDSLD WIPER 스위치(LOW · HI · WASH)를 따라 밑동을 축으로 쓸어 움직인다(index.html ckWipe*).
@@ -333,6 +334,32 @@ function _ckpitSvg() {
   <!-- 사이클릭(좌 · 우) — 실기 그립 모양으로 35-kuhgrip.js 가 그 자리에 그린다(누르면 크게) -->
 </svg>`}`;
 }
+// 기종마다 앞유리 틀(26) — 좌우 대칭으로 왼쪽 도형만 주면 오른쪽은 거울로 그린다
+function _ckMirror(d) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => `${(1600 - +x).toFixed(0)} ${y}`); }   // 'x y' 짝마다(H · V 는 쓰지 않는다)
+function _ckFramePair(dL, fill) { return `<path d="${dL}" fill="${fill || 'url(#ck-post)'}"/><path d="${_ckMirror(dL)}" fill="${fill || 'url(#ck-post)'}"/>`; }
+// S-92 — 큰 앞유리 둘(가운데 기둥) · 위 오버헤드 콘솔이 앞유리 위로 내려온다 · 문 기둥이 곧게 서고 그 바깥은 문 창(아래로 길다) ·
+//   문 창 아래 턱(발밑 창 틀 — 실기의 아래 문 창)이 사이드 콘솔 위로 보인다
+function _ckpitS92Frame() {
+  return `<g id="ck-frm-s92">
+  <path d="M0 0 H1600 V44 Q800 70 0 44 Z" fill="#141518"/>
+  ${_ckFramePair('M150 40 L196 40 L264 ' + (540 + S92_DY) + ' L216 ' + (556 + S92_DY) + ' Z')}   <!-- 문 기둥 — 카울 어깨(y≈420)에 닿는다 -->
+  ${_ckFramePair('M0 300 L150 300 L150 316 L0 322 Z', '#1a1c1f')}
+  ${_ckFramePair('M60 640 L150 640 L150 900 L138 900 L138 652 L60 652 Z', '#1a1c1f')}
+  </g>`;
+}
+// KA-32 — 평면 유리 여러 장: 가운데 기둥 · 위 눈썹 창 띠(가로대)와 짧은 기둥 둘 · 곧은 문 기둥 · 문의 볼록 창 틀 ·
+//   계기판 아래 발밑 창(CHIN) 틀이 좌우 아래 구석에 보인다
+function _ckpitKaFrame() {
+  return `<g id="ck-frm-ka32">
+  <path d="M0 0 H1600 V30 Q800 46 0 30 Z" fill="#141518"/>
+  <path d="M230 128 Q800 108 1370 128 L1370 142 Q800 122 230 142 Z" fill="url(#ck-post)"/>
+  ${_ckFramePair('M520 20 L540 20 L546 128 L526 130 Z')}
+  ${_ckFramePair('M170 20 L214 20 L290 520 L246 530 Z')}
+  ${_ckFramePair('M0 210 Q110 190 190 230 L194 252 Q110 214 0 232 Z', '#1a1c1f')}
+  ${_ckFramePair('M80 800 L380 800 L384 812 L92 812 L92 900 L80 900 Z', '#1a1c1f')}
+  ${_ckFramePair('M380 800 L392 800 L404 900 L392 900 Z', '#1a1c1f')}
+  </g>`;
+}
 // S-92 계기판(eIPP Instrument Panel) — 검은 카울(가운데 혹 · 소화 T 손잡이 자리) · 회색 앞면 · 운용 한계 표지판 · 빛 감지기 · PED/ADJ 손잡이
 function _ckpitS92Face() {
   const sc = (x, y) => `<path d="M${x - 3} ${y}H${x + 3}M${x} ${y - 3}V${y + 3}" stroke="#16181a" stroke-width="1.4"/>`;
@@ -362,6 +389,8 @@ function _ckpitS92RBez(x, y) {
   let s = `<rect x="${x}" y="${y}" width="290" height="252" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 12}" y="${y + 12}" width="266" height="202" fill="#050607"/>`;
   for (const bx of [89, 117, 145, 173, 201]) s += `<rect class="s9-rdrbtn" x="${x + bx - 9}" y="${y + 223}" width="18" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
   s += `<text class="s9-rdrchart" x="${x + 89}" y="${y + 231.5}" font-size="4.2" font-family="Arial" font-weight="bold" fill="${typeof rdr !== 'undefined' && rdr.chart ? '#5dff7e' : '#d9dcdf'}" text-anchor="middle">CHART</text>`;
+  // RB2~5 — RANGE · MODE · GAIN · TX(지금 값 · 63d-s92du.js s92RdrLbl — 바뀌면 s92RdrLblSync 가 고친다)
+  [117, 145, 173, 201].forEach((bx, i) => { s += `<text class="s9-rdrlbl" data-i="${i + 2}" x="${x + bx}" y="${y + 231.5}" font-size="4.2" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">${typeof s92RdrLbl === 'function' ? s92RdrLbl(i + 2) : ''}</text>`; });
   s += `<text x="${x + 145}" y="${y + 246}" font-size="5" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">RADAR</text>`;
   for (const [sx, sy] of [[x + 6, y + 6], [x + 284, y + 6], [x + 6, y + 246], [x + 284, y + 246]]) s += `<path d="M${sx - 2.5} ${sy}H${sx + 2.5}M${sx} ${sy - 2.5}V${sy + 2.5}" stroke="#0d0e10" stroke-width="1.2"/>`;
   return s;

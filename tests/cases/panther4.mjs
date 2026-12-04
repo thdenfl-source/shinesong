@@ -256,4 +256,29 @@ export async function run(page, t) {
     plc.nwLock = n0; return o;
   });
   t.ok(nw.svg && nw.lock && nw.free, `하부 콘솔 NOSE WHEEL — 레버를 돌리면 고정 · 다시 돌리면 자유`);
+  // B/C(백코스) — 전방 코스 090 의 LOC 동쪽 10NM · 코스 북쪽 0.1NM 에서 기수 270 으로 들어온다:
+  //   LOC 는 거꾸로(180° 틀어지게) 잡으려 하고 · B/C 는 왼쪽(남쪽)으로 조금 틀어 코스에 붙는다
+  const bc = await page.evaluate(() => {
+    const keep = { lat: S.lat, lon: S.lon, hdg: S.hdg, spd: S.spd, alt: S.alt, src: navSrc, nl: navLat, nn: navLon, obs: vorObsCrs, ws: windSpd, loc: navRadios.NAV1.loc };
+    const st = [37.5, 127.0], p = destPoint(...destPoint(st[0], st[1], 90, 10), 0, 0.1);
+    S.lat = p[0]; S.lon = p[1]; S.hdg = 270; S.spd = 100; S.alt = 2000; windSpd = 0;
+    navLat = st[0]; navLon = st[1]; vorObsCrs = 90; navRadios.NAV1.loc = true;
+    if (navSrc !== 'NAV1') setNavSrc('NAV1'); navLat = st[0]; navLon = st[1];
+    const o = {};
+    o.locBank = navApBankTarget();
+    navBcOn = true; o.bcBank = navApBankTarget();
+    S.lat = destPoint(st[0], st[1], 90, 10)[0]; S.lon = destPoint(st[0], st[1], 90, 10)[1]; o.onCrs = Math.round(navApBankTarget());
+    navBcOn = false;
+    // 콘솔 B/C 단추 — LOC 주파수일 때 걸리고 · 램프(plcCdvOn) · 다시 누르면 NAV AP 와 함께 풀린다
+    plc.cpl.cycl = true; plc.cpl.coll = true; if (navApOn) toggleNavAp();
+    plcCdv('bc'); o.on = navApOn && navBcOn && plcCdvOn().bc && !plcCdvOn().loc;
+    plcCdv('bc'); o.off = !navApOn && !navBcOn && !plcCdvOn().bc;
+    navRadios.NAV1.loc = false; plcCdv('bc'); o.noLoc = !navApOn && !navBcOn;
+    Object.assign(S, { lat: keep.lat, lon: keep.lon, hdg: keep.hdg, spd: keep.spd, alt: keep.alt }); windSpd = keep.ws; navRadios.NAV1.loc = keep.loc;
+    if (navSrc !== keep.src) setNavSrc(keep.src); navLat = keep.nl; navLon = keep.nn; vorObsCrs = keep.obs;
+    return o;
+  });
+  t.ok(Math.abs(bc.locBank) === 25 && bc.bcBank < 0 && bc.bcBank > -25 && bc.onCrs === 0,
+    `B/C — 백코스(270)로 들어오면 LOC 는 거꾸로 돌려 하고(${bc.locBank}) · B/C 는 코스 쪽(왼쪽)으로 조금(${bc.bcBank.toFixed(1)}°) · 코스 위에서는 0(${bc.onCrs})`);
+  t.ok(bc.on && bc.off && bc.noLoc, `B/C 단추 — LOC 주파수면 NAV AP 와 함께 걸리고 B/C 램프 · 다시 누르면 풀린다 · LOC 가 아니면 걸리지 않는다 (${JSON.stringify(bc)})`);
 }

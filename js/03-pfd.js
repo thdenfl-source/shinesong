@@ -621,6 +621,8 @@ function pfdMsgs() {
   try { if (typeof elecCas === 'function') out.push(...elecCas()); } catch (e) { _swallow(e); }
   // T700 FADEC(36-kuhsys.js) — n ENG STRT(조언) · n ENG FAULT · n FADEC(주의)
   try { if (typeof fadecCas === 'function') out.push(...fadecCas()); } catch (e) { _swallow(e); }
+  // 화재 · 소화(36a-fire.js) — n ENGINE FIRE · APU FIRE(경고) · FIRE EXTG M/R(조언)
+  try { if (typeof fireCas === 'function') out.push(...fireCas()); } catch (e) { _swallow(e); }
   // SIM 경고 · 주의(KUH-1CG SDS 31-50-04) — n ENG OUT · LOW ROTOR RPM(적) · IAS(황 · VNE 넘김)
   try {
     if (simModeOn && typeof simEngSt !== 'undefined') {

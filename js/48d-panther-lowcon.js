@@ -521,7 +521,7 @@ const _plcDopOk = () => { const ok = panr.dop.pwr === 'ON' && _plcBrk('DOPPLER')
 function plcCdvOn() {
   const m = {}, q = (k, f) => { m[k] = !!_plcTry(f, false); };
   q('hht', () => crhtOn && hhtOn); q('crht', () => crhtOn && !hhtOn); q('tdn', () => tdOn); q('tup', () => gaOn); q('hov', () => gspdOn && gspdRefFwd === 0 && gspdRefLat === 0); q('gspd', () => gspdOn && !(gspdRefFwd === 0 && gspdRefLat === 0));
-  q('as', () => (simModeOn ? simIasOn : iasNsOn)); q('alt', () => altHoldOn || altArmed); q('vs', () => vsModeOn); q('hdg', () => hdgSelOn && !navApOn); q('nav', () => navApOn && navSrc === 'FMS'); q('loc', () => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc); q('vora', () => navApOn && navSrc === 'NAV1' && !navRadios.NAV1.loc); q('gs', () => gsOn || gsArmed); q('bc', () => false);
+  q('as', () => (simModeOn ? simIasOn : iasNsOn)); q('alt', () => altHoldOn || altArmed); q('vs', () => vsModeOn); q('hdg', () => hdgSelOn && !navApOn); q('nav', () => navApOn && navSrc === 'FMS'); q('loc', () => navApOn && navSrc === 'NAV1' && !!navRadios.NAV1.loc && !navBcOn); q('vora', () => navApOn && navSrc === 'NAV1' && !navRadios.NAV1.loc); q('gs', () => gsOn || gsArmed); q('bc', () => navApOn && navSrc === 'NAV1' && navBcOn);
   return m;
 }
 // 모드가 쓰는 채널 — 컬렉티브(4번째 축) · 사이클릭
@@ -630,8 +630,16 @@ function plcCdv(k) {
     else if (k === 'hdg') fcpSync('hdg');
     else if (k === 'gs') toggleGs();
     else if (k === 'nav') { if (!navApOn && navSrc !== 'FMS') setNavSrc('FMS'); toggleNavAp(); }
-    else if (k === 'loc' || k === 'vora') { if (!navApOn && navSrc !== 'NAV1') setNavSrc('NAV1'); toggleNavAp(); }
-    else if (k === 'bc') _plcToast('B/C(백코스) — 시뮬레이터에 아직 없는 모드', 'warn');
+    else if (k === 'loc' || k === 'vora') { if (navBcOn && navApOn) { navBcOn = false; return; } if (!navApOn && navSrc !== 'NAV1') setNavSrc('NAV1'); toggleNavAp(); }   // B/C 에서 LOC 를 누르면 전방 코스로
+    else if (k === 'bc') {
+      // B/C(백코스) — LOC 주파수일 때만 · 걸려 있으면 푼다 · LOC 가 걸려 있으면 백코스로 바꾼다. G/S 는 쓰지 않는다
+      if (navBcOn && navApOn) { toggleNavAp(); return; }
+      if (!_plcTry(() => navRadios.NAV1.loc, false)) { _plcToast('B/C — NAV1 에 LOC 주파수를 넣으십시오', 'warn', 2500); return; }
+      if (navSrc !== 'NAV1') setNavSrc('NAV1');
+      if (!navApOn) toggleNavAp();
+      navBcOn = true;
+      try { if (gsOn || gsArmed) toggleGs(); } catch (e) { _swallow(e); }
+    }
   } catch (e) { _swallow(e); }
 }
 function plcDo(id, d = 1, inner = true) {
