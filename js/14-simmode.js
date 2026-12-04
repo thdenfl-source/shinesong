@@ -70,6 +70,27 @@ const rcOpt = { etl: true, blowback: true, collPitch: true, collYaw: true, yawPi
 function rcOn(k) { return rotorChar && !!rcOpt[k]; }
 function toggleRcOpt(k) { if (k in rcOpt) { rcOpt[k] = !rcOpt[k]; updateRotorBtns(); } }
 function rotorSign() { return rotorDir === 'CW' ? 1 : -1; }   // 로터가 도는 쪽(요 + = 오른쪽)
+// 기종별 조종 특성(00-params.js TUNE.hand) — 흰수리 · 그 밖의 기종은 1(바꾸지 않음)
+function simHandTy() { try { return typeof acIs === 'function' ? (acIs('s92') ? 's92' : acIs('ka32') ? 'ka32' : '') : ''; } catch (e) { return ''; } }
+function simHand(k) { const h = TUNE.hand && TUNE.hand[simHandTy()]; return h && Number.isFinite(h[k]) ? h[k] : (k === 'coax' ? 0 : 1); }
+// 동축 반전(KA-32) — 위아래 로터가 서로 반대로 돌아 토크가 맞서 없어진다: 꼬리로터 현상(토크 반작용 요 · LTE · 전이성향 · 횡류 구름)이 없다
+function simCoax() { return simHand('coax') > 0; }
+// 동축 반전 페달 효율(−…1) — 차동 피치는 출력이 걸려야 듣는다. 오토로테이션 저속(토크 coaxTq0 아래)에서는 거꾸로 듣고(최대 coaxRev),
+// 속도가 붙으면 쌍꼬리날개 방향타가 맡는다(0 → coaxRudKt 에서 coaxRud 몫까지)
+let _simCoaxRevT = -1e9;
+function simCoaxRevNote(on) {
+  if (!on || performance.now() - _simCoaxRevT < 20000) return;
+  _simCoaxRevT = performance.now();
+  try { uiToast('KA-32 오토로테이션 — 출력이 빠져 페달이 거꾸로 듣습니다: 페달은 작게 · 속도를 붙이면 방향타가 잡아 줍니다', 'warn', 4500); } catch (e) { _swallow(e); }
+  try { if (typeof fdrNote === 'function') fdrNote('KA-32 페달 역전(오토로테이션 저속)', 'warn'); } catch (e) { _swallow(e); }
+}
+function simCoaxYawK(tq, kt) {
+  if (!simCoax()) return 1;
+  const H = TUNE.hand.ka32, t0 = H.coaxTq0, t1 = H.coaxTq1;
+  const diff = (tq - t0) / (t1 - t0);                                     // 토크 coaxTq0 에서 0 · coaxTq1 에서 다
+  const rud = H.coaxRud * Math.max(0, Math.min(1, (kt || 0) / H.coaxRudKt));
+  return Math.max(-H.coaxRev, Math.min(1, diff + rud));
+}
 // 컬렉티브 투 피치를 뺀 나머지(컬렉티브→요 · 요→피치 · 전이성향)는 저속 현상이다 —
 // 15kt 부터 줄어 20kt 이상이면 없다
 const RC_IGE_FT = 40;           // 전이양력 지대 침하는 지면효과(IGE) 안(이 높이 이내)에서만
@@ -123,7 +144,7 @@ function rcCollDefl() {
 function rcAxes(a) { return { coll: rcCollDefl(), yaw: a.yaw }; }
 // defl — 호버 토크에서 벗어난 컬렉티브(rcCollDefl, −1 맨 아래 … 0 호버 … +1 맨 위)
 function rcYawRate(defl) {
-  if (!rcOn('collYaw') || !rcLowK() || !defl) return 0;
+  if (!rcOn('collYaw') || !rcLowK() || !defl || simCoax()) return 0;   // 동축 반전 — 토크가 맞서 없어진다
   const d = Math.max(-1, Math.min(1, defl));
   return -rotorSign() * RC_YAW_PED * SIM_YAW_RATE * d * rcLowK();
 }
@@ -671,6 +692,7 @@ function _bump(x, c, w) { const d = Math.abs(((x - c + 540) % 360) - 180); retur
 //   'fixed'  — 피치 고정: 페달이 그 자리에 굳는다. 고장 때 토크보다 출력을 올리면 반작용 쪽으로, 내리면 반대쪽으로 돈다.
 let simTrFail = null, _trFailTq = 0, simTrYaw = 0, _simLastDt = 0.05;
 function simTrFailSet(mode) {
+  if (mode && simCoax()) { try { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 꼬리로터 고장은 걸리지 않습니다', 'warn', 3000); } catch (e) { _swallow(e); } mode = null; }
   simTrFail = mode || null; _trFailTq = S.tq; simTrYaw = 0;
   try { if (typeof fdrNote === 'function') fdrNote(mode ? `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}` : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
   if (mode) try { uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000); } catch (e) { _swallow(e); }
@@ -801,7 +823,7 @@ const LTE_KUH_K = 0.7;
 function lteReact() { return (typeof acB206 === 'function' && acB206()) ? 1 : -rotorSign(); }   // +1 오른쪽으로 돈다
 function simLteStep(dt, a, onGnd) {
   const T = simLte;
-  if (onGnd || !(dt > 0)) { T.yaw = 0; T.risk = 0; T.warned = false; return; }
+  if (onGnd || !(dt > 0) || simCoax()) { T.yaw = 0; T.risk = 0; T.warned = false; return; }   // 동축 반전 — 꼬리로터가 없어 LTE 도 없다
   const V = simAirspeed(), side = lteReact();
   const rel0 = ((windDir - S.hdg) % 360 + 360) % 360, rel = side > 0 ? rel0 : (360 - rel0) % 360;   // 오른쪽으로 도는 기체의 방위로 바꿔 본다
   const wK = Math.max(0, Math.min(1, (windSpd - 5) / 15)), vK = Math.max(0, Math.min(1, (30 - V) / 20));
@@ -895,6 +917,7 @@ const TR_TQ_UP = 6, TR_TQ_DN = 3;
 function simTrTq(a, V) {
   const anti = (a && a.yaw ? a.yaw : 0) * rotorSign();
   const fade = Math.max(0.3, 1 - Math.abs(V) / 60);
+  if (simCoax()) return TR_TQ_DN * Math.abs(anti) * fade;   // 동축 반전 — 어느 쪽으로 돌든 차동 피치에 조금 더 쓴다
   return (anti > 0 ? TR_TQ_UP * anti : TR_TQ_DN * anti) * fade;
 }
 // ── VRS(정착 강하) ── 대기속도 15kt 아래에서 출력을 건 채(토크 25% 위) 700fpm 넘게 가라앉으면
@@ -1277,7 +1300,7 @@ function simGspdStick() {
 }
 // 한 축을 조종간 몫만큼 가감속한다(SIM 모드가 낼 수 있는 속도 안에서)
 function simGspdFly(v, k, dt, lo, hi) {
-  return Math.max(lo, Math.min(hi, v + k * GSPD_FLY_ACC * dt));
+  return Math.max(lo, Math.min(hi, v + k * GSPD_FLY_ACC * simHand('acc') * dt));   // S-92 · KA-32 — 무거워 더디다
 }
 // GSPD 가 지상속도를 옮긴 뒤에 부른다(07-sim.js). 자세는 그 속도를 지키는
 // 자세(SIM 자세-속도 식)에 가감속에 드는 기울기(atan a/g)를 얹은 것이다 —
@@ -1307,8 +1330,8 @@ function simGspdAfter(dt, f0, l0, fly) {
   const pTgt = Math.max(-SIM_PITCH_MAX, Math.min(SIM_PITCH_MAX, pitchFromSpd(gspdActFwd) - tilt(accF)));
   const bTgt = Math.max(-SIM_BANK_MAX, Math.min(SIM_BANK_MAX, tilt(accL)));
   const dP = pTgt - S.pit, dB = bTgt - S.bnk;
-  S.pit += Math.sign(dP) * Math.min(Math.abs(dP), SIM_PITCH_RATE * dt);
-  S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * dt);
+  S.pit += Math.sign(dP) * Math.min(Math.abs(dP), SIM_PITCH_RATE * simHand('pitch') * dt);
+  S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * simHand('roll') * dt);
   bankTarget = S.bnk;
   simLat = gspdActLat;               // 풀었을 때 옆걸음을 그대로 이어 받는다
 }

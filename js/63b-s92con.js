@@ -289,8 +289,8 @@ function _s92OvSvg() {
   o.push(_s9Tog(481, 374, 'gen2', 'NO 2', { pos: ['RESET', 'OFF', 'ON'], mom: 'RESET', ov: 'gen2', from: v => v === 'ON' ? 'ON' : 'OFF', to: v => v, ly: 352 }));
   // FIRE EXTG(줄무늬 테 · 덮개)
   o.push(_s9Stripe(508, 281, 561, 333), T(534, 293, 'FIRE EXTG', { fs: 4 }));
-  _s9cReg('fireExt', { guard: true, name: 'FIRE EXTG', pos: ['RESERVE', 'OFF', 'MAIN'], get: () => (s92c.fireExtSel || (_s9cT(() => ovhdGet('fireExtRes'), 'OFF') === 'MAIN' ? 'MAIN' : 'OFF')),
-    act: side => { const v = _s9cStep(['RESERVE', 'OFF', 'MAIN'], s92ConGet('fireExt'), side); s92c.fireExtSel = v; _s9cSave(); try { ovhdSet('fireExtRes', v === 'OFF' ? 'OFF' : 'MAIN'); } catch (e) { _swallow(e); } _s9cToast(`FIRE EXTG ${v}`, v === 'OFF' ? '' : 'warn'); } });
+  _s9cReg('fireExt', { guard: true, name: 'FIRE EXTG', pos: ['RESERVE', 'OFF', 'MAIN'], get: () => _s9cT(() => ovhdGet('fireExtRes'), 'OFF'),   // 흰수리 오버헤드와 같은 스위치(36a-fire.js 가 방출)
+    act: side => { const v = _s9cStep(['RESERVE', 'OFF', 'MAIN'], s92ConGet('fireExt'), side); try { if (v !== 'OFF' && typeof ovhdGuardSet === 'function') ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', v); } catch (e) { _swallow(e); } _s9cToast(`FIRE EXTG ${v}`, v === 'OFF' ? '' : 'warn'); } });
   o.push(_s9Tog(533, 312, 'fireExt', '', { pos: ['RESERVE', 'OFF', 'MAIN'], guard: true }));
   // ARTEX ELT — 빨간 흔들 스위치
   o.push(`<rect x="519" y="344" width="34" height="50" rx="2" fill="#1d1f22" stroke="#0a0b0c"/>` + T(536, 350, 'ARTEX ELT', { fs: 2.8 }) + _s9Vert(522, 369, 'EMERGENCY USE ONLY', { fs: 1.6, lh: 1.65 }) +

@@ -421,11 +421,11 @@ function simFly(dt) {
     // ── 사이클릭 좌우 → 뱅크 ──
     // HDG·NAV 가 걸려 있으면 뱅크는 AFCS 가 잡는다(07-sim.js) — 조종간 좌우는 무시한다.
     if (!simAfcsLat()) {
-      simTf = (rcOn('transverse') && !onGnd) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
+      simTf = (rcOn('transverse') && !onGnd && !simCoax()) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
       const hk = simHydK();
       const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r);   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류
       const dB = bTgt - S.bnk;
-      S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
+      S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * simHand('roll') * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
       bankTarget = S.bnk;           // 모드를 빠져나가도 자세가 튀지 않게
     }
 
@@ -433,7 +433,7 @@ function simFly(dt) {
     // 조종간을 밀면(+) 기수가 내려간다. S.pit 은 기수 올림이 +.
     // IAS 가 걸려 있으면 기준은 IAS 자세다 — 조종간 몫만큼 벗어났다가(트림은 쓰지 않는다),
     // 놓으면 그 자세로 천천히 돌아온다.
-    let pTgt = -pitch * SIM_PITCH_MAX, pRate = SIM_PITCH_RATE;
+    let pTgt = -pitch * SIM_PITCH_MAX, pRate = SIM_PITCH_RATE * simHand('pitch');   // S-92 · KA-32 — 무거워 더디다
     if (simAfcsPitch()) {
       pTgt = Math.max(-SIM_PITCH_MAX, Math.min(SIM_PITCH_MAX, (simAltPitch() ? simAltPitchTgt() : simIasPitch()) - a.pitch * SIM_PITCH_MAX));
       if (!a.pitch) pRate = SIM_IAS_RATE;
@@ -533,7 +533,7 @@ function simFly(dt) {
     const side = (1 - simTurnFrac()) * Math.sin(S.bnk * D2R) / Math.sin(SIM_BANK_MAX * D2R);
     // 회전익 특성 — 전이성향(translating tendency): 호버에서 CW 로터는 왼쪽, CCW 는 오른쪽으로 흐른다.
     // 그 몫은 뱅크 3° 가 내는 옆걸음과 같다 — 로터 반대 쪽으로 3° 기울여야 제자리를 지킨다.
-    const drift = rotorChar ? -rcLowK() * rotorSign() * (1 - simTurnFrac()) * Math.sin(RC_DRIFT_BANK * D2R) / Math.sin(SIM_BANK_MAX * D2R) : 0;
+    const drift = (rotorChar && !simCoax()) ? -rcLowK() * rotorSign() * (1 - simTurnFrac()) * Math.sin(RC_DRIFT_BANK * D2R) / Math.sin(SIM_BANK_MAX * D2R) : 0;
     const latTgt = onGnd ? 0 : Math.max(-SIDE_MAX_KT, Math.min(SIDE_MAX_KT, (side + drift) * SIDE_MAX_KT));
     simLat += (latTgt - simLat) * Math.min(1, (onGnd ? 1.2 : SIDE_K) * dt);
   }
@@ -549,7 +549,9 @@ function simFly(dt) {
   // NOSE WHEEL LOCK(팬더 하부 콘솔 — 48d simNoseLocked) — 땅 위에서 굴러가면 앞바퀴가 곧게 잡혀 페달로 거의 돌지 않는다(서 있으면 그대로)
   let nwK = 1; try { if (onGnd && Math.abs(S.spd) > 1 && typeof simNoseLocked === 'function' && simNoseLocked()) nwK = 0.1; } catch (e) { _swallow(e); }
   if (!simAfcsLat() && !parkHold) {
-    simYawRate += (a.yaw * nwK * SIM_YAW_RATE - simYawRate) * Math.min(1, dt / SIM_YAW_TAU);
+    const cyk = onGnd ? 1 : simCoaxYawK(S.tq, simAirspeed());   // KA-32 동축 — 오토로테이션 저속에서 페달이 약해지다 거꾸로
+    simCoaxRevNote(cyk < 0 && Math.abs(a.yaw) > 0.3);
+    simYawRate += (a.yaw * nwK * cyk * SIM_YAW_RATE - simYawRate) * Math.min(1, dt / (SIM_YAW_TAU * simHand('yawTau')));
     if (Math.abs(simYawRate) < 0.01 && !a.yaw) simYawRate = 0;
     if (simYawRate) {
       S.hdg = normA(S.hdg + simYawRate * dt);
@@ -642,7 +644,7 @@ function simFly(dt) {
   // 강하를 멈출 만큼이지 떠오를 만큼은 아니다(AUTO_NR_E 배)
   simNrRel = Math.max(-20, Math.min(U, NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * ((nr0 - gov0) - (simNr - _simNrGov)) / dt));
   // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 TQ_RATE 보다 빨리 변하지는 않는다
-  const dT = (tTgt - S.tq) * Math.min(1, dt / TQ_TAU);
+  const dT = (tTgt - S.tq) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));   // S-92 · KA-32 — 큰 로터 · 엔진이 더디게 따라온다
   S.tq += Math.sign(dT) * Math.min(Math.abs(dT), TQ_RATE * dt);
   // LIGHT ON WHEELS — 땅에 붙은 채 토크가 HOV−20 … HOV−10% (조금 더 올리면 바퀴가 떨어진다)
   { const hov = hoverPowerTq(); simLow = onGnd && S.tq >= hov + LOW_BAND[0] && S.tq < hov + LOW_BAND[1]; }
@@ -653,7 +655,7 @@ function simFly(dt) {
   // 오르는 쪽: 제자리 호버 → 100% 가 0 → 1,000fpm, Vy 에서는 100% 에 2,300fpm(simVsForTq).
   // 내리는 쪽: PERF 의 강하 토크표.
   // 꼬리로터 몫도 엔진 토크와 같은 지연으로 빠진다 — 페달을 차는 순간 출력만 먼저 빠져 가라앉지 않게
-  _simTrTqF += (trTq - _simTrTqF) * Math.min(1, dt / TQ_TAU);
+  _simTrTqF += (trTq - _simTrTqF) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));
   const dTq = S.tq - _simTrTqF + simNrRel - preq;
   let vRaw = simVsForTq(dTq);
   // VRS — 저속에서 출력을 건 채 빠르게 가라앉으면 자기 내리흐름에 빠진다

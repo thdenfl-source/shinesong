@@ -77,7 +77,8 @@ const OVHD_PLATES = [
     { t: 'pb', id: 'embRst1', x: 60, y: 448, title: 'EMB RST1' },
     { t: 'pb', id: 'embRst2', x: 155, y: 448, title: 'EMB RST2' },
     { t: 'tg', id: 'airSour', x: 250, y: 445, title: 'AIR SOUR', pos: ['ENG', 'OFF', 'APU'], side: true, red: true, def: 'ENG' },
-    { t: 'guard', id: 'fireExtRes', x: 72, y: 568, title: 'FIRE EXTGH', sub: 'RESERVE', hazard: true, pos: ['OFF', 'MAIN'], def: 'OFF' },
+    // 소화(36-kuhsys.js fireSys) — 덮개를 열고 MAIN(1번 병) · RESERVE(2번 병)로 ARM 된 곳(TQS ENG FIRE · APU T 핸들)에 방출 · 닫으면 OFF
+    { t: 'guard', id: 'fireExtRes', x: 72, y: 568, title: 'FIRE EXTGH', hazard: true, pos: ['MAIN', 'OFF', 'RESERVE'], def: 'OFF' },
     { t: 'rot', id: 'fireDet', x: 220, y: 572, small: true, title: 'FIRE DETECTOR',
       pos: ['OPER', 'ENG1', 'MGB', 'ENG2', 'APU'], ang: [-100, -50, 0, 50, 100], def: 'OPER' },
   ]},
@@ -139,7 +140,7 @@ function _ovhdAddPlates(plates) {
         (it.t === 'dim' ? (Number.isFinite(v) && v >= 0 && v <= 10)
                         : it.t === 'th' ? ['IN', 'PULLED'].includes(v) : (it.pos || []).includes(v))) ovhdState[it.id] = v;
     // 덮개 스위치가 올라간 채 저장돼 있으면 덮개는 열려 있다(닫힌 덮개는 스위치를 내려 둔다)
-    if (it.t === 'guard' && ovhdState[it.id] !== it.pos[0]) _ovhdGuard[it.id] = true;
+    if (it.t === 'guard' && ovhdState[it.id] !== (it.def !== undefined ? it.def : it.pos[0])) _ovhdGuard[it.id] = true;
   }));
 }
 _ovhdAddPlates(OVHD_PLATES);
@@ -171,7 +172,7 @@ function ovhdGuardSet(id, open) {
   open = !!open;
   if (!!_ovhdGuard[id] === open) return;
   _ovhdGuard[id] = open;
-  if (!open) ovhdSet(id, d.pos[0]);
+  if (!open) ovhdSet(id, d.def !== undefined ? d.def : d.pos[0]);   // 제자리(3단 덮개 스위치는 가운데 OFF)
   _ovhdPaint(id);
 }
 // 모두 처음 값으로(덮개도 닫는다) — 콘솔 이름을 주면 그 콘솔의 스위치만
@@ -216,7 +217,8 @@ function _ovhdItemHtml(it) {
     case 'guard': {
       return `<div class="ov-guard${it.hazard ? ' hazard' : ''}" data-ov="${it.id}" style="${at}">${title}` +
         `<div class="ov-gbody"><div class="ov-pl top">${_esc(it.pos[0])}</div>` +
-        `<div class="ov-bez"><div class="ov-lever"></div></div><div class="ov-pl bot">${_esc(it.pos[1])}</div>${_ovhdZones(it)}` +
+        `<div class="ov-bez"><div class="ov-lever"></div></div>` + (it.pos.length === 3 ? `<div class="ov-pl side">${_esc(it.pos[1])}</div>` : '') +
+        `<div class="ov-pl bot">${_esc(it.pos[it.pos.length - 1])}</div>${_ovhdZones(it)}` +
         `<div class="ov-cover" data-ov-cover="${it.id}">${it.num ? `<b>${_esc(it.num)}</b>` : ''}</div></div></div>`;
     }
     case 'rot': case 'dim': {

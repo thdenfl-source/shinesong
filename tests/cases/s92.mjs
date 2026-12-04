@@ -85,6 +85,11 @@ export async function run(page, t) {
   O.g0 = await page.evaluate(() => ovhdGet('gen1')); await hitIn('S92OV', 'gen1', -1); O.g1 = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
   await hitIn('S92OV', 'gen1', -1); O.gm = await page.evaluate(() => s92ConGet('gen1') + ':' + ovhdGet('gen1'));
   await page.evaluate(() => ovhdSet('gen1', 'ON'));
+  // FIRE EXTG(덮개 3단) — 흰수리 FIRE EXTGH 와 같은 스위치 · #1 T-HANDLE(ARM) 하고 RESERVE 로 → 2번 병이 나간다(36a-fire.js)
+  O.fx = await page.evaluate(() => { fireReset(); fireStart('e1', 1); s92GlareAct('fire1'); return ''; });
+  await hitIn('S92OV', 'fireExt', -1); await hitIn('S92OV', 'fireExt', -1);            // 덮개 · 위(RESERVE)
+  O.fx = await page.evaluate(() => { const o = ovhdGet('fireExtRes') + ':' + s92ConGet('fireExt') + ':' + fireSys.btl.MAIN + ':' + fireSys.btl.RESERVE;
+    ovhdGuardSet('fireExtRes', false); ovhdSet('fire1', 'UNARMED'); fireReset(); return o; });
   await hitIn('S92OV', 'pitot'); O.p = await page.evaluate(() => ovhdGet('pitotHeat'));
   await hitIn('S92OV', 'ai1'); O.ai = await page.evaluate(() => ovhdGet('engAi1')); await hitIn('S92OV', 'ai1');
   await hitIn('S92OV', 'logo'); O.logo = await page.evaluate(() => JSON.parse(localStorage.getItem('s92ConState') || '{}').logo);
@@ -94,6 +99,7 @@ export async function run(page, t) {
   t.ok(O.e1 === 'IDLE:IDLE' && O.e2 === 'OFF:STOP' && O.e3 === 'IDLE' && O.e4 === 'FLY', `엔진 조종 레버 — IDLE(${O.e1}) · STOP(${O.e2} — 흰수리 PCD OFF) · START 로 IDLE(${O.e3}) · FLY`);
   t.ok(O.f0 === 'OPEN:DIRECT' && O.f1 === 'OPEN:XFD' && O.f2 === 'CLOSE:OFF' && O.f3 === 'OPEN:XFD' && O.d1 === 'NORM' && O.d2 === 'JETT' && O.p !== 'AUTO' && O.ai === 'ON' && O.logo === 'ON',
     `연료 OFF/XFD/DIRECT — 위 반을 누르면 위로(${O.f0} → ${O.f1} → ${O.f2} → ${O.f3}) · LIFE RAFT JETT 덮개(${O.d1} → ${O.d2}) · PITOT HT ${O.p} · ENG ANTI-ICE ${O.ai} · LOGO 기억 ${O.logo}`);
+  t.ok(O.fx === 'RESERVE:RESERVE:true:false', `FIRE EXTG — 덮개 열고 RESERVE 쪽 → 흰수리 FIRE EXTGH RESERVE · ARM 된 #1 에 2번 병 방출 (${O.fx})`);
   t.ok(O.g0 === 'ON' && O.g1 === 'OFF:OFF' && O.gm === 'RESET:OFF' && O.lev === 'v:2', `AC GEN NO 1 — 한 칸씩 · RESET 은 잠깐(${O.g0} → ${O.g1} → ${O.gm}) · 토글 그림(${O.lev})`);
 
   // ── 센터 페디스털(LOWER) — AFCS 단추 · AP · 무전 · XPDR · 착륙장치 · DG/SLAVED ──
@@ -308,6 +314,11 @@ export async function run(page, t) {
   t.ok(errs.length === 0, `페이지 오류 없음${errs.length ? ' — ' + errs.slice(0, 3).join(' / ') : ''}`);
 
   // 사람이 볼 그림(S92_SHOT=경로 — 검사에서는 쓰지 않는다)
+  // 대형기(12t) 조종 특성(14-simmode.js simHand) — 가감속 · 자세 · 요 · 토크가 흰수리보다 더디다 · 꼬리로터 현상은 그대로
+  const HV = await page.evaluate(() => ({ ty: simHandTy(), coax: simCoax(), acc: simGspdFly(0, 1, 1, -300, 300), accRef: GSPD_FLY_ACC,
+    roll: simHand('roll'), yawTau: simHand('yawTau'), tqTau: simHand('tqTau'), yawK: simCoaxYawK(5, 0) }));
+  t.ok(HV.ty === 's92' && !HV.coax && HV.acc < HV.accRef * 0.8 && HV.roll < 1 && HV.yawTau > 1 && HV.tqTau > 1 && HV.yawK === 1,
+    `S-92 — 조종간 가감속 ${HV.acc.toFixed(1)}kt/s(흰수리 ${HV.accRef}) · 롤 ×${HV.roll} · 요 시간 ×${HV.yawTau} · 토크 시간 ×${HV.tqTau} · 페달은 오토로테이션에서도 그대로`);
   if (process.env.S92_SHOT) {
     const P = process.env.S92_SHOT;
     await page.evaluate(() => { document.querySelectorAll('.ui-toast, #toast, .toast').forEach(e => e.remove()); });
