@@ -449,6 +449,37 @@ function rdrStep(dt) {
   rdr.phase = ((rdr.phase || 0) + 1) % _RDR_STRIDE;
   _rdrPaintBeam(lo, hi - lo, dt, _RDR_STRIDE, rdr.phase);   // 화면 전체를 고르게 나눠(줄을 건너뛰며) 그린다 — 0.5초에 한 번 다 새로
 }
+// ── 지형 반사 한 줄(해안선 · 그림자 · 수평선) ── 해도와 같은 DEM(_tcElev — 1m 넘으면 육지)으로 그 방위의 칸마다 세기(0~1)를 낸다.
+//   안테나 높이에서 칸까지 올려본 각(지구 곡률 · 대기 굴절 4/3)이 그때까지 가장 큰 각보다 높아야 보인다 —
+//   산 뒤 낮은 땅 · 수평선 너머는 그림자(0). 바다에서 처음 만나는 육지(해안선)는 정면으로 받아 가장 밝다(1) · 그 뒤 보이는 땅은 0.6.
+const RDR_RE_M = 6371000 * 4 / 3;
+function rdrLandRow(brg, rng, bins) {
+  const out = new Array(bins + 1).fill(0), ant = _mAltM() + 2;
+  let maxA = -Infinity, prevWater = true;
+  for (let b = 1; b <= bins; b++) {
+    const nm = rng * b / bins, dm = nm * 1852, [la, lo] = destPoint(S.lat, S.lon, brg, nm);
+    let el = null; try { el = _tcElev(la, lo); } catch (e) { el = null; }
+    const land = el != null && el > 1, h = land ? el : 0;
+    const ang = (h - ant - dm * dm / (2 * RDR_RE_M)) / dm;   // 올려본 각(rad 근사)
+    if (land && ang >= maxA) out[b] = prevWater ? 1 : 0.6;
+    if (ang > maxA) maxA = ang;
+    prevWater = !land;
+  }
+  return out;
+}
+// ── 해면 클러터 세기(0~1) ── 해상 상태(0~6)가 높을수록 멀리까지 · 바람이 불어오는 쪽(풍상)이 더 넓고 세다 · 가까울수록 세다.
+//   MTI 는 걸러 낸다 · LRS 는 클러터 억제로 줄인다 · 안테나를 들면(tilt) 준다 · 고도가 높으면 바다를 더 내려다봐 조금 넓다
+function rdrSeaClut(nm, brg) {
+  if (rdr.mode === 'MTI') return 0;
+  const sea = (typeof env !== 'undefined' && env.sea) || 0;
+  const wd = (typeof windDir !== 'undefined' ? windDir : 0), ws = (typeof windSpd !== 'undefined' ? windSpd : 0);
+  const up = Math.cos(normAS(brg - wd) * _mD) * Math.min(1, ws / 15);   // +1 풍상 · −1 풍하
+  const altK = 1 + Math.min(0.5, _mAltM() / 600);
+  const ext = (sea === 0 ? 0.15 : 0.3 + sea * 0.55) * (1 + 0.45 * up) * altK * (rdr.mode === 'LRS' ? 0.35 : 1) * Math.max(0.2, 1 - rdr.tilt / 30);
+  if (!(nm < ext)) return 0;
+  const x = 1 - nm / ext;
+  return Math.min(1, x * x * (0.35 + sea * 0.11) * (1 + 0.3 * up) * 1.6);
+}
 // 잔상 캔버스 — 기수 기준(가운데가 안테나). 한 줄씩: 육지(TWS) · 해면 반사 · 강수 · 잡음 · 표적
 const _RDR_STRIDE = 10;   // 한 걸음에 줄 1/10 씩(0.05초 × 10 = RDR_REFRESH_S)
 function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
@@ -458,20 +489,21 @@ function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
   // 잔상이 사라진다 — 검게 덮지 않고 투명하게 지운다(아래 해도가 비쳐 보이게) · STS(Scan-To-Scan) — 잔상을 오래
   g.save(); g.globalCompositeOperation = 'destination-out';
   g.fillStyle = `rgba(0,0,0,${(1 - Math.exp(-dt / (rdr.sts ? 7 : 2.4))).toFixed(3)})`; g.fillRect(0, 0, N, N); g.restore();
-  const sea = (typeof env !== 'undefined' && env.sea) || 0, gk = rdr.gain / 30;
-  const clutNm = rdr.mode === 'MTI' ? 0 : (0.3 + sea * 0.45) * (rdr.mode === 'LRS' ? 0.35 : 1) * Math.max(0.2, 1 - rdr.tilt / 30);   // MTI — 해면 반사 · 육지는 걸러 낸다
+  const gk = rdr.gain / 30;
   const cells = (_rdrWx() || rdr.wxr) ? _rdrWxCells() : [];
   const steps = Math.max(1, Math.ceil(sweep / 1.0));   // 1° 마다 한 줄(바깥쪽에 줄무늬가 생기지 않게)
   for (let s = phase; s <= steps; s += stride) {
     const rel = a0 + sweep * s / steps, brg = normA(rel + S.hdg);
     const sx = Math.sin(rel * _mD), sy = -Math.cos(rel * _mD);
     const bins = 56;
+    const land = (!_rdrWx() && rdr.mode !== 'MTI') ? rdrLandRow(brg, rdr.rng, bins) : null;   // 해안선 · 그림자 · 수평선
     for (let b = 1; b <= bins; b++) {
       const nm = rdr.rng * b / bins, r = R * b / bins;
       let v = 0, col = '80,255,120';
       const [la, lo] = destPoint(S.lat, S.lon, brg, nm);
-      if (!_rdrWx() && rdr.mode !== 'MTI' && !_mWater(la, lo)) v = Math.max(v, 0.5 + 0.4 * gk);                                     // 육지 반사(해안선)
-      if (nm < clutNm && Math.random() < (1 - nm / clutNm) * 0.8 * gk) v = Math.max(v, 0.25 + 0.5 * Math.random());   // 해면 반사
+      if (land && land[b]) v = Math.max(v, land[b] * (0.55 + 0.45 * gk));                                               // 육지 반사(해안선이 가장 밝다)
+      const sc = rdrSeaClut(nm, brg);
+      if (sc > 0 && Math.random() < sc * (0.4 + gk)) v = Math.max(v, 0.2 + 0.55 * Math.random() * Math.min(1, sc + 0.3));   // 해면 반사(풍상 · 해상 상태)
       for (const w of cells) { const d = distance(la, lo, w.lat, w.lon); if (d < w.r) { const k = w.k * (1 - d / w.r); const wk = rdr.mode === 'TURB' ? (k > 0.45 ? '255,60,255' : '40,120,60') : k > 0.6 ? '255,60,60' : k > 0.35 ? '255,200,0' : '40,200,60'; if (k > v || _rdrWx()) { v = Math.max(v, 0.35 + k * 0.6); col = wk; } } }
       if (Math.random() < gk * gk * 0.02) v = Math.max(v, 0.2);                                                         // 잡음
       if (rdr.grey && col === '80,255,120') col = '205,215,205';   // GREY-GREEN — 회색 화면

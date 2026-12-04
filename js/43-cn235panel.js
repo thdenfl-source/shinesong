@@ -515,7 +515,7 @@ function cnGlareDraw(g, v) {
 function cnApModes() {
   const o = {};
   try {
-    o.HDG = hdgSelOn && !navApOn; o.NAV = navApOn && !gsOn && !gsArmed; o.APPR = navApOn && (gsOn || gsArmed); o.BC = false;
+    o.HDG = hdgSelOn && !navApOn; o.NAV = navApOn && !gsOn && !gsArmed && !navBcOn; o.APPR = navApOn && (gsOn || gsArmed); o.BC = navApOn && navBcOn;
     o.CLIMB = vsModeOn && selVS >= 1200; o.DSC = vsModeOn && selVS <= -1200; o.VS = vsModeOn && !o.CLIMB && !o.DSC;
     o.ALT = altHoldOn; o.ASEL = !!altArmed; o.GS = gsOn; o.IAS = simModeOn ? simIasOn : iasNsOn; o.GA = cn.ga;
     o.trim = Math.abs(simTrim.pitch || 0) > 15;
@@ -528,8 +528,12 @@ function cnApMode(k) {
     const vsOff = () => { vsModeOn = false; };
     if (k === 'HDG') fcpSync('hdg');
     else if (k === 'NAV') toggleNavAp();
-    else if (k === 'APPR') { if (!navApOn) toggleNavAp(); if (!gsOn && !gsArmed) toggleGs(); }
-    else if (k === 'BC') { uiToast('B/C(백코스) — 이 앱에서는 NAV 로 잡는다', 'warn'); if (!navApOn) toggleNavAp(); }
+    else if (k === 'APPR') { navBcOn = false; if (!navApOn) toggleNavAp(); if (!gsOn && !gsArmed) toggleGs(); }
+    else if (k === 'BC') {   // 백코스 — NAV1 LOC 뒤쪽 코스(01b-state-nav.js navApBankTarget) · 걸려 있으면 푼다 · G/S 는 쓰지 않는다
+      if (navApOn && navBcOn) toggleNavAp();
+      else if (!(navRadios.NAV1 && navRadios.NAV1.loc)) uiToast('B/C — NAV1 에 LOC 주파수를 넣으십시오', 'warn');
+      else { if (navSrc !== 'NAV1') setNavSrc('NAV1'); if (!navApOn) toggleNavAp(); navBcOn = true; if (gsOn || gsArmed) toggleGs(); }
+    }
     else if (k === 'CLIMB' || k === 'DSC') {
       const on = cnApModes()[k];
       if (altHoldOn) toggleAltHold();

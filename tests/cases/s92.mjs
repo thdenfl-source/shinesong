@@ -260,7 +260,17 @@ export async function run(page, t) {
     o.rdrKeys = document.querySelectorAll('#sim-ckpit .s9-dukey[data-arg^=\'["du3"\']').length;
     o.rdrBtn = document.querySelectorAll('#sim-ckpit .s9-rdrbtn').length;
     { const c0 = rdr.chart, kd = document.querySelector('#sim-ckpit .s9-rdrkey[data-arg=\'["du3","RB1"]\']'); if (kd) kd.click();
-      o.rdrChart = [!!kd, rdr.chart === !c0, document.querySelector('#sim-ckpit .s9-rdrchart').getAttribute('fill') === (rdr.chart ? '#5dff7e' : '#d9dcdf'), s92DuKey('du3', 'RB2')].join(); rdrChartSet(c0); }
+      o.rdrChart = [!!kd, rdr.chart === !c0, document.querySelector('#sim-ckpit .s9-rdrchart').getAttribute('fill') === (rdr.chart ? '#5dff7e' : '#d9dcdf'), s92DuKey('du3', 'L1')].join(); rdrChartSet(c0); }
+    // RB2~5 — RANGE · MODE · GAIN · TX(권한이 CABIN 이면 듣지 않는다) · 조종석 단추 글자가 따라온다
+    { const k0 = { rng: rdr.rng, mode: rdr.mode, gain: rdr.gain, agc: rdr.agc, tx: rdr.tx, cmd: rdr.cmd, warm: rdr.warm, pwr: rdr.pwr };
+      rdr.pwr = true; rdr.warm = 0; rdr.rng = 200; rdr.mode = 'LRS'; rdr.agc = false; rdr.gain = 15; rdr.tx = false;
+      const key = n => { const e = document.querySelector(`#sim-ckpit .s9-rdrkey[data-arg='["du3","RB${n}"]']`); if (e) e.click(); return !!e; };
+      const lbl = i => { const e = document.querySelector(`#sim-ckpit .s9-rdrlbl[data-i="${i}"]`); return e ? e.textContent : '-'; };
+      const ks = [2, 3, 4, 5].map(key).every(Boolean);
+      o.rb = [ks, rdr.rng, rdr.mode, rdr.agc ? 'AUTO' : rdr.gain, rdr.tx, lbl(2), lbl(3), lbl(4), lbl(5)].join();
+      s92DuKey('du3', 'RB4'); s92DuKey('du3', 'RB4'); s92DuKey('du3', 'RB4'); o.rbAuto = rdr.agc;
+      rdr.cmd = 'CABIN'; const r0 = rdr.rng; o.rbCabin = s92DuKey('du3', 'RB2') === false && rdr.rng === r0; rdr.cmd = k0.cmd;
+      Object.assign(rdr, k0); }
       o.rdrCmd = `${rdr.cmd},${RDR_CMD_NM[rdr.cmd]},${rdrCkptOk()},${rdrCabinOk()}`;   // 시작 — 조종석 · 전탐석이 권한을 함께(S-92 글자 SHARE)
     const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["du2","T:EICAS"]\']');
     if (kEl) { kEl.click(); o.ckKey = s92du.du2.pg + ':' + s92du.du4.pg; s92DuKey('du2', 'T:NAV'); }
@@ -302,6 +312,8 @@ export async function run(page, t) {
   t.ok(DU.cold === 'PFD,NAV,RADAR,EICAS,PFD,2|PFD,NAV,RADAR,EICAS,PFD', `전원 넣을 때 화면 — 왼쪽부터 PFD · NAV · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
   t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST' && DU.hcam === 'true', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid}) · HOIST 카메라가 꺼지지 않고 그려진다(${DU.hcam})`);
+  t.ok(DU.rb === 'true,10,WX,20,true,RNG 10,WX,G 20,TX' && DU.rbAuto && DU.rbCabin,
+    `레이더 DU 단추 — RB2 RANGE(200 → 10) · RB3 MODE(LRS → WX) · RB4 GAIN(15 → 20 · 30 다음 AUTO) · RB5 TX · 조종석 글자 · 권한 CABIN 이면 듣지 않음 (${DU.rb} · ${DU.rbAuto} · ${DU.rbCabin})`);
   t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5 && DU.rdrChart === 'true,true,true,false' && DU.rdrCmd === 'SHARED,SHARE,true,true', `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn} · CHART ${DU.rdrChart} · 시작 권한 ${DU.rdrCmd}`);
   t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);

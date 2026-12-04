@@ -198,7 +198,8 @@ function _ckpitS92Keys(pct) {
     const du = s.du; if (!du) return;
     if (du === CKPIT_S92RDR) {   // 가운데 레이더 DU — 라인 셀렉트 키 없음 · 아래 첫 단추 CHART(해도 켜고 끄기)
       const rx = s.x - 15, ry = s.y - 15;
-      h += `<div class="s9-rdrkey" data-act="ckS92Key" data-arg='["${du}","RB1"]' title="CHART — 레이더 해도 켜고 끄기" style="${pct(rx + 80, ry + 223, 18, 14)}"></div>`;
+      ['CHART — 레이더 해도 켜고 끄기', 'RANGE — 10 · 20 · 50 · 100 · 200NM', 'MODE — PT · LRS · WX · …', 'GAIN — AUTO · 5 ~ 30', 'TX ↔ STBY']
+        .forEach((t, i) => { h += `<div class="s9-rdrkey" data-act="ckS92Key" data-arg='["${du}","RB${i + 1}"]' title="${t}" style="${pct(rx + 80 + i * 28, ry + 223, 18, 14)}"></div>`; });
       return;
     }
     const x0 = s.x - B.sx, y0 = s.y - B.sy;
@@ -362,6 +363,8 @@ function _ckpitS92RBez(x, y) {
   let s = `<rect x="${x}" y="${y}" width="290" height="252" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${x + 12}" y="${y + 12}" width="266" height="202" fill="#050607"/>`;
   for (const bx of [89, 117, 145, 173, 201]) s += `<rect class="s9-rdrbtn" x="${x + bx - 9}" y="${y + 223}" width="18" height="14" rx="2" fill="#2a2d31" stroke="#121416"/>`;
   s += `<text class="s9-rdrchart" x="${x + 89}" y="${y + 231.5}" font-size="4.2" font-family="Arial" font-weight="bold" fill="${typeof rdr !== 'undefined' && rdr.chart ? '#5dff7e' : '#d9dcdf'}" text-anchor="middle">CHART</text>`;
+  // RB2~5 — RANGE · MODE · GAIN · TX(지금 값 · 63d-s92du.js s92RdrLbl — 바뀌면 s92RdrLblSync 가 고친다)
+  [117, 145, 173, 201].forEach((bx, i) => { s += `<text class="s9-rdrlbl" data-i="${i + 2}" x="${x + bx}" y="${y + 231.5}" font-size="4.2" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">${typeof s92RdrLbl === 'function' ? s92RdrLbl(i + 2) : ''}</text>`; });
   s += `<text x="${x + 145}" y="${y + 246}" font-size="5" font-family="Arial" font-weight="bold" fill="#d9dcdf" text-anchor="middle">RADAR</text>`;
   for (const [sx, sy] of [[x + 6, y + 6], [x + 284, y + 6], [x + 6, y + 246], [x + 284, y + 246]]) s += `<path d="M${sx - 2.5} ${sy}H${sx + 2.5}M${sx} ${sy - 2.5}V${sy + 2.5}" stroke="#0d0e10" stroke-width="1.2"/>`;
   return s;
