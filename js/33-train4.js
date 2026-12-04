@@ -638,12 +638,18 @@ function toggleTools(ev) {
   const view = (src && src.ownerDocument && src.ownerDocument.defaultView) || window;
   if (src && typeof popoutFloatHere === 'function') popoutFloatHere(m, src.ownerDocument);
   _toolsLiveSync(m);
-  m.style.display = 'block';
-  const mw = m.offsetWidth || 180, mh = m.offsetHeight || 260;
+  m.style.maxHeight = ''; m.style.display = 'block'; m.scrollTop = 0;
+  const vh = view.innerHeight, mw = m.offsetWidth || 180, mh = m.offsetHeight || 260;
   m.style.left = Math.max(6, Math.min(view.innerWidth - mw - 6, r.right - mw)) + 'px';
-  // 아래 자리가 모자라면(지도 창 아래 단추 줄) 단추 위로 연다
-  const below = r.bottom + 4, above = r.top - mh - 4;
-  m.style.top = Math.max(6, below + mh <= view.innerHeight - 6 ? below : above) + 'px';
+  // 아래 자리가 모자라면(지도 창 아래 단추 줄) 단추 위로 연다 — 위아래 모두 모자라면(작은 화면 · 칵핏 모드)
+  //   넓은 쪽에 열고 메뉴 안에서 굴린다(스크롤) · 그 자리도 좁으면(240px 아래) 화면 높이 그대로 쓴다
+  const below = r.bottom + 4, spB = vh - 6 - below, spA = r.top - 4 - 6;
+  if (mh <= spB) m.style.top = below + 'px';
+  else if (mh <= spA) m.style.top = (r.top - 4 - mh) + 'px';
+  else if (Math.max(spA, spB) >= 240) {
+    if (spB >= spA) { m.style.top = below + 'px'; m.style.maxHeight = spB + 'px'; }
+    else { m.style.top = '6px'; m.style.maxHeight = spA + 'px'; }
+  } else { m.style.top = '6px'; m.style.maxHeight = Math.max(120, vh - 12) + 'px'; }
 }
 
 // ── 인터넷 중계 · 암호 · QR — 두 대 협동 비행(편대 방 · 40-crew.js) · 설정 옮기기 QR(58-help-qr.js)이 쓴다 ──
