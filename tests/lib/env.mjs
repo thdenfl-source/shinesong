@@ -93,9 +93,14 @@ export async function netGuard(page) {
 }
 
 // 페이지를 띄우고 도움말 오버레이를 닫은 상태로 반환
-export async function openApp(browser, { cdu = false } = {}) {
-  const { url } = buildEnv();
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+//   context — 그 브라우저 문맥(같은 localStorage)에 새 탭으로 연다 · ac — 기종(?ac=)만 바꿔 연다
+export async function openApp(browser, { cdu = false, context = null, ac = null } = {}) {
+  let { url } = buildEnv();
+  if (ac) { const u = new URL(url); u.searchParams.set('ac', ac); url = u.toString(); }
+  // 문맥(context)을 먼저 만들고 그 안에 탭을 연다 — browser.newPage 의 문맥에는 탭을 더 열 수 없어서(같은 저장소의 둘째 탭)
+  const ctx = context || await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  if (context) await page.setViewportSize({ width: 1400, height: 900 });
   await netGuard(page);
   // 시작 잠금(js/00-gate.js)은 풀어 둔 채로 연다 — 잠금 자체는 cases/lock.mjs 가 본다
   // 출발 공항 고르기 창(09-cdu.js)도 이미 고른 것으로 둔다 — 그 창은 cases/startapt.mjs 가 본다

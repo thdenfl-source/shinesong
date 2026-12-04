@@ -3,6 +3,7 @@
 //   9 전탐석(EO/IR · NAVI · 호이스트 카메라) 3D 지도를 닫으면 그래픽 문맥(WebGL)을 돌려준다 — 여닫아도 쌓이지 않는다
 //   10 휴대폰을 돌리면(세로 → 가로) 새로 연 것과 같은 크기 · orientationchange 뒤 한 번 더 맞춘다
 //   8 NPX138 — 흰수리 · S-92 가 같은 무전기 상태(localStorage 'npx138')를 쓴다(한쪽에서 바꾸면 다른 기종에서도)
+import { openApp } from '../lib/env.mjs';
 export const name = '코드 위험';
 
 export async function run(page, t) {
@@ -75,20 +76,22 @@ export async function run(page, t) {
     return { ch: npx.ch, saved: v.ch, ac: AC_TYPE };
   });
   t.ok(N1.ch === 3 && N1.saved === 3, `흰수리 NPX — CHAN 두 번 → CH ${N1.ch}(저장 ${N1.saved})`);
-  const u = new URL(page.url()); u.searchParams.set('ac', 's92');
-  // 검사 틀(tests/lib/env.mjs)처럼 문서까지만 기다린다 — 'load' 는 브라우저로 넘긴 바깥 요청(지도 타일 등)까지 기다려 CI 에서 30초를 넘겼다(tests/flaky.md)
-  await page.goto(u.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
-  const N2 = await page.evaluate(() => {
-    const o = { ac: AC_TYPE, ch: npx.ch, lcd: (npxLines().l || []).join('/') };
-    s92ConAct('npxChan', 1); o.ch2 = npx.ch; o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;
-    npx.ch = 1; _npxSave();                       // 처음대로
-    return o;
-  });
-  t.ok(N2.ac === 's92' && N2.ch === 3 && /\b03\b|CH ?3\b/.test(N2.lcd), `S-92 NPX — 흰수리에서 고른 CH 3 그대로(${N2.lcd})`);
-  t.ok(N2.ch2 === 4 && N2.saved === 4, `S-92 에서 CHAN → CH ${N2.ch2} · 같은 저장(${N2.saved}) — 흰수리로 돌아가도 이어진다`);
+  // S-92 는 같은 브라우저 문맥(같은 localStorage)의 새 탭으로 연다 — 3D 지도를 여러 번 만들고 거둔 이 페이지를
+  //   다시 불러오면 바쁜 CI 에서 60초가 넘게 멈췄다(tests/flaky.md). 기종을 바꾸면 앱도 페이지를 새로 여는 것과 같다
+  const p2 = await openApp(null, { context: page.context(), ac: 's92' });
+  try {
+    await p2.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
+    const N2 = await p2.evaluate(() => {
+      const o = { ac: AC_TYPE, ch: npx.ch, lcd: (npxLines().l || []).join('/') };
+      s92ConAct('npxChan', 1); o.ch2 = npx.ch; o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;
+      npx.ch = 1; _npxSave();                       // 처음대로
+      return o;
+    });
+    t.ok(N2.ac === 's92' && N2.ch === 3 && /\b03\b|CH ?3\b/.test(N2.lcd), `S-92 NPX — 흰수리에서 고른 CH 3 그대로(${N2.lcd})`);
+    t.ok(N2.ch2 === 4 && N2.saved === 4, `S-92 에서 CHAN → CH ${N2.ch2} · 같은 저장(${N2.saved}) — 흰수리로 돌아가도 이어진다`);
+    const e2 = (p2.errors || []).filter(e => !/Failed to fetch|NetworkError|tile|WebGL|webgl/i.test(e));
+    t.ok(e2.length === 0, 'S-92 탭 오류 없음' + (e2.length ? ' — ' + e2.slice(0, 2).join(' / ') : ''));
+  } finally { await p2.close().catch(() => {}); }
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile|WebGL|webgl/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));

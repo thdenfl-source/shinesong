@@ -203,7 +203,7 @@ try {
     const [T, rows] = makeT();
     let err = null;
     try { await s.run(page, T); } catch (e) { err = e; }
-    await page.close();
+    await page.context().close();   // 문맥째 닫는다(openApp 이 탭마다 문맥을 만든다)
     const bad = rows.filter(r => !r.pass).length + (err ? 1 : 0);
     total += rows.length + (err ? 1 : 0); failed += bad;
     console.log(`\n${bad ? '✗' : '✓'} ${s.name}  (${rows.length - rows.filter(r => !r.pass).length}/${rows.length})${process.env.TIMING ? `  ${((Date.now() - t0) / 1000).toFixed(0)}s` : ''}`);
