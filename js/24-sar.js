@@ -634,7 +634,8 @@ function _sarCamUpdate() {
   if (!map || !el) return;
   const w = el.clientWidth, H = el.clientHeight;
   // SYSTEM 창이 화면에서 내려갔으면(다른 창을 골랐거나 숨겼으면) 지도를 거둔다 — 그래픽 부담
-  if (!el.isConnected || !(w > 0 && H > 0) || (typeof sysPage !== 'undefined' && (sysPage !== 'asys_video' || videoCfg.ch !== 'HOIST') && !(typeof msnHoistWant === 'function' && msnHoistWant()))) { _sarCamDestroy(); return; }   // 전탐석 표시기(37-mission.js)가 쓰고 있으면 둔다
+  //   전탐석 표시기(37-mission.js) · S-92 MFD VIDEO HOIST(63d-s92du.js)가 쓰고 있으면 둔다(종전 S-92 는 빠져 있어 50ms 마다 거둬 화면이 까맸다)
+  if (!el.isConnected || !(w > 0 && H > 0) || (typeof sysPage !== 'undefined' && (sysPage !== 'asys_video' || videoCfg.ch !== 'HOIST') && !(typeof msnHoistWant === 'function' && msnHoistWant()) && !(typeof s92HoistWant === 'function' && s92HoistWant()))) { _sarCamDestroy(); return; }
   if (_sarCam.mode === 'off' && performance.now() - _sarCam.offT > SARCAM_OFF_IDLE_MS) { _sarCamDestroy(); return; }   // 조종석 MFD 가 더는 그리지 않는다
   const [hl, ho] = sarHookLL();
   // 시점이 그대로면 움직이지 않는다(jumpTo 가 지도를 다시 그리게 해 — 멈춰 있어도 초당 20번 그렸다)
