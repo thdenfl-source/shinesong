@@ -198,7 +198,7 @@ export async function run(page, t) {
   // ── S-92 DU(63d-s92du.js) — 베젤 라인 셀렉트 키 · 화면 단추(PFD NAV EICAS …) · 메뉴(REF ▸ · BACK) · EICAS · NAV · 조종석 키 · FCP 감춤 ──
   const DU = await page.evaluate(async () => {
     const o = {};
-    o.cold = [...S92D_IDS.map(k => S92D_COLD[k]), s92FdSel()].join(',');   // 전원 넣을 때 — 왼쪽부터 PFD · EICAS · RADAR · EICAS · PFD · FD SELECT 2
+    o.cold = [...S92D_IDS.map(k => S92D_COLD[k]), s92FdSel()].join(',') + '|' + S92D_IDS.map(k => k === S92D_RDR ? 'RADAR' : s92du[k].pg).join(',');   // 전원 넣을 때 — 왼쪽부터 PFD · NAV · RADAR · EICAS · PFD · FD SELECT 2 · 앱을 열면 그대로
     o.fcp = [...document.querySelectorAll('#pfd-wrap .ctrl-bar, #fcp-simple, #pfd-sk')].every(e => e.offsetHeight === 0);
     // 창 베젤 — 캔버스를 눌러(pointerdown) 키가 듣는다
     const c = document.createElement('canvas'); c.width = 460; c.height = 570;
@@ -293,7 +293,7 @@ export async function run(page, t) {
   t.ok(DU.nav === 'NAV' && DU.rng === '10→20' && DU.rngB === 10 && DU.navCtl === 'CTL' && DU.terInhb === true && DU.navBack === 'TOP' && DU.eic === 'EICAS',
     `베젤 키 — NAV 단추 ${DU.nav} · L1 RNG + ${DU.rng} · L2 RNG − ${DU.rngB} · R5 CTL ▸ ${DU.navCtl} · L1 TER INHB ${DU.terInhb} · BACK ${DU.navBack} · EICAS 단추 ${DU.eic}`);
   t.ok(DU.ref === 'REF' && DU.hdg === '2:1:true' && DU.back === 'TOP' && DU.hdgTop, `PFD 메뉴 — R1 REF ▸ ${DU.ref} · HDG − 두 번 · + 한 번 (${DU.hdg}) · BACK ${DU.back}`);
-  t.ok(DU.cold === 'PFD,EICAS,RADAR,EICAS,PFD,2', `전원 넣을 때 화면 — PFD · EICAS · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
+  t.ok(DU.cold === 'PFD,NAV,RADAR,EICAS,PFD,2|PFD,NAV,RADAR,EICAS,PFD', `전원 넣을 때 화면 — 왼쪽부터 PFD · NAV · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
   t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST' && DU.hcam === 'true', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid}) · HOIST 카메라가 꺼지지 않고 그려진다(${DU.hcam})`);
   t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5 && DU.rdrChart === 'true,true,true,false' && DU.rdrCmd === 'SHARED,SHARE,true,true', `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn} · CHART ${DU.rdrChart} · 시작 권한 ${DU.rdrCmd}`);
