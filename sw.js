@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v881';
+const CACHE = 'vfr-flight-v882';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -177,7 +177,7 @@ self.addEventListener('fetch', e => {
   const url = e.request.url;
 
   // OSM 지도 타일: 캐시 우선
-  if (url.includes('tile.openstreetmap.org')) {
+  if (url.includes('tile.openstreetmap.org') || url.includes('tiles.openseamap.org')) {   // OpenSeaMap 항로표지(레이더 해도 겹 · 37b-msnview.js)
     e.respondWith(
       caches.open('vfr-tiles').then(c =>
         c.match(e.request).then(cached => {

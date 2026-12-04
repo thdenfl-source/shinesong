@@ -155,6 +155,7 @@ export async function run(page, t) {
     dispKey('v2'); await w(50); o.one = vis(); dispKey('ch'); await w(50); o.one2 = vis(); dispKey('navi'); await w(50); o.navi = vis();
     dispKey('multi'); rdr.tx = true; await w(1200); await __mapsIdle(4000); await w(200);
     const px = sel => { const c = document.querySelector(sel); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) if (d[i + 3] > 0 && (d[i] > 150 || d[i + 1] > 150)) n++; return n; };
+    for (let i = 0; i < 40 && !msnHoistWant(); i++) await w(100);   // 바쁘면 호이스트 칸을 다시 그리는 박자가 늦다 — 다시 그릴 때까지(4초 안)
     o.mapOv = px('#msn-root .nv-ov'); o.nvMap = !!_nvMap; o.hoistWant = msnHoistWant();
     o.labels = [...document.querySelectorAll('#msn-root .msn-chl')].map(e => e.textContent).join('|');
     // ── 탐색등 조작기(HSL-1600) ──
@@ -260,7 +261,7 @@ export async function run(page, t) {
   t.ok(D.quadPos, '4분할 자리 — 왼쪽 위 지도 · 오른쪽 위 호이스트 카메라 · 왼쪽 아래 레이더 · 오른쪽 아래 EO/IR');
   t.ok(D.split === 'map,eo' && D.split2 === 'rdr,eo', `SPLIT — 2분할 · CH 로 짝 바꾸기 (${D.split} → ${D.split2})`);
   t.ok(D.one === 'rdr' && D.one2 === 'hoist' && D.navi === 'map', `한 화면 — V-IN 2 레이더 · CH 다음 · NAVI 지도 (${D.one} · ${D.one2} · ${D.navi})`);
-  t.ok(D.nvMap && D.mapOv > 30 && D.hoistWant && /CH1 \/ 30fps/.test(D.labels) && /CH4 \//.test(D.labels), `지도 칸(좌표 · 기체 · ${D.mapOv}점) · 호이스트 카메라 칸 · 채널 이름`);
+  t.ok(D.nvMap && D.mapOv > 30 && D.hoistWant && /CH1 \/ 30fps/.test(D.labels) && /CH4 \//.test(D.labels), `지도 칸(좌표 · 기체 · ${D.mapOv}점 · 지도 ${D.nvMap}) · 호이스트 카메라 칸(${D.hoistWant}) · 채널 이름(${D.labels})`);
   t.ok(!D.lampStowed && D.init[0] === false && D.init[1] === -45, `HSL-1600 — STOW 면 램프가 켜지지 않고 · INIT 로 풀면 −45° (${D.init})`);
   t.ok(!D.ign && D.lit && D.beam && D.beam.down === 45 && D.irBare === null, 'LAMP — 5초 안에 켜진다 · 3D 빛 무리 · IR 은 NVG 없이는 보이지 않는다');
   t.ok(D.auto === 'EO' && D.slew[0] < -20 && D.slew[1] > 15 && D.azMax === 30, `MAN/AUTO · 조이스틱 — 방위 ${D.slew[0].toFixed(0)}° · 고각 +${D.slew[1].toFixed(0)}°/s · 오른쪽 한계 +30°`);
@@ -271,6 +272,23 @@ export async function run(page, t) {
   t.ok(D.dvrPos && D.slcH > D.colAH * 0.6, `오른쪽 — EO/IR 조작기 밑에 녹화기, 그 밑에 레이더 조작기 · 옆에 키운 탐조등 조작기(높이 ${D.slcH} / ${D.colAH}px)`);
   t.ok(!D.dvrOff && D.dvrBoot && D.dvr[0] && D.dvr[1] && /red/.test(D.dvr[2]), '녹화기 — POWER 가 꺼져 있으면 REC 안 됨 · 켜면 빨강 POWER 표시등 · 시동 3초 뒤 REC');
   t.ok(D.ckpt && D.cmdSub && D.cmd === 'CABIN' && D.escSub && D.esc, `RDR > CMD — CKPT 면 전탐석 조작을 듣지 않고 · FNC → CMD ▷ 하위 메뉴에서 ${D.cmd} 로 · ESC 한 번에 하위 메뉴 · 두 번에 메뉴를 닫는다`);
+  // ── 해도(CHART) — 레이더 그림을 해도 위에 겹친다 · MAP 메뉴로 켜고 끈다 · 잔상은 투명하게 사라진다(해도가 비친다) ──
+  const CH = await page.evaluate(() => {
+    const M = RDR_MENU.MAP.find(m => m.n === 'CHART'), o = { first: M && RDR_MENU.MAP.indexOf(M) === RDR_MENU.MAP.length - 1 ? 'CHART' : '', c0: rdr.chart }, c0 = rdr.chart;
+    M.set(); o.c1 = rdr.chart; o.ls = localStorage.getItem('rdrChart'); M.set(); o.c2 = rdr.chart;
+    // 해도 바탕 칸이 실제로 그려진다(타일 주소 요청) · 반지름에 맞는 단계
+    rdrChartSet(true); const urls = []; const D = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { set(v) { urls.push(String(v)); }, get() { return ''; }, configurable: true });
+    try { _rdcTiles.clear(); const cv = document.createElement('canvas'); cv.width = 600; cv.height = 500; rdrDrawTo(cv.getContext('2d'), 0, 0, 600, 500); } finally { Object.defineProperty(HTMLImageElement.prototype, 'src', D); }
+    o.base = urls.some(u => /World_Ocean_Base/.test(u)); o.n = urls.length;
+    // 잔상 캔버스 — 검게 덮지 않고 투명하게 지운다
+    if (!rdr.pcv) { rdr.pcv = document.createElement('canvas'); rdr.pcv.width = rdr.pcv.height = 360; }
+    const pg = rdr.pcv.getContext('2d'); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 2, 2); _rdrPaintBeam(0, 1, 30, 1, 0);
+    o.fade = pg.getImageData(0, 0, 1, 1).data[3]; rdrClearPicture();
+    rdrChartSet(c0); return o;
+  });
+  t.ok(CH.first === 'CHART' && CH.c1 === !CH.c0 && CH.ls === (CH.c1 ? '1' : '0') && CH.c2 === CH.c0 && CH.base && CH.n > 0 && CH.fade < 10,
+    `레이더 해도 — MAP 메뉴 맨 아래 CHART(${CH.c0} → ${CH.c1} → ${CH.c2} · 저장 ${CH.ls}) · 해도 타일 ${CH.n}장(Ocean Base ${CH.base}) · 잔상 투명 지움(α ${CH.fade})`);
   // ── 레이더 메뉴(FLM 5.20 표 2 · 표 4) — 왼쪽 세로 메뉴 · 하위 메뉴 · 10초 닫힘 · 키보드 ──
   const RM = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};

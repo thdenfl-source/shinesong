@@ -253,6 +253,8 @@ export async function run(page, t) {
     o.keys = document.querySelectorAll('#sim-ckpit .s9-dukey').length;
     o.rdrKeys = document.querySelectorAll('#sim-ckpit .s9-dukey[data-arg^=\'["du3"\']').length;
     o.rdrBtn = document.querySelectorAll('#sim-ckpit .s9-rdrbtn').length;
+    { const c0 = rdr.chart, kd = document.querySelector('#sim-ckpit .s9-rdrkey[data-arg=\'["du3","RB1"]\']'); if (kd) kd.click();
+      o.rdrChart = [!!kd, rdr.chart === !c0, document.querySelector('#sim-ckpit .s9-rdrchart').getAttribute('fill') === (rdr.chart ? '#5dff7e' : '#d9dcdf'), s92DuKey('du3', 'RB2')].join(); rdrChartSet(c0); }
     const kEl = document.querySelector('#sim-ckpit .s9-dukey[data-arg=\'["du2","T:EICAS"]\']');
     if (kEl) { kEl.click(); o.ckKey = s92du.du2.pg + ':' + s92du.du4.pg; s92DuKey('du2', 'T:NAV'); }
     ckS92Du('du2'); await new Promise(r => setTimeout(r, 300)); o.pop = ckConPop + ':' + s92du.win;
@@ -284,7 +286,7 @@ export async function run(page, t) {
   t.ok(DU.cold === 'PFD,EICAS,RADAR,EICAS,PFD,2', `전원 넣을 때 화면 — PFD · EICAS · RADAR(가운데) · EICAS · PFD · FD SELECT (${DU.cold})`);
   t.ok(DU.ind === 'NAV,PFD|HLTH,EICAS|true,true|ARC,FULL', `DU 다섯이 따로 — 화면 · 거리 · 서브포맷 (${DU.ind})`);
   t.ok(DU.vid === 'HOIST,EO/IR,MAP,HOIST|HOIST', `VIDEO 단추 — 누를 때마다 HOIST → EO/IR → MAP (${DU.vid})`);
-  t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5, `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn}`);
+  t.ok(DU.rdr === 'RADAR,false,false,RADAR' && DU.rdrWide && DU.rdrKeys === 0 && DU.rdrBtn === 5 && DU.rdrChart === 'true,true,true,false', `가운데 DU — 레이더 전용 · 키 듣지 않음 (${DU.rdr}) · 가로 ${DU.rdrWide} · 라인 셀렉트 키 ${DU.rdrKeys} · 아래 단추 ${DU.rdrBtn} · CHART ${DU.rdrChart}`);
   t.ok(DU.vend === 'true,true', `Vendor 전원 — AC 가 있으면 언제나 (${DU.vend})`);
   t.ok(DU.fmt === 'ARC,FULL' && DU.ovly === 'OVLY,true,TOP', `PFD — B2 ARC · B1 FULL (${DU.fmt}) · R4 OVLY ▸ · B2 TCAS · R4 돌아옴 (${DU.ovly})`);
   t.ok(DU.hl === 'HUMS,VIB,TOP,SUB,TOP', `HLTH — B6 HUMS ▸ · L3 VIB DIAG · B6 돌아옴 · B1 SUB STAT ▸ · B3 RTN (${DU.hl})`);
