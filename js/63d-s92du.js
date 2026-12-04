@@ -19,12 +19,12 @@ const S92D_IDLE_MS = 45000;
 const _s92dDu = pg => ({ pg, menu: 'TOP', stack: [], t: 0, brt: 1, lum: 1, cont: 1, off: false,
   nav: { rng: 10, fmt: 'FULL', dc: false, ovly: 'TER', cursor: false, terInhb: false, lowAlt: false, audInhb: false, gsCncl: false, tfc: true },
   pfdFmt: 'FULL', povl: { wxr: false, tcas: false, egpws: false }, cwm: false, obe: false, casPg: 0, util: 'asys_fuel', uf: 'AGW', cf: 'ACFT', vid: 'HOIST' });
-// 전원 넣을 때(Cold Power-up) 화면 — 왼쪽부터 PFD · EICAS · RADAR(가운데 · 해경 옵션) · EICAS · PFD
+// 전원 넣을 때(Cold Power-up) 화면 — 왼쪽부터 PFD · NAV · RADAR(가운데 · 해경 옵션) · EICAS · PFD
 //   앱을 열 때마다 이 화면으로 켜진다(밝기 · 거리 같은 설정만 기억)
 const S92D_IDS = ['du1', 'du2', 'du3', 'du4', 'du5'];
 const S92D_RDR = 'du3';            // 가운데 — 레이더 전용(가로 화면 · 라인 셀렉트 키 없음)
 const S92D_PFDWIN = 'du5';         // PFD 창 — 기장(오른쪽) PFD
-const S92D_COLD = { du1: 'PFD', du2: 'EICAS', du3: 'RADAR', du4: 'EICAS', du5: 'PFD' };
+const S92D_COLD = { du1: 'PFD', du2: 'NAV', du3: 'RADAR', du4: 'EICAS', du5: 'PFD' };
 const s92du = { win: 'du4' };
 S92D_IDS.forEach(k => { s92du[k] = _s92dDu(S92D_COLD[k]); });
 // 지금 다루는 DU — 키 누름 · 그리기가 정한다. s92du.nav · pfdFmt … 는 그 DU 의 것을 읽고 쓴다(메뉴 · 63c · 63e 가 그대로 쓴다)
@@ -775,9 +775,10 @@ function _s92dEicas(g) {
 }
 
 // ── VIDEO — VIDEO 단추를 누를 때마다 HOIST(호이스트 카메라 · 24-sar.js) → EO/IR(전탐석 터릿 영상 · 37b-msnview.js) → MAP(움직이는 지도 · 15b-ckpit.js) ──
-//   HOIST 를 그리는 동안은 호이스트 카메라(화면 밖 3D 지도)를 거두지 말라고 알린다(24-sar.js _sarCamUpdate 가 본다 · 1.5초)
+//   HOIST 를 그리는 동안은 호이스트 카메라(화면 밖 3D 지도)를 거두지 말라고 알린다(24-sar.js _sarCamUpdate 가 본다 · 3초 — 전탐석 msnHoistWant 와 같다)
+//   그리기 앞뒤로 적는다 — 처음 카메라를 만들 때 바쁘면 1초 넘게 걸려, 앞에만 적으면 다 만들자마자 '안 쓴다'로 보고 거뒀다
 let _s92HoistT = -1e9;
-function s92HoistWant() { return performance.now() - _s92HoistT < 1500; }
+function s92HoistWant() { return performance.now() - _s92HoistT < 3000; }
 function _s92dVideo(g, d) {
   const v = (d && S92D_VID.includes(d.vid)) ? d.vid : 'HOIST', X = 12, Y = 84, W = 576, H = 640;
   g.fillStyle = '#000'; g.fillRect(0, 0, 600, 800);
@@ -787,7 +788,7 @@ function _s92dVideo(g, d) {
     _s92dT(g, n, cx, 72, 18, on ? S92P_C.cyn : '#7d848a'); });
   let drawn = false;
   try {
-    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { _s92HoistT = performance.now(); sarHoistCamDrawTo(g, X, Y, W, H); drawn = true; }
+    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { _s92HoistT = performance.now(); sarHoistCamDrawTo(g, X, Y, W, H); _s92HoistT = performance.now(); drawn = true; }
     else if (v === 'EO/IR' && typeof eoirVideoDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) { eoirVideoDrawTo(g, X, Y, W, H); drawn = true; }
     else if (v === 'MAP' && typeof ckMapDraw === 'function') { ckMapDraw(g, X, Y, W, H); drawn = true; }
   } catch (e) { _swallow(e); }
