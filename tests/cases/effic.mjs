@@ -8,6 +8,7 @@ export async function run(page, t) {
   const a = await page.evaluate(async () => {
     const o = {};
     o.ac = acLoadInfo();
+    o.acN = document.querySelectorAll('script[data-ac]').length;   // index.html 의 기종 전용 파일 수(파일을 나누면 늘어난다)
     o.pan = typeof pantherDraw; o.cn = typeof cnDraw; o.ka = typeof ka32Draw; o.s92 = typeof s92ConRender;
     o.zip0 = typeof JSZip; o.pdf0 = typeof pdfjsLib;
     await libNeed('zip'); o.zip1 = typeof JSZip;
@@ -18,7 +19,7 @@ export async function run(page, t) {
     o.ds = [domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '1'), el.style.opacity];
     return o;
   });
-  t.ok(a.ac.length === 17 && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined' && a.s92 === 'undefined',
+  t.ok(a.ac.length >= 17 && a.ac.length === a.acN && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined' && a.s92 === 'undefined',
     `1 흰수리로 열면 팬더 · CN-235 · KA-32 · S-92 파일 ${a.ac.length}개를 읽지 않는다`);
   t.ok(a.zip0 === 'undefined' && a.pdf0 === 'undefined' && a.zip1 === 'function', '2 pdf.js · JSZip 은 처음에 없고 쓸 때 읽힌다');
   t.ok(a.sat, '5 바탕 타일은 첫 화면(load) 뒤에 붙는다');
