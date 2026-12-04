@@ -53,7 +53,7 @@ export async function run(page, t) {
   t.ok(a0.kuhm && a0.fam && a0.sys, '전탐석은 흰수리 갈래 — 흰수리 계통(SYSTEM 등)을 그대로 쓴다');
   t.eq(a0.top, 'MENU,LASER,GEOFOCUS,MAP,2X,IRGATE,STOW,AUX,LRF,TX,CTRLAUTH,POL,IRCAL,SCENE', 'HCU 상부 버튼 14개(교범 그림 차례)');
   t.ok(a0.hcu >= 14 + 8 * 2 + 4 + 2 + 1, `HCU 면판 스위치 · 버튼 (${a0.hcu}개) · 조이스틱 배정 동작(AVT · LRF …)`);
-  t.eq(await page.evaluate(() => `${rdr.cmd},${RDR_CMD_NM[rdr.cmd]},${rdrCkptOk()},${rdrCabinOk()}`), 'SHARED,INTRLV,true,true', '레이더 제어 권한은 처음 SHARED(함께 · INTRLV) — 조종석 · 전탐석 모두 다룬다(기종 공통)');
+  t.eq(await page.evaluate(() => `${rdr.cmd},${RDR_CMD_NM[rdr.cmd]},${rdrCkptOk()},${rdrCabinOk()}`), 'SHARED,INTRLV,true,true', '레이더 제어 권한은 처음 SHARED(함께 · 흰수리 글자 INTRLV) — 조종석 · 전탐석 모두 다룬다(기종 공통)');
 
   const r = await page.evaluate(() => {
     const o = {};
@@ -221,7 +221,7 @@ export async function run(page, t) {
     const vh = document.getElementById('vccpL'); o.vccp = !!(vh && vh.querySelector('.cln [data-cln="push"]') && vh.querySelectorAll('[data-cln]').length === document.querySelectorAll('#msn-root [data-cln]').length);
     const vp = k => { const b = vh.querySelector(`[data-cln="${k}"]`); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); };
     rdr.menu = null; rdr.rng = 20; rdr.cmd = 'CABIN'; vp('rot:1'); o.vcCabin = rdr.rng === 20;
-    rdr.cmd = 'SHARED'; vp('rot:1'); o.vcShared = rdr.rng === 50; vp('wxr'); vccpRender(); o.vcLed = vh.querySelector('[data-cln="wxr"]').classList.contains('on') && rdr.wxr; vp('wxr');
+    rdr.cmd = 'SHARED'; vp('rot:1'); o.vcShared = rdr.rng === 50; vp('wxr'); vccpRender(); o.vcLed = vh.querySelector('[data-cln="wxr"]').classList.contains('on') && rdr.wxr && /RDR CMD INTRLV/.test(vh.querySelector('[data-m="vccmd"]').textContent);   // 흰수리 — 함께 쓰기 글자 INTRLV vp('wxr');
     rdr.cmd = 'CKPT'; clnPress('rot:1', true); o.cabCkpt = rdr.rng === 50; vp('rot:-1'); o.vcCkpt = rdr.rng === 20;
     // ── 조종석 SYSTEM 창 Video(Channel RADAR) — 전탐석 레이더 화면 그대로 ──
     { const seen = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { seen.push(String(x)); return f.call(this, x, ...a); };
