@@ -6,6 +6,7 @@
 |---|---|---|
 | **Flightsimulator 자동 복사 토큰** | shinesong → Settings → Secrets and variables → Actions → `FS_SYNC_TOKEN` | shinesong PR 하나만 머지하면 Flightsimulator 도 함께 바뀐다 |
 | **Actions 배포로 바꾸기** | shinesong → Settings → Pages → Source: **GitHub Actions** | 줄인 배포본(약 36% 작다) · 캐시 번호 자동 · 태그로 되돌리기 |
+| **빠른 필수 검사 걸기** | shinesong → Settings → Branches(또는 Rules) → `main` 보호 규칙 → Require status checks → **필수 — 스모크 · 액션 위임** | 2~3분 검사(두 판)가 통과해야 머지 단추가 열린다 — 버튼 연결이 빠진 PR 이 배포되지 않는다 |
 
 - `FS_SYNC_TOKEN`: Flightsimulator 저장소에 **Contents · Pull requests 쓰기** 권한이 있는 fine-grained 개인 토큰.
   토큰이 이미 있으면 따로 할 일은 없다(예전 자동 복사 때 넣어 둔 것).
@@ -17,7 +18,7 @@
 |---|---|
 | `deploy.yml` 배포 · 태그 · 되돌리기 | 배포 태그 `deploy-YYYYMMDD-rN` 을 남긴다. Actions 배포면 줄인 배포본을 만들고 캐시 번호에 꼬리(`v859.57`)를 붙여 검사한 뒤 배포한다. |
 | `sync-fs.yml` Flightsimulator 자동 복사 | 앱 파일을 Flightsimulator main 에 곧바로 넣는다(캐시 꼬리 `.sN`). 못 넣으면 `auto-sync/<커밋>` PR 을 연다. |
-| `ci.yml` CI | PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(8조각). |
+| `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(8조각). |
 
 ## 3. 되돌리기 (사이트가 고장 났을 때)
 

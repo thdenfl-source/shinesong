@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v889';
+const CACHE = 'vfr-flight-v890';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -33,6 +33,7 @@ const CORE  = [
   // 앱 코드 — index.html 에서 분리한 조각들(로드 순서 = 실행 순서)
   './js/00-style.js',
   './js/00-style-b.js',
+  './js/00-style-c.js',
   './js/00-edition.js',
   './js/00-aircraft.js',
   './js/00-params.js',
@@ -55,6 +56,7 @@ const CORE  = [
   './js/09a-start.js',
   './js/09-cdu.js',
   './js/09a-cdu-perf.js',
+  './js/09c-cdu-checklist.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
   './js/11-charts.js',
@@ -125,6 +127,8 @@ const CORE  = [
   './js/59-tapzoom.js',
   './js/60-seg7.js',
   './js/61-admin.js',
+  './js/64-gl3d.js',
+  './js/65-find.js',
   './js/62-ka32.js',
   './js/62b-ka32con.js',
   './js/63-s92.js',

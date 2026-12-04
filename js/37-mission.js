@@ -27,6 +27,7 @@ function _mGndFt(lat, lon) { let f = null; try { f = terrainFtAt(lat, lon); } ca
 //          그대로여도 초당 4번은 다시 그린다(종전 초당 20번)
 function _mJump(map, o, live, dyn = true) {
   const key = JSON.stringify(o, (k, v) => typeof v === 'number' ? +v.toFixed(6) : v) + (live === undefined ? '' : '|' + live), now = performance.now();
+  if (typeof gl3dSlowSkip === 'function' && gl3dSlowSkip(map, now)) return;   // 3D 화면이 많이 떠 있으면 보조 화면은 초당 4번(64-gl3d.js)
   if (map._mJumpKey === key) {
     if (live !== undefined && dyn && now - (map._mRepT || 0) > 250) { map._mRepT = now; try { map.jumpTo(o); } catch (e) { _swallow(e); } }   // (다시 그리기만으로는 탐조등 빛 · 지형이 덜 따라와 시점을 다시 건다)
     return;
