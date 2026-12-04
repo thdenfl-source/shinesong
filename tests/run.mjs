@@ -127,13 +127,16 @@ import * as findgl from './cases/findgl.mjs';
 import * as phone from './cases/phone.mjs';
 import * as risk from './cases/risk.mjs';
 import * as s92sys from './cases/s92sys.mjs';
+import * as flyenv from './cases/flyenv.mjs';
+import * as radnav5 from './cases/radnav5.mjs';
+import * as infra6 from './cases/infra6.mjs';
 import * as admin from './cases/admin.mjs';
 import * as notam from './cases/notam.mjs';
 import * as chartrelay from './cases/chartrelay.mjs';
 import * as ka32 from './cases/ka32.mjs';
 import * as s92 from './cases/s92.mjs';
 
-const SUITES0 = [smoke, actions, coords, chartcal, hold, nav, gspd, dialog, chartview, procdata, simspd, tascalc, brg, fpwpt, maprot, map3d, dmearc, dme, fporder, wptcrs, brglbl, directto, crssync, locsta, susp, layout, gslope, joystick, geosearch, simmode, ga, tdown, bbtrim, physics2, hocas, joycenter, ship3d, heli3d, ralt, startapt, hdgref, sound, view3d, runway, apptune, lock, popout, upper, system, lower, c5000, npx138, fuelsys, afcslink, gtc, edition, cockpit, pfdmsg, fcpsimple, pfdsk, cdulive, sar, eisrev, b206, b206sys, debrief, b206sim, train3, train4, r4, kuhgrip, r5, r40, cduknob, cas, kuhsys, kuhsys2, kuhsys3, r22, proccyc, extlts, fmodel3, infra2, mission, mirror, alta, fcp2, glguard, train5, crew, atcT, cn235, god, ckbtns, gns430, panther, radnav2, panther2, acui, panther3, offline, touch, design, designb, designc, sarpat, mission2, cndrop, helpqr, effic, panther4, tapzoom, seg7, acswitch, bowan, notam, admin, chartrelay, ka32, s92, storm, findgl, phone, risk, s92sys];
+const SUITES0 = [smoke, actions, coords, chartcal, hold, nav, gspd, dialog, chartview, procdata, simspd, tascalc, brg, fpwpt, maprot, map3d, dmearc, dme, fporder, wptcrs, brglbl, directto, crssync, locsta, susp, layout, gslope, joystick, geosearch, simmode, ga, tdown, bbtrim, physics2, hocas, joycenter, ship3d, heli3d, ralt, startapt, hdgref, sound, view3d, runway, apptune, lock, popout, upper, system, lower, c5000, npx138, fuelsys, afcslink, gtc, edition, cockpit, pfdmsg, fcpsimple, pfdsk, cdulive, sar, eisrev, b206, b206sys, debrief, b206sim, train3, train4, r4, kuhgrip, r5, r40, cduknob, cas, kuhsys, kuhsys2, kuhsys3, r22, proccyc, extlts, fmodel3, infra2, mission, mirror, alta, fcp2, glguard, train5, crew, atcT, cn235, god, ckbtns, gns430, panther, radnav2, panther2, acui, panther3, offline, touch, design, designb, designc, sarpat, mission2, cndrop, helpqr, effic, panther4, tapzoom, seg7, acswitch, bowan, notam, admin, chartrelay, ka32, s92, storm, findgl, phone, risk, s92sys, flyenv, radnav5, infra6];
 // 여러 묶음으로 나뉜 검사(suites 를 내보내는 파일)는 펼친다
 // 두 판(shinesong · Flightsimulator)은 비밀번호만 다르고 기능이 같다 — 모든 검사를 함께 돌린다
 const SUITES = SUITES0.flatMap(m => m.suites ? m.suites : [m]);

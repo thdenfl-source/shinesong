@@ -571,8 +571,10 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
 #kacon.kc-zoom .kc-back { display: block; }
 /* ── 🔍 기능 찾기(65-find.js) · 🔥 화재 · 소화(36a-fire.js) — 다른 도구 창과 같은 겹창 ── */
-#find-wrap, #fire-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#find-wrap .set-box, #fire-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
+#find-wrap, #fire-wrap, #npxtab-wrap, #aisf-wrap, #gnss-wrap, #offn-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#find-wrap .set-box, #fire-wrap .set-box, #npxtab-wrap .set-box, #aisf-wrap .set-box, #gnss-wrap .set-box, #offn-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
+#npxtab-wrap .set-box { width: min(720px, 98vw); }
+#offn-wrap .ok { color: #7dff3a; } #offn-wrap .warn { color: var(--c-warn); } #offn-wrap .offn-need i { color: var(--c-muted); font-style: normal; font-size: 12px; }
 #find-wrap .find-box { align-self: flex-start; margin-top: 10vh; max-height: 80vh; }
 #find-wrap .find-row { min-height: 40px; font-size: 14px; }
 #find-wrap .find-row.on { outline: 2px solid var(--c-accent); }

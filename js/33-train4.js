@@ -102,16 +102,21 @@ function envDustStep() {
   // 화면을 덮는 것은 조종석(1인칭) 시야에서만 — 밖에서 기체를 보는 시점(지도 · 외부 카메라)에서는 덮지 않는다
   const inside = typeof heli3dShown !== 'function' || !heli3dShown();
   let tgt = 0;
+  // 17 바람이 세면 물보라 · 먼지를 바람 아래로 쓸어 간다 — 10kt 까지 그대로 · 35kt 면 0.35 배
+  const wk = Math.max(0.35, Math.min(1, (35 - ((typeof windSpd === 'number' && windSpd) || 0)) / 25));
   if (dw > 0 && inside) {
     if (downwashOverSea()) { envDustKind = 'spray'; const sea = (typeof env !== 'undefined' && +env.sea) || 0; tgt = Math.min(0.92, dw * (0.55 + 0.07 * sea)); }
     else if (sf === 'sand' || sf === 'snow') { envDustKind = sf; tgt = dw * (sf === 'snow' ? 0.95 : 0.9); }
   }
+  tgt *= wk;
   envDustOp += (tgt - envDustOp) * 0.12;
   el.className = 'env-dust ' + envDustKind;
   el.style.opacity = envDustOp.toFixed(2);
-  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { if (typeof fdrNote === 'function') fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? '물보라(하강풍) — 시야 저하' : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
+  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { if (typeof fdrNote === 'function') fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? `물보라(하강풍) — 시야 저하(시정 약 ${envDustVisM()}m)` : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
   if (envDustOp < 0.2) _dustWarn = false;
 }
+// 물보라 · 먼지 속 시정(m) — 덮개가 짙을수록 짧다(0.9 면 약 20m · 없으면 Infinity) · 비행 기록 · 검사가 본다
+function envDustVisM() { return envDustOp < 0.05 ? Infinity : Math.max(15, Math.round(2000 * Math.pow(1 - envDustOp, 2))); }
 // 요구조자를 밀어내는 속도(kt · 방향 = 기체에서 요구조자 쪽) — 24-sar.js 가 부른다
 function downwashPushAt(lat, lon) {
   const ac = downwashAc(), dw = downwashK(); if (!ac || !(dw > 0)) return { kt: 0, dir: 0 };
@@ -535,7 +540,7 @@ function _setRender() {
 //   빼는 것: 한 번 본 안내 표시 · 지도 타일 같은 캐시(Cache Storage — 지도 미리 받기가 따로 맡는다)
 //   시나리오 · 저장 비행은 IndexedDB 에 있어 메모리 목록에서 꺼내 넣는다.
 const SET_KEYS = ['appSet', 'envSet', 'scnList', 'fdrSaved', 'b206rad', 'shipMotion', 'simSound', 'autoMetarOn'];   // 예전 파일과 맞춤(늘 넣는다)
-const SET_SKIP = /^(helpDismissed|vfrUnlocked|vfrStartApt$|_|debug)/;
+const SET_SKIP = /^(helpDismissed|vfrUnlocked|vfrStartApt$|_|debug|diagErrLog)/;   // 진단 기록은 기기마다(옮기지 않는다)
 const SET_GROUPS = [
   ['조종 장치', /^(joy|kbd|vStick|stick)/i],
   ['단위', /^unit/],
@@ -600,7 +605,7 @@ function settingsReset() {
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
-const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
+const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
 // 맨 위 두 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
 const TOOLS_LIVE = [
   ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],

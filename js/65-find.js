@@ -7,6 +7,8 @@
 const FIND_ITEMS = [
   ['🌙 환경(날씨 · 시정 · 바다 상태 · 뇌우 · 해무 · 착빙 · 돌풍)', 'toggleEnvPanel', '날씨 기상 비 눈 안개 구름 실링 시정 야간 NVG 바다 파도 해상상태 뇌우 번개 천둥 난기류 돌풍 해무 착빙 결빙 외기온도'],
   ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기)', 'toggleFirePanel', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU'],
+  ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
+  ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
   ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR'],
   ['🎬 시나리오', 'toggleScenario', '시나리오 고장 비상 훈련 문제'],
@@ -16,7 +18,8 @@ const FIND_ITEMS = [
   ['🚤 협동 자산(함정 · 고속단정)', 'toggleAssets', '함정 고속단정 협동 구조 자산 인계'],
   ['✈ 협동 비행(편대)', 'toggleWing', '편대 협동비행 두대 윙맨'],
   ['📡 ATC 관제석', 'openAtc', 'ATC 관제 관제석 교관'],
-  ['🩺 진단 기록', 'toggleDiag', '진단 오류 로그 성능 FPS 3D 지도'],
+  ['🩺 진단 기록', 'toggleDiag', '진단 오류 로그 성능 FPS 3D 지도 기록 저장 보내기 파일'],
+  ['📲 설정 QR 옮기기', 'sqrShow', '설정 옮기기 다른 기기 휴대폰 PC QR 채널 콘솔 내보내기'],
   ['🆘 SAR(요구조자)', 'toggleSarPanel', 'SAR 수색 구조 요구조자 익수자 호이스트 생존자'],
   ['🧭 수색 패턴', 'toggleSarPattern', '수색 패턴 확장 사각 섹터 크리핑 라인'],
   ['🔊 소리 켜기 · 끄기', 'toggleSound', '소리 사운드 음량 엔진소리 로터소리'],
