@@ -76,7 +76,8 @@ export async function run(page, t) {
   });
   t.ok(N1.ch === 3 && N1.saved === 3, `흰수리 NPX — CHAN 두 번 → CH ${N1.ch}(저장 ${N1.saved})`);
   const u = new URL(page.url()); u.searchParams.set('ac', 's92');
-  await page.goto(u.toString());
+  // 검사 틀(tests/lib/env.mjs)처럼 문서까지만 기다린다 — 'load' 는 브라우저로 넘긴 바깥 요청(지도 타일 등)까지 기다려 CI 에서 30초를 넘겼다(tests/flaky.md)
+  await page.goto(u.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
   await page.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
