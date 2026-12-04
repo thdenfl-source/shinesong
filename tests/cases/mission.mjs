@@ -53,6 +53,7 @@ export async function run(page, t) {
   t.ok(a0.kuhm && a0.fam && a0.sys, '전탐석은 흰수리 갈래 — 흰수리 계통(SYSTEM 등)을 그대로 쓴다');
   t.eq(a0.top, 'MENU,LASER,GEOFOCUS,MAP,2X,IRGATE,STOW,AUX,LRF,TX,CTRLAUTH,POL,IRCAL,SCENE', 'HCU 상부 버튼 14개(교범 그림 차례)');
   t.ok(a0.hcu >= 14 + 8 * 2 + 4 + 2 + 1, `HCU 면판 스위치 · 버튼 (${a0.hcu}개) · 조이스틱 배정 동작(AVT · LRF …)`);
+  t.eq(await page.evaluate(() => `${rdr.cmd},${RDR_CMD_NM[rdr.cmd]},${rdrCkptOk()},${rdrCabinOk()}`), 'SHARED,INTRLV,true,true', '레이더 제어 권한은 처음 SHARED(함께 · INTRLV) — 조종석 · 전탐석 모두 다룬다(기종 공통)');
 
   const r = await page.evaluate(() => {
     const o = {};
@@ -281,14 +282,17 @@ export async function run(page, t) {
     Object.defineProperty(HTMLImageElement.prototype, 'src', { set(v) { urls.push(String(v)); }, get() { return ''; }, configurable: true });
     try { _rdcTiles.clear(); const cv = document.createElement('canvas'); cv.width = 600; cv.height = 500; rdrDrawTo(cv.getContext('2d'), 0, 0, 600, 500); } finally { Object.defineProperty(HTMLImageElement.prototype, 'src', D); }
     o.base = urls.some(u => /World_Ocean_Base/.test(u)); o.n = urls.length;
+    // 해도는 MFD 화면 전체 — 부채꼴(레이더 반경) 밖 귀퉁이도 해도 바탕 · 끄면 까맣다
+    const px = () => { const cv = document.createElement('canvas'); cv.width = 600; cv.height = 500; const g = cv.getContext('2d'); rdrDrawTo(g, 0, 0, 600, 500); const d = g.getImageData(2, 2, 1, 1).data; return d[0] + d[1] + d[2]; };
+    o.corner = [px() > 10]; rdrChartSet(false); o.corner.push(px() === 0); rdrChartSet(true);
     // 잔상 캔버스 — 검게 덮지 않고 투명하게 지운다
     if (!rdr.pcv) { rdr.pcv = document.createElement('canvas'); rdr.pcv.width = rdr.pcv.height = 360; }
     const pg = rdr.pcv.getContext('2d'); pg.fillStyle = '#fff'; pg.fillRect(0, 0, 2, 2); _rdrPaintBeam(0, 1, 30, 1, 0);
     o.fade = pg.getImageData(0, 0, 1, 1).data[3]; rdrClearPicture();
     rdrChartSet(c0); return o;
   });
-  t.ok(CH.first === 'CHART' && CH.c1 === !CH.c0 && CH.ls === (CH.c1 ? '1' : '0') && CH.c2 === CH.c0 && CH.base && CH.n > 0 && CH.fade < 10,
-    `레이더 해도 — MAP 메뉴 맨 아래 CHART(${CH.c0} → ${CH.c1} → ${CH.c2} · 저장 ${CH.ls}) · 해도 타일 ${CH.n}장(Ocean Base ${CH.base}) · 잔상 투명 지움(α ${CH.fade})`);
+  t.ok(CH.first === 'CHART' && CH.c1 === !CH.c0 && CH.ls === (CH.c1 ? '1' : '0') && CH.c2 === CH.c0 && CH.base && CH.n > 0 && CH.fade < 10 && CH.corner.join() === 'true,true',
+    `레이더 해도 — MAP 메뉴 맨 아래 CHART(${CH.c0} → ${CH.c1} → ${CH.c2} · 저장 ${CH.ls}) · 해도 타일 ${CH.n}장(Ocean Base ${CH.base}) · 잔상 투명 지움(α ${CH.fade}) · 해도는 화면 전체(부채꼴 밖 귀퉁이 ${CH.corner})`);
   // ── 레이더 메뉴(FLM 5.20 표 2 · 표 4) — 왼쪽 세로 메뉴 · 하위 메뉴 · 10초 닫힘 · 키보드 ──
   const RM = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};

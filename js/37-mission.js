@@ -365,7 +365,7 @@ function msnContacts() {
 //   안테나: 회전하지 않는다 — 전방 180°(좌우 90°씩)로 동시에 전파를 내 그 안에 음영 구역이 없다(스캔선 없이 화면 전체가 한꺼번에 새로 그려진다)
 //   화면: 처음 180°(반원) · SCN/BLK 로 120 · 60 · 20° 부채꼴만 볼 수도 있다
 //   모드: LRS(장거리 해상 · 해면 클러터 억제 · FREEZE) · WX(강수 밀도 색) · PT(소형 표적 자동 추적) · SART(수색구조 트랜스폰더) · ISAR(표적 영상)
-//   제어 권한(RDR > CMD): CKPT(조종실 · 처음) · CABIN(전탐석) · SHARED(함께) — CKPT 이면 전탐석 VCCP 는 CMD 말고는 듣지 않는다
+//   제어 권한(RDR > CMD): CKPT(조종실) · CABIN(전탐석) · SHARED(함께 · 처음 — 기종 공통) — CKPT 이면 전탐석 VCCP 는 CMD 말고는 듣지 않는다
 //   화면: 위 Hdg · Trk · SRV RDR CMD · RNG · Tilt · Gain / 아래 Alt · RAlt · GS · 위경도 · 커서 거리 · 방위 / RDR TX · STBY · FREEZE · R ONLY · NO ALT · NO HDG · NO POS
 const RDR_RNG = [10, 20, 50, 100, 200];
 const RDR_MODES = ['PT', 'LRS', 'WX', 'TURB', 'SART', 'STM', 'MTI', 'ISAR'];   // FLM 5.20 표 4 — PT · LRS · WX · TURB · SART · STM(탐색 · 추적) · MTI(움직이는 표적) · ISAR
@@ -379,7 +379,7 @@ const RDR_RPM_S = 1;                                   // 칠해진 표적이 �
 // 해도 바탕(CHART) — 레이더 그림을 해도 위에 겹친다(기종 공통 · 37b-msnview.js _rdrChart) · 켜고 끈 것은 이 기기에 남는다
 let _rdrChart0 = true;
 try { const v = localStorage.getItem('rdrChart'); if (v !== null) _rdrChart0 = v === '1'; } catch (e) { _swallow(e); }
-const rdr = { pwr: true, chart: _rdrChart0, warm: 0, tx: false, mode: 'LRS', cmd: 'CKPT', rng: 20, tilt: 0, gain: 15, sector: 180, frz: false, ronly: false, wxr: false, tws: true,
+const rdr = { pwr: true, chart: _rdrChart0, warm: 0, tx: false, mode: 'LRS', cmd: 'SHARED', rng: 20, tilt: 0, gain: 15, sector: 180, frz: false, ronly: false, wxr: false, tws: true,
   az: 0, dir: 1, cur: { az: 0, nm: 10 }, tgt: null, trkNo: {}, nTrk: 0, menu: null, menuI: 0, paint: {}, trk: {}, pcv: null, wx: null,
   sub: null, subI: 0, menuT: 0, agc: false, sts: false, tails: false, grey: false, link: false, flt: 'ALL', lblAll: true, ais: true, info: '', infoT: 0 };
 // 전탐석 VCCP 가 다룰 수 있는가 — 제어 권한
