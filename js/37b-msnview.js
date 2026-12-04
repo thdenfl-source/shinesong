@@ -1017,3 +1017,51 @@ if (MSN_ON) {
   try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['🎯 Vendor · 흰수리 전탐석', '흰수리면 창 위 탭(CDU · MAP · UPPER … 옆)에 Vendor 가 있다 — 누르면 그 창에 전탐석(EO/IR · SAR 레이더 · 서치라이트 · HCU 조작기 · DVR)이 뜬다. 다른 창에는 PFD · 3D 를 두고 나란히 보며 조종사와 전탐요원이 함께 훈련한다. 창 위 ⧉ POP UP 이나 전탐석 위 막대 ⧉ 새 창 으로 다른 모니터에 띄운다. Simple Mode 는 위 막대의 Vendor, Cockpit Mode 는 오른쪽 버튼 줄 아래 고정 단추 🎯 탑재장비(화면 가득 · 조종석 보기 ⤴ 로 돌아온다). 전탐석이 움직이는 EO/IR 영상은 조종석 SYSTEM 창 Video(Channel EO/IR)에도 나온다. 전탐석 위 막대 ❓ 에 조작법.']); } catch (e) { _swallow(e); }
 }
 try { appRegister({ msnShow, msnAct, msnSpawn, hcuPress, msnPanelSync }); } catch (e) { _swallow(e); }
+
+// ══════════════════════════════════════════════════════
+// 22 AIS 찾기 — 🧰 도구 → 🛳 AIS 찾기(기능 찾기 'AIS')
+//   이름(일부 · 대소문자 상관없이) 또는 MMSI(앞자리부터)로 지금 받는 AIS(AIS_NM 안)를 찾는다 — 가까운 차례 · 방위 · 거리
+//   고르면: 2D 지도에 AIS 를 겹쳐 그 배로 옮기고 · 레이더 추적 표적(TRK)으로 지정한다(전탐석 TGT 정보 · EO/IR 슬루)
+// ══════════════════════════════════════════════════════
+function aisFind(q) {
+  const s = String(q || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const all = aisTargets().map(c => Object.assign(c, { brg: bearing(S.lat, S.lon, c.lat, c.lon) }));
+  const hit = !s ? all : /^\d+$/.test(s) ? all.filter(c => String(c.ais.mmsi).startsWith(s)) : all.filter(c => String(c.ais.name).toUpperCase().includes(s));
+  return hit.sort((a, b) => a.nm - b.nm);
+}
+function aisFindGo(id) {
+  const c = aisTargets().find(t => t.id === id); if (!c) return false;
+  try { if (!ais.map) { ais.map = true; } aisMapSync(); leafMap.setView([c.lat, c.lon], Math.max(leafMap.getZoom(), 11)); } catch (e) { _swallow(e); }
+  try { rdrTrack(c.id, true); } catch (e) { _swallow(e); }
+  try { if (typeof fdrNote === 'function') fdrNote(`AIS 찾기 — ${c.ais.name}(MMSI ${c.ais.mmsi}) ${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM`); } catch (e) { _swallow(e); }
+  return true;
+}
+function toggleAisFind() {
+  let w = document.getElementById('aisf-wrap');
+  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
+  if (!w) {
+    w = document.createElement('div'); w.id = 'aisf-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
+    w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🛳 AIS 찾기</b><button class="sim-btn" data-af="x">✕</button></div>
+      <div class="set-row"><span>이름 · MMSI</span><div><input data-afq="1" placeholder="예: SAMHO · 440…" style="width:200px" autocomplete="off"></div></div>
+      <div data-afv="list" style="overflow:auto;max-height:50vh"></div>
+      <div class="set-note">지금 받는 AIS(${AIS_NM}NM 안)만 찾습니다 — 고르면 2D 지도에 AIS 를 겹쳐 그 배로 옮기고 레이더 추적 표적으로 지정합니다. AIS 가 없는 배(NO AIS)는 레이더 · EO/IR 로 찾습니다.</div></div>`;
+    w.addEventListener('click', e => {
+      if (e.target === w) { w.style.display = 'none'; return; }
+      const b = e.target.closest('[data-af]'); if (!b) return;
+      if (b.dataset.af === 'x') { w.style.display = 'none'; return; }
+      if (aisFindGo(b.dataset.af)) _aisFindRender();
+    });
+    w.querySelector('[data-afq]').addEventListener('input', () => _aisFindRender());
+  }
+  w.style.display = 'flex'; _aisFindRender();
+  try { w.querySelector('[data-afq]').focus(); } catch (e) { _swallow(e); }
+}
+function _aisFindRender() {
+  const w = document.getElementById('aisf-wrap'); if (!w) return;
+  const q = w.querySelector('[data-afq]').value, L = aisFind(q);
+  const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  w.querySelector('[data-afv="list"]').innerHTML = L.length ? L.map(c => `<div class="set-row"><span>${esc(aisLabel(c))}<br><small>MMSI ${esc(c.ais.mmsi)} · ${esc(c.name)}</small></span>` +
+    `<div>${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM${c.spd > 0.5 ? ` · ${Math.round(c.spd)}kt` : ''} <button class="sim-btn ${typeof rdr !== 'undefined' && rdr.tgt === c.id ? 'on' : ''}" data-af="${esc(c.id)}">보기 · 추적</button></div></div>`).join('')
+    : `<div class="set-note">${q ? `'${esc(q)}' — 찾지 못했습니다` : '받는 AIS 가 없습니다(🎯 Vendor 에서 선박을 띄우거나 협동 자산 · 함정을 부르십시오)'}</div>`;
+}
+try { appRegister({ toggleAisFind }); } catch (e) { _swallow(e); }

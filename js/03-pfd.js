@@ -623,6 +623,7 @@ function pfdMsgs() {
   try { if (typeof fadecCas === 'function') out.push(...fadecCas()); } catch (e) { _swallow(e); }
   // S-92 계통 고장(63-s92.js) — n HYD PRES · BACKUP HYD PRES(주의) · MGB OIL PRES · TEMP(경고) · BACKUP PUMP ON · MGB BYP ON(조언)
   try { if (typeof s92FailCas === 'function') out.push(...s92FailCas()); } catch (e) { _swallow(e); }
+  try { if (typeof gnssCas === 'function') out.push(...gnssCas()); } catch (e) { _swallow(e); }   // GPS 끊김 · RAIM(66-gnss.js)
   // 화재 · 소화(36a-fire.js) — n ENGINE FIRE · APU FIRE(경고) · FIRE EXTG M/R(조언)
   try { if (typeof fireCas === 'function') out.push(...fireCas()); } catch (e) { _swallow(e); }
   // SIM 경고 · 주의(KUH-1CG SDS 31-50-04) — n ENG OUT · LOW ROTOR RPM(적) · IAS(황 · VNE 넘김)

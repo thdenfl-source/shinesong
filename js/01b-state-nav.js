@@ -442,11 +442,12 @@ let navRadios = {
 // 움직이는 함정이 국이다 — 위치·거리 기준은 함정(shipLat/shipLon)을 따라 매 순간 옮겨 가고,
 // 접근 코스는 함정 침로(함미에서 함수 쪽으로 다가가는 로컬라이저 꼴)다. 함정을 띄우지 않았으면 신호가 없다.
 // 주파수 대신 고정 채널 '110X' 하나로 부른다(입력·버튼을 늘리지 않으려고).
-const SHIP_TACAN = { id: 'I-SHP', freq: '110X', name: '함정 TACAN' };
+// 23 안테나는 돛대 위(해면 위 약 100ft) — 가시선(navLosNm)과 DME 경사거리(dmeDist)가 이 높이로 셈한다
+const SHIP_TACAN = { id: 'I-SHP', freq: '110X', name: '함정 TACAN', elev: 100 };
 function _shipTacan() {
   const on = (typeof shipVisible !== 'undefined') && shipVisible && shipLat !== null;
   return { id: SHIP_TACAN.id, name: SHIP_TACAN.name, freq: SHIP_TACAN.freq, ship: true, loc: true,
-           lat: on ? shipLat : null, lon: on ? shipLon : null, elev: 0,
+           lat: on ? shipLat : null, lon: on ? shipLon : null, elev: SHIP_TACAN.elev,
            crs: on ? toMag(shipHdg) : undefined };
 }
 function _isShipTacan(freq, id) {
@@ -458,7 +459,7 @@ function shipTacanSync() {
     const r = navRadios[k];
     if (!r || !r.ship) return;
     const t = _shipTacan();
-    r.lat = t.lat; r.lon = t.lon; r.crs = t.crs;
+    r.lat = t.lat; r.lon = t.lon; r.crs = t.crs; r.elev = t.elev;
     if (navSrc === k) {
       navLat = r.lat; navLon = r.lon;
       if (Number.isFinite(r.crs)) vorObsCrs = toTrue(r.crs);
@@ -718,7 +719,9 @@ function courseXtk(L) {
     const d = distance(S.lat, S.lon, L.arc.clat, L.arc.clon);
     return L.arc.dir === 'R' ? (L.arc.r - d) : (d - L.arc.r);
   }
-  return crossTrack(L.from[0], L.from[1], L.to[0], L.to[1], S.lat, S.lon);
+  // 24 GPS 끊김 — FMS 는 추측항법으로 셈한 자리(참 위치 + 쌓인 오차)에서 본 편위를 보인다(66-gnss.js)
+  const o = navSrc === 'FMS' && typeof gnssPosOff === 'function' ? gnssPosOff() : null;
+  return crossTrack(L.from[0], L.from[1], L.to[0], L.to[1], S.lat + (o ? o.dLat : 0), S.lon + (o ? o.dLon : 0));
 }
 // 현재 위치에서 본 코스선의 방향(대권은 위치마다 방위가 달라진다)
 function courseCrsHere(L) {
