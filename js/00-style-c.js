@@ -539,6 +539,61 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #find-wrap .find-box { align-self: flex-start; margin-top: 10vh; max-height: 80vh; }
 #find-wrap .find-row { min-height: 40px; font-size: 14px; }
 #find-wrap .find-row.on { outline: 2px solid var(--c-accent); }
+/* ── 👥 TEAM WORK(70-team.js) — 시작 화면 단추 · 창 · 떠 있는 막대 · 좌표 전송 · 좌표 받음 카드 ── */
+#gate-mode-team::before { content: '👥'; }
+#gate-box.choose #gate-mode-team { grid-column: 1 / -1; border-color: #3aa76d; background: rgba(46, 160, 100, 0.14); }
+#gate-box.choose #gate-mode-team b { color: #8dffb9; letter-spacing: 1px; }
+#team-wrap { display: none; position: fixed; inset: 0; z-index: 30028; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#team-wrap .set-box { width: min(680px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#team-wrap .set-row > div { flex-wrap: wrap; gap: 4px; }
+#team-wrap input[type=password] { flex: 1; min-width: 120px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; padding: 3px 6px; }
+#team-wrap .tm-tip { color: #bfe3ff; font-size: 12px; }
+#team-wrap .tm-room-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 0; border-bottom: 1px solid #1c2832; }
+#team-wrap .tm-room-row .sim-btn { margin-left: auto; }
+#team-wrap .tm-room-row input { flex: 0 1 140px; }
+#team-wrap .tm-leave { color: #ffb4a8; }
+#team-bar { display: none; position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 30020; align-items: center; gap: 4px; max-width: calc(100vw - 16px); flex-wrap: wrap;
+  padding: 4px 6px; background: rgba(8, 16, 22, 0.9); border: 1px solid #2f6f52; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); font-size: 12px; }
+#team-bar .sim-btn { width: auto; flex: none; margin: 0; padding: 4px 8px; font-size: 12px; }
+#team-bar .sim-btn.on { background: #1d5a7a; color: #fff; }
+#team-bar .tm-room { color: #8dffb9; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#team-bar .tm-mic { position: relative; overflow: hidden; min-width: 70px; }
+#team-bar .tm-mic i { position: absolute; left: 0; bottom: 0; height: 3px; background: #7dff3a; transition: width 0.15s linear; }
+#team-bar .tm-mic.live { background: #8a1c1c; color: #fff; border-color: #ff6b6b; }
+#team-bar .sim-btn.off { opacity: 0.6; }
+#team-bar .tm-tap { background: #6a4a00; color: #fff; }
+#team-bar .tm-coord-btn { background: #14532d; color: #d8ffe6; border-color: #3aa76d; }
+#team-bar .tm-ppl { display: inline-flex; flex-wrap: wrap; gap: 3px; color: var(--c-muted); }
+#team-bar .tm-p { padding: 1px 5px; border-radius: 10px; background: #13202a; color: #cfe; white-space: nowrap; }
+#team-bar .tm-p.talk { background: #14532d; color: #fff; box-shadow: 0 0 0 1px #7dff3a; }
+body.team-only #simple-bar { display: none !important; }
+body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom: calc(48px + env(safe-area-inset-bottom)); }   /* 아래 48px 는 떠 있는 막대 자리(VENDOR · ATC 단추를 가리지 않게) */
+.tm-modal { display: none; position: fixed; inset: 0; z-index: 30030; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+.tm-coord-box { width: min(360px, 94vw); background: #0b0f12; border: 1px solid #2f6f52; border-radius: 10px; padding: 8px 12px 12px; color: var(--c-text); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+.tm-coord-box .tm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.tm-coord-box .tm-head .sim-btn { width: auto; flex: none; margin: 0; padding: 3px 10px; }
+.tm-coord-box .tm-c-title { color: #87ceeb; font-weight: bold; letter-spacing: 1px; font-size: 14px; }
+.tm-coord-box .tm-c-hint { color: #87ceeb; font-size: 11px; margin: 2px 0 6px; }
+.tm-coord-box .tm-c-ll { display: flex; gap: 10px; font-family: monospace; font-size: 12px; color: var(--c-muted); margin-bottom: 6px; }
+.tm-coord-box .tm-c-ll .on { color: #7dff3a; }
+.tm-coord-box .tm-c-disp { display: flex; align-items: center; gap: 6px; background: #000; border: 1px solid #2a4a3a; border-radius: 4px; padding: 6px 8px; font-family: monospace; font-size: 20px; color: #9fe6c0; min-height: 30px; }
+.tm-coord-box .tm-c-disp span { flex: 1; overflow: hidden; } .tm-coord-box .tm-c-disp i { color: #233; font-style: normal; }
+.tm-coord-box .tm-c-cur { color: #7dff3a; animation: dz-spin 0s; }
+.tm-coord-box .tm-c-disp .sim-btn { width: auto; flex: none; margin: 0; padding: 3px 8px; font-size: 12px; }
+.tm-coord-box .tm-c-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.tm-coord-box .tm-c-pad button { height: 44px; border-radius: 22px; background: #13202a; color: #e8f4ff; border: 1px solid #2a4a5a; font-size: 18px; cursor: pointer; }
+.tm-coord-box .tm-c-pad button:active { background: #1d5a7a; }
+.tm-coord-box .tm-c-quick, .tm-coord-box .tm-c-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
+.tm-coord-box .tm-c-quick .sim-btn, .tm-coord-box .tm-c-foot .sim-btn { width: auto; flex: 1 1 auto; margin: 0; padding: 6px 8px; font-size: 12px; }
+.tm-coord-box .sim-btn.on { background: #1d5a7a; color: #fff; }
+.tm-coord-box .tm-send { background: #14532d !important; border-color: #3aa76d; font-size: 14px !important; }
+.tm-coord-box .tm-c-ok { font-family: monospace; font-size: 15px; color: #7dff3a; padding: 8px 0; }
+.tm-coord-box .tm-ok { color: #7dff3a; } .tm-coord-box .tm-err { color: var(--c-warn); margin-top: 6px; font-size: 12px; }
+#team-coord-card { display: none; position: fixed; left: 50%; top: 110px; transform: translateX(-50%); z-index: 30025; flex-direction: column; gap: 4px; max-width: min(560px, 94vw);
+  padding: 10px 14px; background: rgba(8, 30, 18, 0.96); border: 2px solid #3aa76d; border-radius: 10px; color: #e8fff0; box-shadow: 0 8px 26px rgba(0,0,0,0.6); }
+#team-coord-card b { color: #8dffb9; font-size: 16px; } #team-coord-card span { font-size: 13px; }
+#team-coord-card div { display: flex; gap: 6px; } #team-coord-card .sim-btn { width: auto; flex: none; margin: 0; padding: 6px 14px; }
+#team-coord-card .sim-btn.on { background: #14532d; color: #fff; border-color: #3aa76d; font-weight: bold; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

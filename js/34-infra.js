@@ -98,7 +98,7 @@ const DIAG_FILE_LABEL = {
   '55-sar-pattern': '수색 패턴', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
   '60-seg7': '숫자창', '61-admin': '관리', '62-ka32': 'KA-32 계기', '62b-ka32con': 'KA-32 콘솔', '63-s92': 'S-92 계통', '63b-s92con': 'S-92 콘솔',
   '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
-  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블',
+  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK',
 };
 // 이름표가 없는 앱 파일(검사 · 진단 기록 화면) — index.html 이 읽는 js/ 파일 가운데
 function diagLabelMissing() {

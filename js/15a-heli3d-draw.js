@@ -242,7 +242,9 @@ function ckVib() {
   return { p: a * (Math.sin(2 * Math.PI * 7.3 * t) + 0.4 * Math.sin(2 * Math.PI * 11.9 * t)), y: a * 0.5 * Math.sin(2 * Math.PI * 5.1 * t + 1) };
 }
 // Cockpit Mode(07-sim.js cockpitStart) — SIM 이 꺼져 있어도 3D 단독 화면에서 1인칭 조종석 시야(05-gps.js _follow3d)
+//   TEAM WORK 모니터의 ⊞(칵핏 · VENDOR · ATC 셋으로 나눈 화면 — 70-team.js teamCkCam)도 3D 창이 1인칭 조종석 시야
 function ckCamOn() {
+  if (typeof teamCkCam === 'function' && teamCkCam() && !(typeof simModeOn !== 'undefined' && simModeOn)) return true;
   return !!window._cockpitOn && !(typeof simModeOn !== 'undefined' && simModeOn) &&
          typeof _soloActive !== 'undefined' && _soloActive && _soloCurrent === 'm3d';
 }

@@ -126,6 +126,8 @@
     acBtns.forEach(b => b.addEventListener('click', () => { ac = b.dataset.ac; acMark(); }));
     acMark();
     const pick = mode => {
+      // TEAM WORK — 분할 화면(PC)으로 연 뒤 방 목록을 띄운다(70-team.js teamBoot) · 임무를 고르면 그 화면으로
+      if (mode === 'team') { try { sessionStorage.setItem('teamLobby', '1'); } catch (e) { /* 그만 */ } mode = 'pc'; }
       if (ac === 'kuhm') ac = 'aw189';   // 예전 LOFT(흰수리 + 전탐석) — 이제 흰수리 창 위 탭 Vendor
       try { sessionStorage.setItem('vfrStartMode', mode); sessionStorage.removeItem('vfrChooseAgain'); } catch (e) { /* 이번만 */ }
       // 주소의 처음 화면 표시(?choose=1)도 거둔다 — 그대로 두면 다음 새로고침에 또 처음 화면이 뜬다

@@ -57,8 +57,9 @@ function atcFacSay() { return `${atc.apt} ${ATC_UNITS[atc.unit] || 'approach'}`;
 function atcTargets() {
   const out = [];
   try {
-    if (atc.own && !(typeof wing !== 'undefined' && wing.role === 'atc'))
-      out.push({ id: 'OWN', kind: 'own', cs: (typeof appSet !== 'undefined' && appSet.callsign) || 'OWN', lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
+    // (관제사로 참가한 기기는 제 기체를 표적으로 두지 않는다 — 협동 비행 · TEAM WORK(70-team.js) · 모니터는 따라 보는 조종사 기체의 콜사인으로)
+    if (atc.own && !(typeof wing !== 'undefined' && wing.role === 'atc') && !(typeof teamRole === 'function' && teamRole() === 'atc'))
+      out.push({ id: 'OWN', kind: 'own', cs: (typeof teamOwnCs === 'function' && teamOwnCs()) || (typeof appSet !== 'undefined' && appSet.callsign) || 'OWN', lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
   } catch (e) { _swallow(e); }
   try {
     for (const t of (typeof traffic !== 'undefined' ? traffic : [])) {
@@ -106,6 +107,7 @@ function atcSend(t, text, opt = {}) {
   atcLog('▶', text);
   try { if (typeof fdrNote === 'function') fdrNote(`ATC ${atcFac()} → ${t.cs}: ${text}`); } catch (e) { _swallow(e); }
   if (t.kind === 'own') { _atcHear({ from: atcFac(), text, id: 'local' }); return true; }
+  if (t.kind === 'wing' && typeof teamAtcSend === 'function' && teamAtcSend(t, text, opt)) return true;   // TEAM WORK 방의 조종사(70-team.js)
   if (t.kind === 'wing' && typeof _wingPub === 'function' && wing.room) { _wingPub({ type: 'atc', id: wing.id, to: t.peer, from: atcFac(), text, q: opt.q || '' }); return true; }
   try { if (!opt.quiet) uiToast(`📡 ${t.cs} — 교통(AI)은 지시를 따르지 않습니다(연습 기록만)`, 'warn', 3000); } catch (e) { _swallow(e); }
   return true;
@@ -132,7 +134,7 @@ function _atcHear(m) {
   try { if (typeof speak === 'function') speak(m.text); } catch (e) { _swallow(e); }
   try { uiToast(`📡 ${m.from}: ${m.text}`, '', 7000); } catch (e) { _swallow(e); }
   try { if (typeof fdrNote === 'function' && m.id !== 'local') fdrNote(`ATC ${m.from}: ${m.text}`); } catch (e) { _swallow(e); }
-  atc.reply = m.id === 'local' ? null : { to: m.id, from: m.from, text: m.text, t: Date.now() };
+  atc.reply = m.id === 'local' ? null : { to: m.id, from: m.from, text: m.text, t: Date.now(), via: m.via || '' };   // via 'team' — TEAM WORK 방으로 답한다
   _atcReplyCard();
 }
 function _atcReplyCard() {
@@ -150,7 +152,7 @@ function atcPilotReply(word) {
   const r = atc.reply; atc.reply = null; _atcReplyCard();
   if (!r || word === 'x') return false;
   const cs = (typeof appSet !== 'undefined' && appSet.callsign) || 'OWN';
-  try { if (typeof _wingPub === 'function') _wingPub({ type: 'atcr', id: wing.id, to: r.to, cs, text: word }); } catch (e) { _swallow(e); }
+  try { if (r.via === 'team' && typeof teamAtcReply === 'function') teamAtcReply(r, word); else if (typeof _wingPub === 'function') _wingPub({ type: 'atcr', id: wing.id, to: r.to, cs, text: word }); } catch (e) { _swallow(e); }
   try { if (typeof fdrNote === 'function') fdrNote(`→ ATC: ${word}`); } catch (e) { _swallow(e); }
   return true;
 }
@@ -251,7 +253,7 @@ function _atcRenderSide() {
   const list = T.length ? T.map(x => { const d = apt ? _aNE(apt.lat, apt.lon, x.lat, x.lon) : { n: 0, e: 0 };
     return `<button class="atc-t${x.id === atc.sel ? ' on' : ''}" data-at="sel:${x.id}"><b>${_aEsc(x.cs)}</b> ${x.kind === 'own' ? '내 기체' : x.kind === 'wing' ? '방' : 'AI'} · ${Math.hypot(d.n, d.e).toFixed(1)}NM · ${Math.round(x.alt)}ft</button>`; }).join('') : '<i>표적 없음</i>';
   const par = P ? `<div class="atc-par-rd">${P.inCov ? `R ${P.R.toFixed(2)}NM · 활공로 ${P.devFt >= 0 ? '+' : ''}${Math.round(P.devFt)}ft(${P.dE >= 0 ? '+' : ''}${P.dE.toFixed(2)}°) · 중심선 ${P.devAzFt >= 0 ? 'R' : 'L'} ${Math.abs(Math.round(P.devAzFt))}ft(${P.azDeg.toFixed(2)}°)<br><b>${_aEsc(P.azTxt)} · ${_aEsc(P.elevTxt)}</b>` : 'PAR 범위 밖 — 활주로 10NM · ±20° 안 접근 쪽'}</div>` : '';
-  const who = typeof wing !== 'undefined' && wing.room ? (wing.role === 'atc' ? `🎧 관제사로 방에 · 조종사 ${Object.keys(wing.peers || {}).length}명` : '✈ 조종사로 방에') : '방 없음 — 이 기기의 기체만(혼자 연습)';
+  const who = (typeof teamAtcWho === 'function' && teamAtcWho()) || (typeof wing !== 'undefined' && wing.room ? (wing.role === 'atc' ? `🎧 관제사로 방에 · 조종사 ${Object.keys(wing.peers || {}).length}명` : '✈ 조종사로 방에') : '방 없음 — 이 기기의 기체만(혼자 연습)');
   const autoBtn = `<button class="atc-b atc-auto${atc.auto ? ' on' : ''}" data-at="auto:1" title="${ATC_AUTO_S}초마다 PAR 유도 문구를 불러 준다">${atc.auto ? '■ 자동 유도 끄기' : '▶ 자동 유도 켜기'}</button>`;
   el.innerHTML = `<div class="atc-h">${_aEsc(atcFac())} · ${who}</div>
     <div class="atc-autorow">${autoBtn}<span>${atc.auto ? `자동 유도 중 — ${t ? _aEsc(t.cs) : '표적 없음'}${P && !P.inCov ? ' (PAR 범위 밖 — 들어오면 시작)' : ''}` : '자동 유도 꺼짐'}</span></div>
