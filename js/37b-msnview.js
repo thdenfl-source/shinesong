@@ -252,16 +252,24 @@ function _eoMapEnsure() {
   return _eoMap;
 }
 function _eoMapDrop() { try { if (_eoMap) _eoMap.remove(); } catch (e) { _swallow(e); } _eoMap = null; try { if (_eoHost) _eoHost.remove(); } catch (e) { _swallow(e); } _eoHost = null; }
+// EO/IR 카메라 높이(m, 지도에 그려진 높이) — 지도가 그린 땅(지형을 MAP3D_EXAG 배 과장해 그린다) + 실제 지면 위 높이 − 터릿(기체 밑 1.2m)
+//   그 자리 지형 타일이 아직 없으면 maplibre 는 null(지형을 얹기 전) · 0(타일이 오기 전)을 준다 — 그때는 실제 땅 × 과장비로 셈하고,
+//   그려진 땅이 그보다 낮게 나와도 그보다 아래에 두지 않는다.
+//   (종전: 지형 전에는 과장하지 않은 땅에, 타일 전에는 해수면에 카메라를 두었다 — 표고가 있는 공항 · 산 위에서는 카메라가 땅속에 들어가
+//    조종석 모니터 · 전탐석 EO/IR 영상이 회색(하늘 · 안개만) · 빈 화면이었고, 땅속에서는 발밑 지형 타일을 부르지도 않아 기체가 멈춰 있으면 그대로였다)
+function eoCamAlt(map) {
+  let drawn = null; try { drawn = map ? map.queryTerrainElevation([S.lon, S.lat]) : null; } catch (e) { drawn = null; }
+  const ex = typeof MAP3D_EXAG === 'number' && MAP3D_EXAG > 0 ? MAP3D_EXAG : 1;
+  const phys = Math.max(0, _mGndFt(S.lat, S.lon) * 0.3048), agl = Math.max(2, _mAltM() - phys), floor = phys * ex;
+  return (Number.isFinite(drawn) ? Math.max(drawn, floor) : floor) + agl - 1.2;
+}
 function _eoCamera() {
   const map = _eoMapEnsure(); if (!map) return;
   const el = map.getContainer(), W = el.clientWidth, Hh = el.clientHeight;
   if (!(W > 0 && Hh > 0)) return;
   const hf = eoFov(), vf = _mClamp(2 * Math.atan(Math.tan(hf / 2 * _mD) * Hh / W) / _mD, 0.1, 150);
   try { if (Math.abs(map.getVerticalFieldOfView() - vf) > 1e-3) map.setVerticalFieldOfView(vf); } catch (e) { _swallow(e); }
-  // 카메라 높이 — 지도가 그린 땅(과장비가 곱해져 있다) + 실제 지면 위 높이
-  let drawn = null; try { drawn = map.queryTerrainElevation([S.lon, S.lat]); } catch (e) { drawn = null; }
-  const phys = _mGndFt(S.lat, S.lon) * 0.3048, agl = Math.max(2, _mAltM() - phys);
-  const camAlt = (Number.isFinite(drawn) ? drawn : phys) + agl - 1.2;
+  const camAlt = eoCamAlt(map);
   const p = eoLosPoint(), dist = _mClamp(p ? p.gnd : 5000, 150, 30000);
   try { _mJump(map, _ml3dCamOptions(S.lon, S.lat, camAlt, normA(S.hdg + eo.az), _mClamp(90 + eo.el, 0, 180), 0, dist, map), _eoLiveKey(), _eoDyn()); } catch (e) { _swallow(e); }
 }
