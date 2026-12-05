@@ -319,8 +319,21 @@ function fuelLine(n) {
   const xf = dc && _ov('xFeed', 'OFF') === 'ENG' + n && _ov('bp' + o, 'BP' + o) !== 'OFF' && fuel['ft' + o] > 0;
   return { msov, own, xf, xfOn: xf && fuelSys.xfT[n] >= FUEL_XFEED_SEC };
 }
-function fuelPress(n) { return Math.round(fuelSys.p[n]); }
-function fuelPresLow(n) { return fuelSys.p[n] < FUEL_PRES_LOW; }
+// 라인 압력이 가려는 값 — 차단밸브 닫힘 0 · 교차공급이 서면(5초 뒤) 건너편 펌프 · 제 승압 펌프 · 펌프 없이 엔진이 빨아들이면 4 psi
+function _fuelLineTgt(n, P, L = fuelLine(n)) {
+  const run = P ? (n === 1 ? P.e1 : P.e2).ng > 0 : false;
+  const xfOn = L.xf && fuelSys.xfT[n] >= FUEL_XFEED_SEC;
+  return !L.msov ? 0 : xfOn ? FUEL_BP_PSI[n === 1 ? 2 : 1] : L.own ? FUEL_BP_PSI[n] : run ? FUEL_SUCTION_PSI : 0;
+}
+// 지금 라인 압력 — 첫 박자(sysTick · 250ms) 전에는 가려는 값으로 본다
+//   (앱을 연 첫 순간 압력 0 으로 '1 · 2 F/L PRES' 주의가 깜빡 떠 소프트키 12 가 SIM 대신 CAUT ACK 가 되던 일)
+function _fuelP(n) {
+  if (fuelSys.init) return fuelSys.p[n];
+  let P = null; try { P = engParams(); } catch (e) { P = null; }
+  return _fuelLineTgt(n, P);
+}
+function fuelPress(n) { return Math.round(_fuelP(n)); }
+function fuelPresLow(n) { return _fuelP(n) < FUEL_PRES_LOW; }
 function fuelXfeedOn() { return _ov('xFeed', 'OFF') !== 'OFF'; }
 // 엔진 n 이 먹는 집합 탱크 — 제 펌프가 쉬고 교차공급이 서 있으면 건너편
 function fuelSrc(n) { const L = fuelLine(n); return L.xfOn ? (n === 1 ? 2 : 1) : n; }
@@ -343,13 +356,11 @@ function fuelSysTick(dtReal, dt) {
   let P = null;
   try { P = engParams(); } catch (e) { P = null; }
   [1, 2].forEach(n => {
-    const L = fuelLine(n), o = n === 1 ? 2 : 1;
+    const L = fuelLine(n);
     fuelSys.xfT[n] = L.xf ? fuelSys.xfT[n] + dtReal : 0;
     fuelSys.xsT[n] = _ov('xFeed', 'OFF') === 'ENG' + n ? fuelSys.xsT[n] + dtReal : 0;   // X-FEED 를 ENG n 으로 돌린 뒤 지난 시간
-    const run = P ? (n === 1 ? P.e1 : P.e2).ng > 0 : false;
     // 교차공급이 서면(5초 뒤) 건너편 펌프가 이 라인을 먹인다 — 라인 압력은 그대로(19 psi)
-    const xfOn = L.xf && fuelSys.xfT[n] >= FUEL_XFEED_SEC;
-    const tgt = !L.msov ? 0 : xfOn ? FUEL_BP_PSI[o] : L.own ? FUEL_BP_PSI[n] : run ? FUEL_SUCTION_PSI : 0;
+    const tgt = _fuelLineTgt(n, P, L);
     fuelSys.p[n] = fuelSys.init ? fuelSys.p[n] + (tgt - fuelSys.p[n]) * Math.min(1, dtReal / 0.5) : tgt;
   });
   fuelSys.init = true;
