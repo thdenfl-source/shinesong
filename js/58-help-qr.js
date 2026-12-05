@@ -22,7 +22,7 @@ function helpCard(k) {
   if (!w) { w = document.createElement('div'); w.id = 'hc-wrap'; document.body.appendChild(w); w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-hcx]')) w.style.display = 'none'; }); }
   w.innerHTML = `<div class="hc-card" role="dialog"><div class="hc-h"><b>${c[0]}</b><button class="sim-btn" data-hcx>✕</button></div><ol>${c[1].map(t => `<li>${t}</li>`).join('')}</ol></div>`;
   w.style.display = 'flex';
-  try { localStorage.setItem('hc:' + k, '1'); } catch (e) { _swallow(e); }
+  lsSet('hc:' + k, '1');
   return true;
 }
 // 창 제목 줄에 ❓ — 창이 그려질 때마다(innerHTML 로 다시 그리는 창들) 붙인다 · 처음 열면 한 번 카드
@@ -50,7 +50,7 @@ function _hcDecorate() {
 const SQR_SKIP = /^(fdrSaved|scnList|fpl|savedCharts|chartCalib|navStby|tiles|_)/;
 const SQR_CHUNK = 900;
 function sqrPayload() {
-  const all = typeof settingsCollect === 'function' ? settingsCollect() : {};
+  const all = settingsCollect();
   const o = {};
   for (const [k, v] of Object.entries(all)) if (!SQR_SKIP.test(k) && typeof v === 'string' && v.length <= 4000) o[k] = v;
   return o;
@@ -66,7 +66,7 @@ async function _sqrZip(text, inflate) {
 }
 // QR 로 가지 않는 것 — 큰 자료(4,000자 넘는 항목) · 시나리오 · 저장 비행 · 비행계획 · 차트(이름만 보인다)
 function sqrLeftOut() {
-  const all = typeof settingsCollect === 'function' ? settingsCollect() : {};
+  const all = settingsCollect();
   return Object.keys(all).filter(k => SQR_SKIP.test(k) || typeof all[k] !== 'string' || all[k].length > 4000);
 }
 // 설정 → 'SSET|i|n|id|z|조각' 줄들(z: 1 = 줄임 · 0 = 그대로)
@@ -89,7 +89,7 @@ async function sqrFeed(line) {
   const all = Array.from({ length: sqrIn.n }, (_, k) => sqrIn.got[k + 1]).join('');
   const u = _sqrUnB64(all), json = sqrIn.z === '1' ? await _sqrZip(u, true) : new TextDecoder().decode(u);
   sqrIn.id = null;
-  if (typeof settingsImport === 'function') settingsImport(json);
+  settingsImport(json);
   return { ok: true, have, n: +n, done: true, keys: Object.keys(JSON.parse(json)).length };
 }
 let _sqrPage = 0, _sqrParts = [];
@@ -102,7 +102,7 @@ async function sqrShow() {
       if (e.target === w || e.target.closest('[data-sqr="x"]')) { w.style.display = 'none'; try { qrScanStop(); } catch (er) { _swallow(er); } return; }
       const b = e.target.closest('[data-sqr]'); if (!b) return;
       const k = b.dataset.sqr;
-      if (k === 'prev' || k === 'next') { _sqrPage = Math.max(0, Math.min(_sqrParts.length - 1, _sqrPage + (k === 'next' ? 1 : -1))); _sqrDraw(); }
+      if (k === 'prev' || k === 'next') { _sqrPage = clamp(_sqrPage + (k === 'next' ? 1 : -1), 0, _sqrParts.length - 1); _sqrDraw(); }
       else if (k === 'copy') { try { await navigator.clipboard.writeText(_sqrParts.join('\n')); uiToast('설정 코드를 복사했습니다 — 다른 기기의 붙여 넣기 칸에', 'ok', 2500); } catch (er) { _swallow(er); } }
       else if (k === 'scan') sqrScan();
       else if (k === 'backup') { try { settingsExport(); } catch (er) { _swallow(er); uiToast('전체 백업은 ⚙ 설정 → 전체 백업 내보내기에서', 'warn', 3000); } }   // 빠지는 것까지 한 파일로(33-train4.js · 61-admin 이 백업 시각을 적는다)
@@ -113,7 +113,7 @@ async function sqrShow() {
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📲 설정을 다른 기기로</b><button class="sim-btn" data-sqr="x">✕</button></div>
     <div class="sqr-qr"></div><div class="sqr-pg"><button class="sim-btn" data-sqr="prev">◀</button><span></span><button class="sim-btn" data-sqr="next">▶</button></div>
     <div class="set-note">설정 ${r.keys}가지(${(r.bytes / 1024).toFixed(1)}KB) — 다른 기기에서 ⚙ 설정 → 연결 · 자료 → <b>QR 읽기</b>로 차례로 찍습니다. 카메라가 없으면 <button class="sim-btn" data-sqr="copy">코드 복사</button> 해 붙여 넣기 칸에.</div>
-    ${(() => { const o = sqrPayload(); return typeof settingsSummary === 'function' ? `<div class="set-note">옮기는 것 — ${settingsSummary(o)}${['npx138', 's92ConState', 'panlowcon'].some(k => k in o) ? ' (무전 채널 · 콘솔 스위치 자리 포함)' : ''}</div>` : ''; })()}
+    ${(() => { const o = sqrPayload(); return `<div class="set-note">옮기는 것 — ${settingsSummary(o)}${['npx138', 's92ConState', 'panlowcon'].some(k => k in o) ? ' (무전 채널 · 콘솔 스위치 자리 포함)' : ''}</div>`; })()}
     <div class="set-note">시나리오 · 저장 비행 · 비행계획 · 차트는 크기 때문에 빠집니다 — 그것은 '내보내기' 파일로 옮기세요.${(() => { const L = sqrLeftOut(); return L.length ? ` 이번에 빠지는 것 ${L.length}가지: ${L.slice(0, 8).map(k => k.replace(/[<>&"]/g, '')).join(' · ')}${L.length > 8 ? ' …' : ''}` : ''; })()} <button class="sim-btn" data-sqr="backup">💾 전체 백업 파일로</button></div></div>`;
   _sqrDraw();
   return r;
@@ -122,7 +122,7 @@ async function _sqrDraw() {
   const w = document.getElementById('sqr-wrap'); if (!w) return;
   const q = w.querySelector('.sqr-qr'), pg = w.querySelector('.sqr-pg span');
   if (pg) pg.textContent = `${_sqrPage + 1} / ${_sqrParts.length}`;
-  try { if (q && typeof qrSvg === 'function') q.innerHTML = await qrSvg(_sqrParts[_sqrPage]); } catch (e) { if (q) q.textContent = 'QR 을 만들지 못했습니다 — 코드 복사를 쓰세요'; _swallow(e); }
+  try { if (q) q.innerHTML = await qrSvg(_sqrParts[_sqrPage]); } catch (e) { if (q) q.textContent = 'QR 을 만들지 못했습니다 — 코드 복사를 쓰세요'; _swallow(e); }
 }
 function _sqrStatus(r) {
   const s = document.querySelector('#sqr-wrap .sqr-st'); if (!s || !r) return;
@@ -137,7 +137,7 @@ function sqrRead() {
     <div class="set-note sqr-st">QR 을 한 장씩 차례로 찍으세요(장 수는 아무 차례로도 된다).</div></div>`;
 }
 async function sqrScan() {
-  const w = document.getElementById('sqr-wrap'), host = w && w.querySelector('.sqr-cam'); if (!host || typeof qrScan !== 'function') return;
+  const w = document.getElementById('sqr-wrap'), host = w && w.querySelector('.sqr-cam'); if (!host) return;
   try {
     for (;;) { const txt = await qrScan(host, /^SSET\|/); const r = await sqrFeed(txt); _sqrStatus(r); if (!r.ok || r.done) break; }
   } catch (e) { _sqrStatus({ ok: false, why: '카메라를 쓸 수 없습니다 — 코드 붙여 넣기를 쓰세요' }); _swallow(e); }
@@ -149,17 +149,14 @@ function _sqrSetRow() {
   const row = document.createElement('div'); row.className = 'set-row'; row.dataset.sqrRow = '1';
   row.innerHTML = `<span>모든 설정 — 다른 기기로(QR)</span><div><button class="sim-btn" data-act="sqrShow">📤 QR 만들기</button><button class="sim-btn" data-act="sqrRead">📷 QR 읽기 · 붙여 넣기</button></div>`;
   box.insertBefore(row, note || null);
-  try { if (typeof dzSetDecorate === 'function') dzSetDecorate(); } catch (e) { _swallow(e); }
+  try { dzSetDecorate(); } catch (e) { _swallow(e); }
 }
 try { appRegister({ helpCard, sqrShow, sqrRead }); } catch (e) { _swallow(e); }
 (function hqInit() {
   // 다시 그리는 창들(설정 · 수색 패턴 · 투하 · 도움말)을 지켜보며 붙인다
   const go = () => { try { _hcDecorate(); _sqrSetRow(); } catch (e) { _swallow(e); } };
-  // 창을 다시 그리는 함수가 끝나면 곧바로 붙인다(깜박이지 않게)
-  ['spatRender', 'dropRender', '_setRender'].forEach(n => {
-    const f = window[n]; if (typeof f !== 'function' || f._hq) return;
-    const w = function () { const r = f.apply(this, arguments); go(); return r; }; w._hq = true; window[n] = w;
-  });
+  // 창을 다시 그리는 함수가 끝나면 곧바로 붙인다(깜박이지 않게 — 그 함수들의 연결점)
+  ['spatRender', 'dropRender', 'setRender'].forEach(n => appHook(n, go));
+  //   새로 붙는 창(도움말 등)은 body 를 지켜본다 — 예전의 0.4초 되풀이는 뺐다(최적화 23 · 수색 패턴 · 투하 창은 열 때 다시 그린다)
   try { new MutationObserver(go).observe(document.body, { childList: true, subtree: false }); } catch (e) { _swallow(e); }
-  setInterval(go, 400);
 })();

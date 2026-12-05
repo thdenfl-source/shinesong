@@ -50,7 +50,7 @@ function fpGo(mode) { fpMode = mode; if(mode==='IDENT'||mode==='LAT'||mode==='LO
 
 // FPL 자동 저장 — 새로고침해도 비행계획 유지
 function _fplPersist() {
-  try { localStorage.setItem('fplSave', JSON.stringify({ wps: S.wps, awp: S.awp })); } catch(e) { _swallow(e); }
+  lsSetJson('fplSave', { wps: S.wps, awp: S.awp });
 }
 function _fplRestore() {
   try {
@@ -501,14 +501,6 @@ function fpReorder(order) {
   try { updateHoldLine(); } catch(e) { _swallow(e); }
   fpRender();
   return true;
-}
-// i 번째를 j 자리로 옮긴다(드래그의 결과와 같다 — 시험·외부 호출용)
-function fpMoveWp(from, to) {
-  const n = S.wps.length;
-  if (!(from >= 0 && from < n && to >= 0 && to < n) || from === to) return false;
-  const order = S.wps.map((_, i) => i);
-  order.splice(to, 0, order.splice(from, 1)[0]);
-  return fpReorder(order);
 }
 
 // 손잡이 끌기 — 포인터 이벤트 하나로 마우스·터치를 함께 받는다.

@@ -117,7 +117,7 @@ function _s9SideL() {   // 왼쪽(기장) — 그림 자료 6쪽 점 그대로 �
   o.push(_s9Pnl(214, 81, 267, 290, { dzIn: 7 }), _s9Pnl(267, 81, 350, 290, { dzIn: 7 }), _s9Pnl(214, 290, 255, 498, { dzIn: 7 }), _s9Pnl(255, 290, 350, 498, { dzIn: 7 }),
     _s9Pnl(214, 498, 255, 707, { dzIn: 7 }), _s9Pnl(255, 498, 294, 707, { dzIn: 7 }), _s9Pnl(294, 498, 350, 707, { dzIn: 7 }));
   o.push(_s9Knob(243, 135, 'setHdg', '', { black: true, lp: false, act: side => { try { dgAdjust(side); } catch (e) { _swallow(e); } } }, 13));
-  for (let i = 0; i < 7; i++) { const a = (-100 + i * 33) * Math.PI / 180; o.push(`<line x1="${(243 + 15 * Math.sin(a)).toFixed(1)}" y1="${(135 - 15 * Math.cos(a)).toFixed(1)}" x2="${(243 + 18 * Math.sin(a)).toFixed(1)}" y2="${(135 - 18 * Math.cos(a)).toFixed(1)}" stroke="#eef1f3" stroke-width=".7"/>`); }
+  for (let i = 0; i < 7; i++) { const a = (-100 + i * 33) * D2R; o.push(`<line x1="${(243 + 15 * Math.sin(a)).toFixed(1)}" y1="${(135 - 15 * Math.cos(a)).toFixed(1)}" x2="${(243 + 18 * Math.sin(a)).toFixed(1)}" y2="${(135 - 18 * Math.cos(a)).toFixed(1)}" stroke="#eef1f3" stroke-width=".7"/>`); }
   o.push(T(263, 135, 'SET HDG', { fs: 4, rot: R }), _s9Sc(254, 101, 2), _s9Sc(225, 270, 2));
   _s9cReg('dgSl', { tog: true, name: 'COMPASS', pos: ['DG', 'SLAVED'], get: () => (_s9cT(() => hdgRef, 'MG') === 'DG' ? 'DG' : 'SLAVED'), act: () => { try { toggleHdgRef(); } catch (e) { _swallow(e); } } });
   o.push(_s9Tog(248, 185, 'dgSl', '', { pos: ['DG', 'SLAVED'], h: true, big: true, txt: false }));
@@ -180,7 +180,7 @@ function _s9Glass(x, y, w, h) {
 function s92FdSel() { return (typeof s92c !== 'undefined' && s92c.fdSel) || '2'; }
 // ── NPX138 FM 무전기 — 흰수리 하부 콘솔 ⑧ 과 같은 기기 · 같은 모양(22-npx138.js 의 npx 상태 · 조작 함수를 그대로 쓴다) ──
 //   흰수리 #npx(480 × 120 · 00-style-c.js '.npx-…')의 자리 · 색 · 크기를 그대로 SVG 로 옮겼다 — (ox, oy) 왼쪽 위 · sc 줄임
-const _s9NpxOk = () => typeof npx !== 'undefined' && npx && typeof npxLines === 'function';
+const _s9NpxOk = () => typeof npx !== 'undefined' && !!npx;
 // LCD — 2줄 × 16자(흰수리 .npx-lcd: 19px 굵은 Courier · 칸 17.4 · 줄 22 · 밝기 0.3 + 0.1 × BRIGHT · 커서는 밑줄)
 function _s9NpxLcd(x, y, w, h, L) {
   if (!L.length) return '';
@@ -271,13 +271,13 @@ function _s9Npx(ox, oy, sc) {
 const S92_HF_CH = [2182, 4125, 6215, 8291, 8364, 12290];   // kHz — 조난 2182 · 해상 HF 호출 · 국제 조난(8364) …
 const S92_HF_STEP = [1000, 100, 10, 1, .1];
 const _s9HfChs = () => (Array.isArray(s92c.hfChs) && s92c.hfChs.length === S92_HF_CH.length ? s92c.hfChs : S92_HF_CH.slice());
-function s92HfOn() { return (s92c.hfVol != null ? +s92c.hfVol : 5) > 0 && _s9cT(() => (typeof pwrDc === 'function' ? pwrDc() : true), true); }
+function s92HfOn() { return (s92c.hfVol != null ? +s92c.hfVol : 5) > 0 && _s9cT(() => pwrDc(), true); }
 function s92HfFreq() { return +s92c.hfF || 2182; }
 function _s9HfRetune() { s92c.hfTune = Date.now() + 2000; _s9cSave(); setTimeout(() => s92ConRenderAll(true), 2050); }
 function _s9HfTurn(side) {
   if (!s92HfOn()) return;
   if (s92c.hfCm === 'CH') { const n = S92_HF_CH.length; s92c.hfCh = (((+s92c.hfCh || 1) - 1 + side + n) % n) + 1; s92c.hfF = _s9HfChs()[s92c.hfCh - 1]; }
-  else s92c.hfF = Math.round(Math.max(2000, Math.min(29999.9, s92HfFreq() + side * S92_HF_STEP[+s92c.hfStep || 0])) * 10) / 10;
+  else s92c.hfF = Math.round(clamp(s92HfFreq() + side * S92_HF_STEP[+s92c.hfStep || 0], 2000, 29999.9) * 10) / 10;
   _s9HfRetune();
 }
 function _s9Hf(ox, oy, sc) {
@@ -430,7 +430,7 @@ function _s92PdSvg() {
   o.push(_s9Pnl(532, 474, 667, 512, { dzIn: 5 }), _s9Pnl(532, 512, 667, 642, { dzIn: 5 }), _s9Pnl(302, 505, 437, 642, { dzIn: 5 }));
   o.push(_s9Palm(370, 560, false), _s9Palm(600, 566, true));
   // CARGO HOOK RELEASE(줄무늬 손잡이) · PARKING BRAKE(마름모 손잡이)
-  _s9cReg('hookRel', { act: () => { _s9cToast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { if (typeof fdrNote === 'function') fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } } });
+  _s9cReg('hookRel', { act: () => { _s9cToast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } } });
   o.push(`<g data-k="hookRel" class="s9-hit"><path d="M286 222L293 234V278L286 290L279 278V234Z" fill="url(#s9st-${_s9P})" stroke="#111" stroke-width=".6"/><path data-d="hookRel" data-btn="1" d="M286 226L290.5 235V277L286 286L281.5 277V235Z" fill="none"/>` +
     `<rect x="282.5" y="236" width="7" height="40" fill="#1b1d1f"/>` + T(286, 256, 'CARGO HOOK RELEASE', { fs: 2.8, rot: -90 }) + '</g>');
   _s9cReg('pkBrk', { pos: ['SET', 'RELEASE'], ov: 'parkBrake', act: () => { const v = _s9cT(() => ovhdGet('parkBrake'), 'RELEASE') === 'SET' ? 'RELEASE' : 'SET'; _s9cT(() => ovhdSet('parkBrake', v)); _s9cToast(`PARKING BRAKE ${v}`); } });
@@ -475,7 +475,7 @@ const _s9ElY = { STOP: 517, IDLE: 529, FLY: 564 };
 function _s9Seg7(x, y, w, h, txt, col) {
   const t = String(txt == null ? '' : txt), U = typeof _seg7Units === 'function' ? _seg7Units(t) : t.length * 16;
   if (typeof SEG7S === 'undefined' || typeof _seg7Of !== 'function') return _s9Txt(x + w / 2, y + h * .72, t, { fs: h * .62, col, w: 'bold' });
-  const k = Math.min((h * .8) / 21, (w * .9) / (U + 2)), sk = Math.tan(5 * Math.PI / 180), x0 = x + (w - U * k) / 2, y0 = y + (h - 20 * k) / 2;
+  const k = Math.min((h * .8) / 21, (w * .9) / (U + 2)), sk = Math.tan(5 * D2R), x0 = x + (w - U * k) / 2, y0 = y + (h - 20 * k) / 2;
   const P = (cx, ax, ay) => `${(x0 + (cx + ax) * k + (20 - ay) * k * sk).toFixed(2)} ${(y0 + ay * k).toFixed(2)}`;
   let cx = 0, off = '', on = '', dot = '';
   for (const ch of t) {
@@ -547,7 +547,7 @@ function _s9RenderRoot(root, pfx) {
     if (el.dataset.rot && s.rot) { setA(el, 'transform', `rotate(${(+s.rot(v) || 0).toFixed(1)} ${el.dataset.cx} ${el.dataset.cy})`); return; }
     if (el.tagName === 'line' && el.dataset.r) {   // 노브 — 숫자는 7시 반(0) … 4시 반(10) · 위치 목록은 ang(없으면 고르게)
       const r = +el.dataset.r, cx = +el.dataset.cx, cy = +el.dataset.cy, i = s.pos ? Math.max(0, s.pos.indexOf(v)) : 0;
-      const a = (s.pos ? (s.ang ? s.ang[i] : -120 + 240 * i / Math.max(1, s.pos.length - 1)) : (s.knob ? -135 + 27 * (+v || 0) : 0)) * Math.PI / 180;
+      const a = (s.pos ? (s.ang ? s.ang[i] : -120 + 240 * i / Math.max(1, s.pos.length - 1)) : (s.knob ? -135 + 27 * (+v || 0) : 0)) * D2R;
       setA(el, 'x2', (cx + r * Math.sin(a)).toFixed(2)); setA(el, 'y2', (cy - r * Math.cos(a)).toFixed(2));
       return;
     }
@@ -590,11 +590,10 @@ function s92ConZoom(hid, sec, ms, rect) {
   const b = r.getBoundingClientRect(), ar = b.width > 0 && b.height > 0 ? b.width / b.height : SH.W / SH.H;
   if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
   // 판 밖(빈 곳)이 보이지 않게 판 안으로 민다 — 창 비율 때문에 늘어난 쪽은 판의 이웃 장비로 채운다(판보다 크면 가운데)
-  const inb = (v, n, a, A) => (n >= A ? a + (A - n) / 2 : Math.max(a, Math.min(a + A - n, v)));
+  const inb = (v, n, a, A) => (n >= A ? a + (A - n) / 2 : clamp(v, a, a + A - n));
   x = inb(x, w, SH.x0, SH.W); y = inb(y, h, SH.y0, SH.H);
   SH.zm.cur = sec; host.classList.add('s9-zoom'); _s9VbTo(SH, [x, y, w, h], ms);
 }
-function s92ConZoomed(hid) { const SH = S9_SHEETS[hid]; return SH ? SH.zm.cur : null; }
 function _s9SecAt(SH, cx, cy) {
   const r = _s9Svg(SH.hid); if (!r) return null;
   const b = r.getBoundingClientRect(), [vx, vy, vw, vh] = SH.zm.vb, k = Math.min(b.width / vw, b.height / vh); if (!(k > 0)) return null;
@@ -653,7 +652,7 @@ function s92ConReset() {
   _s9cSave(); s92ConRenderAll(true);
 }
 try { appRegister({ s92ConZoom, s92ConReset }); } catch (e) { _swallow(e); }
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; Object.values(S9_SHEETS).forEach(SH => { const r = _s9Svg(SH.hid); if (SH.zm.cur && r && r.getClientRects().length) s92ConZoom(SH.hid, null); }); });
+appEscOn(() => { Object.values(S9_SHEETS).forEach(SH => { const r = _s9Svg(SH.hid); if (SH.zm.cur && r && r.getClientRects().length) s92ConZoom(SH.hid, null); }); });
 // RESET 단추(콘솔 창 아래) — S-92 판의 제 스위치도 처음으로
 ['ovhd-reset', 'lcon-reset'].forEach(id => { const rs = document.getElementById(id); if (rs && !rs.dataset.s9) { rs.dataset.s9 = '1'; rs.addEventListener('click', () => s92ConReset()); } });
 s92ConBuild();

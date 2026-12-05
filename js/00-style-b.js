@@ -33,18 +33,6 @@
   font: bold 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   letter-spacing: 1px; pointer-events: none;
 }
-.as-tip {
-  background: rgba(10,10,20,0.92) !important; border: 1px solid #555 !important;
-  color: #ccc !important; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif !important;
-  font-size: 11px !important; border-radius: 4px !important;
-}
-/* Tap-to-add waypoint confirm popup */
-.tap-confirm-popup .leaflet-popup-content-wrapper {
-  background: #0d1a0d; border: 1.5px solid var(--c-ok); border-radius: 6px;
-  padding: 0; box-shadow: 0 4px 16px rgba(0,0,0,0.8);
-}
-.tap-confirm-popup .leaflet-popup-tip { background: #0d1a0d; }
-.tap-confirm-popup .leaflet-popup-content { margin: 0; }
 .apt-wx-popup .leaflet-popup-content-wrapper {
   background: #0a1a0a; border: 1.5px solid var(--c-ok); border-radius: 6px;
   padding: 0; color: #ccffcc; box-shadow: 0 4px 16px rgba(0,0,0,0.8);
@@ -139,7 +127,6 @@
 /* 아이콘 줄 상자 고정 — nav-btn과 같은 이유 */
 .fp-nav-btn span { font-size: 13px; line-height: 16px; height: 16px; display: block; pointer-events: none; }
 .fp-nav-btn.fp-nav-enter { background: #1a2a4a; border-color: #87ceeb; }
-.fp-nav-btn.fp-nav-active { background: linear-gradient(to bottom, #0e2a0e, #050d05); border-color: #00cc00; color: var(--c-ok); }
 .fp-wp-row {
   display: grid;
   grid-template-columns: 14px 18px 1fr 34px 38px 30px 26px;
@@ -180,13 +167,6 @@
   cursor: pointer; touch-action: manipulation; text-align: center;
 }
 .hold-btn.on { border-color: #ffcc44; color: #ffcc44; background: #201a06; }
-.hold-spin { display: flex; align-items: center; gap: 4px; }
-.hold-spin .hold-btn { flex: 0 0 30px; }
-.hold-val {
-  flex: 1; text-align: center; color: #ffcc44; font-weight: bold; font-size: 15px;
-  background: #080808; border: 1px solid #222; border-radius: 3px; padding: 5px 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
 .fp-wp-del {
   background: transparent; border: 1px solid #442222; color: #cc4444;
   width: 24px; height: 22px; font-size: 11px; cursor: pointer; border-radius: 2px;
@@ -529,7 +509,6 @@
         .acsys-txtbtn .acsys-sub { color: #2fe0ff; font-size: 11px; font-weight: bold; }
         
         /* PERF Page Styles */
-        .perf-row { display: flex; justify-content: space-between; margin-bottom: 12px; align-items: center; }
         .perf-label { font-size: 8px; color: #ccc; margin-bottom: 2px; }
         .perf-val-box { border: 1px solid var(--active-blue); background: #000; padding: 4px 8px; border-radius: 4px; color: var(--text-green); font-size: 12px; font-weight: bold; min-width: 50px; text-align: center; cursor: pointer; transition: background 0.1s; }
         .perf-val-box:active { background: #222; }

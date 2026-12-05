@@ -82,7 +82,7 @@ function _pdfGeoChip(act, f) {
 }
 function _pdfGeoErrTxt(m) {
     if (!(m > 0)) return '-';
-    return m >= 1852 ? `${(m / 1852).toFixed(1)} NM` : `${m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)} m`;
+    return m >= NM2M ? `${(m / NM2M).toFixed(1)} NM` : `${m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)} m`;
 }
 // 📍 단추 색 — 위치를 그릴 수 있는 쪽이면 초록
 function _pdfCalBtnState(act) {
@@ -323,7 +323,7 @@ async function _pdfCalFinish() {
         // 보정점들이 덮는 지리 범위 — 잔차를 이 범위와 견준다
         let span = 0;
         for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++)
-            span = Math.max(span, distance(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon) * 1852);
+            span = Math.max(span, distance(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon) * NM2M);
         const tooBig = (rm != null && span > 0 && rm > span * 0.08) || (rm != null && rm > 3700);
         const inconsistent = sc && sc.ratio > 1.25;
         if (tooBig || inconsistent) {

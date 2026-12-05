@@ -51,4 +51,13 @@ function gl3dStatus() {
   const s = gl3d.last || gl3dStep();
   return `3D 지도 ${s.all.length}장(보임 ${s.vis.length} · 몫 ${s.budget})` + (s.slow.length ? ` · 줄임: ${s.slow.join(', ')}` : '');
 }
-setInterval(() => { try { if (!document.hidden) gl3dStep(); } catch (e) { _swallow(e); } }, 1000);
+// 언제 다시 보나(최적화 23 — 예전에는 1초마다) — 3D 지도가 새로 생기면(map3dNew) · 그 지도 칸의 크기나 보임이 바뀌면(ResizeObserver) ·
+//   3D 화질을 바꾸면(settingsChanged) · 창이 다시 보이면. 몰려 오면 한 번만(0.1초 뒤).
+let _gl3dQ = 0;
+function _gl3dSoon() { if (_gl3dQ) return; _gl3dQ = setTimeout(() => { _gl3dQ = 0; try { if (!document.hidden) gl3dStep(); } catch (e) { _swallow(e); } }, 100); }
+const _gl3dRO = typeof ResizeObserver === 'function' ? new ResizeObserver(_gl3dSoon) : null;
+function _gl3dWatch(map) { try { if (_gl3dRO && map) _gl3dRO.observe(map.getContainer()); } catch (e) { _swallow(e); } _gl3dSoon(); }
+appHook('map3dNew', _gl3dWatch);
+appHook('settingsChanged', _gl3dSoon);
+appOnShow(_gl3dSoon);
+gl3dMaps().forEach(m => _gl3dWatch(m.map));   // 이 파일보다 먼저 생긴 지도

@@ -14,14 +14,14 @@ const ACWB_SPEC = {
   ka32: { name: 'KA-32', empty: 6600, person: 85, mtow: TUNE.ka32Perf.mtowKg, fuelCap: TUNE.ka32Perf.fuelKg, ref: 10000, maxPax: 16, maxCargo: 1500,
           arm: { empty: 4.95, crew: 2.30, pax: 5.20, cargo: 5.60, fuel: 4.90 }, cgFwd: 4.70, cgAft: 5.20 },
 };
-function acwbKey() { return (typeof acIs === 'function' && acIs('s92')) ? 's92' : (typeof acIs === 'function' && acIs('ka32')) ? 'ka32' : null; }
+function acwbKey() { return acIs('s92') ? 's92' : acIs('ka32') ? 'ka32' : null; }
 const acwb = { crew: 4, pax: 0, cargo: 0 };
 try { const v = JSON.parse(localStorage.getItem(ACWB_KEY) || 'null'); if (v && typeof v === 'object') Object.assign(acwb, v); } catch (e) { _swallow(e); }
-function _acwbSave() { try { localStorage.setItem(ACWB_KEY, JSON.stringify(acwb)); } catch (e) { _swallow(e); } }
+function _acwbSave() { lsSetJson(ACWB_KEY, acwb); }
 // 연료(kg) — 계기판 연료 비율 × 그 기종 탱크
 function acwbFuelKg(W) {
   let frac = 0.7;
-  try { frac = Math.max(0, Math.min(1, (fuelLeft() + fuelRight()) / FUEL_MAX)); } catch (e) { _swallow(e); }
+  try { frac = clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1); } catch (e) { _swallow(e); }
   return frac * W.fuelCap;
 }
 // 총중량 · 무게중심(m) · 한계
@@ -52,7 +52,7 @@ function _acWbCalc() {
 function acwbSet(k, d) {
   const W = ACWB_SPEC[acwbKey()]; if (!W) return;
   const lim = { crew: [2, 6], pax: [0, W.maxPax], cargo: [0, W.maxCargo] }[k]; if (!lim) return;
-  const cur = acwbLoad()[k], v = Math.max(lim[0], Math.min(lim[1], (+cur || 0) + Number(d || 0)));
+  const cur = acwbLoad()[k], v = clamp((+cur || 0) + Number(d || 0), lim[0], lim[1]);
   if (_acwbS92()) {   // MFD AGW 칸에 그대로(화물은 lb — 호이스트 몫은 그대로 두고 나머지를 화물로)
     const A = s92m.ag;
     if (k === 'cargo') A.cargo = Math.max(0, Math.round(v * ACWB_LB - (+A.hoist || 0))); else A[k] = v;
@@ -62,12 +62,12 @@ function acwbSet(k, d) {
 }
 // ── 창 ──
 function _acwbRender() {
-  const w = document.getElementById('acwb-wrap'); if (!w || w.style.display !== 'flex') return;
+  const w = document.getElementById('acwb-wrap'); if (!w || w.style.display !== 'flex') { frameOff('acwb'); return; }   // 닫혔으면 되풀이도 멈춘다
   const R = acWb(); if (!R) return;
   const W = R.spec, L = R.load, kg = v => `${Math.round(v).toLocaleString()} kg`;
   const step = (k, lbl, v, d) => `<div class="set-row"><span>${lbl}</span><div><button class="sim-btn" data-wb='["${k}", ${-d}]'>−</button> <b style="display:inline-block;min-width:76px;text-align:center">${v}</b> <button class="sim-btn" data-wb='["${k}", ${d}]'>+</button></div></div>`;
   const gwCol = R.over ? 'warn' : 'ok', cgCol = R.cgOk ? 'ok' : 'warn';
-  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>⚖ ${W.name} 무게 · 무게중심</b><button class="sim-btn" data-wb="x">✕</button></div>
+  domSet(w, 'html', `<div class="set-box"><div class="set-bar"><b>⚖ ${W.name} 무게 · 무게중심</b><button class="sim-btn" data-wb="x">✕</button></div>
     <div class="set-note">연습용 근사값입니다 — 실제 운용은 그 기체의 W&amp;B 표로 하십시오. 총중량은 SIM 의 호버 토크 · 상승률에 들어갑니다.</div>
     <div class="set-row"><span>빈 무게</span><div>${kg(R.empty)}${R.ac === 's92' ? ' <i>(MFD UTIL → AGW 와 같은 값)</i>' : ''}</div></div>
     ${step('crew', `승무원(${W.person}kg)`, `${L.crew}명`, 1)}
@@ -75,7 +75,7 @@ function _acwbRender() {
     ${step('cargo', R.ac === 's92' ? '화물 · 호이스트' : '화물 · 장비', kg(L.cargo), 50)}
     <div class="set-row"><span>연료</span><div>${kg(R.fuel)} <i>(탱크 ${kg(W.fuelCap)} · 연료 화면과 같다)</i></div></div>
     <div class="set-row"><span>총중량</span><div><b class="${gwCol}">${kg(R.gw)}</b> / 최대 ${kg(R.mtow)}${R.over ? ' — <b class="warn">초과</b>' : ''}</div></div>
-    <div class="set-row"><span>무게중심</span><div><b class="${cgCol}">${R.cg.toFixed(2)} m</b> (허용 ${W.cgFwd.toFixed(2)} ~ ${W.cgAft.toFixed(2)})${R.cgOk ? '' : ' — <b class="warn">벗어남</b>'}</div></div></div>`;
+    <div class="set-row"><span>무게중심</span><div><b class="${cgCol}">${R.cg.toFixed(2)} m</b> (허용 ${W.cgFwd.toFixed(2)} ~ ${W.cgAft.toFixed(2)})${R.cgOk ? '' : ' — <b class="warn">벗어남</b>'}</div></div></div>`);   // 같은 글이면 다시 쓰지 않는다(최적화 24)
 }
 function toggleAcWb(force) {
   let w = document.getElementById('acwb-wrap');
@@ -92,23 +92,16 @@ function toggleAcWb(force) {
     });
   }
   w.style.display = 'flex'; _acwbRender();
+  frameOn('acwb', _acwbRender, 1);   // 연료가 타면 창 숫자도 — 열려 있는 동안만 초당 한 번(최적화 23 · 예전에는 늘 1초마다)
   return true;
 }
-// ── 성능 — SIM 의 무게 보정(perfWeightLb) · 호버 토크(perfHoverTq)를 총중량으로(팬더 _panPerfWrap 과 같다) ──
-function _acwbPerfWrap() {
-  if (!acwbKey() || window._acwbPerfWrapped || typeof window.perfHoverTq !== 'function') return;
-  window._acwbPerfWrapped = true;
-  const h0 = window.perfHoverTq;
-  const ratio = () => { const R = acWb(); return R ? R.gw / R.spec.ref : 1; };   // 되돌이 중에는 바로 전 값(처음이면 1)
-  window.perfHoverTq = function () {
-    const p = h0.apply(this, arguments); if (!p) return p;
-    const k = Math.pow(ratio(), 1.5);
-    return Object.assign({}, p, { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige, wt: 16000 * ratio() });
-  };
-  window.perfWeightLb = function () { return 16000 * ratio(); };
-}
-try { _acwbPerfWrap(); } catch (e) { _swallow(e); }
-if (acwbKey()) setInterval(() => { try { _acwbRender(); } catch (e) { _swallow(e); } }, 1000);   // 연료가 타면 창 숫자도
+// ── 성능 — SIM 의 무게 보정(perfWeightLb) · 호버 토크(perfHoverTq)를 총중량으로(09a perfModAdd · 팬더와 같다) ──
+const _acwbRatio = () => { const R = acWb(); return R ? R.gw / R.spec.ref : 1; };   // 되돌이 중에는 바로 전 값(처음이면 1)
+if (acwbKey()) perfModAdd('acwb', {
+  wt: () => 16000 * _acwbRatio(),
+  hov: p => { const k = Math.pow(_acwbRatio(), 1.5);
+    return Object.assign({}, p, { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige, wt: 16000 * _acwbRatio() }); },
+});
 try { if (typeof TOOLS !== 'undefined' && acwbKey()) { const i = TOOLS.findIndex(t => t[1] === 'toggleBingo'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚖ 무게 · 무게중심', 'toggleAcWb']); } } catch (e) { _swallow(e); }
 // 기능 찾기(65-find.js)에 넣는다 — 00-ui.js findItemAdd
 try { if (acwbKey()) findItemAdd(['⚖ 무게 · 무게중심(W&B)', 'toggleAcWb', '무게 무게중심 W&B 총중량 승객 화물 S-92 KA-32 성능']); } catch (e) { _swallow(e); }

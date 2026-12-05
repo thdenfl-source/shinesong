@@ -22,17 +22,41 @@ export async function run(page, t) {
   t.ok(D.tasks >= 5 && Number.isInteger(D.native) && D.native <= D.tasks, `6 주기 일 ${D.tasks}개가 한 박자(${D.min}ms 이상)에 모이고 따로 도는 것은 ${D.native}개`);
   t.ok(D.load.length === 0, '23 읽는 동안 늦게 선언한 이름 · 뒤 파일 함수를 불러 삼킨 예외가 없다' + (D.load.length ? ' — ' + D.load.join(' / ') : ''));
 
-  // ── 24 ──
+  // ── 24 · 최적화 15 ── 검사 전용 함수는 앱 파일이 아니라 tests/lib/app-hooks.js 에(검사 창마다 먼저 넣는다)
+  //   앱에 남겨야 하는 것만 tests/test-hooks.json 에 까닭과 함께 적는다
   const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'test-hooks.json'), 'utf8'));
-  const H = await page.evaluate(ks => ks.filter(k => typeof window[k] !== 'function'), Object.keys(hooks).filter(k => !k.startsWith('_')));
+  const left = Object.keys(hooks).filter(k => !k.startsWith('_'));
+  const HN = [...fs.readFileSync(path.join(ROOT, 'tests', 'lib', 'app-hooks.js'), 'utf8').matchAll(/^function (\w+)/gm)].map(m => m[1]);
+  const appSrc = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+  const inApp = HN.filter(k => new RegExp(`function ${k}\\s*\\(`).test(appSrc));
+  const H = await page.evaluate(ks => ks.filter(k => typeof window[k] !== 'function'), [...HN, ...left]);
   const acOnly = k => /^(b206|s92|ka|cn|pan|tzk)/i.test(k);   // 그 기종일 때만 읽히는 파일의 손잡이(흰수리로 연 이 쪽에는 없다)
-  t.ok(Object.keys(hooks).length > 5 && H.every(acOnly), `24 검사 전용 함수 ${Object.keys(hooks).length - 1}개를 까닭과 함께 적어 둔다(tests/test-hooks.json · 앱에 있다)` + (H.filter(k => !acOnly(k)).length ? ' — 없는 것: ' + H.filter(k => !acOnly(k)).join(', ') : ''));
+  const bad = H.filter(k => !(left.includes(k) && acOnly(k)));
+  t.ok(HN.length > 5 && !inApp.length && !bad.length, `24 검사 전용 함수 ${HN.length}개는 tests/lib/app-hooks.js 에(검사 창에 있다 · 앱 파일에는 없다) · 앱에 남긴 것 ${left.length}개` +
+    (bad.length ? ' — 없는 것: ' + bad.join(', ') : '') + (inApp.length ? ' — 앱에도 있는 것: ' + inApp.join(', ') : ''));
 
   // ── 19 ──
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const kb = f => fs.statSync(path.join(ROOT, 'js', f)).size / 1024;
-  t.ok(kb('09b-cdu-screens.js') < 180 && html.indexOf('09e-cdu-util.js') > 0 && html.indexOf('09e-cdu-util.js') < html.indexOf('09b-cdu-screens.js') && sw.includes("'./js/09e-cdu-util.js'"),
-    `19 CDU 화면 ${kb('09b-cdu-screens.js').toFixed(0)}KB + Utilities ${kb('09e-cdu-util.js').toFixed(0)}KB — 09b 보다 먼저 읽고 오프라인 목록에도`);
+  const before09b = f => html.indexOf(f) > 0 && html.indexOf(f) < html.indexOf('09b-cdu-screens.js') && sw.includes(`'./js/${f}'`);
+  t.ok(kb('09b-cdu-screens.js') < 120 && before09b('09e-cdu-util.js') && before09b('09g-cdu-cl-ctl.js'),
+    `19 · 최적화 26 CDU 화면 ${kb('09b-cdu-screens.js').toFixed(0)}KB(120KB 아래) + Utilities ${kb('09e-cdu-util.js').toFixed(0)}KB + 점검표 · 조종장치 ${kb('09g-cdu-cl-ctl.js').toFixed(0)}KB — 09b 보다 먼저 읽고 오프라인 목록에도`);
+  // 최적화 26 — 09g 로 옮긴 화면(점검표 · CAS · 조종장치 · 조이스틱 · CCTV · Weather 묶음)이 그대로 그려지고 단추가 듣는다
+  const G = await page.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    selectPanel('right', 'cdu'); await w(150);
+    const body = () => (document.getElementById('mainContentArea') || {}).textContent || '';
+    const o = {};
+    for (const m of ['CHECKLIST', 'CAS_LIST', 'CONTROLS', 'JOYSTICK', 'CCTV', 'WEATHER', 'ACSYS']) { switchMode(m); await w(60); o[m] = cduMode() === m && body().trim().length > 10; }
+    switchMode('CHECKLIST'); await w(60);
+    const into = document.querySelector('#mainContentArea [data-act="clInto"]');
+    if (into) { into.click(); await w(80); }
+    o.into = cduMode() === 'CHECKLIST' && clPath.length === 1;
+    CDU_ACT.clOpen(); await w(60); o.back = clPath.length === 0;
+    switchMode('HOME');
+    return o;
+  });
+  t.ok(Object.values(G).every(Boolean), `최적화 26 — 09g 로 옮긴 CDU 화면이 그대로 그려지고 점검표 단추가 듣는다 (${Object.entries(G).filter(e => !e[1]).map(e => e[0]).join(', ') || '모두'})`);
   const U = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
     selectPanel('right', 'cdu'); await w(150);

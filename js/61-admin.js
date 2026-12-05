@@ -48,7 +48,7 @@ const NOTAM_AUTO_MS = 30 * 60 * 1000;
 function notamFreshness() {
   const s = typeof _notamState !== 'undefined' && _notamState ? _notamState : null;
   let gen = s && isFinite(s.gen) ? s.gen : NaN, fromCache = !!(s && s.fromCache);
-  if (!isFinite(gen)) { try { const c = typeof _notamCacheGet === 'function' ? _notamCacheGet() : null; gen = c ? Date.parse(c.generated || '') : NaN; } catch (e) { _swallow(e); } }
+  if (!isFinite(gen)) { try { const c = _notamCacheGet(); gen = c ? Date.parse(c.generated || '') : NaN; } catch (e) { _swallow(e); } }
   const age = isFinite(gen) ? Date.now() - gen : NaN;
   const staleMs = typeof NOTAM_STALE_MS !== 'undefined' ? NOTAM_STALE_MS : 6 * 3600e3;
   return { gen, age, fromCache, stale: isFinite(age) && age > staleMs, active: typeof _notamActive !== 'undefined' && _notamActive, file: !!(s && s.file) };
@@ -57,12 +57,12 @@ function _notamBtnMark() {
   const b = document.getElementById('notam-btn'); if (!b) return;
   const f = notamFreshness(), bad = f.active && !f.file && (f.stale || f.fromCache);
   b.classList.toggle('stale', bad);
-  b.title = bad ? `NOTAM 자료가 ${f.fromCache ? '기기에 남은 것' : '오래된 것'}입니다${isFinite(f.age) && typeof _notamDur === 'function' ? ' — ' + _notamDur(f.age) + ' 전 수집' : ''}` : '국내 유효 NOTAM 지도에 표시/끄기';
+  b.title = bad ? `NOTAM 자료가 ${f.fromCache ? '기기에 남은 것' : '오래된 것'}입니다${isFinite(f.age) ? ' — ' + _notamDur(f.age) + ' 전 수집' : ''}` : '국내 유효 NOTAM 지도에 표시/끄기';
 }
 setInterval(() => {
   try {
     const f = notamFreshness();
-    if (f.active && !f.file && typeof _notamSrc !== 'undefined' && _notamSrc === 'relay' && typeof loadNotamRelay === 'function') loadNotamRelay(true);
+    if (f.active && !f.file && typeof _notamSrc !== 'undefined' && _notamSrc === 'relay') loadNotamRelay(true);
     _notamBtnMark();
   } catch (e) { _swallow(e); }
 }, NOTAM_AUTO_MS);
@@ -81,7 +81,7 @@ function _admRender() {
   const cur = airacAt(), st = aipMetaStatus(), nf = notamFreshness();
   const tag = m => m.behind == null ? '<span class="adm-warn">기록 없음</span>' : m.behind ? `<span class="adm-warn">${m.behind}주기 지남</span>` : '<span class="adm-ok">이번 주기</span>';
   const ntm = !isFinite(nf.gen) ? '<span class="adm-warn">아직 받은 적 없음</span>'
-    : `${new Date(nf.gen).toISOString().slice(0, 16).replace('T', ' ')}Z 수집 · ${typeof _notamDur === 'function' ? _notamDur(nf.age) : Math.round(nf.age / 60000) + '분'} 전 ` +
+    : `${new Date(nf.gen).toISOString().slice(0, 16).replace('T', ' ')}Z 수집 · ${_notamDur(nf.age)} 전 ` +
       (nf.stale ? '<span class="adm-warn">오래됨 — 수집이 멈췄을 수 있습니다</span>' : '<span class="adm-ok">정상</span>') + (nf.fromCache ? ' <span class="adm-warn">(기기에 남은 자료)</span>' : '');
   w.innerHTML = `<div class="set-box"><div class="set-bar"><b>📚 항공 자료 · 고지</b><button class="sim-btn" data-adm="x">✕</button></div>
     <div class="set-row"><span>지금 AIRAC</span><div><b>${cur.id}</b> · ${_admYmd(cur.eff)} 발효 · 다음 ${airacAt(cur.next).id} ${_admYmd(cur.next)}</div></div>
@@ -109,11 +109,11 @@ function _tlogSave(a) { const ok = _admLs.set(TLOG_KEY, a.slice(0, TLOG_MAX)); i
 // 이번 비행(강평 기록 — 실시간이든 불러온 비행이든)을 요약해 한 건으로 만든다
 function tlogFromFlight(form = {}) {
   const F = typeof fdr !== 'undefined' ? fdr : { rows: [], ev: [] };
-  const s = F.rows.length && typeof fdrSummary === 'function' ? fdrSummary() : null;
-  let G = null; try { G = typeof fdrGrade === 'function' ? fdrGrade() : null; } catch (e) { _swallow(e); }
+  const s = F.rows.length ? fdrSummary() : null;
+  let G = null; try { G = fdrGrade(); } catch (e) { _swallow(e); }
   const ev = (F.ev || []).filter(e => e && (e.kind === 'err' || e.kind === 'warn' || /좋음|거침|손상|성공|실패|우수|만족|미흡|늦음/.test(e.txt)))
     .slice(0, 40).map(e => ({ t: Math.round(e.t || 0), txt: String(e.txt).slice(0, 140), kind: e.kind || '' }));
-  let ac = ''; try { ac = typeof acInfo === 'function' ? acInfo().name : ''; } catch (e) { _swallow(e); }
+  let ac = ''; try { ac = acInfo().name; } catch (e) { _swallow(e); }
   const r = (v, d = 0) => Number.isFinite(v) ? +v.toFixed(d) : null;
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(),
@@ -148,13 +148,9 @@ function tlogCsv(list = tlogList()) {
     r.tqOver, r.vne, r.drops, r.rbOk, r.rbBad, r.flight, r.remarks, (r.ev || []).map(e => `${_tlogHms(e.t)} ${e.txt}`).join(' / ')].map(q).join(',')));
   return '﻿' + L.join('\r\n');
 }
-function _admDownload(name, text, type) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
 function tlogExportCsv(q) {
   const list = tlogFilter(q); if (!list.length) { try { uiToast('기록이 없습니다'); } catch (e) { _swallow(e); } return ''; }
-  const t = tlogCsv(list); _admDownload(`trainlog-${_admYmd(Date.now())}.csv`, t, 'text/csv'); return t;
+  const t = tlogCsv(list); appDownload(`trainlog-${_admYmd(Date.now())}.csv`, t, 'text/csv'); return t;
 }
 // 평가 기록부 한 장 — 새 탭에 열어 인쇄 → PDF 로 저장(교육생별로 거르면 그 사람 것만)
 function tlogReport(q) {
@@ -215,7 +211,7 @@ function toggleTrainLog() {
       if (k === 'add') { if (tlogAdd(_tlogForm(w))) _tlogRender(); }
       else if (k === 'csv') tlogExportCsv(_tlog.q);
       else if (k === 'pdf') tlogReport(_tlog.q);
-      else if (k === 'del') Promise.resolve(typeof uiConfirm === 'function' ? uiConfirm('이 기록을 지울까요?') : true).then(ok => { if (ok) { tlogDelete(id); _tlogRender(); } });
+      else if (k === 'del') Promise.resolve(uiConfirm('이 기록을 지울까요?')).then(ok => { if (ok) { tlogDelete(id); _tlogRender(); } });
     });
     w.addEventListener('input', e => {
       if (e.target.dataset.tlv !== 'q') return;
@@ -244,11 +240,7 @@ async function backupStatus() {
   return { last, days: last ? Math.floor((Date.now() - last) / _admDay) : null, persisted, standalone: adminStandalone(), ios: adminIsIos(), nLog, newer };
 }
 // 내보내기를 감싼다 — 백업 시각을 적는다(33-train4.js settingsExport)
-if (typeof settingsExport === 'function') {
-  const _admExport0 = settingsExport;
-  // eslint-disable-next-line no-func-assign
-  settingsExport = function () { const o = _admExport0.apply(this, arguments); _admLs.set(BACKUP_KEY, Date.now()); _admPersist(); return o; };
-}
+appHook('settingsExport', () => { _admLs.set(BACKUP_KEY, Date.now()); _admPersist(); });
 // 백업 알림 — 기록부에 새 기록이 있는데 백업한 지 14일이 넘었으면(하루 한 번)
 async function adminBackupRemind(force) {
   const b = await backupStatus();
@@ -270,27 +262,22 @@ function adminInstallHint(force) {
   return true;
 }
 // ⚙ 설정 창에 '항공 자료 · 고지' · '훈련 기록부' · 백업 상태 줄을 붙인다(33-train4.js _setRender 뒤에)
-if (typeof _setRender === 'function') {
-  const _admSet0 = _setRender;
-  // eslint-disable-next-line no-func-assign
-  _setRender = function () {
-    _admSet0.apply(this, arguments);
-    const w = document.getElementById('set-wrap'), box = w && w.querySelector('.set-box'); if (!box) return;
-    const note = box.querySelector('.set-note');
-    const row = document.createElement('div'); row.className = 'set-row'; row.id = 'adm-set-row';
-    row.innerHTML = '<span>기록 · 자료</span><div><button class="sim-btn" data-admset="tlog">📒 훈련 기록부</button><button class="sim-btn" data-admset="aip">📚 항공 자료 · 고지</button></div>';
-    const st = document.createElement('div'); st.className = 'set-note'; st.id = 'adm-backup-st'; st.textContent = '백업 상태 확인 중…';
-    box.insertBefore(row, note); box.insertBefore(st, note);
-    row.addEventListener('click', e => { const k = e.target.closest('[data-admset]'); if (!k) return; w.style.display = 'none'; if (k.dataset.admset === 'tlog') toggleTrainLog(); else toggleAdminInfo(); });
-    backupStatus().then(b => {
-      st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` (백업 뒤 ${b.newer}건)` : ''} · ` +
-        `저장 보존 ${b.persisted ? '<span class="adm-ok">보장됨</span>' : '<span class="adm-warn">보장 안 됨</span>'}` +
-        (b.ios && !b.standalone ? ' · <b class="adm-warn">홈 화면에 추가하면 기록이 지워지지 않습니다</b>' : '');
-    });
-    // 이름도 '전체 백업'으로 — 기록부 · 시나리오 · 저장 비행까지 들어간다
-    [...box.querySelectorAll('.set-row > span')].forEach(s => { if (s.textContent === '모든 설정') s.textContent = '전체 백업'; });
-  };
-}
+appHook('setRender', () => {
+  const w = document.getElementById('set-wrap'), box = w && w.querySelector('.set-box'); if (!box) return;
+  const note = box.querySelector('.set-note');
+  const row = document.createElement('div'); row.className = 'set-row'; row.id = 'adm-set-row';
+  row.innerHTML = '<span>기록 · 자료</span><div><button class="sim-btn" data-admset="tlog">📒 훈련 기록부</button><button class="sim-btn" data-admset="aip">📚 항공 자료 · 고지</button></div>';
+  const st = document.createElement('div'); st.className = 'set-note'; st.id = 'adm-backup-st'; st.textContent = '백업 상태 확인 중…';
+  box.insertBefore(row, note); box.insertBefore(st, note);
+  row.addEventListener('click', e => { const k = e.target.closest('[data-admset]'); if (!k) return; w.style.display = 'none'; if (k.dataset.admset === 'tlog') toggleTrainLog(); else toggleAdminInfo(); });
+  backupStatus().then(b => {
+    st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` (백업 뒤 ${b.newer}건)` : ''} · ` +
+      `저장 보존 ${b.persisted ? '<span class="adm-ok">보장됨</span>' : '<span class="adm-warn">보장 안 됨</span>'}` +
+      (b.ios && !b.standalone ? ' · <b class="adm-warn">홈 화면에 추가하면 기록이 지워지지 않습니다</b>' : '');
+  });
+  // 이름도 '전체 백업'으로 — 기록부 · 시나리오 · 저장 비행까지 들어간다
+  [...box.querySelectorAll('.set-row > span')].forEach(s => { if (s.textContent === '모든 설정') s.textContent = '전체 백업'; });
+});
 // 🧰 메뉴에 넣는다(33-train4.js TOOLS — 메뉴는 처음 열 때 만든다) — 진단 기록 앞에
 try {
   if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleTrainLog')) {

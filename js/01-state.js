@@ -88,6 +88,8 @@ const S = {
 let bankTarget = 0;
 // 배속(1·2·4·8) — 시뮬 시간이 실시간의 몇 배로 흐르는가. 계산 자체는 그대로다.
 let simSpeed = 1;
+// 지금 시뮬 시간이 흐르는 빠르기 — 멈춤이면 0 · 날고 있으면 배속(최적화 21 — 계통 · 계기 파일 열 곳에 같은 try 식이 있었다)
+function simRate() { return S.running ? (simSpeed || 1) : 0; }
 let _simLoopRunning = false;  // guard against double-starting the rAF loop
 
 // ── AFCS Preselects ──
@@ -113,8 +115,8 @@ const ROLL_RATE_MAX = 6;           // AFCS 최대 롤율(°/s)
 const ROLL_ACC_MAX  = 8;           // AFCS 롤 각가속도(°/s²)
 const HDG_ROLLOUT_DEG = 6;         // 남은 각도가 이 이하면 뱅크를 비례 감소(롤아웃)
 function stdRateBank(spd) {        // 표준선회 뱅크각(°) — 속도의 16%, 최대 30°
-  if (typeof acFixedWing === 'function' && acFixedWing()) return Math.max(2, Math.min(cn.half ? 12.5 : 25, Math.abs(spd) * 0.16));   // CN-235 AP — 최대 25° · 1/2Ø 면 12.5°(AOM)
-  return Math.max(2, Math.min(30, Math.abs(spd) * 0.16));
+  if (acFixedWing()) return clamp(Math.abs(spd) * 0.16, 2, cn.half ? 12.5 : 25);   // CN-235 AP — 최대 25° · 1/2Ø 면 12.5°(AOM)
+  return clamp(Math.abs(spd) * 0.16, 2, 30);
 }
 // ── 방향 기준(MAS): MG(Slaved) / DG ──
 // MG — 방향 자이로를 지구 자기장(플럭스 밸브)에 늘 맞춘다: 계기 헤딩 = 실제 기수.
@@ -217,8 +219,8 @@ const PW_PAR  = 1.874e-5;      // 유해 동력(% / kt³)
 // 남는 토크 1% 당 상승률 24fpm(Vy 에서 100% 로 약 1,300fpm) · 오토로테이션 강하는 흰수리와 같은 셈(38fpm/%).
 // 밀도고도 6,000ft 까지는 변속기 한계(100%)로 평평하고, 그 위는 엔진 출력이 1,000ft 마다 3.5% 준다.
 // 09-cdu.js 의 PERF 접근자(perfHoverTq · perfMta · perfVy · perfTqForVs …)가 이 값을 쓴다 — 흰수리 성능표는 그대로.
-const B206P = (typeof acR22 === 'function' && acR22()) ? TUNE.r22Perf : TUNE.b206Perf;   // 값은 00-params.js(R22 는 r22Perf)
-function acB206() { return typeof acIs === 'function' && acIs('b206'); }
+const B206P = acR22() ? TUNE.r22Perf : TUNE.b206Perf;   // 값은 00-params.js(R22 는 r22Perf)
+function acB206() { return acIs('b206'); }
 // 밀도고도(ft) — 고도 · 그 고도의 기온(°C)
 function densityAltFt(altFt, oatC) { return altFt + 120 * (oatC - (15 - 2 * altFt / 1000)); }
 const PW_ETL0 = 12, PW_ETL1 = 24;   // 회전익 특성 '속도·TQ 효율' — 이 사이(전이양력 지대)에서 유도 동력이 한꺼번에 준다
@@ -270,7 +272,7 @@ function hoverTqRef() {
 // 로터 반지름 · 바퀴(스키드) 위 로터 높이(ft) — 15-heli3d.js 의 H3_SPECS 와 같은 치수
 const IGE_ROTOR = { kuh: { r: 23.1, h: 17.9 }, b206: { r: 16.7, h: 9.4 }, r22: { r: 12.6, h: 8.8 } };
 function igeRotor() {
-  if (typeof acR22 === 'function' && acR22()) return IGE_ROTOR.r22;
+  if (acR22()) return IGE_ROTOR.r22;
   return acB206() ? IGE_ROTOR.b206 : IGE_ROTOR.kuh;
 }
 function igeNoneFt(R = igeRotor()) { return Math.round(2 * R.r + 7); }
@@ -279,7 +281,7 @@ function _igeCb(h, R) { const z = Math.max(1, h + R.h); return (R.r / (4 * z)) *
 function igeFrac(h, R = igeRotor()) {
   const top = igeNoneFt(R); if (h >= top) return 0;
   const a = _igeCb(IGE_FULL_FT, R), b = _igeCb(top, R);
-  return Math.max(0, Math.min(1, (_igeCb(h, R) - b) / (a - b)));
+  return clamp((_igeCb(h, R) - b) / (a - b), 0, 1);
 }
 function igeTqAt(agl, ige, oge, R = igeRotor()) {
   if (agl >= IGE_FULL_FT) return oge - (oge - ige) * igeFrac(agl, R);
@@ -304,7 +306,7 @@ function igeTqAt(agl, ige, oge, R = igeRotor()) {
 
 // 지금 '수평 비행' 에 필요한 토크(%)
 // (SIM 은 대기속도 — 옆걸음과 바람까지 담는다. simAirspeed · 14-simmode.js)
-function tqRequired() { if (typeof acFixedWing === 'function' && acFixedWing()) return cnTqRequired(); return tqRequiredAt((simModeOn && typeof simAirspeed === 'function') ? simAirspeed() : S.spd, S.bnk) * (typeof iceTqK === 'function' ? iceTqK() : 1) * (typeof panGearTqK === 'function' ? panGearTqK(S.spd) : 1); }   // 로터 착빙(29-env.js) · 팬더 바퀴 내림 끌림(48c)
+function tqRequired() { if (acFixedWing()) return cnTqRequired(); return tqRequiredAt(simModeOn && typeof simAirspeed === 'function' ? simAirspeed() : S.spd, S.bnk) * (typeof iceTqK === 'function' ? iceTqK() : 1) * (typeof panGearTqK === 'function' ? panGearTqK(S.spd) : 1); }   // 로터 착빙(29-env.js) · 팬더 바퀴 내림 끌림(48c)
 // 운동량 이론의 유도속도 비(vi/vi0) — 전진 속도 V(kt), 호버 유도속도 vi0(kt)
 function pwViRatio(V, vi0) { const v = V / vi0; return Math.sqrt(Math.sqrt(v ** 4 / 4 + 1) - v * v / 2); }
 // 그 '대기속도'·뱅크로 수평 비행할 때 필요한 토크(%) — 계기의 Vy 선도 이것으로 긋는다
@@ -316,7 +318,7 @@ function tqRequiredAt(spd, bnk) {
              : pwViRatio(V, PW_VI0 * Math.sqrt(Math.max(0.3, H / 77)));
   // 회전익 특성 '속도·TQ 효율' — 전이양력(ETL)은 12~24kt 에서 한꺼번에 나타난다(그 아래는 호버와 같다)
   if ((typeof rcOn === 'function') && simModeOn && rcOn('spdTq'))
-    r = 1 + (r - 1) * Math.max(0, Math.min(1, (V - PW_ETL0) / (PW_ETL1 - PW_ETL0)));
+    r = 1 + (r - 1) * clamp((V - PW_ETL0) / (PW_ETL1 - PW_ETL0), 0, 1);
   return H * (PW_IND * r * n * n + (1 - PW_IND) * n) + (b2 ? B206P.par : PW_PAR) * V * V * V;
 }
 // 그날의 MTA(최대 가용 토크, %) — CDU PERF 의 MTA(30)(09-cdu.js perfMta).
@@ -353,7 +355,7 @@ function tqShown() {
   if (simModeOn) return (typeof simEng !== 'undefined' && simEng === 1) ? S.tq * 2 : S.tq;   // OEI — 남은 엔진 하나의 토크
   let add = (S.vs || 0) / TQ_PER_FPM;
   try { if (typeof perfTqForVs === 'function') add = perfTqForVs(S.vs || 0); } catch (e) { _swallow(e); }
-  return Math.max(0, Math.min(TQ_MAX, tqRequired() + add));
+  return clamp(tqRequired() + add, 0, TQ_MAX);
 }
 // 계기 한계 — 흰수리 100(연속) · 113(빨강), Bell 206 85(연속) · 100(빨강)
 function tqLimitCont() { return acB206() ? B206P.tqCont : TQ_LIMIT; }
@@ -540,8 +542,8 @@ function gspdSlewRate(actual) {
 const REF_LAT_MAX =  20;   // ±20 lateral
 const REF_FWD_MAX =  50;   // +50 forward
 const REF_FWD_MIN = -10;   // -10 aft
-const clampLat = v => Math.max(-REF_LAT_MAX, Math.min(REF_LAT_MAX, v));
-const clampFwd = v => Math.max(REF_FWD_MIN, Math.min(REF_FWD_MAX, v));
+const clampLat = v => clamp(v, -REF_LAT_MAX, REF_LAT_MAX);
+const clampFwd = v => clamp(v, REF_FWD_MIN, REF_FWD_MAX);
 
 function hoverEligible() { return S.spd < 80; }
 
@@ -590,7 +592,7 @@ function updateHoverBtns() {
 }
 
 function toggleHoverPage() {
-  if (typeof acFixedWing === 'function' && acFixedWing()) { try { uiToast('고정익(CN-235)에는 HOVER 화면이 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing()) { try { uiToast('고정익(CN-235)에는 HOVER 화면이 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
   if (!hoverPageOn && !hoverEligible()) return;
   hoverPageOn = !hoverPageOn;
   if (hoverPageOn) {
@@ -610,7 +612,7 @@ function toggleHoverPage() {
 }
 
 function toggleGspd() {
-  if (typeof acFixedWing === 'function' && acFixedWing() && !gspdOn) { try { uiToast('고정익(CN-235)에는 GSPD(호버 지상속도)가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing() && !gspdOn) { try { uiToast('고정익(CN-235)에는 GSPD(호버 지상속도)가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
   afcsCmd();
   gspdOn = !gspdOn;
   if (gspdOn) {
@@ -699,16 +701,16 @@ function vsPush() {
 function collTrimStep(dir) {
   afcsCmd();
   const g = (() => { try { return gaOn; } catch (e) { return false; } })();
-  if (_vsIsOn() && !g) selVS = Math.max(-3000, Math.min(3000, selVS + 100 * dir));
-  else if (altHoldOn) selAlt = Math.max(0, Math.min(45000, Math.round(selAlt) + 10 * dir));
-  else if (crhtOn && hhtOn) selHht = Math.max(20, Math.min(1000, Math.round(selHht) + 10 * dir));   // HHT — 호버 높이
-  else if (crhtOn) selCrht = Math.max(0, Math.min(45000, Math.round(selCrht) + 10 * dir));
+  if (_vsIsOn() && !g) selVS = clamp(selVS + 100 * dir, -3000, 3000);
+  else if (altHoldOn) selAlt = clamp(Math.round(selAlt) + 10 * dir, 0, 45000);
+  else if (crhtOn && hhtOn) selHht = clamp(Math.round(selHht) + 10 * dir, 20, 1000);   // HHT — 호버 높이
+  else if (crhtOn) selCrht = clamp(Math.round(selCrht) + 10 * dir, 0, 45000);
   else if (typeof applyDelta === 'function') { _collTrimNoMode = true; try { applyDelta('vs', 100 * dir); } finally { _collTrimNoMode = false; } }
 }
 // 목표 1,000ft 전 알림(1초 '삐')
 function altAlertTone() {
   try {
-    if (!_fmaAc) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; _fmaAc = new AC(); }
+    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
     const ac = _fmaAc; if (ac.state !== 'running') return;
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     o.type = 'sine'; o.frequency.value = 1000; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.02);
@@ -741,13 +743,13 @@ function altLimStep(k, d) {
   const L = altLim[k]; if (!L) return;
   const st = L.src === 'RA' ? 10 : 100;
   if (!(L.v > 0) && d > 0) L.v = Math.max(st, Math.round(_altLimNow(L.src) / st) * st);   // 처음 켤 때는 지금 고도 언저리에서
-  else L.v = Math.max(0, Math.min(45000, Math.round(L.v / st) * st + d * st));
+  else L.v = clamp(Math.round(L.v / st) * st + d * st, 0, 45000);
   L.over = false;
 }
 function altLimSrc(k) { const L = altLim[k]; if (!L) return; L.src = L.src === 'RA' ? 'BARO' : 'RA'; L.over = false; }
 function altLimTone(n) {
   try {
-    if (!_fmaAc) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; _fmaAc = new AC(); }
+    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
     const ac = _fmaAc; if (ac.state !== 'running') return;
     for (let i = 0; i < n; i++) {
       const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.35;
@@ -886,7 +888,7 @@ function _trimRep(fn, ms) {
   let last = performance.now();
   return setInterval(() => {
     const now = performance.now();
-    let n = Math.max(1, Math.min(10, Math.floor((now - last) / ms + 0.25)));
+    let n = clamp(Math.floor((now - last) / ms + 0.25), 1, 10);
     last = (now - last > ms * 10) ? now : last + n * ms;
     while (n-- > 0) fn();
   }, ms);
@@ -937,7 +939,7 @@ function startTrimHold(dir) {
     _trimNonGspdDir = dir;
     if (dir === 'L' || dir === 'R') {
       // 딸깍 한 번이 뱅크 1° — 누르고 있으면(0.5초 뒤) 0.1초마다 1° 씩 이어서(피치 트림처럼)
-      const step = () => { bankTarget = Math.max(-60, Math.min(60, bankTarget + (dir === 'R' ? 1 : -1))); };
+      const step = () => { bankTarget = clamp(bankTarget + (dir === 'R' ? 1 : -1), -60, 60); };
       step();
       rollApOn = false; hdgSelOn = false;   // 수동 뱅크 → 횡축 모드 해제(HDG 는 위에서 기준만 옮긴다)
       trimHoldTimer = setTimeout(() => {
@@ -985,7 +987,7 @@ let hoverPosOn  = false;
 let hoverPosLat = null, hoverPosLon = null;
 
 function toggleHoverPosition() {
-  if (typeof acFixedWing === 'function' && acFixedWing() && !hoverPosOn) { try { uiToast('고정익(CN-235)에는 호버 위치 유지가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing() && !hoverPosOn) { try { uiToast('고정익(CN-235)에는 호버 위치 유지가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
   if (hoverPosOn) {
     hoverPosOn  = false;
     hoverPosLat = null;
@@ -1080,8 +1082,8 @@ function windCorrectedHdg(desiredTrack, mult) {
   const v = Math.max(20, tasKt(S.spd));
   if (wEff <= 0.1) return desiredTrack;
   const s = wEff * Math.sin((windDir - desiredTrack) * D2R) / v;
-  let wca = Math.asin(Math.max(-1, Math.min(1, s))) / D2R;
-  if (mult && mult !== 1) wca = Math.max(-45, Math.min(45, wca * mult));
+  let wca = Math.asin(clamp(s, -1, 1)) / D2R;
+  if (mult && mult !== 1) wca = clamp(wca * mult, -45, 45);
   return normA(desiredTrack + wca);
 }
 
@@ -1163,11 +1165,11 @@ function flyByAnticipationDist(nextCrs, curCrs) {
   if (turnAngle < 5) return 0.15;
   const gs = Math.max(20, groundSpdKt());
   const V_ms = gs * 0.5144;
-  const bank = Math.max(5, Math.min(25, stdRateBank(gs)));
-  const turnRadius = V_ms * V_ms / (9.81 * Math.tan(bank * D2R)) / 1852; // NM
+  const bank = clamp(stdRateBank(gs), 5, 25);
+  const turnRadius = V_ms * V_ms / (9.81 * Math.tan(bank * D2R)) / NM2M; // NM
   // 180°에 가까운 반전에서 tan(θ/2)가 발산하므로 상한을 둔다
   const lead = turnRadius * Math.tan(Math.min(turnAngle, 160) / 2 * D2R);
-  return Math.max(0.15, Math.min(lead, 8));
+  return clamp(8, 0.15, lead);
 }
 
 // Compute NAV AP bank target for course tracking.

@@ -11,7 +11,7 @@
 //   7 Alpha — TEST(누르는 동안 모두 켠다) · DIM(밝기 반) · 등은 계통 상태로 켜진다(엔진 · 발전기 · MGB · 유압 · NR · 연료 · AP).
 // ══════════════════════════════════════════════════════
 // 기종 전용 꾸밈(00-style-c.js appStyleAdd) — 팬더 오버헤드 · 하부 콘솔(48-panther.js · 48b · 48d) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
-try { if (typeof appStyleAdd === 'function') appStyleAdd('as565', String.raw`#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
+try { appStyleAdd('as565', String.raw`#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
 #panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
 .pan-part { background: #101214; overflow: hidden; } .pan-part-cv { display: block; width: 100%; height: 100%; touch-action: none; }   /* 팬더 계기판 부분 팝아웃(48-panther.js PAN_PARTS) */
 #panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
@@ -20,7 +20,7 @@ try { if (typeof appStyleAdd === 'function') appStyleAdd('as565', String.raw`#pa
 #panrad .lc-root.lc-zoom .lc-back { display: block; }
 #panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
 `); } catch (e) { _swallow(e); }
-const PAN_ON = typeof acIs === 'function' && acIs('as565');
+const PAN_ON = acIs('as565');
 const PAN_W = 1200, PAN_H = 456;   // 배치도(Instrument panel) — 넓고 납작한 판: 좌우 계기판 · 가운데 콘솔 키 372 · 그 아래 전기판(PAN_SH ~ PAN_H)
 const PAN_SH = 372;   // 아래 104 — 가운데 전기 관리 패널(교범 7.8)
 // CAUTION ADVISORY PANEL 7 Alpha — [위 글자, 아래 글자] · 첫 칸(TEST · LAND LT · DIM) · 마지막 줄 끝(AP)
@@ -52,7 +52,7 @@ try {
   if (!pano.nav || !pano.nav.L || !pano.nav.R) pano.nav = { L: { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, R: { b1: 'ADF', b2: 'VOR', crs: 'NAV' } };
   if (!['L', 'OFF', 'R'].includes(pano.fuel.xfer)) pano.fuel.xfer = 'OFF';   // 예전 저장(켜기/끄기)
 } catch (e) { _swallow(e); }
-function _panoSave() { try { localStorage.setItem(PANO_KEY, JSON.stringify(pano)); } catch (e) { _swallow(e); } }
+function _panoSave() { lsSetJson(PANO_KEY, pano); }
 // 가운데 지도 칸 · 바퀴/유압 묶음 자리 — 지도를 키우려고 HYD AUX · L.G. PUMP · L/G 를 오른쪽 아래(x 662 ~ · y 486 ~)로 옮겼다
 const PAN_MAP = { x: 352, y: 146, w: 180, h: 186 };
 const PAN_LG = { dx: 0, dy: 0 };   // (예전 옮김 — 이제 배치도대로 지도 오른쪽 좁은 칸에 바로 그린다)
@@ -70,11 +70,11 @@ const PAN_CLK_KNOB = 150;   // 5시 방향(12시에서 시계 방향 150°)
 function pantherVals() {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
   const e1 = ep ? ep.e1 : { tq: 0, ng: 0, tgt: 0, np: 0 }, e2 = ep ? ep.e2 : e1, nr = ep ? ep.nr : 0;
-  const v = (typeof b206Vals === 'function') ? b206Vals() : {};
+  const v = b206Vals();
   let air = false; try { air = simModeOn ? !_simOnGnd : (S.alt || 0) > 50 && (S.spd || 0) > 20; } catch (e) { _swallow(e); }
-  let ap = { apOff: false, fail: false }; try { if (typeof afcsAxes === 'function') ap = afcsAxes(); } catch (e) { _swallow(e); }
+  let ap = { apOff: false, fail: false }; try { ap = afcsAxes(); } catch (e) { _swallow(e); }
   // 연료 — 흰수리 기내 연료(FUEL_MAX)의 비율로 팬더 탱크(1,135L ≈ 1,985lb)를 채운다
-  const frac = _pn(() => Math.max(0, Math.min(1, (fuelLeft() + fuelRight()) / FUEL_MAX)), 0.7), fuelLb = frac * 1985;
+  const frac = _pn(() => clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1), 0.7), fuelLb = frac * 1985;
   const run1 = e1.ng > 50, run2 = e2.ng > 50, hyd = nr > 30 ? 62 + Math.min(10, nr * 0.05) : nr * 2;
   return Object.assign({}, v, {
     e1, e2, nr, air, run1, run2, apOff: !!(ap.apOff || ap.fail), fuelLb, fuelKg: fuelLb * 0.4536,
@@ -152,7 +152,7 @@ function _panBrgDraw(g, cx, cy, R, sd) {
   const p = panBrgPtrs(sd);
   [[p.p1, '#ffd23a', 1], [p.p2, '#7fd0ff', 2]].forEach(([a, col, n]) => {
     if (a == null || !Number.isFinite(a)) return;
-    g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 180); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = n === 1 ? R * 0.035 : R * 0.025;
+    g.save(); g.translate(cx, cy); g.rotate(a * D2R); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = n === 1 ? R * 0.035 : R * 0.025;
     if (n === 1) { g.beginPath(); g.moveTo(0, -R * 0.86); g.lineTo(0, R * 0.86); g.stroke(); g.beginPath(); g.moveTo(0, -R * 0.9); g.lineTo(-R * 0.06, -R * 0.76); g.lineTo(R * 0.06, -R * 0.76); g.closePath(); g.fill(); }
     else { [-1, 1].forEach(s => { g.beginPath(); g.moveTo(s * R * 0.03, -R * 0.84); g.lineTo(s * R * 0.03, R * 0.84); g.stroke(); }); g.beginPath(); g.moveTo(0, -R * 0.92); g.lineTo(-R * 0.07, -R * 0.78); g.lineTo(R * 0.07, -R * 0.78); g.closePath(); g.stroke(); }
     g.restore();
@@ -163,7 +163,7 @@ function _panBrgDraw(g, cx, cy, R, sd) {
 function panApState() {
   const ok = f => { try { return !!f(); } catch (e) { return false; } };
   const m = ok(() => typeof plcCdvOn === 'function') ? plcCdvOn() : {};
-  let ax = null; try { ax = typeof afcsAxes === 'function' ? afcsAxes() : null; } catch (e) { _swallow(e); }
+  let ax = null; try { ax = afcsAxes(); } catch (e) { _swallow(e); }
   const apOn = !!ax && !ax.apOff && !ax.fail, fail = !!ax && !!ax.fail;
   const coll = ok(() => plc.cpl.coll) && ['hht', 'crht', 'tdn', 'tup', 'alt', 'vs', 'gs'].some(k => m[k]);
   const lim = ok(() => pantherMaster().limit), fd = ok(() => pans.fd.on), cpl = Object.values(m).some(Boolean);
@@ -221,7 +221,7 @@ function _panTwin(g, cx, cy, R, o, vals) {
   const cols = ['#f6f6f0', '#ffd23a', '#7fd0ff'];
   vals.forEach((val, i) => {
     if (i === 0 && !o.tags) return;
-    const a = map(_cl(val, o.lo, o.hi)), len = R * (i === 0 ? 0.84 : i === 1 ? 0.74 : 0.62);
+    const a = map(clamp(val, o.lo, o.hi)), len = R * (i === 0 ? 0.84 : i === 1 ? 0.74 : 0.62);
     if (i > 0) _b206Needle(g, cx, cy, len, a, R * 0.06, cols[i], 0.12);
     if (o.tags) { const [tx, ty] = _pt(cx, cy, len * 0.62, a); g.save(); g.fillStyle = '#000'; g.beginPath(); g.arc(tx, ty, R * 0.09, 0, 7); g.fill(); g.restore(); _b206Text(g, o.tags[i], tx, ty + R * 0.01, R * 0.12, cols[i]); }
   });
@@ -238,7 +238,7 @@ function _pan7(g, cx, cy, h, txt, col = '#ff7a33') {
   g.strokeStyle = '#2a2e32'; g.lineWidth = 1; g.strokeRect(cx - w / 2 + 0.5, cy - h / 2 + 0.5, w - 1, h - 1);
   g.lineCap = 'round'; g.lineWidth = Math.max(1, dh * 0.13);
   let x = cx - w / 2 + h * 0.25;
-  const y0 = cy - dh / 2, sk = Math.tan(5 * Math.PI / 180);
+  const y0 = cy - dh / 2, sk = Math.tan(5 * D2R);
   for (const ch of s) {
     const on = PAN7[ch] === undefined ? '' : PAN7[ch];
     for (const [k, [[ax, ay], [bx, by]]] of Object.entries(PAN7S)) {
@@ -271,17 +271,17 @@ function panSelOf(sd, k) { panSelSync(); return panSel[sd === 'L' ? 'L' : 'R'][k
 // 노브 한 칸 — HDG 1° · V/S 100ft/min(±3,000). MASTER 쪽이면 커플러 값(selHdg · selVS)을 바로 옮긴다
 function panSelStep(sd, k, d) {
   const m = panMasterSd(), P = panSel[sd === 'L' ? 'L' : 'R'];
-  if (k === 'hdg') { if (sd === m) applyDelta('hdg', d); else P.hdg = ((P.hdg - 1 + d) % 360 + 360) % 360 + 1; }
-  else if (k === 'vs') { if (sd === m) selVS = Math.max(-3000, Math.min(3000, Math.round((selVS + d * 100) / 100) * 100)); else P.vs = Math.max(-3000, Math.min(3000, P.vs + d * 100)); }
+  if (k === 'hdg') { if (sd === m) applyDelta('hdg', d); else P.hdg = normA(P.hdg - 1 + d) + 1; }
+  else if (k === 'vs') { if (sd === m) selVS = clamp(Math.round((selVS + d * 100) / 100) * 100, -3000, 3000); else P.vs = clamp(P.vs + d * 100, -3000, 3000); }
   panSelSync();
 }
 if (typeof PAN_ON !== 'undefined' && PAN_ON) setInterval(() => { try { panSelSync(); } catch (e) { _swallow(e); } }, 300);   // 판이 안 보여도 MASTER 를 돌리면 커플러로
 function panSelHdgTxt(sd) { try { const h = sd ? panSelOf(sd, 'hdg') : ((Math.round(selHdg) + 359) % 360) + 1; return String(h).padStart(3, '0'); } catch (e) { return '---'; } }
 // 승강계 — 흰 VS 버그(노브로 고른 승강률) · 5시 노브
-const _panVsMap = v => -90 + _cl(v, -2000, 2000) / 2000 * 170;
+const _panVsMap = v => -90 + clamp(v, -2000, 2000) / 2000 * 170;
 function _panVsBug(g, cx, cy, R, bug) {
   const a = _panVsMap(bug);
-  g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(a * D2R);
   g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.2, R * 0.035); g.globalAlpha = 0.9;
   g.beginPath(); g.moveTo(0, -R * 0.2); g.lineTo(0, -R * 0.8); g.stroke();
   g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 0.8;
@@ -301,15 +301,15 @@ function _panAsi(g, cx, cy, R, ias) {
   //   테 안 12시에 선택 속도 창(A/S 커플러를 걸 때의 속도 · 사이클릭 전후 BEEP 트림으로 1kt) — 바늘 아래에 그린다
   let vne = PAN_LIM.vne; try { vne = simVne(); } catch (e) { _swallow(e); }
   b206RoundGauge(g, cx, cy, R, { lo: 20, hi: 190, a0: 0, a1: 330, maj: 20, min: 10, lab: q => q >= 40 && q % 20 === 0 ? String(q) : null, fs: R * 0.16,
-    bands: [[40, Math.min(140, vne), B206_COL.green], [Math.min(140, vne), vne, B206_COL.yellow]], redline: [vne], val: _cl(ias, 20, 190), title: ['KNOTS'], ty: 0.42,
+    bands: [[40, Math.min(140, vne), B206_COL.green], [Math.min(140, vne), vne, B206_COL.yellow]], redline: [vne], val: clamp(ias, 20, 190), title: ['KNOTS'], ty: 0.42,
     under: h => _pan7(h, cx, cy - R * 0.42, R * 0.22, panSelSpdTxt()) });
 }
 function _panRa(g, cx, cy, R, ra) {
-  const s = Math.sqrt(_cl(ra, 0, 2500));
+  const s = Math.sqrt(clamp(ra, 0, 2500));
   // 사진 — 위 숫자 창(Ft) · 오른쪽 위 DH 노브. 숫자 창은 속도계 · HSI 와 같은 주황 일곱 조각(필라멘트 등 느낌) — 판 위 · 바늘 아래. 끄면 빈다
   const on = (typeof pano === 'undefined' || !pano.sw || pano.sw.radAlt !== 'OFF');
   b206RoundGauge(g, cx, cy, R, { lo: 0, hi: 50, maj: 10, min: 5, lab: q => String(q * q), fs: R * 0.15, val: s, title: ['RAD ALT', 'FT'], bands: [[0, Math.sqrt(150), B206_COL.yellow]],
-    under: h => { _pan7(h, cx - R * 0.06, cy - R * 0.37, R * 0.24, on ? String(Math.round(_cl(ra, 0, 2500))).padStart(4, ' ') : '    '); _b206Text(h, 'Ft', cx + R * 0.33, cy - R * 0.37, R * 0.11, '#9aa0a6'); } });
+    under: h => { _pan7(h, cx - R * 0.06, cy - R * 0.37, R * 0.24, on ? String(Math.round(clamp(ra, 0, 2500))).padStart(4, ' ') : '    '); _b206Text(h, 'Ft', cx + R * 0.33, cy - R * 0.37, R * 0.11, '#9aa0a6'); } });
   g.save(); g.fillStyle = '#0b0c0d'; g.beginPath(); g.arc(cx + R * 0.86, cy - R * 0.86, R * 0.13, 0, 7); g.fill(); g.fillStyle = '#4a4f54'; g.beginPath(); g.arc(cx + R * 0.86, cy - R * 0.86, R * 0.09, 0, 7); g.fill(); g.restore();
   _b206Text(g, 'DH', cx + R * 0.86, cy - R * 1.08, R * 0.11, '#9aa0a6');
 }
@@ -334,11 +334,11 @@ function _panHsi(g, cx, cy, R, v, win, sd) {
   }
   if (!c || !c.ok) { _b206Text(g, 'NAV', cx, cy + R * 0.42, R * 0.13, '#e8231c'); return; }
   const crsM = typeof toMag === 'function' ? toMag(c.crs) : c.crs;
-  g.save(); g.translate(cx, cy); g.rotate((crsM - v.hdg) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate((crsM - v.hdg) * D2R);
   g.strokeStyle = '#ffd23a'; g.fillStyle = '#ffd23a'; g.lineWidth = R * 0.05;
   g.beginPath(); g.moveTo(0, -R * 0.62); g.lineTo(0, -R * 0.30); g.moveTo(0, R * 0.30); g.lineTo(0, R * 0.62); g.stroke();
   g.beginPath(); g.moveTo(0, -R * 0.72); g.lineTo(-R * 0.07, -R * 0.60); g.lineTo(R * 0.07, -R * 0.60); g.closePath(); g.fill();
-  g.strokeStyle = '#ff5ad8'; g.lineWidth = R * 0.05; const dx = _cl(c.dev, -1, 1) * R * 0.30;
+  g.strokeStyle = '#ff5ad8'; g.lineWidth = R * 0.05; const dx = clamp(c.dev, -1, 1) * R * 0.30;
   g.beginPath(); g.moveTo(dx, -R * 0.28); g.lineTo(dx, R * 0.28); g.stroke();
   g.fillStyle = '#ddd'; for (const k of [-2, -1, 1, 2]) { g.beginPath(); g.arc(k * R * 0.15, 0, R * 0.025, 0, 7); g.fill(); }
   g.restore();
@@ -401,7 +401,7 @@ function _panElecDraw(g) {
   _b206Text(g, 'SHED BUS', 728, cy - 30, 7.5, PAN_COL.label); _b206Text(g, 'SHED', 740, cy - 15, 6.2, '#8a9299', false, 'left'); _b206Text(g, 'NORM', 740, cy + 15, 6.2, '#8a9299', false, 'left');
   _panTog(g, 728, cy, E.shed === 'SHED' ? -1 : 1);
   if (E.shed !== 'SHED') { const open = (U.shed || 0) > now; g.save(); g.globalAlpha = open ? 0.35 : 0.85; g.fillStyle = '#c22a1c'; g.fillRect(719, open ? cy - 34 : cy - 22, 18, open ? 10 : 44); g.restore(); }
-  const ang = ((typeof PAN_EL_ANG !== 'undefined' && PAN_EL_ANG[E.meter]) ?? -90) * Math.PI / 180;
+  const ang = ((typeof PAN_EL_ANG !== 'undefined' && PAN_EL_ANG[E.meter]) ?? -90) * D2R;
   _b206Text(g, 'DC · AC', 790, cy - 34, 7.5, PAN_COL.label);
   g.save(); g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(790, cy - 6, 14, 0, 7); g.fill(); g.strokeStyle = '#f2f2f2'; g.lineWidth = 3; g.beginPath(); g.moveTo(790, cy - 6); g.lineTo(790 + Math.sin(ang) * 11, cy - 6 - Math.cos(ang) * 11); g.stroke();
   g.fillStyle = '#071a0c'; g.fillRect(752, cy + 14, 76, 18); g.restore();
@@ -429,7 +429,7 @@ function _panMini(g, cx, cy, r, o) {
   g.save(); g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(cx, cy, r + 3, Math.PI * 0.85, Math.PI * 2.15); g.closePath(); g.fill(); g.restore();
   for (const b of (o.bands || [])) _b206Arc(g, cx, cy, r * 0.88, map(b[0]), map(b[1]), b[2], r * 0.14);
   for (let q = o.lo; q <= o.hi + 1e-6; q += o.maj) { _b206Radial(g, cx, cy, r * 0.72, r * 0.95, map(q), B206_COL.mark, 1.2); if (o.lab) { const t = o.lab(q); if (t) { const [tx, ty] = _pt(cx, cy, r * 0.52, map(q)); _b206Text(g, t, tx, ty, r * 0.26, B206_COL.mark); } } }
-  _b206Needle(g, cx, cy, r * 0.9, map(_cl(o.val, o.lo, o.hi)), r * 0.1, B206_COL.needle, 0);
+  _b206Needle(g, cx, cy, r * 0.9, map(clamp(o.val, o.lo, o.hi)), r * 0.1, B206_COL.needle, 0);
   _b206Hub(g, cx, cy, r * 0.12);
 }
 // MULTIPLE INDICATOR 9α — T4 · OIL TEMP · OIL PRESS · FUEL PRESS · HYDR PRESS · MGB OIL · V/A%
@@ -489,8 +489,8 @@ function _panMfd(g, x, y, w, h, v) {
       g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(x, y, w, sh); g.strokeStyle = '#3a4048'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, sh - 1);
       g.beginPath(); g.moveTo(x + cw, y); g.lineTo(x + cw, y + sh); g.moveTo(x + cw * 2, y); g.lineTo(x + cw * 2, y + sh); g.stroke();
       const cell = (i, top, bot, col) => { g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = `bold ${Math.max(7, Math.min(10, cw / 6))}px 'Courier New', monospace`; g.fillStyle = top ? col : '#556066'; g.fillText(top || '----', x + cw * i + cw / 2, y + 9);
-        g.font = `bold ${Math.max(6, Math.min(8, cw / 7.5))}px 'Courier New', monospace`; g.fillStyle = '#e8eaec'; g.fillText(bot, x + cw * i + cw / 2, y + 20); };
+        g.font = `bold ${clamp(cw / 6, 7, 10)}px 'Courier New', monospace`; g.fillStyle = top ? col : '#556066'; g.fillText(top || '----', x + cw * i + cw / 2, y + 9);
+        g.font = `bold ${clamp(cw / 7.5, 6, 8)}px 'Courier New', monospace`; g.fillStyle = '#e8eaec'; g.fillText(bot, x + cw * i + cw / 2, y + 20); };
       cell(0, A.coll, A.armC ? A.armC : 'COLL', A.coll === 'FLY-UP' ? '#ff3a2a' : '#3cff6a');
       cell(1, A.lat, A.armL ? A.armL : 'LAT', '#3cff6a');
       cell(2, A.pit, (A.basic === 'SAS' ? 'SAS' : 'ATT') + (A.coord ? ' CT' : ''), A.pit === 'SAS' ? '#ffb000' : '#3cff6a');
@@ -562,7 +562,7 @@ function pantherDraw(g, x, y, w, h) {
   { let tp = 0, tr = 0, ty = 0; try { tp = simTrim.pitch; tr = simTrim.roll; } catch (e) { _swallow(e); } try { ty = typeof simYawRate === 'number' ? simYawRate / 20 : 0; } catch (e) { _swallow(e); }
     [['PITCH', 548, -tp * 4], ['ROLL', 614, tr * 4], ['YAW', 680, ty]].forEach(([t, cx, val]) => {
       g.save(); g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(cx, 16, 11, 0, 7); g.fill(); g.strokeStyle = '#5a6066'; g.lineWidth = 1.5; g.stroke(); g.restore();
-      _b206Radial(g, cx, 16, 7, 10, 0, B206_COL.mark, 1.2); _b206Needle(g, cx, 16, 9, _cl(val, -1, 1) * 70, 1.4, B206_COL.needle, 0); _b206Hub(g, cx, 16, 1.6);
+      _b206Radial(g, cx, 16, 7, 10, 0, B206_COL.mark, 1.2); _b206Needle(g, cx, 16, 9, clamp(val, -1, 1) * 70, 1.4, B206_COL.needle, 0); _b206Hub(g, cx, 16, 1.6);
       _b206Text(g, t, cx - 14, 17, 6, PAN_COL.label, true, 'right'); });
   }
   _panCapDraw(g, on);
@@ -607,7 +607,7 @@ function pantherDraw(g, x, y, w, h) {
     _panDigi(g, cx - 16, 184, 32, 11, v['e' + n].ng.toFixed(1));
   });
   // 연료량 — 1번 바늘 = 1 묶음(앞 탱크 + 왼쪽 탱크 · 엔진 1) · 2번 바늘 = 2 묶음(뒤 탱크 + 오른쪽 탱크 · 엔진 2) · 묶음마다 454kg(≈1,000lb)
-  const fq = (k, all) => { const kg = Number.isFinite(v[k]) ? v[k] : (v.fuelLb || 0) * 0.4536 / 2; return _cl(kg / 0.4536 / 100, 0, 10); };
+  const fq = (k, all) => { const kg = Number.isFinite(v[k]) ? v[k] : (v.fuelLb || 0) * 0.4536 / 2; return clamp(kg / 0.4536 / 100, 0, 10); };
   _panTwin(g, 742, 246, 34, { lo: 0, hi: 10, maj: 1, min: 0.5, lab: q => Number.isInteger(q) && q % 2 === 0 ? String(q) : null, fs: 7,
     bands: [[0, 1.3, B206_COL.yellow]], title: ['lbs ×100', 'FUEL QUANTITY'], ty: 0.36, tags: ['1', '2'] }, [fq('fuelFwd'), fq('fuelAft')]);
   _panTwin(g, 818, 246, 34, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: 7,
@@ -663,7 +663,7 @@ const PAN_OV_HSI = { cx: 300, cy: 318, R: 88 * 0.98 };
 function panOvHit(ev) {
   const c = document.getElementById('pfd-ov-cvs'); if (!c || !c._panOv || !c.getClientRects().length) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0) || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return null;
-  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [px, py] = canvasPx(c, ev, r);
   const x = (px - c._panOv.e) / c._panOv.a, y = (py - c._panOv.f) / c._panOv.a, { cx, cy, R } = PAN_OV_HSI;
   for (const [k, s] of [['hdg', -1], ['crs', 1]]) {
     const kx = cx + s * R * 0.86, ky = cy + R * 0.86;
@@ -738,7 +738,7 @@ function panNavSel(sd, k) {
 function pantherPanelHit(ev) {
   const c = ev.target; if (!PAN_ON || !c || c.tagName !== 'CANVAS' || !c._pan) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
-  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [px, py] = canvasPx(c, ev, r);
   const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a;
   if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return null;
   if (typeof panZoom !== 'undefined' && panZoom) return 'zoomClose';                    // 확대 중 — 어디를 눌러도 닫는다
@@ -804,7 +804,7 @@ function panBeepSpd(dir) {
   const step = () => {
     try {
       if (simModeOn) { if (typeof simIasStep === 'function') simIasStep(d); }
-      else { selSpd = Math.max(0, Math.min(320, Math.round(selSpd) + d)); S.spd = selSpd; S.pit = pitchFromSpd(S.spd); }   // SIM 밖 — 속도가 곧 기준(1kt 단위로 맞춘다)
+      else { selSpd = clamp(Math.round(selSpd) + d, 0, 320); S.spd = selSpd; S.pit = pitchFromSpd(S.spd); }   // SIM 밖 — 속도가 곧 기준(1kt 단위로 맞춘다)
     } catch (e) { _swallow(e); }
     try { if (typeof _plcVne === 'function') selSpd = Math.min(selSpd, _plcVne()); } catch (e) { _swallow(e); }   // IAS 목표는 VNE 까지(48d AFCS)
   };
@@ -866,7 +866,7 @@ if (PAN_ON) {
   let _panPopClick = false;
   document.addEventListener('pointerdown', ev => {
     const c = ev.target; if (!c || !c.classList || !c.classList.contains('ck-scr') || !c._pan || typeof toggleConsolePop !== 'function') return;
-    const r = c.getBoundingClientRect(), px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+    const [px, py] = canvasPx(c, ev);
     let part = c._panWide ? panWidePartAt(c, px, py) : null;
     if (!part) { const x = (px - c._pan.e) / c._pan.a, y = (py - c._pan.f) / c._pan.a; if (x < 0 || y < 0 || x > PAN_W || y > PAN_H) return; part = panPartAt(x, y); }
     ev.stopPropagation(); ev.preventDefault(); _panPopClick = true;

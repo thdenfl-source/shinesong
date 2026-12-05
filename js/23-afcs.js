@@ -13,9 +13,9 @@
 //   DC 전원 없음 → 'AFCS FAIL'(적) · FMA 세 칸 모두 꺼짐
 // FMA(03-pfd.js drawFMA)는 afcsAxes() 로 SAS 칸을 그리고, 모드가 바뀌면 10초 동안 귀퉁이 상자를 깜빡인다.
 
-function _afOv(id, d) { try { const v = typeof ovhdGet === 'function' ? ovhdGet(id) : undefined; return v === undefined ? d : v; } catch (e) { return d; } }
+function _afOv(id, d) { try { const v = ovhdGet(id); return v === undefined ? d : v; } catch (e) { return d; } }
 function afcsAxes() {
-  const dc = typeof pwrDc === 'function' ? pwrDc() : true;
+  const dc = pwrDc();
   const off = id => _afOv(id, 'OUT') === 'IN';               // AFCAU 의 눌러 두는 버튼 — 들어가면 OFF · REL 글씨가 켜진다
   // 고장(36-kuhsys.js afcsFault · afcsPft) — APM 내부 결함 · P FLT TEST 5회 실패 잠김
   const F = typeof afcsFault !== 'undefined' ? afcsFault : null, lock = typeof afcsPft !== 'undefined' && afcsPft.lock;
@@ -74,7 +74,7 @@ function afcsGuard() {
   // ASE(안정화 — 14-simmode.js) — AFCAU 의 AP · TRIM FEEL 이 켜져 있으면 돈다(버튼은 없앴다) · HOVER FOLLOW 는 AUTO TRIM 도 본다
   try {
     // Bell 206 은 AFCS · ASE 가 없다 — 안정화도 HOVER FOLLOW 도 돌지 않는다
-    const want = !(typeof acB206 === 'function' && acB206()) && !A.fail && !A.sas[0] && !A.sas[1] && !A.sas[2];
+    const want = !acB206() && !A.fail && !A.sas[0] && !A.sas[1] && !A.sas[2];
     if (typeof aseOn !== 'undefined' && aseOn !== want) { aseOn = want; if (!want) aseFollowing = false; try { updateAseBtns(); } catch (e) { _swallow(e); } }
   } catch (e) { _swallow(e); }
   if (did) { try { updateHoverBtns(); updateApInhibit(); } catch (e) { _swallow(e); } }

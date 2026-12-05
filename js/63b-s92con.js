@@ -22,7 +22,7 @@ const _S9C = {};                 // 조작 이름 → { pos, def, ov, from, to, 
 let _s9cFlash = { k: '', until: 0 };
 const _s9cGuardT = {};           // 덮개 열린 때(이름 → 닫힐 시각)
 const _s9cMom = {};              // 놓으면 돌아오는 자리(RESET · TEST) — 이름 → 돌아올 시각
-function _s9cSave() { try { localStorage.setItem(S9C_KEY, JSON.stringify(s92c)); } catch (e) { _swallow(e); } }
+function _s9cSave() { lsSetJson(S9C_KEY, s92c); }
 const _s9cT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _s9cEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const _s9cToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
@@ -50,7 +50,7 @@ function _s9cStep(pos, cur, side) {
   const i = Math.max(0, pos.indexOf(cur));
   if (pos.length === 2) return pos[1 - i];
   let n = i + (side < 0 ? -1 : 1); if (n < 0 || n >= pos.length) n = i - (side < 0 ? -1 : 1);
-  return pos[Math.max(0, Math.min(pos.length - 1, n))];
+  return pos[clamp(n, 0, pos.length - 1)];
 }
 // 누름 — side: 노브 · 가로 토글 왼쪽 반 −1 · 오른쪽 반 +1 / 세로 토글 위 반 −1 · 아래 반 +1
 function s92ConAct(k, side = 1) {
@@ -59,7 +59,7 @@ function s92ConAct(k, side = 1) {
   if (s.guard && !((_s9cGuardT[k] || 0) > Date.now())) {   // 덮개 — 처음 누름은 덮개만 연다(4초)
     _s9cGuardT[k] = Date.now() + 4000; _s9cToast(`${s.name || k} — 덮개 열림 · 다시 누르면 바뀝니다`, 'warn', 2000);
   } else if (s.act) { try { s.act(side); } catch (e) { _swallow(e); } }
-  else if (s.knob) { const lo = s.min != null ? s.min : 0, hi = s.max != null ? s.max : 10; s92ConSet(k, Math.max(lo, Math.min(hi, (+s92ConGet(k) || 0) + side))); }
+  else if (s.knob) { const lo = s.min != null ? s.min : 0, hi = s.max != null ? s.max : 10; s92ConSet(k, clamp((+s92ConGet(k) || 0) + side, lo, hi)); }
   else if (s.tog) {
     const pos = s.pos || ['OFF', 'ON'], nv = _s9cStep(pos, s92ConGet(k), side);
     if (s.mom && nv === s.mom) {                         // 놓으면 돌아오는 자리 — 잠깐 보이고 할 일만 한다
@@ -160,18 +160,18 @@ function _s9TogArt(art, cx, cy, i, n) {
 //   spec.arc — OFF ↔ BRT 화살 테 · spec.black — 검은 노브
 function _s9Knob(x, y, k, label, spec = {}, r = 8) {
   _s9cReg(k, Object.assign(spec.pos ? {} : { knob: true }, spec, spec.pos && !spec.act && !spec.ov && !spec.get ? {
-    act: side => { const p = spec.pos, i = p.indexOf(s92ConGet(k)); s92ConSet(k, p[Math.max(0, Math.min(p.length - 1, i + side))]); } } : {}));
+    act: side => { const p = spec.pos, i = p.indexOf(s92ConGet(k)); s92ConSet(k, p[clamp(i + side, 0, p.length - 1)]); } } : {}));
   let s = `<g data-k="${k}" data-knob="1" class="s9-hit"><rect x="${x - r - 7}" y="${y - r - 7}" width="${2 * r + 14}" height="${2 * r + 14}" fill="transparent"/>`;
   if (label) s += _s9Lbl(x, spec.ly != null ? spec.ly : y - r - (spec.arc ? 6 : 4), label, { fs: spec.lfs || 4.2 });
   if (spec.arc) {
-    const R = r + 2.8, a0 = -140 * Math.PI / 180, a1 = 140 * Math.PI / 180, P = a => [(x + R * Math.sin(a)).toFixed(2), (y - R * Math.cos(a)).toFixed(2)];
+    const R = r + 2.8, a0 = -140 * D2R, a1 = 140 * D2R, P = a => [(x + R * Math.sin(a)).toFixed(2), (y - R * Math.cos(a)).toFixed(2)];
     s += `<path d="M${P(a0).join(' ')}A${R} ${R} 0 1 1 ${P(a1).join(' ')}" fill="none" stroke="#e9ecee" stroke-width=".6" stroke-dasharray="1.2 1.6"/>` +
       `<path d="M${P(a0 + .25).join(' ')}L${P(a0).join(' ')}M${P(a1 - .25).join(' ')}L${P(a1).join(' ')}" stroke="#e9ecee" stroke-width=".7"/>` +
       _s9Txt(x - r + .5, y + r + 6, spec.lo || 'OFF', { fs: 3.5 }) + _s9Txt(x + r - .5, y + r + 6, spec.hi || 'BRT', { fs: 3.5 });
   }
   if (spec.pos && spec.lp !== false) spec.pos.forEach((p, i) => {
     const lp = spec.lp && spec.lp[i]; if (lp) { s += _s9Lbl(lp[0], lp[1], p, { fs: lp[3] || 3.4, a: lp[2] || 'middle', lh: 3.8 }); return; }
-    const a = (spec.ang ? spec.ang[i] : -120 + 240 * i / Math.max(1, spec.pos.length - 1)) * Math.PI / 180, R = r + 4.5, sx = Math.sin(a);
+    const a = (spec.ang ? spec.ang[i] : -120 + 240 * i / Math.max(1, spec.pos.length - 1)) * D2R, R = r + 4.5, sx = Math.sin(a);
     s += _s9Txt(+(x + R * sx).toFixed(1), +(y - R * Math.cos(a) + 1.3).toFixed(1), p, { fs: 3.3, a: sx > .3 ? 'start' : sx < -.3 ? 'end' : 'middle' });
   });
   if (spec.black) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#s9bk-${_s9P})" stroke="#050606" stroke-width=".6"/>`;
@@ -231,7 +231,7 @@ const S9_SHEETS = {};
 //   s92LtFactor(k) — 0.3(노브 OFF) ~ 1(BRT) · 낮이면 늘 1
 function s92LtFactor(k) {
   if (!document.body.classList.contains('night-mode')) return 1;
-  const v = Math.max(0, Math.min(10, +(typeof s92c !== 'undefined' && s92c[k] != null ? s92c[k] : 6)));
+  const v = clamp(+(typeof s92c !== 'undefined' && s92c[k] != null ? s92c[k] : 6), 0, 10);
   return +(0.3 + 0.07 * v).toFixed(3);
 }
 // 판 위에 덮는 검은 막(눌림은 통과) — [노브, x, y, w, h]
@@ -243,10 +243,10 @@ function _s9DimRects(hid) {
 }
 function _s9Sheet(hid, x0, y0, W, H, secs, svg) { S9_SHEETS[hid] = { hid, x0, y0, W, H, secs, svg, zm: { cur: null, vb: [x0, y0, W, H], raf: 0, tok: 0 } }; }
 const _s9OnOff = (ov, on = 'ON') => ({ ov, pos: ['OFF', 'ON'], from: v => v === on ? 'ON' : 'OFF', to: v => v === 'ON' ? on : 'OFF' });
-const _s9Fcp = f => () => { try { f(); } catch (e) { _swallow(e); } try { if (typeof fcpsSync === 'function') fcpsSync(); if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); } };
-const _s9Rot = (field, step) => side => { try { applyDelta(field, side * step); } catch (e) { _swallow(e); } try { if (typeof fcpsSync === 'function') fcpsSync(); } catch (e) { _swallow(e); } };
+const _s9Fcp = f => () => { try { f(); } catch (e) { _swallow(e); } try { fcpsSync(); drawPFD(); } catch (e) { _swallow(e); } };
+const _s9Rot = (field, step) => side => { try { applyDelta(field, side * step); } catch (e) { _swallow(e); } try { fcpsSync(); } catch (e) { _swallow(e); } };
 const _s9Rad = k => _s9cT(() => cduRadio(k), null) || { act: '---.---', stb: '---.---' };
-const _s9Hdg = () => (Math.round(_s9cT(() => toMag(S.hdg), 0)) % 360 + 360) % 360;
+const _s9Hdg = () => normA(Math.round(_s9cT(() => toMag(S.hdg), 0)));
 function _s9RadKnob(k, lo, hi, step) {
   return side => { const r = _s9cT(() => cduRadio(k), null); if (!r) return; let f = +r.stb + side * step; if (f < lo - 1e-6) f = hi; if (f > hi + 1e-6) f = lo; _s9cT(() => cduSetRadio(k, r.act, f.toFixed(/^nav/.test(k) ? 2 : 3))); };
 }
@@ -260,7 +260,7 @@ function _s92OvSvg() {
   o.push(_s9Brk(196, 302, 248, 'EXT LIGHTS'), _s9Brk(198, 244, 255, 'ANTI COLL'), _s9Brk(250, 302, 255, 'LANDING'));
   o.push(_s9Tog(208, 279, 'acolU', 'UPPER', { ov: 'acolMode', pos: ['OFF', 'ON'], from: v => v === 'OFF' ? 'OFF' : 'ON', to: v => v === 'ON' ? 'BRT' : 'OFF' }));
   o.push(_s9Tog(234, 279, 'acolL', 'LWR', { def: 'ON' }));
-  o.push(_s9Tog(261, 279, 'ldg1', 'NO 1', { get: () => (_s9cT(() => !!env.ldg, false) ? 'ON' : 'OFF'), set: v => { if (typeof kgLdgSet === 'function') kgLdgSet(v === 'ON'); } }));
+  o.push(_s9Tog(261, 279, 'ldg1', 'NO 1', { get: () => (_s9cT(() => !!env.ldg, false) ? 'ON' : 'OFF'), set: v => { kgLdgSet(v === 'ON'); } }));
   o.push(_s9Tog(291, 279, 'ldg2', 'NO 2'));
   o.push(_s9Tog(208, 323, 'posn', 'POSN', { ov: 'posMode', from: v => v === 'OFF' ? 'OFF' : 'ON', to: v => v === 'ON' ? 'STEADY' : 'OFF' }));
   o.push(_s9Tog(234, 323, 'logo', 'LOGO'));
@@ -305,7 +305,7 @@ function _s92OvSvg() {
   // FIRE EXTG(줄무늬 테 · 덮개)
   o.push(_s9Stripe(508, 281, 561, 333), T(534, 293, 'FIRE EXTG', { fs: 4 }));
   _s9cReg('fireExt', { guard: true, name: 'FIRE EXTG', pos: ['RESERVE', 'OFF', 'MAIN'], get: () => _s9cT(() => ovhdGet('fireExtRes'), 'OFF'),   // 흰수리 오버헤드와 같은 스위치(36a-fire.js 가 방출)
-    act: side => { const v = _s9cStep(['RESERVE', 'OFF', 'MAIN'], s92ConGet('fireExt'), side); try { if (v !== 'OFF' && typeof ovhdGuardSet === 'function') ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', v); } catch (e) { _swallow(e); } _s9cToast(`FIRE EXTG ${v}`, v === 'OFF' ? '' : 'warn'); } });
+    act: side => { const v = _s9cStep(['RESERVE', 'OFF', 'MAIN'], s92ConGet('fireExt'), side); try { if (v !== 'OFF') ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', v); } catch (e) { _swallow(e); } _s9cToast(`FIRE EXTG ${v}`, v === 'OFF' ? '' : 'warn'); } });
   o.push(_s9Tog(533, 312, 'fireExt', '', { pos: ['RESERVE', 'OFF', 'MAIN'], guard: true }));
   // ARTEX ELT — 빨간 흔들 스위치
   o.push(`<rect x="519" y="344" width="34" height="50" rx="2" fill="#1d1f22" stroke="#0a0b0c"/>` + T(536, 350, 'ARTEX ELT', { fs: 2.8 }) + _s9Vert(522, 369, 'EMERGENCY USE ONLY', { fs: 1.6, lh: 1.65 }) +
@@ -325,7 +325,7 @@ function _s92OvSvg() {
   o.push(_s9Pnl(578, 279, 747, 458, { box: [584, 286, 740, 397, 'TEST'], sc: [[590, 293], [734, 293], [665, 338], [590, 391], [734, 452], [700, 452], [590, 452]] }));
   o.push(_s9Box(584, 401, 698, 453, 'HYDRAULICS'));
   o.push(_s9Knob(618, 312, 'fireDet', 'FIRE DET', { pos: ['NORM', 'INBD', 'OUTBD', 'SMOKE'], ang: [-90, -38, 38, 90], def: 'NORM', ly: 296,
-    act: side => { const p = ['NORM', 'INBD', 'OUTBD', 'SMOKE'], i = p.indexOf(s92c.fireDet || 'NORM'), v = p[Math.max(0, Math.min(3, i + side))]; s92c.fireDet = v; _s9cSave();
+    act: side => { const p = ['NORM', 'INBD', 'OUTBD', 'SMOKE'], i = p.indexOf(s92c.fireDet || 'NORM'), v = p[clamp(i + side, 0, 3)]; s92c.fireDet = v; _s9cSave();
       if (v !== 'NORM') { _s9cToast(`FIRE DETECTOR TEST ${v} — #1 · #2 · APU 화재 감지 정상`, '', 2000); clearTimeout(_S9C.fireDet._t); _S9C.fireDet._t = setTimeout(() => { s92c.fireDet = 'NORM'; _s9cSave(); s92ConRenderAll(true); }, 2200); } } }, 7.5));
   o.push(_s9Brk(667, 703, 299, 'FIRE EXTG'));
   o.push(`<rect x="653" y="308" width="17" height="17" rx="1" fill="#0c0d0e" stroke="#000"/>` + _s9Leg(661.5, 315, 'fx:test', 'TEST', () => s92ConGet('fxTest') !== 'NORM', '#3dff6a', { fs: 3 }) +
@@ -375,9 +375,9 @@ function _s92OvSvg() {
   // 예비 나침반(카드가 돈다)
   o.push(`<rect x="502" y="634" width="67" height="72" rx="4" fill="${S9C.pnl}" stroke="#151719" stroke-width=".9"/><circle cx="535.5" cy="664" r="27" fill="#0b0c0d" stroke="#2b2e31" stroke-width="1.4"/>`);
   { let c = `<g data-d="compass" pointer-events="none">`;
-    for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, r0 = i % 2 ? 22 : 20.5; c += `<line x1="${(535.5 + r0 * Math.sin(a)).toFixed(2)}" y1="${(664 - r0 * Math.cos(a)).toFixed(2)}" x2="${(535.5 + 24.5 * Math.sin(a)).toFixed(2)}" y2="${(664 - 24.5 * Math.cos(a)).toFixed(2)}" stroke="#f2f2f2" stroke-width="${i % 2 ? .4 : .7}"/>`; }
+    for (let i = 0; i < 72; i++) { const a = i * 5 * D2R, r0 = i % 2 ? 22 : 20.5; c += `<line x1="${(535.5 + r0 * Math.sin(a)).toFixed(2)}" y1="${(664 - r0 * Math.cos(a)).toFixed(2)}" x2="${(535.5 + 24.5 * Math.sin(a)).toFixed(2)}" y2="${(664 - 24.5 * Math.cos(a)).toFixed(2)}" stroke="#f2f2f2" stroke-width="${i % 2 ? .4 : .7}"/>`; }
     ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33'].forEach((t, i) => { const a = i * 30, r = 16.5;
-      c += _s9Txt(+(535.5 + r * Math.sin(a * Math.PI / 180)).toFixed(2), +(664 - r * Math.cos(a * Math.PI / 180) + 1.8).toFixed(2), t, { fs: 5, col: i % 3 ? '#f2f2f2' : '#ffb21e', rot: a }); });
+      c += _s9Txt(+(535.5 + r * Math.sin(a * D2R)).toFixed(2), +(664 - r * Math.cos(a * D2R) + 1.8).toFixed(2), t, { fs: 5, col: i % 3 ? '#f2f2f2' : '#ffb21e', rot: a }); });
     o.push(c + '</g>'); _S9C.compass = { cmp: true }; }
   o.push(`<path d="M535.5 652l2 7h7.5v3.2l-7.5 2.6-.8 6.2 3.2 2v2h-8.8v-2l3.2-2-.8-6.2-7.5-2.6V659h7.5z" fill="#ff9a1e" stroke="#5a3000" stroke-width=".3"/><line x1="535.5" y1="635.5" x2="535.5" y2="641" stroke="#ff9a1e" stroke-width="1.4"/>`);
   o.push(`<circle cx="529" cy="700" r="1.8" fill="#2ccf4a"/><circle cx="542" cy="700" r="1.8" fill="#e6c21a"/>`);
@@ -427,8 +427,8 @@ function _s92OvSvg() {
     `<rect x="857" y="502" width="3" height="27" rx="1" fill="rgba(255,255,255,.3)"/></g><rect data-d="raftJ" data-guard="1" data-y="493" data-h="42" x="852" y="493" width="18" height="42" rx="1.5" fill="rgba(230,236,240,.18)" stroke="#c9cdd1" stroke-width=".5" pointer-events="none"/></g>`);
   // ── 로터 브레이크 — 압력계 · 빨간 공 손잡이 ──
   o.push(`<circle cx="915" cy="334" r="22.5" fill="#d9dcdf" stroke="#3b3e42" stroke-width="1.6"/><circle cx="915" cy="334" r="19.5" fill="#fbfbfb"/>`);
-  for (let i = 0; i <= 20; i++) { const a = (-135 + i * 13.5) * Math.PI / 180, r0 = i % 2 ? 16.5 : 15; o.push(`<line x1="${(915 + r0 * Math.sin(a)).toFixed(2)}" y1="${(334 - r0 * Math.cos(a)).toFixed(2)}" x2="${(915 + 18.6 * Math.sin(a)).toFixed(2)}" y2="${(334 - 18.6 * Math.cos(a)).toFixed(2)}" stroke="#111" stroke-width="${i % 2 ? .35 : .6}"/>`); }
-  [200, 400, 600, 800, 1000].forEach(v => { const a = (-135 + v * .27) * Math.PI / 180; o.push(T(+(915 + 11.5 * Math.sin(a)).toFixed(2), +(334 - 11.5 * Math.cos(a) + 1.3).toFixed(2), String(v), { fs: 3.1, col: '#111' })); });
+  for (let i = 0; i <= 20; i++) { const a = (-135 + i * 13.5) * D2R, r0 = i % 2 ? 16.5 : 15; o.push(`<line x1="${(915 + r0 * Math.sin(a)).toFixed(2)}" y1="${(334 - r0 * Math.cos(a)).toFixed(2)}" x2="${(915 + 18.6 * Math.sin(a)).toFixed(2)}" y2="${(334 - 18.6 * Math.cos(a)).toFixed(2)}" stroke="#111" stroke-width="${i % 2 ? .35 : .6}"/>`); }
+  [200, 400, 600, 800, 1000].forEach(v => { const a = (-135 + v * .27) * D2R; o.push(T(+(915 + 11.5 * Math.sin(a)).toFixed(2), +(334 - 11.5 * Math.cos(a) + 1.3).toFixed(2), String(v), { fs: 3.1, col: '#111' })); });
   o.push(T(915, 345, 'psi', { fs: 2.6, col: '#111', w: 'normal' }), `<line data-d="rbPsi" x1="915" y1="334" x2="915" y2="317" stroke="#111" stroke-width="1" stroke-linecap="round" transform="rotate(-135 915 334)" pointer-events="none"/><circle cx="915" cy="334" r="1.6" fill="#111"/>`);
   _s9cReg('rotBrk', { pos: ['OFF', 'ON'], def: 'OFF', act: () => {
     const on = s92ConGet('rotBrk') !== 'ON', nr = _s9cT(() => (simModeOn ? simNr : 0), 0);

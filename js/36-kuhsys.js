@@ -8,8 +8,8 @@
 // 교범에 없는 것(Lighting Config 의 칸 구성 · Maintenance 비밀번호 · EPAC 비행 조건)은 바꾸기 쉬운 값으로 따로 두었다.
 
 const _ks = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
-const _ksOv = (id, d) => _ks(() => (typeof ovhdGet === 'function' ? ovhdGet(id) : undefined), d);
-const _ksB206 = () => _ks(() => typeof acB206 === 'function' && acB206(), false);
+const _ksOv = (id, d) => _ks(() => ovhdGet(id), d);
+const _ksB206 = () => _ks(() => acB206(), false);
 function _ksOnGnd() {
   if (_ks(() => simModeOn, false)) return _ks(() => _simOnGnd, true);
   return _ks(() => radarAltFt(), 0) < 5;
@@ -25,7 +25,7 @@ const raSt = { mode: 'ALLOW', sling: false, boot: false, t: 0, pfl: [], n: 0, la
 try { if (localStorage.getItem('raStMode') === 'INHIBIT') raSt.mode = 'INHIBIT'; } catch (e) { _swallow(e); }
 function raStSet(m) {
   raSt.mode = m === 'INHIBIT' ? 'INHIBIT' : 'ALLOW';
-  try { localStorage.setItem('raStMode', raSt.mode); } catch (e) { _swallow(e); }
+  lsSet('raStMode', raSt.mode);
   if (raSt.mode === 'INHIBIT') raSt.pfl = [];
   _ksRefresh();
 }
@@ -64,7 +64,7 @@ function sysTestRun(id) {
   if (sysTst.run[id]) return;
   sysTst.st[id] = 'In Progress';
   sysTst.run[id] = id.startsWith('Engine') ? 20 : id === 'CVFDR' ? 2 : id === 'TCAS' ? 8 : 3;
-  if (id === 'TCAS') { try { if (typeof tcasTestStart === 'function') tcasTestStart(); } catch (e) { _swallow(e); } }
+  if (id === 'TCAS') { try { tcasTestStart(); } catch (e) { _swallow(e); } }
   _ksRefresh();
 }
 function sysTestStep(dt) {
@@ -91,9 +91,9 @@ function sysTestStep(dt) {
 //   DISPLAY 스위치(상부 콘솔 DAY · NIGHT · NVG) · MFD IR 센서 · CDU 광센서는 시간대(ENV 주간 · 황혼 · 야간)로 본다
 const litCfg = { cdu: 'AUTO', mfd: 'REMOTE', cduBrt: 80 };
 try { Object.assign(litCfg, JSON.parse(localStorage.getItem('litCfg') || '{}')); } catch (e) { _swallow(e); }
-function litSave() { try { localStorage.setItem('litCfg', JSON.stringify(litCfg)); } catch (e) { _swallow(e); } }
+function litSave() { lsSetJson('litCfg', litCfg); }
 function litSet(k, v) { if (k === 'cdu' || k === 'mfd') litCfg[k] = v; litSave(); litApply(); _ksRefresh(); }
-function litBrt(d) { litCfg.cduBrt = Math.max(10, Math.min(100, litCfg.cduBrt + d)); litSave(); litApply(); _ksRefresh(); }
+function litBrt(d) { litCfg.cduBrt = clamp(litCfg.cduBrt + d, 10, 100); litSave(); litApply(); _ksRefresh(); }
 function _litAmb() { const t = _ks(() => env.tod, 'DAY'); return t === 'NIGHT' ? 0.55 : t === 'DUSK' ? 0.75 : 1; }
 function litOut() {
   const sw = _ksOv('display', 'DAY'), amb = _litAmb();
@@ -103,7 +103,7 @@ function litOut() {
   const cduB = litCfg.cdu === 'AUTO' ? amb : litCfg.cduBrt / 100;
   const mfdB = mfdMode === 'DAY' ? amb : Math.min(0.45, amb);
   const cons = +_ksOv('consLower', 0) || 0;
-  return { sw, cduMode, mfdMode, cduB, mfdB, consV: 8 + 20 * Math.max(0, Math.min(1, cons / 10)) };
+  return { sw, cduMode, mfdMode, cduB, mfdB, consV: 8 + 20 * clamp(cons / 10, 0, 1) };
 }
 function _litFilter(b, mode) {
   if (b >= 0.99 && mode === 'DAY') return '';
@@ -131,7 +131,7 @@ function maintPwEnter() {
 function maintGo(step, arg) {
   const order = ['PASSWORD', 'SYS_MAINT', 'LOGGING_STATUS', 'FAULTS_LIST', 'CMC_LOG_VIEWER'];
   if (!order.includes(step)) return;
-  if (step === 'CMC_LOG_VIEWER') { maint.folder = arg || 'LOG_NOW'; try { if (typeof sysPageSet === 'function') sysPageSet('asys_maint'); } catch (e) { _swallow(e); } }
+  if (step === 'CMC_LOG_VIEWER') { maint.folder = arg || 'LOG_NOW'; try { sysPageSet('asys_maint'); } catch (e) { _swallow(e); } }
   maint.step = step; maint.err = false;
   _ksRefresh(true);
 }
@@ -143,7 +143,7 @@ function maintBack() {
 function _mflSub(t) { return /^ENG1/.test(t) ? 'EECU 1' : /^ENG2/.test(t) ? 'EECU 2' : /^GRA/.test(t) ? 'GRA' : /^CDU/.test(t) ? 'CDU' : 'MC'; }
 function mflStep() {
   let now = [];
-  try { now = typeof pfdSysMsgs === 'function' ? pfdSysMsgs() : []; } catch (e) { _swallow(e); }
+  try { now = pfdSysMsgs(); } catch (e) { _swallow(e); }
   const cur = new Set(now);
   cur.forEach(t => { if (!maint.seen.has(t)) maint.mfl.push({ sub: _mflSub(t), no: String(100 + maint.mfl.length).padStart(3, '0'), t, time: _ksTime(), st: 'SET' }); });
   maint.seen.forEach(t => { if (!cur.has(t)) maint.mfl.push({ sub: _mflSub(t), no: String(100 + maint.mfl.length).padStart(3, '0'), t, time: _ksTime(), st: 'CLEARED' }); });
@@ -178,11 +178,6 @@ function fadecSync() {
   [1, 2].forEach(n => { const e = fadec.e[n]; e.ph = _fLever(n) === 'OFF' ? 'OFF' : 'RUN'; e.why = ''; e.t = 0; e.eopT = 99; if (e.ph === 'OFF') { e.ng = 0; e.np = 0; e.eop = 0; } });
   try { if (typeof simEngApply === 'function') simEngApply(true); } catch (e) { _swallow(e); }
 }
-function fadecFault(n, f, on) {
-  const e = fadec.e[n]; if (!e) return;
-  e.fault = on ? f : null; e.faultAlt = _ks(() => S.alt, 0);
-  try { if (typeof fdrNote === 'function') fdrNote(`ENG${n} ${f} ${on ? '고장' : '풀림'}`, on ? 'err' : ''); } catch (er) { _swallow(er); }
-}
 function _fBleed(n) {
   // 팬더 — 공압이 아니라 배터리 전기 시동기(CROSS TALK 가 선 뒤 · 48b-panther-ovhd.js)
   if (_ks(() => acIs('as565'), false) && typeof panXtalkOk === 'function') return _ks(() => panXtalkOk(), false);
@@ -190,7 +185,7 @@ function _fBleed(n) {
   const o = 3 - n, P = _ks(() => engParams(), null), tq = P ? (o === 1 ? P.e1 : P.e2).tq : 0;
   return fadec.e[o].ph === 'RUN' && _fLever(o) === 'FLY' && tq >= 60 && _ks(() => engParams().nr, 0) >= 99.5;
 }
-function _fSay(msg, kind) { try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } }
+function _fSay(msg, kind) { try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); } try { fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } }
 function _fAbort(e, why, cool) { e.ph = 'ABORT'; e.why = why; if (cool) e.stCool = FADEC.starterCool; _fSay(`ENG${e.n} 시동 중지 — ${why}`, 'err'); }
 function fadecStep(dt) {
   if (_ksB206() || !fadec.on) return;
@@ -298,7 +293,7 @@ function fadecOeiExp(n) {
 let _fOvBusy = false;
 // 엔진 오일 압력(EOP) — 시동을 건 뒤 5초부터 20초 동안 서서히 정상값까지(0 → 1)
 const FADEC_EOP_RUN = 68, FADEC_EOP_DELAY = 5, FADEC_EOP_RISE = 20;
-function fadecEopRamp(t) { return Math.max(0, Math.min(1, (t - FADEC_EOP_DELAY) / FADEC_EOP_RISE)); }
+function fadecEopRamp(t) { return clamp((t - FADEC_EOP_DELAY) / FADEC_EOP_RISE, 0, 1); }
 // SYSTEM 창 EOP(18-system.js eisData) — 시동 중이거나 막 끝나 아직 오르는 중이면 그 몫(0~1), 아니면 null(평소 값)
 function fadecEopFrac(n) {
   if (_ksB206() || !fadec.on) return null;
@@ -502,7 +497,7 @@ function kuhKnob(k, op, a) {
   if (cfgMode.on && k === 'R') {
     cfgMode.last = `R ${op}${a ? (a > 0 ? ' +' : ' −') : ''}`;
     if (op === 'rot' && !cfgMode.in) cfgMode.page = (cfgMode.page + a + CFG_PAGES.length) % CFG_PAGES.length;
-    else if (op === 'rotIn' || (op === 'rot' && cfgMode.in)) cfgMode.item = Math.max(0, Math.min(5, cfgMode.item + a));
+    else if (op === 'rotIn' || (op === 'rot' && cfgMode.in)) cfgMode.item = clamp(cfgMode.item + a, 0, 5);
     else if (op === 'push') { cfgMode.in = !cfgMode.in; cfgMode.item = 0; }
     _ksRefresh(true); return true;
   }
@@ -513,17 +508,17 @@ function kuhKnob(k, op, a) {
     if (!['rot', 'rotIn', 'push', 'hold'].includes(op)) return false;
     if (!rdrCkptOk()) { try { uiToast('RDR CMD CABIN — 전탐석이 레이더를 쥐고 있습니다', '', 2200); } catch (e) { _swallow(e); } return true; }
     if (k === 'L' && op === 'rot') rdrRngStep(a);
-    else if (k === 'R' && op === 'rot') rdr.tilt = Math.max(-15, Math.min(15, rdr.tilt + a));
-    else if (k === 'R' && op === 'rotIn') rdr.gain = Math.max(0, Math.min(30, rdr.gain + a));
+    else if (k === 'R' && op === 'rot') rdr.tilt = clamp(rdr.tilt + a, -15, 15);
+    else if (k === 'R' && op === 'rotIn') rdr.gain = clamp(rdr.gain + a, 0, 30);
     else if (k === 'R' && op === 'push') rdrTx(!rdr.tx);
     else if (k === 'R' && op === 'hold') rdr.frz = !rdr.frz;
     else return false;
     try { sysDraw(); } catch (e) { _swallow(e); } return true;
   }
   if (radarCtl.open && radarShown()) {
-    if (k === 'L' && op === 'rot') { const i = RADAR_RNG.indexOf(radarCtl.range); radarCtl.range = RADAR_RNG[Math.max(0, Math.min(RADAR_RNG.length - 1, (i < 0 ? 3 : i) + a))]; }
-    else if (k === 'R' && op === 'rot') radarCtl.tilt = Math.max(-15, Math.min(15, radarCtl.tilt + a));
-    else if (k === 'R' && op === 'rotIn') radarCtl.gain = Math.max(0, Math.min(32, radarCtl.gain + a));
+    if (k === 'L' && op === 'rot') { const i = RADAR_RNG.indexOf(radarCtl.range); radarCtl.range = RADAR_RNG[clamp((i < 0 ? 3 : i) + a, 0, RADAR_RNG.length - 1)]; }
+    else if (k === 'R' && op === 'rot') radarCtl.tilt = clamp(radarCtl.tilt + a, -15, 15);
+    else if (k === 'R' && op === 'rotIn') radarCtl.gain = clamp(radarCtl.gain + a, 0, 32);
     else if (k === 'R' && op === 'push') radarCtl.tx = !radarCtl.tx;
     else if (k === 'R' && op === 'hold') radarCtl.freeze = !radarCtl.freeze;
     else return false;
@@ -568,22 +563,16 @@ const navStby = { NAV1: '113.00', NAV2: '113.25' };
 try { Object.assign(navStby, JSON.parse(localStorage.getItem('navStby') || '{}')); } catch (e) { _swallow(e); }
 const navDmeHold = { NAV1: null, NAV2: null };
 let _navSwapping = false;
-function _navStbySave() { try { localStorage.setItem('navStby', JSON.stringify(navStby)); } catch (e) { _swallow(e); } }
-try {
-  if (typeof setNavRadio === 'function') {
-    const _snr = setNavRadio;
-    setNavRadio = function (navId, freq, id) {
-      const r = (typeof navRadios !== 'undefined' && navRadios[navId]) || {}, old = r.freq;
-      _snr(navId, freq, id);
-      if (!_navSwapping && freq != null && old != null && Math.abs(parseFloat(old) - parseFloat(r.freq)) >= 0.001) { navStby[navId] = Number(old).toFixed(2); _navStbySave(); }
-    };
-  }
-} catch (e) { _swallow(e); }
+function _navStbySave() { lsSetJson('navStby', navStby); }
+// 주파수를 바꾸면 전 주파수를 STBY 로(01b-state-nav.js setNavRadio 의 연결점)
+appHook('navRadioSet', (navId, freq, old, now) => {
+  if (!_navSwapping && freq != null && old != null && Math.abs(parseFloat(old) - parseFloat(now)) >= 0.001) { navStby[navId] = Number(old).toFixed(2); _navStbySave(); }
+});
 function navSwap(navId) {
   const r = navRadios[navId]; if (!r) return;
   const old = r.freq, nw = navStby[navId];
   _navSwapping = true;
-  try { const v = typeof _resolveVor === 'function' ? _resolveVor(nw, null) : null; setNavRadio(navId, nw, v ? v.id : null); } finally { _navSwapping = false; }
+  try { const v = _resolveVor(nw, null); setNavRadio(navId, nw, v ? v.id : null); } finally { _navSwapping = false; }
   navStby[navId] = Number(old).toFixed(2); _navStbySave();
   try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); }
 }
@@ -645,7 +634,7 @@ function hocasDms(dir, long) {
     else if (dir === 'L') hocasSw.exp = false;
     else if (dir === 'P') {
       if (long) hocasSw.exp = false;
-      else if (hocasSw.dms === 'VIEW') { hocasSw.view = hocasSw.view === '2D' ? '3D' : '2D'; try { if (typeof toggle3dMap === 'function') toggle3dMap(); } catch (e) { _swallow(e); } }
+      else if (hocasSw.dms === 'VIEW') { hocasSw.view = hocasSw.view === '2D' ? '3D' : '2D'; try { toggle3dMap(); } catch (e) { _swallow(e); } }
     }
   } else if (doi === 'sysp') {
     const ids = Object.keys(SYS_PAGES).filter(k => k !== 'map'), i = ids.indexOf(sysPage);
@@ -660,7 +649,7 @@ function hocasCursor(op, dx, dy) {
   if (op === 'freeze' && !knobPtr.on) { hocasSw.curEn = true; knobPtrToggle(); return; }
   if (!knobPtr.on) return;
   if (op === 'push') { knobPtr.x = 0; knobPtr.y = 0; try { leafMap.panTo([S.lat, S.lon], { animate: false }); } catch (e) { _swallow(e); } knobPtrDraw(); return; }
-  if (op === 'slew') { knobPtrMove(dx, dy); hocasSw.cx = Math.max(-1, Math.min(1, knobPtr.x / 200)); hocasSw.cy = Math.max(-1, Math.min(1, -knobPtr.y / 200)); }
+  if (op === 'slew') { knobPtrMove(dx, dy); hocasSw.cx = clamp(knobPtr.x / 200, -1, 1); hocasSw.cy = clamp(-knobPtr.y / 200, -1, 1); }
 }
 
 let _hcSlew = null;
@@ -678,7 +667,7 @@ const elecGcu = { t: { 1: 0, 2: 0 }, trip: { 1: false, 2: false } };
 const elecBatt = { soc: 100, aiT: 0, aiWarned: false };
 function elecFaultSet(k, v) { elecFault[k] = v; if (k === 'gen1' || k === 'gen2') { const n = k === 'gen1' ? 1 : 2; if (!v) elecGcu.t[n] = 0; } }
 function gcuTripped(n) { return !!elecGcu.trip[n]; }
-try { if (typeof ovhdOn === 'function') ovhdOn((id, v) => { if ((id === 'gen1' || id === 'gen2') && v === 'OFF') { const n = id === 'gen1' ? 1 : 2; elecGcu.trip[n] = false; elecGcu.t[n] = 0; } }); } catch (e) { _swallow(e); }
+try { ovhdOn((id, v) => { if ((id === 'gen1' || id === 'gen2') && v === 'OFF') { const n = id === 'gen1' ? 1 : 2; elecGcu.trip[n] = false; elecGcu.t[n] = 0; } }); } catch (e) { _swallow(e); }
 function elecStep(dt) {
   if (_ksB206()) return;
   [1, 2].forEach(n => {
@@ -726,7 +715,7 @@ const afcsPft = { fails: 0, lock: false, result: '' };
 function afcsPftPre() {
   if (_ksOv('ap1', 'OUT') !== 'IN' || _ksOv('ap2', 'OUT') !== 'IN') return 'AP1 · AP2 를 OFF 로';
   try {
-    if (typeof joyOn !== 'undefined' && joyOn && typeof hocasAxes === 'function') {
+    if (typeof joyOn !== 'undefined' && joyOn) {
       const ax = hocasAxes();
       if (Math.abs(ax.roll || 0) > 0.15 || Math.abs(ax.pitch || 0) > 0.15) return '사이클릭을 가운데로';
       if (Math.abs(ax.yaw || 0) > 0.15) return '페달을 가운데로';
@@ -759,7 +748,7 @@ try { appRegister({ cfgEnter, cfgExit, navSwap, navDmeHoldToggle }); } catch (e)
 //   두 선도 사이는 밀도고도(해면 ISA 0 ft ~ 4,000ft ISA+20 ≈ 6,400 ft)로 잇는다(교범 그림의 대표점만 — 바꾸기 쉬운 표)
 const HV_CURVES = [{ da: 0, top: 210, knee: 22, kneeHi: 45, low: 25 }, { da: 6400, top: 465, knee: 37.5, kneeHi: 80, low: 25 }];
 function hvPoly(daFt) {
-  const f = Math.max(0, Math.min(1, daFt / HV_CURVES[1].da)), L = (k) => HV_CURVES[0][k] + (HV_CURVES[1][k] - HV_CURVES[0][k]) * f;
+  const f = clamp(daFt / HV_CURVES[1].da, 0, 1), L = (k) => HV_CURVES[0][k] + (HV_CURVES[1][k] - HV_CURVES[0][k]) * f;
   return [[0, L('low')], [0, L('top')], [L('knee'), L('kneeHi')], [L('knee'), L('low')]];
 }
 function _pip(x, y, poly) {
@@ -821,8 +810,7 @@ function perfMfdDraw(g, x, y, w, h) {
 const mfdSys = { seat: 'PLT', fail: { pfd: false, sys: false }, rev: false, revT: 0, revDue: 0, recT: 0 };
 try { if (localStorage.getItem('kuhSeat') === 'CPLT') mfdSys.seat = 'CPLT'; } catch (e) { _swallow(e); }
 function mfdIds() { return mfdSys.seat === 'PLT' ? { pfd: 'MFD2', sys: 'MFD4', cdu: 'CDU2' } : { pfd: 'MFD1', sys: 'MFD3', cdu: 'CDU1' }; }
-function mfdSeatSet(s) { mfdSys.seat = s === 'CPLT' ? 'CPLT' : 'PLT'; try { localStorage.setItem('kuhSeat', mfdSys.seat); } catch (e) { _swallow(e); } try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); } }
-function mfdFailSet(k, on) { mfdSys.fail[k] = !!on; if (on) { mfdSys.revDue = 8; mfdSys.revT = 0; } else mfdSys.recT = 17.5; }
+function mfdSeatSet(s) { mfdSys.seat = s === 'CPLT' ? 'CPLT' : 'PLT'; lsSet('kuhSeat', mfdSys.seat); try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); } }
 function _battOnly() { try { return !_ksB206() && elecState().battOnly; } catch (e) { return false; } }
 function mfdSysDead() { return mfdSys.fail.sys || (_battOnly() && mfdIds().sys === 'MFD3'); }
 function mfdPfdDead() { return mfdSys.fail.pfd; }
@@ -851,7 +839,7 @@ function mfdSysOverride(E) {
     g.fillText(mfdSys.fail.sys ? `${mfdIds().sys} FAIL` : `${mfdIds().sys} — 전원 없음(배터리 단독)`, c.width / 2, c.height / 2);
     return true;
   }
-  if (mfdPfdDead() && mfdSys.rev && typeof drawPfdTo === 'function') {
+  if (mfdPfdDead() && mfdSys.rev) {
     c.dataset.noFcp = '1'; try { drawPfdTo(c); } finally { delete c.dataset.noFcp; }
     return true;
   }

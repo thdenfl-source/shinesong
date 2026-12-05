@@ -45,7 +45,7 @@ function hslGripState() { return { on: !!(hsl.lamp || hsl.autoLamp), lit: hsl.li
 function srchMode(m) { srch.mode = m; _mNote(`탐조등 ${m === 'EO' ? 'AUTO — EO/IR 연동(SLASS)' : m === 'RDR' ? '레이더 표적 연동' : 'MAN'}`); }
 function hslStep(dt) {
   if (hsl.mv) {   // INIT(0° · −45°) · STOW(0° · −90°) — 걸린 시간만큼 고르게 옮긴다
-    const M = hsl.mv; M.t -= dt; const f = Math.max(0, Math.min(1, 1 - M.t / M.T)), el1 = M.to === 'STOW' ? -90 : -45;
+    const M = hsl.mv; M.t -= dt; const f = clamp(1 - M.t / M.T, 0, 1), el1 = M.to === 'STOW' ? -90 : -45;
     hsl.az = M.az0 + (0 - M.az0) * f; hsl.el = M.el0 + (el1 - M.el0) * f;
     if (M.t <= 0) { hsl.az = 0; hsl.el = el1; hsl.stowed = M.to === 'STOW'; hsl.mv = null; if (M.to === 'INIT' && hsl.autoLamp) { hsl.autoLamp = false; hslLampSet(true); } }
   }
@@ -53,7 +53,7 @@ function hslStep(dt) {
   if (!hsl.lamp && hsl.cool > 0) hsl.cool = Math.max(0, hsl.cool - dt);
   // 10ft 열 위험 — 켜진 빛이 3.04m 안에 닿는가(지면 · 해면까지 비스듬한 거리)
   let agl = 1000; try { agl = radarAltFt(); } catch (e) { agl = 1000; }
-  const slant = (agl * 0.3048) / Math.max(0.05, Math.sin(-hsl.el * _mD));
+  const slant = (agl * FT2M) / Math.max(0.05, Math.sin(-hsl.el * D2R));
   const haz = hsl.lit && slant <= HSL.hazM;
   if (haz && !hsl.haz && performance.now() - hsl._hazT > 5000) { hsl._hazT = performance.now(); _mToast('⚠ WARNING — 탐조등이 10ft(3.04m) 안을 비춥니다: 100~300℃ — 사람 · 가연물 금지'); _mNote('탐조등 10ft 열 위험'); }
   hsl.haz = haz;
@@ -65,7 +65,7 @@ function hslBeam() {
   const nar = Math.sqrt(8 / hsl.focus);
   // 착륙등(35-kuhgrip.js KG_LDG)보다 2배 밝고 10배 멀리 — 빛은 왼쪽 승무원 도어 밑 램프(앞 6.45m · 왼쪽 1.05m)에서 나간다
   const L = typeof KG_LDG !== 'undefined' ? KG_LDG : { k: 1.4, reach: 2400 };
-  return { az: hsl.az, down: -hsl.el, k: (hsl.ir ? 0.6 : 1.0) * nar * L.k * HSL_LDG_K * (typeof kgLt !== 'undefined' ? kgLt.br : 1), reach: L.reach * HSL_LDG_REACH * Math.min(1.25, nar), wide: Math.tan(hsl.focus / 2 * _mD) * 2,
+  return { az: hsl.az, down: -hsl.el, k: (hsl.ir ? 0.6 : 1.0) * nar * L.k * HSL_LDG_K * (typeof kgLt !== 'undefined' ? kgLt.br : 1), reach: L.reach * HSL_LDG_REACH * Math.min(1.25, nar), wide: Math.tan(hsl.focus / 2 * D2R) * 2,
            src: { f: 6.45, r: -1.05 }, hsl: true };
 }
 function srchStep(dt) {
@@ -75,9 +75,9 @@ function srchStep(dt) {
   else if (srch.mode === 'RDR' && rdr.tgt) { const c = msnContacts().find(x => x.id === rdr.tgt); if (c) p = c; }
   if (!p) return;
   const a = eoAngTo(p.lat, p.lon, p.hM);
-  const az = _mClamp(a.az, HSL.azMin, HSL.azMax), el = _mClamp(a.el, HSL.elMin, HSL.elMax);
+  const az = clamp(a.az, HSL.azMin, HSL.azMax), el = clamp(a.el, HSL.elMin, HSL.elMax);
   srch.lim = Math.abs(az - a.az) > 0.5 || Math.abs(el - a.el) > 0.5;
-  hsl.az += _mClamp(az - hsl.az, -HSL.azRate * dt, HSL.azRate * dt); hsl.el += _mClamp(el - hsl.el, -HSL.elRate * dt, HSL.elRate * dt);
+  hsl.az += clamp(az - hsl.az, -HSL.azRate * dt, HSL.azRate * dt); hsl.el += clamp(el - hsl.el, -HSL.elRate * dt, HSL.elRate * dt);
 }
 function srchMan(dir, dt = 0.2) {
   if (!hsl.pwr || hsl.stowed || hsl.mv) return;
@@ -101,7 +101,7 @@ const MSN_MENU = [
 // ══ 화면 ══
 let msnOpen = false, _msnEl = null, _eoMap = null, _msnTickT = 0;
 function _mToast(t) { try { uiToast(t, '', 2200); } catch (e) { _swallow(e); } }
-function _mNote(t) { try { if (typeof fdrNote === 'function') fdrNote('전탐석 — ' + t); } catch (e) { _swallow(e); } }
+function _mNote(t) { try { fdrNote('전탐석 — ' + t); } catch (e) { _swallow(e); } }
 function _msnCss() {
   if (document.getElementById('msn-css')) return;
   const st = document.createElement('style'); st.id = 'msn-css';
@@ -274,7 +274,7 @@ const disp = { lay: 'quad', ch: 1, pair: 0, bri: 100, pwr: true };
 //   S-92 — MPP 패널이 없다: 기체 AC 전기가 있으면 언제나 전원이 들어온다(63-s92.js s92VendorPwr)
 function msnDmmPwr() {
   if (typeof s92VendorPwr === 'function') return s92VendorPwr();
-  try { if (typeof ovhdGet !== 'function') return true; return ovhdGet('mpp2') === 'IN' && (typeof pwrDc !== 'function' || !!pwrDc()); } catch (e) { return true; }
+  try { return ovhdGet('mpp2') === 'IN' && (!!pwrDc()); } catch (e) { return true; }
 }
 // 전원이 없을 때 켤 곳(안내 글)
 function msnPwrHint() { return typeof s92VendorPwr === 'function' ? '기체 AC 전원(발전기 · APU · 지상 전원)' : '하부 콘솔 MPP 패널 — DMM ON'; }
@@ -466,7 +466,7 @@ function _msnBuild() {
     fc.addEventListener('pointermove', e => { if (fy === null) return; by((fy - e.clientY) * 0.6); fy = e.clientY; });
     fc.addEventListener('pointerup', () => { fy = null; });
     fc.addEventListener('wheel', e => { e.preventDefault(); by(-e.deltaY * 0.05); }, { passive: false }); };
-  dial('[data-m="focus"]', eoFocusBy); dial('[data-m="slfocus"]', d => { hsl.focus = _mClamp(hsl.focus + d * 0.08, HSL.fMin, HSL.fMax); });
+  dial('[data-m="focus"]', eoFocusBy); dial('[data-m="slfocus"]', d => { hsl.focus = clamp(hsl.focus + d * 0.08, HSL.fMin, HSL.fMax); });
   // 레이더 조작기 손잡이 — 휠로 돌린다
   R.querySelector('[data-m="clnknob"]').addEventListener('wheel', e => { e.preventDefault(); clnPress('rot:' + (e.deltaY > 0 ? -1 : 1), true); }, { passive: false });
   // 레이더 화면 — 누른 자리의 표적 지정
@@ -475,7 +475,7 @@ function _msnBuild() {
     if (!rdrCabinOk()) { _rdrGuard('pick'); return; }
     const r = rc.getBoundingClientRect(), G = _rdrGeo(rc.width, rc.height);
     const x = (e.clientX - r.left) * rc.width / r.width - G.ox, y = (e.clientY - r.top) * rc.height / r.height - G.oy;
-    rdrPickRB(Math.atan2(x, -y) / _mD, Math.hypot(x, y) / G.R * rdr.rng);
+    rdrPickRB(Math.atan2(x, -y) / D2R, Math.hypot(x, y) / G.R * rdr.rng);
   });
   _mzInit(R);
   dispSet();
@@ -495,7 +495,7 @@ function _mzLocal(b, cx, cy) { const r = b.getBoundingClientRect(), s = _mzS(b);
 function _mzApply() {
   const b = _mzBody(); if (!b) return;
   const W = b.offsetWidth, H = b.offsetHeight;
-  mz.k = Math.max(1, Math.min(MZ_MAX, mz.k || 1));
+  mz.k = clamp(mz.k || 1, 1, MZ_MAX);
   if (mz.k < 1.005) { mz.k = 1; mz.tx = 0; mz.ty = 0; }
   else { mz.tx = Math.min(0, Math.max(W - W * mz.k, mz.tx)); mz.ty = Math.min(0, Math.max(H - H * mz.k, mz.ty)); }   // 틀 밖 빈 곳이 보이지 않게
   const t = mz.k > 1 ? `translate(${mz.tx.toFixed(1)}px, ${mz.ty.toFixed(1)}px) scale(${mz.k.toFixed(4)})` : '';
@@ -508,12 +508,11 @@ function msnZoomAt(k, cx, cy) {
   const b = _mzBody(); if (!b) return mz.k;
   const p = Number.isFinite(cx) ? _mzLocal(b, cx, cy) : [b.offsetWidth / 2, b.offsetHeight / 2];
   const c = [(p[0] - mz.tx) / mz.k, (p[1] - mz.ty) / mz.k];
-  mz.k = Math.max(1, Math.min(MZ_MAX, k)); mz.tx = p[0] - c[0] * mz.k; mz.ty = p[1] - c[1] * mz.k;
+  mz.k = clamp(k, 1, MZ_MAX); mz.tx = p[0] - c[0] * mz.k; mz.ty = p[1] - c[1] * mz.k;
   _mzApply(); return mz.k;
 }
 // 위 막대 단추 — 1 크게 · −1 작게 · 0 원래 크기
 function msnZoom(how) { if (!how) { mz.k = 1; _mzApply(); return 1; } return msnZoomAt(mz.k * (how > 0 ? MZ_STEP : 1 / MZ_STEP)); }
-function msnZoomGet() { return { k: mz.k, tx: mz.tx, ty: mz.ty }; }
 // 마우스로 끌어 옮겨도 되는 빈 바닥인가(장비 · 표시 화면 · 단추가 아닌 곳)
 function _mzFloor(t) {
   if (!t || t.nodeType !== 1 || t.closest('button, input, select, textarea, a[href], canvas, .msn-cell, [data-hcu], [data-slc], [data-cln], [data-dvr], [data-dk], [data-mact]')) return false;
@@ -537,7 +536,7 @@ function _mzInit(R) {
   };
   const pinMove = () => {
     const [a, c] = two(), p = _mzLocal(b, (a.x + c.x) / 2, (a.y + c.y) / 2);
-    mz.k = Math.max(1, Math.min(MZ_MAX, pin.k0 * Math.hypot(a.x - c.x, a.y - c.y) / pin.d0));
+    mz.k = clamp(pin.k0 * Math.hypot(a.x - c.x, a.y - c.y) / pin.d0, 1, MZ_MAX);
     mz.tx = p[0] - pin.c[0] * mz.k; mz.ty = p[1] - pin.c[1] * mz.k; _mzApply();
   };
   R.addEventListener('pointerdown', e => {
@@ -580,7 +579,7 @@ function _mzInit(R) {
   R.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.metaKey) || !inBody(e.target)) return;
     stop(e);
-    msnZoomAt(mz.k * Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.004), e.clientX, e.clientY);
+    msnZoomAt(mz.k * Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -60, 60) * 0.004), e.clientX, e.clientY);
   }, { capture: true, passive: false });
   try { new ResizeObserver(() => { if (mz.k > 1) _mzApply(); }).observe(b); } catch (e) { _swallow(e); }
   _mzApply();

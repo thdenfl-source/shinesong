@@ -9,14 +9,6 @@
 //   asi · alt · vsi — 고장 난 순간의 값에 굳는다(피토 · 정압 막힘) / ahrs — 자세가 그 자리에 굳고 ATT FAIL
 //   hdg — 나침반(기수)이 n° 어긋난다
 const instFail = { asi: null, alt: null, vsi: null, ahrs: null, hdg: 0 };
-function instFailSet(kind, on, val) {
-  if (kind === 'asi') instFail.asi = on ? S.spd : null;
-  else if (kind === 'alt') instFail.alt = on ? S.alt : null;
-  else if (kind === 'vsi') instFail.vsi = on ? S.vs : null;
-  else if (kind === 'ahrs') instFail.ahrs = on ? { pit: S.pit, bnk: S.bnk } : null;
-  else if (kind === 'hdg') instFail.hdg = on ? (Number.isFinite(+val) ? +val : 25) : 0;
-  try { if (typeof fdrNote === 'function') fdrNote(`계기 고장 ${kind} ${on ? '걸림' : '풀림'}`, on ? 'err' : ''); } catch (e) { _swallow(e); }
-}
 function instFailAny() { return instFail.asi !== null || instFail.alt !== null || instFail.vsi !== null || !!instFail.ahrs || !!instFail.hdg; }
 // 계기에 보일 값(S 를 건드리지 않는다) — 새로 짜는 계기는 이것을 읽는다
 function instView() {
@@ -25,7 +17,7 @@ function instView() {
   if (instFail.alt !== null) v.alt = instFail.alt;
   if (instFail.vsi !== null) v.vs = instFail.vsi;
   if (instFail.ahrs) { v.pit = instFail.ahrs.pit; v.bnk = instFail.ahrs.bnk; }
-  if (instFail.hdg) v.hdg = ((S.hdg + instFail.hdg) % 360 + 360) % 360;
+  if (instFail.hdg) v.hdg = normA(S.hdg + instFail.hdg);
   return v;
 }
 // 그리는 동안 S 를 바꿔 두고 되돌리는 함수를 돌려준다 — 옛 계기 그림(drawPFD · b206Draw …)이 S 를 직접 읽어서.
@@ -40,7 +32,7 @@ function instFailApply() {
   return () => {
     _instDepth = 0;
     for (const k of Object.keys(keep)) {
-      if (S[k] !== put[k]) try { _swallow(new Error(`계기 고장 표시 중 S.${k} 가 바뀜(되돌림)`)); } catch (e) { /* 무시 */ }
+      if (S[k] !== put[k]) _swallow(new Error(`계기 고장 표시 중 S.${k} 가 바뀜(되돌림)`));
       S[k] = keep[k];
     }
   };
@@ -53,7 +45,7 @@ function instFailApply() {
   };
   // PFD — AHRS 고장이면 ATT FAIL(빨강)
   wrap('drawPFD', () => {
-    if (!instFail.ahrs || typeof ctx === 'undefined' || !cvs || (typeof acB206 === 'function' && acB206())) return;
+    if (!instFail.ahrs || typeof ctx === 'undefined' || !cvs || acB206()) return;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = `bold ${Math.max(14, cvs.width * 0.04)}px Arial`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff3030';
     ctx.fillText('ATT FAIL', cvs.width * 0.36, cvs.height * 0.18); ctx.restore();
@@ -64,7 +56,7 @@ function instFailApply() {
 // ── 설정(⚙) — 이 기기 'appSet' ──
 const appSet = { callsign: 'Coastguard zero one', atcVoice: true, readback: true, rate: 1.05, mission: 'patrol', voice: '', stickK: 1, stickDead: 0 };   // voice — 관제 목소리 이름('' 이면 자동)   // mission — Watchman 교신의 임무(patrol · medevac · sar)
 try { Object.assign(appSet, JSON.parse(localStorage.getItem('appSet') || '{}')); } catch (e) { _swallow(e); }
-function appSetSave() { try { localStorage.setItem('appSet', JSON.stringify(appSet)); } catch (e) { _swallow(e); } }
+function appSetSave() { lsSetJson('appSet', appSet); }
 
 // ── ② 로터 하강풍 — 브라운아웃 · 화이트아웃 · 바다 물보라 · 요구조자를 밀어낸다 ──
 //   하강풍 세기(0~1, 바로 아래 수면 · 지면) = 높이 × 출력 × 속도 × 기종:
@@ -75,9 +67,9 @@ function appSetSave() { try { localStorage.setItem('appSet', JSON.stringify(appS
 //   요구조자(24-sar.js) — 하강풍이 바깥으로 흐르는 곳(기체에서 0.5D ~ 2D)의 익수자는 바깥으로 밀려난다(최대 0.8kt) — 바로 아래는 밀지 않는다
 const DW_AC = { aw189: [14.6, 1], as565: [11.94, 0.9], ka32: [15.9, 1.25], s92: [17.17, 1.3], b206: [10.16, 0.55], r22: [7.67, 0.35] };
 function downwashAc() {
-  if (typeof acFixedWing === 'function' && acFixedWing()) return null;
+  if (acFixedWing()) return null;
   const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
-  return DW_AC[k] || (typeof acIs === 'function' && acIs('b206') ? DW_AC.b206 : DW_AC.aw189);
+  return DW_AC[k] || (acIs('b206') ? DW_AC.b206 : DW_AC.aw189);
 }
 function downwashK() {
   const ac = downwashAc(); if (!ac) return 0;
@@ -85,13 +77,13 @@ function downwashK() {
   let tq = 0; try { tq = tqShown(); } catch (e) { _swallow(e); }
   let gnd = false; try { gnd = typeof sndOnGround === 'function' && sndOnGround(); } catch (e) { _swallow(e); }
   if (gnd && tq < 45) return 0;                                          // 땅에 앉아 출력을 줄였으면 없다
-  const Dft = ac[0] * 3.281, cl = v => Math.max(0, Math.min(1, v));
+  const Dft = ac[0] * 3.281, cl = v => clamp(v, 0, 1);
   const hk = cl((3 * Dft - agl) / (2 * Dft)), tk = cl((tq - 20) / 50), sk = cl((30 - Math.abs(S.spd || 0)) / 20);
   return hk * tk * sk * ac[1];
 }
 // 바로 아래가 바다인가(29-env.js 지형 높이 · 모르면 앞의 값)
 let _dwSea = false;
-function downwashOverSea() { try { if (typeof _envSeaAt === 'function') { const w = _envSeaAt(S.lat, S.lon); if (w !== null) _dwSea = w; } } catch (e) { _swallow(e); } return _dwSea; }
+function downwashOverSea() { try { { const w = _envSeaAt(S.lat, S.lon); if (w !== null) _dwSea = w; } } catch (e) { _swallow(e); } return _dwSea; }
 let envDustOp = 0, _dustWarn = false, envDustKind = 'sand';
 function envDustStep() {
   const host = document.getElementById('map3d'); if (!host) return;
@@ -103,7 +95,7 @@ function envDustStep() {
   const inside = typeof heli3dShown !== 'function' || !heli3dShown();
   let tgt = 0;
   // 17 바람이 세면 물보라 · 먼지를 바람 아래로 쓸어 간다 — 10kt 까지 그대로 · 35kt 면 0.35 배
-  const wk = Math.max(0.35, Math.min(1, (35 - ((typeof windSpd === 'number' && windSpd) || 0)) / 25));
+  const wk = clamp((35 - ((typeof windSpd === 'number' && windSpd) || 0)) / 25, 0.35, 1);
   if (dw > 0 && inside) {
     if (downwashOverSea()) { envDustKind = 'spray'; const sea = (typeof env !== 'undefined' && +env.sea) || 0; tgt = Math.min(0.92, dw * (0.55 + 0.07 * sea)); }
     else if (sf === 'sand' || sf === 'snow') { envDustKind = sf; tgt = dw * (sf === 'snow' ? 0.95 : 0.9); }
@@ -112,7 +104,7 @@ function envDustStep() {
   envDustOp += (tgt - envDustOp) * 0.12;
   el.className = 'env-dust ' + envDustKind;
   el.style.opacity = envDustOp.toFixed(2);
-  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { if (typeof fdrNote === 'function') fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? `물보라(하강풍) — 시야 저하(시정 약 ${envDustVisM()}m)` : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
+  if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? `물보라(하강풍) — 시야 저하(시정 약 ${envDustVisM()}m)` : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
   if (envDustOp < 0.2) _dustWarn = false;
 }
 // 물보라 · 먼지 속 시정(m) — 덮개가 짙을수록 짧다(0.9 면 약 20m · 없으면 Infinity) · 비행 기록 · 검사가 본다
@@ -120,7 +112,7 @@ function envDustVisM() { return envDustOp < 0.05 ? Infinity : Math.max(15, Math.
 // 요구조자를 밀어내는 속도(kt · 방향 = 기체에서 요구조자 쪽) — 24-sar.js 가 부른다
 function downwashPushAt(lat, lon) {
   const ac = downwashAc(), dw = downwashK(); if (!ac || !(dw > 0)) return { kt: 0, dir: 0 };
-  const n = (lat - S.lat) * 110540, e = (lon - S.lon) * 111320 * Math.cos(S.lat * Math.PI / 180), r = Math.hypot(n, e), D = ac[0];
+  const n = (lat - S.lat) * 110540, e = (lon - S.lon) * 111320 * Math.cos(S.lat * D2R), r = Math.hypot(n, e), D = ac[0];
   if (r < 0.5 * D || r > 2 * D) return { kt: 0, dir: 0 };
   const rk = r < D ? (r - 0.5 * D) / (0.5 * D) : (2 * D - r) / D;        // 0.5D 에서 오르기 시작 · 1D 에서 가장 세고 · 2D 에서 사라진다
   return { kt: 0.8 * dw * rk, dir: (Math.atan2(e, n) * 180 / Math.PI + 360) % 360 };
@@ -133,7 +125,7 @@ setInterval(() => { try { envDustStep(); } catch (e) { _swallow(e); } }, 100);
 //   PFD 오른쪽 아래 TCAS 창 · 지도 · 3D 화면(밤에는 불빛)에 보인다
 const traffic = [];
 let _tfcT = 0, _tfcSeq = 0;
-const _tNE = (la1, lo1, la2, lo2) => ({ n: (la2 - la1) * 60, e: (lo2 - lo1) * 60 * Math.cos(la1 * Math.PI / 180) });   // NM
+const _tNE = (la1, lo1, la2, lo2) => ({ n: (la2 - la1) * 60, e: (lo2 - lo1) * 60 * Math.cos(la1 * D2R) });   // NM
 //   기종 — 흰수리 · Bell 206 을 번갈아(3D 화면에는 실제 모형 — 15-heli3d.js TFC3D_LAYER)
 //   비행 — 셋에 하나(1 · 4 …번째)는 가까운 공항(15NM 안)에서 장주비행(왼쪽 장주 · 1,000ft AGL · 접지 후 이륙),
 //          나머지는 항로비행(곧게 · 교통 연습용으로 셋에 하나는 내 쪽으로)
@@ -160,7 +152,7 @@ function _tfcPatWps(ap, r) {
   const u = { n: v.n / L, e: v.e / L }, lf = { n: u.e, e: -u.n };          // 활주로 방향 · 왼쪽
   const P = (base, au, al, agl) => {
     const n = au * u.n + al * lf.n, e = au * u.e + al * lf.e;
-    return { lat: base[0] + n / 60, lon: base[1] + e / 60 / Math.cos(base[0] * Math.PI / 180), alt: el + agl };
+    return { lat: base[0] + n / 60, lon: base[1] + e / 60 / Math.cos(base[0] * D2R), alt: el + agl };
   };
   const C = TFC_PAT;
   return [P(r.b, C.up, 0, 600), P(r.b, C.up, C.off, C.alt), P(r.a, -C.ext, C.off, C.alt), P(r.a, -C.ext, 0, 600),
@@ -169,18 +161,6 @@ function _tfcPatWps(ap, r) {
 // ENV 교통 기종(env.tfcType: mix · kuh · b206) · 장주 몫(env.tfcPat: 0 없음 · 1 셋에 하나 · 2 반 · 3 모두)
 function _tfcAc(seq) { const t = (typeof env !== 'undefined' && env.tfcType) || 'mix'; return t === 'kuh' || t === 'b206' ? t : (seq % 2 === 0 ? 'kuh' : 'b206'); }
 function _tfcWantPat(i) { const p = (typeof env !== 'undefined' && Number.isFinite(env.tfcPat)) ? env.tfcPat : 1; return p === 3 ? true : p === 2 ? i % 2 === 1 : p === 1 ? i % 3 === 1 : false; }
-// 교통 하나를 바로 띄운다(방위 · 거리 · 상대고도 · 침로 · 기종 · 장주) — 내 기체 기준
-function trafficAdd(o = {}) {
-  const ac = o.ac === 'b206' ? 'b206' : 'kuh', id = ++_tfcSeq;
-  if (o.pat) { const nr = _tfcNearRwy(); if (nr) { const t = _tfcPatOne(nr, ac, id, 0); t.byIos = true; traffic.push(t); _tfcEnvSync(); return t; } }
-  const b = (+o.brg || 0) * Math.PI / 180, r = Math.max(0.2, +o.nm || 3);
-  const t = { id, ac, mode: 'rte', byIos: true, lat: S.lat + r * Math.cos(b) / 60, lon: S.lon + r * Math.sin(b) / 60 / Math.cos(S.lat * Math.PI / 180),
-              alt: Math.max(100, S.alt + (+o.rel || 0)), hdg: ((+o.hdg || 0) % 360 + 360) % 360, spd: +o.spd || (ac === 'kuh' ? 130 : 105), vs: 0, bnk: 0, pit: -3, st: 'OT' };
-  traffic.push(t); _tfcEnvSync(); return t;
-}
-function trafficClear() { for (let i = traffic.length - 1; i >= 0; i--) if (!traffic[i].remote) traffic.splice(i, 1); try { if (typeof env !== 'undefined') env.traffic = 0; } catch (e) { _swallow(e); } }
-// 바로 띄운 교통은 ENV 교통량에 더해진다 — 그만큼 교통량 칸을 넓혀 두어 지우지 않게
-function _tfcEnvSync() { try { if (typeof env !== 'undefined') env.traffic = Math.max(env.traffic || 0, traffic.length); } catch (e) { _swallow(e); } }
 function _tfcPatOne(nr, ac, id, wi0) {
   const wp = _tfcPatWps(nr.ap, nr.r), wi = wi0 === undefined ? Math.floor(Math.random() * wp.length) : wi0, pv = wp[(wi + wp.length - 1) % wp.length];
   return { id, ac, mode: 'pat', apt: nr.ap.apt, rwy: String(nr.r.id || '').split('/')[0], wp, wi, lat: pv.lat, lon: pv.lon, alt: pv.alt,
@@ -195,8 +175,8 @@ function _tfcReport(t) {
   const cs = t.ac === 'b206' ? `Bell ${String(200 + t.id).split('').join(' ')}` : `Coast guard ${String(500 + t.id).split('').join(' ')}`;
   const leg = TFC_LEG[t.wi] || '', rw = t.rwy ? `, runway ${t.rwy.replace(/^0/, '').split('').join(' ').replace('L', 'left').replace('R', 'right').replace('C', 'center')}` : '';
   const txt = `${t.apt || ''} traffic, ${cs}, ${leg}${rw}`;
-  try { if (typeof speak === 'function') speak(txt); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`교통 위치 보고 — ${cs} ${leg}`); } catch (e) { _swallow(e); }
+  try { speak(txt); } catch (e) { _swallow(e); }
+  try { fdrNote(`교통 위치 보고 — ${cs} ${leg}`); } catch (e) { _swallow(e); }
   tfcLastReport = { t: now, txt };
 }
 let tfcLastReport = null;
@@ -208,7 +188,7 @@ function _tfcSpawn(toward, i) {
     if (nr) return _tfcPatOne(nr, ac, id);
   }
   const b = Math.random() * 2 * Math.PI, r = 6 + Math.random() * 6;
-  const la = S.lat + r * Math.cos(b) / 60, lo = S.lon + r * Math.sin(b) / 60 / Math.cos(S.lat * Math.PI / 180);
+  const la = S.lat + r * Math.cos(b) / 60, lo = S.lon + r * Math.sin(b) / 60 / Math.cos(S.lat * D2R);
   const hd = toward ? ((b * 180 / Math.PI + 180) % 360 + (Math.random() - 0.5) * 20) : Math.random() * 360;
   const sp = TFC_SPD[ac];
   return { id, ac, mode: 'rte', lat: la, lon: lo, alt: Math.max(500, S.alt + (toward ? (Math.random() - 0.5) * 600 : (Math.random() - 0.5) * 3000)),
@@ -218,13 +198,13 @@ function _tfcSpawn(toward, i) {
 function _tfcPatStep(t, dt) {
   const w = t.wp[t.wi], want = _tfcBrg(t.lat, t.lon, w.lat, w.lon);
   let dh = ((want - t.hdg + 540) % 360) - 180;
-  const turn = Math.max(-TFC_PAT.turn * dt, Math.min(TFC_PAT.turn * dt, dh));
+  const turn = clamp(dh, -TFC_PAT.turn * dt, TFC_PAT.turn * dt);
   t.hdg = (t.hdg + turn + 360) % 360;
   const rate = dt > 0 ? turn / dt : 0;                                   // °/s
-  t.bnk = Math.atan(t.spd * 0.5144 * rate * Math.PI / 180 / 9.81) * _tfcR2D;
+  t.bnk = Math.atan(t.spd * 0.5144 * rate * D2R / 9.81) * _tfcR2D;
   const v = _tNE(t.lat, t.lon, w.lat, w.lon), dist = Math.hypot(v.n, v.e);
   const tLeft = dist / Math.max(1, t.spd) * 60;                          // 분
-  t.vs = Math.max(-TFC_PAT.vsMax, Math.min(TFC_PAT.vsMax, (w.alt - t.alt) / Math.max(0.2, tLeft)));
+  t.vs = clamp((w.alt - t.alt) / Math.max(0.2, tLeft), -TFC_PAT.vsMax, TFC_PAT.vsMax);
   t.pit = t.vs > 200 ? 4 : t.vs < -200 ? -2 : 0;
   if (dist < Math.max(0.12, t.spd * dt / 3600 * 1.5)) { t.wi = (t.wi + 1) % t.wp.length; try { _tfcReport(t); } catch (e) { _swallow(e); } }
 }
@@ -236,8 +216,8 @@ function trafficStep(dtSim) {
   while (own() < want) traffic.push(_tfcSpawn(own() % 3 === 0, own()));
   traffic.forEach((t, i) => {
     if (t.mode === 'pat' && dtSim > 0) _tfcPatStep(t, dtSim);
-    const d = t.spd * dtSim / 3600, h = t.hdg * Math.PI / 180;
-    t.lat += d * Math.cos(h) / 60; t.lon += d * Math.sin(h) / 60 / Math.cos(t.lat * Math.PI / 180); t.alt += t.vs * dtSim / 60;
+    const d = t.spd * dtSim / 3600, h = t.hdg * D2R;
+    t.lat += d * Math.cos(h) / 60; t.lon += d * Math.sin(h) / 60 / Math.cos(t.lat * D2R); t.alt += t.vs * dtSim / 60;
     if (t.remote) return;
     const v = _tNE(S.lat, S.lon, t.lat, t.lon); if (Math.hypot(v.n, v.e) > 16) { const id = t.id; for (const k in t) delete t[k]; Object.assign(t, _tfcSpawn(Math.random() < 0.4, i), { id }); }
   });
@@ -253,7 +233,7 @@ function trafficStep(dtSim) {
 //   System Test: 8초 동안 시험 그림(+10 비위협 · +02 RA · −02 TA · 근접) 뒤 "TCAS two system test passed"
 const tcasCfg = { mode: 'Auto', alt: 'Relative', range: 'Normal', adsb: true, motion: false, vect: 60 };
 try { Object.assign(tcasCfg, JSON.parse(localStorage.getItem('tcasCfg') || '{}')); } catch (e) { _swallow(e); }
-function tcasCfgSave() { try { localStorage.setItem('tcasCfg', JSON.stringify(tcasCfg)); } catch (e) { _swallow(e); } }
+function tcasCfgSave() { lsSetJson('tcasCfg', tcasCfg); }
 const TCAS_RANGE = { Normal: [2700, 2700], Above: [9000, 2700], Below: [2700, 9000], Unrestricted: [9900, 9900] };
 const TCAS_RANGES = ['Normal', 'Above', 'Below', 'Unrestricted'], TCAS_VECTS = [30, 60, 120, 300];
 const TCAS_STBY_MODES = ['Standby', 'On', 'Altitude Reporting'];
@@ -261,9 +241,9 @@ const TCAS_STBY_MODES = ['Standby', 'On', 'Altitude Reporting'];
 function tcasActMode() {
   const m = tcasCfg.mode;
   if (TCAS_STBY_MODES.includes(m)) return 'STBY';
-  const b2 = typeof acB206 === 'function' && acB206();
+  const b2 = acB206();
   if (m === 'TA Only' || b2) return 'TA';                          // Bell 은 RA 가 없다
-  let agl = 5000; try { agl = typeof radarAltFt === 'function' ? radarAltFt() : S.alt; } catch (e) { _swallow(e); }
+  let agl = 5000; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
   return agl < 1000 ? 'TA' : 'TA/RA';                              // Auto — 지상 · AGL 1,000ft 아래는 TA Only
 }
 // 이 교통을 그리나 — 대기면 아무것도 · TA · RA 는 늘 · 나머지는 ADS-B Traffic Display · 고도 범위로 거른다
@@ -280,7 +260,7 @@ function tcasAltTag(t) {
   const rel = Math.round(((t.alt || 0) - S.alt) / 100);
   return (rel >= 0 ? '+' : '−') + String(Math.abs(rel)).padStart(2, '0');
 }
-function tcasSetMode(m) { tcasCfg.mode = m; tcasCfgSave(); try { tcasEval(); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote(`XPDR/TCAS ${m}`); } catch (e) { _swallow(e); } }
+function tcasSetMode(m) { tcasCfg.mode = m; tcasCfgSave(); try { tcasEval(); } catch (e) { _swallow(e); } try { fdrNote(`XPDR/TCAS ${m}`); } catch (e) { _swallow(e); } }
 function tcasSet(k, v) { tcasCfg[k] = v; tcasCfgSave(); }
 function tcasCycle(k) { const L = k === 'range' ? TCAS_RANGES : TCAS_VECTS, i = L.indexOf(tcasCfg[k]); tcasCfg[k] = L[(i + 1) % L.length]; tcasCfgSave(); }
 // TCAS II System Test — 8초 시험 그림 · 끝나면 음성(통과). 대기 모드여도 시험은 한다
@@ -288,9 +268,9 @@ let tcasTest = null;
 function tcasTestStart() {
   if (tcasTest && performance.now() - tcasTest.t0 < 8000) return false;
   tcasTest = { t0: performance.now(), ok: null };
-  try { if (typeof fdrNote === 'function') fdrNote('TCAS II 시스템 시험'); } catch (e) { _swallow(e); }
-  setTimeout(() => { if (!tcasTest) return; tcasTest.ok = true; try { if (typeof speak === 'function') speak('TCAS two system test passed'); } catch (e) { _swallow(e); } }, 8000);
-  try { if (typeof skState !== 'undefined' && !skState.tfcMap) { skState.tfcMap = true; if (typeof _skSave === 'function') _skSave(); } } catch (e) { _swallow(e); }   // PFD 교통 지도로
+  try { fdrNote('TCAS II 시스템 시험'); } catch (e) { _swallow(e); }
+  setTimeout(() => { if (!tcasTest) return; tcasTest.ok = true; try { speak('TCAS two system test passed'); } catch (e) { _swallow(e); } }, 8000);
+  try { if (typeof skState !== 'undefined' && !skState.tfcMap) { skState.tfcMap = true; _skSave(); } } catch (e) { _swallow(e); }   // PFD 교통 지도로
   return true;
 }
 function tcasTesting() { return !!tcasTest && performance.now() - tcasTest.t0 < 8000; }
@@ -308,7 +288,7 @@ const TCAS_SL = [
   { sl: 3, lo: 1000, hi: 2350,     ra: true,  taTau: 25, raTau: 18,   taDmod: 0.33, raDmod: 0.20, taZ: 850, raZ: 600 },
   { sl: 4, lo: 2350, hi: Infinity, ra: true,  taTau: 35, raTau: 25,   taDmod: 0.48, raDmod: 0.35, taZ: 850, raZ: 600 },
 ];
-function tcasSl() { let agl = 5000; try { agl = typeof radarAltFt === 'function' ? radarAltFt() : S.alt; } catch (e) { _swallow(e); } return TCAS_SL.find(s => agl >= s.lo && agl < s.hi) || TCAS_SL[TCAS_SL.length - 1]; }
+function tcasSl() { let agl = 5000; try { agl = radarAltFt(); } catch (e) { _swallow(e); } return TCAS_SL.find(s => agl >= s.lo && agl < s.hi) || TCAS_SL[TCAS_SL.length - 1]; }
 let tcasState = 'CLEAR', _tcasPrev = 'CLEAR', tcasRaSense = 0, tcasRaType = null, tcasRaVoice = '', tcasRaCue = null, tcasAnnT = 0;
 function _tcasRaCmd(t, ownVs, agl) {
   const rel = t.rel, crossing = rel * ownVs > 0 && Math.abs(rel) < 300, prev = tcasRaType;
@@ -322,12 +302,12 @@ function _tcasRaCmd(t, ownVs, agl) {
 }
 function tcasEval() {
   const sl = tcasSl(), am = tcasActMode(), ownVs = +S.vs || 0;
-  let agl = 5000; try { agl = typeof radarAltFt === 'function' ? radarAltFt() : S.alt; } catch (e) { _swallow(e); }
+  let agl = 5000; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
   const raOk = am === 'TA/RA' && sl.ra;
   let worst = 'CLEAR', ras = [];
   for (const t of traffic) {
     const v = _tNE(S.lat, S.lon, t.lat, t.lon), r = Math.hypot(v.n, v.e), rel = t.alt - S.alt;
-    const h = t.hdg * Math.PI / 180, oh = S.hdg * Math.PI / 180;
+    const h = t.hdg * D2R, oh = S.hdg * D2R;
     const rv = { n: t.spd * Math.cos(h) - (S.spd || 0) * Math.cos(oh), e: t.spd * Math.sin(h) - (S.spd || 0) * Math.sin(oh) };
     const close = -(v.n * rv.n + v.e * rv.e) / Math.max(0.01, r);     // kt(+ 면 다가온다)
     const tau = close > 1 ? r / close * 3600 : Infinity;
@@ -338,7 +318,7 @@ function tcasEval() {
     if (t.st === 'RA') { worst = 'RA'; ras.push(t); } else if (t.st === 'TA' && worst !== 'RA') worst = 'TA';
   }
   if (am === 'STBY') { worst = 'CLEAR'; ras = []; traffic.forEach(t => { if (t.st === 'RA' || t.st === 'TA') t.st = 'OT'; }); }
-  const say = (typeof speak === 'function') ? speak : () => {};
+  const say = speak;
   let cmd = null;
   if (worst === 'RA') cmd = _tcasRaCmd(ras.reduce((a, b) => (a.r <= b.r ? a : b)), ownVs, agl);
   const prevVoice = tcasRaVoice;
@@ -355,7 +335,7 @@ function tcasEval() {
     tcasRaType = null; tcasRaVoice = '';
   }
   if (worst !== _tcasPrev) {
-    try { if (typeof fdrNote === 'function' && worst !== 'CLEAR') fdrNote(`TCAS ${worst}${cmd ? ' ' + cmd.type : ''}`, worst === 'RA' ? 'err' : 'warn'); } catch (e) { _swallow(e); }
+    try { if (worst !== 'CLEAR') fdrNote(`TCAS ${worst}${cmd ? ' ' + cmd.type : ''}`, worst === 'RA' ? 'err' : 'warn'); } catch (e) { _swallow(e); }
     _tcasPrev = worst;
   }
 }
@@ -367,7 +347,7 @@ function tcasAnn() {
 function tcasTargets() { return traffic; }
 // PFD TCAS 창에 그린다(03-pfd.js drawPfdInset) — 기수 위 · 6NM 고리
 function tcasDrawInset(g, cx, cy, r) {
-  const hd = (S.hdg || 0) * Math.PI / 180;
+  const hd = (S.hdg || 0) * D2R;
   if (tcasTesting()) { tcasDrawTest(g, cx, cy, r); return; }
   for (const t of traffic) {
     if (t.r > 6.5 || !tcasShow(t)) continue;
@@ -375,7 +355,7 @@ function tcasDrawInset(g, cx, cy, r) {
     const px = cx + x / 6 * r, py = cy - y / 6 * r, s = 6;
     // Motion Vector — VECT Duration 동안 갈 자리까지(땅에 대한 움직임 · 기수 위)
     if (tcasCfg.motion) {
-      const d = (t.spd || 0) * tcasCfg.vect / 3600, th = (t.hdg || 0) * Math.PI / 180;
+      const d = (t.spd || 0) * tcasCfg.vect / 3600, th = (t.hdg || 0) * D2R;
       const vx = d * Math.sin(th), vy = d * Math.cos(th), mx = vx * Math.cos(hd) - vy * Math.sin(hd), my = vx * Math.sin(hd) + vy * Math.cos(hd);
       g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + mx / 6 * r, py - my / 6 * r); g.stroke();
     }
@@ -420,7 +400,7 @@ function trafficMapSync() {
 }
 setInterval(() => {
   const now = performance.now(), dt = _tfcT ? Math.min(2, (now - _tfcT) / 1000) : 0; _tfcT = now;
-  let k = 0; try { k = S.running ? (typeof simSpeed === 'number' ? simSpeed : 1) : 0; } catch (e) { k = 0; }
+  const k = simRate();
   try { trafficStep(dt * k); trafficMapSync(); } catch (e) { _swallow(e); }
 }, 250);
 
@@ -448,20 +428,20 @@ function envFromMetar(raw, fieldElevFt = 0, when = new Date(), lat = S.lat, lon 
   return { env: o, wind: w, sunEl: el };
 }
 function sunElevation(d, lat, lon) {
-  const rad = Math.PI / 180, day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
+  const rad = D2R, day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
   const decl = -23.44 * Math.cos(rad * 360 / 365 * (day + 10));
   const utcH = d.getUTCHours() + d.getUTCMinutes() / 60, ha = (utcH + lon / 15 - 12) * 15;
   return Math.asin(Math.sin(lat * rad) * Math.sin(decl * rad) + Math.cos(lat * rad) * Math.cos(decl * rad) * Math.cos(ha * rad)) / rad;
 }
 function envApplyMetar(raw, icao, elevFt) {
   const r = envFromMetar(raw, elevFt || 0);
-  if (typeof envSet === 'function') envSet(r.env);
+  envSet(r.env);
   if (r.wind.spd != null) { try { if (r.wind.dir != null) windDir = r.wind.dir; windSpd = r.wind.spd; } catch (e) { _swallow(e); } }
   try { uiToast(`METAR ${icao || ''} — 바람 ${r.wind.dir ?? 'VRB'}°/${r.wind.spd ?? 0}kt${r.env.gust ? ' G+' + r.env.gust : ''} · 시정 ${r.env.vis ? r.env.vis + 'km' : '10km+'} · 구름 ${r.env.ceil ? r.env.ceil + 'ft' : '없음'} · ${({ DAY: '주간', DUSK: '황혼', NIGHT: '야간' })[r.env.tod]}`); } catch (e) { _swallow(e); }
   return r;
 }
 async function envMetarNearest() {
-  const near = (typeof _nearestAirport === 'function') ? _nearestAirport() : null;
+  const near = _nearestAirport();
   if (!near) { try { uiToast('가까운 공항이 없습니다'); } catch (e) { _swallow(e); } return null; }
   const ctl = new AbortController(); setTimeout(() => ctl.abort(), 7000);
   let raw = null;
@@ -488,17 +468,17 @@ function toggleSettings() {
       else if (k === 'rate') { appSet.rate = +v; appSetSave(); }
       else if (k === 'mission') { appSet.mission = v; appSetSave(); }
       else if (k === 'stickK' || k === 'stickDead') { appSet[k] = +v; appSetSave(); }   // 화면 조종간(STICK) 감도 · 데드존(14-simmode.js vStickCyclic)
-      else if (k === 'voiceTest') { if (typeof speak === 'function') speak(`${appSet.callsign}, radar contact, maintain VFR.`); }
-      else if (k === 'raCall' && typeof envSet === 'function') envSet({ raCall: v === '1' });
+      else if (k === 'voiceTest') { speak(`${appSet.callsign}, radar contact, maintain VFR.`); }
+      else if (k === 'raCall') envSet({ raCall: v === '1' });
       else if (k === 'export') settingsExport();
-      else if (k === 'reset') Promise.resolve(typeof uiConfirm === 'function' ? uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.') : false).then(ok => { if (ok) settingsReset(); });
-      else if (k === 'unit' && typeof setUnit === 'function') { const [kind, val] = v.split('='); setUnit(kind, val); }
-      else if (k === 'joy' && typeof toggleJoy === 'function') { w.style.display = 'none'; toggleJoy(); return; }
-      else if (k === 'kbd' && typeof toggleKbdShortcuts === 'function') { w.style.display = 'none'; toggleKbdShortcuts(); return; }
+      else if (k === 'reset') Promise.resolve(uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.')).then(ok => { if (ok) settingsReset(); });
+      else if (k === 'unit') { const [kind, val] = v.split('='); setUnit(kind, val); }
+      else if (k === 'joy') { w.style.display = 'none'; toggleJoy(); return; }
+      else if (k === 'kbd') { w.style.display = 'none'; toggleKbdShortcuts(); return; }
       _setRender();
     });
     w.addEventListener('change', e => {
-      if (e.target.dataset.setv === 'voice') { appSet.voice = e.target.value; appSetSave(); if (typeof speak === 'function') speak(`${appSet.callsign}, wind two seven zero at eight, cleared to land.`); }
+      if (e.target.dataset.setv === 'voice') { appSet.voice = e.target.value; appSetSave(); speak(`${appSet.callsign}, wind two seven zero at eight, cleared to land.`); }
       if (e.target.dataset.setv === 'callsign') { appSet.callsign = e.target.value.trim() || 'Coastguard zero one'; appSetSave(); }
       if (e.target.dataset.setv === 'file') { const f = e.target.files && e.target.files[0]; if (f) f.text().then(settingsImport); e.target.value = ''; }
     });
@@ -516,10 +496,9 @@ function _setRender() {
     <div class="set-row"><span>리드백 확인(음성 인식)</span><div>${tg('readback', appSet.readback)}</div></div>
     <div class="set-row"><span>말 빠르기</span><div>${[0.85, 1.05, 1.3].map(r => `<button class="sim-btn ${appSet.rate === r ? 'on' : ''}" data-set="rate:${r}">${r === 0.85 ? '느리게' : r === 1.05 ? '보통' : '빠르게'}</button>`).join('')}</div></div>
     <div class="set-row"><span>관제 목소리</span><div><select data-setv="voice">${(() => {
-      const vs = typeof speakVoices === 'function' ? speakVoices() : [], cur = typeof speakVoice === 'function' ? speakVoice() : null;
-      const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-      return `<option value="" ${!appSet.voice ? 'selected' : ''}>자동(자연스러운 여성 영어${cur && !appSet.voice ? ' — ' + esc(cur.name) : ''})</option>` +
-        vs.map(v => `<option value="${esc(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
+      const vs = speakVoices(), cur = speakVoice();
+      return `<option value="" ${!appSet.voice ? 'selected' : ''}>자동(자연스러운 여성 영어${cur && !appSet.voice ? ' — ' + escHtml(cur.name) : ''})</option>` +
+        vs.map(v => `<option value="${escHtml(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${escHtml(v.name)} · ${escHtml(v.lang)}</option>`).join('');
     })()}</select><button class="sim-btn" data-set="voiceTest:1">▶ 들어 보기</button></div></div>
     <div class="set-row"><span>임무(Watchman 교신)</span><div>${[['patrol', 'Sea patrol'], ['medevac', 'MEDEVAC'], ['sar', 'Search and Rescue']].map(([v, l]) => `<button class="sim-btn ${appSet.mission === v ? 'on' : ''}" data-set="mission:${v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>콜사인(관제)</span><div><input type="text" data-setv="callsign" value="${appSet.callsign.replace(/"/g, '&quot;')}"></div></div>
@@ -535,6 +514,7 @@ function _setRender() {
     <div class="set-row"><span>모든 설정</span><div><button class="sim-btn" data-set="export">내보내기</button><label class="sim-btn">들여오기<input type="file" accept=".json" data-setv="file" hidden></label><button class="sim-btn" data-set="reset">초기화</button></div></div>
     <div class="set-note">내보내기 파일에는 조이스틱 축 · 버튼 배정 · 키보드 단축키 · 단위 · 창 배치 · 환경 · 시나리오 · 저장 비행 · 비행계획이 모두 들어갑니다.<br>
       환경(시간대 · 시정 · 바다 · 돌풍 · 구름 · 지면 · 교통량)은 🌙 ENV 에서 고릅니다.</div></div>`;
+  appHookRun('setRender');   // 덧붙이는 줄 — 58-help-qr(QR) · 61-admin(기록 · 자료 · 백업) · 54-design-c(탭)
 }
 // 모든 설정 — 이 기기 localStorage 의 앱 항목을 묶음별로 내보내고 들여온다(조이스틱 · 단위 · 창 배치까지).
 //   빼는 것: 한 번 본 안내 표시 · 지도 타일 같은 캐시(Cache Storage — 지도 미리 받기가 따로 맡는다)
@@ -564,8 +544,8 @@ function settingsCollect() {
       const v = localStorage.getItem(k); if (v !== null && v.length < 2e6) o[k] = v;
     }
   } catch (e) { _swallow(e); }
-  try { if (typeof scnList === 'function') { const a = scnList(); if (a.length) o.scnList = JSON.stringify(a); } } catch (e) { _swallow(e); }        // 시나리오는 IndexedDB
-  try { if (typeof fdrSavedList === 'function' && fdrSavedList().length) o.fdrSaved = JSON.stringify(fdrSavedList()); } catch (e) { _swallow(e); }   // 저장 비행은 IndexedDB
+  try { { const a = scnList(); if (a.length) o.scnList = JSON.stringify(a); } } catch (e) { _swallow(e); }        // 시나리오는 IndexedDB
+  try { if (fdrSavedList().length) o.fdrSaved = JSON.stringify(fdrSavedList()); } catch (e) { _swallow(e); }   // 저장 비행은 IndexedDB
   return o;
 }
 function settingsSummary(o) {
@@ -575,9 +555,9 @@ function settingsSummary(o) {
 function settingsExport() {
   const o = settingsCollect();
   o._meta = JSON.stringify({ app: 'shinesong', ed: typeof APP_EDITION !== 'undefined' ? APP_EDITION : '', at: new Date().toISOString() });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'shinesong-settings.json';
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  appDownload('shinesong-settings.json', JSON.stringify(o), 'application/json');
   try { uiToast(`설정을 내보냈습니다 — ${settingsSummary(settingsCollect())}`, '', 4000); } catch (e) { _swallow(e); }
+  appHookRun('settingsExport', o);   // 61-admin — 백업 시각
   return o;
 }
 function settingsImport(text) {
@@ -586,8 +566,8 @@ function settingsImport(text) {
     const o = JSON.parse(text);
     for (const k of Object.keys(o)) {
       if (k === '_meta' || SET_SKIP.test(k) || typeof o[k] !== 'string') continue;
-      if (k === 'fdrSaved' && typeof fdrSavedReplace === 'function') fdrSavedReplace(JSON.parse(o[k]));
-      else if (k === 'scnList' && typeof _scnSaveList === 'function') _scnSaveList(JSON.parse(o[k]));
+      if (k === 'fdrSaved') fdrSavedReplace(JSON.parse(o[k]));
+      else if (k === 'scnList') _scnSaveList(JSON.parse(o[k]));
       else localStorage.setItem(k, o[k]);
       n++;
     }
@@ -598,9 +578,9 @@ function settingsImport(text) {
 }
 function settingsReset() {
   const ks = Object.keys(settingsCollect()).filter(k => _setGroup(k) !== '비행계획 · 차트').concat(SET_KEYS);   // 비행계획 · 차트(사용자 자료)는 남긴다
-  ks.forEach(k => { try { localStorage.removeItem(k); } catch (e) { _swallow(e); } });
-  try { if (typeof fdrSavedReplace === 'function') fdrSavedReplace([]); } catch (e) { _swallow(e); }
-  try { if (typeof _scnSaveList === 'function') _scnSaveList([]); } catch (e) { _swallow(e); }
+  ks.forEach(k => { lsDel(k); });
+  try { fdrSavedReplace([]); } catch (e) { _swallow(e); }
+  try { _scnSaveList([]); } catch (e) { _swallow(e); }
   try { uiToast('설정을 지웠습니다 — 다시 열면 처음 상태입니다'); } catch (e) { _swallow(e); }
 }
 
@@ -640,7 +620,7 @@ function toggleTools(ev) {
   _toolsLiveSync(m);
   m.style.maxHeight = ''; m.style.display = 'block'; m.scrollTop = 0;
   const vh = view.innerHeight, mw = m.offsetWidth || 180, mh = m.offsetHeight || 260;
-  m.style.left = Math.max(6, Math.min(view.innerWidth - mw - 6, r.right - mw)) + 'px';
+  m.style.left = clamp(r.right - mw, 6, view.innerWidth - mw - 6) + 'px';
   // 아래 자리가 모자라면(지도 창 아래 단추 줄) 단추 위로 연다 — 위아래 모두 모자라면(작은 화면 · 칵핏 모드)
   //   넓은 쪽에 열고 메뉴 안에서 굴린다(스크롤) · 그 자리도 좁으면(240px 아래) 화면 높이 그대로 쓴다
   const below = r.bottom + 4, spB = vh - 6 - below, spA = r.top - 4 - 6;
@@ -719,7 +699,7 @@ function rtcLinkOpen(rx, tx, onText) {
   go();
   return L;
 }
-// ── QR — 만들기(vendor/qrcode.js) · 읽기(BarcodeDetector 가 있으면 그것, 없으면 vendor/jsQR.js) — 필요할 때만 읽어 온다 ──
+// ── QR — 만들기(vendor/qrcode.js) · 읽기(BarcodeDetector 가 있으면 그것, 없으면 vendor/jsQR.min.js) — 필요할 때만 읽어 온다 ──
 async function qrSvg(text) {
   if (typeof qrcode !== 'function') await libNeed('qr');
   const q = qrcode(0, 'L'); q.addData(text); q.make();

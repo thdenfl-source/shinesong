@@ -47,7 +47,13 @@
 ## 7. 코드 관리 도구
 | 도구 | 쓰임 |
 |---|---|
-| `node tests/check-globals.mjs` | 파일끼리 같은 전역 이름을 두 번 만들지 않았는지(CI 가 돌린다) |
+| `npm run check` | 아래 정적 점검을 한 번에(CI 도 같은 것을 돌린다) |
+| `node tests/check-globals.mjs` | 파일끼리 같은 전역 이름 · 검사 손잡이(tests/lib/app-hooks.js)와 앱 이름 겹침 · 군더더기 typeof 가드 |
+| `node tests/check-size.mjs` | js 파일 120KB 상한(예외 없음 — 넘으면 조각으로 나눈다) |
+| `node tests/check-waits.mjs` | 검사의 고정 대기(waitForTimeout) 수 상한 — 새 검사는 조건 대기 |
+| `node tests/check-lskeys.mjs` | 앱이 쓰는 저장(localStorage) 키 목록(tests/ls-keys.json)과 코드가 같은지 |
 | `node tools/find-dead.mjs` | 어디서도 부르지 않는 함수 후보 — 지우기 전에 사람이 확인한다 |
+| `node tools/find-dead-css.mjs` | 어디서도 쓰지 않는 CSS 규칙 후보 · !important 상한 |
+| `node tools/gen-core.mjs` | sw.js CORE(오프라인 캐시 목록)를 index.html 에서 다시 쓴다(`--check` — 다르거나 진단 이름표가 빠지면 실패) |
 | `tests/flaky.md` | 부하가 걸리면 가끔 실패하는 검사 목록 · 원인 · 고친 내역 |
 | `node tools/sync-fs.mjs ../flightsimulator --verify` | 두 저장소 앱 파일이 같은지(자동 복사가 캐시 꼬리만 다르게 둔다) |

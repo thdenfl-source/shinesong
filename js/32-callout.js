@@ -54,7 +54,7 @@ const RA_WORDS = { 500: 'five hundred', 100: 'one hundred', 50: 'fifty', 20: 'tw
 const _raArm = {};
 let _raPrev = null;
 function raCalloutStep() {
-  if (typeof acB206 === 'function' && acB206()) return;
+  if (acB206()) return;
   if (typeof env !== 'undefined' && !env.raCall) { _raPrev = null; return; }
   let ra; try { ra = radarAltFt(); } catch (e) { return; }
   if (!S.running || !Number.isFinite(ra)) { _raPrev = ra; return; }
@@ -120,9 +120,9 @@ function atcTrend(ap) {                                 // + 멀어진다 · −
   if (!old) return 0;
   return distance(S.lat, S.lon, ap.lat, ap.lon) - distance(old.lat, old.lon, ap.lat, ap.lon);
 }
-function atcOnRunway() { try { const f = typeof rwyFlatAt === 'function' ? rwyFlatAt(S.lat, S.lon) : null; return !!f && f.rwyW >= 0.99; } catch (e) { return false; } }   // 활주로 면 위(공항 둘레 1NM 평탄화는 빼고)
+function atcOnRunway() { try { const f = rwyFlatAt(S.lat, S.lon); return !!f && f.rwyW >= 0.99; } catch (e) { return false; } }   // 활주로 면 위(공항 둘레 1NM 평탄화는 빼고)
 function atcRadial(ap) {
-  let b = (Math.atan2((S.lon - ap.lon) * Math.cos(S.lat * Math.PI / 180), S.lat - ap.lat) * 180 / Math.PI + 360) % 360;
+  let b = (Math.atan2((S.lon - ap.lon) * Math.cos(S.lat * D2R), S.lat - ap.lat) * 180 / Math.PI + 360) % 360;
   try { if (typeof toMag === 'function') b = toMag(b); } catch (e) { _swallow(e); }
   return String(Math.round(b) % 360 || 360).padStart(3, '0');
 }
@@ -131,7 +131,7 @@ function atcAltimeter() { const h = (typeof window._qnhHpa === 'number' && Numbe
 function atcDepBound(ap) {
   const w = (S.wps || []).find(x => x && Number.isFinite(x.lat) && distance(ap.lat, ap.lon, x.lat, x.lon) > 5);
   if (!w) return null;
-  const b = (Math.atan2((w.lon - ap.lon) * Math.cos(ap.lat * Math.PI / 180), w.lat - ap.lat) * 180 / Math.PI + 360) % 360;
+  const b = (Math.atan2((w.lon - ap.lon) * Math.cos(ap.lat * D2R), w.lat - ap.lat) * 180 / Math.PI + 360) % 360;
   return ['north', 'east', 'south', 'west'][Math.round(b / 90) % 4];
 }
 function atcTwrCall(fac, gnd, c) {
@@ -176,7 +176,7 @@ function atcPilotShow(fac, pilot) {
   atcPilotLast = pilot;
   const ph = (String(pilot).match(/\bRK[A-Z]{2}\b/) || [])[0];
   try { uiToast(`🎙 PILOT — ${pilot}${ph ? ` (${ph} = ${atcIcaoWords(ph)})` : ''}`, '', 6000); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`조종사 ${fac.name} ${fac.kind}: ${pilot}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`조종사 ${fac.name} ${fac.kind}: ${pilot}`); } catch (e) { _swallow(e); }
 }
 let atcPilotLast = null;
 // 접근 관제 — 레이더 포착 뒤 유도 단계 · 주파수 읽기(118.1 → "one one eight decimal one")
@@ -185,8 +185,8 @@ const _sayF = f => { const t = (+f).toFixed(3).replace(/0+$/, '').replace(/\.$/,
 // 레이더 유도 — 활주로 연장선 위 5NM 지점(최종 진입 시작)으로 가는 기수 · 그쪽으로 도는 방향
 function atcVector(fac, rwy) {
   const rh = rwy ? parseInt(rwy, 10) * 10 : 0, back = (rh + 180) % 360;
-  const tgt = { lat: fac.ap.lat + 5 / 60 * Math.cos(back * Math.PI / 180), lon: fac.ap.lon + 5 / 60 * Math.sin(back * Math.PI / 180) / Math.cos(fac.ap.lat * Math.PI / 180) };
-  let h = (Math.atan2((tgt.lon - S.lon) * Math.cos(S.lat * Math.PI / 180), tgt.lat - S.lat) * 180 / Math.PI + 360) % 360;
+  const tgt = { lat: fac.ap.lat + 5 / 60 * Math.cos(back * D2R), lon: fac.ap.lon + 5 / 60 * Math.sin(back * D2R) / Math.cos(fac.ap.lat * D2R) };
+  let h = (Math.atan2((tgt.lon - S.lon) * Math.cos(S.lat * D2R), tgt.lat - S.lat) * 180 / Math.PI + 360) % 360;
   try { if (typeof toMag === 'function') h = toMag(h); } catch (e) { _swallow(e); }
   h = Math.round(h / 10) * 10 % 360 || 360;
   const cur = (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), d = ((h - cur) % 360 + 540) % 360 - 180;
@@ -284,14 +284,14 @@ function atcReply(fac) {
         txt = `${atcCs()}, ${nm} Approach, contact tower${twrF ? ' ' + _sayF(twrF) : ''}.`;
         atcExpect = { t: Date.now(), items: [['tower']] }; atcApp.contact = false; atcSquawk = null;
       } else {
-        const vec = atcVector(fac, rwy), alt = Math.max(1500, Math.min(4000, Math.round(fac.d * 300 / 500) * 500));
+        const vec = atcVector(fac, rwy), alt = clamp(Math.round(fac.d * 300 / 500) * 500, 1500, 4000);
         atcPilotShow(fac, `${nm} Approach, ${atcCs()}, request vectors for ${rwy ? 'runway ' + rwy : 'landing'}.`);
         txt = `${atcCs()}, ${nm} Approach, turn ${vec.turn} heading ${_say3(vec.hdg)}, ${S.alt > alt + 100 ? 'descend and maintain' : 'maintain'} ${_altWords(alt)} feet, expect ${rwy ? `runway ${_say3(rwy)}` : 'visual approach'}.`;
         atcExpect = { t: Date.now(), items: [['heading'], vec.hdg.split(''), _altWords(alt).split(' ')] };
       }
     } else if (code === atcSquawk && (mode === 'ALT' || mode === 'ON')) {
       atcApp.contact = true; atcApp.icao = fac.icao;
-      const brg = Math.round((Math.atan2((S.lon - fac.ap.lon) * Math.cos(S.lat * Math.PI / 180), S.lat - fac.ap.lat) * 180 / Math.PI + 360) % 360);
+      const brg = Math.round((Math.atan2((S.lon - fac.ap.lon) * Math.cos(S.lat * D2R), S.lat - fac.ap.lat) * 180 / Math.PI + 360) % 360);
       const dir = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(brg / 45) % 8];
       const malt = Math.max(1000, Math.round((S.alt || 0) / 500) * 500);
       txt = `${atcCs()}, ${nm} Approach, radar contact, ${Math.round(fac.d)} miles ${dir} of ${nm}, maintain ${_altWords(malt)} feet.` + atcTrafficInfo();
@@ -301,7 +301,7 @@ function atcReply(fac) {
   atcLast = { kind: fac.kind, icao: fac.icao, txt };
   _say(txt, true);
   try { uiToast(`📻 ${fac.kind === 'WATCHMAN' ? 'Watchman' : fac.name + ' ' + fac.kind} — ${txt}`, '', 6000); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`관제 ${fac.name} ${fac.kind}: ${txt}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`관제 ${fac.name} ${fac.kind}: ${txt}`); } catch (e) { _swallow(e); }
   return txt;
 }
 // ── 리드백 확인 — 관제 지시 뒤 30초 안의 다음 송신은 리드백으로 듣는다(브라우저 음성 인식 · ⚙ 설정 '리드백 확인') ──
@@ -332,11 +332,11 @@ function atcCheckReadback(heard, exp = atcExpect) {
 }
 function atcReadbackResult(heard) {
   const r = atcCheckReadback(heard); atcExpect = null; if (!r) return null;
-  if (r.ok) { try { uiToast('📻 리드백 정확', '', 2500); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote('리드백 정확'); } catch (e) { _swallow(e); } }
+  if (r.ok) { try { uiToast('📻 리드백 정확', '', 2500); } catch (e) { _swallow(e); } try { fdrNote('리드백 정확'); } catch (e) { _swallow(e); } }
   else {
     const txt = `${atcCs()}, negative, read back ${r.missing.join(' ')}.`;
     _say(txt, true); try { uiToast(`📻 리드백 틀림 — 빠진 것: ${r.missing.join(' · ')}`, 'warn', 4000); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote(`리드백 틀림(${r.missing.join(' · ')})`, 'warn'); } catch (e) { _swallow(e); }
+    try { fdrNote(`리드백 틀림(${r.missing.join(' · ')})`, 'warn'); } catch (e) { _swallow(e); }
   }
   return r;
 }
@@ -350,8 +350,8 @@ function atcPttStart() {
 function atcTrafficInfo() {
   const T = (typeof traffic !== 'undefined') ? traffic.filter(t => t.r < 8).sort((a, b) => a.r - b.r) : [];
   if (!T.length) return '';
-  const t = T[0], v = { n: (t.lat - S.lat) * 60, e: (t.lon - S.lon) * 60 * Math.cos(S.lat * Math.PI / 180) };
-  const rel = ((Math.atan2(v.e, v.n) * 180 / Math.PI - S.hdg) % 360 + 360) % 360, clock = Math.round(rel / 30) || 12;
+  const t = T[0], v = { n: (t.lat - S.lat) * 60, e: (t.lon - S.lon) * 60 * Math.cos(S.lat * D2R) };
+  const rel = normA(Math.atan2(v.e, v.n) * 180 / Math.PI - S.hdg), clock = Math.round(rel / 30) || 12;
   return ` Traffic, ${clock} o'clock, ${Math.max(1, Math.round(t.r))} miles, ${_altWords(Math.max(500, Math.round(t.alt / 100) * 100))} feet.`;
 }
 // PTT 를 놓았을 때(26-b206radio.js b206Ptt) — 송신한 주파수
@@ -379,7 +379,6 @@ const CL_RULES = [
 const CL_VAL = { ON: ['ON', 'SET', 'OPEN', 'IN'], OFF: ['OFF', 'RELEASE', 'OUT'], 'FUEL OPEN': ['OPEN'], AUTO: ['AUTO'], APU: ['APU'], 'APU GEN': ['APU GEN'], FLY: ['FLY'], IDLE: ['IDLE'] };
 // 항목 글 → { ok: true/false, now: '지금 값' } · 확인할 수 없는 항목은 null
 function clAutoState(text) {
-  if (typeof ovhdGet !== 'function') return null;
   const m = String(text).match(/^(.+?)\s*[–-]\s*([A-Z][A-Z /]*?)(?:[.(]|$)/); if (!m) return null;
   const name = m[1].trim().toUpperCase(), want = m[2].trim();
   const rule = CL_RULES.find(([re]) => re.test(name)); if (!rule) return null;
@@ -389,7 +388,7 @@ function clAutoState(text) {
   if (now.some(v => v === undefined || v === null)) return null;
   return { ok: now.every(v => okVals.includes(String(v))), now: [...new Set(now)].join('/') };
 }
-setInterval(() => { try { if (typeof clAutoRefresh === 'function') clAutoRefresh(); } catch (e) { _swallow(e); } }, 1000);
+setInterval(() => { try { clAutoRefresh(); } catch (e) { _swallow(e); } }, 1000);
 
 // ── 흰수리(KUH-1CG) PTT — CDU AUDIO 의 MIC 로 고른 무전기로 송신한다 ──
 //   COM1 · COM2(VHF-AM) — 놓으면 그 주파수의 관제 시설이 답한다(atcOnTx · 리드백 확인도 Bell 과 같다)
@@ -398,7 +397,7 @@ let _kuhTx = false, _kuhTxSnd = null, _kuhTxTgt = null;
 function kuhTxTarget() {
   const mic = typeof cduMic === 'function' ? cduMic() : 'COM1';
   try { if (typeof arcTxTarget === 'function') { const a = arcTxTarget(mic); if (a) return a; } } catch (e) { _swallow(e); }   // ARC-210(49-arc210.js) — 팬더 U/VHF · CN-235 ACU TX1/TX4
-  const dc = (() => { try { return typeof pwrDc === 'function' ? pwrDc() : true; } catch (e) { return true; } })();
+  const dc = (() => { try { return pwrDc(); } catch (e) { return true; } })();
   if (!mic || mic === 'OFF') return { name: 'OFF', ok: false, why: 'MIC 가 꺼져 있습니다(CDU AUDIO 에서 MIC 를 고르십시오)' };
   if (!dc) return { name: mic, ok: false, why: '전원(DC 버스)이 없습니다' };
   if (mic === 'COM1' || mic === 'COM2') { const r = typeof cduRadio === 'function' ? cduRadio(mic.toLowerCase()) : null; return r ? { name: mic, f: +r.act, ok: true } : { name: mic, ok: false, why: `${mic} 주파수를 읽지 못했습니다` }; }
@@ -422,7 +421,7 @@ function kuhPtt(on) {
     _kuhTx = true; _kuhTxTgt = t;
     try { uiToast(`🎙 송신 — ${t.name}${t.f ? ' ' + t.f.toFixed(3) : ''}`, '', 1500); } catch (e) { _swallow(e); }
     try { atcPttStart(); } catch (e) { _swallow(e); }
-    try { const ac = typeof _adfAudioCtx === 'function' ? _adfAudioCtx() : null; if (ac && ac.state === 'running' && typeof _b206TxNoise === 'function') _kuhTxSnd = _b206TxNoise(ac, 0.01); } catch (e) { _swallow(e); }
+    try { const ac = _adfAudioCtx(); if (ac && ac.state === 'running') _kuhTxSnd = _b206TxNoise(ac, 0.01); } catch (e) { _swallow(e); }
   } else {
     _kuhTx = false; const t = _kuhTxTgt; _kuhTxTgt = null;
     try { if (_kuhTxSnd) { const s0 = _kuhTxSnd, ac = s0.src.context; _kuhTxSnd = null; s0.g.gain.linearRampToValueAtTime(0, ac.currentTime + 0.15); s0.src.stop(ac.currentTime + 0.16); } } catch (e) { _swallow(e); }
@@ -430,12 +429,12 @@ function kuhPtt(on) {
     else if (t && t.noAtc && atcExpect) try { atcOnTx(0); } catch (e) { _swallow(e); }      // 리드백을 다른 무전기로 했어도 듣기는 마친다
   }
   try { document.querySelectorAll('[data-ptt-kuh]').forEach(b => b.classList.toggle('on', _kuhTx)); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function' && on) fdrNote(`송신 ${_kuhTxTgt ? _kuhTxTgt.name : ''}${_kuhTxTgt && _kuhTxTgt.f ? ' ' + _kuhTxTgt.f.toFixed(3) : ''}`); } catch (e) { _swallow(e); }
+  try { if (on) fdrNote(`송신 ${_kuhTxTgt ? _kuhTxTgt.name : ''}${_kuhTxTgt && _kuhTxTgt.f ? ' ' + _kuhTxTgt.f.toFixed(3) : ''}`); } catch (e) { _swallow(e); }
 }
 function kuhTxOn() { return _kuhTx; }
 // 두 기종 함께 — 조이스틱 · 키 PTT
 function radioPtt(on) {
-  if (typeof acB206 === 'function' && acB206()) { if (typeof b206Ptt === 'function') b206Ptt(on); }
+  if (acB206()) { b206Ptt(on); }
   else kuhPtt(on);
 }
 // CDU AUDIO 의 🎙 PTT 단추 — 누르는 동안(다시 그려져도 듣도록 문서에서 받는다)

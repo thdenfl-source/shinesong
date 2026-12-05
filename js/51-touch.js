@@ -24,7 +24,7 @@ function tzReset() { TZ.k = 1; TZ.x = 0; TZ.y = 0; tzApply(); }
 function tzZoomAt(k, cx, cy) {
   const c = _tzEl(); if (!c) return;
   const r = c.parentElement.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
-  const nk = Math.max(1, Math.min(TZ.max, k));
+  const nk = clamp(k, 1, TZ.max);
   TZ.x = px - (px - TZ.x) * nk / TZ.k; TZ.y = py - (py - TZ.y) * nk / TZ.k; TZ.k = nk;
   tzApply();
 }
@@ -77,7 +77,7 @@ function _tzPhoneLayout() {
     const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
     if (localStorage.getItem('splitMode') || localStorage.getItem('layout:' + ac)) return false;
     if (!(window.innerWidth < 600 && window.innerHeight > window.innerWidth)) return false;
-    if (typeof setSplitMode === 'function') { setSplitMode(2); return true; }
+    setSplitMode(2); return true;
   } catch (e) { _swallow(e); }
   return false;
 }
@@ -85,5 +85,5 @@ try { appRegister({ tzReset }); } catch (e) { _swallow(e); }
 (function tzInit() {
   try { _tzPhoneLayout(); } catch (e) { _swallow(e); }
   const go = () => { try { _tzMount(); } catch (e) { _swallow(e); } };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  appReady(go);
 })();

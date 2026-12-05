@@ -35,11 +35,11 @@ try {
   }
 } catch (e) { _swallow(e); }
 function _s92mSave() {
-  try { localStorage.setItem(S92M_KEY, JSON.stringify({ ag: s92m.ag, cfg: s92m.cfg, exc: s92m.exc.slice(-30), crewT: s92m.hl.crewT })); } catch (e) { _swallow(e); }
+  lsSetJson(S92M_KEY, { ag: s92m.ag, cfg: s92m.cfg, exc: s92m.exc.slice(-30), crewT: s92m.hl.crewT });
 }
 const _s92mT = (g, t, x, y, fs, col = S92P_C.wht, al = 'left') => { g.font = _spF(fs); g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(t, x, y); };
 const _s92mZ = ms => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}Z`; };
-const _s92mE = () => { try { return typeof eisData === 'function' ? eisData() : null; } catch (e) { return null; } };
+const _s92mE = () => { try { return eisData(); } catch (e) { return null; } };
 const _s92mP = () => _spV(() => engParams(), { e1: { ng: 0, tgt: 0, tq: 0, np: 0 }, e2: { ng: 0, tgt: 0, tq: 0, np: 0 }, nr: 0 });
 function _s92mTitle(g, t, sub) {
   _s92mT(g, t, 300, 40, 24, S92P_C.wht, 'center');
@@ -189,7 +189,7 @@ function _s92mHums(g, H, now) {
       ['MGB OIL P / T', `${Math.round(mgb[1])} / ${Math.round(mgb[0])}`], ['TQ 1 / 2', `${Math.round(P.e1.tq || 0)} / ${Math.round(P.e2.tq || 0)} %`],
       ['ENG 1 CHIP', 'NORMAL'], ['ENG 2 CHIP', 'NORMAL'], ['MGB CHIP', 'NORMAL'], ['IGB / TGB CHIP', 'NORMAL'], ['SHAFT INDICATORS', 'NORMAL']].forEach((r, i) => row(i, ...r));
   } else if (H.hums === 'VIB') {
-    const k = Math.max(0, Math.min(1, spd / 165)), v = (b, s) => (b + s * k).toFixed(2);
+    const k = clamp(spd / 165, 0, 1), v = (b, s) => (b + s * k).toFixed(2);
     [['MR 1/REV VERT', `${v(0.04, 0.10)} IPS`], ['MR 1/REV LAT', `${v(0.03, 0.06)} IPS`], ['MR 4/REV CABIN', `${v(0.06, 0.18)} IPS`], ['TR 1/REV', `${v(0.05, 0.05)} IPS`],
       ['MGB INPUT 1', `${v(0.12, 0.05)} G`], ['MGB INPUT 2', `${v(0.12, 0.05)} G`], ['TAIL SHAFT', `${v(0.08, 0.04)} IPS`], ['OIL COOLER FAN', `${v(0.10, 0.02)} IPS`],
       ['ACQUISITION', spd > 100 ? 'AUTO · CRUISE' : spd < 20 ? 'AUTO · HOVER' : 'WAITING']].forEach((r, i) => row(i, ...r));
@@ -224,7 +224,7 @@ function s92Agw() {
 function s92UtilMenus() {
   const A = s92m.ag, EP = s92m.ep, uf = () => (typeof s92du !== 'undefined' ? s92du.uf : 'AGW');
   const fmtK = (l, v) => ({ lbl: l, on: () => uf() === v, act: () => { s92du.uf = v; A.pend = null; } });
-  const step = s => () => { const f = S92M_FLD.find(r => r[0] === A.sel); if (!f) return; const cur = A.pend != null ? A.pend : A[f[1]]; A.pend = Math.max(0, Math.min(f[4], cur + s * f[2])); };
+  const step = s => () => { const f = S92M_FLD.find(r => r[0] === A.sel); if (!f) return; const cur = A.pend != null ? A.pend : A[f[1]]; A.pend = clamp(cur + s * f[2], 0, f[4]); };
   const SYS = [['FUEL', 'asys_fuel'], ['ELEC', 'asys_elec'], ['AFCS', 'asys_afcs'], ['ENGINE', 'asys_eng'], ['STATUS', 'asys_status'], ['TCAS', 'tcas']];
   const cfgSel = () => (s92m.cfgP || (s92m.cfgP = Object.assign({}, s92m.cfg)));
   return {
@@ -257,7 +257,6 @@ function s92UtilDraw(g, d) {
   const uf = typeof s92du !== 'undefined' ? s92du.uf : 'AGW';
   if (uf === 'SYS') {
     _s92mTitle(g, 'UTILITY', 'SYSTEM');
-    if (typeof sysDrawTo !== 'function') return;
     if (!_s92mUc) { _s92mUc = document.createElement('canvas'); _s92mUc.width = 1000; _s92mUc.height = 630; }
     try { sysDrawTo(_s92mUc, s92du.util); } catch (e) { _swallow(e); }
     g.drawImage(_s92mUc, 224, 32, 772, 594, 112, 140, 482, 371);   // 오른쪽 큰 칸만 · 왼쪽 키 이름을 피해 오른쪽으로
@@ -291,7 +290,7 @@ const S92M_FAIL = [['hyd1', 'HYD 1'], ['hyd2', 'HYD 2'], ['hyd3', 'HYD 3'], ['ge
 function _s92mFail(g) {
   _s92mTitle(g, 'SYSTEM FAILURES (TRAINING)', 'FAIL');
   const F = typeof s92f === 'object' ? s92f : {}, E = _s92mE() || {};
-  const hp = (() => { try { return typeof hydPsi === 'function' ? hydPsi() : null; } catch (e) { return null; } })();
+  const hp = (() => { try { return hydPsi(); } catch (e) { return null; } })();
   const val = { hyd1: hp ? `${Math.round(hp[1] || 0)} PSI` : '', hyd2: hp ? `${Math.round(hp[2] || 0)} PSI` : '', hyd3: E.hyd3 != null ? `${Math.round(E.hyd3)} PSI` : '',
     gen1: _spV(() => (gcuTripped(1) ? 'OFF LINE' : 'ON LINE'), ''), gen2: _spV(() => (gcuTripped(2) ? 'OFF LINE' : 'ON LINE'), ''),
     mgb: E.mgb ? `${E.mgb[1]} PSI · ${E.mgb[0]} °C` : '' };

@@ -17,21 +17,21 @@ const KG_SRCH = { azMax: 120, elMin: 2.5, elMax: 80, azRate: 45, elRate: 25, el0
 const KG_LDG = { on: 60, max: 87.5, rate: 40, reach: 2400, k: 1.4 };
 const kgLt = { ldgE: 0, ldgTgt: null, srch: false, az: 0, el: 30, br: 1 };   // 착륙등 펼친 각(°) · 저절로 가는 목표 · 서치라이트 켬 · 방향(기수 기준 ° · 아래로 °) · 광도(0.2~1)
 const kgLdgDown = () => 90 - kgLt.ldgE;                        // 착륙등이 비추는 아래쪽 각(°)
-function kgOn() { return !(typeof acB206 === 'function' && acB206()) && !(typeof acFixedWing === 'function' && acFixedWing()); }   // CN-235 — 조종간(요크)은 43-cn235panel.js
+function kgOn() { return !acB206() && !acFixedWing(); }   // CN-235 — 조종간(요크)은 43-cn235panel.js
 function _kgToast(t, k) { try { uiToast(t, k || '', 2200); } catch (e) { _swallow(e); } }
 function _kgLdg() { return typeof env !== 'undefined' && !!env.ldg; }
 function kgLdgSet(on) {
   if (on && kgLt.ldgE < 1) kgLt.ldgTgt = KG_LDG.on;              // 접혀 있으면 켜는 대로 전방 30° 까지 펼친다(펼쳐 둔 자리면 그대로)
-  try { if (typeof envSet === 'function') envSet({ ldg: !!on }); else env.ldg = !!on; } catch (e) { _swallow(e); } kgRender(); _kgPfd(); }
+  try { envSet({ ldg: !!on }); } catch (e) { _swallow(e); } kgRender(); _kgPfd(); }
 // PFD 메시지 시현창(LANDING LT ON · SEARCH LT ON — 03-pfd.js pfdMsgs)을 곧바로
-function _kgPfd() { try { if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); } }
+function _kgPfd() { try { drawPFD(); } catch (e) { _swallow(e); } }
 // 흰수리 — 컬렉티브 SRCH LT · SRCH CTR 는 외장형 탐조등(HSL-1600 · 왼쪽 승무원 도어 밑 · 37-mission.js)을 다룬다
 function _kgHsl() { return typeof hslLink === 'function' && hslLink(); }
 function _kgHslSync() { if (!_kgHsl()) return; try { const h = hslGripState(); kgLt.srch = h.on; kgLt.az = h.az; kgLt.el = h.el; } catch (e) { _swallow(e); } }
 function kgSrchSet(on) {
   if (_kgHsl()) { try { if (!!on !== hslGripState().on) hslGripLamp(); } catch (e) { _swallow(e); } _kgHslSync(); kgRender(); _kgPfd(); return; }
   kgLt.srch = !!on;
-  try { if (typeof fdrNote === 'function') fdrNote(`서치라이트 ${kgLt.srch ? 'ON' : 'OFF'}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`서치라이트 ${kgLt.srch ? 'ON' : 'OFF'}`); } catch (e) { _swallow(e); }
   kgRender(); _kgPfd();
 }
 // 착륙등 · 서치라이트 빛 무리(29-env.js envBeams 가 부른다) — [{ az(°) · down(°) · k }]
@@ -48,10 +48,10 @@ function kgStow(which) {
   if (which === 'LDG') { kgLt.ldgTgt = 0; if (_kgLdg()) kgLdgSet(false); }
   else if (which === 'SRCH' && _kgHsl()) { try { hslStow(); } catch (e) { _swallow(e); } _kgHslSync(); }
   else if (which === 'SRCH') { if (kgLt.srch) kgSrchSet(false); kgLt.az = 0; kgLt.el = KG_SRCH.el0; }
-  try { if (typeof fdrNote === 'function') fdrNote(`STOW SEL ${which} — ${which === 'LDG' ? '착륙등' : '서치라이트'} OFF · 원위치`); } catch (e) { _swallow(e); }
+  try { fdrNote(`STOW SEL ${which} — ${which === 'LDG' ? '착륙등' : '서치라이트'} OFF · 원위치`); } catch (e) { _swallow(e); }
   kgRender();
 }
-try { if (typeof ovhdOn === 'function') ovhdOn((id, v) => { if (id === 'stowSel' && (v === 'LDG' || v === 'SRCH')) kgStow(v); }); } catch (e) { _swallow(e); }
+try { ovhdOn((id, v) => { if (id === 'stowSel' && (v === 'LDG' || v === 'SRCH')) kgStow(v); }); } catch (e) { _swallow(e); }
 // 착륙등 모터 — 목표 각까지 초당 40°(켜면 펼치고 STOW 면 접는다). ENV 등 다른 곳에서 켜도 접혀 있으면 펼친다
 let _kgLdgT = 0, _kgLdgWas = false;
 function kgLdgTick() {
@@ -64,14 +64,14 @@ function kgLdgTick() {
   if (Math.abs(d) <= st) { kgLt.ldgE = kgLt.ldgTgt; kgLt.ldgTgt = null; } else kgLt.ldgE += Math.sign(d) * st;
   kgRender();
 }
-setInterval(() => { try { kgLdgTick(); } catch (e) { _swallow(e); } }, 50);
+frameOn('kgLdg', kgLdgTick, 20);   // 화면 그리기 박자(00-sched · 예외는 진단 기록) — 창이 숨으면 쉰다(최적화 22 · 예전 50ms setInterval)
 
 // AP FAST CUT OFF(사이클릭 빨간 단추) — AP1 · AP2 를 한 번에 끊는다(하부 콘솔 AFCAU 의 AP1 · AP2 OFF 와 같다 — 상위모드 · 자세 유지 모두 풀리고 세 축 SAS)
 function kgApCut() {
-  try { if (typeof afcsReleaseAll === 'function') afcsReleaseAll(); } catch (e) { _swallow(e); }
-  try { if (typeof ovhdSet === 'function') { ovhdSet('ap1', 'IN'); ovhdSet('ap2', 'IN'); } } catch (e) { _swallow(e); }
-  try { if (typeof afcsGuard === 'function') afcsGuard(); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote('AP FAST CUT OFF — AP1 · AP2 끊음', 'warn'); } catch (e) { _swallow(e); }
+  try { afcsReleaseAll(); } catch (e) { _swallow(e); }
+  try { ovhdSet('ap1', 'IN'); ovhdSet('ap2', 'IN'); } catch (e) { _swallow(e); }
+  try { afcsGuard(); } catch (e) { _swallow(e); }
+  try { fdrNote('AP FAST CUT OFF — AP1 · AP2 끊음', 'warn'); } catch (e) { _swallow(e); }
   _kgToast('AP CUT OFF — AP1 · AP2 끊음(다시 켜려면 하부 콘솔 AFCAU 의 AP1 · AP2)', 'warn');
 }
 // ── 누르는 동안 이어지는 조작(COLL TRIM · SRCH CTR · 4-WAY BEEP · FORCE TRIM · PTT · LDG EXT/RET) ──
@@ -102,8 +102,8 @@ function _kgSrchMove(dir) {
 }
 // 조작 하나 — 누름(down) · 놓음은 _kgHoldStop
 function kgPress(k) {
-  try { if (typeof panGripPress === 'function' && acIs('as565') && panGripPress(k)) return typeof kgRender === 'function' ? kgRender() : undefined; } catch (e) { _swallow(e); }   // 팬더 손잡이(48-panther.js)
-  try { if (typeof s92GripPress === 'function' && acIs('s92') && s92GripPress(k)) return typeof kgRender === 'function' ? kgRender() : undefined; } catch (e) { _swallow(e); }   // S-92 손잡이(63-s92.js)
+  try { if (typeof panGripPress === 'function' && acIs('as565') && panGripPress(k)) return kgRender(); } catch (e) { _swallow(e); }   // 팬더 손잡이(48-panther.js)
+  try { if (typeof s92GripPress === 'function' && acIs('s92') && s92GripPress(k)) return kgRender(); } catch (e) { _swallow(e); }   // S-92 손잡이(63-s92.js)
   switch (k) {
     // 컬렉티브
     // COLL TRIM — VS 면 승강률 ±100 · ALT 면 기준 고도 ±10ft · CRHT 면 ±10ft(01-state.js collTrimStep)
@@ -115,7 +115,7 @@ function kgPress(k) {
     case 'ldgOn': return kgLdgSet(!_kgLdg());
     case 'srchLt': return kgSrchSet(!kgLt.srch);                                   // 누르면(PUSH) ON · OFF
     case 'srchBrt': case 'srchDim': { const s = k === 'srchBrt' ? 0.1 : -0.1;        // 위아래로 밀면 광도
-      return _kgHoldStart(k, () => { kgLt.br = Math.round(Math.max(0.2, Math.min(1, kgLt.br + s)) * 10) / 10; }, 350, 150); }
+      return _kgHoldStart(k, () => { kgLt.br = Math.round(clamp(kgLt.br + s, 0.2, 1) * 10) / 10; }, 350, 150); }
     case 'oei': {                                                                   // 한 엔진 상황 — 누를 때마다 OEI HI(2.5분) ↔ LOW(10분)
       if (typeof simOeiToggle !== 'function') return _kgToast('OEI 출력 전환은 SIM 모드에서 씁니다');
       simOeiToggle(); return kgRender(); }
@@ -126,7 +126,7 @@ function kgPress(k) {
     // FORCE TRIM RELEASE — 누르는 동안 트림을 풀고, 놓으면 그 자세가 새 트림
     case 'ftr': return _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { forceTrim(); if (_kgHold) _kgHold.on = true; } }, () => forceTrimRelease(), 1e9);
     case 'beepL': case 'beepR': case 'beepF': case 'beepA': { const d = k.slice(-1); return _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { startTrimHold(d); if (_kgHold) _kgHold.on = true; } }, () => stopTrimHold(), 1e9); }
-    case 'ptt': return _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { if (typeof radioPtt === 'function') radioPtt(true); if (_kgHold) _kgHold.on = true; } }, () => { if (typeof radioPtt === 'function') radioPtt(false); }, 1e9);
+    case 'ptt': return _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { radioPtt(true); if (_kgHold) _kgHold.on = true; } }, () => { radioPtt(false); }, 1e9);
     case 'gspd': try { toggleGspd(); } catch (e) { _swallow(e); } return kgRender();
     default: {
       const nm = { hook: 'HOOK EMER REL', cursor: 'CURSOR', cross: '조절 노브', dms: 'DMS', beepCtl: 'BEEP CTL', blk: '검은 단추' }[k] || k;
@@ -251,10 +251,10 @@ const KG_MINI = { coll: { x: 986, y: 808, w: 80, h: 165 }, collL: { x: 198, y: 8
 const KG_AR = { coll: 175 / 380, cyc: 200 / 380 };
 let kgPopK = null;               // 'coll' | 'cyc' | null
 function kgRender() {
-  const set = (id, h) => { const el = document.getElementById(id); if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } };
+  const set = (id, h) => domSet(document.getElementById(id), 'html', h);
   // 팬더(AS565)는 제 조종간 그림(48b-panther-ovhd.js panCollSvg · panCyclicSvg — 교범 7.6) — 있으면 부른다
-  const pan = typeof acIs === 'function' && acIs('as565') && typeof panCollSvg === 'function';
-  const s92 = typeof acIs === 'function' && acIs('s92') && typeof s92CollSvg === 'function';   // S-92(63-s92.js)
+  const pan = acIs('as565') && typeof panCollSvg === 'function';
+  const s92 = acIs('s92') && typeof s92CollSvg === 'function';   // S-92(63-s92.js)
   const coll = i => pan ? panCollSvg(i) : s92 ? s92CollSvg(i) : kgCollSvg(i), cyc = i => pan ? panCyclicSvg(i) : s92 ? s92CyclicSvg(i) : kgCyclicSvg(i);
   set('kg-mini-coll', coll('m'));
   set('kg-mini-collL', coll('n'));
@@ -344,7 +344,7 @@ document.addEventListener('pointerdown', e => {
   const kg = document.getElementById('kg-pop'), bc = document.getElementById('b206-coll-pop');
   const open = el => el && el.style.display !== 'none' && el.offsetParent !== null;
   if (open(kg) && !kg.contains(t) && !(t.closest && t.closest('.kg-mini'))) kgPop(null);
-  if (open(bc) && !bc.contains(t) && !(t.closest && t.closest('#b206-coll')) && typeof b206cPop === 'function') b206cPop(false);
+  if (open(bc) && !bc.contains(t) && !(t.closest && t.closest('#b206-coll'))) b206cPop(false);
 }, true);
 // ── 일반 화면(창 탭 CYC·COLL)의 컬렉티브 · 사이클릭 — 누르면 그대로 조작 ──
 //   흰수리: 컬렉티브 + 사이클릭 · Bell 206 / R22: 컬렉티브(27-b206coll.js — 스로틀 · STARTER · GOV RPM 등)
@@ -375,14 +375,15 @@ function gripPanelRender(force) {
   }
   let h = '';
   try {
-    h = (typeof acIs === 'function' && acIs('as565') && typeof panGripHtml === 'function') ? panGripHtml() :
-        (typeof acIs === 'function' && acIs('s92') && typeof s92GripHtml === 'function') ? s92GripHtml() :
-        (typeof acFixedWing === 'function' && acFixedWing() && typeof cnYokeHtml === 'function') ? cnYokeHtml() :
+    h = acIs('as565') && typeof panGripHtml === 'function' ? panGripHtml() :
+        acIs('s92') && typeof s92GripHtml === 'function' ? s92GripHtml() :
+        acFixedWing() && typeof cnYokeHtml === 'function' ? cnYokeHtml() :
         kgOn() ? `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${kgCollSvg('gc')}</div></div>` +
                  `<div class="grip-cell"><div class="grip-t">CYCLIC</div><div>${kgCyclicSvg('gy')}</div></div></div>`
-               : `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${typeof _b206cSvg === 'function' ? _b206cSvg() : ''}</div></div></div>`;
+               : `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE</div><div>${_b206cSvg()}</div></div></div>`;
   } catch (e) { _swallow(e); }
-  if (force || w.dataset.h !== h) { w.dataset.h = h; w.innerHTML = h; }
+  if (force && w._ds) w._ds.html = null;
+  domSet(w, 'html', h);
 }
 setInterval(() => { try { gripPanelRender(false); } catch (e) { _swallow(e); } }, 150);
 try { appRegister({ kgPop }); } catch (e) { _swallow(e); }

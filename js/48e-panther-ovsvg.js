@@ -164,7 +164,7 @@ function ocSvg() {
 
 // ── 누름 → 상태(pano) ──
 function ocDo(id, d = 1) {
-  const [k, x] = id.split(':'), up = d > 0, now = performance.now(), st = (L, v) => L[Math.max(0, Math.min(L.length - 1, L.indexOf(v) + d))];
+  const [k, x] = id.split(':'), up = d > 0, now = performance.now(), st = (L, v) => L[clamp(L.indexOf(v) + d, 0, L.length - 1)];
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
   if (k === 'lt') return panoAct(`lt:${x}:${d}`);
   if (k === 'sw') {
@@ -186,14 +186,14 @@ function ocDo(id, d = 1) {
   if (k === 'shut' || k === 'cock') return panoAct(id);
   if (k === 'thr') {   // 스로틀 — 10% 씩 · 0 이면 연료 차단(코크 SHUT) · 올리면 다시 연다
     if (!pano.thr) pano.thr = { 1: 100, 2: 100 };
-    const cur = (pano.cock || {})[x] === 'SHUT' ? 0 : pano.thr[x], n = Math.max(0, Math.min(100, cur + d * 10));
+    const cur = (pano.cock || {})[x] === 'SHUT' ? 0 : pano.thr[x], n = clamp(cur + d * 10, 0, 100);
     pano.thr[x] = n; const shut = (pano.cock || {})[x] === 'SHUT';
     if ((n <= 0) !== shut) panoAct('cock:' + x); else _panoSave();
     if (n > 0 && n < 100 && pano.gov[x] !== 'MANU' && Math.abs(d) && cur === 100) toast(`ENG ${x} 스로틀 — FADEC AUTO 에서는 FLIGHT 자리에 둔다(MANU 일 때 손으로 연료 조절)`, '', 2500);
     return;
   }
   if (k === 'fireTest') { pano.fireTest = true; return; }
-  if (k === 'vent') { const v = Math.max(0, Math.min(4, (pano.vent ?? 2) + d)); if (v !== pano.vent) { pano.vent = v; _panoSave(); toast(`환기 — ${OC_VENT[v]}${v < 2 ? ' (HOT AIR 난방)' : v > 2 ? ' (COLD AIR 외기)' : ''}`, '', 1200); } return; }
+  if (k === 'vent') { const v = clamp((pano.vent ?? 2) + d, 0, 4); if (v !== pano.vent) { pano.vent = v; _panoSave(); toast(`환기 — ${OC_VENT[v]}${v < 2 ? ' (HOT AIR 난방)' : v > 2 ? ' (COLD AIR 외기)' : ''}`, '', 1200); } return; }
   if (k === 'el') {
     const E = pano.el;
     if (x === 'inv1' || x === 'inv2') E[x] = st(['TRF', 'OFF', 'ON'], E[x]);
@@ -223,7 +223,7 @@ function ocRender() {
   const rot = (k, a) => (I.r[k] || []).forEach(e => { if (e._a !== a) { e._a = a; e.setAttribute('transform', `rotate(${a})`); } });
   const tog = (k, p) => (I.c[k] || []).forEach(e => { if (e.dataset.p !== p) e.dataset.p = p; });
   const on = (k, v) => (I.c[k] || []).forEach(e => e.classList.toggle('on', !!v));
-  let pw = true; try { pw = typeof pwrDc !== 'function' || !!pwrDc(); } catch (e) { _swallow(e); }
+  let pw = true; try { pw = !!pwrDc(); } catch (e) { _swallow(e); }
   // 조명 노브
   ['cplt', 'ohead', 'plt'].forEach(k => { rot('lt:' + k, (P.lt[k] - 5) * 26); txt(`lt:${k}V`, String(P.lt[k])); });
   rot('dim', P.sw.dim === 'ON' ? 40 : -40);
@@ -282,9 +282,9 @@ function ocZoom(pl, ms, px, py) {
   const zk = 2.4, mw = OC_W / zk, mh = OC_H / zk;
   if ((w > mw * 1.05 || h > mh * 1.05) && Number.isFinite(px)) {
     const [cx, cy] = _ocToSvg(px, py), nw = Math.min(w, mw), nh = Math.min(h, mh);
-    x = _plcCl(cx - nw / 2, x, x + w - nw); y = _plcCl(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
+    x = clamp(cx - nw / 2, x, x + w - nw); y = clamp(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
   }
-  x = w < OC_W ? _plcCl(x, 0, OC_W - w) : x; y = h < OC_H ? _plcCl(y, 0, OC_H - h) : y;
+  x = w < OC_W ? clamp(x, 0, OC_W - w) : x; y = h < OC_H ? clamp(y, 0, OC_H - h) : y;
   OC_ZM.cur = pl; _ocRoot.classList.add('lc-zoom'); _ocVbTo([x, y, w, h], ms);
   const bk = _ocRoot.querySelector('.lc-back'), k = _ocRoot.getBoundingClientRect().width / (_ocRoot.offsetWidth || 1);
   if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
@@ -325,7 +325,7 @@ function ocMount() {
 }
 if (OC_ON) {
   try { CKPIT_POP_AR.povhd = OC_W / OC_H; } catch (e) { _swallow(e); }   // 조종석 팝아웃 비율(15b)
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && OC_ZM.cur && _ocRoot && _ocRoot.getClientRects().length) ocZoom(null); });
+  appEscOn(() => { if (OC_ZM.cur && _ocRoot && _ocRoot.getClientRects().length) ocZoom(null); });
   try { appRegister({ ocZoom }); } catch (e) { _swallow(e); }
   ocMount(); setInterval(() => { try { ocMount(); ocRender(); } catch (e) { _swallow(e); } }, 400);
 }

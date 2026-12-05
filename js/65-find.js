@@ -130,13 +130,12 @@ function findRender(keepRes) {
   const w = document.getElementById('find-wrap'); if (!w) return;
   const q = w.querySelector('#find-q').value;
   if (!keepRes) _findRes = q.trim() ? findSearch(q) : FIND_ITEMS.filter(([, f]) => _findFn(f)).slice(0, 8).map(([l, f, k]) => ({ label: l, keys: k, act: f, args: [], src: 'list' }));
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   w.querySelector('#find-list').innerHTML = _findRes.length
-    ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${esc(it.label)}</button>`).join('')
+    ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${escHtml(it.label)}</button>`).join('')
     : '<div class="set-note">찾은 것이 없습니다 — 다른 말로 찾아 보십시오</div>';
 }
 // 단축키 — Ctrl+K · ⌘K · (글 입력 칸이 아닐 때) '/'
-document.addEventListener('keydown', e => {
+appKeyOn('down', e => {
   const typing = e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); toggleFind(); return; }
   if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFind(true); }

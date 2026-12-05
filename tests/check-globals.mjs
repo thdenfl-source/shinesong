@@ -63,4 +63,47 @@ for (const [n, a] of seen) {
   bad++; console.error(`✗ ${n} — ${lexical ? '뒤 파일이 읽히지 않는다' : '뒤 것이 앞 것을 덮는다'} — ${where}`);
 }
 console.log(`${bad ? '✗' : '✓'} 전역 이름 ${seen.size}개 · 파일 ${files.length}개 — 겹침 ${bad}${allowed ? ` (허용 ${allowed})` : ''}`);
+
+// ── 최적화 29 — 검사 손잡이(tests/lib/app-hooks.js)가 앱 이름과 겹치지 않는다 ──
+//   손잡이는 검사 창에 먼저 넣고 window 에 붙인다 — 앱이 같은 이름을 만들면 어느 쪽이 도는지 헷갈린다
+const hookSrc = fs.readFileSync(path.join(ROOT, 'tests', 'lib', 'app-hooks.js'), 'utf8');
+const hookNames = [...hookSrc.matchAll(/^function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map(m => m[1]);
+const hookDup = hookNames.filter(n => seen.has(n));
+for (const n of hookDup) { bad++; console.error(`✗ ${n} — 검사 손잡이(tests/lib/app-hooks.js)와 앱(${seen.get(n).map(x => x.file).join(' · ')})이 같은 이름`); }
+console.log(`${hookDup.length ? '✗' : '✓'} 검사 손잡이 ${hookNames.length}개 — 앱 이름과 겹침 ${hookDup.length}`);
+
+// ── 최적화 29 — 군더더기 typeof 가드(최적화 9 로 565곳을 걷어 냈다 — 다시 생기지 않게) ──
+//   typeof X === 'function'(또는 !== 'undefined')에서 X 가 '늘 읽히는 앞 파일(또는 같은 파일)의 맨 위 function' 이면 늘 참이다.
+//   빼는 것 — SIM 파일(14 · 15 · 16 — '있으면 부른다' 규칙) · 기종 전용 파일(늦게 읽힘 · data-ac)이 만든 이름 · 뒤 파일이 만든 이름 ·
+//     어디선가 다시 넣는 이름(X = … · window.X = …) · 그 파일 안에서 같은 이름을 따로 만드는 경우(가림)
+//   일부러 남기는 것은 ALLOW_TYPEOF 에 '파일:이름' 으로 까닭과 함께 적는다
+const ALLOW_TYPEOF = {
+};
+const tagRe = /<script([^>]*)\ssrc="(?!https?:)(js\/[^"?]+)[^"]*"([^>]*)>/g;
+const lazy = new Set([...html.matchAll(tagRe)].filter(m => /data-ac=/.test(m[1] + m[3])).map(m => m[2]));
+const code = files.filter(f => !f.startsWith('js/data/'));
+const srcOf = Object.fromEntries(code.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+const allSrc = Object.values(srcOf).join('\n');
+const fnFile = {};
+for (const [n, a] of seen) if (a.length === 1 && a[0].kind === 'function') fnFile[n] = a[0].file;
+const esc = s => s.replace(/\$/g, '\\$');
+const redundant = [];
+for (const f of code) {
+  for (const m of srcOf[f].matchAll(/typeof\s+([A-Za-z_$][\w$]*)\s*[!=]==?\s*['"](function|undefined)['"]/g)) {
+    const X = m[1], D = fnFile[X];
+    if (!D || lazy.has(D) || /^js\/1[456]/.test(D) || code.indexOf(D) > code.indexOf(f)) continue;
+    if (new RegExp(`(?<![.\\w$])${esc(X)}\\s*=(?!=)|window\\.${esc(X)}\\s*=(?!=)`).test(allSrc)) continue;
+    const own = srcOf[f].replace(new RegExp(`^(?:async\\s+)?function\\s*\\*?\\s*${esc(X)}\\s*\\(`, 'm'), '');
+    if (new RegExp(`(?:let|const|var)\\s+${esc(X)}\\b|function\\s+${esc(X)}\\s*\\(`).test(own)) continue;
+    const at = `${f.replace(/^js\//, '')}:${srcOf[f].slice(0, m.index).split('\n').length}`;
+    if (ALLOW_TYPEOF[`${f.replace(/^js\//, '')}:${X}`]) continue;
+    redundant.push(`${at} ${X} — ${D.replace(/^js\//, '')} 에 늘 있다`);
+  }
+}
+for (const r of redundant) { bad++; console.error(`✗ 군더더기 typeof — ${r}(가드를 빼고 바로 부른다)`); }
+console.log(`${redundant.length ? '✗' : '✓'} 군더더기 typeof 가드 ${redundant.length}곳`);
+
+// ── 최적화 30 — 전역 이름 수(알림) ── 새 기능은 이름을 더하므로 막지는 않는다. 크게 늘면 닫힌 함수(IIFE) · 한 객체로 묶을 때다
+const GLOBALS_BASE = 5700;   // 2026-12 최적화 묶음 뒤(5685) — 줄었으면 같이 내린다
+if (seen.size > GLOBALS_BASE + 300) console.log(`! 전역 이름 ${seen.size}개 — 기준 ${GLOBALS_BASE} 보다 ${seen.size - GLOBALS_BASE}개 늘었다(새 화면은 닫힌 함수 · 한 객체로 묶는 것을 생각한다)`);
 process.exit(bad ? 1 : 0);

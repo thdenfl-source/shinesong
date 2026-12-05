@@ -23,11 +23,10 @@ const ATC_UNITS = { APP: 'approach', TWR: 'tower', GCA: 'precision' };
 const atc = Object.assign({ apt: 'RKPK', rwy: '', view: 'both', rng: 20, own: true, auto: false, unit: 'APP' },
   (() => { try { return JSON.parse(localStorage.getItem('atcCfg') || 'null') || {}; } catch (e) { return {}; } })(),
   { sel: null, hist: {}, histT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
-function _atcSave() { try { localStorage.setItem('atcCfg', JSON.stringify({ apt: atc.apt, rwy: atc.rwy, view: atc.view, rng: atc.rng, own: atc.own, auto: atc.auto, unit: atc.unit })); } catch (e) { _swallow(e); } }
-const _aEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const _aNE = (la0, lo0, la, lo) => ({ n: (la - la0) * 60, e: (lo - lo0) * 60 * Math.cos(la0 * Math.PI / 180) });   // NM
+function _atcSave() { lsSetJson('atcCfg', { apt: atc.apt, rwy: atc.rwy, view: atc.view, rng: atc.rng, own: atc.own, auto: atc.auto, unit: atc.unit }); }
+const _aNE = (la0, lo0, la, lo) => ({ n: (la - la0) * 60, e: (lo - lo0) * 60 * Math.cos(la0 * D2R) });   // NM
 const _aMag = h => { try { return typeof toMag === 'function' ? toMag(h) : h; } catch (e) { return h; } };
-const _a3 = h => String(Math.round(((h % 360) + 360) % 360) || 360).padStart(3, '0');
+const _a3 = h => String(Math.round(normA(h)) || 360).padStart(3, '0');
 const _aSay3 = h => _a3(h).split('').join(' ');
 function _aRwySay(id) { return String(id || '').replace(/^0/, '').split('').map(c => ({ L: 'left', R: 'right', C: 'center' })[c] || c).join(' '); }
 
@@ -74,10 +73,10 @@ function atcTarget(id) { return atcTargets().find(t => t.id === (id || atc.sel))
 // ── PAR 풀이 — 접지점 기준 거리 · 옆 · 높이 · 벗어남 · 문구 ──
 function atcPar(t, E = atcRwy()) {
   if (!t || !E) return null;
-  const u = { n: Math.cos(E.hdg * Math.PI / 180), e: Math.sin(E.hdg * Math.PI / 180) }, r = { n: -u.e, e: u.n };   // 접근 방향 · 그 오른쪽
+  const u = { n: Math.cos(E.hdg * D2R), e: Math.sin(E.hdg * D2R) }, r = { n: -u.e, e: u.n };   // 접근 방향 · 그 오른쪽
   const d = _aNE(E.td.lat, E.td.lon, t.lat, t.lon);
   const R = -(d.n * u.n + d.e * u.e), cross = d.n * r.n + d.e * r.e;                // R: 접지점 앞(접근 쪽)으로 NM · cross: 중심선 오른쪽(+) NM
-  const h = (t.alt || 0) - E.elev, gpFt = Math.max(0, R) * 6076 * Math.tan(ATC_GP * Math.PI / 180);
+  const h = (t.alt || 0) - E.elev, gpFt = Math.max(0, R) * 6076 * Math.tan(ATC_GP * D2R);
   const elevDeg = R > 0.02 ? Math.atan2(h, R * 6076) * 180 / Math.PI : 0, azDeg = R > 0.02 ? Math.atan2(cross, R) * 180 / Math.PI : 0;
   const dE = elevDeg - ATC_GP, aA = Math.abs(azDeg), aE = Math.abs(dE);
   const inCov = R > 0 && R <= ATC_PAR_NM && aA <= 20 && elevDeg > -1 && elevDeg < 8;
@@ -105,10 +104,10 @@ function atcLog(dir, txt) { atc.log.unshift({ t: Date.now(), dir, txt }); if (at
 function atcSend(t, text, opt = {}) {
   if (!t || !text) return false;
   atcLog('▶', text);
-  try { if (typeof fdrNote === 'function') fdrNote(`ATC ${atcFac()} → ${t.cs}: ${text}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`ATC ${atcFac()} → ${t.cs}: ${text}`); } catch (e) { _swallow(e); }
   if (t.kind === 'own') { _atcHear({ from: atcFac(), text, id: 'local' }); return true; }
   if (t.kind === 'wing' && typeof teamAtcSend === 'function' && teamAtcSend(t, text, opt)) return true;   // TEAM WORK 방의 조종사(70-team.js)
-  if (t.kind === 'wing' && typeof _wingPub === 'function' && wing.room) { _wingPub({ type: 'atc', id: wing.id, to: t.peer, from: atcFac(), text, q: opt.q || '' }); return true; }
+  if (t.kind === 'wing' && wing.room) { _wingPub({ type: 'atc', id: wing.id, to: t.peer, from: atcFac(), text, q: opt.q || '' }); return true; }
   try { if (!opt.quiet) uiToast(`📡 ${t.cs} — 교통(AI)은 지시를 따르지 않습니다(연습 기록만)`, 'warn', 3000); } catch (e) { _swallow(e); }
   return true;
 }
@@ -131,9 +130,9 @@ function atcPhrase(k, t, v = {}) {
 }
 // 조종사 쪽 — 지시를 듣는다(내 기체 · 다른 기기에서 온 것)
 function _atcHear(m) {
-  try { if (typeof speak === 'function') speak(m.text); } catch (e) { _swallow(e); }
+  try { speak(m.text); } catch (e) { _swallow(e); }
   try { uiToast(`📡 ${m.from}: ${m.text}`, '', 7000); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function' && m.id !== 'local') fdrNote(`ATC ${m.from}: ${m.text}`); } catch (e) { _swallow(e); }
+  try { if (m.id !== 'local') fdrNote(`ATC ${m.from}: ${m.text}`); } catch (e) { _swallow(e); }
   atc.reply = m.id === 'local' ? null : { to: m.id, from: m.from, text: m.text, t: Date.now(), via: m.via || '' };   // via 'team' — TEAM WORK 방으로 답한다
   _atcReplyCard();
 }
@@ -145,15 +144,15 @@ function _atcReplyCard() {
     c = document.createElement('div'); c.id = 'atc-reply'; document.body.appendChild(c);
     c.addEventListener('click', e => { const b = e.target.closest('[data-atr]'); if (!b) return; atcPilotReply(b.dataset.atr); });
   }
-  c.innerHTML = `<b>📡 ${_aEsc(r.from)}</b><span>${_aEsc(r.text)}</span><div><button class="sim-btn" data-atr="WILCO">WILCO</button><button class="sim-btn" data-atr="UNABLE">UNABLE</button><button class="sim-btn" data-atr="SAY AGAIN">SAY AGAIN</button><button class="sim-btn" data-atr="x">✕</button></div>`;
+  c.innerHTML = `<b>📡 ${escHtml(r.from)}</b><span>${escHtml(r.text)}</span><div><button class="sim-btn" data-atr="WILCO">WILCO</button><button class="sim-btn" data-atr="UNABLE">UNABLE</button><button class="sim-btn" data-atr="SAY AGAIN">SAY AGAIN</button><button class="sim-btn" data-atr="x">✕</button></div>`;
   c.style.display = 'flex';
 }
 function atcPilotReply(word) {
   const r = atc.reply; atc.reply = null; _atcReplyCard();
   if (!r || word === 'x') return false;
   const cs = (typeof appSet !== 'undefined' && appSet.callsign) || 'OWN';
-  try { if (r.via === 'team' && typeof teamAtcReply === 'function') teamAtcReply(r, word); else if (typeof _wingPub === 'function') _wingPub({ type: 'atcr', id: wing.id, to: r.to, cs, text: word }); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`→ ATC: ${word}`); } catch (e) { _swallow(e); }
+  try { if (r.via === 'team' && typeof teamAtcReply === 'function') teamAtcReply(r, word); else _wingPub({ type: 'atcr', id: wing.id, to: r.to, cs, text: word }); } catch (e) { _swallow(e); }
+  try { fdrNote(`→ ATC: ${word}`); } catch (e) { _swallow(e); }
   return true;
 }
 // 협동 비행 방의 관제 소식(40-crew.js _wingIn 이 먼저 묻는다) — 다룬 것이면 true
@@ -162,7 +161,7 @@ function atcOnWing(m) {
   if (m.type === 'ctl') {
     const fresh = !wing.ctl[m.id];
     wing.ctl[m.id] = { name: m.name, apt: m.apt, rwy: m.rwy, t: Date.now() };
-    if (fresh) { try { uiToast(`📡 관제 ${m.name} 이(가) 방에 들어왔습니다 — 지시를 따르십시오`, 'ok', 5000); } catch (e) { _swallow(e); } try { if (typeof _wingRender === 'function') _wingRender(true); } catch (e) { _swallow(e); } }
+    if (fresh) { try { uiToast(`📡 관제 ${m.name} 이(가) 방에 들어왔습니다 — 지시를 따르십시오`, 'ok', 5000); } catch (e) { _swallow(e); } try { _wingRender(true); } catch (e) { _swallow(e); } }
     return true;
   }
   if (m.type === 'atc') { if (m.to === wing.id || m.to === '*') _atcHear({ from: m.from, text: m.text, id: m.id }); return true; }
@@ -176,7 +175,7 @@ function atcOnWing(m) {
 let _atcBeatN = 0;
 function atcWingBeat() { if ((_atcBeatN++ % 3) !== 0) return; try { const E = atcRwy(); _wingPub({ type: 'ctl', id: wing.id, name: atcFac(), apt: atc.apt, rwy: E ? E.id : '' }); } catch (e) { _swallow(e); } }
 // 관제 시설 알림이 10초 넘게 없으면 지운다(조종사 쪽)
-setInterval(() => { try { if (typeof wing === 'undefined' || !wing.ctl) return; const now = Date.now(); let ch = false; for (const k of Object.keys(wing.ctl)) if (now - wing.ctl[k].t > 10000) { delete wing.ctl[k]; ch = true; } if (ch && typeof _wingRender === 'function') _wingRender(true); } catch (e) { _swallow(e); } }, 2000);
+setInterval(() => { try { if (typeof wing === 'undefined' || !wing.ctl) return; const now = Date.now(); let ch = false; for (const k of Object.keys(wing.ctl)) if (now - wing.ctl[k].t > 10000) { delete wing.ctl[k]; ch = true; } if (ch) _wingRender(true); } catch (e) { _swallow(e); } }, 2000);
 
 // ── 지난 자리 · 자동 유도 ──
 setInterval(() => {
@@ -220,13 +219,13 @@ function _atcBuild() {
     if (k === 'view') atc.view = v;
     else if (k === 'rng') atc.rng = +v;
     else if (k === 'own') atc.own = !atc.own;
-    else if (k === 'auto') { atc.auto = !atc.auto; atc.autoT = 0; try { uiToast(atc.auto ? `📡 자동 PAR 유도 켬 — ${ATC_AUTO_S}초마다 불러 줍니다` : '📡 자동 PAR 유도 끔'); } catch (er) { _swallow(er); } try { if (typeof fdrNote === 'function') fdrNote(`ATC 자동 PAR 유도 ${atc.auto ? '켬' : '끔'}`); } catch (er) { _swallow(er); } }
+    else if (k === 'auto') { atc.auto = !atc.auto; atc.autoT = 0; try { uiToast(atc.auto ? `📡 자동 PAR 유도 켬 — ${ATC_AUTO_S}초마다 불러 줍니다` : '📡 자동 PAR 유도 끔'); } catch (er) { _swallow(er); } try { fdrNote(`ATC 자동 PAR 유도 ${atc.auto ? '켬' : '끔'}`); } catch (er) { _swallow(er); } }
     else if (k === 'sel') atc.sel = v + (b.dataset.at.split(':').slice(2).length ? ':' + b.dataset.at.split(':').slice(2).join(':') : '');
     else if (k === 'say' && t) { const val = { hdg: R.querySelector('[data-atcv="ihdg"]').value, alt: R.querySelector('[data-atcv="ialt"]').value, spd: R.querySelector('[data-atcv="ispd"]').value };
       if ((v === 'hdg' && val.hdg === '') || (v === 'alt' && val.alt === '') || (v === 'spd' && val.spd === '')) { try { uiToast('값을 먼저 넣으십시오', 'warn'); } catch (er) { _swallow(er); } return; }
       const txt = atcPhrase(v, t, val); if (txt) atcSend(t, txt); else try { uiToast('PAR 범위 밖입니다(10NM · ±20° 안의 접근 쪽)', 'warn'); } catch (er) { _swallow(er); } }
     else if (k === 'free' && t) { const i = R.querySelector('[data-atcv="ifree"]'); const txt = i.value.trim(); if (txt) { atcSend(t, `${t.cs}, ${txt}`); i.value = ''; } }
-    else if (k === 'wing') { if (typeof toggleWing === 'function') toggleWing(); return; }
+    else if (k === 'wing') { toggleWing(); return; }
     _atcSave(); _atcRenderTop(); _atcRenderSide(); _atcDraw();
   });
   R.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
@@ -237,7 +236,7 @@ function _atcRenderTop() {
   const A = atcAirports(), E = atcRwyEnds(), cur = atcRwy();
   const btn = (k, v, l, on) => `<button class="atc-b${on ? ' on' : ''}" data-at="${k}:${v}">${l}</button>`;
   el.innerHTML = `<b>📡 ATC</b>
-    <select data-atcv="apt">${A.map(a => `<option value="${a.ident}" ${a.ident === atc.apt ? 'selected' : ''}>${a.ident} ${_aEsc(a.name)}</option>`).join('')}</select>
+    <select data-atcv="apt">${A.map(a => `<option value="${a.ident}" ${a.ident === atc.apt ? 'selected' : ''}>${a.ident} ${escHtml(a.name)}</option>`).join('')}</select>
     <select data-atcv="rwy" title="착륙 활주로 — PAR 을 이 활주로 접지점에">${E.map(e => `<option value="${e.id}" ${cur && e.id === cur.id ? 'selected' : ''}>RWY ${e.id}</option>`).join('')}</select>
     <select data-atcv="unit">${Object.keys(ATC_UNITS).map(u => `<option value="${u}" ${u === atc.unit ? 'selected' : ''}>${u}</option>`).join('')}</select>
     ${btn('view', 'asr', 'ASR', atc.view === 'asr')}${btn('view', 'par', 'PAR', atc.view === 'par')}${btn('view', 'both', 'ASR+PAR', atc.view === 'both')}
@@ -251,14 +250,14 @@ function _atcRenderSide() {
   if (!atc.sel && T.length) atc.sel = T[0].id;
   const t = atcTarget(), P = t ? atcPar(t) : null, apt = atcApt();
   const list = T.length ? T.map(x => { const d = apt ? _aNE(apt.lat, apt.lon, x.lat, x.lon) : { n: 0, e: 0 };
-    return `<button class="atc-t${x.id === atc.sel ? ' on' : ''}" data-at="sel:${x.id}"><b>${_aEsc(x.cs)}</b> ${x.kind === 'own' ? '내 기체' : x.kind === 'wing' ? '방' : 'AI'} · ${Math.hypot(d.n, d.e).toFixed(1)}NM · ${Math.round(x.alt)}ft</button>`; }).join('') : '<i>표적 없음</i>';
-  const par = P ? `<div class="atc-par-rd">${P.inCov ? `R ${P.R.toFixed(2)}NM · 활공로 ${P.devFt >= 0 ? '+' : ''}${Math.round(P.devFt)}ft(${P.dE >= 0 ? '+' : ''}${P.dE.toFixed(2)}°) · 중심선 ${P.devAzFt >= 0 ? 'R' : 'L'} ${Math.abs(Math.round(P.devAzFt))}ft(${P.azDeg.toFixed(2)}°)<br><b>${_aEsc(P.azTxt)} · ${_aEsc(P.elevTxt)}</b>` : 'PAR 범위 밖 — 활주로 10NM · ±20° 안 접근 쪽'}</div>` : '';
+    return `<button class="atc-t${x.id === atc.sel ? ' on' : ''}" data-at="sel:${x.id}"><b>${escHtml(x.cs)}</b> ${x.kind === 'own' ? '내 기체' : x.kind === 'wing' ? '방' : 'AI'} · ${Math.hypot(d.n, d.e).toFixed(1)}NM · ${Math.round(x.alt)}ft</button>`; }).join('') : '<i>표적 없음</i>';
+  const par = P ? `<div class="atc-par-rd">${P.inCov ? `R ${P.R.toFixed(2)}NM · 활공로 ${P.devFt >= 0 ? '+' : ''}${Math.round(P.devFt)}ft(${P.dE >= 0 ? '+' : ''}${P.dE.toFixed(2)}°) · 중심선 ${P.devAzFt >= 0 ? 'R' : 'L'} ${Math.abs(Math.round(P.devAzFt))}ft(${P.azDeg.toFixed(2)}°)<br><b>${escHtml(P.azTxt)} · ${escHtml(P.elevTxt)}</b>` : 'PAR 범위 밖 — 활주로 10NM · ±20° 안 접근 쪽'}</div>` : '';
   const who = (typeof teamAtcWho === 'function' && teamAtcWho()) || (typeof wing !== 'undefined' && wing.room ? (wing.role === 'atc' ? `🎧 관제사로 방에 · 조종사 ${Object.keys(wing.peers || {}).length}명` : '✈ 조종사로 방에') : '방 없음 — 이 기기의 기체만(혼자 연습)');
   const autoBtn = `<button class="atc-b atc-auto${atc.auto ? ' on' : ''}" data-at="auto:1" title="${ATC_AUTO_S}초마다 PAR 유도 문구를 불러 준다">${atc.auto ? '■ 자동 유도 끄기' : '▶ 자동 유도 켜기'}</button>`;
-  el.innerHTML = `<div class="atc-h">${_aEsc(atcFac())} · ${who}</div>
-    <div class="atc-autorow">${autoBtn}<span>${atc.auto ? `자동 유도 중 — ${t ? _aEsc(t.cs) : '표적 없음'}${P && !P.inCov ? ' (PAR 범위 밖 — 들어오면 시작)' : ''}` : '자동 유도 꺼짐'}</span></div>
+  el.innerHTML = `<div class="atc-h">${escHtml(atcFac())} · ${who}</div>
+    <div class="atc-autorow">${autoBtn}<span>${atc.auto ? `자동 유도 중 — ${t ? escHtml(t.cs) : '표적 없음'}${P && !P.inCov ? ' (PAR 범위 밖 — 들어오면 시작)' : ''}` : '자동 유도 꺼짐'}</span></div>
     <div class="atc-list">${list}</div>${par}
-    <div class="atc-h">지시 — ${t ? _aEsc(t.cs) : '표적을 고르십시오'}</div>
+    <div class="atc-h">지시 — ${t ? escHtml(t.cs) : '표적을 고르십시오'}</div>
     <div class="atc-cmd">
       <button class="atc-b" data-at="say:contact">레이더 포착</button><button class="atc-b" data-at="say:talk">PAR 유도 한 번</button>
       <button class="atc-b" data-at="say:par">PAR 접근 허가</button><button class="atc-b" data-at="say:land">착륙 허가</button>
@@ -268,7 +267,7 @@ function _atcRenderSide() {
       <input type="number" data-atcv="ispd" placeholder="kt" min="0"><button class="atc-b" data-at="say:spd">속도</button></div>
       <div class="atc-in"><input type="text" data-atcv="ifree" placeholder="직접 적기(영어) — 콜사인은 앞에 붙습니다"><button class="atc-b" data-at="free:1">보내기</button></div>
     </div>
-    <div class="atc-h">교신 기록</div><div class="atc-log">${atc.log.slice(0, 12).map(l => `<div class="${l.dir === '◀' ? 'in' : ''}">${l.dir} ${_aEsc(l.txt)}</div>`).join('') || '<i>없음</i>'}</div>`;
+    <div class="atc-h">교신 기록</div><div class="atc-log">${atc.log.slice(0, 12).map(l => `<div class="${l.dir === '◀' ? 'in' : ''}">${l.dir} ${escHtml(l.txt)}</div>`).join('') || '<i>없음</i>'}</div>`;
   el.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
 }
 function _atcFit(cv) {
@@ -304,12 +303,12 @@ function atcDrawAsr(cv) {
   // 거리 고리 · 방위
   g.strokeStyle = 'rgba(47,220,106,0.35)'; g.lineWidth = 1 * k; g.font = `${11 * k}px monospace`; g.fillStyle = 'rgba(47,220,106,0.7)';
   for (let i = 1; i <= 4; i++) { const rr = atc.rng * i / 4 * sc; g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.stroke(); g.fillText(`${+(atc.rng * i / 4).toFixed(1)}`, cx + 3 * k, cy - rr + 12 * k); }
-  for (let b = 0; b < 360; b += 30) { const t = b * Math.PI / 180; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(t) * atc.rng * sc, cy - Math.cos(t) * atc.rng * sc); g.stroke(); }
+  for (let b = 0; b < 360; b += 30) { const t = b * D2R; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(t) * atc.rng * sc, cy - Math.cos(t) * atc.rng * sc); g.stroke(); }
   // 활주로 · 연장선(1NM 눈금 · 10NM)
   const E = atcRwy();
   for (const e of atcRwyEnds()) { const [x1, y1] = P(e.thr.lat, e.thr.lon), [x2, y2] = P(e.end.lat, e.end.lon); g.strokeStyle = '#d8e8e0'; g.lineWidth = 3 * k; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
   if (E) {
-    const back = (E.hdg + 180) * Math.PI / 180, [tx, ty] = P(E.thr.lat, E.thr.lon);
+    const back = (E.hdg + 180) * D2R, [tx, ty] = P(E.thr.lat, E.thr.lon);
     g.strokeStyle = 'rgba(255,210,80,0.7)'; g.lineWidth = 1 * k; g.setLineDash([6 * k, 5 * k]); g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.sin(back) * 10 * sc, ty - Math.cos(back) * 10 * sc); g.stroke(); g.setLineDash([]);
     for (let i = 1; i <= 10; i++) { const px = tx + Math.sin(back) * i * sc, py = ty - Math.cos(back) * i * sc, nx = Math.cos(back) * 4 * k, ny = Math.sin(back) * 4 * k; g.beginPath(); g.moveTo(px - nx, py - ny); g.lineTo(px + nx, py + ny); g.stroke(); }
     g.fillStyle = '#ffd250'; g.fillText(`RWY ${E.id}`, tx + 6 * k, ty - 6 * k);
@@ -320,7 +319,7 @@ function atcDrawAsr(cv) {
     g.fillStyle = 'rgba(47,220,106,0.45)';
     for (const [la, lo] of (atc.hist[t.id] || [])) { const [hx, hy] = P(la, lo); g.beginPath(); g.arc(hx, hy, 1.8 * k, 0, 2 * Math.PI); g.fill(); }
     g.strokeStyle = col; g.lineWidth = 1.5 * k; g.strokeRect(x - 4 * k, y - 4 * k, 8 * k, 8 * k);
-    const v = (t.spd || 0) / 60 * 1, th = t.hdg * Math.PI / 180; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(th) * v * sc, y - Math.cos(th) * v * sc); g.stroke();   // 1분 예상선
+    const v = (t.spd || 0) / 60 * 1, th = t.hdg * D2R; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(th) * v * sc, y - Math.cos(th) * v * sc); g.stroke();   // 1분 예상선
     g.beginPath(); g.moveTo(x + 4 * k, y - 4 * k); g.lineTo(x + 14 * k, y - 14 * k); g.stroke();
     g.fillStyle = col; g.font = `bold ${11 * k}px monospace`; g.textAlign = 'left';
     const vsA = t.vs > 300 ? '↑' : t.vs < -300 ? '↓' : ' ';
@@ -339,14 +338,14 @@ function atcDrawPar(cv) {
   const E = atcRwy(), G = '#2fdc6a'; if (!E) { g.fillStyle = '#888'; g.font = `${13 * k}px sans-serif`; g.fillText('이 공항에는 활주로 자료가 없습니다', 12 * k, 24 * k); return; }
   const L = 50 * k, Rm = W - 12 * k, X = R => L + (Rm - L) * R / ATC_PAR_NM;   // 접지점이 왼쪽 — 기체는 오른쪽에서 왼쪽으로 다가온다
   const hTop = 18 * k, hBot = H / 2 - 12 * k, aTop = H / 2 + 14 * k, aBot = H - 16 * k;
-  const maxFt = ATC_PAR_NM * 6076 * Math.tan(7 * Math.PI / 180), Yh = ft => hBot - (hBot - hTop) * Math.max(0, Math.min(1, ft / maxFt));
-  const maxLat = ATC_PAR_NM * Math.tan(10 * Math.PI / 180), aMid = (aTop + aBot) / 2, Ya = nm => aMid - (aBot - aTop) / 2 * Math.max(-1, Math.min(1, nm / maxLat));
+  const maxFt = ATC_PAR_NM * 6076 * Math.tan(7 * D2R), Yh = ft => hBot - (hBot - hTop) * clamp(ft / maxFt, 0, 1);
+  const maxLat = ATC_PAR_NM * Math.tan(10 * D2R), aMid = (aTop + aBot) / 2, Ya = nm => aMid - (aBot - aTop) / 2 * clamp(nm / maxLat, -1, 1);
   g.strokeStyle = 'rgba(47,220,106,0.3)'; g.lineWidth = 1 * k; g.font = `${10 * k}px monospace`; g.fillStyle = 'rgba(47,220,106,0.7)'; g.textAlign = 'center';
   for (let r = 0; r <= ATC_PAR_NM; r++) { g.beginPath(); g.moveTo(X(r), hTop); g.lineTo(X(r), hBot); g.moveTo(X(r), aTop); g.lineTo(X(r), aBot); g.stroke(); g.fillText(String(r), X(r), hBot + 10 * k); }
   // 활공로 · 안전 하한(활공각 −0.5°) · 결심고도
-  const gp = R => R * 6076 * Math.tan(ATC_GP * Math.PI / 180);
+  const gp = R => R * 6076 * Math.tan(ATC_GP * D2R);
   g.strokeStyle = '#ffd250'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(0), Yh(0)); g.lineTo(X(ATC_PAR_NM), Yh(gp(ATC_PAR_NM))); g.stroke();
-  g.strokeStyle = 'rgba(255,80,80,0.6)'; g.lineWidth = 1 * k; g.setLineDash([5 * k, 4 * k]); g.beginPath(); g.moveTo(X(0), Yh(0)); g.lineTo(X(ATC_PAR_NM), Yh(ATC_PAR_NM * 6076 * Math.tan((ATC_GP - 0.5) * Math.PI / 180))); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(255,80,80,0.6)'; g.lineWidth = 1 * k; g.setLineDash([5 * k, 4 * k]); g.beginPath(); g.moveTo(X(0), Yh(0)); g.lineTo(X(ATC_PAR_NM), Yh(ATC_PAR_NM * 6076 * Math.tan((ATC_GP - 0.5) * D2R))); g.stroke(); g.setLineDash([]);
   g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(L, Yh(ATC_DH)); g.lineTo(Rm, Yh(ATC_DH)); g.stroke();
   // 중심선 · 커버리지
   g.strokeStyle = '#ffd250'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(0), aMid); g.lineTo(X(ATC_PAR_NM), aMid); g.stroke();

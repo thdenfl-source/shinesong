@@ -66,7 +66,7 @@ async function _getAptInfo(icao) {
     }
     if (info.elevM == null && !info.arp && !info.rwys.length && !Object.keys(info.freqs).length) return null;
     cache[icao] = info;
-    try { localStorage.setItem('aptInfoDB2', JSON.stringify(cache)); } catch(e) { _swallow(e); }
+    lsSetJson('aptInfoDB2', cache);
     return info;
   } catch(e) { return null; }
 }
@@ -177,10 +177,10 @@ initWxButtons();
 // SID: AIP 등록 절차 + 사용자 정의 절차
 // ══════════════════════════════════════════════════════
 function customSids() {
-  try { return JSON.parse(localStorage.getItem('customSids') || '{}'); } catch(e) { return {}; }
+  return lsJson('customSids', {});
 }
 function saveCustomSids(o) {
-  try { localStorage.setItem('customSids', JSON.stringify(o)); } catch(e) { _swallow(e); }
+  lsSetJson('customSids', o);
 }
 // 해당 공항의 SID 목록(AIP + 사용자). 표시 순서 = 인덱스
 function allSids(icao) {
@@ -497,7 +497,7 @@ function appAutoTune(icao, app) {
 const HELP_VERSION = '2';
 function closeHelp() {
   if (document.getElementById('help-dontshow')?.checked) {
-    try { localStorage.setItem('helpDismissed', HELP_VERSION); } catch(e) { _swallow(e); }
+    lsSet('helpDismissed', HELP_VERSION);
   }
   document.getElementById('help-overlay').style.display = 'none';
 }

@@ -66,7 +66,7 @@ function _s92pAtt(g) {
   const cx = 300, cy = 206, ppd = 6.2;
   const pit = _spV(() => S.pit, 0), bnk = _spV(() => S.bnk, 0);
   g.save(); g.beginPath(); g.rect(0, 56, S92P_W, 304); g.clip();
-  g.translate(cx, cy); g.rotate(-bnk * Math.PI / 180); g.translate(0, pit * ppd);
+  g.translate(cx, cy); g.rotate(-bnk * D2R); g.translate(0, pit * ppd);
   g.fillStyle = S92P_C.sky; g.fillRect(-700, -900, 1400, 900);
   g.fillStyle = S92P_C.gnd; g.fillRect(-700, 0, 1400, 900);
   g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.beginPath(); g.moveTo(-700, 0); g.lineTo(700, 0); g.stroke();
@@ -83,13 +83,13 @@ function _s92pAtt(g) {
   g.translate(cx, cy); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2;
   const R = 118;
   [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60].forEach(a => {
-    g.save(); g.rotate(a * Math.PI / 180);
+    g.save(); g.rotate(a * D2R);
     if (Math.abs(a) === 45) { g.beginPath(); g.moveTo(0, -R); g.lineTo(-5, -R - 10); g.lineTo(5, -R - 10); g.closePath(); g.lineWidth = 1.6; g.stroke(); }
     else { g.beginPath(); g.moveTo(0, -R); g.lineTo(0, -R - (Math.abs(a) % 30 === 0 ? 16 : 9)); g.stroke(); }
     g.restore();
   });
   g.beginPath(); g.moveTo(0, -R); g.lineTo(-9, -R - 15); g.lineTo(9, -R - 15); g.closePath(); g.fill();   // 0° 표지
-  g.save(); g.rotate(-bnk * Math.PI / 180);
+  g.save(); g.rotate(-bnk * D2R);
   g.beginPath(); g.moveTo(0, -R + 2); g.lineTo(-9, -R + 16); g.lineTo(9, -R + 16); g.closePath(); g.fill();
   g.restore();
   // 기체 기호 — 가운데 점 · 양쪽 날개(검은 테 · 흰 속)
@@ -125,7 +125,7 @@ function _s92pBox(g, x, y, w, h, big, small) {
 
 // ── 둥근 속도계 — 0 이 맨 위 · 한 바퀴 0~240kt 의 300° · 숫자 20 마다 · VNE 빨간 띠 ──
 function _s92pIas(g, cx, cy, r) {
-  const v = Math.max(0, _spV(() => S.spd, 0)), ang = s => (-150 + Math.min(240, s) * 300 / 240) * Math.PI / 180;
+  const v = Math.max(0, _spV(() => S.spd, 0)), ang = s => (-150 + Math.min(240, s) * 300 / 240) * D2R;
   _s92pFace(g, cx, cy, r);
   g.strokeStyle = S92P_C.red; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r - 5, ang(165) - Math.PI / 2, ang(240) - Math.PI / 2); g.stroke();
   g.strokeStyle = S92P_C.yel; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r - 5, ang(150) - Math.PI / 2, ang(165) - Math.PI / 2); g.stroke();
@@ -190,8 +190,8 @@ function _s92pAttTxt(g) {
 
 // ── 왼쪽 원호 계기 셋 — NR(로터) · TGT · Q(토크) · 엔진 1 · 2 바늘 ──
 function _s92pArc(g, cx, cy, r, lo, hi, bands, vals, lab, txt) {
-  const a0 = 110, a1 = 325, ang = v => (a0 + (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (a1 - a0)) * Math.PI / 180;   // 왼쪽 아래 → 위 → 오른쪽 위(오른쪽 아래가 열린 호 · 글자 자리)
-  g.lineWidth = 3; g.strokeStyle = S92P_C.wht; g.beginPath(); g.arc(cx, cy, r, a0 * Math.PI / 180, a1 * Math.PI / 180); g.stroke();
+  const a0 = 110, a1 = 325, ang = v => (a0 + (clamp(v, lo, hi) - lo) / (hi - lo) * (a1 - a0)) * D2R;   // 왼쪽 아래 → 위 → 오른쪽 위(오른쪽 아래가 열린 호 · 글자 자리)
+  g.lineWidth = 3; g.strokeStyle = S92P_C.wht; g.beginPath(); g.arc(cx, cy, r, a0 * D2R, a1 * D2R); g.stroke();
   bands.forEach(([b0, b1, col]) => { g.strokeStyle = col; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, r - 6, ang(b0), ang(b1)); g.stroke(); });
   vals.forEach((v, i) => {
     if (v == null) return;
@@ -214,7 +214,7 @@ function _s92pEng(g) {
 
 // ── HSI — 나침반 장미(기수 위) · 기수 칸 · HDG 표지(시안) · 코스 화살 · CDI · 기체 기호 ──
 function _s92pHsi(g, cx, cy, r, arc = false) {
-  const hdg = _spV(() => hdgInd(), _spV(() => S.hdg, 0)), H = _spV(() => toMag(hdg), hdg), D = Math.PI / 180;
+  const hdg = _spV(() => hdgInd(), _spV(() => S.hdg, 0)), H = _spV(() => toMag(hdg), hdg), D = D2R;
   g.save();
   if (arc) { g.beginPath(); g.rect(118, 400, 352, 372); g.clip(); }   // ARC — 앞쪽 호만(왼쪽 엔진 호 · 오른쪽 항법 글자 사이)
   // 겹(OVLY ▸ — 63d-s92du.js): EGPWS 지형 · WXR 기상 · TCAS 표적(HSI 거리 6NM)
@@ -245,8 +245,8 @@ function _s92pHsi(g, cx, cy, r, arc = false) {
   if (crs != null) {
     let dev = 0;
     try {
-      if (fms && S.awp >= 0 && S.awp < S.wps.length) dev = Math.max(-1, Math.min(1, -courseXtk(activeCourseLine()) / rnp));
-      else if (!fms && navLat !== null) { const dd = normAS(bearing(navLat, navLon, S.lat, S.lon) - normA(vorObsCrs + 180)); dev = Math.max(-1, Math.min(1, Math.sin(dd * D) / Math.sin(15 * D))); }
+      if (fms && S.awp >= 0 && S.awp < S.wps.length) dev = clamp(-courseXtk(activeCourseLine()) / rnp, -1, 1);
+      else if (!fms && navLat !== null) { const dd = normAS(bearing(navLat, navLon, S.lat, S.lon) - normA(vorObsCrs + 180)); dev = clamp(Math.sin(dd * D) / Math.sin(15 * D), -1, 1); }
     } catch (e) { _swallow(e); }
     const col = fms ? S92P_C.mag : S92P_C.grn, gap = r * .22;
     g.save(); g.rotate((_spV(() => toMag(crs), crs) - H) * D);
@@ -273,7 +273,7 @@ function _s92pHsi(g, cx, cy, r, arc = false) {
 // 호버 기준점(HOV POS — 01-state.js hoverPosLat/Lon)까지 — 기체 축(앞 · 오른쪽 ft) · 거리. 기준점이 없으면 null
 function s92HoverRef() {
   if (typeof hoverPosOn === 'undefined' || !hoverPosOn || !Number.isFinite(hoverPosLat) || !Number.isFinite(hoverPosLon)) return null;
-  const FT = 6076.12 * 60, D = Math.PI / 180, h = (Number.isFinite(S.hdg) ? S.hdg : 0) * D;
+  const FT = 6076.12 * 60, D = D2R, h = (Number.isFinite(S.hdg) ? S.hdg : 0) * D;
   const dN = (hoverPosLat - S.lat) * FT, dE = (hoverPosLon - S.lon) * FT * Math.cos(S.lat * D);
   const fwd = dN * Math.cos(h) + dE * Math.sin(h), rt = -dN * Math.sin(h) + dE * Math.cos(h);
   return { fwd, rt, dist: Math.hypot(fwd, rt) };
@@ -282,7 +282,7 @@ const S92_HOV_REF_FT = 100;   // HOVER 화면 바깥 고리 = 기준점까지 10
 // HOVER — 호버 속도 벡터(기체 축 · 위가 앞) · 고리 10 · 20kt · 땅속도 · 전파고도
 //   HOV POS(호버 위치)를 걸면 기준점(초록 네모)과 드리프트(거리 · 앞뒤 · 좌우 ft)를 함께 — 고리 50 · 100ft
 function _s92pHover(g, cx, cy, r) {
-  const hdg = _spV(() => S.hdg, 0), D = Math.PI / 180;
+  const hdg = _spV(() => S.hdg, 0), D = D2R;
   let fw = 0, rt = 0;
   try {
     const w = effectiveWindSpd(), vT = tasKt(S.spd), wt = (windDir + 180) * D, h = hdg * D;
@@ -342,7 +342,7 @@ function _s92pCatA(g) {
 
 // ── 둥근 승강계 — 0 이 9시 · 위로 오름(1 2 3 4 천 ft/min) ──
 function _s92pVsi(g, cx, cy, r) {
-  const vs = _spV(() => S.vs, 0), ang = v => { const s = Math.sign(v), a = Math.min(4000, Math.abs(v)); return (-90 + s * (a <= 1000 ? a * 0.06 : 60 + (a - 1000) * 0.025)) * Math.PI / 180; };   // ±4000 이 9시에서 ±135°
+  const vs = _spV(() => S.vs, 0), ang = v => { const s = Math.sign(v), a = Math.min(4000, Math.abs(v)); return (-90 + s * (a <= 1000 ? a * 0.06 : 60 + (a - 1000) * 0.025)) * D2R; };   // ±4000 이 9시에서 ±135°
   g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, Math.PI / 4, Math.PI * 7 / 4); g.stroke();
   g.fillStyle = S92P_C.wht; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = _spF(15);
   for (const v of [-4000, -3000, -2000, -1000, -500, 0, 500, 1000, 2000, 3000, 4000]) {
@@ -359,7 +359,7 @@ function _s92pVsi(g, cx, cy, r) {
 function _s92pNav(g, keys = true) {
   const ws = _spV(() => windSpd, 0), wd = _spV(() => windDir, 0);
   g.textBaseline = 'alphabetic'; g.textAlign = 'right'; g.fillStyle = S92P_C.wht; g.font = _spF(22); g.fillText(String(Math.round(ws)), 404, 416);
-  { const a = (wd + 180 - _spV(() => S.hdg, 0)) * Math.PI / 180, x = 424, y = 408; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2.4;
+  { const a = (wd + 180 - _spV(() => S.hdg, 0)) * D2R, x = 424, y = 408; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2.4;
     g.beginPath(); g.moveTo(0, 12); g.lineTo(0, -8); g.stroke(); g.beginPath(); g.moveTo(0, -14); g.lineTo(-6, -4); g.lineTo(6, -4); g.closePath(); g.fill(); g.restore(); }
   const fms = _spV(() => navSrc, 'FMS') === 'FMS', src = _spV(() => navSrc, 'FMS');
   let id = '----', dist = null, dtk = null;

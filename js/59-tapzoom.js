@@ -92,13 +92,13 @@ function tzkZoom(w, unit, px, py) {
   if (!cv) { const pad = 8; x -= pad; y -= pad; bw += pad * 2; bh += pad * 2; }
   let k = Math.min(W / bw, H / bh);
   if (k < 1.6) {                                          // 창 가득이어도 별로 안 커지는 판 — 누른 자리 둘레를 2.4 배로(그 판 안에서)
-    const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const cl = (v, a, b) => clamp(v, a, b);
     const [cx, cy] = Number.isFinite(px) ? _tzkToWrap(w, px, py) : [x + bw / 2, y + bh / 2];
     const nw = Math.min(bw, W / TZK_PT), nh = Math.min(bh, H / TZK_PT);
     x = cl(cx - nw / 2, x, x + bw - nw); y = cl(cy - nh / 2, y, y + bh - nh); bw = nw; bh = nh;
     k = Math.min(W / bw, H / bh);
   }
-  k = Math.max(1.2, Math.min(TZK_MAX, k));
+  k = clamp(k, 1.2, TZK_MAX);
   let tx = W / 2 - (x + bw / 2) * k, ty = H / 2 - (y + bh / 2) * k;
   tx = Math.min(0, Math.max(W - W * k, tx)); ty = Math.min(0, Math.max(H - H * k, ty));   // 창 밖(빈 바닥)이 덜 보이게
   w._tzk = { unit, k, tx, ty };
@@ -111,7 +111,6 @@ function tzkZoom(w, unit, px, py) {
     try { new ResizeObserver(() => { const n = [w.clientWidth, w.clientHeight]; if (Math.abs(n[0] - sz[0]) > 2 || Math.abs(n[1] - sz[1]) > 2) { sz = n; if (w._tzk) tzkZoom(w, null); } }).observe(w); } catch (e) { _swallow(e); }
   }
 }
-function tzkZoomed(id) { const w = document.getElementById(id); return !!(w && w._tzk); }
 // 누르기 — 창(window) 붙잡기 단계에서 가장 먼저 본다(판 그림 · 단추의 누르기보다 앞)
 window.addEventListener('pointerdown', e => {
   if (e.button) return;
@@ -138,8 +137,7 @@ window.addEventListener('touchstart', e => {
   if (performance.now() - _tzkT > 400 || !_tzkWrapOf(e.target)) return;
   e.stopPropagation(); e.stopImmediatePropagation();
 }, { capture: true, passive: true });
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+appEscOn(() => {
   document.querySelectorAll('.page-content.tzk-on').forEach(w => tzkZoom(w, null));
 });
 try { appRegister({ tzkZoom }); } catch (e) { _swallow(e); }

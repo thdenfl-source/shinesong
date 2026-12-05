@@ -1,5 +1,5 @@
 // 팬더 무전기 숫자창(60-seg7.js) — CN-235 숫자창 · 페데스탈 무전기 판 · Bell 206 무전 · 항법 스택이 같은 주황 일곱 조각으로
-import { reopenApp } from '../lib/env.mjs';
+import { reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '필라멘트 숫자창';
 export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
@@ -7,7 +7,7 @@ export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.m
 async function open(page, ac) {
   if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
   await page.waitForFunction(() => typeof selectPanel === 'function' && typeof seg7Draw === 'function' && typeof S === 'object', null, { timeout: 30000 });
-  await page.getByText('시작하기').click().catch(() => {});
+  await appStarted(page);
   await page.waitForTimeout(800);
   return page;
 }

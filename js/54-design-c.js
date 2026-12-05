@@ -39,7 +39,7 @@ const DZ_SET_CATS = [['sound', '🔊 소리 · 음성', /소리|음성|관제|�
   ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
 let dzSetCat = 'sound';
 try { const v = localStorage.getItem('dzSetCat'); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
-function dzSetTab(k) { dzSetCat = k; try { localStorage.setItem('dzSetCat', k); } catch (e) { _swallow(e); } dzSetDecorate(); }
+function dzSetTab(k) { dzSetCat = k; lsSet('dzSetCat', k); dzSetDecorate(); }
 function dzSetLayoutReset() {
   try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; localStorage.removeItem('layout:' + ac); localStorage.removeItem('splitMode'); localStorage.removeItem('triSplit'); localStorage.removeItem('quadSplit'); localStorage.removeItem('splitRatio'); } catch (e) { _swallow(e); }
   try { setSplitMode(3); uiToast('이 기종의 창 배치를 처음(3분할)으로 돌렸습니다', 'ok', 2200); } catch (e) { _swallow(e); }
@@ -75,19 +75,14 @@ function dzSetDecorate() {
 }
 function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { localStorage.setItem('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } _dzSetRefresh(); }
 try { dzGlassOn = localStorage.getItem('dzGlass') !== '0'; } catch (e) { _swallow(e); }
-function _dzSetRefresh() { try { if (typeof _setRender === 'function' && document.getElementById('set-wrap') && document.getElementById('set-wrap').style.display === 'flex') _setRender(); } catch (e) { _swallow(e); } }
+function _dzSetRefresh() { try { if (document.getElementById('set-wrap') && document.getElementById('set-wrap').style.display === 'flex') _setRender(); } catch (e) { _swallow(e); } }
+let _dzSetHooked = false;
 function _dzSetWrap() {
-  if (typeof _setRender !== 'function' || _setRender._dz) return;
-  const f = _setRender;
-  const w = function () { const r = f.apply(this, arguments); try { dzSetDecorate(); } catch (e) { _swallow(e); } return r; };
-  w._dz = true; window._setRender = w;
-  // 설정 창 안의 소리 크기 · 야간 단추를 누르면 바로 다시 그린다
-  ['sndVolStep', 'toggleNightMode', 'cycleMap3dQuality'].forEach(n => {
-    const g = window[n]; if (typeof g !== 'function' || g._dzs) return;
-    const h = function () { const r = g.apply(this, arguments); setTimeout(_dzSetRefresh, 30); return r; };
-    h._dzs = true; window[n] = h;
-    try { if (typeof APP_ACT !== 'undefined' && APP_ACT[n] === g) APP_ACT[n] = h; } catch (e) { _swallow(e); }
-  });
+  // 설정 창을 다시 그리면 탭을 붙인다(33-train4.js _setRender 의 연결점 — 58-help-qr · 61-admin 이 붙인 줄 뒤에)
+  if (_dzSetHooked) return; _dzSetHooked = true;
+  appHook('setRender', () => { try { dzSetDecorate(); } catch (e) { _swallow(e); } });
+  // 설정 창 안의 소리 크기 · 야간 · 3D 화질 단추를 누르면 바로 다시 그린다(그 함수들의 연결점)
+  appHook('settingsChanged', () => setTimeout(_dzSetRefresh, 30));
 }
 
 try { appRegister({ dzSetTab, dzSetLayoutReset, dzGlassToggle }); } catch (e) { _swallow(e); }
@@ -98,5 +93,5 @@ try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality', 'tour
     try { _dzGlassWrap(); } catch (e) { _swallow(e); }
     try { _dzSetWrap(); } catch (e) { _swallow(e); }
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  appReady(go);
 })();

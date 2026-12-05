@@ -25,8 +25,8 @@ function slcPress(k, down) {
 function slcStep(dt) {
   const j = slc.joy; if (Math.hypot(j.x, j.y) < 0.05 || !hsl.pwr || hsl.stowed || hsl.mv) return;
   srch.mode = 'MAN';
-  hsl.az = _mClamp(hsl.az + j.x * Math.abs(j.x) * HSL.azRate * dt, HSL.azMin, HSL.azMax);
-  hsl.el = _mClamp(hsl.el + j.y * Math.abs(j.y) * HSL.elRate * dt, HSL.elMin, HSL.elMax);
+  hsl.az = clamp(hsl.az + j.x * Math.abs(j.x) * HSL.azRate * dt, HSL.azMin, HSL.azMax);
+  hsl.el = clamp(hsl.el + j.y * Math.abs(j.y) * HSL.elRate * dt, HSL.elMin, HSL.elMax);
 }
 function slcRender() {
   if (!_msnEl) return;
@@ -111,15 +111,15 @@ function clnPress(k, down, side) {
   msnRenderPanels(); vccpRender();
 }
 let _slHold = null;
-function eoFocusBy(d) { if (eo.geo) eo.geoTrim = _mClamp(eo.geoTrim + d, -99, 99); else eo.focus = _mClamp(eo.focus + d, 0, 100); }
+function eoFocusBy(d) { if (eo.geo) eo.geoTrim = clamp(eo.geoTrim + d, -99, 99); else eo.focus = clamp(eo.focus + d, 0, 100); }
 function msnAct(a) {
   switch (a) {
     case 'fly': try { toggleSim(); } catch (e) { _swallow(e); } break;
     case 'ais': ais.map = !ais.map; aisMapSync(); _mToast(ais.map ? `AIS — 2D 지도에 겹침(${AIS_NM}NM 안 ${aisTargets().length}척)` : 'AIS — 2D 지도에서 거둠'); break;
     case 'spawn': { const n = msnSpawn(6); _mToast(n ? `선박 표적 ${n}척을 둘레 바다(2~12NM)에 띄웠습니다` : '둘레에 바다가 없어 띄우지 못했습니다(지형을 아직 모르면 잠시 뒤에)'); break; }
     case 'clear': msnVslClear(); break;
-    case 'nv+': { const i = NV_RNG.indexOf(nv.nm); nv.nm = NV_RNG[_mClamp((i < 0 ? 2 : i) - 1, 0, NV_RNG.length - 1)]; break; }
-    case 'nv-': { const i = NV_RNG.indexOf(nv.nm); nv.nm = NV_RNG[_mClamp((i < 0 ? 2 : i) + 1, 0, NV_RNG.length - 1)]; break; }
+    case 'nv+': { const i = NV_RNG.indexOf(nv.nm); nv.nm = NV_RNG[clamp((i < 0 ? 2 : i) - 1, 0, NV_RNG.length - 1)]; break; }
+    case 'nv-': { const i = NV_RNG.indexOf(nv.nm); nv.nm = NV_RNG[clamp((i < 0 ? 2 : i) + 1, 0, NV_RNG.length - 1)]; break; }
     case 'nvc': nv.ctr = null; nv.cur = null; break;
     case 'help': msnHelp(); break;
     case 'z+': msnZoom(1); break;   // 화면 확대(37c-msn-light.js _mzInit) — 위 막대 ＋ · − · 100%
@@ -181,7 +181,7 @@ function msnHelp() {
 }
 // 실제 조종 장치 — 사이클릭(롤 · 피치)으로 배정한 축, 없으면 지금 쓰는 장치의 축 0 · 1
 function _msnJoyAxes() {
-  if (!msnOpen || typeof joyAxVal !== 'function' || typeof joyOn === 'undefined' || !joyOn) return null;
+  if (!msnOpen || typeof joyOn === 'undefined' || !joyOn) return null;
   try {
     if (typeof simModeOn !== 'undefined' && simModeOn) return null;   // SIM 으로 몰고 있으면 사이클릭은 비행에 쓴다
     if (joyAxes.roll || joyAxes.pitch) return { x: joyAxVal('roll'), y: -joyAxVal('pitch') };
@@ -208,7 +208,7 @@ function _eoNeed() {
   if (!msnOpen) return false;
   let need = false;
   try {
-    if (typeof dvrRecCh === 'function' && dvrRecCh(1)) need = true;
+    if (dvrRecCh(1)) need = true;
     else if (_msnEl && msnScreenOn()) { const ceo = _msnEl.querySelector('.c-eo'); need = !!ceo && _cellVis(ceo); }
   } catch (e) { need = true; }
   if (need) _eoNeedT = now;
@@ -233,13 +233,14 @@ function _eoMapEnsure() {
   if (!(el.clientWidth > 20 && el.clientHeight > 20)) return null;
   try {
     const map = new maplibregl.Map({ container: el, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 14, pitch: 80, bearing: S.hdg, maxPitch: 180, maxZoom: 24,
-      interactive: false, attributionControl: false, pixelRatio: (typeof map3dPixelRatio === 'function') ? map3dPixelRatio(true) : 1,
+      interactive: false, attributionControl: false, pixelRatio: map3dPixelRatio(true),
       canvasContextAttributes: { preserveDrawingBuffer: true } });   // 조종석 SYSTEM 창 · MFD 로 옮겨 그릴 수 있게
+    appHookRun('map3dNew', map);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
     map.on('error', e => console.warn('[EO/IR]', e && e.error ? e.error.message : e));
-    try { if (typeof mapGlGuard === 'function') mapGlGuard(map, 'EO/IR', m => { if (_eoMap === m) _eoMapDrop(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(다음 그림에서 새로 만든다)
+    try { mapGlGuard(map, 'EO/IR', m => { if (_eoMap === m) _eoMapDrop(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(다음 그림에서 새로 만든다)
     map.on('style.load', () => {
-      try { if (typeof _ship3dAddTo === 'function' && !map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
-      try { if (typeof _sarLayer === 'function' && !map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
+      try { if (!map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
+      try { if (!map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
       try { if (typeof TFC3D_LAYER !== 'undefined' && !map.getLayer('traffic-3d')) map.addLayer(Object.assign({}, TFC3D_LAYER)); } catch (e) { _swallow(e); }
     });
     map.on('load', () => {
@@ -253,25 +254,23 @@ function _eoMapEnsure() {
 }
 function _eoMapDrop() { try { if (_eoMap) _eoMap.remove(); } catch (e) { _swallow(e); } _eoMap = null; try { if (_eoHost) _eoHost.remove(); } catch (e) { _swallow(e); } _eoHost = null; }
 // EO/IR 카메라 높이(m, 지도에 그려진 높이) — 지도가 그린 땅(지형을 MAP3D_EXAG 배 과장해 그린다) + 실제 지면 위 높이 − 터릿(기체 밑 1.2m)
-//   그 자리 지형 타일이 아직 없으면 maplibre 는 null(지형을 얹기 전) · 0(타일이 오기 전)을 준다 — 그때는 실제 땅 × 과장비로 셈하고,
+//   그 자리 지형 타일이 아직 없을 때(null · 0)는 05-gps.js map3dGroundM 이 실제 땅 × 과장비로 메운다 —
 //   그려진 땅이 그보다 낮게 나와도 그보다 아래에 두지 않는다.
 //   (종전: 지형 전에는 과장하지 않은 땅에, 타일 전에는 해수면에 카메라를 두었다 — 표고가 있는 공항 · 산 위에서는 카메라가 땅속에 들어가
 //    조종석 모니터 · 전탐석 EO/IR 영상이 회색(하늘 · 안개만) · 빈 화면이었고, 땅속에서는 발밑 지형 타일을 부르지도 않아 기체가 멈춰 있으면 그대로였다)
 function eoCamAlt(map) {
-  let drawn = null; try { drawn = map ? map.queryTerrainElevation([S.lon, S.lat]) : null; } catch (e) { drawn = null; }
-  const ex = typeof MAP3D_EXAG === 'number' && MAP3D_EXAG > 0 ? MAP3D_EXAG : 1;
-  const phys = Math.max(0, _mGndFt(S.lat, S.lon) * 0.3048), agl = Math.max(2, _mAltM() - phys), floor = phys * ex;
-  return (Number.isFinite(drawn) ? Math.max(drawn, floor) : floor) + agl - 1.2;
+  const phys = Math.max(0, _mGndFt(S.lat, S.lon) * FT2M), agl = Math.max(2, _mAltM() - phys);
+  return Math.max(map3dGroundM(map, S.lat, S.lon), phys * MAP3D_EXAG) + agl - 1.2;
 }
 function _eoCamera() {
   const map = _eoMapEnsure(); if (!map) return;
   const el = map.getContainer(), W = el.clientWidth, Hh = el.clientHeight;
   if (!(W > 0 && Hh > 0)) return;
-  const hf = eoFov(), vf = _mClamp(2 * Math.atan(Math.tan(hf / 2 * _mD) * Hh / W) / _mD, 0.1, 150);
+  const hf = eoFov(), vf = clamp(2 * Math.atan(Math.tan(hf / 2 * D2R) * Hh / W) / D2R, 0.1, 150);
   try { if (Math.abs(map.getVerticalFieldOfView() - vf) > 1e-3) map.setVerticalFieldOfView(vf); } catch (e) { _swallow(e); }
   const camAlt = eoCamAlt(map);
-  const p = eoLosPoint(), dist = _mClamp(p ? p.gnd : 5000, 150, 30000);
-  try { _mJump(map, _ml3dCamOptions(S.lon, S.lat, camAlt, normA(S.hdg + eo.az), _mClamp(90 + eo.el, 0, 180), 0, dist, map), _eoLiveKey(), _eoDyn()); } catch (e) { _swallow(e); }
+  const p = eoLosPoint(), dist = clamp(p ? p.gnd : 5000, 150, 30000);
+  try { _mJump(map, _ml3dCamOptions(S.lon, S.lat, camAlt, normA(S.hdg + eo.az), clamp(90 + eo.el, 0, 180), 0, dist, map), _eoLiveKey(), _eoDyn()); } catch (e) { _swallow(e); }
 }
 // 조종석 SYSTEM 창 Video(Channel EO/IR) · 3D 조종석 MFD — 그 칸(x, y, w, h)에 EO/IR 영상 + 오버레이를 그린다(18-system.js 가 부른다)
 //   전탐석에서 터릿을 움직이면 그대로 보인다. CDU Video 의 Brightness · Contrast · Saturation 도 먹는다.
@@ -328,7 +327,7 @@ function eoVideoFilter() {
 // 초점 — GEO FOCUS 면 거리에 맞춰 저절로(트림만큼 흐림), 아니면 FOCUS 다이얼이 거리에 맞아야 선명
 function eoIdealFocus() { const p = eoAimPoint(); const r = p ? eoAngTo(p.lat, p.lon, p.hM).rng : 20000; return 100 * (1 - Math.exp(-r / 2500)); }
 function eoFocusBlur() {
-  const k = _mClamp(30 / Math.max(1, eoFov()), 1, 6);   // 좁게 볼수록 초점에 민감
+  const k = clamp(30 / Math.max(1, eoFov()), 1, 6);   // 좁게 볼수록 초점에 민감
   if (eo.geo) return Math.abs(eo.geoTrim) * 0.012 * k;
   return Math.min(8, Math.abs(eo.focus - eoIdealFocus()) * 0.05 * k);
 }
@@ -345,16 +344,16 @@ function _srchLights() {
 function eoBeamSpots() {
   if (!_eoMap || !eo.pwr || eo.mode === 'STOW' || eo.sensor === 'IR') return [];
   const out = [], losB = normA(S.hdg + eo.az), fov = eoFov();
-  let bs = []; try { bs = typeof envBeams === 'function' ? envBeams() : []; } catch (e) { _swallow(e); }
+  let bs = []; try { bs = envBeams(); } catch (e) { _swallow(e); }
   // IR 탐조등(맨눈 · NVG 없으면 envBeams 에 없다) — 저광(EON LL)은 근적외선을 본다
   if (hsl.lit && hsl.ir && eo.sensor === 'EON' && eo.ll && typeof env !== 'undefined' && !env.nvg) {
     const sv = env.nvg; env.nvg = true;
     try { bs = bs.concat(envBeams().filter(b => b.src)); } catch (e) { _swallow(e); } finally { env.nvg = sv; }
   }
   for (const b of bs) {
-    const hM = _mGndFt(b.lat, b.lon) * 0.3048, a = eoAngTo(b.lat, b.lon, hM);
+    const hM = _mGndFt(b.lat, b.lon) * FT2M, a = eoAngTo(b.lat, b.lon, hM);
     if (Math.abs(normAS(a.brg - losB)) > fov * 0.75 + 2 || Math.abs(a.el - eo.el) > fov * 0.75 + 2) continue;   // 화면 밖(뒤에 있으면 project 가 엉뚱한 자리를 준다)
-    out.push({ lat: b.lat, lon: b.lon, r: b.r, k: b.k, rng: a.rng, dn: Math.max(0.05, Math.sin(Math.max(1, -a.el) * _mD)) });
+    out.push({ lat: b.lat, lon: b.lon, r: b.r, k: b.k, rng: a.rng, dn: Math.max(0.05, Math.sin(Math.max(1, -a.el) * D2R)) });
   }
   return out;
 }
@@ -364,13 +363,13 @@ function _eoBeamsG(g, W, H) {
   const tod = (typeof env !== 'undefined' && env.tod) || 'DAY', ll = eo.sensor === 'EON' && eo.ll;
   let a0 = tod === 'NIGHT' ? 0.9 : tod === 'DUSK' ? 0.6 : 0.18;
   if (eo.filt === 'ND') a0 *= 0.6;
-  const fx = (W / 2) / Math.tan(eoFov() / 2 * _mD), col = ll ? '255,255,255' : '255,246,222';
+  const fx = (W / 2) / Math.tan(eoFov() / 2 * D2R), col = ll ? '255,255,255' : '255,246,222';
   const mc = _eoMap.getCanvas();
   g.save(); g.globalCompositeOperation = 'lighter';
   for (const sp of spots) {
     let pt; try { pt = _eoMap.project([sp.lon, sp.lat]); } catch (e) { continue; }
     if (!pt || !Number.isFinite(pt.x) || pt.x < -W || pt.x > 2 * W || pt.y < -H || pt.y > 2 * H) continue;
-    const rp = _mClamp(fx * sp.r / Math.max(1, sp.rng), 4, Math.max(W, H) * 1.5), al = Math.min(1, a0 * Math.min(1.6, sp.k / 1.4));
+    const rp = clamp(fx * sp.r / Math.max(1, sp.rng), 4, Math.max(W, H) * 1.5), al = Math.min(1, a0 * Math.min(1.6, sp.k / 1.4));
     // 비친 자리의 땅 · 바다가 낮처럼 보이게 — 영상(필터 전)을 그 타원에만 부드럽게 덧그린다
     if (mc && mc.width && tod !== 'DAY') {
       const bw = Math.ceil(rp * 2), bh = Math.max(2, Math.ceil(rp * 2 * sp.dn)), x0 = pt.x - rp, y0 = pt.y - rp * sp.dn;
@@ -404,7 +403,7 @@ function _eoSprites(cv, W, H) {
 }
 function _eoSpritesG(g, W, H) {
   if (!_eoMap || !eo.pwr) return;
-  const fx = (W / 2) / Math.tan(eoFov() / 2 * _mD), ir = eo.sensor === 'IR', tod = (typeof env !== 'undefined' && env.tod) || 'DAY';
+  const fx = (W / 2) / Math.tan(eoFov() / 2 * D2R), ir = eo.sensor === 'IR', tod = (typeof env !== 'undefined' && env.tod) || 'DAY';
   const losB = normA(S.hdg + eo.az);
   for (const c of msnContacts()) {
     if (c.kind !== 'vsl' && !(ir && (c.kind === 'surv' || c.kind === 'ship'))) continue;
@@ -414,7 +413,7 @@ function _eoSpritesG(g, W, H) {
     if (!pt || !Number.isFinite(pt.x)) continue;
     const s = fx / a.rng;                                  // m → px
     if (c.kind !== 'vsl') { if (ir) { g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(pt.x, pt.y - Math.max(1.5, 0.5 * s), Math.max(1.5, (c.kind === 'ship' ? 6 : 0.5) * s), 0, 2 * Math.PI); g.fill(); } continue; }
-    const rel = (c.hdg - a.brg) * _mD, Lp = Math.max(2, (c.len * Math.abs(Math.sin(rel)) + c.len * 0.3 * Math.abs(Math.cos(rel))) * s);
+    const rel = (c.hdg - a.brg) * D2R, Lp = Math.max(2, (c.len * Math.abs(Math.sin(rel)) + c.len * 0.3 * Math.abs(Math.cos(rel))) * s);
     const hh = Math.max(1.5, c.len * 0.12 * s), cab = Math.max(1, c.len * 0.14 * s), dir = Math.sin(rel) >= 0 ? 1 : -1;
     if (!ir && tod === 'NIGHT') {   // 밤 — 항해등만
       g.fillStyle = dir > 0 ? '#3f3' : '#f33'; g.fillRect(pt.x - 1.5, pt.y - hh - cab - 2, 3, 3);
@@ -442,7 +441,7 @@ function eoZoomStep() {
 //   아래: ACFT 위경도 · 기수 · 고도 | 시선 방위 띠(34 35 00 01) | 표적 높이 · 거리 · LOS/LRF | 레이저 · 추적 · MAP TGT 좌표
 //   full(전탐석 화면)일 때만 AVT 게이트 · MENU · PIP · CUE 를 더 그린다
 function _eoHudG(g, x0, y0, W, H, full) {
-  const k = _mClamp(Math.min(W / 760, H / 560), 0.45, 1.6), F = n => `${Math.round(n * k)}px Consolas, "Lucida Console", "Courier New", monospace`;
+  const k = clamp(Math.min(W / 760, H / 560), 0.45, 1.6), F = n => `${Math.round(n * k)}px Consolas, "Lucida Console", "Courier New", monospace`;
   const T = (s, x, y, al = 'left', n = 15, col = '#f4f6f4', inv = false) => {
     g.font = F(n); g.textAlign = al; g.lineJoin = 'round';
     if (inv) { const w = g.measureText(s).width, xl = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; g.fillStyle = '#f4f6f4'; g.fillRect(xl - 3 * k, y - 13 * k, w + 6 * k, 17 * k); g.fillStyle = '#111'; g.fillText(s, x, y); return; }
@@ -473,7 +472,7 @@ function _eoHudG(g, x0, y0, W, H, full) {
   const ideal = eoIdealFocus(), fc = eo.geo ? ideal + eo.geoTrim * 0.3 : eo.focus;
   T(fc >= 96 ? '∞' : String(Math.round(fc)), R, y0 + 30 * k, 'right', 17);
   // ── 북쪽 화살표 ──
-  const losB = normA(S.hdg + eo.az), na = -losB * _mD, nx = L + 22 * k, ny = y0 + 0.2 * H;
+  const losB = normA(S.hdg + eo.az), na = -losB * D2R, nx = L + 22 * k, ny = y0 + 0.2 * H;
   g.save(); g.translate(nx, ny); g.rotate(na);
   g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 3.5 * k; g.beginPath(); g.moveTo(0, 14 * k); g.lineTo(0, -14 * k); g.moveTo(-4 * k, -8 * k); g.lineTo(0, -14 * k); g.lineTo(4 * k, -8 * k); g.stroke();
   g.strokeStyle = '#f4f6f4'; g.lineWidth = 1.5 * k; g.stroke();
@@ -506,9 +505,9 @@ function _eoHudG(g, x0, y0, W, H, full) {
   const p = eoAimPoint(), lrfOk = eo.lrf.st === 'VALID' && eo.lrf.rng;
   const tp = (lrfOk && eo.lrf.pt) || p;
   const rngM = lrfOk ? eo.lrf.rng : tp ? eoAngTo(tp.lat, tp.lon, tp.hM).rng : null;
-  const rs = rngM == null ? '' : eo.units === 'KM' ? `${(rngM / 1000).toFixed(1)}KM` : `${(rngM / 1852).toFixed(1)}NM`;
+  const rs = rngM == null ? '' : eo.units === 'KM' ? `${(rngM / 1000).toFixed(1)}KM` : `${(rngM / NM2M).toFixed(1)}NM`;
   const mx = x0 + W * 0.69;
-  T(tp ? `${Math.round((tp.hM || 0) / 0.3048)}FT` : '', mx - 70 * k, y0 + H - 16 * k, 'right');
+  T(tp ? `${Math.round((tp.hM || 0) / FT2M)}FT` : '', mx - 70 * k, y0 + H - 16 * k, 'right');
   if (rs) T(`${rs} ${lrfOk ? 'LRF' : 'LOS'}`, mx + 50 * k, y0 + H - 16 * k, 'right');
   const lzr = eo.laserFire ? 'FIRE' : eo.laserArm ? 'ARM' : 'OFF', avt = eo.mode !== 'AVT' ? 'NONE' : eo.trk === 'LOCKED' ? 'LOCK' : eo.trk === 'ACQ' ? 'ACQ' : eo.trk;
   T(`${eo.lrf.cont ? 'CONT' : eo.lrf.st === 'RANGING' ? 'RNG' : lzr}  ${avt}`, R, y0 + H - 74 * k, 'right', 15, eo.laserFire ? '#ff6060' : '#f4f6f4');
@@ -555,14 +554,14 @@ function _eoHud(cv, W, H) {
 function _rdrGeo(W, H) {
   const top = 64, bot = 46;   // 위 — 채널 이름(CH2) 한 줄 + 머리 글 두 줄
   if (rdr.sector <= 180) {   // 부채꼴 · 반원(180°) — 꼭짓점이 아래(자기 기체)
-    const k = _mClamp(Math.min(W, H) / 420, 0.6, 2), t2 = Math.max(top, 62 * k), b2 = Math.max(bot, 40 * k);
-    const half = rdr.sector / 2 * _mD, side = rdr.sector > 120 ? 34 * k : 12;   // 반원이면 좌우 끝 방위 숫자 자리
-    const R = Math.max(40, Math.min(H - t2 - b2 - 18 * k, (W / 2 - side) / Math.max(0.5, Math.sin(Math.min(half, Math.PI / 2)))));
+    const k = clamp(Math.min(W, H) / 420, 0.6, 2), t2 = Math.max(top, 62 * k), b2 = Math.max(bot, 40 * k);
+    const half = rdr.sector / 2 * D2R, side = rdr.sector > 120 ? 34 * k : 12;   // 반원이면 좌우 끝 방위 숫자 자리
+    const R = clamp((W / 2 - side) / Math.max(0.5, Math.sin(Math.min(half, Math.PI / 2))), 40, H - t2 - b2 - 18 * k);
     return { ox: W / 2, oy: H - b2 - (rdr.sector > 120 ? 8 * k : 4), R };
   }
   // 전 방향(원) — 머리 글 · 아랫줄은 글자 크기(k)만큼 커지므로 그만큼 비우고, 둘레 방위 숫자 자리도 둔다
-  const k = _mClamp(Math.min(W, H) / 420, 0.6, 2), t2 = Math.max(top, 62 * k), b2 = Math.max(bot, 36 * k), m = 16 * k;
-  const R = Math.max(40, Math.min(W / 2 - m - 8, (H - t2 - b2) / 2 - m)); return { ox: W / 2, oy: t2 + (H - t2 - b2) / 2, R };
+  const k = clamp(Math.min(W, H) / 420, 0.6, 2), t2 = Math.max(top, 62 * k), b2 = Math.max(bot, 36 * k), m = 16 * k;
+  const R = clamp((H - t2 - b2) / 2 - m, 40, W / 2 - m - 8); return { ox: W / 2, oy: t2 + (H - t2 - b2) / 2, R };
 }
 function _rdrDraw(cv) {
   const W = cv.width, H = cv.height; if (!(W > 0 && H > 0)) return;
@@ -583,7 +582,7 @@ function _rdrAis(g, P, half, k) {
     if (c.ais.sart) { g.strokeStyle = '#ff4040'; g.beginPath(); g.arc(x, y, s2, 0, 2 * Math.PI); g.moveTo(x - s2 * 0.7, y - s2 * 0.7); g.lineTo(x + s2 * 0.7, y + s2 * 0.7); g.moveTo(x + s2 * 0.7, y - s2 * 0.7); g.lineTo(x - s2 * 0.7, y + s2 * 0.7); g.stroke(); }
     else {
       if (c.spd > 0.5) { const [la, lo] = destPoint(c.lat, c.lon, c.hdg || 0, c.spd / 60 * 3); const [x2, y2] = P(normAS(bearing(S.lat, S.lon, la, lo) - S.hdg), distance(S.lat, S.lon, la, lo)); g.strokeStyle = 'rgba(109,255,154,0.7)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
-      g.translate(x, y); g.rotate(((c.hdg || 0) - S.hdg) * _mD); g.strokeStyle = '#6dff9a'; g.beginPath(); g.moveTo(0, -s2); g.lineTo(s2 * 0.6, s2 * 0.75); g.lineTo(-s2 * 0.6, s2 * 0.75); g.closePath(); g.stroke();
+      g.translate(x, y); g.rotate(((c.hdg || 0) - S.hdg) * D2R); g.strokeStyle = '#6dff9a'; g.beginPath(); g.moveTo(0, -s2); g.lineTo(s2 * 0.6, s2 * 0.75); g.lineTo(-s2 * 0.6, s2 * 0.75); g.closePath(); g.stroke();
     }
     g.restore();
     g.font = `${Math.round(10 * k)}px monospace`; g.textAlign = 'left'; g.fillStyle = c.ais.sart ? '#ff6060' : '#6dff9a';
@@ -615,13 +614,13 @@ function _rdrChart(g, ox, oy, R, W, H) {
   if (!Number.isFinite(S.lat) || !Number.isFinite(S.lon) || !(R > 10)) return;
   W = W || 2 * R; H = H || 2 * R;
   const Rc = Math.max(R, Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy)));   // 화면 네 귀퉁이까지 — 어느 기수로 돌려도 빈 데가 없게
-  const pxNm = R / rdr.rng, cosL = Math.cos(S.lat * _mD), w2 = (lat, lon, z) => { const sc = 256 * Math.pow(2, z), r = lat * _mD; return [(lon + 180) / 360 * sc, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * sc]; };
-  g.save(); g.translate(ox, oy); g.rotate(-(Number(S.hdg) || 0) * _mD);
+  const pxNm = R / rdr.rng, cosL = Math.cos(S.lat * D2R), w2 = (lat, lon, z) => { const sc = 256 * Math.pow(2, z), r = lat * D2R; return [(lon + 180) / 360 * sc, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * sc]; };
+  g.save(); g.translate(ox, oy); g.rotate(-(Number(S.hdg) || 0) * D2R);
   for (const L of RDR_CHART_L) {
     // 화면 1px 에 가장 가까운 단계(타일 1px = 156543·cos(위도)/2^z m)
-    let z = Math.round(Math.log2(156543.03 * cosL * pxNm / 1852)); z = Math.max(L.zMin || 3, Math.min(L.zMax, z));
-    if (L.zMin && 156543.03 * cosL / Math.pow(2, z) * pxNm / 1852 > 3) continue;   // 항로표지 — 너무 넓은 거리(작은 기호가 뭉개진다)는 건너뛴다
-    const s = pxNm / (1852 / (156543.03 * cosL / Math.pow(2, z))), [ax, ay] = w2(S.lat, S.lon, z), rT = Rc / s;
+    let z = Math.round(Math.log2(156543.03 * cosL * pxNm / NM2M)); z = clamp(z, L.zMin || 3, L.zMax);
+    if (L.zMin && 156543.03 * cosL / Math.pow(2, z) * pxNm / NM2M > 3) continue;   // 항로표지 — 너무 넓은 거리(작은 기호가 뭉개진다)는 건너뛴다
+    const s = pxNm / (NM2M / (156543.03 * cosL / Math.pow(2, z))), [ax, ay] = w2(S.lat, S.lon, z), rT = Rc / s;
     const t0x = Math.floor((ax - rT) / 256), t1x = Math.floor((ax + rT) / 256), t0y = Math.floor((ay - rT) / 256), t1y = Math.floor((ay + rT) / 256);
     if ((t1x - t0x + 1) * (t1y - t0y + 1) > 100) continue;
     g.save(); g.scale(s, s); g.globalAlpha = L.a;
@@ -642,9 +641,9 @@ function _rdrChart(g, ox, oy, R, W, H) {
 // 탐색레이더 화면 한 장 — (0,0)~(W,H) 에 그린다
 function _rdrPaint(g, W, H) {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const k = _mClamp(Math.min(W, H) / 420, 0.6, 2), C = '#3dff6a', A = '#ffc400', G = _rdrGeo(W, H), { ox, oy, R } = G;
-  const half = rdr.sector / 2, P = (rel, nm) => [ox + Math.sin(rel * _mD) * R * nm / rdr.rng, oy - Math.cos(rel * _mD) * R * nm / rdr.rng];
-  const sectorPath = () => { g.beginPath(); g.moveTo(ox, oy); g.arc(ox, oy, R, (-90 - half) * _mD, (-90 + half) * _mD); g.closePath(); };
+  const k = clamp(Math.min(W, H) / 420, 0.6, 2), C = '#3dff6a', A = '#ffc400', G = _rdrGeo(W, H), { ox, oy, R } = G;
+  const half = rdr.sector / 2, P = (rel, nm) => [ox + Math.sin(rel * D2R) * R * nm / rdr.rng, oy - Math.cos(rel * D2R) * R * nm / rdr.rng];
+  const sectorPath = () => { g.beginPath(); g.moveTo(ox, oy); g.arc(ox, oy, R, (-90 - half) * D2R, (-90 + half) * D2R); g.closePath(); };
   // 바탕 · 지형(TWS) · 레이더 잔상
   g.save(); sectorPath(); g.clip();
   if (rdr.chart && !rdr.ronly) { g.restore(); g.fillStyle = '#061018'; g.fillRect(0, 0, W, H); try { _rdrChart(g, ox, oy, R, W, H); } catch (e) { _swallow(e); } g.save(); sectorPath(); g.clip(); }   // 해도는 화면 전체 · 그 위에 레이더(지형 겹 TWS 는 해도가 대신한다)
@@ -653,8 +652,8 @@ function _rdrPaint(g, W, H) {
   g.restore();
   // 거리 호 · 방위 살
   g.strokeStyle = 'rgba(61,255,106,0.5)'; g.lineWidth = 1; g.font = `bold ${Math.round(11 * k)}px monospace`; g.fillStyle = C; g.textAlign = 'left';
-  for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(ox, oy, R * i / 3, (-90 - half) * _mD, (-90 + half) * _mD); g.stroke(); const [lx, ly] = P(Math.min(half, 45) - 6, rdr.rng * i / 3); g.fillText(`${+(rdr.rng * i / 3).toFixed(1)}`, lx + 3, ly); }
-  for (let a = -Math.floor(half / 30) * 30; a <= half; a += 30) { const [x, y] = P(a, rdr.rng); g.beginPath(); g.moveTo(ox, oy); g.lineTo(x, y); g.stroke(); g.textAlign = 'center'; g.fillText(fmtA(S.hdg + a), ox + Math.sin(a * _mD) * (R + 11 * k), oy - Math.cos(a * _mD) * (R + 11 * k) + 4 * k); }
+  for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(ox, oy, R * i / 3, (-90 - half) * D2R, (-90 + half) * D2R); g.stroke(); const [lx, ly] = P(Math.min(half, 45) - 6, rdr.rng * i / 3); g.fillText(`${+(rdr.rng * i / 3).toFixed(1)}`, lx + 3, ly); }
+  for (let a = -Math.floor(half / 30) * 30; a <= half; a += 30) { const [x, y] = P(a, rdr.rng); g.beginPath(); g.moveTo(ox, oy); g.lineTo(x, y); g.stroke(); g.textAlign = 'center'; g.fillText(fmtA(S.hdg + a), ox + Math.sin(a * D2R) * (R + 11 * k), oy - Math.cos(a * D2R) * (R + 11 * k) + 4 * k); }
   // (스캔선 없음 — 전 방향 동시 송신)
   // EO/IR 시선 · 서치라이트
   if (eo.pwr && eo.mode !== 'STOW' && Math.abs(eo.az) <= half) { const [x, y] = P(eo.az, rdr.rng); g.strokeStyle = 'rgba(80,220,255,0.85)'; g.setLineDash([5, 4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(ox, oy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
@@ -709,7 +708,7 @@ function _rdrPaint(g, W, H) {
     });
     if (rdr.sub !== null && M[rdr.sub] && M[rdr.sub].sub) {
       const L = M[rdr.sub].sub, sx = mx + mw + 5 * k, sw = 160 * k, sh = L.length * row + 24 * k;
-      let sy = my + 22 * k + rdr.sub * row - 4 * k; sy = Math.max(my, Math.min(sy, H - 40 * k - sh));
+      let sy = my + 22 * k + rdr.sub * row - 4 * k; sy = clamp(H - 40 * k - sh, my, sy);
       g.fillStyle = 'rgba(0,18,8,0.95)'; g.fillRect(sx, sy, sw, sh); g.strokeStyle = A; g.strokeRect(sx, sy, sw, sh);
       T2(M[rdr.sub].n, sx + sw / 2, sy + 14 * k, A, 'center', 11);
       L.forEach((m, i) => {
@@ -728,7 +727,7 @@ function _rdrTws(g, ox, oy, R) {
   if (!rdr.twsC || (rdr.twsK !== key && now - rdr.twsT > 2000)) {
     const N = 200, cv = rdr.twsC || document.createElement('canvas'); cv.width = cv.height = N; const q = cv.getContext('2d'); q.clearRect(0, 0, N, N);
     q.fillStyle = 'rgba(70,95,55,0.75)'; const c = N / 2, Rr = N / 2 - 2, half = rdr.sector / 2;
-    for (let a = -half; a <= half; a += 3) for (let b = 1; b <= 30; b++) { const nm = rdr.rng * b / 30, [la, lo] = destPoint(S.lat, S.lon, normA(a + S.hdg), nm); if (!_mWater(la, lo)) { const r = Rr * b / 30; q.fillRect(c + Math.sin(a * _mD) * r - 3, c - Math.cos(a * _mD) * r - 3, 6, 6); } }
+    for (let a = -half; a <= half; a += 3) for (let b = 1; b <= 30; b++) { const nm = rdr.rng * b / 30, [la, lo] = destPoint(S.lat, S.lon, normA(a + S.hdg), nm); if (!_mWater(la, lo)) { const r = Rr * b / 30; q.fillRect(c + Math.sin(a * D2R) * r - 3, c - Math.cos(a * D2R) * r - 3, 6, 6); } }
     rdr.twsC = cv; rdr.twsK = key; rdr.twsT = now;
   }
   const N = rdr.twsC.width, s2 = R / (N / 2 - 2); g.drawImage(rdr.twsC, ox - N / 2 * s2, oy - N / 2 * s2, N * s2, N * s2);
@@ -790,9 +789,10 @@ function _nvEnsure(el) {
   try {
     _nvMap = new maplibregl.Map({ container: el, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 11, pitch: 0, bearing: 0, interactive: false, attributionControl: false,
       canvasContextAttributes: { preserveDrawingBuffer: true },   // 녹화기 CH4 가 옮겨 담을 수 있게
-      pixelRatio: (typeof map3dPixelRatio === 'function') ? map3dPixelRatio(true) : 1 });
+      pixelRatio: map3dPixelRatio(true) });
+    appHookRun('map3dNew', _nvMap);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
     _nvMap.on('error', e => console.warn('[NAVI]', e && e.error ? e.error.message : e));
-    try { if (typeof mapGlGuard === 'function') mapGlGuard(_nvMap, '전탐석 지도', m => { if (_nvMap === m) _nvDrop(); }); } catch (e) { _swallow(e); }
+    try { mapGlGuard(_nvMap, '전탐석 지도', m => { if (_nvMap === m) _nvDrop(); }); } catch (e) { _swallow(e); }
   } catch (e) { console.warn('[NAVI] map failed:', e); _nvMap = null; }
   return _nvMap;
 }
@@ -802,8 +802,8 @@ function _nvRender(cell) {
   const map = _nvEnsure(el); if (!map) return;
   const W = el.clientWidth, H = el.clientHeight;
   // 기수가 위 · 기체는 아래쪽(앞을 넓게) — 커서로 가운데를 옮겼으면 그 자리 · 북쪽 위
-  const hdgUp = !nv.ctr, mpp = nv.nm * 1852 * 2 / Math.max(50, W);
-  const z = Math.log2(40075016.686 * Math.cos(S.lat * _mD) / (512 * mpp));
+  const hdgUp = !nv.ctr, mpp = nv.nm * NM2M * 2 / Math.max(50, W);
+  const z = Math.log2(40075016.686 * Math.cos(S.lat * D2R) / (512 * mpp));
   let c = nv.ctr; if (!c) { const [la, lo] = destPoint(S.lat, S.lon, S.hdg, nv.nm * 0.45 * H / W); c = { lat: la, lon: lo }; }
   try { _mJump(map, { center: [c.lon, c.lat], zoom: z, bearing: hdgUp ? S.hdg : 0, pitch: 0 }); } catch (e) { _swallow(e); }
   const d = _msnFit(ov), k = d.W / Math.max(1, W), g = ov.getContext('2d');
@@ -822,7 +822,7 @@ function _nvRender(cell) {
     if (eo.pwr && eo.mode !== 'STOW') { const [la, lo] = destPoint(S.lat, S.lon, normA(S.hdg + eo.az), nv.nm * 2), q = P(la, lo), pt = eoAimPoint(); if (q) { g.setLineDash([5, 4]); g.strokeStyle = 'rgba(120,230,255,0.9)'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); } if (pt) { const r = P(pt.lat, pt.lon); if (r) { g.strokeStyle = '#7df'; g.beginPath(); g.arc(r.x, r.y, 6, 0, 2 * Math.PI); g.stroke(); } } }
     if (hsl.lit) { const [la, lo] = destPoint(S.lat, S.lon, normA(S.hdg + hsl.az), nv.nm * 0.6), q = P(la, lo); if (q) { g.strokeStyle = 'rgba(255,220,80,0.85)'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(q.x, q.y); g.stroke(); } }
     // 기체 — 원 안의 헬기 · 위에 기수
-    const rot = (hdgUp ? 0 : S.hdg) * _mD;
+    const rot = (hdgUp ? 0 : S.hdg) * D2R;
     g.save(); g.translate(a.x, a.y);
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 18, 0, 2 * Math.PI); g.stroke();
     g.rotate(rot); g.beginPath(); g.moveTo(-14, -9); g.lineTo(14, 9); g.moveTo(14, -9); g.lineTo(-14, 9); g.moveTo(0, -8); g.lineTo(0, 14); g.stroke();
@@ -845,7 +845,7 @@ function _nvRender(cell) {
     const q = P(c2.lat, c2.lon); if (!q) continue;
     g.save(); g.translate(q.x, q.y); g.lineWidth = 1.5;
     if (c2.ais.sart) { g.strokeStyle = '#ff4040'; g.beginPath(); g.arc(0, 0, 7, 0, 2 * Math.PI); g.moveTo(-5, -5); g.lineTo(5, 5); g.moveTo(5, -5); g.lineTo(-5, 5); g.stroke(); }
-    else { g.rotate(((c2.hdg || 0) - (hdgUp ? S.hdg : 0)) * _mD); g.strokeStyle = '#6dff9a'; g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.stroke(); if (c2.spd > 0.5) { g.strokeStyle = 'rgba(109,255,154,0.7)'; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, -9 - Math.min(40, c2.spd * 2)); g.stroke(); } }
+    else { g.rotate(((c2.hdg || 0) - (hdgUp ? S.hdg : 0)) * D2R); g.strokeStyle = '#6dff9a'; g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.stroke(); if (c2.spd > 0.5) { g.strokeStyle = 'rgba(109,255,154,0.7)'; g.beginPath(); g.moveTo(0, -9); g.lineTo(0, -9 - Math.min(40, c2.spd * 2)); g.stroke(); } }
     g.restore();
     g.font = '10px Arial'; g.textAlign = 'left'; g.fillStyle = c2.ais.sart ? '#ff6060' : '#6dff9a'; g.fillText(c2.ais.sart ? 'AIS-SART' : c2.ais.name, q.x + 9, q.y + 12);
   }
@@ -870,12 +870,11 @@ let _hcSeen = '', _hcCopyT = 0;
 function _hcRender(cell) {
   const cv = cell.querySelector('.hc-cv'), d = _msnFit(cv); if (!(d.W > 0)) return;
   // 지도 · HUD 가 새로 그려졌을 때만 옮긴다 — 3D 지도 그림(WebGL)을 2D 캔버스로 옮기는 것이 무거워(초당 20번이면 CPU 를 크게 먹었다)
-  const seq = typeof sarHoistCamSeq === 'function' && typeof sarHoistCamOn === 'function' && sarHoistCamOn() ? sarHoistCamSeq() : -1, key = `${seq}|${d.W}x${d.H}`;
+  const seq = sarHoistCamOn() ? sarHoistCamSeq() : -1, key = `${seq}|${d.W}x${d.H}`;
   const now = performance.now();
   if (seq >= 0 && (key === _hcSeen || (key.split('|')[1] === _hcSeen.split('|')[1] && now - _hcCopyT < 100))) { _hcWantT = now; return; }   // 바뀌어도 초당 10번까지
   _hcSeen = key; _hcCopyT = now;
   const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, d.W, d.H);
-  if (typeof sarHoistCamDrawTo !== 'function') return;
   _hcWantT = performance.now();
   const s = Math.min(d.W / 640, d.H / 480);   // 다 보이게(글씨가 잘리지 않게)
   g.save(); g.beginPath(); g.rect(0, 0, d.W, d.H); g.clip();
@@ -931,7 +930,6 @@ function msnShow(on) {
 //   창이 보일 때만 연다(Cockpit Mode 처럼 분할 창이 숨으면 닫아 EO/IR 3D 지도를 쉬게) · 탭을 바꾸면 닫고 본 문서로 되돌린다
 //   새 창(⧉)에 떠 있으면 그대로 둔다(새 창을 닫으면 이 창 자리로 돌아온다)
 let _msnInPanel = false, _msnPanelWant = false;
-function msnInPanel() { return _msnInPanel; }
 function msnPanelSync(want) {
   if (!MSN_ON) return;
   if (want !== undefined) _msnPanelWant = !!want;
@@ -951,13 +949,20 @@ function msnPanelSync(want) {
     msnShow(false);
   }
 }
-// 창이 숨거나 다시 보이는 것(Cockpit Mode · Simple 등)은 applyPanels 를 거치지 않을 수도 있어 가끔 다시 본다
-if (MSN_ON) setInterval(() => { try { msnPanelSync(); _msnPanelZoom(); } catch (e) { _swallow(e); } }, 700);
+// 창이 숨거나 다시 보이는 것(Cockpit Mode · Simple 등)은 applyPanels 를 거치지 않을 수도 있다 — 그 창의 크기 · 보임(ResizeObserver)과
+//   class · style 이 바뀔 때 다시 본다(최적화 23 — 예전에는 0.7초마다 보았다). 몰려 오면 다음 그림 한 번에.
+if (MSN_ON) appReady(() => {
+  const W = document.getElementById('msn-wrap'); if (!W) return;
+  let q = 0;
+  const soon = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { msnPanelSync(); _msnPanelZoom(); } catch (e) { _swallow(e); } }); };
+  try { if (typeof ResizeObserver === 'function') new ResizeObserver(soon).observe(W); } catch (e) { _swallow(e); }
+  try { new MutationObserver(soon).observe(W, { attributes: true, attributeFilter: ['class', 'style'] }); } catch (e) { _swallow(e); }
+});
 // 좁은 창(1100px 아래)에서는 표시기를 위에 · 조작기를 아래에 쌓고, 조작기를 창 너비에 맞춰 줄인다(--msn-z)
 function _msnPanelZoom() {
   const R = _msnEl; if (!R || !_msnInPanel) return;
   const w = R.clientWidth; if (!(w > 50)) return;
-  const z = w < 1100 ? Math.max(0.4, Math.min(1, (w - 20) / MSN_CTL_W)).toFixed(3) : '1';
+  const z = w < 1100 ? clamp((w - 20) / MSN_CTL_W, 0.4, 1).toFixed(3) : '1';
   if (R.style.getPropertyValue('--msn-z') !== z) R.style.setProperty('--msn-z', z);
 }
 const MSN_CTL_W = 820;   // 조작기 묶음(HCU · DVR · 탐조등 · 레이더)이 다 보이는 너비(px)
@@ -971,7 +976,7 @@ function msnStep() {
   try { eoStep(dt); } catch (e) { _swallow(e); }
   try { rdrStep(dt); } catch (e) { _swallow(e); }
   try { hslStep(dt); if (_slHold) srchMan(_slHold, dt); slcStep(dt); srchStep(dt); } catch (e) { _swallow(e); }
-  try { if (typeof _kgHslSync === 'function') _kgHslSync(); } catch (e) { _swallow(e); }   // 컬렉티브 SRCH 표시
+  try { _kgHslSync(); } catch (e) { _swallow(e); }   // 컬렉티브 SRCH 표시
   try { if (MSN_ON) dvrStep(dt); } catch (e) { _swallow(e); }
   try { msnRender(); } catch (e) { _swallow(e); }
   try { vccpRender(); } catch (e) { _swallow(e); }
@@ -981,9 +986,9 @@ function msnStep() {
 let _msnHover = false;
 if (MSN_ON) {
   document.addEventListener('pointerover', e => { _msnHover = !!(_msnEl && e.target && _msnEl.contains(e.target)); }, true);
-  document.addEventListener('keydown', e => {
+  appKeyOn('cap', e => {
     if (!_msnHover || !msnOpen || e.ctrlKey || e.altKey || e.metaKey) return;
-    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (appKeyTyping(e)) return;
     let k = null;
     if (e.key === 'm' || e.key === 'M') k = 'fnc';
     else if (rdr.menu) {
@@ -994,10 +999,10 @@ if (MSN_ON) {
     if (!k) return;
     e.preventDefault(); e.stopPropagation();
     if (k === 'push') { clnPress('push', true); clnPress('push', false); } else clnPress(k, true);
-  }, true);
+  });
 }
 // 흰수리(전탐석 · 조종석 모두)는 EO/IR 터릿이 돈다 — 조종석 SYSTEM 창 Video(EO/IR) 가 영상을 띄운다
-if (EO_ON) setInterval(msnStep, 50);
+if (EO_ON) frameOn('msnStep', msnStep, 20);   // 화면 그리기 박자(00-sched) — 창이 숨으면 쉰다(최적화 22 · 예전 50ms setInterval · dt 는 msnStep 이 잰다)
 if (MSN_ON) {
   // 🎯 Vendor — 3D 조종석 화면(Cockpit Mode · 분할 창이 숨는다)에서만 오른쪽 버튼 줄(#ctl3d) 맨 아래 — 전탐석을 화면 가득(조종석 보기 ⤴ 로 돌아온다)
   //   그 밖에서는 창 위 탭 'Vendor' 로 띄운다(분할 창 · Simple 위 막대)
@@ -1046,7 +1051,7 @@ function aisFindGo(id) {
   const c = aisTargets().find(t => t.id === id); if (!c) return false;
   try { if (!ais.map) { ais.map = true; } aisMapSync(); leafMap.setView([c.lat, c.lon], Math.max(leafMap.getZoom(), 11)); } catch (e) { _swallow(e); }
   try { rdrTrack(c.id, true); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`AIS 찾기 — ${c.ais.name}(MMSI ${c.ais.mmsi}) ${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM`); } catch (e) { _swallow(e); }
+  try { fdrNote(`AIS 찾기 — ${c.ais.name}(MMSI ${c.ais.mmsi}) ${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM`); } catch (e) { _swallow(e); }
   return true;
 }
 function toggleAisFind() {
@@ -1072,9 +1077,8 @@ function toggleAisFind() {
 function _aisFindRender() {
   const w = document.getElementById('aisf-wrap'); if (!w) return;
   const q = w.querySelector('[data-afq]').value, L = aisFind(q);
-  const esc = v => String(v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  w.querySelector('[data-afv="list"]').innerHTML = L.length ? L.map(c => `<div class="set-row"><span>${esc(aisLabel(c))}<br><small>MMSI ${esc(c.ais.mmsi)} · ${esc(c.name)}</small></span>` +
-    `<div>${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM${c.spd > 0.5 ? ` · ${Math.round(c.spd)}kt` : ''} <button class="sim-btn ${typeof rdr !== 'undefined' && rdr.tgt === c.id ? 'on' : ''}" data-af="${esc(c.id)}">보기 · 추적</button></div></div>`).join('')
-    : `<div class="set-note">${q ? `'${esc(q)}' — 찾지 못했습니다` : '받는 AIS 가 없습니다(🎯 Vendor 에서 선박을 띄우거나 협동 자산 · 함정을 부르십시오)'}</div>`;
+  w.querySelector('[data-afv="list"]').innerHTML = L.length ? L.map(c => `<div class="set-row"><span>${escHtml(aisLabel(c))}<br><small>MMSI ${escHtml(c.ais.mmsi)} · ${escHtml(c.name)}</small></span>` +
+    `<div>${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM${c.spd > 0.5 ? ` · ${Math.round(c.spd)}kt` : ''} <button class="sim-btn ${typeof rdr !== 'undefined' && rdr.tgt === c.id ? 'on' : ''}" data-af="${escHtml(c.id)}">보기 · 추적</button></div></div>`).join('')
+    : `<div class="set-note">${q ? `'${escHtml(q)}' — 찾지 못했습니다` : '받는 AIS 가 없습니다(🎯 Vendor 에서 선박을 띄우거나 협동 자산 · 함정을 부르십시오)'}</div>`;
 }
 try { appRegister({ toggleAisFind }); } catch (e) { _swallow(e); }

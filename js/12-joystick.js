@@ -190,7 +190,7 @@ function joyLookDefault(force) {
   const has = Object.keys(joyBinds).some(c => joyBinds[c] === 'lookMod');
   if (!has && (force || !joyBinds.b0)) { joyBinds.b0 = 'lookMod'; joySave(); }
   joyLookDefaultDone = true;
-  try { localStorage.setItem('joyLookB0', '1'); } catch (e) { _swallow(e); }
+  lsSet('joyLookB0', '1');
 }
 
 // '상위모드 모두 해제' 는 B1 이다. 한 번만 잡아 둔다(그 뒤로 사용자가 바꾸면 그 값이 이긴다).
@@ -201,7 +201,7 @@ try { joyApOffDone = localStorage.getItem('joyApOffB1') !== null; } catch (e) { 
 function joyApOffDefault() {
   if (joyApOffDone) return;
   joyApOffDone = true;
-  try { localStorage.setItem('joyApOffB1', '1'); } catch (e) { _swallow(e); }
+  lsSet('joyApOffB1', '1');
   if (Object.keys(joyBinds).some(c => joyBinds[c] === 'apOff')) return;   // 이미 어딘가에 있다
   const old = joyBinds.b1;
   joyBinds.b1 = 'apOff';
@@ -267,7 +267,7 @@ let joyDevNames = {};
 try { joyDevNames = JSON.parse(localStorage.getItem('joyDevNames') || '{}') || {}; } catch (e) { joyDevNames = {}; }
 function _joyNoteDev(p) {
   const k = joyDevKey(p), n = p.id || ('#' + p.index);
-  if (joyDevNames[k] !== n) { joyDevNames[k] = n; try { localStorage.setItem('joyDevNames', JSON.stringify(joyDevNames)); } catch (e) { _swallow(e); } }
+  if (joyDevNames[k] !== n) { joyDevNames[k] = n; lsSetJson('joyDevNames', joyDevNames); }
 }
 function joyDevName(k) { return (joyDevNames[k] || k).replace(/\s*\(.*?Vendor.*?\)\s*/i, ' ').trim(); }
 function joyDevShort(k) { const n = joyDevName(k); return n.length > 18 ? n.slice(0, 17) + '…' : n; }
@@ -277,7 +277,7 @@ try { joyDevOff = JSON.parse(localStorage.getItem('joyDevOff') || '{}') || {}; }
 function joyDevIsOff(p) { return !!joyDevOff[joyDevKey(p)]; }
 function joyDevToggle(k) {
   if (joyDevOff[k]) delete joyDevOff[k]; else joyDevOff[k] = true;
-  try { localStorage.setItem('joyDevOff', JSON.stringify(joyDevOff)); } catch (e) { _swallow(e); }
+  lsSetJson('joyDevOff', joyDevOff);
   Object.keys(_joyDown).forEach(c => { if (_joyCodeDev(c) === k) _joyEdge(c, false, performance.now()); });
 }
 // 잡을 때 — 장치가 둘 이상이면 그 장치 것으로 적는다
@@ -374,7 +374,7 @@ function _joyCapOffScan(pads, now) {
 }
 function toggleJoy() {
   joyOn = !joyOn;
-  try { localStorage.setItem('joyOn', joyOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet('joyOn', joyOn ? '1' : '0');
   if (!joyOn) joyReleaseAll();
 }
 
@@ -467,7 +467,7 @@ function joyKeyOwned(e) { return joyOn && !!joyBinds[joyKeyCode(e)]; }
 function _joyKeyTyping(t) {
   return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
 }
-document.addEventListener('keydown', e => {
+appKeyOn('down', e => {
   if (!joyOn || e.repeat || _joyKeyTyping(e.target)) return;
   const code = joyKeyCode(e);
   if (!joyCapture && !joyBinds[code]) return;   // 배정하지 않은 키는 건드리지 않는다
@@ -475,7 +475,7 @@ document.addEventListener('keydown', e => {
   _joyKeys[code] = true;
   _joyEdge(code, true, (typeof performance !== 'undefined') ? performance.now() : 0);
 });
-document.addEventListener('keyup', e => {
+appKeyOn('up', e => {
   const code = joyKeyCode(e);
   if (!_joyKeys[code]) return;
   delete _joyKeys[code];
@@ -571,7 +571,7 @@ function joyAxCurve(a, d) {
   const dz = joyAxDz(a), ex = joyAxEx(a);
   if (!(Math.abs(d) > dz)) return 0;
   const k = Math.min(1, (Math.abs(d) - dz) / (1 - dz));
-  return Math.max(-1, Math.min(1, Math.sign(d) * ((1 - ex) * k + ex * k * k * k)));
+  return clamp(Math.sign(d) * ((1 - ex) * k + ex * k * k * k), -1, 1);
 }
 // 그 축의 들어온 값(가운데를 뺀 · 반전한 -1…1) — 설정 화면 곡선 그림의 점
 function joyAxIn(role) {
@@ -580,13 +580,13 @@ function joyAxIn(role) {
   const v = (p.axes || [])[a.i]; if (!Number.isFinite(v)) return 0;
   const neu = (_joyNeutral[p.index] || [])[a.i];
   const d = v - (Number.isFinite(neu) ? neu : 0);
-  return Math.max(-1, Math.min(1, a.inv ? -d : d));
+  return clamp(a.inv ? -d : d, -1, 1);
 }
 // 한 칸 바꾸기 — k: 'dz' | 'ex' · dir: +1 / -1 (설정 화면 − + 단추)
 function joyAxTune(role, k, dir) {
   const a = joyAxes[role]; if (!a) return;
-  if (k === 'dz') a.dz = Math.round(Math.max(0, Math.min(JOY_DZ_MAX, joyAxDz(a) + dir * JOY_DZ_STEP)) * 100) / 100;
-  else if (k === 'ex') a.ex = Math.round(Math.max(0, Math.min(1, joyAxEx(a) + dir * JOY_EX_STEP)) * 10) / 10;
+  if (k === 'dz') a.dz = Math.round(clamp(joyAxDz(a) + dir * JOY_DZ_STEP, 0, JOY_DZ_MAX) * 100) / 100;
+  else if (k === 'ex') a.ex = Math.round(clamp(joyAxEx(a) + dir * JOY_EX_STEP, 0, 1) * 10) / 10;
   joyAxSave();
 }
 function joyAxTuneReset(role) { const a = joyAxes[role]; if (!a) return; delete a.dz; delete a.ex; joyAxSave(); }
@@ -612,7 +612,7 @@ function joyNeutralSave(p) {
   if (!p || !p.id) return;
   const st = _joyNeuStore();
   st[p.id] = Array.prototype.slice.call(_joyNeutral[p.index] || p.axes || []).map(v => +(+v).toFixed(4));
-  try { localStorage.setItem(JOY_NEU_KEY, JSON.stringify(st)); } catch (e) { _swallow(e); }
+  lsSetJson(JOY_NEU_KEY, st);
 }
 // DEFAULT — 저장해 둔 가운데를 지우고, 장치가 처음 읽은(손을 뗀 지금) 자리를 가운데로 쓴다
 function joyNeutralDefault() {
@@ -620,7 +620,7 @@ function joyNeutralDefault() {
   const p = pads[0];
   const st = _joyNeuStore();
   pads.forEach(q => { if (q.id) delete st[q.id]; _joyNeutral[q.index] = Array.prototype.slice.call(q.axes || []); });
-  try { localStorage.setItem(JOY_NEU_KEY, JSON.stringify(st)); } catch (e) { _swallow(e); }
+  lsSetJson(JOY_NEU_KEY, st);
   try { uiToast(p ? '저장한 가운데를 지웠습니다(기본값 — 지금 자리를 가운데로)' : '조종 장치가 없습니다', p ? '' : 'err', 2000); } catch (e) { _swallow(e); }
   return !!p;
 }
@@ -657,7 +657,7 @@ function joyAxRaw(role) {
   if (!p) return -1;
   const v = (p.axes || [])[a.i];
   if (!Number.isFinite(v)) return -1;
-  return Math.max(-1, Math.min(1, a.inv ? -v : v));
+  return clamp(a.inv ? -v : v, -1, 1);
 }
 function joyAxToggleAbs(role) {
   const a = joyAxes[role];
@@ -715,7 +715,7 @@ function joyPoll(now) {
   if (!sel) sel = pool[0];
   joyActiveIdx = sel.index;
   joyPadName = sel.id || '조종 장치';
-  if (use.length === 1) { const k = joyDevKey(use[0]); if (k !== joyMainDev) { joyMainDev = k; try { localStorage.setItem('joyMainDev', k); } catch (e) { _swallow(e); } } }
+  if (use.length === 1) { const k = joyDevKey(use[0]); if (k !== joyMainDev) { joyMainDev = k; lsSet('joyMainDev', k); } }
   // 빠졌거나 끈 장치에서 눌려 있던 입력은 놓는다
   const keys = new Set(use.map(q => joyDevKey(q)));
   Object.keys(_joyDown).forEach(c => { const k = _joyCodeDev(c); if (k && !keys.has(k)) _joyEdge(c, false, now); });
@@ -806,7 +806,6 @@ function _joyLoop() {
   _joyRaf = requestAnimationFrame(_joyLoop);
 }
 function joyStart() { if (_joyRaf == null) _joyLoop(); }
-function joyStop() { if (_joyRaf != null) { cancelAnimationFrame(_joyRaf); _joyRaf = null; } joyReleaseAll(); }
 
 window.addEventListener('gamepadconnected', e => {
   try {

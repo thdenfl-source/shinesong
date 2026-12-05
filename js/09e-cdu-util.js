@@ -163,7 +163,7 @@
 
     // 기압고도(ft)에서의 정압(hPa) — ISA 대류권 식
     function _tasPressHpa(ft) {
-      return 1013.25 * Math.pow(1 - 6.87535e-6 * Math.max(-2000, Math.min(36089, ft)), 5.2558797);
+      return 1013.25 * Math.pow(1 - 6.87535e-6 * clamp(ft, -2000, 36089), 5.2558797);
     }
     // TAS / IAS 배율 = √(ρ0/ρ)
     function _tasRatio() {
@@ -275,9 +275,9 @@
       _UV[src] = v;
       // ── Length / Distance (base 미터) — m·ft·km·nm·sm 상호 변환 ──
       if (['m','ft','km','nm','sm'].includes(src)) {
-        const meters = src==='m'?v : src==='ft'?v*0.3048 : src==='km'?v*1000 : src==='nm'?v*1852 : v*1609.344;
-        _UV.m  = +meters.toFixed(3);        _UV.ft = +(meters/0.3048).toFixed(3);
-        _UV.km = +(meters/1000).toFixed(4); _UV.nm = +(meters/1852).toFixed(4);
+        const meters = src==='m'?v : src==='ft'?v*FT2M : src==='km'?v*1000 : src==='nm'?v*NM2M : v*1609.344;
+        _UV.m  = +meters.toFixed(3);        _UV.ft = +(meters/FT2M).toFixed(3);
+        _UV.km = +(meters/1000).toFixed(4); _UV.nm = +(meters/NM2M).toFixed(4);
         _UV.sm = +(meters/1609.344).toFixed(4);
       }
       else if (src === 'dd') { _utilDDtoAll(v); }
@@ -354,12 +354,12 @@
       else if (['wcCrs','wcDir','wcSpd'].includes(src)) {
         const a = ((_UV.wcDir - _UV.wcCrs + 540) % 360) - 180;   // -180~+180
         _UV.wcAng   = Math.round(a);
-        _UV.wcHead  = +(_UV.wcSpd * Math.cos(a * Math.PI/180)).toFixed(1);
-        _UV.wcCross = +(_UV.wcSpd * Math.sin(a * Math.PI/180)).toFixed(1);
+        _UV.wcHead  = +(_UV.wcSpd * Math.cos(a * D2R)).toFixed(1);
+        _UV.wcCross = +(_UV.wcSpd * Math.sin(a * D2R)).toFixed(1);
       }
       // ── True ↔ Magnetic (편차 East +, West −) ──
       else if (['mvTrue','mvVar','mvMag'].includes(src)) {
-        const norm = d => ((Math.round(d) % 360) + 360) % 360;
+        const norm = d => normA(Math.round(d));
         if (src === 'mvMag') _UV.mvTrue = norm(_UV.mvMag + _UV.mvVar);
         else                 _UV.mvMag  = norm(_UV.mvTrue - _UV.mvVar);
       }

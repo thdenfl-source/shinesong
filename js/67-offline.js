@@ -18,8 +18,8 @@ const OFFN_NEED_NET = [
 ];
 function offlineNoteSeen() { try { return localStorage.getItem(OFFN_KEY) === '1'; } catch (e) { return true; } }
 async function offlineNoteState() {
-  const app = typeof offlineCheck === 'function' ? await offlineCheck() : { cache: false, total: 0, missing: [] };
-  const areas = typeof tileAreas === 'function' ? tileAreas() : [];
+  const app = await offlineCheck();
+  const areas = tileAreas();
   return { app, areas, appOk: !!app.cache && !app.missing.length, mapOk: areas.some(a => a.at), online: navigator.onLine !== false };
 }
 const _offEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -58,7 +58,7 @@ function toggleOfflineNote(force) {
   w.style.display = 'flex';
   return _offnRender();
 }
-function offlineNoteMark() { try { localStorage.setItem(OFFN_KEY, '1'); } catch (e) { _swallow(e); } }
+function offlineNoteMark() { lsSet(OFFN_KEY, '1'); }
 // 처음 한 번 — 시작 안내가 닫혀 있고 다른 창이 없을 때. 자동 검사(webdriver)에서는 저절로 띄우지 않는다
 function offlineNoteAuto(now) {
   if (offlineNoteSeen() || (navigator.webdriver && now !== true)) return false;
@@ -68,10 +68,10 @@ function offlineNoteAuto(now) {
 }
 // 받아 둔 지역(🗺 지도 미리 받기 — 34-infra.js tileAreas: 가운데 · 반경 NM · 받은 날 at) 안인가 — 받은 곳만 센다
 function offlineAreaAt(lat = S.lat, lon = S.lon) {
-  const got = (typeof tileAreas === 'function' ? tileAreas() : []).filter(a => a.at && Number.isFinite(+a.lat) && Number.isFinite(+a.lon));
+  const got = tileAreas().filter(a => a.at && Number.isFinite(+a.lat) && Number.isFinite(+a.lon));
   let best = null;
   for (const a of got) {
-    const d = typeof distance === 'function' ? distance(lat, lon, +a.lat, +a.lon) : Infinity;
+    const d = distance(lat, lon, +a.lat, +a.lon);
     if (d <= (+a.nm || 0) && (!best || d < best.d)) best = { name: a.name, d };
   }
   return { got: got.length, inside: best };
@@ -84,7 +84,7 @@ function offlineAreaCheck() {
   const out = !A.inside;
   if (out && !_offArea.out) {
     try { uiToast(A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn'); } catch (e) { _swallow(e); }
+    try { fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn'); } catch (e) { _swallow(e); }
   }
   _offArea.out = out;
   return A;

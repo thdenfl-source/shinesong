@@ -13,7 +13,7 @@
 //   03-pfd.js drawPFD 가 KA-32 면 ka32Draw 로 넘긴다 · 3D 겹친 계기(계기 ON)는 ka32OverlayDraw · 조종석(15b)은 ka32DrawTo
 // ══════════════════════════════════════════════════════
 // 기종 전용 꾸밈(00-style-c.js appStyleAdd) — KA-32 센터 콘솔(62b-ka32con.js) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
-try { if (typeof appStyleAdd === 'function') appStyleAdd('ka32', String.raw`#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
+try { appStyleAdd('ka32', String.raw`#kacon { display: block; position: relative; height: 100%; background: #2c3237; overflow: hidden; }
 #kacon .kc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
 #kacon .kc-hit { cursor: pointer; }
 #kacon .kc-lbl { fill-opacity: var(--kc-lit, 0.7); }
@@ -35,18 +35,18 @@ let kaZoom = false;         // 가운데 판 확대(누르면 켜고 · 다시 �
 function ka32Vals() {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
   const e1 = ep ? ep.e1 : { tq: 0, ng: 0, tgt: 0, np: 0 }, e2 = ep ? ep.e2 : e1, nr = ep ? ep.nr : 0;
-  const v = (typeof b206Vals === 'function') ? b206Vals() : {};
+  const v = b206Vals();
   const P = (typeof TUNE !== 'undefined' && TUNE.ka32Perf) || { fuelKg: 2500 };
-  const frac = _kn(() => Math.max(0, Math.min(1, (fuelLeft() + fuelRight()) / FUEL_MAX)), 0.7);
+  const frac = _kn(() => clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1), 0.7);
   const run1 = e1.ng > 50, run2 = e2.ng > 50;
-  let ap = { apOff: false, fail: false }; try { if (typeof afcsAxes === 'function') ap = afcsAxes(); } catch (e) { _swallow(e); }
+  let ap = { apOff: false, fail: false }; try { ap = afcsAxes(); } catch (e) { _swallow(e); }
   // DISS — 지상속도를 기체 축(앞 · 오른쪽)으로 나눈다(바람이 있으면 기수와 항적이 다르다)
   const gs = _kn(() => (Number.isFinite(S.gs) ? S.gs : S.spd), 0), drift = _kn(() => (Number.isFinite(S.trk) ? normAS(S.trk - S.hdg) : 0), 0);
   return Object.assign({}, v, {
     e1, e2, nr, run1, run2, apOff: !!(ap.apOff || ap.fail),
     fuelKg: frac * (P.fuelKg || 2500),
     ra: _kn(() => radarAltFt(), v.alt || 0),
-    fwd: gs * Math.cos(drift * Math.PI / 180), lat: gs * Math.sin(drift * Math.PI / 180),
+    fwd: gs * Math.cos(drift * D2R), lat: gs * Math.sin(drift * D2R),
     t4: [e1, e2].map(e => e.ng > 0 ? (e.tgt || 0) : 20),
     oilP: [e1, e2].map(e => e.ng > 0 ? 2.0 + e.ng * 0.022 : 0), oilT: [e1, e2].map(e => e.ng > 0 ? 50 + e.tq * 0.5 : 15),
     mgbP: nr > 20 ? Math.min(4.2, 1.2 + nr * 0.028) : nr * 0.05, mgbT: 40 + Math.max(e1.tq, e2.tq) * 0.5,
@@ -73,7 +73,7 @@ function _kaFrame(g, cx, cy, R, col) {
 // 속도계(km/h · US-350) — 0~350, 숫자는 ×10
 function kaAsi(g, cx, cy, R, iasKt) {
   b206RoundGauge(g, cx, cy, R, { lo: 0, hi: 350, a0: -150, a1: 150, maj: 50, min: 10, fs: R * 0.2, lab: q => q > 0 ? String(q / 10) : null,
-    bands: [[50, 230, B206_COL.green]], redline: [260], title: ['KM/H'], ty: 0.34, val: _cl(iasKt * 1.852, 0, 360) });
+    bands: [[50, 230, B206_COL.green]], redline: [260], title: ['KM/H'], ty: 0.34, val: clamp(iasKt * 1.852, 0, 360) });
 }
 // 승강계(m/s · VR-30) — 0 이 9시, 오름이 위(시계 방향). 10m/s 까지 넓게 · 그 위는 좁게
 const _kaVsA = vms => { const a = Math.abs(vms), d = a <= 10 ? a * 9 : 90 + Math.min(20, a - 10) * 4; return -90 + Math.sign(vms) * Math.min(170, d); };
@@ -88,7 +88,7 @@ function kaVsi(g, cx, cy, R, vsFpm) {
     _b206Text(h, '↑', cx - R * 0.1, cy - R * 0.36, R * 0.16); _b206Text(h, '↓', cx - R * 0.1, cy + R * 0.36, R * 0.16);
     _b206Text(h, 'm/s', cx + R * 0.22, cy + R * 0.02, R * 0.13);
   });
-  _b206Needle(g, cx, cy, R * 0.84, _kaVsA(_cl(vsFpm * 0.00508, -35, 35)), R * 0.065);
+  _b206Needle(g, cx, cy, R * 0.84, _kaVsA(clamp(vsFpm * 0.00508, -35, 35)), R * 0.065);
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // 기압고도계(m · VD-10) — 긴 바늘 1,000m 한 바퀴 · 짧은 바늘 10,000m 한 바퀴 · 기압 창(hPa)
@@ -99,7 +99,7 @@ function kaAlt(g, cx, cy, R, altFt, baroInHg) {
     for (let q = 0; q < 10; q++) { const [x, y] = _pt(cx, cy, R * 0.58, q * 36); _b206Text(h, String(q), x, y, R * 0.19); }
     _b206Text(h, 'M', cx, cy - R * 0.3, R * 0.13);
   });
-  const m = Math.max(0, altFt * 0.3048);
+  const m = Math.max(0, altFt * FT2M);
   const hpa = Math.round(_kn(() => baroInHg * 33.8639, 1013));
   g.save(); g.fillStyle = '#000'; g.fillRect(cx - R * 0.26, cy + R * 0.22, R * 0.52, R * 0.2); g.restore();
   _b206Text(g, String(hpa), cx, cy + R * 0.32, R * 0.15, '#fff');
@@ -108,7 +108,7 @@ function kaAlt(g, cx, cy, R, altFt, baroInHg) {
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // 전파고도계(m) — 0~750m 를 제곱근 눈금으로(낮을수록 넓게) · 750m 넘으면 바늘이 끝에 멎고 깃발
-const _kaRaA = m => -150 + Math.sqrt(_cl(m, 0, 750) / 750) * 300;
+const _kaRaA = m => -150 + Math.sqrt(clamp(m, 0, 750) / 750) * 300;
 function kaRalt(g, cx, cy, R, raFt) {
   _gFace(g, cx, cy, R, 'KARA', h => {
     _b206Case(h, cx, cy, R);
@@ -117,7 +117,7 @@ function kaRalt(g, cx, cy, R, raFt) {
     for (const q of [0, 10, 20, 50, 100, 200, 300, 500, 750]) { const [x, y] = _pt(cx, cy, R * 0.56, _kaRaA(q)); _b206Text(h, String(q), x, y, R * (q >= 100 ? 0.13 : 0.16)); }
     _b206Text(h, 'RV  m', cx, cy + R * 0.36, R * 0.13);
   });
-  const m = raFt * 0.3048;
+  const m = raFt * FT2M;
   if (m > 750) { g.save(); g.fillStyle = '#e8231c'; g.fillRect(cx - R * 0.2, cy - R * 0.42, R * 0.4, R * 0.16); g.restore(); _b206Text(g, 'OFF', cx, cy - R * 0.34, R * 0.11, '#fff'); }
   _b206Needle(g, cx, cy, R * 0.84, _kaRaA(m), R * 0.065);
   _b206Hub(g, cx, cy, R * 0.08);
@@ -135,7 +135,7 @@ function kaDiss(g, cx, cy, R, fwdKt, latKt) {
     h.strokeRect(cx - R * 0.09, cy - R * 0.09, R * 0.18, R * 0.18);
     _b206Text(h, 'DISS  km/h', cx, cy + R * 0.66, R * 0.11, '#eafcff');
   });
-  const k = R * 0.72 / 40, fx = _cl(fwdKt * 1.852, -44, 44), lx = _cl(latKt * 1.852, -44, 44);
+  const k = R * 0.72 / 40, fx = clamp(fwdKt * 1.852, -44, 44), lx = clamp(latKt * 1.852, -44, 44);
   g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = R * 0.05; g.lineCap = 'round';
   g.beginPath(); g.moveTo(cx - R * 0.6, cy - fx * k); g.lineTo(cx + R * 0.6, cy - fx * k); g.stroke();   // 앞으로 가면 가로 바늘이 위로
   g.strokeStyle = '#ffd23a'; g.beginPath(); g.moveTo(cx + lx * k, cy - R * 0.6); g.lineTo(cx + lx * k, cy + R * 0.6); g.stroke();   // 오른쪽으로 흐르면 세로 바늘이 오른쪽
@@ -146,7 +146,7 @@ function kaHsi(g, cx, cy, R, v) {
   b206Dg(g, cx, cy, R, v.hdg, v.hdgBug);
   let c = null; try { c = b206Cdi(); } catch (e) { _swallow(e); }
   if (!c) return;
-  g.save(); g.translate(cx, cy); g.rotate((c.crs - v.hdg) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate((c.crs - v.hdg) * D2R);
   g.strokeStyle = '#ffd23a'; g.fillStyle = '#ffd23a'; g.lineWidth = R * 0.05;
   g.beginPath(); g.moveTo(0, -R * 0.82); g.lineTo(0, -R * 0.46); g.moveTo(0, R * 0.46); g.lineTo(0, R * 0.82); g.stroke();
   g.beginPath(); g.moveTo(0, -R * 0.86); g.lineTo(-R * 0.08, -R * 0.7); g.lineTo(R * 0.08, -R * 0.7); g.closePath(); g.fill();
@@ -168,7 +168,7 @@ function kaTwin(g, cx, cy, R, o, vals) {
 }
 function kaMini(g, cx, cy, R, title, lo, hi, val, green, red) {
   b206RoundGauge(g, cx, cy, R, { lo, hi, maj: (hi - lo) / 4, min: (hi - lo) / 8, fs: R * 0.26, lab: q => Math.abs(q - Math.round(q)) < 1e-6 ? String(Math.round(q)) : null,
-    bands: green ? [[green[0], green[1], B206_COL.green]] : [], redline: red != null ? [red] : [], title: [title], ty: 0.42, val: _cl(val, lo, hi) });
+    bands: green ? [[green[0], green[1], B206_COL.green]] : [], redline: red != null ? [red] : [], title: [title], ty: 0.42, val: clamp(val, lo, hi) });
 }
 function kaLamp(g, x, y, w, h, txt, on, col) {
   g.save(); g.fillStyle = on ? col : '#2a2c2e'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); g.restore();
@@ -181,7 +181,7 @@ function kaEdu(g, x, y, w, h, title, items) {
   _kaText(g, title, x + w / 2, y + 10, 9, '#9fd');
   const n = items.length, cw = w / n, top = y + 34, bh = h - 62;
   items.forEach((it, i) => {
-    const bx = x + i * cw + cw * 0.3, bw = cw * 0.4, f = _cl((it.v - it.lo) / (it.hi - it.lo), 0, 1);
+    const bx = x + i * cw + cw * 0.3, bw = cw * 0.4, f = clamp((it.v - it.lo) / (it.hi - it.lo), 0, 1);
     const col = it.red != null && it.v >= it.red ? KA_COL.red : it.amber != null && it.v >= it.amber ? KA_COL.amber : KA_COL.bar;
     g.save(); g.strokeStyle = '#3d5a46'; g.lineWidth = 1; g.strokeRect(bx, top, bw, bh);
     g.fillStyle = col; g.fillRect(bx + 1, top + bh * (1 - f), bw - 2, bh * f);
@@ -217,7 +217,7 @@ function ka32Draw(g, x, y, w, h, noZoom) {
   kaAlt(g, 362, 232, 58, v.alt, v.baro);
   b206Attitude(g, 362, 380, 52, v.pit, v.bnk); _kaText(g, 'STBY', 362, 442, 9);
   b206RoundGauge(g, 474, 92, 52, { lo: 0, hi: 110, maj: 10, min: 5, fs: 9.5, lab: q => q % 20 === 0 ? String(q) : null,
-    bands: [[95, 105, B206_COL.green]], redline: [110], title: ['NR %'], ty: 0.38, val: _cl(v.nr, 0, 115) });
+    bands: [[95, 105, B206_COL.green]], redline: [110], title: ['NR %'], ty: 0.38, val: clamp(v.nr, 0, 115) });
   kaTwin(g, 474, 232, 52, { lo: 0, hi: 110, maj: 10, min: 5, fs: 9.5, lab: q => q % 20 === 0 ? String(q) : null, bands: [[60, 101, B206_COL.green]], redline: [103], title: ['NG %'], ty: 0.3 }, [v.e1.ng, v.e2.ng]);
   kaTwin(g, 474, 372, 52, { lo: 0, hi: 1000, maj: 100, min: 50, fs: 9, lab: q => q % 200 === 0 ? String(q / 100) : null, bands: [[300, 870, B206_COL.green], [870, 955, B206_COL.yellow]], redline: [990], title: ['T4 ×100°C'], ty: 0.3 }, v.t4);
   _kaText(g, 'PILOT', 270, 466, 9);
@@ -241,7 +241,7 @@ function ka32Draw(g, x, y, w, h, noZoom) {
    ['MGB P', 0, 6, v.mgbP, [2.5, 4.5], null], ['MGB T', 0, 120, v.mgbT, [30, 90], 105]].forEach(([t, lo, hi, val, gr, rd], i) =>
     kaMini(g, 588 + i * 54, 398, 24, t, lo, hi, val, gr, rd));
   b206RoundGauge(g, 868, 412, 40, { lo: 0, hi: 3000, maj: 500, min: 250, fs: 8.5, lab: q => q % 1000 === 0 ? String(q / 1000) : null,
-    bands: [[300, 3000, B206_COL.green]], redline: [300], title: ['FUEL', '×1000kg'], ty: 0.3, val: _cl(v.fuelKg, 0, 3000) });
+    bands: [[300, 3000, B206_COL.green]], redline: [300], title: ['FUEL', '×1000kg'], ty: 0.3, val: clamp(v.fuelKg, 0, 3000) });
   _kaText(g, `FUEL ${Math.round(v.fuelKg)} kg`, 868, 470, 9, '#dff');
   // 아래 — 모델 표지
   _kaText(g, 'Ka-32C  KOREA COAST GUARD', 740, 560, 10, '#8c949b');
@@ -262,9 +262,9 @@ function ka32Draw(g, x, y, w, h, noZoom) {
 }
 // ── 누르기 — 가운데 판을 누르면 확대 · 확대 중에는 어디를 눌러도 닫는다(ka32Draw 가 캔버스에 적어 둔 변환 _ka 로 판 좌표를 되짚는다) ──
 function ka32PanelHit(ev) {
-  const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c._ka || !(typeof acIs === 'function' && acIs('ka32'))) return null;
+  const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c._ka || !acIs('ka32')) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
-  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [px, py] = canvasPx(c, ev, r);
   const [bx, by, bw, bh] = c._ka.box || [0, 0, c.width, c.height];
   if (px < bx || px > bx + bw || py < by || py > by + bh) return null;          // 판 밖(PFD 창 아래 FCP 등)
   if (c._ka.zoom) return 'close';
@@ -286,13 +286,12 @@ document.addEventListener('pointerdown', ev => {
   ka32SetZoom(h === 'zoom');
 }, true);
 document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return; if (ka32PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);   // 따라오는 click 은 팝아웃 등으로 가지 않게
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && kaZoom) ka32SetZoom(false); });
+appEscOn(() => { if (kaZoom) ka32SetZoom(false); });
 // 가운데 EFIS — 흰수리 PFD 를 따로 그려(03-pfd.js drawPfdTo · FCP 없이) 칸에 옮긴다
 function kaEfis(g, x, y, w, h) {
   g.save(); g.fillStyle = '#0c0d0e'; g.fillRect(x - 8, y - 8, w + 16, h + 16); g.strokeStyle = '#3a4046'; g.lineWidth = 2; g.strokeRect(x - 8, y - 8, w + 16, h + 16); g.restore();
-  if (typeof drawPfdTo !== 'function') return;
   if (!_kaPfdOff) { _kaPfdOff = document.createElement('canvas'); _kaPfdOff.dataset.noFcp = '1'; }
-  let s = 2; try { s = Math.max(2, Math.min(6, Math.abs(g.getTransform().a))); } catch (e) { _swallow(e); }   // 확대(kaZoom)면 더 곱게
+  let s = 2; try { s = clamp(Math.abs(g.getTransform().a), 2, 6); } catch (e) { _swallow(e); }   // 확대(kaZoom)면 더 곱게
   const W = Math.round(w * s), H = Math.round(h * s);
   if (_kaPfdOff.width !== W || _kaPfdOff.height !== H) { _kaPfdOff.width = W; _kaPfdOff.height = H; }
   ka32PfdInner = true;

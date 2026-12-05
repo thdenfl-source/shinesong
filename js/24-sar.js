@@ -18,26 +18,26 @@ const SAR_LVL_KT = { HI: 3, MID: 1, LO: 0 };          // 움직임 상 · 중 ·
 const HOIST_FPS = 250 / 60;                           // 케이블 감기 · 풀기(ft/s)
 const HOIST_MAX_FT = 290;
 const HOIST_PT = [0.9, 1.45, 2.7];                     // 호이스트 붐 끝(모형 축: 앞 · 오른쪽 · 위, m) — 오른쪽 객실 문 위
-const HOIST_Z_FT = HOIST_PT[2] / 0.3048;
+const HOIST_Z_FT = HOIST_PT[2] / FT2M;
 const SAR_SURV_FT = 2;                                 // 요구조자가 고리를 잡는 높이(수면 · 지면 위, ft)
 const SAR_CAP_DH = 10, SAR_CAP_R = 10, SAR_CAP_T = 20; // 자동 결속: 높이 차 ft · 수평 반경 m · 유지 s
 
 let sar = { on: false, type: 'water', lvl: 'MID', lat: null, lon: null, dir: 0, state: 'wait', hold: 0 };
 let hoistFt = 0, _hoistBtn = 0;                        // 케이블 길이(ft) · SAR CONTROL ▲▼(누르는 동안 −1 UP · +1 DOWN)
 
-function _sarOv(id, d) { try { const v = typeof ovhdGet === 'function' ? ovhdGet(id) : undefined; return v === undefined ? d : v; } catch (e) { return d; } }
+function _sarOv(id, d) { try { const v = ovhdGet(id); return v === undefined ? d : v; } catch (e) { return d; } }
 function hoistPowered() {
   let dc = true;
-  try { if (typeof pwrDc === 'function') dc = pwrDc(); } catch (e) { _swallow(e); }
+  try { dc = pwrDc(); } catch (e) { _swallow(e); }
   return dc && _sarOv('hoistEnable', 'OFF') === 'ON';
 }
 // 미터 ↔ 위경도(작은 거리)
-function _sarOff(lat, lon, n, e) { return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * Math.PI / 180))]; }
-function _sarNE(lat0, lon0, lat, lon) { return [(lat - lat0) * 111320, (lon - lon0) * 111320 * Math.cos(lat0 * Math.PI / 180)]; }
+function _sarOff(lat, lon, n, e) { return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))]; }
+function _sarNE(lat0, lon0, lat, lon) { return [(lat - lat0) * 111320, (lon - lon0) * 111320 * Math.cos(lat0 * D2R)]; }
 // 고리의 수평 자리 — 기체 자리에서 호이스트 붐 끝(앞 0.9m · 오른쪽 1.45m)만큼
 function sarHookLL() {
-  const h = (S.hdg || 0) * Math.PI / 180, f = HOIST_PT[0], r = HOIST_PT[1];
-  return _sarOff(S.lat, S.lon, f * Math.cos(h) - r * Math.sin(h), f * Math.sin(h) + r * Math.cos(h));
+  const h = (S.hdg || 0) * D2R, f = HOIST_PT[0], r = HOIST_PT[1];
+  return appHookPipe('sarHookLL', _sarOff(S.lat, S.lon, f * Math.cos(h) - r * Math.sin(h), f * Math.sin(h) + r * Math.cos(h)));   // 56-mission 호이스트 흔들림
 }
 function _sarRa() { try { return radarAltFt(); } catch (e) { return 0; } }
 // 지금 고리와 요구조자 — 높이 차(ft, + 면 고리가 위) · 수평 거리(m)
@@ -96,11 +96,11 @@ function sarWptFollow(force) {
   const w = S.wps[i], [n, e] = _sarNE(w.lat, w.lon, sar.lat, sar.lon);
   if (!force && Math.hypot(n, e) < 3) return false;
   w.lat = +sar.lat.toFixed(6); w.lon = +sar.lon.toFixed(6);
-  try { if (typeof updateWpMarkers === 'function') updateWpMarkers(); } catch (e) { _swallow(e); }
-  try { if (typeof updateNav === 'function') updateNav(); } catch (e) { _swallow(e); }
+  try { updateWpMarkers(); } catch (e) { _swallow(e); }
+  try { updateNav(); } catch (e) { _swallow(e); }
   return true;
 }
-function sarPlaceAhead() { const [lat, lon] = _sarOff(S.lat, S.lon, 100 * Math.cos(S.hdg * Math.PI / 180), 100 * Math.sin(S.hdg * Math.PI / 180)); sarPlaceAt(lat, lon); }
+function sarPlaceAhead() { const [lat, lon] = _sarOff(S.lat, S.lon, 100 * Math.cos(S.hdg * D2R), 100 * Math.sin(S.hdg * D2R)); sarPlaceAt(lat, lon); }
 function sarPlaceCenter() {
   let c = null;
   try { if (typeof _view3dOn !== 'undefined' && _view3dOn && _ml3d) { const k = _ml3d.getCenter(); c = [k.lat, k.lng]; } } catch (e) { _swallow(e); }
@@ -123,7 +123,7 @@ function sarTick(dt) {
     }
   } else if (hoistPowered()) {
     const ovr = _sarOv('hoistOvr', 'OFF'), cmd = _hoistBtn || (ovr === 'DOWN' ? 1 : ovr === 'UP' ? -1 : 0);
-    if (cmd) hoistFt = Math.max(0, Math.min(HOIST_MAX_FT, hoistFt + cmd * HOIST_FPS * dt));
+    if (cmd) hoistFt = clamp(hoistFt + cmd * HOIST_FPS * dt, 0, HOIST_MAX_FT);
   }
   if (!sar.on || sar.lat === null) return;
   if (sar.state === 'hooked') {
@@ -136,19 +136,19 @@ function sarTick(dt) {
   const kt = SAR_LVL_KT[sar.lvl] || 0;
   if (kt > 0) {
     sar.dir = (sar.dir + (Math.random() - 0.5) * (sar.type === 'water' ? 4 : 50) * dt + 360) % 360;
-    const m = kt * 0.514444 * dt, d = sar.dir * Math.PI / 180;
+    const m = kt * 0.514444 * dt, d = sar.dir * D2R;
     [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
   }
   // 바다 상태(29-env.js) — 익수자는 파도 · 바람에 바람 쪽으로 더 밀린다
   if (sar.type === 'water' && typeof envSeaDrift === 'function') {
     const sd = envSeaDrift();
-    if (sd.kt > 0) { const m = sd.kt * 0.514444 * dt, d = sd.dir * Math.PI / 180; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d)); }
+    if (sd.kt > 0) { const m = sd.kt * 0.514444 * dt, d = sd.dir * D2R; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d)); }
   }
   // 로터 하강풍(33-train4.js) — 기체 둘레(0.5D ~ 2D) 익수자는 바깥으로 밀려난다 · 바로 위에서는 밀지 않는다
   if (sar.type === 'water' && typeof downwashPushAt === 'function') {
     const p = downwashPushAt(sar.lat, sar.lon);
     if (p.kt > 0) {
-      const m = p.kt * 0.514444 * dt, d = p.dir * Math.PI / 180; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
+      const m = p.kt * 0.514444 * dt, d = p.dir * D2R; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
       if (p.kt > 0.4 && !sar._dwWarned) { sar._dwWarned = true; try { uiToast('하강풍이 요구조자를 밀어냅니다 — 높이를 올리거나 바람 아래쪽에서 천천히 다가가십시오', 'warn', 4000); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote('하강풍이 요구조자를 밀어냄', 'warn'); } catch (e) { _swallow(e); } }
     } else if (sar._dwWarned) sar._dwWarned = false;
   }
@@ -251,7 +251,7 @@ function sarFmtDdm(lat, lon) {
 // 좌표 · 주소로 놓는다 — 땅 · 바다에 맞춰 종류를 고르고 지도를 그리로
 function sarPlaceExact(lat, lon, why) {
   sarPlaceAt(lat, lon);
-  try { if (typeof _mWater === 'function') { const w = _mWater(lat, lon); if (w === false && sar.type === 'water') sarSetType('land'); else if (w === true && sar.type === 'land' && typeof _tcElev === 'function' && _tcElev(lat, lon) != null) sarSetType('water'); } } catch (e) { _swallow(e); }
+  try { if (typeof _mWater === 'function') { const w = _mWater(lat, lon); if (w === false && sar.type === 'water') sarSetType('land'); else if (w === true && sar.type === 'land' && _tcElev(lat, lon) != null) sarSetType('water'); } } catch (e) { _swallow(e); }
   try { if (typeof leafMap !== 'undefined') leafMap.panTo([lat, lon]); } catch (e) { _swallow(e); }
   let far = ''; try { const nm = distance(S.lat, S.lon, lat, lon); far = ` · 기체에서 ${nm.toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, lat, lon))}°`; } catch (e) { _swallow(e); }
   try { uiToast(`🛟 요구조자 — ${sarFmtDdm(lat, lon)}${why ? ' (' + why + ')' : ''}${far}`, 'ok', 4500); } catch (e) { _swallow(e); }
@@ -271,9 +271,8 @@ async function sarAddrSearch() {
   const asC = sarParseCoord(q); if (asC) { sarPlaceExact(asC.lat, asC.lon, '좌표 입력'); return [asC]; }   // 주소 칸에 좌표를 넣어도 된다
   box.innerHTML = '<i>찾는 중…</i>';
   try {
-    _sarGeo = typeof geoSearch === 'function' ? (await geoSearch(q)).slice(0, 5) : [];
-    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    box.innerHTML = _sarGeo.length ? _sarGeo.map((r, i) => `<button class="sar-geo-it" data-sar="geo:${i}"><b>${esc(r.name)}</b><span>${esc(r.detail)}</span></button>`).join('') + '<div class="sar-hint">OpenStreetMap 검색 — 항법용 자료가 아닙니다</div>'
+    _sarGeo = (await geoSearch(q)).slice(0, 5);
+    box.innerHTML = _sarGeo.length ? _sarGeo.map((r, i) => `<button class="sar-geo-it" data-sar="geo:${i}"><b>${escHtml(r.name)}</b><span>${escHtml(r.detail)}</span></button>`).join('') + '<div class="sar-hint">OpenStreetMap 검색 — 항법용 자료가 아닙니다</div>'
       : '<i>찾은 곳이 없습니다 — 다른 말로(시 · 군 · 동 이름을 함께)</i>';
   } catch (e) { _swallow(e); _sarGeo = []; box.innerHTML = '<i>주소 검색에 닿지 못했습니다(인터넷 확인) — 좌표로 넣을 수 있습니다</i>'; }
   return _sarGeo;
@@ -373,7 +372,7 @@ function sarPanelRender() {
   const html =
     `<div>CABLE <b>${Math.round(hoistFt)} ft</b> · RA <b>${Math.round(_sarRa())} ft</b></div>` +
     `<div>고리 높이 차 <b style="color:${Math.abs(g.dh) <= SAR_CAP_DH ? '#4ade80' : '#fff'}">${g.dh >= 0 ? '+' : ''}${Math.round(g.dh)} ft</b></div>` +
-    `<div>요구조자까지 <b style="color:${g.dist !== null && g.dist <= SAR_CAP_R ? '#4ade80' : '#fff'}">${g.dist === null ? '—' : g.dist < 1000 ? Math.round(g.dist) + ' m' : (g.dist / 1852).toFixed(2) + ' NM'}</b></div>` +
+    `<div>요구조자까지 <b style="color:${g.dist !== null && g.dist <= SAR_CAP_R ? '#4ade80' : '#fff'}">${g.dist === null ? '—' : g.dist < 1000 ? Math.round(g.dist) + ' m' : (g.dist / NM2M).toFixed(2) + ' NM'}</b></div>` +
     `<div class="sar-bar"><i style="width:${(sar.hold / SAR_CAP_T * 100).toFixed(0)}%;background:${ok || sar.state !== 'wait' ? '#4ade80' : '#555'}"></i></div>` +
     `<div>유지 <b>${sar.hold.toFixed(0)} / ${SAR_CAP_T} s</b> · <b style="color:#ffcc66">${sar.on ? st : '요구조자 없음'}</b></div>`;
   const el = p.querySelector('.sar-st');
@@ -465,70 +464,62 @@ function _sarGLInit(gl) {
   _sarGL.set(gl, h);
   return h;
 }
-const _r3 = R => new Float32Array([R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]);
 function _sarLayer(cam) {
-  return {
-    id: 'sar-3d', type: 'custom', renderingMode: '3d',
-    onAdd(map) { this.map = map; },
-    render(gl, args) {
-      const showSurv = sar.on && sar.lat !== null && sar.state !== 'aboard';
-      if (!showSurv && !(hoistFt > 0) && !cam && !(typeof heli3dShown === 'function' && heli3dShown())) return;
-      let h;
-      try { h = _sarGLInit(gl); } catch (e) { _swallow(e); return; }
-      const main = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix) || (args && args.modelViewProjectionMatrix) || args;
-      if (!main || main.length !== 16) return;
-      gl.useProgram(h.prog);
-      gl.uniform3fv(h.loc.light, H3_LIGHT);
-      const f32 = a => new Float32Array(a);
-      // 호이스트 붐 끝의 세계 자리 — 3D 모형과 같은 자세(heli3dPose)
-      let pose = null;
-      try { pose = heli3dPose(this.map); } catch (e) { pose = null; }
-      let hoistW = null;
-      if (pose) {
-        const mc = maplibregl.MercatorCoordinate.fromLngLat([pose.lon, pose.lat], pose.alt);
-        const s = mc.meterInMercatorCoordinateUnits(), R = heli3dRot(pose.hdg, pose.pit, pose.bnk);
-        const SR = _m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R);
-        if (!cam && typeof heli3dShown === 'function' && heli3dShown())
-          _h3Draw(h, h.hoist, f32(_m4Mul(main, _m4From(SR, [mc.x, mc.y, mc.z]))), _r3(R), 1);
-        const a = HOIST_PT;
-        hoistW = { x: mc.x + SR[0][0] * a[0] + SR[0][1] * a[1] + SR[0][2] * a[2],
-                   y: mc.y + SR[1][0] * a[0] + SR[1][1] * a[1] + SR[1][2] * a[2],
-                   z: mc.z + SR[2][0] * a[0] + SR[2][1] * a[1] + SR[2][2] * a[2], s };
-      }
-      const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-      // 케이블 · 고리 — 붐 끝에서 곧게 아래로
-      if (hoistW && hoistFt > 0) {
-        const L = hoistFt * 0.3048, s = hoistW.s;
-        _h3Draw(h, h.cable, f32(_m4Mul(main, _m4From([[s, 0, 0], [0, -s, 0], [0, 0, s * L]], [hoistW.x, hoistW.y, hoistW.z]))), _r3(I), 1);
-        _h3Draw(h, h.hook, f32(_m4Mul(main, _m4From([[s, 0, 0], [0, -s, 0], [0, 0, s]], [hoistW.x, hoistW.y, hoistW.z - L * s]))), _r3(I), 1);
-      }
-      if (!showSurv) return;
-      // 요구조자 — 헬기 쪽을 본다
-      const face = (Math.atan2((S.lon - sar.lon) * Math.cos(sar.lat * Math.PI / 180), S.lat - sar.lat) * 180 / Math.PI + 360) % 360;
-      const R = heli3dRot(face, 0, 0);
-      if (sar.state === 'hooked' && hoistW) {
-        const L = hoistFt * 0.3048, s = hoistW.s;
-        const SR = _m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R);
-        _h3Draw(h, sar.type === 'water' ? h.hangW : h.hangL, f32(_m4Mul(main, _m4From(SR, [hoistW.x, hoistW.y, hoistW.z - L * s - 0.15 * s]))), _r3(R), 1);
-        return;
-      }
-      let z = 0;
-      try { const t = this.map.queryTerrainElevation([sar.lon, sar.lat]); if (Number.isFinite(t)) z = t; } catch (e) { _swallow(e); }
-      if (sar.type === 'water') z = Math.max(0, z);
-      const mc = maplibregl.MercatorCoordinate.fromLngLat([sar.lon, sar.lat], z);
-      const s = mc.meterInMercatorCoordinateUnits();
-      // 익수자는 물결에 오르내리고 든 팔을 흔든다(작게)
-      const bob = sar.type === 'water' ? 0.06 * Math.sin(performance.now() / 700) : 0;
-      _h3Draw(h, sar.type === 'water' ? h.water : h.land,
-        f32(_m4Mul(main, _m4From(_m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R), [mc.x, mc.y, mc.z + bob * s]))), _r3(R), 1);
-      // SOS 비콘 — 멀리서도 보이게 거리에 따라 키운다(1NM 에서 약 9m · 가까이 0.3m)
-      if (sarBeaconOn()) {
-        const dM = distance(S.lat, S.lon, sar.lat, sar.lon) * 1852;
-        const b = cam ? 0.25 : Math.max(0.3, dM * 0.005), top = sar.type === 'water' ? 1.05 : 1.35;
-        _h3Draw(h, h.beacon, f32(_m4Mul(main, _m4From([[s * b, 0, 0], [0, -s * b, 0], [0, 0, s * b]], [mc.x, mc.y, mc.z + (top + b / 2 + bob) * s]))), _r3(I), 1);
-      }
-    },
-  };
+  return model3dLayer('sar-3d', function (gl, main) {
+    const showSurv = sar.on && sar.lat !== null && sar.state !== 'aboard';
+    if (!showSurv && !(hoistFt > 0) && !cam && !(typeof heli3dShown === 'function' && heli3dShown())) return;
+    let h;
+    try { h = _sarGLInit(gl); } catch (e) { _swallow(e); return; }
+    gl.useProgram(h.prog);
+    gl.uniform3fv(h.loc.light, H3_LIGHT);
+    const f32 = a => new Float32Array(a);
+    // 호이스트 붐 끝의 세계 자리 — 3D 모형과 같은 자세(heli3dPose)
+    let pose = null;
+    try { pose = heli3dPose(this.map); } catch (e) { pose = null; }
+    let hoistW = null;
+    if (pose) {
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([pose.lon, pose.lat], pose.alt);
+      const s = mc.meterInMercatorCoordinateUnits(), R = heli3dRot(pose.hdg, pose.pit, pose.bnk);
+      const SR = _m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R);
+      if (!cam && typeof heli3dShown === 'function' && heli3dShown())
+        _h3Draw(h, h.hoist, f32(_m4Mul(main, _m4From(SR, [mc.x, mc.y, mc.z]))), rot3f(R), 1);
+      const a = HOIST_PT;
+      hoistW = { x: mc.x + SR[0][0] * a[0] + SR[0][1] * a[1] + SR[0][2] * a[2],
+                 y: mc.y + SR[1][0] * a[0] + SR[1][1] * a[1] + SR[1][2] * a[2],
+                 z: mc.z + SR[2][0] * a[0] + SR[2][1] * a[1] + SR[2][2] * a[2], s };
+    }
+    const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    // 케이블 · 고리 — 붐 끝에서 곧게 아래로
+    if (hoistW && hoistFt > 0) {
+      const L = hoistFt * FT2M, s = hoistW.s;
+      _h3Draw(h, h.cable, f32(_m4Mul(main, _m4From([[s, 0, 0], [0, -s, 0], [0, 0, s * L]], [hoistW.x, hoistW.y, hoistW.z]))), rot3f(I), 1);
+      _h3Draw(h, h.hook, f32(_m4Mul(main, _m4From([[s, 0, 0], [0, -s, 0], [0, 0, s]], [hoistW.x, hoistW.y, hoistW.z - L * s]))), rot3f(I), 1);
+    }
+    if (!showSurv) return;
+    // 요구조자 — 헬기 쪽을 본다
+    const face = (Math.atan2((S.lon - sar.lon) * Math.cos(sar.lat * D2R), S.lat - sar.lat) * 180 / Math.PI + 360) % 360;
+    const R = heli3dRot(face, 0, 0);
+    if (sar.state === 'hooked' && hoistW) {
+      const L = hoistFt * FT2M, s = hoistW.s;
+      const SR = _m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R);
+      _h3Draw(h, sar.type === 'water' ? h.hangW : h.hangL, f32(_m4Mul(main, _m4From(SR, [hoistW.x, hoistW.y, hoistW.z - L * s - 0.15 * s]))), rot3f(R), 1);
+      return;
+    }
+    let z = map3dGroundM(this.map, sar.lat, sar.lon);
+    if (sar.type === 'water') z = Math.max(0, z);
+    const mc = maplibregl.MercatorCoordinate.fromLngLat([sar.lon, sar.lat], z);
+    const s = mc.meterInMercatorCoordinateUnits();
+    // 익수자는 물결에 오르내리고 든 팔을 흔든다(작게)
+    const bob = sar.type === 'water' ? 0.06 * Math.sin(performance.now() / 700) : 0;
+    _h3Draw(h, sar.type === 'water' ? h.water : h.land,
+      f32(_m4Mul(main, _m4From(_m3Mul([[s, 0, 0], [0, -s, 0], [0, 0, s]], R), [mc.x, mc.y, mc.z + bob * s]))), rot3f(R), 1);
+    // SOS 비콘 — 멀리서도 보이게 거리에 따라 키운다(1NM 에서 약 9m · 가까이 0.3m)
+    if (sarBeaconOn()) {
+      const dM = distance(S.lat, S.lon, sar.lat, sar.lon) * NM2M;
+      const b = cam ? 0.25 : Math.max(0.3, dM * 0.005), top = sar.type === 'water' ? 1.05 : 1.35;
+      _h3Draw(h, h.beacon, f32(_m4Mul(main, _m4From([[s * b, 0, 0], [0, -s * b, 0], [0, 0, s * b]], [mc.x, mc.y, mc.z + (top + b / 2 + bob) * s]))), rot3f(I), 1);
+    }
+  });
 }
 function _sarRepaint() {
   try { if (typeof _ml3d !== 'undefined' && _ml3d && _ml3d.getLayer && _ml3d.getLayer('sar-3d')) _ml3d.triggerRepaint(); } catch (e) { _swallow(e); }
@@ -544,7 +535,7 @@ setInterval(() => {
 }, 500);
 
 // ── HOIST CAM — SYSTEM 창 Video(Channel HOIST) 큰 칸에 붐에서 바로 아래를 보는 3D 지도 ──
-const _sarCam = { map: null, el: null, hud: null, rect: null, timer: null, mode: null, offT: 0, seq: 0, view: '', hudKey: '' };   // seq — 지도 · HUD 가 새로 그려질 때마다 하나씩(옮겨 그리는 쪽이 바뀐 때만 옮기게)
+const _sarCam = { map: null, el: null, hud: null, rect: null, mode: null, offT: 0, seq: 0, view: '', hudKey: '' };   // seq — 지도 · HUD 가 새로 그려질 때마다 하나씩(옮겨 그리는 쪽이 바뀐 때만 옮기게)
 const HOISTCAM_FOV = 60;                                // 가로 화각(°)
 // 18-system.js _sysPaint 가 부른다 — show: 보일 때 · rect: 큰 칸(창 안 px)
 function sarHoistCamSlot(show, rect) {
@@ -575,20 +566,21 @@ function _sarCamCreate(el, mode) {
   _sarCam.el = el; _sarCam.hud = hud; _sarCam.mode = mode; _sarCam.offT = performance.now();
   try {
     const map = new maplibregl.Map({ container: mapEl, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 19, pitch: 0, bearing: S.hdg,
-      maxZoom: 24, interactive: false, attributionControl: false, pixelRatio: (typeof map3dPixelRatio === 'function') ? map3dPixelRatio(true) : 1,
+      maxZoom: 24, interactive: false, attributionControl: false, pixelRatio: map3dPixelRatio(true),
       canvasContextAttributes: { preserveDrawingBuffer: true } });   // 조종석 MFD 캔버스로 옮겨 그릴 수 있게
+    appHookRun('map3dNew', map);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
     map.on('error', e => console.warn('[HOIST CAM]', e && e.error ? e.error.message : e));
     map.on('render', () => { _sarCam.seq++; });
-    try { if (typeof mapGlGuard === 'function') mapGlGuard(map, '호이스트 카메라', m => { if (_sarCam.map === m) _sarCamDestroy(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(쓰는 쪽이 다시 만든다)
+    try { mapGlGuard(map, '호이스트 카메라', m => { if (_sarCam.map === m) _sarCamDestroy(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(쓰는 쪽이 다시 만든다)
     // 꾸밈이 서면 함정 · 요구조자 · 고리를 얹고(타일을 기다리지 않는다), 다 뜨면 지형을 건다
     map.on('style.load', () => {
-      try { if (typeof _ship3dAddTo === 'function' && !map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
+      try { if (!map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
       try { if (!map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
     });
     map.on('load', () => { try { map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); } catch (e) { _swallow(e); } });
     _sarCam.map = map;
   } catch (e) { console.warn('[HOIST CAM] map failed:', e); }
-  _sarCam.timer = setInterval(_sarCamUpdate, 50);
+  frameOn('sarCam', _sarCamUpdate, 20);   // 화면 그리기 박자(00-sched) — 창이 숨으면 쉰다 · 카메라를 거두면 멈춘다(최적화 22)
 }
 // Cockpit Mode SYSTEM MFD(15-heli3d.js ckpitDraw)가 부른다 — SYSTEM 창이 화면에 없으면 화면 밖에 지도를 두고
 // 그 그림(지도 + HUD)을 MFD 의 큰 칸(x, y, w, h)에 옮겨 그린다. SARCAM_OFF_IDLE_MS 동안 부르지 않으면 거둔다
@@ -605,7 +597,7 @@ function sarHoistCamDrawTo(g, x, y, w, h) {
   _sarCam.offT = performance.now();
   // 화면 밖 지도는 옮겨 그릴 칸 크기만큼만(최근 1.5초 동안 가장 큰 칸 · 160~640px) — 크게 그려 작은 칸에 옮기면 헛일이다(3D 그림 옮기기가 무겁다)
   if (_sarCam.mode === 'off' && _sarCam.el) {
-    const now = performance.now(), want = Math.max(160, Math.min(640, Math.round(w)));
+    const now = performance.now(), want = clamp(Math.round(w), 160, 640);
     if (!_sarCam.want || want >= _sarCam.want || now - _sarCam.wantT > 1500) { _sarCam.want = want; _sarCam.wantT = now; }
     const W = _sarCam.want, H = Math.round(W * 0.75);
     if (Math.abs(_sarCam.el.clientWidth - W) > 8) { _sarCam.el.style.width = W + 'px'; _sarCam.el.style.height = H + 'px'; try { _sarCam.map.resize(); } catch (e) { _swallow(e); } }
@@ -614,7 +606,7 @@ function sarHoistCamDrawTo(g, x, y, w, h) {
   try { if (_sarCam.hud && _sarCam.hud.width) g.drawImage(_sarCam.hud, x, y, w, h); } catch (e) { _swallow(e); }
 }
 function _sarCamDestroy() {
-  clearInterval(_sarCam.timer); _sarCam.timer = null;
+  frameOff('sarCam');
   try { if (_sarCam.map) _sarCam.map.remove(); } catch (e) { _swallow(e); }
   try { if (_sarCam.el) _sarCam.el.remove(); } catch (e) { _swallow(e); }
   _sarCam.map = null; _sarCam.el = null; _sarCam.hud = null; _sarCam.rect = null; _sarCam.mode = null; _sarCam.view = ''; _sarCam.hudKey = ''; _sarCam.want = 0;
@@ -623,11 +615,11 @@ function sarHoistCamOn() { return !!_sarCam.map; }
 function sarHoistCamSeq() { _sarCam.offT = performance.now(); return _sarCam.seq; }   // (부르는 쪽이 아직 쓰고 있다 — 화면 밖 지도를 거두지 않게)   // 지도 · HUD 가 바뀌었는가(37-mission.js 호이스트 카메라 칸)
 // 붐 끝 높이(전파고도 + 붐 높이)에서 가로 화각 60° 로 보이는 넓이에 맞춰 확대 단계를 고른다
 function sarHoistCamZoom(wPx) {
-  const hM = Math.max(1.5, (_sarRa() + HOIST_Z_FT) * 0.3048);
-  const widthM = 2 * hM * Math.tan(HOISTCAM_FOV / 2 * Math.PI / 180);
+  const hM = Math.max(1.5, (_sarRa() + HOIST_Z_FT) * FT2M);
+  const widthM = 2 * hM * Math.tan(HOISTCAM_FOV / 2 * D2R);
   const mpp = widthM / Math.max(50, wPx);
-  const z = Math.log2(40075016.686 * Math.cos(S.lat * Math.PI / 180) / (512 * mpp));
-  return Math.max(12, Math.min(23.5, z));
+  const z = Math.log2(40075016.686 * Math.cos(S.lat * D2R) / (512 * mpp));
+  return clamp(z, 12, 23.5);
 }
 function _sarCamUpdate() {
   const map = _sarCam.map, el = _sarCam.el;
@@ -654,14 +646,14 @@ function _sarCamUpdate() {
   if (hudKey === _sarCam.hudKey) return;
   _sarCam.hudKey = hudKey; _sarCam.seq++;
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
-  const k = Math.max(0.6, Math.min(1.4, w / 760));
+  const k = clamp(w / 760, 0.6, 1.4);
   g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5;
   const cx = w / 2, cy = H / 2, r = 18 * k;
   g.beginPath(); g.moveTo(cx - 3 * r, cy); g.lineTo(cx - r, cy); g.moveTo(cx + r, cy); g.lineTo(cx + 3 * r, cy);
   g.moveTo(cx, cy - 3 * r); g.lineTo(cx, cy - r); g.moveTo(cx, cy + r); g.lineTo(cx, cy + 3 * r); g.stroke();
   // 결속 반경 10m 원
   try {
-    const mpp = 40075016.686 * Math.cos(S.lat * Math.PI / 180) / (512 * Math.pow(2, map.getZoom()));
+    const mpp = 40075016.686 * Math.cos(S.lat * D2R) / (512 * Math.pow(2, map.getZoom()));
     const rr = SAR_CAP_R / mpp;
     if (rr < Math.max(w, H)) { g.setLineDash([6, 5]); g.strokeStyle = 'rgba(80,255,140,0.7)'; g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]); }
   } catch (e) { _swallow(e); }
@@ -676,7 +668,7 @@ function _sarCamUpdate() {
     txt(`HOOK ${G.dh >= 0 ? '+' : ''}${Math.round(G.dh)} FT`, 10, 118 * k, Math.abs(G.dh) <= SAR_CAP_DH ? '#4ade80' : '#fff');
     if (G.dist !== null) {
       const clock = Math.round(((G.brg - S.hdg + 360) % 360) / 30) || 12;
-      txt(`SURV ${G.dist < 1000 ? Math.round(G.dist) + ' M' : (G.dist / 1852).toFixed(2) + ' NM'} · ${clock} O'CLOCK`, 10, 142 * k, G.dist <= SAR_CAP_R ? '#4ade80' : '#fff');
+      txt(`SURV ${G.dist < 1000 ? Math.round(G.dist) + ' M' : (G.dist / NM2M).toFixed(2) + ' NM'} · ${clock} O'CLOCK`, 10, 142 * k, G.dist <= SAR_CAP_R ? '#4ade80' : '#fff');
     }
   }
   const st = !sar.on ? '' : sar.state === 'hooked' ? 'HOOKED — HOIST UP' : sar.state === 'aboard' ? 'RESCUED' : sar.hold > 0 ? `HOLD ${sar.hold.toFixed(0)}/${SAR_CAP_T} S` : '';

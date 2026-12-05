@@ -1,12 +1,12 @@
 // Bell 206 SIM — 저중력(Low-G) · 마스트 범핑 · LTE(14-simmode.js simB206Hazards)
 import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
+import { appStarted } from '../lib/env.mjs';
 export const name = 'Bell 206 SIM';
 export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const R = await page.evaluate(`(async () => { (${SIM_SETUP_SRC})(); const FLY = ${SIM_FLY_SRC};
     window.uiAlert = m => { window._al = m; return Promise.resolve(); };
     const o = {};

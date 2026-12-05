@@ -16,10 +16,10 @@
 const IIMC_TIMEOUT = 240;
 const iimc = { on: false, t: 0, snap: null, alt0: 0, hdg0: 0, safeAlt: 0, lvlT: null, climbT: null, maxBnk: 0, minPit: 0, maxPit: 0, minIas: 999, maxIas: 0, minRa: 99999, i0: -1, res: null, fail: '' };
 function _iimcVmin() { try { return acB206() ? 50 : 70; } catch (e) { return 60; } }
-function _iimcRa() { try { return typeof radarAltFt === 'function' ? radarAltFt() : S.alt; } catch (e) { return S.alt; } }
+function _iimcRa() { try { return radarAltFt(); } catch (e) { return S.alt; } }
 function iimcStart(opt = {}) {
   if (iimc.on) return false;
-  if (typeof env === 'undefined' || typeof envSet !== 'function') return false;
+  if (typeof env === 'undefined') return false;
   const alt = S.alt || 0;
   // keepEnv — 이미 기상 속에 든 경우(해무 · 29-env.js envSeaFogStep) 환경은 그대로 두고 판정만 한다
   const ceil = Math.max(100, Math.floor((alt - 300) / 100) * 100);
@@ -28,10 +28,10 @@ function iimcStart(opt = {}) {
     iimc.snap = { vis: env.vis, ceil: env.ceil, ctop: env.ctop || 0, rain: env.rain };
     envSet({ vis: 0.4, ceil, ctop: 0, rain: Math.max(env.rain, 1) });
   }
-  Object.assign(iimc, { on: true, t: 0, alt0: alt, hdg0: S.hdg, safeAlt: opt.safeAlt || (typeof envCloudTop === 'function' ? envCloudTop() : ceil + 1500) + 100, lvlT: null, climbT: null,
+  Object.assign(iimc, { on: true, t: 0, alt0: alt, hdg0: S.hdg, safeAlt: opt.safeAlt || envCloudTop() + 100, lvlT: null, climbT: null,
     maxBnk: 0, minPit: 0, maxPit: 0, minIas: 999, maxIas: 0, minRa: 99999, res: null, fail: '',
     i0: (typeof fdr !== 'undefined' && fdr.rows) ? Math.max(0, fdr.rows.length - 1) : -1 });
-  try { if (typeof fdrNote === 'function') fdrNote(`IIMC 시작 — ${Math.round(alt)}ft · 안전고도 ${iimc.safeAlt}ft`, 'warn'); } catch (e) { _swallow(e); }
+  try { fdrNote(`IIMC 시작 — ${Math.round(alt)}ft · 안전고도 ${iimc.safeAlt}ft`, 'warn'); } catch (e) { _swallow(e); }
   try { uiToast(opt.msg || `⚠ IIMC — 구름 속입니다. 자세(수평) · 출력(상승) · 속도 · ${iimc.safeAlt}ft 까지`, 'warn', 6000); } catch (e) { _swallow(e); }
   return true;
 }
@@ -69,13 +69,13 @@ function iimcEnd(fail, opt = {}) {
   if (!iimc.on) return null;
   iimc.on = false; iimc.fail = fail || '';
   const R = iimcScore(); iimc.res = R;
-  try { if (typeof fdrNote === 'function') fdrNote(`IIMC 끝 — ${R.fail ? R.fail + ' · ' : '안전고도 도달 · '}${R.score}점 ${R.grade}`, R.fail ? 'err' : ''); } catch (e) { _swallow(e); }
+  try { fdrNote(`IIMC 끝 — ${R.fail ? R.fail + ' · ' : '안전고도 도달 · '}${R.score}점 ${R.grade}`, R.fail ? 'err' : ''); } catch (e) { _swallow(e); }
   // 강평 채점 구간을 이 IIMC 로 — 3D 다시 보기 ⟲ A~B
   try { if (typeof _grade !== 'undefined' && iimc.i0 >= 0 && fdr.rows.length - 1 > iimc.i0) { _grade.a = iimc.i0; _grade.b = fdr.rows.length - 1; } } catch (e) { _swallow(e); }
   if (opt.quiet !== true) iimcResShow();
   return R;
 }
-function iimcRestoreEnv() { if (iimc.snap && typeof envSet === 'function') { envSet(iimc.snap); iimc.snap = null; } }
+function iimcRestoreEnv() { if (iimc.snap) { envSet(iimc.snap); iimc.snap = null; } }
 function iimcResShow() {
   const R = iimc.res; if (!R) return;
   let w = document.getElementById('iimc-wrap');
@@ -85,14 +85,13 @@ function iimcResShow() {
       const b = e.target.closest('[data-iimc]'); if (e.target !== w && !b) return;
       const k = b ? b.dataset.iimc : 'x';
       if (k === 'env') iimcRestoreEnv();
-      else if (k === 'dbf' && typeof dbfOpen === 'function') dbfOpen();
+      else if (k === 'dbf') dbfOpen();
       w.style.display = 'none';
     });
   }
-  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>⚠ IIMC 회복 판정</b><button class="sim-btn" data-iimc="x">✕</button></div>
-    <table class="gr-t iimc-t"><tr><th>항목</th><th>결과</th><th>점수</th></tr>${R.items.map(x => `<tr><td>${x.name}</td><td>${esc(x.txt)}</td><td class="${x.pts === x.max ? 'ok' : x.pts ? '' : 'bad'}">${x.pts} / ${x.max}</td></tr>`).join('')}</table>
-    <div class="gr-sum">${R.fail ? `<b class="bad">${esc(R.fail)}</b> · ` : ''}점수 <b>${R.score}</b> · <b class="gr-${R.grade}">${R.grade}</b> · ${R.t.toFixed(0)}초</div>
+    <table class="gr-t iimc-t"><tr><th>항목</th><th>결과</th><th>점수</th></tr>${R.items.map(x => `<tr><td>${x.name}</td><td>${escHtml(x.txt)}</td><td class="${x.pts === x.max ? 'ok' : x.pts ? '' : 'bad'}">${x.pts} / ${x.max}</td></tr>`).join('')}</table>
+    <div class="gr-sum">${R.fail ? `<b class="bad">${escHtml(R.fail)}</b> · ` : ''}점수 <b>${R.score}</b> · <b class="gr-${R.grade}">${R.grade}</b> · ${R.t.toFixed(0)}초</div>
     <div class="set-row"><span></span><div><button class="sim-btn" data-iimc="env">환경 되돌리기(구름 · 시정)</button><button class="sim-btn" data-iimc="dbf">📋 강평에서 다시 보기</button><button class="sim-btn" data-iimc="x">닫기</button></div></div>
     <div class="set-note">회복 순서 — 자세(날개 수평 · 기수 약간 위) → 출력(상승 토크) → 속도(Vy 근처) → 기수 유지 · 안전고도까지 상승 → 관제 연락</div></div>`;
   w.style.display = 'flex';
@@ -110,7 +109,7 @@ setInterval(() => {
 //   남은 여유가 150 lb 아래면 'BINGO 가까움'(노랑) · 0 이하면 'BINGO FUEL'(빨강 · 음성) — 각각 한 번씩 알리고 강평에 남긴다.
 const bingoCfg = Object.assign({ home: 'start', resMin: 20, ptLat: null, ptLon: null, on: true },
   (() => { try { return JSON.parse(localStorage.getItem('bingoCfg') || 'null') || {}; } catch (e) { return {}; } })());
-function _bingoSave() { try { localStorage.setItem('bingoCfg', JSON.stringify(bingoCfg)); } catch (e) { _swallow(e); } }
+function _bingoSave() { lsSetJson('bingoCfg', bingoCfg); }
 const bingoSt = { lvl: 0 };   // 0 여유 · 1 가까움 · 2 BINGO
 function bingoHome() {
   try {
@@ -133,9 +132,9 @@ function bingoCalc() {
   if (b206) { try { fuel = b206FuelGal() * 6.7; } catch (e) { fuel = 0; } }
   else { try { fuel = fuelTotal(); const F = fuelFlow(); ffNow = (F.f1 || 0) + (F.f2 || 0); } catch (e) { fuel = 0; } }
   const tas = b206 ? 100 : 120, ffCr = b206 ? 27 * 6.7 : Math.max(990, ffNow);
-  const dist = distance(S.lat, S.lon, H.lat, H.lon), brg = typeof bearing === 'function' ? bearing(S.lat, S.lon, H.lat, H.lon) : 0;
+  const dist = distance(S.lat, S.lon, H.lat, H.lon), brg = bearing(S.lat, S.lon, H.lat, H.lon);
   const ws = typeof windSpd === 'number' ? windSpd : 0, wd = typeof windDir === 'number' ? windDir : 0;
-  const head = ws * Math.cos((wd - brg) * Math.PI / 180);           // 바람이 오는 쪽이 가는 쪽이면 맞바람(+)
+  const head = ws * Math.cos((wd - brg) * D2R);           // 바람이 오는 쪽이 가는 쪽이면 맞바람(+)
   const gs = Math.max(40, tas - head), hrs = dist / gs;
   const ret = hrs * ffCr, res = bingoCfg.resMin / 60 * ffCr, bingo = ret + res, margin = fuel - bingo;
   const ff = b206 ? ffCr : (ffNow || ffCr);
@@ -148,8 +147,8 @@ function bingoStep() {
   if (lvl > bingoSt.lvl) {
     const txt = lvl === 2 ? `BINGO FUEL — ${B.home.name} 귀환 ${Math.round(B.bingo)}lb · 남은 ${Math.round(B.fuel)}lb` : `BINGO 가까움 — 여유 ${Math.round(B.margin)}lb(약 ${Math.max(0, B.toBingoMin || 0).toFixed(0)}분)`;
     try { uiToast('⛽ ' + txt, lvl === 2 ? 'err' : 'warn', 7000); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote(txt, lvl === 2 ? 'err' : 'warn'); } catch (e) { _swallow(e); }
-    if (lvl === 2) try { if (typeof speak === 'function') speak('Bingo fuel, bingo fuel'); } catch (e) { _swallow(e); }
+    try { fdrNote(txt, lvl === 2 ? 'err' : 'warn'); } catch (e) { _swallow(e); }
+    if (lvl === 2) try { speak('Bingo fuel, bingo fuel'); } catch (e) { _swallow(e); }
   }
   bingoSt.lvl = lvl;
   _bingoRender(B);
@@ -273,7 +272,7 @@ function toggleRadioPractice() {
       const b = e.target.closest('[data-rd]'); if (!b) return;
       const [k, a, c] = b.dataset.rd.split(':');
       if (k === 'x') { radioRecStop(); w.style.display = 'none'; return; }
-      if (k === 'ph') { const txt = RADIO_PHRASES[+a][1][+c][1](); const ex = w.querySelector('[data-rdv="ex"]'); ex.textContent = txt; try { if (typeof speak === 'function') speak(txt); } catch (er) { _swallow(er); } }
+      if (k === 'ph') { const txt = RADIO_PHRASES[+a][1][+c][1](); const ex = w.querySelector('[data-rdv="ex"]'); ex.textContent = txt; try { speak(txt); } catch (er) { _swallow(er); } }
       else if (k === 'rec') { if (radio.rec) radioRecStop(); else radioRecStart(); }
       else if (k === 'play') { const cl = radio.clips[+a]; if (cl) { try { new Audio(cl.url).play(); } catch (er) { _swallow(er); } } }
       else if (k === 'chk') _radioCheck();
@@ -292,7 +291,6 @@ function _radioCheck() {
 }
 function _radioRender(full) {
   const w = document.getElementById('radio-wrap'); if (!w) return;
-  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const clips = radio.clips.length ? radio.clips.map((c, i) => `<button class="sim-btn" data-rd="play:${i}">▶ ${String(c.at.getHours()).padStart(2, '0')}:${String(c.at.getMinutes()).padStart(2, '0')}:${String(c.at.getSeconds()).padStart(2, '0')}</button>`).join('') : '<span class="tp-none">아직 없음</span>';
   if (!full && w.querySelector('[data-rdv="clips"]')) {
     w.querySelector('[data-rdv="clips"]').innerHTML = clips;
@@ -302,9 +300,9 @@ function _radioRender(full) {
   const keep = (w.querySelector('[data-rdv="txt"]') || {}).value || '';
   w.innerHTML = `<div class="set-box diag-box radio-box"><div class="set-bar"><b>📻 무선 교신 연습</b><button class="sim-btn" data-rd="x">✕</button></div>
     ${RADIO_PHRASES.map(([g, L], gi) => `<div class="set-row"><span>${g}</span><div>${L.map(([n], i) => `<button class="sim-btn" data-rd="ph:${gi}:${i}">${n}</button>`).join('')}</div></div>`).join('')}
-    <div class="set-row"><span>본보기</span><div><span class="radio-ex" data-rdv="ex">위 단추를 누르면 지금 자리 · 고도 · 콜사인(${esc(_rpCs())})을 넣은 표준 문구를 읽어 줍니다.</span><button class="sim-btn" data-rd="copy" title="본보기를 아래 칸으로">↓</button></div></div>
+    <div class="set-row"><span>본보기</span><div><span class="radio-ex" data-rdv="ex">위 단추를 누르면 지금 자리 · 고도 · 콜사인(${escHtml(_rpCs())})을 넣은 표준 문구를 읽어 줍니다.</span><button class="sim-btn" data-rd="copy" title="본보기를 아래 칸으로">↓</button></div></div>
     <div class="set-row"><span>내 교신</span><div><button class="sim-btn ${radio.rec ? 'on' : ''}" data-rd="rec">${radio.rec ? '■ 녹음 멈춤' : '● 녹음'}</button><span data-rdv="clips">${clips}</span></div></div>
-    <div class="set-row"><span>받아쓰기 · 점검</span><div><textarea data-rdv="txt" rows="3" placeholder="녹음하면 받아쓰기(지원하는 브라우저)가 채웁니다. 직접 적어도 됩니다.">${esc(keep)}</textarea></div></div>
+    <div class="set-row"><span>받아쓰기 · 점검</span><div><textarea data-rdv="txt" rows="3" placeholder="녹음하면 받아쓰기(지원하는 브라우저)가 채웁니다. 직접 적어도 됩니다.">${escHtml(keep)}</textarea></div></div>
     <div class="set-row"><span></span><div class="radio-chk" data-rdv="chk"></div></div>
     <div class="set-note">MAYDAY / PAN-PAN 형식: 머리말 3번 → 콜사인 → 위치 → 고도 → 상황 → 의도 → 탑승 인원 → 남은 시간. 녹음은 이 창에만 남고(최근 6개) 앱을 닫으면 사라집니다.</div></div>`;
   _radioCheck();

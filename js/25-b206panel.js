@@ -11,7 +11,7 @@
 //   N1 105% / N2 97~100% / NR 90~107% / VNE 130 KIAS(해면)
 // ══════════════════════════════════════════════════════
 const B206_W = 1000, B206_H = 600;
-const _R22 = typeof acR22 === 'function' && acR22();   // R22(00-aircraft.js) — 같은 엔진 갈래, 한계 · 연료 · 무게 · 판 배치만 다르다
+const _R22 = acR22();   // R22(00-aircraft.js) — 같은 엔진 갈래, 한계 · 연료 · 무게 · 판 배치만 다르다
 const B206_LIM = _R22 ? {
   tqCont: 85, tqMax: 100, totCont: 738, totMax: 810, n1Max: 105, n1Idle: 62, n2Lo: 97, n2Hi: 100, nrLo: 90, nrHi: 107,
   vne: 100,                        // KIAS(계기판 위 VNE 표)
@@ -32,7 +32,7 @@ const B206_TQ_K = 1;
 function _b206Num(f, d) { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } }
 function b206Vals() {
   let ep = null;
-  try { if (typeof engParams === 'function') ep = engParams(); } catch (e) { /* 없으면 아래 기본 */ }
+  try { ep = engParams(); } catch (e) { _swallow(e); /* 없으면 아래 기본 */ }
   const e1 = ep ? ep.e1 : { tq: 60, ng: 82, tgt: 620, np: 100 };
   const nr = ep ? ep.nr : 100;
   const tq = Math.max(0, e1.tq * B206_TQ_K);
@@ -57,7 +57,7 @@ function _b206ValsRest(on, tq, nr, gal, n1) {
     hdg: _b206Num(() => (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), 0),
     hdgBug: _b206Num(() => selHdg, 0),
     // 방향지시계(DG)가 보이는 계기 헤딩 — SLAVE(MG)면 자기 헤딩 그대로 · FREE(DG)면 자이로만(어긋난 만큼 · 07-sim.js dgAdjust)
-    hdgI: _b206Num(() => (typeof toMag === 'function' ? toMag(typeof hdgInd === 'function' ? hdgInd() : S.hdg) : S.hdg), 0),
+    hdgI: _b206Num(() => (typeof toMag === 'function' ? toMag(hdgInd()) : S.hdg), 0),
     slip: _b206Num(() => ((typeof gpsMode !== 'undefined' && gpsMode) ? 0 : slipBall) / (typeof SLIP_BALL_FS !== 'undefined' ? SLIP_BALL_FS : 8), 0),
     baro: _b206Num(() => (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa) ? window._qnhHpa : 1013.25) / 33.8639, 29.92),
   };
@@ -68,9 +68,9 @@ function _b206ValsRest(on, tq, nr, gal, n1) {
 const B206_FUEL = _R22 ? { start: 55, idleGph: 8, perTq: 0.17 } : { start: 76, idleGph: 9, perTq: 0.21 };
 let _b206Gal = B206_FUEL.start, _b206FuelT = 0;
 function b206FuelGal() { return _b206Gal; }
-function b206FuelSet(g) { _b206Gal = Math.max(0, Math.min(B206_LIM.fuelCap, +g || 0)); }
+function b206FuelSet(g) { _b206Gal = clamp(+g || 0, 0, B206_LIM.fuelCap); }
 function b206FuelGph() {
-  let ep = null; try { ep = engParams(); } catch (e) { /* 없으면 0 */ }
+  let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); /* 없으면 0 */ }
   const sv = (typeof b206cStartVals === 'function') ? b206cStartVals() : null;
   if (ep && ep.e1.ng > 0) return B206_FUEL.idleGph + B206_FUEL.perTq * Math.max(0, ep.e1.tq);
   return sv && sv.lit ? 6 : 0;
@@ -84,14 +84,14 @@ function b206Cdi() {
       const xtk = courseXtk(activeCourseLine());
       // 눈금 끝 — GNS 430 의 비행 단계 감도(ENR 5 · TERM 1 · APR 0.3NM · 26-b206radio.js gnsCdiScale)
       const fs = (typeof gnsCdiScale === 'function') ? gnsCdiScale().fs : rnp;
-      return { ok: true, dev: Math.max(-1, Math.min(1, -xtk / fs)), crs: activeCrs(), to: true, src: 'GPS', fs };
+      return { ok: true, dev: clamp(-xtk / fs, -1, 1), crs: activeCrs(), to: true, src: 'GPS', fs };
     }
     if (navSrc !== 'FMS' && navLat !== null && navLon !== null) {
       const brgFrom = bearing(navLat, navLon, S.lat, S.lon);
       const d = normAS(brgFrom - normA(vorObsCrs + 180));
-      return { ok: true, dev: Math.max(-1, Math.min(1, Math.sin(d * D2R) / Math.sin(15 * D2R))), crs: activeCrs(), to: Math.abs(d) < 90, src: navSrc };
+      return { ok: true, dev: clamp(Math.sin(d * D2R) / Math.sin(15 * D2R), -1, 1), crs: activeCrs(), to: Math.abs(d) < 90, src: navSrc };
     }
-  } catch (e) { /* 항법이 없으면 깃발 */ }
+  } catch (e) { _swallow(e); /* 항법이 없으면 깃발 */ }
   return { ok: false, dev: 0, crs: _b206Num(() => S.crs, 0), to: true, src: '' };
 }
 // RMI 바늘 — 지금 기수에서 잰 상대 방위(°)
@@ -101,8 +101,8 @@ function b206Cdi() {
 function b206RmiRel() {
   const rel = (lat, lon) => normAS(bearing(S.lat, S.lon, lat, lon) - S.hdg);
   const o = { adf: null, nav: null, adfId: '', navId: '' };
-  try { const st = typeof b206AdfStation === 'function' ? b206AdfStation() : null; if (st) { o.adf = rel(st.lat, st.lon); o.adfId = st.id; } } catch (e) { /* 없음 */ }
-  try { const r = navRadios.NAV2; if (r && r.lat != null && r.lon != null && !r.loc) { o.nav = rel(r.lat, r.lon); o.navId = r.id || ''; } } catch (e) { /* 없음 */ }
+  try { const st = typeof b206AdfStation === 'function' ? b206AdfStation() : null; if (st) { o.adf = rel(st.lat, st.lon); o.adfId = st.id; } } catch (e) { _swallow(e); }
+  try { const r = navRadios.NAV2; if (r && r.lat != null && r.lon != null && !r.loc) { o.nav = rel(r.lat, r.lon); o.navId = r.id || ''; } } catch (e) { _swallow(e); }
   return o;
 }
 // 선회율(°/s) — 헤딩이 바뀌는 빠르기를 매끄럽게
@@ -123,7 +123,7 @@ function _b206TurnRate(hdg) {
 // ── 그리기 도구 ──
 const B206_FONT = 'Arial Narrow, Helvetica Neue, Arial, sans-serif';
 const B206_COL = { panel: '#7f8a93', panelEdge: '#5d666e', face: '#0b0b0c', mark: '#f2f2ee', green: '#18c23a', yellow: '#f2c418', red: '#e8231c', needle: '#f6f6f0' };
-const _rad = a => (a - 90) * Math.PI / 180;           // 12시가 0°, 시계 방향
+const _rad = a => (a - 90) * D2R;           // 12시가 0°, 시계 방향
 function _pt(cx, cy, r, a) { return [cx + Math.cos(_rad(a)) * r, cy + Math.sin(_rad(a)) * r]; }
 function _b206Case(g, cx, cy, R, square) {
   g.save();
@@ -150,7 +150,7 @@ function _b206Text(g, s, x, y, size, col, bold = true, align = 'center') {
   g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y); g.restore();
 }
 function _b206Needle(g, cx, cy, len, a, w = 4, col = B206_COL.needle, tail = 0.18) {
-  g.save(); g.translate(cx, cy); g.rotate(a * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(a * D2R);
   g.fillStyle = col;
   g.beginPath(); g.moveTo(-w / 2, len * tail); g.lineTo(-w / 2, -len * 0.82); g.lineTo(0, -len); g.lineTo(w / 2, -len * 0.82); g.lineTo(w / 2, len * tail); g.closePath(); g.fill();
   g.restore();
@@ -164,8 +164,7 @@ function _b206Scale(g, cx, cy, R, map, lo, hi, maj, min, lab, fs) {
     if (big && lab) { const s = lab(v); if (s != null) { const [x, y] = _pt(cx, cy, R * 0.56, map(v)); _b206Text(g, s, x, y, fs || R * 0.2, B206_COL.mark); } }
   }
 }
-const _cl = (v, a, b) => Math.max(a, Math.min(b, v));
-const _lin = (v0, v1, a0, a1) => v => a0 + (_cl(v, Math.min(v0, v1), Math.max(v0, v1)) - v0) / (v1 - v0) * (a1 - a0);
+const _lin = (v0, v1, a0, a1) => v => a0 + (clamp(v, Math.min(v0, v1), Math.max(v0, v1)) - v0) / (v1 - v0) * (a1 - a0);
 
 // ── 계기마다 ──
 // 1) 원형 한 바늘(TORQUE · TOT · FUEL 등) — 270° 쓸기
@@ -247,7 +246,7 @@ function b206Airspeed(g, cx, cy, R, ias) {
   }
   _b206Text(g, 'AIRSPEED', cx, cy - R * 0.22, R * 0.12);
   _b206Text(g, 'KNOTS', cx, cy + R * 0.26, R * 0.12);
-  _b206Needle(g, cx, cy, R * 0.86, map(_cl(ias, 0, 160)), R * 0.065);
+  _b206Needle(g, cx, cy, R * 0.86, map(clamp(ias, 0, 160)), R * 0.065);
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // 4) 자세계 — 하늘(밝은 청록) · 땅(적갈) 공이 피치 · 뱅크로 움직이고, 주황 비행기 표지는 고정
@@ -255,9 +254,9 @@ function b206Attitude(g, cx, cy, R, pit, bnk) {
   _b206Case(g, cx, cy, R);
   const r = R * 0.9;
   g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip();
-  g.translate(cx, cy); g.rotate(-bnk * Math.PI / 180);
+  g.translate(cx, cy); g.rotate(-bnk * D2R);
   const pp = r / 30;                                   // 피치 1° 의 픽셀
-  const hy = _cl(pit, -28, 28) * pp;
+  const hy = clamp(pit, -28, 28) * pp;
   g.fillStyle = '#5fc4d8'; g.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 1.6 + hy);
   g.fillStyle = '#b8401f'; g.fillRect(-r * 1.6, hy, r * 3.2, r * 1.6);
   g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-r * 1.6, hy); g.lineTo(r * 1.6, hy); g.stroke();
@@ -269,7 +268,7 @@ function b206Attitude(g, cx, cy, R, pit, bnk) {
   g.restore();
   // 뱅크 눈금(고정 · 위쪽) + 뱅크 지표(공과 함께 돈다)
   for (const a of [-60, -30, -20, -10, 0, 10, 20, 30, 60]) _b206Radial(g, cx, cy, r * 0.84, r * (a % 30 === 0 ? 1.0 : 0.95), a, '#fff', a === 0 ? 3 : 1.8);
-  g.save(); g.translate(cx, cy); g.rotate(-bnk * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(-bnk * D2R);
   g.fillStyle = '#ff8a1c'; g.beginPath(); g.moveTo(0, -r * 0.83); g.lineTo(-r * 0.07, -r * 0.70); g.lineTo(r * 0.07, -r * 0.70); g.closePath(); g.fill();
   g.restore();
   // 비행기 표지(주황) — 날개 · 가운데 점 · 아래 받침
@@ -294,11 +293,11 @@ function b206Altimeter(g, cx, cy, R, alt, baro) {
   _b206Text(g, baro.toFixed(2), cx, cy + R * 0.335, R * 0.13, '#fff');
   const a = Math.max(0, alt);
   // 10,000ft 바늘(가는 바늘 + 끝 삼각)
-  g.save(); g.translate(cx, cy); g.rotate(map((a / 10000) % 10) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(map((a / 10000) % 10) * D2R);
   g.fillStyle = B206_COL.needle; g.fillRect(-1, -R * 0.86, 2, R * 0.86);
   g.beginPath(); g.moveTo(0, -R * 0.9); g.lineTo(-R * 0.07, -R * 0.74); g.lineTo(R * 0.07, -R * 0.74); g.closePath(); g.fill(); g.restore();
   // 1,000ft 바늘(짧고 넓다)
-  g.save(); g.translate(cx, cy); g.rotate(map((a / 1000) % 10) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(map((a / 1000) % 10) * D2R);
   g.fillStyle = B206_COL.needle; g.beginPath(); g.moveTo(-R * 0.07, 0); g.lineTo(-R * 0.06, -R * 0.42); g.lineTo(0, -R * 0.52); g.lineTo(R * 0.06, -R * 0.42); g.lineTo(R * 0.07, 0); g.closePath(); g.fill(); g.restore();
   // 100ft 바늘(길다)
   _b206Needle(g, cx, cy, R * 0.86, map((a / 100) % 10), R * 0.06);
@@ -323,17 +322,17 @@ function b206Tach(g, cx, cy, R, nr, n2) {
   _b206Text(g, 'ROTOR', cx, cy - R * 0.2, R * 0.11);
   _b206Text(g, 'POWER TURBINE', cx, cy + R * 0.22, R * 0.09);
   _b206Text(g, 'PERCENT RPM', cx, cy + R * 0.34, R * 0.09);
-  _b206Needle(g, cx, cy, R * 0.9, map(_cl(n2, 0, 125)), R * 0.06);
-  _b206Needle(g, cx, cy, R * 0.66, map(_cl(nr, 0, 125)), R * 0.08, '#ffffff', 0.1);
-  const [tx, ty] = _pt(cx, cy, R * 0.78, map(_cl(n2, 0, 125))); _b206Text(g, 'T', tx, ty, R * 0.1, '#000');
-  const [rx, ry] = _pt(cx, cy, R * 0.52, map(_cl(nr, 0, 125))); _b206Text(g, 'R', rx, ry, R * 0.1, '#000');
+  _b206Needle(g, cx, cy, R * 0.9, map(clamp(n2, 0, 125)), R * 0.06);
+  _b206Needle(g, cx, cy, R * 0.66, map(clamp(nr, 0, 125)), R * 0.08, '#ffffff', 0.1);
+  const [tx, ty] = _pt(cx, cy, R * 0.78, map(clamp(n2, 0, 125))); _b206Text(g, 'T', tx, ty, R * 0.1, '#000');
+  const [rx, ry] = _pt(cx, cy, R * 0.52, map(clamp(nr, 0, 125))); _b206Text(g, 'R', rx, ry, R * 0.1, '#000');
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // 7) N1(GAS PRODUCER) — 큰 바늘 0~110% · 작은 창 바늘이 1의 자리(0~10)
 function b206N1(g, cx, cy, R, n1) {
   b206RoundGauge(g, cx, cy, R, {
     lo: 0, hi: 110, maj: 10, min: 2, lab: v => v % 20 === 0 ? String(v) : null, fs: R * 0.98 * 0.17,
-    bands: [[B206_LIM.n1Idle, B206_LIM.n1Max, B206_COL.green]], redline: [B206_LIM.n1Max], val: _cl(n1, 0, 112),
+    bands: [[B206_LIM.n1Idle, B206_LIM.n1Max, B206_COL.green]], redline: [B206_LIM.n1Max], val: clamp(n1, 0, 112),
     title: ['GAS PROD', '% RPM'], ty: -0.32,
   });
   const sx = cx, sy = cy + R * 0.46, sr = R * 0.2;
@@ -356,7 +355,7 @@ function b206Clock(g, cx, cy, R) {
 // 9) 승강계 — 0 이 9시, 위로 오르면 시계 방향(+2,000 ft/min 까지), 내리면 반대
 function b206Vsi(g, cx, cy, R, vs) {
   _b206Case(g, cx, cy, R);
-  const map = v => -90 + _cl(v, -2000, 2000) / 2000 * 170;
+  const map = v => -90 + clamp(v, -2000, 2000) / 2000 * 170;
   for (let v = -2000; v <= 2000; v += 100) {
     const big = v % 500 === 0;
     _b206Radial(g, cx, cy, R * (big ? 0.72 : 0.82), R * 0.9, map(v), B206_COL.mark, big ? 2.2 : 1);
@@ -375,7 +374,7 @@ function b206Turn(g, cx, cy, R, rate, slip) {
   for (const a of [-90 - 20, -90, 90, 90 + 20]) _b206Radial(g, cx, cy, R * 0.72, R * 0.88, a, '#fff', 3);
   _b206Text(g, 'L', cx - R * 0.6, cy + R * 0.32, R * 0.16); _b206Text(g, 'R', cx + R * 0.6, cy + R * 0.32, R * 0.16);
   _b206Text(g, '2 MIN TURN', cx, cy + R * 0.72, R * 0.1);
-  g.save(); g.translate(cx, cy); g.rotate(_cl(rate / 3, -1.5, 1.5) * 20 * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(clamp(rate / 3, -1.5, 1.5) * 20 * D2R);
   g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = R * 0.07; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-R * 0.62, 0); g.lineTo(R * 0.62, 0); g.stroke();
   g.beginPath(); g.arc(0, 0, R * 0.12, 0, 7); g.fill();
@@ -385,18 +384,18 @@ function b206Turn(g, cx, cy, R, rate, slip) {
   const by = cy + R * 0.42, bw = R * 0.5;
   g.save(); g.fillStyle = '#d8d0b0'; g.beginPath(); g.ellipse(cx, by, bw, R * 0.1, 0, 0, 7); g.fill();
   g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - R * 0.1, by - R * 0.1); g.lineTo(cx - R * 0.1, by + R * 0.1); g.moveTo(cx + R * 0.1, by - R * 0.1); g.lineTo(cx + R * 0.1, by + R * 0.1); g.stroke();
-  g.fillStyle = '#111'; g.beginPath(); g.arc(cx + _cl(slip, -1, 1) * (bw - R * 0.09), by, R * 0.085, 0, 7); g.fill();
+  g.fillStyle = '#111'; g.beginPath(); g.arc(cx + clamp(slip, -1, 1) * (bw - R * 0.09), by, R * 0.085, 0, 7); g.fill();
   g.restore();
 }
 // 나침반 카드 — 지금 헤딩이 위(카드가 돈다)
 function _b206Card(g, cx, cy, r, hdg, fs) {
-  g.save(); g.translate(cx, cy); g.rotate(-hdg * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate(-hdg * D2R);
   for (let a = 0; a < 360; a += 5) {
     const big = a % 10 === 0;
     _b206Radial(g, 0, 0, r * (big ? 0.84 : 0.9), r, a, '#fff', big ? 2 : 1);
     if (a % 30 === 0) {
       const t = a === 0 ? 'N' : a === 90 ? 'E' : a === 180 ? 'S' : a === 270 ? 'W' : String(a / 10);
-      g.save(); g.rotate(a * Math.PI / 180); _b206Text(g, t, 0, -r * 0.68, fs, a % 90 === 0 ? '#ffd23a' : '#fff'); g.restore();
+      g.save(); g.rotate(a * D2R); _b206Text(g, t, 0, -r * 0.68, fs, a % 90 === 0 ? '#ffd23a' : '#fff'); g.restore();
     }
   }
   g.restore();
@@ -405,7 +404,7 @@ function _b206Card(g, cx, cy, r, hdg, fs) {
 function b206Dg(g, cx, cy, R, hdg, bug) {
   _b206Case(g, cx, cy, R);
   _b206Card(g, cx, cy, R * 0.88, hdg, R * 0.17);
-  g.save(); g.translate(cx, cy); g.rotate((bug - hdg) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate((bug - hdg) * D2R);
   g.fillStyle = '#ff8a1c'; g.fillRect(-R * 0.07, -R * 0.92, R * 0.14, R * 0.09); g.restore();
   g.save(); g.fillStyle = '#ff8a1c';
   g.beginPath(); g.moveTo(cx, cy - R * 0.9); g.lineTo(cx - R * 0.06, cy - R * 1.0); g.lineTo(cx + R * 0.06, cy - R * 1.0); g.closePath(); g.fill(); g.restore();
@@ -458,13 +457,13 @@ function b206Rmi(g, cx, cy, R, hdg, rel) {
   if (rel.adfId) _b206Text(g, rel.adfId.slice(0, 7), cx - R * 0.3, cy + R * 0.56, R * 0.09, '#7dff3a');
   if (rel.navId) _b206Text(g, rel.navId.slice(0, 5), cx + R * 0.3, cy + R * 0.56, R * 0.09, '#ffd23a');
   // NAV 2 — 굵은 두 줄(아래에)
-  g.save(); g.translate(cx, cy); g.rotate((rel.nav != null ? rel.nav : 90) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate((rel.nav != null ? rel.nav : 90) * D2R);
   g.strokeStyle = '#ffd23a'; g.fillStyle = '#ffd23a'; g.lineWidth = R * 0.035;
   for (const dx of [-R * 0.045, R * 0.045]) { g.beginPath(); g.moveTo(dx, R * 0.8); g.lineTo(dx, -R * 0.58); g.stroke(); }
   g.beginPath(); g.moveTo(0, -R * 0.82); g.lineTo(-R * 0.12, -R * 0.56); g.lineTo(R * 0.12, -R * 0.56); g.closePath(); g.fill();
   g.restore();
   // ADF — 가는 한 줄(위에)
-  g.save(); g.translate(cx, cy); g.rotate((rel.adf != null ? rel.adf : 90) * Math.PI / 180);
+  g.save(); g.translate(cx, cy); g.rotate((rel.adf != null ? rel.adf : 90) * D2R);
   g.strokeStyle = '#7dff3a'; g.fillStyle = '#7dff3a'; g.lineWidth = R * 0.045;
   g.beginPath(); g.moveTo(0, R * 0.78); g.lineTo(0, -R * 0.6); g.stroke();
   g.beginPath(); g.moveTo(0, -R * 0.8); g.lineTo(-R * 0.09, -R * 0.58); g.lineTo(R * 0.09, -R * 0.58); g.closePath(); g.fill();
@@ -546,7 +545,7 @@ function b206Draw(g, x, y, w, h) {
     _b206Text(g, 'HYD SYS', 930, 120, 10, '#ddd'); _b206Text(g, 'ON', 956, 136, 9, '#ccc'); _b206Text(g, 'OFF', 956, 184, 9, '#ccc');
     if (b206Hyd.fail) _b206Text(g, 'FAIL', 930, 200, 9, '#ff5252'); }
   // 누를 자리를 캔버스에 적어 둔다(아래 b206PanelHit)
-  try { const m = g.getTransform(); g.canvas._b206 = { a: m.a, e: m.e, f: m.f }; } catch (e) { /* 그만 */ }
+  try { const m = g.getTransform(); g.canvas._b206 = { a: m.a, e: m.e, f: m.f }; } catch (e) { _swallow(e); }
   _b206Text(g, 'CAUTION', 914, 16, 9, '#222'); _b206Text(g, 'LT TEST', 914, 84, 9, '#222');
   // 1열 — 엔진 · 변속기 오일 · 연료 · 전기
   const c1 = 150, c2 = 282, Re = 56;
@@ -565,9 +564,9 @@ function b206Draw(g, x, y, w, h) {
     ['LOAD', 'FUEL']);
   // 2열 — 토크 · TOT · N1 · 시계
   b206RoundGauge(g, c2, 140, Re, { lo: 0, hi: 120, maj: 10, min: 5, lab: v => v % 20 === 0 ? String(v) : null, fs: Re * 0.17,
-    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: _cl(v.tq, 0, 125), title: ['TORQUE', 'PERCENT'] });
+    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: clamp(v.tq, 0, 125), title: ['TORQUE', 'PERCENT'] });
   b206RoundGauge(g, c2, 268, Re, { lo: 0, hi: 900, maj: 100, min: 50, lab: v => v % 200 === 0 ? String(v / 100) : null, fs: Re * 0.19,
-    bands: [[100, B206_LIM.totCont, B206_COL.green], [B206_LIM.totCont, B206_LIM.totMax, B206_COL.yellow]], redline: [B206_LIM.totMax], val: _cl(v.tot, 0, 920), title: ['TURB OUT', 'TEMP °C×100'] });
+    bands: [[100, B206_LIM.totCont, B206_COL.green], [B206_LIM.totCont, B206_LIM.totMax, B206_COL.yellow]], redline: [B206_LIM.totMax], val: clamp(v.tot, 0, 920), title: ['TURB OUT', 'TEMP °C×100'] });
   b206N1(g, c2, 396, Re, v.n1);
   b206Clock(g, c2, 524, Re * 0.92);
   // 3 · 4 · 5열 — 비행 계기
@@ -601,7 +600,7 @@ const R22_HIT = { test: [930, 26, 52, 44], master: [848, 26, 76, 44], fuel: [590
 function _r22Ball(g, cx, cy, w, slip) {
   g.save(); g.fillStyle = '#d8d0b0'; g.beginPath(); g.ellipse(cx, cy, w, 7, 0, 0, 7); g.fill();
   g.strokeStyle = '#000'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - 7, cy - 7); g.lineTo(cx - 7, cy + 7); g.moveTo(cx + 7, cy - 7); g.lineTo(cx + 7, cy + 7); g.stroke();
-  g.fillStyle = '#111'; g.beginPath(); g.arc(cx + _cl(slip, -1, 1) * (w - 6), cy, 5.5, 0, 7); g.fill(); g.restore();
+  g.fillStyle = '#111'; g.beginPath(); g.arc(cx + clamp(slip, -1, 1) * (w - 6), cy, 5.5, 0, 7); g.fill(); g.restore();
 }
 function _r22Clock(g, cx, cy) {
   g.save(); g.fillStyle = '#1a1a1a'; g.fillRect(cx - 52, cy - 34, 104, 68); g.strokeStyle = '#444'; g.lineWidth = 2; g.strokeRect(cx - 52, cy - 34, 104, 68);
@@ -620,7 +619,7 @@ function r22Draw(g, x, y, w, h) {
   g.save(); g.fillStyle = '#232629'; g.fillRect(4, 4, B206_W - 8, B206_H - 8); g.strokeStyle = '#3a3f44'; g.lineWidth = 3; g.strokeRect(4, 4, B206_W - 8, B206_H - 8);
   g.fillStyle = '#4e565d'; for (const [sx, sy] of [[16, 16], [B206_W - 16, 16], [16, B206_H - 16], [B206_W - 16, B206_H - 16]]) { g.beginPath(); g.arc(sx, sy, 4, 0, 7); g.fill(); }
   g.fillStyle = '#16181a'; g.fillRect(746, 14, 240, 572); g.restore();             // 오른쪽 칸(주의등 · 스위치)
-  try { const m = g.getTransform(); g.canvas._b206 = { a: m.a, e: m.e, f: m.f }; } catch (e) { /* 그만 */ }
+  try { const m = g.getTransform(); g.canvas._b206 = { a: m.a, e: m.e, f: m.f }; } catch (e) { _swallow(e); }
   // HORN MUTE · 경고등(빨강)
   { const m = _b206HornMuted; g.save(); g.fillStyle = '#111'; g.fillRect(12, 24, 44, 40); g.strokeStyle = m ? '#ffb21a' : '#444'; g.lineWidth = 2; g.strokeRect(13, 25, 42, 38); g.restore();
     _b206Text(g, 'HORN', 34, 38, 9, m ? '#ffb21a' : '#aaa'); _b206Text(g, 'MUTE', 34, 50, 9, m ? '#ffb21a' : '#aaa'); }
@@ -649,12 +648,12 @@ function r22Draw(g, x, y, w, h) {
   // 엔진 계기
   const e1 = 520, e2 = 640, Re = 52;
   b206RoundGauge(g, e1, y1, Re, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: Re * 0.17,
-    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: _cl(v.tq, 0, 125), title: ['TRQ', '%'] });
+    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: clamp(v.tq, 0, 125), title: ['TRQ', '%'] });
   b206DualGauge(g, e2, y1, Re,
     { lo: 0, hi: 150, maj: 50, min: 10, lab: q => String(q / 10), bands: [[115, 130, B206_COL.green]], redline: [50, 130], val: v.engOilP, unit: 'PSI' },
     { lo: 0, hi: 150, maj: 50, min: 10, lab: q => String(q / 10), bands: [[0, 107, B206_COL.green]], redline: [107], val: v.engOilT, unit: '°C' }, ['ENG', 'OIL']);
   b206RoundGauge(g, e1, y2, Re, { lo: 0, hi: 900, maj: 100, min: 50, lab: q => q % 200 === 0 ? String(q / 100) : null, fs: Re * 0.19,
-    bands: [[100, B206_LIM.totCont, B206_COL.green], [B206_LIM.totCont, B206_LIM.totMax, B206_COL.yellow]], redline: [B206_LIM.totMax], val: _cl(v.tot, 0, 920), title: ['TOT', '°C×100'] });
+    bands: [[100, B206_LIM.totCont, B206_COL.green], [B206_LIM.totCont, B206_LIM.totMax, B206_COL.yellow]], redline: [B206_LIM.totMax], val: clamp(v.tot, 0, 920), title: ['TOT', '°C×100'] });
   b206DualGauge(g, e2, y2, Re,
     { lo: 0, hi: 100, maj: 50, min: 10, lab: q => String(q / 10), bands: [[30, 70, B206_COL.green]], redline: [30, 70], val: v.xmsnP, unit: 'PSI' },
     { lo: 0, hi: 150, maj: 50, min: 10, lab: q => String(q / 10), bands: [[15, 110, B206_COL.green]], redline: [110], val: v.xmsnT, unit: '°C' }, ['XMSN', 'OIL']);
@@ -697,7 +696,7 @@ function b206RoomH(canvas, H, ctrlH) {
       });
       room = Math.min(room, (top - cr.top) * k);
     }
-  } catch (e) { /* 재지 못하면 FCP 높이로 */ }
+  } catch (e) { _swallow(e); /* 재지 못하면 FCP 높이로 */ }
   return Math.max(40, room);
 }
 // ── 3D 화면에 겹친 계기(계기 ON · 07-sim.js pfdOverlayDraw) — 비행에 꼭 필요한 여섯만 ──
@@ -716,13 +715,13 @@ function b206OverlayDraw(g, x, y, w, h) {
   const R = 88;
   b206Airspeed(g, 104, 108, R, v.ias);                                  // 속도계 — 토크 위
   b206RoundGauge(g, 104, 318, R * 0.98, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: R * 0.98 * 0.17,
-    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: _cl(v.tq, 0, 125), title: ['TORQUE', 'PERCENT'] });
+    bands: [[0, B206_LIM.tqCont, B206_COL.green], [B206_LIM.tqCont, B206_LIM.tqMax, B206_COL.yellow]], redline: [B206_LIM.tqMax], val: clamp(v.tq, 0, 125), title: ['TORQUE', 'PERCENT'] });
   b206Attitude(g, 300, 108, R, v.pit, v.bnk);
   // 볼 — 자세계 아래(미끄럼 · 외활)
   const by = 214, bw = 46;
   g.save(); g.fillStyle = '#d8d0b0'; g.beginPath(); g.ellipse(300, by, bw, 9, 0, 0, 7); g.fill();
   g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(291, by - 9); g.lineTo(291, by + 9); g.moveTo(309, by - 9); g.lineTo(309, by + 9); g.stroke();
-  g.fillStyle = '#111'; g.beginPath(); g.arc(300 + _cl(v.slip, -1, 1) * (bw - 8), by, 7.5, 0, 7); g.fill(); g.restore();
+  g.fillStyle = '#111'; g.beginPath(); g.arc(300 + clamp(v.slip, -1, 1) * (bw - 8), by, 7.5, 0, 7); g.fill(); g.restore();
   b206Altimeter(g, 496, 108, R, v.alt, v.baro);
   b206Dg(g, 300, 318, R * 0.98, v.hdgI, v.hdgBug);
   b206Vsi(g, 496, 318, R * 0.98, v.vs);
@@ -741,14 +740,14 @@ function b206DrawTo(canvas) {
 function b206PanelHit(ev) {
   const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c._b206 || !acB206()) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
-  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [px, py] = canvasPx(c, ev, r);
   const k = c._b206.a, x = (px - c._b206.e) / k, y = (py - c._b206.f) / k;
   for (const [n, [bx, by, bw, bh]] of Object.entries(_R22 ? R22_HIT : B206_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return n;
   return null;
 }
-function _b206TestEnd() { if (b206TestOn) { b206TestOn = false; try { drawPFD(); } catch (e) { /* 그만 */ } } }
+function _b206TestEnd() { if (b206TestOn) { b206TestOn = false; try { drawPFD(); } catch (e) { _swallow(e); } } }
 document.addEventListener('pointerdown', ev => {
-  try { if (_b206Horn && _b206Horn.ctx.state === 'suspended') _b206Horn.ctx.resume(); } catch (e) { /* 그만 */ }
+  try { const c = _b206Horn && appAudioCtx(); if (c && c.state === 'suspended') c.resume(); } catch (e) { _swallow(e); }
   const h = b206PanelHit(ev); if (!h) return;
   ev.stopPropagation(); ev.preventDefault();
   if (h === 'test') { b206TestOn = true; b206HornAudio(true); }
@@ -756,9 +755,9 @@ document.addEventListener('pointerdown', ev => {
   else if (h === 'mute') { if (b206HornCond()) _b206HornMuted = true; }
   else if (h === 'hyd') b206HydSet(!b206Hyd.sw);
   else if (h === 'fuel') b206WbOpen();
-  else if (h === 'dgSw') { try { toggleHdgRef(); } catch (e) { /* 그만 */ } }
-  else if (h === 'dgM' || h === 'dgP') { try { dgAdjust(h === 'dgM' ? -1 : 1); } catch (e) { /* 그만 */ } }
-  try { drawPFD(); } catch (e) { /* 그만 */ }
+  else if (h === 'dgSw') { try { toggleHdgRef(); } catch (e) { _swallow(e); } }
+  else if (h === 'dgM' || h === 'dgP') { try { dgAdjust(h === 'dgM' ? -1 : 1); } catch (e) { _swallow(e); } }
+  try { drawPFD(); } catch (e) { _swallow(e); }
 }, true);
 document.addEventListener('click', ev => { if (b206PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, _b206TestEnd, true));
@@ -784,17 +783,17 @@ function b206HornWant() {
 function b206HornAudio(on) {
   try {
     if (on && !_b206Horn) {
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      const ctx = new AC(), o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+      const ctx = appAudioCtx(); if (!ctx) return;
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
       // 경고음 — 700Hz 삼각파(네모파는 높은 배음이 날카로워 귀가 아프다) · 1.2kHz 위는 덜어 낸다
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = 0.7;
       o.type = 'triangle'; o.frequency.value = 700;
       lfo.type = 'square'; lfo.frequency.value = 4; lg.gain.value = 0.06; g.gain.value = 0.06;   // 0.25초 끊음
       lfo.connect(lg); lg.connect(g.gain); o.connect(lp); lp.connect(g); g.connect(ctx.destination); o.start(); lfo.start();
-      _b206Horn = { ctx, o, lfo };
+      _b206Horn = { o, lfo, g };
     } else if (!on && _b206Horn) {
       const h = _b206Horn; _b206Horn = null;
-      try { h.o.stop(); h.lfo.stop(); h.ctx.close(); } catch (e) { /* 그만 */ }
+      try { h.o.stop(); h.lfo.stop(); h.g.disconnect(); } catch (e) { _swallow(e); }   // 공용 소리 장치는 닫지 않는다
     }
   } catch (e) { _swallow(e); }
 }
@@ -804,7 +803,7 @@ let _b206TickT = 0;
 setInterval(() => {
   if (!acB206()) { if (_b206Horn) b206HornAudio(false); return; }
   const now = performance.now(), dt = _b206TickT ? Math.min(2, (now - _b206TickT) / 1000) : 0; _b206TickT = now;
-  let k = 0; try { k = S.running ? (typeof simSpeed === 'number' ? simSpeed : 1) : 0; } catch (e) { k = 0; }
+  const k = simRate();
   b206FuelStep(dt * k);
   if (k > 0) b206ExceedStep(dt * k);
   const want = b206HornWant();
@@ -833,16 +832,16 @@ function b206WbOpen() {
     document.body.appendChild(w);
     const read = () => { const o = {}; w.querySelectorAll('[data-wb]').forEach(i => { o[i.dataset.wb] = parseFloat(i.value); }); return o; };
     const sum = () => {
-      const o = read(), gal = Math.max(0, Math.min(B206_LIM.fuelCap, o.gal || 0));
+      const o = read(), gal = clamp(o.gal || 0, 0, B206_LIM.fuelCap);
       const gw = ['empty', 'pilot', 'copilot', 'rear', 'cargo'].reduce((a, k) => a + (o[k] || 0), 0) + gal * B206_WB.lbPerGal;
       const over = gw > B206_WB.max;
       const cg = b206Cg(o, gal), cgOk = b206CgOk(cg);
       // 무게중심 막대 — 앞 106 ~ 뒤 114.2
-      const lo = B206_CG.fwd - 3, hi = B206_CG.aft + 3, pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+      const lo = B206_CG.fwd - 3, hi = B206_CG.aft + 3, pct = v => clamp((v - lo) / (hi - lo) * 100, 0, 100);
       let hv = '';
       try { const w0 = Object.assign({}, b206Wb), g0 = b206FuelGal(); b206WbSet(Object.assign({}, o, { gal })); const h = b206HoverCheck(); b206WbSet(Object.assign(w0, { gal: g0 }));
         hv = `<div class="wb-hv">호버(지금 고도 ${Math.round(S.alt)}ft) — HIGE <b class="${h.igeOk ? '' : 'over'}">${h.ige.toFixed(0)}%</b> · HOGE <b class="${h.ogeOk ? '' : 'over'}">${h.oge.toFixed(0)}%</b> / 가용 ${h.mta.toFixed(0)}%` +
-          ` · 여유 OGE <b class="${h.ogeOk ? '' : 'over'}">${h.ogeMargin.toFixed(0)}%</b>${h.ogeOk ? '' : ' — <b class="over">제자리 호버(OGE) 불가</b>'}</div>`; } catch (er) { /* 그만 */ }
+          ` · 여유 OGE <b class="${h.ogeOk ? '' : 'over'}">${h.ogeMargin.toFixed(0)}%</b>${h.ogeOk ? '' : ' — <b class="over">제자리 호버(OGE) 불가</b>'}</div>`; } catch (er) { _swallow(er); }
       w.querySelector('[data-wbv="sum"]').innerHTML = `총중량 <b class="${over ? 'over' : ''}">${gw.toFixed(0)} lb</b> / 최대 ${B206_WB.max} lb` + (over ? ' — <b class="over">최대 총중량 초과</b>' : ` · 여유 ${(B206_WB.max - gw).toFixed(0)} lb`) +
         `<div class="wb-cg">무게중심 <b class="${cgOk ? '' : 'over'}">${cg.toFixed(1)} in</b> (허용 ${B206_CG.fwd} ~ ${B206_CG.aft})${cgOk ? '' : ' — <b class="over">범위 밖</b>'}` +
         `<div class="wb-cgbar"><i style="left:${pct(B206_CG.fwd)}%;width:${pct(B206_CG.aft) - pct(B206_CG.fwd)}%"></i><b style="left:${pct(cg)}%" class="${cgOk ? '' : 'over'}"></b></div></div>` + hv;
@@ -856,7 +855,7 @@ function b206WbOpen() {
         b206WbSet(read()); w.style.display = 'none';
         const gw = b206GrossWt();
         const cgOk = b206CgOk();
-        try { uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : ''); } catch (er) { /* 그만 */ }
+        try { uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : ''); } catch (er) { _swallow(er); }
       }
     });
     w._sum = sum;
@@ -877,8 +876,8 @@ function _b206ExHit(key, on, txt, val, dt, minS = 0) {
       e.logged = true;
       const m = `${txt} (${val.toFixed(0)})`;
       b206Exceed.push({ key, txt: m, at: Date.now() });
-      try { uiToast(`한계 넘음 — ${m} · 엔진 점검 필요`, 'err', 3500); } catch (er) { /* 그만 */ }
-      try { if (typeof fdrNote === 'function') fdrNote(`한계 넘음 — ${m}`, 'err'); } catch (er) { /* 그만 */ }
+      try { uiToast(`한계 넘음 — ${m} · 엔진 점검 필요`, 'err', 3500); } catch (er) { _swallow(er); }
+      try { if (typeof fdrNote === 'function') fdrNote(`한계 넘음 — ${m}`, 'err'); } catch (er) { _swallow(er); }
     }
   } else { e.t = 0; e.max = 0; e.logged = false; }
 }
@@ -904,11 +903,10 @@ function b206ExceedStep(dt) {
 const b206Hyd = { sw: true, fail: false };
 function b206HydOn() {
   if (!b206Hyd.sw || b206Hyd.fail) return false;
-  let nr = 100; try { nr = engParams().nr; } catch (e) { /* 그만 */ }
+  let nr = 100; try { nr = engParams().nr; } catch (e) { _swallow(e); }
   return nr > 50;
 }
-function b206HydSet(on) { b206Hyd.sw = !!on; try { uiToast(on ? 'HYD SYS ON' : 'HYD SYS OFF — 조종이 무거워진다', on ? '' : 'warn'); } catch (e) { /* 그만 */ } try { drawPFD(); } catch (e) { /* 그만 */ } }
-function b206HydFail(on) { b206Hyd.fail = !!on; try { if (typeof fdrNote === 'function' && on) fdrNote('유압 고장(HYD PRESS)', 'err'); } catch (e) { /* 그만 */ } }
+function b206HydSet(on) { b206Hyd.sw = !!on; try { uiToast(on ? 'HYD SYS ON' : 'HYD SYS OFF — 조종이 무거워진다', on ? '' : 'warn'); } catch (e) { _swallow(e); } try { drawPFD(); } catch (e) { _swallow(e); } }
 
 // ── 무게중심(CG · 세로, 기준선에서 in) — 206B-3 대략 팔 길이 ──
 //   자중 1,950lb @116.5 · 조종석 65 · 뒷좌석 104 · 화물칸 148 · 연료 110.3
@@ -927,4 +925,4 @@ function b206HoverCheck() {
   return { ige: p.ige, oge: p.oge, mta: m, igeOk: p.ige <= m, ogeOk: p.oge <= m, igeMargin: m - p.ige, ogeMargin: m - p.oge };
 }
 // 오래(10분 넘게) 숨어 있다 돌아오면 눈금판 캐시를 비운다(효율 14 — 그 사이 창 크기 · 배율이 바뀌었을 수 있고, 다시 그리면 곧 채워진다)
-if (typeof appOnShow === 'function') appOnShow(ms => { if (ms > 600000) _GF.clear(); });
+appOnShow(ms => { if (ms > 600000) _GF.clear(); });

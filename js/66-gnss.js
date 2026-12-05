@@ -13,7 +13,7 @@ function gnssSet(mode) {
   const m = mode === 'RAIM' || mode === 'LOSS' ? mode : 'OK';
   gnss.mode = m; gnss.t = 0; gnss.err = 0; gnss.ga = false;
   gnss.dir = (Math.round(((S.hdg || 0) + 90) / 10) * 10) % 360;     // 오른쪽으로 쌓이는 것으로(늘 같은 쪽 — 다시 해 보기 쉽게)
-  try { if (typeof fdrNote === 'function') fdrNote(m === 'OK' ? 'GPS 정상' : m === 'RAIM' ? 'GPS RAIM 불가(LOI)' : 'GPS 끊김 — FMS 추측항법(DR)', m === 'OK' ? '' : 'warn'); } catch (e) { _swallow(e); }
+  try { fdrNote(m === 'OK' ? 'GPS 정상' : m === 'RAIM' ? 'GPS RAIM 불가(LOI)' : 'GPS 끊김 — FMS 추측항법(DR)', m === 'OK' ? '' : 'warn'); } catch (e) { _swallow(e); }
   try { _gnssRender(); } catch (e) { _swallow(e); }
 }
 // 비행 단계 — 마지막 지점(목적지)과 FAF 로 가린다
@@ -30,16 +30,16 @@ function gnssRnp() { return GNSS_RNP[gnssPhase()]; }
 // FMS 가 셈한 자리의 어긋남(위도 · 경도 ° — 참 위치에 더한다) · LOSS 일 때만
 function gnssPosOff() {
   if (gnss.mode !== 'LOSS' || !(gnss.err > 0)) return null;
-  const r = gnss.dir * Math.PI / 180, n = gnss.err * Math.cos(r) / 60, e = gnss.err * Math.sin(r) / 60;
-  return { dLat: n, dLon: e / Math.max(0.2, Math.cos(S.lat * Math.PI / 180)) };
+  const r = gnss.dir * D2R, n = gnss.err * Math.cos(r) / 60, e = gnss.err * Math.sin(r) / 60;
+  return { dLat: n, dLon: e / Math.max(0.2, Math.cos(S.lat * D2R)) };
 }
 function gnssStep(dt) {
   if (gnss.mode === 'OK') return;
-  let k = 1; try { k = S.running ? (typeof simSpeed === 'number' ? simSpeed : 1) : 0; } catch (e) { k = 0; }
+  const k = simRate();
   gnss.t += dt * k;
   if (gnss.mode === 'LOSS') gnss.err = GNSS_DR_NM_MIN * gnss.t / 60;
   const appr = gnssPhase() === 'APPR';
-  if (appr && !gnss.ga) { gnss.ga = true; try { if (typeof fdrNote === 'function') fdrNote(`GPS ${gnss.mode === 'RAIM' ? 'RAIM 불가' : '끊김'} — 접근 중 · 실패접근`, 'warn'); } catch (e) { _swallow(e); } }
+  if (appr && !gnss.ga) { gnss.ga = true; try { fdrNote(`GPS ${gnss.mode === 'RAIM' ? 'RAIM 불가' : '끊김'} — 접근 중 · 실패접근`, 'warn'); } catch (e) { _swallow(e); } }
   if (!appr) gnss.ga = false;
 }
 setInterval(() => { try { gnssStep(1); } catch (e) { _swallow(e); } }, 1000);
@@ -71,10 +71,10 @@ function _gnssRender() {
   const w = document.getElementById('gnss-wrap'); if (!w || w.style.display !== 'flex') return;
   const btn = (v, l) => `<button class="sim-btn ${gnss.mode === v ? 'on' : ''}" data-gn="${v}">${l}</button>`;
   const ph = gnssPhase();
-  w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🛰 GPS · RAIM</b><button class="sim-btn" data-gn="x">✕</button></div>
+  domSet(w, 'html', `<div class="set-box diag-box"><div class="set-bar"><b>🛰 GPS · RAIM</b><button class="sim-btn" data-gn="x">✕</button></div>
     <div class="set-row"><span>GPS</span><div>${btn('OK', '정상')}${btn('RAIM', 'RAIM 불가(LOI)')}${btn('LOSS', '끊김(DR)')}</div></div>
     <div class="set-row"><span>지금</span><div>${{ ENR: '항로', TERM: '터미널', APPR: '접근' }[ph]} · RNP ${gnssRnp()}NM${gnss.mode === 'LOSS' ? ` · DR 오차 ${gnss.err.toFixed(2)}NM` : ''}</div></div>
-    <div class="set-note">RAIM 불가 — 위치는 맞지만 무결성을 모른다(GPS LOI). 끊김 — FMS 가 추측항법으로 1분에 약 ${GNSS_DR_NM_MIN}NM 씩 어긋난다(FMS DR · UNABLE RNP). 접근(FAF 2NM 앞부터)이면 APPR UNAVAIL — 실패접근 후 VOR · LOC · TACAN 으로 바꿔 접근합니다.</div></div>`;
+    <div class="set-note">RAIM 불가 — 위치는 맞지만 무결성을 모른다(GPS LOI). 끊김 — FMS 가 추측항법으로 1분에 약 ${GNSS_DR_NM_MIN}NM 씩 어긋난다(FMS DR · UNABLE RNP). 접근(FAF 2NM 앞부터)이면 APPR UNAVAIL — 실패접근 후 VOR · LOC · TACAN 으로 바꿔 접근합니다.</div></div>`);
 }
 setInterval(() => { try { _gnssRender(); } catch (e) { _swallow(e); } }, 2000);
 try { appRegister({ toggleGnss, gnssSet }); } catch (e) { _swallow(e); }

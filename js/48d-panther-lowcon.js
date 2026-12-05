@@ -14,7 +14,7 @@
 // ══════════════════════════════════════════════════════
 const PLC_ON = typeof PAN_ON !== 'undefined' && PAN_ON;
 const PLC_KEY = 'panlowcon';
-try { localStorage.removeItem('panlowconView'); } catch (e) { _swallow(e); }   // 예전 '목록 ⇄ 실기 배치' 고름(없앴다)
+lsDel('panlowconView');   // 예전 '목록 ⇄ 실기 배치' 고름(없앴다)
 const LC_W = 980, LC_H = 1600;   // 맨 아래 줄 — DIRECT GYRO 1·2 · PARKING(사진)
 // 사진 해상도로 또렷이 읽히지 않는 글자
 const LC_GUESS = { audVor: 'VOR/ILS', sasUp: 'ATT', hook: 'HOOK', hookLeg: ['ARMED', 'OPEN'], spareSw: '', cdvL: '', norm: 'NORM', placard: 'USING GPS FOR INSTRUMENT APPROACHES ARE PROHIBITED' };
@@ -36,18 +36,17 @@ try {
 // EMERG FLOAT 스위치 자리(OFF · AUTO · MAN) — 예전 저장은 '무장 아니면 OFF'
 if (!PLC_FLT_OK(plc.fltMode) || (typeof panr !== 'undefined' && panr.float !== 'ARMED' && plc.fltMode === 'MAN')) plc.fltMode = 'OFF';
 function PLC_FLT_OK(m) { return ['OFF', 'AUTO', 'MAN'].includes(m); }
-function _plcSave() { try { localStorage.setItem(PLC_KEY, JSON.stringify(plc)); } catch (e) { _swallow(e); } }
+function _plcSave() { lsSetJson(PLC_KEY, plc); }
 const _plcTry = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
 const _plcToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
-const _plcCl = (v, a, b) => Math.max(a, Math.min(b, v));
 const _plcBrk = n => _plcTry(() => typeof panBrkOn !== 'function' || panBrkOn(n), true);
-const _plcPwr = () => _plcTry(() => typeof pwrDc !== 'function' || pwrDc(), true);
+const _plcPwr = () => _plcTry(() => pwrDc(), true);
 // AFCS 판이 쓰는 스위치(흰수리 AFCAU ⑯ 와 같은 이름) — 팬더는 흰수리 하부 콘솔을 등록하지 않으므로 여기서 이름만 등록한다(그림 없음)
 //   ap1 · ap2 = LANE 1 · 2 · tfCyc = SAS · atPitch/atRoll/atYaw = PITCH · ROLL · YAW 트림 → 23-afcs.js afcsAxes · 14-simmode.js aseAutoTrim 이 읽는다
 const PLC_OV = ['ap1', 'ap2', 'tfCyc', 'atPitch', 'atRoll', 'atYaw'];
-if (PLC_ON) { try { if (typeof _ovhdAddPlates === 'function' && ovhdGet('ap1') === undefined) { _ovhdAddPlates([{ items: PLC_OV.map(id => ({ t: 'lpb', id })) }]); PLC_OV.forEach(id => { ovhdState[id] = 'OUT'; }); } } catch (e) { _swallow(e); } }   // 흰수리에서 저장된 자리를 이어 받지 않는다(모두 ON 으로 시작)
+if (PLC_ON) { try { if (ovhdGet('ap1') === undefined) { _ovhdAddPlates([{ items: PLC_OV.map(id => ({ t: 'lpb', id })) }]); PLC_OV.forEach(id => { ovhdState[id] = 'OUT'; }); } } catch (e) { _swallow(e); } }   // 흰수리에서 저장된 자리를 이어 받지 않는다(모두 ON 으로 시작)
 // 공항에서 새로 시작(09a-start.js)하면 흰수리는 AUTO TRIM 을 끄지만 팬더는 종전대로 켜 둔다(HOVER FOLLOW 가 달라지지 않게)
-if (PLC_ON && typeof startStateApply === 'function') { const f0 = startStateApply; startStateApply = function () { const r = f0.apply(this, arguments); try { ['atPitch', 'atRoll', 'atYaw'].forEach(id => ovhdSet(id, 'OUT')); } catch (e) { _swallow(e); } return r; }; }
+if (PLC_ON) appHook('startStateApply', () => { try { ['atPitch', 'atRoll', 'atYaw'].forEach(id => ovhdSet(id, 'OUT')); } catch (e) { _swallow(e); } });
 const _plcOv = id => _plcTry(() => ovhdGet(id), 'OUT') === 'IN';
 const _plcOvFlip = id => { try { ovhdSet(id, _plcOv(id) ? 'OUT' : 'IN'); } catch (e) { _swallow(e); } };
 
@@ -201,7 +200,7 @@ function _lcAudio(x, y, who, rot) {
 function _lcArc(x, y) {
   const w = 400, h = 252;
   const big = (id, cx, cy, t) => _lcHit(id, 'k', cx, cy, `<ellipse cx="2" cy="6" rx="36" ry="34" fill="#000" opacity=".45"/><circle r="33" fill="url(#lc-white)"/><circle r="33" fill="none" stroke="#b9b4b4" stroke-width="2"/><g data-lr="${id}"><path d="M-13 12L-9 -27Q0 -38 9 -27L13 12Q0 24 -13 12Z" style="fill:color-mix(in srgb, #fffdfb var(--lc-k, 100%), #000)" stroke="#c3bebd" stroke-width="1.6"/><path d="M0 -20V-31" stroke="#222" stroke-width="3"/></g>`, { t });
-  const around = (cx, cy, L) => L.map(([t, a, t2], i) => { const r = 47, s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180), ax = Math.abs(s) < 0.25 ? 'middle' : s < 0 ? 'end' : 'start', tx = cx + s * r, ty = cy + c * r + 3.5; return _lcT(tx.toFixed(1), ty.toFixed(1), 9.6, t, { a: ax, c: 'bd' }) + (t2 ? _lcT(tx.toFixed(1), (ty + 10.5).toFixed(1), 8.6, t2, { a: ax }) : ''); }).join('');
+  const around = (cx, cy, L) => L.map(([t, a, t2], i) => { const r = 47, s = Math.sin(a * D2R), c = -Math.cos(a * D2R), ax = Math.abs(s) < 0.25 ? 'middle' : s < 0 ? 'end' : 'start', tx = cx + s * r, ty = cy + c * r + 3.5; return _lcT(tx.toFixed(1), ty.toFixed(1), 9.6, t, { a: ax, c: 'bd' }) + (t2 ? _lcT(tx.toFixed(1), (ty + 10.5).toFixed(1), 8.6, t2, { a: ax }) : ''); }).join('');
   return _lcPlate(x, y, w, h,
     _lcHit('arcVol', 'k', 66, 40, '<ellipse cx="2" cy="6" rx="21" ry="20" fill="#000" opacity=".45"/><circle r="18" fill="url(#lc-white)"/><circle r="18" fill="none" stroke="#c0bbbb" stroke-width="3" stroke-dasharray="3 3"/><g data-lr="arcVol"><path d="M0 -6V-16" stroke="#222" stroke-width="3"/></g>', { t: 'VOL' }) +
     _lcBtn('arcSq', 66, 76, 60, 24, 'SQ OFF (PULL)', _lcT(0, -1, 9.6, 'SQ OFF', { c: 'bd' }) + _lcT(0, 9, 8.6, '(PULL)'), 'ghost') +
@@ -326,8 +325,8 @@ function _lcCdv(x, y) {
   const dial = (id, cx, cy, L, t) => {
     const ang = L.map(([, a]) => a), a0 = Math.min(...ang), a1 = Math.max(...ang);
     let ticks = '';
-    for (let a = a0; a <= a1 + 0.1; a += (a1 - a0) / 36) { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); ticks += `<path d="M${(cx + s * 23).toFixed(1)} ${(cy + c * 23).toFixed(1)}L${(cx + s * 26).toFixed(1)} ${(cy + c * 26).toFixed(1)}" stroke="${W}" stroke-width=".9"/>`; }
-    return ticks + L.map(([t2, a]) => { const s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180); return `<path d="M${(cx + s * 22).toFixed(1)} ${(cy + c * 22).toFixed(1)}L${(cx + s * 28).toFixed(1)} ${(cy + c * 28).toFixed(1)}" stroke="${W}" stroke-width="1.8"/>` + _lcT((cx + s * 36).toFixed(1), (cy + c * 35 + 3).toFixed(1), 7.6, t2, { c: 'bd' }); }).join('') +
+    for (let a = a0; a <= a1 + 0.1; a += (a1 - a0) / 36) { const s = Math.sin(a * D2R), c = -Math.cos(a * D2R); ticks += `<path d="M${(cx + s * 23).toFixed(1)} ${(cy + c * 23).toFixed(1)}L${(cx + s * 26).toFixed(1)} ${(cy + c * 26).toFixed(1)}" stroke="${W}" stroke-width=".9"/>`; }
+    return ticks + L.map(([t2, a]) => { const s = Math.sin(a * D2R), c = -Math.cos(a * D2R); return `<path d="M${(cx + s * 22).toFixed(1)} ${(cy + c * 22).toFixed(1)}L${(cx + s * 28).toFixed(1)} ${(cy + c * 28).toFixed(1)}" stroke="${W}" stroke-width="1.8"/>` + _lcT((cx + s * 36).toFixed(1), (cy + c * 35 + 3).toFixed(1), 7.6, t2, { c: 'bd' }); }).join('') +
       _lcT(cx, cy - 33, 8.4, 'Ft', { c: 'bd' }) +
       _lcHit(id, 'k', cx, cy, `<ellipse cx="2" cy="5" rx="21" ry="20" fill="#000" opacity=".5"/><circle r="19" fill="#08080a"/><circle r="17.5" fill="url(#lc-kblk)"/>${_lcKnurl(16, 34, '#000')}` +
         `<g data-lr="${id}"><circle r="10" fill="#1d1d20" stroke="#55545a" stroke-width="1"/><path d="M-3.4 -15L3.4 -15L3.4 6L-3.4 6Z" fill="#2a2a2d" stroke="#77747a" stroke-width=".8"/><path d="M0 -18L-5 -9H5Z" fill="#f4f1ef"/><path d="M0 -9V4" stroke="#f4f1ef" stroke-width="2.4"/></g>`, { t });
@@ -441,7 +440,7 @@ function lcDefsMount(doc = document) {
 // 둘레 글자 붙은 회전 셀렉터 — L: [[글, 각도]]
 function _ocRot(id, cx, cy, R, L, t, fs = 9.5) {
   return L.map(([s, a]) => {
-    const sn = Math.sin(a * Math.PI / 180), cs = -Math.cos(a * Math.PI / 180), an = Math.abs(sn) < 0.3 ? 'middle' : sn < 0 ? 'end' : 'start';
+    const sn = Math.sin(a * D2R), cs = -Math.cos(a * D2R), an = Math.abs(sn) < 0.3 ? 'middle' : sn < 0 ? 'end' : 'start';
     return `<path d="M${(cx + sn * (R + 3)).toFixed(1)} ${(cy + cs * (R + 3)).toFixed(1)}L${(cx + sn * (R + 8)).toFixed(1)} ${(cy + cs * (R + 8)).toFixed(1)}" class="lc-ln"/>` +
       _lcT((cx + sn * (R + 13)).toFixed(1), (cy + cs * (R + 13) + 3.5).toFixed(1), fs, s, { c: 'bd', a: an });
   }).join('') +

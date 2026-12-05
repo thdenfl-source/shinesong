@@ -15,7 +15,7 @@ let _fcpKey = '';
 function m3dSoloShown() { return (typeof _soloActive !== 'undefined') && _soloActive && _soloCurrent === 'm3d' && !!_ml3d && _map3dShown(); }
 function cockpitModeOn() { return !!window._cockpitOn && m3dSoloShown(); }
 function fcp3dAvail() {
-  if (typeof acIs === 'function' && acIs('as565')) return false;   // 팬더 — 흰수리 FCP 가 없다
+  if (acIs('as565')) return false;   // 팬더 — 흰수리 FCP 가 없다
   return cockpitModeOn();
 }
 function _fcpSplit() {
@@ -185,7 +185,7 @@ class DualScale3D {
     if (!isFinite(mpp) || mpp <= 0) return;
     const maxM = MAXW * mpp;
     const km = this._nice(maxM, 1000, 'km', mpp);
-    const nm = this._nice(maxM, 1852, 'NM', mpp);
+    const nm = this._nice(maxM, NM2M, 'NM', mpp);
     this._kmBar.style.width = Math.min(km.px, MAXW) + 'px'; this._kmLbl.textContent = km.label;
     this._nmBar.style.width = Math.min(nm.px, MAXW) + 'px'; this._nmLbl.textContent = nm.label;
   }
@@ -247,7 +247,7 @@ function _setRainFrame(host, frame) {
     } else {
       try {
         if (_ml3d.getSource('rain-src')) _ml3d.removeLayer('rain-layer'), _ml3d.removeSource('rain-src');
-      } catch {}
+      } catch (e) { _swallow(e); }
       _ml3d.addSource('rain-src', { type:'raster', tiles:[tileUrl], tileSize:256, attribution:'RainViewer' });
       _ml3d.addLayer({ id:'rain-layer', type:'raster', source:'rain-src', paint:{'raster-opacity':0.55} }, _firstSymbolLayerId());
       _rain3dLayerId = 'rain-layer';
@@ -282,7 +282,7 @@ async function toggleRain() {
     if (_rainRefreshTimer) { clearInterval(_rainRefreshTimer); _rainRefreshTimer = null; }
     if (rainLayer) { leafMap.removeLayer(rainLayer); rainLayer = null; }
     if (_ml3d && _ml3d.loaded()) {
-      try { _ml3d.removeLayer('rain-layer'); _ml3d.removeSource('rain-src'); } catch {}
+      try { _ml3d.removeLayer('rain-layer'); _ml3d.removeSource('rain-src'); } catch (e) { _swallow(e); }
     }
     rainActive = false;
     btn.classList.remove('rain-active');
@@ -304,7 +304,7 @@ async function toggleRain() {
         const { host: h2, frames: f2 } = await _loadRainFrames();
         _rainFrames = f2.map(f => ({ ...f, _host: h2 }));
         _rainFrameIdx = _rainFrames.length - 1;
-      } catch {}
+      } catch (e) { _swallow(e); }
     }, 5 * 60 * 1000);
   } catch (e) {
     btn.textContent = 'RAIN';
@@ -341,7 +341,7 @@ async function loadWindLayer() {
   for (let j = 0; j < gridN; j++) {
     const row = entries[j] || entries[0];
     const spd = row.current.wind_speed_10m;
-    const dir = row.current.wind_direction_10m * Math.PI / 180;
+    const dir = row.current.wind_direction_10m * D2R;
     const u = -spd * Math.sin(dir);
     const v = -spd * Math.cos(dir);
     for (let i = 0; i < gridN; i++) {
@@ -371,6 +371,7 @@ async function loadWindLayer() {
     }
   ];
 
+  await libNeed('velocity');   // 바람 입자 라이브러리는 이때 읽는다(최적화 25 · 처음 화면에서는 받지 않는다)
   return L.velocityLayer({
     data: velocityData,
     maxVelocity: 20,
@@ -603,7 +604,7 @@ function acDragCorrect(e) {
   const ptr = _acPtr(e && e.originalEvent);
   if (!ptr) return null;
   if (!_acDrag0.ptr) { _acDrag0.ptr = ptr; return null; }               // 첫 움직임에서 시작 손가락 자리를 잡는다
-  const h = (S.hdg || 0) * Math.PI / 180, dx = ptr.x - _acDrag0.ptr.x, dy = ptr.y - _acDrag0.ptr.y;
+  const h = (S.hdg || 0) * D2R, dx = ptr.x - _acDrag0.ptr.x, dy = ptr.y - _acDrag0.ptr.y;
   // 화면 = 지도를 −hdg 만큼 돌린 것 → 지도 쪽 이동량은 화면 이동량을 +hdg 만큼 돌린 것
   const mx = dx * Math.cos(h) - dy * Math.sin(h), my = dx * Math.sin(h) + dy * Math.cos(h);
   const ll = leafMap.layerPointToLatLng(L.point(_acDrag0.lp.x + mx, _acDrag0.lp.y + my));
@@ -633,7 +634,7 @@ function tileIdleCheck(now = Date.now()) {
   if (now - _tileIdleSince < TILE_IDLE_FREE_MS || now - _tileLastUse < TILE_IDLE_FREE_MS) return false;   // 숨은 채 3분 · 3분 동안 아무도 안 씀
   if (!_tileStore.sat.size && !_tileStore.dem.size && !_satBmp.size) return false;
   tileStoreClear();
-  for (const p of _satBmp.values()) { Promise.resolve(p).then(b => { try { if (b && b.close) b.close(); } catch (e) { /* 그만 */ } }).catch(() => {}); }
+  for (const p of _satBmp.values()) { Promise.resolve(p).then(b => { try { if (b && b.close) b.close(); } catch (e) { _swallow(e); } }).catch(() => {}); }
   _satBmp.clear(); tileFreeN++;
   return true;
 }

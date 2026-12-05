@@ -398,7 +398,7 @@ async function _readZipEntries(blob) {
         return await _streamZipEntries(blob);
     } catch(streamErr) {
         console.warn('스트리밍 ZIP 실패, JSZip 폴백:', streamErr.message);
-        try { await libNeed('zip'); } catch (e) { /* 아래에서 알린다 */ }
+        try { await libNeed('zip'); } catch (e) { _swallow(e); /* 아래에서 알린다 */ }
         if (typeof JSZip === 'undefined') {
             throw new Error('ZIP 파일을 읽을 수 없습니다.\n(' + streamErr.message + ')');
         }
@@ -550,7 +550,7 @@ async function _saveChartEntries(entries, opts) {
             localStorage.setItem('savedCharts', JSON.stringify(saved));
         } catch(storageErr) {
             console.warn('localStorage 용량 초과, 최근 50개만 보존');
-            try { localStorage.setItem('savedCharts', JSON.stringify(saved.slice(-50))); } catch(e2) { _swallow(e2); }
+            lsSetJson('savedCharts', saved.slice(-50));
         }
     };
 
@@ -733,7 +733,7 @@ function _solve3(M, b) {
 // 메르카토르는 등각이라 국소적으로 축척이 등방(等方)이므로, 항공차트(LCC·
 // 메르카토르 계열)를 회전+균일축척+평행이동(닮음변환)으로 정확히 모델링할 수 있다.
 function _pdfGeoXY(lat, lon, lat0) {
-    const φ = Math.max(-85, Math.min(85, lat)) * Math.PI / 180;
+    const φ = clamp(lat, -85, 85) * D2R;
     return { x: lon, y: Math.log(Math.tan(Math.PI / 4 + φ / 2)) * 180 / Math.PI };
 }
 
@@ -895,7 +895,7 @@ function _pdfScaleCheck(points) {
     const v = [];
     for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
         const fd = Math.hypot(points[i].fx - points[j].fx, points[i].fy - points[j].fy);
-        const gd = distance(points[i].lat, points[i].lon, points[j].lat, points[j].lon) * 1852;
+        const gd = distance(points[i].lat, points[i].lon, points[j].lat, points[j].lon) * NM2M;
         if (fd > 0.02 && gd > 50) v.push(gd / fd);      // 너무 가까운 쌍은 잡음이라 제외
     }
     if (v.length < 3) return null;
@@ -937,7 +937,7 @@ function _pdfCalibRmsMeters(pts, rmsFrac) {
         const fd = Math.hypot(pts[i].fx - pts[j].fx, pts[i].fy - pts[j].fy);
         if (fd > best) {
             best = fd;
-            const gd = distance(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon) * 1852; // NM→m
+            const gd = distance(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon) * NM2M; // NM→m
             mpp = fd > 0 ? gd / fd : null;
         }
     }

@@ -6,10 +6,9 @@
 //   ③ 두 대 협동 비행 — 다른 기기의 시뮬과 같은 하늘(인터넷 중계 · 같은 브라우저) · 서로 보기 · 항로 · 메시지
 // ══════════════════════════════════════════════════════
 const _cN = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
-const _cEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-function _cNote(txt, kind = '') { try { if (typeof fdrNote === 'function') fdrNote(txt, kind); } catch (e) { _swallow(e); } }
+function _cNote(txt, kind = '') { try { fdrNote(txt, kind); } catch (e) { _swallow(e); } }
 function _cToast(txt, kind = '', ms = 3500) { try { uiToast(txt, kind, ms); } catch (e) { _swallow(e); } }
-function _cSay(txt) { try { if (typeof speak === 'function') speak(txt); } catch (e) { _swallow(e); } }
+function _cSay(txt) { try { speak(txt); } catch (e) { _swallow(e); } }
 // 한국어로 읽기(체크리스트 항목) — 한국어 목소리가 있으면 그것으로
 function _cSayKo(txt) {
   try {
@@ -29,7 +28,7 @@ function _cSayKo(txt) {
 //     콘솔로 확인할 수 있는 항목(32-callout.js clAutoState)이 아직 맞지 않으면 PM 이 "확인 필요 — 지금 …" 하고 한 번 막는다
 const pm = Object.assign({ on: false, voice: true }, (() => { try { return JSON.parse(localStorage.getItem('pmCfg') || 'null') || {}; } catch (e) { return {}; } })(),
   { air: null, phase: '', once: {}, devT: {}, dev: {}, log: [], cl: null, rec: null });
-function _pmSave() { try { localStorage.setItem('pmCfg', JSON.stringify({ on: pm.on, voice: pm.voice })); } catch (e) { _swallow(e); } }
+function _pmSave() { lsSetJson('pmCfg', { on: pm.on, voice: pm.voice }); }
 function _pmAir() { try { return typeof sndOnGround === 'function' ? !sndOnGround() : S.alt > 5; } catch (e) { return true; } }
 function _pmRa() { return _cN(() => radarAltFt(), S.alt || 0); }
 function _pmVy() { try { if (typeof perfVy === 'function') { const v = perfVy(); if (v > 30) return v; } } catch (e) { _swallow(e); } try { return acB206() ? 60 : 80; } catch (e) { return 70; } }
@@ -101,7 +100,7 @@ function _pmClRead() {
 function pmClAnswer() {
   const c = pm.cl; if (!c) return false;
   const it = c.items[c.i];
-  let st = null; try { st = typeof clAutoState === 'function' ? clAutoState(it) : null; } catch (e) { st = null; }
+  let st = null; try { st = clAutoState(it); } catch (e) { st = null; }
   if (st && !st.ok && c.blocked !== c.i) { c.blocked = c.i; _cSayKo(`확인 필요, 지금 ${st.now}`); _cToast(`PM — 확인 필요: ${it} (지금 ${st.now})`, 'warn'); c.miss.push(it); _pmRender(); _pmListen(); return false; }
   c.i++; _pmRender();
   if (c.i >= c.items.length) { pmClEnd(); return true; }
@@ -160,19 +159,19 @@ function _pmRender() {
   let clHtml;
   if (c) {
     const it = c.items[c.i] || '', p = _pmChallenge(it);
-    clHtml = `<div class="pm-cl"><div class="pm-cl-h">${_cEsc(c.name)} — ${c.i + 1}/${c.items.length}</div>
-      <div class="pm-cl-it"><b>${_cEsc(p.ch)}</b>${p.resp ? ` — <i>${_cEsc(p.resp)}</i>` : ''}</div>
+    clHtml = `<div class="pm-cl"><div class="pm-cl-h">${escHtml(c.name)} — ${c.i + 1}/${c.items.length}</div>
+      <div class="pm-cl-it"><b>${escHtml(p.ch)}</b>${p.resp ? ` — <i>${escHtml(p.resp)}</i>` : ''}</div>
       <div><button class="sim-btn on pm-big" data-pm="ok">✓ 확인</button><button class="sim-btn" data-pm="again">↻ 다시 읽기</button><button class="sim-btn" data-pm="stop">멈춤</button></div>
-      <div class="pm-cl-n">${c.items.map((x, i) => `<span class="${i < c.i ? 'ok' : i === c.i ? 'cur' : ''}">${i < c.i ? '✓' : '·'} ${_cEsc(_pmChallenge(x).ch)}</span>`).join('')}</div></div>`;
+      <div class="pm-cl-n">${c.items.map((x, i) => `<span class="${i < c.i ? 'ok' : i === c.i ? 'cur' : ''}">${i < c.i ? '✓' : '·'} ${escHtml(_pmChallenge(x).ch)}</span>`).join('')}</div></div>`;
   } else {
     const L = pmChecklists();
-    clHtml = (L.length ? L.map((x, i) => `<button class="sim-btn" data-pm="cl:${i}">${_cEsc(x.name)}</button>`).join('') : '<span class="tp-none">체크리스트를 찾지 못했습니다</span>') +
-      (pm.lastCl ? `<div class="pm-cl-n">마지막: ${_cEsc(pm.lastCl.name)} · ${pm.lastCl.done ? '완료' : '멈춤'} · ${pm.lastCl.sec}초${pm.lastCl.miss.length ? ` · 다시 확인 ${pm.lastCl.miss.length}` : ''}</div>` : '');
+    clHtml = (L.length ? L.map((x, i) => `<button class="sim-btn" data-pm="cl:${i}">${escHtml(x.name)}</button>`).join('') : '<span class="tp-none">체크리스트를 찾지 못했습니다</span>') +
+      (pm.lastCl ? `<div class="pm-cl-n">마지막: ${escHtml(pm.lastCl.name)} · ${pm.lastCl.done ? '완료' : '멈춤'} · ${pm.lastCl.sec}초${pm.lastCl.miss.length ? ` · 다시 확인 ${pm.lastCl.miss.length}` : ''}</div>` : '');
   }
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>👨‍✈️ 가상 부조종사(PM)</b><button class="sim-btn" data-pm="x">✕</button></div>
     ${row('함께 타기', tg('on', pm.on))}
     ${row('음성으로 답하기', tg('voice', pm.voice) + ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '' : ' <span class="tp-none">(이 브라우저는 받아쓰기가 없어 단추로)</span>'))}
-    ${row('최근 콜아웃', pm.log.length ? pm.log.slice(0, 6).map(x => `<span class="${x.kind}">${_cEsc(x.txt)}</span>`).join(' · ') : '<span class="tp-none">아직 없음</span>')}
+    ${row('최근 콜아웃', pm.log.length ? pm.log.slice(0, 6).map(x => `<span class="${x.kind}">${escHtml(x.txt)}</span>`).join(' · ') : '<span class="tp-none">아직 없음</span>')}
     <div class="set-row"><span>체크리스트</span><div class="pm-cls">${clHtml}</div></div>
     <div class="set-note">콜아웃: Positive climb · Airspeed alive · V Y / 편차: Bank angle(30°) · Sink rate(1,000ft 아래 −1,000fpm) · Torque · Rotor low/high · Speed(VNE). 5초 안에 고치지 않으면 다시 부르고 강평에 '반응 없음'으로 남습니다.</div></div>`;
 }
@@ -195,7 +194,7 @@ function assetDispatch(kind, opt = {}) {
   for (let i = 0; i < 40 && la === null; i++) {
     const brg = opt.brg != null ? opt.brg : Math.random() * 360, nm = opt.nm != null ? opt.nm : T.nm[0] + Math.random() * (T.nm[1] - T.nm[0]);
     const [a, b] = destPoint(g.lat, g.lon, brg, nm);
-    if (opt.anywhere || typeof _mWater !== 'function' || _mWater(a, b)) { la = a; lo = b; }
+    if (opt.anywhere || _mWater(a, b)) { la = a; lo = b; }
   }
   if (la === null) return null;
   const a = { id: 'K' + (++_assetSeq), kind, name: T.name, cs: T.cs, say: T.say, mmsi: T.mmsi, len: T.len, rcs: T.rcs, vMax: T.v, v: 0, lat: la, lon: lo, hdg: bearing(la, lo, g.lat, g.lon),
@@ -214,7 +213,7 @@ function assetStep(dt) {
     const g = _assetGoal(), nm = distance(a.lat, a.lon, g.lat, g.lon);
     if (a.st === 'enroute') {
       const want = nm < 0.3 ? Math.max(3, a.vMax * nm / 0.3) : a.vMax;
-      a.v += Math.max(-2 * dt, Math.min(1 * dt, want - a.v));
+      a.v += clamp(want - a.v, -2 * dt, 1 * dt);
       a.hdg = bearing(a.lat, a.lon, g.lat, g.lon);
       const step = Math.min(nm, a.v * dt / 3600);
       [a.lat, a.lon] = destPoint(a.lat, a.lon, a.hdg, step);
@@ -225,7 +224,7 @@ function assetStep(dt) {
       if (g.surv && nm > 0.1) { a.st = 'enroute'; continue; }             // 요구조자가 떠밀려 갔다 — 다시 따라간다
       if (a.kind === 'rib' && a.rescue && g.surv && typeof sar !== 'undefined' && sar.state === 'wait') {
         a.recT += dt;
-        if (a.recT >= 60) { sar.state = 'aboard'; a.st = 'done'; try { if (typeof _sarMarker === 'function') _sarMarker(); if (typeof sarPanelRender === 'function') sarPanelRender(); } catch (e) { _swallow(e); }
+        if (a.recT >= 60) { sar.state = 'aboard'; a.st = 'done'; try { _sarMarker(); sarPanelRender(); } catch (e) { _swallow(e); }
           _cSay(`${a.say}, survivor recovered, returning.`); _cToast(`🚤 ${a.name}이 요구조자를 구조했습니다`, 'ok', 5000); _cNote(`요구조자 구조 — ${a.name}`, 'ok'); }
       }
     }
@@ -278,7 +277,7 @@ function toggleAssets() {
 function _assetRender() {
   const w = document.getElementById('asset-wrap'); if (!w || w.style.display !== 'flex') return;
   const g = _assetGoal();
-  const list = crewAssets.length ? crewAssets.map(a => { const nm = distance(a.lat, a.lon, g.lat, g.lon); return `<div class="as-row">${a.kind === 'ship' ? '🚢' : '🚤'} <b>${_cEsc(a.cs)}</b> ${_cEsc(a.name)} · ${a.st === 'enroute' ? `이동 ${Math.round(a.v)}kt · ${nm.toFixed(1)}NM · 약 ${Math.max(1, Math.round(nm / Math.max(3, a.v || a.vMax) * 60))}분` : a.st === 'onscene' ? (a.rescue && a.kind === 'rib' ? `현장 — 구조 중 ${Math.round(a.recT)}/60초` : '현장 대기') : '임무 완료'}${a.handed ? ' · 인계 받음' : ''}</div>`; }).join('') : '<span class="tp-none">출동한 자산 없음</span>';
+  const list = crewAssets.length ? crewAssets.map(a => { const nm = distance(a.lat, a.lon, g.lat, g.lon); return `<div class="as-row">${a.kind === 'ship' ? '🚢' : '🚤'} <b>${escHtml(a.cs)}</b> ${escHtml(a.name)} · ${a.st === 'enroute' ? `이동 ${Math.round(a.v)}kt · ${nm.toFixed(1)}NM · 약 ${Math.max(1, Math.round(nm / Math.max(3, a.v || a.vMax) * 60))}분` : a.st === 'onscene' ? (a.rescue && a.kind === 'rib' ? `현장 — 구조 중 ${Math.round(a.recT)}/60초` : '현장 대기') : '임무 완료'}${a.handed ? ' · 인계 받음' : ''}</div>`; }).join('') : '<span class="tp-none">출동한 자산 없음</span>';
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🚤 협동 구조 자산</b><button class="sim-btn" data-as="x">✕</button></div>
     <div class="set-row"><span>출동</span><div><button class="sim-btn" data-as="go:ship">🚢 경비함(18kt)</button><button class="sim-btn" data-as="go:rib">🚤 고속단정(30kt)</button><label class="as-chk"><input type="checkbox" data-asv="rescue"> 단정이 구조</label></div></div>
     <div class="set-row"><span>가는 곳</span><div>${g.surv ? '요구조자 자리' : '헬기 자리(요구조자가 없으면)'}</div></div>
@@ -304,12 +303,12 @@ function wingJoin(code, opt = {}) {
   wingLeave(true);
   wing.room = p[1]; wing.key = p[2]; wing.peers = {}; wing.msgs = []; wing.ctl = {}; wing.role = opt.role === 'atc' ? 'atc' : 'pilot';
   const onText = async text => {
-    let m = null; try { m = JSON.parse(typeof rtcDec === 'function' ? await rtcDec(wing.key, text) : text); } catch (e) { return; }
+    let m = null; try { m = JSON.parse(await rtcDec(wing.key, text)); } catch (e) { return; }
     _wingIn(m);
   };
   try { wing.bc = new BroadcastChannel('shinesong-wing-' + wing.room); wing.bc.onmessage = e => onText(e.data); } catch (e) { wing.bc = null; }
-  try { if (typeof rtcLinkOpen === 'function') { const t = 'shinesong/wing/' + wing.room; wing.link = rtcLinkOpen(t, t, onText); } } catch (e) { _swallow(e); }
-  try { localStorage.setItem('wingRoom', JSON.stringify({ code: `SS4|${wing.room}|${wing.key}`, t: Date.now(), role: wing.role })); } catch (e) { _swallow(e); }
+  try { { const t = 'shinesong/wing/' + wing.room; wing.link = rtcLinkOpen(t, t, onText); } } catch (e) { _swallow(e); }
+  lsSetJson('wingRoom', { code: `SS4|${wing.room}|${wing.key}`, t: Date.now(), role: wing.role });
   _cNote(wing.role === 'atc' ? '협동 비행 방에 관제사로 들어감' : '협동 비행 방에 들어감');
   wingSend(true); _wingRender(true);
   return true;
@@ -321,12 +320,12 @@ function wingLeave(quiet) {
   else close();
   wing.link = null; wing.bc = null; wing.room = null; wing.key = null;
   Object.keys(wing.peers).forEach(_wingDrop); wing.peers = {};
-  if (!quiet) try { localStorage.removeItem('wingRoom'); } catch (e) { _swallow(e); }
+  if (!quiet) lsDel('wingRoom');
   _wingMap(); _wingRender(true);
 }
 async function _wingPub(m, bc = wing.bc, link = wing.link, key = wing.key) {
   if (!key) return;
-  let t = JSON.stringify(m); try { if (typeof rtcEnc === 'function') t = await rtcEnc(key, t); } catch (e) { _swallow(e); }
+  let t = JSON.stringify(m); try { t = await rtcEnc(key, t); } catch (e) { _swallow(e); }
   try { if (bc) bc.postMessage(t); } catch (e) { _swallow(e); }
   try { if (link && link.ready) link.pub(t); } catch (e) { _swallow(e); }
 }
@@ -371,7 +370,7 @@ function _wingMap() {
       const P = wing.peers[id];
       if (P.wps && P.wps.length > 1) L.polyline(P.wps, { color: P.col, weight: 2, dashArray: '6 5', opacity: 0.85 }).addTo(wing.layer);
       L.circleMarker([P.lat, P.lon], { radius: 6, color: P.col, weight: 2, fillColor: P.col, fillOpacity: 0.6 })
-        .bindTooltip(`✈ ${_cEsc(P.cs)}<br>${Math.round(P.alt)}ft · ${Math.round(P.spd)}kt`, { permanent: true, direction: 'right', className: 'asset-tip' }).addTo(wing.layer);
+        .bindTooltip(`✈ ${escHtml(P.cs)}<br>${Math.round(P.alt)}ft · ${Math.round(P.spd)}kt`, { permanent: true, direction: 'right', className: 'asset-tip' }).addTo(wing.layer);
     }
   } catch (e) { _swallow(e); }
 }
@@ -387,7 +386,7 @@ setTimeout(() => { try { const r = JSON.parse(localStorage.getItem('wingRoom') |
 const WING_QUICK = ['구역 북쪽 맡음', '구역 남쪽 맡음', '요구조자 발견', '현장으로 갑니다', '연료 BINGO — 귀환', '고도 바꿈 — 500ft 차이 유지'];
 function toggleWing() {
   let w = document.getElementById('wing-wrap');
-  if (w && w.style.display === 'flex') { try { if (typeof qrScanStop === 'function') qrScanStop(); } catch (e) { _swallow(e); } w.style.display = 'none'; return; }
+  if (w && w.style.display === 'flex') { try { qrScanStop(); } catch (e) { _swallow(e); } w.style.display = 'none'; return; }
   if (!w) {
     w = document.createElement('div'); w.id = 'wing-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
     w.addEventListener('click', async e => {
@@ -412,24 +411,24 @@ function toggleWing() {
 function _wingRender(full) {
   const w = document.getElementById('wing-wrap'); if (!w || w.style.display !== 'flex') return;
   const peers = Object.values(wing.peers);
-  const pl = peers.length ? peers.map(P => { const nm = distance(S.lat, S.lon, P.lat, P.lon), br = bearing(S.lat, S.lon, P.lat, P.lon); return `<div class="as-row"><i style="color:${P.col}">●</i> <b>${_cEsc(P.cs)}</b> · ${fmtA(br)}° ${nm.toFixed(1)}NM · ${Math.round(P.alt)}ft(${P.alt - S.alt >= 0 ? '+' : ''}${Math.round(P.alt - S.alt)}) · ${Math.round(P.spd)}kt</div>`; }).join('') : `<span class="tp-none">${wing.room ? '다른 기체를 기다리는 중…' : '방에 들어가 있지 않음'}</span>`;
-  const ml = wing.msgs.slice(0, 6).map(m => `<div class="as-row"><b>${_cEsc(m.cs)}</b>: ${_cEsc(m.text)}</div>`).join('') || '<span class="tp-none">없음</span>';
+  const pl = peers.length ? peers.map(P => { const nm = distance(S.lat, S.lon, P.lat, P.lon), br = bearing(S.lat, S.lon, P.lat, P.lon); return `<div class="as-row"><i style="color:${P.col}">●</i> <b>${escHtml(P.cs)}</b> · ${fmtA(br)}° ${nm.toFixed(1)}NM · ${Math.round(P.alt)}ft(${P.alt - S.alt >= 0 ? '+' : ''}${Math.round(P.alt - S.alt)}) · ${Math.round(P.spd)}kt</div>`; }).join('') : `<span class="tp-none">${wing.room ? '다른 기체를 기다리는 중…' : '방에 들어가 있지 않음'}</span>`;
+  const ml = wing.msgs.slice(0, 6).map(m => `<div class="as-row"><b>${escHtml(m.cs)}</b>: ${escHtml(m.text)}</div>`).join('') || '<span class="tp-none">없음</span>';
   if (!full) { const a = w.querySelector('[data-wgv="peers"]'), b = w.querySelector('[data-wgv="msgs"]'); if (a) a.innerHTML = pl; if (b) b.innerHTML = ml; if (a) return; }
   const code = wing.room ? `SS4|${wing.room}|${wing.key}` : '';
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>✈ 두 대 협동 비행</b><button class="sim-btn" data-wg="x">✕</button></div>
-    ${wing.room ? `<div class="set-row"><span>방</span><div><span class="wg-qr" data-wgv="qr"></span><div class="wg-code"><code>${_cEsc(code)}</code><button class="sim-btn" data-wg="copy">복사</button><button class="sim-btn" data-wg="leave">나가기</button></div></div></div>`
+    ${wing.room ? `<div class="set-row"><span>방</span><div><span class="wg-qr" data-wgv="qr"></span><div class="wg-code"><code>${escHtml(code)}</code><button class="sim-btn" data-wg="copy">복사</button><button class="sim-btn" data-wg="leave">나가기</button></div></div></div>`
       : `<div class="set-row"><span>시작</span><div><button class="sim-btn on" data-wg="new">방 만들기</button><button class="sim-btn" data-wg="scan">📷 QR 찍어 들어가기</button></div></div>
          <div class="set-row"><span>관제사로</span><div><label class="as-chk"><input type="checkbox" data-wgv="asatc"> 관제사로 참가(ATC 창에서 관제 — 내 기체는 보내지 않음)</label></div></div>
          <div class="set-row"><span>코드로</span><div><input type="text" data-wgv="code" placeholder="SS4|…"><button class="sim-btn" data-wg="join">들어가기</button></div></div>`}
     <div class="set-row"><span></span><div data-wgv="view"></div></div>
-    <div class="set-row"><span>내 콜사인</span><div>${_cEsc(_wingCs())}${wing.role === 'atc' ? ' — <b>관제사</b>' : ''} <span class="tp-none">(⚙ 설정에서 바꿈)</span></div></div>
-    ${Object.values(wing.ctl || {}).length ? `<div class="set-row"><span>관제</span><div>${Object.values(wing.ctl).map(c => `📡 <b>${_cEsc(c.name)}</b> ${_cEsc(c.apt)} ${_cEsc(c.rwy || '')}`).join(' · ')}</div></div>` : ''}
+    <div class="set-row"><span>내 콜사인</span><div>${escHtml(_wingCs())}${wing.role === 'atc' ? ' — <b>관제사</b>' : ''} <span class="tp-none">(⚙ 설정에서 바꿈)</span></div></div>
+    ${Object.values(wing.ctl || {}).length ? `<div class="set-row"><span>관제</span><div>${Object.values(wing.ctl).map(c => `📡 <b>${escHtml(c.name)}</b> ${escHtml(c.apt)} ${escHtml(c.rwy || '')}`).join(' · ')}</div></div>` : ''}
     <div class="set-row"><span>함께 나는 기체</span><div data-wgv="peers" class="as-list">${pl}</div></div>
     ${wing.room ? `<div class="set-row"><span>메시지</span><div>${WING_QUICK.map((q, i) => `<button class="sim-btn" data-wg="q:${i}">${q}</button>`).join('')}</div></div>
     <div class="set-row"><span></span><div><input type="text" data-wgv="msg" maxlength="80" placeholder="직접 적기"><button class="sim-btn" data-wg="send">보내기</button></div></div>
     <div class="set-row"><span>받은 것</span><div data-wgv="msgs" class="as-list">${ml}</div></div>` : ''}
     <div class="set-note">상대 기체는 TCAS · PFD TCAS 창 · 3D 화면 · 전탐석 레이더에 교통으로, 2D 지도에 콜사인과 비행계획(수색 항로, 점선)으로 보입니다. 같은 와이파이가 아니어도 인터넷 중계로 이어집니다(암호화).</div></div>`;
-  if (wing.room && typeof qrSvg === 'function') { qrSvg(code).then(svg => { const q = w.querySelector('[data-wgv="qr"]'); if (q) q.innerHTML = svg; }).catch(_swallow); }
+  if (wing.room) { qrSvg(code).then(svg => { const q = w.querySelector('[data-wgv="qr"]'); if (q) q.innerHTML = svg; }).catch(_swallow); }
 }
 
 try { appRegister({ toggleCrewPm, toggleAssets, toggleWing }); } catch (e) { _swallow(e); }

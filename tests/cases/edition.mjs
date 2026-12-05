@@ -1,7 +1,7 @@
 // 판(js/00-edition.js) — 같은 파일로 shinesong(full)과 Flightsimulator(proc)를 낸다 · 다른 것은 시작 비밀번호뿐(기능은 모두 같다)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, reopenApp } from '../lib/env.mjs';
+import { ROOT, reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '판(edition)';
 
 export async function run(page, t) {
@@ -20,8 +20,7 @@ export async function run(page, t) {
   { const keep = new URL(page.url()).searchParams, drop = {}; for (const k of keep.keys()) drop[k] = null;
     page = await reopenApp(page, { ...drop, edition: 'proc', ac: 'aw189' }); }
   await page.waitForFunction(() => typeof S === 'object' && typeof toggleSimMode === 'function', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const P = await page.evaluate(ppw => {
     const o = { ed: APP_EDITION, lock: CYCLIC_LOCK, cls: document.documentElement.classList.contains('ed-proc'), hashes: window.lockHashes(), pwNo0: ['', ' ', 'x'].map(p => window.lockCheck(p)), ...(ppw ? { pw: window.lockCheck(ppw), pwNo: [ppw.toUpperCase(), ppw[0].toUpperCase() + ppw.slice(1), ' ' + ppw, ppw + ' '].filter(p => p !== ppw).map(p => window.lockCheck(p)) } : {}) };
     toggleSimMode(true); o.on1 = simModeOn;

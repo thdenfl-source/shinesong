@@ -11,7 +11,6 @@
 //   OVER  — 함정 위(SHIP_OVER_NM)에 닿으면 함정 침로로 난다(1NM 넘게 벗어나면 다시 처음부터)
 const SHIP_GATE_NM = 2, SHIP_ABEAM_NM = 1.2, SHIP_OVER_NM = 0.15;
 let _shipNavPhase = null, _shipNavT = 0;
-function shipNavPhase() { return _shipNavPhase; }
 function _navShipTacan() {
   if (navSrc === 'FMS') return false;
   const r = (typeof navRadios === 'object' && navRadios) ? navRadios[navSrc] : null;
@@ -51,7 +50,7 @@ function _navShipBank(L) {
     desiredTrk = normA(crs - Math.sign(xtk) * ang);
   }
   const hdgErr = normAS(windCorrectedHdg(desiredTrk) - S.hdg);
-  return Math.max(-25, Math.min(25, hdgErr * 2));
+  return clamp(hdgErr * 2, -25, 25);
 }
 function navApBankTarget() {
   let L = activeCourseLine();
@@ -92,7 +91,7 @@ function navApBankTarget() {
   // 편류수정: 측풍에서 기수를 바람 쪽으로 틀어야 대지트랙이 코스에 붙는다.
   const desiredHdg = windCorrectedHdg(desiredTrk);
   const hdgErr = normAS(desiredHdg - S.hdg);
-  return Math.max(-25, Math.min(25, hdgErr * 2));
+  return clamp(hdgErr * 2, -25, 25);
 }
 
 // 인터셉트 각도 순환(30 → 45 → 60 → 30)
@@ -183,8 +182,8 @@ const HOLD_BANK_MAX = 23;
 function _holdHdgBank(tgtHdg, dir) {
   let err = normAS(tgtHdg - S.hdg);
   if (dir && Math.abs(err) > HOLD_FORCE_MIN && Math.sign(err) !== dir) err = err - 360 * Math.sign(err);
-  const bMax = Math.max(5, Math.min(HOLD_BANK_MAX, Math.max(stdRateBank(S.spd), HOLD_BANK_MAX)));
-  return Math.max(-bMax, Math.min(bMax, err * 2));
+  const bMax = clamp(Math.max(stdRateBank(S.spd), HOLD_BANK_MAX), 5, HOLD_BANK_MAX);
+  return clamp(err * 2, -bMax, bMax);
 }
 
 // 홀딩 진입 방식 판정
@@ -260,7 +259,7 @@ function holdTrackBank() {
     const dx = XY[i+1][0] - ax, dy = XY[i+1][1] - ay;
     const L2 = dx * dx + dy * dy;
     let t = L2 > 1e-12 ? ((me[0]-ax)*dx + (me[1]-ay)*dy) / L2 : 0;
-    t = Math.max(0, Math.min(1, t));
+    t = clamp(t, 0, 1);
     const ex = me[0] - (ax + t*dx), ey = me[1] - (ay + t*dy);
     const d2 = ex*ex + ey*ey;
     if (d2 < bd) { bd = d2; bi = i; bt = t; }
@@ -505,6 +504,7 @@ function _resolveVor(freq, id) {
 // CDU에서 NAV1/NAV2 튜닝 시 호출 — 무선 상태 갱신 + 현재 소스면 PFD 반영
 function setNavRadio(navId, freq, id) {
   const r = navRadios[navId]; if (!r) return;
+  const old = r.freq;
   if (freq != null) r.freq = freq;
   // id === null  : 호출측이 "이 주파수에 맞는 VOR 없음"을 명시 → 이전 ident를 반드시 버린다
   // id === undefined : 지정 안 함 → 기존 ident 유지
@@ -520,6 +520,7 @@ function setNavRadio(navId, freq, id) {
            r.loc = !!v.loc; r.crs = v.crs; r.ship = !!v.ship; }
   else   { r.lat = null; r.lon = null; r.elev = 0; r.loc = false; r.crs = undefined; r.ship = false; }
   if (navSrc === navId) applyNavRadioToPfd();
+  appHookRun('navRadioSet', navId, freq, old, r.freq);   // 36-kuhsys.js — 바꾸기 전 주파수를 STBY 로
 }
 // ── VOR · LOC 수신 범위 — 전파 가시선(1.23 × (√항공기 고도 ft + √안테나 고도 ft) NM)과 시설 사용 범위 중 작은 쪽 ──
 //   VOR 130NM(고고도 · 낮게 날면 가시선이 먼저 막는다) · LOC 18NM(코스 ±10° 안은 25NM · 그 밖 ±35° 는 17NM) ·
@@ -735,7 +736,7 @@ function courseCrsHere(L) {
   const d = distance(L.from[0], L.from[1], L.to[0], L.to[1]);
   if (d < 0.05) return L.crs;
   // 항공기를 코스선에 정사영한 지점에서의 진행 방위
-  const alongNM = Math.max(0, Math.min(d, d - distance(S.lat, S.lon, L.to[0], L.to[1])));
+  const alongNM = clamp(d - distance(S.lat, S.lon, L.to[0], L.to[1]), 0, d);
   const b0 = bearing(L.from[0], L.from[1], L.to[0], L.to[1]);
   const proj = destPoint(L.from[0], L.from[1], b0, alongNM);
   return bearing(proj[0], proj[1], L.to[0], L.to[1]);
@@ -772,7 +773,7 @@ function pitchFromSpd(spd) {
   let i = 0;
   while (i < n - 2 && spd < PITCH_SPD[i + 1][1]) i++;
   const g = _pitchSeg(i);
-  return Math.max(-60, Math.min(60, g.p0 + (spd - g.v0) / g.k));
+  return clamp(g.p0 + (spd - g.v0) / g.k, -60, 60);
 }
 
 // ══════════════════════════════════════════════════════

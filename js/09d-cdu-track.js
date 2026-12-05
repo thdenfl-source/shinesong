@@ -14,8 +14,8 @@
     let _tpIconPick = null;         // 아이콘 선택 대상 {type:'point'|'folder', fi, pi}
     // 지도 표시용 아이콘 세트(이모지)
     const TP_ICONS = ['📍','🔴','🔺','⭐','🚩','🏁','❌','⚓','🚁','🏥','⚠️','⛵','🔷','🟢','🟡','🟣'];
-    function _tpLoad(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) { return []; } }
-    function _tpSave(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr)); } catch(e) { _swallow(e); } }
+    function _tpLoad(key) { return lsJson(key, []); }
+    function _tpSave(key, arr) { lsSetJson(key, arr); }
     // 폴더 구조: [{name, pts:[{name,lat,lon}]}]. 구버전 평면 tpPoints는 '기본' 폴더로 이전.
     function tpFolders() {
       let f = _tpLoad('tpFolders');
@@ -159,21 +159,20 @@
     function _tpSelCount() { const cf = _curFolder(); return cf ? cf.folder.pts.filter(p => p.show).length : 0; }
 
     // ── GPX/KML 빌더 ──
-    function _xmlEsc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function _gpxPts(pts) {
       return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n` +
-        pts.map(p => `<wpt lat="${p.lat}" lon="${p.lon}"><name>${_xmlEsc(p.name)}</name></wpt>`).join('\n') + `\n</gpx>`;
+        pts.map(p => `<wpt lat="${p.lat}" lon="${p.lon}"><name>${escHtml(p.name)}</name></wpt>`).join('\n') + `\n</gpx>`;
     }
     function _kmlPts(pts, docName) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${_xmlEsc(docName||'Points')}</name>\n` +
-        pts.map(p => `<Placemark><name>${_xmlEsc(p.name)}</name><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`).join('\n') + `\n</Document></kml>`;
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${escHtml(docName||'Points')}</name>\n` +
+        pts.map(p => `<Placemark><name>${escHtml(p.name)}</name><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`).join('\n') + `\n</Document></kml>`;
     }
     function _gpxTrack(t) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n<rte><name>${_xmlEsc(t.name)}</name>\n` +
-        t.pts.map(p => `<rtept lat="${p.lat}" lon="${p.lon}"><name>${_xmlEsc(p.ident||'')}</name></rtept>`).join('\n') + `\n</rte>\n</gpx>`;
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n<rte><name>${escHtml(t.name)}</name>\n` +
+        t.pts.map(p => `<rtept lat="${p.lat}" lon="${p.lon}"><name>${escHtml(p.ident||'')}</name></rtept>`).join('\n') + `\n</rte>\n</gpx>`;
     }
     function _kmlTrack(t) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${_xmlEsc(t.name)}</name>\n<Placemark><name>${_xmlEsc(t.name)}</name><LineString><coordinates>\n` +
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${escHtml(t.name)}</name>\n<Placemark><name>${escHtml(t.name)}</name><LineString><coordinates>\n` +
         t.pts.map(p => `${p.lon},${p.lat},0`).join(' ') + `\n</coordinates></LineString></Placemark>\n</Document></kml>`;
     }
     // ── 포인트 내보내기(선택 또는 전체) ──
@@ -183,8 +182,8 @@
       const pts = shown.length ? shown : cf.folder.pts;
       if (!pts.length) { uiAlert('내보낼 포인트가 없습니다.'); return; }
       const base = cf.folder.name.replace(/[^\w가-힣]+/g, '_');
-      if (fmt === 'gpx') _trkDownload(base + '.gpx', _gpxPts(pts), 'application/gpx+xml');
-      else _trkDownload(base + '.kml', _kmlPts(pts, cf.folder.name), 'application/vnd.google-earth.kml+xml');
+      if (fmt === 'gpx') appDownload(base + '.gpx', _gpxPts(pts), 'application/gpx+xml', 2000);
+      else appDownload(base + '.kml', _kmlPts(pts, cf.folder.name), 'application/vnd.google-earth.kml+xml', 2000);
     }
     // ── 파일 파서 ──
     function _parsePointsFile(text) {
@@ -333,7 +332,7 @@
     let trkColor = '#00e5ff';
     try { const c = localStorage.getItem('trkColor'); if (c && TRK_COLORS.includes(c)) trkColor = c; } catch(e) { _swallow(e); }
     function tpSetColor(c) {
-      trkColor = c; try { localStorage.setItem('trkColor', c); } catch(e) { _swallow(e); }
+      trkColor = c; lsSet('trkColor', c);
       if (_tpTrackShownIdx !== null) { const i = _tpTrackShownIdx; tpShowTrack(i); }   // 표시 중이면 즉시 반영
       switchMode('TRACKPOINT');
     }
@@ -373,8 +372,8 @@
     function tpExportTrack(i, fmt) {
       const t = tpTracks()[i]; if (!t) return;
       const base = t.name.replace(/[^\w가-힣]+/g, '_');
-      if (fmt === 'gpx') _trkDownload(base + '.gpx', _gpxTrack(t), 'application/gpx+xml');
-      else _trkDownload(base + '.kml', _kmlTrack(t), 'application/vnd.google-earth.kml+xml');
+      if (fmt === 'gpx') appDownload(base + '.gpx', _gpxTrack(t), 'application/gpx+xml', 2000);
+      else appDownload(base + '.kml', _kmlTrack(t), 'application/vnd.google-earth.kml+xml', 2000);
     }
     function tpImportTrack() {
       _tpPickFile(async (text) => {

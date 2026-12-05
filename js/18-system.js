@@ -22,7 +22,7 @@ let sysLayout = 'HALF',   // 지상 전원 인가 시 MFD3 · 4 는 HALF 로 시
     sysHalf = { L: 'asys_hocas', R: 'tcas' }, sysSel = 'L';
 try { const v = JSON.parse(localStorage.getItem('sysLayout') || 'null'); if (v) { if (v.layout === 'FULL' || v.layout === 'HALF') sysLayout = v.layout; if (v.half && SYS_PAGES[v.half.L] && SYS_PAGES[v.half.R]) sysHalf = v.half; if (v.sel === 'R') sysSel = 'R'; } } catch (e) { _swallow(e); }
 if (sysLayout === 'HALF') sysPage = sysHalf[sysSel];
-function _sysLayoutSave() { try { localStorage.setItem('sysLayout', JSON.stringify({ layout: sysLayout, half: sysHalf, sel: sysSel })); } catch (e) { _swallow(e); } }
+function _sysLayoutSave() { lsSetJson('sysLayout', { layout: sysLayout, half: sysHalf, sel: sysSel }); }
 function sysLayoutToggle() {
   sysLayout = sysLayout === 'FULL' ? 'HALF' : 'FULL';
   if (sysLayout === 'HALF' && sysHalf[sysSel] !== sysPage) sysHalf[sysSel] = sysPage;
@@ -72,7 +72,7 @@ function knobPtrToggle() {
     if (knobPtr.follow) followMode = false;          // 포인터를 쓰는 동안은 지도가 기체를 따라가지 않는다
   } else {
     if (knobPtr.follow) followMode = true;
-    try { leafMap.panTo([S.lat, S.lon]); if (typeof _applyFollow === 'function') _applyFollow(); } catch (e) { _swallow(e); }
+    try { leafMap.panTo([S.lat, S.lon]); _applyFollow(); } catch (e) { _swallow(e); }
   }
   knobPtrDraw();
 }
@@ -80,7 +80,7 @@ function _knobPtrLatLng() {
   const z = leafMap.getZoom(), c = leafMap.project(leafMap.getCenter(), z);
   let dx = knobPtr.x, dy = knobPtr.y;
   if (typeof mapHdgUp !== 'undefined' && mapHdgUp) {       // HDG↑ — 화면 위가 기수 방향
-    const h = (S.hdg || 0) * Math.PI / 180;
+    const h = (S.hdg || 0) * D2R;
     [dx, dy] = [dx * Math.cos(h) - dy * Math.sin(h), dx * Math.sin(h) + dy * Math.cos(h)];
   }
   return leafMap.unproject(c.add([dx, dy]), z);
@@ -94,7 +94,7 @@ function knobPtrMove(sx, sy) {
   knobPtr.x = nx; knobPtr.y = ny;
   if (px || py) {
     try {
-      if (typeof mapHdgUp !== 'undefined' && mapHdgUp) { const h = (S.hdg || 0) * Math.PI / 180; [px, py] = [px * Math.cos(h) - py * Math.sin(h), px * Math.sin(h) + py * Math.cos(h)]; }
+      if (typeof mapHdgUp !== 'undefined' && mapHdgUp) { const h = (S.hdg || 0) * D2R; [px, py] = [px * Math.cos(h) - py * Math.sin(h), px * Math.sin(h) + py * Math.cos(h)]; }
       leafMap.panBy([px, py], { animate: false });
     } catch (e) { _swallow(e); }
   }
@@ -106,7 +106,7 @@ function knobPtrInfo() {
   const ll = _knobPtrLatLng(), z = leafMap.getZoom(), p = leafMap.project(ll, z);
   let best = null, bd = 30;
   try {
-    (typeof fpRefCandidates === 'function' ? fpRefCandidates() : []).forEach(c => {
+    fpRefCandidates().forEach(c => {
       const d = leafMap.project([c.lat, c.lon], z).distanceTo(p);
       if (d < bd) { bd = d; best = c; }
     });
@@ -265,7 +265,7 @@ const FUEL_FULL = { ft1: 266, ft2: 305, fwd: 653, aft: 420, f5: 270, auxL: FUEL_
 const FUEL_TYPES = ['JET A-1', 'JET A', 'JP-8', 'JP-5'];
 let fuelCfg = { type: 'JET A-1', eaux: true, ret: 0 };
 try { const v = JSON.parse(localStorage.getItem('fuelCfg') || 'null'); if (v) fuelCfg = Object.assign(fuelCfg, v); } catch (e) { _swallow(e); }
-function _fuelCfgSave() { try { localStorage.setItem('fuelCfg', JSON.stringify(fuelCfg)); } catch (e) { _swallow(e); } }
+function _fuelCfgSave() { lsSetJson('fuelCfg', fuelCfg); }
 const _auxFull = () => (fuelCfg.eaux ? FUEL_AUX_FULL : 0);
 let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));   // L 956 · R 958 · AUX 1050(E-AUX 장착 시)
 const auxPump = { 1: false, 2: false };             // 이송 펌프가 돌고 있나(Fuel 화면의 TP 심벌)
@@ -279,11 +279,12 @@ function fuelAux()   { return fuel.auxL + fuel.auxR; }
 function fuelTotal() { return fuelLeft() + fuelRight() + fuelAux(); }
 // 기내 연료(L + R)의 합을 정해 양쪽에 반씩 채운다 — 집합 탱크를 먼저, 왼쪽은 AFT 다음 F5, 오른쪽은 FWD(AUX 는 그대로)
 function fuelSetTotal(lbs) {
-  const tot = Math.max(0, Math.min(FUEL_MAX, Number(lbs) || 0)), half = tot / 2;
+  const tot = clamp(Number(lbs) || 0, 0, FUEL_MAX), half = tot / 2;
   const ft1 = Math.min(FUEL_FT_FULL[1], half), ft2 = Math.min(FUEL_FT_FULL[2], half);
   const restL = half - ft1, aft = Math.min(FUEL_CAP.aft, restL);
   fuel = _fuelMk({ ft1, ft2, aft, f5: restL - aft, fwd: half - ft2, auxL: fuel.auxL, auxR: fuel.auxR });
   _fuelCduRefresh();
+  appHookRun('fuelSetTotal', lbs);   // 48c 팬더 — 탱크도 같은 비율로
 }
 function fuelAdjust(d) { fuelSetTotal(fuelLeft() + fuelRight() + Number(d || 0)); }
 function fuelReset() {
@@ -307,7 +308,7 @@ function fuelAuxPumps() {
 function fuelMainSplit() { return { fwd: fuel.fwd, aft: fuel.aft, f5: fuel.f5 }; }
 // 바퀴가 땅에 닿아 있나(WOW)
 function fuelWow() {
-  try { return (typeof radarAltFt === 'function' ? radarAltFt() : S.alt) < 5; } catch (e) { return true; }
+  try { return radarAltFt() < 5; } catch (e) { return true; }
 }
 // 연료 라인 n 의 압력원 — MSOV(TQS 연료차단 레버) · 제 펌프(BPn) · 교차공급(X-FEED ENGn 이고 건너편 펌프가 돈다)
 function fuelLine(n) {
@@ -601,8 +602,8 @@ function _sysPaintHalf(g, F, own = true) {
 //    아래: Co-Pilot · Pilot 표 — Cyclic(MEPCTL · DMS · Warn Reset) · Collective(Cursor X · Y · Enable) · Push to talk(PTT-ICS · PTT-SEL)
 function _sysHocasPage(g, x, y, w, h) {
   let ax = { roll: 0, pitch: 0, yaw: 0, trim: null, coll: null };
-  try { if (typeof hocasAxes === 'function') ax = hocasAxes(); } catch (e) { _swallow(e); }
-  const cl = v => Math.max(-1, Math.min(1, v || 0)), dead = typeof HOCAS_DEAD === 'number' ? HOCAS_DEAD : 0.05;
+  try { ax = hocasAxes(); } catch (e) { _swallow(e); }
+  const cl = v => clamp(v || 0, -1, 1), dead = typeof HOCAS_DEAD === 'number' ? HOCAS_DEAD : 0.05;
   const colr = v => Math.abs(v) <= dead ? '#00ff88' : '#ffb74d';
   const pct = (v, p, n) => Math.abs(v) <= dead ? '0' : (v > 0 ? p : n) + Math.round(Math.abs(v) * 100);
   const cx = x + w / 2, r = Math.min(w * 0.30, h * 0.20), cy = y + 46 + r;
@@ -629,10 +630,10 @@ function _sysHocasPage(g, x, y, w, h) {
   g.fillText(`PED ${pct(ax.yaw, 'R', 'L')}`, cx, pyb + 28);
   // 컬렉티브 — 원 왼쪽 세로 막대(아래 0 · 위 140%)
   if (ax.coll) {
-    const kx = x + 18, kh = r * 2, ky = cy - r, f = Math.max(0, Math.min(1, ax.coll.frac));
+    const kx = x + 18, kh = r * 2, ky = cy - r, f = clamp(ax.coll.frac, 0, 1);
     g.strokeStyle = '#777'; g.strokeRect(kx, ky, 12, kh);
     g.fillStyle = '#8ac6ff'; g.fillRect(kx + 1, ky + kh - 1 - f * (kh - 2), 10, f * (kh - 2));
-    if (ax.coll.hov != null) { const hy = ky + kh - Math.max(0, Math.min(1, ax.coll.hov)) * kh; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(kx - 3, hy); g.lineTo(kx + 15, hy); g.stroke(); }
+    if (ax.coll.hov != null) { const hy = ky + kh - clamp(ax.coll.hov, 0, 1) * kh; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(kx - 3, hy); g.lineTo(kx + 15, hy); g.stroke(); }
     g.fillStyle = '#8ac6ff'; g.textAlign = 'left'; g.font = '11px Helvetica Neue, Arial, sans-serif';
     g.fillText(`COL ${Math.round(ax.coll.tq != null ? ax.coll.tq : f * 100)}%`, kx - 4, ky + kh + 16);
   }
@@ -709,7 +710,7 @@ function _sysBars(g, x, y, w, h, lbls, vals, frac, lines) {
     g.fillText(v, cx, y + 26);
     const bw = Math.min(14, colW * 0.42), by = y + 34, bh = h - 40, bx = cx - bw / 2;
     g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.strokeRect(bx, by, bw, bh);
-    const f = Math.max(0, Math.min(1, frac[i]));
+    const f = clamp(frac[i], 0, 1);
     g.fillStyle = SYS_GREEN; g.fillRect(bx + 1.5, by + bh * (1 - f), bw - 3, bh * f - 1.5);
     (lines || []).forEach(([fr, col]) => {
       g.strokeStyle = col; g.lineWidth = 2;
@@ -761,7 +762,7 @@ function _sysLeftStrip(g, F) {
   _sysBars(g, 118, 24, 96, 145, ['NG1', 'NG2'], [P.e1.ng.toFixed(1), P.e2.ng.toFixed(1)], [P.e1.ng / 110, P.e2.ng / 110],
     [[0.70, '#ff3030'], [0.66, '#ffcc00']]);
   // 시동 중 — NG 막대 바깥쪽에 세로로 START(1번 왼쪽 · 2번 오른쪽)
-  try { if (typeof engStarting === 'function') { if (engStarting(1)) drawStartVert(g, 125, 70, 16, 13); if (engStarting(2)) drawStartVert(g, 207, 70, 16, 13); } } catch (e) { _swallow(e); }
+  try { if (engStarting(1)) drawStartVert(g, 125, 70, 16, 13); if (engStarting(2)) drawStartVert(g, 207, 70, 16, 13); } catch (e) { _swallow(e); }
   // OEI — 살아 있는 엔진의 NG 막대 바깥쪽에 정격 남은 시간(그 범위의 출력을 쓸 때만 줄어든다)
   try { if (typeof simOeiInfo === 'function') { const o = simOeiInfo(); if (o) drawOeiVert(g, o.live === 1 ? 125 : 207, 60, 18, 11); } } catch (e) { _swallow(e); }
   // EOT · EOP · MGB
@@ -834,7 +835,7 @@ function _sysAnn(g, x, y, w, h, l1, l2, on) {
 }
 function _sysTank(g, x, y, w, h, frac) {
   g.fillStyle = '#000'; g.fillRect(x, y, w, h);
-  const f = Math.max(0, Math.min(1, frac));
+  const f = clamp(frac, 0, 1);
   g.fillStyle = SYS_GREEN; g.fillRect(x + 2, y + h - (h - 4) * f - 2, w - 4, (h - 4) * f);
   g.strokeStyle = '#e8e8e8'; g.lineWidth = 2.5; g.strokeRect(x, y, w, h);
 }

@@ -33,8 +33,8 @@ function simLookStep(dtGiven) {
     else if (simLookDir === 'F') simLook.pitch += LOOK_PIT_RATE * dt;   // 햇 ▲ = 올려다본다
     else if (simLookDir === 'A') simLook.pitch -= LOOK_PIT_RATE * dt;
     else if (simLookDir === 'B') simLook.yaw += (simLook.yaw < 0 ? -1 : 1) * LOOK_YAW_RATE * 1.5 * dt;   // 뒤 — 돌던 쪽 어깨 너머로(화면 시야 버튼)
-    simLook.yaw = Math.max(-LOOK_YAW_MAX, Math.min(LOOK_YAW_MAX, simLook.yaw));
-    simLook.pitch = Math.max(-LOOK_PIT_DN, Math.min(LOOK_PIT_UP, simLook.pitch));
+    simLook.yaw = clamp(simLook.yaw, -LOOK_YAW_MAX, LOOK_YAW_MAX);
+    simLook.pitch = clamp(simLook.pitch, -LOOK_PIT_DN, LOOK_PIT_UP);
   } else {
     const k = Math.min(1, dt / LOOK_RETURN_TAU);
     simLook.yaw -= simLook.yaw * k;
@@ -76,16 +76,16 @@ function vStickCyclic() {
   const V = vStickTune(), dz = x => Math.abs(x) <= V.dead ? 0 : Math.sign(x) * (Math.abs(x) - V.dead) / (1 - V.dead);
   const p = dz(vStick.pitch), ap = Math.abs(p), r = dz(vStick.roll);
   const pc = Math.sign(p) * ap * (VSTICK_PITCH_CENTER + (1 - VSTICK_PITCH_CENTER) * ap);   // 기울기: 가운데 0.5 → 끝 1.5(끝값 1)
-  const cl = x => Math.max(-1, Math.min(1, x));
+  const cl = x => clamp(x, -1, 1);
   return { roll: cl(r * V.rk * VSTICK_ROLL_DEG / SIM_BANK_MAX), pitch: cl(pc * V.k * VSTICK_PITCH_DEG / SIM_PITCH_MAX) };
 }
 let vStickOn = false;
 const vStick = { coll: 0, yaw: 0, roll: 0, pitch: 0 };
 // SIM 3D 단독(Cockpit Mode)에서 쓴다
-function vStickAvail() { return simModeOn && typeof cockpitModeOn === 'function' && cockpitModeOn(); }   // 조종 — Cockpit Mode 에서만(기종 FCP 와 상관없이 — 팬더도)
+function vStickAvail() { return simModeOn && cockpitModeOn(); }   // 조종 — Cockpit Mode 에서만(기종 FCP 와 상관없이 — 팬더도)
 function vStickActive() { return vStickOn && vStickAvail(); }
 // 고정익(CN-235) — 조종간 이름을 YOKE · RUDDER · THROTTLE 로
-const _vsFw = () => typeof acFixedWing === 'function' && acFixedWing();
+const _vsFw = () => acFixedWing();
 function _vStickBox() {
   const d3 = document.getElementById('map3d');
   if (!d3) return null;
@@ -102,7 +102,7 @@ function _vStickBox() {
   // 컬렉티브는 왼손 — 화면 왼쪽 아래 끝(L CHIN 창의 왼쪽 가장자리)에 따로 둔다
   const cb = document.createElement('div'); cb.id = 'vstick-coll'; cb.className = 'vstick-pane';
   // 고정익(CN-235)은 컬렉티브 대신 스로틀(파워 레버 · 42-cn235.js 가 vStick.coll 을 cn.pl 로)
-  const _fw = typeof acFixedWing === 'function' && acFixedWing();
+  const _fw = acFixedWing();
   cb.innerHTML = `<div class="vs-track vs-coll" data-k="coll" title="${_fw ? 'THROTTLE(파워 레버)' : 'COLLECTIVE'}"><div class="vs-knob"></div><span class="vs-lbl">${_fw ? 'THROTTLE' : 'COLL'}</span></div>`;
   // (CHIN 창 줄은 #map3d 바깥 형제라, 그 위에 보이도록 #map3d 의 부모에 붙인다)
   (d3.parentElement || d3).appendChild(cb);
@@ -110,8 +110,8 @@ function _vStickBox() {
     const k = el.dataset.k;
     const set = ev => {
       const r = el.getBoundingClientRect();
-      if (k === 'coll') vStick.coll = Math.max(0, Math.min(1, (r.bottom - ev.clientY) / r.height));
-      else if (k === 'yaw') vStick.yaw = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1));
+      if (k === 'coll') vStick.coll = clamp((r.bottom - ev.clientY) / r.height, 0, 1);
+      else if (k === 'yaw') vStick.yaw = clamp(((ev.clientX - r.left) / r.width) * 2 - 1, -1, 1);
       else {
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = Math.min(r.width, r.height) / 2;
         const dx = ev.clientX - cx, dy = ev.clientY - cy;
@@ -162,7 +162,7 @@ function vStickRender() {
   if (kc) kc.style.bottom = `calc(${(vStick.coll * 100).toFixed(1)}% - 9px)`;
   if (kp) kp.style.left = `calc(${((vStick.yaw + 1) * 50).toFixed(1)}% - 9px)`;
   if (ky) { ky.style.left = `calc(${(50 + vStick.roll * 50).toFixed(1)}% - 14px)`; ky.style.top = `calc(${(50 - vStick.pitch * 50).toFixed(1)}% - 14px)`; }
-  const l = q('.vs-coll .vs-lbl'); if (l) l.textContent = (typeof acFixedWing === 'function' && acFixedWing()) ? `THR ${Math.round(vStick.coll * 100)}%` : `COLL ${Math.round(vStick.coll * SIM_LEVER_TOP)}%`;
+  const l = q('.vs-coll .vs-lbl'); if (l) l.textContent = acFixedWing() ? `THR ${Math.round(vStick.coll * 100)}%` : `COLL ${Math.round(vStick.coll * SIM_LEVER_TOP)}%`;
 }
 function syncVStick() {
   const avail = vStickAvail(), want = vStickOn && avail;
@@ -267,14 +267,14 @@ function toggleVStick() {
   }
   vStickOn = !vStickOn;
   // 켤 때 컬렉티브는 지금 토크 자리에서 시작한다(튀지 않게)
-  if (vStickOn) { vStick.coll = Math.max(0, Math.min(1, (S.tq || 0) / SIM_LEVER_TOP)); vStick.yaw = vStick.roll = vStick.pitch = 0; }
+  if (vStickOn) { vStick.coll = clamp((S.tq || 0) / SIM_LEVER_TOP, 0, 1); vStick.yaw = vStick.roll = vStick.pitch = 0; }
   syncVStick();
 }
 
 function updateSimModeBtn() {
   const b = document.getElementById('sim-mode-btn');   // FCP 버튼은 없앴다(PFD 소프트키 SIM) — 있으면만
   if (b) b.classList.toggle('on', simModeOn);
-  try { if (typeof pfdSkRender === 'function') pfdSkRender(); } catch (e) { _swallow(e); }
+  try { pfdSkRender(); } catch (e) { _swallow(e); }
   // 3D 창·지도 창 오른쪽 버튼 묶음 맨 아래의 SIM 버튼도 함께
   document.querySelectorAll('.sim-side-btn').forEach(x => {
     x.classList.toggle('on', simModeOn); x.textContent = simModeOn ? 'SIM ON' : 'SIM OFF';

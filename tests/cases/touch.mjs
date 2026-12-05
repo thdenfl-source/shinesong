@@ -1,11 +1,12 @@
 // 휴대폰 · 태블릿(js/51-touch.js) — 계기판 두 손가락 확대 · 끌기 · 두 번 톡 · 확대한 채 단추 누르기 · 손가락 기기 큰 단추 · 좁은 세로 화면 2분할
+import { appStarted } from '../lib/env.mjs';
 export const name = '휴대폰 · 태블릿 화면';
 export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   // ── 팬더 판 확대 · 누르기 ──
   await page.waitForFunction(() => typeof S === 'object' && typeof tzZoomAt === 'function' && typeof pantherPanelHit === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
+  await appStarted(page);
   await page.waitForTimeout(400);
   const Z = await page.evaluate(async () => {
     const c = document.getElementById('pfd'); drawPFD();
@@ -49,7 +50,7 @@ export async function run(page, t) {
   const u2 = new URL(page.url()); u2.searchParams.set('ac', 'as565');
   await p.goto(u2.toString());
   await p.waitForFunction(() => typeof S === 'object' && typeof tzZoomAt === 'function' && typeof leafMap === 'object', null, { timeout: 30000 });
-  await p.getByText('시작하기').click().catch(() => {});
+  await appStarted(p);
   await p.waitForTimeout(800);
   const M = await p.evaluate(async () => {
     const o = { split: tripleMode ? (quadMode ? 4 : 3) : 2, coarse: matchMedia('(pointer: coarse)').matches };

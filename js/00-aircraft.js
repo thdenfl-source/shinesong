@@ -82,7 +82,3 @@ try { document.documentElement.classList.add('ac-' + AC_TYPE); if (AC_TYPES[AC_T
 //   acReady() — 페이지의 모든 파일을 다 읽었는가(그 전에 만든 것은 굳히지 말고 다시 만든다) · 다 읽으면 'acready' 신호
 function acReady() { return document.readyState !== 'loading'; }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { window.dispatchEvent(new Event('acready')); } catch (e) { /* 그만 */ } }, { once: true });
-// 지금 페이지가 읽은(또는 건너뛴) 기종 전용 파일(00-acload.js) — 진단 · 검사용
-function acLoadInfo() {
-  return [...document.querySelectorAll('script[data-ac]')].map(s => ({ src: s.getAttribute('src'), ac: s.dataset.ac, st: s.dataset.acdone || '' }));
-}

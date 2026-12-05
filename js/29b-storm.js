@@ -85,7 +85,7 @@ function tsStep(dt) {
   if (inC && !tsSt.warned) {
     tsSt.warned = true;
     try { uiToast('뇌우 셀 안 — 심한 난기류 · 번개: 속도를 줄이고(난기류 통과 속도) 자세를 지키며 가장 짧게 빠져나가십시오', 'err', 5000); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote('뇌우 셀 진입', 'err'); } catch (e) { _swallow(e); }
+    try { fdrNote('뇌우 셀 진입', 'err'); } catch (e) { _swallow(e); }
   }
   if (!inC) tsSt.warned = false;
 }
@@ -100,11 +100,11 @@ function _waveHash(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^
 // 그 시각 · 그 자리의 흰 물결(GeoJSON) — 바다(_mWater)에만 · 고도가 높으면 넓게(최대 2.5km) · 1,500m 위에서는 없다
 function waveGeo(now) {
   const feats = [], sea = (typeof env !== 'undefined' && env.sea) || 0, frac = WAVE_FRAC[sea] || 0;
-  const altM = Math.max(0, (Number(S.alt) || 0) * 0.3048);
+  const altM = Math.max(0, (Number(S.alt) || 0) * FT2M);
   if (!frac || altM > 1500) return { type: 'FeatureCollection', features: feats };
-  const R = Math.min(2500, 700 + altM * 1.5), mLat = 111320, mLon = 111320 * Math.cos(S.lat * Math.PI / 180);
+  const R = Math.min(2500, 700 + altM * 1.5), mLat = 111320, mLon = 111320 * Math.cos(S.lat * D2R);
   const cx = Math.floor(S.lon * mLon / WAVE_CELL_M), cy = Math.floor(S.lat * mLat / WAVE_CELL_M), n = Math.ceil(R / WAVE_CELL_M);
-  const wd = ((typeof windDir !== 'undefined' ? windDir : 0) + 90) * Math.PI / 180;   // 물결 마루 — 바람에 직각
+  const wd = ((typeof windDir !== 'undefined' ? windDir : 0) + 90) * D2R;   // 물결 마루 — 바람에 직각
   const ux = Math.sin(wd), uy = Math.cos(wd), L = WAVE_LEN_M[sea], W = 2 + sea * 0.8, t = now / 1000;
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
     if (i * i + j * j > n * n) continue;

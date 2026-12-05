@@ -18,15 +18,15 @@ function applyDelta(field, d){
       // SIM 모드에서는 속도를 곧바로 바꾸지 않는다 — IAS 기준 속도를 옮기고(꺼져 있으면
       // 지금 속도에서 켠다) 기수 자세가 그 속도로 데려간다(14-simmode.js)
       if (simModeOn) { simIasStep(d); break; }
-      if (typeof acIs === 'function' && acIs('b206')) {   // Bell 206 — AFCS 가 없다: 속도를 곧바로
-        S.spd = Math.max(0, Math.min(B206P.vne, S.spd + d)); S.pit = pitchFromSpd(S.spd); break;
+      if (acIs('b206')) {   // Bell 206 — AFCS 가 없다: 속도를 곧바로
+        S.spd = clamp(S.spd + d, 0, B206P.vne); S.pit = pitchFromSpd(S.spd); break;
       }
-      if (_spdDirect) { iasNsOn = true; S.spd = Math.max(0, Math.min(320, S.spd + d)); S.pit = pitchFromSpd(S.spd); selSpd = S.spd; break; }
+      if (_spdDirect) { iasNsOn = true; S.spd = clamp(S.spd + d, 0, 320); S.pit = pitchFromSpd(S.spd); selSpd = S.spd; break; }
       // IAS 노브는 기준 속도만 고른다 — 걸려 있으면 그 속도로, 꺼져 있으면 누를 때(fcpSync 'ias') 그 속도로 건다
       if (iasNsOn) selSpd = S.spd;                                  // 걸려 있으면(SIM 이 아니면 속도가 곧 기준) 지금 속도에서
       else if (!fcpPre.ias) selSpd = Math.round(S.spd);
       if (!iasNsOn) fcpPre.ias = true;
-      selSpd = Math.max(0, Math.min(320, selSpd + d));
+      selSpd = clamp(selSpd + d, 0, 320);
       if (iasNsOn) { S.spd = selSpd; S.pit = pitchFromSpd(S.spd); }   // auto pitch from speed
       break;
     case 'hdg':
@@ -52,13 +52,13 @@ function applyDelta(field, d){
       break;
     case 'vs':
       if ((typeof gaOn !== 'undefined') && gaOn && !altHoldOn && !crhtOn) {
-        selVS = Math.max(GA_VS_MIN, Math.min(3000, selVS + d));   // G/A — 상승률(최저 300fpm)
+        selVS = clamp(selVS + d, GA_VS_MIN, 3000);   // G/A — 상승률(최저 300fpm)
       } else if (field === 'vs' && d && Math.abs(d) <= 100 && _collTrimNoMode) {
-        S.vs = Math.max(-3000, Math.min(3000, S.vs + d));        // (COLL TRIM — 걸린 수직 모드가 없을 때의 승강 · 절차 훈련)
+        S.vs = clamp(S.vs + d, -3000, 3000);        // (COLL TRIM — 걸린 수직 모드가 없을 때의 승강 · 절차 훈련)
       } else {
         // VS 노브 — 부호 있는 승강률(시계 + 상승 · 반시계로 0 을 지나 − 강하 · ±3,000fpm)을 고른다.
         // 고르기만 한다 — 누르면(vsPush) 건다. VS 가 걸려 있으면 곧바로 그 승강률로 · ALT 가 걸려 있으면 수렴 빠르기(크기)
-        selVS = Math.max(-3000, Math.min(3000, selVS + d));
+        selVS = clamp(selVS + d, -3000, 3000);
       }
       break;
     case 'alt':
@@ -66,7 +66,7 @@ function applyDelta(field, d){
       // ALT.A 노브 — 목표 고도(altaSel)를 고르기만 한다. 누르면(altaPush) VS + ALT 무장(01-state.js)
       { const st = Math.abs(d) || 100, a = altaSelGet();
         const next = d > 0 ? Math.floor(a / st) * st + st : Math.ceil(a / st) * st - st;
-        altaSel = Math.max(0, Math.min(45000, next)); }
+        altaSel = clamp(next, 0, 45000); }
       break;
     case 'crht': {
       // CRHT +/- adjusts selCrht in fine 10 ft steps. Auto-engages CRHT hold.
@@ -77,18 +77,18 @@ function applyDelta(field, d){
       if (!crhtOn) fcpPre.crht = true;
       const st = Math.abs(d) || 10;
       const next = d > 0 ? Math.floor(selCrht / st) * st + st : Math.ceil(selCrht / st) * st - st;
-      selCrht   = Math.max(0, Math.min(45000, next));
+      selCrht   = clamp(next, 0, 45000);
       updateHoverBtns();
       break;
     }
     case 'hht':
       // HHT — T/D to H 가 내려가 멈출 호버 높이(전파고도). 10ft 단위 · 20~1,000ft. 모드는 걸지 않는다.
-      selHht = Math.max(20, Math.min(1000, Math.round(selHht / 10) * 10 + d));
+      selHht = clamp(Math.round(selHht / 10) * 10 + d, 20, 1000);
       break;
     case 'uplim': altLimStep('up', Math.sign(d)); break;   // UPLIM · DH — 고도 경고 경계(01-state.js)
     case 'dh':    altLimStep('dh', Math.sign(d)); break;
     case 'wdir': windDir = normA(windDir + d); break;
-    case 'wspd': windSpd = Math.max(0, Math.min(150, windSpd + d));    break;
+    case 'wspd': windSpd = clamp(windSpd + d, 0, 150);    break;
   }
 }
 
@@ -184,14 +184,13 @@ let kbdShortcuts = true;
 try { kbdShortcuts = localStorage.getItem('kbdShortcuts') !== '0'; } catch(e) { _swallow(e); }
 function toggleKbdShortcuts() {
   kbdShortcuts = !kbdShortcuts;
-  try { localStorage.setItem('kbdShortcuts', kbdShortcuts ? '1' : '0'); } catch(e) { _swallow(e); }
+  lsSet('kbdShortcuts', kbdShortcuts ? '1' : '0');
   stopAllHolds();
 }
-document.addEventListener('keydown', e => {
+appKeyOn('down', e => {
   if (!kbdShortcuts) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const t = e.target;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (appKeyTyping(e)) return;
   if (typeof joyKeyOwned === 'function' && joyKeyOwned(e)) return;   // 조종 장치에 배정한 키
   const m = _keyMap[e.key];
   if (!m) return;
@@ -200,11 +199,10 @@ document.addEventListener('keydown', e => {
 });
 // Enter: Force Trim Release · 우측 Shift: GSPD 토글 · 방향키: 트림(←→↑↓)
 const _keyTrimMap = { 'ArrowLeft': 'L', 'ArrowRight': 'R', 'ArrowUp': 'F', 'ArrowDown': 'A' };
-document.addEventListener('keydown', e => {
+appKeyOn('down', e => {
   if (!kbdShortcuts) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const t = e.target;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (appKeyTyping(e)) return;
   if (typeof joyKeyOwned === 'function' && joyKeyOwned(e)) return;   // 조종 장치에 배정한 키
   if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) forceTrim(); return; }
   if (e.key === ' ' || e.code === 'Space') {
@@ -223,10 +221,10 @@ document.addEventListener('keydown', e => {
     if (!e.repeat) startTrimHold(dir);   // 버튼 홀드와 동일(자체 반복 타이머 사용)
   }
 });
-document.addEventListener('keyup', e => {
+appKeyOn('up', e => {
   // HDG 키(3/4)를 떼면 버튼과 동일하게 뱅크 목표 해제(수평 복귀)
   if (_keyTrimMap[e.key]) stopTrimHold();
-  if (e.key === 'Enter' && typeof forceTrimRelease === 'function') forceTrimRelease();
+  if (e.key === 'Enter') forceTrimRelease();
   if ((e.key === ' ' || e.code === 'Space') && typeof simSpaceUp === 'function') simSpaceUp();
 });
 
@@ -396,7 +394,7 @@ function slipUpdate(dt) {
   if (Math.abs(dh) > 10) dh = 0;                  // 배치·리셋처럼 한 번에 옮긴 것 — 돈 것이 아니다
   const r = dh * D2R / dt;                        // 요율(rad/s, 오른쪽 +)
   const v = Math.abs(S.spd) * 1.6878;             // ft/s
-  let tgt = Math.max(-1, Math.min(1, Math.tan(S.bnk * D2R) - v * r / 32.174));
+  let tgt = clamp(Math.tan(S.bnk * D2R) - v * r / 32.174, -1, 1);
   // SIM — 상위모드가 걸려 있으면 AFCS 가 협조 선회로 잡는다(볼 가운데). 내활·외활은 순수 수동 비행에서만
   try { if (typeof simAfcsAny === 'function' && simAfcsAny()) tgt = 0; } catch (e) { _swallow(e); }
   slipBall += (tgt - slipBall) * Math.min(1, dt / SLIP_TAU);
@@ -431,7 +429,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
       if (hdgRef === 'DG') dgErr = normAS(dgErr - DG_DRIFT / 3600 * dt);
       // SIM 모드: 조종간 입력을 먼저 자세·속도에 반영한다(아래 운동식은 그대로 쓴다)
       try { simFly(dt); } catch(e) { _swallow(e); }
-      try { if (!simModeOn && typeof acFixedWing === 'function' && acFixedWing()) fwKinStep(dt); } catch(e) { _swallow(e); }   // 고정익 — 최소 속도 · 평형 자세 · 토크(42-cn235.js)
+      try { if (!simModeOn && acFixedWing()) fwKinStep(dt); } catch(e) { _swallow(e); }   // 고정익 — 최소 속도 · 평형 자세 · 토크(42-cn235.js)
       // smooth bank toward target — GSPD 중에는 ADI 자세 변화 없음(수평 유지)
       const bt = gspdOn ? 0 : bankTarget;
       const bankDiff=bt-S.bnk;
@@ -444,7 +442,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
         // 목표 롤율은 남은 뱅크차로 감속거리를 계산해 정하므로 오버슛 없이 수렴한다.
         const want = Math.sign(bankDiff) *
                      Math.min(ROLL_RATE_MAX, Math.sqrt(2 * ROLL_ACC_MAX * Math.abs(bankDiff)));
-        const dR = Math.max(-ROLL_ACC_MAX * dt, Math.min(ROLL_ACC_MAX * dt, want - _rollRate));
+        const dR = clamp(want - _rollRate, -ROLL_ACC_MAX * dt, ROLL_ACC_MAX * dt);
         _rollRate += dR;
         S.bnk += _rollRate * dt;
         if (Math.abs(bt - S.bnk) < 0.05 && Math.abs(_rollRate) < 0.3) { S.bnk = bt; _rollRate = 0; }
@@ -533,7 +531,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
         }
         // GOD 모드(14-simmode.js) — 사이클릭이 곧바로 정한 땅에 대한 속도로(바람 · TAS 없이)
         if (simModeOn && typeof godOn !== 'undefined' && godOn) { gsN = godN; gsE = godE; }
-        const sc = 1852/3600 * dt / 111320;
+        const sc = NM2M/3600 * dt / 111320;
         const _lat0 = S.lat, _lon0 = S.lon;
         S.lat += gsN * sc;
         S.lon += gsE * sc / Math.cos(S.lat * D2R);
@@ -551,10 +549,10 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           const gsKt = Math.max(20, groundSpdKt());
           const base = gsKt * Math.tan(_gs.angle * D2R) * FT_PER_NM / 60;   // fpm
           const diff = _gs.path - S.alt;                                    // + = 더 올라야
-          const corr = Math.max(-400, Math.min(400, diff * 0.5));           // fpm
-          const vs = Math.max(-2000, Math.min(500, -base + corr));
+          const corr = clamp(diff * 0.5, -400, 400);           // fpm
+          const vs = clamp(-base + corr, -2000, 500);
           const step = vs / 60 * dt;
-          S.alt = Math.max(0, Math.min(45000, S.alt + step));
+          S.alt = clamp(S.alt + step, 0, 45000);
           S.vs = vs;
         } else if (altHoldOn && !simModeOn) {
           // (SIM 모드의 ALT·CRHT 는 고도를 바로 옮기지 않고 출력(컬렉티브)으로 지킨다 —
@@ -567,7 +565,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           else {
             const rate = Math.max(50, Math.abs(selVS));   // fpm magnitude
             const step = Math.sign(diff) * Math.min(Math.abs(diff), rate / 60 * dt);
-            S.alt = Math.max(0, Math.min(45000, S.alt + step));
+            S.alt = clamp(S.alt + step, 0, 45000);
             S.vs  = Math.sign(diff) * rate;
           }
         } else if (crhtOn && !simModeOn) {
@@ -577,15 +575,15 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           if (Math.abs(diff) < 0.5) { S.alt = ct + radarGroundFt(); S.vs = 0; }
           else {
             const step = Math.sign(diff) * Math.min(Math.abs(diff), 500 / 60 * dt);
-            S.alt = Math.max(0, Math.min(45000, S.alt + step));
+            S.alt = clamp(S.alt + step, 0, 45000);
             S.vs  = Math.sign(diff) * 500;
           }
         } else if (typeof vsModeOn !== 'undefined' && vsModeOn && !simModeOn) {
           // VS — 고른 승강률로 계속 오르내린다(ALT.A 무장이면 300ft 전에 ALT 로 — 01-state.js altaStep)
           S.vs = selVS;
-          S.alt = Math.max(0, Math.min(45000, S.alt + S.vs / 60 * dt));
+          S.alt = clamp(S.alt + S.vs / 60 * dt, 0, 45000);
         } else if (S.vs !== 0) {
-          S.alt = Math.max(0, Math.min(45000, S.alt + S.vs / 60 * dt));
+          S.alt = clamp(S.alt + S.vs / 60 * dt, 0, 45000);
         }
         // SIM 모드에서는 지면이 바닥이다(해수면이 아니라) — ALT·CRHT 가 몰 때도 같다
         if (simModeOn) {

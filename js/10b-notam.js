@@ -64,7 +64,7 @@ function _notamCacheGet() {
   } catch (e) { _swallow(e); return null; }
 }
 function _notamCachePut(text) {
-  try { localStorage.setItem(NOTAM_CACHE_KEY, text); } catch (e) { _swallow(e); }
+  lsSet(NOTAM_CACHE_KEY, text);
 }
 
 async function _notamFetch() {
@@ -197,7 +197,7 @@ function _notamDraw(data, meta) {
     (n.circles || []).forEach(c => {
       if (!c || !ok([c.c]) || !(c.r > 0)) return;
       const st = c.exc ? Object.assign({}, base, { color: '#9e9e9e', dashArray: '3 4', fillOpacity: 0 }) : base;
-      add(L.circle(c.c, Object.assign({ radius: c.r * 1852 }, st))); drew++;
+      add(L.circle(c.c, Object.assign({ radius: c.r * NM2M }, st))); drew++;
     });
     (n.lines || []).forEach(p => {
       if (!ok(p) || p.length < 2) return;
@@ -205,10 +205,10 @@ function _notamDraw(data, meta) {
     });
     if (!drew && n.areas) n.areas.forEach(a => _notamAreaShapes(a).forEach(s => {
       if (s.poly) { add(L.polygon(s.poly, base)); drew++; }
-      else if (s.circle) { add(L.circle(s.circle.c, Object.assign({ radius: s.circle.r * 1852 }, base))); drew++; }
+      else if (s.circle) { add(L.circle(s.circle.c, Object.assign({ radius: s.circle.r * NM2M }, base))); drew++; }
     }));
     if (!drew && ok([n.center]) && n.radiusNm > 0 && n.radiusNm <= NOTAM_MAX_Q_NM) {
-      add(L.circle(n.center, Object.assign({ radius: n.radiusNm * 1852 }, base))); drew++;
+      add(L.circle(n.center, Object.assign({ radius: n.radiusNm * NM2M }, base))); drew++;
     }
     if (drew) shown++;
     else { undrawn++; if (!/^QKKKK/i.test(n.qcode || '')) flat.push(n); }
@@ -458,7 +458,7 @@ function _extractNotamRadius(text) {
   const qm = t.match(/Q\)[^\n]*?(\d{4}[NS]\d{5}[EW])(\d{3})\b/);
   if (qm) {
     const r = parseInt(qm[2], 10);
-    if (r > 0 && r < 1000) return r * 1852;   // 999NM 미만이면 유효
+    if (r > 0 && r < 1000) return r * NM2M;   // 999NM 미만이면 유효
   }
 
   // ② 본문 자유 텍스트 — NM 단위
@@ -474,7 +474,7 @@ function _extractNotamRadius(text) {
   ];
   for (const p of nmPats) {
     const m = t.match(p);
-    if (m) return parseFloat(m[1]) * 1852;
+    if (m) return parseFloat(m[1]) * NM2M;
   }
 
   // ③ 미터/킬로미터 단위 (드물지만 일부 NOTAM 사용)
@@ -543,7 +543,7 @@ function _interpretNotam(text) {
   }
   // 반경 정보 표시
   const rm = _extractNotamRadius(text);
-  if (rm) lines.push(`반경: ${(rm/1852).toFixed(1)} NM (${Math.round(rm)} m)`);
+  if (rm) lines.push(`반경: ${(rm/NM2M).toFixed(1)} NM (${Math.round(rm)} m)`);
   return lines.join('\n');
 }
 
@@ -886,7 +886,7 @@ function _fdrDraw3dTrackRoute() {
 }
 
 function _fdrRenderFrame(idx) {
-  _fdrIdx = Math.max(0, Math.min(_fdrTrack.length - 1, idx));
+  _fdrIdx = clamp(idx, 0, _fdrTrack.length - 1);
   const p = _fdrTrack[_fdrIdx];
 
   // Update position marker on 2D map
@@ -1071,13 +1071,8 @@ function _geoRender() {
   if (!_geoResults.length) { _geoMsg('찾은 곳이 없습니다. 다른 말로 찾아보십시오.'); return; }
   el.innerHTML = _geoResults.map((r, i) =>
     `<div class="geo-item" data-act="geoPick" data-arg='[${i}]'>` +
-    `<b>${_geoEsc(r.name)}</b><span>${_geoEsc(r.detail)}</span>` +
+    `<b>${escHtml(r.name)}</b><span>${escHtml(r.detail)}</span>` +
     `<span style="color:#4a7a8a;">${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}</span></div>`).join('');
-}
-function _geoEsc(s) {
-  return String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 async function runGeoSearch() {
   const q = (document.getElementById('geo-q') || {}).value || '';

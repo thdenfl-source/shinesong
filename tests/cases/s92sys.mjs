@@ -1,12 +1,13 @@
 // 묶음 3 — S-92 계통 · SAR(63-s92.js · 63b-s92con.js · 63d-s92du.js · 63e-s92mfd.js)
 //   12 NPX — 두 FCP 사이 칸을 장착판 두 장으로 채우고 NPX 는 위 판 안에 · 13 밤 — 조명 노브대로 콘솔 · DU 가 어두워진다
 //   14 계통 고장 — 유압 1 · 2 · 3 · 발전기 · MGB 오일(EICAS · CAS · UTIL ▸ FAIL) · 15 SAR 커플 모드(HOV · TDN · GA · MRK · RTN)
+import { appStarted } from '../lib/env.mjs';
 export const name = 'S-92 계통 · SAR';
 export const ac = 's92';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
+  await appStarted(page);
   await page.waitForFunction(() => typeof s92FailSet === 'function' && typeof s92ConAct === 'function' && typeof s92UtilMenus === 'function', null, { timeout: 30000 });
 
   // ── 12 NPX 자리 — 장착판 두 장이 칸(x 460~607 · y 86~209)을 덮고 NPX 조작부는 위 판 안 ──

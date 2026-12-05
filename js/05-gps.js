@@ -324,7 +324,7 @@ function updateSpeedVector() {
   // 직진 시에는 기존처럼 직선. GPS/FDR 모드는 지상속도·트랙 그대로 직선.
   const simMode = !gpsMode && !_fdrPlaying;
   const airSpd = Math.min(Math.max(S.spd || 0, 0), 130);   // 130kt 상한
-  const wEff = (simMode && typeof effectiveWindSpd === 'function') ? effectiveWindSpd() : 0;
+  const wEff = (simMode) ? effectiveWindSpd() : 0;
   const wt = normA(windDir + 180) * D2R;
   const wN = wEff * Math.cos(wt), wE = wEff * Math.sin(wt);
 
@@ -396,7 +396,7 @@ const _TC = { z: 11, tiles: {}, pend: {} };
 function _tcElev(lat, lon) {
   const z = _TC.z, n = 1 << z;
   const xf = (lon + 180) / 360 * n;
-  const latR = lat * Math.PI / 180;
+  const latR = lat * D2R;
   const yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
   const tx = Math.floor(xf), ty = Math.floor(yf);
   const key = z + '/' + tx + '/' + ty;
@@ -427,10 +427,18 @@ function terrainFtAt(lat, lon) {
   let m = null;
   try { m = _tcElev(lat, lon); } catch (e) { m = null; }
   if (m == null) return null;
-  m = (typeof seaFlatM === 'function') ? seaFlatM(m) : Math.max(0, m);
+  m = seaFlatM(m);
   // 활주로는 공항표고로 평평하다 — 3D 지형·SIM 의 땅과 같은 규칙(04-map.js rwyFlatM)
-  if (typeof rwyFlatM === 'function') m = rwyFlatM(lat, lon, m);
-  return m / 0.3048;
+  m = rwyFlatM(lat, lon, m);
+  return m / FT2M;
+}
+// ── 그려진 3D 지형 높이(m · 과장 배율 MAP3D_EXAG 포함) — 3D 지도에 무엇을 땅 위에 놓을 때 모두 이것을 쓴다(최적화 1).
+//   queryTerrainElevation 은 지형을 켜기 전에는 null, 그 자리 DEM 조각을 받기 전에는 0 을 준다 — 그대로 쓰면
+//   언덕 위의 것이 땅속(해수면 높이)에 놓였다(EO/IR 회색 화면 · PR #437). 그때는 지형 자료 × 배율로 메운다.
+function map3dGroundM(map, lat, lon) {
+  let z = null; try { z = map ? map.queryTerrainElevation([lon, lat]) : null; } catch (e) { z = null; }
+  const f = terrainFtAt(lat, lon), floor = Number.isFinite(f) ? Math.max(0, f * FT2M) * MAP3D_EXAG : 0;
+  return (!Number.isFinite(z) || (z <= 0.5 && floor > 2)) ? floor : z;
 }
 // ── 전파고도(RA, ft) ──
 // 기압고도가 아니라 발밑 지면에서 잰 높이(AGL)다 — 지형 자료로 그 자리 땅 높이를 빼고,
@@ -560,7 +568,7 @@ function updateTerrainCut() {
   let _vn = null; try { _vn = vnavCalc(); } catch(e) { _swallow(e); }
   let maxDelta = 1000;
   for (let i = 0; i <= N; i++) { const dd = Math.abs(elevs[i] - acFt); if (dd > maxDelta) maxDelta = dd; }
-  if (_vn && !_vn.err) maxDelta = Math.max(maxDelta, Math.min(Math.abs(_vn.tgtAlt - acFt), 6000));
+  if (_vn && !_vn.err) maxDelta = clamp(6000, maxDelta, Math.abs(_vn.tgtAlt - acFt));
   const VR = Math.min(maxDelta * 1.2, 9000);           // 화면 상/하 반경(ft)
   const Y = a => H / 2 - (a - acFt) / VR * (H / 2);    // 고도→y (acFt=중앙)
   g.fillStyle = '#06090d'; g.fillRect(0, 0, W, H);
@@ -569,8 +577,8 @@ function updateTerrainCut() {
     const eMax = Math.max(elevs[i], elevs[i + 1]);
     const clr = acFt - eMax < 100 ? '#c62828' : (acFt - eMax < 500 ? '#c9a227' : '#4e6b3a');
     const x0 = W * i / N, x1 = W * (i + 1) / N;
-    const y0 = Math.max(0, Math.min(H, Y(elevs[i])));
-    const y1 = Math.max(0, Math.min(H, Y(elevs[i + 1])));
+    const y0 = clamp(Y(elevs[i]), 0, H);
+    const y1 = clamp(Y(elevs[i + 1]), 0, H);
     g.fillStyle = clr;
     g.beginPath();
     g.moveTo(x0, H); g.lineTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1, H);
@@ -613,7 +621,7 @@ function updateTerrainCut() {
       g.beginPath(); g.moveTo(0, yNow); g.lineTo(xt, yTgt); g.stroke();
       g.restore();
       g.fillStyle = '#ff4dd2';
-      g.beginPath(); g.arc(xt, Math.max(0, Math.min(H, yTgt)), 3.5, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(xt, clamp(yTgt, 0, H), 3.5, 0, Math.PI * 2); g.fill();
       if (vn.todDist > 0 && vn.todDist <= DIST) {
         const xi = W * vn.todDist / DIST, yi = ay;
         g.strokeStyle = '#ff4dd2'; g.lineWidth = 1; g.setLineDash([3, 3]);
@@ -886,7 +894,7 @@ function _follow3d() {
     // Altitude-based zoom: camera feels proportional to S.alt each frame.
     // S.alt is in feet; 500 ft → zoom≈14, 10000 ft → zoom≈10.
     const altFt = Math.max(100, S.alt);
-    const zoom  = Math.max(4, Math.min(16, 16 - Math.log2(altFt / 100)));
+    const zoom  = clamp(16 - Math.log2(altFt / 100), 4, 16);
     // Aircraft should sit at 1/4 from the bottom (75% from top).
     // easeTo (duration:0) honours the offset param unlike jumpTo.
     // offset [x,y]: positive y shifts the focal point DOWN → aircraft moves DOWN.
@@ -934,7 +942,7 @@ const SIM_EYE_MIN_M = 3;      // 조종석 눈높이(m) — 기체 높이 위에
 let _simEyeFloor = null, _simEyeT = 0;
 function _simEyeFloorM(physM) {
   let tgt = 0;
-  try { if (typeof simFloorFt === 'function') tgt = Math.max(0, simFloorFt() * 0.3048 - physM); }
+  try { if (typeof simFloorFt === 'function') tgt = Math.max(0, simFloorFt() * FT2M - physM); }
   catch (e) { _swallow(e); }
   const now = performance.now();
   const dt = _simEyeT ? Math.min(0.25, (now - _simEyeT) / 1000) : 0;
@@ -957,17 +965,16 @@ const VIS_NEAR_M   = 40;      // 이 높이(AGL, m) 아래에서는 점점 그�
 let _visOff = null, _visT = 0, _visAt = null;
 function simVisAlt(map) {
   map = map || _ml3d;
-  let rendM = null;
-  try { rendM = map.queryTerrainElevation([S.lon, S.lat]); } catch (e) { rendM = null; }
+  const rendM = map3dGroundM(map, S.lat, S.lon);
   let physM = null;
   try {
     if (typeof simModeOn !== 'undefined' && simModeOn && typeof _simGndFresh !== 'undefined' && _simGndFresh)
-      physM = simGroundFt() * 0.3048;
+      physM = simGroundFt() * FT2M;
   } catch (e) { physM = null; }
   // 바다는 해수면이 바닥이다 — 지형 자료에는 바다 밑 수심이 들어 있다(simTerrainFt 와 같다)
   if (physM === null) physM = Number.isFinite(rendM) ? Math.max(0, rendM / MAP3D_EXAG) : 0;
   const drawnM = Number.isFinite(rendM) ? rendM : physM * MAP3D_EXAG;
-  const altM = S.alt * 0.3048, agl = Math.max(0, altM - physM);
+  const altM = S.alt * FT2M, agl = Math.max(0, altM - physM);
   const tgt = drawnM - physM;
   const now = performance.now();
   const dt = _visT ? (now - _visT) / 1000 : 0;
@@ -978,7 +985,7 @@ function simVisAlt(map) {
   else _visOff += (tgt - _visOff) * Math.min(1, dt / VIS_TERR_TAU);
   _visAt = [S.lat, S.lon];
   const exact = drawnM + agl, smooth = altM + _visOff;
-  const w = Math.max(0, Math.min(1, agl / VIS_NEAR_M));
+  const w = clamp(agl / VIS_NEAR_M, 0, 1);
   return { alt: Math.max(drawnM, exact + (smooth - exact) * w), agl, drawn: drawnM, phys: physM };
 }
 
@@ -997,7 +1004,7 @@ const SIM_VIEW_DOWN = 5;   // 1인칭 기본 시선을 기체 자세보다 숙�
 const SIM_VIEW_DOWN_KT0 = 40, SIM_VIEW_DOWN_KT1 = 120;
 function simViewDown() {
   const v = Math.abs(Number(S.spd) || 0);
-  const k = Math.max(0, Math.min(1, (SIM_VIEW_DOWN_KT1 - v) / (SIM_VIEW_DOWN_KT1 - SIM_VIEW_DOWN_KT0)));
+  const k = clamp((SIM_VIEW_DOWN_KT1 - v) / (SIM_VIEW_DOWN_KT1 - SIM_VIEW_DOWN_KT0), 0, 1);
   return SIM_VIEW_DOWN * k;
 }
 function _ml3dSimCamera() {
@@ -1041,11 +1048,11 @@ function _ml3dSimCamera() {
   let vb = { p: 0, y: 0 };
   try { if (typeof ckVib === 'function') vb = ckVib(); } catch (e) { _swallow(e); }
   const r = _ml3dCamRot(S.hdg, S.pit, S.bnk, look.yaw + vb.y, look.pitch - simViewDown() + vb.p);
-  const pitch = Math.max(0, Math.min(180, 90 + r.pitch));
+  const pitch = clamp(90 + r.pitch, 0, 180);
   // 화면 아래 가운데의 내 헬기 기수(15-heli3d.js) — 고개를 돌리면 비켜 간다
   try { if (typeof heli3dNoseSync === 'function') heli3dNoseSync(look); } catch (e) { _swallow(e); }
   // 화면 중심까지의 거리 — 낮게 날수록 가깝게(눈높이 × 20, 200m…10km)
-  const dist = Math.max(200, Math.min(10000, aglM * 20));
+  const dist = clamp(aglM * 20, 200, 10000);
   let o;
   try { o = _ml3dCamOptions(S.lon, S.lat, camAlt, r.yaw, pitch, r.roll, dist); }
   catch (e) {
@@ -1093,7 +1100,7 @@ function _ml3dCamRot(hdg, pit, bnk, lookYaw, lookPit) {
   const mul = (A, B) => A.map((row, i) => B[0].map((_, j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
   const C = mul(mul(mul(rz(hdg * D2R), ry(pit * D2R)), rx(bnk * D2R)),
                 mul(rz(lookYaw * D2R), ry(lookPit * D2R)));
-  const p = Math.asin(Math.max(-1, Math.min(1, -C[2][0])));
+  const p = Math.asin(clamp(-C[2][0], -1, 1));
   return { yaw: normA(Math.atan2(C[1][0], C[0][0]) / D2R),
            pitch: p / D2R,
            roll: Math.atan2(C[2][1], C[2][2]) / D2R };
@@ -1104,8 +1111,8 @@ function _simCockpitPose() {
   const vis = simVisAlt();
   const camAlt = Math.max(vis.alt, vis.drawn + _simEyeFloorM(vis.phys)) + SIM_EYE_MIN_M;
   const r = _ml3dCamRot(S.hdg, S.pit, S.bnk, 0, -simViewDown());
-  const pitch = Math.max(0, Math.min(180, 90 + r.pitch));
-  const dist = Math.max(200, Math.min(10000, (camAlt - vis.drawn) * 20));
+  const pitch = clamp(90 + r.pitch, 0, 180);
+  const dist = clamp((camAlt - vis.drawn) * 20, 200, 10000);
   return { lon: S.lon, lat: S.lat, alt: camAlt, bearing: r.yaw, pitch, roll: r.roll, dist };
 }
 function _ml3dSimCameraOff() {
@@ -1241,7 +1248,7 @@ function _updateRangeRings() {
   if (!rangeRingsOn) return;
   const g = L.layerGroup();
   ringRadii.forEach(nm => {
-    L.circle([S.lat, S.lon], { radius: nm * 1852, color: '#00e5ff', weight: 1, opacity: 0.6, fill: false, dashArray: '4 5', interactive: false }).addTo(g);
+    L.circle([S.lat, S.lon], { radius: nm * NM2M, color: '#00e5ff', weight: 1, opacity: 0.6, fill: false, dashArray: '4 5', interactive: false }).addTo(g);
     const edge = destPoint(S.lat, S.lon, mapHdgUp ? S.hdg : 0, nm);   // 상단(기수/북) 라벨
     L.marker(edge, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="color:#00e5ff;font-size:9px;font-weight:bold;text-shadow:1px 1px 2px #000;transform:translate(-50%,-50%);">${unitDist === 'km' ? (nm*1.852).toFixed(1)+'km' : nm+'NM'}</div>`, iconSize: [0,0] }) }).addTo(g);
   });
@@ -1255,7 +1262,7 @@ function _updateRangeRings() {
 }
 function toggleRangeRings() {
   rangeRingsOn = !rangeRingsOn;
-  try { localStorage.setItem('rangeRingsOn', rangeRingsOn ? '1' : '0'); } catch(e) { _swallow(e); }
+  lsSet('rangeRingsOn', rangeRingsOn ? '1' : '0');
   _ringLastLat = null;   // 즉시 갱신 강제
   _updateRangeRings();
 }

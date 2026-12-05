@@ -13,9 +13,9 @@
 // 송신 — 팬더: CDU AUDIO 의 MIC 'U/VHF' · CN-235: ACU TX1(V/U1) · TX4(V/U2) — PTT 를 놓으면 그 주파수의 관제가 답한다(32-callout.js)
 // 상태는 이 기기(localStorage 'arc210')에 남는다. 위 창 탭 'ARC-210' 에서 다룬다(팬더는 하부 콘솔에도 있다).
 // ══════════════════════════════════════════════════════
-const ARC_ON = typeof acIs === 'function' && (acIs('as565') || acIs('cn235'));
-const ARC_UNITS = (typeof acIs === 'function' && acIs('cn235')) ? ['u1', 'u2'] : ['u1'];
-const ARC_NAME = { u1: (typeof acIs === 'function' && acIs('cn235')) ? 'V/U1' : 'ARC-210', u2: 'V/U2' };
+const ARC_ON = acIs('as565') || acIs('cn235');
+const ARC_UNITS = acIs('cn235') ? ['u1', 'u2'] : ['u1'];
+const ARC_NAME = { u1: acIs('cn235') ? 'V/U1' : 'ARC-210', u2: 'V/U2' };
 // [아래, 위, 변조, 이름, 송신 가능]
 const ARC_BANDS = [[30, 87.975, 'FM', 'VHF/FM', true], [108, 117.975, 'AM', 'VOR/LOC', false], [118, 135.975, 'AM', 'VHF/AM ICAO', true],
   [136, 155.975, 'AM', 'VHF/AM MIL', true], [156, 173.975, 'FM', 'VHF/FM MAR', true], [225, 399.975, 'AM', 'UHF', true]];
@@ -52,10 +52,10 @@ try {
     if (!ARC_OP.includes(arc[u].op)) arc[u].op = 'TR+G'; if (!ARC_FRQ.includes(arc[u].frq)) arc[u].frq = 'PRST';
     if (!Array.isArray(arc[u].pre)) arc[u].pre = ARC_PRE_DEF.slice();
     while (arc[u].pre.length < ARC_NPRE) arc[u].pre.push(ARC_PRE_DEF[arc[u].pre.length]);
-    arc[u].ch = Math.max(1, Math.min(ARC_NPRE, +arc[u].ch || 1));
+    arc[u].ch = clamp(+arc[u].ch || 1, 1, ARC_NPRE);
   });
 } catch (e) { _swallow(e); }
-function _arcSave() { try { localStorage.setItem(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); } catch (e) { _swallow(e); } }
+function _arcSave() { lsSet(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); }
 
 // 대역 · 칸 — 밖이면 움직인 쪽의 다음 대역 끝으로
 function arcBand(f) { return f == null ? null : ARC_BANDS.find(([lo, hi]) => f >= lo - 1e-6 && f <= hi + 1e-6) || null; }
@@ -69,7 +69,7 @@ function arcSnap(f, dir = 1) {
 //   실제 주파수 = 118 + k × 25/3 kHz · 채널 이름은 25kHz 칸마다 .005 · .010 · .015(예: 118.010 = 118.0083MHz)
 const ARC_833_LO = 118, ARC_833_HI = 136.975, ARC_833_STEP = 0.025 / 3;
 function arcIn833(f) { return f != null && f >= ARC_833_LO - 1e-6 && f <= ARC_833_HI + 0.02; }
-function arc833Snap(f) { const k = Math.max(0, Math.min(Math.round((ARC_833_HI + 0.02 - ARC_833_LO) / ARC_833_STEP), Math.round((f - ARC_833_LO) / ARC_833_STEP))); return +(ARC_833_LO + k * ARC_833_STEP).toFixed(5); }
+function arc833Snap(f) { const k = clamp(Math.round((f - ARC_833_LO) / ARC_833_STEP), 0, Math.round((ARC_833_HI + 0.02 - ARC_833_LO) / ARC_833_STEP)); return +(ARC_833_LO + k * ARC_833_STEP).toFixed(5); }
 function arc833Name(f) {
   const k = Math.round((f - ARC_833_LO) / ARC_833_STEP), blk = Math.floor(k / 3), i = k - blk * 3;
   return (ARC_833_LO + blk * 0.025 + [0.005, 0.010, 0.015][i]).toFixed(3);
@@ -83,7 +83,7 @@ function arcScanning(a) { return a.frq === 'PRST' && a.op !== 'CHNG PRST' && ARC
 function arcScanCh(a) {
   if (!arcScanning(a)) return a.ch;
   const now = performance.now();
-  const live = ch => { const f = a.pre[ch - 1]; try { return Number.isFinite(f) && typeof atcIsWatchman === 'function' && atcIsWatchman(f); } catch (e) { return false; } };
+  const live = ch => { const f = a.pre[ch - 1]; try { return Number.isFinite(f) && atcIsWatchman(f); } catch (e) { return false; } };
   const cur = ARC_SCAN[a.scanI % ARC_SCAN.length];
   if (live(cur)) return cur;
   if (now - a.scanT > ARC_SCAN_DWELL) { a.scanI = (a.scanI + 1) % ARC_SCAN.length; a.scanT = now; }
@@ -131,7 +131,7 @@ function arcTxTarget(mic) {
   if (f === null) return { name, ok: true, noAtc: true };       // AJ/M — 마스터 넷(관제 응답 없음)
   const b = arcBand(f);
   if (b && !b[4]) return { name, ok: false, why: `${f.toFixed(3)} 은 ${b[3]} 수신 전용 대역입니다` };
-  let watch = false; try { watch = typeof atcIsWatchman === 'function' && atcIsWatchman(f); } catch (e) { _swallow(e); }
+  let watch = false; try { watch = atcIsWatchman(f); } catch (e) { _swallow(e); }
   return { name, f, ok: true, noAtc: f >= 225 ? !watch : (f >= 156 && f < 174) || f < 88 };
 }
 
@@ -152,7 +152,7 @@ function arcKnob(u, k, d) {
   const a = arc[u]; if (!a) return;
   if (k === 'op' || k === 'frq') {
     const L = k === 'op' ? ARC_OP : ARC_FRQ, cur = k === 'op' ? a.op : a.frq;
-    let i = Math.max(0, Math.min(L.length - 1, L.indexOf(cur) + d));
+    let i = clamp(L.indexOf(cur) + d, 0, L.length - 1);
     if (L[i] === ARC_PULL[k] && !a.pull[k]) { try { uiToast(`${ARC_PULL[k]} — 노브를 당긴(PULL) 뒤 돌립니다`, 'warn', 1500); } catch (e) { _swallow(e); } i = L.indexOf(cur); }
     if (k === 'op') {
       if (a.op === 'OFF' && L[i] !== 'OFF') a.pull.frq = false;
@@ -161,7 +161,7 @@ function arcKnob(u, k, d) {
       if (a.op === 'ZRO' && was !== 'ZRO') { a.pre = Array(ARC_NPRE).fill(null); a.man = 243.0; a.edit = null; try { uiToast(`${ARC_NAME[u]} ZRO — 프리셋 · 설정을 모두 지웠습니다`, 'warn', 2000); } catch (e) { _swallow(e); } }
       if (a.op !== 'CHNG PRST') { a.edit = null; a.hstep = null; }
     } else if (a.op !== 'OFF') { a.frq = L[i]; a.edit = null; }
-  } else if (k === 'vol') a.vol = Math.max(0, Math.min(100, a.vol + d * 5));
+  } else if (k === 'vol') a.vol = clamp(a.vol + d * 5, 0, 100);
   else if (a.op === 'OFF' || _arcTesting(a)) return;
   else if (k === 'crs') {                                       // CHAN/FREQ CRS 돌리기
     if (a.frq === 'MAR') { const i = ARC_MAR_CH.indexOf(a.mar); a.mar = ARC_MAR_CH[((i < 0 ? 0 : i) + d + ARC_MAR_CH.length) % ARC_MAR_CH.length]; }
@@ -204,8 +204,6 @@ function arcAct(u, act) {
   }
   _arcSave(); arcRender();
 }
-// 자체 점검 결과를 정해 둔다(교관 고장 주입 · 검사) — GO · PA · CU · FL · AT · AP · RT
-function arcSetBit(u, code) { if (arc[u] && ARC_BIT.includes(code)) { arc[u].bit = code; _arcSave(); arcRender(); } }
 
 // ── 표시창 두 줄 — 'CHAN  FREQ/NET/TIME' 꼴 ──
 function arcDisplay(u) {
@@ -295,12 +293,10 @@ function arcMount(host) {
     if (act === 'pull') arcPull(u, k); else arcAct(u, act);
   });
   host.querySelectorAll('[data-arck]').forEach(kn => {
-    let t0 = null, rep = null;
+    const repeat = holdRepeat(kn);
     const [u, k] = kn.dataset.arck.split(':');
     const dir = e => { const r = kn.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
-    const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; };
-    kn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const d = dir(e); arcKnob(u, k, d); t0 = setTimeout(() => { rep = setInterval(() => arcKnob(u, k, d), 130); }, 420); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => kn.addEventListener(ev, stop));
+    kn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const d = dir(e); arcKnob(u, k, d); repeat(() => arcKnob(u, k, d), 130, 420); });
     kn.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); arcKnob(u, k, e.deltaY > 0 ? -1 : 1); }, { passive: false });
   });
   arcRender();
@@ -308,7 +304,7 @@ function arcMount(host) {
 // 위 창 탭 'ARC-210'(왼쪽 · 가운데 · 오른쪽 · 아래 창 어디에나)
 if (ARC_ON) {
   // 창(탭)은 CN-235 만 — 팬더는 하부 콘솔(48d)의 ARC-210 을 눌러 크게 본다
-  const arcTab = typeof acScrOk !== 'function' || acScrOk('arc');
+  const arcTab = acScrOk('arc');
   if (arcTab) window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { arc: 'arc-wrap' });
   const R = document.getElementById('right-panel');
   if (arcTab && R && !document.getElementById('arc-wrap')) {
@@ -322,7 +318,7 @@ if (ARC_ON) {
     row.insertBefore(b, row.querySelector('.tab-act') || null);
   });
   try { if (arcTab && typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'arc')) SIMPLE_SCREENS.push(['arc', 'ARC-210']); } catch (e) { _swallow(e); }
-  try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
+  try { applyPanels(); } catch (e) { _swallow(e); }
   // CN-235 — CONSOLE 의 V/UHF 칸을 누르면 ARC-210 둘(V/U1 · V/U2)을 띄움 창으로(따로 창 · 탭은 두지 않는다)
   // 팬더 하부 콘솔 — 다른 파일이 만든 자리(data-arc-host)도 채운다 · TEST 가 끝나면 결과로 바뀌게 되그린다
   document.querySelectorAll('[data-arc-host]').forEach(arcMount);
@@ -339,5 +335,5 @@ function arcPop(open = true) {
   document.body.appendChild(d);
   try { arcMount(d.querySelector('[data-arc-host]')); arcRender(); } catch (e) { _swallow(e); }
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('arc-pop')) arcPop(false); });
+appEscOn(() => { if (document.getElementById('arc-pop')) arcPop(false); });
 try { appRegister({ arcPop }); } catch (e) { _swallow(e); }

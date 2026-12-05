@@ -17,8 +17,8 @@ const SPAT_COND = {
 const SPAT_TYPES = { ES: '확대 사각형(ES)', PS: '평행 탐색(PS)', VS: '섹터(VS)' };
 const spat = { type: 'ES', datum: 'ppos', trk: null, cond: 'day', S: 1.0, n: 8, L: 6, R: 2, spd: 90, alt: 500 };
 try { const v = JSON.parse(localStorage.getItem('sarPat') || 'null'); if (v) Object.assign(spat, v, { trk: null }); } catch (e) { _swallow(e); }
-function _spatSave() { try { localStorage.setItem('sarPat', JSON.stringify(spat)); } catch (e) { _swallow(e); } }
-const _spatAt = (p, brg, nm) => { const [la, lo] = destPoint(p.lat, p.lon, ((brg % 360) + 360) % 360, nm); return { lat: la, lon: lo }; };
+function _spatSave() { lsSetJson('sarPat', spat); }
+const _spatAt = (p, brg, nm) => { const [la, lo] = destPoint(p.lat, p.lon, normA(brg), nm); return { lat: la, lon: lo }; };
 // 기준점
 function spatDatum(k = spat.datum) {
   try {
@@ -66,10 +66,10 @@ function spatApply() {
   const b = spatBuild(), tag = spat.type;
   try { clearFP(); } catch (e) { _swallow(e); }
   b.pts.forEach((p, i) => pushWP({ ident: `${tag}${String(i).padStart(2, '0')}`, lat: p.lat, lon: p.lon, phase: 'SAR' }));
-  try { if (typeof _fplPersist === 'function') _fplPersist(); } catch (e) { _swallow(e); }
+  try { _fplPersist(); } catch (e) { _swallow(e); }
   try { selAlt = spat.alt; selSpd = spat.spd; } catch (e) { _swallow(e); }
   try { uiToast(`${SPAT_TYPES[tag]} ${b.pts.length}개 지점 — ${b.len.toFixed(1)}NM · ${Math.round(b.min)}분 · 고도 ${spat.alt}ft · ${spat.spd}kt`, 'ok', 4000); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`수색 패턴 ${tag} — 기준점 ${b.datum.name} · 간격 ${spat.S}NM · ${b.len.toFixed(1)}NM`); } catch (e) { _swallow(e); }
+  try { fdrNote(`수색 패턴 ${tag} — 기준점 ${b.datum.name} · 간격 ${spat.S}NM · ${b.len.toFixed(1)}NM`); } catch (e) { _swallow(e); }
   spatPreview(false);
   return b.pts.length;
 }
@@ -77,7 +77,7 @@ function spatSet(k, v) {
   if (k === 'cond' && SPAT_COND[v]) { const c = SPAT_COND[v]; Object.assign(spat, { cond: v, S: c.S, alt: c.alt, spd: c.spd }); }
   else if (k === 'type' && SPAT_TYPES[v]) spat.type = v;
   else if (k === 'datum') spat.datum = v;
-  else if (k === 'trk') spat.trk = v === '' || v == null ? null : ((+v % 360) + 360) % 360;
+  else if (k === 'trk') spat.trk = v === '' || v == null ? null : normA(+v);
   else if (['S', 'n', 'L', 'R', 'spd', 'alt'].includes(k)) spat[k] = +v;
   _spatSave(); spatRender(); spatPreview(true);
 }
@@ -96,6 +96,7 @@ function spatRender() {
     <div class="spat-sum"><b>${b.len.toFixed(1)}</b> NM · <b>${Math.floor(b.min / 60)}:${String(Math.round(b.min % 60)).padStart(2, '0')}</b> 시간 · 면적 <b>${b.area.toFixed(1)}</b> NM² · 지점 <b>${b.pts.length}</b></div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-spatb="apply">✈ 비행계획에 깔기</button><button class="sim-btn" data-spatb="prev">🗺 지도에 보기</button></div></div>
     <div class="set-note">야간은 IAMSAR 권고처럼 간격을 좁히고 낮게 · 느리게 — 탐조등 0.3NM · 300ft · 60kt / NVG 0.6NM · 500ft. ES 는 기준점이 정확할 때, PS 는 넓은 구역, VS 는 작은 구역을 여러 번.</div></div>`;
+  appHookRun('spatRender');   // 58-help-qr — 도움말 카드
 }
 function toggleSarPattern() {
   let w = document.getElementById('spat-wrap');

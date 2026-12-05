@@ -38,8 +38,8 @@ function seg7Draw(g, x, y, w, h, txt, o = {}) {
     g.restore();
   };
   const pad = o.pad != null ? o.pad : Math.min(h * 0.18, w * 0.06), U = _seg7Units(s);
-  const k = Math.max(0.05, Math.min((h - pad * 2) / 21, (w - pad * 2) / (U + 2)));      // 칸 → 화소
-  const tw = U * k, sk = Math.tan(5 * Math.PI / 180);
+  const k = clamp((w - pad * 2) / (U + 2), 0.05, (h - pad * 2) / 21);      // 칸 → 화소
+  const tw = U * k, sk = Math.tan(5 * D2R);
   let px = o.align === 'right' ? x + w - pad - tw : o.align === 'left' ? x + pad : x + (w - tw) / 2;
   const py = y + (h - 20 * k) / 2;
   g.lineCap = 'round'; g.lineWidth = Math.max(1, 2.3 * k); g.strokeStyle = col; g.fillStyle = col;
@@ -88,7 +88,7 @@ function pnlPlate(g, x, y, w, h, o = {}) {
   else { gr.addColorStop(0, '#57555a'); gr.addColorStop(0.5, '#4b4a4e'); gr.addColorStop(1, '#424145'); }
   g.fillStyle = gr; g.fillRect(x, y, w, h);
   g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 1, y + 1.5); g.lineTo(x + w - 1, y + 1.5); g.stroke();
-  if (o.screws !== false) { const r = o.sr || Math.max(3, Math.min(6, Math.min(w, h) * 0.04)), m = r + 4; [[x + m, y + m], [x + w - m, y + m], [x + m, y + h - m], [x + w - m, y + h - m]].forEach(([sx, sy]) => pnlScrew(g, sx, sy, r)); }
+  if (o.screws !== false) { const r = o.sr || clamp(Math.min(w, h) * 0.04, 3, 6), m = r + 4; [[x + m, y + m], [x + w - m, y + m], [x + m, y + h - m], [x + w - m, y + h - m]].forEach(([sx, sy]) => pnlScrew(g, sx, sy, r)); }
   g.restore();
 }
 function pnlScrew(g, cx, cy, r) {
@@ -109,7 +109,7 @@ function pnlKnob(g, cx, cy, r, ang = 0, o = {}) {
   else { gr.addColorStop(0, '#58585d'); gr.addColorStop(0.5, '#222225'); gr.addColorStop(1, '#0a0a0b'); }
   g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
   g.strokeStyle = '#3c3c40'; g.lineWidth = 1; g.stroke();
-  const a = ang * Math.PI / 180;
+  const a = ang * D2R;
   g.strokeStyle = '#f4f2f0'; g.lineWidth = Math.max(1.4, r * 0.14); g.lineCap = 'round';
   g.beginPath(); g.moveTo(cx + Math.sin(a) * r * 0.25, cy - Math.cos(a) * r * 0.25); g.lineTo(cx + Math.sin(a) * r * 0.88, cy - Math.cos(a) * r * 0.88); g.stroke();
   g.restore();

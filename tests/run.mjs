@@ -5,7 +5,7 @@
 // 필요:   npm i -D playwright   (라이브러리는 vendor/ 사본을 그대로 쓴다)
 import os from 'node:os';
 import { chromium } from 'playwright';
-import { openApp, buildEnv, EDITION, netStats } from './lib/env.mjs';
+import { openApp, buildEnv, EDITION, netStats, withAppHooks } from './lib/env.mjs';
 import fs from 'node:fs';
 import * as smoke from './cases/smoke.mjs';
 import * as coords from './cases/coords.mjs';
@@ -158,10 +158,10 @@ function makeT() {
 }
 
 const EXE = process.env.CHROMIUM_PATH;   // 시스템 크로미움을 쓸 때
-const browser = await chromium.launch({
+const browser = withAppHooks(await chromium.launch({
   ...(EXE ? { executablePath: EXE } : {}),
   args: ['--no-sandbox'],
-});
+}));   // 검사 손잡이(tests/lib/app-hooks.js)를 모든 검사 창에 먼저 넣는다(최적화 15)
 
 let total = 0, failed = 0;
 const TIMES = [];   // 관리 30 — 묶음마다 걸린 시간

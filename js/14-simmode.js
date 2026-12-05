@@ -71,7 +71,7 @@ function rcOn(k) { return rotorChar && !!rcOpt[k]; }
 function toggleRcOpt(k) { if (k in rcOpt) { rcOpt[k] = !rcOpt[k]; updateRotorBtns(); } }
 function rotorSign() { return rotorDir === 'CW' ? 1 : -1; }   // 로터가 도는 쪽(요 + = 오른쪽)
 // 기종별 조종 특성(00-params.js TUNE.hand) — 흰수리 · 그 밖의 기종은 1(바꾸지 않음)
-function simHandTy() { try { return typeof acIs === 'function' ? (acIs('s92') ? 's92' : acIs('ka32') ? 'ka32' : '') : ''; } catch (e) { return ''; } }
+function simHandTy() { try { return acIs('s92') ? 's92' : acIs('ka32') ? 'ka32' : ''; } catch (e) { return ''; } }
 function simHand(k) { const h = TUNE.hand && TUNE.hand[simHandTy()]; return h && Number.isFinite(h[k]) ? h[k] : (k === 'coax' ? 0 : 1); }
 // 동축 반전(KA-32) — 위아래 로터가 서로 반대로 돌아 토크가 맞서 없어진다: 꼬리로터 현상(토크 반작용 요 · LTE · 전이성향 · 횡류 구름)이 없다
 function simCoax() { return simHand('coax') > 0; }
@@ -88,8 +88,8 @@ function simCoaxYawK(tq, kt) {
   if (!simCoax()) return 1;
   const H = TUNE.hand.ka32, t0 = H.coaxTq0, t1 = H.coaxTq1;
   const diff = (tq - t0) / (t1 - t0);                                     // 토크 coaxTq0 에서 0 · coaxTq1 에서 다
-  const rud = H.coaxRud * Math.max(0, Math.min(1, (kt || 0) / H.coaxRudKt));
-  return Math.max(-H.coaxRev, Math.min(1, diff + rud));
+  const rud = H.coaxRud * clamp((kt || 0) / H.coaxRudKt, 0, 1);
+  return clamp(diff + rud, -H.coaxRev, 1);
 }
 // 컬렉티브 투 피치를 뺀 나머지(컬렉티브→요 · 요→피치 · 전이성향)는 저속 현상이다 —
 // 15kt 부터 줄어 20kt 이상이면 없다
@@ -119,7 +119,7 @@ function rcTransverseK(v) {
 }
 let simTf = 0;                  // 지금 걸린 횡류 효과 뱅크(°, 오른쪽 +)
 const RC_LOW_KT0 = 15, RC_LOW_KT1 = 20;
-function rcLowK() { return Math.max(0, Math.min(1, (RC_LOW_KT1 - Math.abs(S.spd)) / (RC_LOW_KT1 - RC_LOW_KT0))); }
+function rcLowK() { return clamp((RC_LOW_KT1 - Math.abs(S.spd)) / (RC_LOW_KT1 - RC_LOW_KT0), 0, 1); }
 function rcPitchOff(a) {
   if (!rotorChar) return 0;
   // 20kt 위(전진 비행)에서는 수평·수직 안정판이 잡아 주므로 셋 다 없다 — 호버 운용에서만
@@ -139,13 +139,13 @@ let _rcYawBuf = [], _rcT = 0;
 // AFCS 가 컬렉티브를 몰아도 손에 쥔 레버 자리가 피치를 흔들었다(G/A 에서 뒤로 간 원인).
 function rcCollDefl() {
   const hov = hoverTqRef(), d = (Number.isFinite(simTqCmd) ? simTqCmd : hov) - hov;   // 이 높이의 호버 토크가 기준(가운데로 돌아오는 레버의 중립과 같다)
-  return Math.max(-1, Math.min(1, d > 0 ? d / (SIM_LEVER_TOP - hov) : d / TQ_SPAN));
+  return clamp(d > 0 ? d / (SIM_LEVER_TOP - hov) : d / TQ_SPAN, -1, 1);
 }
 function rcAxes(a) { return { coll: rcCollDefl(), yaw: a.yaw }; }
 // defl — 호버 토크에서 벗어난 컬렉티브(rcCollDefl, −1 맨 아래 … 0 호버 … +1 맨 위)
 function rcYawRate(defl) {
   if (!rcOn('collYaw') || !rcLowK() || !defl || simCoax()) return 0;   // 동축 반전 — 토크가 맞서 없어진다
-  const d = Math.max(-1, Math.min(1, defl));
+  const d = clamp(defl, -1, 1);
   return -rotorSign() * RC_YAW_PED * SIM_YAW_RATE * d * rcLowK();
 }
 function toggleRotorChar() { rotorChar = !rotorChar; updateRotorBtns(); }
@@ -189,7 +189,7 @@ function aseAutoTrim(k) {
 function aseHoverFollow(a, onGnd, rollRate, pitRate) {
   const was = aseFollowing;
   aseFollowing = false;
-  if (aseOn && simModeOn && !onGnd && Math.abs(S.spd) < ASE_HF_KT && !(typeof acB206 === 'function' && acB206())) {   // Bell 은 HOVER FOLLOW 가 없다
+  if (aseOn && simModeOn && !onGnd && Math.abs(S.spd) < ASE_HF_KT && !acB206()) {   // Bell 은 HOVER FOLLOW 가 없다
     const axes = [
       // 블로우 백·횡류 효과 몫은 트림에 넣지 않는다(넣으면 그 위에 또 얹힌다 — FORCE TRIM 과 같다)
       ['roll', a.roll, rollRate, !simAfcsLat(), S.bnk - (simTf || 0), SIM_TRIM_MAX_ROLL],
@@ -199,7 +199,7 @@ function aseHoverFollow(a, onGnd, rollRate, pitRate) {
       if (!free || !aseAutoTrim(k) || Math.abs(stick) <= SIM_TRIM_HOLD_DEAD || simTrimHeld[k] === null) continue;
       if (Math.abs(rate) > ASE_HF_RATE) continue;
       // 쥐고 있는 동안은 종전 트림을 붙잡아 두므로(against trim) 자세는 그대로 — 기준만 지금 자세로 옮긴다
-      simTrim[k] = Math.max(-max, Math.min(max, att));
+      simTrim[k] = clamp(att, -max, max);
       simTrimAct[k] = simTrim[k]; _simTrimSlewing[k] = false;
       aseFollowing = true;
     }
@@ -225,7 +225,7 @@ const SIDE_K       = 0.5;     // 옆방향 속도가 따라가는 빠르기(1/s)
 //   컬렉티브(고도): ALT(선택 고도로 가는 것 포함) · CRHT
 //   전후(기수 자세): IAS — 조종간 몫은 그 위에 얹는다(fly-through)
 function simAfcsLat() {
-  if (typeof acFixedWing === 'function' && acFixedWing() && !cnApOn()) return false;   // 고정익 — AP ENG 가 꺼져 있으면 모드는 FD(지시)만
+  if (acFixedWing() && !cnApOn()) return false;   // 고정익 — AP ENG 가 꺼져 있으면 모드는 FD(지시)만
   return simModeOn && !gspdOn && !gspdCoasting && (navApOn || (hdgSelOn && rollApOn));
 }
 // 상위모드가 하나라도 걸려 있는가 — 그때는 AFCS 가 협조 선회로 잡아 볼이 가운데다(내활·외활 없음)
@@ -252,9 +252,9 @@ function simAltPitchTgt() {
   const err = simAfcsVsCmd() - (S.vs || 0);
   // 속도 지킴 — Vy 에 가까워질수록(Vy+guard kt 안) 기수를 덜 든다. 그 이상 오르려면 조종사가 컬렉티브를 올린다
   //   (속도가 그래도 Vy−hys 아래로 떨어지면 ALT 는 컬렉티브 축으로 넘어가 출력으로 오른다)
-  const guard = Math.max(0, Math.min(1, (S.spd - simVyKt()) / Math.max(1, TUNE.afcs.altPitchGuard)));
+  const guard = clamp((S.spd - simVyKt()) / Math.max(1, TUNE.afcs.altPitchGuard), 0, 1);
   const up = ALT_PITCH_MAX * guard;
-  return pitchFromSpd(Math.max(0, S.spd)) + Math.max(-ALT_PITCH_MAX, Math.min(up, err * ALT_PITCH_K));
+  return pitchFromSpd(Math.max(0, S.spd)) + clamp(err * ALT_PITCH_K, -ALT_PITCH_MAX, up);
 }
 // ALT 가 지금 피치 축에 물려 있나 — SIM 은 simAltPitch, SIM 밖(AFCS 비행 · 절차 훈련판)도 같은 규칙(Vy 이상 · Vy−5kt 아래로 내려와야 풀림)
 //   FMA 가 이것을 보고 ALT 를 피치 칸(오른쪽)에 적는다
@@ -290,7 +290,7 @@ const GA_VS_SHARE0 = 0.15;
 function gaSpdShare() {
   const span = _gaSpdTgt - _gaSpd0;
   if (!(span > 5)) return 1;                       // 이미 목표 속도 언저리 — 상승을 다 준다
-  const p = Math.max(0, Math.min(1, (S.spd - _gaSpd0) / span));
+  const p = clamp((S.spd - _gaSpd0) / span, 0, 1);
   return GA_VS_SHARE0 + (1 - GA_VS_SHARE0) * p * p * (3 - 2 * p);
 }
 // ② 상승 단계로 — fromAccel 이면 ① 에서 넘어온 것(기수가 이미 숙여져 있어 속도 기준을 목표로 곧바로 둔다)
@@ -344,7 +344,7 @@ function gaStep(dt) {
 // 어느 단계든 누른 고도 아래로는 내려가지 않는다
 function gaVsCmd() {
   const ahead = S.alt + (S.vs || 0) / 60 * SIM_AFCS_LEAD;
-  const floor = Math.max(0, Math.min(500, (_gaAlt0 - ahead) * SIM_AFCS_ALT_K));
+  const floor = clamp((_gaAlt0 - ahead) * SIM_AFCS_ALT_K, 0, 500);
   if (_gaPhase === 1) return floor;
   const r = Math.max(GA_VS_MIN, selVS);
   return Math.max(floor, r * Math.min(1, _gaT / GA_VS_RAMP) * gaSpdShare());
@@ -406,7 +406,7 @@ function tdStep(dt) {
   if (!simModeOn || !simIasOn || altHoldOn || crhtOn || gspdOn || gaOn) { tdOn = false; updateGaBtn(); return; }   // 조종사가 축을 가져갔다
   const h = _tdH();
   // 남은 높이에 맞춰 지상속도 기준을 줄인다(일정 감속 · √) → 그 지상속도를 내는 IAS 를 기준으로
-  const vg = _tdV0 * Math.sqrt(Math.max(0, Math.min(1, h / _tdH0)));
+  const vg = _tdV0 * Math.sqrt(clamp(h / _tdH0, 0, 1));
   selSpd = Math.max(0, tdIasForGs(vg));
   if (h < 3 || vg < 3) {
     // 다 내려왔다 — 땅 위 제자리 호버로 넘긴다: GSPD 0kt(바람이 있어도 제자리) + CRHT = HHT(전파고도)
@@ -432,7 +432,7 @@ function tdStep(dt) {
 function _tdVsCmd() {
   const h = _tdH();
   const base = Math.max(0, tdGsFwd()) * Math.tan(TD_ANG * D2R) * FT_PER_NM / 60;   // 3° 선의 강하율(지상속도 기준)
-  return -Math.min(1500, Math.max(base, Math.min(150, h * 3)));
+  return -Math.min(1500, clamp(h * 3, base, 150));
 }
 // FMA 롤 축 — 45kt 밑이면 황색(성능 감소)
 function tdRollAmber() { return tdOn && !_tdDecpl && S.spd < TD_AMBER_KT; }
@@ -457,7 +457,7 @@ function simAfcsVsCmd() {
   // G/A · VS — 선택 상승률로 오른다(G/A 처음 몇 초는 점점 붙인다 · 내려가지는 않는다)
   if (tdOn) return _tdVsCmd();
   if ((gaOn || vsModeOn) && !altHoldOn && !crhtOn && !(gsOn && _simGs())) {
-    return gaOn ? gaVsCmd() : Math.max(-3000, Math.min(3000, selVS));   // VS — 부호대로(− 면 강하)
+    return gaOn ? gaVsCmd() : clamp(selVS, -3000, 3000);   // VS — 부호대로(− 면 강하)
   }
   // CRHT 는 전파고도(AGL)를 지킨다 — 기압고도로 바꾸면 '발밑 땅 + 선택 높이'
   const g = _simGs();
@@ -466,13 +466,13 @@ function simAfcsVsCmd() {
     const gsKt = Math.max(20, groundSpdKt());
     const base = gsKt * Math.tan(g.angle * D2R) * FT_PER_NM / 60;
     const ahead = S.alt + (S.vs || 0) / 60 * SIM_AFCS_LEAD;
-    const corr = Math.max(-400, Math.min(400, (g.path - ahead) * 0.5));
-    return Math.max(-2000, Math.min(500, -base + corr));
+    const corr = clamp((g.path - ahead) * 0.5, -400, 400);
+    return clamp(-base + corr, -2000, 500);
   }
   const tgt = altHoldOn ? selAlt : crhtTgtFt() + crhtGroundFt();   // CRHT(또는 HHT — H.HT 값)
   const rate = altHoldOn ? Math.max(50, Math.abs(selVS)) : 500;
   const ahead = S.alt + (S.vs || 0) / 60 * SIM_AFCS_LEAD;
-  return Math.max(-rate, Math.min(rate, (tgt - ahead) * SIM_AFCS_ALT_K));
+  return clamp((tgt - ahead) * SIM_AFCS_ALT_K, -rate, rate);
 }
 // GSPD 가 걸려 있으면 GSPD 가 자세와 속도를 맡는다
 // (Vy 이상의 ALT 도 피치 축 모드다 — simAltPitch)
@@ -482,15 +482,15 @@ function simAfcsPitch() { return simModeOn && (simIasOn || simAltPitch()) && !gs
 function simAfcsLatRelease() {
   hdgSelOn = false; rollApOn = false;
   const r = simModeAxes().roll * SIM_BANK_MAX;
-  simTrim.roll = Math.max(-SIM_TRIM_MAX_ROLL, Math.min(SIM_TRIM_MAX_ROLL, Math.round(S.bnk - r)));
+  simTrim.roll = clamp(Math.round(S.bnk - r), -SIM_TRIM_MAX_ROLL, SIM_TRIM_MAX_ROLL);
   bankTarget = S.bnk;
 }
 
 // 지금 속도에서 뱅크가 '선회' 로 쓰이는 몫(0=전부 옆미끄럼, 1=전부 선회)
 // HDG·NAV 가 뱅크를 잡고 있으면 평소처럼 선회만 한다(옆으로 미끄러지면 기수를 못 돌린다).
 function simTurnFrac() {
-  if (!simModeOn || simAfcsLat() || (typeof acFixedWing === 'function' && acFixedWing())) return 1;   // 고정익은 뱅크가 늘 선회
-  return Math.max(0, Math.min(1, Math.abs(S.spd) / SIDE_FADE_KT));
+  if (!simModeOn || simAfcsLat() || acFixedWing()) return 1;   // 고정익은 뱅크가 늘 선회
+  return clamp(Math.abs(S.spd) / SIDE_FADE_KT, 0, 1);
 }
 const SIM_SPD_MAX   = 160;     // 최대 대기속도(kt)
 const SIM_SPD_BACK  = -40;     // 후방 비행 한계(kt) — 헬기는 뒤로도 난다
@@ -622,7 +622,7 @@ function simEngApply(quiet) {
   if (_simEngBtn === 0) [1, 2].forEach(n => { if (st[n] === 'FLY') st[n] = 'IDLE'; });
   // Bell 206 은 단발 — 엔진이 하나뿐이다. 2번 자리는 1번을 그대로 따라(출력 셈은 AEO 와 같이 MTA 를 다 낸다),
   // OEI · TRAINING 은 없다.
-  const single = typeof acIs === 'function' && acIs('b206');
+  const single = acIs('b206');
   if (single) st[2] = st[1];
   const t1 = !single && g('trng1') === 'TRNG', t2 = !single && g('trng2') === 'TRNG';
   const tn = (t1 && !t2) ? 1 : (t2 && !t1) ? 2 : 0;
@@ -666,7 +666,7 @@ function cycleSimEng() {
 }
 // 엔진 상태 이름 — AEO · OEI · ENGn TRNG · ENG OFF · ENG IDLE (3D 창의 ENG 버튼은 없앴다 — 상부 콘솔 TQS · 레버로 정한다)
 function engStateLabel() {
-  if (typeof acIs === 'function' && acIs('b206'))                        // 단발 — 엔진 하나
+  if (acIs('b206'))                        // 단발 — 엔진 하나
     return simEng >= 1 ? 'ENG RUN' : simEngSt[1] === 'OFF' ? 'ENG OFF' : 'ENG IDLE';
   return simEng === 2 ? 'ENG AEO' : simEng === 1 ? (simEngTrng ? `ENG${simEngFail} TRNG` : 'ENG OEI')
        : (simEngSt[1] === 'OFF' && simEngSt[2] === 'OFF') ? 'ENG OFF' : 'ENG IDLE';
@@ -708,7 +708,7 @@ function simTrFailSet(mode) {
 function simTrFailStep(dt, onGnd) {
   if (!simTrFail || onGnd) { simTrYaw *= Math.max(0, 1 - dt * 2); return; }
   const V = simAirspeed(), dir = -rotorSign();             // 반작용 — 로터가 도는 반대쪽
-  const T = TUNE.trFail, vane = Math.max(0, Math.min(1, (V - T.vaneKt) / T.vaneSpan));    // 25 → 50kt 사이에서 꼬리날개가 잡는다
+  const T = TUNE.trFail, vane = clamp((V - T.vaneKt) / T.vaneSpan, 0, 1);    // 25 → 50kt 사이에서 꼬리날개가 잡는다
   let tgt;
   if (simTrFail === 'drive') tgt = dir * (S.tq / 100) * T.driveRate * (1 - T.driveVane * vane);
   // 동축 방향 조종 고장 — 페달(차동 피치)이 굳어 고장 때 출력에서 벗어난 만큼 위 · 아래 로터 돌림힘이 어긋난다. 쌍꼬리날개가 속도에서 잡는다
@@ -772,8 +772,9 @@ function simEyeM() {
   return typeof SIM_EYE_MIN_M !== 'undefined' ? SIM_EYE_MIN_M : 3;
 }
 function simDitchCheck(vs, spd) {
+  appHookRun('simDitchCheck', vs, spd);   // 48f 팬더 — 무장한 플로트는 물에 닿으면 먼저 부풀린다
   if (!simWaterBelow()) return false;
-  const v = Math.max(0, -vs), gs = Math.max(0, spd), b2 = typeof acB206 === 'function' && acB206();
+  const v = Math.max(0, -vs), gs = Math.max(0, spd), b2 = acB206();
   let armed = false; try { armed = !b2 && typeof ovhdGet === 'function' && (ovhdGet('fltArmSw') === 'ARMED' || ovhdGet('floatDeploy') === 'DEPLOY'); } catch (e) { _swallow(e); }
   try { if (typeof panr !== 'undefined' && acIs('as565')) armed = panr.float === 'ARMED' || !!panr.floatInfl; } catch (e) { _swallow(e); }   // 팬더 — 콘솔 EMER FLOAT · 컬렉티브 FLOAT(48-panther.js)
   const sea = (typeof env !== 'undefined' && env.sea) || 0, seaMax = TUNE.ditch.seaMax != null ? TUNE.ditch.seaMax : 4;
@@ -794,7 +795,7 @@ const TURB_AC = { r22: 2.0, b206: 1.7, as565: 1.35, aw189: 1, cn235: 0.9, ka32: 
 function simTurbAcK() {
   const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
   if (TURB_AC[k] != null) return TURB_AC[k];
-  return typeof acIs === 'function' && acIs('b206') ? TURB_AC.b206 : 1;
+  return acIs('b206') ? TURB_AC.b206 : 1;
 }
 const simTurb = { r: 0, p: 0, ph: Math.random() * 100 };
 function simTurbStep(dt, onGnd) {
@@ -807,16 +808,16 @@ function simTurbStep(dt, onGnd) {
   simTurb.p = k * 2.5 * (0.6 * Math.sin(t * 0.9 + 2) + 0.4 * Math.sin(t * 2.7));
 }
 // 유압(Bell HYD BOOST — 25-b206panel.js b206HydOn) — 없으면 1 보다 작게(조종 반응 · 굼뜸)
-function simHydK() { try { return (typeof acB206 === 'function' && acB206() && typeof b206HydOn === 'function' && !b206HydOn()) ? TUNE.hydOffK : 1; } catch (e) { return 1; } }
+function simHydK() { try { return acB206() && typeof b206HydOn === 'function' && !b206HydOn() ? TUNE.hydOffK : 1; } catch (e) { return 1; } }
 // 무게중심(Bell W&B) — 기준(110in)보다 뒤면 기수가 들리고, 앞이면 숙는다(°)
-function simCgPitch() { try { return (typeof acB206 === 'function' && acB206() && typeof b206Cg === 'function') ? Math.max(-TUNE.cgPitch.max, Math.min(TUNE.cgPitch.max, (b206Cg() - TUNE.cgPitch.ref) * TUNE.cgPitch.k)) : 0; } catch (e) { return 0; } }
+function simCgPitch() { try { return acB206() && typeof b206Cg === 'function' ? clamp((b206Cg() - TUNE.cgPitch.ref) * TUNE.cgPitch.k, -TUNE.cgPitch.max, TUNE.cgPitch.max) : 0; } catch (e) { return 0; } }
 function simB206Hazards(dt, a, onGnd) {
   try { simTurbStep(dt, onGnd); simAutoTrack(onGnd); simTrFailStep(dt, onGnd); } catch (e) { _swallow(e); }
   _simLastDt = dt;
   const L = simLowG;
   // LTE 는 두 기종 모두(아래 simLteStep) — 저중력 · 마스트 범핑은 시소형 2날개 로터(Bell 206 · R22)만
   try { simLteStep(dt, a, onGnd); } catch (e) { _swallow(e); }
-  if (!(typeof acB206 === 'function' && acB206()) || onGnd || !(dt > 0)) {
+  if (!acB206() || onGnd || !(dt > 0)) {
     L.n = 1; L.r *= Math.max(0, 1 - dt * 2); L.t = 0; L.bump = 0; L.warned = false; L.pit0 = S.pit; L.vs0 = S.vs; return;
   }
   const V = simAirspeed();
@@ -847,13 +848,13 @@ function simB206Hazards(dt, a, onGnd) {
 //   → 흰수리(왼쪽으로 도는 기체)는 045~075° · 030~150° · 120~240°.
 //   흰수리는 꼬리로터 여유가 커 최대 빠르기를 LTE_KUH_K 배로. 회복: 반작용 반대쪽 페달 끝까지 · 사이클릭 앞으로 · 고도 여유가 있으면 컬렉티브 낮춤.
 const LTE_KUH_K = 0.7;
-function lteReact() { return (typeof acB206 === 'function' && acB206()) ? 1 : -rotorSign(); }   // +1 오른쪽으로 돈다
+function lteReact() { return acB206() ? 1 : -rotorSign(); }   // +1 오른쪽으로 돈다
 function simLteStep(dt, a, onGnd) {
   const T = simLte;
   if (onGnd || !(dt > 0) || simCoax()) { T.yaw = 0; T.risk = 0; T.warned = false; return; }   // 동축 반전 — 꼬리로터가 없어 LTE 도 없다
   const V = simAirspeed(), side = lteReact();
-  const rel0 = ((windDir - S.hdg) % 360 + 360) % 360, rel = side > 0 ? rel0 : (360 - rel0) % 360;   // 오른쪽으로 도는 기체의 방위로 바꿔 본다
-  const wK = Math.max(0, Math.min(1, (windSpd - 5) / 15)), vK = Math.max(0, Math.min(1, (30 - V) / 20));
+  const rel0 = normA(windDir - S.hdg), rel = side > 0 ? rel0 : (360 - rel0) % 360;   // 오른쪽으로 도는 기체의 방위로 바꿔 본다
+  const wK = clamp((windSpd - 5) / 15, 0, 1), vK = clamp((30 - V) / 20, 0, 1);
   const right = Math.max(_bump(rel, 300, 20), 0.8 * _bump(rel, 270, 65));
   const wc = 0.6 * _bump(rel, 180, 65), wcDir = rel < 180 ? 1 : -1;
   const dir = (right >= wc ? 1 : wcDir) * side;
@@ -877,7 +878,7 @@ function simMastBump() {
   simMastBumpN++; simLowG.bump = 0; simLowG.t = 0;
   try { if (typeof fdrNote === 'function') fdrNote('마스트 범핑 — 로터 허브가 마스트를 쳤다', 'err'); } catch (e) { _swallow(e); }
   S.running = false;
-  try { if (typeof updateFlyBtns === 'function') updateFlyBtns(); } catch (e) { _swallow(e); }
+  try { updateFlyBtns(); } catch (e) { _swallow(e); }
   try {
     uiAlert('MAST BUMPING — 저중력 상태에서 롤을 사이클릭으로 바로잡으려 했거나 오른쪽 롤이 커져 로터 허브가 마스트를 쳤습니다(실기에서는 치명적).\n\n' +
       '회복 순서: ① 사이클릭을 부드럽게 뒤로 — 하중(G)을 먼저 되찾는다  ② 그다음 롤을 바로잡는다.\n비행이 멈췄습니다 — 다시 시작하려면 ▶ 를 누르십시오.');
@@ -910,8 +911,8 @@ function _autoNrFit(gw, da) {          // gw: 1,000lb · da: 1,000ft
   return Math.exp(3.6998) * Math.pow(gw, 0.3311) * Math.pow(sig, -0.3384);
 }
 function _autoNrTbl(gw, da) {
-  const g = Math.max(12, Math.min(20, gw)), gi = Math.min(7, Math.floor(g - 12)), gf = g - 12 - gi;
-  const di = Math.max(0, Math.min(AUTO_NR_DA.length - 2, Math.floor((da + 6) / 2))), df = Math.max(0, Math.min(1, (da - AUTO_NR_DA[di]) / 2));
+  const g = clamp(gw, 12, 20), gi = Math.min(7, Math.floor(g - 12)), gf = g - 12 - gi;
+  const di = clamp(Math.floor((da + 6) / 2), 0, AUTO_NR_DA.length - 2), df = clamp((da - AUTO_NR_DA[di]) / 2, 0, 1);
   const v = (r, c) => { const x = AUTO_NR_TBL[r][c]; return x == null ? _autoNrFit(12 + c, AUTO_NR_DA[r]) : x; };
   const lo = v(di, gi) * (1 - gf) + v(di, gi + 1) * gf, hi = v(di + 1, gi) * (1 - gf) + v(di + 1, gi + 1) * gf;
   return lo * (1 - df) + hi * df;
@@ -931,8 +932,8 @@ function autoNrChart(gwLb, daFt) {
   const gw = w / 1000, da = d / 1000;
   if (da <= 8) return _autoNrTbl(gw, Math.max(-6, da));
   // 8,000ft 위는 식으로 — 8,000ft 에서 표와 이어지게 비율을 맞춘다
-  const k = _autoNrTbl(gw, 8) / _autoNrFit(Math.max(12, Math.min(20, gw)), 8);
-  return _autoNrFit(Math.max(12, Math.min(20, gw)), Math.min(16, da)) * k;
+  const k = _autoNrTbl(gw, 8) / _autoNrFit(clamp(gw, 12, 20), 8);
+  return _autoNrFit(clamp(gw, 12, 20), Math.min(16, da)) * k;
 }
 const AUTO_ENG_TQ = 15, AUTO_NR_OK = 90, AUTO_NR_SINK = 8000, AUTO_NR_E = 1, AUTO_NR_TAU_DN = 2.5, AUTO_CUSH_TAU = 0.4;   // 오토로테이션에서 레버를 당기면 NR 이 처지는 시간(로터 관성)   // 오토로테이션: 엔진 가용 15% 미만 · NR 90% 부터 · 양력 손실 세기
 const NR_E_K = 5;              // NR 이 1%/s 처질 때 내주는 동력(토크 %)
@@ -956,9 +957,9 @@ const { kt: VRS_KT, outKt: VRS_OUT_KT, fpm: VRS_FPM, tq: VRS_TQ, sink: VRS_SINK,
 // 무게가 늘면 √ 로 는다(simWtK). 잠기는 강하(sink)와 빠져나오는 기준(−300fpm)도 같은 배율.
 const VRS_VI_K = { kuh: 1, b206: 0.55, r22: 0.49, as565: 0.8, ka32: 1, s92: 1.05 };   // S-92(12t · 지름 17.2m — 원판 하중이 조금 크다)   // KA-32(11t · 지름 15.9m 두 겹 — 원판 하중이 흰수리와 비슷)   // 팬더(4.3t · 지름 11.94m) — 약 2,300fpm
 function vrsK() {
-  const ty = (typeof acR22 === 'function' && acR22()) ? 'r22' : (typeof acB206 === 'function' && acB206()) ? 'b206' : (typeof acIs === 'function' && acIs('as565')) ? 'as565' : (typeof acIs === 'function' && acIs('ka32')) ? 'ka32' : (typeof acIs === 'function' && acIs('s92')) ? 's92' : 'kuh';
+  const ty = acR22() ? 'r22' : acB206() ? 'b206' : acIs('as565') ? 'as565' : acIs('ka32') ? 'ka32' : acIs('s92') ? 's92' : 'kuh';
   let w = 1; try { w = 1 / simWtK(); } catch (e) { _swallow(e); }
-  return VRS_VI_K[ty] * Math.sqrt(Math.max(0.5, Math.min(2, w)));
+  return VRS_VI_K[ty] * Math.sqrt(clamp(w, 0.5, 2));
 }
 let simVrs = 0;
 function simVrsOn() { return simModeOn && simVrs > 0.3; }
@@ -968,7 +969,7 @@ const VNE_SL = 160, VNE_PER_KFT = 2, RBS_ROLL = 0.8, RBS_PITCH = 0.5, RBS_MAX_RO
 let simRbs = { r: 0, p: 0 };
 function simVne(altFt = S.alt) {
   if (acB206()) return B206P.vne - B206P.vnePerKft * Math.max(0, altFt - B206P.vneAlt) / 1000;   // Bell 206 — 130kt, 3,000ft 위로 1,000ft 마다 3.5kt
-  if (typeof acIs === 'function' && acIs('as565')) {   // 팬더 — 동력 175kt · 토크 20% 미만 135kt · 1,000ft 마다 3kt · 비상 플로트 ARMED 90kt(48-panther.js)
+  if (acIs('as565')) {   // 팬더 — 동력 175kt · 토크 20% 미만 135kt · 1,000ft 마다 3kt · 비상 플로트 ARMED 90kt(48-panther.js)
     const P = TUNE.as565Perf; let tq = 100; try { tq = simModeOn ? S.tq : tqShown(); } catch (e) { _swallow(e); }
     let v = (Number.isFinite(tq) && tq < P.offTq ? P.vneOff : P.vne) - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000;
     if (P.vnePlacard) v = Math.min(v, P.vnePlacard);                                  // 계기판 표지(VNE LIMITED TO 150 kt)
@@ -976,8 +977,8 @@ function simVne(altFt = S.alt) {
     try { if (typeof panr !== 'undefined' && panr.float === 'ARMED' && !(typeof plc !== 'undefined' && plc.fltMode === 'AUTO')) v = Math.min(v, P.vneFloat); } catch (e) { _swallow(e); }   // AUTO 는 80kt 넘어 무장하므로 VNE 제한은 MAN 일 때만
     return v;
   }
-  if (typeof acIs === 'function' && acIs('s92')) { const P = TUNE.s92Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // S-92 — 165kt
-  if (typeof acIs === 'function' && acIs('ka32')) { const P = TUNE.ka32Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // KA-32 — 140kt(260km/h)
+  if (acIs('s92')) { const P = TUNE.s92Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // S-92 — 165kt
+  if (acIs('ka32')) { const P = TUNE.ka32Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // KA-32 — 140kt(260km/h)
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)
@@ -996,7 +997,7 @@ function simJerkStep(d, acc, dt, aMax, jerk, d0, jb) {
   const want = Math.sign(d) * Math.min(aMax, brake);
   const rel = want * acc < 0 || Math.abs(want) < Math.abs(acc);
   const r = (rel ? jerk * JERK_RELEASE : jerk) * dt;
-  return acc + Math.max(-r, Math.min(r, want - acc));
+  return acc + clamp(want - acc, -r, r);
 }
 // 지금 속도에서 낼 수 있는 가감속(max, kt/s)과 그것이 붙는 빠르기(jerk, kt/s²) —
 // 줄이는 쪽(감속)인가, 늘리는 쪽(가속)인가
@@ -1120,14 +1121,14 @@ function simFlareVy(onGnd, ex) {
   } else if (!(ex > FLARE_EX_OFF)) { _flareV0 = null; return 0; }
   // 기준보다 빨라졌으면(새로 감속을 시작했다) 그 속도를 새 기준으로 — 지난 플레어의 낮은 기준을 이어 쓰지 않게
   if (S.spd > _flareV0 + 2) { _flareV0 = Math.min(vy, S.spd); _flarePreq0 = tqRequired(); _flareBudFt = _flareBudget(S.spd); _flareUsedFt = 0; }
-  const L = Math.max(0, Math.min(1, (Math.min(vy, _flareV0) - S.spd) / Math.max(10, vy - FLARE_V_END)));
+  const L = clamp((Math.min(vy, _flareV0) - S.spd) / Math.max(10, vy - FLARE_V_END), 0, 1);
   if (S.spd > vy) _flarePreq0 = tqRequired();                    // Vy 위에서는 아직 시작하지 않았다
   const comp = Math.max(0, tqRequired() - _flarePreq0) * CLIMB_FPM_DN * simWtK();   // 늘어난 필요 동력 몫을 메운다
   // 플레어는 운동에너지를 쓰는 동안만 받쳐 준다 — 속도가 실제로 줄고 있을 때(감속 FLARE_VY_DEC kt/s 이면 다) ·
   // 호버 가까이(FLARE_VY_LO0 → LO1 kt)에서는 사라진다. 종전에는 기수를 든 채로만 있으면 0kt 에서도 1,700fpm 이
   // 끝없이 붙어, 레버가 호버 토크보다 낮은데도 계속 올라갔다
-  const decK = Math.max(0, Math.min(1, -(simAcc || 0) / FLARE_VY_DEC));
-  const loK = Math.max(0, Math.min(1, (S.spd - FLARE_VY_LO0) / (FLARE_VY_LO1 - FLARE_VY_LO0)));
+  const decK = clamp(-(simAcc || 0) / FLARE_VY_DEC, 0, 1);
+  const loK = clamp((S.spd - FLARE_VY_LO0) / (FLARE_VY_LO1 - FLARE_VY_LO0), 0, 1);
   return (FLARE_VY_GAIN * L + comp) * decK * loK;
 }
 function simFlareTgt(onGnd) {
@@ -1135,7 +1136,7 @@ function simFlareTgt(onGnd) {
   _flareVyTgt = simFlareVy(onGnd, ex);
   if (onGnd || !(S.spd > 0)) return 0;
   if (!(ex > 0)) return 0;
-  const auto = Math.max(0, Math.min(1, (tqRequired() - S.tq - FLARE_DEF0) / (FLARE_DEF1 - FLARE_DEF0)));
+  const auto = clamp((tqRequired() - S.tq - FLARE_DEF0) / (FLARE_DEF1 - FLARE_DEF0), 0, 1);
   return FLARE_K * (S.spd / FLARE_VREF) ** 2 * ex * auto;
 }
 
@@ -1166,8 +1167,8 @@ function simTrimNudge(dir, rep) {
   // 피치 한 번 딸깍은 그 반(SIM_TRIM_CLICK_PITCH) — 누르고 있어 이어 가는 몫(rep)은 종전대로
   else if (dir === 'F') simTrim.pitch += rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH;      // 앞으로 = 기수 내림
   else if (dir === 'A') simTrim.pitch -= rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH;
-  simTrim.roll = Math.max(-SIM_TRIM_MAX_ROLL, Math.min(SIM_TRIM_MAX_ROLL, simTrim.roll));
-  simTrim.pitch = Math.max(-SIM_TRIM_MAX_PITCH, Math.min(SIM_TRIM_MAX_PITCH, simTrim.pitch));
+  simTrim.roll = clamp(simTrim.roll, -SIM_TRIM_MAX_ROLL, SIM_TRIM_MAX_ROLL);
+  simTrim.pitch = clamp(simTrim.pitch, -SIM_TRIM_MAX_PITCH, SIM_TRIM_MAX_PITCH);
   // 자세는 3초에 15° 로 따라간다(simTrimSlew)
   if (dir === 'R' || dir === 'L') { _simTrimSlewing.roll = true; _simTrimFast.roll = 0; } else { _simTrimSlewing.pitch = true; _simTrimFast.pitch = 0; }
 }
@@ -1220,7 +1221,7 @@ function simTrimEff(k, stick) {
 // 끄면 그 자세를 트림으로 잡아 두어 자세가 튀지 않는다.
 const SIM_IAS_RATE = 5;        // 조종간을 놓았을 때 IAS 자세로 돌아오는 빠르기(°/s)
 // Bell 206 은 VNE 130 KIAS(25-b206panel.js B206_LIM.vne) 를 넘겨 고르지 못한다
-function simIasMax() { return (typeof acIs === 'function' && acIs('cn235')) ? 240 : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vne + 5 : (typeof acIs === 'function' && acIs('ka32')) ? TUNE.ka32Perf.vne + 5 : (typeof acIs === 'function' && acIs('s92')) ? TUNE.s92Perf.vne + 5 : (typeof acIs === 'function' && acIs('b206')) ? B206P.vne : SIM_SPD_MAX; }   // R22 100
+function simIasMax() { return acIs('cn235') ? 240 : acIs('as565') ? TUNE.as565Perf.vne + 5 : acIs('ka32') ? TUNE.ka32Perf.vne + 5 : acIs('s92') ? TUNE.s92Perf.vne + 5 : acIs('b206') ? B206P.vne : SIM_SPD_MAX; }   // R22 100
 function simIasClamp(v) { return Math.max(0, Math.min(simIasMax(), Math.round(v))); }
 function simIasEngage() {
   if (!simModeOn) return;
@@ -1233,7 +1234,7 @@ function simIasRelease() {
   simIasOn = false;
   // 지금 자세를 트림으로 잡아 둔다(조종간이 가운데가 아니면 그 몫은 뺀다)
   const p = -S.pit - simModeAxes().pitch * SIM_PITCH_MAX;
-  simTrim.pitch = Math.max(-SIM_TRIM_MAX_PITCH, Math.min(SIM_TRIM_MAX_PITCH, p));
+  simTrim.pitch = clamp(p, -SIM_TRIM_MAX_PITCH, SIM_TRIM_MAX_PITCH);
 }
 function simIasToggle() { afcsCmd(); if (simIasOn) simIasRelease(); else simIasEngage(); }
 // 기준 속도를 d(kt)만큼 옮긴다 — 꺼져 있으면 지금 속도에서 켜고 옮긴다
@@ -1245,7 +1246,7 @@ function simIasStep(d) {
 // 선택 속도에 서는 자세 — 아래 simFly 의 '피치 → 속도' 식을 거꾸로 푼다
 // (오르내리는 동안에도 같은 자세 — 상승·강하로 어긋나지 않는다).
 function simIasPitch() {
-  return pitchFromSpd(Math.max(0, Math.min(SIM_SPD_MAX, selSpd)));
+  return pitchFromSpd(clamp(selSpd, 0, SIM_SPD_MAX));
 }
 // 지금 속도를 지키는 트림으로 맞춘다 — GSPD 를 풀었을 때 자세가 튀지 않게
 // (조종간을 가운데 두면 그 속도로 계속 난다).
@@ -1263,14 +1264,14 @@ function simFtrRelease() {
     const stick = k === 'roll' ? a.roll : a.pitch;
     if (k === 'roll' && simAfcsLat()) continue;
     const old = simTrimAct[k];
-    simTrim[k] = Math.max(-max, Math.min(max, Math.round(out[k] * 10) / 10));
+    simTrim[k] = clamp(Math.round(out[k] * 10) / 10, -max, max);
     simTrimAct[k] = simTrim[k]; _simTrimSlewing[k] = false;
     simTrimHeld[k] = Math.abs(stick) > SIM_TRIM_HOLD_DEAD ? old : null;
   }
 }
 function simTrimHoldSpeed() {
   const p = -pitchFromSpd(S.spd);
-  simTrim = { roll: 0, pitch: Math.max(-SIM_TRIM_MAX_PITCH, Math.min(SIM_TRIM_MAX_PITCH, p)) };
+  simTrim = { roll: 0, pitch: clamp(p, -SIM_TRIM_MAX_PITCH, SIM_TRIM_MAX_PITCH) };
   simTrimHeld = { roll: null, pitch: null };
 }
 
@@ -1306,6 +1307,7 @@ function simAutoTouchdown(vs, spd) {
   simAuto.flareAgl = null; simAuto.nrMin = 100;
 }
 function simTouchdown(vs, spd) {
+  appHookRun('simTouchdown', vs, spd);    // 56-mission LSO — 갑판 요동 한계
   // 물 위(갑판 아님 · 땅 높이 0)에 내려앉으면 — 착수 평가(흰수리 비상 플로트)
   try { if (simDitchCheck(vs, spd)) return; } catch (e) { _swallow(e); }
   if (simEng === 0) { simAutoTouchdown(vs, spd); simLastTouchdown = { vs: Math.max(0, -vs), spd, grade: simAuto.last.grade }; return; }
@@ -1327,7 +1329,7 @@ function simGspdStick() {
 }
 // 한 축을 조종간 몫만큼 가감속한다(SIM 모드가 낼 수 있는 속도 안에서)
 function simGspdFly(v, k, dt, lo, hi) {
-  return Math.max(lo, Math.min(hi, v + k * GSPD_FLY_ACC * simHand('acc') * dt));   // S-92 · KA-32 — 무거워 더디다
+  return clamp(v + k * GSPD_FLY_ACC * simHand('acc') * dt, lo, hi);   // S-92 · KA-32 — 무거워 더디다
 }
 // GSPD 가 지상속도를 옮긴 뒤에 부른다(07-sim.js). 자세는 그 속도를 지키는
 // 자세(SIM 자세-속도 식)에 가감속에 드는 기울기(atan a/g)를 얹은 것이다 —
@@ -1354,8 +1356,8 @@ function simGspdAfter(dt, f0, l0, fly) {
   S.spd = spd;                       // 07-sim.js 도 곧 같은 값을 넣는다
   S.vs = Math.max(-SIM_VS_DN_MAX, S.vs + simKeVs(_simOnGnd) - ke0);
   const tilt = a => Math.atan(a * 0.514444 / 9.80665) / D2R;   // kt/s → °
-  const pTgt = Math.max(-SIM_PITCH_MAX, Math.min(SIM_PITCH_MAX, pitchFromSpd(gspdActFwd) - tilt(accF)));
-  const bTgt = Math.max(-SIM_BANK_MAX, Math.min(SIM_BANK_MAX, tilt(accL)));
+  const pTgt = clamp(pitchFromSpd(gspdActFwd) - tilt(accF), -SIM_PITCH_MAX, SIM_PITCH_MAX);
+  const bTgt = clamp(tilt(accL), -SIM_BANK_MAX, SIM_BANK_MAX);
   const dP = pTgt - S.pit, dB = bTgt - S.bnk;
   S.pit += Math.sign(dP) * Math.min(Math.abs(dP), SIM_PITCH_RATE * simHand('pitch') * dt);
   S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * simHand('roll') * dt);

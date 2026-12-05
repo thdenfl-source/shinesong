@@ -15,7 +15,7 @@ const DROP_STORES = {
   kit:    { name: 'SAR 키트(낙하산)', vz: 6, tau: 2.2, n: 2 },
 };
 const drop = { store: 'raft', target: 'sar', left: { raft: 2, marker: 6, kit: 2 }, items: [], log: [] };
-const DROP_ON = () => typeof acFixedWing === 'function' && acFixedWing();
+const DROP_ON = () => acFixedWing();
 const _dropMps = kt => kt * 0.514444;
 // 바람이 가는 쪽 속도(북 · 동 m/s)
 function dropWindNE() { try { if (!(windSpd > 0)) return [0, 0]; const d = (windDir + 180) * D2R, w = _dropMps(windSpd); return [w * Math.cos(d), w * Math.sin(d)]; } catch (e) { return [0, 0]; } }
@@ -24,12 +24,12 @@ function dropAcVelNE() { const h = (S.hdg || 0) * D2R, v = _dropMps(S.spd || 0),
 function dropTarget(k = drop.target) {
   try {
     if (k === 'sar' && typeof sar !== 'undefined' && sar.on && Number.isFinite(sar.lat)) return { lat: sar.lat, lon: sar.lon, name: '요구조자' };
-    if (k === 'datum' && typeof spatDatum === 'function') { const d = spatDatum(); return { lat: d.lat, lon: d.lon, name: '수색 기준점' }; }
+    if (k === 'datum') { const d = spatDatum(); return { lat: d.lat, lon: d.lon, name: '수색 기준점' }; }
     if (k === 'map' && typeof leafMap !== 'undefined') { const c = leafMap.getCenter(); return { lat: c.lat, lon: c.lng, name: '지도 가운데' }; }
   } catch (e) { _swallow(e); }
   return null;
 }
-function _dropAglM() { let ra = 0; try { ra = radarAltFt(); } catch (e) { ra = S.alt || 0; } return Math.max(0, ra) * 0.3048; }
+function _dropAglM() { let ra = 0; try { ra = radarAltFt(); } catch (e) { ra = S.alt || 0; } return Math.max(0, ra) * FT2M; }
 const _dropOff = (lat, lon, n, e) => [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))];
 // 놓으면 떨어질 곳까지의 변위(북 · 동 m) · 낙하 시간
 function dropDisplacement(store = drop.store, aglM = _dropAglM()) {
@@ -54,7 +54,7 @@ function dropRelease() {
   const [vn, ve] = dropAcVelNE(), c = dropCarp();
   drop.items.push({ k, lat: S.lat, lon: S.lon, z: _dropAglM(), vn, ve, t: 0, tg: c ? c.tg : null, cueAt: c ? c.cue : false });
   try { uiToast(`${DROP_STORES[k].name} 투하${c ? (c.cue ? ' — CARP 에서' : ` — CARP ${Math.round(Math.abs(c.along))}m ${c.along > 0 ? '앞' : '지나서'}`) : ''}`, 'ok', 2200); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`투하 — ${DROP_STORES[k].name}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`투하 — ${DROP_STORES[k].name}`); } catch (e) { _swallow(e); }
   dropRender(); return true;
 }
 // 한 걸음(dt 시뮬 초)
@@ -68,11 +68,11 @@ function dropStep(dt) {
       [it.lat, it.lon] = _dropOff(it.lat, it.lon, it.vn * s, it.ve * s); it.z -= st.vz * s; it.t += s;
     }
     if (it.z > 0) return true;
-    const miss = it.tg ? distance(it.lat, it.lon, it.tg.lat, it.tg.lon) * 1852 : null;
+    const miss = it.tg ? distance(it.lat, it.lon, it.tg.lat, it.tg.lon) * NM2M : null;
     drop.log.unshift({ k: it.k, lat: it.lat, lon: it.lon, miss, t: it.t, cue: it.cueAt });
     drop.log = drop.log.slice(0, 10);
     try { uiToast(`${DROP_STORES[it.k].name} 착수${miss != null ? ` — 목표에서 ${Math.round(miss)}m` : ''}`, miss != null && miss <= 50 ? 'ok' : 'warn', 3500); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote(`착수 — ${DROP_STORES[it.k].name}${miss != null ? ` · 빗나감 ${Math.round(miss)}m` : ''}`); } catch (e) { _swallow(e); }
+    try { fdrNote(`착수 — ${DROP_STORES[it.k].name}${miss != null ? ` · 빗나감 ${Math.round(miss)}m` : ''}`); } catch (e) { _swallow(e); }
     dropMapSync(); dropRender();
     return false;
   });
@@ -102,16 +102,17 @@ function dropSet(k, v) {
 }
 function dropRender() {
   const w = document.getElementById('drop-wrap'); if (!w || w.style.display === 'none') return;
-  const c = dropCarp(), d = dropDisplacement(), agl = _dropAglM() / 0.3048, last = drop.log[0];
+  const c = dropCarp(), d = dropDisplacement(), agl = _dropAglM() / FT2M, last = drop.log[0];
   const mmss = s => s == null ? '—' : `${s < 0 ? '−' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.round(Math.abs(s) % 60)).padStart(2, '0')}`;
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>🪂 투하 — CARP</b><button class="sim-btn" data-dropb="x">✕</button></div>
     <div class="set-row"><span>투하물</span><div>${Object.entries(DROP_STORES).map(([k, s]) => `<button class="sim-btn ${drop.store === k ? 'on' : ''}" data-dropb="store:${k}">${s.name} <small>${drop.left[k]}</small></button>`).join('')}</div></div>
     <div class="set-row"><span>목표</span><div>${[['sar', '요구조자'], ['datum', '수색 기준점'], ['map', '지도 가운데']].map(([k, t]) => `<button class="sim-btn ${drop.target === k ? 'on' : ''}" data-dropb="target:${k}">${t}</button>`).join('')}</div></div>
     <div class="spat-sum">AGL <b>${Math.round(agl)}</b>ft · GS <b>${c ? Math.round(c.gs / 0.514444) : Math.round(S.spd || 0)}</b>kt · 낙하 <b>${d.T.toFixed(1)}</b>s · 바람 표류 <b>${Math.round(d.drift)}</b>m</div>
-    <div class="drop-cue ${c && c.cue ? 'go' : ''}">${!c ? '목표가 없습니다 — 요구조자를 놓거나 목표를 고르세요' : c.cue ? '▼ DROP — 지금 투하' : `CARP ${String(Math.round(c.brg)).padStart(3, '0')}° · ${(c.dist / 1852).toFixed(2)}NM · ${mmss(c.tta)} · 옆 ${Math.round(c.cross)}m`}</div>
+    <div class="drop-cue ${c && c.cue ? 'go' : ''}">${!c ? '목표가 없습니다 — 요구조자를 놓거나 목표를 고르세요' : c.cue ? '▼ DROP — 지금 투하' : `CARP ${String(Math.round(c.brg)).padStart(3, '0')}° · ${(c.dist / NM2M).toFixed(2)}NM · ${mmss(c.tta)} · 옆 ${Math.round(c.cross)}m`}</div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-dropb="rel">🪂 투하</button><button class="sim-btn" data-dropb="reload">다시 싣기</button></div></div>
     ${last ? `<div class="set-note">마지막 착수 — ${DROP_STORES[last.k].name}${last.miss != null ? ` · 목표에서 <b>${Math.round(last.miss)}m</b>` : ''} · 낙하 ${last.t.toFixed(1)}s${last.cue ? ' · CARP 에서 투하' : ''}</div>` : ''}
     <div class="set-note">바람을 안고(맞바람으로) 낮게 · 천천히 지나가며 CARP 에서 놓는다 — 뗏목은 요구조자 바람 위쪽에 떨어지면 떠내려와 닿는다.</div></div>`;
+  appHookRun('dropRender');   // 58-help-qr — 도움말 카드
 }
 function toggleDrop() {
   let w = document.getElementById('drop-wrap');
@@ -137,7 +138,7 @@ try { if (DROP_ON() && typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !
   let last = performance.now(), ui = 0;
   setInterval(() => {
     const now = performance.now(), dtr = Math.min(0.5, (now - last) / 1000); last = now;
-    let k = 0; try { k = S.running ? (simSpeed || 1) : 0; } catch (e) { k = 0; }
+    const k = simRate();
     try { dropStep(dtr * k); } catch (e) { _swallow(e); }
     if (now - ui > 250) { ui = now; try { dropRender(); if (document.getElementById('drop-wrap') && document.getElementById('drop-wrap').style.display !== 'none') dropMapSync(); } catch (e) { _swallow(e); } }
   }, 100);

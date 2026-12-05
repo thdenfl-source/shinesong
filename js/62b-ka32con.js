@@ -44,7 +44,7 @@ const KC_SECS = {
 };
 const KC_ZM = { cur: null, vb: [0, 0, KC_W, KC_H], raf: 0, tok: 0, busy: false };
 let _kcFlash = { k: '', until: 0 };   // 막 누른 자판 · 단추(잠깐 밝게)
-function _kcSave() { try { localStorage.setItem(KC_KEY, JSON.stringify(kaCon)); } catch (e) { _swallow(e); } }
+function _kcSave() { lsSetJson(KC_KEY, kaCon); }
 function kaConReset() { kaCon = Object.assign({}, KC_DEF); _kcSave(); kaConRender(true); }
 const _kcT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _kcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -266,7 +266,7 @@ function kaConRender(force) {
     }
     if (el && el.tagName === 'line') {                     // 노브 — 0 이면 7시 반 · 10 이면 4시 반
       const c = el.previousElementSibling, x = +c.getAttribute('cx'), y = +c.getAttribute('cy'), r = +c.getAttribute('r') - 3;
-      const a = (-135 + 27 * (+v || 0)) * Math.PI / 180;
+      const a = (-135 + 27 * (+v || 0)) * D2R;
       el.setAttribute('x2', (x + r * Math.sin(a)).toFixed(1)); el.setAttribute('y2', (y - r * Math.cos(a)).toFixed(1));
     }
     if (el && g.dataset.guard) {   // 덮개 — 열면 위로 들린다
@@ -293,7 +293,7 @@ function kaConRender(force) {
     ['NAV  POS', hh + 'Z'],
     [_kcT(() => ll(S.lat, 'N', 'S'), '---'), _kcT(() => ll(S.lon, 'E', 'W'), '---')],
     ['HDG ' + _kcT(() => fmtA(toMag(hdgInd())), '---') + '°' + (dg ? ' DG' : ''), 'GS ' + Math.round(_kcT(() => Number.isFinite(S.gs) ? S.gs : S.spd, 0)) + ' KT'],
-    ['ALT ' + Math.round(_kcT(() => S.alt * 0.3048, 0)) + ' M', 'IAS ' + Math.round(_kcT(() => S.spd * 1.852, 0)) + ' KM/H'],
+    ['ALT ' + Math.round(_kcT(() => S.alt * FT2M, 0)) + ' M', 'IAS ' + Math.round(_kcT(() => S.spd * 1.852, 0)) + ' KM/H'],
     ['COM1 ' + c1.act, 'SBY ' + c1.stb],
     ['XPDR ' + _kcT(() => cduXpdrCode(), '----'), _kcT(() => (typeof simModeOn !== 'undefined' && simModeOn ? 'SIM' : 'PROC'), '')],
   ];
@@ -314,7 +314,7 @@ function kaConRender(force) {
       [...code].map((c, i) => _kcTxt(838 + i * 32, 828, c, { fs: 40, col: '#f4f7ff', w: 'normal' })).join('');
   });
   // 연료량 LED
-  const frac = _kcT(() => Math.max(0, Math.min(1, (fuelLeft() + fuelRight()) / FUEL_MAX)), 0.7);
+  const frac = _kcT(() => clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1), 0.7);
   const nLit = Math.round(frac * 20);
   for (let i = 0; i < 20; i++) _kcSet(root, 'led:' + i, el => { const f = i < nLit ? (i < 3 ? '#ffb000' : '#38ff6a') : '#0b2a12'; if (el.getAttribute('fill') !== f) el.setAttribute('fill', f); });
   // 시동
@@ -350,7 +350,7 @@ function kaConAct(k, side) {
   else if (k.startsWith('stSel:')) { kaCon.stSel = k.slice(6); flash(); }
   else if (k.startsWith('st:')) { flash(); if (k === 'st:START' || k === 'st:CRANK') kaCon.starts = (kaCon.starts | 0) + 1; }
   else if (k.startsWith('key:') || k === 'ball') flash();
-  else if (k in KC_DEF && typeof KC_DEF[k] === 'number') kaCon[k] = Math.max(0, Math.min(10, (+kaCon[k] || 0) + (side < 0 ? -1 : 1)));
+  else if (k in KC_DEF && typeof KC_DEF[k] === 'number') kaCon[k] = clamp((+kaCon[k] || 0) + (side < 0 ? -1 : 1), 0, 10);
   else if (k in KC_DEF) { const pos = KC_POS[k] || ['OFF', 'ON']; kaCon[k] = pos[(pos.indexOf(kaCon[k]) + 1) % pos.length]; }
   _kcSave();
   kaConRender(true);
@@ -376,7 +376,6 @@ function kaConZoom(sec, ms) {
   if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
   KC_ZM.cur = sec; host.classList.add('kc-zoom'); _kcVbTo([x, y, w, h], ms);
 }
-function kaConZoomed() { return KC_ZM.cur; }
 // 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤 meet)
 function _kcToSvg(cx, cy) {
   const r = _kcSvg(); if (!r) return null;
@@ -421,6 +420,6 @@ function kaConBuild() {
   kaConRender(true);
 }
 try { appRegister({ kaConReset, kaConZoom }); } catch (e) { _swallow(e); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && KC_ZM.cur) { const r = _kcSvg(); if (r && r.getClientRects().length) kaConZoom(null); } });
+appEscOn(() => { if (KC_ZM.cur) { const r = _kcSvg(); if (r && r.getClientRects().length) kaConZoom(null); } });
 kaConBuild();
 setInterval(() => { try { kaConBuild(); kaConRender(); } catch (e) { _swallow(e); } }, 500);

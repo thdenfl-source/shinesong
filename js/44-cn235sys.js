@@ -26,7 +26,7 @@ Object.defineProperty(cn, 'fuelKg', {
   configurable: true,
   get() { const t = cn.tank; return t.mL + t.mR + t.aL + t.aR; },
   set(v) {
-    let r = Math.max(0, Math.min(2 * (CNS.mainKg + CNS.auxKg), +v || 0));
+    let r = clamp(+v || 0, 0, 2 * (CNS.mainKg + CNS.auxKg));
     const m = Math.min(CNS.mainKg, r / 2); r -= 2 * m; const a = Math.min(CNS.auxKg, r / 2);
     cn.tank = { mL: m, mR: m, aL: a, aR: a };
   },
@@ -111,9 +111,9 @@ function cnSysStep(dt) {
   const rmax = (o.dump ? 2500 : press ? 500 : 2000) / 60;
   const d = tgt - cn.cabAlt; cn.cabRate = Math.sign(d) * Math.min(Math.abs(d), rmax * dt) / dt * 60; cn.cabAlt += cn.cabRate / 60 * dt;
   // 착빙(29-env.js envIce) — 날개 · 꼬리(WING & TAIL) · 프로펠러(PROP DE-ICE)
-  const cond = typeof envIce !== 'undefined' && envIce.cond, m = (typeof envMoisture === 'function' ? envMoisture() : 0.5) || 0.5;
-  cn.ice = Math.max(0, Math.min(1, cn.ice + (cond && !o.wingTail ? m * dt / 90 : -(o.wingTail ? dt / 30 : dt / 400))));
-  cn.propIce = Math.max(0, Math.min(1, cn.propIce + (cond && o.propDeice === 'OFF' ? m * dt / 120 : -dt / 40)));
+  const cond = typeof envIce !== 'undefined' && envIce.cond, m = envMoisture() || 0.5;
+  cn.ice = clamp(cn.ice + (cond && !o.wingTail ? m * dt / 90 : -(o.wingTail ? dt / 30 : dt / 400)), 0, 1);
+  cn.propIce = clamp(cn.propIce + (cond && o.propDeice === 'OFF' ? m * dt / 120 : -dt / 40), 0, 1);
   // 피토관 — 결빙 조건에서 기장 피토 히터를 끄면 속도계가 굳는다
   try {
     if (typeof instFail !== 'undefined') {
@@ -131,7 +131,7 @@ function cnSysStep(dt) {
 }
 // 뜰 때 · 내려앉을 때 — 무게 한계 · 측풍 · 접지 강하율(AOM)
 function cnSysEvent(k, vs) {
-  const m = cnMassKg(), say = (t, c) => { try { uiToast(t, c || 'warn', 4000); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote(t, c === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } };
+  const m = cnMassKg(), say = (t, c) => { try { uiToast(t, c || 'warn', 4000); } catch (e) { _swallow(e); } try { fdrNote(t, c === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } };
   if (k === 'liftoff') { if (m > CNS.mtow) say(`MTOW 초과 이륙 — ${Math.round(m)}kg(한계 ${CNS.mtow})`, 'err'); return; }
   if (k === 'touchdown') {
     if (m > CNS.mlw) say(`과중량 착륙 — ${Math.round(m)}kg(MLW ${CNS.mlw})`, 'err');
@@ -188,7 +188,7 @@ function _cnMini(g, cx, cy, R, title, val, lo, hi, unit, bands) {
   (bands || []).forEach(b => _b206Arc(g, cx, cy, R * 0.84, map(b[0]), map(b[1]), b[2], R * 0.1));
   for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; _b206Radial(g, cx, cy, R * 0.72, R * 0.9, map(v), '#fff', 1.5); const [tx, ty] = _pt(cx, cy, R * 0.55, map(v)); _cnT(g, String(Math.round(v)), tx, ty, R * 0.2, '#fff', false); }
   _cnT(g, title, cx, cy + R * 0.32, R * 0.17, '#fff'); if (unit) _cnT(g, unit, cx, cy + R * 0.55, R * 0.14, '#3cf', false);
-  _b206Needle(g, cx, cy, R * 0.82, map(_cl(val, lo, hi)), 3); _b206Hub(g, cx, cy, 3);
+  _b206Needle(g, cx, cy, R * 0.82, map(clamp(val, lo, hi)), 3); _b206Hub(g, cx, cy, 3);
 }
 const _cnTg = k => () => { cn.ov[k] = !cn.ov[k]; };
 
@@ -331,7 +331,7 @@ function cnCbDraw(g) {
       _cnT(g, nm, cx, cy - 22, 7, '#ddd', false);
       g.save(); g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(cx, cy, 14, 0, 7); g.fill(); g.strokeStyle = out ? '#fff' : '#555'; g.lineWidth = out ? 4 : 2; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.stroke(); g.restore();
       _cnT(g, out ? 'OUT' : String([5, 2, 1, 10, 3][i % 5]), cx, cy, 8, out ? '#ffd21a' : '#ccc');
-      _cnHit(cx - 16, cy - 16, 32, 32, () => { if (cn.cb[nm]) delete cn.cb[nm]; else cn.cb[nm] = true; try { if (typeof fdrNote === 'function') fdrNote(`C/B ${nm} ${cn.cb[nm] ? '뽑음' : '넣음'}`); } catch (e) { _swallow(e); } });
+      _cnHit(cx - 16, cy - 16, 32, 32, () => { if (cn.cb[nm]) delete cn.cb[nm]; else cn.cb[nm] = true; try { fdrNote(`C/B ${nm} ${cn.cb[nm] ? '뽑음' : '넣음'}`); } catch (e) { _swallow(e); } });
     });
   });
   const n = Object.keys(cn.cb).length;
@@ -407,9 +407,9 @@ function cnPerfDraw(g) {
     _cnT(g, lab, 40, y, 13, '#cfd8de', false, 'left'); _cnT(g, val, 360, y, 14, ok ? '#3cff6a' : '#ff4a3a', true, 'right'); _cnT(g, lim, 380, y, 11, '#8a96a0', false, 'left');
     if (fn) { _cnBtn(g, 520, y - 11, 30, 22, '−', false, 14); _cnBtn(g, 556, y - 11, 30, 22, '+', false, 14); _cnHit(520, y - 11, 30, 22, () => fn(-1)); _cnHit(556, y - 11, 30, 22, () => fn(1)); }
   };
-  const tk = (k, cap) => d => { t[k] = Math.max(0, Math.min(cap, t[k] + d * 100)); };
+  const tk = (k, cap) => d => { t[k] = clamp(t[k] + d * 100, 0, cap); };
   row(60, '빈 기체 + 승무원', `${CN_P.emptyKg + CN_P.crewKg} kg`, '', true);
-  row(90, '화물 · 승객', `${cn.payloadKg} kg`, '바닥 700kg/m²', true, d => { cn.payloadKg = Math.max(0, Math.min(4000, cn.payloadKg + d * 100)); });
+  row(90, '화물 · 승객', `${cn.payloadKg} kg`, '바닥 700kg/m²', true, d => { cn.payloadKg = clamp(cn.payloadKg + d * 100, 0, 4000); });
   row(120, '주 탱크 L', `${Math.round(t.mL)} kg`, `최대 ${CNS.mainKg}`, true, tk('mL', CNS.mainKg));
   row(150, '주 탱크 R', `${Math.round(t.mR)} kg`, `최대 ${CNS.mainKg}`, true, tk('mR', CNS.mainKg));
   row(180, '보조 탱크 L', `${Math.round(t.aL)} kg`, `최대 ${CNS.auxKg}`, true, tk('aL', CNS.auxKg));

@@ -1,12 +1,12 @@
 // 기종 CN-235(js/42-cn235.js) — 고정익(쌍발 터보프롭): 호버 없음 · 날개 양력 · 프로펠러 추력 · 실속 · 이륙 활주 ·
 // 플랩 · 착륙장치 · Collins EFIS 계기판 · 페데스탈 · 3D 모형(해양경찰 도색)
+import { appStarted } from '../lib/env.mjs';
 export const name = 'CN-235';
 export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof fwFly === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const A = await page.evaluate(() => ({
     ac: AC_TYPE, fixed: acFixedWing(), name: acInfo().name, eng: acInfo().engines, cls: document.documentElement.classList.contains('ac-cn235'),
     gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac).join(','), noOvhd: !acScrOk('ovhd') && !acScrOk('sysp') && !acScrOk('cdu'),

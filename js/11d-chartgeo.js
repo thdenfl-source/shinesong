@@ -83,11 +83,11 @@ function _cgRound(p) { return !p.dec && (p.sec == null || p.sec === 0 || p.sec =
 
 // ── 람베르트 정각원추(접원추 — 표준위선 하나, 차트 가운데 위도) ──
 function _cgLcc(lat0, lon0) {
-    const D = Math.PI / 180, f0 = lat0 * D;
+    const D = D2R, f0 = lat0 * D;
     const n = Math.sin(f0);
     const t = f => Math.tan(Math.PI / 4 + f / 2);
     const F = Math.cos(f0) * Math.pow(t(f0), n) / n;
-    const rho = lat => F / Math.pow(t(Math.max(-85, Math.min(85, lat)) * D), n);
+    const rho = lat => F / Math.pow(t(clamp(lat, -85, 85) * D), n);
     return { lat0, lon0, n, F, rho0: rho(lat0), rho, th: lon => n * (lon - lon0) * D };
 }
 function _cgFwd(L, lat, lon) {

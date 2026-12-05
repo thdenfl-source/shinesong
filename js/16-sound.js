@@ -26,7 +26,7 @@ const SND_FILES_AS = { gnd: 'sounds/as565-ground.wav', air: 'sounds/as565-flight
 const SND_FILES_S92 = { gnd: 'sounds/s92-ground.wav', air: 'sounds/s92-flight.wav' };
 // Ka-32 — 동축 반전(위아래 3날개) 13.7Hz · 날개 엇갈림 27.3Hz '쿵쿵' · 꼬리로터 없음 · TV3-117 휘파람(sounds/ka32-synth.py)
 const SND_FILES_KA = { gnd: 'sounds/ka32-ground.wav', air: 'sounds/ka32-flight.wav' };
-function sndFiles() { return (typeof acIs === 'function' && acIs('s92')) ? SND_FILES_S92 : (typeof acIs === 'function' && acIs('ka32')) ? SND_FILES_KA : (typeof acIs === 'function' && acIs('as565')) ? SND_FILES_AS : (typeof acIs === 'function' && acIs('cn235')) ? SND_FILES_CN : (typeof acIs === 'function' && acIs('b206')) ? SND_FILES_B206 : SND_FILES_AW; }
+function sndFiles() { return acIs('s92') ? SND_FILES_S92 : acIs('ka32') ? SND_FILES_KA : acIs('as565') ? SND_FILES_AS : acIs('cn235') ? SND_FILES_CN : acIs('b206') ? SND_FILES_B206 : SND_FILES_AW; }
 const SND_XFADE = 2.5;    // 땅 ↔ 공중 소리가 겹쳐 바뀌는 시간(s)
 const SND_LIGHT = 0.3;    // LIGHT ON WHEELS — 바퀴가 떨어지기 직전 미리 섞는 이륙 후 소리의 몫
 const SND_VOL   = 0.8;    // 전체 크기(100% — 두 소리가 겹쳐도 넘치지 않게 조금 낮춰 둔다)
@@ -39,19 +39,20 @@ let _sndT  = 0;
 // 소리 크기(SOUND 아래 − / +) — 0~100%, 이 기기에 적어 둔다. 로터 · APU · 엔진 소리 모두에 곱한다
 const SND_VOL_PREF = 'simSoundVol';
 let sndVol = 100;
-try { const v = parseInt(localStorage.getItem(SND_VOL_PREF), 10); if (Number.isFinite(v)) sndVol = Math.max(0, Math.min(100, v)); } catch (e) { sndVol = 100; }
+try { const v = parseInt(localStorage.getItem(SND_VOL_PREF), 10); if (Number.isFinite(v)) sndVol = clamp(v, 0, 100); } catch (e) { sndVol = 100; }
 function sndVolGain() { return sndVol / 100; }
 function sndVolStep(d) {
-  sndVol = Math.max(0, Math.min(100, Math.round((sndVol + (Number(d) || 0)) / 10) * 10));
-  try { localStorage.setItem(SND_VOL_PREF, String(sndVol)); } catch (e) { _swallow(e); }
+  sndVol = clamp(Math.round((sndVol + (Number(d) || 0)) / 10) * 10, 0, 100);
+  lsSet(SND_VOL_PREF, String(sndVol));
   updateSoundBtn();
   try { sndTick(0); } catch (e) { _swallow(e); }
+  appHookRun('settingsChanged');   // 54-design-c — 열린 설정 창을 다시 그린다
 }
 
 // 땅에 있는가 — SIM 모드는 비행 모델의 착지 판정 그대로, 아니면 지면 위 높이(전파고도)로
 function sndOnGround() {
   if (typeof simModeOn !== 'undefined' && simModeOn) return typeof _simOnGnd !== 'undefined' && !!_simOnGnd;
-  try { if (typeof radarAltFt === 'function') return radarAltFt() < 1.5; } catch (e) { _swallow(e); }
+  try { return radarAltFt() < 1.5; } catch (e) { _swallow(e); }
   return S.alt < 1.5;
 }
 // 섞을 몫의 목표 — 땅 0 · 바퀴가 가벼워지면 SND_LIGHT · 공중 1
@@ -62,21 +63,21 @@ function sndMixTarget() {
 // 토크에 따른 크기(0.7 … 1.0) — 계기에 보이는 토크 그대로(SIM 모드가 아니어도)
 function sndTqGain(tq) {
   const v = Number.isFinite(tq) ? tq : 0;
-  return SND_TQ_MIN + (1 - SND_TQ_MIN) * Math.max(0, Math.min(1, v / 100));
+  return SND_TQ_MIN + (1 - SND_TQ_MIN) * clamp(v / 100, 0, 1);
 }
 // 로터 회전(NR)에 따른 크기 · 빠르기 — 엔진을 모두 끄면 NR 이 내려가며 소리도 낮아지고 잦아든다(NR 5% 아래 무음)
 function sndNr() {
-  try { if (typeof engParams === 'function') { const n = engParams().nr; if (Number.isFinite(n)) return n; } } catch (e) { _swallow(e); }
+  try { { const n = engParams().nr; if (Number.isFinite(n)) return n; } } catch (e) { _swallow(e); }
   return 100;
 }
 function sndNrGain(nr) {
-  const f = Math.max(0, Math.min(1, (nr - 5) / 95));
+  const f = clamp((nr - 5) / 95, 0, 1);
   return f <= 0 ? 0 : Math.pow(f, 1.3);
 }
-function sndNrRate(nr) { return 0.55 + 0.45 * Math.max(0, Math.min(1, nr / 100)); }   // 되풀이 빠르기 — NR 이 낮으면 낮고 느린 소리
+function sndNrRate(nr) { return 0.55 + 0.45 * clamp(nr / 100, 0, 1); }   // 되풀이 빠르기 — NR 이 낮으면 낮고 느린 소리
 // 같은 힘 곡선 — 두 소리의 크기(이륙 전, 이륙 후)
 function sndGains(mix) {
-  const m = Math.max(0, Math.min(1, mix));
+  const m = clamp(mix, 0, 1);
   return [Math.cos(m * Math.PI / 2), Math.sin(m * Math.PI / 2)];
 }
 
@@ -84,20 +85,21 @@ function sndGains(mix) {
 function sndStart() {
   try {
     if (!_snd) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) { uiToast('이 브라우저는 소리를 낼 수 없습니다.', 'warn'); return; }
-      const ctx = new AC();
+      const ctx = appAudioCtx();
+      if (!ctx) { uiToast('이 브라우저는 소리를 낼 수 없습니다.', 'warn'); return; }
       const master = ctx.createGain(), gGnd = ctx.createGain(), gAir = ctx.createGain();
       master.gain.value = 0;
       const [a, b] = sndGains(sndMix);
       gGnd.gain.value = a; gAir.gain.value = b;
       gGnd.connect(master); gAir.connect(master);
       // Bell 206 — 2kHz 위는 덜어 낸다(귀가 아픈 고주파를 막는 안전장치 · 소리 파일도 1.8kHz 아래로 만들었다)
-      if (typeof acIs === 'function' && acIs('b206')) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000; lp.Q.value = 0.7; master.connect(lp); lp.connect(ctx.destination); }
-      else master.connect(ctx.destination);
-      _snd = { ctx, master, gGnd, gAir, buf: {}, src: [] };
+      let out = master;
+      if (acIs('b206')) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000; lp.Q.value = 0.7; master.connect(lp); out = lp; }
+      out.connect(ctx.destination);
+      _snd = { ctx, master, out, gGnd, gAir, buf: {}, src: [] };
       _sndLoad();
     }
+    if (_snd.cut) { _snd.cut = false; try { _snd.out.connect(_snd.ctx.destination); } catch (e) { _swallow(e); } }
     if (_snd.ctx.state === 'suspended') _snd.ctx.resume().catch(e => _swallow(e));
   } catch (e) { _swallow(e); }
 }
@@ -122,12 +124,13 @@ function sndStop() {
   if (!_snd) return;
   try { _snd.master.gain.setTargetAtTime(0, _snd.ctx.currentTime, 0.08); } catch (e) { _swallow(e); }
   const s = _snd;
-  setTimeout(() => { if (!sndOn && _snd === s) { try { s.ctx.suspend(); } catch (e) { _swallow(e); } } }, 400);
+  // 장치는 경고음 · 신호음과 함께 쓰므로(00-ui appAudioCtx) 멈추지 않고 엔진 소리 줄만 떼어 낸다(떼어 낸 줄은 계산하지 않는다)
+  setTimeout(() => { if (!sndOn && _snd === s && !s.cut) { s.cut = true; try { s.out.disconnect(); } catch (e) { _swallow(e); } } }, 400);
 }
 
 function toggleSound() {
   sndOn = !sndOn;
-  try { localStorage.setItem(SND_PREF, sndOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet(SND_PREF, sndOn ? '1' : '0');
   if (sndOn) sndStart(); else sndStop();
   updateSoundBtn();
 }
@@ -152,7 +155,7 @@ function sndTick(dt) {
     _snd.gGnd.gain.setTargetAtTime(a, t, 0.05);
     _snd.gAir.gain.setTargetAtTime(b, t, 0.05);
     let tq = S.tq;
-    try { if (typeof tqShown === 'function') tq = tqShown(); } catch (e) { _swallow(e); }
+    try { tq = tqShown(); } catch (e) { _swallow(e); }
     // 경고음(Bell 206 ENG OUT · RPM)이 울리는 동안은 로터 소리를 반으로 줄여 경고음이 들리게 한다
     const duck = (typeof b206HornOn === 'function' && b206HornOn()) ? 0.5 : 1;
     const nr = sndNr();
@@ -184,19 +187,6 @@ const SND_RESTORE = false;
   document.addEventListener('keydown', go, true);
 })();
 
-// Cockpit Mode 가 시작되면 소리를 켠다(07-sim.js cockpitStart) — 누른 그 순간이면 바로, 아니면 첫 터치 · 키 입력 때 연다
-function sndAutoOn() {
-  if (!sndOn) {
-    sndOn = true;
-    try { localStorage.setItem(SND_PREF, '1'); } catch (e) { _swallow(e); }
-    updateSoundBtn();
-  }
-  sndStart();
-  if (_snd && _snd.ctx.state === 'suspended') {
-    const go = () => { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (sndOn) sndStart(); };
-    document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
-  }
-}
 try { appRegister({ toggleSound, sndVolStep }); } catch (e) { _swallow(e); }
 try { updateSoundBtn(); } catch (e) { _swallow(e); }
 
@@ -268,13 +258,13 @@ function sysSndLevels(st, mem, dt) {
     else mem.post[n] = 0;
     const tgt = E.starting ? 1 : E.ph === 'RUN' ? mem.post[n] : 0;
     mem.eSpool[n] = tgt >= mem.eSpool[n] || E.ph === 'RUN' ? tgt : Math.max(tgt, mem.eSpool[n] - dt / 3);
-    const f = Math.max(0, Math.min(1, E.ng / 100));
-    out.eng[n] = Math.min(1, mem.eSpool[n] * Math.max(0.25, Math.min(1, f * 1.4)));
+    const f = clamp(E.ng / 100, 0, 1);
+    out.eng[n] = Math.min(1, mem.eSpool[n] * clamp(f * 1.4, 0.25, 1));
   });
   return out;
 }
 function sysSndTick(dt) {
-  if (typeof acIs === 'function' && (acIs('b206') || acIs('cn235'))) return;          // Bell 은 제 소리(27-b206coll.js) · CN-235 는 계통 소리가 없다
+  if (acIs('b206') || acIs('cn235')) return;          // Bell 은 제 소리(27-b206coll.js) · CN-235 는 계통 소리가 없다
   if (!_snd || !sndOn) { if (_ss) { try { _ss.bus.gain.setTargetAtTime(0, _snd.ctx.currentTime, 0.1); } catch (e) { _swallow(e); } } return; }
   const ss = _ssEnsure(); if (!ss) return;
   const ctx = _snd.ctx, t = ctx.currentTime, st = sysSndState();
@@ -290,7 +280,7 @@ function sysSndTick(dt) {
   } catch (e) { _swallow(e); }
   // 엔진 — 시동 중 소리 · 시동이 끝나면 8초에 걸쳐 잦아들고 로터 소리(NR)가 차오른다 · 멎으면 잦아듦
   [1, 2].forEach(n => {
-    const E = st.eng[n], V = ss.e[n], f = Math.max(0, Math.min(1, E.ng / 100));
+    const E = st.eng[n], V = ss.e[n], f = clamp(E.ng / 100, 0, 1);
     const lv = L.eng[n];
     try {
       V.out.gain.setTargetAtTime(Math.min(1, lv), t, 0.3);
@@ -316,7 +306,5 @@ let _ssT = performance.now();
 frameOn('sysSnd', () => { const now = performance.now(), dt = Math.min(0.5, (now - _ssT) / 1000); _ssT = now; try { sysSndTick(dt); } catch (e) { _swallow(e); } }, 16);   // 그림 박자에 얹는다(효율 6 · 초당 16번 · 숨으면 함께 쉰다)
 // ── 창이 숨겨지면 소리도 쉰다(효율 11) — 다른 탭 · 화면 꺼짐이면 그림(rAF)과 비행 셈이 멈추는데 로터 소리만 같은 음으로 계속 돌았다.
 //   돌아오면 소리를 켜 둔 경우에만 다시 낸다(00-sched.js appOnHide · appOnShow)
-if (typeof appOnHide === 'function') {
-  appOnHide(() => { try { if (_snd && _snd.ctx && _snd.ctx.state === 'running') { _snd._visSusp = true; _snd.ctx.suspend(); } } catch (e) { _swallow(e); } });
-  appOnShow(() => { try { if (_snd && _snd._visSusp) { _snd._visSusp = false; if (sndOn) _snd.ctx.resume().catch(e => _swallow(e)); } } catch (e) { _swallow(e); } });
-}
+appOnHide(() => { try { if (_snd && _snd.ctx && _snd.ctx.state === 'running') { _snd._visSusp = true; _snd.ctx.suspend(); } } catch (e) { _swallow(e); } });
+appOnShow(() => { try { if (_snd && _snd._visSusp) { _snd._visSusp = false; _snd.ctx.resume().catch(e => _swallow(e)); } } catch (e) { _swallow(e); } });   // 공용 장치라 소리를 꺼 두었어도 다시 켠다(경고음 · 신호음)

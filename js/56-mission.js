@@ -20,7 +20,7 @@ function hoistLoadKg() { try { if (typeof sar === 'undefined') return 0; return 
 // 흔들림 한 걸음(dt — 시뮬 초)
 function hoistSwingStep(dt) {
   if (!(dt > 0)) return;
-  const L = (typeof hoistFt !== 'undefined' ? hoistFt : 0) * 0.3048;
+  const L = (typeof hoistFt !== 'undefined' ? hoistFt : 0) * FT2M;
   const h = (S.hdg || 0) * D2R, v = (S.spd || 0) * 0.514444, vN = v * Math.cos(h), vE = v * Math.sin(h);
   const aN = HS.vN == null ? 0 : (vN - HS.vN) / dt, aE = HS.vE == null ? 0 : (vE - HS.vE) / dt;
   HS.vN = vN; HS.vE = vE;
@@ -30,8 +30,8 @@ function hoistSwingStep(dt) {
   try { if (typeof windSpd !== 'undefined' && windSpd > 0) { const ws = windSpd * 0.514444, d = (windDir + 180) * D2R, f = 0.004 * ws * ws; wN = f * Math.cos(d); wE = f * Math.sin(d); } } catch (e) { _swallow(e); }
   const n = Math.max(1, Math.ceil(dt / 0.05)), s = dt / n;
   for (let i = 0; i < n; i++) {
-    HS.vx += (-w2 * HS.x - Math.max(-6, Math.min(6, aN)) - c * HS.vx + wN) * s;
-    HS.vy += (-w2 * HS.y - Math.max(-6, Math.min(6, aE)) - c * HS.vy + wE) * s;
+    HS.vx += (-w2 * HS.x - clamp(aN, -6, 6) - c * HS.vx + wN) * s;
+    HS.vy += (-w2 * HS.y - clamp(aE, -6, 6) - c * HS.vy + wE) * s;
     HS.x += HS.vx * s; HS.y += HS.vy * s;
   }
   const m = Math.hypot(HS.x, HS.y), lim = 0.5 * L;
@@ -45,7 +45,7 @@ function hoistCallText() {
   if (sar.state === 'hooked') return hoistFt > 2 ? `Survivor hooked, coming up, ${Math.round(hoistFt / 5) * 5} feet` : 'Survivor at the door';
   const g = sarGeom(); if (g.dist == null || g.dist > 120) return '';
   const h = (S.hdg || 0) * D2R, b = (g.brg || 0) * D2R, n = g.dist * Math.cos(b), e = g.dist * Math.sin(b);
-  const fwd = (n * Math.cos(h) + e * Math.sin(h)) / 0.3048, rt = (-n * Math.sin(h) + e * Math.cos(h)) / 0.3048, r5 = x => Math.max(5, Math.round(Math.abs(x) / 5) * 5);
+  const fwd = (n * Math.cos(h) + e * Math.sin(h)) / FT2M, rt = (-n * Math.sin(h) + e * Math.cos(h)) / FT2M, r5 = x => Math.max(5, Math.round(Math.abs(x) / 5) * 5);
   const p = [];
   if (Math.abs(fwd) > 6) p.push(`${fwd > 0 ? 'Forward' : 'Back'} ${r5(fwd)}`);
   if (Math.abs(rt) > 6) p.push(`${rt > 0 ? 'Right' : 'Left'} ${r5(rt)}`);
@@ -60,7 +60,7 @@ function _hoistCallShow(t) {
   if (!el) { el = document.createElement('div'); el.id = 'hoist-call'; el.setAttribute('role', 'status'); el.innerHTML = '<em>HOIST</em><span></span>'; document.body.appendChild(el); }
   const s = el.querySelector('span'); if (s.textContent !== t) s.textContent = t;
 }
-function hoistCallToggle() { HS.on = !HS.on; try { localStorage.setItem('hoistCall', HS.on ? '1' : '0'); } catch (e) { _swallow(e); } if (!HS.on) _hoistCallShow(''); try { uiToast(`호이스트 콜아웃 ${HS.on ? '켬' : '끔'}`, '', 1500); } catch (e) { _swallow(e); } }
+function hoistCallToggle() { HS.on = !HS.on; lsSet('hoistCall', HS.on ? '1' : '0'); if (!HS.on) _hoistCallShow(''); try { uiToast(`호이스트 콜아웃 ${HS.on ? '켬' : '끔'}`, '', 1500); } catch (e) { _swallow(e); } }
 
 // ── ② LSO ──
 let lsoSig = null, _lsoPrev = null;
@@ -71,10 +71,10 @@ function lsoSignal() {
   const sp = lsoSpot(); if (!sp) return null;
   let onDeck = false; try { onDeck = typeof _simOnDeck !== 'undefined' && _simOnDeck; } catch (e) { _swallow(e); }
   if (onDeck) return null;
-  const dist = distance(S.lat, S.lon, sp.lat, sp.lon) * 1852;
+  const dist = distance(S.lat, S.lon, sp.lat, sp.lon) * NM2M;
   let top = 7; try { const t = shipDeckTopM(sp.lat, sp.lon); if (t != null) top = t; } catch (e) { _swallow(e); }
   let gnd = 0; try { gnd = simGroundFt(); } catch (e) { _swallow(e); }
-  const hAbove = (S.alt || 0) - (gnd + top / 0.3048);
+  const hAbove = (S.alt || 0) - (gnd + top / FT2M);
   if (dist > 400 || hAbove > 300 || hAbove < -5) return null;
   const okMo = lsoMotionOk();
   if (!okMo && hAbove < 60) return { k: 'WAVEOFF', t: '착함 거부', e: 'WAVE OFF', i: '✖', why: '갑판 요동 한계를 넘었습니다' };
@@ -99,53 +99,34 @@ function lsoTick() {
   const sg = lsoSignal(); lsoSig = sg; _lsoShow(sg);
   if (sg && sg.k === 'WAVEOFF' && (!_lsoPrev || _lsoPrev.k !== 'WAVEOFF')) {
     try { uiToast('LSO — WAVE OFF! 착함 거부(갑판 요동 한계) · 올라가 다시 기다리십시오', 'err', 4000); } catch (e) { _swallow(e); }
-    try { if (typeof fdrNote === 'function') fdrNote('LSO WAVE OFF — 갑판 요동 한계', 'err'); } catch (e) { _swallow(e); }
+    try { fdrNote('LSO WAVE OFF — 갑판 요동 한계', 'err'); } catch (e) { _swallow(e); }
   }
   _lsoPrev = sg;
 }
-// 내려앉는 순간 — 갑판 요동 한계를 넘었으면 경고
-function _lsoTouchWrap() {
-  if (typeof simTouchdown !== 'function' || simTouchdown._lso) return;
-  const f = simTouchdown;
-  const w = function () {
-    let deck = false; try { deck = typeof simDeckFt === 'function' && simDeckFt() != null && Math.abs(S.alt - simDeckFt()) < 3; } catch (e) { _swallow(e); }
-    if (deck && !lsoMotionOk()) {
-      const m = shipMotion();
-      try { uiToast(`착함 — 갑판 요동 한계 넘음(롤 ${Math.abs(m.roll).toFixed(1)}° · 피치 ${Math.abs(m.pitch).toFixed(1)}°) · LSO WAVE OFF`, 'err', 5000); } catch (e) { _swallow(e); }
-      try { if (typeof fdrNote === 'function') fdrNote(`착함 — 요동 한계 넘음(롤 ${m.roll.toFixed(1)}° · 피치 ${m.pitch.toFixed(1)}°)`, 'err'); } catch (e) { _swallow(e); }
-    }
-    return f.apply(this, arguments);
-  };
-  w._lso = true; window.simTouchdown = w;
-}
-// 하중을 SIM 의 무게 · 호버 토크에 — 다른 파일(48c 팬더)이 감싼 뒤에 감싼다
-function _hoistPerfWrap() {
-  if (window._hoistPerfWrapped || typeof window.perfHoverTq !== 'function' || typeof window.perfWeightLb !== 'function') return;
-  window._hoistPerfWrapped = true;
-  const w0 = window.perfWeightLb, h0 = window.perfHoverTq;
-  window.perfWeightLb = function () { return w0.apply(this, arguments) + hoistLoadKg() / 0.4536; };
-  window.perfHoverTq = function () {
-    const p = h0.apply(this, arguments), x = hoistLoadKg(); if (!p || !x) return p;
-    const wl = w0(), k = Math.pow((wl + x / 0.4536) / wl, 1.5);
-    return Object.assign({}, p, { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige });
-  };
-}
-// 흔들린 만큼 고리 자리를 옮긴다(결속 · 매단 요구조자)
-function _hoistHookWrap() {
-  if (typeof sarHookLL !== 'function' || sarHookLL._hs) return;
-  const f = sarHookLL;
-  const w = function () { const [la, lo] = f.apply(this, arguments); if (!(hoistFt > 0)) return [la, lo]; return [la + HS.x / 111320, lo + HS.y / (111320 * Math.cos(la * D2R))]; };
-  w._hs = true; window.sarHookLL = w;
-}
+// 내려앉는 순간 — 갑판 요동 한계를 넘었으면 경고(14-simmode.js simTouchdown 의 연결점 — 판정 앞에서)
+appHook('simTouchdown', () => {
+  let deck = false; try { deck = typeof simDeckFt === 'function' && simDeckFt() != null && Math.abs(S.alt - simDeckFt()) < 3; } catch (e) { _swallow(e); }
+  if (deck && !lsoMotionOk()) {
+    const m = shipMotion();
+    try { uiToast(`착함 — 갑판 요동 한계 넘음(롤 ${Math.abs(m.roll).toFixed(1)}° · 피치 ${Math.abs(m.pitch).toFixed(1)}°) · LSO WAVE OFF`, 'err', 5000); } catch (e) { _swallow(e); }
+    try { fdrNote(`착함 — 요동 한계 넘음(롤 ${m.roll.toFixed(1)}° · 피치 ${m.pitch.toFixed(1)}°)`, 'err'); } catch (e) { _swallow(e); }
+  }
+});
+// 하중을 SIM 의 무게 · 호버 토크에 — 기종 보정(48c 팬더 · 68-wb) 위에 얹는다(09a perfModAdd — 늦게 등록되므로 뒤에 적용)
+perfModAdd('hoist', {
+  wt: w => w + hoistLoadKg() / 0.4536,
+  hov: (p, wl) => { const x = hoistLoadKg(); if (!x) return p;
+    const k = Math.pow((wl + x / 0.4536) / wl, 1.5);
+    return Object.assign({}, p, { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige }); },
+});
+// 흔들린 만큼 고리 자리를 옮긴다(결속 · 매단 요구조자 — 24-sar.js sarHookLL 의 연결점)
+appHook('sarHookLL', ([la, lo]) => !(hoistFt > 0) ? [la, lo] : [la + HS.x / 111320, lo + HS.y / (111320 * Math.cos(la * D2R))]);
 try { appRegister({ hoistCallToggle }); } catch (e) { _swallow(e); }
 (function mInit() {
-  const go = () => { try { _lsoTouchWrap(); _hoistHookWrap(); } catch (e) { _swallow(e); } };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
-  setTimeout(() => { try { _hoistPerfWrap(); } catch (e) { _swallow(e); } }, 2500);
   let last = performance.now();
   setInterval(() => {
     const now = performance.now(), dtr = Math.min(0.5, (now - last) / 1000); last = now;
-    let k = 0; try { k = S.running ? (simSpeed || 1) : 0; } catch (e) { k = 0; }
+    const k = simRate();
     try { hoistSwingStep(dtr * k); } catch (e) { _swallow(e); }
     try { lsoTick(); } catch (e) { _swallow(e); }
     // 콜아웃 — 3초마다 · 같은 말이면 되풀이하지 않는다(띠는 늘 지금 것)
@@ -154,7 +135,7 @@ try { appRegister({ hoistCallToggle }); } catch (e) { _swallow(e); }
       _hoistCallShow(t);
       if (t && t !== HS.call && now - HS.callT > 3000) {
         HS.call = t; HS.callT = now;
-        if (typeof sndOn !== 'undefined' && sndOn && typeof appSet !== 'undefined' && appSet.atcVoice && typeof speak === 'function') speak(t);
+        if (typeof sndOn !== 'undefined' && sndOn && typeof appSet !== 'undefined' && appSet.atcVoice) speak(t);
       }
     } catch (e) { _swallow(e); }
   }, 250);

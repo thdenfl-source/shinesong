@@ -74,7 +74,7 @@ function applyTriRatio() {
   app.style.setProperty('--tri-m', m.toFixed(3) + '%');
 }
 function saveTriRatio() {
-  try { localStorage.setItem('triSplit', JSON.stringify(triRatio)); } catch(e) { _swallow(e); }
+  lsSetJson('triSplit', triRatio);
 }
 
 // 3분할 ⇄ 2분할 전환. 3분할 진입 시 PFD·MAP·CDU를 좌·중·우로 배치한다.
@@ -120,19 +120,19 @@ function applyQuadRatio() {
       const r = app.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width * 100, py = (e.clientY - r.top) / r.height * 100;
       let [a, b, c] = quadRatio;
-      if (which === 1) { const edge = a + b; a = Math.max(QUAD_MIN, Math.min(edge - QUAD_MIN, px)); b = edge - a; }
-      else if (which === 2) { b = Math.max(QUAD_MIN, Math.min(100 - QUAD_MIN - a, px - a)); }
-      else { c = Math.max(15, Math.min(85, py)); }
+      if (which === 1) { const edge = a + b; a = clamp(px, QUAD_MIN, edge - QUAD_MIN); b = edge - a; }
+      else if (which === 2) { b = clamp(px - a, QUAD_MIN, 100 - QUAD_MIN - a); }
+      else { c = clamp(py, 15, 85); }
       quadRatio = [a, b, c]; applyQuadRatio();
       try { resizePFD(); } catch (err) { _swallow(err); }
       try { scaleCdu(); } catch (err) { _swallow(err); }   // CDU 도 PFD 처럼 끄는 동안 바로 맞춘다
     });
-    const end = () => { if (!drag) return; drag = false; try { localStorage.setItem('quadSplit', JSON.stringify(quadRatio)); } catch (err) { _swallow(err); } after(); };
+    const end = () => { if (!drag) return; drag = false; lsSetJson('quadSplit', quadRatio); after(); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('dblclick', () => {
       const d = QUAD_DEF;
       if (which === 1) { quadRatio[0] = d[0]; quadRatio[1] = d[1]; } else if (which === 2) quadRatio[1] = d[1]; else quadRatio[2] = d[2];
-      applyQuadRatio(); try { localStorage.setItem('quadSplit', JSON.stringify(quadRatio)); } catch (err) { _swallow(err); } after();
+      applyQuadRatio(); lsSetJson('quadSplit', quadRatio); after();
     });
   };
   bind('qgrip-1', 1); bind('qgrip-2', 2); bind('qgrip-3', 3);
@@ -192,11 +192,11 @@ function fixPanelDupes() {
     // 모든 분할창이 같은 화면을 고른다(tabsUnify) — 좌측도 CDU · MAP · LOWER …, 가운데 · 우측 · 아래도 PFD
   }
   // Bell 206 — CDU · UPPER 자리는 LOWER(항공전자 스택)로(00-aircraft.js acScrOk)
-  if (typeof acScrOk === 'function') sides.forEach(k => { if (!acScrOk(panelGet(k))) panelSet(k, k === 'left' ? 'pfd' : k === 'right' ? 'map' : 'lcon'); });
+  sides.forEach(k => { if (!acScrOk(panelGet(k))) panelSet(k, k === 'left' ? 'pfd' : k === 'right' ? 'map' : 'lcon'); });
   const seen = new Set(), seenV = new Set();
   sides.forEach(k => {
     let v = panelGet(k);
-    const ok = x => typeof acScrOk !== 'function' || acScrOk(x);   // 기종에 없는 화면(Bell 206 — CDU · UPPER)은 고르지 않는다
+    const ok = x => acScrOk(x);   // 기종에 없는 화면(Bell 206 — CDU · UPPER)은 고르지 않는다
     if (seen.has(panelFam(v)) || !ok(v)) {   // 같은 화면이 두 창에 — 하나는 다른 화면으로
       v = (solo ? ['pfd', 'map', 'cdu', 'm3d', 'lcon', 'sysp'] : ['map', 'cdu', 'lcon', 'm3d', 'sysp']).find(x => ok(x) && !seen.has(panelFam(x))) || 'map';   // Bell 206 은 CDU 자리에 LOWER(무전 · 항법 스택)
       panelSet(k, v);
@@ -245,7 +245,7 @@ try {
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(ents => ents.forEach(e => { try { tabsFitRow(e.target); } catch (er) { _swallow(er); } }));
     const go = () => TAB_ROWS.forEach(id => { const el = document.getElementById(id); if (el) ro.observe(el); });
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    appReady(go);
   }
 } catch (e) { _swallow(e); }
 // ── 창 위 탭 — 네 줄(좌 · 가운데 · 우 · 아래)이 같은 화면을 같은 차례로 고르게(덧붙인 화면 탭 — PWR · 팬더 UPPER · CN-235 판 — 까지) ──
@@ -275,7 +275,7 @@ function tabsAvail() {
     const row = document.getElementById(id); if (!row) return;
     const others = new Set(sides.filter(k => k !== side).map(k => panelFam(panelGet(k))));
     let ch = false;
-    row.querySelectorAll(':scope > .page-tab[data-sel]').forEach(b => { const u = (sides.includes(side) && others.has(panelFam(b.dataset.sel))) || (typeof acScrOk === 'function' && !acScrOk(b.dataset.sel));   /* 이 기종에 없는 화면(CDU 는 흰수리만 …)도 */ if (b.classList.contains('tab-used') !== u) { b.classList.toggle('tab-used', u); ch = true; } });
+    row.querySelectorAll(':scope > .page-tab[data-sel]').forEach(b => { const u = (sides.includes(side) && others.has(panelFam(b.dataset.sel))) || (!acScrOk(b.dataset.sel));   /* 이 기종에 없는 화면(CDU 는 흰수리만 …)도 */ if (b.classList.contains('tab-used') !== u) { b.classList.toggle('tab-used', u); ch = true; } });
     if (ch) { try { tabsFitRow(row); } catch (e) { _swallow(e); } }
   });
 }
@@ -319,7 +319,7 @@ function applyPanels() {
   // 콘솔이 보이지 않는 창에 남아 조종석 안의 작은 콘솔 칸이 검게 비었다. 창이 접혔거나(display:none) #app 째 숨었으면(화면에 자리가 없다) 조종석 칸이 먼저
   const _vis = el => !!el && el.style.display !== 'none' && el.getClientRects().length > 0;
   const hostOf = k => {
-    if (typeof acScrOk === 'function' && !acScrOk(k)) return null;   // 기종에 없는 화면(Bell 206 — CDU · UPPER)은 어디에도 띄우지 않는다
+    if (!acScrOk(k)) return null;   // 기종에 없는 화면(Bell 206 — CDU · UPPER)은 어디에도 띄우지 않는다
     const pop = ckC(k, 'pop'); if (pop) return pop;
     let h = hostOf0(k);
     if ((k === 'ovhd' || k === 'lcon') && h && [L, M, R, B].includes(h) && !_vis(h)) h = null;
@@ -354,13 +354,13 @@ function applyPanels() {
       const sideEl = { left: L, mid: M, right: R, bot: B };
       panelSides().forEach(sd => {
         const k = panelGet(sd), P = sideEl[sd];
-        if (!P || !MIRROR_OK.has(k) || (typeof acScrOk === 'function' && !acScrOk(k))) return;
+        if (!P || !MIRROR_OK.has(k) || (!acScrOk(k))) return;
         const src = srcOf(k); if (!src || P.contains(src) || (k === 'cdu' && P.contains(document.getElementById('cdu-ov')))) return;
         want.push({ host: P, k, src });
       });
       if (typeof ckpitWanted === 'function' && ckpitWanted()) ['ovhd', 'lcon', 'sysp', 'cdu'].forEach(k => {
         const slot = document.getElementById('ck-mini-' + k), src = srcOf(k);
-        if (!slot || !src || slot.contains(src) || (typeof acScrOk === 'function' && !acScrOk(k))) return;
+        if (!slot || !src || slot.contains(src) || (!acScrOk(k))) return;
         if (k === 'cdu' && slot.querySelector('#cdu-ov')) return;
         want.push({ host: slot, k, src, passive: true });   // 누르면 그 칸이 크게(팝아웃 — 진짜 화면이 그리 온다)
       });
@@ -478,21 +478,21 @@ function applyPoRatio() {
       const pct = pctOf(e);
       // 패널 하나를 새 창으로 띄워 둘만 남았으면 — 남은 경계로 그 둘의 비율을 고른다(00-popout.js)
       if (poRemaining().length === 2) {
-        poRatio = Math.max(15, Math.min(85, pct));
+        poRatio = clamp(pct, 15, 85);
         applyPoRatio();
       } else if (!tripleMode) {
-        applyRatio(Math.max(25, Math.min(75, pct)));
+        applyRatio(clamp(pct, 25, 75));
       } else {
         const cur = triRatio || triDefaultRatio();
         let [l, m] = cur;
         if (which === 1) {
           // 좌|중 경계 — 좌·중이 서로 주고받고 우측 폭은 유지
           const edge = l + m;
-          l = Math.max(TRI_MIN, Math.min(edge - TRI_MIN, pct));
+          l = clamp(pct, TRI_MIN, edge - TRI_MIN);
           m = edge - l;
         } else {
           // 중|우 경계 — 중·우가 서로 주고받고 좌측 폭은 유지
-          const edge = Math.max(l + TRI_MIN, Math.min(100 - TRI_MIN, pct));
+          const edge = clamp(pct, l + TRI_MIN, 100 - TRI_MIN);
           m = edge - l;
         }
         triRatio = [l, m];
@@ -508,7 +508,7 @@ function applyPoRatio() {
       else if (tripleMode) saveTriRatio();
       else {
         const mm = /0 0 ([\d.]+)%/.exec(L.style.flex || '');
-        if (mm) try { localStorage.setItem('splitRatio', mm[1]); } catch(err) { _swallow(err); }
+        if (mm) lsSet('splitRatio', mm[1]);
       }
       afterResize();
     };
@@ -519,7 +519,7 @@ function applyPoRatio() {
       if (poRemaining().length === 2) { poRatio = 50; applyPoRatio(); }
       else if (tripleMode) { triRatio = null; applyTriRatio(); saveTriRatio(); }
       else { L.style.flex = ''; app.classList.remove('split-custom');
-             try { localStorage.removeItem('splitRatio'); } catch(err) { _swallow(err); } }
+             lsDel('splitRatio'); }
       afterResize();
     });
   }
@@ -539,7 +539,7 @@ function cduOpenMap() {
   } catch (e) { _swallow(e); }
   // 3D 단독에서는 단독 화면을 바꾸지 않고 MAP 을 계기 칸 크기로 겹쳐 띄운다(MAP ON/OFF 와 같다)
   if (_soloActive && _soloCurrent === 'm3d') {
-    if (!mapOvOn) { mapOvOn = true; try { localStorage.setItem(MAP_OV_PREF, '1'); } catch (e) { _swallow(e); } }
+    if (!mapOvOn) { mapOvOn = true; lsSet(MAP_OV_PREF, '1'); }
     syncMapOverlay(); return;
   }
   if (_soloActive) setSolo('map');
@@ -665,7 +665,7 @@ function _rulerRender() {
     const a = P[P.length-2], b = P[P.length-1];
     const legD = distance(a[0], a[1], b[0], b[1]);
     const legB = bearing(a[0], a[1], b[0], b[1]);
-    const magB = ((Math.round(legB - RULER_VAR) % 360) + 360) % 360;
+    const magB = normA(Math.round(legB - RULER_VAR));
     html = R('구간 방위', `${String(Math.round(legB)).padStart(3,'0')}°T / ${String(magB).padStart(3,'0')}°M`)
          + R('구간 거리', `${legD.toFixed(2)} NM`)
          + R('합계', `${total.toFixed(2)} NM · ${(total*1.852).toFixed(2)} km`);
@@ -715,7 +715,7 @@ function updateSoloBtn() {
   // Cockpit Mode 탭(오른쪽 창 · 가운데 · 아래 창 — 3D 탭 자리)
   { const on = _soloActive && _soloCurrent === 'm3d' && !!window._cockpitOn;   // Cockpit Mode 일 때만(3D 단독은 아니다)
     document.querySelectorAll('.ck-mode-tab').forEach(b => { const t = on ? '✥ 분할' : '⛶ Cockpit'; if (b.textContent !== t) { b.textContent = t; b.dataset.short = on ? '✥' : '⛶'; } b.classList.toggle('active', on); }); }
-  try { if (typeof syncFcp3d === 'function') syncFcp3d(); } catch (e) { _swallow(e); }   // 3D 단독에서만 FCP L·R
+  try { syncFcp3d(); } catch (e) { _swallow(e); }   // 3D 단독에서만 FCP L·R
   try { syncCduOverlay(); } catch (e) { _swallow(e); }   // 3D 단독에서만 CDU 겹치기
   try { syncMapOverlay(); } catch (e) { _swallow(e); }   // 3D 단독에서만 MAP 겹치기
   try { if (typeof syncVStick === 'function') syncVStick(); } catch (e) { _swallow(e); }   // 3D 단독 · SIM 에서만 화면 조종간
@@ -902,15 +902,15 @@ const PFD_OV_SCALE_KEY = 'pfdOvScale';
 let pfdOvScale = 1;
 try { const v = parseFloat(localStorage.getItem(PFD_OV_SCALE_KEY)); if (v >= 0.6 && v <= 1.6) pfdOvScale = v; } catch (e) { _swallow(e); }
 function pfdOvSize(d) {
-  pfdOvScale = Math.round(Math.max(0.6, Math.min(1.6, pfdOvScale + 0.1 * (Number(d) || 0))) * 10) / 10;
-  try { localStorage.setItem(PFD_OV_SCALE_KEY, String(pfdOvScale)); } catch (e) { _swallow(e); }
+  pfdOvScale = Math.round(clamp(pfdOvScale + 0.1 * (Number(d) || 0), 0.6, 1.6) * 10) / 10;
+  lsSet(PFD_OV_SCALE_KEY, String(pfdOvScale));
   pfdOverlaySync(); pfdOverlayDraw(true);
 }
 function pfdOverlaySync() {
   const ov = document.getElementById('pfd-ov');
   if (!ov) return false;
   // Bell 206 — 여섯 계기 판(600×420 · 25-b206panel.js b206OverlayDraw)에 맞춰 가로로 넓게, 높이는 그 비율로
-  const b206 = typeof acIs === 'function' && (acIs('b206') || acIs('as565') || acIs('ka32')), cn = typeof acIs === 'function' && acIs('cn235');   // CN-235 — PFD · 토크 · ITT 판(600×360 · 43-cn235panel.js cnOverlayDraw)
+  const b206 = acIs('b206') || acIs('as565') || acIs('ka32'), cn = acIs('cn235');   // CN-235 — PFD · 토크 · ITT 판(600×360 · 43-cn235panel.js cnOverlayDraw)
   const w = (b206 || cn) ? `${(34 * pfdOvScale).toFixed(1)}%` : `${(25 * pfdOvScale).toFixed(1)}%`;
   let h = `${Math.min(92, 60 * pfdOvScale).toFixed(1)}%`;
   if (b206 || cn) { const pw = ov.parentElement ? ov.parentElement.clientWidth : 0; if (pw > 0) h = `${Math.round(pw * parseFloat(w) / 100 * (cn ? 360 : 420) / 600)}px`; }
@@ -957,7 +957,7 @@ function pfdRefreshAll() {
 }
 function toggleFpv() {
   fpvOn = !fpvOn;
-  try { localStorage.setItem('fpvOn', fpvOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet('fpvOn', fpvOn ? '1' : '0');
   pfdRefreshAll();
   updateFpvBtn();
 }
@@ -968,7 +968,7 @@ function updateFpvBtn() {
 try { document.addEventListener('DOMContentLoaded', updateFpvBtn); updateFpvBtn(); } catch (e) { _swallow(e); }
 function togglePfdOverlay() {
   pfdOvOn = !pfdOvOn;
-  try { localStorage.setItem(PFD_OV_PREF, pfdOvOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet(PFD_OV_PREF, pfdOvOn ? '1' : '0');
   updatePfdOvBtn();
   pfdOverlaySync();
 }
@@ -987,7 +987,7 @@ function cduOvAvail() { return _soloActive && _soloCurrent === 'm3d' && !!pfdOvH
 // SIM 3D 조종석(15-heli3d.js)이 켜져 있으면 CDU 를 하부 콘솔 오른쪽 칸에 작게 둔다(CDU ON 이면 원래 겹친 칸이 먼저).
 // 작아도 같은 CDU 라 누르면 그 버튼이 그대로 듣는다.
 function _ckCduSlot() { try { return typeof ckpitCduSlot === 'function' ? ckpitCduSlot() : null; } catch (e) { return null; } }
-function cduOvActive() { return cduOvAvail() && (typeof acScrOk !== 'function' || acScrOk('cdu')) && (cduOvOn || !!_ckCduSlot()); }   // Bell 206 — CDU 가 없다
+function cduOvActive() { return cduOvAvail() && acScrOk('cdu') && (cduOvOn || !!_ckCduSlot()); }   // Bell 206 — CDU 가 없다
 function syncCduOverlay() {
   const want = cduOvActive();
   const inCk = want && !cduOvOn;
@@ -1073,7 +1073,7 @@ function toggleMapOverlay() {
     return;
   }
   mapOvOn = !mapOvOn;
-  try { localStorage.setItem(MAP_OV_PREF, mapOvOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet(MAP_OV_PREF, mapOvOn ? '1' : '0');
   syncMapOverlay();
 }
 window.addEventListener('resize', () => { const b = document.getElementById('map-ov'); if (b && b.classList.contains('show')) _mapOvPlace(b); });
@@ -1085,7 +1085,7 @@ function _rotRefit() {
   _rotT = setTimeout(() => {
     rotRefitN++;
     try { window.dispatchEvent(new Event('resize')); } catch (e) { _swallow(e); }
-    try { if (typeof resizePFD === 'function') { resizePFD(); drawPFD(); } } catch (e) { _swallow(e); }
+    try { resizePFD(); drawPFD(); } catch (e) { _swallow(e); }
   }, 350);
 }
 window.addEventListener('orientationchange', _rotRefit);
@@ -1104,7 +1104,7 @@ function toggleCduOverlay() {
     return;
   }
   cduOvOn = !cduOvOn;
-  try { localStorage.setItem(CDU_OV_PREF, cduOvOn ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet(CDU_OV_PREF, cduOvOn ? '1' : '0');
   syncCduOverlay();
 }
 function updatePfdOvBtn() {
@@ -1117,7 +1117,7 @@ function updatePfdOvBtn() {
 // solo 상태 변화 시 CDU/Flight Plan 푸터를 다시 그려 FULL⇄HALF 반영
 function _refreshCduFooters() {
   try { renderCduContent(); } catch (e) { _swallow(e); }
-  try { if (typeof fpRender === 'function') fpRender(); } catch (e) { _swallow(e); }
+  try { fpRender(); } catch (e) { _swallow(e); }
 }
 
 function exitSolo() {
@@ -1169,7 +1169,7 @@ function exitSolo() {
 // 화면마다 버튼을 누르면 그 화면만 새 창으로 떠서(00-popout.js popoutScreen) 모니터마다 따로 배치한다.
 // 브라우저는 한 번 누를 때 새 창을 하나만 열어 주므로 하나씩 누른다. 본 창은 시뮬을 돌리는 바탕으로 남는다
 // (최소화하면 브라우저가 멈춰 세우니 다른 모니터 구석에 두거나 작게 둔다). 탭 줄의 '⧉ 창 배치' 로 다시 연다.
-const SIM_LAYOUT_ORDER = ['pfd', 'm3d', 'map', 'cdu', 'ovhd', 'lcon', 'sysp'].filter(k => typeof acScrOk !== 'function' || acScrOk(k));
+const SIM_LAYOUT_ORDER = ['pfd', 'm3d', 'map', 'cdu', 'ovhd', 'lcon', 'sysp'].filter(k => acScrOk(k));
 function simLayoutShow() {
   let el = document.getElementById('simlay');
   if (!el) {
@@ -1215,7 +1215,7 @@ function simLayoutStart() {
 // 위 막대에 쓸 수 있는 창(PFD · COCKPIT · MAP · CDU · UPPER · LOWER · SYSTEM · CONTROL)이 다 있고, 누른 창 하나만 보인다.
 // 분할 패널(#app)은 감추고, 고른 화면 묶음을 그릇(#simple-host)에 옮긴다(applyPanels 의 hostOf).
 const SIMPLE_SCREENS = [['pfd', 'PFD'], ['map', 'MAP'], ['cdu', 'CDU'], ['ovhd', 'UPPER'], ['lcon', 'LOWER'], ['sysp', 'SYSTEM'], ['grip', 'CONTROL'], ['msn', 'Vendor'], ['atc', 'ATC']]   // CONTROL — 컬렉티브 · 사이클릭(35-kuhgrip.js) · Vendor — 흰수리 전탐석(37-mission.js)
-  .filter(([k]) => typeof acScrOk !== 'function' || acScrOk(k));   // Bell 206 — CDU · UPPER 없음
+  .filter(([k]) => acScrOk(k));   // Bell 206 — CDU · UPPER 없음
 // 위 막대의 두 번째 칸은 COCKPIT — Cockpit Mode(3D 조종석)로 들어가고, 끝내면(Split screen) 이 Simple 화면으로 돌아온다.
 // (3D 지도 자체는 MAP 의 '3D' 버튼으로 본다)
 const SIMPLE_SHORT = { COCKPIT: 'CKPT', UPPER: 'UPR', LOWER: 'LWR', SYSTEM: 'SYS', CONTROL: 'CTRL', Vendor: 'VND', 'PC 모드': 'PC' };
@@ -1253,8 +1253,8 @@ function simpleSet(k) {
   try { const on = document.querySelector('#simple-bar button.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { _swallow(e); }
   const kick = () => {
     try { window.dispatchEvent(new Event('resize')); } catch (e) { _swallow(e); }
-    try { if (k === 'pfd' && typeof resizePFD === 'function') { resizePFD(); drawPFD(); } } catch (e) { _swallow(e); }
-    try { if (k === 'cdu' && typeof scaleCdu === 'function') scaleCdu(); } catch (e) { _swallow(e); }
+    try { if (k === 'pfd') { resizePFD(); drawPFD(); } } catch (e) { _swallow(e); }
+    try { if (k === 'cdu') scaleCdu(); } catch (e) { _swallow(e); }
     try { if (k === 'map' && typeof leafMap !== 'undefined') leafMap.invalidateSize(); } catch (e) { _swallow(e); }
     try { if (k === 'sysp' && typeof sysDraw === 'function') sysDraw(); } catch (e) { _swallow(e); }
     try { if (k === 'grip' && typeof gripPanelRender === 'function') gripPanelRender(true); } catch (e) { _swallow(e); }
@@ -1302,7 +1302,7 @@ function cockpitExit() {
   window._cockpitOn = false;
   try { updateSoloBtn(); } catch (e) { _swallow(e); }
   // SIM 이 아니면 1인칭 카메라를 풀어 지도처럼 내려다보게 되돌린다
-  try { if (!simModeOn && typeof _ml3dSimCameraOff === 'function') _ml3dSimCameraOff(); } catch (e) { _swallow(e); }
+  try { if (!simModeOn) _ml3dSimCameraOff(); } catch (e) { _swallow(e); }
   try { if (typeof heli3dNoseSync === 'function') heli3dNoseSync(null); } catch (e) { _swallow(e); }
   try { syncChinView(); } catch (e) { _swallow(e); }      // 축척 · 확대 버튼을 되살린다(#map3d.sim3d)
   // Simple 화면의 COCKPIT 으로 들어왔으면 그 Simple 화면으로 돌아간다

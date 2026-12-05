@@ -21,8 +21,8 @@ function _scnIdbPut(a) {
 }
 function _scnSaveList(a) {
   _scnMem = a.slice();
-  if (typeof _fdrIdb !== 'undefined' && _fdrIdb) { _scnIdbPut(a).then(ok => { if (!ok) { try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { /* 그만 */ } } }); return; }
-  try { localStorage.setItem(SCN_KEY, JSON.stringify(a)); } catch (e) { _swallow(e); try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { /* 그만 */ } }
+  if (typeof _fdrIdb !== 'undefined' && _fdrIdb) { _scnIdbPut(a).then(ok => { if (!ok) { try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { _swallow(er); } } }); return; }
+  try { localStorage.setItem(SCN_KEY, JSON.stringify(a)); } catch (e) { _swallow(e); try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { _swallow(er); } }
 }
 const scnStoreReady = (async () => {
   try { if (typeof fdrStoreReady !== 'undefined') await fdrStoreReady; } catch (e) { _swallow(e); }
@@ -32,12 +32,12 @@ const scnStoreReady = (async () => {
   const seen = new Set(), all = [];
   [...mem, ...(got || []), ...ls].forEach(x => { if (x && x.name && !seen.has(x.name)) { seen.add(x.name); all.push(x); } });
   _scnMem = all;
-  if (ls.length || (mem.length && !got)) { if (await _scnIdbPut(all)) try { localStorage.removeItem(SCN_KEY); } catch (e) { _swallow(e); } }
+  if (ls.length || (mem.length && !got)) { if (await _scnIdbPut(all)) lsDel(SCN_KEY); }
 })();
 const _scnNum = (f, d = null) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 // 지금 상태 → 시나리오
 function scnCapture(name) {
-  const b2 = typeof acB206 === 'function' && acB206();
+  const b2 = acB206();
   let gnd = false; try { gnd = typeof sndOnGround === 'function' ? sndOnGround() : false; } catch (e) { _swallow(e); }
   return {
     v: 1, name: String(name || '').trim() || '시나리오', at: Date.now(), ac: (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189',
@@ -74,7 +74,7 @@ function scnStartSet(sc) {
     sessionStorage.setItem('scnPending', txt);
     localStorage.setItem('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로
   } catch (e) { _swallow(e); return scnApply(sc); }   // 저장소를 못 쓰면 지금 기종 · 배치로만
-  if (ac !== cur && typeof setAircraftType === 'function') setAircraftType(ac);
+  if (ac !== cur) setAircraftType(ac);
   else setTimeout(() => location.reload(), 200);                     // 저장소가 적힐 틈을 조금 두고 다시 부른다
   return true;
 }
@@ -106,33 +106,33 @@ function scnApply(sc) {
   if (!sc || !sc.pos) return false;
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
   if (sc.ac && sc.ac !== cur) { try { uiToast(`이 시나리오는 ${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : 'KUH-1CG'} 기종입니다 — 기종이 달라 연료 · 무게는 건너뜁니다`, 'warn', 4000); } catch (e) { _swallow(e); } }
-  try { S.running = false; if (typeof updateFlyBtns === 'function') updateFlyBtns(); } catch (e) { _swallow(e); }
+  try { S.running = false; updateFlyBtns(); } catch (e) { _swallow(e); }
   Object.assign(S, { lat: sc.pos.lat, lon: sc.pos.lon, alt: sc.pos.alt, hdg: sc.pos.hdg, spd: sc.pos.spd || 0, vs: sc.pos.vs || 0, bnk: 0, pit: 0 });
   S.trail = []; S.lastT = null;
   try { selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }
   if (sc.wind) { try { windDir = sc.wind.dir; windSpd = sc.wind.spd; } catch (e) { _swallow(e); } }
-  if (sc.env && typeof envSet === 'function') envSet(sc.env);
+  if (sc.env) envSet(sc.env);
   if (sc.fuel && sc.ac === cur) {
     try {
-      if (sc.fuel.gal != null && typeof b206FuelSet === 'function') { b206FuelSet(sc.fuel.gal); if (sc.fuel.wb && typeof b206WbSet === 'function') b206WbSet(sc.fuel.wb); }
-      if (sc.fuel.lbs != null && typeof fuelSetTotal === 'function') fuelSetTotal(sc.fuel.lbs);
+      if (sc.fuel.gal != null) { b206FuelSet(sc.fuel.gal); if (sc.fuel.wb) b206WbSet(sc.fuel.wb); }
+      if (sc.fuel.lbs != null) fuelSetTotal(sc.fuel.lbs);
     } catch (e) { _swallow(e); }
   }
   try {
     S.wps = (sc.wps || []).map(w => Object.assign({}, w)); S.awp = -1;
-    if (S.wps.length && typeof selectWP === 'function') selectWP(Math.max(0, Math.min(S.wps.length - 1, sc.awp >= 0 ? sc.awp : 0)));
+    if (S.wps.length) selectWP(clamp(sc.awp >= 0 ? sc.awp : 0, 0, S.wps.length - 1));
     else { updateWpMarkers(); fpRender(); updateNav(); }
   } catch (e) { _swallow(e); }
   try {
     if (typeof sar !== 'undefined') {
-      if (sc.sar && typeof sarPlaceAt === 'function') { sar.type = sc.sar.type; sar.lvl = sc.sar.lvl; sarPlaceAt(sc.sar.lat, sc.sar.lon); }
-      else if (sar.on && typeof sarToggleOn === 'function') sarToggleOn();
+      if (sc.sar) { sar.type = sc.sar.type; sar.lvl = sc.sar.lvl; sarPlaceAt(sc.sar.lat, sc.sar.lon); }
+      else if (sar.on) sarToggleOn();
     }
   } catch (e) { _swallow(e); }
   try { if (sc.gnd && typeof acPlaceOnGround === 'function') acPlaceOnGround(); } catch (e) { _swallow(e); }
-  try { if (typeof setSimSpeed === 'function') setSimSpeed(sc.speed || 1); } catch (e) { _swallow(e); }
+  try { setSimSpeed(sc.speed || 1); } catch (e) { _swallow(e); }
   try { leafMap.setView([S.lat, S.lon], leafMap.getZoom(), { animate: false }); updateAcOnMap(); updateTrail(); updateNav(); } catch (e) { _swallow(e); }
-  try { if (typeof fdrClear === 'function') { fdrClear(); fdrNote(`시나리오 — ${sc.name}`); } } catch (e) { _swallow(e); }
+  try { fdrClear(); fdrNote(`시나리오 — ${sc.name}`); } catch (e) { _swallow(e); }
   try { uiToast(`시나리오 "${sc.name}" — 준비되었습니다(▶ 로 시작)`); } catch (e) { _swallow(e); }
   return true;
 }
@@ -143,9 +143,7 @@ function scnSave(name) {
 }
 function scnDelete(i) { const a = scnList(); a.splice(i, 1); _scnSaveList(a); scnRender(); }
 function scnExport() {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(scnList(), null, 1)], { type: 'application/json' }));
-  a.download = 'scenarios.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  appDownload('scenarios.json', JSON.stringify(scnList(), null, 1), 'application/json');
 }
 function scnImport(text) {
   let n = 0;
@@ -182,10 +180,10 @@ function toggleScenario() {
       const b = e.target.closest('[data-scn]'); if (!b) return;
       const [k, i] = b.dataset.scn.split(':');
       if (k === 'close') w.style.display = 'none';
-      else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; try { uiToast(`"${sc.name}" 저장`); } catch (er) { /* 그만 */ } }
+      else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; try { uiToast(`"${sc.name}" 저장`); } catch (er) { _swallow(er); } }
       else if (k === 'load') { if (scnApply(scnList()[+i])) w.style.display = 'none'; }
       else if (k === 'set') scnStartSet(scnList()[+i]);
-      else if (k === 'del') Promise.resolve(typeof uiConfirm === 'function' ? uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`) : true).then(ok => { if (ok) scnDelete(+i); });
+      else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });
       else if (k === 'export') scnExport();
     });
     w.querySelector('[data-scnv="file"]').addEventListener('change', e => {

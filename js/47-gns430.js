@@ -33,7 +33,7 @@ try {
   const v = JSON.parse(localStorage.getItem(GNS_KEY) || 'null');
   if (v) { if (GNS_RNG[v.rng] !== undefined) gns4.rng = v.rng; if (GNS_CDI_SEL.includes(v.cdiSel)) gns4.cdiSel = v.cdiSel; if (v.mapUp === 'TRACK') gns4.mapUp = 'TRACK'; }
 } catch (e) { _swallow(e); }
-function _gnsSave() { try { localStorage.setItem(GNS_KEY, JSON.stringify({ rng: gns4.rng, cdiSel: gns4.cdiSel, mapUp: gns4.mapUp })); } catch (e) { _swallow(e); } }
+function _gnsSave() { lsSetJson(GNS_KEY, { rng: gns4.rng, cdiSel: gns4.cdiSel, mapUp: gns4.mapUp }); }
 function gnsMsg(t) {
   if (gns4.msgs.length && gns4.msgs[0].t === t) return;
   gns4.msgs.unshift({ t, at: Date.now() }); gns4.msgs = gns4.msgs.slice(0, 10); gns4.msgNew = true;
@@ -86,7 +86,7 @@ function gnsMatch(pre) {
 }
 
 // ── 비행계획 손질 ──
-function _gnsFplRefresh() { try { updateWpMarkers(); fpRender(); updateNav(); if (typeof _fplPersist === 'function') _fplPersist(); } catch (e) { _swallow(e); } }
+function _gnsFplRefresh() { try { updateWpMarkers(); fpRender(); updateNav(); _fplPersist(); } catch (e) { _swallow(e); } }
 function _gnsActivate(i, fromIdx) {
   const wp = S.wps[i]; if (!wp) return false;
   S.awp = i; S.fwp = Number.isInteger(fromIdx) && fromIdx >= 0 ? fromIdx : -1; S.dtoLive = S.fwp < 0;
@@ -230,7 +230,7 @@ function gnsKey(a) {
     if (gns4.ovl === 'DTO' || gns4.ovl === 'MENU' || gns4.ovl === 'PROC') return true;
     gns4.crsr = !gns4.crsr; gns4.row = 0; return true;
   }
-  if (a === 'gns:rngup' || a === 'gns:rngdn') { gns4.rng = Math.max(0, Math.min(GNS_RNG.length - 1, gns4.rng + (a === 'gns:rngup' ? 1 : -1))); _gnsSave(); return true; }
+  if (a === 'gns:rngup' || a === 'gns:rngdn') { gns4.rng = clamp(gns4.rng + (a === 'gns:rngup' ? 1 : -1), 0, GNS_RNG.length - 1); _gnsSave(); return true; }
   if (a === 'gns:dto') { if (gns4.ovl === 'DTO') { gns4.ovl = null; gns4.dto = null; } else _gnsDtoOpen(_gnsPicked()); return true; }
   if (a === 'gns:menu' || a === 'gns:nav') {
     if (gns4.ovl === 'MENU') { gns4.ovl = gns4.menuBack || null; return true; }
@@ -270,10 +270,10 @@ function gnsKey(a) {
 }
 function gnsRightKnob(outer, d) {
   const o = gns4.ovl;
-  if (o === 'MENU' || o === 'PROC') { const n = (o === 'MENU' ? _gnsMenu().items : _gnsProcItems()).length; gns4.mrow = Math.max(0, Math.min(n - 1, gns4.mrow + d)); return; }
+  if (o === 'MENU' || o === 'PROC') { const n = (o === 'MENU' ? _gnsMenu().items : _gnsProcItems()).length; gns4.mrow = clamp(gns4.mrow + d, 0, n - 1); return; }
   if (o === 'DTO') {
     const t = gns4.dto; if (!t) return;
-    if (outer) { if (!t.edit) { t.edit = true; t.buf = t.pick ? t.pick.id : t.buf; } t.pos = Math.max(0, Math.min(5, t.pos + d)); return; }
+    if (outer) { if (!t.edit) { t.edit = true; t.buf = t.pick ? t.pick.id : t.buf; } t.pos = clamp(t.pos + d, 0, 5); return; }
     if (!t.edit) { t.edit = true; t.buf = ''; t.pos = 0; }
     const b = t.buf.padEnd(6, ' ').split(''), ci = GNS_CHARS.indexOf(b[t.pos]);
     b[t.pos] = GNS_CHARS[((ci < 0 ? 0 : ci) + d + GNS_CHARS.length) % GNS_CHARS.length];
@@ -289,7 +289,7 @@ function gnsRightKnob(outer, d) {
   const v = gnsView();
   if (/^WPT:/.test(v)) {   // 가까운 순서대로 넘긴다
     const cat = GNS_CAT[_gnsPage()], near = gnsNearest(cat, 60), s = _gnsWptSel(cat);
-    if (s) { const j = Math.max(0, Math.min(near.length - 1, s.i + d)); gns4.wsel[cat] = near[j].id; }
+    if (s) { const j = clamp(s.i + d, 0, near.length - 1); gns4.wsel[cat] = near[j].id; }
     return;
   }
   if (v === 'AUX:SETUP' && !outer) {
@@ -297,7 +297,7 @@ function gnsRightKnob(outer, d) {
     else gns4.mapUp = gns4.mapUp === 'NORTH' ? 'TRACK' : 'NORTH';
     _gnsSave(); return;
   }
-  const n = _gnsRows(); if (n) gns4.row = Math.max(0, Math.min(n - 1, gns4.row + d));
+  const n = _gnsRows(); if (n) gns4.row = clamp(gns4.row + d, 0, n - 1);
 }
 
 // ── 화면 조각 ──
@@ -309,7 +309,7 @@ function _gnsNavCom() {
     const a = (typeof AIRFIELD_INFO !== 'undefined' ? AIRFIELD_INFO : []).find(x => 'RK' + x.code === id);
     if (!a) return out;
     out.name = a.name;
-    const ok = typeof _aptInfoAvailable === 'function' ? _aptInfoAvailable(id) : !!a.pub;
+    const ok = _aptInfoAvailable(id);
     if (!ok) { out.locked = true; return out; }
     const fr = (s, lo, hi) => (String(s || '').match(/\b1[01-3]\d\.\d{1,3}\b/g) || []).map(Number).filter(f => f >= lo && f <= hi);
     [['TWR', a.twr], ['GND', a.gnd], ['APP', String(a.app || '').replace(/^[^\d]*/, '')]].forEach(([k, s]) => fr(s, 118, 136.99).forEach(f => out.rows.push({ k, f, com: true })));
@@ -342,7 +342,7 @@ function _gnsDefNav(n) {
 }
 function _gnsList(title, rows, hdr) {
   const sel = gns4.crsr;
-  let top = 0; const MAX = 8; if (rows.length > MAX) top = Math.max(0, Math.min(rows.length - MAX, (sel ? gns4.row : 0) - 3));
+  let top = 0; const MAX = 8; if (rows.length > MAX) top = clamp((sel ? gns4.row : 0) - 3, 0, rows.length - MAX);
   const body = rows.slice(top, top + MAX).map((r, j) => `<div class="g4-li${sel && top + j === gns4.row ? ' cur' : ''}${r.cls ? ' ' + r.cls : ''}">${r.h}</div>`).join('');
   return `<div class="g4-list"><em class="g4-t">${title}</em>${hdr ? `<div class="g4-li g4-hd">${hdr}</div>` : ''}${body || '<div class="g4-li">NONE WITHIN RANGE</div>'}</div>`;
 }
@@ -388,7 +388,7 @@ function _gnsBody(n) {
       gns4.crsr ? '<span>ENT → STBY</span>' : '');
   }
   if (v === 'NAV:POSITION') {
-    let ll = ''; try { ll = typeof sarFmtDdm === 'function' ? sarFmtDdm(S.lat, S.lon) : `${S.lat.toFixed(4)} ${S.lon.toFixed(4)}`; } catch (e) { _swallow(e); }
+    let ll = ''; try { ll = sarFmtDdm(S.lat, S.lon); } catch (e) { _swallow(e); }
     const vr = gnsNearest('VOR', 1)[0], t = new Date();
     return `<div class="g4-pos"><em class="g4-t">PRESENT POSITION</em><div class="g4-ll">${_gEsc(ll)}</div>` +
       `<div class="g4-2c">${_gRow('ALT', Math.round(S.alt || 0) + 'ft')}${_gRow('TRK', _gM3(_gTrk()) + '°')}${_gRow('GS', Math.round(_gGs()) + 'kt')}` +
@@ -535,7 +535,7 @@ function gnsAfterRender(scr) {
 // 지도 · 누적 거리 · 알림
 let _gnsT = 0, _gnsPrev = { mode: '', susp: false, vnav: false };
 setInterval(() => {
-  if (typeof acIs !== 'function' || !acIs('b206')) return;
+  if (!acIs('b206')) return;
   const now = performance.now(), dt = _gnsT ? (now - _gnsT) / 1000 : 0; _gnsT = now;
   try {
     if (S.running && dt > 0 && dt < 2) { gns4.odo += _gGs() * dt * (simSpeed || 1) / 3600; gns4.vmax = Math.max(gns4.vmax, _gGs()); }
@@ -550,7 +550,7 @@ setInterval(() => {
   if (gnsView() === 'NAV:MAP' && b206r.gns.on && b206r.gns.page !== 'BOOT') gnsMapDraw();
 }, 250);
 // D→ 식별부호 — 자판으로도 친다(하부 콘솔이 보일 때만)
-window.addEventListener('keydown', e => {
+appKeyOn('win', e => {
   if (gns4.ovl !== 'DTO' || !gns4.dto) return;
   const host = document.getElementById('b206rad'); if (!host || !host.offsetParent) return;
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
@@ -562,4 +562,4 @@ window.addEventListener('keydown', e => {
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
   try { b206rRender(); } catch (er) { _swallow(er); }
-}, true);
+});
