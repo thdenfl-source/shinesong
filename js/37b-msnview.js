@@ -122,6 +122,9 @@ function msnAct(a) {
     case 'nv-': { const i = NV_RNG.indexOf(nv.nm); nv.nm = NV_RNG[_mClamp((i < 0 ? 2 : i) + 1, 0, NV_RNG.length - 1)]; break; }
     case 'nvc': nv.ctr = null; nv.cur = null; break;
     case 'help': msnHelp(); break;
+    case 'z+': msnZoom(1); break;   // 화면 확대(37c-msn-light.js _mzInit) — 위 막대 ＋ · − · 100%
+    case 'z-': msnZoom(-1); break;
+    case 'z0': msnZoom(0); break;
     case 'close': if (msnPopped()) { try { popoutElement('msn'); } catch (e) { _swallow(e); } } msnShow(false); setTimeout(() => { try { applyPanels(); } catch (e) { _swallow(e); } }, 0); break;   // Vendor 창이 고른 것이면 그 창으로 돌아간다
     case 'popout': msnPopout(); break;
     case 'rcmd': rdr.cmd = RDR_CMDS[(RDR_CMDS.indexOf(rdr.cmd) + 1) % 3]; _mNote(`RDR > CMD ${RDR_CMD_NM[rdr.cmd]}`); break;
@@ -149,6 +152,7 @@ function msnAct(a) {
 }
 function msnHelp() {
   const t = ['흰수리 전탐석 — EO/IR · SAR 레이더 · 서치라이트',
+    '· 화면 확대: 두 손가락으로 벌리기 · 오므리기 · 위 막대 ＋ − (100% 를 누르면 원래 크기) · Ctrl+휠(트랙패드 벌리기) — 확대한 채 두 손가락으로 끌어 옮긴다(마우스는 빈 바닥을 끌기). 한 번 누르기는 늘 그 자리 장비를 조작한다',
     '· 표시기: MULTI 4분할(왼쪽 위 지도 · 오른쪽 위 호이스트 카메라 · 왼쪽 아래 레이더 · 오른쪽 아래 EO/IR) · SPLIT 2분할(CH 로 짝 바꾸기) · V-IN 1~4 / VIDEO / NAVI 한 화면 · ▲▼ 밝기 · M-PWR',
     '· 탐조등 HSL-1600 조작기(오른쪽 위 · FLM 5.22): 처음엔 STOW — INIT 로 풀고(−45°) LAMP 를 켜면 5초 뒤 점등 · IR/VIS(IR 은 NVG 로만 보인다)',
     '  MAN/AUTO(AUTO = EO/IR 연동 SLASS) · 조이스틱(고각 −20~−90° · 방위 −150~+30°) · FOCUS 빔폭 4~13° · STOW 25초 · 끄면 냉각팬 7분(그동안 SEARCH LT PWR 를 끄지 않는다)',
@@ -769,7 +773,8 @@ function msnRenderPanels() {
     sd.style.color = hsl.haz ? '#ff6060' : '';
   }
 }
-function _msnFit(cv) { const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d); if (w > 0 && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; } return { W: w, H: h }; }
+function _msnFit(cv) { const r = cv.getBoundingClientRect(); let d = Math.min(2, window.devicePixelRatio || 1); const a = r.width * r.height * d * d; if (a > 8.3e6) d *= Math.sqrt(8.3e6 / a);   // 화면 확대(_mzInit)로 커져도 4K 화면 한 장 넘게는 그리지 않는다
+  const w = Math.round(r.width * d), h = Math.round(r.height * d); if (w > 0 && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; } return { W: w, H: h }; }
 // ── NAVI 지도 칸(왼쪽 위) — 위성 지도 · 기체(원 안의 헬기 · 기수) · 비행계획 · 항적선 · 레이더 표적 · EO/IR 시선 · 커서 ──
 let _nvMap = null;
 function _nvEnsure(el) {
