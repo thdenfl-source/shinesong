@@ -110,5 +110,5 @@ function _acwbPerfWrap() {
 try { _acwbPerfWrap(); } catch (e) { _swallow(e); }
 if (acwbKey()) setInterval(() => { try { _acwbRender(); } catch (e) { _swallow(e); } }, 1000);   // 연료가 타면 창 숫자도
 try { if (typeof TOOLS !== 'undefined' && acwbKey()) { const i = TOOLS.findIndex(t => t[1] === 'toggleBingo'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚖ 무게 · 무게중심', 'toggleAcWb']); } } catch (e) { _swallow(e); }
-// 기능 찾기(65-find.js)는 이 파일보다 뒤에 읽힌다 — 먼저 읽히면 window.FIND_ITEMS_AC 에 두고 65-find 가 합친다
-try { if (acwbKey()) (typeof FIND_ITEMS !== 'undefined' ? FIND_ITEMS : (window.FIND_ITEMS_AC = window.FIND_ITEMS_AC || [])).push(['⚖ 무게 · 무게중심(W&B)', 'toggleAcWb', '무게 무게중심 W&B 총중량 승객 화물 S-92 KA-32 성능']); } catch (e) { _swallow(e); }
+// 기능 찾기(65-find.js)에 넣는다 — 00-ui.js findItemAdd
+try { if (acwbKey()) findItemAdd(['⚖ 무게 · 무게중심(W&B)', 'toggleAcWb', '무게 무게중심 W&B 총중량 승객 화물 S-92 KA-32 성능']); } catch (e) { _swallow(e); }

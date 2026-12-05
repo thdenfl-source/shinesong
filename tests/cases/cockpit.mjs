@@ -27,16 +27,13 @@ export async function run(page, t) {
     S.alt = 0; S.spd = 0; S.running = false;
     return o;
   });
-  const procEd = await page.evaluate(() => typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED);
   t.ok(A.solo === 'm3d' && A.cam && A.pitch > 80 && !A.model && A.scale,
     `Cockpit Mode — 3D 를 화면 가득 · 1인칭 조종석 시야(카메라 피치 ${Math.round(A.pitch)}°) · 제 헬기 모형 · 축척은 감춘다`);
   t.ok(A.hdgUp && A.follow, 'Cockpit Mode 의 지도는 HDG↑ · 1인칭(헬기 따라가기)이 기본');
-  if (procEd) t.ok(!A.sim && A.ckcam, '절차 훈련판 — SIM 없이(AFCS 로 나는 비행) 조종석 시야');
-  else t.ok(A.sim, '종합판 — SIM 을 켠 채로 시작한다');
+  t.ok(A.sim, '종합판 — SIM 을 켠 채로 시작한다');
   t.ok(A.panel && A.mfd === 4 && A.ovhd === 'ck-mini-ovhd' && A.lcon === 'ck-mini-lcon' && A.cdu === 'ck-mini-cdu' && A.btns,
     `조종석 패널 — MFD 넷 · 위아래 콘솔 · CDU 가 제자리에, 조종석 · LowerC · UpperC 버튼 (${A.ovhd} · ${A.lcon} · ${A.cdu})`);
-  if (procEd) t.ok(A.fly.every(v => !v) && A.stick, '절차 훈련판 — STICK 은 있고, 자이로 · 회전익 특성 · SIM 버튼은 없다');
-  else {
+  {
     const lockEd = await page.evaluate(() => typeof CYCLIC_LOCK !== 'undefined' && CYCLIC_LOCK);
     if (lockEd) t.ok(!A.fly[0] && A.fly[1] && A.fly[2] && A.stick, '절차 훈련판 — 스틱 · 회전익 특성 · SIM 버튼은 종합판과 같고, 자이로(사이클릭)만 없다');
     else t.ok(A.fly.every(v => v) && A.stick, '종합판 — 스틱 · 자이로 · 회전익 특성 · SIM 버튼을 모두 쓸 수 있다');
@@ -138,8 +135,7 @@ export async function run(page, t) {
     if (simExtView) toggleExtView(false);
     S.alt = 1500; S.spd = 100; S.hdg = 90;
     cockpitStart(); await w(800);
-    const proc = typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED;
-    const o = { proc, sim0: simModeOn, avail: vStickAvail() };
+    const o = { sim0: simModeOn, avail: vStickAvail() };
     if (vStickOn) toggleVStick();
     document.getElementById('vstick-btn').click(); await w(200);
     o.on = { active: vStickActive(), sim: simModeOn, shown: getComputedStyle(document.getElementById('vstick')).display !== 'none' };
@@ -150,10 +146,10 @@ export async function run(page, t) {
     o.off = { active: vStickActive(), sim: simModeOn };
     return o;
   });
-  t.ok(ST.avail && ST.on.active && ST.on.sim && ST.on.shown, `STICK — Cockpit Mode 화면에서 화면 조종간이 뜨고 SIM 비행 모델로 조종한다${ST.proc ? '(절차 훈련판 — 켜는 동안만 SIM)' : ''}`);
+  t.ok(ST.avail && ST.on.active && ST.on.sim && ST.on.shown, `STICK — Cockpit Mode 화면에서 화면 조종간이 뜨고 SIM 비행 모델로 조종한다`);
   if (ST.lock) t.ok(ST.ax.roll === 0 && /^COLL \d+%$/.test(ST.ax.lbl), `STICK — 절차 훈련판은 사이클릭 피치 · 롤을 듣지 않는다(컬렉티브는 그대로 · ${ST.ax.lbl})`);
   else t.ok(ST.ax.roll > 0.3 && /^COLL \d+%$/.test(ST.ax.lbl), `STICK — 사이클릭이 종합판과 같은 조종 입력(롤 ${ST.ax.roll.toFixed(2)} · ${ST.ax.lbl})`);
-  t.ok(!ST.off.active && (ST.proc ? !ST.off.sim : ST.off.sim), ST.proc ? '절차 훈련판 — STICK 을 끄면 SIM 을 내려놓고 AFCS 비행으로' : '종합판 — STICK 을 꺼도 SIM 은 그대로');
+  t.ok(!ST.off.active && ST.off.sim, 'STICK 을 꺼도 SIM 은 그대로');
 
   // ── Cockpit Mode 팝업 CDU 의 FULL/HALF — CDU 는 그대로 보이고, 조종석 SYSTEM MFD 도 반쪽 둘 ↔ 한 화면 ──
   const FH = await page.evaluate(async () => {

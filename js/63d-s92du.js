@@ -102,7 +102,7 @@ function _s92dMenus() {
     PFD: {
       // 맨 위 — 아래 서브포맷(FULL · ARC · HOVER · COMP · CAT A) · 오른쪽 OVLY ▸ · CTL ▸ · CWM · 왼쪽 항법 원천 · 방위 바늘
       TOP: {
-        L: [{}, {}, { lbl: 'SIM', on: () => _spV(() => simModeOn, false), dim: () => typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED, act: () => _s92dCall('simModeBtnPress') }, {}, {}, {}],
+        L: [{}, {}, { lbl: 'SIM', on: () => _spV(() => simModeOn, false), act: () => _s92dCall('simModeBtnPress') }, {}, {}, {}],
         R: [
           { lbl: 'REF', go: 'REF' },
           { lbl: 'NAV', go: 'NAVM' },

@@ -253,6 +253,11 @@ function libNeed(k) {
   }));
 }
 
+// ── 기능 찾기(65-find.js)에 줄을 넣는다 — 그 파일보다 먼저 읽히는 기종 파일(68-wb · 62-ka32 …)도 이것으로 넣는다.
+//   65-find 가 읽히면 모아 둔 줄을 합치고, 그 뒤로는 바로 FIND_ITEMS 에 들어간다(최적화 12 — 예전 window.FIND_ITEMS_AC)
+let _findSink = [];
+function findItemAdd(item) { _findSink.push(item); }
+
 // ── 시작 화면 덮개 — 고른 화면(Cockpit · Simple · SIM)으로 넘어가는 동안 앱이 먼저 깔아 둔 PC 화면이 비치지 않게 가린다.
 //   bootCover(true) 로 덮고 고른 화면이 자리 잡으면 bootCover(false)(14b-simgnd.js startModeApply). 늦어도 6초면 저절로 걷힌다
 function bootCover(on) {

@@ -170,14 +170,12 @@ const SK_MENUS = {
     // CAS — 메시지가 넘쳐 숨겨지면 살아난다 · 누르면 CAS UP · CAS DN 으로 쪽을 넘긴다(03-pfd.js pfdCasStep)
     { lbl: 'CAS', dim: () => !(typeof pfdCasOverflow === 'function' && pfdCasOverflow()), on: () => typeof pfdCasOverflow === 'function' && pfdCasOverflow(), go: 'CAS' },
     // SIM — 조종간으로 직접 모는 모드(FCP 의 SIM 버튼을 옮겨 왔다 · simModeBtnPress)
-    // (절차 훈련판 — 00-edition.js SIM_ENABLED 거짓 — 에서는 빈칸)
     // 12 — 승인하지 않은 경고 · 주의가 있으면 WARN ACK(적) · CAUT ACK(황) 점멸 · 누르면 승인(03-pfd.js casAckAll). 없으면 SIM
     { lbl: () => { const p = typeof casAckPending === 'function' ? casAckPending() : ''; if (p) return p === 'W' ? 'WARN<br>ACK' : 'CAUT<br>ACK';
-                   return (typeof SIM_ENABLED === 'undefined' || SIM_ENABLED) ? 'SIM' : ''; },
+                   return 'SIM'; },
       on: () => !(typeof casAckPending === 'function' && casAckPending()) && simModeOn,
       cls: () => { const p = typeof casAckPending === 'function' ? casAckPending() : ''; return p === 'W' ? 'ackw' : p === 'C' ? 'ackc' : ''; },
-      dim: () => !(typeof casAckPending === 'function' && casAckPending()) && typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED,
-      act: () => { if (typeof casAckPending === 'function' && casAckPending()) { casAckAll('PFD'); return; } if (typeof SIM_ENABLED === 'undefined' || SIM_ENABLED) simModeBtnPress(); } },
+      act: () => { if (typeof casAckPending === 'function' && casAckPending()) { casAckAll('PFD'); return; } simModeBtnPress(); } },
   ],
   // 그림 6 — PFD 지도 선택
   MAPSET: [

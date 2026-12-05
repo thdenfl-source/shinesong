@@ -35,16 +35,9 @@ try { if (typeof appStyleAdd === 'function') appStyleAdd('cn235', String.raw`#cn
 #cn-fcp .cnf-k .cnf-b { flex: 0 0 16px; min-width: 16px; padding: 6px 0; }
 .cnp-wrap { position: relative; background: #1b1d1f; overflow: hidden; }
 .cnp-wrap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#cn-ped { display: none; position: fixed; z-index: 9000; right: 8px; top: 48px; flex-direction: column; background: #1b1d1f; border: 1px solid #4a5157; border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0,0,0,0.6); color: #e6e9ec; font: 12px Arial, sans-serif; max-width: calc(100vw - 16px); }
-#cn-ped .cnp-bar { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; background: #2a2e32; border-radius: 8px 8px 0 0; }
-#cn-ped .cnp-k { flex: 1; color: #8a96a0; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cn-ped .cnp-x { width: 32px; padding: 2px 0; background: #2f3439; color: #e6e9ec; border: 1px solid #555d64; border-radius: 4px; cursor: pointer; }
-#cn-ped .cnp-cv { display: block; height: min(calc(100vh - 90px), 900px); width: auto; aspect-ratio: 700 / 1000; max-width: calc(100vw - 18px); touch-action: none; cursor: pointer; }
 `); } catch (e) { _swallow(e); }
 const CN_ON = typeof acIs === 'function' && acIs('cn235');
 function acCn235() { return CN_ON; }
-function acFixedWing() { return CN_ON; }
 
 const CN_P = {
   S: 59.1, span: 25.81, AR: 11.27, e: 0.80,
@@ -194,7 +187,7 @@ function cnMechStep(dt) {
   const g = cn.gearDn ? 1 : 0;
   if ((hyd && cb('LDG GR')) || (cn.gearEmer && g === 1)) cn.gearPos += Math.sign(g - cn.gearPos) * Math.min(Math.abs(g - cn.gearPos), dt / CN_P.gearTime);
 }
-function _cnRedraw() { try { if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); } try { cnPedSync(); } catch (e) { _swallow(e); } }
+function _cnRedraw() { try { drawPFD(); } catch (e) { _swallow(e); } }
 
 // ══ SIM — 고정익 운동식(14-simmode.js simFly 가 cn235 이면 여기로 넘긴다) ══
 let _cnOnGndPrev = true;

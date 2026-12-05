@@ -329,5 +329,5 @@ function ka32DirFail(on) {
 }
 try { appRegister({ ka32DirFail }); } catch (e) { _swallow(e); }
 try { if (typeof TOOLS !== 'undefined' && acIs('ka32')) { const i = TOOLS.findIndex(t => t[1] === 'toggleFirePanel'); TOOLS.splice(i < 0 ? TOOLS.length : i + 1, 0, ['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail']); } } catch (e) { _swallow(e); }
-// 기능 찾기(65-find.js)는 이 파일보다 뒤에 읽힌다 — 먼저 읽히면 window.FIND_ITEMS_AC 에 두고 65-find 가 합친다
-try { if (acIs('ka32')) (typeof FIND_ITEMS !== 'undefined' ? FIND_ITEMS : (window.FIND_ITEMS_AC = window.FIND_ITEMS_AC || [])).push(['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail', 'KA-32 동축 페달 차동 피치 방향 조종 고장 비상 요 yaw']); } catch (e) { _swallow(e); }
+// 기능 찾기(65-find.js)에 넣는다 — 00-ui.js findItemAdd
+try { if (acIs('ka32')) findItemAdd(['⚠ 방향 조종 고장(KA-32)', 'ka32DirFail', 'KA-32 동축 페달 차동 피치 방향 조종 고장 비상 요 yaw']); } catch (e) { _swallow(e); }

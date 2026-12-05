@@ -238,7 +238,6 @@ function sysMapSlot() {
 // FUEL n LOW(황) — 집합 탱크가 165 lbs 아래
 const FUEL_FT_FULL = { 1: 266, 2: 305 };          // 집합 탱크 가득(사진의 값)
 const FUEL_CAP = { fwd: 653, aft: 420, f5: 270 };  // 주 탱크 가득
-const FUEL_MAIN0 = FUEL_CAP;                        // (옛 이름)
 const FUEL_MAX = 2500;                              // 채울 수 있는 끝(lbs)
 const FUEL_FEED_PPH = 1000;                         // 주 탱크 → 집합 탱크(저절로)
 const FUEL_XFER_PPH = 1000, FUEL_F5_PPH = 840, FUEL_HI = 0.98;   // 이송 펌프 · F5 이송 · 고수준 감지(가득의 98%)
@@ -892,11 +891,11 @@ function _sysFuelPage(g, F) {
   g.fillText(`${fuelPress(1)}`, 336, 222); g.font = _f(9); g.fillText('PSI', 354, 222);
   g.font = _f(14); g.fillText(`${fuelPress(2)}`, 915, 220); g.font = _f(9); g.fillText('PSI', 933, 220);
   // 탱크
-  _sysTank(g, 507, 146, 191, 64, M.fwd / FUEL_MAIN0.fwd);
+  _sysTank(g, 507, 146, 191, 64, M.fwd / FUEL_CAP.fwd);
   _sysTank(g, 507, 218, 67, 162, fuel.ft1 / FUEL_FT_FULL[1]);
   _sysTank(g, 628, 212, 68, 163, fuel.ft2 / FUEL_FT_FULL[2]);
-  _sysTank(g, 507, 383, 191, 65, M.aft / FUEL_MAIN0.aft);
-  _sysTank(g, 556, 450, 92, 62, M.f5 / FUEL_MAIN0.f5);
+  _sysTank(g, 507, 383, 191, 65, M.aft / FUEL_CAP.aft);
+  _sysTank(g, 556, 450, 92, 62, M.f5 / FUEL_CAP.f5);
   tankLbl(466, 172, 'FWD', r0(M.fwd)); tankLbl(462, 236, 'FT 1', r0(fuel.ft1));
   tankLbl(745, 236, 'FT 2', r0(fuel.ft2)); tankLbl(464, 416, 'AFT', r0(M.aft)); tankLbl(520, 468, 'F5', r0(M.f5));
   // 펌프·밸브

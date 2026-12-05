@@ -47,6 +47,8 @@ const AC_TYPE = (() => {
 // 갈래까지 본다 — R22 는 Bell 206 갈래(acIs('b206') 도 참). 그 기종만 가리려면 acExact
 function acIs(k) { return AC_TYPE === k || AC_TYPES[AC_TYPE].family === k; }
 function acExact(k) { return AC_TYPE === k; }
+// 고정익인가(CN-235) — 기종 표의 fixed 로 본다. 여러 공용 파일이 부르므로 늦게 읽는 기종 파일(42-cn235)이 아니라 여기에 둔다(최적화 4)
+function acFixedWing() { return !!AC_TYPES[AC_TYPE].fixed; }
 function acR22() { return AC_TYPE === 'r22'; }
 // 이 기종에 있는 화면인가 — Bell 206 은 CDU(· 비행계획 창) · UPPER CONSOLE · SYSTEM 이 없다(무전 · 항법은 LOWER CONSOLE 의 항공전자 스택)
 function acScrOk(k) { if (k === 'pwr') return false;   // PWR(동력-속도 곡선) 창은 뺐다
