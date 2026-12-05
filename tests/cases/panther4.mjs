@@ -3,11 +3,11 @@
 export const name = '팬더 선택 속도 · 헤딩 창';
 export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 import { pngOf } from './map3d.mjs';
+import { appStarted } from '../lib/env.mjs';
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof pantherDraw === 'function' && typeof plcCdv === 'function', null, { timeout: 30000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const r = await page.evaluate(async () => {
     const w = ms => new Promise(res => setTimeout(res, ms));
     const o = {};

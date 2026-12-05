@@ -49,6 +49,24 @@ function _buildEnvNew() {
   return { dir, file, url: 'file://' + file + '?' + q.join('&') };
 }
 
+// ── 최적화 15 — 검사 손잡이(tests/lib/app-hooks.js · 검사에서만 부르는 함수)는 앱 파일에 두지 않고 검사 창마다 먼저 넣는다 ──
+//   이 브라우저로 만드는 모든 문맥(browser.newContext · browser.newPage)에 '먼저 읽는 글'(addInitScript)로 붙인다 — tests/run.mjs 가 부른다
+//   Playwright 는 먼저 읽는 글을 함수로 감싸 돌린다 — 그 안의 function 선언은 전역이 아니므로 이름마다 window 에 붙인다
+//   (불릴 때 앱의 맨 위 let · const 를 그대로 본다 — 감싼 함수 바깥이 같은 전역 범위다)
+export const APP_HOOKS_JS = path.join(HERE, 'app-hooks.js');
+export function appHooksScript() {
+  const src = fs.readFileSync(APP_HOOKS_JS, 'utf8');
+  const names = [...src.matchAll(/^function (\w+)/gm)].map(m => m[1]);
+  return `${src}\n;Object.assign(globalThis, { ${names.join(', ')} });\n//# sourceURL=app-hooks.js\n`;
+}
+export function withAppHooks(browser) {
+  if (browser.__appHooks) return browser;
+  const make = browser.newContext.bind(browser), content = appHooksScript();
+  browser.newContext = async (...a) => { const c = await make(...a); await c.addInitScript({ content }); return c; };
+  browser.__appHooks = true;
+  return browser;
+}
+
 // ── 효율 18 — 검사는 바깥 인터넷에 매달리지 않는다 ──
 //   · 지도 타일(위성 · 지형 · OSM)은 한 번 받은 것을 디스크(NET_CACHE · 기본 임시폴더/vfrsim-netcache)에 두고 다시 쓴다
 //     — 다음 실행부터는 인터넷 없이 같은 그림 · 같은 높이로 돈다(CI 는 이 폴더를 actions/cache 로 이어 쓴다).
@@ -139,9 +157,25 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
     () => typeof S === 'object' && S !== null && typeof distance === 'function' && typeof leafMap === 'object',
     null, { timeout: 20000 });
   await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(200);
-  if (cdu) { await page.evaluate(() => selectPanel('right', 'cdu')); await page.waitForTimeout(300); }
+  // 최적화 27 — 고정 대기 대신 조건 대기: 도움말이 닫히고 두 프레임 그린 뒤 · CDU 는 화면 글이 선 뒤
+  await page.waitForFunction(() => { const h = document.getElementById('help-overlay'); return !h || getComputedStyle(h).display === 'none'; }, null, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  if (cdu) {
+    await page.evaluate(() => selectPanel('right', 'cdu'));
+    await page.waitForFunction(() => { const e = document.getElementById('mainContentArea'); return !!(e && e.offsetParent && e.textContent.trim()); }, null, { timeout: 5000 }).catch(() => {});
+  }
   return page;
+}
+
+// 최적화 27 — 도움말('시작하기')이 떠 있으면 닫고, 닫혀 있으면 바로 넘어간다(두 프레임 그린 뒤 돌아온다)
+//   예전에는 검사마다 page.getByText('시작하기').click() 을 다시 불렀다 — openApp 이 이미 닫았으면 Playwright 가 단추가 보일 때까지
+//   30초를 기다린 뒤 실패(catch)해 검사 하나에 30초씩 버렸다. 도움말은 09-cdu.js init() 이 읽는 도중 띄우므로
+//   switchMode(09b 끝)가 있으면 띄울지 말지가 이미 정해졌다
+export async function appStarted(page) {
+  await page.waitForFunction(() => typeof switchMode === 'function', null, { timeout: 30000 }).catch(() => {});
+  const shown = await page.evaluate(() => { const h = document.getElementById('help-overlay'); return !!h && getComputedStyle(h).display !== 'none'; }).catch(() => false);
+  if (shown) await page.getByText('시작하기').click({ timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
 }
 
 // 기종 · 판을 바꿔 다시 연다 — page.goto 로 같은 탭을 다시 불러오지 않고, 같은 브라우저 문맥(같은 localStorage)의 새 탭으로 연 뒤

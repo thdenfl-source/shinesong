@@ -153,6 +153,9 @@ export async function run(page, t) {
     S.alt = _mGndFt(S.lat, S.lon);                                  // 땅에 내려앉아 있다
     const phys = _mGndFt(S.lat, S.lon) * 0.3048, floor = phys * MAP3D_EXAG, fake = r => ({ queryTerrainElevation: () => r });
     const o = { phys: +phys.toFixed(1), floor: +floor.toFixed(1), a0: +eoCamAlt(fake(0)).toFixed(1), aN: +eoCamAlt(fake(null)).toFixed(1), aHi: +(eoCamAlt(fake(floor + 10)) - floor).toFixed(1) };
+    // 최적화 1 — 3D 지도에 무엇을 땅 위에 놓는 곳(주기 기체 · 교통 · 외부 카메라 · 요구조자 · 함정 · SIM 시야)이 함께 쓰는 map3dGroundM
+    o.g = [fake(0), fake(null), fake(floor + 10), null].map(m => +map3dGroundM(m, S.lat, S.lon).toFixed(1));
+    o.gSea = +map3dGroundM(fake(0), 37.3, 126.3).toFixed(1);       // 바다(서해) — 0 은 그대로 0
     Object.assign(eo, { pwr: true, mode: 'MAN', az: -30, el: -15 });
     for (let i = 0; i < 3; i++) { _eoWantT = performance.now(); _eoCamera(); await __mapsIdle(4000); await w(150); }
     _eoWantT = performance.now(); _eoCamera();
@@ -163,6 +166,8 @@ export async function run(page, t) {
   });
   t.ok(G.phys > 10 && G.a0 >= G.floor + 0.5 && G.aN >= G.floor + 0.5 && Math.abs(G.aHi - 10.8) < 0.05,
     `EO/IR 카메라 — 지형 타일 전(0) · 지형 전(null)에도 그려진 땅(실제 ${G.phys}m × 과장 = ${G.floor}m) 위(${G.a0} · ${G.aN}m) · 그려진 땅이 더 높으면 그 위(+${G.aHi}m)`);
+  t.ok(G.g[0] === G.floor && G.g[1] === G.floor && Math.abs(G.g[2] - G.floor - 10) < 0.05 && G.g[3] === G.floor && G.gSea === 0,
+    `map3dGroundM — 타일 전(0) · 지형 전(null) · 지도 없음은 실제 땅 × 과장(${G.g.join(' · ')}m) · 바다는 0(${G.gSea})`);
   t.ok(G.cam !== null && G.gnd !== null && G.cam >= G.gnd + 0.5 && G.cam >= G.floor + 0.5,
     `땅에 내려앉은 채 시선을 돌려도 EO/IR 카메라는 땅 위(카메라 ${G.cam}m · 그려진 땅 ${G.gnd}m)`);
   // ── 전탐석 표시기 — 4분할 · 2분할 · 한 화면 · 칸 차례 ──

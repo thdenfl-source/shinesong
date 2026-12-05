@@ -53,8 +53,8 @@ function pfdRevMode() {
 }
 function pfdLayout(W, H, ctrlH) {
   const usableH = H - ctrlH;
-  const tapW = Math.max(56, Math.min(80, W * 0.075));
-  const vsiW = Math.max(26, Math.min(36, W * 0.04));
+  const tapW = clamp(W * 0.075, 56, 80);
+  const vsiW = clamp(W * 0.04, 26, 36);
   const aiH  = Math.floor(usableH * 0.5);                  // 자세계 · HSI 반반
   const hsiH = usableH - aiH;
   const FMA_H = FMA_MARGIN + FMA_BOX_H;
@@ -62,11 +62,11 @@ function pfdLayout(W, H, ctrlH) {
   const raBoxH = 16, botH = 20;
   const tY = FMA_H + 4, tH = aiH - tY - botH - 6;
   const altY = tY + raBoxH + 2, altH = tH - raBoxH - 2;
-  const engW = Math.round(Math.max(140, Math.min(300, W * 0.27)));
+  const engW = Math.round(clamp(W * 0.27, 140, 300));
   const raW  = tapW + vsiW;
   // 속도계는 왼쪽 엔진(EIS) 칸 바로 안쪽, 고도계는 그 거울 자리(좁은 화면은 종전처럼 양끝) — 자세 사이는 140px 이상 남긴다
   const inward = W >= 420;
-  const spdX = inward ? Math.max(pad, Math.min(engW + pad, Math.round(W / 2 - tapW - 70))) : pad;
+  const spdX = inward ? clamp(Math.round(W / 2 - tapW - 70), pad, engW + pad) : pad;
   const altX = inward ? W - spdX - tapW : W - pad - vsiW - tapW;
   // 자세계 오른쪽(고도계+승강계 바깥) 칸 — 메시지 시현창 · HOCAS · 스톱워치(넓이 420 이상 · 폭 90 이상)
   const sideX = altX + tapW + vsiW + 6;
@@ -122,7 +122,7 @@ function drawPFD() {
     return;
   }
   // Ka-32C — 사진 배치 계기판(62-ka32.js) · 가운데 EFIS 는 이 흰수리 PFD 를 따로 그려 옮긴다(ka32PfdInner 동안은 아래로 흘려보낸다)
-  if (typeof acIs === 'function' && acIs('ka32') && typeof ka32Draw === 'function' && !(typeof ka32PfdInner !== 'undefined' && ka32PfdInner)) {
+  if (acIs('ka32') && typeof ka32Draw === 'function' && !(typeof ka32PfdInner !== 'undefined' && ka32PfdInner)) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (cvs.id === 'pfd-ov-cvs') { ka32OverlayDraw(ctx, 0, 0, W, H); return; }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -130,7 +130,7 @@ function drawPFD() {
     return;
   }
   // AS565MB 팬더 — 아날로그 계기판 · CAUTION ADVISORY PANEL 7 Alpha(48-panther.js)
-  if (typeof acIs === 'function' && acIs('as565') && typeof pantherDraw === 'function') {
+  if (acIs('as565') && typeof pantherDraw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (cvs.id === 'pfd-ov-cvs') { pantherOverlayDraw(ctx, 0, 0, W, H); return; }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -138,7 +138,7 @@ function drawPFD() {
     return;
   }
   // Bell 206 — 유리 PFD 대신 아날로그 계기판(25-b206panel.js)을 FCP 위 칸에 그린다
-  if (typeof acIs === 'function' && acIs('b206') && typeof b206Draw === 'function') {
+  if (acIs('b206') && typeof b206Draw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // 3D 화면에 겹친 계기(계기 ON)는 여섯만 — 속도계 · 자세계/볼 · 고도계 · 승강계 · 토크 · 방향지시계
     if (cvs.id === 'pfd-ov-cvs' && typeof b206OverlayDraw === 'function') { b206OverlayDraw(ctx, 0, 0, W, H); return; }
@@ -147,7 +147,7 @@ function drawPFD() {
     return;
   }
   // S-92A — eIPP PFD(63c-s92pfd.js · 둥근 속도계 · 고도계 · HSI · NR/TGT/Q 호) — PFD 창 · 조종석 DU · 3D 화면에 겹친 계기(pfd-ov-cvs) 모두
-  if (typeof acIs === 'function' && acIs('s92') && typeof s92PfdDraw === 'function') {
+  if (acIs('s92') && typeof s92PfdDraw === 'function') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const roomH = (cvs.dataset.noFcp || cvs.id === 'pfd-ov-cvs') ? H : b206RoomH(cvs, H, CTRL_H);
     // PFD 창은 DU 베젤째(라인 셀렉트 키 · 63d-s92du.js) · 조종석 DU 는 화면만 · 3D 에 겹친 계기는 PFD 그림만
@@ -215,7 +215,7 @@ function drawNavSrcBox(x, y, w, h) {
     // DME HOLD(36-kuhsys.js navDmeHold) — 잡아 둔 국의 거리를 계속(ident 뒤 H)
     const hd = typeof navDmeHold !== 'undefined' ? navDmeHold[id] : null;
     const rr = hd || navRadios[id] || {};
-    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined && (!!hd || typeof navInRange !== 'function' || navInRange(rr, true));
+    const ok = rr.lat !== null && rr.lat !== undefined && rr.lon !== null && rr.lon !== undefined && (!!hd || navInRange(rr, true));
     rows.push({ src: id, ident: ok ? ((rr.id || '----') + (hd ? ' H' : '')) : '----',
                 lat: ok ? rr.lat : null, lon: ok ? rr.lon : null, color: '#44aaff', dme: true, elev: rr.elev || 0 });
   });
@@ -224,7 +224,7 @@ function drawNavSrcBox(x, y, w, h) {
   ctx.strokeStyle = '#3a4653'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   const cellH = (h - 4) / 3;
   const valFs = Math.max(8, Math.min(13, cellH * 0.34, w * 0.13));
-  const lblFs = Math.max(7, Math.min(10, valFs * 0.78));
+  const lblFs = clamp(valFs * 0.78, 7, 10);
   const lblFont = `${lblFs}px Helvetica Neue, Arial, sans-serif`;
   const valFont = `bold ${valFs}px Helvetica Neue, Arial, sans-serif`;
   rows.forEach((rw, i) => {
@@ -389,19 +389,19 @@ function drawEnginePanel(x, y, w, h) {
   ctx.fillStyle = 'rgba(18,30,48,0.55)'; ctx.fillRect(x, y, w, h);   // 땅 위에 반투명(속도계·고도계와 같은 빛)
   const m = 4, half = (w - m * 3) / 2;
   // 위: TGT · NG 숫자
-  const th = Math.max(36, Math.min(50, h * 0.2));
+  const th = clamp(h * 0.2, 36, 50);
   const num = (bx, title, l1, l2, v1, v2, dec) => {
     _engBox(bx, y + 9, half, th, title);
     ctx.font = 'bold 8px Helvetica Neue, Arial, sans-serif'; ctx.fillStyle = '#c6ced6';
     ctx.textAlign = 'left'; ctx.fillText(l1, bx + 3, y + 22);
     ctx.textAlign = 'right'; ctx.fillText(l2, bx + half - 3, y + 22);
-    ctx.font = `bold ${Math.max(10, Math.min(14, half * 0.17))}px Helvetica Neue, Arial, sans-serif`; ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${clamp(half * 0.17, 10, 14)}px Helvetica Neue, Arial, sans-serif`; ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left'; ctx.fillText(v1.toFixed(dec), bx + 3, y + 9 + th - 6);
     ctx.textAlign = 'right'; ctx.fillText(v2.toFixed(dec), bx + half - 3, y + 9 + th - 6);
   };
   num(x + m, 'TGT °C', 'TGT1', 'TGT2', P.e1.tgt, P.e2.tgt, 0);
   num(x + m * 2 + half, 'NG %', 'NG1', 'NG2', P.e1.ng, P.e2.ng, 1);
-  { const bx = x + m * 2 + half, fs = Math.max(6, Math.min(8, (th - 6) / 5.6)), st = fs * 1.1;   // 시동 중 — NG 숫자 옆 세로 START
+  { const bx = x + m * 2 + half, fs = clamp((th - 6) / 5.6, 6, 8), st = fs * 1.1;   // 시동 중 — NG 숫자 옆 세로 START
     if (engStarting(1)) drawStartVert(ctx, bx + half / 2 + (engStarting(2) ? -3 : 1), y + 11, st, fs);   // NG1 숫자와 NG2 숫자 사이
     if (engStarting(2)) drawStartVert(ctx, bx + half / 2 + (engStarting(1) ? 5 : 1), y + 11, st, fs);
     try { if (typeof simOeiInfo === 'function' && simOeiInfo()) drawOeiVert(ctx, bx + half / 2 + 1, y + 11, st * 1.4, fs); } catch (e) { _swallow(e); } }   // OEI 남은 시간
@@ -418,7 +418,7 @@ function drawEisRev(x, y, w, h) {
   try { D = eisData(); } catch (e) { return; }
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   const m = 4, G = 11;                                       // 칸 사이 · 제목 자리
-  const fsL = Math.max(8, Math.min(11, w * 0.04)), fsV0 = Math.max(10, Math.min(16, w * 0.058));
+  const fsL = clamp(w * 0.04, 8, 11), fsV0 = clamp(w * 0.058, 10, 16);
   const r0 = v => String(Math.round(v));
   // 칸 폭에 맞춰 숫자 크기를 줄인다(4자리 HYD 3000 이 서로 닿지 않게)
   const fit = (txt, maxW, fs) => { ctx.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`; const tw = ctx.measureText(txt).width; return tw > maxW ? Math.max(7, Math.floor(fs * maxW / tw)) : fs; };
@@ -476,14 +476,14 @@ const NPNR_MAX = 120;
 function drawNpNr(x, y, w, h, P) {
   _engBox(x, y, w, h, 'NP/NR %');
   const vals = [['NP1', P.e1.np], ['NR', P.nr], ['NP2', P.e2.np]];
-  const n = vals.length, colW = (w - 8) / n, barW = Math.max(6, Math.min(14, colW * 0.45));
+  const n = vals.length, colW = (w - 8) / n, barW = clamp(colW * 0.45, 6, 14);
   const top = y + 30, bot = y + h - 6, bh = bot - top;
-  const vToY = v => bot - bh * Math.max(0, Math.min(NPNR_MAX, v)) / NPNR_MAX;
+  const vToY = v => bot - bh * clamp(v, 0, NPNR_MAX) / NPNR_MAX;
   vals.forEach(([lbl, v], i) => {
     const cx = x + 4 + colW * (i + 0.5);
     ctx.font = 'bold 8px Helvetica Neue, Arial, sans-serif'; ctx.fillStyle = '#c6ced6'; ctx.textAlign = 'center';
     ctx.fillText(lbl, cx, y + 13);
-    ctx.font = `bold ${Math.max(9, Math.min(13, colW * 0.38))}px Helvetica Neue, Arial, sans-serif`;
+    ctx.font = `bold ${clamp(colW * 0.38, 9, 13)}px Helvetica Neue, Arial, sans-serif`;
     // NR 은 자동회전 RPM 수정표의 띠(녹 88~110 · 황 84~88/110~114 · 적) · NP 는 106% 넘으면 빨강
     const band = lbl === 'NR' ? (v > NR_HIGH_RED || v < NR_LOW_RED ? 'red' : v > NR_HIGH || v < NR_LOW_YEL ? 'yel' : 'ok') : (v > 106 ? 'red' : 'ok');
     const warn = band === 'red';
@@ -518,7 +518,7 @@ function drawStopwatch(x, y, w, h, cxC, RC0) {
   // 윗줄 — 이름표 · 시각
   ctx.textBaseline = 'alphabetic';
   // 칸이 좁으면(3D 에 겹친 작은 계기) 이름표를 빼고 시각만 — 글자가 겹치지 않게
-  const tTxt = typeof swText === 'function' ? swText() : '';
+  const tTxt = swText();
   ctx.font = `bold ${fs * 1.25}px Helvetica Neue, Arial, sans-serif`;
   const tW = ctx.measureText(tTxt).width;
   ctx.font = `bold ${fs * 0.8}px Helvetica Neue, Arial, sans-serif`;
@@ -584,7 +584,7 @@ function pfdMsgs() {
   // AFCS CAS(23-afcs.js afcsCas) — AFCS FAIL(적) · 1 · 2 APM OFF · AFCS DEGRADED · BOTH ON AHRS/ADC(황)
   try { if (typeof afcsCas === 'function') out.unshift(...afcsCas()); } catch (e) { _swallow(e); }
   // UPLIM · DH 고도 경고(01-state.js altLimMsgs) — UPLIM · MINIMUMS(황)
-  try { if (typeof altLimMsgs === 'function') out.unshift(...altLimMsgs()); } catch (e) { _swallow(e); }
+  try { out.unshift(...altLimMsgs()); } catch (e) { _swallow(e); }
   // 연료 계통 CAS(18-system.js fuelCas) — 1 · 2 F/L PRES · FUEL IMBALANCE · FUEL 1 · 2 LOW(황) · FUEL XFEED(녹)
   try { if (typeof fuelCas === 'function') fuelCas().forEach(m => out.push({ t: m.t, c: m.amber ? PFD_MSG_AMBER : PFD_MSG_GREEN })); } catch (e) { _swallow(e); }
   // 하부 콘솔 레버 SET, 또는 SIM 스페이스 두 번(simParkBrakeOn). 걸린 채 활주 착륙하면 빨갛게(simParkWarnOn)
@@ -749,12 +749,12 @@ function casSorted() { return [...casAct.values()].sort((a, b) => a.lvl - b.lvl 
 //   — 크기가 다른 두 캔버스가 번갈아 그리며 줄 수가 오락가락해 소프트키 CAS 가 깜박이던 일(Cockpit 모드 · PFD 팝아웃)
 function casView(lines, commit = true) {
   casUpdate();
-  const L = Math.max(2, Math.min(CAS_MAX_LINES, lines | 0));
+  const L = clamp(lines | 0, 2, CAS_MAX_LINES);
   const all = casSorted(), W = all.filter(m => m.lvl === 1), R = all.filter(m => m.lvl !== 1);
   if (W.length + R.length <= L) { if (commit) { casScroll = 0; casLastView = { up: 0, dn: 0 }; } return { list: all, tag: '', up: 0, dn: 0 }; }
   const w = W.slice(0, Math.min(W.length, L - 1));
   const slots = Math.max(0, L - 1 - w.length);
-  const sc = Math.max(0, Math.min(casScroll, R.length - slots));
+  const sc = clamp(R.length - slots, 0, casScroll);
   const up = sc, dn = Math.max(0, R.length - sc - slots);
   if (commit) { casScroll = sc; casLastView = { up, dn }; }
   return { list: [...w, ...R.slice(sc, sc + slots)], tag: `${up ? up + '↑' : ''}${up && dn ? '  ' : ''}${dn ? dn + '↓' : ''}`, up, dn };
@@ -868,13 +868,13 @@ function drawPfdSideMsgs(S0, swY) {
   const all = pfdMsgs();
   _pfdMsgBottom = S0.y;
   ctx.save();
-  let mfs = Math.max(8, Math.min(11, S0.w * 0.085));
+  let mfs = clamp(S0.w * 0.085, 8, 11);
   ctx.font = `bold ${mfs}px Helvetica Neue, Arial, sans-serif`;
   const widest = Math.max(ctx.measureText('20↑  20↓').width, ...all.map(m => ctx.measureText(m.t).width));
   if (widest > S0.w - 8) { mfs = Math.max(6, mfs * (S0.w - 8) / widest); ctx.font = `bold ${mfs}px Helvetica Neue, Arial, sans-serif`; }
   // 창 높이 — 스톱워치 위 4px 까지(HOCAS 가 있던 자리까지)
   const bh = Math.max(mfs * 1.3 + 6, (Number.isFinite(swY) ? swY - 4 : S0.y + S0.h) - S0.y);
-  const lines = Math.max(2, Math.min(CAS_MAX_LINES, Math.floor((bh - 6) / (mfs * 1.3)))), main = pfdMainCvs();
+  const lines = clamp(Math.floor((bh - 6) / (mfs * 1.3)), 2, CAS_MAX_LINES), main = pfdMainCvs();
   if (main) pfdCasLines = lines;
   const V = casView(lines, main), msgs = V.tag ? [...V.list, { t: V.tag, c: '#ffffff' }] : V.list;
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(S0.x, S0.y, S0.w, bh);
@@ -889,12 +889,12 @@ function drawPfdSideMsgs(S0, swY) {
 function pfdRightCol(L, W) {
   if (!L.sideOn) return hsiRightCol(L.hsi.x, L.hsi.y, L.hsi.w, L.hsi.h, W / 2);
   const S0 = L.side;
-  const fs = Math.max(8, Math.min(11, S0.w * 0.085));
+  const fs = clamp(S0.w * 0.085, 8, 11);
   const colW = 8, colGap = 6;
   const swH = Math.round(fs * 3.6 + 8), swY = S0.y + S0.h - swH;
-  const box0 = Math.max(30, Math.min(S0.w - 8 - colW - colGap, S0.h * 0.40));
+  const box0 = clamp(S0.h * 0.40, 30, S0.w - 8 - colW - colGap);
   let box = box0;
-  if (Number.isFinite(_pfdMsgBottom)) box = Math.max(30, Math.min(box0, (swY - 4) - (_pfdMsgBottom + 4) - (fs * 4.8 + 18)));
+  if (Number.isFinite(_pfdMsgBottom)) box = clamp((swY - 4) - (_pfdMsgBottom + 4) - (fs * 4.8 + 18), 30, box0);
   const bx = S0.x + 4 + Math.max(0, (S0.w - 8 - colW - colGap - box) / 2);
   return { fs, colW, colGap, box, bx, left: S0.x, width: S0.w, swH, swY };
 }
@@ -912,7 +912,7 @@ function drawPfdInset(R0) {
   ctx.save();
   ctx.beginPath(); ctx.rect(R0.x, R0.y, R0.w, R0.h); ctx.clip();
   ctx.fillStyle = '#05101a'; ctx.fillRect(R0.x, R0.y, R0.w, R0.h);
-  const fs = Math.max(8, Math.min(11, R0.w * 0.07));
+  const fs = clamp(R0.w * 0.07, 8, 11);
   if (!tcas && typeof ckMapDraw === 'function') {
     try { ckMapDraw(ctx, R0.x, R0.y, R0.w, R0.h); } catch (e) { _swallow(e); }
   } else {
@@ -922,7 +922,7 @@ function drawPfdInset(R0) {
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ctx.fillStyle = '#d8dde2'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r / 3, cy + Math.sin(a) * r / 3, 1.4, 0, Math.PI * 2); ctx.fill(); }
     for (let i = 0; i < 36; i++) {                    // 바깥 고리 눈금(30° 마다 길게)
-      const a = i / 36 * Math.PI * 2 - (S.hdg || 0) * Math.PI / 180, l = i % 3 === 0 ? 7 : 3;
+      const a = i / 36 * Math.PI * 2 - (S.hdg || 0) * D2R, l = i % 3 === 0 ? 7 : 3;
       ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r); ctx.lineTo(cx + Math.sin(a) * (r - l), cy - Math.cos(a) * (r - l)); ctx.stroke();
     }
     ctx.fillStyle = '#ffffff';                        // 내 기체
@@ -953,7 +953,7 @@ function pfdInsetHit(px, py) {
 function hsiRightCol(x, y, w, h, cxC) {
   const G = hsiGeom(x, y, w, h, cxC);
   const sideW = Math.max(60, G.rightW);
-  const fs = Math.max(8, Math.min(11, sideW * 0.10));
+  const fs = clamp(sideW * 0.10, 8, 11);
   const colW = 8, colGap = 6;                      // HOCAS 오른쪽에 컬렉티브 막대
   const swH = Math.round(fs * 3.6 + 8);            // 스톱워치 칸 높이(시각 한 줄 + 버튼 한 줄)
   const box0 = Math.min(sideW - 8 - colW - colGap, h * 0.40);
@@ -962,7 +962,7 @@ function hsiRightCol(x, y, w, h, cxC) {
   let box = box0;
   if (Number.isFinite(_pfdMsgBottom)) {
     const room = (y + h - 6 - swH - 4) - (_pfdMsgBottom + 4) - (fs * 4.8 + 18);
-    box = Math.max(30, Math.min(box0, room));
+    box = clamp(room, 30, box0);
   }
   return { G, sideW, fs, colW, colGap, box, bx, left: bx - 4, width: box0 + colW + colGap + 8, swH, swY: y + h - 6 - swH };
 }
@@ -992,7 +992,7 @@ function fmaCells(x, w) {
   let cellW = Math.floor((w - FMA_MARGIN * 2 - FMA_GAP * 2) / 3 / 2);
   // 속도계 · 고도계를 가운데로 모은 배치(pfdLayout — 넓이 420 이상)에서는 왼쪽 EIS 칸과 닿지 않게 그 사이에 둔다
   if (w >= 420) {
-    const engW = Math.round(Math.max(140, Math.min(300, w * 0.27)));
+    const engW = Math.round(clamp(w * 0.27, 140, 300));
     cellW = Math.min(cellW, Math.floor((w - engW * 2 - 12 - FMA_GAP * 2) / 3));
   }
   const total = cellW * 3 + FMA_GAP * 2;
@@ -1086,7 +1086,7 @@ function drawFMA(x, y, w) {
   };
 
   ctx.save();
-  ctx.font = `bold ${Math.max(8, Math.min(11, w * 0.030))}px 'Helvetica Neue', 'Arial', sans-serif`;
+  ctx.font = `bold ${clamp(w * 0.030, 8, 11)}px 'Helvetica Neue', 'Arial', sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
   for (let i = 0; i < 3; i++) {
@@ -1103,7 +1103,7 @@ function drawFMA(x, y, w) {
     if (armed[i]) {
       // 주 모드 + 무장 모드를 한 칸에 나란히. 둘을 합친 폭을 재어 가운데 맞춘다.
       const mainF = ctx.font;
-      const smallF = `bold ${Math.max(7, Math.min(9, w * 0.024))}px 'Helvetica Neue', 'Arial', sans-serif`;
+      const smallF = `bold ${clamp(w * 0.024, 7, 9)}px 'Helvetica Neue', 'Arial', sans-serif`;
       ctx.font = mainF;  const w1 = ctx.measureText(modes[i]).width;
       ctx.font = smallF; const w2 = ctx.measureText(armed[i]).width;
       const gap2 = 4, total = w1 + gap2 + w2;

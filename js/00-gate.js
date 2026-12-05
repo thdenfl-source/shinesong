@@ -69,15 +69,15 @@
   try {
     const u = new URL(location.href), h = u.searchParams.get('h');
     if (h) {
-      let raw = null; try { raw = JSON.parse(localStorage.getItem('vfrHandoff') || 'null'); } catch (e) { raw = null; }
+      let raw = null; raw = lsJson('vfrHandoff', null);
       if (raw && raw.n === h && Date.now() - raw.t < 120000) {
         sessionStorage.setItem(LOCK_KEY, '1');
         const st = u.searchParams.get('start');
         if (st && /^(pc|cockpit|simple|sim)$/.test(st)) { sessionStorage.setItem('vfrStartMode', st); window.vfrStartMode = st; }
         sessionStorage.removeItem('vfrChooseAgain');
-        if (typeof setAircraftType === 'function' && typeof AC_TYPE !== 'undefined') setAircraftType(AC_TYPE, false);   // 고른 기종을 다음에도
+        if (typeof AC_TYPE !== 'undefined') setAircraftType(AC_TYPE, false);   // 고른 기종을 다음에도
       }
-      try { localStorage.removeItem('vfrHandoff'); } catch (e) { /* 그만 */ }
+      lsDel('vfrHandoff');
       ['h', 'start', 'ac', 'choose'].forEach(q => u.searchParams.delete(q));
       history.replaceState(history.state, '', u.toString());
     }
@@ -138,10 +138,10 @@
       window.vfrStartMode = mode;
       if (mode !== 'pc' && typeof bootCover === 'function') bootCover(true);   // 고른 화면으로 넘어가는 동안 PC 화면이 비치지 않게(14b-simgnd.js 가 걷는다)
       setUnlocked();
-      if (ac && typeof AC_TYPE !== 'undefined' && ac !== AC_TYPE && typeof setAircraftType === 'function') {
+      if (ac && typeof AC_TYPE !== 'undefined' && ac !== AC_TYPE) {
         // 다시 불러온 페이지에 고른 화면 · 잠금 풀림을 확실히 넘긴다(위 넘겨주기 — 표는 이 브라우저 localStorage 에만)
         const n = Math.random().toString(36).slice(2, 12);
-        try { localStorage.setItem('vfrHandoff', JSON.stringify({ n, t: Date.now() })); } catch (e) { /* 그만 */ }
+        lsSetJson('vfrHandoff', { n, t: Date.now() });
         setAircraftType(ac, true, { h: n, start: mode });
       }
     };

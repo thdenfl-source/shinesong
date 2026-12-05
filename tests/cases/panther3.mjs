@@ -1,16 +1,17 @@
 // AS565MB 팬더 하부 콘솔 — 실기 배치(js/48d-panther-lowcon.js) · 화면의 노브 · 스위치를 마우스로 눌러 시뮬레이터 상태가 바뀌는지 본다
+import { appStarted } from '../lib/env.mjs';
 export const name = '팬더 하부 콘솔 실기 배치';
 export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 const LC_H_T = 1600;   // 하부 콘솔 그림 높이(js/48d LC_H — 맨 아래 줄 DIRECT GYRO · PARKING)
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof plcDo === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click({ timeout: 3000 }).catch(() => {});
+  await appStarted(page);
   // 바쁜 CI 에서는 처음 도움말 창(#help-overlay)이 늦게 떠 콘솔을 덮는다 — 닫힐 때까지
   for (let i = 0; i < 20; i++) {
     const open = await page.evaluate(() => { const h = document.getElementById('help-overlay'); return !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().width > 0; });
     if (!open) break;
-    await page.getByText('시작하기').click({ timeout: 1000 }).catch(() => {}); await page.waitForTimeout(300);
+    await appStarted(page);
   }
   await page.evaluate(() => { try { ovhdReset(); } catch (e) { /* 그만 */ } selectPanel('right', 'lcon', true); });
   await page.waitForTimeout(900);

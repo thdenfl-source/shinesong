@@ -16,21 +16,21 @@ const S92_KEY = 's92State';
 const S92_DEF = { gear: 'DOWN', floatArm: 'OFF', depHvr: false };
 let s92s = Object.assign({}, S92_DEF);
 try { const v = JSON.parse(localStorage.getItem(S92_KEY) || 'null'); if (v && typeof v === 'object') for (const k in S92_DEF) if (k in v) s92s[k] = v[k]; } catch (e) { _swallow(e); }
-function _s92Save() { try { localStorage.setItem(S92_KEY, JSON.stringify(s92s)); } catch (e) { _swallow(e); } }
+function _s92Save() { lsSetJson(S92_KEY, s92s); }
 const _s92T = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _s92Toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
 
 // ── Vendor(전탐석 — EO/IR · 탐색레이더 · 녹화기 · 표시기) 전원 ──
 //   흰수리는 하부 콘솔 MPP 패널 DMM 스위치를 거치지만 S-92 에는 그 패널이 없다 — 기체 AC 전기(발전기 · APU · 지상 전원)가 있으면 언제나 들어온다.
 //   AC 가 들어오는 때마다 녹화기도 저절로 켜진다(시동 몇 초 뒤 표시기 화면이 뜬다 — 사용자가 끄면 다음에 AC 가 다시 들어올 때까지 꺼 둔다)
-function s92VendorPwr() { try { return typeof elecState !== 'function' || !!elecState().ac; } catch (e) { return true; } }
+function s92VendorPwr() { try { return !!elecState().ac; } catch (e) { return true; } }
 let _s92VAc = null;
 function s92VendorStep() {
   const ac = s92VendorPwr();
   if (ac && _s92VAc !== true && typeof dvr !== 'undefined' && !dvr.pwr) {
     dvr.pwr = true; dvr.boot = typeof DVR_BOOT_S !== 'undefined' ? DVR_BOOT_S : 3;
     if (typeof disp !== 'undefined') disp.pwr = true;
-    try { if (typeof dvrRender === 'function') dvrRender(); } catch (e) { _swallow(e); }
+    try { dvrRender(); } catch (e) { _swallow(e); }
   }
   _s92VAc = ac;
 }
@@ -45,7 +45,7 @@ function s92GearSet(down) {
   if (want === 'UP' && gnd) { _s92Toast('LDG GEAR — 바퀴에 무게가 실려 있어 올라가지 않습니다(WOW 잠금)', 'warn', 2400); return false; }
   s92s.gear = want; _s92Save();
   _s92Toast(`LDG GEAR ${want}`);
-  try { if (typeof fdrNote === 'function') fdrNote('착륙장치 ' + want); } catch (e) { _swallow(e); }
+  try { fdrNote('착륙장치 ' + want); } catch (e) { _swallow(e); }
   return true;
 }
 // 바퀴를 올린 채 낮게 · 느리게 — 경고(차양 LDG GEAR 램프 · 음성은 CAS 가 맡지 않는다)
@@ -63,10 +63,10 @@ const S92G_HIT = [
   [24, 100, 130, 40, 'ack'], [1006, 100, 130, 40, 'ack'],
   [512, 28, 44, 40, 'fire1'], [558, 28, 44, 40, 'apuFire'], [604, 28, 44, 40, 'fire2'],
 ];
-function _s92Cas() { try { if (typeof casUpdate === 'function') casUpdate(); return typeof casAct !== 'undefined' ? casAct : new Map(); } catch (e) { return new Map(); } }
+function _s92Cas() { try { casUpdate(); return typeof casAct !== 'undefined' ? casAct : new Map(); } catch (e) { return new Map(); } }
 function s92GlareState() {
   const A = _s92Cas(), has = t => A.has(t);
-  let ack = ''; try { ack = typeof casAckPending === 'function' ? casAckPending() : ''; } catch (e) { _swallow(e); }
+  let ack = ''; try { ack = casAckPending(); } catch (e) { _swallow(e); }
   const ov = (id, d) => _s92T(() => ovhdGet(id), d);
   return {
     mw: ack === 'W', mc: ack === 'C',
@@ -136,7 +136,7 @@ function s92GlareDraw(c) {
   c._s92g = true;
 }
 function s92GlareAct(a) {
-  if (a === 'ack') { try { if (typeof casAckAll === 'function') casAckAll('MEP'); } catch (e) { _swallow(e); } return; }
+  if (a === 'ack') { try { casAckAll('MEP'); } catch (e) { _swallow(e); } return; }
   try {
     if (a === 'apuFire') { const v = ovhdGet('apuFire') === 'PULLED' ? 'IN' : 'PULLED'; ovhdSet('apuFire', v); _s92Toast(`APU FIRE T-HANDLE ${v}`); }
     else { const v = ovhdGet(a) === 'ARM' ? 'UNARMED' : 'ARM'; ovhdSet(a, v); _s92Toast(`${a === 'fire1' ? '#1' : '#2'} ENG FIRE T-HANDLE ${v === 'ARM' ? 'PULLED(ARM — 엔진 연료 차단 · 소화기 무장)' : 'IN'}`, v === 'ARM' ? 'warn' : ''); }
@@ -154,18 +154,11 @@ document.addEventListener('pointerdown', ev => { const a = s92GlareHit(ev); if (
 document.addEventListener('click', ev => { if (s92GlareHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 
 // ── 예비 계기(ESIS) — 자세(구) · 속도 띠 · 고도 띠 · 방위 · 200×200 칸에 그린다(차양 · 따로 쓰는 캔버스가 함께 쓴다) ──
-function s92StbyDraw(c) {
-  const g = c.getContext('2d'); if (!g) return;
-  const W = c.width, H = c.height, k = Math.min(W, H) / 200;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050607'; g.fillRect(0, 0, W, H);
-  g.setTransform(k, 0, 0, k, (W - 200 * k) / 2, (H - 200 * k) / 2);
-  _s92EsisPaint(g);
-}
 function _s92EsisPaint(g) {
   g.fillStyle = '#050607'; g.fillRect(0, 0, 200, 200);
   const pit = _s92T(() => S.pit, 0) || 0, bnk = _s92T(() => S.bnk, 0) || 0;
   g.save(); g.beginPath(); g.rect(40, 22, 120, 150); g.clip();
-  g.translate(100, 97); g.rotate(-bnk * Math.PI / 180); g.translate(0, pit * 3);
+  g.translate(100, 97); g.rotate(-bnk * D2R); g.translate(0, pit * 3);
   g.fillStyle = '#2f7fd0'; g.fillRect(-200, -400, 400, 400); g.fillStyle = '#8a5a2a'; g.fillRect(-200, 0, 400, 400);
   g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-200, 0); g.lineTo(200, 0); g.stroke();
   g.lineWidth = 1.2; g.font = '9px Arial'; g.fillStyle = '#fff'; g.textAlign = 'right'; g.textBaseline = 'middle';
@@ -267,7 +260,7 @@ function s92GripPress(k) {
   if (k === 'hcut') {
     const cut = _s92T(() => ovhdState.cableCut === 'CUT', false);
     if (cut) { try { ovhdSet('cableCut', 'NORM'); } catch (e) { _swallow(e); } _s92Toast('호이스트 케이블 — 새 케이블(훈련 재설정)'); }
-    else if ((s92GripPress._hc || 0) > now) { try { ovhdSet('cableCut', 'CUT'); } catch (e) { _swallow(e); } _s92Toast('HOIST SHEAR — 호이스트 케이블 절단', 'err', 3000); try { if (typeof fdrNote === 'function') fdrNote('호이스트 케이블 절단'); } catch (e) { _swallow(e); } }
+    else if ((s92GripPress._hc || 0) > now) { try { ovhdSet('cableCut', 'CUT'); } catch (e) { _swallow(e); } _s92Toast('HOIST SHEAR — 호이스트 케이블 절단', 'err', 3000); try { fdrNote('호이스트 케이블 절단'); } catch (e) { _swallow(e); } }
     else { s92GripPress._hc = now + 4000; _s92Toast('HOIST SHEAR — 덮개 열림 · 다시 누르면 절단', 'warn', 2500); }
     return true;
   }
@@ -281,7 +274,7 @@ function s92GripPress(k) {
   }
   if (k === 'depHvr') { s92TransUp(); return true; }   // 15 — DEP HVR 은 TRANS UP(G/A) 과 같은 길
   if (k === 'ga') { try { if (typeof gaOn !== 'undefined' && gaOn) { gaRelease(); _s92Toast('GO AROUND 풀림'); } else if (typeof gaEngage === 'function') { gaEngage(); _s92Toast('GO AROUND'); } } catch (e) { _swallow(e); } return true; }
-  if (k === 'hook') { _s92Toast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { if (typeof fdrNote === 'function') fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } return true; }
+  if (k === 'hook') { _s92Toast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } return true; }
   return false;
 }
 
@@ -302,10 +295,10 @@ function s92FailSet(k, on = true) {
   if (!(k in S92F_NAME)) return;
   s92f[k] = !!on;
   if (k === 'gen1' || k === 'gen2') {
-    try { if (typeof elecFaultSet === 'function') elecFaultSet(k, on ? 'UV' : null); if (!on && typeof elecGcu !== 'undefined') elecGcu.trip[k === 'gen1' ? 1 : 2] = false; } catch (e) { _swallow(e); }
+    try { elecFaultSet(k, on ? 'UV' : null); if (!on && typeof elecGcu !== 'undefined') elecGcu.trip[k === 'gen1' ? 1 : 2] = false; } catch (e) { _swallow(e); }
   }
   if (k === 'mgb' && !on) { s92f.mgbP = S92F_MGB.p; s92f.mgbT = S92F_MGB.t; }
-  if (on) { try { if (typeof fdrNote === 'function') fdrNote(`S-92 고장 — ${S92F_NAME[k]}`, 'err'); } catch (e) { _swallow(e); } }
+  if (on) { try { fdrNote(`S-92 고장 — ${S92F_NAME[k]}`, 'err'); } catch (e) { _swallow(e); } }
 }
 function s92FailAny() { return Object.keys(S92F_NAME).some(k => s92f[k]); }
 const _s92Rot = () => _s92T(() => (engParams().nr || 0) > 40, true);
@@ -407,7 +400,7 @@ function s92RtnStep() {
   if (nm < S92_RTN.capNm && S.spd < S92_RTN.capKt) { s92sar.rtn = false; s92HovHold(); return; }
   try {
     selHdg = ((Math.round(brg) + 359) % 360) + 1; hdgSelOn = true; rollApOn = true;   // selHdg 는 진방위(09-cdu.js 가 toTrue 로 넣는다)
-    selSpd = Math.round(Math.max(S92_RTN.vmin, Math.min(S92_RTN.vmax, S92_RTN.vmax * nm / S92_RTN.slowNm)));
+    selSpd = Math.round(clamp(S92_RTN.vmax * nm / S92_RTN.slowNm, S92_RTN.vmin, S92_RTN.vmax));
     if (nm < S92_RTN.capNm * 3) selSpd = Math.min(selSpd, S92_RTN.capKt - 5);
   } catch (e) { _swallow(e); }
 }

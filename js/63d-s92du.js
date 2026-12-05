@@ -60,7 +60,7 @@ function _s92dSave() {
 // 이름으로 부른다(있으면) — 흰수리 FCP · 소프트키와 같은 함수
 const _s92dCall = (n, ...a) => { const f = window[n]; if (typeof f !== 'function') return undefined; try { return f(...a); } catch (e) { _swallow(e); return undefined; } };
 const _s92dBez = () => (typeof S92_BEZ !== 'undefined' ? S92_BEZ : { w: 230, h: 285, sx: 29, sy: 29, sw: 172, sh: 226, side: [81, 106, 131, 156, 180, 205], bot: [46.5, 70.5, 94.5, 118.5, 142.5, 166.5, 190.5], lx: 13, rx: 217, by: 270 });
-const _s92d3 = v => String(((Math.round(v) % 360) + 360) % 360 || 360).padStart(3, '0');
+const _s92d3 = v => String(normA(Math.round(v)) || 360).padStart(3, '0');
 
 // ── 메뉴 — 화면(page) × 메뉴(TOP · REF · CTL …) → { L:[6], R:[6], B:[7] } ──
 //   항목: lbl · sub(값) · on(켜짐 → 반전) · dim(못 씀 → 회색) · act · go(하위 메뉴 · 테두리) · back · rep(누르고 있으면 되풀이)
@@ -69,7 +69,7 @@ const _s92dRow = (name, val, dn, up) => [
   { lbl: `+ ${name}`, sub: val, act: up, rep: true }];
 const _s92dBack = { lbl: 'BACK', back: true };
 const _s92dNavT = k => () => { s92du.nav[k] = !s92du.nav[k]; _s92dSave(); };
-const _s92dAck = () => (typeof casAckPending === 'function' ? casAckPending() : '');
+const _s92dAck = () => casAckPending();
 function _s92dMenus() {
   // N — 지금 다루는 DU 의 NAV 설정(메뉴는 한 번 만들어 DU 다섯이 함께 쓴다)
   const N = new Proxy({}, { get: (t, k) => s92du.nav[k], set: (t, k, v) => { s92du.nav[k] = v; return true; } });
@@ -102,7 +102,7 @@ function _s92dMenus() {
     PFD: {
       // 맨 위 — 아래 서브포맷(FULL · ARC · HOVER · COMP · CAT A) · 오른쪽 OVLY ▸ · CTL ▸ · CWM · 왼쪽 항법 원천 · 방위 바늘
       TOP: {
-        L: [{}, {}, { lbl: 'SIM', on: () => _spV(() => simModeOn, false), dim: () => typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED, act: () => _s92dCall('simModeBtnPress') }, {}, {}, {}],
+        L: [{}, {}, { lbl: 'SIM', on: () => _spV(() => simModeOn, false), act: () => _s92dCall('simModeBtnPress') }, {}, {}, {}],
         R: [
           { lbl: 'REF', go: 'REF' },
           { lbl: 'NAV', go: 'NAVM' },
@@ -177,7 +177,7 @@ function _s92dMenus() {
 let _s92dM = null;
 // HLTH · UTIL 메뉴는 63e-s92mfd.js 가 만든다 — S-92 파일은 기종을 고를 때 늦게 읽혀 63d 와 63e 사이에 그리기가 돌 수 있다.
 //   그때 만든 메뉴(HLTH · UTIL 이 빈 것)를 굳혀 두면 끝까지 키가 듣지 않는다 — 63e 가 읽힐 때까지는 굳히지 않는다.
-const _s92dFull = () => (typeof acReady !== 'function' || acReady()) && typeof s92HlthMenus === 'function' && typeof s92UtilMenus === 'function';
+const _s92dFull = () => acReady() && typeof s92HlthMenus === 'function' && typeof s92UtilMenus === 'function';
 function _s92dMenu(d) {
   if (!_s92dM || (!_s92dM._full && _s92dFull())) { _s92dM = _s92dMenus(); _s92dM._full = _s92dFull(); }
   if ((d.menu === 'REF' || d.menu === 'CTL') && d.pg === 'PFD' && d.t && performance.now() - d.t > S92D_IDLE_MS) { d.menu = 'TOP'; d.stack = []; }   // REF · CTL 은 45초 동안 누르지 않으면 맨 위로
@@ -186,12 +186,12 @@ function _s92dMenu(d) {
 }
 function _s92dSpd(s) {
   const o = [1, 2, 4, 8], i = Math.max(0, o.indexOf(_spV(() => simSpeed, 1)));
-  _s92dCall('setSimSpeed', o[Math.max(0, Math.min(o.length - 1, i + s))]);
+  _s92dCall('setSimSpeed', o[clamp(i + s, 0, o.length - 1)]);
 }
 const S92D_RNG = [0.5, 1, 2, 5, 10, 20, 40, 80, 160];
 function _s92dRng(s) {
   const i = Math.max(0, S92D_RNG.indexOf(s92du.nav.rng));
-  s92du.nav.rng = S92D_RNG[Math.max(0, Math.min(S92D_RNG.length - 1, (i < 0 ? 4 : i) + s))]; _s92dSave();
+  s92du.nav.rng = S92D_RNG[clamp((i < 0 ? 4 : i) + s, 0, S92D_RNG.length - 1)]; _s92dSave();
 }
 // 메뉴 한쪽 줄 — 배열 또는 (화면 상태에 따라 바뀌면) 배열을 돌려주는 함수
 const _s92dSide = (m, k) => { const v = m && m[k]; try { return (typeof v === 'function' ? v() : v) || []; } catch (e) { return []; } };
@@ -217,7 +217,7 @@ function s92DuKey(du, key) {
     if (pg === 'VIDEO' && d.pg === 'VIDEO' && !d.off) d.vid = S92D_VID[(S92D_VID.indexOf(d.vid) + 1) % S92D_VID.length];
     d.pg = pg; d.menu = 'TOP'; d.stack = []; d.off = false; } }
   else if (key === 'OFF') d.off = !d.off;
-  else if (/^(BRT|LUM|CONT)[+-]$/.test(key)) { const b = key.slice(0, -1).toLowerCase(), s = key.endsWith('+') ? 0.1 : -0.1; d[b] = Math.round(Math.max(0.3, Math.min(1, d[b] + s)) * 10) / 10; }
+  else if (/^(BRT|LUM|CONT)[+-]$/.test(key)) { const b = key.slice(0, -1).toLowerCase(), s = key.endsWith('+') ? 0.1 : -0.1; d[b] = Math.round(clamp(d[b] + s, 0.3, 1) * 10) / 10; }
   else if (/^[LRB]\d$/.test(key)) {
     if (d.off) return false;
     const it = _s92dItem(du, key);
@@ -235,8 +235,8 @@ function s92DuKey(du, key) {
 // 누르고 있으면 되풀이할 키인가(REF · CTL 의 − · +)
 function s92DuKeyRep(du, key) { const it = /^[LRB]\d$/.test(key || '') ? _s92dItem(du, key) : null; return !!(it && it.rep); }
 function s92DuRedraw() {
-  try { if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); }
-  try { const w = document.getElementById('sysp-wrap'); if (w && !w.classList.contains('page-hidden') && typeof sysDraw === 'function') sysDraw(); } catch (e) { _swallow(e); }
+  try { drawPFD(); } catch (e) { _swallow(e); }
+  try { const w = document.getElementById('sysp-wrap'); if (w && !w.classList.contains('page-hidden')) sysDraw(); } catch (e) { _swallow(e); }
   try { if (typeof ckpitDraw === 'function') ckpitDraw(); } catch (e) { _swallow(e); }
 }
 // 조종석 MFD · EICAS 를 누르면 — SYSTEM 팝아웃에 그 DU 를(이미 떠 있으면 DU 만 바꾼다 · 같은 DU 면 닫는다)
@@ -325,7 +325,7 @@ function _s92dDim(g, d, x, y, w, h) {
 const S92D_RBEZ = { w: 290, h: 252, sx: 15, sy: 15, sw: 260, sh: 196, btn: [89, 117, 145, 173, 201], bw: 18, by: 230 };
 function _s92dRadar(g, x, y, w, h) {
   try { s92RdrLblSync(); } catch (e) { _swallow(e); }
-  if (typeof rdrDrawTo === 'function') { try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); } }
+  try { rdrDrawTo(g, x, y, w, h); return; } catch (e) { _swallow(e); }
   g.fillStyle = '#000'; g.fillRect(x, y, w, h);
   const fs = Math.max(10, Math.round(h / 12));
   g.font = `bold ${fs}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3dff6a';
@@ -348,8 +348,8 @@ function s92RdrLblSync() {
 }
 function s92RdrBtn(n) {
   if (typeof rdr === 'undefined') return false;
-  if (n === 1) { if (typeof rdrChartSet !== 'function') return false; rdrChartSet(!rdr.chart); return true; }
-  if (typeof rdrCkptOk === 'function' && !rdrCkptOk()) {
+  if (n === 1) { rdrChartSet(!rdr.chart); return true; }
+  if (!rdrCkptOk()) {
     try { uiToast('레이더 권한이 전탐석(CABIN)에 있습니다 — RDR CMD 를 SHARE · CKPT 로', 'warn', 2500); } catch (e) { _swallow(e); }
     return false;
   }
@@ -422,7 +422,7 @@ function _s92dLabels(g, d, du) {
   };
   _s92dSide(m, 'L').forEach((it, i) => one(it, 6, P.side[i], 'left'));
   _s92dSide(m, 'R').forEach((it, i) => one(it, 594, P.side[i], 'right'));
-  _s92dSide(m, 'B').forEach((it, i) => one(it, Math.max(40, Math.min(560, P.bot[i])), 786, 'center'));
+  _s92dSide(m, 'B').forEach((it, i) => one(it, clamp(P.bot[i], 40, 560), 786, 'center'));
 }
 
 // ── 베젤(그림 좌표 230×285 · 15b-ckpit.js _ckpitS92Bez 와 같은 자리) ──
@@ -510,7 +510,7 @@ function _s92dBind(c, duOf) {
 }
 // SYSTEM 창(18-system.js sysDraw) — S-92 면 s92du.win 의 DU 를 베젤째
 function s92SysDraw(E) {
-  if (!(typeof acIs === 'function' && acIs('s92'))) return false;
+  if (!acIs('s92')) return false;
   const c = E.c, g = E.g;
   g.setTransform(1, 0, 0, 1, 0, 0);
   s92DuPaint(g, c, 0, 0, c.width, c.height, s92du.win, true);
@@ -529,7 +529,7 @@ function s92PfdPaint(g, c, W, H, roomH) {
 const _s92dT = (g, t, x, y, fs, col = S92P_C.wht, al = 'center') => { g.font = _spF(fs); g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(t, x, y); };
 // CAS 글상자 — 레벨 1(경고 · 빨강) · 2(주의 · 노랑) · 3(조언 · 흰)
 function _s92dCasList(lv) {
-  try { if (typeof casUpdate === 'function') casUpdate(); return (typeof casSorted === 'function' ? casSorted() : []).filter(m => lv.includes(m.lvl)); } catch (e) { return []; }
+  try { casUpdate(); return casSorted().filter(m => lv.includes(m.lvl)); } catch (e) { return []; }
 }
 // EICAS CAS 글 쪽 수(왼쪽 경고 · 주의 상자 기준 · 한 쪽 5줄) — PAGE ▲ · ▼
 function _s92dCasPages() { return Math.max(1, Math.ceil(Math.max(_s92dCasList([1, 2]).length, _s92dCasList([3, 4, 5]).length) / 5)); }
@@ -574,12 +574,12 @@ function _s92dTerCells(lat0, lon0, hdg, rng, alt) {
   const now = performance.now(), key = `${rng}|${Math.round(hdg / 3)}|${lat0.toFixed(3)}|${lon0.toFixed(3)}|${Math.round(alt / 100)}`;
   if (now - _s92dTer.t < 900 && _s92dTer.key === key) return _s92dTer.cells;
   if (now - _s92dTer.t < 400) return _s92dTer.cells;
-  const N = 46, cells = [], cosL = Math.cos(lat0 * Math.PI / 180), h = hdg * Math.PI / 180, ch = Math.cos(h), sh = Math.sin(h);
+  const N = 46, cells = [], cosL = Math.cos(lat0 * D2R), h = hdg * D2R, ch = Math.cos(h), sh = Math.sin(h);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const ux = (i + 0.5) / N * 2 - 1, uy = (j + 0.5) / N * 2 - 1;           // 화면 둘레 −1 ~ 1(위가 기수)
     const ex = ux * rng * 1.15, ny = -uy * rng * 1.15;                          // 기수 축 NM
     const eN = ny * ch - ex * sh, eE = ny * sh + ex * ch;                        // 북 · 동 NM
-    const t = (typeof terrainFtAt === 'function') ? terrainFtAt(lat0 + eN / 60, lon0 + eE / (60 * cosL)) : null;
+    const t = terrainFtAt(lat0 + eN / 60, lon0 + eE / (60 * cosL));
     if (t == null || t < 30) { cells.push([ux, uy, -1, 0]); continue; }   // 바다(DIGIMAP 만 그린다)
     const c = t > alt + 1000 ? 3 : t > alt - 250 ? 2 : t > alt - 2000 ? 1 : 0;   // TAWS — 위 1000ft 넘게 빨강 · 아래 250ft 안 노랑 · 2000ft 안 진한 녹색 · 그 아래 옅은 녹색
     cells.push([ux, uy, c, t]);
@@ -618,7 +618,7 @@ function _s92dLayer(g, ov, cx, cy, R, rng, alt, hdg, inhb) {
 // TFC — TCAS 표적(33-train4.js traffic) · 기수 위 · 거리 비율(ppn)대로
 function _s92dTfc(g, cx, cy, ppn, hdg) {
   const L = _spV(() => tcasTargets(), []); if (!L || !L.length) return;
-  const a = -hdg * Math.PI / 180, cl = Math.cos(S.lat * Math.PI / 180);
+  const a = -hdg * D2R, cl = Math.cos(S.lat * D2R);
   L.forEach(t => {
     if (!Number.isFinite(t.lat) || !Number.isFinite(t.lon)) return;
     const dn = (t.lat - S.lat) * 60, de = (t.lon - S.lon) * 60 * cl, x = cx + (de * Math.cos(a) + dn * Math.sin(a)) * ppn, y = cy - (dn * Math.cos(a) - de * Math.sin(a)) * ppn, s = 9;
@@ -652,20 +652,20 @@ function _s92dNav(g) {
   // 나침반 눈금 · 숫자(밖 고리)
   g.save(); g.translate(cx, cy);
   for (let d = 0; d < 360; d += 5) {
-    const a = (d - hdg) * Math.PI / 180, big = d % 10 === 0, l = big ? 14 : 8;
+    const a = (d - hdg) * D2R, big = d % 10 === 0, l = big ? 14 : 8;
     g.strokeStyle = S92P_C.wht; g.lineWidth = big ? 2.4 : 1.6;
     g.beginPath(); g.moveTo(Math.sin(a) * R, -Math.cos(a) * R); g.lineTo(Math.sin(a) * (R + l), -Math.cos(a) * (R + l)); g.stroke();
     if (d % 30 === 0) { const t = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] || String(d / 10); _s92dT(g, t, Math.sin(a) * (R + 30), -Math.cos(a) * (R + 30) + 8, d % 90 === 0 ? 24 : 21); }
   }
   // 기수 칸 · 선택 기수(자홍 표지)
-  const sh = (_spV(() => selHdg, hdg) - hdg) * Math.PI / 180;
+  const sh = (_spV(() => selHdg, hdg) - hdg) * D2R;
   g.fillStyle = S92P_C.mag; g.save(); g.rotate(sh); g.beginPath(); g.moveTo(-11, -R - 2); g.lineTo(-11, -R - 14); g.lineTo(-4, -R - 14); g.lineTo(0, -R - 6); g.lineTo(4, -R - 14); g.lineTo(11, -R - 14); g.lineTo(11, -R - 2); g.closePath(); g.fill(); g.restore();
   g.restore(); g.restore();
   g.fillStyle = '#000'; g.fillRect(cx - 34, cy - R - 64, 68, 32); g.strokeStyle = S92P_C.wht; g.lineWidth = 2.4; g.strokeRect(cx - 34, cy - R - 64, 68, 32);
   _s92dT(g, _s92d3(_spV(() => toMag(hdg), hdg)), cx, cy - R - 39, 26);
   g.fillStyle = S92P_C.wht; g.beginPath(); g.moveTo(cx - 8, cy - R - 32); g.lineTo(cx, cy - R - 20); g.lineTo(cx + 8, cy - R - 32); g.closePath(); g.fill();
   // 비행 계획 — 지난 다리 흰 · 지금 다리 자홍 · 점은 네 갈래 별
-  const P = (lat, lon) => { const dn = (lat - S.lat) * 60, de = (lon - S.lon) * 60 * Math.cos(S.lat * Math.PI / 180), a = -hdg * Math.PI / 180;
+  const P = (lat, lon) => { const dn = (lat - S.lat) * 60, de = (lon - S.lon) * 60 * Math.cos(S.lat * D2R), a = -hdg * D2R;
     return [cx + (de * Math.cos(a) + dn * Math.sin(a)) * ppn, cy - (dn * Math.cos(a) - de * Math.sin(a)) * ppn]; };
   try {
     const W = Array.isArray(S.wps) ? S.wps : [], aw = _spV(() => S.awp, -1);
@@ -698,7 +698,7 @@ function _s92dNav(g) {
   g.fillStyle = '#000'; g.fillRect(150, 6, 236, 56);
   _s92dT(g, dm(lat, 'N', 'S'), 168, 30, 21, S92P_C.wht, 'left'); _s92dT(g, dm(lon, 'E', 'W'), 168, 56, 21, S92P_C.wht, 'left');
   { const ws = _spV(() => windSpd, 0), wd = _spV(() => windDir, 0); _s92dT(g, String(Math.round(ws)), 420, 40, 24);
-    g.save(); g.translate(420, 70); g.rotate((wd + 180 - _spV(() => S.hdg, 0)) * Math.PI / 180); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2.6;
+    g.save(); g.translate(420, 70); g.rotate((wd + 180 - _spV(() => S.hdg, 0)) * D2R); g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.lineWidth = 2.6;
     g.beginPath(); g.moveTo(0, 13); g.lineTo(0, -8); g.stroke(); g.beginPath(); g.moveTo(0, -14); g.lineTo(-6, -4); g.lineTo(6, -4); g.closePath(); g.fill(); g.restore(); }
   { const ra = _spV(() => radarAltFt(), 0); if (ra < _spV(() => RA_MAX_FT, 2500)) { _s92dT(g, String(Math.round(ra / 10) * 10), 548, 96, 26); _s92dT(g, 'AGL', 548, 116, 17); } }
   _s92dT(g, `${Math.round(_spV(() => selCrht, 0))} RA`, 594, 170, 18, S92P_C.grn, 'right');
@@ -726,7 +726,7 @@ function _s92dFrac(v, ylw, red) {
   return Math.min(1, 0.84 + (v - red) / (red * 0.15) * 0.16);
 }
 function _s92dHyd(g, cx, cy, psi, n) {
-  const r = 22, a0 = Math.PI * 0.62, a1 = Math.PI * 1.38, ang = v => a0 + (a1 - a0) * Math.max(0, Math.min(1, v / 4000));
+  const r = 22, a0 = Math.PI * 0.62, a1 = Math.PI * 1.38, ang = v => a0 + (a1 - a0) * clamp(v / 4000, 0, 1);
   g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke();
   g.strokeStyle = S92P_C.grn; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r - 3, ang(2600), ang(3300)); g.stroke();
   g.strokeStyle = S92P_C.red; g.lineWidth = 2.4;
@@ -750,7 +750,7 @@ function _s92dBar(g, x, top, h, v, lim, low) {
 function _s92dEicas(g) {
   g.fillStyle = '#000'; g.fillRect(0, 0, 600, 800);
   let E = null;
-  try { E = typeof eisData === 'function' ? eisData() : null; } catch (e) { E = null; }
+  try { E = eisData(); } catch (e) { E = null; }
   const P = (E && E.P) || _spV(() => engParams(), { e1: { ng: 0, tgt: 0, tq: 0, np: 0 }, e2: { ng: 0, tgt: 0, tq: 0, np: 0 }, nr: 0 });
   const hyd = E ? E.hyd : [0, 0], rot = (P.nr || 0) > 40;
   // 유압
@@ -801,7 +801,7 @@ function _s92dEicas(g) {
   const capL = _spV(() => FUEL_FULL.ft1 + FUEL_FULL.aft + FUEL_FULL.f5, 1000), capR = _spV(() => FUEL_FULL.ft2 + FUEL_FULL.fwd, 1000);
   [[244, q.l, capL], [356, q.r, capR]].forEach(([x, v, cap]) => {
     g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.strokeRect(x - 7, 482, 14, 100);
-    const f = Math.max(0, Math.min(1, v / Math.max(1, cap))); g.fillStyle = f < 0.1 ? S92P_C.yel : S92P_C.grn; g.fillRect(x - 5, 482 + 100 * (1 - f), 10, 100 * f - 2);
+    const f = clamp(v / Math.max(1, cap), 0, 1); g.fillStyle = f < 0.1 ? S92P_C.yel : S92P_C.grn; g.fillRect(x - 5, 482 + 100 * (1 - f), 10, 100 * f - 2);
     g.strokeStyle = S92P_C.grn; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, 478); g.lineTo(x, 458); g.stroke();
     g.fillStyle = S92P_C.grn; g.beginPath(); g.moveTo(x - 6, 466); g.lineTo(x, 456); g.lineTo(x + 6, 466); g.closePath(); g.fill();
   });
@@ -829,8 +829,8 @@ function _s92dVideo(g, d) {
     _s92dT(g, n, cx, 72, 18, on ? S92P_C.cyn : '#7d848a'); });
   let drawn = false;
   try {
-    if (v === 'HOIST' && typeof sarHoistCamDrawTo === 'function') { _s92HoistT = performance.now(); sarHoistCamDrawTo(g, X, Y, W, H); _s92HoistT = performance.now(); drawn = true; }
-    else if (v === 'EO/IR' && typeof eoirVideoDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) { eoirVideoDrawTo(g, X, Y, W, H); drawn = true; }
+    if (v === 'HOIST') { _s92HoistT = performance.now(); sarHoistCamDrawTo(g, X, Y, W, H); _s92HoistT = performance.now(); drawn = true; }
+    else if (v === 'EO/IR' && typeof EO_ON !== 'undefined' && EO_ON) { eoirVideoDrawTo(g, X, Y, W, H); drawn = true; }
     else if (v === 'MAP' && typeof ckMapDraw === 'function') { ckMapDraw(g, X, Y, W, H); drawn = true; }
   } catch (e) { _swallow(e); }
   if (!drawn) { g.strokeStyle = '#3a3e43'; g.lineWidth = 2; g.strokeRect(X, Y, W, H); _s92dT(g, 'NO VIDEO SIGNAL', 300, Y + H / 2, 26, S92P_C.yel); }

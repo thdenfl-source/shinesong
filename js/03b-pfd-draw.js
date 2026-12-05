@@ -14,7 +14,7 @@ let _fmaAc = null;   // _pilotInT · afcsCmd — 01-state.js
 }, { capture: true, passive: true }));
 function afcsDropTone() {
   try {
-    if (!_fmaAc) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; _fmaAc = new AC(); }
+    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
     const ac = _fmaAc; if (ac.state !== 'running') return;
     [[880, 0], [660, 0.22]].forEach(([f, dt]) => {
       const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + dt;
@@ -153,10 +153,10 @@ const SLIP_BALL_FS  = 12;   // 볼이 관 끝에 닿는 옆 힘의 각(°)
 function drawSlipBall(cx, top, half) {
   const th = SLIP_ROOM - 4, r = th / 2, cy = top + r;
   const sb = (gpsMode || _fdrPlaying) ? 0 : slipBall;
-  const k = Math.max(-1, Math.min(1, Math.atan(sb) / D2R / SLIP_BALL_FS));
+  const k = clamp(Math.atan(sb) / D2R / SLIP_BALL_FS, -1, 1);
   // 회전익 특성의 선회 외활 — 볼을 반 볼(반지름)만큼 바깥쪽으로(14-simmode.js simSkidHalf)
   const skid = (typeof simSkidHalf !== 'undefined' && simModeOn && !gpsMode && !_fdrPlaying) ? simSkidHalf : 0;
-  const bx = Math.max(cx - half + r, Math.min(cx + half - r, cx + k * (half - r) + skid * r));
+  const bx = clamp(cx + k * (half - r) + skid * r, cx - half + r, cx + half - r);
   ctx.save();
   // 관(가로로 누운 캡슐)
   ctx.beginPath();
@@ -298,7 +298,7 @@ function drawAI(x, y, w, h) {
     // 자세계 밖으로 나가면(저속 · 호버에서 오르내릴 때, 바람에 크게 밀릴 때) 가장자리에 붙여 점선으로 그린다
     // — 예전에는 아예 그리지 않아 FPV ON 인데도 안 보이는 때가 있었다
     const x0 = x + fr * 2.4 + 2, x1 = x + w - fr * 2.4 - 2, y0 = aiY + fr * 1.8 + 2, y1 = aiY + aiH - fr - 10;
-    const fx = Math.max(x0, Math.min(x1, fpvX)), fy = Math.max(y0, Math.min(y1, fpvY));
+    const fx = clamp(fpvX, x0, x1), fy = clamp(fpvY, y0, y1);
     const clamped = Math.abs(fx - fpvX) > 0.5 || Math.abs(fy - fpvY) > 0.5;
     if (x1 > x0 && y1 > y0) {
       const fpvX = fx, fpvY = fy;
@@ -390,9 +390,9 @@ function drawTqGauge(x, y, w, h, vals) {
   vals = Array.isArray(vals) && vals.length ? vals : [tq];
   const n = vals.length;
   const labW = 18;                                     // 오른쪽 이름표(HOV·Vy·MTA) 자리
-  const colW = (w - 8 - labW) / n, barW = Math.max(6, Math.min(14, colW * 0.5));
+  const colW = (w - 8 - labW) / n, barW = clamp(colW * 0.5, 6, 14);
   const barY = y + 30, barH = h - 36;
-  const vToY = v => barY + barH * (1 - Math.max(0, Math.min(TQ_MAX, v)) / TQ_MAX);
+  const vToY = v => barY + barH * (1 - clamp(v, 0, TQ_MAX) / TQ_MAX);
   const cxs = vals.map((_, i) => x + 4 + colW * (i + 0.5));
 
   // 엔진 이름 · 숫자(든 구간의 색 — 녹색 구간이면 흰 글자)
@@ -401,7 +401,7 @@ function drawTqGauge(x, y, w, h, vals) {
     ctx.textAlign = 'center';
     ctx.font = 'bold 8px Helvetica, Arial'; ctx.fillStyle = '#c6ced6';
     ctx.fillText(n > 1 ? 'TQ' + (i + 1) : 'TQ', cxs[i], y + 13);
-    ctx.font = `bold ${Math.max(10, Math.min(13, colW * 0.42))}px Helvetica, Arial`; ctx.fillStyle = c.text;
+    ctx.font = `bold ${clamp(colW * 0.42, 10, 13)}px Helvetica, Arial`; ctx.fillStyle = c.text;
     ctx.fillText(v.toFixed(0), cxs[i], y + 26);
   });
 
@@ -547,7 +547,7 @@ function drawSpeedTape(x, y, w, h) {
   ctx.fillText(S_LBL(),x+w/2,y+11);
   // SIM 모드 IAS 상위모드 — 선택 속도 벅(청록, 오른쪽 가장자리)과 그 값(맨 위)
   if (simModeOn && simIasOn && !gspdOn) {
-    const by = Math.max(y + 4, Math.min(y + h - 4, cy - (selSpd - S.spd) * ppk));
+    const by = clamp(cy - (selSpd - S.spd) * ppk, y + 4, y + h - 4);
     ctx.fillStyle = '#00e5ff';
     ctx.beginPath();
     ctx.moveTo(x + w, by - 6); ctx.lineTo(x + w - 7, by - 6); ctx.lineTo(x + w - 7, by - 2);
@@ -560,7 +560,7 @@ function drawSpeedTape(x, y, w, h) {
   // Speed trend vector (magenta, 6-second extrapolation)
   if (Math.abs(spdTrend) > 0.5) {
     const trendY = cy - spdTrend * ppk;
-    const clampedY = Math.max(y + 2, Math.min(y + h - 2, trendY));
+    const clampedY = clamp(trendY, y + 2, y + h - 2);
     ctx.strokeStyle = '#ff44ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x + w - 22, cy); ctx.lineTo(x + w - 22, clampedY); ctx.stroke();
     const arrowDir = spdTrend > 0 ? -1 : 1;
@@ -629,7 +629,7 @@ function drawAltTape(x, y, w, h) {
   // Active when ALT hold is engaged; dim otherwise. Tappable for selAlt edit.
   const on = altHoldOn || (typeof altArmed !== 'undefined' && altArmed);
   // 위 칸 — ALT 가 걸려 있으면 그 기준, 아니면 ALT.A 로 고른 목표 고도
-  const altBoxV = altHoldOn ? selAlt : (typeof altaSelGet === 'function' ? altaSelGet() : selAlt);
+  const altBoxV = altHoldOn ? selAlt : altaSelGet();
   ctx.fillStyle = '#000';
   ctx.fillRect(x + 1, y + 1, w - 2, HEAD_H - 2);
   ctx.strokeStyle = on ? '#00cfff' : '#333';
@@ -671,7 +671,7 @@ function drawAltTape(x, y, w, h) {
   if (Math.abs(vsiSmoothed()) > 10) {
     const altTrend6s = vsiSmoothed() * 0.1;  // ft change in 6 seconds
     const trendY = cy - altTrend6s * pp100 / 100;
-    const clampedY = Math.max(tapeY + 2, Math.min(tapeY + tapeH - 2, trendY));
+    const clampedY = clamp(trendY, tapeY + 2, tapeY + tapeH - 2);
     ctx.strokeStyle = '#ff44ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x + 2, cy); ctx.lineTo(x + 2, clampedY); ctx.stroke();
     const arrowDir = vsiSmoothed() > 0 ? -1 : 1;
@@ -731,7 +731,7 @@ function drawVSI(x, y, w, h) {
   try {
     const cue = typeof tcasRaCue !== 'undefined' && tcasState === 'RA' ? tcasRaCue : null;
     if (cue) {
-      const yF = f => vY(vsD(Math.max(-VSI_DN, Math.min(VSI_UP, f))));
+      const yF = f => vY(vsD(clamp(f, -VSI_DN, VSI_UP)));
       (cue.vsNo || []).forEach(([a, b]) => { const ya = yF(b), yb = yF(a); ctx.fillStyle = 'rgba(255,40,40,0.75)'; ctx.fillRect(x, ya, w * 0.28, yb - ya); });
       if (cue.vsGo) { const ya = yF(cue.vsGo[1]), yb = yF(cue.vsGo[0]); ctx.fillStyle = 'rgba(34,224,34,0.85)'; ctx.fillRect(x, ya, w * 0.28, yb - ya); }
     }
@@ -743,7 +743,7 @@ function drawVSI(x, y, w, h) {
   // pointer triangle — 값 칸에는 실제 값을, 지시침은 눈금 끝까지만
   const vsS=vsiSmoothed();
   const vs=vsD(vsS);
-  const py=Math.max(y+8,Math.min(y+h-24,vY(vs)));
+  const py=clamp(vY(vs), y+8, y+h-24);
   const pc=vsS>50?'#00cc44':vsS<-50?'#ff6644':'#aaa';
   ctx.fillStyle=pc;
   ctx.beginPath(); ctx.moveTo(x+w,py); ctx.lineTo(x+w-9,py-5); ctx.lineTo(x+w-9,py+5); ctx.closePath(); ctx.fill();
@@ -770,7 +770,7 @@ function drawVSI(x, y, w, h) {
   // 기준선 위에 있으면 강하선보다 높다는 뜻이다(계기와 같은 읽기).
   // 승강계 지시침은 오른쪽 끝을 쓰므로 왼쪽 끝에 두어 서로 가리지 않는다.
   let gsv = null;
-  try { gsv = (typeof gsDeviation === 'function') ? gsDeviation() : null; } catch(e) { _swallow(e); }
+  try { gsv = gsDeviation(); } catch(e) { _swallow(e); }
   if (gsv) {
     const gx = x + 3.5;                    // 눈금 중심선
     const span = h * 0.30;                 // 최대편위(2점)까지의 길이
@@ -785,8 +785,8 @@ function drawVSI(x, y, w, h) {
       ctx.beginPath(); ctx.arc(gx, dy, 1.6, 0, Math.PI * 2); ctx.fill();
     });
     // 마름모 — 최대편위를 넘으면 끝에 붙이고 속을 비운다(신뢰 구간 밖)
-    const dots = Math.max(-2.4, Math.min(2.4, gsv.dots));
-    const py2 = Math.max(y + 12, Math.min(y + h - 22, cy - dots * span / 2));
+    const dots = clamp(gsv.dots, -2.4, 2.4);
+    const py2 = clamp(cy - dots * span / 2, y + 12, y + h - 22);
     const col = capt ? '#ff44ff' : '#dd88ff';
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
     const r2 = 4.5;
@@ -807,9 +807,9 @@ function drawVSI(x, y, w, h) {
 // ────────────────────────────────────────
 // HSI 의 중심·반지름·좌우 남는 폭. 중심(cxC)을 주면 그 세로선에 맞춘다(자세계와 한 줄 — drawPFD)
 function hsiGeom(x, y, w, h, cxC) {
-  const cx = Number.isFinite(cxC) ? Math.max(x + 40, Math.min(x + w - 40, cxC)) : x + w / 2;
+  const cx = Number.isFinite(cxC) ? clamp(cxC, x + 40, x + w - 40) : x + w / 2;
   const hw = Math.min(cx - x, x + w - cx);                       // 중심에서 가까운 가장자리까지
-  const r  = Math.max(20, Math.min(hw * (hw < 210 ? 0.80 : 0.76), h * 0.46));
+  const r  = clamp(h * 0.46, 20, hw * (hw < 210 ? 0.80 : 0.76));
   return { cx, cy: y + h * 0.50, r, leftW: cx - r - x - 8, rightW: x + w - (cx + r) - 8 };
 }
 function drawHSI(x, y, w, h, cxC) {
@@ -877,8 +877,8 @@ function drawHSI(x, y, w, h, cxC) {
     const _all = _pfdSideMsgs ? [] : pfdMsgs();   // 자세계 오른쪽 칸이 있으면 거기에(drawPfdSideMsgs)
     // 창은 스톱워치 위까지 — 들어가는 줄 수로 쪽을 나눈다(HOCAS 자리를 메시지에)
     if (!_pfdSideMsgs) {
-      const mfs0 = Math.max(7, Math.min(10, r * 0.085)), RC0 = hsiRightCol(x, y, w, h, cxC);
-      const ln = Math.max(2, Math.min(CAS_MAX_LINES, Math.floor(((RC0.swY - 4) - (wdY + fs * 1.1 + 6)) / (mfs0 * 1.3))));
+      const mfs0 = clamp(r * 0.085, 7, 10), RC0 = hsiRightCol(x, y, w, h, cxC);
+      const ln = clamp(Math.floor(((RC0.swY - 4) - (wdY + fs * 1.1 + 6)) / (mfs0 * 1.3)), 2, CAS_MAX_LINES);
       if (pfdMainCvs()) pfdCasLines = ln; else drawHSI._lines = ln;
     }
     const _V = _pfdSideMsgs ? { list: [], tag: '' } : casView(pfdMainCvs() ? pfdCasLines : (drawHSI._lines || pfdCasLines), pfdMainCvs()), msgs = _V.tag ? [..._V.list, { t: _V.tag, c: '#ffffff' }] : _V.list;   // 넘치면 쪽넘김(CAS UP · DN) · 옆 칸이면 거기서
@@ -886,7 +886,7 @@ function drawHSI(x, y, w, h, cxC) {
     if (msgs.length) {
       ctx.save();
       const mx0 = rightX, mw = Math.max(20, x + w - 4 - rightX);
-      let mfs = Math.max(7, Math.min(10, r * 0.085));
+      let mfs = clamp(r * 0.085, 7, 10);
       ctx.font = `bold ${mfs}px Helvetica Neue, Arial, sans-serif`;
       const widest = Math.max(...msgs.map(m => ctx.measureText(m.t).width));
       if (widest > mw - 4) { mfs = Math.max(6, mfs * (mw - 4) / widest); ctx.font = `bold ${mfs}px Helvetica Neue, Arial, sans-serif`; }
@@ -917,8 +917,8 @@ function drawHSI(x, y, w, h, cxC) {
     const oatC = _oatSurfaceC - 1.98 * S.alt / 1000;
 
     // 한 줄에 한 가지씩 네 줄 — 왼쪽 아래 구석(둥근 나침반이 비우는 자리)에 붙여, 나침반을 자세계 중심에 맞출 수 있게 한다
-    const valFs = Math.max(10, Math.min(16, r * 0.115));
-    const lblFs = Math.max(8, Math.min(12, r * 0.08));
+    const valFs = clamp(r * 0.115, 10, 16);
+    const lblFs = clamp(r * 0.08, 8, 12);
     const lblFont = `${lblFs}px Helvetica Neue, Arial, sans-serif`;
     const valFont = `bold ${valFs}px Helvetica Neue, Arial, sans-serif`;
     const _sl = S_LBL().toLowerCase();
@@ -1044,15 +1044,14 @@ function drawHSI(x, y, w, h, cxC) {
     // CDI deflects opposite: right of course → needle left (negative cdiOff)
     cdbWp = S.wps[S.awp];
     const xtk = courseXtk(activeCourseLine());   // updateNav·지도·AP와 동일 기준선
-    cdiOff = Math.max(-1, Math.min(1, -xtk / rnp)) * 2 * dotGap;
+    cdiOff = clamp(-xtk / rnp, -1, 1) * 2 * dotGap;
     cdbActive = true;
-  } else if ((navSrc !== 'FMS') && navLat !== null && navLon !== null && (typeof navInRange !== 'function' || navInRange(navRadios[navSrc]))) {
+  } else if ((navSrc !== 'FMS') && navLat !== null && navLon !== null && navInRange(navRadios[navSrc])) {
     cdbWp = { lat: navLat, lon: navLon };
     const brgFromNav = bearing(navLat, navLon, S.lat, S.lon);
     const devDeg     = normAS(brgFromNav - normA(vorObsCrs + 180));
     const fullScale  = 15;   // NAV1/NAV2 = VOR full-scale
-    cdiOff = Math.max(-1, Math.min(1,
-      Math.sin(devDeg * D2R) / Math.sin(fullScale * D2R))) * 2 * dotGap;
+    cdiOff = clamp(Math.sin(devDeg * D2R) / Math.sin(fullScale * D2R), -1, 1) * 2 * dotGap;
     cdbActive = true;
   }
   const CG = '#ffffff';
@@ -1370,7 +1369,7 @@ function drawHsiHoverPage(x, y, w, h, cx, cy, rFull) {
   // ── 하단 WPT 판독: 상대방위 · 자방위 · 거리 ──
   if (_wpRel !== null) {
     const fs = Math.max(9, r * 0.115);
-    const magB = ((Math.round(_wpBrgT - RULER_VAR) % 360) + 360) % 360;
+    const magB = normA(Math.round(_wpBrgT - RULER_VAR));
     const relTxt = String(Math.round(_wpRel) % 360).padStart(3,'0');
     const distTxt = _wpNear ? uAlt(_wpDistFt) : uDist(_wpDistNM, 2);
     const txt = `${_wpName}  R${relTxt}°  ${String(magB % 360).padStart(3,'0')}°M  ${distTxt}`;

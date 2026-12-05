@@ -216,7 +216,7 @@ function heli3dShown() {
 // 하부 콘솔 AVCS(19-lower.js avcsActive — POWER ON · 공중)면 진동을 감지해 맞진동으로 거의 없앤다 · 땅 위(WOW)에서는 AVCS 와 상관없이 진동이 없다(눈 피로).
 const VIB_BASE = 0.06, VIB_ETL = 0.22, VIB_HI = 0.006, AVCS_K = 0.04;   // AVCS 가 돌면 4% 만 남는다(느껴지지 않을 만큼)
 function ckVibAmp() {
-  if (typeof acIs === 'function' && acIs('b206')) return 0;             // Bell 206 — 진동 묘사 없음
+  if (acIs('b206')) return 0;             // Bell 206 — 진동 묘사 없음
   let nr = 100;
   try { nr = engParams().nr; } catch (e) { _swallow(e); }
   if (!(nr > 40)) return 0;
@@ -229,7 +229,7 @@ function ckVibAmp() {
   //   팬더는 로터 진동 흡수(허브 · 진동 흡수기)로 흰수리 AVCS 를 켠 만큼만 느껴지게 둔다
   //   KA-32 도 같다 — 하부 콘솔이 제 센터 콘솔(62b-ka32con.js)로 바뀐 뒤 흰수리 AVCS 스위치가 없어 진동이 그대로(흰수리의 25배) 실렸다.
   //   동축 반전 로터는 두 로터의 진동이 서로 상쇄되고 진동 흡수기가 있어 흰수리 AVCS 를 켠 만큼으로 둔다
-  if (typeof acIs === 'function' && (acIs('as565') || acIs('ka32'))) a *= AVCS_K;
+  if (acIs('as565') || acIs('ka32')) a *= AVCS_K;
   else { try { if (typeof avcsActive === 'function' && avcsActive()) a *= AVCS_K; } catch (e) { _swallow(e); } }   // 공중(WOW 아님)에서만
   try { if (typeof iceVibAmp === 'function') a += iceVibAmp(); } catch (e) { _swallow(e); }   // 로터 착빙 — 고르지 않은 얼음 · 떨어질 때 큰 진동(29-env.js · AVCS 로도 다 못 없앤다)
   return a;
@@ -254,41 +254,50 @@ function _ckFirst() {
   return ckCamOn() && !simExtView && !simCamTx;
 }
 
-const HELI3D_LAYER = {
-  id: 'heli-3d', type: 'custom', renderingMode: '3d',
-  onAdd(map, gl) { this.map = map; try { _h3Init(gl); } catch (e) { console.warn('[3D] heli model:', e); } },
-  render(gl, args) {
-    if (!heli3dShown()) return;
-    let h;
-    try { h = _h3Init(gl); } catch (e) { _swallow(e); return; }
-    const main = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix)
-              || (args && args.modelViewProjectionMatrix) || args;
-    if (!main || main.length !== 16) return;
-    // 로터는 시뮬 시간으로 돈다(멈추면 멈춘다 · 배속이면 빨리). GPS·리플레이는 실제 시간.
-    const now = performance.now();
-    const dt = _h3T ? Math.min(0.25, (now - _h3T) / 1000) : 0;
-    _h3T = now;
-    let k = 0;
-    try {
-      if (gpsMode || _fdrPlaying) k = 1;
-      else if (S.running) k = simSpeed * ((typeof simModeOn !== 'undefined' && simModeOn) ? Math.max(0, simNr) / 100 : 1);
-    } catch (e) { k = S.running ? 1 : 0; }
-    _h3Phase  = (_h3Phase  + dt * k * HELI3D_RPS * 2 * Math.PI) % (2 * Math.PI);
-    _h3TPhase = (_h3TPhase + dt * k * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
+// 3×3 회전 → 법선 행렬(열 우선 Float32Array) — 헬기 · 함정 · 요구조자가 함께 쓴다
+function rot3f(R) { return new Float32Array([R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]); }
+// ── 3D 지도에 모형을 그리는 층(최적화 20) — 헬기 · 교통 · 함정(09f) · 요구조자(24-sar)가 함께 쓴다.
+//   model3dLayer(id, draw(gl, main), onAdd?(map, gl)) — main 은 투영 행렬(16 개) · maplibre 판마다 다른 자리에서 꺼낸다.
+//   draw 안의 this.map 은 그 지도(본 3D · CHIN · EO/IR 이 같은 층을 따로 얹는다)
+function model3dLayer(id, draw, onAdd) {
+  return {
+    id, type: 'custom', renderingMode: '3d',
+    onAdd(map, gl) { this.map = map; if (onAdd) try { onAdd(map, gl); } catch (e) { console.warn('[3D] ' + id + ':', e); } },
+    render(gl, args) {
+      const main = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix) || (args && args.modelViewProjectionMatrix) || args;
+      if (!main || main.length !== 16) return;
+      draw.call(this, gl, main);
+    },
+  };
+}
+const HELI3D_LAYER = model3dLayer('heli-3d', function (gl, main) {
+  if (!heli3dShown()) return;
+  let h;
+  try { h = _h3Init(gl); } catch (e) { _swallow(e); return; }
+  // 로터는 시뮬 시간으로 돈다(멈추면 멈춘다 · 배속이면 빨리). GPS·리플레이는 실제 시간.
+  const now = performance.now();
+  const dt = _h3T ? Math.min(0.25, (now - _h3T) / 1000) : 0;
+  _h3T = now;
+  let k = 0;
+  try {
+    if (gpsMode || _fdrPlaying) k = 1;
+    else if (S.running) k = simSpeed * ((typeof simModeOn !== 'undefined' && simModeOn) ? Math.max(0, simNr) / 100 : 1);
+  } catch (e) { k = S.running ? 1 : 0; }
+  _h3Phase  = (_h3Phase  + dt * k * HELI3D_RPS * 2 * Math.PI) % (2 * Math.PI);
+  _h3TPhase = (_h3TPhase + dt * k * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
 
-    const pc = _h3PoseNow;
-    const pose = Object.assign({}, (pc && simExtView && now - pc.t < 60) ? pc.pose : heli3dPose(this.map));
-    if (H3_CN) { try { pose.gear = cn.gearPos > 0.5; } catch (e) { _swallow(e); } }   // CN-235 — 착륙장치를 올렸으면 바퀴를 감춘다
-    if (H3_PAN) { try { pose.gear = typeof panGearDown === 'function' ? panGearDown() : true; } catch (e) { _swallow(e); } }   // 팬더 — 바퀴 레버 UP 이면 감춘다
-    if (H3_S92) { try { pose.gear = typeof s92GearDown === 'function' ? s92GearDown() : true; } catch (e) { _swallow(e); } }   // S-92 — 페디스털 LDG GEAR 손잡이 UP 이면 감춘다
-    _h3DrawHeli(h, h.parts, H3_SPECS[H3_OWN], main, pose, _h3Phase, _h3TPhase, k > 0, h3HslAim());
-    // 외부 등화(상부 콘솔 POSITION · ANTI COLLISION LTS)
-    try {
-      const st = extLightState(now / 1000);
-      if (st.pts.length) _h3DrawLights(h, main, pose, HELI3D_LEN / Math.max(1, heli3dScreenLen(this.map)), st); else _h3LtScr = null;
-    } catch (e) { _swallow(e); }
-  },
-};
+  const pc = _h3PoseNow;
+  const pose = Object.assign({}, (pc && simExtView && now - pc.t < 60) ? pc.pose : heli3dPose(this.map));
+  if (H3_CN) { try { pose.gear = cn.gearPos > 0.5; } catch (e) { _swallow(e); } }   // CN-235 — 착륙장치를 올렸으면 바퀴를 감춘다
+  if (H3_PAN) { try { pose.gear = typeof panGearDown === 'function' ? panGearDown() : true; } catch (e) { _swallow(e); } }   // 팬더 — 바퀴 레버 UP 이면 감춘다
+  if (H3_S92) { try { pose.gear = typeof s92GearDown === 'function' ? s92GearDown() : true; } catch (e) { _swallow(e); } }   // S-92 — 페디스털 LDG GEAR 손잡이 UP 이면 감춘다
+  _h3DrawHeli(h, h.parts, H3_SPECS[H3_OWN], main, pose, _h3Phase, _h3TPhase, k > 0, h3HslAim());
+  // 외부 등화(상부 콘솔 POSITION · ANTI COLLISION LTS)
+  try {
+    const st = extLightState(now / 1000);
+    if (st.pts.length) _h3DrawLights(h, main, pose, HELI3D_LEN / Math.max(1, heli3dScreenLen(this.map)), st); else _h3LtScr = null;
+  } catch (e) { _swallow(e); }
+}, (map, gl) => _h3Init(gl));
 
 // 헬기 한 대 그리기 — 부품(parts) · 치수(SP) · 자리(pose: lon · lat · alt(m, 화면 속) · hdg · pit · bnk) · 로터 위상
 function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
@@ -298,7 +307,7 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
   const R = heli3dRot(pose.hdg, pose.pit, pose.bnk);
   const toMerc = [[s, 0, 0], [0, -s, 0], [0, 0, s]];
   const base = _m4Mul(main, _m4From(_m3Mul(toMerc, R), [mc.x, mc.y, mc.z]));
-  const rot3 = new Float32Array([R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]);
+  const rot3 = rot3f(R);
   const ca = Math.cos(-ph), sa = Math.sin(-ph);   // 위에서 볼 때 시계 방향
   const rotorM = _m4Mul(base, _m4From([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]], [RO.x, 0, RO.z]));
   const discM  = _m4Mul(base, _m4From([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [RO.x, 0, RO.z + 0.01]));
@@ -333,7 +342,7 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
   if (!SP.noTail) _h3Draw(h, parts.tail, f32(tailM), rotR([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]), 1);
   // 외장형 탐조등 머리 — 방위(Z 축 · +오른쪽) 다음 고각(Y 축 · −아래)
   if (parts.hsl) {
-    const A = aim || { az: 0, el: -90, lit: false }, za = A.az * Math.PI / 180, ze = A.el * Math.PI / 180;
+    const A = aim || { az: 0, el: -90, lit: false }, za = A.az * D2R, ze = A.el * D2R;
     const cz = Math.cos(za), sz = Math.sin(za), ce = Math.cos(ze), se = Math.sin(ze);
     const Rh = _m3Mul([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], [[ce, 0, -se], [0, 1, 0], [se, 0, ce]]);
     const hM = _m4Mul(base, _m4From(Rh, [H3_HSL.x, H3_HSL.y, H3_HSL.z])), hr = rotR(Rh);
@@ -396,43 +405,35 @@ function tfcParkedList() {
   // 내 기체가 그 자리에 서 있으면(주기장에서 시작) 그 칸은 비운다
   return _parkedList.filter(p => Math.hypot((p.lat - S.lat) * 110540, (p.lon - S.lon) * 111320 * Math.cos(S.lat * D2R)) > 40);
 }
-const TFC3D_LAYER = {
-  id: 'traffic-3d', type: 'custom', renderingMode: '3d',
-  onAdd(map) { this.map = map; },
-  render(gl, args) {
-    const parked = (() => { try { return tfcParkedList(); } catch (e) { return []; } })();
-    if (!tfc3dActive() && !parked.length) return;
-    let h;
-    try { h = _h3Init(gl); } catch (e) { _swallow(e); return; }
-    const main = (args && args.defaultProjectionData && args.defaultProjectionData.mainMatrix)
-              || (args && args.modelViewProjectionMatrix) || args;
-    if (!main || main.length !== 16) return;
-    // 주기 기체 — 그려진 땅 위(활주로 표고로 편 자리)에 · 로터 · 프로펠러는 멈춘 채(날개 자리만 조금씩 다르게)
-    for (const p of parked) {
-      let drawn = null; try { drawn = this.map.queryTerrainElevation([p.lon, p.lat]); } catch (e) { drawn = null; }
-      const ty = H3_SPECS[p.ac] ? p.ac : 'kuh', SP = H3_SPECS[ty];
-      try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon: p.lon, lat: p.lat, alt: Number.isFinite(drawn) ? Math.max(0, drawn) : 0, hdg: p.hdg, pit: 0, bnk: 0 }, (p.id.length * 0.7) % 1.5, 0, false); } catch (e) { _swallow(e); }
-    }
-    if (!tfc3dActive()) return;
-    const now = performance.now();
-    let k = 0; try { k = S.running ? (typeof simSpeed === 'number' ? simSpeed : 1) : 0; } catch (e) { k = 0; }
-    const ahead = (typeof _tfcT !== 'undefined' && _tfcT) ? Math.min(1, (now - _tfcT) / 1000) * k : 0;   // 지난 걸음 뒤로 흐른 시뮬 초
-    const sec = now / 1000, ex = (typeof MAP3D_EXAG === 'number' && MAP3D_EXAG > 0) ? MAP3D_EXAG : 1;
-    for (const t of traffic) {
-      const d = ahead * t.spd / 3600, hr = t.hdg * D2R;                // NM
-      const lat = t.lat + d * Math.cos(hr) / 60, lon = t.lon + d * Math.sin(hr) / 60 / Math.cos(t.lat * D2R);
-      const dn = (lat - S.lat) * 110540, de = (lon - S.lon) * 111320 * Math.cos(S.lat * D2R);
-      if (Math.hypot(dn, de) > TFC3D_MAX_M) continue;
-      let drawn = null; try { drawn = this.map.queryTerrainElevation([lon, lat]); } catch (e) { drawn = null; }
-      if (!Number.isFinite(drawn)) drawn = 0;
-      const phys = Math.max(0, drawn / ex), altM = (t.alt + (t.vs || 0) * ahead / 60) * 0.3048;
-      const alt = Math.max(drawn, drawn + (altM - phys));
-      const ty = H3_SPECS[t.ac] ? t.ac : 'kuh', SP = H3_SPECS[ty];
-      const ph = (sec * SP.rps * 2 * Math.PI + t.id) % (2 * Math.PI), tph = (sec * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
-      try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon, lat, alt, hdg: t.hdg, pit: t.pit || 0, bnk: t.bnk || 0 }, ph, tph, true); } catch (e) { _swallow(e); }
-    }
-  },
-};
+const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
+  const parked = (() => { try { return tfcParkedList(); } catch (e) { return []; } })();
+  if (!tfc3dActive() && !parked.length) return;
+  let h;
+  try { h = _h3Init(gl); } catch (e) { _swallow(e); return; }
+  // 주기 기체 — 그려진 땅 위(활주로 표고로 편 자리)에 · 로터 · 프로펠러는 멈춘 채(날개 자리만 조금씩 다르게)
+  for (const p of parked) {
+    const drawn = map3dGroundM(this.map, p.lat, p.lon);
+    const ty = H3_SPECS[p.ac] ? p.ac : 'kuh', SP = H3_SPECS[ty];
+    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon: p.lon, lat: p.lat, alt: Math.max(0, drawn), hdg: p.hdg, pit: 0, bnk: 0 }, (p.id.length * 0.7) % 1.5, 0, false); } catch (e) { _swallow(e); }
+  }
+  if (!tfc3dActive()) return;
+  const now = performance.now();
+  const k = simRate();
+  const ahead = (typeof _tfcT !== 'undefined' && _tfcT) ? Math.min(1, (now - _tfcT) / 1000) * k : 0;   // 지난 걸음 뒤로 흐른 시뮬 초
+  const sec = now / 1000, ex = (typeof MAP3D_EXAG === 'number' && MAP3D_EXAG > 0) ? MAP3D_EXAG : 1;
+  for (const t of traffic) {
+    const d = ahead * t.spd / 3600, hr = t.hdg * D2R;                // NM
+    const lat = t.lat + d * Math.cos(hr) / 60, lon = t.lon + d * Math.sin(hr) / 60 / Math.cos(t.lat * D2R);
+    const dn = (lat - S.lat) * 110540, de = (lon - S.lon) * 111320 * Math.cos(S.lat * D2R);
+    if (Math.hypot(dn, de) > TFC3D_MAX_M) continue;
+    const drawn = map3dGroundM(this.map, lat, lon);
+    const phys = Math.max(0, drawn / ex), altM = (t.alt + (t.vs || 0) * ahead / 60) * FT2M;
+    const alt = Math.max(drawn, drawn + (altM - phys));
+    const ty = H3_SPECS[t.ac] ? t.ac : 'kuh', SP = H3_SPECS[ty];
+    const ph = (sec * SP.rps * 2 * Math.PI + t.id) % (2 * Math.PI), tph = (sec * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
+    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon, lat, alt, hdg: t.hdg, pit: t.pit || 0, bnk: t.bnk || 0 }, ph, tph, true); } catch (e) { _swallow(e); }
+  }
+});
 // 3D 지도가 뜨면(04-map.js 의 load) 한 번 얹는다
 function heli3dAddTo(map) {
   if (!map) return;
@@ -482,8 +483,8 @@ let _extFloor = null, _extFloorT = 0;
 const EXT_ZOOM_STEP = 1.1, EXT_ZOOM_MIN = 0.5, EXT_ZOOM_MAX = 25;
 let extCam = { yaw: 0, elev: 0, zoom: 1 };
 // 둘레 · 높이 · 거리를 기억한다 — 다음에 EXT 를 켜도 그 자리에서(DEFAULT 로 지운다)
-try { const v = JSON.parse(localStorage.getItem('extCam') || 'null'); if (v && [v.yaw, v.elev, v.zoom].every(Number.isFinite)) extCam = { yaw: v.yaw, elev: v.elev, zoom: Math.max(0.5, Math.min(25, v.zoom)) }; } catch (e) { _swallow(e); }
-function _extCamSave() { try { localStorage.setItem('extCam', JSON.stringify(extCam)); } catch (e) { _swallow(e); } }
+try { const v = JSON.parse(localStorage.getItem('extCam') || 'null'); if (v && [v.yaw, v.elev, v.zoom].every(Number.isFinite)) extCam = { yaw: v.yaw, elev: v.elev, zoom: clamp(v.zoom, 0.5, 25) }; } catch (e) { _swallow(e); }
+function _extCamSave() { lsSetJson('extCam', extCam); }
 function extCamStep(dir) {
   if (dir === 'L') extCam.yaw = normAS(extCam.yaw - 1);
   else if (dir === 'R') extCam.yaw = normAS(extCam.yaw + 1);
@@ -523,7 +524,7 @@ function simCamTxK() {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // 천천히 시작해 천천히 멎는다
 }
 function _simCamTxStart(toExt) {
-  if (!(((typeof simModeOn !== 'undefined' && simModeOn) || ckCamOn()) && _ml3d && (typeof _map3dShown !== 'function' || _map3dShown()))) { simCamTx = null; return; }
+  if (!(((typeof simModeOn !== 'undefined' && simModeOn) || ckCamOn()) && _ml3d && _map3dShown())) { simCamTx = null; return; }
   simCamTx = { toExt, t0: performance.now() };
   const tick = () => {
     if (!simCamTx) return;
@@ -543,10 +544,10 @@ function toggleExtView(on) {
   simExtView = (typeof on === 'boolean') ? on : !simExtView;
   if (simExtView !== was) _simCamTxStart(simExtView);
   // SIM 밖에서도 쓴다(절차 훈련판 · AFCS 로 나는 비행) — 카메라가 헬기를 따라가야 하므로 추종을 켠다
-  try { if (simExtView && typeof followMode !== 'undefined' && !followMode && typeof toggleFollow === 'function') toggleFollow(); } catch (e) { _swallow(e); }
+  try { if (simExtView && typeof followMode !== 'undefined' && !followMode) toggleFollow(); } catch (e) { _swallow(e); }
   try { if (typeof simLookReset === 'function') simLookReset(); } catch (e) { _swallow(e); }
   try { syncChinView(); } catch (e) { _swallow(e); }
-  try { if (typeof pfdOverlaySync === 'function') pfdOverlaySync(); } catch (e) { _swallow(e); }
+  try { pfdOverlaySync(); } catch (e) { _swallow(e); }
   try { if (_ml3d) _ml3d.triggerRepaint(); } catch (e) { _swallow(e); }
   requestAnimationFrame(() => { try { if (_ml3d) _applyFollow(); } catch (e) { _swallow(e); } });
 }
@@ -567,7 +568,7 @@ function heli3dExtPose() {
   let look = { yaw: 0, pitch: 0 };
   try { if (typeof simLookStep === 'function') look = simLookStep(); } catch (e) { _swallow(e); }
   const az = normA(pose.hdg + look.yaw + extCam.yaw);
-  let el = Math.max(-5, Math.min(85, EXT_ELEV + extCam.elev - look.pitch));   // 햇 ▲ = 올려다본다(카메라가 내려간다)
+  let el = clamp(EXT_ELEV + extCam.elev - look.pitch, -5, 85);   // 햇 ▲ = 올려다본다(카메라가 내려간다)
   const tgtAlt = pose.alt + EXT_TGT_Z;
   // 창의 가로 시야각으로 거리를 정한다 — 헬기 전체(와 앞뒤 여유)가 가로에 들어오게
   const box = _ml3d.getContainer();
@@ -582,8 +583,7 @@ function heli3dExtPose() {
   // 카메라가 땅(그려진 지형) 아래로 들어가지 않게 — 그만큼 들어 올리고 다시 헬기를 겨눈다.
   // 그 바닥은 부드럽게 따라간다(능선을 넘는 순간 카메라가 덜컥 뛰지 않게 — 오를 때는
   // 빨리, 내릴 때는 천천히).
-  let gnd = null;
-  try { gnd = _ml3d.queryTerrainElevation([camLon, camLat]); } catch (e) { gnd = null; }
+  const gnd = map3dGroundM(_ml3d, camLat, camLon);
   const now = performance.now();
   const dt = _extFloorT ? Math.min(0.25, (now - _extFloorT) / 1000) : 0;
   _extFloorT = now;
@@ -596,7 +596,7 @@ function heli3dExtPose() {
     el = Math.atan2(camAlt - tgtAlt, horiz) / D2R;
   }
   const dist = Math.hypot(horiz, camAlt - tgtAlt);
-  const pitch = Math.max(0, Math.min(180, 90 - el));
+  const pitch = clamp(90 - el, 0, 180);
   return { lon: camLon, lat: camLat, alt: camAlt, bearing: az, pitch, roll: 0, dist };
 }
 
@@ -608,7 +608,7 @@ function heli3dExtPose() {
 function heli3dNoseSync(look) {
   const el = document.getElementById('sim-nose');
   if (!el) return;
-  const want = _ckFirst() && !!_ml3d && (typeof _map3dShown !== 'function' || _map3dShown());
+  const want = _ckFirst() && !!_ml3d && _map3dShown();
   const ck = want && ckpitWanted();                       // 조종석 패널이 덮으면 기수는 감춘다(패널 아래에 가려 보이지 않는다)
   const showNose = want && !ck;
   if (el.classList.contains('show') !== showNose) el.classList.toggle('show', showNose);

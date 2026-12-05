@@ -82,7 +82,7 @@ function fcpsBaro(d) {
   const q = (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa)) ? window._qnhHpa : QNH_STD;
   const inHg = typeof pfdBaroUnit !== 'undefined' && pfdBaroUnit === 'IN';
   const nq = inHg ? (Math.round(q / HPA_PER_IN * 100) + d) / 100 * HPA_PER_IN : Math.round(q) + d;
-  window._qnhHpa = Math.max(940, Math.min(1060, nq));
+  window._qnhHpa = clamp(nq, 940, 1060);
   try { drawPFD(); } catch (e) { _swallow(e); }
 }
 // BARO 노브 누름 — STD(1013) ⇄ 앞서 쓰던 QNH
@@ -102,7 +102,7 @@ function fcpsSync() {
   const g = (f, d) => { try { return f(); } catch (e) { return d; } };
   // 노브가 실제로 옮기는 값을 보인다(applyDelta 와 같은 갈래)
   // Bell 206 은 AFCS 가 없는 기체 — IAS 가 걸려 있지 않으면 지금 속도(속도계와 같은 값)를 보인다
-  const _b206 = typeof acIs === 'function' && acIs('b206');
+  const _b206 = acIs('b206');
   set('ias', String(Math.round(_b206 ? (simIasOn ? selSpd : S.spd) : (iasModeOn() || g(() => fcpPre.ias, false) ? selSpd : S.spd))));   // 걸렸거나 고르는 중이면 기준 · 아니면 지금 속도
   set('hdg', String(((Math.round(g(() => toMag(selHdg), selHdg)) + 359) % 360) + 1).padStart(3, '0') + '°');   // 자북(PFD HDG 칸과 같게)
   { const v = Math.round(selVS); set('vs', (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v)); }   // 고른 승강률(부호)
@@ -143,7 +143,7 @@ const SK_IDLE_MS = 45000;
 const skState = { tfcMap: false, traffic: false, detail: 'ALL', terrain: 'OFF', wx: false, ltg: false, layout: 'Inset Map',
                   meters: false, ra: 'RA1' };
 try { const v = JSON.parse(localStorage.getItem('pfdSk') || 'null'); if (v) { Object.assign(skState, v.s || {}); if (v.baro) pfdBaroUnit = v.baro; } } catch (e) { _swallow(e); }
-function _skSave() { try { localStorage.setItem('pfdSk', JSON.stringify({ s: skState, baro: pfdBaroUnit })); } catch (e) { _swallow(e); } }
+function _skSave() { lsSetJson('pfdSk', { s: skState, baro: pfdBaroUnit }); }
 const _skCyc = (k, arr) => () => { skState[k] = arr[(arr.indexOf(skState[k]) + 1) % arr.length]; _skSave(); };
 const _skTog = k => () => { skState[k] = !skState[k]; _skSave(); };
 const _skRadio = (k, v) => ({ lbl: v, on: () => skState[k] === v, act: () => { skState[k] = v; _skSave(); } });
@@ -168,16 +168,14 @@ const SK_MENUS = {
     { lbl: 'Hover<br>Display', on: () => hoverPageOn, dim: () => !(hoverEligible() || hoverPageOn), act: () => { toggleHoverPage(); try { updateHoverBtns(); } catch (e) { _swallow(e); } } },
     { lbl: 'Hover<br>Position', on: () => hoverPosOn, act: () => toggleHoverPosition() },
     // CAS — 메시지가 넘쳐 숨겨지면 살아난다 · 누르면 CAS UP · CAS DN 으로 쪽을 넘긴다(03-pfd.js pfdCasStep)
-    { lbl: 'CAS', dim: () => !(typeof pfdCasOverflow === 'function' && pfdCasOverflow()), on: () => typeof pfdCasOverflow === 'function' && pfdCasOverflow(), go: 'CAS' },
+    { lbl: 'CAS', dim: () => !pfdCasOverflow(), on: () => pfdCasOverflow(), go: 'CAS' },
     // SIM — 조종간으로 직접 모는 모드(FCP 의 SIM 버튼을 옮겨 왔다 · simModeBtnPress)
-    // (절차 훈련판 — 00-edition.js SIM_ENABLED 거짓 — 에서는 빈칸)
     // 12 — 승인하지 않은 경고 · 주의가 있으면 WARN ACK(적) · CAUT ACK(황) 점멸 · 누르면 승인(03-pfd.js casAckAll). 없으면 SIM
-    { lbl: () => { const p = typeof casAckPending === 'function' ? casAckPending() : ''; if (p) return p === 'W' ? 'WARN<br>ACK' : 'CAUT<br>ACK';
-                   return (typeof SIM_ENABLED === 'undefined' || SIM_ENABLED) ? 'SIM' : ''; },
-      on: () => !(typeof casAckPending === 'function' && casAckPending()) && simModeOn,
-      cls: () => { const p = typeof casAckPending === 'function' ? casAckPending() : ''; return p === 'W' ? 'ackw' : p === 'C' ? 'ackc' : ''; },
-      dim: () => !(typeof casAckPending === 'function' && casAckPending()) && typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED,
-      act: () => { if (typeof casAckPending === 'function' && casAckPending()) { casAckAll('PFD'); return; } if (typeof SIM_ENABLED === 'undefined' || SIM_ENABLED) simModeBtnPress(); } },
+    { lbl: () => { const p = casAckPending(); if (p) return p === 'W' ? 'WARN<br>ACK' : 'CAUT<br>ACK';
+                   return 'SIM'; },
+      on: () => !casAckPending() && simModeOn,
+      cls: () => { const p = casAckPending(); return p === 'W' ? 'ackw' : p === 'C' ? 'ackc' : ''; },
+      act: () => { if (casAckPending()) { casAckAll('PFD'); return; } simModeBtnPress(); } },
   ],
   // 그림 6 — PFD 지도 선택
   MAPSET: [
@@ -211,8 +209,8 @@ const SK_MENUS = {
   SENS: [{}, {}, { lbl: 'RA<br>Settings', go: 'RA' }, {}, {}, {}, {}, {}, {}, {}, _skBack, {}],
   RA: [{}, _skRadio('ra', 'RA1'), _skRadio('ra', 'RA2'), {}, {}, {}, {}, {}, {}, {}, _skBack, {}],
   CAS: [{}, {}, {}, {}, {}, {}, {}, {}, {},
-    { lbl: 'CAS<br>UP', dim: () => !(typeof pfdCasCanUp === 'function' && pfdCasCanUp()), act: () => pfdCasStep(-1) },
-    { lbl: 'CAS<br>DN', dim: () => !(typeof pfdCasCanDn === 'function' && pfdCasCanDn()), act: () => pfdCasStep(1) },
+    { lbl: 'CAS<br>UP', dim: () => !pfdCasCanUp(), act: () => pfdCasStep(-1) },
+    { lbl: 'CAS<br>DN', dim: () => !pfdCasCanDn(), act: () => pfdCasStep(1) },
     _skBack],
 };
 let skMenu = 'TOP', _skStack = [], _skIdle = null;
@@ -223,10 +221,6 @@ function _pfdSkBuild() {
   sk.innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="pfd-sk" id="sk-${i}" data-act="pfdSkPress" data-arg='[${i}]'><span></span><em></em><i></i></div>`).join('');
   bar.prepend(sk);   // FCP 맨 위 — 그 아래 FCP 패널
   pfdSkRender();
-}
-function pfdSkGo(m) {
-  _skStack = m === 'TOP' ? [] : _skStack;
-  skMenu = m; pfdSkRender(); _skArmIdle();
 }
 function _skArmIdle() {
   clearTimeout(_skIdle);

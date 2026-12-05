@@ -1,14 +1,13 @@
 // 훈련 보강 3 — 유압 · 무게중심 · 호버 성능(Bell) · 밤 불빛 · 구름 · 돌풍 · RA 콜아웃 · 체크리스트 자동 확인 · 관제 응답 ·
 // 비행 저장 · 보고서 · 도움말
-import { reopenApp } from '../lib/env.mjs';
+import { reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '훈련 보강 3';
 export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   // ── Bell — 유압 · 무게중심 · 호버 성능 ──
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const B = await page.evaluate(async () => {
     const o = {};
     o.hyd0 = b206HydOn();
@@ -126,8 +125,7 @@ export async function run(page, t) {
   // ── 흰수리로 — 밤 불빛 · 구름 · RA 콜아웃 · 비행 저장 · 보고서 · 도움말 ──
   page = await reopenApp(page, { ac: 'aw189' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof envSet === 'function', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const N = await page.evaluate(async () => {
     const o = {};
     // 함정 HAPI — 접근각으로 색

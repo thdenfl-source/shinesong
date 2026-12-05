@@ -47,7 +47,7 @@ async function fuelReturnSet() {
   if (v === null || v === undefined || v === '') return;
   const n = Math.round(Number(v));
   if (!Number.isFinite(n)) return;
-  fuelCfg.ret = Math.max(0, Math.min(FUEL_MAX + 2 * FUEL_AUX_FULL, n));
+  fuelCfg.ret = clamp(n, 0, FUEL_MAX + 2 * FUEL_AUX_FULL);
   _fuelCfgSave(); _fuelCduRefresh();
 }
 // 남은 시간 · 거리 — 지금 연료 흐름(두 엔진 합)과 지상속도로. 예비(Return Fuel)까지 · 바닥(0)까지 · 예비 도달 시각(이 기기 시계 · 시뮬 배속 반영)
@@ -94,15 +94,15 @@ const APU_START_MS = 17000;
 let _apuOnT = null;
 function _apuSync() {
   let on = false;
-  try { on = typeof ovhdGet === 'function' && ovhdGet('apuContr') === 'ON'; } catch (e) { _swallow(e); }
+  try { on = ovhdGet('apuContr') === 'ON'; } catch (e) { _swallow(e); }
   if (on && _apuOnT === null) _apuOnT = performance.now();
   else if (!on) _apuOnT = null;
 }
-try { if (typeof ovhdOn === 'function') ovhdOn(id => { if (id === 'apuContr') _apuSync(); }); } catch (e) { _swallow(e); }
+try { ovhdOn(id => { if (id === 'apuContr') _apuSync(); }); } catch (e) { _swallow(e); }
 function apuRunning() { _apuSync(); return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS; }
 function apuGenOn() {
   let g = false;
-  try { g = typeof ovhdGet === 'function' && ovhdGet('apuGen') === 'APU GEN'; } catch (e) { _swallow(e); }
+  try { g = ovhdGet('apuGen') === 'APU GEN'; } catch (e) { _swallow(e); }
   return g && apuRunning();
 }
 // HEELS 등(상부 콘솔 HEELS: OFF · ARM · ON) — OFF 꺼짐 · ON 켜짐 ·
@@ -110,7 +110,7 @@ function apuGenOn() {
 const HEELS_NR_MIN = 84;
 function heelsLit() {
   let sw = 'OFF';
-  try { if (typeof ovhdGet === 'function') sw = ovhdGet('heels') || 'OFF'; } catch (e) { _swallow(e); }
+  try { sw = ovhdGet('heels') || 'OFF'; } catch (e) { _swallow(e); }
   if (sw === 'ON') return true;
   if (sw !== 'ARM') return false;
   let E = null, nr = 100;
@@ -123,7 +123,7 @@ const GEN_NR_MIN = 84;   // GEN 이 정상 작동하는 최소 NR(%)
 function elecState() {
   let P = null;
   try { P = engParams(); } catch (e) { P = null; }
-  const sw = (id, on) => { try { return typeof ovhdGet === 'function' ? ovhdGet(id) === on : true; } catch (e) { return true; } };
+  const sw = (id, on) => { try { return ovhdGet(id) === on; } catch (e) { return true; } };
   // 흰수리의 GEN 1 · 2 는 엔진이 아니라 주 기어박스(MGB)에 물려 돈다 — 로터 회전(NR)이 84% 이상이면 두 발전기 모두 정상.
   //   한 엔진이 멎어도 NR 이 유지되면 그 쪽 GEN 은 그대로 돈다(NR 이 84% 아래로 처지면 둘 다 떨어진다)
   const nr = P ? (P.nr || 0) : 0, mgbOk = nr >= GEN_NR_MIN;
@@ -131,7 +131,7 @@ function elecState() {
   const gen1 = mgbOk && sw('gen1', 'ON') && !trip(1), gen2 = mgbOk && sw('gen2', 'ON') && !trip(2);
   const apu = apuGenOn();                                    // APU 가 다 돈 뒤에만(17초 · apuRunning)
   let onGnd = false;
-  try { onGnd = (typeof radarAltFt === 'function' ? radarAltFt() : S.alt) < 5; } catch (e) { _swallow(e); }
+  try { onGnd = radarAltFt() < 5; } catch (e) { _swallow(e); }
   const gpu = sw('apuGen', 'GPU') && onGnd;                 // 지상 전원 — 땅 위에서만 꽂혀 있다
   // 주 발전기(GEN 1·2)가 하나라도 살아 있으면 APU GEN · AC GPU 는 버스에서 떨어진다(돌고 있어도 대기)
   const mainGen = gen1 || gen2;
@@ -170,7 +170,7 @@ function _sysGauge(g, cx, cy, r, frac, bands) {
     g.strokeStyle = col; g.lineWidth = 9;
     g.beginPath(); g.arc(cx, cy, r - 6, a0 + span * f0, a0 + span * f1); g.stroke();
   });
-  const a = a0 + span * Math.max(0, Math.min(1, frac));
+  const a = a0 + span * clamp(frac, 0, 1);
   g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round';
   g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10)); g.stroke();
   g.lineCap = 'butt';
@@ -253,7 +253,7 @@ function _sysElecPage(g) {
 }
 
 // ── 공용 — 상부 콘솔 값 · 로터 · 바깥 기온 ──
-const _ov = (id, dflt) => { try { const v = typeof ovhdGet === 'function' ? ovhdGet(id) : undefined; return v === undefined ? dflt : v; } catch (e) { return dflt; } };
+const _ov = (id, dflt) => { try { const v = ovhdGet(id); return v === undefined ? dflt : v; } catch (e) { return dflt; } };
 function _sysRotor() { try { return engParams().nr > 40; } catch (e) { return true; } }
 // 유압 1 · 2(psi) — 주 기어박스(MGB)에 달린 펌프라 로터가 돌 때(NR 40% 넘게 — 한 엔진 IDLE 47% 에서도) 압력이 선다.
 // 정상 범위 2600 ~ 3300(녹색 띠).
@@ -302,14 +302,14 @@ function afcsTestStart() {
   if (afcsTest) { afcsTest = null; afcsLast = 'P FLT TEST ABORTED'; try { if (ovhdGet('bFltTst') === 'IN') setTimeout(() => ovhdSet('bFltTst', 'OUT'), 300); } catch (e) { _swallow(e); } return; }
   if (!afcsPfltOk()) {
     afcsTest = null; afcsLast = 'P FLT TST INHIBITED';
-    try { if (typeof ovhdGet === 'function' && ovhdGet('bFltTst') === 'IN') setTimeout(() => ovhdSet('bFltTst', 'OUT'), 300); } catch (e) { _swallow(e); }
+    try { if (ovhdGet('bFltTst') === 'IN') setTimeout(() => ovhdSet('bFltTst', 'OUT'), 300); } catch (e) { _swallow(e); }
     try { sysPageSet('asys_afcs'); } catch (e) { _swallow(e); }
     return;
   }
   const pre = typeof afcsPftPre === 'function' ? afcsPftPre() : '';   // AP1 · AP2 OFF · 조종간 가운데(36-kuhsys.js)
   if (pre) {
     afcsLast = `P FLT TEST — ${pre}`;
-    try { if (typeof ovhdGet === 'function' && ovhdGet('bFltTst') === 'IN') setTimeout(() => ovhdSet('bFltTst', 'OUT'), 300); } catch (e) { _swallow(e); }
+    try { if (ovhdGet('bFltTst') === 'IN') setTimeout(() => ovhdSet('bFltTst', 'OUT'), 300); } catch (e) { _swallow(e); }
     try { sysPageSet('asys_afcs'); } catch (e) { _swallow(e); }
     return;
   }
@@ -326,7 +326,7 @@ function afcsPhase() {
     try { if (typeof afcsPftDone === 'function') afcsPftDone(res); } catch (e) { _swallow(e); }
     afcsLast = res === 'OK' ? 'AFCS TEST OK' : res === 'MINOR' ? 'AP TEST FAILED — 기능 저하(운용 가능)' : 'AP TEST FAILED — 운용 불가';
     // 하부 콘솔 AFCAU 의 P FLT TST 버튼은 시험이 끝나면 다시 나온다
-    try { if (typeof ovhdGet === 'function' && ovhdGet('bFltTst') === 'IN') ovhdSet('bFltTst', 'OUT'); } catch (e) { _swallow(e); }
+    try { if (ovhdGet('bFltTst') === 'IN') ovhdSet('bFltTst', 'OUT'); } catch (e) { _swallow(e); }
     return null;
   }
   return { t, ap2: t >= AFCS_AP2_SEC, ap1: t >= AFCS_AP1_SEC, act: Math.floor(t / 1.2) % 3 };
@@ -428,7 +428,7 @@ function _sysEnginePage(g, F) {
 
 // ── Aircraft Status — 유압 · 연료(FQMS) · 화재 탐지/소화 · ADS 가열 · 기타 · 방빙 ──
 function _sysDial(g, cx, cy, r, min, max, val, bands, ticks, fmt) {
-  const a0 = Math.PI * 0.75, span = Math.PI * 1.5, A = v => a0 + span * (Math.max(min, Math.min(max, v)) - min) / (max - min);
+  const a0 = Math.PI * 0.75, span = Math.PI * 1.5, A = v => a0 + span * (clamp(v, min, max) - min) / (max - min);
   bands.forEach(([v0, v1, col]) => { g.strokeStyle = col; g.lineWidth = 12; g.beginPath(); g.arc(cx, cy, r, A(v0), A(v1)); g.stroke(); });
   g.strokeStyle = '#ddd'; g.lineWidth = 1.5;
   ticks.forEach(v => {
@@ -555,7 +555,7 @@ function _sysStatusPage(g, F) {
 const VIDEO_CH = ['RADAR', 'DMM', 'EO/IR', 'HOIST'], VIDEO_DEF = { ch: 'RADAR', src: 'Digital', bri: 50, con: 50, sat: 50 };
 let videoCfg = Object.assign({}, VIDEO_DEF), _videoPick = false;
 try { const v = JSON.parse(localStorage.getItem('videoCfg') || 'null'); if (v) videoCfg = Object.assign(videoCfg, v); } catch (e) { _swallow(e); }
-function _videoSave() { try { localStorage.setItem('videoCfg', JSON.stringify(videoCfg)); } catch (e) { _swallow(e); } }
+function _videoSave() { lsSetJson('videoCfg', videoCfg); }
 function videoCduHtml() { return `<div class="gtc-page" id="vidc"></div>`; }
 function _videoCduRender() {
   const el = document.getElementById('vidc');
@@ -578,7 +578,7 @@ function videoSrcToggle() { videoCfg.src = videoCfg.src === 'Digital' ? 'Analog'
 function videoDefault() { videoCfg = Object.assign({}, VIDEO_DEF); _videoPick = false; _videoSave(); _videoCduRender(); _videoSysRedraw(); }
 function videoAdj(k, d) {
   if (!(k in VIDEO_DEF) || k === 'ch' || k === 'src') return;
-  videoCfg[k] = Math.max(0, Math.min(100, videoCfg[k] + Number(d || 0)));
+  videoCfg[k] = clamp(videoCfg[k] + Number(d || 0), 0, 100);
   _videoSave(); _videoCduRender(); _videoSysRedraw();
 }
 function _videoSysRedraw() { try { if (sysPage === 'asys_video') sysDraw(); } catch (e) { _swallow(e); } }
@@ -701,4 +701,4 @@ function sysShow() { sysDraw(); }
 try { appRegister({ sysLayoutToggle, casAckAll, fuelAdjust, fuelSetTotal, fuelReset, sysPageSet, afcsTestStart, fuelTypeCycle, fuelEauxToggle, fuelReturnSet, videoChanOpen, videoChanSet, videoSrcToggle, videoDefault, videoAdj }); } catch (e) { _swallow(e); }
 try { window.addEventListener('resize', () => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }
 // 상부 콘솔 스위치가 바뀌면 곧바로 다시 그린다(발전기·TRU·배터리 → Electrical)
-try { if (typeof ovhdOn === 'function') ovhdOn(() => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }
+try { ovhdOn(() => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }

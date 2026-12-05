@@ -16,11 +16,9 @@
 // 기준: KUH-1CG 비행교범(FLM 5.17) · 계통설명교범(SDS 23-71-00) — EO/IR HCU · MFD 오버레이 요약
 // 3D 전탐석 콘솔 모형은 사진을 받은 뒤 얹는다(지금은 MFD 테두리 · 콘솔 판 모양).
 // ══════════════════════════════════════════════════════
-const MSN_ON = typeof acIs === 'function' && (acIs('aw189') || acIs('cn235'));   // 흰수리 · CN-235 면 Vendor 창(전탐석 · CN-235 는 전술 임무 콘솔)이 있다
-const EO_ON = typeof acIs === 'function' && acIs('aw189');   // 흰수리 갈래 — EO/IR 영상은 조종석 SYSTEM 창에도 나온다
+const MSN_ON = acIs('aw189') || acIs('cn235');   // 흰수리 · CN-235 면 Vendor 창(전탐석 · CN-235 는 전술 임무 콘솔)이 있다
+const EO_ON = acIs('aw189');   // 흰수리 갈래 — EO/IR 영상은 조종석 SYSTEM 창에도 나온다
 const MSN_RE = 6371000 * 4 / 3;                     // 대기 굴절을 넣은 지구 반지름(m) — 시선 · 레이더 수평선
-const _mD = Math.PI / 180;
-const _mClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function _mGndFt(lat, lon) { let f = null; try { f = terrainFtAt(lat, lon); } catch (e) { f = null; } return Number.isFinite(f) ? f : 0; }
 // 지도 시점을 옮긴다 — 그대로면 손대지 않는다(jumpTo 는 같은 자리여도 지도를 다시 그려, 기체가 멈춰 있어도 초당 10번 넘게 그렸다)
 //   live — 시점 말고도 그림이 바뀌는 지도(EO/IR — 탐조등 빛 · 움직이는 선박 · 요구조자): live 값(탐조등 · 환경)이 바뀌면 곧바로,
@@ -45,7 +43,7 @@ function _eoLiveKey() {
   return [hsl.lit ? 1 : 0, hsl.ir ? 1 : 0, Math.round(hsl.az), Math.round(hsl.el), Math.round(hsl.focus * 10), e].join(',');
 }
 function _mWater(lat, lon) { try { const m = _tcElev(lat, lon); return m == null || m <= 1; } catch (e) { return true; } }
-function _mAltM() { return Math.max(0, Number(S.alt) || 0) * 0.3048; }
+function _mAltM() { return Math.max(0, Number(S.alt) || 0) * FT2M; }
 
 // ══ ① EO/IR 터릿 ══
 const EO_SENSORS = ['EOW', 'EON', 'IR'];
@@ -78,15 +76,15 @@ function eoLosPoint(az = eo.az, el = eo.el) {
   return v;
 }
 function _eoLos(az, el) {
-  const brg = normA(S.hdg + az), h0 = _mAltM(), t = Math.tan(-el * _mD);
-  const above = d => { const [la, lo] = destPoint(S.lat, S.lon, brg, d / 1852); return { la, lo, dh: h0 - d * t - (_mGndFt(la, lo) * 0.3048 - d * d / (2 * MSN_RE)) }; };
+  const brg = normA(S.hdg + az), h0 = _mAltM(), t = Math.tan(-el * D2R);
+  const above = d => { const [la, lo] = destPoint(S.lat, S.lon, brg, d / NM2M); return { la, lo, dh: h0 - d * t - (_mGndFt(la, lo) * FT2M - d * d / (2 * MSN_RE)) }; };
   let a = 0, d = 15;
   for (let i = 0; i < 160 && d < 80000; i++) {
     const p = above(d);
     if (p.dh <= 0) {
       let lo = a, hi = d, q = p;
       for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2, r = above(m); if (r.dh <= 0) { hi = m; q = r; } else lo = m; }
-      const g = _mGndFt(q.la, q.lo) * 0.3048, hd = hi;
+      const g = _mGndFt(q.la, q.lo) * FT2M, hd = hi;
       return { lat: q.la, lon: q.lo, hM: g, rng: Math.hypot(hd, h0 - g), gnd: hd };
     }
     a = d; d *= 1.07;
@@ -95,13 +93,13 @@ function _eoLos(az, el) {
 }
 // 기체에서 그 자리(높이 hM)를 보는 터릿 각
 function eoAngTo(lat, lon, hM) {
-  const d = distance(S.lat, S.lon, lat, lon) * 1852, brg = bearing(S.lat, S.lon, lat, lon);
+  const d = distance(S.lat, S.lon, lat, lon) * NM2M, brg = bearing(S.lat, S.lon, lat, lon);
   const dh = (hM || 0) - d * d / (2 * MSN_RE) - _mAltM();
-  return { az: normAS(brg - S.hdg), el: Math.atan2(dh, Math.max(1, d)) / _mD, rng: Math.hypot(d, dh), brg };
+  return { az: normAS(brg - S.hdg), el: Math.atan2(dh, Math.max(1, d)) / D2R, rng: Math.hypot(d, dh), brg };
 }
 function _eoDrive(az, el, dt, rate = EO_DRIVE) {
   const da = normAS(az - eo.az), de = el - eo.el, m = rate * dt;
-  eo.az = normAS(eo.az + _mClamp(da, -m, m)); eo.el = _mClamp(eo.el + _mClamp(de, -m, m), -90, 20);
+  eo.az = normAS(eo.az + clamp(da, -m, m)); eo.el = clamp(eo.el + clamp(de, -m, m), -90, 20);
   return Math.abs(da) < 0.05 && Math.abs(de) < 0.05;
 }
 // 고정 대상(lock) — { kind: 'geo', lat, lon, hM } 또는 { kind: 'obj', id }
@@ -122,7 +120,7 @@ function eoObjInGate() {
   for (const c of msnContacts()) {
     const a = eoAngTo(c.lat, c.lon, c.hM);
     if (a.rng > 30000) continue;
-    const off = Math.hypot(normAS(a.az - eo.az) * Math.cos(eo.el * _mD), a.el - eo.el);
+    const off = Math.hypot(normAS(a.az - eo.az) * Math.cos(eo.el * D2R), a.el - eo.el);
     if (off < bd) { bd = off; best = c; }
   }
   return best;
@@ -131,6 +129,7 @@ function eoObjInGate() {
 // ── HCU 조작 — 키(data-hcu) 하나의 누름 · 뗌 ──
 const HCU_HOLD = ['zoom:up', 'zoom:dn', 'sens:up', 'sens:dn', 'off:up', 'off:dn', 'focus:up', 'focus:dn'];
 function hcuPress(k, down) {
+  appHookRun('hcuPress', k, down);   // 70-team — 전탐사가 만졌다(Vendor 화면 넘김)
   const now = performance.now();
   if (down) { eo.holdT[k] = now; if (HCU_HOLD.includes(k)) eo.hold[k] = true; }
   else { delete eo.hold[k]; }
@@ -213,7 +212,7 @@ function eoPoiList() {
   const t = rdr.tgt && msnContacts().find(c => c.id === rdr.tgt);
   if (t) out.push({ id: t.id, name: `RDR ${t.id}`, obj: t.id });
   for (const c of msnContacts()) if (!t || c.id !== t.id) out.push({ id: c.id, name: `${c.id} ${c.name}`, obj: c.id });
-  try { (S.wps || []).forEach((w, i) => { if (w && Number.isFinite(w.lat)) out.push({ id: 'WP' + i, name: w.ident || ('WP' + (i + 1)), lat: w.lat, lon: w.lon, hM: _mGndFt(w.lat, w.lon) * 0.3048 }); }); } catch (e) { _swallow(e); }
+  try { (S.wps || []).forEach((w, i) => { if (w && Number.isFinite(w.lat)) out.push({ id: 'WP' + i, name: w.ident || ('WP' + (i + 1)), lat: w.lat, lon: w.lon, hM: _mGndFt(w.lat, w.lon) * FT2M }); }); } catch (e) { _swallow(e); }
   return out;
 }
 function eoNextPoi() { const L = eoPoiList(); if (!L.length) { eo.poi = -1; _mToast('POI 가 없습니다'); return; } eo.poi = (eo.poi + 1) % L.length; _mToast(`POI ${L[eo.poi].name} — SLEW 로 지향`); }
@@ -232,22 +231,22 @@ function eoStep(dt) {
   const H = eo.hold, rep = k => { const t0 = eo.holdT[k]; if (!t0) return false; const n = Math.floor((performance.now() - t0) / 350); if (n !== (eo['_r' + k] === undefined ? -1 : eo['_r' + k])) { eo['_r' + k] = n; return true; } return false; };
   if (H['zoom:up'] || H['zoom:dn']) {
     const zin = !!H['zoom:up'];
-    if (eo.sensor === 'EOW') eo.fovW = _mClamp(eo.fovW * Math.pow(zin ? 0.55 : 1.8, dt), EO_FOV.EOW[1], EO_FOV.EOW[0]);
-    else if (rep(zin ? 'zoom:up' : 'zoom:dn')) { const n = EO_FOV[eo.sensor].length; eo.step[eo.sensor] = _mClamp(eo.step[eo.sensor] + (zin ? 1 : -1), 0, n - 1); }
+    if (eo.sensor === 'EOW') eo.fovW = clamp(eo.fovW * Math.pow(zin ? 0.55 : 1.8, dt), EO_FOV.EOW[1], EO_FOV.EOW[0]);
+    else if (rep(zin ? 'zoom:up' : 'zoom:dn')) { const n = EO_FOV[eo.sensor].length; eo.step[eo.sensor] = clamp(eo.step[eo.sensor] + (zin ? 1 : -1), 0, n - 1); }
   } else { delete eo['_rzoom:up']; delete eo['_rzoom:dn']; }
   if (H['sens:up']) eo.sens = Math.min(100, eo.sens + 30 * dt); if (H['sens:dn']) eo.sens = Math.max(0, eo.sens - 30 * dt);
   if (H['off:up']) eo.off = Math.min(100, eo.off + 30 * dt); if (H['off:dn']) eo.off = Math.max(0, eo.off - 30 * dt);
   const fd = (H['focus:up'] ? 1 : 0) - (H['focus:dn'] ? 1 : 0);
-  if (fd) { if (eo.geo) eo.geoTrim = _mClamp(eo.geoTrim + fd * 40 * dt, -99, 99); else eo.focus = _mClamp(eo.focus + fd * 25 * dt, 0, 100); }
+  if (fd) { if (eo.geo) eo.geoTrim = clamp(eo.geoTrim + fd * 40 * dt, -99, 99); else eo.focus = clamp(eo.focus + fd * 25 * dt, 0, 100); }
 
   // 조이스틱(화면 HCU + 실제 조종 장치)
   let jx = eo.joy.x, jy = eo.joy.y;
   const pj = _msnJoyAxes(); if (pj) { jx += pj.x; jy += pj.y; }
-  jx = _mClamp(jx, -1, 1); jy = _mClamp(jy, -1, 1);
+  jx = clamp(jx, -1, 1); jy = clamp(jy, -1, 1);
   const moving = Math.hypot(jx, jy) > 0.04;
-  const rate = EO_RATE * (eo.zmulti ? _mClamp(eoFov() / 30, 0.015, 1) : 1);
+  const rate = EO_RATE * (eo.zmulti ? clamp(eoFov() / 30, 0.015, 1) : 1);
   const sh = v => Math.sign(v) * v * v;
-  const nudge = () => { eo.az = normAS(eo.az + sh(jx) * rate * dt / Math.max(0.2, Math.cos(eo.el * _mD))); eo.el = _mClamp(eo.el + sh(jy) * rate * dt, -90, 20); };
+  const nudge = () => { eo.az = normAS(eo.az + sh(jx) * rate * dt / Math.max(0.2, Math.cos(eo.el * D2R))); eo.el = clamp(eo.el + sh(jy) * rate * dt, -90, 20); };
   if (moving && (eo.mode === 'FWD' || eo.mode === 'STOW' || eo.mode === 'SLEW')) { eo.mode = 'MAN'; eo.slewTgt = null; eo.lock = eo.aid ? _eoGeoHere() : null; }
   if (moving && eo.mode === 'AVT' && eo.trk === 'LOCKED') { eo.trk = 'ACQ'; eo.lock = null; }
 
@@ -356,9 +355,9 @@ function msnContacts() {
   const out = [];
   for (const v of msnVsl) out.push({ id: v.id, kind: 'vsl', name: v.name, lat: v.lat, lon: v.lon, hM: 0, len: v.len, hdg: v.hdg, spd: v.spd, rcs: v.rcs, ais: v.ais || null });
   try { if (typeof shipVisible !== 'undefined' && shipVisible && shipLat !== null) out.push({ id: 'SHIP', kind: 'ship', name: '함정', lat: shipLat, lon: shipLon, hM: 0, len: 90, hdg: shipHdg, spd: shipSpd, rcs: 30, ais: { mmsi: '440300150', name: 'KCG 3015' } }); } catch (e) { _swallow(e); }
-  try { if (typeof sar !== 'undefined' && sar.on && sar.lat !== null && sar.state !== 'aboard') out.push({ id: 'SURV', kind: 'surv', name: sar.type === 'water' ? '익수자' : '요구조자', lat: sar.lat, lon: sar.lon, hM: sar.type === 'water' ? 0 : _mGndFt(sar.lat, sar.lon) * 0.3048, len: 1.8, hdg: 0, spd: 0, rcs: 1, ais: { mmsi: '970010001', name: 'SART ACTIVE', sart: true } }); } catch (e) { _swallow(e); }
+  try { if (typeof sar !== 'undefined' && sar.on && sar.lat !== null && sar.state !== 'aboard') out.push({ id: 'SURV', kind: 'surv', name: sar.type === 'water' ? '익수자' : '요구조자', lat: sar.lat, lon: sar.lon, hM: sar.type === 'water' ? 0 : _mGndFt(sar.lat, sar.lon) * FT2M, len: 1.8, hdg: 0, spd: 0, rcs: 1, ais: { mmsi: '970010001', name: 'SART ACTIVE', sart: true } }); } catch (e) { _swallow(e); }
   try { if (typeof crewAssets !== 'undefined') for (const a of crewAssets) out.push({ id: a.id, kind: 'vsl', name: a.name, lat: a.lat, lon: a.lon, hM: 0, len: a.len, hdg: a.hdg, spd: a.v, rcs: a.rcs, ais: { mmsi: a.mmsi, name: a.cs } }); } catch (e) { _swallow(e); }   // 협동 구조 자산(40-crew.js)
-  try { if (typeof traffic !== 'undefined') for (const t of traffic) out.push({ id: 'A' + t.id, kind: 'air', name: t.cs || (t.ac === 'b206' ? 'Bell 206' : '흰수리'), lat: t.lat, lon: t.lon, hM: (t.alt || 0) * 0.3048, len: 15, hdg: t.hdg, spd: t.spd, rcs: 8 }); } catch (e) { _swallow(e); }
+  try { if (typeof traffic !== 'undefined') for (const t of traffic) out.push({ id: 'A' + t.id, kind: 'air', name: t.cs || (t.ac === 'b206' ? 'Bell 206' : '흰수리'), lat: t.lat, lon: t.lon, hM: (t.alt || 0) * FT2M, len: 15, hdg: t.hdg, spd: t.spd, rcs: 8 }); } catch (e) { _swallow(e); }
   return out;
 }
 // ══ ② 탐색레이더 — Seaspray 5000E(Osprey) · VCCP 조작기 (KUH-1CG FLM 5.20 · SDS 34-47-01) ══
@@ -386,20 +385,19 @@ const rdr = { pwr: true, chart: _rdrChart0, warm: 0, tx: false, mode: 'LRS', cmd
 // 전탐석 VCCP 가 다룰 수 있는가 — 제어 권한
 function rdrChartSet(on) {
   rdr.chart = !!on;
-  try { localStorage.setItem('rdrChart', rdr.chart ? '1' : '0'); } catch (e) { _swallow(e); }
+  lsSet('rdrChart', rdr.chart ? '1' : '0');
   _mToast(`레이더 해도 ${rdr.chart ? 'ON — 해도 위에 레이더' : 'OFF'}`);
   document.querySelectorAll('.s9-rdrchart').forEach(e => e.setAttribute('fill', rdr.chart ? '#5dff7e' : '#d9dcdf'));   // S-92 조종석 레이더 DU 첫 단추 글자
   return rdr.chart;
 }
 function rdrCabinOk() { return rdr.cmd !== 'CKPT'; }
-function rdrPower(on) { rdr.pwr = !!on; if (rdr.pwr) rdr.warm = RDR_WARM_S; else { rdr.tx = false; rdr.warm = 0; } }
 function rdrTx(on) {
   if (on && (!rdr.pwr || rdr.warm > 0)) { _mToast(rdr.pwr ? `RDR 예열 중 — ${Math.ceil(rdr.warm)}초` : 'RDR 전원 꺼짐'); return false; }
   rdr.tx = !!on; _mNote(`레이더 ${rdr.tx ? 'TX' : 'STBY'}`); return true;
 }
 // 그 표적을 이 레이더가 볼 수 있는 거리(NM) — 수평선(안테나 · 표적 높이) · 반사 면적 · 해상 상태 · 이득 · 모드
 function rdrDetNm(c) {
-  const hA = Math.max(10, Number(S.alt) || 0), hT = c.kind === 'air' ? Math.max(10, c.hM / 0.3048) : Math.max(3, c.len * 0.5 / 0.3048 * 0.3);
+  const hA = Math.max(10, Number(S.alt) || 0), hT = c.kind === 'air' ? Math.max(10, c.hM / FT2M) : Math.max(3, c.len * 0.5 / FT2M * 0.3);
   const horizon = 1.23 * (Math.sqrt(hA) + Math.sqrt(hT));
   const sea = (typeof env !== 'undefined' && env.sea) || 0;
   let rcsNm = c.kind === 'surv' ? Math.max(0.3, 1.6 * (1 - sea / 7)) : c.rcs * (1 - sea * 0.06);
@@ -414,7 +412,7 @@ function rdrDetNm(c) {
 }
 // 강수 구역(비가 오면 둘레에 몇 개) — WX 모드 · WXR 겹
 function _rdrWxCells() {
-  const ts = typeof tsCellsWx === 'function' ? tsCellsWx() : [];   // 뇌우 셀(29b-storm.js)
+  const ts = tsCellsWx();   // 뇌우 셀(29b-storm.js)
   const rain = (typeof env !== 'undefined' && env.rain) || 0;
   if (!rain) { rdr.wx = null; return ts; }
   if (!rdr.wx || rdr.wx.rain !== rain) {
@@ -427,7 +425,7 @@ function _rdrWxCells() {
 function rdrStep(dt) {
   if (rdr.pwr && rdr.warm > 0) rdr.warm = Math.max(0, rdr.warm - dt);
   if (rdr.menu && rdr.menuT && performance.now() - rdr.menuT > 10000) { rdr.menu = null; rdr.sub = null; }   // 10초 동안 조작이 없으면 메뉴를 닫는다(FLM 5.20 NOTE)
-  if (rdr.agc) { const sea = (typeof env !== 'undefined' && env.sea) || 0; rdr.gain = _mClamp(Math.round(17 - sea * 1.5), 6, 22); }   // AUTO GAIN — 해면 상태에 맞춰
+  if (rdr.agc) { const sea = (typeof env !== 'undefined' && env.sea) || 0; rdr.gain = clamp(Math.round(17 - sea * 1.5), 6, 22); }   // AUTO GAIN — 해면 상태에 맞춰
   if (!rdr.tx || !rdr.pwr) return;
   if (rdr.frz) return;                                 // FREEZE — 화면을 붙든다(그림 · 표적을 바꾸지 않는다)
   // 전 방향 동시 — 회전하는 스캔선이 없다: 보는 범위(±sector/2) 안의 표적을 매번 모두 갱신한다
@@ -459,7 +457,7 @@ function rdrLandRow(brg, rng, bins) {
   const out = new Array(bins + 1).fill(0), ant = _mAltM() + 2;
   let maxA = -Infinity, prevWater = true;
   for (let b = 1; b <= bins; b++) {
-    const nm = rng * b / bins, dm = nm * 1852, [la, lo] = destPoint(S.lat, S.lon, brg, nm);
+    const nm = rng * b / bins, dm = nm * NM2M, [la, lo] = destPoint(S.lat, S.lon, brg, nm);
     let el = null; try { el = _tcElev(la, lo); } catch (e) { el = null; }
     const land = el != null && el > 1, h = land ? el : 0;
     const ang = (h - ant - dm * dm / (2 * RDR_RE_M)) / dm;   // 올려본 각(rad 근사)
@@ -475,7 +473,7 @@ function rdrSeaClut(nm, brg) {
   if (rdr.mode === 'MTI') return 0;
   const sea = (typeof env !== 'undefined' && env.sea) || 0;
   const wd = (typeof windDir !== 'undefined' ? windDir : 0), ws = (typeof windSpd !== 'undefined' ? windSpd : 0);
-  const up = Math.cos(normAS(brg - wd) * _mD) * Math.min(1, ws / 15);   // +1 풍상 · −1 풍하
+  const up = Math.cos(normAS(brg - wd) * D2R) * Math.min(1, ws / 15);   // +1 풍상 · −1 풍하
   const altK = 1 + Math.min(0.5, _mAltM() / 600);
   const ext = (sea === 0 ? 0.15 : 0.3 + sea * 0.55) * (1 + 0.45 * up) * altK * (rdr.mode === 'LRS' ? 0.35 : 1) * Math.max(0.2, 1 - rdr.tilt / 30);
   if (!(nm < ext)) return 0;
@@ -496,7 +494,7 @@ function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
   const steps = Math.max(1, Math.ceil(sweep / 1.0));   // 1° 마다 한 줄(바깥쪽에 줄무늬가 생기지 않게)
   for (let s = phase; s <= steps; s += stride) {
     const rel = a0 + sweep * s / steps, brg = normA(rel + S.hdg);
-    const sx = Math.sin(rel * _mD), sy = -Math.cos(rel * _mD);
+    const sx = Math.sin(rel * D2R), sy = -Math.cos(rel * D2R);
     const bins = 56;
     const land = (!_rdrWx() && rdr.mode !== 'MTI') ? rdrLandRow(brg, rdr.rng, bins) : null;   // 해안선 · 그림자 · 수평선
     for (let b = 1; b <= bins; b++) {
@@ -519,20 +517,20 @@ function _rdrPaintBeam(a0, sweep, dt, stride = 1, phase = 0) {
     const rel = normAS(p.brg - S.hdg), r = R * p.nm / rdr.rng;
     const sz = p.kind === 'surv' ? 2.5 : Math.min(8, 2.2 + p.rcs / 6) * Math.max(0.5, 20 / rdr.rng);
     g.fillStyle = p.kind === 'air' ? 'rgba(160,255,255,0.95)' : rdr.grey ? 'rgba(235,235,235,1)' : 'rgba(190,255,190,1)';
-    g.beginPath(); g.arc(c + Math.sin(rel * _mD) * r, c - Math.cos(rel * _mD) * r, Math.max(1.8, sz), 0, 2 * Math.PI); g.fill();
+    g.beginPath(); g.arc(c + Math.sin(rel * D2R) * r, c - Math.cos(rel * D2R) * r, Math.max(1.8, sz), 0, 2 * Math.PI); g.fill();
   }
   // 낙뢰 자리(뇌우 · 29b-storm.js) — WX · TURB 에서 노란 × 로 3초
-  if (cells.length && typeof tsStrikesRecent === 'function') {
+  if (cells.length) {
     g.strokeStyle = 'rgba(255,240,60,0.95)'; g.lineWidth = 1.6;
     for (const k of tsStrikesRecent(3000)) {
       const nm = distance(S.lat, S.lon, k.lat, k.lon); if (nm > rdr.rng) continue;
-      const rel = normAS(bearing(S.lat, S.lon, k.lat, k.lon) - S.hdg), r = R * nm / rdr.rng, x = c + Math.sin(rel * _mD) * r, y = c - Math.cos(rel * _mD) * r;
+      const rel = normAS(bearing(S.lat, S.lon, k.lat, k.lon) - S.hdg), r = R * nm / rdr.rng, x = c + Math.sin(rel * D2R) * r, y = c - Math.cos(rel * D2R) * r;
       g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
     }
   }
 }
 function rdrClearPicture() { if (rdr.pcv) rdr.pcv.getContext('2d').clearRect(0, 0, rdr.pcv.width, rdr.pcv.height); }
-function rdrRngStep(d) { const i = RDR_RNG.indexOf(rdr.rng); rdr.rng = RDR_RNG[_mClamp((i < 0 ? 1 : i) + d, 0, RDR_RNG.length - 1)]; rdr.cur.nm = Math.min(rdr.cur.nm, rdr.rng); rdrClearPicture(); if (rdr.link) rdrLinkMap(); }
+function rdrRngStep(d) { const i = RDR_RNG.indexOf(rdr.rng); rdr.rng = RDR_RNG[clamp((i < 0 ? 1 : i) + d, 0, RDR_RNG.length - 1)]; rdr.cur.nm = Math.min(rdr.cur.nm, rdr.rng); rdrClearPicture(); if (rdr.link) rdrLinkMap(); }
 // LINK R — 전탐석 지도(NAVI) 거리를 레이더 거리에 맞춘다
 function rdrLinkMap() { try { nv.nm = NV_RNG.reduce((b, v) => Math.abs(v - rdr.rng / 2) < Math.abs(b - rdr.rng / 2) ? v : b, NV_RNG[0]); } catch (e) { _swallow(e); } }
 // 추적(TRK) — 번호를 붙인다(최대 200)
@@ -555,7 +553,7 @@ function rdrNearRB(rel, nm) {
 }
 // 화면에서 누른 자리(기수 기준 방위 · 거리)의 표적을 지정하고 추적한다
 function rdrPickRB(rel, nm) {
-  rdr.cur = { az: _mClamp(normAS(rel), -120, 120), nm: _mClamp(nm, 0, rdr.rng) };
+  rdr.cur = { az: clamp(normAS(rel), -120, 120), nm: clamp(nm, 0, rdr.rng) };
   const id = rdrNearRB(rel, nm);
   if (id) rdrTrack(id, true); else rdr.tgt = null;
   return id;
@@ -588,17 +586,17 @@ function _rdrInArea() {
   for (const [id, p] of Object.entries(rdr.paint)) { const [la, lo] = destPoint(S.lat, S.lon, p.brg, p.nm); if (distance(cl, cn, la, lo) <= rad && _rdrFltOk(p)) out.push(id); }
   return out;
 }
-function _rdrSelTrk(id) { if (!id) { _mToast('추적 중인 표적이 없습니다'); return; } rdr.tgt = id; const p = rdr.paint[id]; if (p) rdr.cur = { az: _mClamp(normAS(p.brg - S.hdg), -rdr.sector / 2, rdr.sector / 2), nm: Math.min(rdr.rng, p.nm) }; }
+function _rdrSelTrk(id) { if (!id) { _mToast('추적 중인 표적이 없습니다'); return; } rdr.tgt = id; const p = rdr.paint[id]; if (p) rdr.cur = { az: clamp(normAS(p.brg - S.hdg), -rdr.sector / 2, rdr.sector / 2), nm: Math.min(rdr.rng, p.nm) }; }
 const RDR_MAIN = [
   { n: 'RDR RNG +', v: () => `${rdr.rng}NM`, set: () => rdrRngStep(1) },
   { n: 'RDR RNG -', v: () => `${rdr.rng}NM`, set: () => rdrRngStep(-1) },
   { n: 'MODE', v: () => rdr.mode, sub: RDR_MODES.map(m => ({ n: m, v: () => rdr.mode === m ? '●' : '', set: () => { rdr.mode = m; rdrClearPicture(); } })) },
   { n: 'CMD', any: true, v: () => RDR_CMD_NM[rdr.cmd], sub: RDR_CMDS.map(c => ({ n: RDR_CMD_NM[c], any: true, v: () => rdr.cmd === c ? '●' : '', set: () => { rdr.cmd = c; _mNote(`RDR > CMD ${RDR_CMD_NM[c]}`); } })) },
   { n: 'R SET', v: () => '', sub: [
-    { n: 'TILT +', v: () => `${rdr.tilt > 0 ? '+' : ''}${rdr.tilt}°`, set: () => { rdr.tilt = _mClamp(rdr.tilt + 1, -30, 30); } },
-    { n: 'TILT -', v: () => `${rdr.tilt > 0 ? '+' : ''}${rdr.tilt}°`, set: () => { rdr.tilt = _mClamp(rdr.tilt - 1, -30, 30); } },
-    { n: 'GAIN +', v: () => rdr.agc ? 'AUTO' : String(rdr.gain), set: () => { rdr.agc = false; rdr.gain = _mClamp(rdr.gain + 1, 0, 30); } },
-    { n: 'GAIN -', v: () => rdr.agc ? 'AUTO' : String(rdr.gain), set: () => { rdr.agc = false; rdr.gain = _mClamp(rdr.gain - 1, 0, 30); } },
+    { n: 'TILT +', v: () => `${rdr.tilt > 0 ? '+' : ''}${rdr.tilt}°`, set: () => { rdr.tilt = clamp(rdr.tilt + 1, -30, 30); } },
+    { n: 'TILT -', v: () => `${rdr.tilt > 0 ? '+' : ''}${rdr.tilt}°`, set: () => { rdr.tilt = clamp(rdr.tilt - 1, -30, 30); } },
+    { n: 'GAIN +', v: () => rdr.agc ? 'AUTO' : String(rdr.gain), set: () => { rdr.agc = false; rdr.gain = clamp(rdr.gain + 1, 0, 30); } },
+    { n: 'GAIN -', v: () => rdr.agc ? 'AUTO' : String(rdr.gain), set: () => { rdr.agc = false; rdr.gain = clamp(rdr.gain - 1, 0, 30); } },
     _rdrTog('AUTO GAIN', 'agc'), _rdrTog('STS', 'sts'), _rdrTog('CONTACT TAILS', 'tails'), _rdrTog('GREY-GREEN', 'grey', rdrClearPicture),
     _rdrTog('LINK R', 'link', () => { if (rdr.link) rdrLinkMap(); }),
     _rdrTog('AIS', 'ais'),                                                  // AIS 겹(초록 삼각형 · 이름) — 레이더 송신과 따로(AIS 수신기)

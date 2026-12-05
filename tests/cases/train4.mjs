@@ -1,5 +1,5 @@
 // 훈련 보강 4 — 계기 고장 · Bell 엔진 계통 고장 · 브라운아웃 · 교통(TCAS) · METAR 환경 · 리드백 · 설정 · 도구 메뉴 · 다른 기기 교관 연결(WebRTC)
-import { reopenApp } from '../lib/env.mjs';
+import { reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '훈련 보강 4';
 
 export async function run(page, t) {
@@ -143,8 +143,7 @@ export async function run(page, t) {
   // ── Bell 엔진 계통 고장 ──
   page = await reopenApp(page, { ac: 'b206' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const E = await page.evaluate(() => {
     const o = {}; _b206cRead(); b206c.run = true; b206c.th = 'FULL'; _b206cApply();
     const tq0 = window.tqShown; window.tqShown = () => 20;

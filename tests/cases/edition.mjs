@@ -1,7 +1,7 @@
 // 판(js/00-edition.js) — 같은 파일로 shinesong(full)과 Flightsimulator(proc)를 낸다 · 다른 것은 시작 비밀번호뿐(기능은 모두 같다)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, reopenApp } from '../lib/env.mjs';
+import { ROOT, reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '판(edition)';
 
 export async function run(page, t) {
@@ -12,7 +12,7 @@ export async function run(page, t) {
   const gsrc = fs.readFileSync(path.join(ROOT, 'js/00-gate.js'), 'utf8');
   const hashesOf = k => ((gsrc.match(new RegExp(k + "\\s*=\\s*\\[([^\\]]*)\\]")) || [])[1] || '').match(/[0-9a-f]{64}/g) || [];
   const H_FULL = hashesOf('LOCK_HASH_FULL'), H_PROC = hashesOf('LOCK_HASH_PROC');
-  const cur = await page.evaluate(([gpw, ppw]) => ({ ed: APP_EDITION, sim: SIM_ENABLED, hashes: window.lockHashes(), pwProc: ppw ? window.lockCheck(ppw) : false,
+  const cur = await page.evaluate(([gpw, ppw]) => ({ ed: APP_EDITION, hashes: window.lockHashes(), pwProc: ppw ? window.lockCheck(ppw) : false,
     full: gpw ? [gpw, gpw.normalize('NFD')].map(p => window.lockCheck(p)) : [true],
     fullNo: [ppw, '', ...(gpw ? [' ' + gpw, gpw + ' ', gpw.toUpperCase() === gpw ? '' : gpw.toUpperCase()] : [])].filter((p, i) => i > 0 || p).map(p => window.lockCheck(p)) }), [GPW, PPW]);
   // 절차 훈련판으로 다시 띄운다(?edition=proc — 주소에 flightsimulator 가 들어 있을 때와 같다)
@@ -20,10 +20,9 @@ export async function run(page, t) {
   { const keep = new URL(page.url()).searchParams, drop = {}; for (const k of keep.keys()) drop[k] = null;
     page = await reopenApp(page, { ...drop, edition: 'proc', ac: 'aw189' }); }
   await page.waitForFunction(() => typeof S === 'object' && typeof toggleSimMode === 'function', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const P = await page.evaluate(ppw => {
-    const o = { ed: APP_EDITION, sim: SIM_ENABLED, lock: CYCLIC_LOCK, cls: document.documentElement.classList.contains('ed-proc'), hashes: window.lockHashes(), pwNo0: ['', ' ', 'x'].map(p => window.lockCheck(p)), ...(ppw ? { pw: window.lockCheck(ppw), pwNo: [ppw.toUpperCase(), ppw[0].toUpperCase() + ppw.slice(1), ' ' + ppw, ppw + ' '].filter(p => p !== ppw).map(p => window.lockCheck(p)) } : {}) };
+    const o = { ed: APP_EDITION, lock: CYCLIC_LOCK, cls: document.documentElement.classList.contains('ed-proc'), hashes: window.lockHashes(), pwNo0: ['', ' ', 'x'].map(p => window.lockCheck(p)), ...(ppw ? { pw: window.lockCheck(ppw), pwNo: [ppw.toUpperCase(), ppw[0].toUpperCase() + ppw.slice(1), ' ' + ppw, ppw + ' '].filter(p => p !== ppw).map(p => window.lockCheck(p)) } : {}) };
     toggleSimMode(true); o.on1 = simModeOn;
     const vis = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
     o.shown = ['sim3d-btn', 'simmap-btn', 'rotor-3d', 'vstick-btn'].filter(id => !vis(id));
@@ -47,8 +46,7 @@ export async function run(page, t) {
     return o;
   }, PPW);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
-  t.ok(cur.sim, `지금 판(${cur.ed}) — SIM 있음`);
-  t.ok(P.ed === 'proc' && P.sim && !P.lock && !P.cls, `?edition=proc(또는 주소에 flightsimulator) — 절차 훈련판 · SIM 있음 · 사이클릭 잠금 없음 (${P.ed})`);
+  t.ok(P.ed === 'proc' && !P.lock && !P.cls, `?edition=proc(또는 주소에 flightsimulator) — 절차 훈련판 · SIM 있음 · 사이클릭 잠금 없음 (${P.ed})`);
   const same = (a, b) => a.length === b.length && a.every(h => b.includes(h));
   t.ok(H_FULL.length >= 1 && H_PROC.length >= 1 && same(P.hashes, H_PROC) && same(cur.hashes, cur.ed === 'proc' ? H_PROC : H_FULL) && !H_FULL.some(h => H_PROC.includes(h)),
     `시작 비밀번호 — 판마다 다른 해시(평문은 저장소에 없다) · 절차 훈련판은 PROC 해시 ${P.hashes.length}개 · 지금 판(${cur.ed})은 제 것`);

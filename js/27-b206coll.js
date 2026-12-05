@@ -27,7 +27,7 @@ const B206S = { lightN1: 12, relN1: 58, idleN1: 63, crankMax: 22, startLim: 927,
 // 지금 엔진 레버(pcd1)에서 처음 상태를 읽는다(시작 상태 — 09-cdu.js startStateApply 는 FLY)
 function _b206cRead() {
   try {
-    const p = typeof ovhdGet === 'function' ? ovhdGet('pcd1') : 'FLY';
+    const p = ovhdGet('pcd1');
     b206c.th = p === 'OFF' ? 'OFF' : p === 'IDLE' ? 'IDLE' : 'FULL';
     b206c.run = p !== 'OFF';
   } catch (e) { _swallow(e); }
@@ -36,10 +36,8 @@ function _b206cRead() {
 function _b206cApply() {
   const v = (!b206c.run || b206c.th === 'OFF') ? 'OFF' : b206c.th === 'IDLE' ? 'IDLE' : 'FLY';
   try {
-    if (typeof ovhdSet === 'function') {
-      for (const id of ['pcd1', 'pcd2']) if (ovhdGet(id) !== v) ovhdSet(id, v);
-      for (const id of ['fuel1', 'fuel2']) if (ovhdGet(id) !== 'OPEN') ovhdSet(id, 'OPEN');
-    }
+    for (const id of ['pcd1', 'pcd2']) if (ovhdGet(id) !== v) ovhdSet(id, v);
+    for (const id of ['fuel1', 'fuel2']) if (ovhdGet(id) !== 'OPEN') ovhdSet(id, 'OPEN');
   } catch (e) { _swallow(e); }
   if ((b206c.th !== 'FULL' || !b206c.run) && !b206c.govFail) NR_GOV = 100;                 // 거버너는 FULL OPEN 에서만 맞춘다
 }
@@ -48,18 +46,10 @@ function _b206cApply() {
 //      → GOV RPM INCR/DECR 범위가 90 ~ 108% 로 넓어져 조종사가 손으로 맞춘다(실기의 스로틀 수동 조절)
 //   chip — ENG CHIP 주의등. 10분 넘게 출력을 쓰면(토크 50% 넘게) 엔진이 멎는다 — 가까운 곳에 내려앉는다
 //   thStuck — 스로틀이 그 자리에 굳는다(돌려도 움직이지 않는다)
-function b206cEngFail(kind, on) {
-  if (kind === 'gov') { b206c.govFail = on ? (on === 'LO' ? 'LO' : 'HI') : null; }
-  else if (kind === 'chip') { b206c.chip = !!on; b206c.chipT = 0; }
-  else if (kind === 'thStuck') b206c.thStuck = !!on;
-  const nm = { gov: `거버너 고장(${b206c.govFail || ''})`, chip: 'ENG CHIP', thStuck: '스로틀 고착' }[kind];
-  try { if (typeof fdrNote === 'function') fdrNote(`${nm} ${on ? '걸림' : '풀림'}`, on ? 'err' : ''); } catch (e) { _swallow(e); }
-  if (on) _b206cToast(kind === 'gov' ? `거버너 고장(${b206c.govFail}) — GOV RPM INCR/DECR 로 NR 을 손으로 맞추십시오` : kind === 'chip' ? 'ENG CHIP — 가까운 곳에 내려앉으십시오' : '스로틀 고착 — 스로틀이 움직이지 않습니다', 'err');
-  b206cRender();
-}
+//   (고장 넣기 b206cEngFail 은 검사 손잡이 — tests/lib/app-hooks.js)
 function b206cThrottle(d) {
   if (b206c.thStuck) { _b206cToast('스로틀 고착 — 움직이지 않습니다', 'err'); return; }
-  const i = B206C_TH.indexOf(b206c.th), j = Math.max(0, Math.min(2, i + d));
+  const i = B206C_TH.indexOf(b206c.th), j = clamp(i + d, 0, 2);
   if (j === i) return;
   // IDLE → OFF(닫기)는 IDLE REL 을 누른 뒤에만
   if (B206C_TH[j] === 'OFF' && !(performance.now() < b206c.idleRel)) {
@@ -110,7 +100,7 @@ function b206cFailStep(dt) {
 // 시동 중 계기 값 — 엔진이 서 있지 않을 때만(돌고 있으면 비행 모델 값) · 25-b206panel.js b206Vals
 function b206cStartVals() {
   if (b206c.run || !(b206c.n1 > 0.5 || b206c.tot > 40)) return null;
-  const n2 = b206c.lit ? Math.max(0, Math.min(60, (b206c.n1 - 22) * 1.6)) : 0;
+  const n2 = b206c.lit ? clamp((b206c.n1 - 22) * 1.6, 0, 60) : 0;
   return { n1: b206c.n1, tot: b206c.tot, n2, lit: b206c.lit, hot: b206c.hot };
 }
 // 시동 · 정지 한 걸음(dt 초) — 100ms 타이머가 부른다(검사는 곧바로 부른다)
@@ -130,7 +120,7 @@ function b206cStep(dt) {
   } else { c.stT = 0; c.stWarn = false; }
   const crank = !!c.start;
   if (c.run) { c.n1 = 0; c.tot = 30; c.lit = false; c.litT = 0; return; }
-  const fuel = c.th !== 'OFF' && !c.fail && !(typeof b206FuelGal === 'function' && b206FuelGal() <= 0);
+  const fuel = c.th !== 'OFF' && !c.fail && !(b206FuelGal() <= 0);
   // 연료가 들고 돌고 있으면 1초 뒤 점화 — 그때의 N1 으로 TOT 최고가 정해진다
   if (!c.lit && fuel && (crank || c.n1 > 5)) {
     c.litT += dt;
@@ -167,17 +157,17 @@ function b206cToggle(k) {
 }
 let _b206cT = 0;
 setInterval(() => {
-  if (typeof acIs !== 'function' || !acIs('b206')) return;
+  if (!acIs('b206')) return;
   const now = performance.now(), dt = _b206cT ? Math.min(1.5, (now - _b206cT) / 1000) : 0; _b206cT = now;   // 타이머가 느리게 돌아도(배경 · 바쁜 기기) 실제 흐른 시간대로
   // 시동 절차 · 엔진 정지 후 N1/TOT 가 가라앉는 것
   { const wasRun = b206c.run, n = Math.round(b206c.n1); b206cStep(dt); if (b206c.run !== wasRun || Math.round(b206c.n1) !== n) b206cRender(); }
   // 연료가 다 떨어지면 엔진이 멎는다(flameout)
-  if (b206c.run && typeof b206FuelGal === 'function' && b206FuelGal() <= 0) { b206c.run = false; _b206cQuietApply(); _b206cToast('연료 소진 — 엔진 정지(FLAMEOUT)', 'err'); b206cRender(); }
+  if (b206c.run && b206FuelGal() <= 0) { b206c.run = false; _b206cQuietApply(); _b206cToast('연료 소진 — 엔진 정지(FLAMEOUT)', 'err'); b206cRender(); }
   // 거버너 고장 · CHIP 시간
   b206cFailStep(dt);
   // 거버너 — FULL OPEN 에서 INCR/DECR 를 누르는 동안 1%/초
   if (b206c.beep && b206c.run && b206c.th === 'FULL') {
-    NR_GOV = Math.max(b206c.govFail ? 90 : B206C_GOV_MIN, Math.min(b206c.govFail ? 108 : B206C_GOV_MAX, NR_GOV + b206c.beep * dt));
+    NR_GOV = clamp(NR_GOV + b206c.beep * dt, b206c.govFail ? 90 : B206C_GOV_MIN, b206c.govFail ? 108 : B206C_GOV_MAX);
   }
   // 엔진 레버가 다른 데서 바뀌었으면(시작 상태 · 되살림) 따른다
   try {
@@ -249,7 +239,7 @@ function b206cRender() {
   const h = _b206cSvg();
   for (const id of ['b206-coll', 'b206-coll-pop-body']) {
     const el = document.getElementById(id);
-    if (el && el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+    domSet(el, 'html', h);
   }
 }
 // ── 자리 ── 조종석 그림(#sim-ckpit · 1600×900) 의 하부 콘솔 오른쪽 — 흰수리의 CDU 칸 자리(15-heli3d.js CKPIT_CDU 근처)에 작게.
@@ -282,7 +272,7 @@ function _b206cPopSync() {
     p = document.createElement('div'); p.id = 'b206-coll-pop';
     p.innerHTML = '<div class="bcp-bar"><span>COLLECTIVE</span><button type="button" class="sim-btn bcp-wb" title="무게 · 연료(W&B)">W&amp;B</button><button type="button" class="sim-btn bcp-fail" title="교관 훈련 — 엔진 고장(ENG OUT)">ENG FAIL</button><button type="button" class="sim-btn bcp-x" title="닫기">✕</button></div><div id="b206-coll-pop-body"></div>';
     p.querySelector('.bcp-x').addEventListener('click', e => { e.stopPropagation(); b206cPop(false); });
-    p.querySelector('.bcp-wb').addEventListener('click', e => { e.stopPropagation(); if (typeof b206WbOpen === 'function') b206WbOpen(); });
+    p.querySelector('.bcp-wb').addEventListener('click', e => { e.stopPropagation(); b206WbOpen(); });
     p.querySelector('.bcp-fail').addEventListener('click', e => { e.stopPropagation(); if (b206c.run) b206cFail(true); else _b206cToast('엔진이 돌고 있을 때만 고장을 넣습니다'); });
     const body = p.querySelector('#b206-coll-pop-body');
     body.addEventListener('pointerdown', e => {
@@ -311,5 +301,5 @@ function _b206cPopSync() {
   const st = { display: 'flex', width: Math.round(w) + 'px', height: Math.round(h + bar) + 'px',
                left: Math.round(Math.max(6, rightEdge - w)) + 'px', top: Math.round(Math.max(6, (L.clientHeight - h - bar) / 2)) + 'px' };
   for (const kk in st) if (p.style[kk] !== st[kk]) p.style[kk] = st[kk];
-  if (!document.getElementById('b206-coll-pop-body').dataset.h) b206cRender();
+  if (!(document.getElementById('b206-coll-pop-body')._ds || {}).html) b206cRender();
 }

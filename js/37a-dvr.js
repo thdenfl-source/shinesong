@@ -24,7 +24,7 @@ const dvr = { pwr: false, boot: 0, rec: false, play: false, ch: { 1: true, 2: tr
 function dvrConn(n) {
   if (n === 1) return eo.pwr;
   if (n === 2) return rdr.pwr;
-  if (n === 3) { try { return typeof pwrDc !== 'function' || !!pwrDc(); } catch (e) { return false; } }
+  if (n === 3) { try { return !!pwrDc(); } catch (e) { return false; } }
   return true;
 }
 function dvrRecCh(n) { return dvr.pwr && dvr.boot <= 0 && dvr.rec && dvr.ch[n] && dvrConn(n); }
@@ -39,7 +39,7 @@ function _dvrGrab(n) {
   try {
     if (n === 1) eoirVideoDrawTo(g, 0, 0, DVR_W, DVR_H);
     else if (n === 2) { g.save(); _rdrPaint(g, DVR_W, DVR_H); g.restore(); }
-    else if (n === 3) { if (typeof sarHoistCamDrawTo === 'function') sarHoistCamDrawTo(g, 0, 0, DVR_W, DVR_H); }
+    else if (n === 3) { sarHoistCamDrawTo(g, 0, 0, DVR_W, DVR_H); }
     else if (n === 4) {
       const cell = _msnEl && _msnEl.querySelector('.c-map');
       const mc = _nvMap && _cellVis(cell) ? _nvMap.getCanvas() : null, ov = cell && cell.querySelector('.nv-ov');
@@ -70,7 +70,7 @@ function dvrFrameAt(t) {
 }
 function dvrSeek(t) {
   const F = dvr.fr; if (!F.length) return;
-  t = _mClamp(t, F[0].t, F[F.length - 1].t);
+  t = clamp(t, F[0].t, F[F.length - 1].t);
   // 녹화가 끊긴 틈에 들면 가는 쪽의 다음 녹화로 건너뛴다
   const i = dvrFrameAt(t);
   if (t - F[i].t > DVR_DT * 3) t = dvr.pb.dir > 0 && F[i + 1] ? F[i + 1].t : F[i].t;
@@ -207,12 +207,12 @@ async function dvrExport() {
   dvr.exp = { name: `DVR_${stamp}.zip`, n: Object.keys(files).length, frames: fr.length };
   _mNote(`녹화기 USB 내보내기 ${dvr.exp.name}`);
   try {
-    try { await libNeed('zip'); } catch (e) { /* 아래에서 */ }
+    try { await libNeed('zip'); } catch (e) { _swallow(e); /* 아래에서 */ }
     if (typeof JSZip === 'undefined') throw new Error('zip');
     const z = new JSZip(); for (const [f, b] of Object.entries(files)) z.file(f, b);
     const blob = await z.generateAsync({ type: 'blob' });
     dvr.exp.size = blob.size;
-    if (!window.__dvrNoDl) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = dvr.exp.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+    if (!window.__dvrNoDl) appDownload(dvr.exp.name, blob, '', 4000);
     _mToast(`USB — ${dvr.exp.name} (AVI ${dvr.exp.n}개 · ${fr.length}장)`);
   } catch (e) { _swallow(e); _mToast('USB 내보내기 실패'); }
   dvrRender();
@@ -242,9 +242,8 @@ function _dvrOsd() {
   const show = dvr.pwr && dvr.boot <= 0 && dvr.menu;
   o.style.display = show ? '' : 'none';
   if (!show) return;
-  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let h = '';
-  if (dvr.menu === 'MAIN') h = `<h4>DVR MENU</h4>` + DVR_MENU.map((m, i) => `<p class="${i === dvr.menuI ? 'sel' : ''}">${esc(m)}${i === 1 ? ` : <b>${DVR_VIEWS[dvr.view]}</b>` : ''}${i === 4 && dvr.fmtArm ? ' — ENTER 다시' : ''}</p>`).join('') + `<small>▲▼ 고르기 · ENTER · ↩ 닫기</small>`;
+  if (dvr.menu === 'MAIN') h = `<h4>DVR MENU</h4>` + DVR_MENU.map((m, i) => `<p class="${i === dvr.menuI ? 'sel' : ''}">${escHtml(m)}${i === 1 ? ` : <b>${DVR_VIEWS[dvr.view]}</b>` : ''}${i === 4 && dvr.fmtArm ? ' — ENTER 다시' : ''}</p>`).join('') + `<small>▲▼ 고르기 · ENTER · ↩ 닫기</small>`;
   else if (dvr.menu === 'SEARCH') {
     const d = new Date(dvr.srch.t), p = v => String(v).padStart(2, '0');
     const fld = [d.getFullYear(), p(d.getMonth() + 1), p(d.getDate()), p(d.getHours()), p(d.getMinutes()), p(d.getSeconds())].map((v, i) => `<span class="${i === dvr.srch.f ? 'sel' : ''}">${v}</span>`);
@@ -260,7 +259,7 @@ function _dvrOsd() {
     const s = dvrSsd();
     h = `<h4>SSD INFO</h4><p>사용 ${_dvrHm(s.sec)} / ${DVR_SSD_H}h (${s.pct.toFixed(1)}%)</p><p>남은 녹화 ${_dvrHm(s.left)}</p><p>녹화 ${s.clips}개 · ${dvr.fr.length}장 (.MUX)</p>` +
       [1, 2, 3, 4].map(n => `<p>CH${n} ${DVR_CH[n]} — ${dvrConn(n) ? (dvr.ch[n] ? 'REC ON' : 'REC OFF') : 'NO SIGNAL'}</p>`).join('') +
-      (dvr.exp ? `<p>USB: ${esc(dvr.exp.name)}</p>` : '') + `<small>↩ 뒤로</small>`;
+      (dvr.exp ? `<p>USB: ${escHtml(dvr.exp.name)}</p>` : '') + `<small>↩ 뒤로</small>`;
   }
   if (o._h !== h) { o.innerHTML = h; o._h = h; }
 }

@@ -40,7 +40,7 @@ const NPX_ST = [   // 상태 편집(EDIT = ST) 항목 — [화면 이름, 상태
 ];
 
 // 전원 — DC 버스(18-system.js pwrDc). 전원이 없으면 화면 · 표시등이 꺼지고 조작이 듣지 않는다
-function _npxPwr() { try { return typeof pwrDc === 'function' ? pwrDc() : true; } catch (e) { return true; } }
+function _npxPwr() { try { return pwrDc(); } catch (e) { return true; } }
 let npx = null;
 function _npxFresh() {
   return {
@@ -62,7 +62,7 @@ try {
 if (!npx) npx = _npxFresh();
 function _npxSave() {
   const { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st } = npx;
-  try { localStorage.setItem(NPX_KEY, JSON.stringify({ on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st })); } catch (e) { _swallow(e); }
+  lsSetJson(NPX_KEY, { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st });
 }
 const _npxPad = (s, n) => (String(s) + ' '.repeat(n)).slice(0, n);
 const _npxR = (s, n) => (' '.repeat(n) + String(s)).slice(-n);
@@ -87,7 +87,7 @@ function npxTone(i) {
 }
 // 유효 주파수 — 138.000 ~ 173.995 MHz, 5 kHz 또는 6.25 kHz 눈금
 function npxSnap(f) {
-  f = Math.max(NPX_FMIN, Math.min(NPX_FMAX, f));
+  f = clamp(f, NPX_FMIN, NPX_FMAX);
   const a = Math.round(f / 0.005) * 0.005, b = Math.round(f / 0.00625) * 0.00625;
   return Math.round((Math.abs(a - f) <= Math.abs(b - f) ? a : b) * 1e5) / 1e5;
 }
@@ -181,7 +181,7 @@ function npxBrightSw(d) {
   npx.msg = null;
   if (npx.edit === 'CH') { const n = _npxFields().length; npx.cur = (npx.cur + d + n) % n; return npxRender(); }
   if (npx.edit === 'ST') { npx.stItem = (npx.stItem + d + NPX_ST.length) % NPX_ST.length; return npxRender(); }
-  npx.bright = Math.max(1, Math.min(7, npx.bright + d)); _npxSave(); npxRender();
+  npx.bright = clamp(npx.bright + d, 1, 7); _npxSave(); npxRender();
 }
 // EDIT — CH · NORM · ST (CH 를 떠나면 고친 채널을 저장 · 주파수는 유효 눈금으로)
 function npxEditSw(pos) {
@@ -221,7 +221,7 @@ function npxMn(d) {
   if (!_npxPwr()) return;
   if (!npx.on) { if (d > 0) _npxPowerUp(); return; }
   if (npx.mn <= 0 && d < 0) { npx.on = false; npx.edit = 'NORM'; npx._ed = null; npx.helpPg = -1; npx.sq = false; _npxSave(); return npxRender(); }
-  npx.mn = Math.max(0, Math.min(10, npx.mn + d)); _npxSave(); npxRender();
+  npx.mn = clamp(npx.mn + d, 0, 10); _npxSave(); npxRender();
 }
 function _npxPowerUp() {
   npx.on = true; npx.mn = 1; npx.bright = Math.min(5, npx.bright);
@@ -232,7 +232,7 @@ function _npxPowerUp() {
 }
 function npxGd(d) {
   if (!_npxPwr()) return;
-  npx.gd = Math.max(0, Math.min(10, npx.gd + d)); _npxSave(); npxRender(); }
+  npx.gd = clamp(npx.gd + d, 0, 10); _npxSave(); npxRender(); }
 // SCAN · NORM · GD TX
 function npxScanSw(pos) {
   npx.scanSw = pos; npx.scanSkip = []; npx.scanPtr = 0;
@@ -318,13 +318,12 @@ function npxBuild() {
   on('gdsel', (e, el) => npxGdSel(zone3(e, el, true) < 1 ? 'GD1' : zone3(e, el, true) > 1 ? 'GD2' : npx.gdSel));
   // 누르고 있으면 되풀이(CHAN 은 빨리 넘긴다)
   const hold = (id, fn) => {
-    let t0 = null, rep = null;
+    let repeat = null;
     const el = on(id, (e, el2) => {
       const r = el2.getBoundingClientRect(), d = e.clientX < r.left + r.width / 2 ? -1 : 1;
-      fn(d); t0 = setTimeout(() => { rep = setInterval(() => fn(d), id === 'chan' ? 90 : 160); }, 450);
+      fn(d); repeat(() => fn(d), id === 'chan' ? 90 : 160, 450);
     });
-    const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; };
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, stop));
+    repeat = holdRepeat(el);
     el.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); fn(e.deltaY > 0 ? -1 : 1); }, { passive: false });
   };
   hold('chan', npxChanSw); hold('bright', npxBrightSw); hold('mn', npxMn); hold('gd', npxGd);

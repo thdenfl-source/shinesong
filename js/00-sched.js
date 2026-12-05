@@ -104,3 +104,16 @@ try {
     for (const f of (hid ? _vis.hide : _vis.show)) { try { f(hid ? 0 : Date.now() - _vis.hiddenAt); } catch (e) { try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } } }
   });
 } catch (e) { /* 그만 */ }
+
+// ══════════════════════════════════════════════════════
+// 저장(localStorage) 도우미(최적화 19) — 사생활 모드 · 저장 공간 가득 · 저장 막힘에서도 앱이 멈추지 않게 한 곳에서 감싼다.
+//   lsSet(k, v) — 글로 저장(실패하면 false) · lsSetJson(k, v) — JSON 으로 저장 · lsDel(k) — 지움 · lsGet(k, d) — 없거나 못 읽으면 d ·
+//   lsJson(k, d) — JSON 으로 읽음(없음 · 빈 글 · 깨진 JSON · 못 읽음이면 d — d 는 부를 때마다 새로 만든 값을 넘긴다).
+//   어떤 키를 쓰는지는 tests/ls-keys.json(npm run check 가 코드와 맞춰 본다 — tests/check-lskeys.mjs).
+// ══════════════════════════════════════════════════════
+function _lsErr(e) { try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { _lsErr(e); return false; } }
+function lsSetJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { _lsErr(e); return false; } }   // 글로 바꾸다 나는 예외(순환 참조)도 잡는다
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { _lsErr(e); } }
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { _lsErr(e); return d; } }
+function lsJson(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { _lsErr(e); return d; } }

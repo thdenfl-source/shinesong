@@ -25,7 +25,7 @@ try {
   if (v) for (const k of Object.keys(pans)) if (v[k] !== undefined) pans[k] = (pans[k] && typeof pans[k] === 'object') ? Object.assign(pans[k], v[k]) : v[k];
   pans.hf.tune = 0;
 } catch (e) { _swallow(e); }
-function _pansSave() { try { localStorage.setItem(PANS_KEY, JSON.stringify(pans)); } catch (e) { _swallow(e); } }
+function _pansSave() { lsSetJson(PANS_KEY, pans); }
 // 차단기 — 당겨 두었으면(true) 그 계통이 꺼진다
 function panBrkOn(n) { return !PAN_ON || !pans.brk[n]; }
 function panFuelKg() { return pans.fuel.fwd + pans.fuel.aft; }
@@ -40,7 +40,7 @@ function panGearDown() { return !PAN_ON || (typeof pano === 'undefined') || pano
 
 // ── 9α 실제 값 — 천천히 따라가는 온도 · 계통에서 나온 압력 ──
 const panSt = { oilT: [null, null], mgbT: null, t: 0, hotT: 0, t4T: 0, slopeT: 0, lgT: 0, harpT: 0, fuelOutT: 0, warn: {} };
-function _panOat() { try { return typeof _sysOatC === 'function' ? _sysOatC() : 15; } catch (e) { return 15; } }
+function _panOat() { try { return _sysOatC(); } catch (e) { return 15; } }
 // pantherVals(48-panther.js)가 마지막에 부른다 — 근사값을 계통 값으로 바꾼다
 function panSysPatch(v) {
   const oat = _panOat();
@@ -76,7 +76,7 @@ function panSysCaution(v, add) {
 function _panWarn(k, msg, kind = 'warn', ms = 3500, gap = 8000) {
   const now = performance.now(); if (panSt.warn[k] !== undefined && now - panSt.warn[k] < gap) return;
   panSt.warn[k] = now; try { uiToast(msg, kind, ms); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote('팬더 — ' + msg, kind === 'err' ? 'err' : ''); } catch (e) { _swallow(e); }
+  try { fdrNote('팬더 — ' + msg, kind === 'err' ? 'err' : ''); } catch (e) { _swallow(e); }
 }
 
 // ── 주기(0.25초) — 연료 · 온도 · 경고 · 차단기 ──
@@ -118,12 +118,12 @@ function panSysTick(dt) {
     const empty = (n === 1 ? F.fwd : F.aft) <= 0 && !(panXferTo(n) && (n === 1 ? F.aft : F.fwd) > 0);
     const noPump = pano.fuel['p' + n] !== 'ON' && pano.fuel['p' + (n + 2)] !== 'ON' && (S.alt || 0) > 8000;
     if (empty || noPump) {
-      try { if (typeof ovhdSet === 'function') ovhdSet('fuel' + n, 'CLOSE'); } catch (er) { _swallow(er); }
+      try { ovhdSet('fuel' + n, 'CLOSE'); } catch (er) { _swallow(er); }
       _panWarn('flame' + n, `ENGINE ${n} FLAME OUT — ${empty ? '연료 묶음이 비었습니다(TRANSFER 를 그 엔진 쪽으로)' : '승압 펌프가 모두 꺼져 고도에서 흡입 공급이 끊겼습니다'}`, 'err', 6000, 20000);
     }
   });
   // 흰수리 연료(18-system.js — SIM 이 무게 · 연료 바닥을 읽는다)도 같은 비율로 맞춰 둔다(엇갈려 먼저 바닥나지 않게)
-  try { const tgt = panFuelKg() / (PAN_FUEL_CAP.fwd + PAN_FUEL_CAP.aft) * FUEL_MAX, cur = fuelLeft() + fuelRight(); if (Math.abs(tgt - cur) > 15 && typeof fuelSetTotal === 'function') { _panFuelSync = true; fuelSetTotal(tgt); _panFuelSync = false; } } catch (e) { _swallow(e); }
+  try { const tgt = panFuelKg() / (PAN_FUEL_CAP.fwd + PAN_FUEL_CAP.aft) * FUEL_MAX, cur = fuelLeft() + fuelRight(); if (Math.abs(tgt - cur) > 15) { _panFuelSync = true; fuelSetTotal(tgt); _panFuelSync = false; } } catch (e) { _swallow(e); }
   // 고온 제자리비행 — 공중 · 15kt 아래 · T4 가 최대 연속(775°C) 넘게 10초 / 바깥 35°C 넘게 60초
   const hover = v.air && (S.spd || 0) < 15;
   const t4hi = Math.max(v.e1.tgt, v.e2.tgt) > PAN_LIM.t4Cont;
@@ -154,13 +154,12 @@ let _panFuelSync = false;
 // 경사(°) — 갑판이면 갑판 자세, 땅이면 발밑 지형을 앞뒤 · 좌우 15m 로 잰다
 function panSlopeDeg() {
   try {
-    if (typeof _simOnDeck !== 'undefined' && _simOnDeck && typeof shipDeckAttitude === 'function') { const a = shipDeckAttitude(S.hdg); return Math.max(Math.abs(a.pitch), Math.abs(a.bank)); }
-    if (typeof terrainFtAt !== 'function') return 0;
+    if (typeof _simOnDeck !== 'undefined' && _simOnDeck) { const a = shipDeckAttitude(S.hdg); return Math.max(Math.abs(a.pitch), Math.abs(a.bank)); }
     const d = 15, la = d / 111320, lo = d / (111320 * Math.cos(S.lat * D2R)), h = S.hdg * D2R;
     const at = (f, r) => terrainFtAt(S.lat + la * (f * Math.cos(h) - r * Math.sin(h)), S.lon + lo * (f * Math.sin(h) + r * Math.cos(h)));
     const a = at(1, 0), b = at(-1, 0), c = at(0, 1), e = at(0, -1);
     if ([a, b, c, e].some(x => x == null)) return 0;
-    return Math.atan2(Math.hypot(a - b, c - e) * 0.3048, 2 * d) / D2R;   // 가장 가파른 쪽(기울기 크기)
+    return Math.atan2(Math.hypot(a - b, c - e) * FT2M, 2 * d) / D2R;   // 가장 가파른 쪽(기울기 크기)
   } catch (e) { return 0; }
 }
 // 바퀴 내림의 끌림 — 01-state.js tqRequired 가 곱한다(140kt 에서 +4%)
@@ -205,7 +204,7 @@ function panLightDim(g) {
   if (!PAN_ON) return;
   let night = false; try { night = env.tod === 'NIGHT' || env.tod === 'DUSK'; } catch (e) { _swallow(e); }
   const k = night ? 0.8 : 0.3, L = pano.lt || {};
-  const a = n => Math.max(0, Math.min(1, 1 - (Number.isFinite(+n) ? +n : 6) / 10)) * k;
+  const a = n => clamp(1 - (Number.isFinite(+n) ? +n : 6) / 10, 0, 1) * k;
   g.save();
   [[10, 332, L.cplt], [PAN_W - 342, 332, L.plt], [342, PAN_W - 684, ((+L.cplt || 0) + (+L.plt || 0)) / 2]].forEach(([x, w, n]) => { const al = a(n); if (al > 0.01) { g.fillStyle = `rgba(0,0,0,${al.toFixed(3)})`; g.fillRect(x, 0, w, PAN_H); } });
   g.restore();
@@ -215,9 +214,9 @@ function panFdDraw(g, cx, cy, R) {
   if (!PAN_ON || !pans.fd.on || !panBrkOn('FDC')) return;
   let roll = null, pitch = null;
   try {
-    if (hdgSelOn || navApOn || rollApOn) roll = Math.max(-1, Math.min(1, ((typeof bankTarget !== 'undefined' ? bankTarget : 0) - S.bnk) / 20));
-    if (altHoldOn) pitch = Math.max(-1, Math.min(1, (selAlt - S.alt) / 300));
-    else if (typeof vsModeOn !== 'undefined' && vsModeOn) pitch = Math.max(-1, Math.min(1, ((typeof selVS !== 'undefined' ? selVS : 0) - (S.vs || 0)) / 1000));
+    if (hdgSelOn || navApOn || rollApOn) roll = clamp(((typeof bankTarget !== 'undefined' ? bankTarget : 0) - S.bnk) / 20, -1, 1);
+    if (altHoldOn) pitch = clamp((selAlt - S.alt) / 300, -1, 1);
+    else if (typeof vsModeOn !== 'undefined' && vsModeOn) pitch = clamp(((typeof selVS !== 'undefined' ? selVS : 0) - (S.vs || 0)) / 1000, -1, 1);
   } catch (e) { _swallow(e); }
   if (roll === null && pitch === null) return;
   g.save(); g.strokeStyle = '#ff4fd8'; g.lineWidth = Math.max(2, R * 0.05); g.beginPath();
@@ -263,17 +262,11 @@ function panSysMount() {}
 
 // ── 성능 — SIM 의 무게 보정(perfWeightLb) · 호버 토크(perfHoverTq)를 팬더 총중량으로(기준 3,900kg = 흰수리 16,000lb 몫) ──
 const PAN_GW_REF = 3900;
-function _panPerfWrap() {
-  if (!PAN_ON || window._panPerfWrapped || typeof window.perfHoverTq !== 'function') return;
-  window._panPerfWrapped = true;
-  const h0 = window.perfHoverTq;
-  window.perfHoverTq = function () {
-    const p = h0.apply(this, arguments); if (!p) return p;
-    const k = Math.pow(panWb().gw / PAN_GW_REF, 1.5);
-    return { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige, wt: 16000 * panWb().gw / PAN_GW_REF };
-  };
-  window.perfWeightLb = function () { return 16000 * panWb().gw / PAN_GW_REF; };
-}
+if (PAN_ON) perfModAdd('panther', {
+  wt: () => 16000 * panWb().gw / PAN_GW_REF,
+  hov: p => { const k = Math.pow(panWb().gw / PAN_GW_REF, 1.5);
+    return { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige, wt: 16000 * panWb().gw / PAN_GW_REF }; },
+});
 
 if (PAN_ON) {
   let last = performance.now();
@@ -281,12 +274,6 @@ if (PAN_ON) {
   setInterval(() => { try { panSysMount(); panSysRender(); } catch (e) { _swallow(e); } }, 500);
   // 흰수리 연료 화면 · 교관이 연료를 바꾸면(fuelSetTotal) 팬더 탱크도 같은 비율로
   try {
-    if (typeof fuelSetTotal === 'function') {
-      const f0 = fuelSetTotal;
-      fuelSetTotal = function (lbs) { f0(lbs); if (!_panFuelSync) { const fr = Math.max(0, Math.min(1, (Number(lbs) || 0) / FUEL_MAX)); pans.fuel.fwd = PAN_FUEL_CAP.fwd * fr; pans.fuel.aft = PAN_FUEL_CAP.aft * fr; _pansSave(); } };
-    }
+    appHook('fuelSetTotal', lbs => { if (!_panFuelSync) { const fr = clamp((Number(lbs) || 0) / FUEL_MAX, 0, 1); pans.fuel.fwd = PAN_FUEL_CAP.fwd * fr; pans.fuel.aft = PAN_FUEL_CAP.aft * fr; _pansSave(); } });
   } catch (e) { _swallow(e); }
-  const wrap = () => { try { _panPerfWrap(); } catch (e) { _swallow(e); } };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wrap, 0)); else setTimeout(wrap, 0);
-  setTimeout(wrap, 1500);
 }

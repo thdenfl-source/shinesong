@@ -54,7 +54,7 @@ function startRunwayOf(icao) {
   let best = null;
   for (const r of ap.rwys) {
     const lat0 = (r.a[0] + r.b[0]) / 2, lon0 = (r.a[1] + r.b[1]) / 2;
-    const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy);
     if (!best || L > best.L) {
       const hdg = ((Math.atan2(dx, dy) * 180 / Math.PI) + 360) % 360;   // a(첫 번호 쪽 시단) → b
@@ -79,12 +79,13 @@ function startStateApply() {
    ['avcsPower', 'IN'], ['mpp0', 'IN'], ['mpp1', 'IN'], ['mpp2', 'IN'],
    ['parkBrake', 'SET'], ['noseLock', 'LOCK'], ['fltArmSw', 'ARMED']].forEach(([id, v]) => set(id, v));   // 활주로에 세워 둔 상태 — 파킹 브레이크 SET · 앞바퀴 LOCK · 비상 부주 ARMED
   // 상위모드는 모두 풀고 시작한다(IAS 가 걸린 채로 시작하던 일 — 07-sim.js afcsReleaseAll)
-  try { if (typeof afcsReleaseAll === 'function') afcsReleaseAll(); } catch (e) { _swallow(e); }
+  try { afcsReleaseAll(); } catch (e) { _swallow(e); }
   try {
     if (typeof c5 !== 'undefined' && !c5.on) { c5.on = true; c5.page = 'HOME'; _c5Save(); c5Render(); }
   } catch (e) { _swallow(e); }
   try { if (typeof fadecSync === 'function') fadecSync(); } catch (e) { _swallow(e); }   // 시작 상태는 이미 돌고 있다(시동 절차 없이)
   try { if (typeof simModeOn !== 'undefined' && simModeOn && typeof simEngApply === 'function') simEngApply(true); } catch (e) { _swallow(e); }
+  appHookRun('startStateApply');   // 48d 팬더 — AUTO TRIM 은 켜 둔다
 }
 // 그 공항 활주로 가운데 지면에 활주로 방향으로 세운다 — 출발 공항을 고를 때(AIRPORTS)
 function startAirportSet(icao, opt = {}) {
@@ -149,7 +150,7 @@ function openStartAirportPicker(resume, opt = {}) {
   dlg.addEventListener('click', ev => {
     const b = ev.target.closest('.start-apt-btn');
     if (b) {
-      close(); _startPicked = true; try { localStorage.setItem('vfrStartAptLast', b.dataset.icao); } catch (e) { _swallow(e); }
+      close(); _startPicked = true; lsSet('vfrStartAptLast', b.dataset.icao);
       startAirportSet(b.dataset.icao);
       openStartPosPicker(b.dataset.icao);   // 이어서 시작 자리(활주로 위 셋 · 5NM 공중 여섯)를 고른다
       return;
@@ -179,7 +180,7 @@ function startRunwayEnds(icao) {
   if (!ap || !ap.rwys || !ap.rwys.length) return null;
   let best = null;
   for (const r of ap.rwys) {
-    const lat0 = (r.a[0] + r.b[0]) / 2, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const lat0 = (r.a[0] + r.b[0]) / 2, kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy);
     if (!best || L > best.L) {
       const [ia, ib] = String(r.id || '').split('/');
@@ -190,17 +191,17 @@ function startRunwayEnds(icao) {
 }
 // 한 점에서 방위(진) · 거리(m)만큼 간 자리
 function _startMove(p, brg, m) {
-  const r = brg * Math.PI / 180, ky = 110540, kx = 111320 * Math.cos(p.lat * Math.PI / 180);
+  const r = brg * D2R, ky = 110540, kx = 111320 * Math.cos(p.lat * D2R);
   return { lat: p.lat + m * Math.cos(r) / ky, lon: p.lon + m * Math.sin(r) / kx };
 }
 function _startBrg(p, q) {
-  const kx = 111320 * Math.cos(p.lat * Math.PI / 180);
+  const kx = 111320 * Math.cos(p.lat * D2R);
   return ((Math.atan2((q.lon - p.lon) * kx, (q.lat - p.lat) * 110540) * 180 / Math.PI) + 360) % 360;
 }
 // 아홉 자리 — { k, air, lat, lon, hdg, label }
 function startPositions(icao) {
   const R = startRunwayEnds(icao); if (!R) return [];
-  const H = R.hdg, back = (H + 180) % 360, nm = START_AIR_NM * 1852, d = START_AIR_DEG;
+  const H = R.hdg, back = (H + 180) % 360, nm = START_AIR_NM * NM2M, d = START_AIR_DEG;
   const thrA = _startMove(R.a, H, START_THR_IN_M), thrB = _startMove(R.b, back, START_THR_IN_M);
   const mid = { lat: (R.a.lat + R.b.lat) / 2, lon: (R.a.lon + R.b.lon) / 2 };
   const out = [
@@ -218,7 +219,7 @@ function startPositions(icao) {
 function startPosSet(icao, k) {
   const P = startPositions(icao).find(p => p.k === k); if (!P) return false;
   if (k === 'mid') { startAirportSet(icao, { quiet: true }); return true; }
-  const fixed = typeof acFixedWing === 'function' && acFixedWing();
+  const fixed = acFixedWing();
   S.lat = P.lat; S.lon = P.lon; S.hdg = P.hdg; S.lastT = null;
   S.trail = []; try { updateTrail(); } catch (e) { _swallow(e); }
   try { startStateApply(); } catch (e) { _swallow(e); }
@@ -247,7 +248,7 @@ function startPosSet(icao, k) {
 function openStartPosPicker(icao) {
   const P = startPositions(icao); if (!P.length) return;
   document.querySelectorAll('.start-pos').forEach(e => { const bk = e.closest('.ui-dlg-back'); (bk || e).remove(); });
-  const R = startRunwayEnds(icao), fixed = typeof acFixedWing === 'function' && acFixedWing();
+  const R = startRunwayEnds(icao), fixed = acFixedWing();
   const back = document.createElement('div'); back.className = 'ui-dlg-back';
   const dlg = document.createElement('div'); dlg.className = 'ui-dlg start-pos'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
   // 칸 자리(%) — 위 = 왼쪽 활주로 끝으로 내리는 조종사의 왼쪽(L)

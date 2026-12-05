@@ -7,6 +7,8 @@
 // MATH
 // ══════════════════════════════════════════════════════
 const D2R = Math.PI / 180;
+// 단위 — 1 ft = 0.3048 m · 1 NM = 1852 m (최적화 18 · 앱 곳곳의 같은 숫자를 이 이름으로 · FT_PER_NM 은 01b-state-nav.js)
+const FT2M = 0.3048, NM2M = 1852;
 // 한국 자기편차 — 현행 AIP AD 2 차트 기준 9°W (MAG = TRUE − VAR).
 // 울진·청주·김해 차트에 'MAG VAR 8°W → 9°W' 개정 이력이 명시되어 있다.
 // HOVER PAGE 판독(drawHsiHoverPage)에서도 참조하므로 여기서 선언해 TDZ를 피한다.
@@ -29,7 +31,7 @@ try {
   unitTemp = localStorage.getItem('unitTemp') || 'C';
 } catch(e) { _swallow(e); }
 // ── 계기(PFD)용 원시 변환·라벨 헬퍼 (숫자만 반환) ──
-const A_CV = () => unitAlt  === 'm'   ? 0.3048  : 1;        // ft → 표시
+const A_CV = () => unitAlt  === 'm'   ? FT2M  : 1;        // ft → 표시
 const S_CV = () => unitSpd  === 'kmh' ? 1.852   : 1;        // kt → 표시
 const D_CV = () => unitDist === 'km'  ? 1.852   : 1;        // NM → 표시
 const A_LBL = () => unitAlt  === 'm'   ? 'M'    : 'FT';
@@ -44,7 +46,7 @@ function uTemp(c, dec) {
 // 고도(ft 입력) → 설정 단위 문자열
 function uAlt(ft, dec) {
   if (ft === null || ft === undefined || isNaN(ft)) return '---';
-  return unitAlt === 'm' ? (ft * 0.3048).toFixed(dec ?? 0) + ' m' : Math.round(ft) + ' ft';
+  return unitAlt === 'm' ? (ft * FT2M).toFixed(dec ?? 0) + ' m' : Math.round(ft) + ' ft';
 }
 // 거리(NM 입력) → 설정 단위 문자열
 function uDist(nm, dec) {
@@ -57,16 +59,18 @@ function uSpd(kt, dec) {
   return unitSpd === 'kmh' ? Math.round(kt * 1.852) + ' km/h' : Math.round(kt) + ' kt';
 }
 function setUnit(kind, val) {
-  if (kind === 'alt')  { unitAlt  = val; try { localStorage.setItem('unitAlt',  val); } catch(e) { _swallow(e); } }
-  if (kind === 'dist') { unitDist = val; try { localStorage.setItem('unitDist', val); } catch(e) { _swallow(e); } }
-  if (kind === 'spd')  { unitSpd  = val; try { localStorage.setItem('unitSpd',  val); } catch(e) { _swallow(e); } }
-  if (kind === 'temp') { unitTemp = val; try { localStorage.setItem('unitTemp', val); } catch(e) { _swallow(e); } }
+  if (kind === 'alt')  { unitAlt  = val; lsSet('unitAlt', val); }
+  if (kind === 'dist') { unitDist = val; lsSet('unitDist', val); }
+  if (kind === 'spd')  { unitSpd  = val; lsSet('unitSpd', val); }
+  if (kind === 'temp') { unitTemp = val; lsSet('unitTemp', val); }
   try { drawPFD(); } catch(e) { _swallow(e); }
   try { updateNav(); } catch(e) { _swallow(e); }
   try { updateTerrainCut(); } catch(e) { _swallow(e); }
   try { if (rangeRingsOn) _updateRangeRings(); } catch(e) { _swallow(e); }
 }
 function normA(a)  { return ((a % 360) + 360) % 360; }
+// lo ~ hi 사이로 — Math.max(lo, Math.min(hi, v)) 와 똑같다(최적화 17 · 앱 곳곳에 400번 넘게 풀어 쓰던 것)
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function normAS(a) { a = normA(a); return a > 180 ? a - 360 : a; }
 function fmtA(a)   { return normA(Math.round(a)).toString().padStart(3,'0'); }
 

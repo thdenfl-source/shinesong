@@ -10,7 +10,7 @@
 (function acLoad() {
   let all = false;
   try { all = new URLSearchParams(location.search).get('acall') === '1'; } catch (e) { all = false; }
-  const want = ks => all || ks.split(/\s+/).some(k => typeof acIs === 'function' && acIs(k));
+  const want = ks => all || ks.split(/\s+/).some(k => acIs(k));
   const list = [...document.querySelectorAll('script[data-ac]:not([data-acdone])')];
   list.forEach(s => {
     s.setAttribute('data-acdone', want(s.dataset.ac) ? 'load' : 'skip');

@@ -70,7 +70,7 @@ function diagErrAdd(o, kind) {
   }
   return o;
 }
-function diagLogClear() { _diagPrev.length = 0; _DIAG_ERR.length = 0; try { localStorage.removeItem(DIAG_LOG_KEY); } catch (e) { _swallow(e); } }
+function diagLogClear() { _diagPrev.length = 0; _DIAG_ERR.length = 0; lsDel(DIAG_LOG_KEY); }
 window.addEventListener('error', e => { diagErrAdd({ t: Date.now(), msg: (e && e.message) || String(e), at: e && e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : '' }, 'err'); });
 window.addEventListener('unhandledrejection', e => { const r = e && e.reason; diagErrAdd({ t: Date.now(), msg: '약속 거절: ' + ((r && r.message) || String(r)), at: '' }, 'err'); });
 window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diagSaveT); diagLogSave(); } });
@@ -78,7 +78,7 @@ window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diag
 const DIAG_FILE_LABEL = {
   '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자',
   '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
-  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
+  '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09f-ship3d': '함정 3D', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
@@ -88,7 +88,7 @@ const DIAG_FILE_LABEL = {
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
   '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',
   '01b-state-nav': '함정 TACAN · 홀딩 · NAV 무선', '03b-pfd-draw': 'PFD 그리기', '07a-panels': '창 배치 · 화면 모드', '07b-fcp': 'FCP · PFD 소프트키',
-  '09a-cdu-perf': 'CDU 성능 자료', '09c-cdu-checklist': 'CDU 점검표', '09d-cdu-track': 'CDU TRACK & POINT', '09e-cdu-util': 'CDU Utilities(단위 환산기)',
+  '09a-cdu-perf': 'CDU 성능 자료', '09c-cdu-checklist': 'CDU 점검표', '09d-cdu-track': 'CDU TRACK & POINT', '09g-cdu-cl-ctl': 'CDU 점검표 · 조종장치 화면', '09e-cdu-util': 'CDU Utilities(단위 환산기)',
   '11b-charts-pdf': 'PDF 차트', '11c-charts-relay': '차트 갱신', '11d-chartgeo': '차트 자동 위치 맞춤', '14a-simview': 'SIM 시야 · 화면 조종간', '14b-simgnd': 'SIM 지면 · 함정 갑판',
   '15a-heli3d-draw': '3D 그리기 · 교통', '15b-ckpit': '3D 조종석 패널', '15c-heli3d-s92': 'S-92 3D 모형', '18b-sys-cdu': 'CDU 계통 화면',
   '29b-storm': '뇌우 · 해상 상태', '36a-fire': '엔진 화재 · 소화', '42-cn235': 'CN-235', '43-cn235panel': 'CN-235 계기판', '44-cn235sys': 'CN-235 계통',
@@ -100,17 +100,12 @@ const DIAG_FILE_LABEL = {
   '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
   '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK',
 };
-// 이름표가 없는 앱 파일(검사 · 진단 기록 화면) — index.html 이 읽는 js/ 파일 가운데
-function diagLabelMissing() {
-  return [...document.querySelectorAll('script[src]')].map(e => (e.getAttribute('src') || '').match(/js\/([^/?]+)\.js/)).filter(Boolean).map(m => m[1])
-    .filter(k => !/^data$/.test(k) && !DIAG_FILE_LABEL[k]);
-}
+// 진단 기록 화면에 보일 파일 이름표(표에 없으면 파일 이름 그대로)
 function diagFileLabel(f) { const k = String(f).replace(/^js\//, '').replace(/\.js$/, ''); return DIAG_FILE_LABEL[k] || k; }
 // 반복 고장 의심 — 10초 동안 한 파일에서 100번 넘게 삼키면(매 프레임 터지는 숨은 고장) 화면 오류 목록에 한 번 남긴다(5분에 한 번)
 const DIAG_SPIKE_N = 100, DIAG_SPIKE_MS = 10000, DIAG_SPIKE_QUIET = 300000;
 const _diagSpikePrev = {}, _diagSpikeAt = {};
 function diagSpikeCheck(now = Date.now()) {
-  if (typeof _swallowByFile !== 'function') return [];
   const hit = [];
   for (const r of _swallowByFile()) {
     const d = r.n - (_diagSpikePrev[r.file] || 0); _diagSpikePrev[r.file] = r.n;
@@ -128,7 +123,7 @@ function maps3dLive() {
   const L = [];
   const add = (name, f, shown) => { try { const m = f(); if (m && m.getCanvas) { const c = m.getCanvas(); L.push({ name, shown: !!shown(m), w: c.width, h: c.height }); } } catch (e) { /* 없다 */ } };
   const vis = m => { const el = m.getContainer(); return !!el && el.offsetParent !== null && el.clientWidth > 20 && el.getBoundingClientRect().left > -500; };
-  add('메인 3D', () => _ml3d, m => typeof _map3dShown === 'function' ? _map3dShown() : vis(m));
+  add('메인 3D', () => _ml3d, m => _map3dShown());
   add('EO/IR', () => _eoMap, vis);
   add('전탐석 항법지도', () => _nvMap, vis);
   add('호이스트 카메라', () => _sarCam.map, () => typeof _sarCam !== 'undefined' && _sarCam.mode === 'on');
@@ -139,12 +134,12 @@ function diagReport() {
   return {
     ver, ac: typeof AC_TYPE !== 'undefined' ? AC_TYPE : '', edition: typeof EDITION !== 'undefined' ? EDITION : '',
     ua: navigator.userAgent, at: new Date().toISOString(),
-    swallowed: typeof _swallowSummary === 'function' ? _swallowSummary().slice(0, 30) : [],
-    byFile: typeof _swallowByFile === 'function' ? _swallowByFile() : [], swallowN: typeof _SWALLOW_N !== 'undefined' ? _SWALLOW_N : 0,
-    recent: typeof _swallowed === 'function' ? _swallowed().slice(-20) : [],
+    swallowed: _swallowSummary().slice(0, 30),
+    byFile: _swallowByFile(), swallowN: typeof _SWALLOW_N !== 'undefined' ? _SWALLOW_N : 0,
+    recent: _swallowed().slice(-20),
     errors: _DIAG_ERR.slice(-20), prev: _diagPrev.slice(-30),
-    timers: typeof schedStats === 'function' ? schedStats() : null,
-    tune: typeof tuneDiff === 'function' ? tuneDiff() : {},
+    timers: schedStats(),
+    tune: tuneDiff(),
     storage: storageLocalSizes(),
     maps: maps3dLive(),
   };
@@ -195,7 +190,7 @@ function _diagRender() {
     ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)} <button class="sim-btn" data-diag="upd">새 판 확인</button>`)}
     ${row('저장 공간', '<span id="diag-quota">재는 중…</span>')}
     ${row('오프라인 준비', '<span id="diag-offline">확인 중…</span> <button class="sim-btn" data-diag="offline">지금 모두 받아 두기</button>' + (typeof toggleOfflineNote === 'function' ? ' <button class="sim-btn" data-act="toggleOfflineNote">📴 안내</button>' : ''))}
-    ${row('저장 비행', `${typeof fdrSavedList === 'function' ? fdrSavedList().length : 0}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
+    ${row('저장 비행', `${fdrSavedList().length}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
     ${row('3D 지도(WebGL)', r.maps.length ? r.maps.map(m => `${m.name} <i>${m.shown ? '보임' : '숨김'} · ${m.w}×${m.h}</i>`).join(' · ') + ' — 숨은 EO/IR · 전탐석 지도 · 호이스트 카메라는 몇 초 뒤 저절로 거둡니다' : '없음')}${typeof gl3dStatus === 'function' ? ' · <b>' + _dgEsc(gl3dStatus()) + '</b>' : ''}
     ${row('타이머', r.timers ? `${r.timers.tasks}개를 한 박자로 · 오류 ${r.timers.list.reduce((a, t) => a + t.err, 0)}` : '—')}
     ${row('바꾼 조정값', td.length ? td.map(([k, v]) => `${_dgEsc(k)}=${_dgEsc(v)}`).join(' · ') + ' <button class="sim-btn" data-diag="tune">기본으로</button>' : '없음(00-params.js 기본)')}
@@ -218,8 +213,7 @@ function diagFileName(d = new Date()) { const p = n => String(n).padStart(2, '0'
 function diagSaveFile() {
   const txt = diagText(), name = diagFileName();
   try {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' })); a.download = name;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    appDownload(name, txt, 'text/plain;charset=utf-8');
     uiToast(`진단 기록을 저장했습니다 — ${name}`, '', 3000);
   } catch (e) { _swallow(e); }
   return { name, bytes: txt.length };
@@ -341,12 +335,12 @@ const TILE_SAT_CACHE = 'vfr-sat-tiles', TILE_DEM_CACHE = 'vfr-dem-tiles';
 const TILE_SAT_BASE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
 const TILE_DEM_BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 function _tpXY(lat, lon, z) {
-  const n = 2 ** z, la = Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180;
+  const n = 2 ** z, la = clamp(lat, -85.05, 85.05) * D2R;
   return { x: Math.floor((lon + 180) / 360 * n), y: Math.floor((1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n) };
 }
 // 받을 목록 — 가까운 것부터(넓은 단계 먼저)
 function tilesAreaList(lat, lon, nm, { satMin = 8, satMax = 14, demMin = 8, demMax = 12 } = {}) {
-  const dLat = nm / 60, dLon = nm / 60 / Math.max(0.2, Math.cos(lat * Math.PI / 180));
+  const dLat = nm / 60, dLon = nm / 60 / Math.max(0.2, Math.cos(lat * D2R));
   const out = [];
   const add = (kind, z0, z1) => {
     for (let z = z0; z <= z1; z++) {
@@ -369,7 +363,7 @@ function tilesRouteList(pts, nm, opt) {
   if (P.length === 1) push(tilesAreaList(P[0].lat, P[0].lon, nm, opt));
   for (let i = 0; i + 1 < P.length; i++) {
     const a = P[i], b = P[i + 1];
-    const d = Math.hypot((b.lat - a.lat) * 60, (b.lon - a.lon) * 60 * Math.cos(a.lat * Math.PI / 180));
+    const d = Math.hypot((b.lat - a.lat) * 60, (b.lon - a.lon) * 60 * Math.cos(a.lat * D2R));
     const n = Math.max(1, Math.ceil(d / Math.max(1, nm)));
     for (let j = 0; j <= n; j++) { const f = j / n; push(tilesAreaList(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, nm, opt)); }
   }
@@ -377,7 +371,7 @@ function tilesRouteList(pts, nm, opt) {
 }
 // 자주 쓰는 지역 — 이름 · 가운데 · 반경을 이 기기(localStorage 'tileAreas')에 남겨 두고 다시 받는다(받은 날도 적는다)
 function tileAreas() { try { const a = JSON.parse(localStorage.getItem('tileAreas') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function tileAreasSave(a) { try { localStorage.setItem('tileAreas', JSON.stringify(a.slice(0, 20))); } catch (e) { _swallow(e); } }
+function tileAreasSave(a) { lsSetJson('tileAreas', a.slice(0, 20)); }
 function tileAreaAdd(name, lat, lon, nm) {
   const a = tileAreas().filter(x => x.name !== name);
   a.unshift({ name: String(name).slice(0, 30), lat: +lat.toFixed(4), lon: +lon.toFixed(4), nm, at: null });
@@ -537,8 +531,7 @@ function _tpRender() {
     })())}
     ${row('저장한 지역', (() => {
       const A = tileAreas(), dis = P.busy ? 'disabled' : '';
-      const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      return (A.length ? A.map((a, i) => `<span class="tp-area"><button class="sim-btn${_tpSrc === 'area:' + i ? ' on' : ''}" data-tp="src:area:${i}" ${dis}>📍 ${esc(a.name)} · ${a.nm}NM${a.at ? ' · ' + a.at : ' · 아직 안 받음'}</button><button class="sim-btn" data-tp="adel:${i}" title="목록에서 지우기" ${dis}>✕</button></span>`).join('') : '<span class="tp-none">없음</span>') +
+      return (A.length ? A.map((a, i) => `<span class="tp-area"><button class="sim-btn${_tpSrc === 'area:' + i ? ' on' : ''}" data-tp="src:area:${i}" ${dis}>📍 ${escHtml(a.name)} · ${a.nm}NM${a.at ? ' · ' + a.at : ' · 아직 안 받음'}</button><button class="sim-btn" data-tp="adel:${i}" title="목록에서 지우기" ${dis}>✕</button></span>`).join('') : '<span class="tp-none">없음</span>') +
         `<button class="sim-btn" data-tp="save" ${dis}>＋ 지금 자리 · 반경을 저장</button>`;
     })())}
     ${row('반경', [10, 20, 30, 40].map(nmBtn).join(''))}

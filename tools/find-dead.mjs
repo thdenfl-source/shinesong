@@ -40,6 +40,6 @@ if (SHOW_TESTS) {
   console.log(`\n검사에서만 부르는 함수 ${testOnly.length}개 — 검사 손잡이로 적어 둔 것 ${testOnly.length - unlisted.length}개(tests/test-hooks.json)`);
   testOnly.forEach(d => console.log(`  ${d.file}:${d.line}  ${d.name}${HOOKS[d.name] ? '  — ' + HOOKS[d.name] : '  ← 적지 않음'}`));
 } else if (testOnly.length) console.log(`(검사에서만 부르는 함수 ${testOnly.length}개 · 적지 않은 것 ${unlisted.length}개 — --tests 로 본다)`);
-if (unlisted.length) console.log(`\n검사 손잡이 목록에 없는 함수 ${unlisted.length}개 — 앱에서 쓰지 않으면 지우고, 검사용이면 tests/test-hooks.json 에 까닭과 함께: ${unlisted.map(d => d.name).join(', ')}`);
+if (unlisted.length) console.log(`\n검사에서만 부르는 앱 함수 ${unlisted.length}개 — 앱에서 쓰지 않으면 지우고, 검사용이면 tests/lib/app-hooks.js 로 옮긴다(앱에 꼭 남겨야 하면 tests/test-hooks.json 에 까닭과 함께): ${unlisted.map(d => d.name).join(', ')}`);
 if (stale.length) console.log(`\n목록에 있지만 이제 앱에서도 쓰거나 없어진 함수 — tests/test-hooks.json 에서 지운다: ${stale.join(', ')}`);
 if (process.argv.includes('--strict') && (dead.length || unlisted.length || stale.length)) process.exit(1);

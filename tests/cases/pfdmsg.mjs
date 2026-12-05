@@ -17,7 +17,10 @@ export async function run(page, t) {
     const fake = (n1, n2) => () => { const P = keep(); return { ...P, e1: { ...P.e1, ng: n1 }, e2: { ...P.e2, ng: n2 } }; };
     window.engParams = fake(95, 95);
     ovhdSet('noseLock', 'UNLOCK');
-    o.none = pfdMsgs().length;
+    o.none = pfdMsgs().map(m => m.t).join(',');   // 떠 있는 메시지 글을 그대로(실패하면 무엇이 떴는지 보인다)
+    // 앱을 연 첫 순간(연료 계통 첫 박자 sysTick 전 · 압력 0) — F/L PRES 가 깜빡 뜨면 소프트키 12 가 SIM 대신 CAUT ACK 가 된다
+    { const p0 = { ...fuelSys.p }, i0 = fuelSys.init; fuelSys.init = false; fuelSys.p[1] = fuelSys.p[2] = 0;
+      o.boot = pfdMsgs().filter(m => /F\/L PRES/.test(m.t)).map(m => m.t).join(','); fuelSys.init = i0; Object.assign(fuelSys.p, p0); }
     ovhdSet('pitotHeat', 'OFF'); ovhdSet('parkBrake', 'SET'); ovhdSet('engAi1', 'ON'); ovhdSet('noseLock', 'LOCK'); ovhdSet('fltArmSw', 'ARMED');
     const s = shot();
     o.pitot = has(s, 'PITOT HEAT'); o.park = has(s, 'PRK ON'); o.ai1 = has(s, '1 ENG A/I ON'); o.ai2 = has(s, '2 ENG A/I ON');
@@ -38,7 +41,8 @@ export async function run(page, t) {
     return o;
   });
   const AMB = '#ffb000', GRN = '#22e022';
-  t.eq(r.none, 0, '스위치가 모두 평소 자리이고 NgR 이 높으면 메시지가 없다');
+  t.eq(r.none, '', '스위치가 모두 평소 자리이고 NgR 이 높으면 메시지가 없다');
+  t.eq(r.boot, '', '앱을 연 첫 순간(연료 계통 첫 박자 전)에도 F/L PRES 가 뜨지 않는다');
   t.ok(r.pitot && r.pitot[1] === AMB, `PITOT HEAT OFF — PITOT HEAT 황색 (${r.pitot && r.pitot[1]})`);
   t.ok(!r.pitotOn, 'PITOT HEAT ON 이면 PITOT HEAT 가 사라진다');
   t.ok(r.gen1 && r.gen1[1] === AMB && !r.gen2a && r.gen2 && r.gen2[1] === AMB && !r.genBack,

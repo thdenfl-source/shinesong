@@ -236,12 +236,16 @@ function uiToast(msg, kind, ms) {
 // ── 큰 라이브러리는 쓸 때 읽는다(효율 2) — pdf.js(차트 PDF · 320KB) · JSZip(ZIP · 98KB)
 //   처음 화면에서는 받지 않고, 차트 PDF 를 열거나 ZIP 을 만들/읽을 때 한 번 받는다(오프라인 캐시 sw.js CORE 에는 들어 있다).
 //   await libNeed('pdf') · await libNeed('zip') — 이미 있으면 바로 끝난다. 실패하면 예외(부르는 쪽이 알린다)
-const LIB_SRC = { pdf: 'vendor/pdf.min.js', zip: 'vendor/jszip.min.js', qr: 'vendor/qrcode.js', qrread: 'vendor/jsQR.js' };
-const LIB_HAS = { pdf: () => typeof pdfjsLib === 'object', zip: () => typeof JSZip === 'function', qr: () => typeof qrcode === 'function', qrread: () => typeof jsQR === 'function' };
+//   (최적화 25) jsQR 은 줄인 사본(jsQR.min.js · 257KB → 130KB) · 바람 입자(leaflet-velocity)도 WIND 를 켤 때 읽는다(CSS 함께)
+const LIB_SRC = { pdf: 'vendor/pdf.min.js', zip: 'vendor/jszip.min.js', qr: 'vendor/qrcode.js', qrread: 'vendor/jsQR.min.js', velocity: 'vendor/leaflet-velocity.min.js' };
+const LIB_CSS = { velocity: 'vendor/leaflet-velocity.min.css' };
+const LIB_HAS = { pdf: () => typeof pdfjsLib === 'object', zip: () => typeof JSZip === 'function', qr: () => typeof qrcode === 'function', qrread: () => typeof jsQR === 'function',
+  velocity: () => !!(window.L && typeof L.velocityLayer === 'function') };
 const _libP = {};
 function libNeed(k) {
   if (LIB_HAS[k] && LIB_HAS[k]()) return Promise.resolve(true);
   if (_libP[k]) return _libP[k];
+  if (LIB_CSS[k]) { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = LIB_CSS[k]; document.head.appendChild(c); }
   return (_libP[k] = new Promise((ok, no) => {
     const s = document.createElement('script'); s.src = LIB_SRC[k];
     s.onload = () => {
@@ -252,6 +256,83 @@ function libNeed(k) {
     document.head.appendChild(s);
   }));
 }
+
+// ── 연결점(최적화 3) — 다른 파일의 함수를 바꿔치기(감싸기)하지 않는다. 그 함수가 '여기서 부른다'고 밝힌 자리에 등록한다.
+//   appHook(이름, fn) 등록 · appHookRun(이름, ...인자) 등록한 차례대로(하나가 예외를 내도 나머지는 돈다)
+//   appHookPipe(이름, 값, ...인자) 값을 차례로 고쳐 돌려준다(sarHookLL 의 고리 자리처럼)
+//   (예전에는 _setRender 하나를 세 파일이 겹겹이 감쌌다 — 어느 파일이 먼저 읽히느냐에 따라 차례가 바뀌었다)
+const _appHooks = {};
+function appHook(name, fn) { (_appHooks[name] || (_appHooks[name] = [])).push(fn); }
+function appHookRun(name, ...a) { const L = _appHooks[name]; if (L) for (const f of L) { try { f(...a); } catch (e) { _swallow(e); } } }
+function appHookPipe(name, v, ...a) { const L = _appHooks[name]; if (L) for (const f of L) { try { v = f(v, ...a); } catch (e) { _swallow(e); } } return v; }
+
+// ── 소리 장치 하나(최적화 7) — 로터 소리(16-sound) · FMA/AFCS 신호음 · 확성기 · C5000 · ADF 식별음 · Bell/CN-235 경고음 ·
+//   팀 인터콤 미터가 함께 쓴다. 예전에는 저마다 AudioContext 를 열었다(브라우저는 동시에 여는 수를 제한하고 하나하나가 오디오 스레드다 ·
+//   Bell 206 경고음은 울릴 때마다 새로 열었다). 없으면 null. 창이 숨겨지면 16-sound.js 가 멈추고 돌아오면 다시 켠다.
+let _appAc = null;
+function appAudioCtx() {
+  if (_appAc) return _appAc;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  try { _appAc = new AC(); } catch (e) { _swallow(e); return null; }
+  return _appAc;
+}
+
+// ── 노브를 누르고 있으면 되풀이(최적화 21 — 무전기 파일 넷에 같은 타이머 짝이 있었다).
+//   const repeat = holdRepeat(el, onStop) — 손을 떼거나(pointerup · cancel · leave) 벗어나면 멈추고 onStop() ·
+//   누를 때 repeat(fn, every, delay) — delay 뒤부터 every 마다 fn(). 첫 한 번은 부른 쪽이 바로 한다.
+function holdRepeat(el, onStop) {
+  let t0 = null, rep = null;
+  const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; if (onStop) onStop(); };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, stop));
+  return (fn, every, delay) => { clearTimeout(t0); clearInterval(rep); t0 = setTimeout(() => { rep = setInterval(fn, every); }, delay); };
+}
+
+// ── 문서(HTML)가 다 읽히면 부른다 — 이미 읽혔으면 바로(최적화 21 — 여섯 파일에 같은 두 갈래가 있었다)
+function appReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+
+// ── 누른 자리 → 캔버스 픽셀(최적화 21 — 계기판 파일 다섯 곳에 같은 식이 있었다) · r 은 이미 잰 getBoundingClientRect()
+function canvasPx(c, ev, r) { r = r || c.getBoundingClientRect(); return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height]; }
+
+// ── 파일로 내려받기(최적화 21 — 파일마다 따로 쓰던 <a download> 일곱 곳을 하나로) — data 는 글 또는 Blob
+function appDownload(name, data, type, keepMs) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, keepMs || 1000);
+}
+
+// ── 글을 HTML 에 넣을 때 — & < > " ' 를 바꾼다(최적화 16 — 파일마다 따로 있던 이스케이프 12개를 하나로 · 없으면 빈 글)
+const _ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => _ESC_MAP[c]); }
+
+// ── 글쇠 길잡이(최적화 6) — 앱이 늘 듣는 글쇠 처리를 한 곳에서 읽힌 순서대로 부른다(예전에는 파일마다 document 에 따로 걸었다).
+//   appKeyOn('down', fn) — 눌렀을 때(늦게 · bubble) · 'up' — 뗐을 때 · 'cap' — 다른 처리보다 먼저 가로챈다(capture) ·
+//   'win' — 그보다도 먼저(window capture — 하부 콘솔 D→ 글자 입력). 처리 함수가 e.stopImmediatePropagation() 를 부르면
+//   그 뒤 처리는 부르지 않는다(예전 리스너 차례와 같다). 대화 상자처럼 열고 닫을 때마다 거는 리스너는 그대로 둔다.
+//   appEscOn(fn) — Escape 만(확대 창 닫기 등). appKeyTyping(e) — 글 입력 칸(INPUT · TEXTAREA · 편집 영역)에서 친 글쇠인가.
+const _keyR = { win: [], cap: [], down: [], up: [] };
+function appKeyOn(kind, fn) { (_keyR[kind] || _keyR.down).push(fn); }
+function appEscOn(fn) { _keyR.down.push(e => { if (e.key === 'Escape') fn(e); }); }
+function appKeyTyping(e) { const t = e && e.target; return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); }
+function _keyRun(L, e) {
+  let stop = false;
+  const sip = e.stopImmediatePropagation;
+  e.stopImmediatePropagation = function () { stop = true; return sip.call(this); };
+  for (const f of L) {
+    try { f(e); } catch (er) { try { if (typeof _swallow === 'function') _swallow(er); } catch (_) { /* 무시 */ } setTimeout(() => { throw er; }, 0); }   // 다른 처리는 계속 · 예외는 드러낸다
+    if (stop) break;
+  }
+}
+window.addEventListener('keydown', e => _keyRun(_keyR.win, e), true);
+document.addEventListener('keydown', e => _keyRun(_keyR.cap, e), true);
+document.addEventListener('keydown', e => _keyRun(_keyR.down, e));
+document.addEventListener('keyup', e => _keyRun(_keyR.up, e));
+
+// ── 기능 찾기(65-find.js)에 줄을 넣는다 — 그 파일보다 먼저 읽히는 기종 파일(68-wb · 62-ka32 …)도 이것으로 넣는다.
+//   65-find 가 읽히면 모아 둔 줄을 합치고, 그 뒤로는 바로 FIND_ITEMS 에 들어간다(최적화 12 — 예전 window.FIND_ITEMS_AC)
+let _findSink = [];
+function findItemAdd(item) { _findSink.push(item); }
 
 // ── 시작 화면 덮개 — 고른 화면(Cockpit · Simple · SIM)으로 넘어가는 동안 앱이 먼저 깔아 둔 PC 화면이 비치지 않게 가린다.
 //   bootCover(true) 로 덮고 고른 화면이 자리 잡으면 bootCover(false)(14b-simgnd.js startModeApply). 늦어도 6초면 저절로 걷힌다

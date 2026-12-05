@@ -13,13 +13,9 @@ const TRK_BAK_KEY = 'trkRecBackup';   // 새로고침/크래시 대비 진행분
 
 // 진행 중 항적을 localStorage에 백업(간이 배열 포맷으로 용량 절약)
 function _trkSaveBackup() {
-  try {
-    localStorage.setItem(TRK_BAK_KEY, JSON.stringify(
-      _trkPts.map(p => [ +p.lat.toFixed(6), +p.lon.toFixed(6), Math.round(p.altM), p.t ])
-    ));
-  } catch(e) { _swallow(e); }
+  lsSetJson(TRK_BAK_KEY, _trkPts.map(p => [ +p.lat.toFixed(6), +p.lon.toFixed(6), Math.round(p.altM), p.t ]));
 }
-function _trkClearBackup() { try { localStorage.removeItem(TRK_BAK_KEY); } catch(e) { _swallow(e); } }
+function _trkClearBackup() { lsDel(TRK_BAK_KEY); }
 function _trkStartTimer() {
   if (_trkTimer) { clearInterval(_trkTimer); _trkTimer = null; }   // 이중 기동 방지
   document.getElementById('rec-btn').classList.add('active');
@@ -39,7 +35,7 @@ function _trkCapture() {
   const last = _trkPts[_trkPts.length - 1];
   // 정지 상태 중복 기록 방지(약 5m 미만 이동 시 60초에 1점만)
   if (last && distance(last.lat, last.lon, S.lat, S.lon) < 0.0027 && Date.now() - last.t < 60000) return;
-  _trkPts.push({ lat: S.lat, lon: S.lon, altM: (S.alt || 0) * 0.3048, t: Date.now() });
+  _trkPts.push({ lat: S.lat, lon: S.lon, altM: (S.alt || 0) * FT2M, t: Date.now() });
   // 10초(5점)마다 백업 → 새로고침·크래시에도 진행분 보존
   if (_trkPts.length % 5 === 0) _trkSaveBackup();
 }
@@ -69,7 +65,7 @@ async function _trkStop() {
     const d = new Date(_trkPts[0].t);
     const p2 = n => String(n).padStart(2, '0');
     const fname = `track_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
-    _trkDownload(fname + '.gpx', _trkToGpx(_trkPts), 'application/gpx+xml');
+    appDownload(fname + '.gpx', _trkToGpx(_trkPts), 'application/gpx+xml', 2000);
   }
 }
 function _trkToGpx(trkPts = _trkPts) {
@@ -106,15 +102,6 @@ setTimeout(async () => {
   }
 }, 1500);
 
-function _trkDownload(name, text, mime) {
-  const blob = new Blob([text], { type: mime });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-}
 
 // ═══════════════════════════════════════════════════════════════
 //  화면 꺼짐 방지 (Wake Lock) — GPS/비행/녹화 중 자동 유지
@@ -159,11 +146,11 @@ function toggleInhibMenu(force) {
 function toggleInhib(which) {
   if (which === 'aspc') {
     inhibAspc = !inhibAspc;
-    try { localStorage.setItem('inhibAspc', inhibAspc ? '1' : '0'); } catch(e) { _swallow(e); }
+    lsSet('inhibAspc', inhibAspc ? '1' : '0');
     if (inhibAspc) { const el = document.getElementById('aspc-alert'); if (el) el.className = ''; _aspcAlertState = {}; }
   } else {
     inhibTaws = !inhibTaws;
-    try { localStorage.setItem('inhibTaws', inhibTaws ? '1' : '0'); } catch(e) { _swallow(e); }
+    lsSet('inhibTaws', inhibTaws ? '1' : '0');
     if (inhibTaws) { const ta = document.getElementById('terrain-alert'); if (ta) ta.classList.remove('on'); }
   }
   _inhibRender();
@@ -202,7 +189,7 @@ function _aspcDistNM(a, lat, lon) {
     const dx = bx - ax, dy = by - ay;
     const L2 = dx * dx + dy * dy;
     let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
-    t = Math.max(0, Math.min(1, t));
+    t = clamp(t, 0, 1);
     const qx = ax + t * dx, qy = ay + t * dy;
     best = Math.min(best, Math.hypot(px - qx, py - qy));
   }
@@ -308,8 +295,8 @@ async function logExport(id, fmt) {
   if (!r) return;
   const d = new Date(r.t0), p2 = n => String(n).padStart(2, '0');
   const fname = `track_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
-  if (fmt === 'gpx') _trkDownload(fname + '.gpx', _trkToGpx(r.pts), 'application/gpx+xml');
-  else               _trkDownload(fname + '.kml', _trkToKml(r.pts), 'application/vnd.google-earth.kml+xml');
+  if (fmt === 'gpx') appDownload(fname + '.gpx', _trkToGpx(r.pts), 'application/gpx+xml', 2000);
+  else               appDownload(fname + '.kml', _trkToKml(r.pts), 'application/vnd.google-earth.kml+xml', 2000);
 }
 async function logDelete(id) {
   if (!await uiConfirm('이 항적을 로그북에서 삭제할까요?',
@@ -584,13 +571,13 @@ function _fixUpdateBtn() {
 function toggleFixLayer() {
   fixLayerOn = !fixLayerOn;
   if (fixLayerOn) _drawFixLayer(); else _clearFixLayer();
-  try { localStorage.setItem('fixLayerOn', fixLayerOn ? '1' : '0'); } catch(e) { _swallow(e); }
+  lsSet('fixLayerOn', fixLayerOn ? '1' : '0');
   _fixRenderPanel(); _fixUpdateBtn();
 }
 function toggleAppFixGrp(grp) {
   appFixOn[grp] = !appFixOn[grp];
   _drawAppFixLayer();
-  try { localStorage.setItem('appFixOn', JSON.stringify(appFixOn)); } catch(e) { _swallow(e); }
+  lsSetJson('appFixOn', appFixOn);
   _fixRenderPanel(); _fixUpdateBtn();
 }
 function _fixRenderPanel() {
@@ -765,7 +752,7 @@ function _clearAwyLayer() {
   _awyLayers.forEach(l => { try { leafMap.removeLayer(l); } catch(e){ _swallow(e); } });
   _awyLayers = [];
 }
-function _awySave() { try { localStorage.setItem('awyCat', JSON.stringify(awyCat)); } catch(e) { _swallow(e); } }
+function _awySave() { lsSetJson('awyCat', awyCat); }
 function _awyUpdateBtn() {
   const any = awyCat.conv || awyCat.rnav || awyCat.vor || awyCat.aptvor || awyCat.loc;
   const p = document.getElementById('awy-panel');
@@ -813,7 +800,7 @@ const _aspcColors={};
   let i=0; AIRSPACE_DB.forEach(a=>{ if(!(a.grp in _aspcColors)) _aspcColors[a.grp]=pal[i++%pal.length]; });})();
 const _aspcLayers={};   // id -> [layers]
 let aspcOn={};
-try { aspcOn=JSON.parse(localStorage.getItem('aspcOn')||'{}'); } catch(e){ aspcOn={}; }
+aspcOn = lsJson('aspcOn', {});
 
 function _aspcDraw(item){
   _aspcClear(item.id);
@@ -827,7 +814,7 @@ function _aspcDraw(item){
   const style = { color, weight:1.5, opacity:0.9, fill:false, interactive: !lineOnly };
   let sh = null;
   if(item.poly)        sh = L.polygon(item.poly, style);
-  else if(item.circle) sh = L.circle(item.circle.c, Object.assign({ radius:item.circle.r*1852 }, style));
+  else if(item.circle) sh = L.circle(item.circle.c, Object.assign({ radius:item.circle.r*NM2M }, style));
   if(sh){
     if(!lineOnly) sh.bindTooltip(tip,{sticky:true});
     sh.addTo(leafMap); ls.push(sh);
@@ -835,7 +822,7 @@ function _aspcDraw(item){
   _aspcLayers[item.id]=ls;
 }
 function _aspcClear(id){ (_aspcLayers[id]||[]).forEach(l=>{try{leafMap.removeLayer(l);}catch(e){ _swallow(e); }}); _aspcLayers[id]=[]; }
-function _aspcSave(){ try{ localStorage.setItem('aspcOn',JSON.stringify(aspcOn)); }catch(e){ _swallow(e); } }
+function _aspcSave(){ lsSetJson('aspcOn', aspcOn); }
 function toggleAspcItem(id){
   aspcOn[id]=!aspcOn[id];
   const item=AIRSPACE_DB.find(a=>a.id===id);

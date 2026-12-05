@@ -27,7 +27,6 @@ function mirrorSync(list) {
   }
   for (const h of [..._mirrors.keys()]) if (!keep.has(h)) _mirrorDrop(h);
 }
-function mirrorList() { return [..._mirrors.values()].map(r => ({ k: r.k, host: r.host.id || r.host.className, src: r.src.id })); }
 function _mirrorDrop(host) {
   const r = _mirrors.get(host); if (!r) return;
   _mirrors.delete(host);

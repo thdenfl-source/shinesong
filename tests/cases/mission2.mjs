@@ -20,7 +20,7 @@ export async function run(page, t) {
     o.call1 = hoistCallText();
     sar.lat = hl; sar.lon = ho; hoistFt = sarGeom().dh + hoistFt; o.call2 = hoistCallText();
     // 하중 — 매달면 · 태우면 무게 85kg · 호버 토크가 는다
-    _hoistPerfWrap(); const w0 = perfWeightLb(), h0 = perfHoverTq().oge;
+    const w0 = perfWeightLb(), h0 = perfHoverTq().oge;
     sar.state = 'hooked'; o.call3 = hoistCallText(); o.dw = Math.round((perfWeightLb() - w0) * 0.4536); o.hov = perfHoverTq().oge > h0;
     sar.state = 'aboard'; o.call4 = hoistCallText(); sar.on = false; sar.state = 'wait'; hoistFt = 0;
     // ② LSO — 함정 정북 · 착함 원은 함정 가운데 30m 뒤

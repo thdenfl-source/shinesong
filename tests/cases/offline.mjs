@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appStarted } from '../lib/env.mjs';
 export const name = '오프라인(서비스 워커)';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.wav': 'audio/wav', '.svg': 'image/svg+xml', '.pdf': 'application/pdf' };
@@ -44,7 +45,7 @@ export async function run(page, t) {
     await ctx.setOffline(true);
     await p.reload();
     await p.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof tourStart === 'function', null, { timeout: 30000 }).catch(() => {});
-    await p.getByText('시작하기').click().catch(() => {});
+    await appStarted(p);
     await p.waitForTimeout(800);
     const off = await p.evaluate(async () => {
       const o = { online: navigator.onLine, ctrl: !!navigator.serviceWorker.controller };

@@ -14,7 +14,7 @@
 const CNP_BG = '#4b4a4e', CNP_EDGE = '#0b0b0c', CNP_DARK = '#1c1c1f';   // 팬더 하부 패널 색감(회색 판 · 검은 테 · 검은 기기)
 const CNP_SIZE = { LH: [1000, 640], CTR: [1000, 660], GLR: [2000, 260], ALL: [2000, 920], OVHD: [1400, 800], CB: [1400, 560], CONS: [1400, 720], PERF: [1000, 640], FMS: [700, 960], RTU: [1000, 640], PED: [700, 1000], CONSL: [700, 720], CONSR: [700, 720] };
 let cnPage = (() => { try { return localStorage.getItem('cnPage') || 'AUTO'; } catch (e) { return 'AUTO'; } })();
-function cnPageSet(p) { cnPage = p; try { localStorage.setItem('cnPage', p); } catch (e) { _swallow(e); } _cnRedraw(); }
+function cnPageSet(p) { cnPage = p; lsSet('cnPage', p); _cnRedraw(); }
 
 // ── 누를 자리(그림 좌표) — 그리면서 적고, 캔버스에 붙여 둔다 ──
 let _cnHits = null, _cnOX = 0, _cnOY = 0;
@@ -222,7 +222,7 @@ function cnPfd(g, x, y, w, h, v) {
   _cnT(g, selA != null ? String(selA) : '', ax + aw / 2, tt - 12, 15, '#3cf');
   _cnT(g, `${(v.baro / 33.8639).toFixed(2)} IN`, ax + aw / 2, tb + 12, 12, '#3cf', false);
   // 승강(오른쪽 끝 바늘)
-  const vsx = x + w - 4, vsk = Math.max(-1, Math.min(1, v.vs / 2000));
+  const vsx = x + w - 4, vsk = clamp(v.vs / 2000, -1, 1);
   g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(vsx + 20, cy); g.lineTo(vsx - 4, cy - vsk * h * 0.32); g.stroke();
   if (Math.abs(v.vs) > 90) _cnT(g, String(Math.round(v.vs / 50) * 50), ax - 26, cy + h * 0.26 * -Math.sign(v.vs), 12, '#fff', false);
   // 전파고도
@@ -232,7 +232,7 @@ function cnPfd(g, x, y, w, h, v) {
   g.fillStyle = 'rgba(70,78,88,0.75)'; g.fillRect(hx, hy, hw, 24);
   g.save(); g.beginPath(); g.rect(hx, hy, hw, 24); g.clip();
   for (let d = Math.floor((v.hdg - 40) / 5) * 5; d <= v.hdg + 40; d += 5) {
-    const xx = cx + (d - v.hdg) * hw / 80, dd = ((d % 360) + 360) % 360;
+    const xx = cx + (d - v.hdg) * hw / 80, dd = normA(d);
     g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(xx, hy); g.lineTo(xx, hy + (d % 10 === 0 ? 8 : 4)); g.stroke();
     if (d % 30 === 0) _cnT(g, dd === 0 ? 'N' : dd === 90 ? 'E' : dd === 180 ? 'S' : dd === 270 ? 'W' : String(dd / 10), xx, hy + 16, 13, '#fff', false);
   }
@@ -317,7 +317,7 @@ function cnNd(g, x, y, w, h, v) {
 // ══ 대기 계기 ══
 function cnStbyAsi(g, cx, cy, R, v) {
   _cnOct(g, cx, cy, R); _b206Case(g, cx, cy, R);
-  const map = s => 20 + (Math.max(50, Math.min(350, s)) - 50) / 300 * 310;
+  const map = s => 20 + (clamp(s, 50, 350) - 50) / 300 * 310;
   for (let s = 50; s <= 350; s += 10) { const big = s % 50 === 0; _b206Radial(g, cx, cy, R * (big ? 0.72 : 0.80), R * 0.9, map(s), '#fff', big ? 2 : 1); if (big) { const [tx, ty] = _pt(cx, cy, R * 0.56, map(s)); _cnT(g, String(s), tx, ty, R * 0.15, '#fff'); } }
   _cnT(g, 'AIRSPEED', cx, cy - R * 0.18, R * 0.11, '#fff'); _cnT(g, 'KNOTS', cx, cy + R * 0.22, R * 0.11, '#fff');
   // VMO 바늘(빨강 · 흰 줄무늬)
@@ -343,7 +343,7 @@ function cnStbyHsi(g, cx, cy, R, v) {
 }
 function cnAoaGauge(g, cx, cy, R, v) {
   _b206Case(g, cx, cy, R);
-  const u = Math.max(0, Math.min(55, 5 + v.alpha * 2.3)), map = q => -150 + q / 50 * 270;
+  const u = clamp(5 + v.alpha * 2.3, 0, 55), map = q => -150 + q / 50 * 270;
   _b206Arc(g, cx, cy, R * 0.84, map(10), map(28), '#18c23a', R * 0.12); _b206Arc(g, cx, cy, R * 0.84, map(28), map(36), '#f2c418', R * 0.12); _b206Arc(g, cx, cy, R * 0.84, map(36), map(50), '#e8231c', R * 0.12);
   [10, 20, 30, 40, 50].forEach(q => { const [tx, ty] = _pt(cx, cy, R * 0.58, map(q)); _cnT(g, String(q), tx, ty, R * 0.15, '#fff'); });
   _cnT(g, 'ANGLE', cx - R * 0.25, cy - R * 0.25, R * 0.12, '#fff'); _cnT(g, 'OF', cx - R * 0.25, cy - R * 0.12, R * 0.12, '#fff'); _cnT(g, 'ATTACK', cx - R * 0.25, cy + R * 0.01, R * 0.12, '#fff');
@@ -401,7 +401,7 @@ function cnCtrDraw(g, v) {
   const R = 44;
   const pair = (y, title, vals, o, dig) => [0, 1].forEach(i => {
     const cx = 146 + i * 108; _cnOct(g, cx, y, R);
-    b206RoundGauge(g, cx, y, R, Object.assign({ fs: R * 0.18 }, o, { val: _cl(vals[i], o.lo, o.hi * 1.04), title: title, ty: -0.12 }));
+    b206RoundGauge(g, cx, y, R, Object.assign({ fs: R * 0.18 }, o, { val: clamp(vals[i], o.lo, o.hi * 1.04), title: title, ty: -0.12 }));
     if (dig) _cnDig(g, cx - 22, y + R * 0.42, 44, 15, dig(vals[i]));
   });
   pair(80, ['TORQUE', 'X 100 FT/LB'], v.tq.map(q => q * 0.0424), { lo: 0, hi: 5, maj: 1, min: 0.5, bands: [[0.4, 4.24, '#18c23a'], [4.24, 4.53, '#f2c418']], redline: [4.53], lab: q => q ? String(q) : null });   // 424 = 이륙 · 453 = APR(1,870SHP)
@@ -420,10 +420,10 @@ function cnCtrDraw(g, v) {
     const x0 = 576, y0 = 28; g.save(); g.fillStyle = '#5e6a70'; g.fillRect(x0, y0, 118, 214); g.fillStyle = '#0b0b0b'; g.fillRect(x0 + 10, y0 + 10, 98, 194); g.restore();
     _cnT(g, 'TRIM', x0 + 59, y0 + 22, 12, '#fff');
     const ail = typeof simTrim !== 'undefined' ? simTrim.roll : 0, ele = typeof simTrim !== 'undefined' ? -simTrim.pitch : 0;
-    const arc = (cx, cy, r, val, lab) => { _b206Arc(g, cx, cy, r, -60, 60, '#666', 2); _b206Needle(g, cx, cy + 0, r, _cl(val, -1, 1) * 55, 3, '#fff', 0.1); _cnT(g, lab, cx, cy + 14, 9, '#fff'); };
+    const arc = (cx, cy, r, val, lab) => { _b206Arc(g, cx, cy, r, -60, 60, '#666', 2); _b206Needle(g, cx, cy + 0, r, clamp(val, -1, 1) * 55, 3, '#fff', 0.1); _cnT(g, lab, cx, cy + 14, 9, '#fff'); };
     arc(x0 + 40, y0 + 80, 30, ail / 10, '10 AILERON 10');
     arc(x0 + 40, y0 + 170, 30, cn.rudTrim, 'L RUDDER R');
-    g.save(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(x0 + 84, y0 + 44, 14, 140); g.fillStyle = '#3cff6a'; g.fillRect(x0 + 82, y0 + 112 - _cl(ele / 20, -1, 1) * 64, 18, 5); g.restore();
+    g.save(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(x0 + 84, y0 + 44, 14, 140); g.fillStyle = '#3cff6a'; g.fillRect(x0 + 82, y0 + 112 - clamp(ele / 20, -1, 1) * 64, 18, 5); g.restore();
     _cnT(g, 'NOSE', x0 + 92, y0 + 36, 7, '#fff'); _cnT(g, 'UP', x0 + 92, y0 + 42, 6, '#fff'); _cnT(g, 'NOSE DN', x0 + 92, y0 + 192, 6, '#fff');
   }
   // AIR TEMP · FLAP(UP · TO · APP · DN) · EXT DOORS
@@ -541,7 +541,7 @@ function cnApMode(k) {
     }
     else if (k === 'VS') { if (altHoldOn) toggleAltHold(); if (vsModeOn) vsOff(); else { selVS = Math.round((S.vs || 0) / 100) * 100; vsModeOn = true; } }
     else if (k === 'ALT') { vsOff(); toggleAltHold(); }
-    else if (k === 'ASEL') { if (typeof altaPush === 'function') altaPush(); }
+    else if (k === 'ASEL') { altaPush(); }
     else if (k === 'IAS') { vsOff(); fcpSync('ias'); }
     cn.ga = false;
   } catch (e) { _swallow(e); }
@@ -552,7 +552,7 @@ function cnPitchWheel(d) {
   try {
     if (altHoldOn) { selAlt = Math.max(0, selAlt + (d < 0 ? -25 : 25)); }
     else if (simModeOn ? simIasOn : iasNsOn) { selSpd = Math.max(80, selSpd + (d < 0 ? 1 : -1)); }
-    else { if (!vsModeOn) { selVS = Math.round((S.vs || 0) / 100) * 100; vsModeOn = true; } selVS = Math.max(-3000, Math.min(3000, selVS + (d < 0 ? -200 : 200))); }
+    else { if (!vsModeOn) { selVS = Math.round((S.vs || 0) / 100) * 100; vsModeOn = true; } selVS = clamp(selVS + (d < 0 ? -200 : 200), -3000, 3000); }
   } catch (e) { _swallow(e); }
   _cnRedraw();
 }
@@ -589,9 +589,9 @@ function cnDrawPage(g, x, y, w, h, page, tabs, fill) {
   // 고르는 탭(위 왼쪽 · 화면 픽셀)
   if (tabs) {
     const T = [['AUTO', 'AUTO'], ['ALL', 'ALL'], ['LH', 'LH'], ['CTR', 'CTR'], ['GLR', 'GLARE'], ['OVHD', 'OVHD'], ['CB', 'C/B'], ['CONS', 'CONSOLE'], ['PERF', 'W&B'], ['FMS', 'FMS'], ['RTU', 'RTU'], ['PED', 'PED ▸']];
-    const bw = Math.max(28, Math.min(60, (w - 40) / 12.5)), bh = Math.max(16, Math.min(24, h / 22));
+    const bw = clamp((w - 40) / 12.5, 28, 60), bh = clamp(h / 22, 16, 24);
     T.forEach(([kk, t], i) => {
-      const bx = x + 4 + i * (bw + 3), by = y + 3, on = kk === cnPage || (kk === 'PED' && _cnPed && _cnPed.style.display === 'flex');
+      const bx = x + 4 + i * (bw + 3), by = y + 3, on = kk === cnPage || (kk === 'PED' && _cnPedShown());
       g.save(); g.fillStyle = on ? '#1d6b34' : 'rgba(20,24,28,0.85)'; g.strokeStyle = on ? '#3cff6a' : '#667'; g.lineWidth = 1; g.fillRect(bx, by, bw, bh); g.strokeRect(bx, by, bw, bh); g.restore();
       _cnT(g, t, bx + bw / 2, by + bh / 2, Math.max(9, bh * 0.5), '#e6e9ec');
       (_cnHits.tabs = _cnHits.tabs || []).push({ x: bx, y: by, w: bw, h: bh, fn: () => kk === 'PED' ? cnPedToggle() : cnPageSet(kk) });
@@ -619,7 +619,7 @@ let _cnDrag = null;
 function _cnCanvasHit(ev, c) {
   const H = c && c._cnHit; if (!H) return null;
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
-  const px = (ev.clientX - r.left) * c.width / r.width, py = (ev.clientY - r.top) * c.height / r.height;
+  const [px, py] = canvasPx(c, ev, r);
   for (const t of H.tabs) if (px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h) return t;
   const x = (px - H.tx) / H.k, y = (py - H.ty) / H.k;
   for (let i = H.hits.length - 1; i >= 0; i--) { const t = H.hits[i]; if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return Object.assign({ lx: x - t.ox, ly: y - t.oy }, t); }
@@ -637,7 +637,7 @@ if (CN_ON) {
   document.addEventListener('pointermove', ev => {
     if (!_cnDrag) return;
     const H = _cnDrag.c._cnHit, r = _cnDrag.c.getBoundingClientRect(); if (!H || !(r.width > 0)) return;
-    const px = (ev.clientX - r.left) * _cnDrag.c.width / r.width, py = (ev.clientY - r.top) * _cnDrag.c.height / r.height;
+    const [px, py] = canvasPx(_cnDrag.c, ev, r);
     try { _cnDrag.h.drag((px - H.tx) / H.k - _cnDrag.h.ox, (py - H.ty) / H.k - _cnDrag.h.oy); } catch (e) { _swallow(e); }
     cnScreensDraw(true);
   }, true);
@@ -646,51 +646,12 @@ if (CN_ON) {
 }
 
 // ══ 페데스탈(그림 1-1-10 · 700×1000) — 끌어서 레버 · 눌러서 스위치 ══
-let _cnPed = null, _cnPedDrag = null;
-// 페데스탈 — 이제는 위 창 탭의 PED 화면(cnped)으로 연다 · 종전 떠 있는 창(_cnPedBuild)은 legacy 로 남겨 둔다
+// 페데스탈 — 위 창 탭의 PED 화면(cnped)으로 연다(예전의 떠 있는 창은 지웠다 — 최적화 11)
+function _cnPedShown() { return (typeof ckConPop !== 'undefined' && ckConPop === 'cnped') || panelSides().some(sd => panelGet(sd) === 'cnped'); }
 function cnPedToggle(on) {
-  if (typeof cnShow === 'function') {
-    const shown = (typeof ckConPop !== 'undefined' && ckConPop === 'cnped') || (typeof panelSides === 'function' && panelSides().some(sd => panelGet(sd) === 'cnped'));
-    if (on === false || (on === undefined && shown)) { if (typeof ckConPop !== 'undefined' && ckConPop === 'cnped') toggleConsolePop(null); return; }
-    if (!shown) cnShow('cnped');
-    return;
-  }
-  if (!_cnPed) _cnPedBuild();
-  const show = on === undefined ? _cnPed.style.display !== 'flex' : !!on;
-  _cnPed.style.display = show ? 'flex' : 'none';
-  if (show) cnPedSync();
-}
-function _cnPedBuild() {
-  const d = document.createElement('div');
-  d.id = 'cn-ped';
-  d.innerHTML = '<div class="cnp-bar"><b>CN-235 PEDESTAL</b><span class="cnp-k">PgUp/PgDn 파워 · F/Shift+F 플랩 · G 기어 · , . 방향타 트림</span><button data-cnp="close" class="cnp-x">✕</button></div><canvas class="cnp-cv" width="700" height="1000"></canvas>';
-  document.body.appendChild(d);
-  _cnPed = d;
-  d.querySelector('[data-cnp="close"]').addEventListener('click', () => cnPedToggle(false));
-  const cv = d.querySelector('canvas');
-  const at = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * 700 / r.width, (ev.clientY - r.top) * 1000 / r.height]; };
-  cv.addEventListener('pointerdown', ev => {
-    ev.preventDefault();
-    const [x, y] = at(ev), H = cv._cnPedHits || [];
-    for (let i = H.length - 1; i >= 0; i--) {
-      const t = H[i];
-      if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
-        if (t.drag) { _cnPedDrag = t; try { cv.setPointerCapture(ev.pointerId); } catch (e) { _swallow(e); } t.drag(x, y); }
-        else if (t.fn) t.fn(x - t.x, y - t.y);
-        cnPedSync(); _cnRedraw(); return;
-      }
-    }
-  });
-  cv.addEventListener('pointermove', ev => { if (_cnPedDrag) { const [x, y] = at(ev); _cnPedDrag.drag(x, y); cnPedSync(); } });
-  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { _cnPedDrag = null; }));
-}
-function cnPedSync() {
-  if (!_cnPed || _cnPed.style.display === 'none') return;
-  const cv = _cnPed.querySelector('canvas'); if (!cv) return;
-  const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
-  _cnHits = []; _cnOX = 0; _cnOY = 0;
-  cnPedDraw(g);
-  cv._cnPedHits = _cnHits; _cnHits = null;
+  const shown = _cnPedShown();
+  if (on === false || (on === undefined && shown)) { if (typeof ckConPop !== 'undefined' && ckConPop === 'cnped') toggleConsolePop(null); return; }
+  if (!shown) cnShow('cnped');
 }
 const CN_PL_Y = { max: 300, fi: 420, rev: 515 }, CN_CL_Y = { MAX: 360, MIN: 428, START: 462, OFF: 520 };
 function _cnPlY(pl) { return pl >= 0 ? CN_PL_Y.fi - pl * (CN_PL_Y.fi - CN_PL_Y.max) : CN_PL_Y.fi + (-pl / 0.3) * (CN_PL_Y.rev - CN_PL_Y.fi); }
@@ -748,7 +709,7 @@ function cnPedDraw(g) {
     const gr = g.createLinearGradient(cx - 30, 0, cx + 30, 0); gr.addColorStop(0, '#8c9196'); gr.addColorStop(0.5, '#eef0f2'); gr.addColorStop(1, '#7d8287');
     g.fillStyle = gr; g.fillRect(cx - 30, plY - 20, 60, 40); g.restore();
   });
-  _cnHit(196, 286, 196, 254, null, (x, y) => { cn.pl = Math.max(cn.onGnd ? -0.3 : 0, Math.min(cn.gust ? 0.12 : 1, _cnYPl(y))); });
+  _cnHit(196, 286, 196, 254, null, (x, y) => { cn.pl = clamp(_cnYPl(y), cn.onGnd ? -0.3 : 0, cn.gust ? 0.12 : 1); });
   _cnLamp(g, 302, 470, 22, 16, 'OFF', false, '#e8231c', 7); _cnT(g, 'FI SOL', 314, 492, 7, '#fff'); _cnT(g, 'PROP', 314, 516, 7, '#fff'); _cnT(g, 'SYNC', 314, 524, 7, '#fff');
   // 컨디션 레버 둘(끌기 — MAX RPM · MIN RPM · START · FUEL OFF/FEATHER)
   g.save(); g.fillStyle = '#111'; g.fillRect(394, 286, 140, 254); g.restore();
@@ -808,17 +769,16 @@ function cnPedDraw(g) {
   // 지금 값(아래)
   _cnT(g, `PL ${Math.round(cn.pl * 100)}% · TQ ${Math.round(cnTqAvg())}% · ${cn.cond[0]}/${cn.cond[1]} · FLAP ${CN_P.flapName[cn.flapSel]} · GEAR ${cn.gearPos > 0.99 ? 'DN' : cn.gearPos < 0.01 ? 'UP' : 'TRANSIT'}`, 350, 1000 - 6, 11, '#e6e6e6', false);
 }
-setInterval(() => { try { if (CN_ON) cnPedSync(); } catch (e) { _swallow(e); } }, 250);
 setInterval(() => { try { if (CN_ON && cn.apWarn > 0) cn.apWarn = Math.max(0, cn.apWarn - 0.25); } catch (e) { _swallow(e); } }, 250);
 
 // ══ 키 · 조이스틱(조종간 단추 — 그림 1-1-14) ══
 //   Z  AP(오토파일럿 끊기) · X  GA(복행) · C  SYN(누르는 동안 — FORCE TRIM 처럼 모드 기준을 지금 값으로) · V  PTT(누르는 동안)
 //   G 착륙장치 · F / Shift+F 플랩 · PgUp / PgDn 파워 · , . 방향타 트림 · P 페데스탈 · 방향키 승강타(▲▼) · 도움날개(◀▶) 트림
 if (CN_ON) {
-  document.addEventListener('keydown', e => {
+  appKeyOn('down', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    try { if (typeof kbdShortcuts !== 'undefined' && !kbdShortcuts) return; if (typeof joyKeyOwned === 'function' && joyKeyOwned(e)) return; } catch (er) { _swallow(er); }
+    if (appKeyTyping(e)) return;
+    try { if (typeof kbdShortcuts !== 'undefined' && !kbdShortcuts) return; if (joyKeyOwned(e)) return; } catch (er) { _swallow(er); }
     const k = e.key;
     if (k === 'g' || k === 'G') { if (!e.repeat) cnGearToggle(); }
     else if (k === 'f') cnFlapStep(1);
@@ -835,7 +795,7 @@ if (CN_ON) {
     else return;
     e.preventDefault(); _cnRedraw();
   });
-  document.addEventListener('keyup', e => {
+  appKeyOn('up', e => {
     if (e.key === 'c' || e.key === 'C') { try { forceTrimRelease(); } catch (er) { _swallow(er); } }
     if (e.key === 'v' || e.key === 'V') { try { radioPtt(false); } catch (er) { _swallow(er); } }
   });
@@ -893,7 +853,7 @@ function cnYkPop(on) { cnYkPopOn = on === undefined ? !cnYkPopOn : !!on; _cnYkPo
 function cnYkPopSvg() {
   const R = (k, x, y, w, h, t, col) => `<g data-cnk="${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${col || '#3a3d40'}" stroke="#111"/><text x="${x + w / 2}" y="${y + h / 2 + 4}" font-size="11" font-weight="bold" text-anchor="middle" fill="#fff">${t}</text></g>`;
   const et = -(simTrim.pitch || 0), at = simTrim.roll || 0, rt = cn.rudTrim * 10;
-  const bar = (x, y, w, v, lo, hi, lab) => { const f = Math.max(0, Math.min(1, (v - lo) / (hi - lo))); return `<text x="${x}" y="${y - 3}" font-size="10" fill="#9fb0bf">${lab}</text><rect x="${x}" y="${y}" width="${w}" height="8" rx="3" fill="#1d2329" stroke="#4a5560"/><line x1="${x + w / 2}" y1="${y - 1}" x2="${x + w / 2}" y2="${y + 9}" stroke="#667"/><circle cx="${x + w * f}" cy="${y + 4}" r="5" fill="#3cff6a"/><text x="${x + w + 6}" y="${y + 8}" font-size="11" font-weight="bold" fill="#e6edf3">${v.toFixed(1)}</text>`; };
+  const bar = (x, y, w, v, lo, hi, lab) => { const f = clamp((v - lo) / (hi - lo), 0, 1); return `<text x="${x}" y="${y - 3}" font-size="10" fill="#9fb0bf">${lab}</text><rect x="${x}" y="${y}" width="${w}" height="8" rx="3" fill="#1d2329" stroke="#4a5560"/><line x1="${x + w / 2}" y1="${y - 1}" x2="${x + w / 2}" y2="${y + 9}" stroke="#667"/><circle cx="${x + w * f}" cy="${y + 4}" r="5" fill="#3cff6a"/><text x="${x + w + 6}" y="${y + 8}" font-size="11" font-weight="bold" fill="#e6edf3">${v.toFixed(1)}</text>`; };
   return `<svg viewBox="0 0 300 300" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
     <g>${_cnYokeG('cnyk-p')}</g>
     <rect x="0" y="216" width="300" height="84" rx="6" fill="#14181c" stroke="#2c343c"/>
@@ -917,7 +877,8 @@ function _cnYkPopSync(force) {
   }
   if (p.parentElement !== L) L.appendChild(p);
   const b = document.getElementById('cn-yk-pop-body'), h0 = cnYkPopSvg();
-  if (force || b.dataset.h !== h0) { b.dataset.h = h0; b.innerHTML = h0; }
+  if (force && b._ds) b._ds.html = null;
+  domSet(b, 'html', h0);
   // 크기 — 3D 창 높이의 80% · 오른쪽 3D 버튼 줄 바로 왼쪽 · 세로 가운데(흰수리 창과 같은 자리)
   const bar = 26, H = L.clientHeight, a = 1;
   let h = Math.max(160, (H * 0.8 - bar) * (typeof ckPopK === 'number' ? ckPopK : 1)), w = h * a;
@@ -957,7 +918,7 @@ if (CN_ON) {
     const k = t.dataset.cnk; cnYokePress(k, true);
     const up = () => { cnYokePress(k, false); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); };
     document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
-    try { if (typeof gripPanelRender === 'function') setTimeout(() => gripPanelRender(true), 30); } catch (er) { _swallow(er); }
+    try { setTimeout(() => gripPanelRender(true), 30); } catch (er) { _swallow(er); }
   }, true);
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-cnk]')) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
@@ -1041,7 +1002,7 @@ function cnFcpSync() {
   CN_FCP_KNOBS.forEach(([, k]) => { const e = d.querySelector(`[data-cnv="${k}"]`), v = _cnFcpVal(k); if (e && e.textContent !== v) e.textContent = v; });
 }
 if (CN_ON) {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', cnFcpBuild); else cnFcpBuild();
+  appReady(cnFcpBuild);
   setInterval(() => { try { cnFcpBuild(); cnFcpSync(); } catch (e) { _swallow(e); } }, 300);
 }
 
@@ -1073,7 +1034,7 @@ if (CN_ON) {
     if (typeof CKPIT_POP !== 'undefined') CN_SCREENS.forEach(([k, name]) => { CKPIT_POP[k] = name; const sz = CNP_SIZE[CN_PAGE_OF[k]]; if (sz && typeof CKPIT_POP_AR !== 'undefined') CKPIT_POP_AR[k] = sz[0] / sz[1]; });
     if (typeof CKPIT_POP_AR !== 'undefined') CKPIT_POP_AR.pfd = 1000 / 700;
   } catch (e) { _swallow(e); }
-  try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
+  try { applyPanels(); } catch (e) { _swallow(e); }
 }
 // 보이는 CN 화면을 그 크기로 다시 그린다(1초에 다섯 번 · 누르면 곧바로)
 function cnScreensDraw(now) {

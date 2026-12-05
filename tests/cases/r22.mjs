@@ -1,12 +1,12 @@
 // 기종 R22(js/00-aircraft.js · js/25-b206panel.js r22Draw) — Bell 206 갈래(엔진 · 시동 · 연료 · 무전 · SIM 을 함께) ·
 // 이름 · 성능(00-params.js r22Perf) · 한계 · 무게 · 계기판 배치(한서대 훈련기 사진)만 다르다
+import { appStarted } from '../lib/env.mjs';
 export const name = 'R22';
 export const ac = 'r22';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
   const A = await page.evaluate(() => {
     const o = { ac: AC_TYPE, fam: acIs('b206'), exact: acExact('b206'), r22: acR22(), name: acInfo().name, eng: acInfo().engines,
       cls: document.documentElement.classList.contains('ac-r22') && document.documentElement.classList.contains('ac-b206'),

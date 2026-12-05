@@ -1,7 +1,7 @@
 // 모든 패널 — 누르면 확대(17-upper.js consoleZoom · 59-tapzoom.js tzkZoom)
 // 흰수리 UPPER · Bell 206 LOWER(기기 한 대씩) · CONTROL · ARC-210 · CN-235 판 그림이 팬더 콘솔처럼 커진다.
 // 흰수리 Vendor 는 누르기로 키우지 않는다(누르면 늘 조작) — 두 손가락 벌리기 · 위 막대 ＋ − 100% · Ctrl+휠(37c-msn-light.js _mzInit).
-import { reopenApp } from '../lib/env.mjs';
+import { reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '모든 패널 확대';
 
 const tap = (sel, type = 'touch') => {
@@ -14,7 +14,7 @@ const tap = (sel, type = 'touch') => {
 async function open(page, ac) {
   if (new URL(page.url()).searchParams.get('ac') !== ac) page = await reopenApp(page, { ac });   // 새 탭으로(다시 불러오지 않는다)
   await page.waitForFunction(() => typeof selectPanel === 'function' && typeof tzkZoom === 'function' && typeof S === 'object', null, { timeout: 30000 });
-  await page.getByText('시작하기').click().catch(() => {});
+  await appStarted(page);
   await page.waitForTimeout(800);
   return page;
 }

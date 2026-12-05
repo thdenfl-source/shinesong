@@ -6,11 +6,12 @@ export const ac = 'as565';   // 처음부터 이 기종으로 연다(tests/run.m
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appStarted } from '../lib/env.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof panSysTick === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
+  await appStarted(page);
   await page.waitForTimeout(500);
   const r = await page.evaluate(async () => {
     const o = {};

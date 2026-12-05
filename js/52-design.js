@@ -36,6 +36,6 @@ function _dzMount() {
 }
 (function dzInit() {
   const go = () => { try { _dzMount(); } catch (e) { _swallow(e); } };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  appReady(go);
   window.addEventListener('resize', () => { try { dzTabsSync(); } catch (e) { _swallow(e); } });
 })();

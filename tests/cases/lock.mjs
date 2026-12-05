@@ -163,9 +163,8 @@ export async function run(page, t) {
     return { mid, end };
   };
   // 절차 훈련판(js/00-edition.js — Flightsimulator)에는 SIM Mode 가 없다 — 고르기 버튼이 감춰진다
-  const simEd = await page.evaluate(() => typeof SIM_ENABLED === 'undefined' || SIM_ENABLED);
   // (3D 단독 모드는 Cockpit Mode 로 합쳤다 — 두 판 모두 Cockpit Mode 가 있다)
-  const mc = await pick('cockpit'), mp = await pick('pc'), ms = simEd ? await pick('sim') : null, mq = await pick('simple');
+  const mc = await pick('cockpit'), mp = await pick('pc'), ms = await pick('sim'), mq = await pick('simple');
   t.ok(mc.mid.locked && mc.mid.choose && mc.mid.pwHidden, '비밀번호가 맞으면 화면 고르기가 뜨고, 고르기 전에는 열리지 않는다');
   t.ok(!(await page.evaluate(() => !!document.getElementById('gate-mode-3d'))), '화면 고르기에 3D 단독 모드는 없다(Cockpit Mode 로 합쳤다)');
   t.ok(!(await page.evaluate(() => !!document.getElementById('gate-mode-ios') || !!document.getElementById('gate-mode-panel'))), '화면 고르기에 교관 · 보조 계기판은 없다(없앴다)');
@@ -173,10 +172,8 @@ export async function run(page, t) {
     'Cockpit Mode 를 고르면 3D 조종석(3D 를 화면 가득)으로 바로 열린다');
   t.ok(mc.end.reload.solo && mc.end.reload.cur === 'm3d', '같은 탭에서 새로고침해도 Cockpit Mode 로 열린다');
   t.ok(!mp.end.locked && !mp.end.solo && mp.end.mode === 'pc' && !mp.end.lay, 'PC 모드를 고르면 지금처럼(분할) 열린다');
-  if (simEd) t.ok(!ms.end.locked && ms.end.mode === 'sim' && ms.end.lay && ms.end.sim && ms.end.btns === 'pfd,m3d,map,cdu,ovhd,lcon,sysp' && ms.end.lbl3d === 'COCKPIT MODE',
+  t.ok(!ms.end.locked && ms.end.mode === 'sim' && ms.end.lay && ms.end.sim && ms.end.btns === 'pfd,m3d,map,cdu,ovhd,lcon,sysp' && ms.end.lbl3d === 'COCKPIT MODE',
     `SIM Mode 를 고르면 SIM 조종이 켜지고 창 배치판(화면마다 새 창 버튼)이 뜬다 (${ms.end.btns})`);
-  else t.ok(await page.evaluate(() => { const b = document.getElementById('gate-mode-sim'); return !b || getComputedStyle(b).display === 'none'; }),
-    '절차 훈련판 — 화면 고르기에 SIM Mode 가 없다');
   t.ok(!mq.end.locked && mq.end.mode === 'simple' && mq.end.simple && mq.end.sbar === 'PFD,COCKPIT,MAP,CDU,UPPER,LOWER,SYSTEM,CONTROL,Vendor,ATC' && mq.end.pfdIn === 'simple-host',
     `Simple Mode 를 고르면 위 막대(창 이름 · 흰수리는 Vendor · 그리고 ATC 까지)와 PFD 하나만 화면 가득 (${mq.end.sbar} · ${mq.end.pfdIn})`);
 

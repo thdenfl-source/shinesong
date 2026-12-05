@@ -9,7 +9,8 @@ const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQV
 
 export async function run(page, t) {
   // ── ① 공항 ALL 접근코드 — 소스에 평문이 없고, 해시로 견준다 ──
-  const src = fs.readFileSync(path.join(ROOT, 'js/09b-cdu-screens.js'), 'utf8');
+  // CDU 화면 글(09b · 최적화 26 으로 나눈 09g)을 함께 본다
+  const src = ['js/09b-cdu-screens.js', 'js/09g-cdu-cl-ctl.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   // 평문 대신 — 소스의 모든 글자열 가운데 해시가 AFLD_ALL_HASH 와 같은 것이 없다(평문 코드는 검사에도 적지 않는다)
   const AH = (src.match(/AFLD_ALL_HASH\s*=\s*'([0-9a-f]{64})'/) || [])[1] || '';
   const lits = src.match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) || [];

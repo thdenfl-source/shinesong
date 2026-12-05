@@ -11,12 +11,12 @@
 | 파일 | 버전 | 용도 |
 |---|---|---|
 | leaflet.js · leaflet.css · images/ | 1.9.4 | 2D 지도 |
-| leaflet-velocity.min.js · .css | 2.1.0 | 바람 입자 레이어 |
+| leaflet-velocity.min.js · .css | 2.1.0 | 바람 입자 레이어(WIND 를 켤 때 읽는다 · js/00-ui.js libNeed) |
 | maplibre-gl.js · .css | 5.24.0 | 3D 지형 (카메라 180° · 롤 · 하늘) |
 | jszip.min.js | 3.10.1 | AIRAC ZIP 가져오기 |
 | pdf.min.js · pdf.worker.min.js | 3.11.174 | 차트 PDF 뷰어 |
 | qrcode.js (qrcode-generator) | 1.4.4 | 교관 기기 연결 QR 만들기(필요할 때만 읽는다 · 33-train4.js) |
-| jsQR.js | 1.4.0 | 교관 기기 연결 QR 읽기(카메라 · 필요할 때만 읽는다) |
+| jsQR.min.js | 1.4.0 | 교관 기기 연결 QR 읽기(카메라 · 필요할 때만 읽는다) — 배포본 dist/jsQR.js 를 terser 로 줄인 것(아래) |
 
 각 라이선스는 `licenses/` 에 원본 그대로 두었다(전부 BSD-2/MIT/Apache-2.0 계열).
 
@@ -29,3 +29,10 @@
     cp package/dist/leaflet.js package/dist/leaflet.css vendor/
 
 바꾼 뒤에는 `sw.js` 의 CACHE 버전을 올려야 사용자 기기에 반영된다.
+
+jsQR 은 공식 줄인 배포본이 없어(npm jsqr 1.4.0 의 dist/jsQR.js 가 원본 그대로) 직접 줄인다:
+
+    npm pack jsqr@1.4.0 && tar xf jsqr-1.4.0.tgz
+    npx terser@5.51.4 package/dist/jsQR.js -c -m --comments false \
+      --preamble "/*! jsQR 1.4.0 (npm jsqr dist/jsQR.js) — terser 로 줄임 · Apache-2.0 — vendor/licenses */" \
+      -o vendor/jsQR.min.js

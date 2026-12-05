@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// 최적화 27 — 검사의 고정 대기(page.waitForTimeout)는 더 늘리지 않는다(상한 · 래칫 · CI · npm run check)
+//   고정 대기는 빠른 기계에서는 시간을 버리고, 바쁜 CI 에서는 모자라 가끔 실패한다 — 새 검사는 조건 대기를 쓴다:
+//     page.waitForFunction(조건) · __mapsIdle()(3D 지도) · appStarted(page)(도움말 닫기 · tests/lib/env.mjs)
+//   남은 것은 깜빡임 · 누르고 있기 · 소리 · 타이머처럼 '시간 자체'를 재는 곳이 많다. 줄였으면 아래 숫자도 내린다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MAX = 167;   // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로)
+const rows = [];
+for (const dir of ['tests/cases', 'tests/lib']) {
+  for (const f of fs.readdirSync(path.join(ROOT, dir))) {
+    if (!/\.m?js$/.test(f)) continue;
+    const n = (fs.readFileSync(path.join(ROOT, dir, f), 'utf8').match(/\.waitForTimeout\(/g) || []).length;
+    if (n) rows.push([`${dir}/${f}`, n]);
+  }
+}
+const total = rows.reduce((s, r) => s + r[1], 0);
+rows.sort((a, b) => b[1] - a[1]);
+if (total > MAX) {
+  console.error(`✗ 검사 고정 대기(waitForTimeout) ${total}곳 — 상한 ${MAX}곳을 넘었다(조건 대기를 쓴다 · 많은 파일: ${rows.slice(0, 5).map(r => `${r[0]} ${r[1]}`).join(' · ')})`);
+  process.exit(1);
+}
+console.log(`✓ 검사 고정 대기 ${total}곳 (상한 ${MAX}${total < MAX ? ' — 줄었으면 MAX 도 내린다' : ''})`);

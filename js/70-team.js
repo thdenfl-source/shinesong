@@ -40,7 +40,6 @@ const team = {
   pcs: {}, iceQ: {}, mic: null, micOn: false, spk: true, needTap: false, ac: null, an: {}, lvl: 0,
   view: 'all', fromStart: false, coordIn: null, coordRx: null, coordN: 0, atcAptFor: null, atcvSig: '',
 };
-const _tmEsc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const _tmToast = (t, k, ms) => { try { uiToast(t, k, ms); } catch (e) { _swallow(e); } };
 const _tmMid = () => Math.random().toString(36).slice(2, 12);
 const _tmLT = id => `${TEAM_T}/rooms/${id}`;
@@ -138,7 +137,7 @@ function _tmRoomSeen(r, ret) {
   const now = Date.now(), t = +r.t || 0;
   if (ret && now - t > TEAM_ROOM_PURGE) { if (!team.room || team.room.id !== r.id) { try { _tmLinkEnsure().pub(_tmLT(r.id), '', true); } catch (e) { _swallow(e); } } return; }   // 주인 없이 남은 오래된 방 — 지운다
   team.rooms[r.id] = { id: r.id, name: String(r.name || '').slice(0, 40) || '이름 없는 방', lock: !!r.lock, salt: r.salt || '', chk: r.chk || '', key: r.key || '',
-    n: Math.max(1, Math.min(99, +r.n || 1)), roles: (r.roles && typeof r.roles === 'object') ? r.roles : {}, ac: String(r.ac || ''), rx: ret ? Math.min(now, t) : now };
+    n: clamp(+r.n || 1, 1, 99), roles: (r.roles && typeof r.roles === 'object') ? r.roles : {}, ac: String(r.ac || ''), rx: ret ? Math.min(now, t) : now };
   if (team.lobby) _tmRender();
 }
 function teamRooms() { const now = Date.now(); return Object.values(team.rooms).filter(r => now - r.rx < TEAM_ROOM_LIVE).sort((a, b) => a.name.localeCompare(b.name)); }
@@ -207,7 +206,7 @@ async function teamJoin(info, opt = {}) {
   team.fromStart = false;
   if (team.role === 'atc' && S.running) { S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); } }   // 관제사는 제 기체를 날리지 않는다
   _tmToast(`👥 ${roomInfo.name} — ${TEAM_ROLES[team.role][1]} ${TEAM_ROLES[team.role][0]}(으)로 들어갔습니다`, 'ok', 3500);
-  try { if (typeof fdrNote === 'function') fdrNote(`TEAM WORK — ${roomInfo.name} 들어감(${TEAM_ROLES[team.role][0]})`); } catch (e) { _swallow(e); }
+  try { fdrNote(`TEAM WORK — ${roomInfo.name} 들어감(${TEAM_ROLES[team.role][0]})`); } catch (e) { _swallow(e); }
   try { sessionStorage.removeItem('teamLobby'); } catch (e) { _swallow(e); }
   _tmBar(); _tmRender();
   return true;
@@ -230,7 +229,7 @@ function teamLeave(quiet) {
   if (!quiet) {
     _tmUnlayout(wasRole);
     _tmToast(`👥 ${was.name} 에서 나왔습니다`, '', 2500);
-    try { if (typeof fdrNote === 'function') fdrNote(`TEAM WORK — ${was.name} 나감`); } catch (e) { _swallow(e); }
+    try { fdrNote(`TEAM WORK — ${was.name} 나감`); } catch (e) { _swallow(e); }
   }
   _tmCoordCard(); _tmCoordClose();
   _tmLinkTidy(); _tmBar(); _tmRender();
@@ -242,7 +241,7 @@ function _tmSave() {   // 이 탭을 새로 불러도(기종 맞추기 · 새로
 function _tmFollower() { return team.role === 'radar' || team.role === 'mon'; }
 function _tmAcSwitch(ac, info, key) {
   try {
-    if (!ac || ac === AC_TYPE || !AC_TYPES[ac] || typeof setAircraftType !== 'function') return false;
+    if (!ac || ac === AC_TYPE || !AC_TYPES[ac]) return false;
     const last = +sessionStorage.getItem('teamAcT') || 0; if (Date.now() - last < 30000) return false;   // 맞추다 되풀이하지 않게
     sessionStorage.setItem('teamAcT', String(Date.now()));
     sessionStorage.setItem('teamAuto', JSON.stringify({ info, key, role: team.role, view: team.view, t: Date.now() }));
@@ -299,10 +298,10 @@ function _tmIn(m) {
   if (m.type === 'wd') { _tmWd(m); return; }
   if (m.type === 'vnd') { _tmVnd(m); return; }
   if (m.type === 'coord') { _tmCoordRx(m); return; }
-  if (m.type === 'coordok') { _tmToast(`📍 ${_tmEsc(m.nm || '조종사')} — 비행계획에 ${_tmEsc(m.ident || '')} 로 넣었습니다`, 'ok', 4000); return; }
-  if (m.type === 'atc') { try { if (typeof _atcHear === 'function') _atcHear({ from: String(m.from || 'ATC'), text: String(m.text || ''), id: m.id, via: 'team' }); } catch (e) { _swallow(e); } return; }
+  if (m.type === 'coordok') { _tmToast(`📍 ${escHtml(m.nm || '조종사')} — 비행계획에 ${escHtml(m.ident || '')} 로 넣었습니다`, 'ok', 4000); return; }
+  if (m.type === 'atc') { try { _atcHear({ from: String(m.from || 'ATC'), text: String(m.text || ''), id: m.id, via: 'team' }); } catch (e) { _swallow(e); } return; }
   if (m.type === 'atcr') {
-    try { if (typeof atcLog === 'function') atcLog('◀', `${m.cs}: ${m.text}`); } catch (e) { _swallow(e); }
+    try { atcLog('◀', `${m.cs}: ${m.text}`); } catch (e) { _swallow(e); }
     _tmToast(`📡 ${m.cs}: ${m.text}`, m.text === 'WILCO' ? 'ok' : 'warn', 3500); return;
   }
   if (m.type === 'atcv') { _tmAtcv(m); return; }
@@ -415,7 +414,7 @@ function _tmWd(m) {
   try {
     const s = m.ship;
     if (s && typeof shipVisible !== 'undefined') {
-      if (!!s.on !== !!shipVisible && typeof shipToggleOn === 'function') shipToggleOn();
+      if (!!s.on !== !!shipVisible) shipToggleOn();
       if (s.on && shipVisible && Number.isFinite(+s.lat)) { shipLat = +s.lat; shipLon = +s.lon; shipHdg = +s.hdg || 0; shipSpd = +s.spd || 0; try { updateShipMarker(); } catch (e) { _swallow(e); } }
     }
   } catch (e) { _swallow(e); }
@@ -484,8 +483,8 @@ function _tmVnd(m) {
 ['pointerdown', 'wheel'].forEach(t => document.addEventListener(t, e => {
   try { if (team.room && typeof _msnEl !== 'undefined' && _msnEl && e.target && _msnEl.contains(e.target) && !(e.type === 'wheel' && (e.ctrlKey || e.metaKey)) && !(e.target.closest && e.target.closest('.msn-zm'))) teamVendorTouch(); } catch (er) { _swallow(er); }   // 화면 확대(제 화면만)는 이끎을 가져오지 않는다
 }, { capture: true, passive: true }));
-document.addEventListener('keydown', () => { try { if (team.room && typeof _msnHover !== 'undefined' && _msnHover) teamVendorTouch(); } catch (e) { _swallow(e); } }, true);
-try { if (typeof hcuPress === 'function') { const _hcu0 = hcuPress; window.hcuPress = function () { teamVendorTouch(); return _hcu0.apply(this, arguments); }; } } catch (e) { _swallow(e); }
+appKeyOn('cap', () => { try { if (team.room && typeof _msnHover !== 'undefined' && _msnHover) teamVendorTouch(); } catch (e) { _swallow(e); } });
+appHook('hcuPress', () => teamVendorTouch());   // 37-mission.js hcuPress 의 연결점
 
 // ── 관제사 · 모니터 — ATC ──
 // 41-atc.js atcSend 가 묻는다: 방 안의 조종사 표적이면 이 방으로 보낸다
@@ -501,11 +500,11 @@ function teamAtcReply(r, word) { if (!team.room || !r) return false; teamPub({ t
 function teamAtcWho() {
   if (!team.room) return null;
   const n = Object.values(team.mem).filter(m => m.role === 'pilot').length + (team.role === 'pilot' ? 1 : 0);
-  return `👥 ${_tmEsc(team.room.name)} · ${TEAM_ROLES[team.role][0]} · 조종사 ${n}명`;
+  return `👥 ${escHtml(team.room.name)} · ${TEAM_ROLES[team.role][0]} · 조종사 ${n}명`;
 }
 // 관제사 · 모니터 — 조종사 기체가 관제 범위 밖 먼 공항이면 그 기체에 가장 가까운 공항(활주로 자료가 있는 곳)으로 한 번 맞춘다
 function _tmAtcApt(P) {
-  if ((team.role !== 'atc' && team.role !== 'mon') || !P || team.atcAptFor === P.id || typeof atc === 'undefined' || typeof atcAirports !== 'function') return;
+  if ((team.role !== 'atc' && team.role !== 'mon') || !P || team.atcAptFor === P.id || typeof atc === 'undefined') return;
   team.atcAptFor = P.id;
   try {
     const cur = atcApt(), far = a => distance(P.lat, P.lon, a.lat, a.lon);
@@ -546,7 +545,7 @@ function teamCoordKey(k) {
   if (k === 'bk') C.buf = C.buf.slice(0, -1);
   else if (k === 'ent') {
     if (C.step === 'OK') { teamCoordSend(); return true; }
-    const v = typeof parseDegrees === 'function' ? parseDegrees(C.buf) : parseFloat(C.buf);
+    const v = parseDegrees(C.buf);
     if (!Number.isFinite(v)) C.err = '유효한 값을 입력하세요';
     else if (C.step === 'LAT') { if (v < -90 || v > 90) C.err = '위도 범위: -90 ~ 90'; else { C.lat = v; C.buf = ''; C.step = 'LON'; } }
     else if (v < -180 || v > 180) C.err = '경도 범위: -180 ~ 180';
@@ -563,8 +562,8 @@ function teamCoordFill(src) {
   const C = team.coordIn; if (!C) return false;
   let p = null;
   try {
-    if (src === 'tgt' && typeof rdr !== 'undefined' && rdr.tgt && typeof msnContacts === 'function') p = msnContacts().find(c => c.id === rdr.tgt) || null;
-    else if (src === 'eo' && typeof eoLosPoint === 'function') p = eoLosPoint();
+    if (src === 'tgt' && typeof rdr !== 'undefined' && rdr.tgt) p = msnContacts().find(c => c.id === rdr.tgt) || null;
+    else if (src === 'eo') p = eoLosPoint();
     else if (src === 'pos') p = { lat: S.lat, lon: S.lon };
   } catch (e) { _swallow(e); }
   if (!p || !Number.isFinite(p.lat)) { C.err = src === 'tgt' ? '레이더에서 지정한 표적이 없습니다' : src === 'eo' ? 'EO/IR 시선이 땅(바다)에 닿지 않습니다' : '자리를 못 읽었습니다'; _tmCoordRender(); return false; }
@@ -577,11 +576,11 @@ function teamCoordSend() {
   teamPub({ type: 'coord', to: '*', lat: C.lat, lon: C.lon, nm: _tmNm(), role: team.role, n: ++team.coordN }, true);
   C.sent = true; _tmCoordRender();
   _tmToast(`📍 좌표를 보냈습니다 — ${_tmLL(C.lat, C.lon)}`, 'ok', 3000);
-  try { if (typeof fdrNote === 'function') fdrNote(`TEAM WORK 좌표 전송 — ${_tmLL(C.lat, C.lon)}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`TEAM WORK 좌표 전송 — ${_tmLL(C.lat, C.lon)}`); } catch (e) { _swallow(e); }
   return true;
 }
 function _tmLL(lat, lon) {
-  try { if (typeof sarFmtDdm === 'function') return sarFmtDdm(lat, lon); } catch (e) { _swallow(e); }
+  try { return sarFmtDdm(lat, lon); } catch (e) { _swallow(e); }
   return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 }
 function _tmCoordRender() {
@@ -609,17 +608,17 @@ function _tmCoordRender() {
   w.innerHTML = `<div class="tm-box tm-coord-box"><div class="tm-head"><b>📍 좌표 전송</b><button type="button" class="sim-btn" data-tm="cx">✕</button></div>
     <div class="tm-c-title">${title}</div><div class="tm-c-hint">${hint}</div>
     <div class="tm-c-ll"><span class="${C.step === 'LAT' ? 'on' : ''}">LAT ${latS}</span><span class="${C.step === 'LON' ? 'on' : ''}">LON ${lonS}</span></div>
-    ${C.step === 'OK' ? `<div class="tm-c-ok">${_tmEsc(_tmLL(C.lat, C.lon))}${(() => { try { return ` · 기체에서 ${distance(S.lat, S.lon, C.lat, C.lon).toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, C.lat, C.lon))}°`; } catch (e) { return ''; } })()}</div>
+    ${C.step === 'OK' ? `<div class="tm-c-ok">${escHtml(_tmLL(C.lat, C.lon))}${(() => { try { return ` · 기체에서 ${distance(S.lat, S.lon, C.lat, C.lon).toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, C.lat, C.lon))}°`; } catch (e) { return ''; } })()}</div>
       <div class="tm-c-foot"><button type="button" class="sim-btn" data-tm="ck:back">↩ 고치기</button>${C.sent ? `<button type="button" class="sim-btn" data-tm="cnew">＋ 새 좌표</button><span class="tm-ok">✓ 보냈습니다</span>` : `<button type="button" class="sim-btn on tm-send" data-tm="csend">📤 전송</button>`}</div>`
-    : `<div class="tm-c-disp"><span data-tmv="buf">${_tmEsc(C.buf) || '<i>——</i>'}</span><b class="tm-c-cur">|</b><button type="button" class="sim-btn" data-tm="ck:bk">⬅ BKSP</button></div>
+    : `<div class="tm-c-disp"><span data-tmv="buf">${escHtml(C.buf) || '<i>——</i>'}</span><b class="tm-c-cur">|</b><button type="button" class="sim-btn" data-tm="ck:bk">⬅ BKSP</button></div>
       <div class="tm-c-pad">${pad}</div>
       <div class="tm-c-quick"><button type="button" class="sim-btn" data-tm="cf:tgt">🎯 레이더 지정 표적</button><button type="button" class="sim-btn" data-tm="cf:eo">📷 EO/IR 시선</button><button type="button" class="sim-btn" data-tm="cf:pos">✈ 기체 자리</button></div>
       <div class="tm-c-foot"><button type="button" class="sim-btn" data-tm="ck:back">↩ ${C.step === 'LAT' ? 'Cancel' : 'Back'}</button><button type="button" class="sim-btn on" data-tm="ck:ent">↩ Enter</button></div>`}
-    ${C.err ? `<div class="tm-err">${_tmEsc(C.err)}</div>` : ''}</div>`;
+    ${C.err ? `<div class="tm-err">${escHtml(C.err)}</div>` : ''}</div>`;
   w.style.display = 'flex';
 }
 // 글쇠판으로도 넣는다(좌표 창이 떠 있을 때 — 비행 조작 키로 새지 않게)
-document.addEventListener('keydown', e => {
+appKeyOn('cap', e => {
   if (!team.coordIn) return;
   const w = document.getElementById('team-coord'); if (!w || w.style.display === 'none') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -629,7 +628,7 @@ document.addEventListener('keydown', e => {
   if (!k) return;
   e.preventDefault(); e.stopImmediatePropagation();
   teamCoordKey(k);
-}, true);
+});
 // 조종사 쪽 — '좌표가 전송되었습니다.' · [비행계획에 추가]
 function _tmCoordRx(m) {
   const lat = +m.lat, lon = +m.lon; if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
@@ -638,17 +637,17 @@ function _tmCoordRx(m) {
   team.coordRx = { lat, lon, from, sid: m.id, t: Date.now() };
   _tmCoordCard();
   try { if (typeof sndBeep === 'function') sndBeep(); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(`TEAM WORK 좌표 받음 — ${from} ${_tmLL(lat, lon)}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`TEAM WORK 좌표 받음 — ${from} ${_tmLL(lat, lon)}`); } catch (e) { _swallow(e); }
 }
 function teamCoordAdd() {
   const c = team.coordRx; if (!c) return false;
   let n = 0; try { S.wps.forEach(w => { const x = /^RDR(\d+)$/.exec((w && w.ident) || ''); if (x) n = Math.max(n, +x[1]); }); } catch (e) { _swallow(e); }
   const ident = 'RDR' + (n + 1);
   try { pushWP({ ident, lat: c.lat, lon: c.lon }); } catch (e) { _swallow(e); S.wps.push({ ident, lat: c.lat, lon: c.lon }); }
-  try { if (typeof _fplPersist === 'function') _fplPersist(); } catch (e) { _swallow(e); }
+  try { _fplPersist(); } catch (e) { _swallow(e); }
   team.coordRx = null; _tmCoordCard();
   _tmToast(`✈ 비행계획 맨 끝에 ${ident} 을(를) 넣었습니다 — ${_tmLL(c.lat, c.lon)}`, 'ok', 4000);
-  try { if (typeof fdrNote === 'function') fdrNote(`TEAM WORK 좌표 → 비행계획 ${ident}`); } catch (e) { _swallow(e); }
+  try { fdrNote(`TEAM WORK 좌표 → 비행계획 ${ident}`); } catch (e) { _swallow(e); }
   teamPub({ type: 'coordok', to: c.sid, ident, nm: _tmNm() }, true);
   return ident;
 }
@@ -661,7 +660,7 @@ function _tmCoordCard() {
     c.addEventListener('click', e => { const b = e.target.closest('[data-tm]'); if (!b) return; if (b.dataset.tm === 'cadd') teamCoordAdd(); else { team.coordRx = null; _tmCoordCard(); } });
   }
   let far = ''; try { far = ` · 기체에서 ${distance(S.lat, S.lon, r.lat, r.lon).toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, r.lat, r.lon))}°`; } catch (e) { _swallow(e); }
-  c.innerHTML = `<b>📍 좌표가 전송되었습니다.</b><span>${_tmEsc(r.from)} · ${_tmEsc(_tmLL(r.lat, r.lon))}${_tmEsc(far)}</span>` +
+  c.innerHTML = `<b>📍 좌표가 전송되었습니다.</b><span>${escHtml(r.from)} · ${escHtml(_tmLL(r.lat, r.lon))}${escHtml(far)}</span>` +
     `<div><button type="button" class="sim-btn on" data-tm="cadd">비행계획에 추가</button><button type="button" class="sim-btn" data-tm="cdis">✕</button></div>`;
   c.style.display = 'flex';
 }
@@ -769,8 +768,7 @@ document.addEventListener('pointerdown', () => { if (team.needTap) _tmTapPlay();
 // 말소리 크기 — 누가 말하는지(이름 옆 🔊) · 내 마이크 막대
 function _tmMeterAdd(k, stream) {
   try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    if (!team.ac) team.ac = new AC();
+    if (!team.ac) team.ac = appAudioCtx(); if (!team.ac) return;
     const an = team.ac.createAnalyser(); an.fftSize = 512;
     team.ac.createMediaStreamSource(stream).connect(an);
     team.an[k] = { an, buf: new Uint8Array(an.fftSize), lvl: 0 };
@@ -794,7 +792,7 @@ function _tmLayout(why) {
   document.body.classList.toggle('team-mon', !!team.room && team.role === 'mon');
   if (!team.room) return;
   try {
-    if (team.role === 'pilot') { if (why === 'start' && !window._cockpitOn && typeof cockpitStart === 'function') cockpitStart(); return; }
+    if (team.role === 'pilot') { if (why === 'start' && !window._cockpitOn) cockpitStart(); return; }
     if (typeof simModeOn !== 'undefined' && simModeOn && typeof toggleSimMode === 'function') toggleSimMode(false);   // 따라 보는 임무는 조종하지 않는다
     if (team.role === 'radar') teamView(_tmHasScr('msn') ? 'msn' : 'map');
     else if (team.role === 'atc') teamView('atc');
@@ -805,7 +803,7 @@ function teamView(v) {
   if (team.role === 'mon') team.view = v;   // 모니터가 고른 화면만 기억한다(다른 임무는 늘 제 화면)
   try {
     const solo = typeof _soloActive !== 'undefined' && _soloActive;
-    if (v !== 'ck' && solo && typeof exitSolo === 'function') exitSolo();   // (Cockpit Mode 도 함께 끝난다)
+    if (v !== 'ck' && solo) exitSolo();   // (Cockpit Mode 도 함께 끝난다)
     if (v === 'ck') { if (typeof simpleOn !== 'undefined' && simpleOn) simpleExit(); _tmCockpit(); }
     else if (v === 'all') {
       if (typeof simpleOn !== 'undefined' && simpleOn) simpleExit();
@@ -829,7 +827,7 @@ function _tmCockpit() {   // Cockpit Mode 의 1인칭 조종석 시야 — SIM �
   _tmKick3d();
 }
 function _tmKick3d() {
-  const kick = () => { try { if (typeof _ml3d !== 'undefined' && _ml3d) { _ml3d.resize(); if (typeof _follow3d === 'function') _follow3d(); _ml3d.triggerRepaint(); } } catch (e) { _swallow(e); } };
+  const kick = () => { try { if (typeof _ml3d !== 'undefined' && _ml3d) { _ml3d.resize(); _follow3d(); _ml3d.triggerRepaint(); } } catch (e) { _swallow(e); } };
   kick(); setTimeout(kick, 200); setTimeout(kick, 800);
 }
 function _tmUnlayout(role) {
@@ -880,17 +878,17 @@ function _tmBar() {
     });
   }
   const R = team.room, ppl = Object.values(team.mem).sort((a, c) => a.since - c.since);
-  const dots = ppl.map(P => `<span class="tm-p${_tmTalking(P.id) ? ' talk' : ''}" title="${_tmEsc(P.nm)} — ${TEAM_ROLES[P.role][0]}">${TEAM_ROLES[P.role][1]}${_tmEsc(P.nm.slice(0, 6))}${P.mic ? '🎙' : ''}</span>`).join('');
+  const dots = ppl.map(P => `<span class="tm-p${_tmTalking(P.id) ? ' talk' : ''}" title="${escHtml(P.nm)} — ${TEAM_ROLES[P.role][0]}">${TEAM_ROLES[P.role][1]}${escHtml(P.nm.slice(0, 6))}${P.mic ? '🎙' : ''}</span>`).join('');
   const lv = Math.min(100, Math.round(team.lvl * 400));
   const mv = team.role === 'mon' ? [['all', '⊞'], ['ck', '🛩'], ['msn', '🎯'], ['atc', '📡']].filter(([k]) => k !== 'msn' || _tmHasScr('msn'))
     .map(([k, t]) => `<button type="button" class="sim-btn${team.view === k ? ' on' : ''}" data-tm="v:${k}" title="${{ all: '모두(칵핏 · VENDOR · ATC)', ck: '칵핏', msn: 'VENDOR', atc: 'ATC' }[k]}">${t}</button>`).join('') : '';
-  const html = `<button type="button" class="sim-btn tm-room" data-tm="open" title="TEAM WORK — 방 · 참가자 · 임무">👥 ${_tmEsc(R.name.slice(0, 14))}${R.lock ? ' 🔒' : ''} · ${TEAM_ROLES[team.role][1]}</button>` +
+  const html = `<button type="button" class="sim-btn tm-room" data-tm="open" title="TEAM WORK — 방 · 참가자 · 임무">👥 ${escHtml(R.name.slice(0, 14))}${R.lock ? ' 🔒' : ''} · ${TEAM_ROLES[team.role][1]}</button>` +
     `<button type="button" class="sim-btn tm-mic${team.micOn ? ' live' : ''}" data-tm="mic" title="인터콤 마이크 — 켜면 방 안 모두에게 들립니다(양방향)">🎙 ${team.micOn ? 'ON' : 'OFF'}<i style="width:${lv}%"></i></button>` +
     `<button type="button" class="sim-btn${team.spk ? '' : ' off'}" data-tm="spk" title="듣기 켜기 · 끄기">${team.spk ? '🔊' : '🔇'}</button>` +
     (team.needTap ? `<button type="button" class="sim-btn tm-tap" data-tm="tap">🔈 눌러서 듣기</button>` : '') +
     (team.role === 'radar' ? `<button type="button" class="sim-btn tm-coord-btn" data-tm="coord" title="좌표를 넣어 조종사에게 보냅니다(비행계획 좌표 넣기와 같은 방법)">📍 좌표 전송</button>` : '') + mv +
     `<span class="tm-ppl">${dots || '<i>혼자</i>'}</span>`;
-  if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+  domSet(b, 'html', html);
   b.style.display = 'flex';
 }
 
@@ -906,7 +904,7 @@ function toggleTeam(force) {
   if (!w) {
     w = document.createElement('div'); w.id = 'team-wrap'; w.className = 'diag-like crew-wrap tm-wrap'; document.body.appendChild(w);
     w.addEventListener('click', e => { if (e.target === w) { toggleTeam(false); return; } const b = e.target.closest('[data-tm]'); if (b) _tmClick(b, w).catch(er => { team.err = (er && er.message) || '들어가지 못했습니다'; _tmRender(true); }); });
-    w.addEventListener('input', e => { const i = e.target.closest('[data-tmv="nm"]'); if (i) { team.nm = i.value.slice(0, 24); try { localStorage.setItem('teamName', team.nm); } catch (er) { _swallow(er); } } });
+    w.addEventListener('input', e => { const i = e.target.closest('[data-tmv="nm"]'); if (i) { team.nm = i.value.slice(0, 24); lsSet('teamName', team.nm); } });
     w.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const i = e.target.closest('input'); if (!i) return; const b = i.closest('.set-row, .tm-room-row'); const go = b && b.querySelector('[data-tm="create"], [data-tm^="go:"]'); if (go) { e.preventDefault(); go.click(); } });
   }
   w.style.display = 'flex'; team.err = '';
@@ -919,7 +917,7 @@ async function _tmClick(b, w) {
   if (k === 'x') { toggleTeam(false); return; }
   if (k.startsWith('role:')) {
     const r = k.slice(5); if (!TEAM_ROLES[r]) return;
-    const changed = r !== team.role; team.role = r; try { localStorage.setItem('teamRole', r); } catch (e) { _swallow(e); }
+    const changed = r !== team.role; team.role = r; lsSet('teamRole', r);
     if (team.room && changed) { _tmUnlayout(''); team.buf = []; team.vMaster = null; team.atcAptFor = null; _tmSave(); _tmHb(); _tmAnnounce(); _tmLayout(''); }
     _tmRender(true); _tmBar(); return;
   }
@@ -950,19 +948,19 @@ function _tmRender(full) {
   const sig = [team.room ? team.room.id : '', team.role, team.micOn, team.spk, team.err, team.pick].join('|');
   if (!full && w.dataset.sig === sig) {
     const L = w.querySelector('[data-tmv="list"]'), P = w.querySelector('[data-tmv="ppl"]');
-    if (L && !L.querySelector('input:focus')) { const h = _tmListHtml(); if (L.dataset.h !== h) { L.dataset.h = h; L.innerHTML = h; } }
-    if (P) { const h = _tmPplHtml(); if (P.dataset.h !== h) { P.dataset.h = h; P.innerHTML = h; } }
+    if (L && !L.querySelector('input:focus')) { domSet(L, 'html', _tmListHtml()); }
+    if (P) domSet(P, 'html', _tmPplHtml());
     return;
   }
   if (!full && w.querySelector('input:focus')) return;   // 적는 중에는 칸을 다시 그리지 않는다
   w.dataset.sig = sig;
   const roles = Object.keys(TEAM_ROLES).map(r => `<button type="button" class="sim-btn${team.role === r ? ' on' : ''}" data-tm="role:${r}" title="${TEAM_ROLE_TIP[r]}">${TEAM_ROLES[r][1]} ${TEAM_ROLES[r][0]}</button>`).join('');
-  const head = `<div class="set-bar"><b>👥 TEAM WORK${team.room ? ` — ${_tmEsc(team.room.name)}${team.room.lock ? ' 🔒' : ''}` : ''}</b><button type="button" class="sim-btn" data-tm="x">✕</button></div>`;
-  const err = team.err ? `<div class="set-row"><span></span><div class="err">${_tmEsc(team.err)}</div></div>` : '';
+  const head = `<div class="set-bar"><b>👥 TEAM WORK${team.room ? ` — ${escHtml(team.room.name)}${team.room.lock ? ' 🔒' : ''}` : ''}</b><button type="button" class="sim-btn" data-tm="x">✕</button></div>`;
+  const err = team.err ? `<div class="set-row"><span></span><div class="err">${escHtml(team.err)}</div></div>` : '';
   const lh = team.room ? '' : _tmListHtml(), ph = team.room ? _tmPplHtml() : '';
   let body;
   if (!team.room) {
-    body = `<div class="set-row"><span>내 이름</span><div><input type="text" data-tmv="nm" maxlength="24" value="${_tmEsc(team.nm)}" placeholder="${_tmEsc(_tmNm())}"></div></div>
+    body = `<div class="set-row"><span>내 이름</span><div><input type="text" data-tmv="nm" maxlength="24" value="${escHtml(team.nm)}" placeholder="${escHtml(_tmNm())}"></div></div>
       <div class="set-row"><span>임무</span><div>${roles}</div></div>
       <div class="set-row"><span></span><div class="tm-tip">${TEAM_ROLES[team.role][1]} ${TEAM_ROLE_TIP[team.role]}</div></div>
       ${err}
@@ -970,7 +968,7 @@ function _tmRender(full) {
       <div class="set-row"><span>방 만들기</span><div><input type="text" data-tmv="rname" maxlength="40" placeholder="방 이름(예: 부산 해상순찰)"><input type="password" data-tmv="rpw" maxlength="40" autocomplete="new-password" placeholder="비밀번호(걸지 않아도 됩니다)"><button type="button" class="sim-btn on" data-tm="create">방 만들기</button></div></div>
       <div class="set-note">방 목록은 이 앱을 연 누구에게나 보이고, 🔒 방은 비밀번호가 있어야 들어갑니다. 방 안의 자리 · 화면 · 좌표 · 음성 신호는 방 열쇠로 암호화해 공개 인터넷 중계로 주고받습니다(비밀번호 방의 열쇠는 비밀번호로 만들고, 비밀번호는 어디에도 저장하지 않습니다). 인터콤 음성은 기기끼리 바로 잇습니다(WebRTC) — 일부 회사 · 기관 · 휴대폰망에서는 막힐 수 있습니다. 헤드셋을 쓰면 소리가 되울리지 않습니다.</div>`;
   } else {
-    body = `<div class="set-row"><span>나</span><div><b>${_tmEsc(_tmNm())}</b> · ${TEAM_ROLES[team.role][1]} ${TEAM_ROLES[team.role][0]} · ${_tmEsc(_tmAcName(AC_TYPE))}</div></div>
+    body = `<div class="set-row"><span>나</span><div><b>${escHtml(_tmNm())}</b> · ${TEAM_ROLES[team.role][1]} ${TEAM_ROLES[team.role][0]} · ${escHtml(_tmAcName(AC_TYPE))}</div></div>
       <div class="set-row"><span>임무 바꾸기</span><div>${roles}</div></div>
       ${err}
       <div class="set-row"><span>참가자</span><div data-tmv="ppl" class="as-list">${ph}</div></div>
@@ -980,7 +978,7 @@ function _tmRender(full) {
   }
   w.innerHTML = `<div class="set-box diag-box tm-box">${head}${body}</div>`;
   const L = w.querySelector('[data-tmv="list"]'), P = w.querySelector('[data-tmv="ppl"]');
-  if (L) L.dataset.h = lh; if (P) P.dataset.h = ph;
+  if (L) L._ds = { html: lh }; if (P) P._ds = { html: ph };   // 방금 넣은 글 — 다음 갱신(domSet)이 같은 글을 다시 쓰지 않게
 }
 function _tmListHtml() {
   const L = teamRooms();
@@ -990,14 +988,14 @@ function _tmListHtml() {
     const mine = team.room && team.room.id === r.id;
     const pw = !mine && r.lock && team.pick === r.id ? `<input type="password" data-tmv="jpw" maxlength="40" autocomplete="off" placeholder="비밀번호">` : '';
     const go = mine ? '<span class="ok">들어와 있음</span>' : (r.lock && team.pick !== r.id ? `<button type="button" class="sim-btn" data-tm="pick:${r.id}">🔒 들어가기</button>` : `<button type="button" class="sim-btn on" data-tm="go:${r.id}">들어가기</button>`);
-    return `<div class="as-row tm-room-row">${r.lock ? '🔒' : '🔓'} <b>${_tmEsc(r.name)}</b> <span class="tp-none">· ${r.n}명${rl ? ' (' + _tmEsc(rl) + ')' : ''}${r.ac ? ' · ' + _tmEsc(_tmAcName(r.ac)) : ''}</span> ${pw}${go}</div>`;
+    return `<div class="as-row tm-room-row">${r.lock ? '🔒' : '🔓'} <b>${escHtml(r.name)}</b> <span class="tp-none">· ${r.n}명${rl ? ' (' + escHtml(rl) + ')' : ''}${r.ac ? ' · ' + escHtml(_tmAcName(r.ac)) : ''}</span> ${pw}${go}</div>`;
   }).join('');
 }
 function _tmPplHtml() {
-  const me = `<div class="as-row">${TEAM_ROLES[team.role][1]} <b>${_tmEsc(_tmNm())}</b> (나 · ${TEAM_ROLES[team.role][0]})${team.micOn ? ' 🎙' : ''}</div>`;
+  const me = `<div class="as-row">${TEAM_ROLES[team.role][1]} <b>${escHtml(_tmNm())}</b> (나 · ${TEAM_ROLES[team.role][0]})${team.micOn ? ' 🎙' : ''}</div>`;
   return me + Object.values(team.mem).sort((a, c) => a.since - c.since).map(P => {
     const r = team.pcs[P.id], vs = !r ? '' : r.st === 'connected' ? ' · <span class="ok">음성 연결</span>' : r.st === 'failed' ? ' · <span class="warn">음성 못 이음</span>' : ' · <span class="tp-none">음성 잇는 중</span>';
-    return `<div class="as-row">${TEAM_ROLES[P.role][1]} <b>${_tmEsc(P.nm)}</b> (${TEAM_ROLES[P.role][0]}${P.ac ? ' · ' + _tmEsc(_tmAcName(P.ac)) : ''})${P.mic ? ' 🎙' : ''}${_tmTalking(P.id) ? ' 🔊' : ''}${vs}</div>`;
+    return `<div class="as-row">${TEAM_ROLES[P.role][1]} <b>${escHtml(P.nm)}</b> (${TEAM_ROLES[P.role][0]}${P.ac ? ' · ' + escHtml(_tmAcName(P.ac)) : ''})${P.mic ? ' 🎙' : ''}${_tmTalking(P.id) ? ' 🔊' : ''}${vs}</div>`;
   }).join('');
 }
 // 목록 창이 열려 있으면 1초마다(오래된 방은 목록에서 빠진다)

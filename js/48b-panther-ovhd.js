@@ -10,7 +10,7 @@
 //   ANTI COL · POS LTS — 3D 외부 등화(15-heli3d.js extLightState 가 읽는 acolMode · posMode)
 // ══════════════════════════════════════════════════════
 const PANO_SEL = ['MEM', 'FAULT', 'PRMTR', 'PWR CHK'];
-const _povSet = (id, v) => { try { if (typeof ovhdGet === 'function' && ovhdGet(id) !== v && typeof ovhdSet === 'function') ovhdSet(id, v); } catch (e) { _swallow(e); } };
+const _povSet = (id, v) => { try { if (ovhdGet(id) !== v) ovhdSet(id, v); } catch (e) { _swallow(e); } };
 // 오버헤드 상태 → 흰수리 엔진 계통 · 등화
 function panoApply() {
   [1, 2].forEach(n => {
@@ -30,7 +30,7 @@ function panoApply() {
 }
 // 처음 — 흰수리 스위치에 남은 엔진 상태를 셀렉터로 옮긴다(저장된 상태와 엇갈리지 않게)
 function panoSyncIn() {
-  const g = id => { try { return typeof ovhdGet === 'function' ? ovhdGet(id) : undefined; } catch (e) { return undefined; } };
+  const g = id => { try { return ovhdGet(id); } catch (e) { return undefined; } };
   if (!pano.cock) pano.cock = { 1: 'OPEN', 2: 'OPEN' };
   [1, 2].forEach(n => { const p = g('pcd' + n); if (p) pano.start[n] = p === 'OFF' ? 'OFF' : p === 'IDLE' ? 'IDLE' : 'FLT'; });
 }
@@ -65,7 +65,7 @@ function panMemTick(dt) {
     const o = run && oei; if (o) { const hi = (e.tq || 0) > PAN_LIM.tqMax; if (hi) M.oeiHS += dt; else M.oeiS += dt; M.oeiTqMax = Math.max(M.oeiTqMax, e.tq || 0); if (!M.wasOei) { if (hi) M.oeiHN++; else M.oeiN++; } }
     M.wasRun = run; M.wasOei = o;
   });
-  if (Math.random() < dt / 20) { try { localStorage.setItem('panmem', JSON.stringify(panMem)); } catch (e) { _swallow(e); } }
+  if (Math.random() < dt / 20) { lsSetJson('panmem', panMem); }
 }
 function panMemText(n) {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
@@ -87,7 +87,7 @@ function panoAct(a) {
   else if (k === 'shut') pano.shut[x] = !pano.shut[x];
   else if (k === 'cock') { if (!pano.cock) pano.cock = { 1: 'OPEN', 2: 'OPEN' }; pano.cock[x] = pano.cock[x] === 'SHUT' ? 'OPEN' : 'SHUT'; }
   else if (k === 'sw') pano.sw[x] = y || (pano.sw[x] === 'ON' ? 'OFF' : pano.sw[x] === 'OFF' ? 'ON' : pano.sw[x] === 'NORM' ? 'CUT' : 'NORM');
-  else if (k === 'lt') pano.lt[x] = Math.max(0, Math.min(10, pano.lt[x] + (+y || 0)));
+  else if (k === 'lt') pano.lt[x] = clamp(pano.lt[x] + (+y || 0), 0, 10);
   else if (k === 'mem') { if (pano.sel !== 'MEM') pano.sel = 'MEM'; else pano.memI = (pano.memI + (+x || 1) + PAN_MEM.length) % PAN_MEM.length; }
   else if (k === 'el') panElAct(x);
   if (k === 'sw' && x === 'rotBrk' && pano.sw.rotBrk === 'ON') { try { if ((engParams().nr || 0) > 49) uiToast('ROTOR BRAKE — NR 170rpm(49%) 넘어서는 걸지 않습니다', 'warn', 2500); } catch (e) { _swallow(e); } }
@@ -188,7 +188,7 @@ if (PAN_ON) {
     row.insertBefore(b, row.querySelector('.tab-act') || null);
   });
   try { if (typeof SIMPLE_SCREENS !== 'undefined' && !SIMPLE_SCREENS.some(x => x[0] === 'povhd')) SIMPLE_SCREENS.push(['povhd', 'UPPER']); } catch (e) { _swallow(e); }
-  try { if (typeof applyPanels === 'function') applyPanels(); } catch (e) { _swallow(e); }
+  try { applyPanels(); } catch (e) { _swallow(e); }
   panoBuild();
   // 3D 조종석의 Upper console 단추 — 팬더는 이 오버헤드를 띄운다(15-heli3d.js CKPIT_CON.povhd)
   { const ub = document.getElementById('upperc-btn'); if (ub) ub.dataset.arg = JSON.stringify(['povhd']); }
@@ -290,7 +290,7 @@ function panCyclicSvg(id = '') {
   //   오른쪽 깊은 통의 분홍 버섯 단추 둘 / 손잡이 앞: TRIM · TRIM REL 이름표 · 원통 단추 · 꼭지 단추 · CPL REL · SPARE 원통 · 아래 별 나사
   const L = (x, y, t, a = 'middle', s = 5.8, c = '#e9ecef') => _kgLab(x, y, t, s, a, c);
   const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${_pgHot(k) ? '#7dff3a' : '#d9dcdf'}" style="cursor:pointer"/>`;
-  let ias = false; try { ias = typeof iasModeOn === 'function' && iasModeOn(); } catch (e) { _swallow(e); }
+  let ias = false; try { ias = iasModeOn(); } catch (e) { _swallow(e); }
   let gs = false; try { gs = typeof gspdOn !== 'undefined' && gspdOn; } catch (e) { _swallow(e); }
   const pttOn = _pgHot('ptt');
   const cyl = (k, x, y, w, h, hotK) => `<g${k ? ` data-kg="${k}" style="cursor:pointer"` : ''}><ellipse cx="${x + 1}" cy="${y + h + 1}" rx="${w / 2 + 2}" ry="${w * 0.3 + 1}" fill="#000" opacity=".5"/>` +
@@ -335,8 +335,8 @@ function panGripHtml() {
 }
 // 손잡이 단추 중 팬더에만 있는 것(35-kuhgrip.js kgPress 가 먼저 묻는다) — 처리했으면 true
 function panGripPress(k) {
-  if (k === 'harp') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } try { if (typeof gripPanelRender === 'function') gripPanelRender(); } catch (e) { _swallow(e); } return true; }   // 컬렉티브 HARPOON(사진) — ARMED ⇄ 풀림(48c)
-  if (k === 'jett') { try { uiToast('EXT LOAD JETTISON — 화물 고리(외부 하중) 투하', 'warn', 2200); if (typeof fdrNote === 'function') fdrNote('외부 하중 투하'); } catch (e) { _swallow(e); } return true; }
+  if (k === 'harp') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } try { gripPanelRender(); } catch (e) { _swallow(e); } return true; }   // 컬렉티브 HARPOON(사진) — ARMED ⇄ 풀림(48c)
+  if (k === 'jett') { try { uiToast('EXT LOAD JETTISON — 화물 고리(외부 하중) 투하', 'warn', 2200); fdrNote('외부 하중 투하'); } catch (e) { _swallow(e); } return true; }
   // 교범 7.6 · 9.21 — 컬렉티브: GO AROUND(G/A · T.UP) · 착륙등 · 호이스트 케이블 절단(덮개) · 와이퍼 · COLL REL(컬렉티브 채널 · 커플 모드 풀기)
   //                    사이클릭: GSTC/SAS 걸기 · 풀기 · IAS / G.SPD 유지(느리면 G.SPD)
   const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
@@ -346,7 +346,7 @@ function panGripPress(k) {
   if (k === 'ldgLt') k = pano.ldgLt === 'ON' ? 'ldgOffP' : 'ldgOnP';   // 예전 단추(한 번에 켜고 끄기)
   if (k === 'ldgOnP' || k === 'ldgOffP' || k === 'ldgRetP') {   // LANDING LIGHT ON / OFF / RETRACT — 3D 착륙등(35-kuhgrip.js kgLdgSet)
     pano.ldgLt = { ldgOnP: 'ON', ldgOffP: 'OFF', ldgRetP: 'RET' }[k]; _panoSave();
-    try { if (typeof kgLdgSet === 'function') kgLdgSet(pano.ldgLt === 'ON'); if (pano.ldgLt === 'RET' && typeof kgLt !== 'undefined') kgLt.ldgTgt = 0; } catch (e) { _swallow(e); }
+    try { kgLdgSet(pano.ldgLt === 'ON'); if (pano.ldgLt === 'RET' && typeof kgLt !== 'undefined') kgLt.ldgTgt = 0; } catch (e) { _swallow(e); }
     toast(`LANDING LIGHT ${pano.ldgLt === 'RET' ? 'RETRACT(접음)' : pano.ldgLt}`); return true;
   }
   if (k === 'ldgMvL' || k === 'ldgMvR') { toast('착륙등 좌우 조절 — 이 시뮬레이터의 착륙등은 위아래(EXT · RET)만 움직입니다', '', 1800); return true; }
@@ -356,7 +356,7 @@ function panGripPress(k) {
     // 24-sar.js 가 읽는 'cableCut'(흰수리 오버헤드 스위치 — 팬더에는 그 스위치가 없어 값만 둔다)
     const now = performance.now(), cut = typeof ovhdState !== 'undefined' && ovhdState.cableCut === 'CUT';
     if (cut) { ovhdState.cableCut = 'NORM'; toast('호이스트 케이블 — 새 케이블(훈련 재설정)'); }
-    else if ((panGripPress._hc || 0) > now) { ovhdState.cableCut = 'CUT'; toast('HOIST CABLE CUT — 호이스트 케이블 절단', 'err', 3000); try { if (typeof fdrNote === 'function') fdrNote('호이스트 케이블 절단'); } catch (e) { _swallow(e); } }
+    else if ((panGripPress._hc || 0) > now) { ovhdState.cableCut = 'CUT'; toast('HOIST CABLE CUT — 호이스트 케이블 절단', 'err', 3000); try { fdrNote('호이스트 케이블 절단'); } catch (e) { _swallow(e); } }
     else { panGripPress._hc = now + 4000; toast('HOIST CABLE CUTTER — 덮개 열림 · 다시 누르면 절단', 'warn', 2500); }
     return true;
   }

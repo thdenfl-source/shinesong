@@ -166,7 +166,6 @@ function ovhdSet(id, v) {
   try { window.dispatchEvent(new CustomEvent('ovhd', { detail: { id, value: v, prev } })); } catch (e) { _swallow(e); }
 }
 // 덮개 열고 닫기 — 닫으면 스위치를 제자리로 밀어 넣는다
-function ovhdGuardOpen(id) { return !!_ovhdGuard[id]; }
 function ovhdGuardSet(id, open) {
   const d = _ovhdDefs[id]; if (!d || d.t !== 'guard') return;
   open = !!open;
@@ -194,32 +193,31 @@ function _ovhdLampsPaint() {
 }
 
 // ── 그리기 ──
-const _esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const _nl = s => _esc(s).replace(/\n/g, '<br>');
+const _nl = s => escHtml(s).replace(/\n/g, '<br>');
 function _ovhdItemHtml(it) {
   const at = `left:${it.x}px;top:${it.y}px`;
-  const title = it.title ? `<div class="ov-title">${_nl(it.title)}${it.sub ? `<div class="ov-sub">${_esc(it.sub)}</div>` : ''}</div>` : '';
+  const title = it.title ? `<div class="ov-title">${_nl(it.title)}${it.sub ? `<div class="ov-sub">${escHtml(it.sub)}</div>` : ''}</div>` : '';
   switch (it.t) {
     case 'br':
-      return `<div class="ov-br" style="left:${it.x}px;top:${it.y}px;width:${it.w}px"><span>${_esc(it.text)}</span></div>`;
+      return `<div class="ov-br" style="left:${it.x}px;top:${it.y}px;width:${it.w}px"><span>${escHtml(it.text)}</span></div>`;
     case 'lbl':
-      return `<div class="ov-lbl${it.small ? ' sm' : ''}" style="${at}">${_esc(it.text)}</div>`;
+      return `<div class="ov-lbl${it.small ? ' sm' : ''}" style="${at}">${escHtml(it.text)}</div>`;
     case 'tg': case 'mom': {
       const n = it.pos.length;
       const top = it.topLbl !== undefined ? it.topLbl : it.pos[0];
       const cls = ['ov-tg', it.red ? 'red' : '', it.big ? 'big' : '', it.paddle ? 'paddle' : '', it.tiny ? 'tiny' : ''].join(' ');
       return `<div class="${cls}" data-ov="${it.id}" style="${at}">${title}` +
-        `<div class="ov-pl top">${_esc(top)}</div>` +
+        `<div class="ov-pl top">${escHtml(top)}</div>` +
         `<div class="ov-bez"><div class="ov-lever"></div></div>` +
-        (n === 3 && it.side ? `<div class="ov-pl side">${_esc(it.pos[1])}</div>` : '') +
-        `<div class="ov-pl bot">${_esc(it.pos[n - 1])}</div>${_ovhdZones(it)}</div>`;
+        (n === 3 && it.side ? `<div class="ov-pl side">${escHtml(it.pos[1])}</div>` : '') +
+        `<div class="ov-pl bot">${escHtml(it.pos[n - 1])}</div>${_ovhdZones(it)}</div>`;
     }
     case 'guard': {
       return `<div class="ov-guard${it.hazard ? ' hazard' : ''}" data-ov="${it.id}" style="${at}">${title}` +
-        `<div class="ov-gbody"><div class="ov-pl top">${_esc(it.pos[0])}</div>` +
-        `<div class="ov-bez"><div class="ov-lever"></div></div>` + (it.pos.length === 3 ? `<div class="ov-pl side">${_esc(it.pos[1])}</div>` : '') +
-        `<div class="ov-pl bot">${_esc(it.pos[it.pos.length - 1])}</div>${_ovhdZones(it)}` +
-        `<div class="ov-cover" data-ov-cover="${it.id}">${it.num ? `<b>${_esc(it.num)}</b>` : ''}</div></div></div>`;
+        `<div class="ov-gbody"><div class="ov-pl top">${escHtml(it.pos[0])}</div>` +
+        `<div class="ov-bez"><div class="ov-lever"></div></div>` + (it.pos.length === 3 ? `<div class="ov-pl side">${escHtml(it.pos[1])}</div>` : '') +
+        `<div class="ov-pl bot">${escHtml(it.pos[it.pos.length - 1])}</div>${_ovhdZones(it)}` +
+        `<div class="ov-cover" data-ov-cover="${it.id}">${it.num ? `<b>${escHtml(it.num)}</b>` : ''}</div></div></div>`;
     }
     case 'rot': case 'dim': {
       const lbls = it.t === 'rot'
@@ -261,8 +259,8 @@ function _ovhdItemHtml(it) {
 }
 // 노브의 위치 글자 — 누르면 그 위치로 바로 돈다(data-ov-pos)
 function _ovhdRotLbl(txt, ang, r, val) {
-  const a = ang * Math.PI / 180;
-  return `<div class="ov-rl" data-ov-pos="${_esc(val)}" style="left:${(Math.sin(a) * r).toFixed(1)}px;top:${(-Math.cos(a) * r).toFixed(1)}px">${_esc(txt)}</div>`;
+  const a = ang * D2R;
+  return `<div class="ov-rl" data-ov-pos="${escHtml(val)}" style="left:${(Math.sin(a) * r).toFixed(1)}px;top:${(-Math.cos(a) * r).toFixed(1)}px">${escHtml(txt)}</div>`;
 }
 // ── 터치 영역 ── 토글은 글자 쪽을 누르면 그 위치로 간다:
 //   위 칸(윗글자 + 레버 위쪽) → 맨 위 위치 · 아래 칸(레버 아래쪽 + 아랫글자) → 맨 아래 위치
@@ -277,7 +275,7 @@ function _ovhdZones(it) {
 // ── 콘솔 창 ── 같은 엔진으로 여러 창(UPPER · LOWER)을 그린다. 설계 크기를 창에 맞춰 통째로 줄이고 키운다.
 const OVHD_CONSOLES = { ovhd: { wrap: 'ovhd-wrap', plates: OVHD_PLATES, W: OVHD_W, H: OVHD_H, zoom: true } };   // 판을 누르면 확대(consoleZoom)
 // S-92A — 오버헤드는 eIPP 그림대로 SVG 한 장(63b-s92con.js 'S92OV') · 스위치 값은 위 흰수리 판(OVHD_PLATES — _ovhdAddPlates 로 이미 만들었다)을 함께 쓴다
-if (typeof acIs === 'function' && acIs('s92')) OVHD_CONSOLES.ovhd = { wrap: 'ovhd-wrap', plates: [{ x: 10, y: 10, w: 1704, h: 1310, items: [{ t: 'html', hid: 'S92OV', x: 0, y: 0, w: 1704, h: 1310 }] }], W: 1724, H: 1330, fill: true };
+if (acIs('s92')) OVHD_CONSOLES.ovhd = { wrap: 'ovhd-wrap', plates: [{ x: 10, y: 10, w: 1704, h: 1310, items: [{ t: 'html', hid: 'S92OV', x: 0, y: 0, w: 1704, h: 1310 }] }], W: 1724, H: 1330, fill: true };
 function consoleRegister(key, cfg) { OVHD_CONSOLES[key] = cfg; _ovhdAddPlates(cfg.plates); }
 function consoleBuild(key) {
   const C = OVHD_CONSOLES[key];
@@ -359,7 +357,7 @@ function consoleZoom(key, pl, ms = 240, px, py) {
     const W = wrap.clientWidth, H = wrap.clientHeight, k0 = Math.min(W / C.W, H / C.H);
     if (W > 0 && H > 0 && Math.min(W / w, H / h) < k0 * 1.6 && Number.isFinite(px)) {
       const sr = st.getBoundingClientRect(), sk = sr.width / C.W || 1, cx = (px - sr.left) / sk, cy = (py - sr.top) / sk;
-      const kz = k0 * 2.4, nw = Math.min(w, W / kz), nh = Math.min(h, H / kz), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+      const kz = k0 * 2.4, nw = Math.min(w, W / kz), nh = Math.min(h, H / kz), cl = (v, a, b) => clamp(v, a, b);
       x = cl(cx - nw / 2, x, x + w - nw); y = cl(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
     }
     C.zm = { p: pl, box: [x, y, w, h] };
@@ -372,7 +370,6 @@ function consoleZoom(key, pl, ms = 240, px, py) {
   const bk = wrap.querySelector('.ov-back'), k = wrap.getBoundingClientRect().width / (wrap.offsetWidth || 1);
   if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
 }
-function consoleZoomed(key) { const C = OVHD_CONSOLES[key]; return C && C.zm ? (C.zm.p.nodeType === 1 ? 99 : C.plates.indexOf(C.zm.p)) : -1; }
 // 누른 자리가 조작하는 것인가 — 스위치 · 노브 · 단추(손 모양 커서가 뜨는 곳)
 function ovIsCtrl(t) {
   if (!t || t.nodeType !== 1) return false;
@@ -398,8 +395,7 @@ function _consoleZoomTap(key, e) {
   document.getElementById(C.wrap)._ovZmT = performance.now();
   consoleZoom(key, go, undefined, e.clientX, e.clientY);
 }
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+appEscOn(() => {
   Object.keys(OVHD_CONSOLES).forEach(key => {
     const C = OVHD_CONSOLES[key], w = C.zm && document.getElementById(C.wrap);
     if (w && w.getClientRects().length) consoleZoom(key, null);
@@ -475,7 +471,7 @@ function _ovhdDown(e) {
     else {                                              // 레버 그 자체 — 누른 쪽으로 한 칸
       const bez = el.querySelector('.ov-bez').getBoundingClientRect();
       const up = e.clientY < bez.top + bez.height / 2;
-      j = Math.max(0, Math.min(n - 1, i + (up ? -1 : 1)));
+      j = clamp(i + (up ? -1 : 1), 0, n - 1);
     }
     if (d.t === 'mom' && d.pos[j] === d.def) return;    // 스프링 스위치는 제자리가 아닌 쪽(TEST · LDG · SRCH)으로만 누른다
     ovhdSet(id, d.pos[j]);
@@ -509,10 +505,10 @@ function _ovhdUp() {
 }
 function _ovhdTurn(id, dir) {
   const d = _ovhdDefs[id], v = ovhdState[id];
-  if (d.t === 'dim') ovhdSet(id, Math.max(0, Math.min(DIM.steps - 1, v + dir)));
+  if (d.t === 'dim') ovhdSet(id, clamp(v + dir, 0, DIM.steps - 1));
   else {
     const i = d.pos.indexOf(v);
-    ovhdSet(id, d.pos[Math.max(0, Math.min(d.pos.length - 1, i + dir))]);
+    ovhdSet(id, d.pos[clamp(i + dir, 0, d.pos.length - 1)]);
   }
 }
 function _ovhdWheel(e) {

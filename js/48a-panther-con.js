@@ -11,14 +11,14 @@ const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364,
   gps: { on: true, page: 'NAV', i: 0 }, dop: { pwr: 'ON', sea: true, test: 'OFF' }, lane: { test: 0 } };
 const PANR_GPS_PAGES = ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'];
 try { const v = JSON.parse(localStorage.getItem(PANR_KEY) || 'null'); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
-function _panrSave() { try { localStorage.setItem(PANR_KEY, JSON.stringify(panr)); } catch (e) { _swallow(e); } }
+function _panrSave() { lsSetJson(PANR_KEY, panr); }
 function _panrSync() {
   try { if (typeof window.cduSetRadio === 'function') window.cduSetRadio('com1', panr.vhf.f[0], panr.vhf.f[1]); } catch (e) { _swallow(e); }
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }
 }
 function panrKnob(k, d, outer) {
-  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = typeof _comTune === 'function' ? _comTune(panr.vhf.f[1], outer, d) : panr.vhf.f[1]; }
-  else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = Math.max(2, Math.min(29.9999, +(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4))); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
+  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = _comTune(panr.vhf.f[1], outer, d); }
+  else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = clamp(+(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4), 2, 29.9999); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();
 }
@@ -31,15 +31,15 @@ function panrAct(a) {
   else if (a === 'tdr:idt') { if (panr.tdr.mode !== 'STBY') panr.tdr.idt = performance.now() + 18000; }
   else if (a === 'tdr:vfr') panr.tdr.code = '1200';
   else if (a.startsWith('elt:')) { panr.elt = a.slice(4); if (panr.elt === 'ON') { try { uiToast('KANNAD ELT ON — 406 MHz · 121.5 MHz 비상 신호 송신 중', 'warn', 2500); } catch (e) { _swallow(e); } } }
-  else if (a.startsWith('flt:')) { panr.float = a.slice(4); try { if (typeof plc !== 'undefined' && (panr.float === 'ARMED') !== (plc.fltMode !== 'OFF' && typeof plcFloatArmedWant === 'function' && plcFloatArmedWant())) plc.fltMode = panr.float === 'ARMED' ? 'MAN' : 'OFF'; } catch (e) { _swallow(e); } if (panr.float !== 'ARMED') panr.floatInfl = false; try { if (typeof ovhdSet === 'function') ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
+  else if (a.startsWith('flt:')) { panr.float = a.slice(4); try { if (typeof plc !== 'undefined' && (panr.float === 'ARMED') !== (plc.fltMode !== 'OFF' && typeof plcFloatArmedWant === 'function' && plcFloatArmedWant())) plc.fltMode = panr.float === 'ARMED' ? 'MAN' : 'OFF'; } catch (e) { _swallow(e); } if (panr.float !== 'ARMED') panr.floatInfl = false; try { ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
   else if (a.startsWith('gps:')) {
     const G = panr.gps, k = a.slice(4);
     if (k === 'pwr') G.on = !G.on;
     else if (PANR_GPS_PAGES.includes(k)) { G.page = k; G.i = 0; }
     else if (k === 'up' || k === 'dn') { G.i = Math.max(0, G.i + (k === 'up' ? 1 : -1)); }
     else if (k === 'ent' && G.page === 'WPT') { try { const c = gnsNearest('APT', 9)[Math.min(8, G.i)]; if (c) { pushWP({ ident: c.id, lat: c.lat, lon: c.lon }); uiToast(`GPS 2101 — ${c.id} 을 비행계획 끝에 넣었습니다`, 'ok', 1800); } } catch (e) { _swallow(e); } }
-    else if (k === 'clr' && G.page === 'FPL') { try { const W = S.wps || []; if (W.length) { const i = Math.max(0, Math.min(W.length - 1, G.i)), id = W[i].ident; removeWP(i); G.i = Math.max(0, Math.min(G.i, (S.wps || []).length - 1)); uiToast(`GPS 2101 — FPL ${id || 'WPT'} 지움`, 'ok', 1500); } } catch (e) { _swallow(e); } }
-    else if (k === 'ent' && G.page === 'FPL') { try { const W = S.wps || [], i = Math.max(0, Math.min(W.length - 1, G.i)); if (W[i] && gnsDirectTo({ id: W[i].ident, lat: W[i].lat, lon: W[i].lon })) uiToast(`GPS 2101 — DIRECT TO ${W[i].ident}`, 'ok', 1500); } catch (e) { _swallow(e); } }
+    else if (k === 'clr' && G.page === 'FPL') { try { const W = S.wps || []; if (W.length) { const i = clamp(G.i, 0, W.length - 1), id = W[i].ident; removeWP(i); G.i = clamp((S.wps || []).length - 1, 0, G.i); uiToast(`GPS 2101 — FPL ${id || 'WPT'} 지움`, 'ok', 1500); } } catch (e) { _swallow(e); } }
+    else if (k === 'ent' && G.page === 'FPL') { try { const W = S.wps || [], i = clamp(G.i, 0, W.length - 1); if (W[i] && gnsDirectTo({ id: W[i].ident, lat: W[i].lat, lon: W[i].lon })) uiToast(`GPS 2101 — DIRECT TO ${W[i].ident}`, 'ok', 1500); } catch (e) { _swallow(e); } }
     else if (k === 'ent' && G.page === 'DTO') { try { const near = gnsNearest('APT', 9), c = near[Math.min(near.length - 1, G.i)]; if (c && gnsDirectTo(c)) { G.page = 'NAV'; uiToast(`GPS 2101 — DIRECT TO ${c.id}`, 'ok', 1800); } } catch (e) { _swallow(e); } }
   }
   else if (a === 'dop:pwr') { const M = ['ON', 'SIL', 'OFF']; panr.dop.pwr = M[(M.indexOf(panr.dop.pwr) + 1) % 3]; }
@@ -61,12 +61,12 @@ function panrGpsText() {
   const W = S.wps || [];
   if (G.page === 'NAV') return n && n.wpt && !/^_/.test(n.wpt) ? [pad(`${n.wpt} ${n.dis}NM ${n.ete}`), pad(`DTK${n.dtk} TRK${n.trk} ${n.gs}KT`)] : [pad('NO ACTIVE WPT'), pad(`TRK${n ? n.trk : '___'} GS${n ? n.gs : '___'}KT`)];
   if (G.page === 'WPT' || G.page === 'NRST') {
-    const a = near[Math.max(0, Math.min(near.length - 1, G.i))]; if (!a) return [pad('NO DATA'), pad('')];
+    const a = near[clamp(G.i, 0, near.length - 1)]; if (!a) return [pad('NO DATA'), pad('')];
     const b = Math.round(normA(toMag(bearing(S.lat, S.lon, a.lat, a.lon)))) || 360;
     return G.page === 'NRST' ? [pad(`NRST APT ${G.i + 1} ${a.id}`), pad(`BRG${String(b).padStart(3, '0')} ${a.d.toFixed(1)}NM`)] : [pad(`${a.id} ${a.name || ''}`), pad(`${a.lat.toFixed(3)} ${a.lon.toFixed(3)}`)];
   }
-  if (G.page === 'DTO') { const a = near[Math.max(0, Math.min(near.length - 1, G.i))]; return [pad('-D-> DIRECT TO'), pad(a ? `${a.id}  ENT=ACTIVATE` : '---')]; }
-  if (G.page === 'FPL') { if (!W.length) return [pad('FPL EMPTY'), pad('')]; const i = Math.max(0, Math.min(W.length - 1, G.i)), w = W[i], p = i > 0 ? W[i - 1] : null;
+  if (G.page === 'DTO') { const a = near[clamp(G.i, 0, near.length - 1)]; return [pad('-D-> DIRECT TO'), pad(a ? `${a.id}  ENT=ACTIVATE` : '---')]; }
+  if (G.page === 'FPL') { if (!W.length) return [pad('FPL EMPTY'), pad('')]; const i = clamp(G.i, 0, W.length - 1), w = W[i], p = i > 0 ? W[i - 1] : null;
     return [pad(`FPL ${i + 1}/${W.length} ${i === S.awp ? '>' : ' '}${w.ident || 'WPT'}`), pad(p ? `DTK${String(Math.round(normA(toMag(bearing(p.lat, p.lon, w.lat, w.lon)))) || 360).padStart(3, '0')} ${distance(p.lat, p.lon, w.lat, w.lon).toFixed(1)}NM` : 'ORIGIN')]; }
   if (G.page === 'CALC') { let d = 0; const sub = G.i % 3; for (let i = Math.max(0, S.awp); i < W.length; i++) d += i === S.awp ? distance(S.lat, S.lon, W[i].lat, W[i].lon) : distance(W[i - 1].lat, W[i - 1].lon, W[i].lat, W[i].lon);
     const gs = Math.max(1, S.spd || 0), m = Math.round(d / gs * 60);

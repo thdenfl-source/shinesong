@@ -29,7 +29,7 @@ const C5_MODES = ['SIMULCAST', 'RELAY', 'RELAY/SIMULCAST', 'REPEATER'];
 const C5_PHI = 'φ', C5_ARROW = '→';
 
 // 전원 — DC 버스(상부 콘솔 전기 계통 · 18-system.js pwrDc). 전원이 없으면 화면이 꺼지고 조작이 듣지 않는다
-function _c5Pwr() { try { return typeof pwrDc === 'function' ? pwrDc() : true; } catch (e) { return true; } }
+function _c5Pwr() { try { return pwrDc(); } catch (e) { return true; } }
 let c5 = null;
 function _c5Fresh() {
   return {
@@ -55,7 +55,7 @@ try {
 } catch (e) { _swallow(e); }
 if (!c5) c5 = _c5Fresh();
 function _c5Save() {
-  try { localStorage.setItem(C5_KEY, JSON.stringify({ v2: 1, on: c5.on, dim: c5.dim, ch: c5.ch, r: c5.r, mode: c5.mode, line: c5.line })); } catch (e) { _swallow(e); }
+  lsSetJson(C5_KEY, { v2: 1, on: c5.on, dim: c5.dim, ch: c5.ch, r: c5.r, mode: c5.mode, line: c5.line });
 }
 const _c5pad = (s, n) => (String(s) + ' '.repeat(n)).slice(0, n);
 const _c5rpad = (s, n) => (' '.repeat(n) + String(s)).slice(-n);
@@ -109,7 +109,7 @@ function c5UvhfInfo() {
   const r = c5.r[0], c = _c5ch(r.ch);
   return { ch: _c5chNo(r.ch), id: c.id, f: _c5f(c.rx), vol: r.vol * 10, nrm: r.nrm !== false, guard: !!r.guard, gf: _c5f(C5_GUARDS[r.gsel ? 1 : 0].f), on: !!(c5.on && _c5Pwr()) };
 }
-function c5SetVolPct(p) { c5.r[0].vol = Math.max(0, Math.min(10, Math.round((Number(p) || 0) / 10))); _c5Save(); c5Render(); }
+function c5SetVolPct(p) { c5.r[0].vol = clamp(Math.round((Number(p) || 0) / 10), 0, 10); _c5Save(); c5Render(); }
 // EDIT — 윗줄: 채널 · Direct · 수신 주파수 R 수신톤 변조 / 아랫줄: 대역폭 · 출력 · 송신 주파수 T 송신톤 · 암호 키
 const C5_EF = [   // 고칠 칸: [줄, 시작, 길이, 이름]
   [0, 3, 1, 'dir'], [0, 4, 7, 'rx'], [0, 12, 4, 'rxT'], [0, 17, 2, 'mod'],
@@ -210,11 +210,11 @@ function c5Value(d) {
   else if (p === 'HOME') { const ns = c5.ch.map(c => c.n); r.ch = cyc(ns, r.ch); _c5Save(); }
   else if (p === 'MODE') c5.modeSel = (c5.modeSel + d + C5_MODES.length) % C5_MODES.length;
   else if (p === 'KEY') { const ks = ['PSET', ...Array.from({ length: 16 }, (_, i) => String(i + 1))]; c5.keySel = cyc(ks, String(c5.keySel)); }
-  else if (p === 'DIM') c5.dim = Math.max(1, Math.min(10, c5.dim + d));
+  else if (p === 'DIM') c5.dim = clamp(c5.dim + d, 1, 10);
   else if (p === 'EDIT') {
     const e = c5.edit, f = C5_EF[c5.editF][3];
     if (f === 'dir') r.dir = !r.dir;
-    else if (f === 'rx' || f === 'tx') { e[f] = Math.round(Math.max(30, Math.min(512, e[f] + d * 0.0125)) * 10000) / 10000; if (f === 'rx' && e.n === 0) e.tx = e.rx; }
+    else if (f === 'rx' || f === 'tx') { e[f] = Math.round(clamp(e[f] + d * 0.0125, 30, 512) * 10000) / 10000; if (f === 'rx' && e.n === 0) e.tx = e.rx; }
     else if (f === 'rxT' || f === 'txT') e[f] = cyc(C5_TONES, e[f]);
     else if (f === 'mod') e.mod = cyc(C5_MODS, e.mod);
     else if (f === 'bw') e.bw = cyc(C5_BWS, e.bw);
@@ -232,7 +232,7 @@ function c5Value(d) {
 function c5Soft(i) {
   if (!c5.on || !_c5Pwr()) return;
   c5.msg = '';                                        // 잠깐 띄운 알림은 다음 조작에서 걷힌다
-  if (c5.page === 'DIM') c5.dim = Math.max(1, Math.min(10, c5.dim + (i === 0 ? 1 : -1)));
+  if (c5.page === 'DIM') c5.dim = clamp(c5.dim + (i === 0 ? 1 : -1), 1, 10);
   else if (i === 0) { c5.page = 'HOME'; c5.line = 0; c5.ng = c5.ng === 0 ? 1 : 0; c5.ngc = 'sel'; }
   else c5.ng = null;
   c5Render();
@@ -240,7 +240,7 @@ function c5Soft(i) {
 // VOL 노브 — 안 = RT1 · 바깥 = RT2 (0 … 10)
 function c5Vol(i, d) {
   if (!c5.on || !_c5Pwr()) return;
-  c5.r[i].vol = Math.max(0, Math.min(10, c5.r[i].vol + d));
+  c5.r[i].vol = clamp(c5.r[i].vol + d, 0, 10);
   if (i === 0) { try { if (typeof cduSetUvhfVol === 'function') cduSetUvhfVol(c5.r[0].vol * 10); } catch (e) { _swallow(e); } }   // CDU U/VHF 음량과 같다
   c5.volShow = { i, t: performance.now() + 1200 }; setTimeout(c5Render, 1250);
   _c5Save(); c5Render();
@@ -253,8 +253,7 @@ const C5_OFF_ON_MS = 400, C5_OFF_OFF_MS = 200, C5_OFF_N = 5;
 let _c5PwrT = null, _c5OffT = null, _c5Blank = false, _c5Ac = null;
 function _c5Beep(ms = 120, hz = 2000) {
   try {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    _c5Ac = _c5Ac || new AC(); if (_c5Ac.state === 'suspended') _c5Ac.resume();
+    _c5Ac = _c5Ac || appAudioCtx(); if (!_c5Ac) return; if (_c5Ac.state === 'suspended') _c5Ac.resume();
     const o = _c5Ac.createOscillator(), g = _c5Ac.createGain(), t = _c5Ac.currentTime;
     o.type = 'square'; o.frequency.value = hz; g.gain.setValueAtTime(0.06, t); g.gain.setValueAtTime(0, t + ms / 1000);
     o.connect(g); g.connect(_c5Ac.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
@@ -311,8 +310,8 @@ function c5Build() {
   }));
   // 노브 — 누른 자리로 안 원판 · 바깥 고리 · 가운데를 가린다(누르고 있으면 계속)
   host.querySelectorAll('[data-c5k]').forEach(kn => {
-    let rep = null, t0 = null, isPwr = false;
-    const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; if (isPwr) c5PwrUp(); isPwr = false; };
+    let isPwr = false;
+    const repeat = holdRepeat(kn, () => { if (isPwr) c5PwrUp(); isPwr = false; });
     const zone = e => {
       const rc = kn.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
       const dx = e.clientX - cx, dy = e.clientY - cy, rr = Math.hypot(dx, dy) / (rc.width / 2);
@@ -327,9 +326,8 @@ function c5Build() {
       const z = zone(e), kind = kn.dataset.c5k;
       if (z.part === 'push') { if (kind === 'vol') { isPwr = true; c5PwrDown(); } else c5Enter(); return; }
       act(kind, z.part, z.d);
-      t0 = setTimeout(() => { rep = setInterval(() => act(kind, z.part, z.d), 140); }, 400);
+      repeat(() => act(kind, z.part, z.d), 140, 400);
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => kn.addEventListener(ev, stop));
     kn.addEventListener('wheel', e => {
       e.preventDefault(); e.stopPropagation();
       const z = zone(e), d = e.deltaY > 0 ? -1 : 1;

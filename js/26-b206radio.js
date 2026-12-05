@@ -30,7 +30,7 @@ const B206R_DEF = {
 let b206r = JSON.parse(JSON.stringify(B206R_DEF));
 try { const v = JSON.parse(localStorage.getItem(B206R_KEY) || 'null'); if (v) for (const k of Object.keys(B206R_DEF)) if (v[k]) b206r[k] = Object.assign(b206r[k], v[k]); } catch (e) { _swallow(e); }
 b206r.gns.page = 'BOOT';                     // 켤 때마다 데이터베이스 화면부터
-function _b206rSave() { try { localStorage.setItem(B206R_KEY, JSON.stringify(b206r)); } catch (e) { _swallow(e); } }
+function _b206rSave() { lsSetJson(B206R_KEY, b206r); }
 
 // ── 주파수 돌리기 ──
 const _wrap = (v, lo, hi) => { const n = hi - lo + 1; return ((v - lo) % n + n) % n + lo; };
@@ -47,7 +47,7 @@ function _navTune(f, outer, d) {
 }
 const _fCom = f => f.toFixed(2), _fNav = f => f.toFixed(2);
 // 시뮬레이터 NAV 수신기에 넣는다(VOR · LOC 을 그 주파수로 찾는다)
-function _b206rNavSet(id, f) { try { if (typeof setNavRadio === 'function') setNavRadio(id, f.toFixed(2), null); } catch (e) { _swallow(e); } }
+function _b206rNavSet(id, f) { try { setNavRadio(id, f.toFixed(2), null); } catch (e) { _swallow(e); } }
 // 시뮬레이터 무전(CDU 의 COM1 · COM2 · NAV1 · NAV2 주파수)을 이 스택대로 — GNS 430 COM = COM1 · COMM = COM2 · GNS VLOC = NAV1 · NAV = NAV2
 function _b206rSync() {
   const set = (k, a, s) => { try { if (typeof window.cduSetRadio === 'function') window.cduSetRadio(k, a, s); } catch (e) { _swallow(e); } };
@@ -72,7 +72,7 @@ function gnsCdiScale() {
     if (app.length >= 2) {
       const faf = app[app.length - 2], f = W[faf], dF = distance(S.lat, S.lon, f.lat, f.lon);
       if (S.awp > faf) { o.fs = 0.3; o.mode = 'APR'; }
-      else if (S.awp === faf && dF <= 2) { o.fs = 0.3 + 0.7 * Math.max(0, Math.min(1, dF / 2)); o.mode = 'APR'; }
+      else if (S.awp === faf && dF <= 2) { o.fs = 0.3 + 0.7 * clamp(dF / 2, 0, 1); o.mode = 'APR'; }
     }
   } catch (e) { _swallow(e); }
   // AUX SETUP 에서 고른 CDI 감도(47-gns430.js) — 그보다 넓어지지 않는다
@@ -88,10 +88,10 @@ function _gnsNav() {
       const w = S.wps[S.awp], d = distance(S.lat, S.lon, w.lat, w.lon);
       o.wpt = (w.ident || 'WPT').slice(0, 6);
       o.dis = d < 100 ? d.toFixed(1) : String(Math.round(d));
-      const dtk = typeof activeCrs === 'function' ? activeCrs() : S.crs;
+      const dtk = activeCrs();
       o.dtk = String(Math.round((typeof toMag === 'function' ? toMag(dtk) : dtk) + 360) % 360).padStart(3, '0');
       if (S.spd > 5) { const m = Math.round(d / S.spd * 60); o.ete = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
-      try { if (typeof b206Cdi === 'function') { const c = b206Cdi(); if (c.ok) o.dev = c.dev; } } catch (e) { _swallow(e); }
+      try { { const c = b206Cdi(); if (c.ok) o.dev = c.dev; } } catch (e) { _swallow(e); }
     }
   } catch (e) { _swallow(e); }
   return o;
@@ -107,9 +107,9 @@ function b206rKnob(dev, part, d) {           // part: 'outer' | 'inner'
   } else if (dev === 'com') { if (b206r.com.on) b206r.com.f[1] = _comTune(b206r.com.f[1], outer, d); }
   else if (dev === 'nav') { if (b206r.nav.on) b206r.nav.f[1] = _navTune(b206r.nav.f[1], outer, d); }
   else if (dev === 'adf') { if (b206r.adf.on) b206r.adf.f[1] = _wrap(b206r.adf.f[1] + d * (outer ? 100 : 1), 190, 1799); }
-  else if (dev === 'ivol') b206r.aud.ivol = Math.max(0, Math.min(10, b206r.aud.ivol + d));
+  else if (dev === 'ivol') b206r.aud.ivol = clamp(b206r.aud.ivol + d, 0, 10);
   else if (dev === 'mic') { const M = ['EMG', '1', '2', '3', '4', 'PA']; b206r.aud.mic = M[_wrap(M.indexOf(b206r.aud.mic) + d, 0, M.length - 1)]; }
-  else if (dev === 'xmode') { const M = ['OFF', 'SBY', 'TST', 'ON', 'ALT']; b206r.xpdr.mode = M[Math.max(0, Math.min(4, M.indexOf(b206r.xpdr.mode) + d))]; }
+  else if (dev === 'xmode') { const M = ['OFF', 'SBY', 'TST', 'ON', 'ALT']; b206r.xpdr.mode = M[clamp(M.indexOf(b206r.xpdr.mode) + d, 0, 4)]; }
   else if (/^xd[0-3]$/.test(dev)) {
     const i = +dev[2], c = b206r.xpdr.code.split('');
     c[i] = String(_wrap(+c[i] + d, 0, 7)); b206r.xpdr.code = c.join(''); _b206rXpdrPush();
@@ -128,7 +128,7 @@ function b206rAct(a) {
   else if (a === 'gns:cv') g.foc = g.foc === 'C' ? 'V' : 'C';
   else if (a === 'gns:cflip') { g.com.reverse(); }
   else if (a === 'gns:vflip') { g.vloc.reverse(); _b206rNavSet('NAV1', g.vloc[0]); }
-  else if (a === 'gns:dto') { try { if (g.page !== 'BOOT' && S.awp >= 0 && S.awp < S.wps.length && typeof selectWP === 'function') selectWP(S.awp); } catch (e) { _swallow(e); } }   // 지금 자리에서 활성 지점으로 곧장
+  else if (a === 'gns:dto') { try { if (g.page !== 'BOOT' && S.awp >= 0 && S.awp < S.wps.length) selectWP(S.awp); } catch (e) { _swallow(e); } }   // 지금 자리에서 활성 지점으로 곧장
   else if (a === 'com:flip') { if (b206r.com.on) b206r.com.f.reverse(); }
   else if (a === 'com:pwr') b206r.com.on = !b206r.com.on;
   else if (a === 'nav:flip') { if (b206r.nav.on) { b206r.nav.f.reverse(); _b206rNavSet('NAV2', b206r.nav.f[0]); } }
@@ -142,7 +142,7 @@ function b206rAct(a) {
   else if (a === 'xp:idt') { if (b206r.xpdr.mode === 'ON' || b206r.xpdr.mode === 'ALT') b206r.xpdr.idt = performance.now() + 18000; }
   else if (a === 'xp:vfr') { b206r.xpdr.code = '1200'; _b206rXpdrPush(); }
   // CDI — GPS ⇄ VLOC: 계기판 CDI · 항법 소스(navSrc)를 GPS(FMS) 또는 VLOC(NAV1)로
-  else if (a === 'gns:cdi') { try { if (typeof setNavSrc === 'function') setNavSrc(navSrc === 'FMS' ? 'NAV1' : 'FMS'); } catch (e) { _swallow(e); } }
+  else if (a === 'gns:cdi') { try { setNavSrc(navSrc === 'FMS' ? 'NAV1' : 'FMS'); } catch (e) { _swallow(e); } }
   _b206rSync(); _b206rSave(); b206rRender();
 }
 // ── 송신(PTT) — MIC 선택 노브가 고른 무전기로 ──
@@ -184,7 +184,6 @@ function b206Ptt(on) {
   } catch (e) { _swallow(e); }
   b206rRender();
 }
-function b206TxOn() { return _b206Tx; }
 // ── ADF 가 잡는 NDB — USE 주파수의 NDB(20-navaids.js NAVAID_NDB) 가운데 가장 가까운 국(수신 거리 안) ──
 // ADF 가 꺼졌거나 ANT 모드(방위 없이 듣기만)면 null — RMI 의 ADF 바늘(25-b206panel.js)이 이것을 가리킨다
 const ADF_RANGE_NM = 150;
@@ -221,7 +220,7 @@ function b206AdfIdent(st) { return String((st && st.id) || '').replace(/[^A-Z0-9
 let _adfAc = null, _adfNext = 0, _adfBfo = null, _adfOn = false;
 function _adfAudioCtx() {
   if (_adfAc) return _adfAc;
-  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) _adfAc = new AC(); } catch (e) { _swallow(e); }
+  _adfAc = appAudioCtx();
   return _adfAc;
 }
 // 지금 ADF 식별음을 들어야 하나 — 오디오 패널 ADF 1 · ADF 켜짐 · 국을 잡음(ANT 도)
@@ -255,12 +254,12 @@ function _adfBfoSet(on) {
 }
 // 첫 터치 · 키에서 소리 장치를 연다(브라우저는 사람의 손이 닿기 전에는 소리를 막는다)
 ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => {
-  try { if (typeof acIs === 'function' && acIs('b206')) { const ac = _adfAudioCtx(); if (ac && ac.state === 'suspended') ac.resume(); } } catch (e) { _swallow(e); }
+  try { if (acIs('b206')) { const ac = _adfAudioCtx(); if (ac && ac.state === 'suspended') ac.resume(); } } catch (e) { _swallow(e); }
 }, { passive: true }));
 setInterval(() => {
-  if (typeof acIs !== 'function' || !acIs('b206')) return;
+  if (!acIs('b206')) return;
   // 경고음이 울리는 동안은 ADF 식별음을 쉰다(소리 우선순위 — 25-b206panel.js)
-  const st = (typeof b206HornOn === 'function' && b206HornOn()) ? null : b206AdfAudible();
+  const st = b206HornOn() ? null : b206AdfAudible();
   _adfOn = !!st;
   _adfBfoSet(!!st && b206r.adf.bfo);
   if (!st) { _adfNext = 0; return; }
@@ -320,7 +319,7 @@ function b206rRender() {
       if (cdiSrc === 'GPS') { const sc = gnsCdiScale(); cdiSrc = `GPS <b class="b2r-cdim ${sc.mode.toLowerCase()}">${sc.mode}</b>`; }
       html = `<div class="b2r-gl">${left}<div class="b2r-gcdi">${cdiSrc}</div></div><div class="b2r-gr">${right}</div>`;
     }
-    if (scr.dataset.h !== html) { scr.dataset.h = html; scr.innerHTML = html; try { if (typeof gnsAfterRender === 'function') gnsAfterRender(scr); } catch (e) { _swallow(e); } }
+    if (domSet(scr, 'html', html)) { try { if (typeof gnsAfterRender === 'function') gnsAfterRender(scr); } catch (e) { _swallow(e); } }
     scr.classList.toggle('off', !g.on);
   }
   // ③ COMM · ④ NAV
@@ -396,19 +395,17 @@ function b206rBuild() {
   });
   // 노브 — 누른 자리로 바깥 고리 · 안 원판, 왼쪽 − · 오른쪽 +(누르고 있으면 계속) · 휠
   host.querySelectorAll('[data-knob]').forEach(kn => {
-    let t0 = null, rep = null;
+    const repeat = holdRepeat(kn);
     const zone = e => {
       const r = kn.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
       return { part: Math.hypot(dx, dy) / (r.width / 2) < 0.55 ? 'inner' : 'outer', d: dx < 0 ? -1 : 1 };
     };
-    const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; };
     kn.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       const z = zone(e), id = kn.dataset.knob;
       b206rKnob(id, z.part, z.d);
-      t0 = setTimeout(() => { rep = setInterval(() => b206rKnob(id, z.part, z.d), 140); }, 400);
+      repeat(() => b206rKnob(id, z.part, z.d), 140, 400);
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => kn.addEventListener(ev, stop));
     kn.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); const z = zone(e); b206rKnob(kn.dataset.knob, z.part, e.deltaY > 0 ? -1 : 1); }, { passive: false });
   });
   // 처음 — VLOC · NAV 사용 주파수를 시뮬레이터 NAV1 · NAV2 에 맞추고, 트랜스폰더 코드를 CDU 에

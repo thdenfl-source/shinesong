@@ -245,8 +245,6 @@ html, body {
 .tabs-scroll::-webkit-scrollbar { display: none; }
 .tabs-scroll > * { flex: 0 0 auto !important; }
 .tabs-scroll > .page-tab[data-sel] { min-width: 30px; }
-.page-tab.fullscreen-tab { color: #facc15; }
-.page-tab.fullscreen-tab:hover { color: #fff; background: #1a1500; }
 .page-content {
   flex: 1;
   overflow: hidden;
@@ -323,47 +321,9 @@ html, body {
   gap: 6px;
   padding: 3px 8px;
 }
-.ctrl-group { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .ctrl-lbl { color: #bbb; font-size: 10px; letter-spacing: 0.5px; font-family: var(--f-ui); }
-/* 누를 수 있는 FCP 라벨(IAS/HDG/CRS): 현재값 동기화 버튼 */
-.ctrl-lbl-btn {
-  cursor: pointer; color: #8ac6ff; border: 1px solid #2a4a6a; border-radius: 3px;
-  padding: 0 6px; background: rgba(20,35,55,0.6); touch-action: manipulation; user-select: none;
-}
-.ctrl-lbl-btn:active { background: #2a4a7a; color: #fff; }
-.ctrl-lbl-btn.flash { background: #1a5a2a; border-color: #00cc66; color: #7fffb0; }
-.ctrl-row { display: flex; gap: 2px; }
-.cbtn {
-  background: #1c2c1c; border: 1px solid #2a5a2a; color: #fff;
-  font-size: 14px; width: 34px; height: 28px; cursor: pointer;
-  border-radius: 3px; display: flex; align-items: center; justify-content: center;
-  touch-action: manipulation; -webkit-user-select: none;
-  font-family: var(--f-ui);
-}
-.cbtn:active { background: #2e4a2e; }
 
-/* ── Stopwatch ── */
-.sw-group {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  border: 1px solid #2a3a2a; border-radius: 4px; padding: 3px 6px;
-}
-.sw-display {
-  color: var(--c-ok); font-size: 15px; letter-spacing: 2px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; min-width: 76px; text-align: center;
-}
-.sw-btns { display: flex; gap: 3px; }
-.sw-btn {
-  background: #1a2e1a; border: 1px solid #2a6a2a; color: #fff;
-  font-size: 11px; padding: 3px 8px; cursor: pointer; border-radius: 3px;
-  touch-action: manipulation; font-family: var(--f-ui);
-}
-.sw-btn:active { background: #264426; }
-.sw-btn.run { border-color: var(--c-ok); color: var(--c-ok); }
-/* 스톱워치 ↔ 현재 시각 전환 버튼 */
-.sw-btn-time { border-color: #2a4a6a; color: var(--c-link); }
-.sw-btn-time:active { background: #1a2c44; }
-/* ── SIM 모드 버튼 ── ALT 유지 버튼 무리 오른쪽. 켜짐은 AFCS 계열과 구분되게 호박색. */
-.sim-mode-group { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: 6px; }
+/* ── SIM 모드 버튼 ── 켜짐은 AFCS 계열과 구분되게 호박색. */
 .sim-mode-btn {
   background: #111; border: 1px solid #333; color: #555;
   font-size: 11px; font-weight: bold; letter-spacing: 1px;
@@ -375,23 +335,6 @@ html, body {
   background: #2a1a00; border-color: #ffb74d; color: #ffcc66;
   box-shadow: 0 0 6px rgba(255,183,77,0.45);
 }
-.sw-display.clock-mode { color: var(--c-link); }
-
-/* ── BRG Toggle ── */
-.brg-tog-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.brg-tog-btns { display: flex; gap: 2px; }
-.brg-tog-btn {
-  background: #1a1a1a; border: 1px solid #333; color: #888;
-  font-size: 10px; padding: 3px 6px; cursor: pointer; border-radius: 2px;
-  touch-action: manipulation; white-space: nowrap; font-family: var(--f-ui);
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.brg-tog-btn.brg1-on { background: #0e1e3a; border-color: #44aaff; color: #44aaff; }
-.brg-tog-btn.brg2-on { background: #001a00; border-color: #00cc44; color: #00cc44; }
-/* 이름표 토글(#1BDP·#2BDP) — 니들 토글보다 한 단계 작게 두어 종속 관계를 보인다 */
-.brg-tog-btn.brg-bdp { font-size: 8px; padding: 2px 5px; letter-spacing: 0.3px; }
-.brg-tog-btn.brg-bdp.brg1-on { background: #0e1e3a; border-color: #44aaff; color: #44aaff; }
-.brg-tog-btn.brg-bdp.brg2-on { background: #001a00; border-color: #00cc44; color: #00cc44; }
 
 /* ── NAV Source ── */
 .nav-src-group { display: flex; flex-direction: column; align-items: center; gap: 1px; }
@@ -421,7 +364,6 @@ html, body {
 }
 
 /* ── RNP ── */
-.rnp-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .rnp-btns { display: flex; gap: 2px; }
 .rnp-btn {
   background: #1a2a1a; border: 1px solid #2a4a2a; color: #ccc;
@@ -451,7 +393,6 @@ html, body {
    켜짐/꺼짐은 AP 의 NAV·OBS 버튼과 같은 색으로 보인다(꺼지면 회색, 켜지면 녹색) —
    같은 뜻의 표시는 같은 색이어야 눈이 헷갈리지 않는다.
    홀딩·미스드어프로치에서 저절로 켜지면(auto) '자동' 을 덧붙여 구분한다. */
-.susp-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .susp-btn {
   background: #111; border: 1px solid #333; color: #555;
   font-size: 11px; font-weight: bold; letter-spacing: 1px;
@@ -473,10 +414,6 @@ html, body {
 .ctrl-div { width: 1px; height: 34px; background: #2a2a2a; margin: 0 2px; }
 
 /* ── Hover Page / GSPD / Trim ── */
-.hover-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* HOVER PAGE / HOVER POS 는 두 줄로 쌓아 폭을 줄인다 */
-.hover-btns { display: flex; flex-direction: column; gap: 2px; align-items: stretch; }
-.hover-btns > button { width: 100%; padding: 2px 6px; }
 /* 모드 토글 버튼 공통(HOVER PAGE·HOVER POS·CRHT·ALT HOLD) */
 .hover-btn, .hover-pos-btn, .crht-btn, .alt-hold-btn {
   background: #1a1a1a; border: 1px solid #333; color: #555;
@@ -494,15 +431,10 @@ html, body {
                    box-shadow: 0 0 6px rgba(44,255,100,0.4); }
 .alt-hold-btn.on { background: #0e1a2e; border-color: #00cfff; color: #00cfff;
                    box-shadow: 0 0 6px rgba(0,200,255,0.4); }
-/* FCP 라벨 겸 모드 버튼(ALT·CRHT) — 걸려 있으면 그 모드 색 */
-.mode-lbl-btn.on { background: #0e2e1a; border-color: #44ff88; color: #44ff88; box-shadow: 0 0 6px rgba(44,255,100,0.4); }
+/* ALT HOLD 버튼 — 걸려 있으면 그 모드 색 */
 #alt-hold-btn.on { background: #0e1a2e; border-color: #00cfff; color: #00cfff; box-shadow: 0 0 6px rgba(0,200,255,0.4); }
-.td-col { gap: 3px; justify-content: center; }
-.td-col > button { width: 100%; }
 .tdown-btn.flash { background: #0e2e1a; border-color: #44ff88; color: #44ff88; }
 .tdown-btn.on    { background: #0e2e1a; border-color: #44ff88; color: #44ff88; box-shadow: 0 0 6px rgba(44,255,100,0.4); }
-.alt-hold-group  { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.alt-hold-btns   { display: flex; gap: 2px; }
 
 .trim-group { display: flex; align-items: center; gap: 6px; }
 .trim-pad {

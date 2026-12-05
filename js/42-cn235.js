@@ -20,7 +20,7 @@
 //   공중에서는 최소 속도(실속 × 1.2) 아래로 내려가지 않고, 자세 · 토크 계기는 위 식의 평형값을 보인다.
 // ══════════════════════════════════════════════════════
 // 기종 전용 꾸밈(00-style-c.js appStyleAdd) — CN-235 AP 노브 띠 · 위 창 탭 · 페데스탈(43-cn235panel.js) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
-try { if (typeof appStyleAdd === 'function') appStyleAdd('cn235', String.raw`#cn-fcp { display: flex; flex-direction: column; gap: 3px; padding: 3px 4px; background: #16181b; border-top: 1px solid #2a2f35; font: bold 10px Arial, sans-serif; color: #e6e9ec; user-select: none; }
+try { appStyleAdd('cn235', String.raw`#cn-fcp { display: flex; flex-direction: column; gap: 3px; padding: 3px 4px; background: #16181b; border-top: 1px solid #2a2f35; font: bold 10px Arial, sans-serif; color: #e6e9ec; user-select: none; }
 #cn-fcp .cnf-row { display: flex; flex-wrap: nowrap; gap: 2px; align-items: stretch; }
 #cn-fcp .cnf-b { flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 6px 1px; background: #2a2d30; color: #e6e9ec; border: 1px solid #4d545a; border-radius: 3px; text-align: center; cursor: pointer; white-space: nowrap; }
 #cn-fcp .cnf-b.on { background: #1d5b2c; border-color: #3cff6a; color: #fff; }
@@ -35,16 +35,9 @@ try { if (typeof appStyleAdd === 'function') appStyleAdd('cn235', String.raw`#cn
 #cn-fcp .cnf-k .cnf-b { flex: 0 0 16px; min-width: 16px; padding: 6px 0; }
 .cnp-wrap { position: relative; background: #1b1d1f; overflow: hidden; }
 .cnp-wrap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#cn-ped { display: none; position: fixed; z-index: 9000; right: 8px; top: 48px; flex-direction: column; background: #1b1d1f; border: 1px solid #4a5157; border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0,0,0,0.6); color: #e6e9ec; font: 12px Arial, sans-serif; max-width: calc(100vw - 16px); }
-#cn-ped .cnp-bar { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; background: #2a2e32; border-radius: 8px 8px 0 0; }
-#cn-ped .cnp-k { flex: 1; color: #8a96a0; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cn-ped .cnp-x { width: 32px; padding: 2px 0; background: #2f3439; color: #e6e9ec; border: 1px solid #555d64; border-radius: 4px; cursor: pointer; }
-#cn-ped .cnp-cv { display: block; height: min(calc(100vh - 90px), 900px); width: auto; aspect-ratio: 700 / 1000; max-width: calc(100vw - 18px); touch-action: none; cursor: pointer; }
 `); } catch (e) { _swallow(e); }
-const CN_ON = typeof acIs === 'function' && acIs('cn235');
+const CN_ON = acIs('cn235');
 function acCn235() { return CN_ON; }
-function acFixedWing() { return CN_ON; }
 
 const CN_P = {
   S: 59.1, span: 25.81, AR: 11.27, e: 0.80,
@@ -117,7 +110,7 @@ function cnAlphaFor(iasKt, n = 1) {
 // 공기 밀도비 σ
 function cnSigma(altFt = S.alt) { const r = tasRatio(altFt); return 1 / (r * r); }
 // 엔진 한 대가 낼 수 있는 토크(%) — 높이 올라가면 준다(평평한 정격 · 약 8,000ft 위부터)
-function cnTqAvail(altFt = S.alt) { return Math.max(30, Math.min(100, 100 * Math.pow(cnSigma(altFt) / 0.78, 0.9))); }
+function cnTqAvail(altFt = S.alt) { return clamp(100 * Math.pow(cnSigma(altFt) / 0.78, 0.9), 30, 100); }
 // 프로펠러 추력(N, 한 대) — 토크(%) · 진대기속도(m/s)
 function cnThrust1(tq, vT, np = 100) {
   const P = Math.max(0, tq) / 100 * CN_P.hp * 745.7 * Math.max(0.3, np / 100);
@@ -153,7 +146,7 @@ function cnEngStep(dt, tqCmd) {
     // APR — 한 엔진이 멎으면 남은 엔진이 1,870SHP(107%)까지(AOM 동력장치)
     const apr = cn.apr && !cn.eng[1 - i].run ? 1870 / 1750 : 1;
     const np = !e.run ? 0 : cn.cond[i] === 'MIN' ? CN_P.npMin : CN_P.npMax;
-    const t = e.run ? Math.max(0, Math.min(av * apr, tqCmd * (apr > 1 && tqCmd > 95 ? apr : 1))) : 0;
+    const t = e.run ? clamp(tqCmd * (apr > 1 && tqCmd > 95 ? apr : 1), 0, av * apr) : 0;
     e.tq += (t - e.tq) * Math.min(1, dt / CN_ENG_TAU);
     e.np += (np - e.np) * Math.min(1, dt / 2.5);
     const v = _cnEngVals(e, e.tq);
@@ -170,13 +163,13 @@ function cnLeverStep(a, dt) {
   const cfg = (typeof vStickActive === 'function' && vStickActive()) ? { abs: true, virt: true } : (typeof joyAxes === 'object' && joyAxes) ? joyAxes.coll : null;
   if (cfg && cfg.abs) cn.pl = cfg.virt ? vStick.coll : (joyAxRaw('coll') + 1) / 2;
   else if (cfg && a.coll) cn.pl += a.coll * 0.5 * dt;
-  cn.pl = Math.max(cn.onGnd ? -0.3 : 0, Math.min(1, cn.pl));
+  cn.pl = clamp(cn.pl, cn.onGnd ? -0.3 : 0, 1);
 }
 function cnTqCmd() { return cn.pl >= 0 ? 8 + 92 * cn.pl : 8 + 100 * -cn.pl; }
 
 // ── 플랩 · 착륙장치 ──
 function cnFlapSet(f) { if (CN_P.flaps.includes(+f)) { cn.flapSel = +f; _cnRedraw(); } }
-function cnFlapStep(d) { const F = CN_P.flaps, i = F.indexOf(cn.flapSel); cnFlapSet(F[Math.max(0, Math.min(F.length - 1, i + d))]); }
+function cnFlapStep(d) { const F = CN_P.flaps, i = F.indexOf(cn.flapSel); cnFlapSet(F[clamp(i + d, 0, F.length - 1)]); }
 function cnGearSet(dn) {
   if (!dn && cn.onGnd) { try { uiToast('땅 위에서는 착륙장치를 올리지 않는다(WOW)', 'warn'); } catch (e) { _swallow(e); } return; }
   cn.gearDn = !!dn; _cnRedraw();
@@ -194,7 +187,7 @@ function cnMechStep(dt) {
   const g = cn.gearDn ? 1 : 0;
   if ((hyd && cb('LDG GR')) || (cn.gearEmer && g === 1)) cn.gearPos += Math.sign(g - cn.gearPos) * Math.min(Math.abs(g - cn.gearPos), dt / CN_P.gearTime);
 }
-function _cnRedraw() { try { if (typeof drawPFD === 'function') drawPFD(); } catch (e) { _swallow(e); } try { cnPedSync(); } catch (e) { _swallow(e); } }
+function _cnRedraw() { try { drawPFD(); } catch (e) { _swallow(e); } }
 
 // ══ SIM — 고정익 운동식(14-simmode.js simFly 가 cn235 이면 여기로 넘긴다) ══
 let _cnOnGndPrev = true;
@@ -205,8 +198,8 @@ function fwSimEnter(ground) {
   else {
     const v = Math.max(cnVmin() + 5, ias); S.spd = v;
     if (v > CN_P.vle) { cn.gearDn = false; cn.gearPos = 0; }   // 순항 속도로 날던 중이면 바퀴는 올린 채
-    cn.alpha = cnAlphaFor(v); cn.gamma = Math.asin(Math.max(-0.3, Math.min(0.3, (S.vs || 0) / FPM / (v * KT * tasRatio()))));
-    const tq = cnTqLevel(v, S.vs || 0, S.bnk || 0); cn.pl = Math.max(0, Math.min(1, (tq - 8) / 92));
+    cn.alpha = cnAlphaFor(v); cn.gamma = Math.asin(clamp((S.vs || 0) / FPM / (v * KT * tasRatio()), -0.3, 0.3));
+    const tq = cnTqLevel(v, S.vs || 0, S.bnk || 0); cn.pl = clamp((tq - 8) / 92, 0, 1);
     cn.eng.forEach(e => { e.tq = tq; e.np = CN_P.npMax; e.ng = 70 + 0.3 * tq; e.itt = 480 + 3.6 * tq; });
   }
   cn.trimA = cn.alpha; cn._cabInit = false;
@@ -215,16 +208,16 @@ function fwSimEnter(ground) {
 }
 // AFCS 가 기수(받음각)를 잡을 때 원하는 비행경로각(rad) — 없으면 null
 function _cnApGamma(vT) {
-  const asinV = vs => Math.asin(Math.max(-0.35, Math.min(0.35, vs / FPM / Math.max(25, vT))));
+  const asinV = vs => Math.asin(clamp(vs / FPM / Math.max(25, vT), -0.35, 0.35));
   if (cn.ga) return asinV(Math.min(1500, vT / KT * 9));                  // GO AROUND — 상승(약 7°)
   try {
     if (gsOn) {
       const g = gsDeviation();
-      if (g) { const gsKt = Math.max(60, vT / KT); return asinV(-gsKt * Math.tan(g.angle * D2R) * FT_PER_NM / 60 + Math.max(-500, Math.min(500, (g.path - S.alt) * 0.6))); }
+      if (g) { const gsKt = Math.max(60, vT / KT); return asinV(-gsKt * Math.tan(g.angle * D2R) * FT_PER_NM / 60 + clamp((g.path - S.alt) * 0.6, -500, 500)); }
     }
-    if (altHoldOn) { const d = selAlt - S.alt, r = Math.max(500, Math.abs(selVS) || 1000); return asinV(Math.max(-r, Math.min(r, d * 4))); }
+    if (altHoldOn) { const d = selAlt - S.alt, r = Math.max(500, Math.abs(selVS) || 1000); return asinV(clamp(d * 4, -r, r)); }
     if (vsModeOn) return asinV(selVS);
-    if (simIasOn) return asinV((S.vs || 0) + Math.max(-1500, Math.min(1500, (S.spd - selSpd) * 120)));
+    if (simIasOn) return asinV((S.vs || 0) + clamp((S.spd - selSpd) * 120, -1500, 1500));
   } catch (e) { _swallow(e); }
   return null;
 }
@@ -271,13 +264,13 @@ function fwFly(dt) {
   cn.fd.roll = (typeof hdgSelOn !== 'undefined' && (hdgSelOn || navApOn)) ? bankTarget : 0;
   if (gDes != null && !a.pitch && cn.ap && !cn.ga) {
     const n = 1 / Math.max(0.3, Math.cos(S.bnk * D2R));
-    aCmd = cnAlphaFor(S.spd, n * Math.cos(gDes)) + Math.max(-4, Math.min(4, (gDes - cn.gamma) / D2R * (cn.sr ? 0.8 : 1.6)));   // SR(Soft-Ride) — 이득을 반으로
+    aCmd = cnAlphaFor(S.spd, n * Math.cos(gDes)) + clamp((gDes - cn.gamma) / D2R * (cn.sr ? 0.8 : 1.6), -4, 4);   // SR(Soft-Ride) — 이득을 반으로
     aCmd = Math.min(aCmd, as - 2);
   }
-  aCmd = Math.max(-8, Math.min(as + 8, aCmd));
+  aCmd = clamp(aCmd, -8, as + 8);
   if (cn.onGnd) {
     // 땅 — 앞바퀴가 받친다. VR 가까이(조종간을 당긴 만큼) 기수를 든다 · 꼬리가 닿기 전(12°)까지
-    const rot = S.spd > CN_P.vr - 10 ? Math.max(0, Math.min(12, aCmd)) : 0;
+    const rot = S.spd > CN_P.vr - 10 ? clamp(aCmd, 0, 12) : 0;
     cn.alpha += (rot - cn.alpha) * Math.min(1, dt / 0.8);
     cn.gamma = 0;
   } else {
@@ -297,7 +290,7 @@ function fwFly(dt) {
   } else {
     vT = Math.max(15, vT + ((T - D) / m - G0 * Math.sin(cn.gamma)) * dt);
     cn.gamma += (L * cphi - W * Math.cos(cn.gamma)) / (m * vT) * dt;
-    cn.gamma = Math.max(-1.2, Math.min(1.2, cn.gamma));
+    cn.gamma = clamp(cn.gamma, -1.2, 1.2);
   }
   S.spd = vT / KT / tr;
   S.vs = cn.onGnd ? (cn.gamma > 0 ? 50 : 0) : vT * Math.sin(cn.gamma) * FPM;
@@ -309,7 +302,7 @@ function fwFly(dt) {
   if (cn.onGnd) { S.bnk += (0 - S.bnk) * Math.min(1, dt / 0.3); bankTarget = 0; }
   else if (!(typeof simAfcsLat === 'function' && simAfcsLat())) {
     // 조종간 좌우 + 도움날개 트림(4방향 햇 ◀ ▶ — 한 번에 0.5 · 놓아 두면 그 빠르기로 구른다)
-    S.bnk = Math.max(-CN_P.bankMax, Math.min(CN_P.bankMax, S.bnk + (a.roll * CN_P.rollRate + (simTrim.roll || 0) * 0.25 + buf) * dt));
+    S.bnk = clamp(S.bnk + (a.roll * CN_P.rollRate + (simTrim.roll || 0) * 0.25 + buf) * dt, -CN_P.bankMax, CN_P.bankMax);
     if (!(typeof hdgSelOn !== 'undefined' && (hdgSelOn || navApOn))) bankTarget = S.bnk;   // 모드가 있으면 FD 옆 지시로 남겨 둔다
   }
   // 한 엔진 — 추력이 어긋나 죽은 엔진 쪽으로 기수가 돈다 · 방향타 트림(페데스탈 RUDDER TRIM)으로 잡는다
@@ -320,11 +313,11 @@ function fwFly(dt) {
       S.hdg = normA(S.hdg + yr * dt);
       try { selHdg = (typeof hdgSelOn !== 'undefined' && hdgSelOn) ? selHdg : ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }
     }
-    cn.slip = Math.max(-1, Math.min(1, yr / 4));
+    cn.slip = clamp(yr / 4, -1, 1);
   } else cn.slip = 0;
   // 페달 — 공중은 방향타(옆미끄럼 조금) · 땅은 앞바퀴 조향(빠를수록 덜)
   if (a.yaw) {
-    const r = cn.onGnd ? a.yaw * CN_P.steerRate * Math.max(0.1, Math.min(1, 40 / Math.max(5, S.spd))) * Math.min(1, S.spd / 3) : a.yaw * CN_P.yawRate;
+    const r = cn.onGnd ? a.yaw * CN_P.steerRate * clamp(40 / Math.max(5, S.spd), 0.1, 1) * Math.min(1, S.spd / 3) : a.yaw * CN_P.yawRate;
     S.hdg = normA(S.hdg + r * dt);
     try { selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }
   }
@@ -337,7 +330,7 @@ function fwFly(dt) {
 // ── 조종간 단추(AOM 그림 1-1-14) — AP(오토파일럿 끊기) · GA(복행) · SYN(맞춤) · PTT ──
 function cnApDisc() {
   const was = cn.ap; cn.ap = false; cn.ga = false;
-  if (was) { cn.apWarn = 4; try { uiToast('AUTOPILOT DISCONNECT', 'warn', 2500); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote('AP 끊김(조종간 AP)'); } catch (e) { _swallow(e); } }
+  if (was) { cn.apWarn = 4; try { uiToast('AUTOPILOT DISCONNECT', 'warn', 2500); } catch (e) { _swallow(e); } try { fdrNote('AP 끊김(조종간 AP)'); } catch (e) { _swallow(e); } }
   _cnRedraw();
 }
 function cnApEng() {
@@ -360,7 +353,7 @@ function cnGa() {
   try { uiToast('GO AROUND — FD 복행 자세 · 플랩 APPR · 최대 출력', '', 3000); } catch (e) { _swallow(e); }
   _cnRedraw();
 }
-function cnRudTrim(d) { cn.rudTrim = Math.max(-1, Math.min(1, Math.round((cn.rudTrim + d) * 20) / 20)); _cnRedraw(); }
+function cnRudTrim(d) { cn.rudTrim = clamp(Math.round((cn.rudTrim + d) * 20) / 20, -1, 1); _cnRedraw(); }
 
 // ══ SIM 밖 — 노브 비행에 고정익의 한계 · 평형 자세 · 토크를 입힌다(07-sim.js 가 매 구간 부른다) ══
 function fwKinStep(dt) {
@@ -379,13 +372,13 @@ function fwKinStep(dt) {
   }
   const n = 1 / Math.max(0.3, Math.cos((S.bnk || 0) * D2R));
   const vT = Math.max(30, S.spd) * KT;
-  cn.gamma = cn.onGnd ? 0 : Math.asin(Math.max(-0.35, Math.min(0.35, (S.vs || 0) / FPM / vT)));
+  cn.gamma = cn.onGnd ? 0 : Math.asin(clamp((S.vs || 0) / FPM / vT, -0.35, 0.35));
   cn.alpha = cn.onGnd ? 0 : cnAlphaFor(S.spd, n);
   S.pit = cn.onGnd ? 0 : cn.gamma / D2R + cn.alpha;
   const tq = cn.onGnd ? (S.spd > 2 ? 20 : 8) : Math.min(cnTqAvail(), cnTqLevel(S.spd, S.vs || 0, S.bnk || 0));
   cnEngStep(dt, tq);
   S.tq = cnTqAvg();
-  cn.pl = Math.max(0, Math.min(1, (tq - 8) / 92));
+  cn.pl = clamp((tq - 8) / 92, 0, 1);
   cn.stall = false; cn.stallWarn = false;
 }
 // 01-state.js tqRequired 가 cn235 면 이 값(엔진마다 수평 비행 토크)을 쓴다
@@ -398,7 +391,7 @@ function cnHornStep() {
   if (!want) { if (_cnHorn) { try { _cnHorn.g.gain.value = 0; } catch (e) { _swallow(e); } } return; }
   try {
     if (!_cnHorn) {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = appAudioCtx(); if (!ctx) return;
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 420; g.gain.value = 0; o.connect(g); g.connect(ctx.destination); o.start();
       _cnHorn = { ctx, o, g };
     }

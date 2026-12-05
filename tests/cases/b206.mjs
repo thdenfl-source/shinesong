@@ -1,11 +1,11 @@
 // 기종 Bell 206B-3(js/00-aircraft.js · js/25-b206panel.js) — 아날로그 계기판이 PFD 창과 Cockpit 모드 계기판 자리에 그려진다
+import { appStarted } from '../lib/env.mjs';
 export const name = 'Bell 206';
 export const ac = 'b206';   // 처음부터 이 기종으로 연다(tests/run.mjs — 다시 불러오지 않는다)
 
 export async function run(page, t) {
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
-  await page.getByText('시작하기').click().catch(() => {});
-  await page.waitForTimeout(300);
+  await appStarted(page);
 
   const A = await page.evaluate(() => {
     const o = { ac: AC_TYPE, cls: document.documentElement.classList.contains('ac-b206'), info: acInfo().engines,

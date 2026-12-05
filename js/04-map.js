@@ -37,7 +37,7 @@ L.Control.DualScale = L.Control.extend({
   },
   _mpp() {
     const z = this._map.getZoom(), lat = this._map.getCenter().lat;
-    return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, z);
+    return 156543.03392 * Math.cos(lat * D2R) / Math.pow(2, z);
   },
   _nice(maxM, unitM, unit) {
     const steps = [0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,200,500,1000];
@@ -50,7 +50,7 @@ L.Control.DualScale = L.Control.extend({
   _update() {
     const maxM = this.options.maxWidth * this._mpp();
     const km = this._nice(maxM, 1000, 'km');
-    const nm = this._nice(maxM, 1852, 'NM');
+    const nm = this._nice(maxM, NM2M, 'NM');
     this._kmBar.style.width = Math.min(km.px, this.options.maxWidth) + 'px';
     this._kmLbl.textContent = km.label;
     this._nmBar.style.width = Math.min(nm.px, this.options.maxWidth) + 'px';
@@ -166,7 +166,7 @@ try {
     const mem = navigator.deviceMemory || 8, cpu = navigator.hardwareConcurrency || 8;
     map3dQuality = (mem <= 4 || cpu <= 4) ? 'low' : 'mid';
   }
-} catch (e) { /* 저장소를 못 쓰면 기본값 */ }
+} catch (e) { _swallow(e); /* 저장소를 못 쓰면 기본값 */ }
 // 손가락으로 쓰는 기기(태블릿 · 폰)인가 — 처음 화질 고를 때만 본다
 function map3dTouchDevice() { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
 // 가벼운 그리기(보완 39) — 자동 화질이 '하' 에서도 프레임이 모자라면 한 단계 더: 해상도 0.75 배 · 비 · 눈 입자 40%(29-env.js) · html.perf-lite
@@ -193,7 +193,7 @@ let _ml3dPitch = 70;       // current 3D map pitch (adjustable via tilt buttons)
 let _ml3dReady = false;
 
 function tiltAdj(delta) {
-  _ml3dPitch = Math.max(0, Math.min(85, _ml3dPitch + delta));
+  _ml3dPitch = clamp(_ml3dPitch + delta, 0, 85);
   if (_ml3d && _ml3dReady) {
     if (followMode) {
       _applyFollow(); // let follow recalculate with new pitch
@@ -342,19 +342,19 @@ function seaFlatM(m) {
 const RWY_END_M = 60, RWY_SIDE_M = 30, RWY_BLEND_M = 150;
 // 공항 둘레 — 활주로 가운데에서 반경 1NM 안(유도로 · 계류장 · 격납고 등 시설)도 공항표고로 편다.
 //   그 밖 APT_BLEND_M 에 걸쳐 원래 땅으로 잇는다(언덕이 벽처럼 서지 않게 넉넉히)
-const APT_FLAT_M = 1852, APT_BLEND_M = 300;
+const APT_FLAT_M = NM2M, APT_BLEND_M = 300;
 const RWY_MIN_Z = 12;     // 3D 지형은 이 단계부터 편다(한 칸 30m 안팎 — 그보다 성기면 활주로가 한 칸도 안 된다)
 const _rwyZones = (typeof RUNWAYS === 'undefined' ? [] : RUNWAYS).flatMap(ap => {
-  const elevM = ap.elev * 0.3048;
+  const elevM = ap.elev * FT2M;
   const zone = (lat0, lon0, ux, uy, half, halfW, rad, rwy, blend = RWY_BLEND_M) => {
-    const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
     const R = half + halfW + rad + blend;
     return { elevM, lat0, lon0, kx, ky, ux, uy, half, halfW, rad, rwy, blend,
              s: lat0 - R / ky, n: lat0 + R / ky, w0: lon0 - R / kx, e: lon0 + R / kx };
   };
   if (ap.rwys) return ap.rwys.flatMap(r => {
     const lat0 = (r.a[0] + r.b[0]) / 2, lon0 = (r.a[1] + r.b[1]) / 2;
-    const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy) || 1;
     return [zone(lat0, lon0, dx / L, dy / L, L / 2 + RWY_END_M, r.w / 2 + RWY_SIDE_M, 0, true),    // 활주로 면(끝 · 옆 여유)
             zone(lat0, lon0, 1, 0, 0, 0, APT_FLAT_M, false, APT_BLEND_M)];                         // 가운데 반경 1NM
@@ -434,7 +434,7 @@ function _demFix(d, W, H, z, x, y, zonesAll) {
   // ② 활주로 펴기 — 걸치는 활주로 둘레의 칸만(한 칸이 30m 보다 작은 단계부터 · RWY_MIN_Z)
   if (z >= RWY_MIN_Z) {
     const gx = lon => (lon + 180) / 360 * n * W - x * W;
-    const gy = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * H - y * H; };
+    const gy = lat => { const r = lat * D2R; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * H - y * H; };
     const lonAt = px => (x + (px + 0.5) / W) / n * 360 - 180;
     const latAt = py => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / H) / n))) * 180 / Math.PI;
     const s0 = latAt(H - 1), n0 = latAt(0), w0 = lonAt(0), e0 = lonAt(W - 1);
@@ -460,7 +460,7 @@ function _demFix(d, W, H, z, x, y, zonesAll) {
 // ── 지형 일꾼(Web Worker · 효율 12) — 위 함수들의 글을 그대로 옮겨 만든다(따로 파일이 없어 오프라인 캐시도 그대로)
 const _demW = { w: null, off: false, id: 0, wait: new Map(), n: 0 };
 function _demWorkOff(e) {
-  _demW.off = true; try { if (_demW.w) _demW.w.terminate(); } catch (er) { /* 그만 */ } _demW.w = null;
+  _demW.off = true; try { if (_demW.w) _demW.w.terminate(); } catch (er) { _swallow(er); } _demW.w = null;
   for (const f of _demW.wait.values()) f.no(e || new Error('worker off'));
   _demW.wait.clear();
 }
@@ -486,7 +486,7 @@ function _demWorker() {
   try {
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     w.onmessage = e => { const f = _demW.wait.get(e.data.id); if (!f) return; _demW.wait.delete(e.data.id); if (e.data.err) f.no(new Error(e.data.err)); else f.ok(e.data); };
-    w.onerror = e => { try { e.preventDefault(); } catch (er) { /* 그만 */ } _demWorkOff(new Error('dem worker error')); };
+    w.onerror = e => { try { e.preventDefault(); } catch (er) { _swallow(er); } _demWorkOff(new Error('dem worker error')); };
     _demW.w = w; return w;
   } catch (e) { _demW.off = true; return null; }
 }
@@ -499,7 +499,6 @@ function _demWork(blob, z, x, y, zones) {
     w.postMessage({ id, blob, z, x, y, zones });
   });
 }
-function demWorkerStats() { return { on: !!_demW.w, off: _demW.off, done: _demW.n, waiting: _demW.wait.size }; }
 
 // ── 3D 타일 저장소 — 20NM 안의 지형·사진을 들고 있는다 ──
 // 3D 본 화면과 CHIN 창 둘(지도 세 장)이 같은 타일을 저마다 받고 저마다 고치면(바다 펴기 ·
@@ -665,7 +664,7 @@ function _map3dTerrainSky(map) {
   // Terrain is best-effort — a DEM failure must not blank the satellite view
   try { if (!map.getTerrain()) map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); }
   catch (e) { console.warn('[3D] terrain unavailable:', e); }
-  try { map.setSky(MAP3D_SKY); } catch (e) { /* sky optional */ }
+  try { map.setSky(MAP3D_SKY); } catch (e) { _swallow(e); /* sky optional */ }
   if (st) { st.loaded = true; _map3dApplyQuality(map, false); }
 }
 function _map3dApplyQuality(map, chin) {
@@ -690,7 +689,7 @@ function _map3dApplyQuality(map, chin) {
 // 수평이면(120kt 수평 자세 · 카메라 피치 90°) 그 높이가 0 이 되어, 모든 타일을 비스듬히
 // 누운 것으로 보고 화질을 크게 낮춘다 — 1° 만 들거나 숙여도 되돌아왔다.
 // 그래서 그 높이를 '시선 1°' 만큼은 늘 있는 것으로 셈한다(그 밖에는 maplibre 셈 그대로).
-const LOD_MIN_SIN = Math.sin(1 * Math.PI / 180);
+const LOD_MIN_SIN = Math.sin(1 * D2R);
 function _map3dLodGuard(map) {
   if (!map || !map.style || !map.style.tileManagers || typeof map.setSourceTileLodParams !== 'function') return;
   for (const id in map.style.tileManagers) {
@@ -717,12 +716,12 @@ function setMap3dQuality(q) {
   if (q !== 'auto' && map3dLite) _map3dSetLite(false);   // 손으로 고르면 가벼운 그리기를 푼다
   if (q === 'auto') {
     map3dQualityPick = 'auto'; _q3dAuto.lowN = 0; _q3dAuto.hiT = 0;
-    try { localStorage.setItem('map3dQuality', 'auto'); } catch (e) { _swallow(e); }
+    lsSet('map3dQuality', 'auto');
     _q3dBtnSync(); return;
   }
   if (!MAP3D_QUALITY[q]) return;
   map3dQualityPick = q;
-  try { localStorage.setItem('map3dQuality', q); } catch (e) { _swallow(e); }
+  lsSet('map3dQuality', q);
   _map3dSetEff(q);
 }
 // 실제로 그리는 화질만 바꾼다(고른 값은 그대로 — 자동이 쓴다)
@@ -741,6 +740,7 @@ const MAP3D_PICK_ORDER = ['high', 'mid', 'low', 'auto'];
 function cycleMap3dQuality() {
   const i = MAP3D_PICK_ORDER.indexOf(map3dQualityPick);
   setMap3dQuality(MAP3D_PICK_ORDER[(i + 1) % MAP3D_PICK_ORDER.length]);
+  appHookRun('settingsChanged');   // 54-design-c — 열린 설정 창을 다시 그린다
 }
 function _q3dBtnSync() {
   const b = document.getElementById('q3d-btn');
@@ -759,7 +759,7 @@ function _map3dSetLite(on) {
   _q3dBtnSync();
 }
 // 자동이 화질을 바꾸면 한 줄 알린다(검사 브라우저에서는 조용히)
-function _q3dNote(msg) { try { if (!navigator.webdriver && typeof uiToast === 'function') uiToast(msg, '', 2500); } catch (e) { _swallow(e); } }
+function _q3dNote(msg) { try { if (!navigator.webdriver) uiToast(msg, '', 2500); } catch (e) { _swallow(e); } }
 // ── 자동 화질 ── 3D 가 떠 있는 동안 2초마다 초당 프레임(FPS)을 잰다.
 //   24 아래가 두 번 잇따르면 한 단계 낮추고(상 → 중 → 하), 50 넘게 20초 이어지면 한 단계 올린다(하 → 중 → 상).
 //   바꾼 뒤 6초는 타일을 다시 받느라 느릴 수 있어 재지 않는다. 탭이 가려져 있으면 재지 않는다.
@@ -792,9 +792,9 @@ function map3dAutoFeed(fps, nowS) {
 // 3D 지도 말고 따로 뜨는 지도(전탐석 EO/IR · 야간투시 · SAR 카메라) — 있는 것만
 function map3dExtraMaps() {
   const out = [];
-  try { if (typeof _eoMap !== 'undefined' && _eoMap) out.push(_eoMap); } catch (e) { /* 없다 */ }
-  try { if (typeof _nvMap !== 'undefined' && _nvMap) out.push(_nvMap); } catch (e) { /* 없다 */ }
-  try { if (typeof _sarCam !== 'undefined' && _sarCam.map) out.push(_sarCam.map); } catch (e) { /* 없다 */ }
+  try { if (typeof _eoMap !== 'undefined' && _eoMap) out.push(_eoMap); } catch (e) { _swallow(e); }
+  try { if (typeof _nvMap !== 'undefined' && _nvMap) out.push(_nvMap); } catch (e) { _swallow(e); }
+  try { if (typeof _sarCam !== 'undefined' && _sarCam.map) out.push(_sarCam.map); } catch (e) { _swallow(e); }
   return out;
 }
 (function q3dAutoLoop() {
@@ -823,7 +823,7 @@ function mapGlGuard(map, name, rebuild, waitMs = 3000) {
   map.on('webglcontextlost', () => {
     if (map._glGone) return;   // 거둔 지도(remove — 그래픽을 놓으며 이 신호를 낸다)
     mapGlLostN++; map._glLost = true;
-    try { _swallow(new Error(`3D 지도(${name}) 그래픽 문맥을 잃었다 — ${waitMs / 1000}초 안에 돌아오지 않으면 새로 만든다`)); } catch (e) { /* 그만 */ }
+    _swallow(new Error(`3D 지도(${name}) 그래픽 문맥을 잃었다 — ${waitMs / 1000}초 안에 돌아오지 않으면 새로 만든다`));
     clearTimeout(t);
     t = setTimeout(() => { if (!map._glLost || map._glGone) return; mapGlRebuiltN++; try { rebuild(map); } catch (e) { _swallow(e); } }, waitMs);
   });
@@ -865,6 +865,7 @@ function _init3dMap() {
       pixelRatio: map3dPixelRatio(false),          // 화질(상·중·하)
       attributionControl: false
     });
+    appHookRun('map3dNew', _ml3d);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
     _map3dQ.set(_ml3d, { q: map3dQuality, loaded: false });
     mapGlGuard(_ml3d, '본 3D', _ml3dRebuild);
   } catch (e) {
@@ -937,7 +938,7 @@ function _init3dMap() {
       try {
         _ml3d.addSource('rain-src', { type:'raster', tiles:[tileUrl], tileSize:256, attribution:'RainViewer' });
         _ml3d.addLayer({ id:'rain-layer', type:'raster', source:'rain-src', paint:{'raster-opacity':0.55} }, _firstSymbolLayerId());
-      } catch {}
+      } catch (e) { _swallow(e); }
     }
     _ml3d.resize();
   });

@@ -19,7 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 
 // 기종(00-aircraft.js) — Bell 206B-3 은 따로 그린다: 전장 11.8m · 주로터 지름 10.16m(2날개) · 꼬리로터 1.65m(2날개 · 왼쪽) · 스키드
-const H3_B206 = typeof acIs === 'function' && acIs('b206');
+const H3_B206 = acIs('b206');
 // 기종별 치수 — 내 기체와 교통(다른 흰수리 · Bell — 33-train4.js traffic)이 함께 쓴다
 const H3_SPECS = {
   kuh:  { len: 20,   rotor: { x: 2.95, z: 5.45, r: 7.05, blades: 4 }, tail: { x: -8.55, y: 0.42, z: 4.35, r: 1.45, blades: 4 }, rps: 4.4 },   // 꼬리로터 오른쪽 · 265rpm
@@ -37,11 +37,11 @@ const H3_SPECS = {
   s92: { len: 20.9, rotor: { x: 1.85, z: 4.45, r: 8.585, blades: 4, hub: 0.62, chord: 0.53, col: [0.70, 0.71, 0.73] }, tail: { x: -8.85, y: 0.45, z: 4.15, r: 1.675, blades: 4, hub: 0.22, chord: 0.15 }, rps: 4.3 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
-const H3_R22 = typeof acR22 === 'function' && acR22();
-const H3_CN = typeof acIs === 'function' && acIs('cn235');
-const H3_PAN = typeof acIs === 'function' && acIs('as565');
-const H3_KA = typeof acIs === 'function' && acIs('ka32');
-const H3_S92 = typeof acIs === 'function' && acIs('s92');
+const H3_R22 = acR22();
+const H3_CN = acIs('cn235');
+const H3_PAN = acIs('as565');
+const H3_KA = acIs('ka32');
+const H3_S92 = acIs('s92');
 const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_KA ? 'ka32' : H3_S92 ? 's92' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
 const HELI3D_LEN = H3_SPECS[H3_OWN].len;      // 전장(m)
 const HELI3D_ROTOR = H3_SPECS[H3_OWN].rotor;  // 주로터
@@ -925,7 +925,7 @@ function extLightState(tSec) {
   let pwr = true; try { if (typeof pwrDc === 'function') pwr = !!pwrDc(); } catch (e) { _swallow(e); }
   let nvg = false; try { nvg = typeof env !== 'undefined' && !!env.nvg; } catch (e) { _swallow(e); }
   const disp = ov('display', 'DAY'), dk = LT_DISP_K[disp] ?? 1;
-  const knob = Math.max(1, Math.min(5, +ov('posLts', 3) || 3));
+  const knob = clamp(+ov('posLts', 3) || 3, 1, 5);
   const posMode = ov('posMode', 'STEADY'), acolMode = ov('acolMode', 'OFF'), acolSel = ov('acolSel', 'BOTH');
   const posIr = ov('navLts', 'NORM') === 'IR', acolIr = ov('acolNorm', 'NORM') === 'IR';
   const posBase = LT_POS_MAX * dk * knob / 5;                                    // 위치표시등 밝기(0~1)
@@ -990,7 +990,7 @@ function _h3DrawLights(h, main, pose, mpp, st) {
   gl.useProgram(h.prog);
   gl.depthMask(false);
   for (const L of st.pts) {
-    const part = _h3GlowPart(h, keyOf(L.col)), k = Math.max(0, Math.min(1, L.k));
+    const part = _h3GlowPart(h, keyOf(L.col)), k = clamp(L.k, 0, 1);
     const at = r => new Float32Array(_m4Mul(base, _m4From([[r, 0, 0], [0, r, 0], [0, 0, r]], L.p)));
     const halo = Math.max(0.25, (3 + 14 * k) * mpp) * (st.nvg ? 1.8 : 1);   // NVG — 고글이 빛을 번지게 한다
     if (dark) {

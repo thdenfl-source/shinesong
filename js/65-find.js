@@ -34,8 +34,8 @@ const FIND_ITEMS = [
   ['🖼 3D 화질 바꾸기', 'cycleMap3dQuality', '화질 3D 그래픽 해상도 느림 끊김 FPS'],
   ['🔄 새 판 확인(업데이트)', 'swCheckNow', '업데이트 새판 새버전 버전 최신 반영 캐시 새로고침'],
 ];
-// 기종 전용 파일(68-wb · 62-ka32 …)은 이 파일보다 먼저 읽혀 window.FIND_ITEMS_AC 에 둔다
-try { if (Array.isArray(window.FIND_ITEMS_AC)) FIND_ITEMS.push(...window.FIND_ITEMS_AC); } catch (e) { _swallow(e); }
+// 기종 전용 파일(68-wb · 62-ka32 …)이 먼저 넣어 둔 줄(00-ui.js findItemAdd)을 합치고, 그 뒤로는 바로 여기에 넣는다
+FIND_ITEMS.push(..._findSink); _findSink = FIND_ITEMS;
 const _FIND_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 // 한글을 초성으로(그 밖의 글자는 그대로 · 소문자)
 function findCho(s) {
@@ -130,13 +130,12 @@ function findRender(keepRes) {
   const w = document.getElementById('find-wrap'); if (!w) return;
   const q = w.querySelector('#find-q').value;
   if (!keepRes) _findRes = q.trim() ? findSearch(q) : FIND_ITEMS.filter(([, f]) => _findFn(f)).slice(0, 8).map(([l, f, k]) => ({ label: l, keys: k, act: f, args: [], src: 'list' }));
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   w.querySelector('#find-list').innerHTML = _findRes.length
-    ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${esc(it.label)}</button>`).join('')
+    ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${escHtml(it.label)}</button>`).join('')
     : '<div class="set-note">찾은 것이 없습니다 — 다른 말로 찾아 보십시오</div>';
 }
 // 단축키 — Ctrl+K · ⌘K · (글 입력 칸이 아닐 때) '/'
-document.addEventListener('keydown', e => {
+appKeyOn('down', e => {
   const typing = e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); toggleFind(); return; }
   if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); toggleFind(true); }

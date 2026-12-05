@@ -128,8 +128,8 @@ const CDU_PERF = (function () {
     // strict 이면 표 밖(고고도·고온)은 null — PERF 화면은 N/A 로 적는다.
     // 아니면 그 줄의 마지막 칸(표가 끝나는 온도)으로 붙든다 — 비행 모델용.
     function mta30At(alt, temp, strict) {
-        const cAlt = Math.max(0, Math.min(14000, alt));
-        const cTemp = Math.max(-34, Math.min(40, temp));
+        const cAlt = clamp(alt, 0, 14000);
+        const cTemp = clamp(temp, -34, 40);
         const altIdx = cAlt / 1000, a0 = Math.floor(altIdx), a1 = Math.ceil(altIdx);
         const tempIdx = (cTemp + 34) / 2, t0 = Math.floor(tempIdx), t1 = Math.ceil(tempIdx);
         const cell = (r, c) => {
@@ -154,8 +154,8 @@ const CDU_PERF = (function () {
         // 경고 검증 로직 추가
         perfResults.outOfLimits = (alt > 14000 || temp > 40 || temp < -34);
 
-        let cAlt = Math.max(0, Math.min(14000, alt));
-        let cTemp = Math.max(-34, Math.min(40, temp));
+        let cAlt = clamp(alt, 0, 14000);
+        let cTemp = clamp(temp, -34, 40);
 
         // 1. MTA
         const mta30 = mta30At(cAlt, cTemp, true);
@@ -168,8 +168,8 @@ const CDU_PERF = (function () {
         }
 
         // 2. OGE 
-        let oAltIdx = Math.max(0, Math.min(6, cAlt / 1000));
-        let oTempIdx = Math.max(0, Math.min(9, (cTemp - (-10)) / 5));
+        let oAltIdx = clamp(cAlt / 1000, 0, 6);
+        let oTempIdx = clamp((cTemp - (-10)) / 5, 0, 9);
 
         let oge16k = getOgeVal(oge16000_data, oAltIdx, oTempIdx);
         let oge19k = getOgeVal(oge19200_data, oAltIdx, oTempIdx);
@@ -218,7 +218,7 @@ const CDU_PERF = (function () {
     // ── SIM 모드용: 성능표를 그대로 쓰는 토크 ↔ 상승률 변환 ──
     // PERF 화면이 보여 주는 바로 그 표(상승·강하 토크 증분)를 비행 모델이 쓴다.
     // 그래야 계기에 뜨는 기준 토크와 실제 오르내림이 어긋나지 않는다.
-    perfTqForVs = function (vsFpm) {
+    const _awTqVs = function (vsFpm) {
         const wt = parseFloat(perfData.weight) || 16000;
         const a = Math.abs(vsFpm);
         if (!(a > 0)) return 0;
@@ -226,19 +226,19 @@ const CDU_PERF = (function () {
         return vsFpm > 0 ? d : -d;
     };
     // 위의 역 — 남는 토크가 얼마면 몇 fpm 인가(표가 단조라 이분법으로 되짚는다)
-    perfVsForTq = function (dTq) {
+    const _awVsTq = function (dTq) {
         if (!(Math.abs(dTq) > 0.01)) return 0;
         let lo = 0, hi = Math.sign(dTq) * 3000;
         for (let i = 0; i < 40; i++) {
             const mid = (lo + hi) / 2;
-            if (Math.abs(perfTqForVs(mid)) < Math.abs(dTq)) lo = mid; else hi = mid;
+            if (Math.abs(_awTqVs(mid)) < Math.abs(dTq)) lo = mid; else hi = mid;
         }
         return (lo + hi) / 2;
     };
     // 최대상승속도 Vy(kt) — 같은 토크로 가장 잘 오르는 속도
     // (계기·비행 모델이 매 프레임 부르므로 입력이 그대로면 다시 셈하지 않는다)
     let _vyKey = '', _vyVal = null;
-    perfVy = function () {
+    const _awVy = function () {
         const key = perfData.temp + '/' + perfData.weight;
         if (key === _vyKey) return _vyVal;
         calculatePerformance();
@@ -253,7 +253,7 @@ const CDU_PERF = (function () {
     // 고도를 주지 않으면 PERF 고도에서의 값이다.
     const MTA_LAPSE = 2;          // °C / 1000ft
     let _mtaKey = '', _mtaVal = null;
-    perfMta = function (altFt) {
+    const _awMta = function (altFt) {
         const a0 = parseFloat(perfData.alt) || 0;
         const t0 = parseFloat(perfData.temp);
         const tRef = Number.isFinite(t0) ? t0 : 15;
@@ -265,12 +265,12 @@ const CDU_PERF = (function () {
         return _mtaVal;
     };
     // PERF 의 총중량(lb) — SIM 의 상승·강하율이 무게에 반비례한다(남는 동력 ÷ 무게)
-    perfWeightLb = function () { return parseFloat(perfData.weight) || 16000; };
+    const _awWt = function () { return parseFloat(perfData.weight) || 16000; };
     perfMtaAt = (a, t) => mta30At(a, t, false);   // 아무 고도 · 온도의 MTA(30) — PERF OEI 근사(perfExt)
     // 제자리 호버에 필요한 토크(%) — 지면효과 안(IGE)·밖(OGE)
     // 매 프레임 불리므로(계기·비행 모델) 입력이 그대로면 셈을 다시 하지 않는다.
     let _hovCache = null, _hovKey = '';
-    perfHoverTq = function () {
+    const _awHov = function () {
         const key = perfData.alt + '/' + perfData.temp + '/' + perfData.weight;
         if (_hovCache && key === _hovKey) return _hovCache;
         calculatePerformance();
@@ -284,19 +284,25 @@ const CDU_PERF = (function () {
     // ── Bell 206B-3 — 흰수리 성능표 대신 01-state.js B206P 의 단발 성능 ──
     // 기온은 PERF 의 기온(그 고도 기준)에서 표준 감률로 지금 고도까지 옮긴다. 무게는 3,000lb.
     // (CDU 가 없는 기체라 PERF 화면 없이 지금 고도에서 바로 셈한다)
-    const _b2 = () => typeof acB206 === 'function' && acB206();
+    const _b2 = () => acB206();
     const _b2Oat = alt => { const t0 = parseFloat(perfData.temp), a0 = parseFloat(perfData.alt) || 0;
                             return (Number.isFinite(t0) ? t0 : 15) - 2 * (alt - a0) / 1000; };
     const _b2Da = altFt => { const a = Number.isFinite(altFt) ? Math.max(0, altFt) : Math.max(0, S.alt || 0); return densityAltFt(a, _b2Oat(a)); };
     // 총중량(lb) — Bell W&B(25-b206panel.js b206GrossWt · 연료가 타면 준다), 없으면 3,000lb
     const _b2Wt = () => { try { const w = typeof b206GrossWt === 'function' ? b206GrossWt() : NaN; return Number.isFinite(w) && w > 1000 ? w : B206P.wt; } catch (e) { return B206P.wt; } };
-    const _awHov = perfHoverTq, _awVy = perfVy, _awMta = perfMta, _awTqVs = perfTqForVs, _awVsTq = perfVsForTq, _awWt = perfWeightLb;
+    // 기종마다 고르는 것은 여기 한 곳에서 — 흰수리(AW) 성능표가 기본, Bell 206 은 B206P, 팬더 · KA-32 · S-92 의 Vy 는 TUNE 표(최적화 2 —
+    //   예전에는 흰수리 함수를 덮어쓰고 그 위에 다시 덮어썼다). 총중량 · 하중 보정은 아래 perfModAdd(기종 · 임무 파일이 등록).
+    const _vyTune = { as565: 'as565Perf', ka32: 'ka32Perf', s92: 's92Perf' };   // 팬더 — 비행교범 Vy 75kt · KA-32 65kt · S-92 80kt
     perfHoverTq = function () {
         if (!_b2()) return _awHov();
         const k = Math.pow(_b2Wt() / 3000, 1.5) * (1 + 0.015 * Math.max(-3000, _b2Da()) / 1000);   // 무게^1.5 · 밀도고도
         return { oge: B206P.hovOge * k, ige: B206P.hovIge * k, wt: 16000 * _b2Wt() / 3000 };
     };
-    perfVy = function () { return _b2() ? B206P.vy : (typeof acIs === 'function' && acIs('as565')) ? TUNE.as565Perf.vy : (typeof acIs === 'function' && acIs('ka32')) ? TUNE.ka32Perf.vy : (typeof acIs === 'function' && acIs('s92')) ? TUNE.s92Perf.vy : _awVy(); };   // S-92 80kt   // KA-32 65kt   // 팬더 — 비행교범 Vy 75kt
+    perfVy = function () {
+        if (_b2()) return B206P.vy;
+        for (const k in _vyTune) if (acIs(k)) return TUNE[_vyTune[k]].vy;
+        return _awVy();
+    };
     perfMta = function (altFt) {
         if (!_b2()) return _awMta(altFt);
         const da = _b2Da(altFt);
@@ -309,6 +315,17 @@ const CDU_PERF = (function () {
     })();
     return { perfData, perfResults, calculatePerformance, perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt };
 })();
+// ── 성능 보정 등록(최적화 2) — 기종 · 임무 파일은 perfHoverTq · perfWeightLb 를 덮어쓰지 않고 보정만 넣는다(등록한 차례대로).
+//   perfModAdd(이름, { wt: w => 새 무게(lb), hov: (p, w) => 새 호버 토크 { oge, ige, wt } })
+//   hov 의 w 는 그 보정 앞까지의 무게(호이스트 하중이 팬더 총중량 위에 얹힌다). 같은 이름이면 바꿔 낀다.
+//   (예전에는 48c 팬더 → 68-wb → 56-mission 이 차례로 window.perf* 를 감쌌다 — 파일 순서가 바뀌면 값이 조용히 달라졌다)
+const _perfMods = [];
+function perfModAdd(key, m) {
+  const i = _perfMods.findIndex(x => x.key === key), v = Object.assign({ key }, m);
+  if (i >= 0) _perfMods[i] = v; else _perfMods.push(v);
+}
+function _perfWtMod(w) { for (const m of _perfMods) if (m.wt) w = m.wt(w); return w; }
+function _perfHovMod(p, w) { for (const m of _perfMods) { if (p && m.hov) p = m.hov(p, w); if (m.wt) w = m.wt(w); } return p; }
 const CDU_HOME_BUTTONS = (function () {
     // --- High-fidelity SVG Icons ---
     const homeButtons = [

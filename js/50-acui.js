@@ -33,19 +33,19 @@ function acuiLayoutNow() {
 function acuiLayoutSave() {
   if (_acuiRestoring) return;
   const L = acuiLayoutNow(); if (!L) return;
-  try { localStorage.setItem(ACUI_LAYOUT_KEY, JSON.stringify(L)); } catch (e) { _swallow(e); }
+  lsSetJson(ACUI_LAYOUT_KEY, L);
 }
 let _acuiRestoring = false;
 function acuiLayoutRestore() {
-  let L = null; try { L = JSON.parse(localStorage.getItem(ACUI_LAYOUT_KEY) || 'null'); } catch (e) { L = null; }
+  let L = null; L = lsJson(ACUI_LAYOUT_KEY, null);
   if (!L || ![2, 3, 4].includes(L.n) || !Array.isArray(L.sel)) return false;
   _acuiRestoring = true;
   try {
     if ((quadMode ? 4 : tripleMode ? 3 : 2) !== L.n) setSplitMode(L.n);
     ['left', 'mid', 'right', 'bot'].forEach((k, i) => { if (typeof L.sel[i] === 'string' && L.sel[i]) panelSet(k, L.sel[i]); });
     if (Array.isArray(L.tri) && L.tri.length === 2) { triRatio = L.tri; try { saveTriRatio(); applyTriRatio(); } catch (e) { _swallow(e); } }
-    if (Array.isArray(L.quad) && L.quad.length === 3) { quadRatio = L.quad; try { localStorage.setItem('quadSplit', JSON.stringify(quadRatio)); } catch (e) { _swallow(e); } }
-    if (Number.isFinite(L.split)) try { localStorage.setItem('splitRatio', String(L.split)); } catch (e) { _swallow(e); }
+    if (Array.isArray(L.quad) && L.quad.length === 3) { quadRatio = L.quad; lsSetJson('quadSplit', quadRatio); }
+    if (Number.isFinite(L.split)) lsSet('splitRatio', String(L.split));
     applyPanels();
   } catch (e) { _swallow(e); } finally { _acuiRestoring = false; }
   return true;
@@ -83,7 +83,7 @@ function tourStart() { acuiTourI = 0; acuiTourRender(); }
 function tourStep(d) {
   const n = acuiTourSteps().length;
   acuiTourI += d;
-  if (acuiTourI >= n || acuiTourI < 0 || d === 0) { acuiTourI = -1; try { localStorage.setItem(ACUI_TOUR_KEY, '1'); } catch (e) { _swallow(e); } }
+  if (acuiTourI >= n || acuiTourI < 0 || d === 0) { acuiTourI = -1; lsSet(ACUI_TOUR_KEY, '1'); }
   acuiTourRender();
 }
 function acuiTourRender() {
@@ -121,5 +121,5 @@ try { appRegister({ tourStart, tourStep }); } catch (e) { _swallow(e); }
     const forced = /[?&]tour=1\b/.test(location.search);
     if (forced || (!seen && !navigator.webdriver)) setTimeout(() => { if (acuiTourI < 0) tourStart(); }, forced ? 300 : 2500);
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(go, 0)); else setTimeout(go, 0);
+  appReady(() => setTimeout(go, 0));
 })();

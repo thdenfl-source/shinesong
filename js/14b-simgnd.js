@@ -13,10 +13,10 @@ function simTerrainFt(lat, lon) {
   // 바다는 해수면이 바닥이다. 지형 자료에는 바다 밑 수심(음수)과 해안의 잔물결 같은
   // 값이 섞여 있어, 그대로 쓰면 바다 위에서 해수면 아래로 내려가거나 울퉁불퉁하다.
   // 3D 지형과 같은 규칙(seaFlatM — 5m 아래는 0m)으로 편다.
-  m = (typeof seaFlatM === 'function') ? seaFlatM(m) : Math.max(0, m);
+  m = seaFlatM(m);
   // 활주로는 공항표고로 평평하다 — 3D 지형과 같은 규칙(04-map.js rwyFlatM)
-  if (typeof rwyFlatM === 'function') m = rwyFlatM(la, lo, m);
-  _simGndFt = m / 0.3048;
+  m = rwyFlatM(la, lo, m);
+  _simGndFt = m / FT2M;
   _simGndAt = [la, lo];
   _simGndFresh = true;
   return _simGndFt;
@@ -32,12 +32,11 @@ function simGroundFt() { return _simGndFresh ? _simGndFt : 0; }
 // 갑판에 앉아 있으면 함정과 함께 간다(07-sim.js 의 함정 이동 · 09-cdu.js 의 침로 변경).
 // 기체는 앞뒤 20m(로터 포함)로 본다. 그 길이 아래 어디라도 함정이 있으면 가장 높은
 // 윗면이 바닥이다 — 기수가 함교 위로 들어가 있으면 내려앉지 못하고 함교에 걸린다.
-const SIM_AC_LEN = (typeof acIs === "function" && acIs("cn235")) ? 22 : (typeof acR22 === "function" && acR22()) ? 9 : (typeof acIs === "function" && acIs("b206")) ? 12 : 20;               // m
+const SIM_AC_LEN = acIs("cn235") ? 22 : acR22() ? 9 : acIs("b206") ? 12 : 20;               // m
 // 같은 자리 · 같은 함정 상태면 다시 셈하지 않는다 — 계기 그리기마다(전원 · 바퀴 하중 · 전파고도) 수백 번 불려
 // 갑판에 앉아 있으면 한 프레임이 몇 초씩 걸렸다(점 21개 × 함정 부분 다각형)
 let _simShipTopKey = '', _simShipTopVal = null;
 function simShipTopM(lat, lon, hdg) {
-  if (typeof shipDeckTopM !== 'function') return null;
   let key = '';
   try { key = lat + ',' + lon + ',' + hdg + ',' + shipVisible + ',' + shipLat + ',' + shipLon + ',' + shipHdg + ',' + (typeof shipMotT !== 'undefined' ? shipMotT : 0) + ',' + (typeof shipRollAmp !== 'undefined' ? shipRollAmp + '/' + shipPitchAmp : '') + ',' + (typeof SHIP3D_PARTS !== 'undefined' ? SHIP3D_PARTS.length : 0); } catch (e) { key = ''; }
   if (key && key === _simShipTopKey) return _simShipTopVal;
@@ -56,7 +55,7 @@ function _simShipTopCalc(lat, lon, hdg) {
 }
 function simDeckFt() {
   const m = simShipTopM(S.lat, S.lon, S.hdg);
-  return (m == null) ? null : simGroundFt() + m / 0.3048;
+  return (m == null) ? null : simGroundFt() + m / FT2M;
 }
 // 함정에 옆으로 부딪히지 않는다 — 옮겨 간 자리에서 기체(20m) 아래에 지금 높이보다
 // 높은 함정 부분(선체 옆면·함교·함수 구조물)이 있으면 옮겨 가기 전 자리로 되돌리고
@@ -64,7 +63,7 @@ function simDeckFt() {
 // 빠져나갈 수 있게 막지 않는다.
 function simShipBlocked(lat, lon) {
   const m = simShipTopM(lat, lon, S.hdg);
-  return m != null && S.alt < simGroundFt() + m / 0.3048 - 0.5;
+  return m != null && S.alt < simGroundFt() + m / FT2M - 0.5;
 }
 function simShipCollide(lat0, lon0) {
   if (!simModeOn || !simShipBlocked(S.lat, S.lon) || simShipBlocked(lat0, lon0)) return false;
@@ -84,7 +83,7 @@ function simOnDeck() { return simModeOn && _simOnDeck && !!shipVisible; }
 // 자세(ADI·3D 시야·외부 모형)를 갑판 자세 그대로 두고, 높이는 갑판 높이에 붙인다.
 // AFCS·GSPD 가 자세를 만진 뒤(07-sim.js 한 걸음의 끝)에 부른다.
 function simDeckLock() {
-  if (!simOnDeck() || typeof shipMotionOn !== 'function' || !shipMotionOn()) return;
+  if (!simOnDeck() || !shipMotionOn()) return;
   const deck = simDeckFt();
   // 갑판이 내려가는 가속(최대 ~2.4m/s²)은 중력보다 작다 — 바퀴가 떨어지지 않고 따라 내려간다
   if (deck == null || S.alt - deck > 10) return;
@@ -99,11 +98,11 @@ function simDeckLock() {
 function simDeckHandoff(toDeck) {
   if (typeof shipSpd !== 'number' || !shipSpd) return;
   const k = toDeck ? -1 : 1, rel = (shipHdg - S.hdg) * D2R;
-  const sp = (typeof shipSpdNow === 'function') ? shipSpdNow() : shipSpd;
+  const sp = shipSpdNow();
   const f = k * sp * Math.cos(rel), l = k * sp * Math.sin(rel);
   if (gspdOn) { gspdActFwd += f; gspdActLat += l; }
   else {
-    S.spd = Math.max(SIM_SPD_BACK, Math.min(SIM_SPD_MAX, S.spd + f));
+    S.spd = clamp(S.spd + f, SIM_SPD_BACK, SIM_SPD_MAX);
     simLat += l;
     // 뜨는 순간 함정 속도를 지키는 자세로 — 곧장 제자리 속도로 줄어들지 않게
     if (!toDeck) { S.pit = pitchFromSpd(S.spd); simTrimHoldSpeed(); simTrimHeld.pitch = null; }
@@ -152,15 +151,12 @@ function acPlaceOnGround() {
 }
 
 function toggleSimMode(on, opt) {
-  // 절차 훈련판(00-edition.js — Flightsimulator)에서는 SIM 모드를 켜지 않는다
-  // (STICK 은 예외 — 켜는 동안만 SIM 비행 모델로 난다 · toggleVStick)
-  if (typeof SIM_ENABLED !== 'undefined' && !SIM_ENABLED && (on === undefined ? !simModeOn : !!on) && !(opt && opt.stick)) return;
   simModeOn = (on === undefined) ? !simModeOn : !!on;
   try { if (typeof simCamTx !== 'undefined') simCamTx = null; } catch (e) { _swallow(e); }   // 시점 전환 효과는 SIM 을 켜고 끌 때 거둔다
   gaOn = false; vsModeOn = false; tdOn = false; try { updateGaBtn(); } catch (e) { _swallow(e); }
   if (simModeOn) {
     // 사이클릭·페달의 가운데를 지금 자리로(처음 잡은 가운데가 밀린 자리였을 수 있다 — 12-joystick.js)
-    try { if (typeof joyRecenterCyclic === 'function') joyRecenterCyclic(); } catch (e) { _swallow(e); }
+    try { joyRecenterCyclic(); } catch (e) { _swallow(e); }
     // 들어올 때는 AFCS 를 놓는다 — 상위모드는 들어온 뒤 조종사가 다시 건다
     // (걸면 그 축은 AFCS 가 몰고 조종간 값은 무시한다 — simAfcsLat·simAfcsVert)
     try { if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); }
@@ -187,7 +183,7 @@ function toggleSimMode(on, opt) {
     // 땅에서 시작할지는 따로 주지 않으면 지금 자리로 정한다(지면 가까이면 땅에서)
     const ground = (opt && typeof opt.ground === 'boolean') ? opt.ground : simNearGround();
     if (ground) simStartGround();
-    try { if (typeof acFixedWing === 'function' && acFixedWing()) fwSimEnter(ground); } catch (e) { _swallow(e); }   // 고정익 — 날던 대로(받음각 · 경로각 · 파워 레버)
+    try { if (acFixedWing()) fwSimEnter(ground); } catch (e) { _swallow(e); }   // 고정익 — 날던 대로(받음각 · 경로각 · 파워 레버)
     simEnterView();
   } else {
     simExitView();
@@ -250,8 +246,6 @@ function simVyKt() {
   } catch (e) { _swallow(e); }
   return vy;
 }
-// 지금 속도에서 100% 토크로 낼 상승률(fpm)
-function simClimbMax() { return simVsForTq(CLIMB_REF_TQ - tqRequired()); }
 // 남는 토크(%) → 상승·강하율(fpm) — 곧게 비례
 // 무게 보정 — 상승률은 '남는 동력 ÷ 무게' 다. 기준(PERF 16,000lb)보다 무거우면 같은 남는 토크로 덜 오르고,
 // 오토로테이션 강하율(필요 동력 ÷ 무게)도 그만큼 바뀐다 — 필요 토크가 이미 무게·밀도고도를 담고 있어
@@ -260,7 +254,7 @@ const CLIMB_WT_REF = 16000;
 function simWtK() {
   let w = CLIMB_WT_REF;
   try { if (typeof perfWeightLb === 'function') w = perfWeightLb(); } catch (e) { _swallow(e); }
-  return Math.max(0.7, Math.min(1.4, CLIMB_WT_REF / (w || CLIMB_WT_REF)));
+  return clamp(CLIMB_WT_REF / (w || CLIMB_WT_REF), 0.7, 1.4);
 }
 function simVsForTq(dTq) {
   const k = simWtK();
@@ -316,14 +310,14 @@ function godToggle(on) {
   const want = on === undefined ? !godOn : !!on;
   if (want && !simModeOn) { try { toggleSimMode(true, { ground: S.alt <= simGroundFt() + 0.5 }); } catch (e) { _swallow(e); } }
   godOn = want && simModeOn;
-  try { if (typeof setSimSpeed === 'function') setSimSpeed(godOn ? 8 : 1); } catch (e) { _swallow(e); }   // GOD — 8배속(빨리 둘러본다) · 끄면 1배속
+  try { setSimSpeed(godOn ? 8 : 1); } catch (e) { _swallow(e); }   // GOD — 8배속(빨리 둘러본다) · 끄면 1배속
   if (godOn) { try { if (vStickActive()) { vStick.coll = GOD_LEV_MID; if (typeof vStickRender === 'function') vStickRender(); } } catch (e) { _swallow(e); } godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
   else {
     // 끄면 지금 자리 · 속도에서 비행 모델로 이어 간다(레버 · 자세를 맞춘다)
     godN = 0; godE = 0; S.vs = 0; S.spd = Math.max(0, S.spd || 0); simLat = 0; simAcc = 0; simVsAcc = 0;
     const gnd = simGroundFt(), onGnd = S.alt <= gnd + 0.5;
     try {
-      if (typeof acFixedWing === 'function' && acFixedWing()) fwSimEnter(onGnd);
+      if (acFixedWing()) fwSimEnter(onGnd);
       else if (onGnd) simStartGround();
       else { S.tq = Math.max(0, Math.min(mtaNow(), tqRequired())); simTqCmd = S.tq; simTrimHoldSpeed(); }
     } catch (e) { _swallow(e); }
@@ -334,7 +328,7 @@ function godStep(dt) {
   const a = simModeAxes(), dz = x => Math.abs(x) <= GOD_DEAD ? 0 : Math.sign(x) * (Math.abs(x) - GOD_DEAD) / (1 - GOD_DEAD);
   // 레버 — 가운데(50%)에서 위 · 아래로 민 만큼(끝 = ±1) · 가운데 근처(±8%)는 0 · 가운데로 돌아오는 축(레버가 아닌 것)은 그 축 값 그대로
   const lev = _godLever(), ldz = x => Math.abs(x) <= GOD_LEV_DEAD ? 0 : Math.sign(x) * (Math.abs(x) - GOD_LEV_DEAD) / (1 - GOD_LEV_DEAD);
-  const up = lev != null ? Math.max(-1, Math.min(1, ldz((lev - GOD_LEV_MID) / GOD_LEV_MID))) : (a.coll || 0);
+  const up = lev != null ? clamp(ldz((lev - GOD_LEV_MID) / GOD_LEV_MID), -1, 1) : (a.coll || 0);
   simTerrainFt();
   const deck = simDeckFt(), gnd = deck == null ? simGroundFt() : Math.max(simGroundFt(), deck);
   let vs = (lev != null ? up : dz(up)) * GOD_VS_FPM;
@@ -344,7 +338,7 @@ function godStep(dt) {
   let cp = a.pitch || 0, cr = a.roll || 0;
   try { if (vStickActive() && (vStick.pitch || vStick.roll)) { cp = vStick.pitch; cr = vStick.roll; } } catch (e) { _swallow(e); }
   const fwd = dz(cp) * GOD_SPD_KT, side = dz(cr) * GOD_SIDE_KT;
-  S.hdg = ((S.hdg + dz(a.yaw || 0) * SIM_YAW_RATE * GOD_YAW_K * dt) % 360 + 360) % 360;
+  S.hdg = normA(S.hdg + dz(a.yaw || 0) * SIM_YAW_RATE * GOD_YAW_K * dt);
   const ch = Math.cos(S.hdg * D2R), sh = Math.sin(S.hdg * D2R);
   godN = fwd * ch - side * sh; godE = fwd * sh + side * ch;
   S.spd = Math.abs(fwd); simLat = 0; S.pit = 0; S.bnk = 0; try { bankTarget = 0; } catch (e) { _swallow(e); }
@@ -356,7 +350,7 @@ function simFly(dt) {
   try { tdStep(dt); } catch (e) { _swallow(e); }
   if (!simModeOn || !(dt > 0)) return;
   if (godOn) { godStep(dt); return; }                   // GOD 모드 — 비행 모델 대신 곧바로
-  if (typeof acFixedWing === 'function' && acFixedWing()) { fwFly(dt); return; }   // 고정익(CN-235 · 42-cn235.js)
+  if (acFixedWing()) { fwFly(dt); return; }   // 고정익(CN-235 · 42-cn235.js)
   const a = simModeAxes();
 
   // 땅에 붙어 있는가 — 지면 위에서는 자세를 줘도 미끄러지지 않는다
@@ -364,13 +358,13 @@ function simFly(dt) {
   const deck = simDeckFt();             // 함정 위면 갑판(윗면) 높이
   const gnd = (deck == null) ? simGroundFt() : Math.max(simGroundFt(), deck);
   // 흔들리는 갑판에 앉아 있으면(바퀴가 떨어질 만큼 레버를 올리지 않았으면) 갑판을 따라 오르내린다
-  if (_simOnDeck && deck != null && typeof shipMotionOn === 'function' && shipMotionOn() &&
+  if (_simOnDeck && deck != null && shipMotionOn() &&
       S.alt - gnd < 3 && S.tq < hoverPowerTq() + LOW_BAND[1]) { S.alt = gnd; if (S.vs < 0) S.vs = 0; }
   // 팬더 HARPOON 이 갑판 격자에 걸려 있으면 뜨지 않는다(48c-panther-sys.js)
   if (_simOnDeck && deck != null && typeof panHarpoonLocked === 'function' && panHarpoonLocked() && S.alt - gnd < 6) { S.alt = gnd; if (S.vs > 0) S.vs = 0; }
   const onGnd = S.alt <= gnd + 0.5;
   // 갑판에 앉은 헬기가 느끼는 갑판 자세(롤·피칭)
-  const deckAtt = (onGnd && _simOnDeck && typeof shipDeckAttitude === 'function') ? shipDeckAttitude(S.hdg) : { pitch: 0, bank: 0 };
+  const deckAtt = onGnd && _simOnDeck ? shipDeckAttitude(S.hdg) : { pitch: 0, bank: 0 };
   // 막 땅에 닿았다 — 그 순간의 강하율·속도를 알린다(오토로테이션 착지 연습)
   if (onGnd && !_simOnGnd && S.running) {
     simTouchdown(S.vs, S.spd);
@@ -401,7 +395,7 @@ function simFly(dt) {
   if (gspdOn) { _simKePowered = false; _simKeVsF = 0; }
   if (!gspdOn) {
     // 조종간 값에 트림을 더한다 — 가운데 두어도 트림 자세를 지킨다
-    const cl = v => Math.max(-1, Math.min(1, v));
+    const cl = v => clamp(v, -1, 1);
     simTrimSlew(dt);
     const bnk0 = S.bnk, pit0 = S.pit;   // ASE Hover follow — 이 구간의 자세 변화 빠르기를 잰다
     const roll = cl(a.roll + simTrimEff('roll', a.roll) / SIM_BANK_MAX);
@@ -435,7 +429,7 @@ function simFly(dt) {
     // 놓으면 그 자세로 천천히 돌아온다.
     let pTgt = -pitch * SIM_PITCH_MAX, pRate = SIM_PITCH_RATE * simHand('pitch');   // S-92 · KA-32 — 무거워 더디다
     if (simAfcsPitch()) {
-      pTgt = Math.max(-SIM_PITCH_MAX, Math.min(SIM_PITCH_MAX, (simAltPitch() ? simAltPitchTgt() : simIasPitch()) - a.pitch * SIM_PITCH_MAX));
+      pTgt = clamp((simAltPitch() ? simAltPitchTgt() : simIasPitch()) - a.pitch * SIM_PITCH_MAX, -SIM_PITCH_MAX, SIM_PITCH_MAX);
       if (!a.pitch) pRate = SIM_IAS_RATE;
     }
     // 회전익 특성 — 컬렉티브·페달이 피치로 옮겨 간다. IAS·G/A·T/D 처럼 AFCS 가 자세를 잡고 있으면 AFCS 가 메운다
@@ -451,7 +445,7 @@ function simFly(dt) {
     pTgt += simRbs.p;                    // 후퇴익 실속 — 기수가 든다
     // 땅 위에서는 바퀴가 받치므로 위아래 10° 까지만 기운다
     if (!onGnd) pTgt += simTurb.p + simCgPitch();   // 돌풍 난류 · Bell 무게중심(뒤면 기수가 든다)
-    if (onGnd) pTgt = Math.max(-GND_PITCH_MAX, Math.min(GND_PITCH_MAX, pTgt));
+    if (onGnd) pTgt = clamp(pTgt, -GND_PITCH_MAX, GND_PITCH_MAX);
     const dP = pTgt - S.pit;
     S.pit += Math.sign(dP) * Math.min(Math.abs(dP), pRate * simHydK() * dt);
     aseHoverFollow(a, onGnd, (S.bnk - bnk0) / dt, (S.pit - pit0) / dt);
@@ -466,17 +460,17 @@ function simFly(dt) {
     const manual = !simAfcsPitch() && !simAfcsVert() && S.spd > 40;   // 조종사가 직접 몰 때(40kt 위)만
     // 상승 중 자세에 따른 속도 차 — 남는 토크만큼 같은 자세에서 빠르다. 오르내림이 500fpm 아래면 없다
     // (강하 쪽은 '자세가 곧 속도' 그대로 — 강하 파워에서 기수를 들면 남은 속도에 정비례해 준다)
-    const vsK = Math.max(0, Math.min(1, ((S.vs || 0) - TQ_KT_VS0) / (TQ_KT_VS1 - TQ_KT_VS0)));   // 오를 때만(가라앉는 중의 남는 토크는 속도가 되지 않는다 — RPM LOW 등)
-    const tqKt = manual ? vsK * Math.max(0, Math.min(TQ_KT_MAX, TQ_KT * (S.tq - tqRequired()))) : 0;
+    const vsK = clamp(((S.vs || 0) - TQ_KT_VS0) / (TQ_KT_VS1 - TQ_KT_VS0), 0, 1);   // 오를 때만(가라앉는 중의 남는 토크는 속도가 되지 않는다 — RPM LOW 등)
+    const tqKt = manual ? vsK * clamp(TQ_KT * (S.tq - tqRequired()), 0, TQ_KT_MAX) : 0;
     // 남는 출력이 낸 속도차(자세가 정한 속도보다 빠른 몫)는 엔진이 치른다 — 고도와 맞바꾸지 않는다(simKeVs)
     // 속도 기준 자세 — 트림이 잡고 있으면 블로우 백 들림은 빼고 본다(트림 자세 그대로)
     const pitRef = (aseOn && simBb > 0 && S.pit > pBase) ? Math.max(pBase, S.pit - simBb) : S.pit;   // ASE 일 때만 속도 기준을 지킨다
     _simKePowered = tqKt > 0 && S.spd >= spdFromPitch(pitRef) - 0.5;
     // 감속 강하(접근) — 수평 비행 파워보다 레버를 내린 채(5% 모자라기 시작해 10% 에서 다) 기수를 들면
     // 감속 강하의 자세-속도(7.5° → 35kt)를 따른다. 수평 파워로 받치면 다시 수평 비행의 식(6° 호버)으로 더 준다
-    const descK = (!simAfcsPitch() && !simAfcsVert() && !onGnd) ? Math.max(0, Math.min(1, (tqRequired() - S.tq - DESC_TQ) / DESC_TQ)) : 0;
+    const descK = (!simAfcsPitch() && !simAfcsVert() && !onGnd) ? clamp((tqRequired() - S.tq - DESC_TQ) / DESC_TQ, 0, 1) : 0;
     const vPit = spdFromPitch(pitRef), vDesc = Math.max(vPit, spdFromPitchDesc(pitRef));
-    const sTgt = Math.max(SIM_SPD_BACK, Math.min(SIM_SPD_MAX, vPit + descK * (vDesc - vPit) + tqKt));
+    const sTgt = clamp(vPit + descK * (vDesc - vPit) + tqKt, SIM_SPD_BACK, SIM_SPD_MAX);
     if (onGnd) {
       // 바퀴로 구른다 — 토크 20% 를 넘기면 천천히 앞으로, 사이클릭을 민 만큼 더 빨리
       let acc;
@@ -488,7 +482,7 @@ function simFly(dt) {
         acc = GND_CREEP * (S.tq - GND_TQ_ROLL) + GND_CYC_ACC * (-S.pit) - GND_DRAG * S.spd;
       } else {
         // 기수를 들고(10° 에서 다) 레버를 내리면 에어로다이나믹 브레이크 — 자연 감속의 3배
-        const aero = S.tq < GND_TQ_ROLL ? 1 + GND_AERO_K * Math.max(0, Math.min(1, S.pit / GND_PITCH_MAX)) : 1;
+        const aero = S.tq < GND_TQ_ROLL ? 1 + GND_AERO_K * clamp(S.pit / GND_PITCH_MAX, 0, 1) : 1;
         const brk = Math.max(S.tq < GND_TQ_ROLL ? GND_BRAKE * aero : 0, simWheelBrake ? GND_WHEEL_BRK : 0);
         acc = -Math.sign(S.spd) * Math.min(brk, Math.abs(S.spd) / dt);
       }
@@ -505,7 +499,7 @@ function simFly(dt) {
         simAcc = simJerkStep(ds, simAcc, dt, lim.max, lim.jerk, 1, lim.jerk * JERK_RELEASE);
       }
     }
-    S.spd = Math.max(SIM_SPD_BACK, Math.min(SIM_SPD_MAX, S.spd + simAcc * dt));
+    S.spd = clamp(S.spd + simAcc * dt, SIM_SPD_BACK, SIM_SPD_MAX);
     // 자세가 정한 속도와의 차이 → 오르내림(simKeVs)
     if (onGnd) _simKeVsF = 0;
     else {
@@ -519,7 +513,7 @@ function simFly(dt) {
       // (남는 토크 0 → 5% 사이에서 서서히). 수평 비행 출력에서 기수를 숙여 가속하면 종전대로 고도로 치른다.
       // 그래서 같은 토크로 이륙 가속하면 Vy 까지 상승률이 점점 오르고(속도·TQ 효율), Vy 를 넘으면 상승 효율이 떨어져 준다.
       // (ALT·CRHT 가 출력을 몰 때는 빼고 — 그때는 AFCS 가 가속에 드는 출력을 더 써서 고도를 지킨다)
-      if (accUp && !simAfcsVert()) ke *= 1 - Math.max(0, Math.min(1, (S.tq - tqRequired()) / KE_PWR_FREE));
+      if (accUp && !simAfcsVert()) ke *= 1 - clamp((S.tq - tqRequired()) / KE_PWR_FREE, 0, 1);
       if (accUp && Math.abs(S.spd) < SPD_ETL_KT && S.tq >= hoverTqRef() + HOV_TO_MARGIN) ke = 0;   // 호버 이륙 가속(지금 높이의 호버 토크)
       // 전이양력 지대(20kt 언저리)를 지나며 가속할 때의 침하는 회전익 특성 — 끄면 없다
       // (지면효과(IGE)를 받는 40ft 이내에서만 — 그 위에서는 침하가 없다)
@@ -534,7 +528,7 @@ function simFly(dt) {
     // 회전익 특성 — 전이성향(translating tendency): 호버에서 CW 로터는 왼쪽, CCW 는 오른쪽으로 흐른다.
     // 그 몫은 뱅크 3° 가 내는 옆걸음과 같다 — 로터 반대 쪽으로 3° 기울여야 제자리를 지킨다.
     const drift = (rotorChar && !simCoax()) ? -rcLowK() * rotorSign() * (1 - simTurnFrac()) * Math.sin(RC_DRIFT_BANK * D2R) / Math.sin(SIM_BANK_MAX * D2R) : 0;
-    const latTgt = onGnd ? 0 : Math.max(-SIDE_MAX_KT, Math.min(SIDE_MAX_KT, (side + drift) * SIDE_MAX_KT));
+    const latTgt = onGnd ? 0 : clamp((side + drift) * SIDE_MAX_KT, -SIDE_MAX_KT, SIDE_MAX_KT);
     simLat += (latTgt - simLat) * Math.min(1, (onGnd ? 1.2 : SIDE_K) * dt);
   }
 
@@ -604,7 +598,7 @@ function simFly(dt) {
     const hov = hoverTqRef();
     tTgt = hov + a.coll * (a.coll > 0 ? SIM_LEVER_TOP - hov : TQ_SPAN);
   }
-  tTgt = Math.max(0, Math.min(TQ_MAX, tTgt));
+  tTgt = clamp(tTgt, 0, TQ_MAX);
   simTqCmd = tTgt;
   // ── 꼬리로터 ── 페달이 쓰는 토크도 엔진이 낸다(계기 토크에 더해진다)
   const trTq = onGnd && S.tq < 5 ? 0 : simTrTq(a, simAirspeed());
@@ -618,14 +612,14 @@ function simFly(dt) {
   tTgt = Math.min(demand, avail);                               // 엔진 토크(계기)
   // NR — 오토로테이션 강하가 자리 잡은 정도(wA)만큼 바람이 로터를 돌린다
   const preq = tqRequired();
-  const wA = Math.max(0, Math.min(1, -(S.vs || 0) / (CLIMB_FPM_DN * Math.max(10, preq))));
+  const wA = clamp(-(S.vs || 0) / (CLIMB_FPM_DN * Math.max(10, preq)), 0, 1);
   const flareNr = (!onGnd && (U > 0 || wA > 0.3)) ? NR_FLARE_K * Math.max(0, -simAcc) : 0;
   // 자동회전으로 자리 잡은 정도(wA)만큼 NR 은 수정표의 값(컬렉티브 최하단)으로 가고, 레버를 올린 만큼(1% 당 NR_AUTO_K) 낮아진다.
   // 엔진이 돌면(거버너) NR 은 100% 아래로 내려가지 않고, 그 위로만 넘친다(바늘 갈라짐 — NP 는 100% 그대로)
   const nrAuto = autoNrChart() - NR_AUTO_K * demand;
   const lowLev = (U === 0 && !onGnd) ? Math.max(0, wA * (nrAuto - 100)) : 0;
   const govLag = onGnd ? 0 : (tTgt > S.tq ? -NR_GOV_DROOP * (tTgt - S.tq) : NR_GOV_RISE * (S.tq - tTgt));   // 거버너 지연
-  const nrTgt = Math.max(NR_FLOOR, Math.min(118, (U > 0 ? NR_GOV - NR_AUTO_K * U + wA * (autoNrChart() - 100) + flareNr : NR_GOV + lowLev + flareNr) + govLag));   // NR_GOV — 거버너 NR(03-pfd.js · 보통 100)
+  const nrTgt = clamp((U > 0 ? NR_GOV - NR_AUTO_K * U + wA * (autoNrChart() - 100) + flareNr : NR_GOV + lowLev + flareNr) + govLag, NR_FLOOR, 118);   // NR_GOV — 거버너 NR(03-pfd.js · 보통 100)
   // 거버너 지연 몫은 따로 들고 있는다 — 계기 NR 에는 보이되(잠깐 처짐·넘침), 양력 손실·로터 에너지 셈에는
   // 넣지 않는다(레버를 올려 추력이 느는 동안 엔진이 따라붙는 것이라 그만큼 가라앉지 않는다)
   const gov0 = _simNrGov;
@@ -642,7 +636,7 @@ function simFly(dt) {
   // 처지는 NR 의 운동에너지는 레버가 요구하는 만큼(U)까지 잠깐 양력이 된다 — 오르는 NR 은 그만큼 받아들인다
   // 오토로테이션(엔진 가용 AUTO_ENG_TQ 미만)에서 로터에 담긴 에너지는 호버 동력 1초 남짓이다 — 레버를 당겨 쓰는 쿠션은
   // 강하를 멈출 만큼이지 떠오를 만큼은 아니다(AUTO_NR_E 배)
-  simNrRel = Math.max(-20, Math.min(U, NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * ((nr0 - gov0) - (simNr - _simNrGov)) / dt));
+  simNrRel = clamp(NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * ((nr0 - gov0) - (simNr - _simNrGov)) / dt, -20, U);
   // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 TQ_RATE 보다 빨리 변하지는 않는다
   const dT = (tTgt - S.tq) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));   // S-92 · KA-32 — 큰 로터 · 엔진이 더디게 따라온다
   S.tq += Math.sign(dT) * Math.min(Math.abs(dT), TQ_RATE * dt);
@@ -678,13 +672,13 @@ function simFly(dt) {
   const autoRot = avail < AUTO_ENG_TQ;
   const nrDef = autoRot ? 1 - Math.pow(Math.min(100, nrL + (100 - AUTO_NR_OK)) / 100, 2) : 1 - (nrL / 100) * (nrL / 100);
   if (nrDef > 1e-4) vRaw = autoRot ? vRaw - AUTO_NR_SINK * nrDef : vRaw * Math.max(0, 1 - 5 * nrDef) - SIM_NR_SINK * nrDef;
-  const vTgt = Math.max(-SIM_VS_DN_MAX, Math.min(SIM_VS_UP_MAX, vRaw));
+  const vTgt = clamp(vRaw, -SIM_VS_DN_MAX, SIM_VS_UP_MAX);
   // 출력 몫은 점점 빨라지며 붙고(simVsAcc), 운동에너지 몫은 가감속과 함께 바로 붙는다.
   // 땅 가까이(지면효과 안)에서는 곧(0.3초) 따라간다 — 높이마다 드는 토크가 가파르게
   // 달라지므로(3·5·10ft), 늦게 따라가면 그 호버 높이를 지나쳐 위아래로 출렁인다.
   // 12ft 아래는 빠르게, 20ft 위는 평소대로, 그 사이는 섞는다.
   const aglG = S.alt - gnd;
-  const wG = Math.max(0, Math.min(1, (aglG - 12) / 8));
+  const wG = clamp((aglG - 12) / 8, 0, 1);
   // 내려가던 중 강하율이 줄어드는 쪽(레버를 올려 강하를 멈출 때)은 두 배 느리게 붙는다
   // (오토로테이션에서 레버를 당기는 쿠션은 로터 에너지가 곧바로 추력이 되므로 늦추지 않는다)
   const vsSlow = vsPow < 0 && vTgt > vsPow && !(simEngAvail() < AUTO_ENG_TQ) ? SIM_DEC_TIME : 1;
@@ -699,7 +693,7 @@ function simFly(dt) {
   // 이어 받는 '변화 빠르기' 는 평소 한계(VS_ACC_MAX) 안에 둔다 — 땅 가까이의 빠른 몫까지
   // 그대로 넘기면, 20ft 위로 올라선 뒤 평소 셈이 그 큰 값을 몇십 초 동안 풀지 못해
   // 상승률이 수천 fpm 으로 치솟는다(플레어 뒤 레버를 올려 받칠 때 드러났다)
-  simVsAcc = Math.max(-VS_ACC_MAX * SIM_RATE_K, Math.min(VS_ACC_MAX * SIM_RATE_K, (vsP - vsPow) / dt));
+  simVsAcc = clamp((vsP - vsPow) / dt, -VS_ACC_MAX * SIM_RATE_K, VS_ACC_MAX * SIM_RATE_K);
   // 오토로테이션 플레어 — 로터 추력이 곧(FLARE_TAU) 따라온다
   simFlareVs = onGnd ? 0 : simFlareVs + (simFlareTgt(onGnd) - simFlareVs) * Math.min(1, dt / FLARE_TAU);
   // Vy 플레어는 출력이 만든 상승(vsP)에 겹쳐 쌓지 않는다 — 둘을 더해 FLARE_VY_GAIN 을 넘지 않게(남는 몫만 메운다).

@@ -38,7 +38,7 @@ function _rtuClamp(r, f) {
   const [lo, hi, st] = RTU_RANGE[r.nav ? 'nav' : 'com'];
   f = Math.round(f / st) * st;
   if (f > hi + 1e-6) f = lo + (f - hi - st); if (f < lo - 1e-6) f = hi - (lo - f - st);
-  return +Math.max(lo, Math.min(hi, f)).toFixed(3);
+  return +clamp(f, lo, hi).toFixed(3);
 }
 function rtuFmt(r, f) { return r.nav ? f.toFixed(2) : f.toFixed(3); }
 // 무전기에 맞춘다 — CDU AUDIO 의 주 · 예비(09b-cdu-screens.js) · NAV 는 VOR/ILS 국도(01-state.js setNavRadio)
@@ -66,7 +66,7 @@ function rtuTest(k) { const r = cn.rtu[k]; if (r) r.test = performance.now() + 7
 function rtuGuard(k) { const r = cn.rtu[k]; if (!r || r.nav) return; r.pre = r.act; r.act = 121.5; rtuApply(r); try { uiToast(`${k.toUpperCase()} GUARD 121.500`, 'warn'); } catch (e) { _swallow(e); } }
 // 이 무전기가 지금 송신 중인가 — ACU 송신 셀렉터 + PTT
 function rtuTx(k) {
-  let tx = false; try { tx = typeof kuhTxOn === 'function' && kuhTxOn(); } catch (e) { _swallow(e); }
+  let tx = false; try { tx = kuhTxOn(); } catch (e) { _swallow(e); }
   if (!tx) return false;
   const s = cn.acu.tx; return s === 'D' || (s === 'TX3' && k === 'com1') || (s === 'TX2' && k === 'com2');
 }
@@ -121,7 +121,7 @@ function cnRtuPage(g) {
     const bx = 50 + i * 130; _cnBtn(g, bx, 500, 110, 40, t, cn.acu.tx === t, 14); _cnT(g, lab, bx + 55, 556, 11, '#9fd', false);
     _cnHit(bx, 500, 110, 40, () => { cn.acu.tx = t; });
   });
-  let tx = false; try { tx = typeof kuhTxOn === 'function' && kuhTxOn(); } catch (e) { _swallow(e); }
+  let tx = false; try { tx = kuhTxOn(); } catch (e) { _swallow(e); }
   _cnLamp(g, 50, 580, 120, 26, tx ? 'TX · SPKR MUTE' : 'RX', tx, '#28e04a', 11);
   _cnT(g, 'PTT(조종간 · V 키) — 고른 무전기로 송신 · 그동안 조종석 스피커 묵음(되먹임 방지)', 560, 594, 11, '#ddd', false);
 }
@@ -158,7 +158,7 @@ function fmsDirect(target) {
 }
 // 수색 패턴(MMMS) — 기준점(PPOS · 식별부호)에서 지점들을 만들어 비행계획으로
 function fmsPattern() {
-  const P = cn.fms.pat, nm = 1852;
+  const P = cn.fms.pat, nm = NM2M;
   let d0 = { lat: S.lat, lon: S.lon };
   if (P.datum !== 'PPOS') { const c = _fmsCand(P.datum); if (c) d0 = c; }
   const trk = Number.isFinite(P.trk) ? P.trk : S.hdg;
@@ -203,11 +203,11 @@ function cnFmsStep(dt) {
 function _fmsVsReq(wp) {
   let gs = 150; try { gs = Math.max(60, groundSpdKt()); } catch (e) { _swallow(e); }
   const d = distance(S.lat, S.lon, wp.lat, wp.lon), min = Math.max(0.5, d / gs * 60);
-  return Math.max(-2500, Math.min(2000, (wp.alt - S.alt) / min));
+  return clamp((wp.alt - S.alt) / min, -2500, 2000);
 }
 
 // ── 쪽들 — { title, rows: [[왼쪽, 오른쪽, 색] × 10], L: [fn × 5], R: [fn × 5] } ──
-const _f3 = v => String(Math.round(((v % 360) + 360) % 360) || 360).padStart(3, '0');
+const _f3 = v => String(Math.round(normA(v)) || 360).padStart(3, '0');
 function _fmsPage() {
   const f = cn.fms, sp = f.sp.trim(), take = () => { const v = f.sp.trim(); f.sp = ''; return v; };
   const wp = S.awp >= 0 ? S.wps[S.awp] : null, fr = S.awp > 0 ? S.wps[S.awp - 1] : null;
@@ -233,7 +233,7 @@ function _fmsPage() {
     set(4, `VOR ${vor}`, 'NAV'); set(5, 'DME-42', 'NAV');
     let r = 2; try { r = rnp; } catch (e) { _swallow(e); }
     set(6, 'ANP   RNP', 'BCP', 'c'); set(7, `0.05  ${(+r).toFixed(2)}`, 'GPS+INS');
-    set(8, 'POS', '', 'c'); set(9, (typeof sarFmtDdm === 'function' ? sarFmtDdm(S.lat, S.lon) : `${S.lat.toFixed(4)} ${S.lon.toFixed(4)}`).slice(0, 26), '');
+    set(8, 'POS', '', 'c'); set(9, sarFmtDdm(S.lat, S.lon).slice(0, 26), '');
   } else if (f.page === 'DTO') {
     P.title = 'DIRECT TO';
     const list = S.wps.map((w, i) => ({ w, i })).filter(x => x.i >= Math.max(0, S.awp)).slice(0, 4);
@@ -264,7 +264,7 @@ function _fmsPage() {
     set(0, 'CMD HDG', 'INTERCEPT', 'c'); set(1, `${hdgSelOn ? _f3(toMag(selHdg)) + '°' : '---'}`, navApOn ? 'NAV CPL' : 'ARM>');
     set(2, 'TURN L/R xx°', '', 'c'); set(3, '<L90 · R45 …', '');
     set(8, '', 'CNCL HDG', 'c'); set(9, '', 'CNCL>');
-    P.L[0] = () => { const n = parseInt(take(), 10); if (Number.isFinite(n)) { try { selHdg = toTrue(Math.max(1, Math.min(360, n))) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); } } };
+    P.L[0] = () => { const n = parseInt(take(), 10); if (Number.isFinite(n)) { try { selHdg = toTrue(clamp(n, 1, 360)) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); } } };
     P.L[1] = () => { const m = /^([LR])(\d{1,3})$/.exec(take()); if (m) { const n = +m[2] * (m[1] === 'L' ? -1 : 1); try { selHdg = ((Math.round(hdgInd() + n) + 359) % 360) + 1; hdgTurnDir = Math.sign(n); hdgSelOn = true; rollApOn = true; if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); } } };
     P.R[0] = () => { try { if (!navApOn) toggleNavAp(); } catch (e) { _swallow(e); } };
     P.R[4] = () => { try { hdgRelease(); if (S.awp >= 0 && !navApOn) toggleNavAp(); } catch (e) { _swallow(e); } };
@@ -313,7 +313,7 @@ function _fmsPage() {
     set(0, 'GW LB', 'FUEL LB', 'c'); set(1, String(Math.round(cnMassKg() * 2.2046)), String(Math.round(fuel)));
     set(2, 'FF PPH', 'ENDUR', 'c'); set(3, String(Math.round(ff)), ff > 0 ? `${Math.floor(fuel / ff)}+${String(Math.round(fuel / ff * 60 % 60)).padStart(2, '0')}` : '--');
     set(4, 'DEST', 'FUEL AT DEST', 'c'); set(5, last ? `${last.ident} ${dd.toFixed(0)}NM` : '----', last ? String(Math.round(fuel - ff * t)) : '');
-    set(6, 'TAS', 'GS', 'c'); set(7, String(Math.round((S.spd || 0) * (typeof tasRatio === 'function' ? tasRatio() : 1))), String(Math.round(gs)));
+    set(6, 'TAS', 'GS', 'c'); set(7, String(Math.round((S.spd || 0) * tasRatio())), String(Math.round(gs)));
   } else if (f.page === 'LIST') {
     P.title = 'LIST — NEAREST';
     let A = []; try { A = fpRefCandidates().filter(c => c.cat !== 'FPL').map(c => ({ c, d: distance(S.lat, S.lon, c.lat, c.lon) })).sort((p, q) => p.d - q.d).slice(0, 5); } catch (e) { _swallow(e); }
@@ -333,7 +333,7 @@ function fmsKey(k) {
   if (k === 'BACK') { f.sp = f.sp.slice(0, -1); return; }
   if (k === '±') { f.sp = f.sp.startsWith('-') ? f.sp.slice(1) : '-' + f.sp; return; }
   if (k === 'ENTER') return;
-  if (k === 'NEXT' || k === 'PREV') { const d = k === 'NEXT' ? 1 : -1; if (f.page === 'NAV') f.sub = (f.sub + 2 + d) % 2; else if (f.page === 'FPL') f.sub = Math.max(0, Math.min(Math.floor(S.wps.length / 5), f.sub + d)); return; }
+  if (k === 'NEXT' || k === 'PREV') { const d = k === 'NEXT' ? 1 : -1; if (f.page === 'NAV') f.sub = (f.sub + 2 + d) % 2; else if (f.page === 'FPL') f.sub = clamp(f.sub + d, 0, Math.floor(S.wps.length / 5)); return; }
   const map = { NAV: 'NAV', DTO: 'DTO', FPL: 'FPL', VNAV: 'VNAV', LIST: 'LIST', MENU: 'MENU', PERF: 'PERF', MSG: 'MSG', DATA: 'DATA', FUEL: 'FUEL', TUNE: 'TUNE' };
   if (map[k]) { f.page = map[k]; f.sub = 0; }
 }

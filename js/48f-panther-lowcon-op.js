@@ -9,9 +9,9 @@ const PLC_HF_F = [['MODE'], [1], [0.1], [0.01], [0.001], [0.0001], ['PWR']];
 const PLC_HHT = [30, 40, 60, 80, 100, 200, 300], PLC_CRHT = [100, 200, 300, 500, 1000, 1500, 2000, 2500];
 const PLC_FLT = ['OFF', 'AUTO', 'MAN'], PLC_ADF = ['OFF', 'ANT', 'ADF', 'TONE'], PLC_ATC = ['OFF', 'STBY', 'ON', 'ALT'];
 const plcUi = { cover: false, test: {}, act: { com: 0, nav: 0 }, cdvT: 0, sql: false, lev: {}, mch: {} };   // 저장하지 않는 것
-const _plcStep = (L, cur, d) => L[_plcCl(L.indexOf(cur) + d, 0, L.length - 1)];
+const _plcStep = (L, cur, d) => L[clamp(L.indexOf(cur) + d, 0, L.length - 1)];
 const _plcNav = () => { const r = _plcTry(() => window.cduRadio('nav1'), null); return r ? [+r.act, +r.stb] : [113.6, 110.5]; };
-function _plcNavSet(a, b) { try { window.cduSetRadio('nav1', a, b); } catch (e) { _swallow(e); } try { if (typeof setNavRadio === 'function' && +_plcTry(() => navRadios.NAV1.freq, 0) !== a) setNavRadio('NAV1', a.toFixed(2), null); } catch (e) { _swallow(e); } }
+function _plcNavSet(a, b) { try { window.cduSetRadio('nav1', a, b); } catch (e) { _swallow(e); } try { if (+_plcTry(() => navRadios.NAV1.freq, 0) !== a) setNavRadio('NAV1', a.toFixed(2), null); } catch (e) { _swallow(e); } }
 // ── Collins XFR/MEM · STO — 기억 채널 10개(com · nav · adf) ──
 //   XFR/MEM 스위치(스프링 가운데): 위 = 예비 → 사용(맞바꿈) · 아래 = 기억 채널을 하나씩 예비 줄에(1 → 10 → 1)
 //   STO: 누르면 아래(예비) 주파수가 지금 기억 채널(MEM 으로 고른 채널 · 처음엔 CH 1)에 들어간다
@@ -90,13 +90,13 @@ function plcAfcsTick() {
       plcFly.cap = false; plcFly.on = performance.now() + 8000;
       try { gaEngage(); } catch (e) { _swallow(e); }
       _plcToast(`FLY-UP — 레이더 고도 ${Math.round(ra)}ft(설정 ${Math.round(tgt)}ft) 안전 한계 이탈 · 자동 상승`, 'err', 3500);
-      try { if (typeof fdrNote === 'function') fdrNote('AFCS FLY-UP'); } catch (e) { _swallow(e); }
+      try { fdrNote('AFCS FLY-UP'); } catch (e) { _swallow(e); }
     }
   }
   // GSPD — 지상속도 목표 범위(전후 −10 ~ +50kt · 좌우 −20 ~ +20kt)
-  try { if (gspdOn) { gspdRefFwd = _plcCl(gspdRefFwd, PAN_AFCS.gsFwd[0], PAN_AFCS.gsFwd[1]); gspdRefLat = _plcCl(gspdRefLat, PAN_AFCS.gsLat[0], PAN_AFCS.gsLat[1]); } } catch (e) { _swallow(e); }
+  try { if (gspdOn) { gspdRefFwd = clamp(gspdRefFwd, PAN_AFCS.gsFwd[0], PAN_AFCS.gsFwd[1]); gspdRefLat = clamp(gspdRefLat, PAN_AFCS.gsLat[0], PAN_AFCS.gsLat[1]); } } catch (e) { _swallow(e); }
   // IAS 목표 — 30kt ~ VNE
-  try { if (plcCdvOn().as) selSpd = _plcCl(selSpd, PAN_AFCS.iasMin, _plcVne()); } catch (e) { _swallow(e); }
+  try { if (plcCdvOn().as) selSpd = clamp(selSpd, PAN_AFCS.iasMin, _plcVne()); } catch (e) { _swallow(e); }
 }
 // AFCS STRIP(지도 화면 위 · 48-panther.js _panMfd) — 축마다 걸린 모드 / 무장 · 기본 모드(ATT · SAS)
 function panAfcsStrip() {
@@ -142,7 +142,7 @@ function plcCdv(k) {
     if (k === 'hht') {
       if (crhtOn && hhtOn) toggleCrht();
       else if ((S.spd || 0) > 60) _plcToast('H.HT 는 60kt 아래에서 겁니다', 'warn');
-      else { const keep = selCrht; if (!crhtOn) toggleCrht(); selCrht = keep; hhtOn = true; if (typeof updateHoverBtns === 'function') updateHoverBtns(); }
+      else { const keep = selCrht; if (!crhtOn) toggleCrht(); selCrht = keep; hhtOn = true; updateHoverBtns(); }
     }
     else if (k === 'crht') crhtPush();
     else if (k === 'tdn') tdhEngage();
@@ -226,16 +226,16 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'arcCrs') arcKnob('u1', 'crs', d); else if (id === 'arcOp') arcKnob('u1', 'op', d); else if (id === 'arcFrq') arcKnob('u1', 'frq', d);
   else if (id === 'atten') plc.atten = _plcStep(['OFF', 'AUTO', 'SEVERE'], plc.atten, d);
   // HF
-  else if (id === 'hfVol') { if (inner) { plc.hf.vol = _plcCl(plc.hf.vol + d, 0, 10); if ((plc.hf.vol > 0) !== panr.hf.on) panrAct('hf:pwr'); } else plc.hf.sql = _plcCl(plc.hf.sql + d, 0, 10); }
+  else if (id === 'hfVol') { if (inner) { plc.hf.vol = clamp(plc.hf.vol + d, 0, 10); if ((plc.hf.vol > 0) !== panr.hf.on) panrAct('hf:pwr'); } else plc.hf.sql = clamp(plc.hf.sql + d, 0, 10); }
   else if (id === 'hfDsbl') plcUi.sql = !plcUi.sql;
   else if (id === 'hfChan') { if (panr.hf.on) { const n = _plcTry(() => PAN_HF_CH.length, 1); pans.hf.ch = d > 0 ? pans.hf.ch : (pans.hf.ch - 2 + n * 2) % n; pansAct('hfch'); } }
   else if (id === 'hfLd') { plc.hf.cur = 1; if (panr.hf.on) try { panHfRetune(); } catch (e) { _swallow(e); } }
   else if (id === 'hfCur') {
-    if (!inner) plc.hf.cur = _plcCl(plc.hf.cur + d, 0, PLC_HF_F.length - 1);
+    if (!inner) plc.hf.cur = clamp(plc.hf.cur + d, 0, PLC_HF_F.length - 1);
     else if (panr.hf.on) {
       const f = PLC_HF_F[plc.hf.cur][0];
-      if (f === 'MODE') panrAct('hf:mode'); else if (f === 'PWR') plc.hf.pwr = _plcCl(plc.hf.pwr + d, 0, 2);
-      else { panr.hf.f = _plcCl(+(panr.hf.f + d * f).toFixed(4), 2, 29.9999); try { panHfRetune(); } catch (e) { _swallow(e); } _panrSave(); }
+      if (f === 'MODE') panrAct('hf:mode'); else if (f === 'PWR') plc.hf.pwr = clamp(plc.hf.pwr + d, 0, 2);
+      else { panr.hf.f = clamp(+(panr.hf.f + d * f).toFixed(4), 2, 29.9999); try { panHfRetune(); } catch (e) { _swallow(e); } _panrSave(); }
     }
   }
   // EMERG FLOAT
@@ -254,10 +254,10 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'hook') { plc.nwLock = !plc.nwLock; try { uiToast(plc.nwLock ? 'NOSE WHEEL LOCKED — 앞바퀴 고정(곧게)' : 'NOSE WHEEL FREE — 앞바퀴 자유(택시 선회)', '', 1800); } catch (e) { _swallow(e); } }
   else if (id === 'hookArm') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } }
   // DIRECT GYRO 1(기장 HSI — hdgRef) · 2(부조종사 쪽 상태)
-  else if (id === 'dg1') { const want = up ? 'MG' : 'DG'; try { if (typeof hdgRef !== 'undefined' && hdgRef !== want && typeof toggleHdgRef === 'function') toggleHdgRef(); } catch (e) { _swallow(e); } }
+  else if (id === 'dg1') { const want = up ? 'MG' : 'DG'; try { if (typeof hdgRef !== 'undefined' && hdgRef !== want) toggleHdgRef(); } catch (e) { _swallow(e); } }
   else if (id === 'dg2') plc.gyro.m2 = up ? 'MG' : 'DG';
   else if (id === 'leftLt') plc.leftLt = up ? 'PIL' : 'COP';
-  else if (id === 'dgL1' || id === 'dgR1') { try { if (typeof dgAdjust === 'function') dgAdjust(id === 'dgL1' ? -1 : 1); } catch (e) { _swallow(e); } }
+  else if (id === 'dgL1' || id === 'dgR1') { try { dgAdjust(id === 'dgL1' ? -1 : 1); } catch (e) { _swallow(e); } }
   else if (id === 'dgL2' || id === 'dgR2') { if (plc.gyro.m2 === 'DG') plc.gyro.e2 = (plc.gyro.e2 + (id === 'dgL2' ? -1 : 1) + 360) % 360; }
   // PARKING — 주기 브레이크(스페이스 두 번과 같은 것)
   else if (id === 'park') { try { if (typeof simParkBrake !== 'undefined') simParkBrake = !simParkBrake; } catch (e) { _swallow(e); } }
@@ -266,13 +266,13 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'hhtK') { selHht = _plcStep10(selHht, d, PLC_HHT[0], PLC_HHT[PLC_HHT.length - 1]); }
   else if (id === 'crhtK') { selCrht = _plcStep10(selCrht, d, PLC_CRHT[0], PLC_CRHT[PLC_CRHT.length - 1]); try { fcpPre.crht = true; } catch (e) { _swallow(e); } }
   else if (id === 'cplC' || id === 'cplY' || id === 'fdC' || id === 'fdY') plcCdvSel(id);
-  else if (id === 'cdv:dim') plc.cdvDim = _plcCl((plc.cdvDim ?? 8) + d, 0, 10);
+  else if (id === 'cdv:dim') plc.cdvDim = clamp((plc.cdvDim ?? 8) + d, 0, 10);
   // 오디오
   else if (p[0] === 'cop' || p[0] === 'pil') {
     const A = plc.aud[p[0]];
     if (p[1] === 'v') {
       if (inner && d === 0) { const t = PLC_AUD.find(x => x[0] === p[2]); if (t[2]) { A.mic = t[2]; if (p[0] === 'pil') _plcMic(t[2]); } }
-      else { A.vol[p[2]] = _plcCl(A.vol[p[2]] + d, 0, 10); if (p[2] === 'uhf' && p[0] === 'pil') try { window.cduSetUvhfVol(A.vol.uhf * 10); } catch (e) { _swallow(e); } }
+      else { A.vol[p[2]] = clamp(A.vol[p[2]] + d, 0, 10); if (p[2] === 'uhf' && p[0] === 'pil') try { window.cduSetUvhfVol(A.vol.uhf * 10); } catch (e) { _swallow(e); } }
     }
     else if (p[1] === 'l') A.lis[p[2]] = !A.lis[p[2]];
     else if (p[1] === 'sel') A.sel = A.sel === 'N' ? 'EMER' : 'N';
@@ -287,7 +287,7 @@ function plcUp(id) {                                             // 스프링 �
 }
 // 눈금 노브 — 지금 값에서 다음 눈금으로
 // 10ft 한 칸 — 10 단위가 아니면(지금 높이로 건 1,237 등) 먼저 그쪽 10 단위로(▲ 1,240 · ▼ 1,230)
-function _plcStep10(v, d, lo, hi) { const n = d > 0 ? Math.floor(v / 10) * 10 + 10 : Math.ceil(v / 10) * 10 - 10; return Math.max(lo, Math.min(hi, n)); }
+function _plcStep10(v, d, lo, hi) { const n = d > 0 ? Math.floor(v / 10) * 10 + 10 : Math.ceil(v / 10) * 10 - 10; return clamp(n, lo, hi); }
 
 // ── 다시 그리기(바뀐 것만) ──
 let _plcRoot = null, _plcIdx = null;
@@ -317,8 +317,8 @@ function plcRender() {
   tog('dopPwr', D.pwr === 'ON' ? 'up' : D.pwr === 'OFF' ? 'mid' : 'dn'); tog('dopTest', D.test === 'FLIGHT' ? 'up' : D.test === 'OFF' ? 'mid' : 'dn');
   cap('sea', dopOn && (D.sea || D.test !== 'OFF')); cap('land', dopOn && (!D.sea || D.test !== 'OFF')); cap('dopmem', dopOn && (D.pwr === 'SIL' || D.test !== 'OFF')); rot('dopCal', plc.cal ? 60 : -40);
   // GPS
-  const gOn = pw && panr.gps.on && _plcBrk('GPS'), gt = gOn ? panrGpsText() : ['', ''], esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  txt('gps1', esc(gt[0])); txt('gps2', esc(gt[1])); rot('gpsOn', panr.gps.on ? 40 : -110);
+  const gOn = pw && panr.gps.on && _plcBrk('GPS'), gt = gOn ? panrGpsText() : ['', ''];
+  txt('gps1', escHtml(gt[0])); txt('gps2', escHtml(gt[1])); rot('gpsOn', panr.gps.on ? 40 : -110);
   ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'].forEach(k => on('gps:' + k, gOn && panr.gps.page === k));
   // AFCS
   const ax = _plcTry(() => afcsAxes(), null), brkAp = _plcBrk('AP'), tst = now < panr.lane.test;
@@ -356,7 +356,7 @@ function plcRender() {
   if (ad && u1) {
     const off = !pw || ad.off; txt('arcCh', off ? '' : ad.chCur ? `<tspan class="cur">${ad.ch}</tspan>` : (ad.ch || ''));
     let f = ad.l1 || ''; if (!off && ad.curIdx != null) { const s = f.padStart(7, '0'), q = [0, 1, 2, 4, 5][ad.curIdx], wd = ad.curIdx === 4 ? 2 : 1; f = `${s.slice(0, q)}<tspan class="cur">${s.slice(q, q + wd)}</tspan>${s.slice(q + wd)}`; }
-    txt('arcF', off ? '' : f); txt('arcS', off ? '' : esc((ad.l2 || '').slice(0, 26)));
+    txt('arcF', off ? '' : f); txt('arcS', off ? '' : escHtml((ad.l2 || '').slice(0, 26)));
     const AO = [-84, -48, -14, 26, 62, 104, 240], AF = [-118, -82, -46, 4, 42, 78, 116];
     rot('arcOp', AO[ARC_OP.indexOf(u1.op)]); rot('arcFrq', AF[ARC_FRQ.indexOf(u1.frq)]); rot('arcVol', (u1.vol - 50) * 2.7);
     on('arcPullOp', u1.pull.op); on('arcPullFrq', u1.pull.frq); on('arcSq', u1.sqOff);
@@ -402,7 +402,7 @@ function plcRender() {
   _plcRoot.parentNode.style.setProperty('--lc-k', tod === 'NIGHT' ? Math.round(16 + lt * 22) + '%' : tod === 'DUSK' ? Math.round(45 + lt * 35) + '%' : '100%');
   _plcRoot.classList.toggle('night', tod === 'NIGHT');
 }
-function _plcDial(V, A, v) { for (let i = 1; i < V.length; i++) if (v <= V[i]) { const t = _plcCl((v - V[i - 1]) / (V[i] - V[i - 1]), 0, 1); return Math.round(A[i - 1] + (A[i] - A[i - 1]) * t); } return A[A.length - 1]; }
+function _plcDial(V, A, v) { for (let i = 1; i < V.length; i++) if (v <= V[i]) { const t = clamp((v - V[i - 1]) / (V[i] - V[i - 1]), 0, 1); return Math.round(A[i - 1] + (A[i] - A[i - 1]) * t); } return A[A.length - 1]; }
 
 // ── 누름 ──
 let _plcHold = null, _plcRep = null, _plcMom = null;
@@ -479,8 +479,8 @@ function plcZoom(pl, ms, px, py) {
   { const zk = 2.4, mw = LC_W / zk, mh = LC_H / zk;
     if ((w > mw * 1.05 || h > mh * 1.05) && Number.isFinite(px)) {
       const [cx, cy] = _plcToSvg(px, py), nw = Math.min(w, mw), nh = Math.min(h, Math.max(mh * 0.5, nw * 0.75));
-      x = _plcCl(cx - nw / 2, x, x + w - nw); y = _plcCl(cy - nh / 2, y, y + h - nh); w = nw; h = nh; } }
-  x = w < LC_W ? _plcCl(x, 0, LC_W - w) : x; y = h < LC_H ? _plcCl(y, 0, LC_H - h) : y;   // 그림 밖(검은 바닥)이 덜 보이게
+      x = clamp(cx - nw / 2, x, x + w - nw); y = clamp(cy - nh / 2, y, y + h - nh); w = nw; h = nh; } }
+  x = w < LC_W ? clamp(x, 0, LC_W - w) : x; y = h < LC_H ? clamp(y, 0, LC_H - h) : y;   // 그림 밖(검은 바닥)이 덜 보이게
   PLC_ZM.cur = pl; _plcRoot.classList.add('lc-zoom'); _plcVbTo([x, y, w, h], ms);
   // 창이 통째로 줄어 보이면(07a 창 배율) 돌아가기 단추가 손가락보다 작아진다 — 줄어든 만큼 되키운다
   const bk = _plcRoot.querySelector('.lc-back'), k = _plcRoot.getBoundingClientRect().width / (_plcRoot.offsetWidth || 1);
@@ -512,7 +512,7 @@ function plcMount() {
   plcRender();
 }
 if (PLC_ON) {
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && PLC_ZM.cur && _plcRoot && _plcRoot.getClientRects().length) plcZoom(null); });
+  appEscOn(() => { if (PLC_ZM.cur && _plcRoot && _plcRoot.getClientRects().length) plcZoom(null); });
   try { appRegister({ plcZoom }); } catch (e) { _swallow(e); }
 }
 // ── EMERG FLOAT — MAN: 늘 무장 · AUTO: 80kt 이상 · 200ft 이상에서 무장(땅에 닿으면 해제) · OFF ──
@@ -523,7 +523,7 @@ function plcFloatArmedWant() {
   if (plc.fltMode === 'MAN') return true;
   if (plc.fltMode !== 'AUTO') { plcUi.fltLatch = false; return false; }
   const ias = _plcTry(() => (typeof simModeOn !== 'undefined' && simModeOn ? simAirspeed() : S.spd), 0) || 0;
-  const agl = _plcTry(() => (typeof radarAltFt === 'function' ? radarAltFt() : S.alt), 0) || 0;
+  const agl = _plcTry(() => radarAltFt(), 0) || 0;
   if (ias >= PLC_FLT_KT && agl >= PLC_FLT_FT) plcUi.fltLatch = true;
   else if (agl < 5 && ias < 30) plcUi.fltLatch = false;
   return !!plcUi.fltLatch;
@@ -536,12 +536,8 @@ function plcFloatTick(user) {
   else { panr.float = want; try { ovhdSet('fltArmSw', want === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } _panrSave(); }
   _plcSave();
 }
-// 침수 감지 — 무장한 채 물에 닿으면 플로트를 부풀린다(14-simmode.js simDitchCheck 앞에서)
-if (PLC_ON && typeof simDitchCheck === 'function') {
-  const f0 = simDitchCheck;
-  simDitchCheck = function () {
-    try { if (panr.float === 'ARMED' && !panr.floatInfl && typeof simWaterBelow === 'function' && simWaterBelow()) { panr.floatInfl = true; _panrSave(); _plcToast('침수 감지 — 비상 플로트 자동 팽창', 'warn', 3000); } } catch (e) { _swallow(e); }
-    return f0.apply(this, arguments);
-  };
-}
+// 침수 감지 — 무장한 채 물에 닿으면 플로트를 부풀린다(14-simmode.js simDitchCheck 의 연결점 — 판정 앞에서)
+if (PLC_ON) appHook('simDitchCheck', () => {
+  try { if (panr.float === 'ARMED' && !panr.floatInfl && typeof simWaterBelow === 'function' && simWaterBelow()) { panr.floatInfl = true; _panrSave(); _plcToast('침수 감지 — 비상 플로트 자동 팽창', 'warn', 3000); } } catch (e) { _swallow(e); }
+});
 if (PLC_ON) { plcMount(); setInterval(() => { try { plcFloatTick(); plcMount(); plcRender(); } catch (e) { _swallow(e); } }, 400); setInterval(() => { try { plcAfcsTick(); } catch (e) { _swallow(e); } }, 200); }

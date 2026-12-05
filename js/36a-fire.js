@@ -7,7 +7,7 @@
 // 병은 둘 — 한 번 쓰면 빈다(FIRE EXTG M · FIRE EXTG R 조언). ARM 된 곳이 없으면 방출되지 않고 병도 남는다.
 // 불은 🧰 도구 → 🔥 화재(교관)에서 넣는다 — '잘 안 꺼지는 불'은 두 병이 다 들어가야 꺼진다.
 
-const _frOv = (id, d) => { try { const v = typeof ovhdGet === 'function' ? ovhdGet(id) : undefined; return v === undefined ? d : v; } catch (e) { return d; } };
+const _frOv = (id, d) => { try { const v = ovhdGet(id); return v === undefined ? d : v; } catch (e) { return d; } };
 const FIRE_ZONES = {
   e1: { cas: '1 ENGINE FIRE', name: 'ENG1', arm: () => _frOv('fire1', 'UNARMED') === 'ARM' },
   e2: { cas: '2 ENGINE FIRE', name: 'ENG2', arm: () => _frOv('fire2', 'UNARMED') === 'ARM' },
@@ -17,14 +17,14 @@ const FIRE_OUT_S = 3;                                   // 방출 뒤 불이 꺼
 const fireSys = { on: {}, need: {}, hit: {}, outT: {}, btl: { MAIN: true, RESERVE: true }, log: [] };
 function _fireSay(msg, kind) {
   try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); }
-  try { if (typeof fdrNote === 'function') fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); }
+  try { fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); }
   fireSys.log.push(msg); if (fireSys.log.length > 20) fireSys.log.shift();
 }
-function _fireRefresh() { try { if (typeof firePanelRender === 'function') firePanelRender(); } catch (e) { _swallow(e); } }
+function _fireRefresh() { try { firePanelRender(); } catch (e) { _swallow(e); } }
 // 불 넣기 — shots: 꺼지는 데 드는 병 수(1 보통 · 2 잘 안 꺼지는 불)
 function fireStart(z, shots) {
   if (!FIRE_ZONES[z]) return;
-  fireSys.on[z] = true; fireSys.need[z] = Math.max(1, Math.min(2, +shots || 1)); fireSys.hit[z] = 0; delete fireSys.outT[z];
+  fireSys.on[z] = true; fireSys.need[z] = clamp(+shots || 1, 1, 2); fireSys.hit[z] = 0; delete fireSys.outT[z];
   _fireSay(`${FIRE_ZONES[z].cas} — 화재 발생`, 'err');
   _fireRefresh();
 }
