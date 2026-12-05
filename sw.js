@@ -1,9 +1,10 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v901';
+const CACHE = 'vfr-flight-v902';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
+  './remote.html',
   './manifest.json',
   './icon.png',
   './icon-512.png',
@@ -41,6 +42,7 @@ const CORE  = [
   './js/00-style-c.js',
   './js/00-gate.js',
   './js/00-ui.js',
+  './js/00-link.js',
   './js/01-state.js',
   './js/01b-state-nav.js',
   './js/02-math.js',
@@ -151,6 +153,8 @@ const CORE  = [
   './js/67-offline.js',
   './js/69-wire.js',
   './js/70-team.js',
+  './js/71-devscr.js',
+  './js/remote-view.js',
 ];
 
 // 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다

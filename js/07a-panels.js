@@ -323,9 +323,11 @@ function applyPanels() {
     const pop = ckC(k, 'pop'); if (pop) return pop;
     let h = hostOf0(k);
     if ((k === 'ovhd' || k === 'lcon') && h && [L, M, R, B].includes(h) && !_vis(h)) h = null;
+    if (k === 'cdu' && h && [L, M, R, B].includes(h) && !_vis(h)) h = appHookPipe('panelHost', null, k) || h;   // 기기에 띄운 CDU — 접힌 창보다 보관 자리(71-devscr.js)
     // CDU — 조종석만 띄운 Cockpit Mode 가 아니어도(분할 창 · SIM Mode 새 창의 3D 조종석) 다른 곳에 없으면 조종석 CDU 칸에
-    if (!h && k === 'cdu') { try { if (!cduOvActive()) return _ckCduSlot(); } catch (e) { _swallow(e); } }
-    return h || (k === 'map' ? sysMapHost() : null) || ckC(k, 'mini');
+    if (!h && k === 'cdu') { try { if (!cduOvActive()) return _ckCduSlot() || appHookPipe('panelHost', null, k); } catch (e) { _swallow(e); } }
+    // 어디에도 없으면 걸이 'panelHost' 에 묻는다 — 📱 기기 분리(71-devscr.js)가 휴대 기기에 띄운 화면을 보이지 않는 보관 자리에 펼쳐 둔다
+    return h || (k === 'map' ? sysMapHost() : null) || ckC(k, 'mini') || appHookPipe('panelHost', null, k);
   };
   ['pfd', 'map', 'cdu', 'm3d', 'plan', 'ovhd', 'sysp', 'lcon', 'grip', 'msn', 'atc'].concat(Object.keys(window.CN_WRAPS || {}), Object.keys(window.EXTRA_WRAPS || {})).forEach(k => {
     const el = document.getElementById(wrapIds[k]);

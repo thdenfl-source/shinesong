@@ -585,7 +585,7 @@ function settingsReset() {
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
-const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
+const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['📱 기기 분리(휴대폰 · 태블릿)', 'rdPanel'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['❓ 도움말', 'toggleHelp']];
 // 맨 위 두 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
 const TOOLS_LIVE = [
   ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],
@@ -632,73 +632,7 @@ function toggleTools(ev) {
   } else { m.style.top = '6px'; m.style.maxHeight = Math.max(120, vh - 12) + 'px'; }
 }
 
-// ── 인터넷 중계 · 암호 · QR — 두 대 협동 비행(편대 방 · 40-crew.js) · 설정 옮기기 QR(58-help-qr.js)이 쓴다 ──
-//   (교관 화면 · 기기 잇기는 없앴다 — 인터넷이 늘 안정적이어야 하고 무겁고 복잡해서)
-//   중계: 공개 MQTT(웹소켓)의 같은 방 이름에 붙어 주고받는다. 내용은 방의 열쇠로 암호화(AES-GCM)해 중계는 읽지 못한다.
-const _u8b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const _b64u8 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-async function _rtcKey(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
-async function rtcEnc(keyB64, text) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), k = await _rtcKey(_b64u8(keyB64));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(text)));
-  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return _u8b64(out);
-}
-async function rtcDec(keyB64, b64) {
-  const all = _b64u8(b64), k = await _rtcKey(_b64u8(keyB64));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12)));
-}
-const RTC_MQTT_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081'];
-// MQTT 3.1.1(QoS 0) 아주 작은 부분만 — CONNECT · SUBSCRIBE · PUBLISH · PINGREQ
-const _mq = {
-  str(t) { const b = new TextEncoder().encode(t); return [b.length >> 8, b.length & 255, ...b]; },
-  len(n) { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; },
-  pkt(type, body) { return new Uint8Array([type, ..._mq.len(body.length), ...body]); },
-  connect(id) { return _mq.pkt(0x10, [..._mq.str('MQTT'), 4, 0x02, 0, 60, ..._mq.str(id)]); },
-  subscribe(topic) { return _mq.pkt(0x82, [0, 1, ..._mq.str(topic), 0]); },
-  publish(topic, text) { return _mq.pkt(0x30, [..._mq.str(topic), ...new TextEncoder().encode(text)]); },
-  // 받은 바이트를 패킷으로 — [{ type, topic, text }] · 남은 조각은 buf 에 둔다
-  parse(st) {
-    const out = [], b = st.buf;
-    let i = 0;
-    while (i + 2 <= b.length) {
-      let mul = 1, n = 0, j = i + 1, d;
-      do { if (j >= b.length) return out; d = b[j++]; n += (d & 127) * mul; mul *= 128; } while (d & 128);
-      if (j + n > b.length) break;
-      const type = b[i] & 0xf0, body = b.subarray(j, j + n);
-      if (type === 0x30) { const tl = (body[0] << 8) | body[1]; out.push({ type, ret: (b[i] & 1) === 1, topic: new TextDecoder().decode(body.subarray(2, 2 + tl)), text: new TextDecoder().decode(body.subarray(2 + tl)) }); }   // ret — 남겨 두었던 글(구독하자마자 받은 것 · 70-team.js 방 목록)
-      else out.push({ type });
-      i = j + n;
-    }
-    st.buf = b.slice(i);
-    return out;
-  },
-};
-// 링크 하나 — rx 방을 듣고 tx 방으로 보낸다. 검사는 window._rtcLinkFactory 로 바꿔 낀다
-function rtcLinkOpen(rx, tx, onText) {
-  if (typeof window._rtcLinkFactory === 'function') return window._rtcLinkFactory(rx, tx, onText);
-  const L = { ready: false, closed: false, ws: null, ping: null, pub(t) { if (L.ready) try { L.ws.send(_mq.publish(tx, t)); } catch (e) { _swallow(e); } },
-    close() { L.closed = true; clearInterval(L.ping); try { L.ws.close(); } catch (e) { _swallow(e); } } };
-  let k = 0;
-  const go = () => {
-    if (L.closed) return;
-    if (k >= RTC_MQTT_URLS.length) { k = 0; setTimeout(go, 5000); return; }      // 모두 안 되면 5초 뒤 처음부터
-    let ws; try { ws = new WebSocket(RTC_MQTT_URLS[k++], ['mqtt']); } catch (e) { _swallow(e); go(); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer';
-    const st = { buf: new Uint8Array(0) };
-    ws.onopen = () => ws.send(_mq.connect('ss' + Math.random().toString(36).slice(2, 12)));
-    ws.onmessage = e => {
-      const nb = new Uint8Array(e.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
-      for (const p of _mq.parse(st)) {
-        if (p.type === 0x20) { ws.send(_mq.subscribe(rx)); L.ready = true; clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); } }, 30000); }
-        else if (p.type === 0x30 && p.topic === rx) onText(p.text);
-      }
-    };
-    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); };   // 끊기면 다시(다음 중계로)
-    ws.onerror = () => { try { ws.close(); } catch (e) { _swallow(e); } };
-  };
-  go();
-  return L;
-}
+// (인터넷 중계 · 암호 · 직접 통로 — rtcEnc · rtcDec · rtcLinkOpen · rdBus — 는 js/00-link.js 로 옮겼다 · 앱과 휴대 기기 화면 remote.html 이 함께 쓴다)
 // ── QR — 만들기(vendor/qrcode.js) · 읽기(BarcodeDetector 가 있으면 그것, 없으면 vendor/jsQR.min.js) — 필요할 때만 읽어 온다 ──
 async function qrSvg(text) {
   if (typeof qrcode !== 'function') await libNeed('qr');

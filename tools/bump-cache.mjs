@@ -11,4 +11,5 @@ const next = process.argv[2] ? +process.argv[2] : cur + 1;
 fs.writeFileSync('sw.js', sw.replace(/vfr-flight-v\d+/, 'vfr-flight-v' + next));
 const n = (html.match(/\.js\?v=\d+"/g) || []).length;
 fs.writeFileSync('index.html', html.replace(/\.js\?v=\d+"/g, `.js?v=${next}"`));
+if (fs.existsSync('remote.html')) fs.writeFileSync('remote.html', fs.readFileSync('remote.html', 'utf8').replace(/\.js\?v=\d+"/g, `.js?v=${next}"`));   // 📱 휴대 기기 화면
 console.log(`캐시 v${cur} → v${next} (index.html 스크립트 ${n}개)`);

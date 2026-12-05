@@ -13,7 +13,7 @@ try { changed = git('diff', '--name-only', base, 'HEAD'); }
 catch (e) { console.log('diff 실패 — 건너뜁니다:', e.message); process.exit(0); }
 
 const files = changed.split('\n').filter(Boolean);
-if (!files.includes('index.html') && !files.some(f => f.startsWith('js/'))) {
+if (!files.includes('index.html') && !files.includes('remote.html') && !files.some(f => f.startsWith('js/'))) {
   console.log('앱 파일 변경 없음 — 확인 불필요.'); process.exit(0);
 }
 
@@ -34,11 +34,13 @@ else if (before && now === before) {
 // 섞이면 버튼이 옛 함수를 불러 아무 일도 없다(3D FCP 버튼이 그랬다).
 {
   const num = (now.match(/(\d+)$/) || [])[1];
-  const tags = [...fs.readFileSync('index.html', 'utf8').matchAll(/<script src="js\/[^"]+?\?v=(\d+)"/g)].map(m => m[1]);
-  const plain = (fs.readFileSync('index.html', 'utf8').match(/<script src="js\/[^"?]+"/g) || []).length;
-  if (plain || tags.some(t => t !== num)) {
-    console.error(`✗ index.html 스크립트 꼬리표(?v=)가 캐시 버전(${num})과 다릅니다 — 꼬리표 없음 ${plain}개 · 다른 번호 ${tags.filter(t => t !== num).length}개`);
-    process.exit(1);
+  for (const page of ['index.html', 'remote.html'].filter(f => fs.existsSync(f))) {   // 앱 · 📱 휴대 기기 화면
+    const tags = [...fs.readFileSync(page, 'utf8').matchAll(/<script src="js\/[^"]+?\?v=(\d+)"/g)].map(m => m[1]);
+    const plain = (fs.readFileSync(page, 'utf8').match(/<script src="js\/[^"?]+"/g) || []).length;
+    if (plain || tags.some(t => t !== num)) {
+      console.error(`✗ ${page} 스크립트 꼬리표(?v=)가 캐시 버전(${num})과 다릅니다 — 꼬리표 없음 ${plain}개 · 다른 번호 ${tags.filter(t => t !== num).length}개`);
+      process.exit(1);
+    }
   }
 }
 console.log(`✓ 캐시 버전 ${before || '(신규)'} → ${now}`);
