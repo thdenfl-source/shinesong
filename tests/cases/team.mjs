@@ -65,7 +65,8 @@ export async function run(page, t) {
       pw: !!(w && w.querySelector('[data-tmv="rpw"][type="password"]')) };
   });
   t.ok(lob.open && lob.start && lob.roles === 4 && lob.create && lob.pw, `시작 화면 TEAM WORK → 앱이 뜨면 방 창(임무 ${lob.roles}가지 · 방 만들기 · 비밀번호 칸)`);
-  await p2.evaluate(() => toggleTeam(false));
+  const lobGone = await p2.evaluate(() => { toggleTeam(false); return sessionStorage.getItem('teamLobby'); });
+  t.ok(lobGone === null, `방에 들지 않고 방 창을 닫으면 — 새로 고치거나 기종을 바꿔도 다시 뜨지 않는다(시작 화면에서 TEAM WORK 를 고를 때만) (${lobGone})`);
 
   // ── 1 방 만들기(조종사 · 🔒) — 목록 글에는 확인 값만, 비밀번호 · 열쇠는 없다 · 방 안의 글은 암호 ──
   const PW = 'k' + Math.random().toString(36).slice(2, 10);   // 검사 때마다 새로 만든다(코드에 적어 두지 않는다)

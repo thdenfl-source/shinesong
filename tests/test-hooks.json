@@ -21,6 +21,7 @@
  "mfdFailSet": "MFD 고장 넣기",
  "rdrPower": "레이더 전원 상태",
  "msnInPanel": "전탐석이 패널 안에 열렸는지",
+ "msnZoomGet": "Vendor 화면 확대 배율 · 옮김 읽기(두 손가락 벌리기 · ＋ − 단추)",
  "mirrorList": "미러로 연결된 창 목록",
  "arcSetBit": "ARC-210 자체 시험(BIT) 결과 넣기",
  "kaConZoomed": "KA-32 콘솔 판 확대 여부",

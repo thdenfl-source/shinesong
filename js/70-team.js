@@ -482,7 +482,7 @@ function _tmVnd(m) {
 }
 // 만짐 알아보기 — 전탐석 화면(#msn-root) 안의 누름 · 휠 · 키, 조이스틱 HCU(12-joystick.js → hcuPress)
 ['pointerdown', 'wheel'].forEach(t => document.addEventListener(t, e => {
-  try { if (team.room && typeof _msnEl !== 'undefined' && _msnEl && e.target && _msnEl.contains(e.target)) teamVendorTouch(); } catch (er) { _swallow(er); }
+  try { if (team.room && typeof _msnEl !== 'undefined' && _msnEl && e.target && _msnEl.contains(e.target) && !(e.type === 'wheel' && (e.ctrlKey || e.metaKey)) && !(e.target.closest && e.target.closest('.msn-zm'))) teamVendorTouch(); } catch (er) { _swallow(er); }   // 화면 확대(제 화면만)는 이끎을 가져오지 않는다
 }, { capture: true, passive: true }));
 document.addEventListener('keydown', () => { try { if (team.room && typeof _msnHover !== 'undefined' && _msnHover) teamVendorTouch(); } catch (e) { _swallow(e); } }, true);
 try { if (typeof hcuPress === 'function') { const _hcu0 = hcuPress; window.hcuPress = function () { teamVendorTouch(); return _hcu0.apply(this, arguments); }; } } catch (e) { _swallow(e); }
@@ -898,7 +898,11 @@ function _tmBar() {
 function toggleTeam(force) {
   let w = document.getElementById('team-wrap');
   const open = !!(w && w.style.display === 'flex');
-  if (force === false || (force === undefined && open)) { if (w) w.style.display = 'none'; _tmLobbyOpen(false); return false; }
+  if (force === false || (force === undefined && open)) {
+    if (w) w.style.display = 'none'; _tmLobbyOpen(false);
+    try { sessionStorage.removeItem('teamLobby'); } catch (e) { _swallow(e); }   // 방에 들지 않고 닫았으면 — 새로 고침 · 기종 바꿈에 다시 뜨지 않게(시작 화면 TEAM WORK 로 고를 때만)
+    return false;
+  }
   if (!w) {
     w = document.createElement('div'); w.id = 'team-wrap'; w.className = 'diag-like crew-wrap tm-wrap'; document.body.appendChild(w);
     w.addEventListener('click', e => { if (e.target === w) { toggleTeam(false); return; } const b = e.target.closest('[data-tm]'); if (b) _tmClick(b, w).catch(er => { team.err = (er && er.message) || '들어가지 못했습니다'; _tmRender(true); }); });

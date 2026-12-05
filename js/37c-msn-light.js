@@ -250,6 +250,14 @@ html.ac-aw189 #msn-open-btn{display:block}
 @media (max-width:1100px){.msn-body{grid-template-columns:1fr;overflow:auto}.msn-disp{min-height:70vh}.msn-right{overflow:visible}}
 /* Vendor 창(창 안의 전탐석) — 좁으면 표시기를 위 · 조작기를 아래에(조작기는 창 너비에 맞춰 줄인다 --msn-z) */
 @container (max-width:1100px){.msn-body{grid-template-columns:1fr;grid-template-rows:auto auto;overflow:auto}.msn-disp{height:62cqh;min-height:260px}.msn-right{overflow:visible;zoom:var(--msn-z,1)}}
+/* 화면 확대(_mzInit) — 몸통(.msn-body)만 키우고 위 막대는 그대로 위에 · 넘친 곳은 잘라 낸다 */
+#msn-root{overflow:hidden}
+#msn-root .msn-top{position:relative;z-index:3}
+.msn-zm{display:inline-flex;align-items:center;gap:2px}
+.msn-top .msn-zm button{min-width:30px;padding:4px 7px;font-size:13px;line-height:1}
+.msn-top .msn-zm button[data-mact="z0"]{min-width:48px;font-size:11px;font-family:monospace}
+#msn-root.mz-on .msn-zm button[data-mact="z0"]{background:#0d4a2a;border-color:#2ecc71;color:#bfffd5}
+#msn-root.mz-pan .msn-body{cursor:grabbing}
 `;
   document.head.appendChild(st);
 }
@@ -363,6 +371,7 @@ function _msnBuild() {
   R.innerHTML = `
   <div class="msn-top"><b>Vendor · 흰수리 전탐석 MISSION CONSOLE</b><span class="msn-ac" data-m="ac"></span><span class="msn-sp"></span>
     <button data-mact="fly">▶ 비행</button><button data-mact="spawn">선박 표적 생성</button><button data-mact="clear">표적 지우기</button><button data-mact="ais" title="AIS 선박 · AIS-SART 를 2D 지도(지도 창)에도 겹친다 — CH4 항법지도에는 늘 보인다">AIS 지도</button>
+    <span class="msn-zm" title="화면 확대 — 두 손가락으로 벌리거나 오므리기 · Ctrl+휠(트랙패드 벌리기) · 확대한 채 두 손가락으로 끌어 옮기기(마우스는 빈 바닥을 끌기)"><button data-mact="z-" title="작게(오므리기)">−</button><button data-mact="z0" title="원래 크기로">100%</button><button data-mact="z+" title="크게(벌리기)">＋</button></span>
     <button data-mact="help">❓</button><button data-mact="popout" title="전탐석을 새 창으로 — 다른 모니터에서 전탐요원이 · 조종석은 이 창에">⧉ 새 창</button><button data-mact="close">조종석 보기 ⤴</button></div>
   <div class="msn-body">
     <div class="msn-disp"><div class="msn-nopwr" data-m="nopwr"></div>
@@ -442,8 +451,8 @@ function _msnBuild() {
   // 조이스틱(화면) — 끌면 기울기 · 놓으면 가운데
   const stick = (sel, J) => {
     const st = R.querySelector(sel), knob = st.querySelector('i');
-    const mv = e => { const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, m = r.width / 2 - 14;
-      let x = (e.clientX - cx) / m, y = (e.clientY - cy) / m; const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }
+    const mv = e => { const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, m = st.offsetWidth / 2 - 14, sc = (r.width / (st.offsetWidth || 1)) || 1;   // sc — 화면 확대(_mzInit)로 커 보이는 만큼
+      let x = (e.clientX - cx) / (m * sc), y = (e.clientY - cy) / (m * sc); const L = Math.hypot(x, y); if (L > 1) { x /= L; y /= L; }
       J.x = x; J.y = -y; knob.style.transform = `translate(${x * m * 0.6}px,${y * m * 0.6}px)`; };
     st.addEventListener('pointerdown', e => { if (e.target.closest('[data-slc],[data-hcu]')) return; e.preventDefault(); st.setPointerCapture(e.pointerId); st._on = true; mv(e); });
     st.addEventListener('pointermove', e => { if (st._on) mv(e); });
@@ -468,6 +477,111 @@ function _msnBuild() {
     const x = (e.clientX - r.left) * rc.width / r.width - G.ox, y = (e.clientY - r.top) * rc.height / r.height - G.oy;
     rdrPickRB(Math.atan2(x, -y) / _mD, Math.hypot(x, y) / G.R * rdr.rng);
   });
+  _mzInit(R);
   dispSet();
   return R;
+}
+// ══ Vendor 화면 확대 — 두 손가락 벌리기 · 오므리기 · Ctrl+휠(트랙패드 벌리기) · 위 막대 − 100% ＋ ══
+//   전탐석은 표시기를 보며 조작하므로 한 번 누르기 · 클릭은 늘 그 자리 장비를 그대로 움직인다(누르기로는 확대하지 않는다)
+//   확대한 채 옮기기 — 두 손가락으로 끌기 · 마우스는 빈 바닥(장비가 아닌 곳)을 끌거나 가운데 단추로 끌기
+//   몸통(.msn-body)만 옮기고 키운다(transform) — 누른 자리는 화면 좌표로 셈하므로 단추 · 화면 누르기가 그대로 맞는다
+const MZ_MAX = 3, MZ_STEP = 1.25;
+const mz = { k: 1, tx: 0, ty: 0 };
+let _mzSyn = false;                 // 확대가 보내는 가짜 pointercancel(먼저 놓인 손가락이 누르던 장비를 놓게) — 그것은 그냥 지나가게
+function _mzBody() { return _msnEl ? _msnEl.querySelector('.msn-body') : null; }
+function _mzS(b) { return (b.getBoundingClientRect().width / ((b.offsetWidth || 1) * mz.k)) || 1; }   // 바깥 창이 줄여 보이는 만큼(분할 창)
+// 화면 좌표 → 몸통 틀 안 자리(옮김 · 키움 전 틀 기준)
+function _mzLocal(b, cx, cy) { const r = b.getBoundingClientRect(), s = _mzS(b); return [(cx - r.left) / s + mz.tx, (cy - r.top) / s + mz.ty]; }
+function _mzApply() {
+  const b = _mzBody(); if (!b) return;
+  const W = b.offsetWidth, H = b.offsetHeight;
+  mz.k = Math.max(1, Math.min(MZ_MAX, mz.k || 1));
+  if (mz.k < 1.005) { mz.k = 1; mz.tx = 0; mz.ty = 0; }
+  else { mz.tx = Math.min(0, Math.max(W - W * mz.k, mz.tx)); mz.ty = Math.min(0, Math.max(H - H * mz.k, mz.ty)); }   // 틀 밖 빈 곳이 보이지 않게
+  const t = mz.k > 1 ? `translate(${mz.tx.toFixed(1)}px, ${mz.ty.toFixed(1)}px) scale(${mz.k.toFixed(4)})` : '';
+  if (b.style.transform !== t) { b.style.transformOrigin = '0 0'; b.style.transform = t; }
+  _msnEl.classList.toggle('mz-on', mz.k > 1);
+  const l = _msnEl.querySelector('[data-mact="z0"]'), p = Math.round(mz.k * 100) + '%'; if (l && l.textContent !== p) l.textContent = p;
+}
+// 화면 자리(cx, cy — 없으면 가운데)를 그대로 둔 채 k 배로
+function msnZoomAt(k, cx, cy) {
+  const b = _mzBody(); if (!b) return mz.k;
+  const p = Number.isFinite(cx) ? _mzLocal(b, cx, cy) : [b.offsetWidth / 2, b.offsetHeight / 2];
+  const c = [(p[0] - mz.tx) / mz.k, (p[1] - mz.ty) / mz.k];
+  mz.k = Math.max(1, Math.min(MZ_MAX, k)); mz.tx = p[0] - c[0] * mz.k; mz.ty = p[1] - c[1] * mz.k;
+  _mzApply(); return mz.k;
+}
+// 위 막대 단추 — 1 크게 · −1 작게 · 0 원래 크기
+function msnZoom(how) { if (!how) { mz.k = 1; _mzApply(); return 1; } return msnZoomAt(mz.k * (how > 0 ? MZ_STEP : 1 / MZ_STEP)); }
+function msnZoomGet() { return { k: mz.k, tx: mz.tx, ty: mz.ty }; }
+// 마우스로 끌어 옮겨도 되는 빈 바닥인가(장비 · 표시 화면 · 단추가 아닌 곳)
+function _mzFloor(t) {
+  if (!t || t.nodeType !== 1 || t.closest('button, input, select, textarea, a[href], canvas, .msn-cell, [data-hcu], [data-slc], [data-cln], [data-dvr], [data-dk], [data-mact]')) return false;
+  try { const c = getComputedStyle(t).cursor; return c === 'auto' || c === 'default'; } catch (e) { return false; }
+}
+function _mzInit(R) {
+  const b = R.querySelector('.msn-body'); if (!b) return;
+  const T = new Map();              // 몸통 위 손가락 — pointerId → { x, y, t(누른 것), live(장비에 닿았나) }
+  let pin = null, drag = null, quietT = 0;
+  const inBody = t => !!(t && t.closest && t.closest('.msn-body'));
+  const stop = e => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+  const two = () => { const v = [...T.values()]; return [v[0], v[1]]; };
+  const pinStart = () => {
+    // 먼저 놓인 손가락이 누르던 장비(HCU 키 · 조이스틱 · 지도 끌기)는 놓는다 — 벌리는 동안 움직이지 않게
+    T.forEach((v, id) => {
+      if (!v.live) return; v.live = false;
+      _mzSyn = true; try { v.t.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch', bubbles: true })); } catch (e) { _swallow(e); } _mzSyn = false;
+    });
+    const [a, c] = two(), p = _mzLocal(b, (a.x + c.x) / 2, (a.y + c.y) / 2);
+    pin = { d0: Math.hypot(a.x - c.x, a.y - c.y) || 1, k0: mz.k, c: [(p[0] - mz.tx) / mz.k, (p[1] - mz.ty) / mz.k] };
+  };
+  const pinMove = () => {
+    const [a, c] = two(), p = _mzLocal(b, (a.x + c.x) / 2, (a.y + c.y) / 2);
+    mz.k = Math.max(1, Math.min(MZ_MAX, pin.k0 * Math.hypot(a.x - c.x, a.y - c.y) / pin.d0));
+    mz.tx = p[0] - pin.c[0] * mz.k; mz.ty = p[1] - pin.c[1] * mz.k; _mzApply();
+  };
+  R.addEventListener('pointerdown', e => {
+    if (_mzSyn || !inBody(e.target)) return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      T.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.target, live: T.size === 0 });
+      if (T.size >= 2) { stop(e); if (!pin) pinStart(); }    // 둘째 손가락은 장비를 누르지 않는다
+      return;
+    }
+    // 마우스 — 확대한 채 가운데 단추(어디서나) · 왼쪽 단추(빈 바닥)로 끌면 옮긴다
+    if (mz.k > 1 && (e.button === 1 || (e.button === 0 && _mzFloor(e.target)))) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: mz.tx, ty: mz.ty, s: _mzS(b), on: e.button === 1 };
+      if (e.button === 1) { stop(e); R.classList.add('mz-pan'); }
+    }
+  }, true);
+  R.addEventListener('pointermove', e => {
+    if (_mzSyn) return;
+    const v = T.get(e.pointerId);
+    if (v) { v.x = e.clientX; v.y = e.clientY; if (pin) pinMove(); if (pin || !v.live) stop(e); return; }
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on && Math.hypot(dx, dy) > 5) { drag.on = true; R.classList.add('mz-pan'); }
+    if (drag.on) { mz.tx = drag.tx + dx / drag.s; mz.ty = drag.ty + dy / drag.s; _mzApply(); stop(e); }
+  }, true);
+  const end = e => {
+    if (_mzSyn) return;
+    const v = T.get(e.pointerId);
+    if (v) { T.delete(e.pointerId); if (!v.live) { stop(e); quietT = performance.now(); } if (T.size < 2) pin = null; return; }
+    if (drag && e.pointerId === drag.id) { if (drag.on) { stop(e); quietT = performance.now(); } drag = null; R.classList.remove('mz-pan'); }
+  };
+  R.addEventListener('pointerup', end, true); R.addEventListener('pointercancel', end, true);
+  // 벌리기 · 끌어 옮기기에 쓴 손가락 뒤의 click 은 버린다(장비 단추가 눌리지 않게)
+  R.addEventListener('click', e => { if (performance.now() - quietT < 350 && inBody(e.target)) stop(e); }, true);
+  R.addEventListener('auxclick', e => { if (e.button === 1 && inBody(e.target)) e.preventDefault(); }, true);
+  // 두 손가락이면 브라우저가 화면을 밀거나 키우지 않게(휴대폰 · 태블릿)
+  const tg = e => { if (e.touches && e.touches.length >= 2 && inBody(e.target) && e.cancelable) e.preventDefault(); };
+  R.addEventListener('touchstart', tg, { passive: false }); R.addEventListener('touchmove', tg, { passive: false });
+  R.addEventListener('gesturestart', e => { if (inBody(e.target)) e.preventDefault(); });   // iPhone · iPad Safari
+  // Ctrl(⌘)+휠 · 트랙패드 벌리기 — 가리킨 자리를 중심으로(휠만 돌리면 종전처럼 장비 · 지도 · 칸 밀기)
+  R.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey) || !inBody(e.target)) return;
+    stop(e);
+    msnZoomAt(mz.k * Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.004), e.clientX, e.clientY);
+  }, { capture: true, passive: false });
+  try { new ResizeObserver(() => { if (mz.k > 1) _mzApply(); }).observe(b); } catch (e) { _swallow(e); }
+  _mzApply();
 }
