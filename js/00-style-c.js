@@ -355,6 +355,29 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .sqr-pg { display: flex; justify-content: center; align-items: center; gap: 10px; } .sqr-pg .sim-btn { flex: none; width: auto; padding: 4px 12px; }
 .sqr-cam video { width: calc(100% - 24px); margin: 8px 12px; border-radius: var(--r-md); }
 #sqr-wrap textarea { flex: 1; min-width: 180px; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); font: 11px var(--f-mono); }
+/* 📱 기기 분리(71-devscr.js) — PC 의 창 · 보관 자리(보는 기기가 있는 동안 CDU 를 화면 밖에 제 크기로 펼쳐 둔다) */
+#rd-wrap .spat-box { width: min(480px, 96vw); }
+#rd-wrap .rd-qr svg { width: min(240px, 64vw); height: auto; }
+#rd-wrap .rd-url { flex: 1 1 150px; min-width: 0; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); padding: 4px 6px; font: 11px var(--f-mono); }
+#rd-wrap .rd-list { flex-direction: column; align-items: flex-start; }
+.rd-dev { padding: 2px 8px; border-radius: 10px; background: #13232e; font-size: 12px; } .rd-dev.rd-mq { color: #ffcc66; } .rd-dev.rd-dc, .rd-dev.rd-bc { color: #7dffa8; }
+#rd-wrap .rd-warn { color: #ffb347; }
+#rd-park { position: fixed; left: -12000px; top: 0; width: 354px; height: 567px; overflow: hidden; pointer-events: none; }
+#rd-park > #cdu-wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 📱 기기 분리 — 휴대 기기 화면(remote.html · remote-view.js): CDU 판을 화면에 맞춰 키우고 누름을 PC 로 보낸다 */
+#rv-root { position: fixed; inset: 0; z-index: 1; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#rv-root #rv-stage { position: absolute; inset: 0; }
+/* (그릇 #cdu-wrap 의 자리 · 크기 · 배율은 remote-view.js 가 제 줄 꾸밈으로 못 박는다 — 앱 꾸밈의 그릇 자리를 이긴다) */
+#rv-root .wedge-slider, #rv-root .cdu-knob { touch-action: none; }
+#rv-root .rv-hit { filter: brightness(1.7); }
+#rv-bar { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top)); z-index: 5; display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 12px; background: rgba(10, 20, 28, 0.82); color: #cde; font: 12px system-ui, sans-serif; transition: opacity 0.6s; }
+#rv-bar.idle { opacity: 0.3; }
+#rv-dot { width: 8px; height: 8px; border-radius: 50%; background: #fb3; } #rv-dot.ok { background: #3e6; } #rv-dot.bad { background: #f44; }
+#rv-bar button { background: none; border: 1px solid #456; color: #cde; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
+#rv-cover { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #cde; font: 15px/1.6 system-ui, sans-serif; background: rgba(0, 0, 0, 0.85); }
+#rv-cover[hidden] { display: none; }
+#rv-cover button { background: #1b2f3c; border: 1px solid #4a6a80; color: #e6f4ff; border-radius: 8px; padding: 8px 16px; font-size: 15px; }
+#rv-cover video { width: min(320px, 80vw); border-radius: 8px; }
 
 /* 팬더 — 흰수리 FCP 판(PFD 아래 소프트키 · 노브 · 트림)은 없다(팬더 계기판이 그 자리까지 쓴다) · 3D FCP · Simple FCP 도 없다 */
 html.ac-as565 #pfd-wrap > .ctrl-bar, html.ac-as565 #fcp-btn, html.ac-as565 #fcp-simple, html.ac-as565 #fcp3d-l, html.ac-as565 #fcp3d-r { display: none !important; }

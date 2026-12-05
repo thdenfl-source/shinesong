@@ -20,4 +20,7 @@ let n = 0;
 const ix2 = ix.replace(/(<script src="js\/[^"?]+\.js)\?v=\d+(?:\.[0-9A-Za-z-]+)?"/g, (s, a) => { n++; return `${a}?v=${stamp}"`; });
 if (!n) { console.error('index.html 에서 ?v= 꼬리표를 찾지 못했습니다'); process.exit(1); }
 fs.writeFileSync(swF, sw2); fs.writeFileSync(ixF, ix2);
+// 📱 휴대 기기 화면(remote.html)도 같은 번호로
+const rvF = path.join(dir, 'remote.html');
+if (fs.existsSync(rvF)) fs.writeFileSync(rvF, fs.readFileSync(rvF, 'utf8').replace(/(<script src="js\/[^"?]+\.js)\?v=\d+(?:\.[0-9A-Za-z-]+)?"/g, (s, a) => `${a}?v=${stamp}"`));
 console.log(`캐시 번호 ${num} → ${stamp} (sw.js · index.html 스크립트 ${n}개)`);

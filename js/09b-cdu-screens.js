@@ -1422,7 +1422,7 @@
 
     function handleVol(id, e, el) {
         const s = el || e.currentTarget;   // 위임에서는 currentTarget이 #cdu-wrap이므로 요소를 직접 받는다
-        s.setPointerCapture(e.pointerId);
+        try { s.setPointerCapture(e.pointerId); } catch (er) { _swallow(er); }   // 📱 기기 분리(71-devscr.js)가 흉내 낸 누름에는 잡을 포인터가 없을 수 있다
         const update = (pe) => {
             const r = s.getBoundingClientRect();
             volumes[id] = Math.round(clamp((pe.clientX - r.left) / r.width * 100, 0, 100));

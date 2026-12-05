@@ -42,6 +42,8 @@ function _buildEnvNew() {
   }
   const file = path.join(dir, 'index.html');
   fs.copyFileSync(path.join(ROOT, 'index.html'), file);
+  // 📱 기기 분리의 휴대 기기 화면(js/71-devscr.js 가 QR 로 주는 주소 — 검사 '기기 분리'가 같은 문맥의 둘째 탭으로 연다)
+  if (fs.existsSync(path.join(ROOT, 'remote.html'))) fs.copyFileSync(path.join(ROOT, 'remote.html'), path.join(dir, 'remote.html'));
   // 기종(js/00-aircraft.js) — 기존 검사는 AW189(유리 조종석)를 본다. Bell 206 은 cases/b206.mjs 가 ?ac=b206 으로 다시 띄워 본다
   const q = [];
   if (EDITION === 'proc') q.push('edition=proc');

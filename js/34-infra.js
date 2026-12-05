@@ -76,7 +76,7 @@ window.addEventListener('unhandledrejection', e => { const r = e && e.reason; di
 window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diagSaveT); diagLogSave(); } });
 // 파일 → 기능 이름(진단 기록에서 '어느 기능에서 몇 번' 으로 읽히게)
 const DIAG_FILE_LABEL = {
-  '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자',
+  '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자', '00-link': '기기 통로',
   '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
   '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09f-ship3d': '함정 3D', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
@@ -98,7 +98,7 @@ const DIAG_FILE_LABEL = {
   '55-sar-pattern': '수색 패턴', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
   '60-seg7': '숫자창', '61-admin': '관리', '62-ka32': 'KA-32 계기', '62b-ka32con': 'KA-32 콘솔', '63-s92': 'S-92 계통', '63b-s92con': 'S-92 콘솔',
   '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
-  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK',
+  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK', '71-devscr': '기기 분리(휴대 기기 화면)', 'remote-view': '휴대 기기 화면 보기',
 };
 // 진단 기록 화면에 보일 파일 이름표(표에 없으면 파일 이름 그대로)
 function diagFileLabel(f) { const k = String(f).replace(/^js\//, '').replace(/\.js$/, ''); return DIAG_FILE_LABEL[k] || k; }
