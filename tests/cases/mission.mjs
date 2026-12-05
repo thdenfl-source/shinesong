@@ -143,6 +143,28 @@ export async function run(page, t) {
   t.ok(v.map && v.hud > 50 && v.rdr > 20, `EO/IR 영상(3D 지도) · 오버레이(${v.hud}) · 레이더 화면(${v.rdr})을 그린다`);
   t.ok(/grayscale/.test(v.ir) && /invert/.test(v.ir) && !/invert/.test(v.filt), 'IR 흑상(BLK) — 회색조 · 반전');
   t.ok(v.closed, '"조종석 보기" — 전탐석을 닫으면 EO/IR 지도는 화면 밖으로(조종석 SYSTEM 창이 계속 쓴다)');
+  // ── EO/IR 카메라 높이 — 표고가 있는 땅에 내려앉아 있어도 땅속에 들지 않는다 ──
+  //   (종전: 지형 타일이 오기 전(0) · 지형을 얹기 전(null)에는 해수면 · 과장하지 않은 땅에 카메라를 두어 땅속에 들어가
+  //    조종석 모니터 · 전탐석 영상이 회색(하늘 · 안개만)이었고, 땅속에서는 발밑 타일을 부르지도 않아 그대로였다)
+  const G = await page.evaluate(async () => {
+    const w = ms => new Promise(res => setTimeout(res, ms)), k0 = { lat: S.lat, lon: S.lon, alt: S.alt, mode: eo.mode, az: eo.az, el: eo.el };
+    S.lat = 37.45; S.lon = 127.0;                                   // 서울 남쪽 언덕(표고 30m 남짓)
+    for (let i = 0; i < 40 && !(_mGndFt(S.lat, S.lon) > 10); i++) await w(200);
+    S.alt = _mGndFt(S.lat, S.lon);                                  // 땅에 내려앉아 있다
+    const phys = _mGndFt(S.lat, S.lon) * 0.3048, floor = phys * MAP3D_EXAG, fake = r => ({ queryTerrainElevation: () => r });
+    const o = { phys: +phys.toFixed(1), floor: +floor.toFixed(1), a0: +eoCamAlt(fake(0)).toFixed(1), aN: +eoCamAlt(fake(null)).toFixed(1), aHi: +(eoCamAlt(fake(floor + 10)) - floor).toFixed(1) };
+    Object.assign(eo, { pwr: true, mode: 'MAN', az: -30, el: -15 });
+    for (let i = 0; i < 3; i++) { _eoWantT = performance.now(); _eoCamera(); await __mapsIdle(4000); await w(150); }
+    _eoWantT = performance.now(); _eoCamera();
+    const m = _eoMap; let gnd = null; try { gnd = m.queryTerrainElevation([S.lon, S.lat]); } catch (e) { gnd = null; }
+    o.cam = m ? +m.transform.getCameraAltitude().toFixed(1) : null; o.gnd = Number.isFinite(gnd) ? +gnd.toFixed(1) : null;
+    S.lat = k0.lat; S.lon = k0.lon; S.alt = k0.alt; Object.assign(eo, { mode: k0.mode, az: k0.az, el: k0.el });
+    return o;
+  });
+  t.ok(G.phys > 10 && G.a0 >= G.floor + 0.5 && G.aN >= G.floor + 0.5 && Math.abs(G.aHi - 10.8) < 0.05,
+    `EO/IR 카메라 — 지형 타일 전(0) · 지형 전(null)에도 그려진 땅(실제 ${G.phys}m × 과장 = ${G.floor}m) 위(${G.a0} · ${G.aN}m) · 그려진 땅이 더 높으면 그 위(+${G.aHi}m)`);
+  t.ok(G.cam !== null && G.gnd !== null && G.cam >= G.gnd + 0.5 && G.cam >= G.floor + 0.5,
+    `땅에 내려앉은 채 시선을 돌려도 EO/IR 카메라는 땅 위(카메라 ${G.cam}m · 그려진 땅 ${G.gnd}m)`);
   // ── 전탐석 표시기 — 4분할 · 2분할 · 한 화면 · 칸 차례 ──
   const D = await page.evaluate(async () => {
     const w = ms => new Promise(res => setTimeout(res, ms));
