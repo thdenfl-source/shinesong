@@ -338,6 +338,7 @@ function applyPanels() {
     // 3D 단독(Cockpit Mode)에 겹친 CDU · Flight Plan(#cdu-ov — syncCduOverlay)은 그대로 둔다 — 종전에는 SYSTEM FULL/HALF 처럼
     // applyPanels 를 부르는 단추를 누르면 숨은 창으로 끌려가 팝업 CDU 가 검게 비었다
     if ((k === 'cdu' || k === 'plan') && el.closest('#cdu-ov')) { try { if (cduOvActive()) return; } catch (e) { _swallow(e); } }
+    if (k === 'map' && el.closest('#map-ov')) { try { if (mapOvActive()) return; } catch (e) { _swallow(e); } }   // MAP 겹치기(syncMapOverlay)도 — 종전에는 숨은 창으로 끌려가 겹친 MAP 칸이 비었다
     const host = hostOf(k);
     if (host && el.parentElement !== host) host.appendChild(el);
     el.classList.toggle('page-hidden', !host);
@@ -994,6 +995,13 @@ const CDU_OV_WRAP = { cdu: 'cdu-wrap', plan: 'fp-wrap' };
 // (Flight Plan · Home · BACK 등 setSolo) 3D 단독은 그대로 두고 이 칸 안에서 바꾼다.
 let cduOvPage = 'cdu';
 function cduOvAvail() { return _soloActive && _soloCurrent === 'm3d' && !!pfdOvHost(); }
+// 갈 곳이 없어진 창 그릇의 처음 자리(index.html — PFD 는 좌측 창 · 나머지는 우측 창)에 숨겨 둔다 — 창 배치(applyPanels)가 다시 고른다.
+//   그 창을 새 창(00-popout.js)으로 떼어 냈으면 본 창의 #app 에
+function wrapToHome(wrap) {
+  const home = document.getElementById(wrap.id === 'pfd-wrap' ? 'left-panel' : 'right-panel') || document.getElementById('app') || document.body;
+  wrap.classList.add('page-hidden');
+  home.appendChild(wrap);
+}
 // SIM 3D 조종석(15-heli3d.js)이 켜져 있으면 CDU 를 하부 콘솔 오른쪽 칸에 작게 둔다(CDU ON 이면 원래 겹친 칸이 먼저).
 // 작아도 같은 CDU 라 누르면 그 버튼이 그대로 듣는다.
 function _ckCduSlot() { try { return typeof ckpitCduSlot === 'function' ? ckpitCduSlot() : null; } catch (e) { return null; } }
@@ -1017,15 +1025,26 @@ function syncCduOverlay() {
     box.classList.toggle('ck-in', inCk);
   } else if (box) box.classList.remove('show');
   // 보여 줄 화면만 칸 안에, 나머지는 제자리로
+  //   이미 칸을 떠났으면(창 배치 applyPanels 가 옮김) 표시만 걷는다 — 표시로 되돌리면 방금 고른 자리를 덮어쓴다
+  //   표시가 문서에서 떨어졌으면(📱 기기 분리의 보관 칸이 지워짐) 처음 자리(#right-panel · index.html)에 숨겨 두고 창 배치가 다시 고른다
+  //   (종전에는 떨어진 표시 자리로 옮겨 CDU 가 문서 밖으로 나가 — 칸이 검게 비고 다시 불러올 때까지 돌아오지 않았다)
+  let lost = false;
   Object.keys(CDU_OV_WRAP).forEach(k => {
     const wrap = document.getElementById(CDU_OV_WRAP[k]);
     if (!wrap) return;
     const inBox = want && cduOvPage === k;
     if (inBox && wrap.parentElement !== box) {
+      if (_cduOvHome[k]) _cduOvHome[k].remove();
       _cduOvHome[k] = document.createComment('cdu-ov'); wrap.before(_cduOvHome[k]);
       box.appendChild(wrap);
-    } else if (!inBox && _cduOvHome[k]) { _cduOvHome[k].replaceWith(wrap); _cduOvHome[k] = null; }
+    } else if (!inBox && _cduOvHome[k]) {
+      const h = _cduOvHome[k]; _cduOvHome[k] = null;
+      if (wrap.parentElement !== box) h.remove();
+      else if (h.isConnected) h.replaceWith(wrap);
+      else { h.remove(); wrapToHome(wrap); lost = true; }
+    }
   });
+  if (lost) requestAnimationFrame(() => { try { applyPanels(); } catch (e) { _swallow(e); } });
   requestAnimationFrame(() => { try { scaleCdu(); } catch (e) { _swallow(e); } });
   if (want !== _cduOvWas) { _cduOvWas = want; _refreshCduFooters(); }   // FULL/HALF 자리
   requestAnimationFrame(() => { const m = document.getElementById('map-ov'); if (m && m.classList.contains('show')) _mapOvPlace(m); });
@@ -1066,13 +1085,20 @@ function syncMapOverlay() {
     }
     if (box.parentElement !== host) host.appendChild(box);
     if (wrap.parentElement !== box) {
+      if (_mapOvHome) _mapOvHome.remove();
       _mapOvHome = document.createComment('map-ov'); wrap.before(_mapOvHome);
       box.appendChild(wrap);
     }
     box.classList.add('show');
     _mapOvPlace(box);
   } else {
-    if (_mapOvHome) { _mapOvHome.replaceWith(wrap); _mapOvHome = null; }
+    // 제자리로 — syncCduOverlay 와 같다(칸을 이미 떠났으면 표시만 걷고, 표시가 문서에서 떨어졌으면 처음 자리에 숨겨 두고 창 배치가 고른다)
+    if (_mapOvHome) {
+      const h = _mapOvHome; _mapOvHome = null;
+      if (wrap.parentElement !== box) h.remove();
+      else if (h.isConnected) h.replaceWith(wrap);
+      else { h.remove(); wrapToHome(wrap); requestAnimationFrame(() => { try { applyPanels(); } catch (e) { _swallow(e); } }); }
+    }
     if (box) box.classList.remove('show');
   }
   requestAnimationFrame(() => { try { leafMap.invalidateSize(); } catch (e) { _swallow(e); } if (box && want) _mapOvPlace(box); });

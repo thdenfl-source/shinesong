@@ -19,6 +19,7 @@
 // ══════════════════════════════════════════════════════
 const RD_VIA = { bc: '같은 PC', dc: '직접(Wi-Fi)', mq: '인터넷 중계' };
 const RD_CDU = { cdu: ['cdu-wrap', 'cdu-scaler'], plan: ['fp-wrap', 'fp-scaler'] };   // CDU 묶음 — 같은 자리를 번갈아 쓰는 두 판(354×567)
+const RD_PG = { plan: 'Flight Plan', chart: '차트' };   // CDU 묶음의 판 이름 — chart: CDU 창 위에 얹힌 차트(#pdfViewerOverlay · 11b-charts-pdf.js)
 const RD_IMG = { bc: [10, 1.2e6, 400e3], dc: [8, 0.8e6, 160e3], mq: [0.5, 0.15e6, 40e3] };   // 길마다 캔버스 그림 — 초당 장 수 · 한 장 픽셀 수 · 바이트 상한
 const RD_EV = new Set(['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick', 'wheel']);
 const rd = {
@@ -51,6 +52,7 @@ function rdScreens() {
 function _rdName(s) { const r = rdScreens().find(x => x[0] === s); return r ? r[1] : String(s || '').toUpperCase(); }
 // 화면의 꼴 — board: 크기가 정해진 판(CDU 묶음) · wrap: 창 그릇 통째로 · flow: 기기 폭에 맞춰 다시 늘어놓는 조각(FCP)
 function _rdDef(s, pg) {
+  if (s === 'cdu' && pg === 'chart') return { kind: 'wrap', wk: 'cdu', root: 'pdfViewerOverlay' };   // 차트는 CDU 창을 통째로 덮는다(크기는 PC 의 CDU 창)
   if (s === 'cdu') { const k = pg === 'plan' ? 'plan' : 'cdu'; return { kind: 'board', wk: k, root: RD_CDU[k][1], w: 354, h: 567 }; }
   if (s === 'fcp') return { kind: 'flow', wk: 'pfd', root: 'fcp-simple' };
   const id = panelWrapIds()[s];
@@ -248,14 +250,16 @@ function _rdFrame(st, list) {
   const relay = list.some(v => !_rdNear(v, Date.now()));
   if (relay && now - st.sentT < 250 && !st.needFull) return;   // 인터넷 중계로 보는 기기가 있으면 초당 네 장까지
   const full = st.needFull || !st.html || now - st.fullT > 15000;   // 15초마다 한 장 통째로(잃은 조각을 메운다)
-  if (!full && !st.dirty) return;
-  st.dirty = false;
-  const def = _rdDef(st.s, st.pg), H = document.documentElement;
+  const anc = _rdAnc(root), H = document.documentElement;
+  const ak = JSON.stringify([anc, H.className, document.body.className]);   // 그릇을 옮기면(Cockpit Mode 의 CDU 칸 · 팝아웃) 뿌리 안은 그대로라 조상만 바뀐다 · 야간 조명 등 문서 꾸밈 이름도
+  if (!full && !st.dirty && ak === st.ak) return;
+  st.dirty = false; st.ak = ak;
+  const def = _rdDef(st.s, st.pg);
   if (def.kind === 'board') { st.w = def.w; st.h = def.h; }
   else { const w = root.offsetWidth, h = root.offsetHeight; if (w > 0 && h > 0) { st.w = w; st.h = h; } }
   let rs = root.getAttribute('style') || '';
   if (def.kind === 'board') rs = rs.replace(/(^|;)\s*transform\s*:[^;]*/gi, '$1');
-  const g = { kind: def.kind, pg: st.pg, tag: root.tagName.toLowerCase(), id: root.id, c: String(root.className || '').replace(/\bpage-hidden\b/g, '').trim(), rs, w: st.w || 360, h: st.h || 480, anc: _rdAnc(root) };
+  const g = { kind: def.kind, pg: st.pg, tag: root.tagName.toLowerCase(), id: root.id, c: String(root.className || '').replace(/\bpage-hidden\b/g, '').trim(), rs, w: st.w || 360, h: st.h || 480, anc };
   const html = _rdHtml(root);
   const metaA = { cls: [H.className, H.getAttribute('style') || '', document.body.className], g, sc: _rdScroll(st, root), fv: _rdForms(root) };
   const meta = JSON.stringify(metaA);
@@ -325,18 +329,32 @@ function _rdCssFor(v) {
 }
 
 // ── CDU 묶음 — PC 에 CDU · Flight Plan 중 하나만 보이면 기기도 그것 · 둘 다 보이지 않으면 기기가 고른 것 ──
-function _rdShown(el) { return !!el && !el.classList.contains('page-hidden') && !el.closest('#rd-park') && el.getClientRects().length > 0; }
+//   CDU 위에 차트가 얹혀 있으면 CDU 대신 차트(PC 와 같은 모습 — 기기에서 누른 것이 PC 의 가려진 CDU 로 가지 않게)
+//   Cockpit Mode 의 CDU 칸(#cdu-ov — 겹친 칸 · 하부 콘솔 칸 · 팝아웃)에 든 그릇은 숨김 표지(page-hidden)가 있어도 보인다(00-style.js)
+function _rdShown(el) {
+  if (!el || el.closest('#rd-park')) return false;
+  // 분할 화면 3D 조종석의 작은 CDU 칸(.ck-con — 보기만 · 15b-ckpit.js)은 PC 가 보이는 CDU 로 치지 않는다 — 기기에서 누른 FPL 이
+  //   PC 의 CDU 창을 찾아 엉뚱한 창(3D 조종석 · MAP)을 Flight Plan 으로 바꿨다. Cockpit Mode 의 칸(#cdu-ov)은 PC 도 같이 넘긴다
+  if (el.parentElement && el.parentElement.classList.contains('ck-con')) return false;
+  if (el.classList.contains('page-hidden') && !(el.parentElement && el.parentElement.id === 'cdu-ov')) return false;
+  return el.getClientRects().length > 0;
+}
+function _rdChartOn() { const o = document.getElementById('pdfViewerOverlay'); return !!o && !!o.parentElement && o.parentElement.id === 'cdu-wrap'; }
 function _rdCduFollow(st) {
   const c = _rdShown(document.getElementById('cdu-wrap')), p = _rdShown(document.getElementById('fp-wrap'));
-  const pg = p && !c ? 'plan' : c && !p ? 'cdu' : st.pg;
+  let pg = p && !c ? 'plan' : c && !p ? 'cdu' : st.pg;
+  const ch = _rdChartOn();
+  if (pg === 'cdu' && ch) pg = 'chart'; else if (pg === 'chart' && !ch) pg = 'cdu';
   if (pg !== st.pg) { st.pg = pg; _rdWatch(st); _rdParkSync(); }
 }
-// 기기에서 누른 FPL · PROC · BACK · HOME — PC 에 CDU 묶음이 보이지 않으면 기기 쪽만 넘긴다(PC 창 배치는 그대로)
+// 기기에서 누른 FPL · PROC · BACK · HOME — 기기가 고른 판을 적어 두고, PC 에 CDU 묶음이 보이면 PC 도 바꾼다(기기는 PC 를 따른다)
+//   PC 에 보이지 않으면 기기 쪽만 넘긴다(PC 창 배치는 그대로)
 appHook('cduGo', (done, sel) => {
   if (done || !rd.inEv || rd.inEv.s !== 'cdu') return done;
-  if (_rdShown(document.getElementById('cdu-wrap')) || _rdShown(document.getElementById('fp-wrap'))) return false;   // PC 가 보고 있으면 PC 를 바꾸고 기기는 따라온다
+  const pc = _rdShown(document.getElementById('cdu-wrap')) || _rdShown(document.getElementById('fp-wrap'));
   const st = _rdSt('cdu');
-  st.pg = sel === 'plan' ? 'plan' : 'cdu';
+  st.pg = sel === 'plan' ? 'plan' : _rdChartOn() ? 'chart' : 'cdu';   // PC 에 둘 다 보이면(창 둘에 하나씩) 이것을 보인다
+  if (pc) { setTimeout(_rdParkSync, 0); return false; }   // 보관 자리는 PC 가 바꾼 뒤에
   _rdParkSync(); _rdWatch(st);
   return true;
 });
@@ -527,7 +545,8 @@ function _rdPcDrop(v) {
 // ── 보관 자리 — 보는 기기가 있는데 PC 어디에도 그 창이 없으면 화면 밖에 펼쳐 둔다 ──
 //   CDU 묶음은 제 크기(354×567 · 배율 1) · 다른 창은 기기 화면 비율(긴 쪽 1400 · 짧은 쪽 360 안팎)로 — 계기 · 콘솔이 기기 모양에 맞춰 늘어선다
 function _rdSlotSize(wk, v) {
-  if (wk === 'cdu' || wk === 'plan') return [354, 567];
+  const chart = wk === 'cdu' && v && v.s === 'cdu' && _rdSt('cdu').pg === 'chart';   // 차트는 기기 화면 비율로 넓게(글씨가 작다)
+  if ((wk === 'cdu' && !chart) || wk === 'plan') return [354, 567];
   let w = v && v.vw > 50 ? v.vw : 800, h = v && v.vh > 50 ? v.vh : 1000;
   if (v && v.s === 'fcp') { w = 800; h = 1000; }
   const up = Math.max(1, 360 / Math.min(w, h)), dn = Math.min(1, 1400 / Math.max(w, h)), f = up > 1 ? up : dn;
@@ -559,10 +578,21 @@ function _rdParkSync() {
   if (sig === rd.parkSig) return;
   rd.parkSig = sig; rd.park = want;
   const p = document.getElementById('rd-park');
-  if (p) p.querySelectorAll(':scope > .rd-slot').forEach(s => { if (!want.has(s.dataset.k)) { if (!s.firstElementChild) s.remove(); } else _rdSlot(s.dataset.k); });
+  if (p) p.querySelectorAll(':scope > .rd-slot').forEach(s => { if (want.has(s.dataset.k)) _rdSlot(s.dataset.k); });
   applyPanels();
-  if (p) requestAnimationFrame(() => p.querySelectorAll(':scope > .rd-slot').forEach(s => { if (!want.has(s.dataset.k) && !s.firstElementChild) s.remove(); }));
+  _rdUnpark(want);
+  if (p) requestAnimationFrame(() => _rdUnpark(rd.park));
   requestAnimationFrame(() => { try { scaleCdu(); } catch (e) { _swallow(e); } });   // 보관 자리에서는 배율 1(판 354×567 그대로)
+}
+// 기기가 떠난 칸 — 창 배치(applyPanels)가 다른 자리를 못 준 창(지금 PC 어디에도 안 보이는 창)은 처음 자리(PFD 는 좌측 · 나머지는 우측 창)에 숨겨 둔다.
+//   종전에는 칸째 화면 밖에 남아, 다음에 그 창을 제자리 표시(syncCduOverlay)나 조상 꾸밈에 기대어 옮기는 곳이 엉뚱한 자리를 잡았다
+function _rdUnpark(want) {
+  const p = document.getElementById('rd-park'); if (!p) return;
+  p.querySelectorAll(':scope > .rd-slot').forEach(s => {
+    if (want.has(s.dataset.k)) return;
+    [...s.children].forEach(wrapToHome);
+    if (!s.firstElementChild) s.remove();
+  });
 }
 appHook('panelHost', (h, k) => h || (rd.park.has(k) ? _rdSlot(k) : null));
 
@@ -620,7 +650,7 @@ function _rdUiList() {
   const now = Date.now();
   const rows = [...rd.viewers.values()].map(v => {
     const via = v.dc && v.dc.readyState === 'open' ? 'dc' : now - v.bcT < 7000 ? 'bc' : 'mq';
-    return `<span class="rd-dev rd-${via}">📱 ${escHtml(v.name || '기기')} · ${escHtml(_rdName(v.s))}${v.s === 'cdu' && rd.S.get('cdu') && rd.S.get('cdu').pg === 'plan' ? '(Flight Plan)' : ''} · ${RD_VIA[via]}</span>`;
+    return `<span class="rd-dev rd-${via}">📱 ${escHtml(v.name || '기기')} · ${escHtml(_rdName(v.s))}${v.s === 'cdu' && rd.S.get('cdu') && RD_PG[rd.S.get('cdu').pg] ? '(' + RD_PG[rd.S.get('cdu').pg] + ')' : ''} · ${RD_VIA[via]}</span>`;
   });
   const relay = rd.bus && rd.bus.relayReady() ? '인터넷 중계 이어짐' : '인터넷 중계 잇는 중…(같은 PC 창은 없어도 된다)';
   const html = (rows.length ? rows.join('') : '<span class="set-sum">아직 없습니다 — QR 을 찍으세요</span>') + `<span class="set-sum">${relay}</span>`;
