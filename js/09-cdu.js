@@ -1002,6 +1002,9 @@ function _actLookup(name, mine, other) {
   const run = (e, kind) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
+    // 조종석 콘솔 칸(.ck-con — '눌러 크게')은 그 칸을 바로 누를 때만. PC 에서는 칸 안이 누름을 받지 않아(00-style .ck-con > *) 늘 칸 자체가 눌리는데,
+    //   📱 기기 분리(71-devscr.js)는 칸 안의 CDU 노브 · 콘솔 스위치 · 빈 자리에 누름을 보내므로 그것이 칸까지 올라와 팝아웃이 켜졌다
+    if (!e.isTrusted && el !== e.target && el.classList.contains('ck-con')) return;
     // CDU 리스너(#cdu-wrap)가 먼저 잡았으면 여기서 또 부르지 않는다.
     // contains() 만으로는 부족하다 — 핸들러가 화면을 다시 그리면 el 이 DOM 에서
     // 떨어져 나가 contains() 가 false 가 되고, 같은 클릭이 두 번 실행된다

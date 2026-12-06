@@ -108,12 +108,20 @@ function rtcLinkOpen(rx, tx, onText) {
 // ── 방 통로 — 같은 방(room · 열쇠 key)의 건너편과 글(JS 값)을 주고받는다(기기 분리 · 71-devscr.js · remote-view.js) ──
 //   side 'h'(화면을 내보내는 PC) · 'v'(보는 기기) — 중계 주제는 shinesong/rd/v1/<방>/<side> 로 나눠 제 글이 되돌아오지 않게 한다
 //   길 셋: BroadcastChannel(같은 브라우저) · 직접(WebRTC 데이터 통로 — dcAdd 로 붙인다) · 중계(MQTT)
-//   send(글, { bc, dc, mq }) — false 로 준 길은 건너뛴다(PC 는 보는 기기가 모두 가까운 길로 닿으면 중계로 보내지 않는다)
+//   send(글, { bc, dc, mq, dcs, lossy }) — false 로 준 길은 건너뛴다(PC 는 보는 기기가 모두 가까운 길로 닿으면 중계로 보내지 않는다)
+//     dcs — 직접 통로 중 이것들에만(그 화면을 보는 기기) · lossy — 밀려 있으면 버려도 되는 글(그림 — 다음 장이 곧 온다)
+//   직접 통로는 한 글이 크면(그림) 6만 자씩 나눠 보내고 받는 쪽이 다시 잇는다(브라우저마다 한 번에 받는 크기가 다르다)
 //   두 길로 온 같은 글은 한 번만 받는다(글마다 m — 무작위 번호) · 싸고 푸는 차례가 바뀌지 않게 줄을 세운다(화면은 앞 장에 덧붙이는 글이다)
 function rdId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+const RD_DC_PART = 60000;
+function _rdDcSend(dc, s) {
+  if (s.length <= RD_DC_PART) { dc.send(s); return; }
+  const id = rdId(), n = Math.ceil(s.length / RD_DC_PART);   // 싼 글은 base64 라 '~' 로 시작하지 않는다
+  for (let i = 0; i < n; i++) dc.send('~' + id + '.' + i + '.' + n + '.' + s.slice(i * RD_DC_PART, (i + 1) * RD_DC_PART));
+}
 function rdBus(room, key, side, onMsg) {
   const other = side === 'h' ? 'v' : 'h', base = 'shinesong/rd/v1/' + room + '/';
-  const B = { room, key, side, closed: false, gz: RTC_GZ, bc: null, link: null, dcs: new Set(), seen: new Map(), qTx: Promise.resolve(), qRx: Promise.resolve(), sent: { bc: 0, dc: 0, mq: 0 }, got: { bc: 0, dc: 0, mq: 0 } };
+  const B = { room, key, side, closed: false, gz: RTC_GZ, bc: null, link: null, dcs: new Set(), seen: new Map(), parts: new Map(), qTx: Promise.resolve(), qRx: Promise.resolve(), sent: { bc: 0, dc: 0, mq: 0 }, got: { bc: 0, dc: 0, mq: 0 } };
   const rx = (s, via, dc) => {
     B.qRx = B.qRx.then(async () => {
       if (B.closed || typeof s !== 'string') return;
@@ -133,8 +141,11 @@ function rdBus(room, key, side, onMsg) {
       let s; try { s = await rtcPack(key, msg, B.gz); } catch (e) { _swallow(e); return; }
       if (B.closed) return;
       if (to.bc !== false && B.bc) { try { B.bc.postMessage({ s: side, p: s }); B.sent.bc++; } catch (e) { _swallow(e); } }
-      if (to.dc !== false) for (const dc of B.dcs) if (dc.readyState === 'open') { try { dc.send(s); B.sent.dc++; } catch (e) { _swallow(e); } }
-      if (to.mq !== false && B.link) { B.link.pub(s); B.sent.mq++; }
+      if (to.dc !== false) for (const dc of (to.dcs || B.dcs)) {
+        if (dc.readyState !== 'open' || (to.lossy && dc.bufferedAmount > 2e6)) continue;
+        try { _rdDcSend(dc, s); B.sent.dc++; } catch (e) { _swallow(e); }
+      }
+      if (to.mq !== false && B.link && !(to.lossy && s.length > 90000)) { B.link.pub(s); B.sent.mq++; }
     });
     return B.qTx;
   };
@@ -143,12 +154,23 @@ function rdBus(room, key, side, onMsg) {
   B.raw = s => {
     if (B.closed || typeof s !== 'string') return;
     if (B.bc) { try { B.bc.postMessage({ s: side, p: s }); } catch (e) { _swallow(e); } }
-    for (const dc of B.dcs) if (dc.readyState === 'open') { try { dc.send(s); } catch (e) { _swallow(e); } }
+    for (const dc of B.dcs) if (dc.readyState === 'open') { try { _rdDcSend(dc, s); } catch (e) { _swallow(e); } }
     if (B.link) B.link.pub(s);
+  };
+  // 나눠 온 조각을 잇는다(10초 안에 다 오지 않은 것은 버린다)
+  const part = (s, dc) => {
+    const a = s.indexOf('.'), b = s.indexOf('.', a + 1), c = s.indexOf('.', b + 1);
+    const id = s.slice(1, a), i = +s.slice(a + 1, b), n = +s.slice(b + 1, c);
+    if (!(n > 1 && n < 400 && i >= 0 && i < n)) return;
+    let P = B.parts.get(id);
+    if (!P) { P = { n, got: 0, a: new Array(n), t: Date.now() }; B.parts.set(id, P); }
+    if (P.a[i] == null) { P.a[i] = s.slice(c + 1); P.got++; }
+    if (P.got === P.n) { B.parts.delete(id); rx(P.a.join(''), 'dc', dc); }
+    if (B.parts.size > 8) { const old = Date.now() - 10000; for (const [k, q] of B.parts) if (q.t < old) B.parts.delete(k); }
   };
   B.dcAdd = dc => {
     B.dcs.add(dc);
-    dc.addEventListener('message', e => rx(e.data, 'dc', dc));
+    dc.addEventListener('message', e => { const d = e.data; if (typeof d === 'string' && d[0] === '~') part(d, dc); else rx(d, 'dc', dc); });
     dc.addEventListener('close', () => B.dcs.delete(dc));
   };
   B.relayReady = () => !!(B.link && B.link.ready);

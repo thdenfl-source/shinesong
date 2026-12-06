@@ -126,11 +126,8 @@
     acBtns.forEach(b => b.addEventListener('click', () => { ac = b.dataset.ac; acMark(); }));
     acMark();
     const pick = mode => {
-      // TEAM WORK — 분할 화면(PC)으로 연 뒤 방 목록을 띄운다(70-team.js teamBoot) · 임무를 고르면 그 화면으로
-      // TEAM WORK 창 · 방은 여기서 TEAM WORK 를 고를 때만 — 다른 화면을 고르면 지난번 방(teamAuto) · 방 목록 표시(teamLobby)를 거둔다
-      //   (TEAM WORK 를 다시 골라도 들어가 있던 방으로 저절로 가지 않고 방 목록부터 — 목록에서 다시 들어간다)
-      try { sessionStorage.removeItem('teamAuto'); if (mode === 'team') sessionStorage.setItem('teamLobby', '1'); else sessionStorage.removeItem('teamLobby'); } catch (e) { /* 그만 */ }
-      if (mode === 'team') mode = 'pc';
+      // 화면을 새로 고르면 지난번 TEAM WORK 방(teamAuto — 70-team.js)으로 저절로 들어가지 않는다(방은 🧰 도구 → 👥 TEAM WORK 에서)
+      try { sessionStorage.removeItem('teamAuto'); } catch (e) { /* 그만 */ }
       if (ac === 'kuhm') ac = 'aw189';   // 예전 LOFT(흰수리 + 전탐석) — 이제 흰수리 창 위 탭 Vendor
       try { sessionStorage.setItem('vfrStartMode', mode); sessionStorage.removeItem('vfrChooseAgain'); } catch (e) { /* 이번만 */ }
       // 주소의 처음 화면 표시(?choose=1)도 거둔다 — 그대로 두면 다음 새로고침에 또 처음 화면이 뜬다

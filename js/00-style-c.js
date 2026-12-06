@@ -355,25 +355,44 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 .sqr-pg { display: flex; justify-content: center; align-items: center; gap: 10px; } .sqr-pg .sim-btn { flex: none; width: auto; padding: 4px 12px; }
 .sqr-cam video { width: calc(100% - 24px); margin: 8px 12px; border-radius: var(--r-md); }
 #sqr-wrap textarea { flex: 1; min-width: 180px; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); font: 11px var(--f-mono); }
-/* 📱 기기 분리(71-devscr.js) — PC 의 창 · 보관 자리(보는 기기가 있는 동안 CDU 를 화면 밖에 제 크기로 펼쳐 둔다) */
+/* 📱 기기 분리(71-devscr.js) — PC 의 창 · 보관 자리(보는 기기가 있는 동안 그 창을 화면 밖에 펼쳐 둔다 — 창마다 칸 하나) */
 #rd-wrap .spat-box { width: min(480px, 96vw); }
 #rd-wrap .rd-qr svg { width: min(240px, 64vw); height: auto; }
 #rd-wrap .rd-url { flex: 1 1 150px; min-width: 0; background: #0b1218; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-sm); padding: 4px 6px; font: 11px var(--f-mono); }
 #rd-wrap .rd-list { flex-direction: column; align-items: flex-start; }
 .rd-dev { padding: 2px 8px; border-radius: 10px; background: #13232e; font-size: 12px; } .rd-dev.rd-mq { color: #ffcc66; } .rd-dev.rd-dc, .rd-dev.rd-bc { color: #7dffa8; }
 #rd-wrap .rd-warn { color: #ffb347; }
-#rd-park { position: fixed; left: -12000px; top: 0; width: 354px; height: 567px; overflow: hidden; pointer-events: none; }
-#rd-park > #cdu-wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 📱 기기 분리 — 휴대 기기 화면(remote.html · remote-view.js): CDU 판을 화면에 맞춰 키우고 누름을 PC 로 보낸다 */
+#rd-wrap .rd-chips { flex-wrap: wrap; gap: 4px; } #rd-wrap .rd-chip { flex: none; width: auto; margin: 0; padding: 4px 10px; }
+#rd-park { position: fixed; left: -12000px; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
+#rd-park > .rd-slot { position: absolute; left: 0; top: 0; overflow: hidden; display: flex; flex-direction: column; }
+#rd-park > .rd-slot > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 📱 기기 분리 — 휴대 기기 화면(remote.html · remote-view.js): 고른 창을 화면에 맞춰 키우고 누름을 PC 로 보낸다 */
 #rv-root { position: fixed; inset: 0; z-index: 1; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#rv-root #rv-stage { position: absolute; inset: 0; }
-/* (그릇 #cdu-wrap 의 자리 · 크기 · 배율은 remote-view.js 가 제 줄 꾸밈으로 못 박는다 — 앱 꾸밈의 그릇 자리를 이긴다) */
-#rv-root .wedge-slider, #rv-root .cdu-knob { touch-action: none; }
+#rv-root #rv-stage { position: absolute; inset: 0; overflow: hidden; }
+#rv-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+/* (화면 뿌리의 자리 · 크기는 remote-view.js 가 제 줄 꾸밈으로 못 박는다 — 앱 꾸밈의 그릇 자리를 이긴다 · 조상 그릇은 display: contents) */
+#rv-root .wedge-slider, #rv-root .cdu-knob, #rv-root canvas { touch-action: none; }
 #rv-root .rv-hit { filter: brightness(1.7); }
-#rv-bar { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top)); z-index: 5; display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 12px; background: rgba(10, 20, 28, 0.82); color: #cde; font: 12px system-ui, sans-serif; transition: opacity 0.6s; }
+#rv-root input, #rv-root textarea, #rv-root select { user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+#rv-list { position: absolute; left: 6px; top: calc(36px + env(safe-area-inset-top)); z-index: 6; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - 50px); overflow-y: auto; padding: 6px; border-radius: 10px; background: rgba(10, 20, 28, 0.94); border: 1px solid #456; }
+#rv-list[hidden] { display: none; }
+#rv-list button { min-width: 140px; text-align: left; background: #13232e; border: 1px solid #345; color: #e6f4ff; border-radius: 8px; padding: 9px 12px; font: 15px system-ui, sans-serif; }
+#rv-list button.on { background: #1d5a7a; border-color: #5ab0e0; }
+#rv-dlg { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+#rv-dlg[hidden] { display: none; }
+#rv-dlg .rv-dlg-box { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: #101a22; border: 1px solid #4a6a80; color: #e6f4ff; font: 15px/1.5 system-ui, sans-serif; }
+#rv-dlg .rv-dlg-msg { white-space: pre-wrap; }
+#rv-dlg .rv-dlg-in { font-size: 18px; padding: 8px; border-radius: 6px; border: 1px solid #4a6a80; background: #000; color: #fff; }
+#rv-dlg .rv-dlg-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#rv-dlg .rv-dlg-btns button { background: #1b2f3c; border: 1px solid #4a6a80; color: #e6f4ff; border-radius: 8px; padding: 8px 16px; font-size: 15px; }
+#rv-dlg .rv-dlg-btns button:last-child { background: #1d5a7a; }
+#rv-toast { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(92vw, 480px); }
+#rv-toast .rv-toast { padding: 8px 14px; border-radius: 10px; background: rgba(16, 40, 60, 0.94); color: #e6f4ff; font: 14px system-ui, sans-serif; border: 1px solid #4a6a80; }
+#rv-toast .rv-toast.ok { border-color: #3aa76d; } #rv-toast .rv-toast.warn { border-color: #e0a030; color: #ffe2a0; } #rv-toast .rv-toast.err { border-color: #e04040; color: #ffc0c0; }
+#rv-bar { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top)); z-index: 5; pointer-events: none; display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 12px; background: rgba(10, 20, 28, 0.82); color: #cde; font: 12px system-ui, sans-serif; transition: opacity 0.6s; }
 #rv-bar.idle { opacity: 0.3; }
 #rv-dot { width: 8px; height: 8px; border-radius: 50%; background: #fb3; } #rv-dot.ok { background: #3e6; } #rv-dot.bad { background: #f44; }
-#rv-bar button { background: none; border: 1px solid #456; color: #cde; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
+#rv-bar button { pointer-events: auto; background: none; border: 1px solid #456; color: #cde; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
 #rv-cover { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #cde; font: 15px/1.6 system-ui, sans-serif; background: rgba(0, 0, 0, 0.85); }
 #rv-cover[hidden] { display: none; }
 #rv-cover button { background: #1b2f3c; border: 1px solid #4a6a80; color: #e6f4ff; border-radius: 8px; padding: 8px 16px; font-size: 15px; }
@@ -560,10 +579,7 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #find-wrap .find-box { align-self: flex-start; margin-top: 10vh; max-height: 80vh; }
 #find-wrap .find-row { min-height: 40px; font-size: 14px; }
 #find-wrap .find-row.on { outline: 2px solid var(--c-accent); }
-/* ── 👥 TEAM WORK(70-team.js) — 시작 화면 단추 · 창 · 떠 있는 막대 · 좌표 전송 · 좌표 받음 카드 ── */
-#gate-mode-team::before { content: '👥'; }
-#gate-box.choose #gate-mode-team { grid-column: 1 / -1; border-color: #3aa76d; background: rgba(46, 160, 100, 0.14); }
-#gate-box.choose #gate-mode-team b { color: #8dffb9; letter-spacing: 1px; }
+/* ── 👥 TEAM WORK(70-team.js) — 창 · 떠 있는 막대 · 좌표 전송 · 좌표 받음 카드 ── */
 #team-wrap { display: none; position: fixed; inset: 0; z-index: 30028; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
 #team-wrap .set-box { width: min(680px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 #team-wrap .set-row > div { flex-wrap: wrap; gap: 4px; }
