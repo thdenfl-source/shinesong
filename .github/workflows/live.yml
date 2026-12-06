@@ -1,0 +1,64 @@
+name: 실제 사이트 점검
+
+# 배포(배포 · 태그 · 되돌리기)가 끝나면 실제 사이트를 열어 본다 — tools/check-live.mjs
+#   ① 새 판(sw.js CACHE)이 올라올 때까지 기다린다 — Actions 배포면 vfr-flight-vNNN.<배포 번호>, 'Deploy from a branch' 면 vfr-flight-vNNN
+#   ② 스크립트 꼬리표 · 오프라인 파일(CORE)이 다 받아지는지 ③ 크롬으로 열어 잠금 화면 · 앱 · 오프라인 캐시 · 📱 기기 화면이 뜨는지
+#   배포와 따로 돈다(배포 줄을 붙잡지 않게) · 실패하면 이 워크플로가 빨갛다 — Summary 에 무엇이 틀렸는지 적힌다
+on:
+  workflow_run:
+    workflows: ['배포 · 태그 · 되돌리기']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      cache:
+        description: '기다릴 캐시 이름(예: vfr-flight-v907.212) — 비우면 main 의 sw.js 로'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: live-check
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: 실제 사이트 점검
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: 사이트 주소 · 기다릴 판
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.run_number }}
+          EV: ${{ github.event.workflow_run.event }}
+          WANT: ${{ inputs.cache }}
+        run: |
+          P="$(gh api "repos/${{ github.repository }}/pages" 2>/dev/null || echo '{}')"
+          URL="$(echo "$P" | jq -r '.html_url // empty')"
+          MODE="$(echo "$P" | jq -r '.build_type // empty')"
+          if [ -z "$URL" ]; then echo "::notice::Pages 가 켜져 있지 않습니다 — 점검하지 않습니다"; echo "url=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          C="$(sed -n "s/^const CACHE = '\(vfr-flight-v[0-9]*\)'.*/\1/p" sw.js)"
+          # 되돌리기(배포를 손으로 옛 태그로 돌림)는 그 태그의 번호를 모른다 — 꼬리(배포 번호)만 맞춰 본다
+          if [ -n "$WANT" ]; then C="$WANT"; elif [ "$MODE" = "workflow" ] && [ -n "$RUN" ]; then
+            if [ "$EV" = "workflow_dispatch" ]; then C="vfr-flight-v*.$RUN"; else C="$C.$RUN"; fi
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "cache=$C" >> "$GITHUB_OUTPUT"
+          echo "사이트 $URL · 방식 $MODE · 기다릴 판 $C"
+      - name: 점검
+        if: steps.site.outputs.url != ''
+        run: node tools/check-live.mjs "${{ steps.site.outputs.url }}" "${{ steps.site.outputs.cache }}" --wait 900

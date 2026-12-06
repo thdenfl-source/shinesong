@@ -198,7 +198,7 @@ function _aspcDistNM(a, lat, lon) {
 function _aspcAlertCheck() {
   const el = document.getElementById('aspc-alert');
   if (!el) return;
-  if (inhibAspc || !(gpsMode || S.running)) { el.className = ''; _aspcAlertState = {}; return; }
+  if (inhibAspc || !(gpsMode || S.running)) { if (el.className) el.className = ''; _aspcAlertState = {}; return; }
   let insideA = null, nearA = null, nearD = ASPC_WARN_NM;
   AIRSPACE_DB.forEach(a => {
     if (!aspcOn[a.id]) return;
@@ -224,7 +224,7 @@ function _aspcAlertCheck() {
     el.className = 'near';
   } else {
     _aspcAlertState = {};
-    el.className = '';
+    if (el.className) el.className = '';
   }
 }
 setInterval(() => { try { _aspcAlertCheck(); } catch(e) { _swallow(e); } }, 5000);

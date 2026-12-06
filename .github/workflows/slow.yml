@@ -1,0 +1,70 @@
+name: 느린 환경 검사
+
+# 검사 3 — CI 일꾼이 바쁠 때(PR · main 검사)만 가끔 깨지는 검사를 미리 찾는다.
+#   검사 창 CPU 를 네 배 늦춰(tests/lib/env.mjs CPU_SLOW · 크롬 CPU 늦춤) 전체 검사를 돈다 — 주 1회(월요일 새벽) · 손으로도(Actions → 이 일 → Run workflow).
+#   여기서 실패한 검사는 조건 대기가 모자란 것이다: tests/flaky.md 에 적고 원인을 고친다(검사를 끄거나 건너뛰지 않는다).
+#   PR 머지를 막지 않는다(필수 검사가 아니다).
+on:
+  schedule:
+    - cron: '17 18 * * 0'   # 월요일 03:17 (한국 시각)
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "돌릴 검사 이름(비우면 전부 · 예: 기기 분리)"
+        required: false
+        default: ''
+      rate:
+        description: 'CPU 늦춤 배수'
+        required: false
+        default: '4'
+
+concurrency:
+  group: slow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slow:
+    name: 느린 환경 ${{ matrix.shard }}/8
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: 검사 지도 타일 캐시
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vfrsim-netcache
+          key: netcache-slow-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            netcache-slow-${{ matrix.shard }}-
+            netcache-
+      - name: 의존성 설치
+        run: npm ci --no-audit --no-fund
+      - name: 크로미움 캐시
+        id: pwcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: 크로미움 설치
+        if: steps.pwcache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: 크로미움 시스템 라이브러리
+        if: steps.pwcache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: 느린 환경 검사
+        env:
+          SHARD: ${{ matrix.shard }}/8
+          TIMING: '1'
+          CPU_SLOW: ${{ github.event.inputs.rate || '4' }}
+          NET_CACHE: ${{ runner.temp }}/vfrsim-netcache
+          FILTER: ${{ github.event.inputs.filter }}
+        run: |
+          if [ -n "$FILTER" ]; then node tests/run.mjs "$FILTER"; else node tests/run.mjs; fi

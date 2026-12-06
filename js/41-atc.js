@@ -286,7 +286,7 @@ function _atcDraw() {
   if (!atc.shown || !atc.el) return;
   const a = atc.el.querySelector('.atc-asr'), p = atc.el.querySelector('.atc-par');
   a.style.display = atc.view === 'par' ? 'none' : ''; p.style.display = atc.view === 'asr' ? 'none' : '';
-  atc.el.querySelector('.atc-scopes').className = 'atc-scopes v-' + atc.view;
+  { const sc = atc.el.querySelector('.atc-scopes'), k = 'atc-scopes v-' + atc.view; if (sc.className !== k) sc.className = k; }   // 같은 값은 다시 쓰지 않는다
   try { if (atc.view !== 'par') atcDrawAsr(a); } catch (e) { _swallow(e); }
   try { if (atc.view !== 'asr') atcDrawPar(p); } catch (e) { _swallow(e); }
 }

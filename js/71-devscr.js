@@ -21,7 +21,7 @@ const RD_VIA = { bc: '같은 PC', dc: '직접(Wi-Fi)', mq: '인터넷 중계' };
 const RD_CDU = { cdu: ['cdu-wrap', 'cdu-scaler'], plan: ['fp-wrap', 'fp-scaler'] };   // CDU 묶음 — 같은 자리를 번갈아 쓰는 두 판(354×567)
 const RD_PG = { plan: 'Flight Plan', chart: '차트' };   // CDU 묶음의 판 이름 — chart: CDU 창 위에 얹힌 차트(#pdfViewerOverlay · 11b-charts-pdf.js)
 const RD_IMG = { bc: [10, 1.2e6, 400e3], dc: [8, 0.8e6, 160e3], mq: [0.5, 0.15e6, 40e3] };   // 길마다 캔버스 그림 — 초당 장 수 · 한 장 픽셀 수 · 바이트 상한
-const RD_EV = new Set(['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick', 'wheel']);
+const RD_EV = new Set(['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick', 'wheel', 'zoom']);   // zoom — 기기의 두 손가락(차트 확대 · 옮기기)
 const rd = {
   room: null, key: null, bus: null, ctl: true,        // ctl — 기기에서 조작을 받는다(끄면 보기만)
   viewers: new Map(),                                 // 기기 id → { id, name, s, t, bcT, via, dc, pc, pcTry, pcT, pcBad, joined, vw, vh, ch, cssT }
@@ -30,6 +30,8 @@ const rd = {
   park: new Map(), parkSig: '', pick: '',  // 보관 자리(그릇 이름 → [w, h]) · 창에서 고른 화면(QR)
   inEv: null, evV: '', evT: 0,                        // 기기 누름을 PC 에 전하는 중 · 마지막으로 누른 기기 · 때
   css: null, cssT: 0, dlg: null, dlgN: 0, toastSeen: new WeakSet(), L: '', kT: 0,
+  errs: [],                                           // 기기 화면에서 난 오류(remote-view.js rvErr) — 📱 창 · 🩺 진단 기록
+  t0: 0, pair: null,                                  // 방을 연 때(중계 안내) · 인터넷 없이 잇기(QR 두 번 — rdPairStart)
 };
 
 // ── 띄울 수 있는 화면 — 지금 기종에 있는 창만([이름, 표시]) ──
@@ -75,7 +77,7 @@ function rdStart() {
   const S = lsJson('rdSess', null);
   if (S && S.room && S.key) { rd.room = S.room; rd.key = S.key; rd.ctl = S.ctl !== false; rd.pick = S.pick || ''; }
   else { rd.room = 'r' + rdId(); rd.key = rtcNewKey(); _rdSave(); }
-  rd.bus = rdBus(rd.room, rd.key, 'h', _rdRx);
+  rd.bus = rdBus(rd.room, rd.key, 'h', _rdRx); rd.t0 = Date.now();
   frameOn('rdscr', _rdTick, 10);
   frameOn('rdhb', _rdBeat, 1);
   _rdUi();
@@ -83,6 +85,7 @@ function rdStart() {
 }
 function _rdSave() { lsSetJson('rdSess', { room: rd.room, key: rd.key, ctl: rd.ctl, pick: rd.pick }); }
 function rdStop() {
+  _rdPairStop();
   if (rd.bus) { const b = rd.bus; b.send({ t: 'end' }); setTimeout(() => b.close(), 400); }
   for (const v of rd.viewers.values()) _rdPcDrop(v);
   rd.bus = null; rd.room = rd.key = null; rd.viewers.clear(); rd.ptr.clear();
@@ -140,6 +143,8 @@ function _rdRx(m, via, dc) {
     if (m.need) { _rdSt(s).needFull = true; _rdSt(s).img.sig = ''; }
     if (moved) _rdParkSync();
     _rdCssFor(v);
+    // QR 두 번으로 이은 통로로 온 인사 — 그 통로를 이 기기 것으로(중계로 새 통로를 걸지 않는다)
+    if (via === 'dc' && dc && rd.pair && rd.pair.dc === dc && !v.pc) { v.pc = rd.pair.P; v.dc = dc; rd.pair.v = v.id; rd.pair = null; _rdUi(); }
     _rdPcWant(v);
   } else if (m.t === 'need') { const st = v.s && _rdSt(v.s); if (st) { st.needFull = true; st.img.sig = ''; } }
   else if (m.t === 'e') { if (rd.ctl) _rdEvent(v, m); }
@@ -147,7 +152,25 @@ function _rdRx(m, via, dc) {
   else if (m.t === 'sc') { if (rd.ctl) _rdScrollTo(v, m); }
   else if (m.t === 'dlgb') { if (rd.ctl) _rdDlgAnswer(v, m); }
   else if (m.t === 'rtc') { if (v.pc) v.pc.take(m); }
+  else if (m.t === 'err') _rdErr(v, m);
   _rdUiList();
+}
+// 기기 화면의 오류(remote.html — 휴대폰 · 태블릿 · 이 PC 새 창) — 🩺 진단 기록에 남기고 📱 창 '기기 오류'에 모아 보인다
+function _rdErr(v, m) {
+  const o = { t: Date.now(), dev: v.name || '기기', s: String(m.s || v.s || ''), msg: String(m.msg || '오류').slice(0, 300), at: String(m.at || '').slice(0, 80) };
+  if (rd.errs.some(e => e.dev === o.dev && e.msg === o.msg && e.at === o.at)) return;
+  rd.errs.push(o); if (rd.errs.length > 40) rd.errs.shift();
+  diagErrAdd({ t: o.t, msg: `📱 ${o.dev}(${_rdName(o.s)}): ${o.msg}`, at: o.at ? 'remote ' + o.at : 'remote' }, 'dev');
+  _rdUiErrs();
+}
+function _rdUiErrs() {
+  const E = document.querySelector('#rd-wrap .rd-errs'); if (!E) return;
+  const n = rd.errs.length;
+  if (E.dataset.n === String(n)) return;
+  E.dataset.n = String(n); E.hidden = !n;
+  const t = d => new Date(d).toTimeString().slice(0, 8);
+  E.innerHTML = n ? `<details><summary>⚠ 기기 오류 ${n}건 — 눌러 보기(🩺 진단 기록에도 남았다)</summary>${rd.errs.slice().reverse().map(e =>
+    `<div class="rd-err">${t(e.t)} · 📱 ${escHtml(e.dev)} · ${escHtml(_rdName(e.s))} — ${escHtml(e.msg)}${e.at ? ' <i>' + escHtml(e.at) + '</i>' : ''}</div>`).join('')}</details>` : '';
 }
 function _rdDrop(v) {
   _rdPcDrop(v);
@@ -401,7 +424,7 @@ function _rdEvent(v, m) {
   const root = _rdRootOf(v, m); if (!root) return;
   const P = rd.ptr.get(v.id) || {}; rd.ptr.set(v.id, P);
   let t;
-  if (ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick') {
+  if (ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick' || ty === 'zoom') {
     t = _rdTarget(root, m.p, m.k);
     if (ty === 'pointerdown') P.skip = !t;   // 버린 누름의 끌기 · 떼기 · click 도 버린다(다음 누름까지)
     if (!t) { _rdSt(v.s).needFull = true; return; }   // 기기 화면이 늦었다 — 새로 한 장 통째로
@@ -410,6 +433,7 @@ function _rdEvent(v, m) {
     t = (P.t && P.t.isConnected) ? P.t : _rdAt(root, m.p);   // 누른 뒤 화면을 다시 그렸으면 같은 자리 요소
   }
   if (!t) return;
+  if (ty === 'zoom') { _rdZoom(v, t, m); return; }
   if (ty === 'pointerdown') { P.t = t; P.noMouse = false; }
   const [x, y] = _rdXY(ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick' ? t : (P.t || t), root, m);
   const btn = ty === 'pointerdown' || ty === 'pointermove' ? 1 : 0;
@@ -427,6 +451,17 @@ function _rdEvent(v, m) {
       for (let n = P.t; n; n = n.parentElement) { try { if (n.hasPointerCapture && n.hasPointerCapture(1)) n.releasePointerCapture(1); } catch (e) { _swallow(e); } }
       if (ty === 'pointercancel') P.t = null;
     }
+  });
+}
+// 기기의 두 손가락 — 차트(11b-charts-pdf.js)를 그 자리에서 확대 · 옮긴다(PC 가 선명하게 다시 그린 그림이 기기로 간다)
+//   z — 앞 글 뒤로 바뀐 배율 · fx fy — 두 손가락 가운데(차트 칸 안 비율) · dx dy — 함께 끈 만큼(칸 크기 비율)
+function _rdZoom(v, t, m) {
+  const area = t.closest && t.closest('#pdfViewArea'); if (!area) return;
+  const r = area.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const z = clamp(+m.z || 1, 0.25, 4), fx = clamp(+m.fx || 0.5, 0, 1), fy = clamp(+m.fy || 0.5, 0, 1);
+  _rdRun(v, () => {
+    _pdfTx += clamp(+m.dx || 0, -2, 2) * r.width; _pdfTy += clamp(+m.dy || 0, -2, 2) * r.height;
+    _pdfZoomAt(clamp(_pdfScale * z, _PDF_ZOOM_MIN, _PDF_ZOOM_MAX), fx * r.width, fy * r.height);
   });
 }
 // 입력칸 · 고르기 · 확인칸 — 기기에서 바꾼 값을 PC 의 같은 칸에 넣고 input · change(Enter 면 키까지)를 보낸다
@@ -566,6 +601,68 @@ function _rdPcDrop(v) {
   v.pc = null; v.dc = null;
 }
 
+// ── 인터넷 없이 잇기(QR 두 번) ──
+//   같은 Wi-Fi 라도 처음 서로를 찾는 신호(offer · answer)는 인터넷 중계로 오간다 — 중계에 닿지 않으면 QR 만 찍어서는 붙지 않는다.
+//   그때는 신호를 QR 로 나른다: ① PC 의 QR(주소 # 뒤 o= — 방 열쇠로 싼 offer)을 기기가 찍고 ② 기기가 보이는 답 QR(SSRD1.)을
+//   PC 카메라가 찍는다 → 같은 망 안의 주소로 직접 통로(STUN 없이 — 인터넷이 없으니 기다리기만 한다)
+//   기기는 인터넷이 될 때 한 번 이 화면을 열고 ☀ → 📥 저장 해 두어야 인터넷 없이도 열린다(remote-view.js rvSave)
+function rdOffline() { return !!rd.bus && !rd.bus.relayReady() && (navigator.onLine === false || Date.now() - rd.t0 > 6000); }
+async function rdPairStart() {
+  if (!rd.bus) rdStart();
+  _rdPairStop();
+  const R = rd.pair = { id: rdId().slice(0, 8), P: null, dc: null, url: '', msg: '', cam: false, camBad: false, took: false, v: '' };   // took — 답을 받았다
+  R.P = rdPc(() => {}, dc => {
+    if (rd.pair !== R && !R.v) return;
+    R.dc = dc; if (rd.bus) rd.bus.dcAdd(dc);
+    if (R.cam) { R.cam = false; qrScanStop(); }
+    R.msg = '이어졌습니다 — 기기 화면을 보내는 중…';
+    uiToast('📶 기기와 직접 이었습니다 — 인터넷 없이(같은 Wi-Fi)', 'ok', 3000);
+    _rdUi();
+  }, true, []);
+  if (!R.P) { R.msg = '이 브라우저는 직접 잇기(WebRTC)를 하지 못합니다 — 휴대폰 핫스팟으로 인터넷을 이으세요'; _rdUi(); return; }
+  _rdUi();
+  const sdp = await R.P.whole();
+  if (rd.pair !== R || !rd.bus) return;
+  R.url = rdUrl() + '&o=' + await rtcPack(rd.key, { k: 'offer', p: R.id, ...rdSdpThin(sdp) }, false);
+  _rdUi();
+  _rdPairCam(R);
+}
+function _rdPairCam(R) {
+  const host = document.querySelector('#rd-wrap .rd-cam');
+  if (!host || rd.pair !== R || R.dc || R.cam || R.took || R.camBad) return;
+  R.cam = true;
+  qrScan(host, /^SSRD1\./).then(t => rdPairTake(t)).catch(e => {
+    _swallow(e);
+    if (rd.pair !== R) return;
+    R.cam = false; R.camBad = true; R.msg = '이 PC 의 카메라를 열 수 없습니다 — 카메라가 있는 PC(노트북)에서 쓰거나, 휴대폰 핫스팟으로 인터넷을 이으세요'; _rdUi();
+  });
+}
+// 기기의 답 QR — 카메라가 읽은 글(SSRD1. + 방 열쇠로 싼 answer)
+async function rdPairTake(text) {
+  const R = rd.pair; if (!R || !R.P || !rd.key || R.dc) return false;
+  let m = null; try { m = await rtcUnpack(rd.key, String(text || '').replace(/^SSRD1\./, '')); } catch (e) { m = null; }
+  const sdp = m && m.k === 'answer' && m.p === R.id ? rdSdpFat(m) : '';
+  if (!sdp) {
+    uiToast('이 QR 은 지금 PC 의 것이 아닙니다 — 기기에서 PC 의 새 QR 을 다시 찍으세요', 'warn', 3500);
+    R.cam = false; _rdPairCam(R); return false;
+  }
+  if (R.cam) { R.cam = false; qrScanStop(); }
+  R.took = true; R.msg = '기기와 잇는 중…'; _rdUi();
+  await R.P.take({ k: 'answer', sdp });
+  setTimeout(() => {
+    if (rd.pair !== R || R.dc) return;
+    R.msg = '⚠ 이어지지 않습니다 — 두 기기가 같은 Wi-Fi 인지, 그 Wi-Fi 가 기기끼리 막아 두지(손님망 · 공용망) 않았는지 보세요. 안 되면 휴대폰 핫스팟으로 이으세요';
+    _rdUi();
+  }, 15000);
+  return true;
+}
+function _rdPairStop() {
+  const R = rd.pair; if (!R) return;
+  rd.pair = null;
+  if (R.cam) { R.cam = false; qrScanStop(); }
+  if (R.P && !R.v) R.P.close();
+}
+
 // ── 보관 자리 — 보는 기기가 있는데 PC 어디에도 그 창이 없으면 화면 밖에 펼쳐 둔다 ──
 //   CDU 묶음은 제 크기(354×567 · 배율 1) · 다른 창은 기기 화면 비율(긴 쪽 1400 · 짧은 쪽 360 안팎)로 — 계기 · 콘솔이 기기 모양에 맞춰 늘어선다
 function _rdSlotSize(wk, v) {
@@ -627,7 +724,7 @@ function rdPanel() {
   if (!w) {
     w = document.createElement('div'); w.id = 'rd-wrap'; document.body.appendChild(w);
     w.addEventListener('click', async e => {
-      if (e.target === w || e.target.closest('[data-rd="x"]')) { w.style.display = 'none'; return; }
+      if (e.target === w || e.target.closest('[data-rd="x"]')) { w.style.display = 'none'; if (rd.pair && !rd.pair.dc) { _rdPairStop(); _rdUi(); } return; }
       const b = e.target.closest('[data-rd]'); if (!b) return;
       const k = b.dataset.rd;
       if (k === 'copy') { try { await navigator.clipboard.writeText(rdUrl()); uiToast('주소를 복사했습니다 — 메신저로 기기에 보내도 됩니다', 'ok', 2500); } catch (er) { _swallow(er); } }
@@ -635,7 +732,9 @@ function rdPanel() {
       else if (k === 'rekey') rdRekey();
       else if (k === 'stop') { rdStop(); w.style.display = 'none'; uiToast('📱 기기 분리를 끝냈습니다', 'ok', 2000); }
       else if (k === 'ctl') { rd.ctl = !rd.ctl; _rdSave(); rd.kT = 0; _rdBeat(); _rdUi(); }
-      else if (k === 'scr') { rd.pick = b.dataset.s || ''; _rdSave(); _rdUi(); }
+      else if (k === 'scr') { rd.pick = b.dataset.s || ''; _rdSave(); if (rd.pair) _rdPairStop(); _rdUi(); }
+      else if (k === 'pair') rdPairStart();
+      else if (k === 'unpair') { _rdPairStop(); _rdUi(); }
     });
   }
   w.style.display = 'flex';
@@ -646,26 +745,41 @@ function _rdUi() {
   const btn = document.getElementById('rd-btn'); if (btn) btn.classList.toggle('on', !!rd.bus);
   const w = document.getElementById('rd-wrap'); if (!w || w.style.display !== 'flex') { _rdUiList(); return; }
   if (!rd.bus) { w.innerHTML = ''; return; }
-  const pick = _rdPick(), url = rdUrl(pick), host = location.hostname;
+  const pick = _rdPick(), url = rdUrl(pick), host = location.hostname, R = rd.pair;
+  const camV = w.querySelector('.rd-cam video');   // 카메라 화면은 다시 그려도 그대로 옮겨 둔다(읽는 중)
   const near = location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '';
   const chips = rdScreens().map(([k, n]) => `<button class="sim-btn rd-chip${k === pick ? ' on' : ''}" data-rd="scr" data-s="${escHtml(k)}">${escHtml(n)}</button>`).join('');
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📱 기기 분리 — 화면을 휴대폰 · 태블릿에</b><button class="sim-btn" data-rd="x">✕</button></div>
     <div class="set-row"><span>띄울 화면</span><div class="rd-chips">${chips}</div></div>
     <div class="sqr-qr rd-qr">QR 만드는 중…</div>
+    ${R ? `<div class="set-note rd-pair"><b>📷 인터넷 없이 잇기(QR 두 번)</b><br>
+      ① 기기 카메라로 위 QR 을 찍으세요 — 기기에 <b>답 QR</b> 이 뜹니다<br>
+      ② 그 답 QR 을 <b>이 PC 카메라</b>(아래)에 보이세요 — 이어지면 화면이 갑니다
+      ${R.msg ? `<div class="rd-warn">${escHtml(R.msg)}</div>` : ''}<div class="rd-cam"></div>
+      <button class="sim-btn" data-rd="unpair">그만(보통 QR 로)</button></div>` : ''}
+    <div class="set-note rd-warn rd-off" style="display:none">⚠ <b>인터넷 중계에 닿지 않습니다.</b> 같은 Wi-Fi 라도 PC 와 기기가 서로를 처음 찾는 신호는 인터넷 중계로 주고받아서, 이대로는 QR 을 찍어도 붙지 않습니다.<br>
+      · 가장 쉬운 길 — <b>휴대폰 핫스팟</b>(데이터)에 PC 와 기기를 함께 이으세요<br>
+      · 인터넷이 아예 없으면 — <button class="sim-btn" data-rd="pair">📷 QR 두 번으로 잇기</button>
+      (PC 에 카메라가 있어야 합니다 · 기기는 인터넷이 될 때 한 번 이 화면을 열고 ☀ → 📥 저장 해 두어야 인터넷 없이도 열립니다)</div>
     <div class="set-note">휴대 기기의 <b>카메라로 QR 을 찍으면</b> <b>${escHtml(_rdName(pick))}</b> 이(가) 열립니다 — 기기에서 누르면(버튼 · 노브 · 슬라이더 · 입력칸) PC 에 그대로 전합니다.
       기기 위 <b>▤</b> 로 다른 화면(지금 기종에 있는 창)으로 바꿀 수 있고, PC 에서 그 창을 닫아도 기기는 계속 봅니다.</div>
     ${near ? '<div class="set-note rd-warn">⚠ 이 주소(파일 · localhost)는 휴대 기기에서 열 수 없습니다 — 배포된 사이트에서 쓰세요. 이 PC 의 새 창(두 번째 모니터)은 됩니다.</div>' : ''}
     <div class="set-row"><span>주소</span><div><input class="rd-url" readonly value="${escHtml(url)}"><button class="sim-btn" data-rd="copy">복사</button><button class="sim-btn" data-rd="win" title="이 PC 의 새 창(두 번째 모니터 등)에 고른 화면을 띄운다 — 인터넷 없이">🖥 이 PC 새 창</button></div></div>
     <div class="set-row"><span>붙은 기기</span><div class="rd-list"></div></div>
+    <div class="set-row rd-errs" hidden></div>
     <div class="set-row"><span></span><div>
       <button class="sim-btn${rd.ctl ? ' on' : ''}" data-rd="ctl" title="끄면 기기는 보기만 한다(누름을 받지 않는다)">${rd.ctl ? '✋ 기기 조작 허용' : '👁 보기만'}</button>
       <button class="sim-btn" data-rd="rekey" title="QR 이 남에게 갔을 때 — 붙은 기기를 모두 끊고 새 QR 을 만든다">🔑 새 열쇠</button>
       <button class="sim-btn" data-rd="stop">⏹ 끝내기</button></div></div>
     <div class="set-note">같은 Wi-Fi 면 기기와 PC 가 직접 잇고(인터넷 중계는 처음 잇는 데만), 아니면 인터넷 중계로 갑니다 — 모두 암호화.
       계기(PFD · 지도 · 3D)는 그림으로 보내 인터넷 중계에서는 드물게 바뀝니다 — 같은 Wi-Fi 에서 쓰세요.</div></div>`;
-  const q = w.querySelector('.rd-qr');
-  qrSvg(url).then(svg => { if (q.isConnected && rdUrl(pick) === url) q.innerHTML = svg; }).catch(e => { _swallow(e); q.textContent = 'QR 을 만들지 못했습니다 — 주소를 복사해 기기로 보내세요'; });
-  _rdUiList();
+  const q = w.querySelector('.rd-qr'), qurl = R ? R.url : url;
+  if (R && !qurl) q.textContent = '기기에 보일 QR 을 만드는 중…';
+  else qrSvg(qurl).then(svg => { if (q.isConnected && (R ? rd.pair === R && R.url === qurl : rdUrl(pick) === url)) q.innerHTML = svg; }).catch(e => { _swallow(e); q.textContent = 'QR 을 만들지 못했습니다 — 주소를 복사해 기기로 보내세요'; });
+  const cam = w.querySelector('.rd-cam');
+  if (cam && camV && R && R.cam) { cam.appendChild(camV); camV.play().catch(_swallow); }
+  else if (cam && R && R.url) _rdPairCam(R);
+  _rdUiList(); _rdUiErrs();
 }
 function _rdUiList() {
   const btn = document.getElementById('rd-btn');
@@ -676,11 +790,16 @@ function _rdUiList() {
     const via = v.dc && v.dc.readyState === 'open' ? 'dc' : now - v.bcT < 7000 ? 'bc' : 'mq';
     return `<span class="rd-dev rd-${via}">📱 ${escHtml(v.name || '기기')} · ${escHtml(_rdName(v.s))}${v.s === 'cdu' && rd.S.get('cdu') && RD_PG[rd.S.get('cdu').pg] ? '(' + RD_PG[rd.S.get('cdu').pg] + ')' : ''} · ${RD_VIA[via]}</span>`;
   });
-  const relay = rd.bus && rd.bus.relayReady() ? '인터넷 중계 이어짐' : '인터넷 중계 잇는 중…(같은 PC 창은 없어도 된다)';
+  const relay = rd.bus && rd.bus.relayReady() ? '인터넷 중계 이어짐' : rdOffline() ? '인터넷 중계에 닿지 않습니다' : '인터넷 중계 잇는 중…(같은 PC 창은 없어도 된다)';
+  const off = document.querySelector('#rd-wrap .rd-off');
+  if (off) { const d = rdOffline() && !rd.pair ? '' : 'none'; if (off.style.display !== d) off.style.display = d; }
   const html = (rows.length ? rows.join('') : '<span class="set-sum">아직 없습니다 — QR 을 찍으세요</span>') + `<span class="set-sum">${relay}</span>`;
   if (L.innerHTML !== html) L.innerHTML = html;
 }
 
+// 망이 돌아오면(노트북 Wi-Fi 끊김 · 잠자기 뒤) 인터넷 중계를 곧바로 다시 잇는다(닫혔다는 알림 없이 멎은 줄을 붙잡고 있지 않게)
+addEventListener('online', () => { if (rd.bus) rd.bus.kick(); });
+appOnShow(() => { if (rd.bus && !rd.bus.relayReady()) rd.bus.kick(); });
 // PC 를 다시 열었으면 같은 방으로 이어 간다(기기는 주소 그대로 다시 붙는다)
 appReady(() => { if (lsJson('rdSess', null)) setTimeout(() => { try { rdStart(); } catch (e) { _swallow(e); } }, 1500); });
 try { appRegister({ rdPanel }); } catch (e) { _swallow(e); }

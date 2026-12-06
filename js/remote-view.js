@@ -10,6 +10,9 @@
 //   · ▤ — PC 가 알려 준 화면(지금 기종에 있는 창) 가운데 다른 것으로 바꾼다(주소의 s= 도 바꿔 둔다)
 //   · 2초마다 인사(살아 있다 · 어느 길로 받는지 · 기기 화면 크기) — PC 가 9초 못 들으면 거둔다
 //   · 길: 같은 PC 의 다른 창 → BroadcastChannel · PC 가 걸어 오면 WebRTC 직접 · 그 밖 → 인터넷 중계(00-link.js rdBus)
+//   · 끊기면 저절로 다시 잇는다(rvRevive — 잠들었다 깸 · Wi-Fi 끊김 · 뒤로 가기) — QR 을 다시 찍지 않는다
+//   · 두 손가락 — 벌리면 확대 · 옮기기(차트는 PC 의 차트를 확대해 선명하게) · ☀ — 밝기 · 야간(붉은빛) · 확대 배율
+//   · 이 화면의 오류는 PC 로 보낸다(🩺 진단 기록 · 📱 창 '기기 오류')
 // ══════════════════════════════════════════════════════
 // 삼킨 예외 — 앱(01-state.js)과 같은 이름 · 이 화면에서는 콘솔에만
 function _swallow(e) { try { console.debug('[remote]', e && e.message ? e.message : e); } catch (er) { /* 그만 */ } }
@@ -20,6 +23,10 @@ const rv = {
   n: 0, html: '', shown: '', g: null, gKey: '', fv: null, sc: null, pg: '', hostT: 0, bcT: 0, via: '', ctl: true, ended: false, needT: 0,
   L: [], ch: '', byeS: '', down: null, mvQ: null, mvT: 0, mvTm: 0, touchT: 0, scT: 0, f: 1, ox: 0, oy: 0, fw: 0, lock: null,
   img: null, imgN: 0, dlg: 0, inTm: 0, fwDirty: false,
+  t0: Date.now(), kickT: 0, retry: 0, lost: false, errQ: [],                 // 다시 잇기 · 보낼 오류
+  z: 1, tx: 0, ty: 0, pts: new Map(), pinch: null,                          // 두 손가락 확대(1 = 화면 맞춤) · 그 자리
+  pref: { b: 1, night: false },                                             // ☀ 밝기 · 야간(이 기기에 남긴다 'rvPref')
+  o: '', pair: null,                                                        // 인터넷 없이 잇기 — 주소의 PC 신호(o=) · 그 통로
 };
 const _rv$ = id => document.getElementById(id);
 
@@ -28,6 +35,7 @@ function rvParse() {
   rv.room = (q.get('r') || '').replace(/[^\w-]/g, '').slice(0, 40);
   rv.key = (q.get('k') || '').replace(/[^\w-]/g, '').slice(0, 64);
   rv.s = (q.get('s') || 'cdu').replace(/[^\w-]/g, '').slice(0, 16) || 'cdu';
+  rv.o = (q.get('o') || '').replace(/[^\w-]/g, '').slice(0, 6000);
   return !!(rv.room && rv.key);
 }
 function rvDevName() {
@@ -54,6 +62,7 @@ function rvRx(m, via) {
   const now = Date.now();
   rv.hostT = now; rv.via = via;
   if (via === 'bc') rv.bcT = now;
+  if (rv.lost) { rv.lost = false; rv.retry = 0; rvToast('PC 에 다시 이었습니다', 'ok'); }
   if (m.t === 'f' && m.s === rv.s) rvFrame(m);
   else if (m.t === 'img' && m.s === rv.s) rvImg(m);
   else if (m.t === 'k') {
@@ -229,10 +238,25 @@ function rvFit(relayout) {
   let f = Math.min(W / w, H / h), oy = (H - h * f) / 2;
   if (oy < T) { f = Math.min(W / w, (H - T) / h); oy = T + (H - T - h * f) / 2; }
   f = Math.max(0.1, f);
-  rv.f = f; rv.ox = (W - w * f) / 2; rv.oy = oy;
+  rv.f = f; rv.w = w; rv.h = h; rv.T = T;
+  // 확대(rv.z > 1 — 두 손가락 · ☀ 배율) — 화면을 넘는 쪽은 가장자리가 안으로 들어오지 않게 · 넘지 않는 쪽은 가운데
+  const Z = f * rv.z, cw = w * Z, ch = h * Z;
+  let x = rv.z > 1.001 ? rv.tx : (W - w * f) / 2, y = rv.z > 1.001 ? rv.ty : oy;
+  x = cw <= W ? (W - cw) / 2 : Math.min(0, Math.max(W - cw, x));
+  y = ch <= H - T ? T + (H - T - ch) / 2 : Math.min(T, Math.max(H - ch, y));
+  rv.tx = rv.ox = x; rv.ty = rv.oy = y;
   const st = (k, v) => F.style.setProperty(k, v);
   st('width', w + 'px'); st('height', h + 'px');
-  st('transform', `translate(${rv.ox}px, ${rv.oy}px) scale(${f})`);
+  st('transform', `translate(${x}px, ${y}px) scale(${Z})`);
+  const z1 = _rv$('rv-z1'); if (z1) { const hid = rv.z <= 1.001; if (z1.hidden !== hid) z1.hidden = hid; if (!hid) z1.textContent = `⤢ ${Math.round(rv.z * 100)}%`; }
+}
+// 확대 배율을 바꾼다 — (cx, cy) 화면 자리가 그대로 있도록(없으면 화면 가운데)
+function rvZoom(z, cx, cy) {
+  z = Math.max(1, Math.min(4, +z || 1));
+  if (cx == null) { cx = innerWidth / 2; cy = (innerHeight + (rv.T || 0)) / 2; }
+  const F0 = (rv.f || 1) * rv.z, qx = (cx - rv.tx) / F0, qy = (cy - rv.ty) / F0;   // 그 자리의 화면 안 점
+  rv.z = z; rv.tx = cx - qx * rv.f * z; rv.ty = cy - qy * rv.f * z;
+  rvFit();
 }
 
 // ── 캔버스 그림 — PC 가 보낸 한 장에서 캔버스마다 제 자리를 잘라 그린다(화면을 다시 그려도 마지막 장으로 다시) ──
@@ -277,7 +301,8 @@ function rvWire() {
   // 모든 누름은 바깥(그릇)에서 먼저 잡아 여기서 끝낸다 — 기기 쪽 HTML 은 그림일 뿐(그 안의 고리가 기기에서 돌지 않게)
   //   입력칸 · 고르기만은 기기에서 그대로 쓴다(글쇠판 · 고르기 창) — 바뀐 값을 PC 로 보낸다
   stage.addEventListener('pointerdown', e => {
-    e.stopPropagation(); rvWake(); rvBarWake(); rvMenu(false);
+    e.stopPropagation(); rvWake(); rvBarWake(); rvMenu(false); rvOpts(false);
+    if (e.pointerType === 'touch' && rvPinchDown(e)) return;   // 두 손가락 — 확대 · 옮기기(누름이 아니다)
     if (rvForm(e.target)) { if (!rv.ctl) e.preventDefault(); return; }
     if (rv.down || !rv.ctl || rv.ended) return;
     const p = rvPath(e.target); if (!p) return;
@@ -290,6 +315,7 @@ function rvWire() {
   }, true);
   stage.addEventListener('pointermove', e => {
     e.stopPropagation();
+    if (rv.pts.has(e.pointerId)) { rv.pts.set(e.pointerId, [e.clientX, e.clientY]); if (rv.pinch) { e.preventDefault(); rvPinchMove(); return; } }
     const d = rv.down; if (!d || e.pointerId !== d.id) return;
     e.preventDefault();
     if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 10) d.moved = true;
@@ -299,6 +325,7 @@ function rvWire() {
   }, true);
   const end = e => {
     e.stopPropagation();
+    if (rv.pts.delete(e.pointerId) && rv.pinch && rv.pts.size < 2) rvPinchEnd();
     const d = rv.down; if (!d || e.pointerId !== d.id) return;
     rvMoveFlush();
     const q = rvFx(e, d.r);
@@ -359,14 +386,144 @@ function rvWire() {
   let rzT = 0;
   addEventListener('resize', () => { rvFit(true); clearTimeout(rzT); rzT = setTimeout(rvHi, 300); });   // 기기를 돌리면 PC 의 보관 자리도 그 비율로
   addEventListener('orientationchange', () => setTimeout(() => rvFit(true), 200));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rvWake(); rvHi(); rvNeed(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rvWake(); rvRevive('show'); rvHi(); rvNeed(); } });
+  addEventListener('online', () => rvRevive('net'));   // Wi-Fi · 데이터가 돌아왔다
+  addEventListener('pageshow', e => { if (e.persisted) rvRevive('net'); });   // 뒤로 가기로 돌아왔다(멈춰 두었던 화면)
   addEventListener('pagehide', () => { if (rv.bus && rv.byeS) rv.bus.raw(rv.byeS); });   // 미리 싸 둔 '떠남' — PC 가 곧바로 거둔다
   const fs = _rv$('rv-fs');
   if (!document.documentElement.requestFullscreen) fs.hidden = true;
   else fs.addEventListener('click', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(_swallow); } catch (er) { _swallow(er); } });
-  _rv$('rv-menu').addEventListener('click', e => { e.stopPropagation(); rvMenu(_rv$('rv-list').hidden); });
+  _rv$('rv-menu').addEventListener('click', e => { e.stopPropagation(); rvOpts(false); rvMenu(_rv$('rv-list').hidden); });
+  // ☀ 밝기 · 야간 · 확대 — 막대에 단추를 더한다(remote.html 은 그대로) · ⤢ 확대를 풀고 화면 맞춤으로
+  const opt = document.createElement('button'); opt.type = 'button'; opt.id = 'rv-opt'; opt.title = '밝기 · 야간 · 확대'; opt.textContent = '☀';
+  const z1 = document.createElement('button'); z1.type = 'button'; z1.id = 'rv-z1'; z1.title = '확대 풀기(화면 맞춤)'; z1.hidden = true;
+  fs.before(z1, opt);
+  opt.addEventListener('click', e => { e.stopPropagation(); rvMenu(false); const P = _rv$('rv-opts'); rvOpts(!P || P.hidden); });
+  z1.addEventListener('click', e => { e.stopPropagation(); rvZoom(1); });
   _rv$('rv-list').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) rvSwitch(b.dataset.s); });
 }
+// ── 두 손가락 — 벌리면 확대 · 모으면 축소 · 함께 끌면 옮기기 ──
+//   차트(PDF)는 PC 의 차트를 그 자리에서 확대한다(PC 가 선명하게 다시 그린 그림이 온다 · 11b-charts-pdf.js _pdfZoomAt) ·
+//   다른 화면은 이 기기에서만 키운다(PC 는 그대로 — 글씨가 작은 콘솔 · 판을 크게 보고 누른다)
+//   첫 손가락의 누름은 거둔다(pointercancel — PC 에서 click 이 되지 않는다)
+function rvPinchDown(e) {
+  rv.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (rv.pts.size !== 2) return rv.pts.size > 2;
+  e.preventDefault();
+  const d = rv.down;
+  if (d) { clearTimeout(rv.mvTm); rv.mvTm = 0; rv.mvQ = null; rvEv('pointercancel', d.p, { fx: 0.5, fy: 0.5 }); rv.down = null; }
+  const [a, b] = [...rv.pts.values()], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+  const P = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, c0: [cx, cy], z0: rv.z, tx0: rv.tx, ty0: rv.ty, last: 1, lc: [cx, cy], q: null };
+  const el = document.elementFromPoint(cx, cy), area = rv.ctl && rv.pg === 'chart' && el && el.closest && el.closest('#pdfViewArea');
+  if (area && rvRoot() && rvRoot().contains(area)) P.area = area;
+  rv.pinch = P;
+  return true;
+}
+function rvPinchMove() {
+  const P = rv.pinch; if (!P || rv.pts.size < 2) return;
+  const [a, b] = [...rv.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+  if (P.area) {   // 차트 — 앞 번 보낸 뒤로 바뀐 만큼을 PC 로(1/15초마다 모아서)
+    const r = P.area.getBoundingClientRect(), z = d / P.d0 / P.last;
+    P.q = { z: (P.q ? P.q.z : 1) * z, dx: (P.q ? P.q.dx : 0) + (cx - P.lc[0]) / (r.width || 1), dy: (P.q ? P.q.dy : 0) + (cy - P.lc[1]) / (r.height || 1),
+      fx: (cx - r.left) / (r.width || 1), fy: (cy - r.top) / (r.height || 1) };
+    P.last = d / P.d0; P.lc = [cx, cy];
+    if (!P.tm) P.tm = setTimeout(rvPinchFlush, rvNear() ? 66 : 120);
+    return;
+  }
+  const z = Math.max(1, Math.min(4, P.z0 * d / P.d0)), f = rv.f || 1;
+  const qx = (P.c0[0] - P.tx0) / (f * P.z0), qy = (P.c0[1] - P.ty0) / (f * P.z0);   // 처음 두 손가락 사이의 화면 점 — 손가락을 따라간다
+  rv.z = z; rv.tx = cx - qx * f * z; rv.ty = cy - qy * f * z;
+  rvFit();
+}
+function rvPinchFlush() {
+  const P = rv.pinch; if (!P) return;
+  P.tm = 0;
+  const q = P.q; P.q = null;
+  if (!q || !P.area.isConnected) return;
+  const p = rvPath(P.area); if (!p) return;
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  rvEv('zoom', p, { fx: r4(q.fx), fy: r4(q.fy) }, { z: r4(q.z), dx: r4(q.dx), dy: r4(q.dy), k: rvSig(P.area) });
+}
+function rvPinchEnd() {
+  const P = rv.pinch; rv.pinch = null;
+  if (P && P.area) { clearTimeout(P.tm); rv.pinch = P; rvPinchFlush(); rv.pinch = null; }
+  rvBarWake();
+}
+
+// ── ☀ 밝기 · 야간(붉은빛 — 어두운 조종실 · 야간 비행 훈련) · 확대 배율 — 이 기기에 남긴다 ──
+function rvPrefLoad() {
+  try { const o = JSON.parse(localStorage.getItem('rvPref') || '{}'); rv.pref.b = Math.max(0.15, Math.min(1, +o.b || 1)); rv.pref.night = !!o.night; } catch (e) { _swallow(e); }
+  rvPrefApply();
+}
+function rvPrefSave() { try { localStorage.setItem('rvPref', JSON.stringify(rv.pref)); } catch (e) { _swallow(e); } }
+function rvPrefApply() {
+  const b = rv.pref.b, f = rv.pref.night ? `brightness(${b}) sepia(1) saturate(4) hue-rotate(-45deg)` : b < 0.999 ? `brightness(${b})` : '';
+  const st = _rv$('rv-stage'); if (st.style.filter !== f) st.style.filter = f;
+  document.documentElement.classList.toggle('rv-night', rv.pref.night);
+}
+function rvOpts(open) {
+  let P = _rv$('rv-opts');
+  if (!P) {
+    if (!open) return;
+    P = document.createElement('div'); P.id = 'rv-opts'; P.hidden = true;
+    P.innerHTML = `<label>☀ 밝기 <input type="range" id="rv-bri" min="15" max="100" step="5"></label>
+      <button type="button" data-o="night">🌙 야간(붉은빛)</button>
+      <div class="rv-zs">🔍 확대 <button type="button" data-z="1">맞춤</button><button type="button" data-z="1.5">1.5×</button><button type="button" data-z="2">2×</button><button type="button" data-z="3">3×</button></div>
+      <div class="rv-opt-note">두 손가락으로 벌리면 확대 · 함께 끌면 옮기기<br>차트는 PC 의 차트를 확대합니다(선명하게)</div>
+      <button type="button" data-o="save">📥 인터넷 없이도 열리게 이 기기에 저장</button>
+      <div class="rv-opt-note">인터넷 없는 현장(같은 Wi-Fi)에서는 PC 의 📱 창 📷 QR 두 번으로 잇기 — 그 전에 인터넷이 될 때 한 번 저장해 두세요</div>`;
+    _rv$('rv-root').appendChild(P);
+    P.addEventListener('pointerdown', e => e.stopPropagation());
+    P.addEventListener('input', e => { if (e.target.id === 'rv-bri') { rv.pref.b = +e.target.value / 100; rvPrefApply(); rvPrefSave(); } });
+    P.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.o === 'night') { rv.pref.night = !rv.pref.night; rvPrefApply(); rvPrefSave(); }
+      if (b.dataset.o === 'save') { rvSave(); return; }
+      if (b.dataset.z) rvZoom(+b.dataset.z);
+      rvOptsSync();
+    });
+  }
+  if (P.hidden === !open) return;
+  P.hidden = !open;
+  if (open) { rvOptsSync(); rvBarWake(); }
+}
+function rvOptsSync() {
+  const P = _rv$('rv-opts'); if (!P) return;
+  P.querySelector('#rv-bri').value = Math.round(rv.pref.b * 100);
+  P.querySelector('[data-o=night]').classList.toggle('on', rv.pref.night);
+  P.querySelectorAll('[data-z]').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.z - rv.z) < 0.01));
+  const sv = P.querySelector('[data-o=save]');
+  if (sv && navigator.serviceWorker && navigator.serviceWorker.controller && !/^✓/.test(sv.textContent)) sv.textContent = '✓ 이 기기에 저장됨 — 인터넷 없이도 열립니다';
+}
+
+// ── 끊김 · 다시 잇기 — 기기가 잠들었다 깨거나 Wi-Fi 가 잠깐 끊겨도 QR 을 다시 찍지 않는다 ──
+//   PC 가 7초 넘게 조용하면(10초마다) · 다시 보이면 · 망이 돌아오면: 인터넷 중계를 새로 잇고(닫혔다는 알림 없이 멎은 줄을 붙잡고 있지 않게)
+//   이어지지 않은 직접 통로는 거둔다(PC 가 새로 건다) · 인사 · 화면 통째로 다시
+function rvRevive(why) {
+  if (rv.ended || !rv.bus) return;
+  const now = Date.now(), quiet = now - Math.max(rv.hostT, rv.t0);
+  if (why !== 'net' && quiet < 4000) return;
+  if (now - rv.kickT < 3000) return;
+  rv.kickT = now; rv.retry++;
+  try { rv.bus.kick(); } catch (e) { _swallow(e); }
+  if (rv.pc && rv.pc !== rv.pair && !(rv.dc && rv.dc.readyState === 'open')) { try { rv.pc.close(); } catch (e) { _swallow(e); } rv.pc = null; rv.dc = null; }   // QR 두 번 통로는 PC 가 답을 찍을 때까지 둔다
+  rvHi(); rvNeed(); rvStatus();
+}
+
+// ── 이 화면의 오류 → PC(🩺 진단 기록 · 📱 창) — 같은 오류는 한 번 · 30가지까지 · 잇기 전에 난 것은 모아 두었다 보낸다 ──
+const _rvErrSeen = new Set();
+function rvErr(msg, at) {
+  msg = String(msg || '오류').slice(0, 300); at = String(at || '').slice(0, 80);
+  const k = msg + '|' + at;
+  if (_rvErrSeen.has(k) || _rvErrSeen.size >= 30) return;
+  _rvErrSeen.add(k);
+  rv.errQ.push({ msg, at, s: rv.s, dev: rvDevName() });
+  rvErrFlush();
+}
+function rvErrFlush() { if (!rv.bus || rv.ended) return; while (rv.errQ.length) rvSend({ t: 'err', ...rv.errQ.shift() }, true); }
+addEventListener('error', e => rvErr(e && e.message, e && e.filename ? `${String(e.filename).split('/').pop().split('?')[0]}:${e.lineno}` : ''));
+addEventListener('unhandledrejection', e => { const r = e && e.reason; rvErr('약속 거절: ' + ((r && r.message) || String(r)), ''); });
+
 // 화면 꺼짐 막기(보는 동안) — 누를 때 · 다시 보일 때 다시 건다
 function rvWake() {
   try { if (navigator.wakeLock && !rv.lock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(l => { rv.lock = l; l.addEventListener('release', () => { rv.lock = null; }); }).catch(_swallow); } catch (e) { _swallow(e); }
@@ -383,7 +540,7 @@ function rvMenu(open) { const L = _rv$('rv-list'); if (L.hidden === !open) retur
 function rvSwitch(s) {
   rvMenu(false);
   if (!s || s === rv.s) return;
-  rv.s = s; rv.n = 0; rv.html = ''; rv.shown = ''; rv.g = null; rv.gKey = ''; rv.fv = null; rv.sc = null; rv.pg = ''; rv.img = null; rv.imgN = 0; rv.fw = 0;
+  rv.s = s; rv.n = 0; rv.html = ''; rv.shown = ''; rv.g = null; rv.gKey = ''; rv.fv = null; rv.sc = null; rv.pg = ''; rv.img = null; rv.imgN = 0; rv.fw = 0; rv.z = 1;
   _rv$('rv-frame').textContent = '';
   try { const q = new URLSearchParams(location.hash.slice(1)); q.set('s', s); history.replaceState(history.state, '', '#' + q.toString()); } catch (e) { _swallow(e); }
   const c = _rv$('rv-cover'); c.hidden = false; _rv$('rv-cover-msg').textContent = `${rvName(s)} 화면을 받는 중…`;
@@ -426,6 +583,10 @@ function rvToast(txt, kind) {
 // ── 직접 통로 — PC 가 걸어 온다(같은 Wi-Fi 면 이어진다) ──
 function rvRtc(m) {
   if (m.k === 'offer') {
+    if (rv.pair) {
+      if (rv.pc === rv.pair && rv.dc && rv.dc.readyState === 'open') return;   // QR 두 번으로 이은 통로가 살아 있다 — 그대로
+      rv.pair = null; const box = _rv$('rv-pair'); if (box) box.remove();       // 중계가 돌아왔다 — 보통 길로
+    }
     if (rv.pc) rv.pc.close();
     rv.dc = null;
     rv.pc = rdPc(sig => rv.bus && rv.bus.send({ t: 'rtc', v: rv.id, ...sig }, { dc: false }), dc => { rv.dc = dc; rv.bus.dcAdd(dc); rvStatus(); }, false);
@@ -435,14 +596,14 @@ function rvRtc(m) {
 
 // ── 알림 줄 ──
 let _rvBarT = 0;
-function rvBarWake() { const b = _rv$('rv-bar'); b.classList.remove('idle'); clearTimeout(_rvBarT); _rvBarT = setTimeout(() => { if (_rv$('rv-list').hidden) b.classList.add('idle'); }, 4000); }
+function rvBarWake() { const b = _rv$('rv-bar'); b.classList.remove('idle'); clearTimeout(_rvBarT); _rvBarT = setTimeout(() => { if (_rv$('rv-list').hidden && !rv.lost && (!_rv$('rv-opts') || _rv$('rv-opts').hidden)) b.classList.add('idle'); }, 4000); }
 function rvStatus() {
   const dot = _rv$('rv-dot'), msg = _rv$('rv-msg'), now = Date.now();
   const live = !rv.ended && now - rv.hostT < 7000 && !!rv.html;
   const via = rv.dc && rv.dc.readyState === 'open' ? '직접(Wi-Fi)' : now - rv.bcT < 7000 ? '같은 PC' : '인터넷 중계';
-  dot.className = rv.ended ? 'bad' : live ? 'ok' : '';
+  dot.className = rv.ended || rv.lost ? 'bad' : live ? 'ok' : '';
   const name = rv.s === 'cdu' && rv.pg === 'plan' ? 'Flight Plan' : rv.s === 'cdu' && rv.pg === 'chart' ? 'CDU 차트' : rvName(rv.s);
-  const t = rv.ended ? '끝남' : live ? `${name} · ${via}${rv.ctl ? '' : ' · 보기만'}` : 'PC 를 기다리는 중…';
+  const t = rv.ended ? '끝남' : live ? `${name} · ${via}${rv.ctl ? '' : ' · 보기만'}` : rv.lost ? `끊김 — 다시 잇는 중…${rv.retry > 1 ? '(' + rv.retry + ')' : ''}` : 'PC 를 기다리는 중…';
   if (msg.textContent !== t) {
     msg.textContent = t; rvBarWake();
     const bh = _rv$('rv-bar').offsetHeight;   // 좁은 휴대폰에서 알림이 두 줄이 되면 막대가 높아진다 — 위 빈자리(rvFit)를 다시
@@ -455,6 +616,69 @@ function rvEnd(why) {
   try { if (rv.pc) rv.pc.close(); } catch (e) { _swallow(e); }
   try { if (rv.bus) rv.bus.close(); } catch (e) { _swallow(e); }
   rvStatus();
+}
+
+// ── 인터넷 없이 잇기(QR 두 번 — PC 쪽 71-devscr.js rdPairStart) ──
+//   주소의 o=(방 열쇠로 싼 PC 의 신호)에 답을 만들어 QR 로 보인다 → PC 카메라가 찍으면 같은 Wi-Fi 안에서 직접 잇는다
+function rvLib(src, has) {
+  if (has()) return Promise.resolve();
+  return new Promise(ok => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = ok; document.head.appendChild(s); });
+}
+async function rvPair() {
+  const say = t => { _rv$('rv-cover-msg').textContent = t; };
+  let m = null; try { m = await rtcUnpack(rv.key, rv.o); } catch (e) { m = null; }
+  const sdp = m && m.k === 'offer' ? rdSdpFat(m) : '';
+  if (!sdp) { say('이 QR 은 지난 것입니다 — PC 의 📱 창에서 📷 QR 두 번으로 잇기를 다시 눌러 새 QR 을 찍으세요'); return; }
+  const P = rdPc(() => {}, dc => {
+    rv.dc = dc; rv.bus.dcAdd(dc);
+    const box = _rv$('rv-pair'); if (box) box.remove();
+    // 다시 읽어도(새로 고침) 지난 신호에 답하지 않게 주소에서 o= 를 뺀다 — 다음부터는 보통 길(같은 방 · 열쇠)
+    try { const q = new URLSearchParams(location.hash.slice(1)); q.delete('o'); history.replaceState(null, '', '#' + q.toString()); } catch (e) { _swallow(e); }
+    say('PC 와 이었습니다 — 화면을 받는 중…'); rvHi(); rvStatus();
+  }, false, []);
+  if (!P) { say('이 브라우저는 직접 잇기(WebRTC)를 하지 못합니다'); return; }
+  if (rv.pc) rv.pc.close();
+  rv.pc = rv.pair = P; rv.dc = null;
+  say('답 QR 을 만드는 중…');
+  await P.take({ k: 'offer', sdp });
+  const ans = 'SSRD1.' + await rtcPack(rv.key, { k: 'answer', p: m.p, ...rdSdpThin(await P.whole()) }, false);
+  if (rv.pair !== P || (rv.dc && rv.dc.readyState === 'open')) return;
+  await rvLib('vendor/qrcode.js', () => typeof qrcode === 'function');
+  let svg = '';
+  try { const q = qrcode(0, 'L'); q.addData(ans); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 4 }); } catch (e) { _swallow(e); }
+  const box = document.createElement('div'); box.id = 'rv-pair'; box.dataset.ans = ans;
+  box.innerHTML = `<div>② 이 QR 을 <b>PC 카메라</b>에 보이세요 — 인터넷 없이 잇습니다</div>${svg || '<div>QR 을 만들지 못했습니다(vendor/qrcode.js)</div>'}
+    <div class="rv-opt-note">PC 의 📱 창 아래에 카메라 화면이 떠 있어야 합니다 · 화면을 밝게 하고 한 뼘쯤 떨어져 보이세요</div>`;
+  _rv$('rv-cover').appendChild(box); say('');
+}
+// 📥 이 기기에 저장 — 앱 파일을 기기에 받아 둔다(sw.js · 약 12MB) → 인터넷 없이도 이 주소가 열린다(QR 두 번으로 잇기)
+async function rvSave() {
+  const b = document.querySelector('#rv-opts [data-o=save]');
+  const say = t => { if (b) b.textContent = t; };
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) { say('이 주소에서는 저장할 수 없습니다(배포된 사이트에서)'); return; }
+  try {
+    say('📥 받는 중…(약 12MB — Wi-Fi 에서)');
+    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    await navigator.serviceWorker.ready;
+    say('✓ 이 기기에 저장됨 — 인터넷 없이도 열립니다');
+  } catch (e) { _swallow(e); say('저장하지 못했습니다 — 저장 공간 · 사파리 개인 정보 보호 모드를 보세요'); }
+}
+
+// 이 화면에만 있는 단추 꾸밈(☀ 창 · ⤢) — 앱 꾸밈(00-style*.js)은 PC 화면과 같게 두고, 기기에만 있는 것은 여기서 더한다
+function rvStyle() {
+  const st = document.createElement('style'); st.id = 'rv-css2';
+  st.textContent = `#rv-opts { position: absolute; right: 6px; top: calc(36px + env(safe-area-inset-top)); z-index: 6; display: flex; flex-direction: column; gap: 8px; width: min(300px, calc(100vw - 12px)); padding: 10px 12px; border-radius: 10px; background: rgba(10, 20, 28, 0.95); border: 1px solid #456; color: #e6f4ff; font: 14px system-ui, sans-serif; }
+#rv-opts[hidden] { display: none; }
+#rv-opts label { display: flex; gap: 8px; align-items: center; } #rv-opts input[type=range] { flex: 1; }
+#rv-opts button { background: #13232e; border: 1px solid #345; color: #e6f4ff; border-radius: 8px; padding: 7px 10px; font: 14px system-ui, sans-serif; }
+#rv-opts button.on { background: #1d5a7a; border-color: #5ab0e0; }
+#rv-opts .rv-zs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#rv-opts .rv-opt-note { color: #9ab; font-size: 12px; line-height: 1.5; }
+#rv-z1[hidden] { display: none; }
+#rv-pair { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 92vw; }
+#rv-pair svg { width: min(86vw, 58vh); height: auto; background: #fff; border-radius: 8px; }
+html.rv-night #rv-bar, html.rv-night #rv-opts, html.rv-night #rv-list { filter: sepia(1) saturate(4) hue-rotate(-45deg) brightness(0.8); }`;
+  document.head.appendChild(st);
 }
 
 // ── 주소에 방이 없으면(바로 연 것) — 카메라로 PC 의 QR 을 찍는다 ──
@@ -488,7 +712,7 @@ async function rvScan() {
 }
 
 function rvStart() {
-  rvWire();
+  rvStyle(); rvWire(); rvPrefLoad();
   if (!rvParse()) {
     const c = _rv$('rv-cover');
     _rv$('rv-cover-msg').textContent = 'PC 에서 칵핏 모드 🪟 패널 → 📱 기기 분리 를 열고, 그 QR 을 찍으세요';
@@ -499,9 +723,27 @@ function rvStart() {
   }
   rv.bus = rdBus(rv.room, rv.key, 'v', rvRx);
   rv.bus.pack({ t: 'bye', v: rv.id }).then(s => { rv.byeS = s; }).catch(_swallow);
-  rvHi();
-  setInterval(() => { rvHi(); rvStatus(); if (!rv.ended && rv.html && Date.now() - rv.hostT > 7000) _rv$('rv-cover-msg').textContent = 'PC 를 기다리는 중… PC 의 앱이 열려 있는지 보세요'; }, 2000);
-  setTimeout(() => { if (!rv.html && !rv.ended && !rv.L.length) _rv$('rv-cover-msg').textContent = 'PC 를 찾는 중… PC 의 📱 기기 분리 창이 열려 있어야 합니다(인터넷 · 같은 PC)'; }, 6000);
+  rvHi(); rvErrFlush();
+  if (rv.o) rvPair().catch(e => { _swallow(e); rvErr('QR 두 번 잇기: ' + (e && e.message || e), 'rvPair'); });
+  setInterval(() => {
+    rvHi();
+    const now = Date.now();
+    if (!rv.ended && rv.html && now - rv.hostT > 7000) {
+      if (!rv.lost) { rv.lost = true; rvBarWake(); }
+      _rv$('rv-cover-msg').textContent = rv.pair && !rv.bus.relayReady() ? 'PC 와 끊겼습니다 — 인터넷 없이(QR 두 번) 이은 통로는 저절로 다시 잇지 못합니다. PC 의 📱 창에서 📷 QR 두 번으로 잇기를 다시 하세요'
+        : 'PC 를 기다리는 중… PC 의 앱이 열려 있는지 보세요';
+    }
+    // 조용하면 10초마다 다시 잇는다(보이는 동안 — 숨은 탭은 다시 보일 때 곧바로)
+    //   (다시 잇고도 조용하면 10 · 10 · 20 · 40 · 60초 — PC 앱이 닫혀 있을 때 멀쩡한 줄을 자꾸 끊지 않게)
+    const gap = Math.min(60000, 10000 * Math.pow(2, Math.max(0, rv.retry - 1)));
+    if (!rv.ended && document.visibilityState === 'visible' && now - Math.max(rv.hostT, rv.t0) > 7000 && now - rv.kickT > gap) rvRevive('quiet');
+    rvStatus();
+  }, 2000);
+  setTimeout(() => {
+    if (rv.html || rv.ended || rv.L.length || rv.pair) return;
+    _rv$('rv-cover-msg').textContent = rv.bus.relayReady() ? 'PC 를 찾는 중… PC 의 📱 기기 분리 창이 열려 있어야 합니다(인터넷 · 같은 PC)'
+      : 'PC 에 닿지 않습니다 — 인터넷이 없으면 PC 의 📱 창에서 📷 QR 두 번으로 잇기를 누르고 새 QR 을 찍으세요(같은 Wi-Fi)';
+  }, 6000);
   rvStatus(); rvBarWake();
 }
 rvStart();

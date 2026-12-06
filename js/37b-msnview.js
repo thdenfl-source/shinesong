@@ -1009,8 +1009,8 @@ if (MSN_ON) {
   setInterval(() => {
     const b = document.getElementById('msn-open-btn'); if (!b) return;
     const ctl = document.getElementById('ctl3d'), inCtl = !!(ctl && ctl.offsetParent);
-    if (inCtl) { if (b.parentElement !== ctl) ctl.appendChild(b); b.classList.add('sim-btn', 'in-ctl'); b.style.display = ''; try { if (typeof ckFixedBtnsOrder === 'function') ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }   // 자리는 아래 고정 단추 줄(15-heli3d.js)
-    else { if (b.parentElement !== document.body) document.body.appendChild(b); b.classList.remove('sim-btn', 'in-ctl'); b.style.display = 'none'; }
+    if (inCtl) { if (b.parentElement !== ctl) ctl.appendChild(b); b.classList.toggle('sim-btn', true); b.classList.toggle('in-ctl', true); b.style.display = ''; try { if (typeof ckFixedBtnsOrder === 'function') ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }   // 자리는 아래 고정 단추 줄(15-heli3d.js)
+    else { if (b.parentElement !== document.body) document.body.appendChild(b); b.classList.toggle('sim-btn', false); b.classList.toggle('in-ctl', false); b.style.display = 'none'; }
     const t = msnPopped() ? '🎯 탑재장비 창' : '🎯 탑재장비'; if (b.textContent !== t) b.textContent = t;
   }, 500);
   try {

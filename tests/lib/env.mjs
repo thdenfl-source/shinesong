@@ -107,6 +107,20 @@ async function _netRoute(route) {
     return route.continue().catch(() => {});
   }
 }
+// 느린 환경(CPU 늦춤) — CPU_SLOW=4 면 검사 창 모두(같은 문맥에 새로 연 탭 · 기기 화면도)를 크롬 CPU 늦춤으로 네 배 느리게 돈다.
+//   CI 일꾼(2코어 · 여럿이 함께)은 이 컴퓨터보다 4~5배 느려 여기서 통과한 검사가 CI 에서 가끔 실패했다 — 손으로 미리 보거나
+//   정기 CI(.github/workflows/slow.yml)가 돌린다
+export const CPU_SLOW = Math.max(0, +process.env.CPU_SLOW || 0);
+export async function cpuSlow(page, rate = CPU_SLOW) {
+  if (!(rate > 1) || page.__slow === rate) return;
+  page.__slow = rate;
+  try { const c = await page.context().newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate }); } catch (e) { /* 크롬이 아니면 그만 */ }
+}
+function _slowCtx(ctx) {
+  if (!(CPU_SLOW > 1) || ctx.__slow) return;
+  ctx.__slow = true;
+  ctx.on('page', p => { cpuSlow(p).catch(() => {}); });
+}
 export async function netGuard(page) {
   if (process.env.NET === 'live') return;
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, _netRoute);
@@ -125,7 +139,9 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
   // 문맥(context)을 먼저 만들고 그 안에 탭을 연다 — browser.newPage 의 문맥에는 탭을 더 열 수 없어서(같은 저장소의 둘째 탭)
   const vp = viewport || { width: 1400, height: 900 };
   const ctx = context || await browser.newContext({ viewport: vp });
+  _slowCtx(ctx);
   const page = await ctx.newPage();
+  await cpuSlow(page);
   if (context) await page.setViewportSize(vp);
   await netGuard(page);
   // 시작 잠금(js/00-gate.js)은 풀어 둔 채로 연다 — 잠금 자체는 cases/lock.mjs 가 본다

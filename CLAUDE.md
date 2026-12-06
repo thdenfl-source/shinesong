@@ -40,9 +40,13 @@
    - repo: `shinesong`
    - head: `claude/keen-darwin-9c4ek`
    - base: `main`
-4. **PR 머지는 사용자가 직접 GitHub에서 수행한다. Claude는 절대 머지하지 않는다.**
-   - 사용자가 GitHub에서 머지 → Actions 정상 트리거 → GitHub Pages 배포
-   - Claude가 API로 머지하면 Actions가 트리거되지 않아 사이트에 미반영됨
+4. **PR 머지 — 사용자가 Claude 에게 맡겼다("묻지 않고 머지해줘").**
+   - CI 검사가 **모두 통과**하고 `mergeable_state` 가 `clean` 일 때만 머지한다(빨강 · 충돌 · 검사 중이면 기다리거나 고친다).
+     `gh api -X PUT repos/thdenfl-source/shinesong/pulls/<번호>/merge -f merge_method=merge -f sha=<head>`
+   - 머지 뒤 `deploy.yml`(Pages 배포)과 `sync-fs.yml`(Flightsimulator 복사)이 성공했는지 본다 — 사용자 토큰(gh)으로 머지하면
+     Actions 가 정상으로 돈다(예전 메모 'API 로 머지하면 안 돈다'는 GITHUB_TOKEN 으로 머지할 때 이야기).
+   - 머지가 막히면(권한 · 보호 규칙 · 거부) **한 번만 다시** 해 보고, 그래도 안 되면 까닭을 적어 사용자에게 알린다(우회하지 않는다).
+   - 모든 머지가 끝나면 **언제나 알린다** — 머지한 PR · 배포 · Flightsimulator 복사 결과 · 남은 PR.
 
 #### PR 분할 기준 (남발 방지)
 - **한 작업 요청 = 1 PR** 을 원칙으로 한다. 같은 요청에 대한 후속 미세 수정
