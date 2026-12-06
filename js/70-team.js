@@ -1010,6 +1010,7 @@ setInterval(() => { if (team.lobby) _tmRender(false); }, 1000);
         if (auto.view) team.view = auto.view;
         teamJoin(auto.info, { key: auto.key, auto: true }).catch(e => { _swallow(e); try { sessionStorage.removeItem('teamAuto'); } catch (er) { _swallow(er); } });
       }
+      team.booted = true;   // 지난 방 다시 들기를 보았다(검사는 이것을 기다린다)
     }, 900);
   }, 200);
 })();

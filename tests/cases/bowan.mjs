@@ -89,18 +89,22 @@ export async function run(page, t) {
   // ── SIM Mode 새 창(3D)에서 🧰 도구 · 🛟 SAR · ENV 가 그 창에 열린다 · 창을 닫으면 본 창으로 돌아온다 ──
   const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => popoutScreen('m3d'))]);
   await pop.waitForFunction(() => !!document.getElementById('tools3d-btn'), null, { timeout: 20000 });
-  await pop.waitForTimeout(800);
-  await pop.click('#tools3d-btn'); await pop.waitForTimeout(250);
+  // 그렇게 될 때까지(부하가 걸리면 고정 대기가 모자랐다 — tests/flaky.md) — 못 되면 아래 t.ok 가 무엇이 안 됐는지 알린다
+  const until = (p, fn) => p.waitForFunction(fn, null, { timeout: 10000 }).catch(() => {});
+  const menuIs = v => pop.waitForFunction(v => { const m = document.getElementById('tools-menu'); return !!m && m.ownerDocument === document && m.style.display === v; }, v, { timeout: 10000 }).catch(() => {});
+  await pop.waitForLoadState('load').catch(() => {});
+  await pop.click('#tools3d-btn'); await menuIs('block');
   const F = {};
   F.tools = await pop.evaluate(() => { const m = document.getElementById('tools-menu'); return !!m && m.ownerDocument === document && m.style.display === 'block' && m.getBoundingClientRect().right <= innerWidth; });
-  await pop.mouse.click(5, 300); await pop.waitForTimeout(200);
+  await pop.mouse.click(5, 300); await menuIs('none');
   F.closed = await pop.evaluate(() => document.getElementById('tools-menu').style.display === 'none');
-  await pop.click('#sar3d-btn'); await pop.waitForTimeout(300);
+  await pop.click('#sar3d-btn'); await until(pop, () => { const m = document.getElementById('sar-panel'); return !!m && m.ownerDocument === document && getComputedStyle(m).display !== 'none'; });
   F.sar = await pop.evaluate(() => { const m = document.getElementById('sar-panel'); return !!m && m.ownerDocument === document && getComputedStyle(m).display !== 'none'; });
-  await pop.click('#tools3d-btn'); await pop.waitForTimeout(250);
-  await pop.click('#tools-menu [data-tool="toggleEnvPanel"]'); await pop.waitForTimeout(300);
+  await pop.click('#tools3d-btn'); await menuIs('block');
+  await pop.click('#tools-menu [data-tool="toggleEnvPanel"]'); await until(pop, () => { const m = document.getElementById('env-wrap'); return !!m && m.ownerDocument === document; });
   F.env = await pop.evaluate(() => { const m = document.getElementById('env-wrap'); return !!m && m.ownerDocument === document; });
-  await pop.close(); await page.waitForTimeout(800);
+  await pop.close();
+  await until(page, () => ['tools-menu', 'sar-panel', 'env-wrap'].every(id => { const e = document.getElementById(id); return e && e.ownerDocument === document; }));
   F.home = await page.evaluate(() => ['tools-menu', 'sar-panel', 'env-wrap'].every(id => { const e = document.getElementById(id); return e && e.ownerDocument === document; }));
   await page.evaluate(() => { ['sar-panel', 'env-wrap'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); });
   t.ok(F.tools && F.closed, 'SIM Mode 3D 새 창 — 🧰 도구 메뉴가 그 창에 열리고(창 안에 맞춰) · 바깥을 누르면 닫힌다');

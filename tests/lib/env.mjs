@@ -206,3 +206,30 @@ export async function reopenApp(page, params = {}) {
   await old.close().catch(() => {});
   return p;
 }
+
+// 고정 대기(waitForTimeout) 대신 — 4 고정 대기 줄이기(tests/check-waits.mjs)
+//   frames(page, n) — 그림 n 박자(requestAnimationFrame). 창 크기를 바꾼 뒤 resize 신호 · 다음 그리기가 지나가기를 기다린다
+//     (창 크기를 바꾸면 상자 크기는 바로 바뀌지만 resize 신호는 다음 박자에 온다 — 부하가 걸리면 그 박자가 늦다)
+export async function frames(page, n = 2) {
+  await page.evaluate(n => new Promise(r => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n).catch(() => {});
+}
+//   ticks(page, ms) — 앱 박자(00-sched setInterval · frameOn) 중 간격이 ms 이하인 작업이 모두 한 번 더 돈 뒤(+ 두 박자).
+//     누름 · 상태 바꿈을 그리기 박자가 화면에 옮기기를 기다린다 — 정해진 시간이 아니라 그 박자가 실제로 돈 것을 본다(최대 timeout)
+export async function ticks(page, ms = 500, timeout = 8000) {
+  await page.evaluate(async ([ms, timeout]) => {
+    const raf = () => new Promise(r => requestAnimationFrame(() => r()));
+    const snap = () => {
+      const m = new Map();
+      if (typeof _sched === 'object') for (const [id, t] of _sched.tasks) if (t.ms <= ms) m.set('s' + id, t.n);
+      if (typeof _frame === 'object') for (const [k, t] of _frame.list) if (!t.gap || t.gap <= ms) m.set('f' + k, t.n);
+      return m;
+    };
+    const a = snap(), t0 = performance.now();
+    while (performance.now() - t0 < timeout) {
+      await raf();
+      const b = snap();
+      if ([...a].every(([k, n]) => !b.has(k) || b.get(k) > n)) break;   // 그새 꺼진 작업은 셈하지 않는다
+    }
+    await raf(); await raf();
+  }, [ms, timeout]).catch(() => {});
+}

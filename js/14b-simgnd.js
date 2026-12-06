@@ -728,7 +728,7 @@ function simFly(dt) {
   try { mode = window.vfrStartMode || sessionStorage.getItem('vfrStartMode'); } catch (e) { mode = window.vfrStartMode || null; }
   // 새로고침으로 고른 화면에 다시 들어갈 때도 PC 화면이 비치지 않게 덮는다(00-ui.js bootCover)
   if (mode && mode !== 'pc' && !window.gateLocked) { try { bootCover(true); } catch (e) { _swallow(e); } }
-  const done = () => setTimeout(() => { try { bootCover(false); } catch (e) { _swallow(e); } }, 250);   // 고른 화면이 자리 잡은 뒤
+  const done = () => setTimeout(() => { try { bootCover(false); } catch (e) { _swallow(e); } window.vfrStartDone = mode || 'pc'; }, 250);   // 고른 화면이 자리 잡은 뒤(검사는 vfrStartDone 을 기다린다)
   const t = setInterval(() => {
     if (window.gateLocked) return;                       // 아직 비밀번호·화면 고르기 중
     if (!mode) { try { mode = window.vfrStartMode || sessionStorage.getItem('vfrStartMode'); } catch (e) { _swallow(e); } }

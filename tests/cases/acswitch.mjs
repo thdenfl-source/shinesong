@@ -21,7 +21,8 @@ export async function run(page, t) {
   // 주소만으로 흉내 — 잠금이 안 풀린 새 탭
   const tb = await page.context().browser().newPage();   // 새 컨텍스트 — 저장소가 비어 잠금이 안 풀린 탭
   const u = new URL(page.url()); u.search = '?h=fake123&start=cockpit&ac=cn235';
-  await tb.goto(u.toString()); await tb.waitForFunction(() => typeof window.gateLocked === 'boolean', null, { timeout: 30000 });
+  // 새 탭은 'load'(타일 · 늦게 읽는 파일까지)를 기다리면 부하에서 30초를 넘긴 일이 있다 — 문서만 서면 잠금 상태를 기다린다
+  await tb.goto(u.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 }); await tb.waitForFunction(() => typeof window.gateLocked === 'boolean', null, { timeout: 45000 });
   const by = await tb.evaluate(() => ({ locked: window.gateLocked, pw: getComputedStyle(document.getElementById('gate-pw')).display !== 'none' }));
   await tb.close();
   t.ok(by.locked && by.pw, '주소(h · start)만으로는 비밀번호를 건너뛰지 못한다');

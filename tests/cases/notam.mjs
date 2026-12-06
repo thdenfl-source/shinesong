@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { frames } from '../lib/env.mjs';
 
 export const name = 'NOTAM (자동 표시)';
 
@@ -58,6 +59,12 @@ const MOCK = (mode, body) => `(() => {
   };
 })()`;
 
+// 받기가 끝날 때까지(단추 깜박임이 멎고 · 켜졌거나 창이 열렸다 — 고정 대기 대신) · want — 끝났을 때 단추가 켜져 있어야 하는지
+const settled = (page, want) => page.waitForFunction(want => {
+  const b = document.getElementById('notam-btn'), p = document.getElementById('notam-panel');
+  if (b.classList.contains('loading')) return false;
+  return want === undefined ? (b.classList.contains('active') || p.classList.contains('open')) : b.classList.contains('active') === want;
+}, want, { timeout: 8000 }).then(() => frames(page), () => {});
 const state = (page) => page.evaluate(() => {
   const btn = document.getElementById('notam-btn');
   const pan = document.getElementById('notam-panel');
@@ -76,7 +83,7 @@ const state = (page) => page.evaluate(() => {
 
 export async function run(page, t) {
   await page.evaluate(() => { setSolo('map'); try { localStorage.removeItem('notamRelayCache'); } catch (e) {} });
-  await page.waitForTimeout(250);
+  await frames(page, 3);
   await page.evaluate(() => leafMap.setView([37.3, 127.2], 8, { animate: false }));
   // 화소 맞춤 · 창 크기 맞춤으로 중심이 살짝 움직인 뒤에 잰다 — 바쁠 때는 400ms 보다 늦어 고정 대기로는 가끔 어긋났다(tests/flaky.md)
   const center0 = await page.evaluate(async () => {
@@ -92,7 +99,7 @@ export async function run(page, t) {
   // ── ① 누르면 받아서 곧바로 그린다 ─────────────────────────────
   await page.evaluate(m => eval(m), MOCK('ok', JSON.stringify(fake(30))));
   await page.evaluate(() => toggleNotamLayer());
-  await page.waitForTimeout(400);
+  await settled(page, true);
   let s = await state(page);
   t.ok(s.active, 'NOTAM 단추가 켜진다');
   t.eq(await page.evaluate(() => window.__ntmHits), 1, '수집 자료를 한 번 받는다');
@@ -137,7 +144,7 @@ export async function run(page, t) {
 
   // ── ② 다시 누르면 걷는다 ──────────────────────────────────
   await page.evaluate(() => toggleNotamLayer());
-  await page.waitForTimeout(150);
+  await settled(page, false);
   s = await state(page);
   t.ok(!s.active, '다시 누르면 단추가 꺼진다');
   t.eq(s.layers + s.onMap, 0, '지도에서 도형을 모두 걷는다');
@@ -146,7 +153,7 @@ export async function run(page, t) {
   // ── ③ 오프라인 — 기기에 남은 자료로 그리고 그렇다고 알린다 ────────
   await page.evaluate(m => eval(m), MOCK('offline'));
   await page.evaluate(() => toggleNotamLayer());
-  await page.waitForTimeout(400);
+  await settled(page, true);
   s = await state(page);
   t.ok(s.active && s.layers > 0, '못 받아도 기기에 남은 자료로 그린다');
   t.ok(s.st && s.st.fromCache, '마지막 자료로 그렸다고 표시한다');
@@ -156,7 +163,7 @@ export async function run(page, t) {
   // ── ④ 오래된 자료 — 경고 ─────────────────────────────────
   await page.evaluate(m => eval(m), MOCK('ok', JSON.stringify(fake(600))));
   await page.evaluate(() => toggleNotamLayer());
-  await page.waitForTimeout(400);
+  await settled(page, true);
   s = await state(page);
   t.ok(s.active && /오래됐습니다/.test(s.panel), '수집이 오래 멈춘 자료면 창에 경고한다');
   t.ok(/10시간 전/.test(s.panel), `얼마나 오래됐는지 적는다 (${(s.panel.match(/\([^)]*전\)/) || [''])[0]})`);
@@ -167,7 +174,7 @@ export async function run(page, t) {
   // ── ⑤ 못 받고 남은 자료도 없으면 — 알리고 파일 길을 연다 ──────────
   await page.evaluate(m => eval(m), MOCK('404'));
   await page.evaluate(() => { localStorage.removeItem('notamRelayCache'); toggleNotamLayer(); });
-  await page.waitForTimeout(400);
+  await settled(page);   // 못 받으면 단추는 꺼진 채 창이 열린다
   s = await state(page);
   t.ok(!s.active && !s.loading, '자료가 없으면 단추는 꺼진 채로 둔다');
   t.eq(s.layers, 0, '아무것도 그리지 않는다');
@@ -187,18 +194,18 @@ export async function run(page, t) {
   // ── ⑥ 받는 사이에 끄면 늦게 온 답은 그리지 않는다 ──────────────
   await page.evaluate(m => eval(m), MOCK('hang', JSON.stringify(fake(30))));
   await page.evaluate(() => toggleNotamLayer());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => document.getElementById('notam-btn').classList.contains('loading'), null, { timeout: 5000 }).catch(() => {});
   s = await state(page);
   t.ok(s.loading, '받는 동안 단추가 깜박인다');
   await page.evaluate(() => toggleNotamLayer());
   await page.evaluate(() => window.__ntmRelease && window.__ntmRelease());
-  await page.waitForTimeout(300);
+  await frames(page, 3);   // 늦게 온 답(약속 몇 고리)이 다 풀린 뒤
   s = await state(page);
   t.ok(!s.active && !s.loading && s.layers === 0, '받는 사이에 끄면 늦게 온 자료는 그리지 않는다');
 
   // ── ⑦ 종전 길 — 사이트에서 내려받은 KML 파일 ────────────────────
   await page.setInputFiles('#notamFileInput', { name: 'xNotamValid.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: Buffer.from(KML) });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => _notamSrc === 'file' && _notamLayers.length > 0, null, { timeout: 8000 }).then(() => frames(page), () => {});
   s = await state(page);
   const src = await page.evaluate(() => _notamSrc);
   t.ok(s.active && s.layers > 0 && src === 'file', `KML 파일로 불러오기도 된다 (${s.layers}개)`);
