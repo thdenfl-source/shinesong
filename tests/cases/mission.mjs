@@ -34,14 +34,16 @@ export async function run(page, t) {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
     const dark = () => document.querySelector('#msn-root .msn-scr').classList.contains('dark');
     const msg = () => document.querySelector('#msn-root [data-m="nopwr"]').textContent;
-    dvr.pwr = false; dvr.rec = false; ovhdSet('mpp2', 'OUT'); await w(400);
+    // 안내 글 · 어두움은 그리기 박자(0.3초마다 · msnStep)가 고친다 — 고정 대기 대신 바뀔 때까지(바쁘면 박자가 늦다 · tests/flaky.md)
+    const until = async (f, ms = 3000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await w(50); };
+    dvr.pwr = false; dvr.rec = false; ovhdSet('mpp2', 'OUT'); await until(() => dark() && /DMM/.test(msg()));
     o.off = [dark(), /DMM/.test(msg())];
     dvrPress('power'); o.refused = !dvr.pwr;
-    ovhdSet('mpp2', 'IN'); await w(400); o.needDvr = [dark(), /녹화기/.test(msg())];
-    dvrPress('power'); await w(400); o.boot = [dvr.pwr, dark(), /시동/.test(msg())];
-    dvr.boot = 0.01; await w(500); o.on = [dark(), msnScreenOn()];
-    ovhdSet('mpp2', 'OUT'); await w(400); o.cut = [dvr.pwr, dark()];
-    ovhdSet('mpp2', 'IN'); dvrPress('power'); dvr.boot = 0; await w(400);   // 아래 검사는 화면이 켜진 채로
+    ovhdSet('mpp2', 'IN'); await until(() => /녹화기/.test(msg())); o.needDvr = [dark(), /녹화기/.test(msg())];
+    dvrPress('power'); await until(() => /시동/.test(msg()), 2500); o.boot = [dvr.pwr, dark(), /시동/.test(msg())];   // 시동 3초 안에
+    dvr.boot = 0.01; await until(() => !dark()); o.on = [dark(), msnScreenOn()];
+    ovhdSet('mpp2', 'OUT'); await until(() => !dvr.pwr && dark()); o.cut = [dvr.pwr, dark()];
+    ovhdSet('mpp2', 'IN'); dvrPress('power'); dvr.boot = 0; await until(() => msnScreenOn() && !dark());   // 아래 검사는 화면이 켜진 채로
     o.ready = msnScreenOn();
     return o;
   });
