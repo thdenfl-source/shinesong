@@ -148,7 +148,8 @@ export async function run(page, t) {
       out.a1 = simVisAlt().alt;
       const tA = performance.now(); await w(1000);
       out.a15 = simVisAlt().alt;             // 1초 뒤 — 따라가는 중
-      out.dt15 = performance.now() - tA;     // 검사를 여럿 함께 돌리면 1초가 훨씬 늦게 온다
+      out.dt15 = performance.now() - tA;     // 검사를 여럿 함께 돌리면 1초가 훨씬 늦게 온다 — 한 박자가 2초를
+                                             // 넘게 쉬면 simVisAlt 가 곧바로 맞춘다(dt > 2) · 그 밖에는 몇 박자로 나뉘든 exp(−T/τ)
       await w(3500);
       out.a2 = simVisAlt().alt;              // 천천히 따라가 다 맞춘다
       terr = 900;                            // 같은 프레임에 두 번 재도(카메라 · 모형) 같은 값
@@ -160,8 +161,8 @@ export async function run(page, t) {
   });
   t.ok(Math.abs(vis.a0 - 1014.4) < 1, `높이 = 고도(914m) + 그려진 땅 − 실제 땅 (${vis.a0.toFixed(1)}m)`);
   t.ok(Math.abs(vis.a1 - vis.a0) < 3, `능선을 넘는 순간 튀지 않는다 (${vis.a0.toFixed(1)} → ${vis.a1.toFixed(1)}m · 종전 +100m)`);
-  t.ok((vis.dt15 > 2500 || (vis.a15 > vis.a1 + 20 && vis.a15 < 1110)) && Math.abs(vis.a2 - 1114.4) < 6,
-    `천천히 따라가 새 땅에 맞춘다 (1초 ${vis.a15.toFixed(1)} · 4.5초 ${vis.a2.toFixed(1)}m)`);
+  t.ok((vis.dt15 > 2000 || (vis.a15 > vis.a1 + 20 && vis.a15 < 1110)) && Math.abs(vis.a2 - 1114.4) < 6,
+    `천천히 따라가 새 땅에 맞춘다 (1초 ${vis.a15.toFixed(1)} · 4.5초 ${vis.a2.toFixed(1)}m · 1초 대기 ${Math.round(vis.dt15)}ms)`);
   t.ok(Math.abs(vis.b2 - vis.b1) < 0.5, '같은 프레임의 카메라와 모형은 같은 높이를 쓴다');
   t.ok(vis.gnd.agl < 0.01 && Math.abs(vis.gnd.alt - 600) < 0.01, `땅에 앉아 있으면 그려진 땅에 그대로 (${vis.gnd.alt.toFixed(1)}m)`);
 
