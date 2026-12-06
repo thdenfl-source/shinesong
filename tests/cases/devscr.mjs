@@ -249,7 +249,8 @@ export async function run(page, t) {
   t.ok(k3.pg === 'plan' && k3.fpMode === 'IFR' && k3.host !== 'ck-mini-cdu' && pcHome && k4 === 'cdu-scaler', `CDU ON(겹친 칸) — 기기 PROC 가 PC 칸도 바꾸고 PC 에서 누른 HOME 을 기기가 따라온다(${k3.host}${pcHome ? '' : ' · PC 칸에 HOME 없음'})`);
   await page.evaluate(() => { if (cduOvOn) toggleCduOverlay(); });
   const c2 = await chartRound();
-  t.ok(c2.id === 'pdfViewerOverlay' && !c2.park && !c2.cov && c2.closed && c2.back === 'cdu-scaler', 'Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU');
+  t.ok(c2.id === 'pdfViewerOverlay' && !c2.park && !c2.cov && c2.closed && c2.back === 'cdu-scaler',
+    `Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU(기기 ${c2.id}/${c2.pg} · 보관 ${c2.park} · 가림 ${c2.cov || '없음'} · 닫힘 ${c2.closed} · 뒤 ${c2.back})`);
   await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
   await vw.evaluate(() => rvSwitch('map'));
   await waitDev('map-wrap');
