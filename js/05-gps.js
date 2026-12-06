@@ -982,7 +982,9 @@ function simVisAlt(map) {
   // 처음이거나, 오래 쉬었거나, 멀리 옮겨 왔으면(배치·리셋) 곧바로 맞춘다
   const moved = !_visAt || Math.abs(_visAt[0] - S.lat) + Math.abs(_visAt[1] - S.lon) > 0.01;
   if (_visOff === null || moved || dt > 2) _visOff = tgt;
-  else _visOff += (tgt - _visOff) * Math.min(1, dt / VIS_TERR_TAU);
+  // 지수 걸름 — 박자가 고르지 않아도(바쁠 때 한 박자가 1초 넘게 늦어도) 지난 시간 T 뒤 남은 몫이
+  // 늘 exp(−T/τ) 다. 'dt/τ' 로 한 걸음에 옮기면 늦은 한 박자에 거의 다 따라가 버렸다.
+  else _visOff += (tgt - _visOff) * (1 - Math.exp(-dt / VIS_TERR_TAU));
   _visAt = [S.lat, S.lon];
   const exact = drawnM + agl, smooth = altM + _visOff;
   const w = clamp(agl / VIS_NEAR_M, 0, 1);
