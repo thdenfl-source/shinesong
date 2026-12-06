@@ -89,7 +89,17 @@ export async function run(page, t) {
 
   // ── 기기에서 누르기 → PC 의 CDU ──
   const at = sel => vw.evaluate(q => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }, sel);
-  const tap = async sel => { const p = await at(sel); if (p) await vw.mouse.click(p[0], p[1]); return !!p; };
+  // 기기가 PC 의 지금 모습을 다 받은 뒤에 누른다 — 바쁘면(CI · 3D 조종석) 기기가 한 장 늦어, 누른 자리가 PC 에서는 다른 요소였다
+  //   (앱은 그런 누름을 엉뚱한 단추로 보내지 않고 버린다 — _rdTarget) · 기기가 보는 화면의 PC 쪽 그림이 멈추고 기기가 그 번호까지 받을 때까지
+  const devSync = async () => {
+    for (let i = 0; i < 10; i++) {
+      const s = await vw.evaluate(() => rv.s);
+      const n = await page.waitForFunction(k => { const st = rd.S.get(k); return st && st.root && !st.dirty && _rdHtml(st.root) === st.html ? st.n : 0; }, s, { timeout: 3000 }).then(h => h.jsonValue()).catch(() => 0);
+      if (n && await vw.waitForFunction(k => rv.n >= k && document.getElementById('rv-cover').hidden, n, { timeout: 3000 }).then(() => true).catch(() => false)) return true;
+    }
+    return false;
+  };
+  const tap = async sel => { await devSync(); const p = await at(sel); if (p) await vw.mouse.click(p[0], p[1]); return !!p; };
   const ic = await vw.evaluate(() => { const b = [...document.querySelectorAll('#cdu-scaler [data-act=switchMode]')].find(e => /INTERCOM/.test(e.dataset.arg || '')); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await vw.mouse.click(ic[0], ic[1]);
   await page.waitForFunction(() => currentMode === 'INTERCOM', null, { timeout: 5000 }).catch(() => {});
@@ -118,7 +128,7 @@ export async function run(page, t) {
   });
   const devRoot = () => vw.evaluate(() => { const r = document.querySelector('[data-rv-root]'); return { id: r && r.id, pg: rv.pg }; });
   const pcGrp = () => page.evaluate(() => ({ cdu: _rdShown(document.getElementById('cdu-wrap')), fp: _rdShown(document.getElementById('fp-wrap')), pg: rd.S.get('cdu').pg, fpMode, sel: [leftSel, midSel, rightSel].join() }));
-  const waitDev = id => vw.waitForFunction(i => { const r = document.querySelector('[data-rv-root]'); return r && r.id === i && document.getElementById('rv-cover').hidden; }, id, { timeout: 6000 }).catch(() => {});
+  const waitDev = id => vw.waitForFunction(i => { const r = document.querySelector('[data-rv-root]'); return r && r.id === i && document.getElementById('rv-cover').hidden; }, id, { timeout: 15000 }).catch(() => {});
   await vw.waitForFunction(() => /home/i.test((document.getElementById('modeTitle') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   const fplBtn = await tap('[data-rv-root] [data-act=openFlightPlan]');
   await waitDev('fp-scaler');
@@ -128,6 +138,24 @@ export async function run(page, t) {
   await waitDev('cdu-scaler');
   const g2 = await pcGrp(), d2 = await devRoot();
   t.ok(g2.cdu && !g2.fp && g2.pg === 'cdu' && d2.id === 'cdu-scaler', `기기 BACK — PC · 기기 모두 CDU 로(${d2.id})`);
+  // 기기 화면이 한 장 늦어 누른 자리에 PC 는 다른 단추가 있으면 — 그 단추를 누르지 않는다:
+  //   같은 단추(표)가 PC 화면에 하나뿐이면 그 단추로(자리만 옮겨 갔다) · 없으면 버린다(엉뚱한 PROC 를 누르지 않는다)
+  await devSync();
+  const fm0 = await page.evaluate(() => fpMode);
+  const stale = await vw.evaluate(() => {
+    const b = document.querySelector('[data-rv-root] [data-act=openFlightPlan]'), o = document.querySelector('[data-rv-root] [data-act=openProc]');
+    if (!b || !o) return false;
+    const go = (p, k) => { const q = { fx: 0.5, fy: 0.5 }; rvEv('pointerdown', p, q, { k }); rvEv('pointerup', p, q); rvEv('click', p, q); };
+    go(rvPath(o), ['DIV', '', 'noSuchAct', '']);   // 늦은 화면에서 누른 단추가 PC 에 없다 → 버린다
+    go(rvPath(o), rvSig(b));                       // PROC 자리를 눌렀지만 기기 화면에서는 FPL 이었다 → PC 의 FPL
+    return true;
+  });
+  await page.waitForFunction(() => _rdShown(document.getElementById('fp-wrap')), null, { timeout: 8000 }).catch(() => {});
+  const sg = await page.evaluate(() => ({ fp: _rdShown(document.getElementById('fp-wrap')), fpMode }));
+  t.ok(stale && sg.fp && sg.fpMode !== 'IFR', `기기 화면이 한 장 늦은 누름 — PC 의 같은 자리 다른 단추(PROC)로 가지 않는다(${fm0} → ${sg.fpMode} · FPL ${sg.fp})`);
+  await waitDev('fp-scaler');
+  await tap('[data-rv-root] [data-act=fpBackToCdu], [data-rv-root] [data-act=fpGoCduHome]');
+  await waitDev('cdu-scaler');
   await tap('[data-rv-root] [data-act=openProc]');
   await waitDev('fp-scaler');
   const g3 = await pcGrp(), d3 = await devRoot();
@@ -223,15 +251,7 @@ export async function run(page, t) {
   const k2 = await page.evaluate(() => ({ pg: cduOvPage, st: rd.S.get('cdu').pg }));
   t.ok(ck0.ov && ck0.shown && hit && k1.pg === 'plan' && k1.fp && k1.st === 'plan' && k2.pg === 'cdu' && k2.st === 'cdu',
     `Cockpit Mode — ${ck0.slot ? '하부 콘솔' : '겹친'} CDU 칸도 기기에서 누르고(PC 칸의 '눌러 크게' 막음은 옮기지 않는다) FPL · BACK 이 PC 칸을 바꾼다`);
-  // 기기 화면이 PC 의 지금 모습을 다 받은 뒤에 누른다 — 부하가 크면(3D 조종석) 기기가 한 장 늦어 누른 자리가 PC 의 다른 요소로 갔다
-  const devSync = async () => {
-    for (let i = 0; i < 10; i++) {
-      const n = await page.waitForFunction(() => { const st = rd.S.get('cdu'); return st && st.root && !st.dirty && _rdHtml(st.root) === st.html ? st.n : 0; }, null, { timeout: 3000 }).then(h => h.jsonValue()).catch(() => 0);
-      if (n && await vw.waitForFunction(k => rv.n >= k && !!document.querySelector('[data-rv-root] .cdu-knob[data-k=R]'), n, { timeout: 3000 }).then(() => true).catch(() => false)) return true;
-    }
-    return false;
-  };
-  await devSync();
+  await vw.waitForFunction(() => !!document.querySelector('[data-rv-root] .cdu-knob[data-k=R]'), null, { timeout: 8000 }).catch(() => {});
   await page.evaluate(() => { window.__rdKo = []; });
   await tap('[data-rv-root] .cdu-knob[data-k=R]');
   await page.waitForFunction(() => __rdKo.length > 0, null, { timeout: 8000 }).catch(() => {});
@@ -327,13 +347,16 @@ export async function run(page, t) {
   await vw.evaluate(() => rvSwitch('pfd'));
   await vw.waitForFunction(() => document.getElementById('rv-cover').hidden && rv.imgN > 0, null, { timeout: 10000 }).catch(() => {});
   await vw.waitForFunction(n => rv.imgN > n, await vw.evaluate(() => rv.imgN), { timeout: 5000 }).catch(() => {});
-  const pi = await vw.evaluate(() => {
+  // 그림 번호(rv.imgN)는 받은 그림을 풀기 전에 오른다 — 바쁘면 번호가 오른 뒤에도 캔버스가 잠깐 비어 있다(밝은 점 0): 그려질 때까지 기다린다
+  const pfdPix = any => {
     const c = document.querySelector('[data-rv-root] canvas#pfd') || document.querySelector('[data-rv-root] canvas');
-    if (!c) return { n: rv.imgN };
+    if (!c) return any ? { n: rv.imgN } : false;
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0;
     for (let i = 0; i < d.length; i += 4 * 97) if (d[i] + d[i + 1] + d[i + 2] > 60) lit++;
-    return { n: rv.imgN, id: c.id, lit, all: Math.floor(d.length / (4 * 97)) };
-  });
+    const r = { n: rv.imgN, id: c.id, lit, all: Math.floor(d.length / (4 * 97)) };
+    return any || (r.n > 0 && r.lit > r.all * 0.05) ? r : false;
+  };
+  const pi = await vw.waitForFunction(pfdPix, false, { timeout: 8000 }).then(h => h.jsonValue()).catch(() => vw.evaluate(pfdPix, true));
   t.ok(pi.n > 0 && pi.lit > pi.all * 0.05, `PFD — 캔버스 그림이 기기에 온다(${pi.n}장 · 밝은 점 ${pi.lit}/${pi.all})`);
   const fr = await page.evaluate(() => { const c = document.getElementById('pfd'); const ctrl = document.querySelector('#pfd-wrap > .ctrl-bar'); const L = pfdLayout(c.width, c.height, pfdFcpSide() ? 0 : (ctrl ? ctrl.offsetHeight : 80)); return [(L.alt.x + L.alt.w / 2) / c.width, (L.alt.y + 6) / c.height]; });
   const cp = await vw.evaluate(f => { const c = document.querySelector('[data-rv-root] canvas#pfd'); const r = c.getBoundingClientRect(); return [r.x + r.width * f[0], r.y + r.height * f[1]]; }, fr);

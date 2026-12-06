@@ -181,6 +181,13 @@ function rvPath(el) {
   return p.reverse();
 }
 function rvAt(p) { let t = rvRoot(); if (!t || !Array.isArray(p)) return null; for (const i of p) { t = t.children[i]; if (!t) return null; } return t; }
+// 누른 요소의 표 — 이름 · id · 가장 가까운 data-act(뿌리 안) · data-arg. PC 는 같은 자리 요소가 같은 표인지 맞춰 본다(71-devscr.js _rdSig)
+//   기기 화면이 한 장 늦으면(PC 가 막 화면을 바꿈 · 중계로 늦음) 같은 자리에 다른 단추가 있다 — 엉뚱한 단추로 가지 않게
+function rvSig(el) {
+  const root = rvRoot(); let a = null;
+  for (let n = el; n && n !== root && !a; n = n.parentElement) if (n.dataset && n.dataset.act) a = n;
+  return [el.tagName, el.id || '', a ? a.dataset.act : '', a ? a.dataset.arg || '' : ''];
+}
 function rvScrollApply() {
   if (!Array.isArray(rv.sc) || Date.now() - rv.touchT < 900) return;   // 손으로 굴리는 동안은 PC 자리로 되돌리지 않는다
   for (const [p, y, x] of rv.sc) { const el = Array.isArray(p) && rvAt(p); if (el) { el.scrollTop = y; el.scrollLeft = x; } }
@@ -278,7 +285,7 @@ function rvWire() {
     try { stage.setPointerCapture(e.pointerId); } catch (er) { _swallow(er); }
     const r = e.target.getBoundingClientRect();
     rv.down = { id: e.pointerId, p, r, x0: e.clientX, y0: e.clientY, moved: false };
-    rvEv('pointerdown', p, rvFx(e, r));
+    rvEv('pointerdown', p, rvFx(e, r), { k: rvSig(e.target) });
     rvHit(e.target);
   }, true);
   stage.addEventListener('pointermove', e => {
@@ -308,7 +315,7 @@ function rvWire() {
     stage.addEventListener(ty, e => {
       e.stopPropagation();
       if (rvForm(e.target) && rv.ctl) return;   // 입력칸 · 고르기 · 확인칸은 기기에서 그대로
-      if (ty === 'dblclick' && rv.ctl) { const p = rvPath(e.target); if (p) rvEv('dblclick', p, rvFx(e, e.target.getBoundingClientRect())); }
+      if (ty === 'dblclick' && rv.ctl) { const p = rvPath(e.target); if (p) rvEv('dblclick', p, rvFx(e, e.target.getBoundingClientRect()), { k: rvSig(e.target) }); }
       if (ty !== 'touchstart') e.preventDefault();
     }, { capture: true, passive: ty === 'touchstart' }));   // touchstart 는 막지 않는다(목록 굴리기)
   // 휠(이 PC 새 창 · 마우스) — 지도 확대 · 목록 굴리기
@@ -317,7 +324,7 @@ function rvWire() {
     if (!rv.ctl) return;
     const p = rvPath(e.target); if (!p) return;
     e.preventDefault();
-    rvEv('wheel', p, rvFx(e, e.target.getBoundingClientRect()), { dx: Math.round(e.deltaX), dy: Math.round(e.deltaY * (e.deltaMode === 1 ? 16 : 1)) });
+    rvEv('wheel', p, rvFx(e, e.target.getBoundingClientRect()), { dx: Math.round(e.deltaX), dy: Math.round(e.deltaY * (e.deltaMode === 1 ? 16 : 1)), k: rvSig(e.target) });
   }, { capture: true, passive: false });
   // 입력칸 · 고르기 · 확인칸 — 값이 바뀌면 PC 의 같은 칸으로(글자 치는 동안은 1/4초마다 · 바꿈 · Enter 는 곧바로)
   const val = (el, ev) => {
