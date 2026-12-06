@@ -120,7 +120,10 @@ export async function run(page, t) {
     await w(1500);
     const lit = (sel, wht) => { const c = document.querySelector(sel); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += (wht ? 4 : 64)) if (wht ? (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) : (d[i + 1] > 150 && d[i] < 120)) n++; return n; };
     const o = { map: !!_eoMap && !!document.querySelector('#msn-root .eo-vid .eo-map'), hud: lit('#msn-root .eo-hud', true), rdr: lit('#msn-root .msn-rdr canvas'), filt: document.querySelector('#msn-root .eo-vid').style.filter };
-    eo.sensor = 'IR'; eo.pol = 'BLK'; await w(150); o.ir = document.querySelector('#msn-root .eo-vid').style.filter;
+    eo.sensor = 'IR'; eo.pol = 'BLK';
+    const vf = () => document.querySelector('#msn-root .eo-vid').style.filter;   // 화면 박자(msnRender)가 필터를 바꾼다 — 바쁘면 150ms 보다 늦다
+    for (let i = 0; i < 50 && !/invert/.test(vf()); i++) await w(100);           // 바뀔 때까지(5초 안)
+    o.ir = vf();
     eo.sensor = 'EOW'; eo.pol = 'WHT';
     // ── 조종석 SYSTEM 창 Video(EO/IR) — 전탐석 영상 · 오버레이가 그대로 ──
     const keep = { ch: videoCfg.ch, lay: sysLayout, pg: sysPage };
@@ -141,7 +144,7 @@ export async function run(page, t) {
   t.ok(v.ck.calls === 1 && v.ck.wht > 100 && v.ck.half === 1, `조종석 SYSTEM 창 Video(EO/IR) — 전탐석 영상 · 오버레이를 그린다(흰 글씨 ${v.ck.wht}점 · FULL · HALF 모두)`);
   t.eq(v.dms + ' ' + v.zs, '37:31:25N 1', '오버레이 위경도는 도:분:초(37:31:25N) · 넓은 화각은 줌 단계 1');
   t.ok(v.map && v.hud > 50 && v.rdr > 20, `EO/IR 영상(3D 지도) · 오버레이(${v.hud}) · 레이더 화면(${v.rdr})을 그린다`);
-  t.ok(/grayscale/.test(v.ir) && /invert/.test(v.ir) && !/invert/.test(v.filt), 'IR 흑상(BLK) — 회색조 · 반전');
+  t.ok(/grayscale/.test(v.ir) && /invert/.test(v.ir) && !/invert/.test(v.filt), `IR 흑상(BLK) — 회색조 · 반전 (${v.ir} · 앞 ${v.filt})`);
   t.ok(v.closed, '"조종석 보기" — 전탐석을 닫으면 EO/IR 지도는 화면 밖으로(조종석 SYSTEM 창이 계속 쓴다)');
   // ── EO/IR 카메라 높이 — 표고가 있는 땅에 내려앉아 있어도 땅속에 들지 않는다 ──
   //   (종전: 지형 타일이 오기 전(0) · 지형을 얹기 전(null)에는 해수면 · 과장하지 않은 땅에 카메라를 두어 땅속에 들어가
