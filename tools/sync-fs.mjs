@@ -23,7 +23,7 @@ const same = (a, b) => {
   try {
     const x = fs.readFileSync(a), y = fs.readFileSync(b);
     if (x.equals(y)) return true;
-    return VERIFY && /(^|\/)(sw\.js|index\.html)$/.test(a) && !a.includes('/js/') && _unstamp(x.toString()) === _unstamp(y.toString());
+    return VERIFY && /(^|\/)(sw\.js|index\.html|remote\.html)$/.test(a) && !a.includes('/js/') && _unstamp(x.toString()) === _unstamp(y.toString());
   } catch (e) { return false; }
 };
 // shinesong 쪽 목록 — git 이 아는 파일(지운 것은 빼고) · git 이 없으면 폴더를 훑는다

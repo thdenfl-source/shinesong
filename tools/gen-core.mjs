@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const html = read('index.html'), swPath = path.join(ROOT, 'sw.js'), sw = read('sw.js');
+const PAGES = ['index.html', 'remote.html'].filter(f => fs.existsSync(path.join(ROOT, f)));   // 앱 · 📱 기기 분리의 휴대 기기 화면
+const html = PAGES.map(read).join('\n'), swPath = path.join(ROOT, 'sw.js'), sw = read('sw.js');
 
 const refs = [];
 for (const m of html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*rel="stylesheet"[^>]*\shref)="(?!https?:)([^"?]+)/g)) if (!refs.includes(m[1])) refs.push(m[1]);
@@ -31,6 +32,7 @@ const m0 = sw.match(/const CORE\s*=\s*\[([\s\S]*?)\n\];/);
 if (!m0) { console.error('✗ sw.js 에서 const CORE = [ … ]; 를 찾지 못했다'); process.exit(1); }
 const head = [...m0[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]).filter(f => !f.startsWith('vendor/') && !f.startsWith('js/'));
 const docs = head.filter(f => f.startsWith('docs/')), top = head.filter(f => !f.startsWith('docs/'));
+PAGES.forEach((f, i) => { if (!top.includes(f)) top.splice(Math.min(i, top.length), 0, f); });
 const q = f => `  './${f}',`;
 const body = [
   ...top.map(q),

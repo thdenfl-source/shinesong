@@ -295,7 +295,7 @@ const wing = { room: null, key: null, id: Math.random().toString(36).slice(2, 10
 const WING_TIMEOUT = 10000, WING_COLORS = ['#ff9f43', '#e056fd', '#7bed9f', '#70a1ff'];
 function _wingCs() { try { return (appSet && appSet.callsign) || 'Coastguard zero one'; } catch (e) { return 'Coastguard zero one'; } }
 function wingCreate() {
-  const room = 'w' + Math.random().toString(36).slice(2, 12), key = (typeof _u8b64 === 'function') ? _u8b64(crypto.getRandomValues(new Uint8Array(16))) : btoa(String(Math.random()));
+  const room = 'w' + Math.random().toString(36).slice(2, 12), key = rtcNewKey();
   wingJoin(`SS4|${room}|${key}`); return `SS4|${room}|${key}`;
 }
 function wingJoin(code, opt = {}) {

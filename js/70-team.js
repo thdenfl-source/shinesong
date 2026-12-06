@@ -27,7 +27,6 @@ const TEAM_ROLE_TIP = {
 };
 const TEAM_ST_MS = 200, TEAM_HB_MS = 2000, TEAM_GONE_MS = 15000, TEAM_ANN_MS = 10000, TEAM_DELAY = 300, TEAM_V_STALE = 5000;
 const TEAM_ROOM_LIVE = 45000, TEAM_ROOM_PURGE = 600000, TEAM_KDF_N = 150000;
-const TEAM_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const team = {
   id: Math.random().toString(36).slice(2, 10),
   nm: (() => { try { return localStorage.getItem('teamName') || ''; } catch (e) { return ''; } })(),
@@ -671,7 +670,7 @@ function _tmAudioHost() { let h = document.getElementById('team-audio'); if (!h)
 function _tmPc(pid, sid) {
   let r = team.pcs[pid]; if (r) return r;
   if (typeof RTCPeerConnection !== 'function') return null;
-  let pc; try { pc = new RTCPeerConnection({ iceServers: TEAM_ICE }); } catch (e) { _swallow(e); return null; }
+  let pc; try { pc = new RTCPeerConnection({ iceServers: RTC_ICE }); } catch (e) { _swallow(e); return null; }
   r = team.pcs[pid] = { pc, sid: sid || _tmMid(), tr: null, au: null, st: 'new', made: Date.now() };
   pc.onicecandidate = e => { if (e.candidate) teamPub({ type: 'rtc', to: pid, k: 'ice', sid: r.sid, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
   pc.ontrack = e => {
