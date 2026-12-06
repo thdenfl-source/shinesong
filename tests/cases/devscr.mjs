@@ -223,9 +223,18 @@ export async function run(page, t) {
   const k2 = await page.evaluate(() => ({ pg: cduOvPage, st: rd.S.get('cdu').pg }));
   t.ok(ck0.ov && ck0.shown && hit && k1.pg === 'plan' && k1.fp && k1.st === 'plan' && k2.pg === 'cdu' && k2.st === 'cdu',
     `Cockpit Mode — ${ck0.slot ? '하부 콘솔' : '겹친'} CDU 칸도 기기에서 누르고(PC 칸의 '눌러 크게' 막음은 옮기지 않는다) FPL · BACK 이 PC 칸을 바꾼다`);
+  // 기기 화면이 PC 의 지금 모습을 다 받은 뒤에 누른다 — 부하가 크면(3D 조종석) 기기가 한 장 늦어 누른 자리가 PC 의 다른 요소로 갔다
+  const devSync = async () => {
+    for (let i = 0; i < 10; i++) {
+      const n = await page.waitForFunction(() => { const st = rd.S.get('cdu'); return st && st.root && !st.dirty && _rdHtml(st.root) === st.html ? st.n : 0; }, null, { timeout: 3000 }).then(h => h.jsonValue()).catch(() => 0);
+      if (n && await vw.waitForFunction(k => rv.n >= k && !!document.querySelector('[data-rv-root] .cdu-knob[data-k=R]'), n, { timeout: 3000 }).then(() => true).catch(() => false)) return true;
+    }
+    return false;
+  };
+  await devSync();
   await page.evaluate(() => { window.__rdKo = []; });
   await tap('[data-rv-root] .cdu-knob[data-k=R]');
-  await page.waitForFunction(() => __rdKo.length > 0, null, { timeout: 4000 }).catch(() => {});
+  await page.waitForFunction(() => __rdKo.length > 0, null, { timeout: 8000 }).catch(() => {});
   const corner = await vw.evaluate(() => { const r = document.querySelector('[data-rv-root]').getBoundingClientRect(); return [r.x + 3, r.y + 3]; });
   await vw.mouse.click(corner[0], corner[1]);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
