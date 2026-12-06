@@ -1591,7 +1591,7 @@ switchMode('HOME');
       openAudioCom: () => { switchMode('AUDIO'); switchAudioTab('COM'); },
       openFlightPlan,
       openNavSel,
-      openProc: () => { if (_soloActive) setSolo('plan'); else goCduPage('plan'); fpGo('IFR'); },
+      openProc: () => { cduGo('plan'); fpGo('IFR'); },
       openUbikais,
       acSysOpen, wptOpen, navaidAdd, navSortToggle,
       pickNavVor,

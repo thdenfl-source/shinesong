@@ -41,16 +41,16 @@ function fakeMic() {
 export async function run(page, t) {
   await page.waitForFunction(() => typeof toggleTeam === 'function' && typeof teamJoin === 'function' && typeof team === 'object', null, { timeout: 30000 });
   const p1 = page;
-  // ── 0 시작 화면의 TEAM WORK — 단추가 있고, 누르면(teamLobby) 앱이 뜬 뒤 방 목록 창이 열린다(둘째 창으로 본다) ──
-  const gate = await p1.evaluate(() => { const b = document.getElementById('gate-mode-team'); return { has: !!b, mode: b && b.dataset.mode, txt: b ? b.textContent : '' }; });
-  t.ok(gate.has && gate.mode === 'team' && /TEAM WORK/.test(gate.txt), `시작 화면에 TEAM WORK 단추(${gate.mode})`);
+  // ── 0 시작 화면에는 TEAM WORK 단추가 없다(창은 📱 기기 분리로 기기마다 나눠 본다) — 방 창은 🧰 도구 → 👥 TEAM WORK 에서 ──
+  const gate = await p1.evaluate(() => ({ has: !!document.getElementById('gate-mode-team'), modes: [...document.querySelectorAll('.gate-mode-btn')].map(b => b.dataset.mode).join(','),
+    tool: typeof TOOLS !== 'undefined' && TOOLS.some(x => x[1] === 'toggleTeam') }));
+  t.ok(!gate.has && !/team/.test(gate.modes) && gate.tool, `시작 화면에는 TEAM WORK 단추가 없고(${gate.modes}) 🧰 도구 메뉴에 있다`);
   await p1.context().addInitScript(fakeLink);
   await p1.evaluate(fakeLink);
-  // 둘째 창(window.open)의 sessionStorage 는 여는 순간의 사본이라 바로 앞에 적은 값이 빠질 수 있다 — 그 창이 처음 읽기 전에 적어 둔다
-  //   (00-gate.js 가 시작 화면에서 TEAM WORK 를 고르면 적는 것과 같은 표시 · 잠금 풀림 · 출발 공항 고름)
+  // 둘째 창(window.open)의 sessionStorage 는 여는 순간의 사본이라 바로 앞에 적은 값이 빠질 수 있다 — 그 창이 처음 읽기 전에 적어 둔다(잠금 풀림 · 출발 공항 고름)
   await p1.context().addInitScript(() => {
     if (!window.opener) return;
-    try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrStartApt', '1'); if (!sessionStorage.getItem('__tmBoot')) { sessionStorage.setItem('__tmBoot', '1'); sessionStorage.setItem('teamLobby', '1'); } } catch (e) { /* 그만 */ }
+    try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrStartApt', '1'); } catch (e) { /* 그만 */ }
   });
   await p1.evaluate(() => localStorage.removeItem('__fakemqRet'));
   const [p2] = await Promise.all([p1.waitForEvent('popup'), p1.evaluate(() => { window.open(location.href, '_blank'); })]);
@@ -58,15 +58,15 @@ export async function run(page, t) {
   const errs2 = []; p2.on('pageerror', e => errs2.push(e.message));
   await p2.setViewportSize({ width: 1400, height: 900 });
   await p2.waitForFunction(() => typeof toggleTeam === 'function' && typeof S === 'object' && typeof team === 'object', null, { timeout: 60000 });
+  await p2.evaluate(() => toggleTeam(true));   // 🧰 도구 → 👥 TEAM WORK
   await p2.waitForFunction(() => { const w = document.getElementById('team-wrap'); return !!w && w.style.display === 'flex'; }, null, { timeout: 30000 }).catch(() => {});
   const lob = await p2.evaluate(() => {
     const w = document.getElementById('team-wrap');
-    return { open: !!w && w.style.display === 'flex', start: team.fromStart, roles: w ? w.querySelectorAll('[data-tm^="role:"]').length : 0, create: !!(w && w.querySelector('[data-tm="create"]')),
+    return { open: !!w && w.style.display === 'flex', roles: w ? w.querySelectorAll('[data-tm^="role:"]').length : 0, create: !!(w && w.querySelector('[data-tm="create"]')),
       pw: !!(w && w.querySelector('[data-tmv="rpw"][type="password"]')) };
   });
-  t.ok(lob.open && lob.start && lob.roles === 4 && lob.create && lob.pw, `시작 화면 TEAM WORK → 앱이 뜨면 방 창(임무 ${lob.roles}가지 · 방 만들기 · 비밀번호 칸)`);
-  const lobGone = await p2.evaluate(() => { toggleTeam(false); return sessionStorage.getItem('teamLobby'); });
-  t.ok(lobGone === null, `방에 들지 않고 방 창을 닫으면 — 새로 고치거나 기종을 바꿔도 다시 뜨지 않는다(시작 화면에서 TEAM WORK 를 고를 때만) (${lobGone})`);
+  t.ok(lob.open && lob.roles === 4 && lob.create && lob.pw, `🧰 도구 → 👥 TEAM WORK — 방 창(임무 ${lob.roles}가지 · 방 만들기 · 비밀번호 칸)`);
+  await p2.evaluate(() => toggleTeam(false));
 
   // ── 1 방 만들기(조종사 · 🔒) — 목록 글에는 확인 값만, 비밀번호 · 열쇠는 없다 · 방 안의 글은 암호 ──
   const PW = 'k' + Math.random().toString(36).slice(2, 10);   // 검사 때마다 새로 만든다(코드에 적어 두지 않는다)

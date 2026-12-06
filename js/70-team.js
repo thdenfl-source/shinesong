@@ -2,7 +2,8 @@
 // ══════════════════════════════════════════════════════
 // 70-team.js — 👥 TEAM WORK: 이 앱을 쓰는 사람들(조종사 · 전탐사 · 관제사 · 모니터)이 한 방에서 위치 · 화면 · 음성을 나눈다
 //   (예전 QR 로 잇던 '두 대 협동 비행'(40-crew.js)과 따로 — 그것은 그대로 둔다)
-//   ① 방 — 시작 화면(00-gate.js)의 'TEAM WORK' 또는 🧰 도구 메뉴에서 연다. 방 목록은 이 앱을 연 누구에게나 보이고,
+//   ① 방 — 🧰 도구 메뉴 → 👥 TEAM WORK 에서 연다(시작 화면에서는 고르지 않는다 — 창은 📱 기기 분리로 기기마다 나눠 본다).
+//      방 목록은 이 앱을 연 누구에게나 보이고,
 //      방을 만들 때 비밀번호는 걸어도 · 안 걸어도 된다. 비밀번호 방은 비밀번호가 있어야 들어간다.
 //      · 목록은 공개 인터넷 중계(MQTT — 33-train4.js 와 같은 중계)에 '남겨 두는 글'(retained)로 둔다
 //      · 방 안의 글은 모두 방 열쇠로 암호화(AES-GCM · rtcEnc)한다. 비밀번호 방의 열쇠는 비밀번호에서 만든다(PBKDF2) —
@@ -37,7 +38,7 @@ const team = {
   vMaster: null, vRx: 0, vTouch: 0, vSig: '', vSent: 0, vSeq: 0,
   stT: 0, stSig: '', wdT: 0, hbT: 0, annT: 0, atcvT: 0, voiceT: 0, barT: 0, acT: 0,
   pcs: {}, iceQ: {}, mic: null, micOn: false, spk: true, needTap: false, ac: null, an: {}, lvl: 0,
-  view: 'all', fromStart: false, coordIn: null, coordRx: null, coordN: 0, atcAptFor: null, atcvSig: '',
+  view: 'all', coordIn: null, coordRx: null, coordN: 0, atcAptFor: null, atcvSig: '',
 };
 const _tmToast = (t, k, ms) => { try { uiToast(t, k, ms); } catch (e) { _swallow(e); } };
 const _tmMid = () => Math.random().toString(36).slice(2, 12);
@@ -201,12 +202,10 @@ async function teamJoin(info, opt = {}) {
   _tmSave();
   _tmHb(); teamPub({ type: 'hi' });
   _tmAnnounce();
-  _tmLayout(opt.auto ? 'auto' : (team.fromStart ? 'start' : ''));
-  team.fromStart = false;
+  _tmLayout();
   if (team.role === 'atc' && S.running) { S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); } }   // 관제사는 제 기체를 날리지 않는다
   _tmToast(`👥 ${roomInfo.name} — ${TEAM_ROLES[team.role][1]} ${TEAM_ROLES[team.role][0]}(으)로 들어갔습니다`, 'ok', 3500);
   try { fdrNote(`TEAM WORK — ${roomInfo.name} 들어감(${TEAM_ROLES[team.role][0]})`); } catch (e) { _swallow(e); }
-  try { sessionStorage.removeItem('teamLobby'); } catch (e) { _swallow(e); }
   _tmBar(); _tmRender();
   return true;
 }
@@ -784,14 +783,14 @@ function _tmMeters() {
 const _tmTalking = id => { const A = team.an[id]; return !!(A && A.lvl > 0.03); };
 
 // ── 임무별 화면 ──
-//   조종사 — 시작 화면에서 들어왔으면 Cockpit Mode(그 밖에는 지금 화면 그대로)
+//   조종사 — 지금 화면 그대로
 //   전탐사 — VENDOR 창 하나(Simple · 위 막대 숨김) · 관제사 — ATC 창 하나 · 모니터 — ⊞ 칵핏 | VENDOR | ATC 셋(또는 하나씩)
-function _tmLayout(why) {
+function _tmLayout() {
   document.body.classList.toggle('team-only', !!team.room && (team.role === 'radar' || team.role === 'atc'));
   document.body.classList.toggle('team-mon', !!team.room && team.role === 'mon');
   if (!team.room) return;
   try {
-    if (team.role === 'pilot') { if (why === 'start' && !window._cockpitOn) cockpitStart(); return; }
+    if (team.role === 'pilot') return;
     if (typeof simModeOn !== 'undefined' && simModeOn && typeof toggleSimMode === 'function') toggleSimMode(false);   // 따라 보는 임무는 조종하지 않는다
     if (team.role === 'radar') teamView(_tmHasScr('msn') ? 'msn' : 'map');
     else if (team.role === 'atc') teamView('atc');
@@ -897,7 +896,6 @@ function toggleTeam(force) {
   const open = !!(w && w.style.display === 'flex');
   if (force === false || (force === undefined && open)) {
     if (w) w.style.display = 'none'; _tmLobbyOpen(false);
-    try { sessionStorage.removeItem('teamLobby'); } catch (e) { _swallow(e); }   // 방에 들지 않고 닫았으면 — 새로 고침 · 기종 바꿈에 다시 뜨지 않게(시작 화면 TEAM WORK 로 고를 때만)
     return false;
   }
   if (!w) {
@@ -917,7 +915,7 @@ async function _tmClick(b, w) {
   if (k.startsWith('role:')) {
     const r = k.slice(5); if (!TEAM_ROLES[r]) return;
     const changed = r !== team.role; team.role = r; lsSet('teamRole', r);
-    if (team.room && changed) { _tmUnlayout(''); team.buf = []; team.vMaster = null; team.atcAptFor = null; _tmSave(); _tmHb(); _tmAnnounce(); _tmLayout(''); }
+    if (team.room && changed) { _tmUnlayout(''); team.buf = []; team.vMaster = null; team.atcAptFor = null; _tmSave(); _tmHb(); _tmAnnounce(); _tmLayout(); }
     _tmRender(true); _tmBar(); return;
   }
   if (k === 'create') {
@@ -939,7 +937,7 @@ async function _tmClick(b, w) {
   if (k === 'mic') { await teamMic(); return; }
   if (k === 'spk') { teamSpk(); _tmRender(true); return; }
   if (k === 'coord') { toggleTeam(false); teamCoordOpen(); return; }
-  if (k === 'relayout') { _tmLayout(''); return; }
+  if (k === 'relayout') { _tmLayout(); return; }
 }
 function _tmRender(full) {
   const w = document.getElementById('team-wrap'); if (!w || w.style.display !== 'flex') return;
@@ -1000,7 +998,7 @@ function _tmPplHtml() {
 // 목록 창이 열려 있으면 1초마다(오래된 방은 목록에서 빠진다)
 setInterval(() => { if (team.lobby) _tmRender(false); }, 1000);
 
-// ── 시작 — 시작 화면의 TEAM WORK(00-gate.js → teamLobby) · 이 탭을 새로 불렀으면 들어가 있던 방으로 ──
+// ── 시작 — 이 탭을 새로 불렀으면 들어가 있던 방으로(teamAuto) ──
 (function teamBoot() {
   const t = setInterval(() => {
     if (window.gateLocked) return;
@@ -1011,12 +1009,9 @@ setInterval(() => { if (team.lobby) _tmRender(false); }, 1000);
         if (TEAM_ROLES[auto.role]) team.role = auto.role;
         if (auto.view) team.view = auto.view;
         teamJoin(auto.info, { key: auto.key, auto: true }).catch(e => { _swallow(e); try { sessionStorage.removeItem('teamAuto'); } catch (er) { _swallow(er); } });
-        return;
       }
-      let lob = false; try { lob = sessionStorage.getItem('teamLobby') === '1'; } catch (e) { lob = false; }
-      if (lob) { team.fromStart = true; toggleTeam(true); }
     }, 900);
   }, 200);
 })();
-try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['👥 TEAM WORK', '시작 화면의 TEAM WORK(또는 🧰 도구 → 👥 TEAM WORK)에서 방을 만들거나 목록에서 골라 들어간다. 임무 — 조종사 · 전탐사(VENDOR 만) · 관제사(ATC 만) · 모니터(칵핏 · VENDOR · ATC). 🎙 로 서로 말하고(양방향), 전탐사는 📍 좌표 전송으로 조종사 비행계획에 좌표를 보낸다.']); } catch (e) { _swallow(e); }
+try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['👥 TEAM WORK', '🧰 도구 → 👥 TEAM WORK 에서 방을 만들거나 목록에서 골라 들어간다. 임무 — 조종사 · 전탐사(VENDOR 만) · 관제사(ATC 만) · 모니터(칵핏 · VENDOR · ATC). 🎙 로 서로 말하고(양방향), 전탐사는 📍 좌표 전송으로 조종사 비행계획에 좌표를 보낸다.']); } catch (e) { _swallow(e); }
 try { appRegister({ toggleTeam }); } catch (e) { _swallow(e); }

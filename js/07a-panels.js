@@ -279,6 +279,12 @@ function tabsAvail() {
     if (ch) { try { tabsFitRow(row); } catch (e) { _swallow(e); } }
   });
 }
+// 화면 이름 → 그 화면의 그릇 id — 기종 전용 화면(CN-235 · 팬더 · S-92 — CN_WRAPS · EXTRA_WRAPS)까지(📱 기기 분리 71-devscr.js 도 쓴다)
+function panelWrapIds() {
+  return Object.assign({ pfd: 'pfd-wrap', map: 'map-wrap', cdu: 'cdu-wrap', m3d: 'map3d-wrap', plan: 'fp-wrap',
+    ovhd: 'ovhd-wrap', sysp: 'sysp-wrap', lcon: 'lcon-wrap', grip: 'grip-wrap', msn: 'msn-wrap', atc: 'atc-wrap' },   // atc — ATC 관제석(41-atc.js) · msn — Vendor(흰수리 전탐석 · 37-mission.js)
+    window.CN_WRAPS || {}, window.EXTRA_WRAPS || {});   // CN-235 화면들(43-cn235panel.js) · 그 밖의 덧붙인 화면(팬더 · S-92 등)
+}
 function applyPanels() {
   try { tabsUnify(); } catch (e) { _swallow(e); }
   fixPanelDupes();
@@ -302,10 +308,7 @@ function applyPanels() {
   if (btn) { btn.textContent = quadMode ? '⿰ 2분할' : tripleMode ? '▦ 4분할' : '⿲ 3분할'; btn.dataset.short = btn.textContent.split(' ')[0]; }   // 좁은 탭 줄에서는 기호만(tabsFit)
   requestAnimationFrame(() => { try { tabsFit(); } catch (e) { _swallow(e); } });   // ⌂ ⟳ 를 옮기거나 줄이 바뀌면 다시 잰다
 
-  const wrapIds = { pfd: 'pfd-wrap', map: 'map-wrap', cdu: 'cdu-wrap', m3d: 'map3d-wrap', grip: 'grip-wrap',
-                    plan: 'fp-wrap', ovhd: 'ovhd-wrap', sysp: 'sysp-wrap', lcon: 'lcon-wrap', msn: 'msn-wrap', atc: 'atc-wrap' };   // atc — ATC 관제석(41-atc.js)   // msn — Vendor(흰수리 전탐석 · 37-mission.js)
-  if (window.CN_WRAPS) Object.assign(wrapIds, window.CN_WRAPS);
-  if (window.EXTRA_WRAPS) Object.assign(wrapIds, window.EXTRA_WRAPS);   // 그 밖의 덧붙인 화면(46-pwrcurve.js PWR)   // CN-235 화면들(43-cn235panel.js — CENTER · GLARE · OVHD · C/B · CONSOLE · W&B · FMS · RTU · PED)
+  const wrapIds = panelWrapIds();
   // 화면 하나만 새 창에 띄운 것(SIM Mode 창 배치판 · 00-popout.js popoutScreen)은 그 그릇이 먼저다
   const scrHost = k => (window._scrHost && window._scrHost[k]) ? document.getElementById('po-host-' + k) : null;
   // Simple mode — 고른 화면 하나가 전체 화면 그릇(#simple-host)을 차지한다
@@ -323,13 +326,13 @@ function applyPanels() {
     const pop = ckC(k, 'pop'); if (pop) return pop;
     let h = hostOf0(k);
     if ((k === 'ovhd' || k === 'lcon') && h && [L, M, R, B].includes(h) && !_vis(h)) h = null;
-    if (k === 'cdu' && h && [L, M, R, B].includes(h) && !_vis(h)) h = appHookPipe('panelHost', null, k) || h;   // 기기에 띄운 CDU — 접힌 창보다 보관 자리(71-devscr.js)
+    if (h && [L, M, R, B].includes(h) && !_vis(h)) h = appHookPipe('panelHost', null, k) || h;   // 휴대 기기에 띄운 화면 — 접힌 창보다 보관 자리(71-devscr.js)
     // CDU — 조종석만 띄운 Cockpit Mode 가 아니어도(분할 창 · SIM Mode 새 창의 3D 조종석) 다른 곳에 없으면 조종석 CDU 칸에
     if (!h && k === 'cdu') { try { if (!cduOvActive()) return _ckCduSlot() || appHookPipe('panelHost', null, k); } catch (e) { _swallow(e); } }
     // 어디에도 없으면 걸이 'panelHost' 에 묻는다 — 📱 기기 분리(71-devscr.js)가 휴대 기기에 띄운 화면을 보이지 않는 보관 자리에 펼쳐 둔다
     return h || (k === 'map' ? sysMapHost() : null) || ckC(k, 'mini') || appHookPipe('panelHost', null, k);
   };
-  ['pfd', 'map', 'cdu', 'm3d', 'plan', 'ovhd', 'sysp', 'lcon', 'grip', 'msn', 'atc'].concat(Object.keys(window.CN_WRAPS || {}), Object.keys(window.EXTRA_WRAPS || {})).forEach(k => {
+  Object.keys(wrapIds).forEach(k => {
     const el = document.getElementById(wrapIds[k]);
     if (!el) return;
     // 3D 단독(Cockpit Mode)에 겹친 CDU · Flight Plan(#cdu-ov — syncCduOverlay)은 그대로 둔다 — 종전에는 SYSTEM FULL/HALF 처럼
@@ -741,11 +744,16 @@ function cduSide(want) {
       || 'right';
 }
 function goCduPage(sel) { selectPanel(cduSide(sel), sel, true); }
+// CDU 묶음의 화면 바꾸기(CDU ⇄ Flight Plan) — 단독 화면이면 단독 화면을, 아니면 CDU 가 있는 창을.
+//   📱 기기 분리(71-devscr.js)는 PC 에 CDU 가 보이지 않을 때 기기에서 누른 것이면 기기 쪽(보관 자리)만 넘긴다(걸이 'cduGo')
+function cduGo(sel) {
+  if (appHookPipe('cduGo', false, sel)) return;
+  if (_soloActive) setSolo(sel); else goCduPage(sel);
+}
 
 // Flight Plan 하단 Home 버튼 — CDU 홈 화면으로 전환
 function fpGoCduHome() {
-  if (_soloActive) setSolo('cdu');
-  else goCduPage('cdu');
+  cduGo('cdu');
   try { switchMode('HOME'); } catch(e) { _swallow(e); }
 }
 
@@ -769,7 +777,7 @@ function cduFullNavBtn() {
 function openFlightPlan() {
   // 직전에 PROC(IFR) 등을 열어 fpMode가 남아있으면 플랜 목록으로 되돌림
   try { fpMode = 'LIST'; fpRender(); } catch(e) { _swallow(e); }
-  if (_soloActive) setSolo('plan'); else goCduPage('plan');
+  cduGo('plan');
 }
 // Flight Plan 화면의 FULL — 플랜을 전체화면으로
 function planFullScreen() { enterSolo('plan'); }
@@ -782,7 +790,7 @@ function fpFullBtn() {
 }
 // Flight Plan 화면의 BACK — CDU(직전 화면)로 복귀
 function fpBackToCdu() {
-  if (_soloActive) setSolo('cdu'); else goCduPage('cdu');
+  cduGo('cdu');
 }
 // 표준 CDU 푸터: HOME · FULL/HALF · PLAN · BACK (+ 필요 시 Enter 등 extra)
 // backOnclick이 비어있으면 BACK 버튼은 생략(예: HOME 화면)
