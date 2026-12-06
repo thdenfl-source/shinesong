@@ -37,7 +37,10 @@ export async function run(page, t) {
     `전탐석 3D 지도(${c1.ids}) — 닫으면 그래픽 문맥을 돌려준다(세 번 모두 ${[c1, c2, c3].map(c => c.lost + '/' + c.gl).join(' · ')} · 남은 지도 ${c3.left || '없음'})`);
 
   // ── 10 화면 돌리기 ──
-  const fit = () => page.evaluate(() => {
+  // 창 크기를 바꾸면 상자 크기(getBoundingClientRect)는 바로 바뀌지만 resize 신호(→ resizePFD 가 캔버스 크기를 고친다)는 다음 그림 박자에 온다.
+  //   부하로 박자가 늦으면 '새 상자 + 옛 캔버스'를 두 번 읽고 자리 잡았다고 본 일이 있었다(tests/flaky.md) — 두 박자 그린 뒤에 잰다
+  const fit = () => page.evaluate(async () => {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const v = document.getElementById('simple-view'), vr = v.getBoundingClientRect();
     const ks = [...v.querySelectorAll('canvas, svg, .ov-stage, .s9-host')].filter(e => e.getBoundingClientRect().width > 50).slice(0, 4);
     return [Math.round(vr.width), Math.round(vr.height)].concat(ks.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), e.tagName === 'CANVAS' ? e.width + 'x' + e.height : ''].join(' '); })).join(' | ');

@@ -19,6 +19,8 @@
 | `deploy.yml` 배포 · 태그 · 되돌리기 | 배포 태그 `deploy-YYYYMMDD-rN` 을 남긴다. Actions 배포면 줄인 배포본을 만들고 캐시 번호에 꼬리(`v859.57`)를 붙여 검사한 뒤 배포한다. |
 | `sync-fs.yml` Flightsimulator 자동 복사 | 앱 파일을 Flightsimulator main 에 곧바로 넣는다(캐시 꼬리 `.sN`). 못 넣으면 `auto-sync/<커밋>` PR 을 연다. |
 | `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(8조각). |
+| `live.yml` 실제 사이트 점검 | 배포가 끝나면 실제 사이트를 연다(`tools/check-live.mjs`) — 새 판(sw.js CACHE)이 올라왔는지 · 스크립트 꼬리표 · 오프라인 파일이 다 받아지는지 · 잠금 화면 · 앱 · 오프라인 캐시 · 📱 기기 화면. 빨가면 Summary 에 틀린 것이 적힌다. 손으로: Actions → 실제 사이트 점검 → Run workflow. |
+| `slow.yml` 느린 환경 검사 | 매주(일요일 밤) 검사 창 CPU 를 네 배 늦춰 전체 검사를 돈다 — CI 에서만 가끔 실패하는 검사를 미리 찾는다. 손으로: `npm run test:slow` 또는 `CPU_SLOW=4 node tests/run.mjs '<이름>'`. |
 
 ## 3. 되돌리기 (사이트가 고장 났을 때)
 

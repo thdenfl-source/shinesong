@@ -556,7 +556,8 @@ function updateApInhibit() {
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.toggle('ap-inh', inh);
-    el.title = inh ? `${nm} — GSPD 작동 중에는 조향되지 않습니다 (요 조작은 ANTI-TORQUE PEDAL)` : '';
+    const tt = inh ? `${nm} — GSPD 작동 중에는 조향되지 않습니다 (요 조작은 ANTI-TORQUE PEDAL)` : '';
+    if (el.title !== tt) el.title = tt;   // 같은 값을 다시 쓰지 않는다(📱 기기 분리가 바뀜으로 보고 매 박자 화면을 다시 쟀다)
   });
 }
 

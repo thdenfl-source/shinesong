@@ -35,12 +35,13 @@ export async function run(page, t) {
     const dark = () => document.querySelector('#msn-root .msn-scr').classList.contains('dark');
     const msg = () => document.querySelector('#msn-root [data-m="nopwr"]').textContent;
     // 안내 글 · 어두움은 그리기 박자(0.3초마다 · msnStep)가 고친다 — 고정 대기 대신 바뀔 때까지(바쁘면 박자가 늦다 · tests/flaky.md)
-    const until = async (f, ms = 3000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await w(50); };
+    const until = async (f, ms = 8000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await w(50); };   // 바쁘면 박자가 몇 초 쉰다(CPU_SLOW=4)
     dvr.pwr = false; dvr.rec = false; ovhdSet('mpp2', 'OUT'); await until(() => dark() && /DMM/.test(msg()));
     o.off = [dark(), /DMM/.test(msg())];
     dvrPress('power'); o.refused = !dvr.pwr;
     ovhdSet('mpp2', 'IN'); await until(() => /녹화기/.test(msg())); o.needDvr = [dark(), /녹화기/.test(msg())];
-    dvrPress('power'); await until(() => /시동/.test(msg()), 2500); o.boot = [dvr.pwr, dark(), /시동/.test(msg())];   // 시동 3초 안에
+    // 시동 중 안내 — 바쁘면 그리기 박자가 3초를 한 번에 건너뛰어 '시동'을 못 본 채 켜진 일이 있다 — 보는 동안은 시동을 붙잡아 둔다
+    dvrPress('power'); o.bootS = dvr.boot === DVR_BOOT_S; dvr.boot = 60; await until(() => /시동/.test(msg())); o.boot = [dvr.pwr, dark(), /시동/.test(msg())];
     dvr.boot = 0.01; await until(() => !dark()); o.on = [dark(), msnScreenOn()];
     ovhdSet('mpp2', 'OUT'); await until(() => !dvr.pwr && dark()); o.cut = [dvr.pwr, dark()];
     ovhdSet('mpp2', 'IN'); dvrPress('power'); dvr.boot = 0; await until(() => msnScreenOn() && !dark());   // 아래 검사는 화면이 켜진 채로
@@ -48,7 +49,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(P.off.join() === 'true,true' && P.refused && P.needDvr.join() === 'true,true', `전원 — DMM 이 꺼져 있으면 화면이 까맣고 녹화기 POWER 도 들어가지 않는다 · DMM ON 이면 녹화기 POWER 를 누르라고 (${JSON.stringify(P)})`);
-  t.ok(P.boot.join() === 'true,true,true' && P.on.join() === 'false,true' && P.cut.join() === 'false,true' && P.ready,
+  t.ok(P.boot.join() === 'true,true,true' && P.bootS && P.on.join() === 'false,true' && P.cut.join() === 'false,true' && P.ready,
     '녹화기 POWER → 3초 시동 뒤 표시기 화면 전체가 들어오고, DMM 을 끄면 녹화기 · 화면이 함께 꺼진다');
   const a0 = await page.evaluate(() => ({ kuhm: !acExact('kuhm'), fam: acIs('aw189'), sys: acScrOk('sysp'), hcu: document.querySelectorAll('#msn-root [data-hcu]').length,
     top: [...document.querySelectorAll('#msn-root .hcu-key')].map(b => b.textContent).join(','), joy: !!JOY_ACT_BY_ID.hcuAvt && !!JOY_ACT_BY_ID.hcuLrf }));
@@ -162,9 +163,11 @@ export async function run(page, t) {
     o.g = [fake(0), fake(null), fake(floor + 10), null].map(m => +map3dGroundM(m, S.lat, S.lon).toFixed(1));
     o.gSea = +map3dGroundM(fake(0), 37.3, 126.3).toFixed(1);       // 바다(서해) — 0 은 그대로 0
     Object.assign(eo, { pwr: true, mode: 'MAN', az: -30, el: -15 });
-    for (let i = 0; i < 3; i++) { _eoWantT = performance.now(); _eoCamera(); await __mapsIdle(4000); await w(150); }
-    _eoWantT = performance.now(); _eoCamera();
-    const m = _eoMap; let gnd = null; try { gnd = m.queryTerrainElevation([S.lon, S.lat]); } catch (e) { gnd = null; }
+    // 그려진 땅(지형 타일)이 올 때까지 — 바쁘면(JOBS=4) 세 번 그리고도 타일이 아직 없어 'null' 로 실패했다(tests/flaky.md)
+    const m = _eoMap, gq = () => { try { const g = m.queryTerrainElevation([S.lon, S.lat]); return Number.isFinite(g) ? g : null; } catch (e) { return null; } };
+    for (const t0 = performance.now(); performance.now() - t0 < 20000;) { _eoWantT = performance.now(); _eoCamera(); await __mapsIdle(4000); if (gq() !== null) break; await w(250); }
+    _eoWantT = performance.now(); _eoCamera(); await w(50);
+    const gnd = gq();
     o.cam = m ? +m.transform.getCameraAltitude().toFixed(1) : null; o.gnd = Number.isFinite(gnd) ? +gnd.toFixed(1) : null;
     S.lat = k0.lat; S.lon = k0.lon; S.alt = k0.alt; Object.assign(eo, { mode: k0.mode, az: k0.az, el: k0.el });
     return o;

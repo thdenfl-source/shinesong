@@ -2,13 +2,14 @@
 // 최적화 27 — 검사의 고정 대기(page.waitForTimeout)는 더 늘리지 않는다(상한 · 래칫 · CI · npm run check)
 //   고정 대기는 빠른 기계에서는 시간을 버리고, 바쁜 CI 에서는 모자라 가끔 실패한다 — 새 검사는 조건 대기를 쓴다:
 //     page.waitForFunction(조건) · __mapsIdle()(3D 지도) · appStarted(page)(도움말 닫기 · tests/lib/env.mjs)
+//     · ticks(page, ms)(앱 박자 — 간격 ms 이하 작업이 한 번 더 돈 뒤) · frames(page, n)(그림 n 박자 — 창 크기를 바꾼 뒤)
 //   남은 것은 깜빡임 · 누르고 있기 · 소리 · 타이머처럼 '시간 자체'를 재는 곳이 많다. 줄였으면 아래 숫자도 내린다.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAX = 164;   // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다)
+const MAX = 87;    // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다) → 87(4 고정 대기 줄이기 — 앱 박자 ticks · 그림 박자 frames(lib/env.mjs) · 그렇게 될 때까지)
 const rows = [];
 for (const dir of ['tests/cases', 'tests/lib']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir))) {

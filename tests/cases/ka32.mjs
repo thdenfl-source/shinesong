@@ -2,7 +2,7 @@
 // 3D 모형(동축 반전 로터 — 위아래 3날개씩 · 꼬리로터 없음) · 성능(VNE 140kt · Vy 65kt) · 센터 콘솔(62b-ka32con.js — 사진대로 · HDG SYS MG/DG) ·
 // 떨림(흰수리 AVCS 만큼) · 계기판 가운데 확대(PFD 창 · 조종석은 PFD 팝아웃)
 import { writeFileSync } from 'node:fs';
-import { reopenApp, appStarted } from '../lib/env.mjs';
+import { reopenApp, appStarted, frames, ticks } from '../lib/env.mjs';
 export const name = 'KA-32';
 export const ac = 'ka32';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
@@ -45,17 +45,17 @@ export async function run(page, t) {
   t.ok(A.vibEtl > 0 && A.vibEtl < 0.02 && A.vibCr < 0.02, `떨림 — 동축 반전 로터 · 진동 흡수 — 흰수리 AVCS 만큼(ETL ${A.vibEtl.toFixed(4)} · 순항 ${A.vibCr.toFixed(4)})`);
   // ── 계기판 가운데(EFIS · 엔진 화면 · 연료) 확대 — PFD 창에서 가운데를 누르면 칸 가득 · 다시 누르면 닫힌다 ──
   await page.evaluate(() => { selectPanel('left', 'pfd', true); drawPFD(); });
-  await page.waitForTimeout(200);
+  await frames(page);
   const kaPt = (sel, x, y) => page.evaluate(([sel, x, y]) => {
     const c = sel === 'pfd' ? document.getElementById('pfd') : [...document.querySelectorAll(sel)].find(c => c._ka); if (!c || !c._ka) return null;
     const r = c.getBoundingClientRect(), m = c._ka; return { x: r.left + (x * m.a + m.e) * r.width / c.width, y: r.top + (y * m.a + m.f) * r.height / c.height };
   }, [sel, x, y]);
   const P = {};
-  let kp = await kaPt('pfd', 740, 520); await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);
+  let kp = await kaPt('pfd', 740, 520); await page.mouse.click(kp.x, kp.y); await ticks(page, 250);
   P.z1 = await page.evaluate(() => [kaZoom, document.getElementById('pfd')._ka.zoom, Math.round(document.getElementById('pfd')._ka.a * 1000)].join());
-  await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);
+  await page.mouse.click(kp.x, kp.y); await ticks(page, 250);
   P.z2 = await page.evaluate(() => String(kaZoom));
-  kp = await kaPt('pfd', 270, 300); await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(150);   // 왼쪽(기장) 판 — 확대 안 함
+  kp = await kaPt('pfd', 270, 300); await page.mouse.click(kp.x, kp.y); await ticks(page, 250);   // 왼쪽(기장) 판 — 확대 안 함
   P.side = await page.evaluate(() => String(kaZoom));
   const a0 = await page.evaluate(() => { ka32SetZoom(false); return document.getElementById('pfd')._ka.a; });
   t.ok(P.z1.startsWith('true,true,') && +P.z1.split(',')[2] > a0 * 1500 && P.z2 === 'false' && P.side === 'false',
@@ -109,7 +109,7 @@ export async function run(page, t) {
   await page.evaluate(async () => { S.alt = 1500; S.spd = 100; cockpitStart(); await new Promise(r => setTimeout(r, 1500)); });
   // 조종석 계기판 칸(가로로 길어 칸 안에서는 커지지 않는다) — 가운데를 누르면 PFD 팝아웃에 확대해 띄운다 · 칸은 판 한 장 그대로
   kp = await kaPt('#sim-ckpit canvas.ck-scr', 740, 450);
-  if (kp) { await page.mouse.click(kp.x, kp.y); await page.waitForTimeout(500); }
+  if (kp) { await page.mouse.click(kp.x, kp.y); await page.waitForFunction(() => ckConPop === 'pfd' && !!document.querySelector('#ck-pop #pfd'), null, { timeout: 8000 }).catch(() => {}); await ticks(page, 250); }
   P.ck = await page.evaluate(() => [kaZoom, ckConPop, !!document.querySelector('#ck-pop #pfd'), document.getElementById('pfd')._ka.zoom, [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')].find(c => c._ka)._ka.zoom].join());
   await page.evaluate(() => { toggleConsolePop(null); ka32SetZoom(false); });
   t.ok(P.ck === 'true,pfd,true,true,false', `조종석 — 계기판 가운데 누르면 PFD 팝아웃에 확대(${P.ck})`);
@@ -124,7 +124,7 @@ export async function run(page, t) {
   // 커진 COM 판으로 옮겨 ⇅ 를 누르면 주파수가 바뀐다
   await page.evaluate(() => kaConZoom('com', 0));
   const c0 = await page.evaluate(() => cduRadio('com1'));
-  q = await svgPt(666, 877); await page.mouse.click(q.x, q.y); await page.waitForTimeout(100);
+  q = await svgPt(666, 877); await page.mouse.click(q.x, q.y); await page.waitForFunction(a => cduRadio('com1').act !== a, c0.act, { timeout: 5000 }).catch(() => {});
   const c1 = await page.evaluate(() => cduRadio('com1'));
   Z.xfr = c1.act === c0.stb; await page.evaluate(c => cduSetRadio('com1', c.act, c.stb), c0);
   // 판 밖(빈 바닥)을 누르면 전체로
@@ -155,7 +155,7 @@ export async function run(page, t) {
     writeFileSync(process.env.KA_SHOT, Buffer.from(b64, 'base64'));
     // 센터 콘솔
     await page.evaluate(() => { selectPanel('right', 'lcon', true); kaConRender(true); });
-    await page.waitForTimeout(400);
+    await frames(page, 3);
     const kb = await page.evaluate(() => { const b = document.getElementById('kacon').getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
     await page.screenshot({ path: process.env.KA_SHOT.replace(/\.png$/, '-con.png'), clip: kb });
     await page.evaluate(() => selectPanel('right', 'map', true));

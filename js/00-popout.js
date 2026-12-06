@@ -133,6 +133,10 @@
     reg.doc.forEach(([t, f, o]) => doc.addEventListener(t, f, o));
     reg.win.forEach(([t, f, o]) => win.addEventListener(t, f, o));
     win.addEventListener('pagehide', () => { if (wins.includes(rec)) popoutClose(side); });
+    // 새 창 문서에서 난 오류도 🩺 진단 기록에(본 창 함수가 건 고리의 오류는 본 창이 잡는다 — 그 밖에 새 창에서 난 것)
+    const err = (msg, at) => { try { if (typeof diagErrAdd === 'function') diagErrAdd({ t: Date.now(), msg: `🪟 새 창(${side}): ${msg}`, at: at || '' }, 'err'); } catch (er) { /* 진단이 진단을 부르지 않게 */ } };
+    win.addEventListener('error', e => err((e && e.message) || String(e), e && e.filename ? `${String(e.filename).split('/').pop().split('?')[0]}:${e.lineno}` : ''));
+    win.addEventListener('unhandledrejection', e => { const r = e && e.reason; err('약속 거절: ' + ((r && r.message) || String(r))); });
     rec.timer = setInterval(() => { if (win.closed && wins.includes(rec)) popoutClose(side); }, 500);
     // 본 창이 가려지면(새 창을 전체화면으로 키우면 그 아래에 깔린다) 브라우저가 본 창의 그리기 주기(rAF)를
     // 멈춰 세운다 — 시뮬·3D 지도가 멈춘다. 그때는 새 창의 그리기 주기로 시뮬 한 프레임을 대신 돌리고

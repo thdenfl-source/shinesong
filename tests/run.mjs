@@ -5,7 +5,7 @@
 // 필요:   npm i -D playwright   (라이브러리는 vendor/ 사본을 그대로 쓴다)
 import os from 'node:os';
 import { chromium } from 'playwright';
-import { openApp, buildEnv, EDITION, netStats, withAppHooks } from './lib/env.mjs';
+import { openApp, buildEnv, EDITION, netStats, withAppHooks, CPU_SLOW } from './lib/env.mjs';
 import fs from 'node:fs';
 import * as smoke from './cases/smoke.mjs';
 import * as coords from './cases/coords.mjs';
@@ -201,6 +201,7 @@ try {
   const autoJobs = shard ? 1 : Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2)));
   const jobs = Math.max(1, parseInt(process.env.JOBS || String(autoJobs), 10) || 1);
   if (jobs > 1 && !process.env.JOBS) console.log(`묶음 ${jobs}개씩 함께 돌린다(JOBS=1 이면 하나씩)`);
+  if (CPU_SLOW > 1) console.log(`느린 환경 — 검사 창 CPU 를 ${CPU_SLOW}배 늦춘다(CPU_SLOW · CI 일꾼 흉내)`);
   const runOne = async s => {
     const t0 = Date.now();
     // 앱을 못 열면(바깥 사정으로 page.goto 가 늦는 등) 한 번 더 열어 보고, 그래도 안 되면 그 묶음만 실패로 적는다(효율 17 — 전에는 실행 전체가 죽었다)

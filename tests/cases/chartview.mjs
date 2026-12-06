@@ -10,7 +10,7 @@ export const name = '차트 뷰어 배치';
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../lib/env.mjs';
+import { ROOT, frames } from '../lib/env.mjs';
 
 // pdf.js 없이 배치만 검증한다 — 실제 오버레이와 같은 스타일로 얹는다.
 const mkOverlay = () => {
@@ -31,12 +31,12 @@ const mkOverlay = () => {
 export async function run(page, t) {
   // CDU 를 좌측 패널에 띄운다
   await page.evaluate(() => { try { selectPanel('right', 'cdu'); } catch (e) { setPage(2); } });   // 왼쪽 칸은 늘 PFD(07-sim.js fixPanelDupes) — CDU 는 오른쪽에
-  await page.waitForTimeout(300);
+  await frames(page, 3);
 
   // 넓은 창(태블릿·덱스) · 좁은 창(폰) 양쪽에서 확인
   for (const [W, H, label] of [[1920, 1080, '넓은 창(태블릿)'], [820, 1180, '좁은 창(폰)']]) {
     await page.setViewportSize({ width: W, height: H });
-    await page.waitForTimeout(350);
+    await frames(page, 3);
     const r = await page.evaluate(mkOverlay);
     const near = (a, b) => Math.abs(a - b) <= 2;
 
@@ -55,7 +55,7 @@ export async function run(page, t) {
 
   // 창이 바뀌면 따라 움직이는가(분할선 드래그·전체화면 전환·창 크기 변경)
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.waitForTimeout(350);
+  await frames(page, 3);
   const moved = await page.evaluate(mkOverlay);
   t.ok(moved.ov.every((v, i) => Math.abs(v - moved.wrap[i]) <= 2),
     `창 크기가 바뀌어도 패널에 딱 맞음 (${moved.ov.join(',')})`);
@@ -94,7 +94,7 @@ export async function runExternal(page, t) {
   t.ok(dlg.tabsVisible && !dlg.overlay, '고를 때까지 앱 화면은 그대로');
 
   await page.locator('.ui-dlg-btns button').click();   // 취소
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => !document.querySelector('.ui-dlg'), null, { timeout: 5000 }).catch(() => {});
   t.ok(await page.evaluate(() => !document.querySelector('.ui-dlg') && !!document.querySelector('.page-tab')),
     '취소하면 앱에 그대로 머문다');
 
@@ -129,22 +129,22 @@ export async function runRealPdf(page, t) {
   // 달라지고 대화상자 흐름까지 바뀐다. 이 검사는 뷰어 배치를 보는 것이지
   // 그때그때의 기본 배치를 보는 것이 아니므로, 제 환경을 스스로 정한다.
   await page.evaluate(() => { try { toggleTriple(false); } catch (e) {} });
-  await page.waitForTimeout(200);
+  await frames(page);
   await page.evaluate(() => { try { selectPanel('right', 'cdu'); } catch (e) { setPage(2); } });   // 왼쪽 칸은 늘 PFD(07-sim.js fixPanelDupes) — CDU 는 오른쪽에
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   await page.evaluate(() => switchMode('CHARTS'));
-  await page.waitForTimeout(300);
+  await frames(page, 3);
 
   // 폴더 가져오기 — 실제 사용자 경로 그대로
   await page.evaluate(() => triggerFolderImport());
-  await page.waitForTimeout(200);
+  await page.waitForSelector('input[type=file]', { state: 'attached', timeout: 5000 }).catch(() => {});
   await page.locator('input[type=file]').last()
     .setInputFiles(path.join(ROOT, 'tests', 'fixtures', 'charts', 'AD'));
   await page.waitForSelector('.ui-dlg', { timeout: 15000 });
   const msg = await page.locator('.ui-dlg-msg').textContent();
   t.ok(/PDF 저장: 1개/.test(msg), `PDF 1개가 가져와짐 (${msg.split('\n')[0]})`);
   await page.locator('.ui-dlg-ok').click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !document.querySelector('.ui-dlg'), null, { timeout: 5000 }).catch(() => {});
 
   // 열기 — 이번엔 로컬에 있으므로 앱 안 뷰어로 열려야 한다(새 탭 아님)
   await page.evaluate(async () => {
@@ -166,7 +166,7 @@ export async function runRealPdf(page, t) {
 
   // 📍 위치 보정 — 세 점을 찍고 좌표를 직접 넣어 저장까지
   await page.locator('[data-act="_pdfToggleCalibration"]').click();
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => _pdfCalActive, null, { timeout: 5000 }).catch(() => {});
   t.ok(await page.evaluate(() => _pdfCalActive), '📍 로 보정 모드 진입');
 
   const area = await page.locator('#pdfViewArea').boundingBox();
@@ -177,10 +177,10 @@ export async function runRealPdf(page, t) {
     await page.waitForSelector('#pdfFixManual', { timeout: 8000 });
     await page.locator('#pdfFixManual').click();
     for (const v of [la, lo]) {
-      await page.waitForSelector('.ui-dlg-in', { timeout: 8000 });
+      const dlg = await page.waitForSelector('.ui-dlg-in', { timeout: 8000 });
       await page.fill('.ui-dlg-in', v);
       await page.locator('.ui-dlg-ok').click();
-      await page.waitForTimeout(150);
+      await dlg.waitForElementState('hidden', { timeout: 5000 }).catch(() => {});   // 그 칸이 닫혀야 다음 칸(경도)을 찾는다
     }
   }
   t.eq(await page.evaluate(() => _pdfCalPts.length), 3, '보정점 3개가 찍힘');
@@ -188,19 +188,19 @@ export async function runRealPdf(page, t) {
   await page.locator('#pdfCalDoneBtn').click();
   await page.waitForSelector('.ui-dlg', { timeout: 8000 });
   await page.locator('.ui-dlg-ok').click();
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => _pdfCalibration && _pdfCalibration.pts.length === 3, null, { timeout: 5000 }).catch(() => {});
   t.eq(await page.evaluate(() => _pdfCalibration && _pdfCalibration.pts.length), 3, '보정이 저장됨');
   t.ok(await page.evaluate(() => !!document.getElementById('pdfAcMarker')), '차트에 현재 위치 표식이 뜸');
 
   // 닫으면 목록으로 — 앱은 그대로
   await page.locator('[data-act="closePdfViewer"]').click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !document.getElementById('pdfViewerOverlay'), null, { timeout: 5000 }).catch(() => {});
   t.ok(await page.evaluate(() => !document.getElementById('pdfViewerOverlay') && !!document.querySelector('.page-tab')),
     '닫으면 목록으로 돌아오고 앱은 그대로');
 
   // 뒷정리 — 기본 배치(3분할)로 되돌려 다음 검사가 물려받지 않게 한다
   await page.evaluate(() => { try { toggleTriple(true); } catch (e) {} });
-  await page.waitForTimeout(200);
+  await frames(page);
 }
 
 // 서비스워커는 남의 출처를 건드리면 안 된다.

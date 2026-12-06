@@ -43,10 +43,13 @@ export async function run(page, t) {
   t.ok(X.joy && X.joySrch, '조이스틱 — 컬렉티브 · 사이클릭 동작(COLL TRIM · SRCH LT · SRCH CTR · LDG LT · AP CUT · OEI) 배정 · SRCH LT 가 켜진다');
   t.ok(X.cone && X.off, '서치라이트 · 착륙등 빛줄기(원뿔)를 그린다 · 오프라인 준비 확인');
   await page.evaluate(() => { S.spd = 0; S.alt = 300; cockpitStart(); });
+  // 조종석(3D 지도)이 서는 데 부하에 따라 15초를 넘길 때가 있었다 — 조종석이 선 뒤 작은 조종간(0.1초마다 붙인다)을 기다린다
+  await page.waitForFunction(() => !!document.getElementById('sim-ckpit'), null, { timeout: 45000 });
   await page.waitForFunction(() => !!document.getElementById('kg-mini-coll'), null, { timeout: 15000 });
-  await page.evaluate(() => kgPop('coll')); await page.waitForTimeout(300);
+  const popIs = v => page.waitForFunction(v => { const p = document.getElementById('kg-pop'); return !!p && getComputedStyle(p).display === v; }, v, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => kgPop('coll')); await popIs('flex');
   const before = await page.evaluate(() => getComputedStyle(document.getElementById('kg-pop')).display);
-  await page.mouse.click(30, 300); await page.waitForTimeout(300);
+  await page.mouse.click(30, 300); await popIs('none');
   const after = await page.evaluate(() => { const v = getComputedStyle(document.getElementById('kg-pop')).display; cockpitExit(); if (S.running) toggleSim(); if (typeof simModeOn !== 'undefined' && simModeOn) toggleSimMode(false); return v; });
   t.ok(before === 'flex' && after === 'none', '컬렉티브 · 사이클릭 큰 창 — 바깥을 누르면 닫힌다');
   await page.waitForTimeout(300);

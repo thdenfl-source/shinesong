@@ -244,7 +244,7 @@ function pfdSkRender() {
   const sk = document.getElementById('pfd-sk');
   if (!sk) return;
   const M = SK_MENUS[skMenu] || SK_MENUS.TOP;
-  sk.dataset.menu = skMenu;
+  if (sk.dataset.menu !== skMenu) sk.dataset.menu = skMenu;   // 같은 값은 다시 쓰지 않는다(📱 기기 분리 — 바뀜 감시)
   [...sk.children].forEach((el, i) => {
     const it = M[i] || {};
     const lbl = (typeof it.lbl === 'function' ? it.lbl() : it.lbl) || '';

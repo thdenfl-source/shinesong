@@ -40,9 +40,13 @@
    - repo: `shinesong`
    - head: `claude/keen-darwin-9c4ek`
    - base: `main`
-4. **PR 머지는 사용자가 직접 GitHub에서 수행한다. Claude는 절대 머지하지 않는다.**
-   - 사용자가 GitHub에서 머지 → Actions 정상 트리거 → GitHub Pages 배포
-   - Claude가 API로 머지하면 Actions가 트리거되지 않아 사이트에 미반영됨
+4. **PR 머지 — 사용자가 Claude 에게 맡겼다("묻지 않고 머지해줘").**
+   - CI 검사가 **모두 통과**하고 `mergeable_state` 가 `clean` 일 때만 머지한다(빨강 · 충돌 · 검사 중이면 기다리거나 고친다).
+     `gh api -X PUT repos/thdenfl-source/shinesong/pulls/<번호>/merge -f merge_method=merge -f sha=<head>`
+   - 머지 뒤 `deploy.yml`(Pages 배포)과 `sync-fs.yml`(Flightsimulator 복사)이 성공했는지 본다 — 사용자 토큰(gh)으로 머지하면
+     Actions 가 정상으로 돈다(예전 메모 'API 로 머지하면 안 돈다'는 GITHUB_TOKEN 으로 머지할 때 이야기).
+   - 머지가 막히면(권한 · 보호 규칙 · 거부) **한 번만 다시** 해 보고, 그래도 안 되면 까닭을 적어 사용자에게 알린다(우회하지 않는다).
+   - 모든 머지가 끝나면 **언제나 알린다** — 머지한 PR · 배포 · Flightsimulator 복사 결과 · 남은 PR.
 
 #### PR 분할 기준 (남발 방지)
 - **한 작업 요청 = 1 PR** 을 원칙으로 한다. 같은 요청에 대한 후속 미세 수정
@@ -69,7 +73,7 @@
   다섯을 다 돌릴 때는 `JOBS=5 node tests/run.mjs 'SIM 모드'` 처럼 함께 돌린다(묶음마다 새 페이지라 서로 간섭하지 않는다).
 
 ### 파일 구성
-- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-b.js` · `js/00-style-c.js`(둘째 · 셋째 조각 — 같은 <style id="app-style"> 에 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다 · `01-state.js` → `01b-state-nav.js`(함정 TACAN · 홀딩 · NAV 무선 · ILS · DME · 코스선) · `18-system.js` → `18b-sys-cdu.js`(CDU 계통 화면) · CDU 점검표 자료는 `09c-cdu-checklist.js`(CDU_CL — 09b 보다 먼저 읽힌다)로 나눴다 · `10-tools.js` → `10b-notam.js`(NOTAM · 파일 겹치기 · FDR 파일 재생 · 지명 검색) · `37-mission.js` → `37c-msn-light.js`(탐조등 · 전탐석 화면) · `04-map.js` → `04b-map-ui.js`(3D 화면 FCP · 비 · 바람 · 기체 기호) · `09-cdu.js` → `09f-ship3d.js`(3D 지도의 함정) · `09b-cdu-screens.js` ← `09g-cdu-cl-ctl.js`(홈 단추 자료 · CHECK LIST · CAS · 조종장치 · 조이스틱 · CCTV — 09b 보다 먼저 읽히고, 09b 가 내놓은 switchMode · currentMode · cduRerender 만 함수 안에서 쓴다)(관리 15 — 나눌 때 앞 조각이 읽히는 동안 뒤 조각 함수를 부르지 않는지 본다).
+- 화면 꾸밈(CSS)은 `js/00-style.js` · `js/00-style-a.js` · `js/00-style-b.js` · `js/00-style-c.js`(뒤 조각 — 같은 <style id="app-style"> 에 차례로 이어 붙인다)(<head> 에서 <style> 로 넣는다 · index.html 은 HTML 만 — CSS 안에 역따옴표 · 역빗금 · '${' 금지) · `03-pfd.js` → `03b-pfd-draw.js`(PFD 그리기 둘째 조각) · `11-charts.js` → `11b-charts-pdf.js`(PDF 차트) 로 나눴다 · `07-sim.js` 는 차례대로 `07-sim.js`(조종 · 시뮬) → `07a-panels.js`(창 배치 · 화면 모드) → `07b-fcp.js`(FCP SIMPLE · PFD 소프트키)로 나눴다 · `01-state.js` → `01b-state-nav.js`(함정 TACAN · 홀딩 · NAV 무선 · ILS · DME · 코스선) · `18-system.js` → `18b-sys-cdu.js`(CDU 계통 화면) · CDU 점검표 자료는 `09c-cdu-checklist.js`(CDU_CL — 09b 보다 먼저 읽힌다)로 나눴다 · `10-tools.js` → `10b-notam.js`(NOTAM · 파일 겹치기 · FDR 파일 재생 · 지명 검색) · `37-mission.js` → `37c-msn-light.js`(탐조등 · 전탐석 화면) · `04-map.js` → `04b-map-ui.js`(3D 화면 FCP · 비 · 바람 · 기체 기호) · `09-cdu.js` → `09f-ship3d.js`(3D 지도의 함정) · `09b-cdu-screens.js` ← `09g-cdu-cl-ctl.js`(홈 단추 자료 · CHECK LIST · CAS · 조종장치 · 조이스틱 · CCTV) · `09h-cdu-home-perf.js`(홈 화면 · Waypoint Info · Aircraft Systems · Weather · UBIKAIS · PERF)(둘 다 09b 보다 먼저 읽히고, 09b 가 내놓은 switchMode · currentMode · cduRerender 만 함수 안에서 쓴다)(관리 15 — 나눌 때 앞 조각이 읽히는 동안 뒤 조각 함수를 부르지 않는지 본다).
 - 파일 크기 상한: `node tests/check-size.mjs`(CI · `npm run check`) — js/ 파일은 모두 120KB 아래(예외 없음). 넘으면 조각으로 나눈다 — index.html 에 순서대로 넣고 `node tools/gen-core.mjs`(sw.js CORE 를 index.html 에서 다시 쓴다 · 손으로 고치지 않는다) · 34-infra.js 진단 이름표(DIAG_FILE_LABEL)에 이름을 붙인다(`gen-core --check` 가 빠진 것을 알린다).
 - 기종 전용 꾸밈(팬더 · CN-235 · KA-32 콘솔 등)은 00-style 에 두지 않고 그 기종 첫 파일에서 `appStyleAdd('<기종>', String.raw\`…\`)`로 붙인다(그 기종일 때만 읽힌다).
 - 3D 지도 그림을 재는 검사는 고정 대기 대신 `await __mapsIdle()`(tests/lib/env.mjs)로 지도가 다 그려질 때까지 기다린다.
@@ -94,8 +98,8 @@
 ### 관리 도구 (docs/OPERATIONS.md)
 - 배포 태그 `deploy-YYYYMMDD-rN` 은 머지마다 저절로 생긴다 — 되돌리기는 docs/OPERATIONS.md '되돌리기'.
 - 항공 자료(js/data)를 고치면 `js/data/aip-meta.js` 의 `amdt` · `checked` 도 고친다(새 파일이면 줄을 넣는다).
-- `node tests/check-globals.mjs` — 파일끼리 같은 전역 이름 · 검사 손잡이와 앱 이름 겹침 · 군더더기 typeof 가드(CI 가 돌린다) · `node tools/find-dead.mjs` — 안 쓰는 함수 후보 · `node tools/find-dead-css.mjs` — 안 쓰는 CSS 규칙 · !important 상한(110 — 늘리지 않는다).
+- `node tests/check-globals.mjs` — 파일끼리 같은 전역 이름 · 검사 손잡이와 앱 이름 겹침 · 군더더기 typeof 가드(CI 가 돌린다) · `node tools/find-dead.mjs` — 안 쓰는 함수 후보 · `node tools/find-dead-css.mjs` — 안 쓰는 CSS 규칙 · !important 상한(78 — 늘리지 않는다).
 - 검사에서만 부르는 함수는 앱 파일이 아니라 `tests/lib/app-hooks.js` 에 둔다(검사 창마다 먼저 넣는다 · 맨 위에는 function 만).
-- 검사는 고정 대기(`waitForTimeout`) 대신 조건 대기(`page.waitForFunction` · `__mapsIdle` · `appStarted(page)` — 도움말 닫기)를 쓴다 — `node tests/check-waits.mjs` 가 고정 대기 수를 상한(래칫)으로 막는다. '시작하기' 를 `page.getByText(…).click()` 으로 다시 누르지 않는다(닫혀 있으면 30초를 기다린다).
+- 검사는 고정 대기(`waitForTimeout`) 대신 조건 대기(`page.waitForFunction` · `__mapsIdle` · `appStarted(page)` — 도움말 닫기 · `ticks(page, ms)` — 앱 박자가 한 번 더 돈 뒤 · `frames(page, n)` — 창 크기를 바꾼 뒤 그림 n 박자 · tests/lib/env.mjs)를 쓴다 — `node tests/check-waits.mjs` 가 고정 대기 수를 상한(래칫)으로 막는다. '시작하기' 를 `page.getByText(…).click()` 으로 다시 누르지 않는다(닫혀 있으면 30초를 기다린다).
 - 부하가 걸리면 가끔 실패하는 검사는 `tests/flaky.md` 에 적고 원인을 고친다(검사를 끄거나 건너뛰지 않는다).
 - node_modules 는 저장소에 넣지 않는다(.gitignore) — `npm ci` 로 설치한다.

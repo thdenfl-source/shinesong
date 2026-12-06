@@ -102,7 +102,7 @@ function envDustStep() {
   }
   tgt *= wk;
   envDustOp += (tgt - envDustOp) * 0.12;
-  el.className = 'env-dust ' + envDustKind;
+  { const ck = 'env-dust ' + envDustKind; if (el.className !== ck) el.className = ck; }   // 같은 값은 다시 쓰지 않는다(바뀜 감시 · 📱 기기 분리)
   el.style.opacity = envDustOp.toFixed(2);
   if (envDustOp > 0.7 && !_dustWarn) { _dustWarn = true; try { fdrNote(envDustKind === 'snow' ? '화이트아웃' : envDustKind === 'spray' ? `물보라(하강풍) — 시야 저하(시정 약 ${envDustVisM()}m)` : '브라운아웃', 'warn'); } catch (e) { _swallow(e); } }
   if (envDustOp < 0.2) _dustWarn = false;

@@ -2,6 +2,7 @@
 //
 // ⧉ 로 패널을 새 창에 옮겨 띄우면, 앱은 하나 그대로 돌고(상태가 갈라지지 않는다)
 // 새 창 안의 탭·키보드가 본 창의 앱을 움직이며, 닫으면 제자리로 돌아오는지 본다.
+import { frames } from '../lib/env.mjs';
 export const name = '패널 새 창';
 
 // 시스템 크로미움(CHROMIUM_PATH · 이 컨테이너)은 문서 PIP 창을 열지 못하고 클릭이 끝나지 않는다 — 그때는 Top 검사를 건너뛴다
@@ -75,7 +76,7 @@ export async function run(page, t) {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, ax: a.x, ay: a.y, aw: a.width, ah: a.height }; }, id);
     await page.mouse.move(g.x, g.y); await page.mouse.down();
     await page.mouse.move(fx === null ? g.x : g.ax + g.aw * fx, fy === null ? g.y : g.ay + g.ah * fy, { steps: 6 });
-    await page.mouse.up(); await page.waitForTimeout(250);
+    await page.mouse.up(); await frames(page, 3);
   };
   await drag('qgrip-1', 0.25, null);
   await drag('qgrip-3', null, 0.4);
@@ -88,7 +89,8 @@ export async function run(page, t) {
   const pp = ctx.waitForEvent('page');
   await page.click('#mid-panel .po-btn');
   const pop = await pp;
-  await page.waitForTimeout(1200);
+  // 새 창으로 옮겨 가고 그 창 크기로 그려질 때까지
+  await page.waitForFunction(() => popoutSides().join() === 'mid' && document.getElementById('mid-panel').ownerDocument !== document && document.getElementById('cdu-wrap').getBoundingClientRect().width > 100, null, { timeout: 15000 }).catch(() => {});
   const a = await page.evaluate(() => {
     const L = document.getElementById('mid-panel');
     return { sides: popoutSides(), moved: L.ownerDocument !== document, pfdW: document.getElementById('cdu-wrap').getBoundingClientRect().width,
@@ -103,7 +105,7 @@ export async function run(page, t) {
     const a = document.getElementById('app').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, ax: a.x, aw: a.width }; });
   await page.mouse.move(g.x, g.y); await page.mouse.down();
   await page.mouse.move(g.ax + g.aw * 0.3, g.y, { steps: 6 }); await page.mouse.up();
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   const lw = await page.evaluate(() => document.getElementById('left-panel').getBoundingClientRect().width / document.getElementById('app').getBoundingClientRect().width);
   t.ok(Math.abs(lw - 0.3) < 0.05, `창 하나를 띄운 뒤 남은 두 창의 비율을 끌어 바꾼다 (좌 ${(lw * 100).toFixed(0)}%)`);
 
@@ -111,15 +113,15 @@ export async function run(page, t) {
   t.ok(topN === 0, `창 위 📌 Top 버튼은 없다 (${topN})`);
 
   await pop.click('#mid-tabs [data-sel="lcon"]');
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => midSel === 'lcon' && document.getElementById('lcon-wrap').ownerDocument !== document, null, { timeout: 8000 }).catch(() => {});
   const b = await page.evaluate(() => ({ sel: midSel, inPop: document.getElementById('lcon-wrap').ownerDocument !== document }));
   t.ok(b.sel === 'lcon' && b.inPop, '새 창의 탭을 누르면 본 창의 앱이 그 패널을 바꾼다(LOWER 가 새 창으로)');
   await pop.click('#mid-tabs [data-sel="cdu"]');
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => midSel === 'cdu', null, { timeout: 8000 }).catch(() => {});
 
   const r0 = await page.evaluate(() => S.running);
   await pop.keyboard.press('Space');
-  await page.waitForTimeout(200);
+  await page.waitForFunction(r0 => S.running !== r0, r0, { timeout: 5000 }).catch(() => {});
   const r1 = await page.evaluate(() => S.running);
   t.ok(r0 !== r1, '새 창에서 누른 키(스페이스 FLY/PAUSE)도 앱에 닿는다');
   if (r1) await page.evaluate(() => toggleSim());
@@ -140,9 +142,8 @@ export async function run(page, t) {
 
   // (📌 Top 버튼은 창 위에서 뺐다 — 새 창을 닫는다)
   await pop.close();
-  await page.waitForTimeout(600);
-  if (!(await page.evaluate(() => popoutSides().length === 0))) await pop.close().catch(() => {});
-  await page.waitForTimeout(1200);
+  const home = () => page.waitForFunction(() => popoutSides().length === 0 && document.getElementById('mid-panel').ownerDocument === document && /⧉ POP UP/.test(document.querySelector('#mid-panel .po-btn').textContent), null, { timeout: 8000 }).then(() => true, () => false);
+  if (!(await home())) { await pop.close().catch(() => {}); await home(); }
   const c = await page.evaluate(() => ({ sides: popoutSides(), back: document.getElementById('mid-panel').ownerDocument === document,
     order: Array.from(document.getElementById('app').children).map(x => x.id).filter(Boolean).join(','),
     btn: document.querySelector('#mid-panel .po-btn').textContent }));
@@ -152,12 +153,14 @@ export async function run(page, t) {
 
   // ── SIM Mode 창 배치판 — 화면마다 새 창으로 ──
   await page.evaluate(() => { try { popoutCloseAll(); } catch (e) {} simLayoutShow(); });
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !!document.querySelector('#simlay.show') && popoutScreens().length === 0, null, { timeout: 8000 }).catch(() => {});
   const shots = {};
   for (const k of ['ovhd', 'pfd']) {
     const pw = ctx.waitForEvent('page');
     await page.click(`#simlay .simlay-btn[data-scr="${k}"]`);
-    const w = await pw; await page.waitForTimeout(900);
+    const w = await pw;
+    // 그 화면이 새 창에 옮겨 가 자리를 잡을 때까지(창 제목 · 크기)
+    await w.waitForFunction(id => { const el = document.getElementById(id); const r = el && el.getBoundingClientRect(); return !!r && r.width > 300 && document.title.length > 0; }, k === 'ovhd' ? 'ovhd-wrap' : 'pfd-wrap', { timeout: 15000 }).catch(() => {});
     shots[k] = await w.evaluate(id => { const el = document.getElementById(id); const r = el && el.getBoundingClientRect();
       return { here: !!el, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0, title: document.title }; }, k === 'ovhd' ? 'ovhd-wrap' : 'pfd-wrap');
   }
@@ -168,10 +171,10 @@ export async function run(page, t) {
   t.ok(shots.pfd.here && shots.pfd.w > 300, `PFD(FCP 포함)도 따로 새 창으로 (${shots.pfd.w}×${shots.pfd.h})`);
   t.ok(lay.open === 'ovhd,pfd' && lay.on === 'pfd,ovhd' && !lay.ovhdHere, `배치판은 떠 있는 화면을 표시한다 (${lay.open} · 표시 ${lay.on})`);
   await page.click('#simlay .simlay-btn[data-scr="ovhd"]');       // 한 번 더 — 본 창으로
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => popoutScreens().join(',') === 'pfd' && document.getElementById('ovhd-wrap').ownerDocument === document, null, { timeout: 8000 }).catch(() => {});
   const back = await page.evaluate(() => ({ open: popoutScreens().join(','), ovhdHere: document.getElementById('ovhd-wrap').ownerDocument === document }));
   await page.evaluate(() => { simLayoutAllBack(); simLayoutHide(); });
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => popoutScreens().length === 0 && document.getElementById('pfd-wrap').parentElement.id === 'left-panel', null, { timeout: 8000 }).catch(() => {});
   const all = await page.evaluate(() => ({ open: popoutScreens().length, pfdHome: document.getElementById('pfd-wrap').parentElement.id }));
   t.ok(back.open === 'pfd' && back.ovhdHere, '한 번 더 누르면 그 화면만 본 창으로 돌아온다');
   t.ok(all.open === 0 && all.pfdHome === 'left-panel', `'모두 본 창으로' 는 모든 화면을 분할 패널로 되돌린다 (PFD → ${all.pfdHome})`);

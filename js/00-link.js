@@ -79,10 +79,19 @@ const _mq = {
   },
 };
 // 링크 하나 — rx 방을 듣고 tx 방으로 보낸다. 검사는 window._rtcLinkFactory 로 바꿔 낀다
+//   · 끊기면 다시 잇는다 — 첫 중계부터(이어졌던 중계를 버리고 다음 중계로 가면 건너편과 다른 중계에 붙어 서로 못 들었다)
+//   · 죽은 줄 — 기기가 잠들었다 깨거나 Wi-Fi 가 바뀌면 웹소켓이 닫혔다는 알림 없이 멎는다: 20초마다 PING 을 보내고
+//     45초 동안 아무것도(PINGRESP 도) 못 들으면 끊고 다시 잇는다 · kick() — 곧바로 다시 잇는다(기기가 다시 보일 때 · 망이 돌아올 때)
 function rtcLinkOpen(rx, tx, onText) {
   if (typeof window._rtcLinkFactory === 'function') return window._rtcLinkFactory(rx, tx, onText);
-  const L = { ready: false, closed: false, ws: null, ping: null, pub(t) { if (L.ready) try { L.ws.send(_mq.publish(tx, t)); } catch (e) { _swallow(e); } },
-    close() { L.closed = true; clearInterval(L.ping); try { L.ws.close(); } catch (e) { _swallow(e); } } };
+  const L = { ready: false, closed: false, ws: null, ping: null, rxT: 0, kicks: 0, pub(t) { if (L.ready) try { L.ws.send(_mq.publish(tx, t)); } catch (e) { _swallow(e); } },
+    close() { L.closed = true; clearInterval(L.ping); try { L.ws.close(); } catch (e) { _swallow(e); } },
+    kick() {
+      if (L.closed) return;
+      L.kicks++; k = 0;
+      const w = L.ws;
+      if (w && w.readyState <= 1) { L.now = true; try { w.close(); } catch (e) { _swallow(e); } }   // onclose 가 곧바로 다시 잇는다
+    } };
   let k = 0;
   const go = () => {
     if (L.closed) return;
@@ -92,13 +101,26 @@ function rtcLinkOpen(rx, tx, onText) {
     const st = { buf: new Uint8Array(0) };
     ws.onopen = () => ws.send(_mq.connect('ss' + Math.random().toString(36).slice(2, 12)));
     ws.onmessage = e => {
+      L.rxT = Date.now();
       const nb = new Uint8Array(e.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
       for (const p of _mq.parse(st)) {
-        if (p.type === 0x20) { ws.send(_mq.subscribe(rx)); L.ready = true; clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); } }, 30000); }
+        if (p.type === 0x20) {
+          ws.send(_mq.subscribe(rx)); L.ready = true; k = 0;   // 다음에 끊기면 첫 중계부터
+          clearInterval(L.ping);
+          L.ping = setInterval(() => {
+            if (Date.now() - L.rxT > 45000) { try { ws.close(); } catch (er) { _swallow(er); } return; }   // 죽은 줄 — 닫고 다시
+            try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); }
+          }, 20000);
+        }
         else if (p.type === 0x30 && p.topic === rx) onText(p.text);
       }
     };
-    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); };   // 끊기면 다시(다음 중계로)
+    ws.onclose = () => {
+      const was = L.ready; L.ready = false; clearInterval(L.ping);
+      if (L.ws !== ws || L.closed) return;
+      const now = L.now; L.now = false;
+      setTimeout(go, now ? 0 : was ? 1000 : 0);
+    };
     ws.onerror = () => { try { ws.close(); } catch (e) { _swallow(e); } };
   };
   go();
@@ -174,6 +196,7 @@ function rdBus(room, key, side, onMsg) {
     dc.addEventListener('close', () => B.dcs.delete(dc));
   };
   B.relayReady = () => !!(B.link && B.link.ready);
+  B.kick = () => { if (B.link && typeof B.link.kick === 'function') B.link.kick(); };   // 인터넷 중계를 곧바로 다시 잇는다
   B.close = () => {
     B.closed = true;
     try { if (B.bc) B.bc.close(); } catch (e) { _swallow(e); }
@@ -185,9 +208,10 @@ function rdBus(room, key, side, onMsg) {
 }
 // ── 직접 통로 하나(WebRTC 데이터 통로) — 신호(offer · answer · ice)는 sig(글)로 건너편에 보내고, 건너편 신호는 take 로 넣는다 ──
 //   offerer(PC 쪽)가 통로를 만들고 건다 · 이어지면 onDc(통로) — 같은 Wi-Fi 면 인터넷 없이도 화면이 간다(신호를 나눈 뒤)
-function rdPc(sig, onDc, offerer) {
+//   ice — 바깥 주소 찾기(STUN) 목록 · 인터넷 없이 잇기(QR 두 번)는 [](없으니 기다리지 않는다 — 같은 망 안의 주소만)
+function rdPc(sig, onDc, offerer, ice) {
   if (typeof RTCPeerConnection !== 'function') return null;
-  let pc; try { pc = new RTCPeerConnection({ iceServers: RTC_ICE }); } catch (e) { _swallow(e); return null; }
+  let pc; try { pc = new RTCPeerConnection({ iceServers: ice || RTC_ICE }); } catch (e) { _swallow(e); return null; }
   const P = { pc, q: [], chain: Promise.resolve(), made: Date.now(), dc: null };
   pc.onicecandidate = e => { if (e.candidate) sig({ k: 'ice', c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
   const use = dc => { P.dc = dc; if (dc.readyState === 'open') onDc(dc); else dc.addEventListener('open', () => onDc(dc)); };
@@ -213,7 +237,41 @@ function rdPc(sig, onDc, offerer) {
     }).catch(_swallow);
     return P.chain;
   };
+  // 주소(후보)를 다 모은 설명 — 신호를 한 번에 날라야 할 때(QR) · 다 모으지 못해도 ms 뒤에는 모은 만큼
+  P.whole = (ms = 3000) => P.chain.then(() => new Promise(ok => {
+    let t = 0;
+    const done = () => { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', chk); ok(pc.localDescription ? pc.localDescription.sdp : ''); };
+    const chk = () => { if (pc.iceGatheringState === 'complete') done(); };
+    t = setTimeout(done, ms); pc.addEventListener('icegatheringstatechange', chk); chk();
+  }));
   P.state = () => pc.connectionState;
   P.close = () => { try { if (P.dc) P.dc.close(); } catch (e) { _swallow(e); } try { pc.close(); } catch (e) { _swallow(e); } };
   return P;
+}
+// ── 인터넷 없이 잇기(QR 두 번) — 신호(SDP)를 QR 에 싣는다: 꼭 필요한 것(ICE 이름 · 암호 · DTLS 지문 · 같은 망 주소)만 골라 줄인다 ──
+//   600바이트 → 150바이트 남짓(QR 이 성겨 노트북 카메라로도 읽힌다) · 데이터 통로 하나뿐인 설명만 — 모르는 꼴이면 SDP 를 그대로 싣는다
+//   mDNS 이름(브라우저가 숨긴 주소 xxxxxxxx-….local)은 16바이트로 줄여 '~' 를 붙인다
+function rdSdpThin(sdp) {
+  const g = re => { const m = re.exec(sdp); return m ? m[1] : ''; };
+  const u = g(/^a=ice-ufrag:(\S+)/m), w = g(/^a=ice-pwd:(\S+)/m), fp = g(/^a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/m), s = g(/^a=setup:(\w+)/m), mid = g(/^a=mid:(\S+)/m);
+  const c = [];
+  for (const m of sdp.matchAll(/^a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gmi)) {
+    const q = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i.exec(m[1]);
+    c.push([q ? '~' + _u8b64(Uint8Array.from(q.slice(1).join('').match(/../g), h => parseInt(h, 16))) : m[1], +m[2]]);
+  }
+  if (!u || !w || !fp || !s || !c.length || /^m=(audio|video)/m.test(sdp) || (sdp.match(/^m=/gm) || []).length !== 1) return { sdp };
+  return { u, w, f: _u8b64(Uint8Array.from(fp.split(':'), h => parseInt(h, 16))), s, ...(mid && mid !== '0' ? { mid } : {}), c: c.slice(0, 8) };
+}
+function rdSdpFat(o) {
+  if (!o || typeof o !== 'object') return '';
+  if (typeof o.sdp === 'string') return o.sdp;
+  const ok = x => typeof x === 'string' && /^[\w+/=.~:-]{1,256}$/.test(x);
+  if (!ok(o.u) || !ok(o.w) || !ok(o.f) || !/^(actpass|active|passive)$/.test(o.s) || !Array.isArray(o.c)) return '';
+  const fp = [..._b64u8(o.f)].map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(':'), mid = ok(o.mid) ? o.mid : '0';
+  const host = a => { if (a[0] !== '~') return a; const h = [..._b64u8(a.slice(1))].map(b => b.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}.local`; };
+  const cand = o.c.filter(x => Array.isArray(x) && ok(String(x[0])) && x[1] > 0 && x[1] < 65536).slice(0, 8)
+    .map((x, i) => `a=candidate:${i + 1} 1 udp ${2113937151 - i} ${host(String(x[0]))} ${x[1] | 0} typ host`);
+  return ['v=0', `o=- ${Date.now()}${(Math.random() * 1e6) | 0} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', `a=group:BUNDLE ${mid}`, 'a=msid-semantic: WMS',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...cand, `a=ice-ufrag:${o.u}`, `a=ice-pwd:${o.w}`,
+    `a=fingerprint:sha-256 ${fp}`, `a=setup:${o.s}`, `a=mid:${mid}`, 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
 }

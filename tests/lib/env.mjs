@@ -107,6 +107,20 @@ async function _netRoute(route) {
     return route.continue().catch(() => {});
   }
 }
+// 느린 환경(CPU 늦춤) — CPU_SLOW=4 면 검사 창 모두(같은 문맥에 새로 연 탭 · 기기 화면도)를 크롬 CPU 늦춤으로 네 배 느리게 돈다.
+//   CI 일꾼(2코어 · 여럿이 함께)은 이 컴퓨터보다 4~5배 느려 여기서 통과한 검사가 CI 에서 가끔 실패했다 — 손으로 미리 보거나
+//   정기 CI(.github/workflows/slow.yml)가 돌린다
+export const CPU_SLOW = Math.max(0, +process.env.CPU_SLOW || 0);
+export async function cpuSlow(page, rate = CPU_SLOW) {
+  if (!(rate > 1) || page.__slow === rate) return;
+  page.__slow = rate;
+  try { const c = await page.context().newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate }); } catch (e) { /* 크롬이 아니면 그만 */ }
+}
+function _slowCtx(ctx) {
+  if (!(CPU_SLOW > 1) || ctx.__slow) return;
+  ctx.__slow = true;
+  ctx.on('page', p => { cpuSlow(p).catch(() => {}); });
+}
 export async function netGuard(page) {
   if (process.env.NET === 'live') return;
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, _netRoute);
@@ -125,7 +139,9 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
   // 문맥(context)을 먼저 만들고 그 안에 탭을 연다 — browser.newPage 의 문맥에는 탭을 더 열 수 없어서(같은 저장소의 둘째 탭)
   const vp = viewport || { width: 1400, height: 900 };
   const ctx = context || await browser.newContext({ viewport: vp });
+  _slowCtx(ctx);
   const page = await ctx.newPage();
+  await cpuSlow(page);
   if (context) await page.setViewportSize(vp);
   await netGuard(page);
   // 시작 잠금(js/00-gate.js)은 풀어 둔 채로 연다 — 잠금 자체는 cases/lock.mjs 가 본다
@@ -189,4 +205,31 @@ export async function reopenApp(page, params = {}) {
   const p = await openApp(null, { context: old.context(), url: old.url(), params, viewport: old.viewportSize() || null });
   await old.close().catch(() => {});
   return p;
+}
+
+// 고정 대기(waitForTimeout) 대신 — 4 고정 대기 줄이기(tests/check-waits.mjs)
+//   frames(page, n) — 그림 n 박자(requestAnimationFrame). 창 크기를 바꾼 뒤 resize 신호 · 다음 그리기가 지나가기를 기다린다
+//     (창 크기를 바꾸면 상자 크기는 바로 바뀌지만 resize 신호는 다음 박자에 온다 — 부하가 걸리면 그 박자가 늦다)
+export async function frames(page, n = 2) {
+  await page.evaluate(n => new Promise(r => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n).catch(() => {});
+}
+//   ticks(page, ms) — 앱 박자(00-sched setInterval · frameOn) 중 간격이 ms 이하인 작업이 모두 한 번 더 돈 뒤(+ 두 박자).
+//     누름 · 상태 바꿈을 그리기 박자가 화면에 옮기기를 기다린다 — 정해진 시간이 아니라 그 박자가 실제로 돈 것을 본다(최대 timeout)
+export async function ticks(page, ms = 500, timeout = 8000) {
+  await page.evaluate(async ([ms, timeout]) => {
+    const raf = () => new Promise(r => requestAnimationFrame(() => r()));
+    const snap = () => {
+      const m = new Map();
+      if (typeof _sched === 'object') for (const [id, t] of _sched.tasks) if (t.ms <= ms) m.set('s' + id, t.n);
+      if (typeof _frame === 'object') for (const [k, t] of _frame.list) if (!t.gap || t.gap <= ms) m.set('f' + k, t.n);
+      return m;
+    };
+    const a = snap(), t0 = performance.now();
+    while (performance.now() - t0 < timeout) {
+      await raf();
+      const b = snap();
+      if ([...a].every(([k, n]) => !b.has(k) || b.get(k) > n)) break;   // 그새 꺼진 작업은 셈하지 않는다
+    }
+    await raf(); await raf();
+  }, [ms, timeout]).catch(() => {});
 }

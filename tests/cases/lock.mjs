@@ -7,8 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
 
+// (병렬 부하에서 새 탭 · 새로고침이 20초를 넘긴 일이 있어 — flaky.md — 넉넉히 · 그리기 박자 대신 시간 간격으로 본다)
 const ready = p => p.waitForFunction(
-  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 20000 });
+  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 45000, polling: 100 });
+// 고른 화면이 자리 잡을 때까지(14b-simgnd.js startModeApply — 0.2초 간격으로 본 뒤 0.3~0.4초 뒤에 들어간다)
+const modeSettled = (p, which, ms = 15000) => p.waitForFunction(w => {
+  if (window.gateLocked) return false;
+  if (w === 'cockpit') return _soloActive && _soloCurrent === 'm3d';
+  if (w === 'sim') return simModeOn && !!document.querySelector('#simlay.show');
+  if (w === 'simple') return document.body.classList.contains('simple-mode') && !!document.querySelector('#simple-bar [data-scr]');
+  return true;
+}, which, { timeout: ms, polling: 100 }).catch(() => {});
 const state = p => p.evaluate(() => {
   const ov = document.getElementById('gate-overlay');
   let saved = null;
@@ -74,7 +83,7 @@ export async function run(page, t) {
     g.flagAfter = await tb2.evaluate(() => sessionStorage.getItem('vfrChooseAgain'));
     g.urlAfter = await tb2.evaluate(() => /[?&]choose=1/.test(location.search));
     // 화면을 골랐으면 지난 방에 다시 들지 않고 방 창도 뜨지 않는다(teamBoot 는 풀린 뒤 0.9초에 본다 · 방은 🧰 도구 → 👥 TEAM WORK 에서)
-    await tb2.waitForTimeout(1800);
+    await tb2.waitForFunction(() => typeof team === 'object' && team.booted === true, null, { timeout: 15000 }).catch(() => {});
     const tm = await tb2.evaluate(() => ({ auto: sessionStorage.getItem('teamAuto'), room: !!(typeof team === 'object' && team.room),
       win: !!(document.getElementById('team-wrap') && document.getElementById('team-wrap').style.display === 'flex') }));
     // 주소의 표시만 남고 sessionStorage 가 사라진 경우(새로 고침 경합)에도 처음 화면이 뜬다 · 잠금이 안 풀린 탭에서는 주소만으로 비밀번호를 건너뛰지 않는다
@@ -148,7 +157,10 @@ export async function run(page, t) {
     const mid = await tb.evaluate(() => ({ locked: window.gateLocked, choose: getComputedStyle(document.getElementById('gate-mode')).display !== 'none',
                                           pwHidden: getComputedStyle(document.getElementById('gate-pw')).display === 'none' }));
     await tb.click('#gate-mode-' + which);
-    await tb.waitForTimeout(1500);
+    // 고른 화면이 자리 잡을 때까지 — 앱이 끝났다고 남긴 표시(14b-simgnd startModeApply → window.vfrStartDone · 덮개 걷힘)와
+    //   그 화면 자체(Cockpit · SIM 배치판 · Simple 막대)를 함께 본다 · PC 모드는 표시만으로 끝(들어가는 화면이 없다)
+    const settled = async () => { await tb.waitForFunction(() => !window.gateLocked && !!window.vfrStartDone && !document.getElementById('boot-cover'), null, { timeout: 15000 }).catch(() => {}); await modeSettled(tb, which); };
+    await settled();
     const end = await tb.evaluate(() => ({ locked: window.gateLocked, shown: getComputedStyle(document.getElementById('gate-overlay')).display !== 'none',
                                           solo: _soloActive, cur: _soloCurrent, mode: sessionStorage.getItem('vfrStartMode'),
                                           lay: !!document.querySelector('#simlay.show'), sim: simModeOn,
@@ -157,7 +169,7 @@ export async function run(page, t) {
                                           simple: document.body.classList.contains('simple-mode'),
                                           sbar: [...document.querySelectorAll('#simple-bar [data-scr]')].map(b => b.textContent).join(','),
                                           pfdIn: !!document.getElementById('pfd-wrap') && document.getElementById('pfd-wrap').parentElement.id }));
-    await tb.reload(); await ready(tb); await tb.waitForTimeout(1500);
+    await tb.reload(); await ready(tb); await settled();   // (새로고침 뒤 값은 Cockpit Mode 만 본다)
     end.reload = await tb.evaluate(() => ({ solo: _soloActive, cur: _soloCurrent }));
     await tb.close();
     return { mid, end };

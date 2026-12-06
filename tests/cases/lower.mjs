@@ -1,11 +1,13 @@
 // LOWER CONSOLE(하부 콘솔) — 탭 'LOWER' 로 여는 하부 콘솔(js/19-lower.js). 상부 콘솔과 같은 엔진·저장소.
 // 눌러 두는 버튼(lpb) · 키(key) · 표시등(lamp) 과 연동(PARKING BRAKE · FUEL 패널 · AFCAU AP1/AP2)을 본다.
 import { SIM_SETUP_SRC } from './simmode.mjs';
+import { frames, ticks } from '../lib/env.mjs';
 export const name = '하부 콘솔';
 
 export async function run(page, t) {
   await page.evaluate(() => { localStorage.removeItem('ovhdState'); selectPanel('right', 'lcon', true); });
-  await page.waitForTimeout(250);
+  const lconUp = () => page.waitForFunction(() => { const w = document.getElementById('lcon-wrap'); return !!w && !w.classList.contains('page-hidden') && w.getBoundingClientRect().width > 100; }, null, { timeout: 10000 }).then(() => frames(page), () => {});
+  await lconUp();
   const info = await page.evaluate(() => {
     const w = document.getElementById('lcon-wrap');
     const ids = LCON_PLATES.flatMap(p => p.items.filter(i => i.id).map(i => i.id));
@@ -25,7 +27,7 @@ export async function run(page, t) {
     const b = await page.locator(sel).first().boundingBox();
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     if (hold) await page.waitForTimeout(hold);
-    await page.mouse.up(); await page.waitForTimeout(30);
+    await page.mouse.up(); await frames(page, 1);
   };
   const get = id => page.evaluate(i => ovhdGet(i), id);
   // 눌러 두는 버튼 — 누르면 IN(글씨가 켜진다), 한 번 더 누르면 OUT
@@ -35,9 +37,9 @@ export async function run(page, t) {
   t.ok(a1 === 'IN' && lit && await get('ap1') === 'OUT', `AFCAU AP1 OFF — 누르면 들어가 글씨가 켜지고 다시 누르면 나온다 (${a1})`);
   // 키 — 누르는 동안만 · 표시등(FLOATS TEST 를 누르는 동안 켜진다)
   const b0 = await page.locator('[data-ov="fltTest"] .ov-hit').boundingBox();
-  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await page.mouse.down(); await page.waitForTimeout(40);
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await page.mouse.down(); await frames(page, 1);
   const during = await page.evaluate(() => [ovhdGet('fltTest'), document.querySelectorAll('#lcon-wrap .ov-lamp.on').length]);
-  await page.mouse.up(); await page.waitForTimeout(40);
+  await page.mouse.up(); await frames(page, 1);
   const after = await page.evaluate(() => [ovhdGet('fltTest'), document.querySelectorAll('#lcon-wrap .ov-lamp.on').length]);
   t.ok(during[0] === 1 && during[1] === 8 && after[0] === 0 && after[1] === 0,
     `FLOATS TEST 키 — 누르는 동안만 BTL 표시등 8개가 켜진다 (${during.join('/')} → ${after.join('/')})`);
@@ -125,7 +127,7 @@ export async function run(page, t) {
 
   // ── 맨 위 줄 — ICE RATE METER · BLADE DE-ICE · CHELTON SAR DF · PA(A790) ──
   await page.evaluate(() => { selectPanel('right', 'lcon', true); localStorage.removeItem('sardf'); });
-  await page.waitForTimeout(400);
+  await lconUp();
   const top = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
     const o = {}, lampOn = txt => [...document.querySelectorAll('#lcon-wrap .ov-lamp')].some(l => l.textContent.trim() === txt && l.classList.contains('on'));
@@ -221,7 +223,7 @@ export async function run(page, t) {
   // ── 판 확대 — 마우스로 판의 빈 곳 · 손가락은 어디든 처음 누름은 확대 · 확대 중에 조작 · Esc 로 돌아온다 ──
   const box = async sel => page.locator(sel).first().boundingBox();
   const lb = await box('#lcon-wrap .ov-plate[data-pl="1"] .ov-lbl');
-  await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2); await page.waitForTimeout(400);
+  await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2);
   // 확대 움직임이 끝날 때까지(바쁠 때 400ms 로는 덜 커진 판을 재 62% 로 실패했다 — tests/flaky.md)
   await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8; }, null, { timeout: 6000 }).catch(() => {});
   const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
@@ -244,10 +246,10 @@ export async function run(page, t) {
   t.ok(tz.pressed === 0 && tz.z === 0 && tz.z0 === -1, `손가락 (${JSON.stringify(tz)})  — 첫 누름은 판 확대에만(PRESS TO TEST 가 눌리지 않는다) · ◀ 전체 콘솔로 돌아온다`);
   if (process.env.SHOT) {
     await page.evaluate(() => { ovhdSet('bdiPwr', 'ON'); sdfKey('pwr'); SDF.test = 0; });
-    await page.waitForTimeout(500);
+    await ticks(page, 500);
     await page.locator('#lcon-wrap').screenshot({ path: process.env.SHOT + '/lcon-all.png' });
     for (const [i, n] of [[0, 'ice'], [1, 'bdi'], [2, 'df'], [10, 'pa']]) {
-      await page.evaluate(i => consoleZoom('lcon', i, 0), i); await page.waitForTimeout(300);
+      await page.evaluate(i => consoleZoom('lcon', i, 0), i); await frames(page);
       await page.locator('#lcon-wrap').screenshot({ path: `${process.env.SHOT}/lcon-${n}.png` });
     }
     await page.evaluate(() => { consoleZoom('lcon', null, 0); ovhdSet('bdiPwr', 'OFF'); sdfKey('pwr'); });
