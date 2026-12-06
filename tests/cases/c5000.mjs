@@ -101,14 +101,26 @@ export async function run(page, t) {
   const uv = await page.evaluate(() => { const i = c5UvhfInfo(); c5SetVolPct(80); return { i, v: c5.r[0].vol }; });
   t.ok(uv.i.vol === 50 && uv.i.f === '159.138' && uv.v === 8, `CDU U/VHF — C-5000 주파수 ${uv.i.f} · 음량 ${uv.i.vol}% · CDU 에서 80% → C-5000 VOL ${uv.v}`);
   // PUSH ON — 켜진 채로 누르면 경고가 켜짐 0.4초 · 꺼짐 0.2초로 다섯 번 깜빡인 뒤 꺼지고, 1초 누르면 다시 켜진다
-  await page.evaluate(() => { window._c5beeps = 0; const f = _c5Beep; _c5Beep = (...a) => { window._c5beeps++; return f(...a); }; });
-  await knob('vol', 'push', 1, 100); L = await lcd(); const warn = L.join('|');
-  await page.waitForTimeout(220); L = await lcd(); const still = /USE CAUTION/.test(L.join('|'));   // 0.4초 동안은 켜져 있다
-  await page.waitForTimeout(170); L = await lcd(); const blank = L.join('').trim() === '';           // 0.4 ~ 0.6초는 꺼짐
-  const mid = await page.evaluate(() => c5.on);
-  await page.waitForTimeout(2700);
-  const off = await page.evaluate(() => c5.on), beeps = await page.evaluate(() => window._c5beeps);
-  await knob('vol', 'push', 1, 1150); const on2 = await page.evaluate(() => c5.on);
-  t.ok(/USE CAUTION/.test(warn) && /TURNING SYSTEM OFF/.test(warn) && still && blank && mid === true && off === false && beeps === 5 && on2 === true,
-    `PUSH ON — 경고 다섯 번 깜빡임(삑 ${beeps}회) 뒤 꺼지고 다시 켜진다 (깜빡 ${blank} · ${mid} → ${off} → ${on2})`);
+  //   그릴 때마다 화면을 적어 두고(그 순간의 시각 · 켜짐) 순서와 길이를 잰다 — 고정 시각에 들여다보면 바쁠 때 0.2초 꺼짐을 놓쳤다(flaky.md)
+  await page.evaluate(() => {
+    window._c5beeps = 0; const f = _c5Beep; _c5Beep = (...a) => { window._c5beeps++; return f(...a); };
+    window.__c5seq = []; window.__c5r = c5Render;
+    c5Render = () => {
+      __c5r();
+      const x = document.getElementById('c5-lcd').textContent.replace(/\u00a0/g, ' ');
+      const st = !c5.on ? 'O' : /USE CAUTION/.test(x) && /TURNING SYSTEM OFF/.test(x) ? 'W' : x.trim() === '' ? 'B' : 'X';
+      const q = __c5seq; if (!q.length || q[q.length - 1].s !== st) q.push({ s: st, t: performance.now() });
+    };
+  });
+  await knob('vol', 'push', 1, 100);
+  await page.waitForFunction(() => !c5.on, null, { timeout: 10000 }).catch(() => {});
+  const po = await page.evaluate(() => { c5Render = __c5r; return { seq: __c5seq, beeps: window._c5beeps }; });
+  const i0 = po.seq.findIndex(x => x.s === 'W'), sq = po.seq.slice(Math.max(0, i0)), str = sq.map(x => x.s).join('');
+  const dur = sq.slice(0, -1).map((x, i) => [x.s, Math.round(sq[i + 1].t - x.t)]);
+  const durOk = dur.every(([s, ms]) => s === 'W' ? ms >= 350 : ms >= 150);   // 켜짐 0.4초 · 꺼짐 0.2초(바쁘면 길어질 뿐 짧아지지 않는다)
+  await knob('vol', 'push', 1, 1150);
+  await page.waitForFunction(() => c5.on, null, { timeout: 5000 }).catch(() => {});
+  const on2 = await page.evaluate(() => c5.on);
+  t.ok(str === 'WBWBWBWBWBO' && durOk && po.beeps === 5 && on2 === true,
+    `PUSH ON — 경고 다섯 번 깜빡임(삑 ${po.beeps}회) 뒤 꺼지고 다시 켜진다 (${str} · ${dur.map(d => d.join('')).join(' ')} · 다시 켜짐 ${on2})`);
 }
