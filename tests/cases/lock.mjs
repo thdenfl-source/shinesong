@@ -57,8 +57,8 @@ export async function run(page, t) {
     await tb2.goto(url); await ready(tb2);
     // ⌂ 처음 화면 — 실제 단추 길(goStartScreen · 확인창은 '처음 화면')로. 표시는 sessionStorage 와 주소(?choose=1) 둘 다에 남는다
     //   (새로 고치기 직전에 적은 sessionStorage 는 부하가 있으면 사라질 수 있어 — 종전 이 검사가 가끔 실패한 까닭 — 주소에도 단다)
-    // 지난번에 TEAM WORK 를 골랐던 탭처럼(들어가 있던 방 · 방 목록 표시) — 처음 화면에서 다른 화면을 고르면 TEAM WORK 창 · 방이 뜨지 않아야 한다
-    await tb2.evaluate(() => { sessionStorage.setItem('teamAuto', JSON.stringify({ info: { v: 1, id: 'rlocktest01', name: '지난 방', lock: false, key: 'AAAAAAAAAAAAAAAAAAAAAA==' }, key: 'AAAAAAAAAAAAAAAAAAAAAA==', role: 'pilot', t: Date.now() })); sessionStorage.setItem('teamLobby', '1'); });
+    // TEAM WORK 방에 들어가 있던 탭처럼 — 처음 화면에서 화면을 다시 고르면 지난 방에 저절로 들지 않고 TEAM WORK 창도 뜨지 않아야 한다
+    await tb2.evaluate(() => { sessionStorage.setItem('teamAuto', JSON.stringify({ info: { v: 1, id: 'rlocktest01', name: '지난 방', lock: false, key: 'AAAAAAAAAAAAAAAAAAAAAA==' }, key: 'AAAAAAAAAAAAAAAAAAAAAA==', role: 'pilot', t: Date.now() })); });
     await Promise.all([tb2.waitForNavigation({ timeout: 20000 }).catch(() => {}),
       tb2.evaluate(() => { window.uiConfirm = () => Promise.resolve(true); goStartScreen(); }).catch(() => {})]);
     await ready(tb2);
@@ -73,9 +73,9 @@ export async function run(page, t) {
     const open = await tb2.waitForFunction(() => !window.gateLocked, null, { timeout: 8000 }).then(() => true, () => false);
     g.flagAfter = await tb2.evaluate(() => sessionStorage.getItem('vfrChooseAgain'));
     g.urlAfter = await tb2.evaluate(() => /[?&]choose=1/.test(location.search));
-    // TEAM WORK 는 처음 화면에서 고를 때만 — PC 를 골랐으면 지난 방에 다시 들지 않고 방 창도 뜨지 않는다(teamBoot 는 풀린 뒤 0.9초에 본다)
+    // 화면을 골랐으면 지난 방에 다시 들지 않고 방 창도 뜨지 않는다(teamBoot 는 풀린 뒤 0.9초에 본다 · 방은 🧰 도구 → 👥 TEAM WORK 에서)
     await tb2.waitForTimeout(1800);
-    const tm = await tb2.evaluate(() => ({ auto: sessionStorage.getItem('teamAuto'), lob: sessionStorage.getItem('teamLobby'), room: !!(typeof team === 'object' && team.room),
+    const tm = await tb2.evaluate(() => ({ auto: sessionStorage.getItem('teamAuto'), room: !!(typeof team === 'object' && team.room),
       win: !!(document.getElementById('team-wrap') && document.getElementById('team-wrap').style.display === 'flex') }));
     // 주소의 표시만 남고 sessionStorage 가 사라진 경우(새로 고침 경합)에도 처음 화면이 뜬다 · 잠금이 안 풀린 탭에서는 주소만으로 비밀번호를 건너뛰지 않는다
     const lost = await tb2.evaluate(() => { const u = new URL(location.href); u.searchParams.set('choose', '1'); sessionStorage.removeItem('vfrChooseAgain'); return u.toString(); });
@@ -90,7 +90,7 @@ export async function run(page, t) {
     t.ok(q.askHome && q.cancelHome && q.askReload && q.okReload, '처음 화면 · 새로고침은 먼저 묻는다 — 취소하면 그대로 · 확인하면 새로고침');
     t.ok(q.extraBtn && q.saved, '저장 후 새로고침 — 지금 상태를 시나리오(새로고침 전 …)로 남기고 새로 고친다');
     t.ok(g.locked && g.shown && g.choose && g.pwHidden && g.flag === '1' && g.url && g.again && open && g.flagAfter === null && !g.urlAfter, `처음 화면 — 비밀번호 없이 화면 · 기종 고르기가 뜨고, 고르면 열린다(표시도 거둔다) (${JSON.stringify(g)} · ${open})`);
-    t.ok(tm.auto === null && tm.lob === null && !tm.room && !tm.win, `처음 화면에서 TEAM WORK 가 아닌 화면을 고르면 — 지난 방에 다시 들지 않고 TEAM WORK 창도 뜨지 않는다 (${JSON.stringify(tm)})`);
+    t.ok(tm.auto === null && !tm.room && !tm.win, `처음 화면에서 화면을 다시 고르면 — 지난 방에 다시 들지 않고 TEAM WORK 창도 뜨지 않는다 (${JSON.stringify(tm)})`);
     t.ok(g.urlOnly && g.noBypass === true, `sessionStorage 표시가 사라져도 주소(?choose=1)로 처음 화면이 뜬다 · 잠기지 않은 탭은 주소만으로 비밀번호를 건너뛰지 못한다 (${g.urlOnly} · ${g.noBypass})`);
   }
   // 절차 훈련판(Flightsimulator)도 아래처럼 비밀번호를 묻는다 — 비밀번호만 판마다 다르다(edition.mjs 가 본다)
