@@ -3,7 +3,7 @@
 //   CDU 묶음(CDU ↔ Flight Plan · PROC) · FCP · PFD(캔버스 그림) · 대화창 · ▤ 화면 목록(지금 기종의 창만) · 기종 바꿈
 //   세 묶음으로 나눴다(한 묶음이 CI 에서 3분 넘게 걸렸다) — 1 통로 · CDU 묶음 · 차트 · 2 Cockpit Mode · 분할 화면 · 3 보기만 · FCP · PFD · 기종 바꿈
 //   묶음마다 새 페이지 — 방을 열고(devRoom) 휴대 기기 탭을 여는 것(devTab)부터 한다
-import { netGuard, reopenApp } from '../lib/env.mjs';
+import { netGuard, reopenApp, ticks } from '../lib/env.mjs';
 
 export const name = '기기 분리';
 
@@ -601,6 +601,10 @@ async function part5(page, t) {
   await chartPut(page);
   await page.evaluate(() => openChart('ZZZZ', 'T-1', ''));
   await waitDev('pdfViewerOverlay');
+  // PC 가 차트(PDF)를 다 읽고 처음 그린 뒤에 벌린다 — 그 전에 온 확대는 첫 그리기(_pdfRender — 배율 1 로 맞춤)가 덮는다
+  //   (pdf.js 를 늦게 읽는 CI 에서 ×1.00 으로 실패한 까닭)
+  await page.waitForFunction(() => !!_pdfDoc && !!document.querySelector('#pdfViewArea canvas'), null, { timeout: 20000 }).catch(() => {});
+  await ticks(page, 250);
   await vw.waitForFunction(() => rv.imgN > 0, null, { timeout: 10000 }).catch(() => {});
   const ca = await vw.evaluate(() => { const a = document.querySelector('[data-rv-root] #pdfViewArea'), r = a && a.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + r.height / 2] : null; });
   const ps0 = await page.evaluate(() => _pdfScale), im0 = await vw.evaluate(() => rv.imgN);
