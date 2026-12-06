@@ -202,6 +202,24 @@ function _rdAt(root, p) {
   for (const i of p) { t = t.children[i | 0]; if (!t) return null; }
   return t;
 }
+// 기기가 누른 요소의 표(remote-view.js rvSig — 이름 · id · 뿌리 안의 가장 가까운 data-act · data-arg)
+function _rdSig(root, el) {
+  let a = null;
+  for (let n = el; n && n !== root && !a; n = n.parentElement) if (n.dataset && n.dataset.act) a = n;
+  return [el.tagName, el.id || '', a ? a.dataset.act : '', a ? a.dataset.arg || '' : ''];
+}
+// 기기가 누른 자리의 PC 요소 — 표가 같으면 그대로 · 다르면(기기 화면이 한 장 늦었다) 같은 표의 요소가 뿌리 안에 하나뿐일 때만 그것(자리만 옮겨 갔다)
+//   그것도 없으면 null — 엉뚱한 단추를 누르지 않고 버린다. 표가 없는(옛) 기기는 자리대로
+function _rdTarget(root, p, k) {
+  const t = _rdAt(root, p);
+  if (!Array.isArray(k) || k.length !== 4) return t;
+  const same = e => _rdSig(root, e).every((x, i) => x === String(k[i]));
+  if (t && same(t)) return t;
+  let c = [];
+  if (k[1]) { const e = root.id === String(k[1]) ? root : root.querySelector('#' + CSS.escape(String(k[1]))); if (e && same(e)) c = [e]; }
+  else if (k[2]) c = [...root.querySelectorAll('[data-act]')].filter(e => e.dataset.act === String(k[2]) && (e.dataset.arg || '') === String(k[3]));
+  return c.length === 1 ? c[0] : null;
+}
 function _rdScroll(st, root) {
   const out = [];
   for (const el of st.scrollers) {
@@ -383,8 +401,14 @@ function _rdEvent(v, m) {
   const root = _rdRootOf(v, m); if (!root) return;
   const P = rd.ptr.get(v.id) || {}; rd.ptr.set(v.id, P);
   let t;
-  if (ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick') t = _rdAt(root, m.p);
-  else t = (P.t && P.t.isConnected) ? P.t : _rdAt(root, m.p);   // 누른 뒤 화면을 다시 그렸으면 같은 자리 요소
+  if (ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick') {
+    t = _rdTarget(root, m.p, m.k);
+    if (ty === 'pointerdown') P.skip = !t;   // 버린 누름의 끌기 · 떼기 · click 도 버린다(다음 누름까지)
+    if (!t) { _rdSt(v.s).needFull = true; return; }   // 기기 화면이 늦었다 — 새로 한 장 통째로
+  } else {
+    if (P.skip) return;
+    t = (P.t && P.t.isConnected) ? P.t : _rdAt(root, m.p);   // 누른 뒤 화면을 다시 그렸으면 같은 자리 요소
+  }
   if (!t) return;
   if (ty === 'pointerdown') { P.t = t; P.noMouse = false; }
   const [x, y] = _rdXY(ty === 'pointerdown' || ty === 'wheel' || ty === 'dblclick' ? t : (P.t || t), root, m);
