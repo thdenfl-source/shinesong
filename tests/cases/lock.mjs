@@ -7,8 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
 
+// (병렬 부하에서 새 탭 · 새로고침이 20초를 넘긴 일이 있어 — flaky.md — 넉넉히 · 그리기 박자 대신 시간 간격으로 본다)
 const ready = p => p.waitForFunction(
-  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 20000 });
+  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 45000, polling: 100 });
+// 고른 화면이 자리 잡을 때까지(14b-simgnd.js startModeApply — 0.2초 간격으로 본 뒤 0.3~0.4초 뒤에 들어간다)
+const modeSettled = (p, which, ms = 15000) => p.waitForFunction(w => {
+  if (window.gateLocked) return false;
+  if (w === 'cockpit') return _soloActive && _soloCurrent === 'm3d';
+  if (w === 'sim') return simModeOn && !!document.querySelector('#simlay.show');
+  if (w === 'simple') return document.body.classList.contains('simple-mode') && !!document.querySelector('#simple-bar [data-scr]');
+  return true;
+}, which, { timeout: ms, polling: 100 }).catch(() => {});
 const state = p => p.evaluate(() => {
   const ov = document.getElementById('gate-overlay');
   let saved = null;
@@ -148,7 +157,9 @@ export async function run(page, t) {
     const mid = await tb.evaluate(() => ({ locked: window.gateLocked, choose: getComputedStyle(document.getElementById('gate-mode')).display !== 'none',
                                           pwHidden: getComputedStyle(document.getElementById('gate-pw')).display === 'none' }));
     await tb.click('#gate-mode-' + which);
-    await tb.waitForTimeout(1500);
+    // 들어갈 화면은 될 때까지 기다린다(병렬 부하에서 고정 1.5초가 모자랐다) · PC 모드는 '아무 데도 들어가지 않는다'를 보므로 시간을 준다
+    await modeSettled(tb, which);
+    if (which === 'pc') await tb.waitForTimeout(1500);
     const end = await tb.evaluate(() => ({ locked: window.gateLocked, shown: getComputedStyle(document.getElementById('gate-overlay')).display !== 'none',
                                           solo: _soloActive, cur: _soloCurrent, mode: sessionStorage.getItem('vfrStartMode'),
                                           lay: !!document.querySelector('#simlay.show'), sim: simModeOn,
@@ -157,7 +168,7 @@ export async function run(page, t) {
                                           simple: document.body.classList.contains('simple-mode'),
                                           sbar: [...document.querySelectorAll('#simple-bar [data-scr]')].map(b => b.textContent).join(','),
                                           pfdIn: !!document.getElementById('pfd-wrap') && document.getElementById('pfd-wrap').parentElement.id }));
-    await tb.reload(); await ready(tb); await tb.waitForTimeout(1500);
+    await tb.reload(); await ready(tb); await modeSettled(tb, which);   // (새로고침 뒤 값은 Cockpit Mode 만 본다)
     end.reload = await tb.evaluate(() => ({ solo: _soloActive, cur: _soloCurrent }));
     await tb.close();
     return { mid, end };

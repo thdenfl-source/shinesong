@@ -130,9 +130,14 @@ export async function run(page, t) {
     selectPanel('mid', 'map', true); selectPanel('right', 'cdu', true); await wait(600);
     try { _ml3d.resize(); } catch (e) {}
     _ml3d.jumpTo({ center: [shipLon, shipLat], zoom: 18, pitch: 0, bearing: 0 });
-    await wait(1500);
-    const p = _ml3d.project([shipLon, shipLat]);
-    const hit = _ml3d.queryRenderedFeatures([p.x, p.y], { layers: ['ship-3d'] });
+    // 다 그려지고 함정이 집힐 때까지 기다린 뒤 잰다(바쁠 때 고정 1.5초로는 줌 18 그림이 아직 없었다 — flaky.md)
+    await __mapsIdle(8000);
+    let p = _ml3d.project([shipLon, shipLat]), hit = [];
+    for (const t0 = Date.now(); Date.now() - t0 < 6000; await wait(100)) {
+      p = _ml3d.project([shipLon, shipLat]);
+      hit = _ml3d.queryRenderedFeatures([p.x, p.y], { layers: ['ship-3d'] });
+      if (hit.length) break;
+    }
     const r = _ml3d.getCanvas().getBoundingClientRect();
     return { n: hit.length, x: r.left + p.x, y: r.top + p.y + 30 };   // 함교보다 조금 뒤(함미 쪽)
   });

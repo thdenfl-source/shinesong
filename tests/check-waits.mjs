@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAX = 164;   // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다)
+const MAX = 163;   // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다) → 163(시작 잠금 — 고른 화면이 자리 잡을 때까지)
 const rows = [];
 for (const dir of ['tests/cases', 'tests/lib']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir))) {
