@@ -86,9 +86,9 @@ const DIAG_FILE_LABEL = {
   '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 화면 · Vendor',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산 · 협동 비행', '41-atc': 'ATC 관제석',
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
-  '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',
+  '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-a': '화면 꾸밈 1b', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',
   '01b-state-nav': '함정 TACAN · 홀딩 · NAV 무선', '03b-pfd-draw': 'PFD 그리기', '07a-panels': '창 배치 · 화면 모드', '07b-fcp': 'FCP · PFD 소프트키',
-  '09a-cdu-perf': 'CDU 성능 자료', '09c-cdu-checklist': 'CDU 점검표', '09d-cdu-track': 'CDU TRACK & POINT', '09g-cdu-cl-ctl': 'CDU 점검표 · 조종장치 화면', '09e-cdu-util': 'CDU Utilities(단위 환산기)',
+  '09a-cdu-perf': 'CDU 성능 자료', '09c-cdu-checklist': 'CDU 점검표', '09d-cdu-track': 'CDU TRACK & POINT', '09g-cdu-cl-ctl': 'CDU 점검표 · 조종장치 화면', '09h-cdu-home-perf': 'CDU 홈 · 계통 · PERF 화면', '09e-cdu-util': 'CDU Utilities(단위 환산기)',
   '11b-charts-pdf': 'PDF 차트', '11c-charts-relay': '차트 갱신', '11d-chartgeo': '차트 자동 위치 맞춤', '14a-simview': 'SIM 시야 · 화면 조종간', '14b-simgnd': 'SIM 지면 · 함정 갑판',
   '15a-heli3d-draw': '3D 그리기 · 교통', '15b-ckpit': '3D 조종석 패널', '15c-heli3d-s92': 'S-92 3D 모형', '18b-sys-cdu': 'CDU 계통 화면',
   '29b-storm': '뇌우 · 해상 상태', '36a-fire': '엔진 화재 · 소화', '42-cn235': 'CN-235', '43-cn235panel': 'CN-235 계기판', '44-cn235sys': 'CN-235 계통',
