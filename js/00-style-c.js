@@ -479,7 +479,7 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel] { --tc: #f2f2f2; color: #f2f2f2; background: #000; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel].active { background: #2a2a2a; box-shadow: inset 0 -2px 0 #f2f2f2; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab[data-sel]:hover:not(.active) { background: #161616; }
-:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act, .page-tab.po-top-btn) { color: #f2f2f2 !important; background: #000; border-color: #3a3a3a; }
+:is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act, .page-tab.po-top-btn) { color: #f2f2f2; background: #000; border-color: #3a3a3a; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) :is(.page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act):hover { background: #1e1e1e; }
 :is(#left-tabs, #mid-tabs, #page-tabs, #bot-tabs) .page-tab.tab-act.active { background: #2a2a2a; box-shadow: inset 0 -2px 0 #f2f2f2; }
 /* ── 앞유리 착빙(29-env.js envIce.ws) — 1인칭 조종석 시야 왼쪽 · 오른쪽 반이 가장자리부터 하얗게 언다 ── */

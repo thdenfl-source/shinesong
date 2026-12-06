@@ -7,8 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
 
+// (병렬 부하에서 새 탭 · 새로고침이 20초를 넘긴 일이 있어 — flaky.md — 넉넉히 · 그리기 박자 대신 시간 간격으로 본다)
 const ready = p => p.waitForFunction(
-  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 20000 });
+  () => typeof S === 'object' && S !== null && typeof leafMap === 'object', null, { timeout: 45000, polling: 100 });
+// 고른 화면이 자리 잡을 때까지(14b-simgnd.js startModeApply — 0.2초 간격으로 본 뒤 0.3~0.4초 뒤에 들어간다)
+const modeSettled = (p, which, ms = 15000) => p.waitForFunction(w => {
+  if (window.gateLocked) return false;
+  if (w === 'cockpit') return _soloActive && _soloCurrent === 'm3d';
+  if (w === 'sim') return simModeOn && !!document.querySelector('#simlay.show');
+  if (w === 'simple') return document.body.classList.contains('simple-mode') && !!document.querySelector('#simple-bar [data-scr]');
+  return true;
+}, which, { timeout: ms, polling: 100 }).catch(() => {});
 const state = p => p.evaluate(() => {
   const ov = document.getElementById('gate-overlay');
   let saved = null;
@@ -148,8 +157,9 @@ export async function run(page, t) {
     const mid = await tb.evaluate(() => ({ locked: window.gateLocked, choose: getComputedStyle(document.getElementById('gate-mode')).display !== 'none',
                                           pwHidden: getComputedStyle(document.getElementById('gate-pw')).display === 'none' }));
     await tb.click('#gate-mode-' + which);
-    // 고른 화면이 자리 잡을 때까지(14b-simgnd startModeApply — 0.2초마다 보고 0.3~0.4초 뒤 들어가고 0.25초 뒤 덮개를 걷는다)
-    const settled = () => tb.waitForFunction(() => !window.gateLocked && !!window.vfrStartDone && !document.getElementById('boot-cover'), null, { timeout: 15000 }).catch(() => {});
+    // 고른 화면이 자리 잡을 때까지 — 앱이 끝났다고 남긴 표시(14b-simgnd startModeApply → window.vfrStartDone · 덮개 걷힘)와
+    //   그 화면 자체(Cockpit · SIM 배치판 · Simple 막대)를 함께 본다 · PC 모드는 표시만으로 끝(들어가는 화면이 없다)
+    const settled = async () => { await tb.waitForFunction(() => !window.gateLocked && !!window.vfrStartDone && !document.getElementById('boot-cover'), null, { timeout: 15000 }).catch(() => {}); await modeSettled(tb, which); };
     await settled();
     const end = await tb.evaluate(() => ({ locked: window.gateLocked, shown: getComputedStyle(document.getElementById('gate-overlay')).display !== 'none',
                                           solo: _soloActive, cur: _soloCurrent, mode: sessionStorage.getItem('vfrStartMode'),
@@ -159,7 +169,7 @@ export async function run(page, t) {
                                           simple: document.body.classList.contains('simple-mode'),
                                           sbar: [...document.querySelectorAll('#simple-bar [data-scr]')].map(b => b.textContent).join(','),
                                           pfdIn: !!document.getElementById('pfd-wrap') && document.getElementById('pfd-wrap').parentElement.id }));
-    await tb.reload(); await ready(tb); await settled();
+    await tb.reload(); await ready(tb); await settled();   // (새로고침 뒤 값은 Cockpit Mode 만 본다)
     end.reload = await tb.evaluate(() => ({ solo: _soloActive, cur: _soloCurrent }));
     await tb.close();
     return { mid, end };

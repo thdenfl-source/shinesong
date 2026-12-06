@@ -39,8 +39,8 @@ export async function run(page, t) {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const kb = f => fs.statSync(path.join(ROOT, 'js', f)).size / 1024;
   const before09b = f => html.indexOf(f) > 0 && html.indexOf(f) < html.indexOf('09b-cdu-screens.js') && sw.includes(`'./js/${f}'`);
-  t.ok(kb('09b-cdu-screens.js') < 120 && before09b('09e-cdu-util.js') && before09b('09g-cdu-cl-ctl.js'),
-    `19 · 최적화 26 CDU 화면 ${kb('09b-cdu-screens.js').toFixed(0)}KB(120KB 아래) + Utilities ${kb('09e-cdu-util.js').toFixed(0)}KB + 점검표 · 조종장치 ${kb('09g-cdu-cl-ctl.js').toFixed(0)}KB — 09b 보다 먼저 읽고 오프라인 목록에도`);
+  t.ok(kb('09b-cdu-screens.js') < 120 && before09b('09e-cdu-util.js') && before09b('09g-cdu-cl-ctl.js') && before09b('09h-cdu-home-perf.js'),
+    `19 · 최적화 26 CDU 화면 ${kb('09b-cdu-screens.js').toFixed(0)}KB(120KB 아래) + Utilities ${kb('09e-cdu-util.js').toFixed(0)}KB + 점검표 · 조종장치 ${kb('09g-cdu-cl-ctl.js').toFixed(0)}KB + 홈 · 계통 · PERF ${kb('09h-cdu-home-perf.js').toFixed(0)}KB — 09b 보다 먼저 읽고 오프라인 목록에도`);
   // 최적화 26 — 09g 로 옮긴 화면(점검표 · CAS · 조종장치 · 조이스틱 · CCTV · Weather 묶음)이 그대로 그려지고 단추가 듣는다
   const G = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
