@@ -349,13 +349,13 @@
         .green-ind { color: var(--text-green); font-size: 8px; font-weight: bold; text-align: center; line-height: 1.1; }
 
         /* --- 기능 활성화 버튼 시각적 강조 스타일 --- */
-        .func-active {
-            background: linear-gradient(to bottom, rgba(135, 206, 235, 0.25) 0%, #444 40%, #1a1a1a 100%) !important;
-            border-top: 1px solid rgba(135, 206, 235, 0.6) !important;
-            transition: background 0.1s ease;
+        .func-active { transition: background 0.1s ease; }
+        .icon-box.func-active {   /* .icon-box(뒤에 있다)를 이기도록 둘을 함께 쓴다 */
+            background: linear-gradient(to bottom, rgba(135, 206, 235, 0.25) 0%, #444 40%, #1a1a1a 100%);
+            border-top: 1px solid rgba(135, 206, 235, 0.6);
         }
-        .func-active:active {
-            background: linear-gradient(to bottom, rgba(135, 206, 235, 0.4) 0%, #555 40%, #222 100%) !important;
+        .icon-box.func-active:active {
+            background: linear-gradient(to bottom, rgba(135, 206, 235, 0.4) 0%, #555 40%, #222 100%);
         }
         .top-func-btn {
             background: linear-gradient(to bottom, rgba(135, 206, 235, 0.2) 0%, transparent 80%);
@@ -487,8 +487,8 @@
             background: linear-gradient(to bottom, #20262c 0%, #07090b 55%, #000 100%); border: 2px solid #d4d8db; border-radius: 8px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12); transition: transform 0.05s, border-color 0.1s; }
         .home-icon-wrapper:active { transform: scale(0.95); border-color: #2fe0e0; }
-        .home-icon-wrapper .icon-box, .home-icon-wrapper .icon-box.func-active { width: 100%; height: 31px; margin: 0; border: none !important;
-            background: none !important; box-shadow: none; border-radius: 0; overflow: visible; }
+        .home-icon-wrapper .icon-box, .home-icon-wrapper .icon-box.func-active { width: 100%; height: 31px; margin: 0; border: none;
+            background: none; box-shadow: none; border-radius: 0; overflow: visible; }
         .home-icon-wrapper .icon-box:active { transform: none; }
         .home-icon-wrapper .icon-box svg { width: auto; height: 100%; max-width: 80%; }
         .home-icon-wrapper .icon-label { font-size: 9px; line-height: 1.05; color: #fff; min-height: 0; align-items: center;
@@ -546,8 +546,9 @@
   transition: transform 0.05s, background 0.1s;
 }
 .ship-num:active { transform: scale(0.91); background: radial-gradient(circle at 35% 35%, #555, #222); }
-.ship-clr { background: radial-gradient(circle at 35% 35%, #3a1010, #1a0000) !important; border-color: #772222 !important; font-size: 9px !important; }
-.ship-ent { background: radial-gradient(circle at 35% 35%, #0d1f4a, #060e20) !important; border-color: #3355bb !important; color: #88aaff !important; font-size: 9px !important; }
+/* CLR · ENT — .ship-num(:active 포함)을 이기도록 둘을 함께 쓴다(눌러도 제 색) */
+.ship-num.ship-clr { background: radial-gradient(circle at 35% 35%, #3a1010, #1a0000); border-color: #772222; font-size: 9px; }
+.ship-num.ship-ent { background: radial-gradient(circle at 35% 35%, #0d1f4a, #060e20); border-color: #3355bb; color: #88aaff; font-size: 9px; }
 .sim-btn.ship-active { background: #1a3050; border-color: var(--c-link); color: var(--c-link); }
 /* ── 야간(Night) 모드: 밝은 지도/차트를 어둡게, 붉은 딤 오버레이 ── */
 body.night-mode #map, body.night-mode #map3d { filter: brightness(0.5) contrast(1.05); }

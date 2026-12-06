@@ -97,7 +97,7 @@ html, body {
 #app.po-any > #left-panel, #app.po-any > #mid-panel, #app.po-any > #right-panel { flex: 1 1 0 !important; }
 #app.po-any > #left-panel.po-a, #app.po-any > #mid-panel.po-a, #app.po-any > #right-panel.po-a { flex: 0 0 var(--po-a, 50%) !important; }   /* 둘 남으면 경계를 끌어 비율을 고른다 */
 /* 화면 배치 — 단독 화면 버튼은 탭에서 뺀다(기능은 남김) */
-#pfd-solo-btn, #m3d-solo-btn, #map-solo-btn, #cdu-solo-btn { display: none !important; }
+#pfd-solo-btn, #m3d-solo-btn, #map-solo-btn, #cdu-solo-btn { display: none; }
 /* 3D Only 는 우측 창 탭에 — 2분할·3분할 어느 쪽이든 보인다 */
 /* Top(늘 위 창) 버튼 — 본 창에서 누르면 그 패널을 곧바로 늘 위 창으로, 새 창에서 누르면 새 창의 패널을 늘 위 창으로 */
 /* ── 4분할 — 왼쪽 두 창(PFD · 3D)은 높이를 다 쓰고, 오른쪽 열을 위(MAP)·아래(CDU)로 나눈다 ──
@@ -219,27 +219,27 @@ html, body {
 .page-tab[data-sel].active { color: var(--tc); background: #111; background: color-mix(in srgb, var(--tc) 16%, #000); box-shadow: inset 0 -2px 0 var(--tc); }
 .page-tab[data-sel]:hover:not(.active) { background: color-mix(in srgb, var(--tc) 8%, #000); }
 .page-tab.tab-act, #home-btn.tab-act, #reload-btn.tab-act {
-  flex: 0 0 auto !important; min-width: 28px; padding: 0 8px !important; border: 1px solid #2c4a66; border-radius: 5px;
-  background: #0a1520; color: var(--c-link) !important; letter-spacing: 0.5px; font-size: 11px;
+  flex: 0 0 auto; min-width: 28px; padding: 0 8px; border: 1px solid #2c4a66; border-radius: 5px;
+  background: #0a1520; color: var(--c-link); letter-spacing: 0.5px; font-size: 11px;
 }
-.page-tab.tab-act:hover, #home-btn.tab-act:hover, #reload-btn.tab-act:hover { background: #12263a; color: #fff !important; }
+.page-tab.tab-act:hover, #home-btn.tab-act:hover, #reload-btn.tab-act:hover { background: #12263a; color: #fff; }
 .page-tab.tab-act.active { background: #12263a; box-shadow: inset 0 -2px 0 var(--c-link); }
 .po-top-btn.on { background: #3a3000 !important; }
-#home-btn.tab-act { color: #ffd23a !important; font-size: 14px; }
-#reload-btn.tab-act { color: #5aaefd !important; font-size: 14px; }
+#home-btn.tab-act { color: #ffd23a; font-size: 14px; }
+#reload-btn.tab-act { color: #5aaefd; font-size: 14px; }
 /* 첫 동작 단추 앞에 사이를 조금 더 — 화면 탭 묶음과 동작 단추 묶음을 눈으로 가른다 */
 .page-tab[data-sel] ~ .tab-act { margin-left: 2px; }
 /* 줄마다 제 폭에 다 들어가는지 재어(07-sim.js tabsFit) 넘치면 .tabs-compact → 그래도 넘치면 .tabs-tight */
 .tabs-measure > * { flex: 0 0 auto !important; }
-.tabs-compact > .page-tab[data-short] { font-size: 0 !important; letter-spacing: 0 !important; }
+.tabs-compact > .page-tab[data-short] { font-size: 0; letter-spacing: 0; }
 .tabs-compact > .page-tab[data-short]::after { content: attr(data-short); font-size: 11px; letter-spacing: 0.5px; }
-.tabs-compact > .page-tab.tab-act { padding: 0 6px !important; }
+.tabs-compact > .page-tab.tab-act { padding: 0 6px; }
 .tabs-compact > .page-tab.tab-act[data-short]::after { font-size: 13px; }
 .tabs-tight > .page-tab[data-sel] { padding: 0 1px; }
 .tabs-tight > .page-tab[data-short]::after { font-size: 10px; letter-spacing: 0; }
-.tabs-tight > .page-tab.tab-act { padding: 0 4px !important; min-width: 24px; }
+.tabs-tight > .page-tab.tab-act { padding: 0 4px; min-width: 24px; }
 #left-tabs.tabs-tight, #mid-tabs.tabs-tight, #page-tabs.tabs-tight, #bot-tabs.tabs-tight { gap: 2px; }
-.tabs-tight > #home-btn.tab-act, .tabs-tight > #reload-btn.tab-act { min-width: 22px; padding: 0 3px !important; font-size: 12px; }
+.tabs-tight > #home-btn.tab-act, .tabs-tight > #reload-btn.tab-act { min-width: 22px; padding: 0 3px; font-size: 12px; }
 /* 촘촘하게 해도 넘치면(아주 좁은 창) 이름을 자르지 않고 줄을 옆으로 밀어 본다(스크롤 막대는 감춤) */
 .tabs-scroll { overflow-x: auto; scrollbar-width: none; }
 .tabs-scroll::-webkit-scrollbar { display: none; }
@@ -595,7 +595,7 @@ html, body {
 #rotor-3d .rotor-dir .sim-btn { flex: 1; }
 #rotor-3d .rotor-dir .sim-btn:disabled { opacity: 0.35; cursor: default; }
 #rotor-3d .rc-opts { display: flex; flex-direction: column; gap: 2px; }
-#rotor-3d .rc-opt { padding: 2px 2px !important; font-size: 9px !important; color: #777; }
+#rotor-3d .rc-opt { padding: 2px 2px; font-size: 9px; color: #777; }
 #rotor-3d .rc-opt.on { color: var(--c-ok2); border-color: var(--c-ok2); }
 #rotor-3d .rc-opt:disabled { opacity: 0.35; cursor: default; }
 #ase-3d { display: flex; flex-direction: column; gap: 3px; }
@@ -609,7 +609,7 @@ html, body {
 #simmap-btn { position: absolute; right: 8px; top: 140px; width: 86px; z-index: 900; padding: 5px 4px; }
 #map-wrap.map3d-on #simmap-btn { display: none; }
 .sim-side-btn.on { color: var(--c-ok2) !important; border-color: var(--c-ok2) !important; }
-#ctl3d #solo-half-btn { position: static !important; transform: none !important; width: 100%; display: block; margin-top: 3px; padding: 5px 4px; font-size: 11px; }
+#ctl3d #solo-half-btn { position: static; transform: none; width: 100%; display: block; margin-top: 3px; padding: 5px 4px; font-size: 11px; }
 /* 시작 자리 고르기(09a-start.js openStartPosPicker) — 활주로 그림 위 아홉 칸 */
 .ui-dlg.start-pos { width: min(640px, 96vw); max-width: min(640px, 96vw); }
 .start-pos-map { position: relative; height: 260px; margin: 4px 18px 12px; background: #0e141a; border: 1px solid #2a3440; border-radius: 6px; }
@@ -1101,14 +1101,14 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 @keyframes env-dust { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 220px -60px, -300px 80px, 0 0; } }
 /* 훈련 단추(시나리오 · 환경 · 강평 · 교관 화면 · 설정 · 도움말)는 🧰 도구 하나로 모은다 —
    지도 창 아래 단추 줄에 늘어놓으니 칸이 모자라 손톱만 하게 찌그러져 보이지 않았다. 낱 단추는 남겨 두되(검사 · 바로가기) 감춘다 */
-.tools-btn { display: inline-block !important; }
+.tools-btn { display: inline-block; }
 /* 3D 버튼 줄 정리 — 화질 · FPV 는 🧰 도구 메뉴 안으로(33-train4.js TOOLS_LIVE) · 회전익 특성의 효과 하나하나는 단추로 두지 않는다(기능은 그대로 · 로터 회전방향 CW · CCW 는 남긴다) */
-#ctl3d #q3d-btn, #ctl3d #fpv-btn, #rotor-3d .rc-opts { display: none !important; }
+#ctl3d #q3d-btn, #ctl3d #fpv-btn, #rotor-3d .rc-opts { display: none; }
 /* 🪟 패널 — 누르면 펼쳐 PFD(계기) · LowerC · UpperC · CDU · MAP · FCP(15-heli3d.js togglePanelGroup) */
 #panel-grp-body { display: none; padding-left: 6px; border-left: 2px solid #3a6ea5; margin: 2px 0 4px; }
 #panel-grp.open #panel-grp-body { display: block; }
 #panel-grp.open #panelgrp-btn { background: #12304d; border-color: #4aa3ff; color: #fff; }
-#map-scn-btn, #map-env-btn, #map-dbf-btn, #map-help-btn, #map-set-btn, #scn3d-btn, #env3d-btn, #dbf3d-btn { display: none !important; }
+#map-scn-btn, #map-env-btn, #map-dbf-btn, #map-help-btn, #map-set-btn, #scn3d-btn, #env3d-btn, #dbf3d-btn { display: none; }
 #map-tools-btn { flex: none !important; min-width: 64px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
   max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
