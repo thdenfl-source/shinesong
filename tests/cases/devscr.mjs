@@ -174,6 +174,125 @@ export async function run(page, t) {
   const ko = await page.evaluate(() => __rdKo.join(' '));
   t.ok((ko.match(/R:rot/g) || []).length >= 3, `노브 끌기 — 보관 자리의 CDU 노브가 돈다(${ko.slice(0, 60)})`);
 
+  // ── 차트 — CDU 창 위에 얹히는 차트(PDF)도 기기에 · 기기에서 닫으면 둘 다 CDU · 기기 위 막대가 '← 목록'을 가리지 않는다 ──
+  await page.evaluate(async () => {
+    const ops = 'BT /F1 24 Tf 100 700 Td (TEST CHART) Tj ET\n';
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [4 0 R] /Count 1 >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>', `<< /Length ${ops.length} >>\nstream\n${ops}endstream`];
+    let out = '%PDF-1.4\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+    const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i);
+    await idbPut('ZZZZ|T-1', new Blob([u], { type: 'application/pdf' }));
+    switchMode('HOME');
+  });
+  const BACK = '[data-rv-root] [data-act=fpBackToCdu], [data-rv-root] [data-act=fpGoCduHome]';
+  const chartRound = async () => {
+    await page.evaluate(() => openChart('ZZZZ', 'T-1', ''));
+    await waitDev('pdfViewerOverlay');
+    const d = await devRoot();
+    const pc0 = await page.evaluate(() => { const o = document.getElementById('pdfViewerOverlay'); return { w: o ? o.offsetWidth : 0, h: o ? o.offsetHeight : 0, park: !!(o && o.closest('#rd-park')) }; });
+    const cov = await vw.evaluate(() => {
+      const b = document.querySelector('[data-rv-root] [data-act=closePdfViewer]'); if (!b) return 'none';
+      const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!b.contains(e)) return (e && (e.id || String(e.className))) || '?';
+      const q = document.getElementById('rv-bar').getBoundingClientRect();   // 막대는 단추만 누름을 받아 elementFromPoint 로는 겹침이 안 보인다 — 자리로 잰다
+      return r.right <= q.left || r.left >= q.right || r.bottom <= q.top || r.top >= q.bottom ? '' : 'rv-bar 자리';
+    });
+    await tap('[data-rv-root] [data-act=closePdfViewer]');
+    await waitDev('cdu-scaler');
+    return { id: d.id, pg: d.pg, ...pc0, cov, closed: await page.evaluate(() => !document.getElementById('pdfViewerOverlay')), back: (await devRoot()).id };
+  };
+  const c1 = await chartRound();
+  t.ok(c1.id === 'pdfViewerOverlay' && c1.pg === 'chart' && c1.park && Math.abs(c1.w / c1.h - 390 / 844) < 0.03 && !c1.cov && c1.closed && c1.back === 'cdu-scaler',
+    `차트 — PC 에 CDU 가 없으면 기기 화면 비율로 펴서 기기에(${c1.w}×${c1.h}) · '← 목록'이 가리지 않고${c1.cov ? '(' + c1.cov + ')' : ''} 닫으면 CDU 로`);
+
+  // ── Cockpit Mode — CDU 가 조종석 칸(하부 콘솔 · 겹친 칸)에 있어도 기기에서 누르고 FPL · PROC · BACK 이 PC 와 함께 간다 ──
+  const pre = await page.evaluate(() => ({ sim: simModeOn, fol: followMode, hdg: mapHdgUp, ck: ckpitOn, t: tripleMode, q: quadMode, sel: { left: leftSel, mid: midSel, right: rightSel, bot: botSel } }));
+  await page.evaluate(() => cockpitStart());
+  await page.waitForFunction(() => _soloActive && _soloCurrent === 'm3d' && !!document.getElementById('cdu-wrap').closest('#cdu-ov'), null, { timeout: 15000 }).catch(() => {});
+  const ck0 = await page.evaluate(() => { const w = document.getElementById('cdu-wrap'); return { ov: !!w.closest('#cdu-ov'), slot: !!w.closest('.ck-con'), shown: _rdShown(w) }; });
+  await waitDev('cdu-scaler');
+  await vw.waitForFunction(() => { const b = document.querySelector('[data-rv-root] [data-act=openFlightPlan]'); return b && getComputedStyle(b).pointerEvents === 'auto'; }, null, { timeout: 6000 }).catch(() => {});
+  const hit = await vw.evaluate(() => { const b = document.querySelector('[data-rv-root] [data-act=openFlightPlan]'); if (!b) return false; const q = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)); });
+  await tap('[data-rv-root] [data-act=openFlightPlan]'); await waitDev('fp-scaler');
+  const k1 = await page.evaluate(() => ({ pg: cduOvPage, fp: !!document.getElementById('fp-wrap').closest('#cdu-ov'), st: rd.S.get('cdu').pg }));
+  await tap(BACK); await waitDev('cdu-scaler');
+  const k2 = await page.evaluate(() => ({ pg: cduOvPage, st: rd.S.get('cdu').pg }));
+  t.ok(ck0.ov && ck0.shown && hit && k1.pg === 'plan' && k1.fp && k1.st === 'plan' && k2.pg === 'cdu' && k2.st === 'cdu',
+    `Cockpit Mode — ${ck0.slot ? '하부 콘솔' : '겹친'} CDU 칸도 기기에서 누르고(PC 칸의 '눌러 크게' 막음은 옮기지 않는다) FPL · BACK 이 PC 칸을 바꾼다`);
+  // 기기 화면이 PC 의 지금 모습을 다 받은 뒤에 누른다 — 부하가 크면(3D 조종석) 기기가 한 장 늦어 누른 자리가 PC 의 다른 요소로 갔다
+  const devSync = async () => {
+    for (let i = 0; i < 10; i++) {
+      const n = await page.waitForFunction(() => { const st = rd.S.get('cdu'); return st && st.root && !st.dirty && _rdHtml(st.root) === st.html ? st.n : 0; }, null, { timeout: 3000 }).then(h => h.jsonValue()).catch(() => 0);
+      if (n && await vw.waitForFunction(k => rv.n >= k && !!document.querySelector('[data-rv-root] .cdu-knob[data-k=R]'), n, { timeout: 3000 }).then(() => true).catch(() => false)) return true;
+    }
+    return false;
+  };
+  await devSync();
+  await page.evaluate(() => { window.__rdKo = []; });
+  await tap('[data-rv-root] .cdu-knob[data-k=R]');
+  await page.waitForFunction(() => __rdKo.length > 0, null, { timeout: 8000 }).catch(() => {});
+  const corner = await vw.evaluate(() => { const r = document.querySelector('[data-rv-root]').getBoundingClientRect(); return [r.x + 3, r.y + 3]; });
+  await vw.mouse.click(corner[0], corner[1]);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const kp = await page.evaluate(() => ({ pop: ckConPop, ko: __rdKo.join(' '), slot: !!document.getElementById('cdu-wrap').closest('#ck-mini-cdu') }));
+  t.ok(!kp.pop && kp.ko && kp.slot, `하부 콘솔 칸 — 기기의 노브 · 빈 자리 누름이 칸의 '눌러 크게'로 올라가 PC CDU 를 팝아웃하지 않는다(노브 ${kp.ko || '없음'} · 팝아웃 ${kp.pop})`);
+  await page.evaluate(() => { if (!cduOvOn) toggleCduOverlay(); });
+  await tap('[data-rv-root] [data-act=openProc]'); await waitDev('fp-scaler');
+  const k3 = await page.evaluate(() => ({ pg: cduOvPage, fpMode, host: document.getElementById('cdu-ov').parentElement.id }));
+  const pcHome = await page.evaluate(() => { const b = document.querySelector('#cdu-ov [data-act=fpGoCduHome], #cdu-ov [data-act=fpBackToCdu]'); if (b) b.click(); return !!b; });
+  await waitDev('cdu-scaler');
+  const k4 = (await devRoot()).id;
+  t.ok(k3.pg === 'plan' && k3.fpMode === 'IFR' && k3.host !== 'ck-mini-cdu' && pcHome && k4 === 'cdu-scaler', `CDU ON(겹친 칸) — 기기 PROC 가 PC 칸도 바꾸고 PC 에서 누른 HOME 을 기기가 따라온다(${k3.host}${pcHome ? '' : ' · PC 칸에 HOME 없음'})`);
+  await page.evaluate(() => { if (cduOvOn) toggleCduOverlay(); });
+  const c2 = await chartRound();
+  t.ok(c2.id === 'pdfViewerOverlay' && !c2.park && !c2.cov && c2.closed && c2.back === 'cdu-scaler', 'Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU');
+  await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
+  await vw.evaluate(() => rvSwitch('map'));
+  await waitDev('map-wrap');
+  const mo = await page.evaluate(() => { const a = !!document.getElementById('map-wrap').closest('#map-ov'); applyPanels(); return { dev: a, ap: !!document.getElementById('map-wrap').closest('#map-ov') }; });
+  await page.evaluate(() => { if (mapOvOn) toggleMapOverlay(); });
+  const mo2 = await page.evaluate(() => { const w = document.getElementById('map-wrap'); return { conn: !!w && w.isConnected, ov: !!(w && w.closest('#map-ov')) }; });
+  t.ok(mo.dev && mo.ap && mo2.conn && !mo2.ov, `MAP 겹치기 — 기기가 MAP 을 봐도 · 창 배치를 다시 해도 겹친 칸에 남고 끄면 제자리로(${JSON.stringify([mo, mo2])})`);
+  // 기기가 CDU 를 떠나 보관 칸이 지워진 뒤 Cockpit 을 나와도 CDU 창이 문서에 남는다(종전 — 칸이 검게 비고 📱 목록에서 CDU 가 빠졌다)
+  await vw.evaluate(() => rvSwitch('pfd'));
+  await page.waitForFunction(() => !rd.park.has('cdu') && !document.querySelector('#rd-park > .rd-slot[data-k=cdu]'), null, { timeout: 6000 }).catch(() => {});
+  await page.evaluate(() => exitSolo());
+  await page.waitForFunction(() => !_soloActive, null, { timeout: 5000 }).catch(() => {});
+  const back = await page.evaluate(async side => {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const inDoc = !!document.getElementById('cdu-wrap'), L = rdScreens().some(x => x[0] === 'cdu');
+    const stale = [...document.querySelectorAll('#rd-park > .rd-slot')].filter(s => !rd.park.has(s.dataset.k)).map(s => s.dataset.k + ':' + [...s.children].map(e => e.id).join('+'));
+    selectPanel(side, 'cdu');
+    const w = document.getElementById('cdu-wrap');
+    return { inDoc, L, shown: !!w && _rdShown(w), stale };
+  }, cduSide);
+  t.ok(back.inDoc && back.L && back.shown && !back.stale.length, `기기가 CDU 를 떠난 뒤 Cockpit 을 나와도 CDU 창이 남고(📱 목록에도) 다시 띄우면 보인다 · 기기가 떠난 보관 칸에 창이 남지 않는다(${JSON.stringify(back)})`);
+  await page.evaluate(side => { selectPanel(side, side === 'left' ? 'pfd' : 'sysp'); switchMode('HOME'); }, cduSide);   // 원래대로 — PC 창에서 CDU 를 빼고
+  await vw.evaluate(() => rvSwitch('cdu'));
+  await waitDev('cdu-scaler');
+  await page.evaluate(() => { tripleMode = false; quadMode = false; selectPanel('left', 'pfd'); selectPanel('right', 'm3d'); });
+  await page.waitForFunction(() => document.getElementById('cdu-wrap').parentElement.id === 'ck-mini-cdu', null, { timeout: 8000 }).catch(() => {});
+  const sp0 = await page.evaluate(() => ({ par: document.getElementById('cdu-wrap').parentElement.id, shown: _rdShown(document.getElementById('cdu-wrap')) }));
+  await tap('[data-rv-root] [data-act=openFlightPlan]'); await waitDev('fp-scaler');
+  const sp1 = await page.evaluate(() => ({ sel: leftSel + ',' + rightSel, par: document.getElementById('cdu-wrap').parentElement.id }));
+  await tap(BACK); await waitDev('cdu-scaler');
+  const sp2 = await page.evaluate(() => ({ sel: leftSel + ',' + rightSel, pop: ckConPop }));
+  t.ok(sp0.par === 'ck-mini-cdu' && !sp0.shown && sp1.sel === 'pfd,m3d' && sp1.par === 'ck-mini-cdu' && sp2.sel === 'pfd,m3d' && (await devRoot()).id === 'cdu-scaler',
+    `분할 화면 3D 조종석의 작은 CDU 칸(보기만) — 기기 FPL · BACK 은 기기만 넘기고 PC 창(3D 조종석)은 그대로(${JSON.stringify([sp0, sp1, sp2])})`);
+  await page.evaluate(p => {   // Cockpit Mode 전으로 — 창 배치 · SIM · 따라가기 · 기수 위 · 조종석
+    tripleMode = p.t; quadMode = p.q; Object.entries(p.sel).forEach(([k, v]) => panelSet(k, v));
+    if (simModeOn !== p.sim) toggleSimMode(p.sim);
+    if (followMode !== p.fol) toggleFollow();
+    if (mapHdgUp !== p.hdg) toggleMapOrient();
+    ckpitSet(p.ck);
+    applyPanels();
+  }, pre);
+  await waitDev('cdu-scaler');
+
   // ── 👁 보기만 — 기기 누름을 받지 않는다 ──
   await page.evaluate(() => document.querySelector('#rd-wrap [data-rd=ctl]').click());
   await vw.waitForFunction(() => /보기만/.test(document.getElementById('rv-msg').textContent), null, { timeout: 5000 }).catch(() => {});

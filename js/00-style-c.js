@@ -389,10 +389,10 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #rv-toast { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(92vw, 480px); }
 #rv-toast .rv-toast { padding: 8px 14px; border-radius: 10px; background: rgba(16, 40, 60, 0.94); color: #e6f4ff; font: 14px system-ui, sans-serif; border: 1px solid #4a6a80; }
 #rv-toast .rv-toast.ok { border-color: #3aa76d; } #rv-toast .rv-toast.warn { border-color: #e0a030; color: #ffe2a0; } #rv-toast .rv-toast.err { border-color: #e04040; color: #ffc0c0; }
-#rv-bar { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top)); z-index: 5; display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 12px; background: rgba(10, 20, 28, 0.82); color: #cde; font: 12px system-ui, sans-serif; transition: opacity 0.6s; }
+#rv-bar { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top)); z-index: 5; pointer-events: none; display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 12px; background: rgba(10, 20, 28, 0.82); color: #cde; font: 12px system-ui, sans-serif; transition: opacity 0.6s; }
 #rv-bar.idle { opacity: 0.3; }
 #rv-dot { width: 8px; height: 8px; border-radius: 50%; background: #fb3; } #rv-dot.ok { background: #3e6; } #rv-dot.bad { background: #f44; }
-#rv-bar button { background: none; border: 1px solid #456; color: #cde; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
+#rv-bar button { pointer-events: auto; background: none; border: 1px solid #456; color: #cde; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
 #rv-cover { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: #cde; font: 15px/1.6 system-ui, sans-serif; background: rgba(0, 0, 0, 0.85); }
 #rv-cover[hidden] { display: none; }
 #rv-cover button { background: #1b2f3c; border: 1px solid #4a6a80; color: #e6f4ff; border-radius: 8px; padding: 8px 16px; font-size: 15px; }

@@ -150,6 +150,7 @@ function rvGeom(g) {
   const st = (k, v) => root.style.setProperty(k, v, 'important');
   st('position', 'absolute'); st('left', '0px'); st('top', '0px'); st('right', 'auto'); st('bottom', 'auto'); st('margin', '0px');
   st('visibility', 'visible'); st('max-width', 'none'); st('max-height', 'none');
+  st('pointer-events', 'auto'); st('cursor', 'auto');   // PC 의 그릇이 막아 둔 누름(조종석 작은 칸 '눌러 크게' — 칸 안을 누르지 못하게 한 것)은 기기에서는 푼다
   if (g.kind === 'board') st('transform', 'none');
   if (g.kind === 'flow') { st('width', (rv.fw || 480) + 'px'); st('height', 'auto'); }
   else { st('width', g.w + 'px'); st('height', g.h + 'px'); }
@@ -216,8 +217,12 @@ function rvFit(relayout) {
     }
     w = rv.fw; h = root.offsetHeight || 200;
   }
-  const f = Math.max(0.1, Math.min(W / w, H / h));
-  rv.f = f; rv.ox = (W - w * f) / 2; rv.oy = (H - h * f) / 2;
+  // 위 막대(연결 · ▤ · ⛶) 자리는 비운다 — 화면 위쪽 단추(차트의 '← 목록' 등)를 막대가 덮어 누름이 막대로 가던 것
+  const bar = _rv$('rv-bar'), T = bar && !bar.hidden ? bar.offsetTop + bar.offsetHeight + 4 : 0;
+  let f = Math.min(W / w, H / h), oy = (H - h * f) / 2;
+  if (oy < T) { f = Math.min(W / w, (H - T) / h); oy = T + (H - T - h * f) / 2; }
+  f = Math.max(0.1, f);
+  rv.f = f; rv.ox = (W - w * f) / 2; rv.oy = oy;
   const st = (k, v) => F.style.setProperty(k, v);
   st('width', w + 'px'); st('height', h + 'px');
   st('transform', `translate(${rv.ox}px, ${rv.oy}px) scale(${f})`);
@@ -429,9 +434,13 @@ function rvStatus() {
   const live = !rv.ended && now - rv.hostT < 7000 && !!rv.html;
   const via = rv.dc && rv.dc.readyState === 'open' ? '직접(Wi-Fi)' : now - rv.bcT < 7000 ? '같은 PC' : '인터넷 중계';
   dot.className = rv.ended ? 'bad' : live ? 'ok' : '';
-  const name = rv.s === 'cdu' && rv.pg === 'plan' ? 'Flight Plan' : rvName(rv.s);
+  const name = rv.s === 'cdu' && rv.pg === 'plan' ? 'Flight Plan' : rv.s === 'cdu' && rv.pg === 'chart' ? 'CDU 차트' : rvName(rv.s);
   const t = rv.ended ? '끝남' : live ? `${name} · ${via}${rv.ctl ? '' : ' · 보기만'}` : 'PC 를 기다리는 중…';
-  if (msg.textContent !== t) { msg.textContent = t; rvBarWake(); }
+  if (msg.textContent !== t) {
+    msg.textContent = t; rvBarWake();
+    const bh = _rv$('rv-bar').offsetHeight;   // 좁은 휴대폰에서 알림이 두 줄이 되면 막대가 높아진다 — 위 빈자리(rvFit)를 다시
+    if (bh !== rv.barH) { rv.barH = bh; rvFit(); }
+  }
 }
 function rvEnd(why) {
   rv.ended = true;
