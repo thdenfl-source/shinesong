@@ -610,6 +610,23 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #team-bar .tm-ppl { display: inline-flex; flex-wrap: wrap; gap: 3px; color: var(--c-muted); }
 #team-bar .tm-p { padding: 1px 5px; border-radius: 10px; background: #13202a; color: #cfe; white-space: nowrap; }
 #team-bar .tm-p.talk { background: #14532d; color: #fff; box-shadow: 0 0 0 1px #7dff3a; }
+/* 📻 무전 음성(72-radio) — 막대 PTT · 방 창 무전 줄 */
+#team-bar .rvc-ptt { color: #ffe08a; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#team-bar .rvc-ptt.rx { background: #14532d; color: #fff; border-color: #3aa76d; }
+#team-bar .rvc-ptt.tx { background: #8a1c1c; color: #fff; border-color: #ff6b6b; }
+#team-wrap .rvc-box { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+#team-wrap .rvc-st { font-size: 13px; line-height: 1.5; }
+#team-wrap .rvc-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#team-wrap .rvc-in label { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+#team-wrap .rvc-in input[type=text] { width: 90px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; padding: 3px 6px; }
+#team-wrap .rvc-in select { max-width: 220px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; }
+#team-wrap .rvc-big { width: 100%; padding: 14px 8px; font-size: 15px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#team-wrap .rvc-ptt.rx { background: #14532d; color: #fff; border-color: #3aa76d; }
+#team-wrap .rvc-ptt.tx { background: #8a1c1c; color: #fff; border-color: #ff6b6b; }
+#team-wrap .rvc-tx { color: #ff8a80; }
+#team-wrap .rvc-rx { color: #8dffb9; }
+#team-wrap .rvc-blk { color: #ffcc66; }
+#team-wrap .rvc-lv { display: inline-block; height: 6px; vertical-align: middle; background: #7dff3a; border-radius: 3px; transition: width 0.1s linear; }
 body.team-only #simple-bar { display: none !important; }
 body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom: calc(48px + env(safe-area-inset-bottom)); }   /* 아래 48px 는 떠 있는 막대 자리(VENDOR · ATC 단추를 가리지 않게) */
 .tm-modal { display: none; position: fixed; inset: 0; z-index: 30030; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }

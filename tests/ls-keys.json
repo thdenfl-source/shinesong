@@ -84,6 +84,7 @@
  "pmCfg": "40-crew.js",
  "quadSplit": "07a-panels.js 50-acui.js 54-design-c.js",
  "raStMode": "36-kuhsys.js",
+ "radioVoice": "72-radio.js",
  "rangeRingsOn": "05-gps.js",
  "rdSess": "71-devscr.js",
  "rdrChart": "37-mission.js",

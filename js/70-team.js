@@ -19,6 +19,7 @@
 //      조종사 화면에 '좌표가 전송되었습니다.'와 [비행계획에 추가] 단추가 뜬다 — 누르면 비행계획 맨 끝에 RDR1 · RDR2 … 로 들어간다
 //   ⑥ 🌐 같은 하늘 — 방 하나 = 한 팀(항공기 한 대). 방을 만들 때 항공기 콜사인을 정하고 '같은 하늘'을 켜면
 //      같은 하늘을 켠 여러 방(팀)의 기체가 서로 교통으로 보인다(3D 모형 · 지도 · TCAS · ATC 표적) · 📻 공용 글 · 방을 넘는 관제 지시
+//   ⑦ 📻 무전 음성 — 같은 하늘 방들끼리 무전기 주파수로 PTT 교신(72-radio.js — 같은 주파수 = 같은 통로)
 // ══════════════════════════════════════════════════════
 const TEAM_T = 'shinesong/teamwork/v1';
 const TEAM_ROLES = { pilot: ['조종사', '✈'], radar: ['전탐사', '🎯'], atc: ['관제사', '📡'], mon: ['모니터', '🖥'] };
@@ -116,6 +117,7 @@ function _tmOnMsg(topic, text, ret) {
   if (topic.startsWith(pre)) { const id = topic.slice(pre.length); if (!text) { delete team.rooms[id]; _tmRender(); return; } let r = null; try { r = JSON.parse(text); } catch (e) { return; } _tmRoomSeen(r, ret); return; }
   if (team.room && topic === _tmRT()) _tmRx(text);
   else if (topic === TEAM_SKY_T) _tmSkyRx(text);
+  else if (topic.startsWith(`${TEAM_T}/radio/`)) appHookRun('teamRadioMsg', topic, text);   // 📻 무전 음성(72-radio)
 }
 function _tmLobbyBc(d) {
   if (!d || !d.k) return;
@@ -1026,6 +1028,7 @@ function _tmBar() {
     (team.needTap ? `<button type="button" class="sim-btn tm-tap" data-tm="tap">🔈 눌러서 듣기</button>` : '') +
     (team.role === 'radar' ? `<button type="button" class="sim-btn tm-coord-btn" data-tm="coord" title="좌표를 넣어 조종사에게 보냅니다(비행계획 좌표 넣기와 같은 방법)">📍 좌표 전송</button>` : '') + mv +
     (tmSky.on ? `<button type="button" class="sim-btn tm-sky" data-tm="open" title="같은 하늘 — 다른 팀(방) 기체 · 📻 공용 글">🌐 ${Object.keys(tmSky.peers).length}</button>` : '') +
+    appHookPipe('teamBarHtml', '') +   // 📻 무전 PTT(72-radio)
     `<span class="tm-ppl">${dots || '<i>혼자</i>'}</span>`;
   domSet(b, 'html', html);
   b.style.display = 'flex';
@@ -1119,7 +1122,7 @@ function _tmRender(full) {
       <div class="set-row"><span>임무 바꾸기</span><div>${roles}</div></div>
       ${err}
       <div class="set-row"><span>참가자</span><div data-tmv="ppl" class="as-list">${ph}</div></div>
-      ${skyRows}
+      ${skyRows}${appHookPipe('teamRoomHtml', '', R)}
       <div class="set-row"><span>인터콤</span><div><button type="button" class="sim-btn${team.micOn ? ' on' : ''}" data-tm="mic">🎙 마이크 ${team.micOn ? '끄기' : '켜기'}</button><button type="button" class="sim-btn" data-tm="spk">${team.spk ? '🔊 듣는 중' : '🔇 듣기 꺼짐'}</button></div></div>
       <div class="set-row"><span>화면</span><div>${team.role === 'radar' ? '<button type="button" class="sim-btn" data-tm="coord">📍 좌표 전송</button>' : ''}<button type="button" class="sim-btn" data-tm="relayout">↺ 임무 화면으로 다시</button><button type="button" class="sim-btn tm-leave" data-tm="leave">🚪 방 나가기</button></div></div>
       <div class="set-note">${TEAM_ROLES[team.role][1]} ${TEAM_ROLE_TIP[team.role]}. 전탐사와 조종사(기체)의 VENDOR 는 같이 움직입니다 — 마지막에 만진 쪽이 이끕니다.${R.sky ? ' 🌐 같은 하늘에는 기체 자리 · 콜사인 · 기종 · 방 이름과 📻 공용 글만 나갑니다(암호화하지 않으니 비밀은 적지 마십시오 — 방 안의 화면 · 좌표 · 음성은 그대로 방 열쇠로 암호화).' : ''}</div>`;

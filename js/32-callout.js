@@ -364,6 +364,7 @@ function atcOnTx(freq, delayMs = 1500) {
     else atcExpect = null;
     return null;
   }
+  if (appHookPipe('atcHuman', false, freq)) return null;   // 그 주파수를 TEAM WORK 의 사람 관제사가 듣고 있다 — 가상 관제는 비킨다(72-radio)
   const fac = atcFacility(freq); if (!fac) return null;
   clearTimeout(_atcT); _atcT = setTimeout(() => atcReply(fac), delayMs);
   return fac;
@@ -420,11 +421,13 @@ function kuhPtt(on) {
     const t = kuhTxTarget();
     if (!t.ok) { try { uiToast(`송신 안 됨 — ${t.why}`, 'warn', 2000); } catch (e) { _swallow(e); } return; }
     _kuhTx = true; _kuhTxTgt = t;
+    appHookRun('radioTx', true, t);   // 📻 TEAM WORK 무전 음성(72-radio) — 이 주파수로 내 목소리를 보낸다
     try { uiToast(`🎙 송신 — ${t.name}${t.f ? ' ' + t.f.toFixed(3) : ''}`, '', 1500); } catch (e) { _swallow(e); }
     try { atcPttStart(); } catch (e) { _swallow(e); }
     try { const ac = _adfAudioCtx(); if (ac && ac.state === 'running') _kuhTxSnd = _b206TxNoise(ac, 0.01); } catch (e) { _swallow(e); }
   } else {
     _kuhTx = false; const t = _kuhTxTgt; _kuhTxTgt = null;
+    appHookRun('radioTx', false, t);
     try { if (_kuhTxSnd) { const s0 = _kuhTxSnd, ac = s0.src.context; _kuhTxSnd = null; s0.g.gain.linearRampToValueAtTime(0, ac.currentTime + 0.15); s0.src.stop(ac.currentTime + 0.16); } } catch (e) { _swallow(e); }
     if (t && t.f && !t.noAtc) try { atcOnTx(t.f); } catch (e) { _swallow(e); }
     else if (t && t.noAtc && atcExpect) try { atcOnTx(0); } catch (e) { _swallow(e); }      // 리드백을 다른 무전기로 했어도 듣기는 마친다
@@ -435,6 +438,7 @@ function kuhPtt(on) {
 function kuhTxOn() { return _kuhTx; }
 // 두 기종 함께 — 조이스틱 · 키 PTT
 function radioPtt(on) {
+  if (appHookPipe('radioPtt', false, !!on)) return;   // TEAM WORK 의 관제사 · 전탐사 · 모니터 — 무전 창에서 고른 주파수로(72-radio)
   if (acB206()) { b206Ptt(on); }
   else kuhPtt(on);
 }

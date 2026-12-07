@@ -29,7 +29,7 @@ export function fakeLink() {   // teamsky.mjs 도 쓴다
   };
 }
 // 마이크 — 머리 없는 브라우저에는 장치가 없다: 소리 만드는 것(oscillator)을 마이크로 준다
-function fakeMic() {
+export function fakeMic() {   // teamradio.mjs 도 쓴다
   const gum = async () => {
     const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), d = ac.createMediaStreamDestination();
     o.connect(d); o.start(); return d.stream;
@@ -252,7 +252,8 @@ export async function run(page, t) {
   await p1.evaluate(() => { team.voiceT = 0; }); await p2.evaluate(() => { team.voiceT = 0; });
   const rtcOk = () => {
     const ids = Object.keys(team.pcs); if (!ids.length) return false;
-    const r = team.pcs[ids[0]]; return r.pc.signalingState === 'stable' && !!r.pc.remoteDescription && !!r.pc.localDescription;
+    const r = team.pcs[ids[0]]; return r.pc.signalingState === 'stable' && !!r.pc.remoteDescription && !!r.pc.localDescription &&
+      team.micOn && !!(r.tr && r.tr.sender.track);   // 마이크 소리가 실린 뒤(replaceTrack 은 비동기 — 바쁘면 늦다)
   };
   await p1.waitForFunction(rtcOk, null, { timeout: 15000 }).catch(() => {});
   await p2.waitForFunction(rtcOk, null, { timeout: 15000 }).catch(() => {});

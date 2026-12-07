@@ -133,8 +133,9 @@ function fcpSync(which) {
     }
     try { drawPFD(); fcpsSync(); } catch (e) { _swallow(e); }
   } else if (which === 'hdg') {
-    // IAS·ALT 처럼 한 번 더 누르면 푼다. NAV 가 걸려 있으면 HDG 로 넘긴다(지금 헤딩 유지).
-    if (navApOn) toggleNavAp();
+    // IAS·ALT 처럼 한 번 더 누르면 푼다. NAV 가 걸려 있으면 HDG 로 넘긴다(NAV 를 풀고 — 같은 롤 축이라 함께 걸리지 않는다)
+    //   NAV 중에 노브로 버그를 옮겨 두었으면 그 버그로, 아니면 지금 헤딩 유지
+    if (navApOn) { const pre = fcpPre.hdg ? selHdg : null; toggleNavAp(); if (pre !== null) { selHdg = pre; hdgTurnDir = 0; } }
     else if (hdgSelOn) hdgRelease();
     else {
       // 노브로 버그를 옮겨 두었으면 그 버그로, 아니면 지금 헤딩으로 건다
@@ -656,6 +657,8 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
         }
       }
 
+      // NAV · HDG 는 같은 롤 축 — 둘이 함께 걸려 있으면(다른 길로 HDG 를 켰다) NAV 가 몬다 · HDG 는 끈다(표시가 함께 켜지지 않게)
+      if (navApOn && hdgSelOn) { hdgSelOn = false; hdgTurnDir = 0; }
       // HDG SEL: 선택 헤딩까지 표준선회(속도의 16% 뱅크). NAV AP·GSPD가 우선.
       // 계기 헤딩(hdgInd)을 맞춘다 — DG 오차가 있으면 실제 기수는 그만큼 비껴 난다.
       if (hdgSelOn && rollApOn && !navApOn && !gspdOn && !gspdCoasting) {

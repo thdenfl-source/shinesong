@@ -264,8 +264,9 @@ function _fmsPage() {
     set(0, 'CMD HDG', 'INTERCEPT', 'c'); set(1, `${hdgSelOn ? _f3(toMag(selHdg)) + '°' : '---'}`, navApOn ? 'NAV CPL' : 'ARM>');
     set(2, 'TURN L/R xx°', '', 'c'); set(3, '<L90 · R45 …', '');
     set(8, '', 'CNCL HDG', 'c'); set(9, '', 'CNCL>');
-    P.L[0] = () => { const n = parseInt(take(), 10); if (Number.isFinite(n)) { try { selHdg = toTrue(clamp(n, 1, 360)) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); } } };
-    P.L[1] = () => { const m = /^([LR])(\d{1,3})$/.exec(take()); if (m) { const n = +m[2] * (m[1] === 'L' ? -1 : 1); try { selHdg = ((Math.round(hdgInd() + n) + 359) % 360) + 1; hdgTurnDir = Math.sign(n); hdgSelOn = true; rollApOn = true; if (navApOn) toggleNavAp(); } catch (e) { _swallow(e); } } };
+    // HDG 를 넣으면 NAV 를 먼저 푼다(같은 롤 축) — 뒤에 풀면 '지금 헤딩 유지'가 넣은 값을 덮었다
+    P.L[0] = () => { const n = parseInt(take(), 10); if (Number.isFinite(n)) { try { if (navApOn) toggleNavAp(); selHdg = toTrue(clamp(n, 1, 360)) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; } catch (e) { _swallow(e); } } };
+    P.L[1] = () => { const m = /^([LR])(\d{1,3})$/.exec(take()); if (m) { const n = +m[2] * (m[1] === 'L' ? -1 : 1); try { if (navApOn) toggleNavAp(); selHdg = ((Math.round(hdgInd() + n) + 359) % 360) + 1; hdgTurnDir = Math.sign(n); hdgSelOn = true; rollApOn = true; } catch (e) { _swallow(e); } } };
     P.R[0] = () => { try { if (!navApOn) toggleNavAp(); } catch (e) { _swallow(e); } };
     P.R[4] = () => { try { hdgRelease(); if (S.awp >= 0 && !navApOn) toggleNavAp(); } catch (e) { _swallow(e); } };
   } else if (f.page === 'VNAV') {
