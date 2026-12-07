@@ -190,6 +190,8 @@ try {
     let tim = null; try { tim = JSON.parse(fs.readFileSync(new URL('./timings.json', import.meta.url), 'utf8')); } catch (e) { tim = null; }
     if (tim) {
       const est = s => Number.isFinite(tim[s.name]) ? tim[s.name] : 20;      // 표에 없는 새 검사는 20초로 친다
+      const miss = picked.filter(s => !Number.isFinite(tim[s.name])).length;
+      if (miss > 5) console.log(`시간표에 없는 묶음 ${miss}개 — 조각이 고르지 않을 수 있다(node tools/update-timings.mjs --ci)`);
       const load = Array(n).fill(0), part = Array.from({ length: n }, () => []);
       picked.map((s, k) => ({ s, k, t: est(s) })).sort((a, b) => b.t - a.t || a.k - b.k).forEach(x => {
         let j = 0; for (let q = 1; q < n; q++) if (load[q] < load[j]) j = q;
