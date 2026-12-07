@@ -55,7 +55,7 @@ function _b206ValsRest(on, tq, nr, gal, n1) {
     ias: _b206Num(() => S.spd, 0), alt: _b206Num(() => S.alt, 0), vs: _b206Num(() => S.vs, 0),
     pit: _b206Num(() => S.pit, 0), bnk: _b206Num(() => S.bnk, 0),
     hdg: _b206Num(() => (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), 0),
-    hdgBug: _b206Num(() => selHdg, 0),
+    hdgBug: _b206Num(() => (typeof toMag === 'function' ? toMag(selHdg) : selHdg), 0),   // selHdg 는 진방위 — 카드(자북)와 같게
     // 방향지시계(DG)가 보이는 계기 헤딩 — SLAVE(MG)면 자기 헤딩 그대로 · FREE(DG)면 자이로만(어긋난 만큼 · 07-sim.js dgAdjust)
     hdgI: _b206Num(() => (typeof toMag === 'function' ? toMag(hdgInd()) : S.hdg), 0),
     slip: _b206Num(() => ((typeof gpsMode !== 'undefined' && gpsMode) ? 0 : slipBall) / (typeof SLIP_BALL_FS !== 'undefined' ? SLIP_BALL_FS : 8), 0),

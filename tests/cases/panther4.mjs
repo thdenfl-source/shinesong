@@ -15,9 +15,9 @@ export async function run(page, t) {
       try { const c = document.createElement('canvas'); c.width = 1200; c.height = 744; pantherDrawTo(c); } finally { _pan7 = o0; } return got; };
     S.running = false; S.alt = 1500; S.spd = 70.4; S.lat = 35.1; S.lon = 129.0;
     if (iasModeOn()) fcpSync('ias');
-    selHdg = 123; o.win0 = seen();
+    selHdg = toTrue(123); o.win0 = seen();   // selHdg 는 진방위 — 창은 자북(123)
     // HDG 노브 — 한 번 1° · 누르고 있으면 빨라진다
-    panKnobHold('hdg', 1); _panKnobStop(); o.hdg1 = selHdg;
+    const hA = selHdg; panKnobHold('hdg', 1); _panKnobStop(); o.hdg1 = selHdg - hA;
     panKnobHold('hdg', 1); const h0 = selHdg; await w(900); const h1 = selHdg; await w(900); const h2 = selHdg; _panKnobStop(); await w(300);
     o.hdgHold = [h1 - h0, h2 - h1, selHdg - h2];
     panKnobHold('hdg', -1); _panKnobStop(); o.hdgDn = h2 - selHdg;
@@ -35,7 +35,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(r.win0.includes('123') && r.win0.includes('   '), `HSI 12시 창에 선택 헤딩(123) · 속도계 창은 A/S 전 비어 있다 (${r.win0.join(' · ')})`);
-  t.eq(r.hdg1, 124, 'HDG 노브 — 한 번 누르면 1°');
+  t.eq(r.hdg1, 1, 'HDG 노브 — 한 번 누르면 1°');
   t.ok(r.hdgHold[0] >= 2 && r.hdgHold[1] > r.hdgHold[0] * 2 && r.hdgHold[2] === 0, `HDG 노브 — 누르고 있으면 빨라지고(0.9초씩 ${r.hdgHold[0]}° → ${r.hdgHold[1]}°) 떼면 멎는다`);
   t.eq(r.hdgDn, 1, 'HDG 노브 반대쪽 — 1° 줄인다');
   t.ok(r.as && r.spd0 === 70 && r.win1.includes(' 70'), `A/S 를 걸 때의 속도(70kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
@@ -93,13 +93,13 @@ export async function run(page, t) {
     const c = document.getElementById('pfd-ov-cvs'), o = { shown: c && c.getClientRects().length > 0, map: !!(c && c._panOv) };
     if (!o.map) return o;
     const seenOv = () => { const got = []; const o0 = _pan7; _pan7 = function (g, x, y, h, txt) { got.push(String(txt)); return o0.apply(this, arguments); }; try { pfdOverlayDraw(true); } finally { _pan7 = o0; } return got; };
-    selHdg = 200; o.win = seenOv().includes('200');
+    selHdg = toTrue(200); o.win = seenOv().includes('200'); const b0 = selHdg;   // 창은 자북
     const at = (k, side) => { const { cx, cy, R } = PAN_OV_HSI, s = k === 'hdg' ? -1 : 1, r = c.getBoundingClientRect(), T = c._panOv;
       const x = cx + s * R * 0.86 + side * R * 0.08, y = cy + R * 0.86;
       return { clientX: r.left + (x * T.a + T.e) * r.width / c.width, clientY: r.top + (y * T.a + T.f) * r.height / c.height }; };
     const press = p => { document.elementFromPoint(p.clientX, p.clientY).dispatchEvent(new PointerEvent('pointerdown', Object.assign({ bubbles: true, cancelable: true }, p)));
       document.dispatchEvent(new PointerEvent('pointerup', Object.assign({ bubbles: true }, p))); };
-    press(at('hdg', 1)); o.up = selHdg; press(at('hdg', -1)); press(at('hdg', -1)); o.dn = selHdg;
+    press(at('hdg', 1)); o.up = 200 + selHdg - b0; press(at('hdg', -1)); press(at('hdg', -1)); o.dn = 200 + selHdg - b0;
     togglePfdOverlay();
     return o;
   });
@@ -175,6 +175,49 @@ export async function run(page, t) {
     return o;
   });
   t.ok(ck.view && ck.ck && ck.out, `팬더 — 3D 단독은 보기만(조종간 없음) · 거기서 Cockpit 을 누르면 Cockpit Mode(조종간) · 한 번 더 누르면 분할 (${JSON.stringify(ck)})`);
+
+  // HSI HDG 노브로 고른 헤딩으로 HDG 모드가 실제로 돈다(MASTER 쪽) · MASTER 가 아닌 쪽은 그 버그만 — 왜 안 도는지 알린다 ·
+  //   칵핏 겹친 HSI 는 노브가 돌리는 MASTER 쪽 버그를 그린다(Cockpit Mode 를 끈 뒤 — 검사 창의 3D 조종석은 한 박자가 0.5초를 넘어 비행이 멎는다)
+  const hd = await page.evaluate(() => {
+    const o = {}, k0 = { m: plc.master, run: S.running, spd: S.spd, alt: S.alt, hdg: S.hdg, sel: selHdg };
+    plc.master = 'PIL'; panSelSync(); S.spd = 90; S.alt = 1500; S.hdg = 100; S.running = true;
+    if (hdgSelOn) hdgRelease(); fcpPre.hdg = false; plcCdv('hdg'); o.on = hdgSelOn;   // 지금 헤딩으로 걸고
+    o.want = String(((Math.round(toMag(hdgInd())) + 30 + 359) % 360) + 1).padStart(3, '0');   // 창은 자북
+    panSelStep('R', 'hdg', 30); o.sel = panSelHdgTxt();                              // 기장 HSI HDG 노브 +30°
+    o.k0 = k0;
+    return o;
+  });
+  const turned = await page.waitForFunction(() => S.bnk > 3 && S.hdg > 101, null, { timeout: 8000 }).then(() => true).catch(() => false);
+  const hd2 = await page.evaluate(k0 => {
+    const o = { hdg: Math.round(S.hdg), bnk: Math.round(S.bnk) }, toasts = () => [...document.querySelectorAll('.ui-toast-wrap > *')].map(e => e.textContent).join(' | ');
+    try {
+      _panSideHintT = -1e9; const s0 = selHdg; panSelStep('L', 'hdg', -40); o.coupler = selHdg === s0; o.hint = /부조종사\(왼쪽\) HSI HDG — AFCS MASTER 가 PIL/.test(toasts());
+      let sd = null; const d0 = _panHsi; _panHsi = function (g, cx, cy, R, v, win, s) { sd = s; return d0.apply(this, arguments); };
+      try { plc.master = 'COP'; panSelSync(); const c = document.createElement('canvas'); c.width = 600; c.height = 420; pantherOverlayDraw(c.getContext('2d'), 0, 0, 600, 420); o.ovSd = sd; } finally { _panHsi = d0; }
+    } finally {
+      if (hdgSelOn) hdgRelease(); plc.master = k0.m; panSelSync();
+      S.running = k0.run; S.spd = k0.spd; S.alt = k0.alt; S.hdg = k0.hdg; S.bnk = 0; bankTarget = 0; selHdg = k0.sel; panSelSync();
+    }
+    return o;
+  }, hd.k0);
+  t.ok(hd.on && hd.sel === hd.want && turned, `HSI HDG 노브(기장 · AFCS MASTER PIL) — HDG 모드가 고른 헤딩(${hd.sel})으로 선회한다 (HDG ${hd2.hdg}° · 뱅크 ${hd2.bnk}°)`);
+  t.ok(hd2.coupler && hd2.hint && hd2.ovSd === 'L', `MASTER 가 아닌 쪽(부조종사) HSI 노브 — 커플러는 그대로 · 까닭을 알린다(${hd2.hint}) · 칵핏 겹친 HSI 는 MASTER 쪽 버그(COP → ${hd2.ovSd})`);
+
+  // 진북 · 자북 — selHdg 는 진방위로 지니고(HDG SEL 이 hdgInd 와 견준다) 계기에는 자북으로 보인다:
+  //   지금 헤딩에 HDG 를 맞추면 HSI 버그가 카드의 기수선(자북 헤딩)에 오고 12시 창도 그 숫자 · B206 계열 · CN-235 버그도 같다
+  const mv = await page.evaluate(() => {
+    const o = {}, k0 = { hdg: S.hdg, sel: selHdg, m: plc.master };
+    try {
+      plc.master = 'PIL'; S.hdg = 135; selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; panSelSync();
+      const card = toMag(hdgInd());
+      let got = null; const d0 = b206Dg; b206Dg = function (g, cx, cy, R, hdg, bug) { if (got === null) got = [hdg, bug]; return d0.apply(this, arguments); };
+      try { const c = document.createElement('canvas'); c.width = 600; c.height = 420; pantherOverlayDraw(c.getContext('2d'), 0, 0, 600, 420); } finally { b206Dg = d0; }
+      o.card = Math.round(got[0]); o.bugOff = Math.round(normAS(got[1] - got[0])); o.win = panSelHdgTxt('R'); o.want = String(Math.round(card)).padStart(3, '0');
+      const v = b206Vals(); o.b206 = Math.round(normAS(v.hdgBug - v.hdgI));
+    } finally { S.hdg = k0.hdg; selHdg = k0.sel; plc.master = k0.m; panSelSync(); }
+    return o;
+  });
+  t.ok(mv.bugOff === 0 && mv.win === mv.want && mv.card === +mv.want && mv.b206 === 0, `진북 · 자북 — 지금 헤딩에 맞춘 HDG 버그가 HSI 기수선에(차이 ${mv.bugOff}°) · 12시 창 ${mv.win} = 카드 ${mv.card}(자북) · B206 계열 버그 차이 ${mv.b206}°`);
 
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
   const tile = pngOf(256, 256, () => [10, 200, 40]);

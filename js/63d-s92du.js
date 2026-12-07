@@ -74,7 +74,7 @@ function _s92dMenus() {
   // N — 지금 다루는 DU 의 NAV 설정(메뉴는 한 번 만들어 DU 다섯이 함께 쓴다)
   const N = new Proxy({}, { get: (t, k) => s92du.nav[k], set: (t, k, v) => { s92du.nav[k] = v; return true; } });
   const ref = [
-    _s92dRow('HDG', () => _s92d3(_spV(() => selHdg, 360)), () => _s92dCall('applyDelta', 'hdg', -1), () => _s92dCall('applyDelta', 'hdg', 1)),
+    _s92dRow('HDG', () => _s92d3(_spV(() => toMag(selHdg), 360)), () => _s92dCall('applyDelta', 'hdg', -1), () => _s92dCall('applyDelta', 'hdg', 1)),
     _s92dRow('CRS', () => _s92d3(_spV(() => toMag(activeCrs()), 360)), () => _s92dCall('applyDelta', 'crs', -1), () => _s92dCall('applyDelta', 'crs', 1)),
     _s92dRow('IAS', () => `${Math.round(_spV(() => selSpd, 0))}`, () => _s92dCall('applyDelta', 'spd', -1), () => _s92dCall('applyDelta', 'spd', 1)),
     _s92dRow('VS', () => `${Math.round(_spV(() => selVS, 0))}`, () => _s92dCall('applyDelta', 'vs', -100), () => _s92dCall('applyDelta', 'vs', 100)),
