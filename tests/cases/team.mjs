@@ -7,7 +7,7 @@ import { netGuard } from '../lib/env.mjs';
 export const name = 'TEAM WORK';
 
 // 가짜 중계 — 실제 중계처럼 '+' 무늬 구독 · 남겨 두는 글(구독하면 바로 받는다) · 보낸 글 기록(window.__tmPubs)
-function fakeLink() {
+export function fakeLink() {   // teamsky.mjs 도 쓴다
   window.__tmPubs = [];
   window._teamLinkFactory = onMsg => {
     const bc = new BroadcastChannel('__fakemq'), subs = new Set();
