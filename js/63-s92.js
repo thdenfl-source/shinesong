@@ -384,6 +384,7 @@ function s92RtnPush() {
     if (typeof tdOn !== 'undefined' && tdOn) tdownRelease();
     if (typeof gaOn !== 'undefined' && gaOn) gaRelease();
     if (!crhtOn) { selCrht = Math.max(50, Math.round(radarAltFt() / 10) * 10); crhtOn = true; hhtOn = false; altHoldOn = false; }
+    if (navApOn) toggleNavAp();   // RTN 은 HDG 로 간다 — NAV 와 같은 롤 축이라 함께 걸지 않는다
     simIasOn = true; hdgSelOn = true; rollApOn = true; bankTarget = 0;
   } catch (e) { _swallow(e); }
   s92sar.rtn = true; _s92Btns(); s92RtnStep();
@@ -395,7 +396,7 @@ function s92RtnInfo() {
 }
 function s92RtnStep() {
   if (!s92sar.rtn) return;
-  if (!_s92T(() => simModeOn && simIasOn && crhtOn && !gspdOn, false)) { s92sar.rtn = false; return; }   // 조종사가 축을 가져갔다
+  if (!_s92T(() => simModeOn && simIasOn && crhtOn && !gspdOn && !navApOn, false)) { s92sar.rtn = false; return; }   // 조종사가 축을 가져갔다(NAV 를 걸었으면 롤 축은 NAV 몫)
   const { nm, brg } = s92RtnInfo();
   if (nm < S92_RTN.capNm && S.spd < S92_RTN.capKt) { s92sar.rtn = false; s92HovHold(); return; }
   try {

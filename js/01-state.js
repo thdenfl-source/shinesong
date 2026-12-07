@@ -1145,6 +1145,9 @@ function toggleNavAp() {
   navArmed = false;
   _shipNavPhase = null;              // 함정 접근 차례는 걸 때마다 처음부터 고른다
   { const b = document.getElementById('nav-ap-btn'); if (b) b.classList.toggle('on', navApOn); }   // FCP NAV 는 없앴다(SIMPLE 패널 NAVD CPL)
+  // NAV · HDG 는 같은 롤 축을 몬다 — NAV 가 걸리면 HDG 는 풀린다(FCP HDG 등 · FMA 가 함께 켜져 있었다)
+  //   (무장 NAV 는 그대로 HDG 와 함께 간다 — 코스를 잡는 순간 여기로 와서 HDG 가 꺼진다)
+  if (navApOn) { hdgSelOn = false; hdgTurnDir = 0; fcpPre.hdg = false; }
   if (!navApOn) {
     navBcOn = false;                 // 백코스도 함께 푼다
     if (holdOn) holdExit();          // NAV 해제 시 홀딩도 해제
