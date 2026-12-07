@@ -2,6 +2,7 @@
 export const name = '스모크';
 
 import { readFileSync } from 'node:fs';
+import { frames } from '../lib/env.mjs';
 const _navSrc = readFileSync(new URL('../../js/20-navaids.js', import.meta.url), 'utf8');
 const _navPart = k => (_navSrc.split('const NAVAID_' + k)[1] || '').split('];')[0];
 const NAV_N = { vor: (_navPart('VOR').match(/"id":/g) || []).length, ndb: (_navPart('NDB').match(/"id":/g) || []).length, int: (_navPart('INT').match(/"id":/g) || []).length };
@@ -63,13 +64,13 @@ export async function run(page, t) {
 
   // CDU 주요 화면이 오류 없이 렌더되는가
   await page.evaluate(() => selectPanel('right', 'cdu'));
-  await page.waitForTimeout(250);
+  await frames(page, 2);   // (27 — 고정 대기 대신 그림 박자)
   const modes = ['HOME', 'AIRFIELD', 'CHARTS', 'UTIL', 'PERF', 'AUDIO', 'INTERCOM',
                  'XPDR_MODE', 'TRACKPOINT', 'SETTINGS', 'CONTROLS', 'CHECKLIST', 'TCAS', 'TCAS_XPDR'];
   page.errors.length = 0;
   for (const m of modes) {
     await page.evaluate(mm => { try { switchMode(mm); } catch (e) { throw e; } }, m);
-    await page.waitForTimeout(90);
+    await frames(page, 1);
   }
   t.eq(page.errors.length, 0,
     `CDU ${modes.length}개 화면 렌더 오류 없음${page.errors.length ? ': ' + page.errors.join(' | ') : ''}`);
@@ -77,12 +78,12 @@ export async function run(page, t) {
   // Back 버튼이 실제로 화면을 바꾸는가 (체크리스트 하위 → 상위)
   page.errors.length = 0;
   await page.evaluate(() => CDU_ACT.clOpen());
-  await page.waitForTimeout(200);
+  await frames(page, 1);
   await page.evaluate(() => CDU_ACT.clInto(0));
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => document.querySelector('#cdu-wrap .nav-btn') && /Back/.test(document.getElementById('cdu-wrap').textContent), null, { timeout: 5000 }).catch(() => {});
   const back = await page.$('#cdu-wrap .nav-btn:has-text("Back")');
   t.ok(!!back, '체크리스트 Back 버튼 존재');
-  if (back) { await back.click(); await page.waitForTimeout(250); }
+  if (back) { await back.click(); await page.waitForFunction(() => window.currentMode === 'CHECKLIST', null, { timeout: 5000 }).catch(() => {}); await frames(page, 1); }
   const mode = await page.evaluate(() => window.currentMode);
   t.eq(mode, 'CHECKLIST', 'Back 1회 — 체크리스트 상위로 복귀');
   t.eq(page.errors.length, 0, `Back 클릭 오류 없음${page.errors.length ? ': ' + page.errors.join(' | ') : ''}`);

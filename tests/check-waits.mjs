@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAX = 87;    // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다) → 87(4 고정 대기 줄이기 — 앱 박자 ticks · 그림 박자 frames(lib/env.mjs) · 그렇게 될 때까지)
+const MAX = 76;    // 2026-12 — 184 → 167(openApp · '시작하기' 다시 누르기 29곳을 조건 대기로) → 164(C-5000 PUSH ON 깜빡임을 그릴 때마다 적어 잰다) → 87(4 고정 대기 줄이기 — 앱 박자 ticks · 그림 박자 frames(lib/env.mjs) · 그렇게 될 때까지) → 76(27 — 스모크 · 환경 탭 · 지도 끌기의 창 크기 · 화면 바꿈 뒤 대기를 그림 박자 · 상태 확인으로)
 const rows = [];
 for (const dir of ['tests/cases', 'tests/lib']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir))) {

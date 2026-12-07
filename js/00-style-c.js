@@ -647,7 +647,7 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
 .tm-coord-box .tm-c-quick, .tm-coord-box .tm-c-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; align-items: center; }
 .tm-coord-box .tm-c-quick .sim-btn, .tm-coord-box .tm-c-foot .sim-btn { width: auto; flex: 1 1 auto; margin: 0; padding: 6px 8px; font-size: 12px; }
 .tm-coord-box .sim-btn.on { background: #1d5a7a; color: #fff; }
-.tm-coord-box .tm-send { background: #14532d !important; border-color: #3aa76d; font-size: 14px !important; }
+.tm-coord-box .tm-c-foot .sim-btn.tm-send { background: #14532d; border-color: #3aa76d; font-size: 14px; }   /* 27 — .sim-btn.on · .tm-c-foot .sim-btn 보다 구체적으로 */
 .tm-coord-box .tm-c-ok { font-family: monospace; font-size: 15px; color: #7dff3a; padding: 8px 0; }
 .tm-coord-box .tm-ok { color: #7dff3a; } .tm-coord-box .tm-err { color: var(--c-warn); margin-top: 6px; font-size: 12px; }
 #team-coord-card { display: none; position: fixed; left: 50%; top: 110px; transform: translateX(-50%); z-index: 30025; flex-direction: column; gap: 4px; max-width: min(560px, 94vw);

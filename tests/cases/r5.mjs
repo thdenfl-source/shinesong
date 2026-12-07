@@ -1,17 +1,18 @@
 // 지도에서 항공기 끌기(북쪽 위 · 기수 위 모두 끈 쪽으로) · 조이스틱 컬렉티브 동작 · 빛줄기 · MQTT 중계 패킷
+import { frames } from '../lib/env.mjs';
 export const name = '지도 끌기 · 조이스틱 동작 · 빛줄기';
 
 async function dragAc(page, dx, dy) {
   const b = await page.evaluate(() => { const r = acMarker.getElement().getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await page.mouse.move(b.x, b.y); await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(b.x + dx * i / 8, b.y + dy * i / 8);
-  await page.mouse.up(); await page.waitForTimeout(150);
+  await page.mouse.up(); await frames(page, 2);   // (27 — 끌기가 끝난 뒤 그림 박자)
 }
 
 export async function run(page, t) {
   // ── 지도 끌기 ──
   await page.evaluate(() => { selectPanel('right', 'map', true); if (S.running) toggleSim(); if (followMode) toggleFollow(); if (mapHdgUp) toggleMapOrient(); S.hdg = 90; S.lat = 37.3; S.lon = 126.6; leafMap.setView([S.lat, S.lon], 12, { animate: false }); updateAcOnMap(); });
-  await page.waitForTimeout(300);
+  await frames(page, 3);
   const p0 = await page.evaluate(() => ({ lat: S.lat, lon: S.lon }));
   await dragAc(page, 80, 0);
   const pN = await page.evaluate(() => ({ lat: S.lat, lon: S.lon }));

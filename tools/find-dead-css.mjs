@@ -83,7 +83,9 @@ for (const o of out) console.log(`  ${o.f}:${o.line}  ${o.sel}   ← ${o.names.j
 //   2026-12 둘째 — 32개를 더 걷어 냈다(110 → 78): 늘 다른 !important 가 이기던 것(창 위 탭 줄의 동작 단추 색 · CDU 홈 단추 바탕),
 //   다투는 규칙이 없던 것(감춘 단추 · 3D 버튼 줄), 선택자를 구체적으로 써서 이기게 한 것(.icon-box.func-active · .ship-num.ship-clr).
 //   28가지 화면(기종 7 · 2/3/4 분할 · 단독 · 칵핏 · Simple · 휴대폰 · 절차 훈련판)과 올림 · 누름 상태에서 모든 요소의 계산된 꾸밈이 같음을 쟀다.
-const IMPORTANT_MAX = 78;
+//   2026-12 셋째(26~30 묶음의 27) — 12개 더(78 → 66): 좌표 전송 · 호이스트 UP/DOWN · 오버헤드 묶음 테 · 부조종사 점검표 · 공항 기상 닫기 단추를
+//   다투는 규칙보다 구체적인 선택자로(검사 '디자인 — 토큰 · 탭 · 단추' 가 계산된 꾸밈을 잰다).
+const IMPORTANT_MAX = 66;
 const nImp = blocks.reduce((n, b) => n + (b.css.replace(/\/\*[\s\S]*?\*\//g, '').match(/!important/g) || []).length, 0);
 if (nImp > IMPORTANT_MAX) console.log(`✗ !important ${nImp}개 — 상한 ${IMPORTANT_MAX}개를 넘었다(새로 쓰지 말고 선택자를 구체적으로)`);
 else console.log(`!important ${nImp}개 (상한 ${IMPORTANT_MAX}${nImp < IMPORTANT_MAX ? ' — 줄었으면 IMPORTANT_MAX 도 줄인다' : ''})`);
