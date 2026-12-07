@@ -1357,6 +1357,7 @@ switchMode('HOME');
         return { act: freqs[k].act, stb: freqs[k].stb };
     };
     window.cduRadio          = k => freqs[k] ? { act: freqs[k].act, stb: freqs[k].stb } : null;
+    window.cduMonOn          = k => !!monStates[k];   // 감시(MON)를 켰는가 — 72-radio 가 듣는 무전기를 고른다
     // 흰수리 PTT(32-callout.js kuhPtt) — 지금 고른 MIC(COM1 · COM2 · U/VHF · VHF-FM · PA · OFF)
     window.cduMic            = () => micSelected;
     window.cduMicFreq        = () => micFreqText();

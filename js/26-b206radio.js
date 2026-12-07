@@ -170,6 +170,7 @@ function b206Ptt(on) {
   const t = b206TxTarget();
   if (on && !t.ok) { try { uiToast(`송신 안 됨 — ${t.why}`, 'warn', 2000); } catch (e) { _swallow(e); } return; }
   _b206Tx = on;
+  appHookRun('radioTx', on, t);   // 📻 TEAM WORK 무전 음성(72-radio)
   if (on && typeof atcPttStart === 'function') atcPttStart();     // 리드백이면 듣기 시작(32-callout.js)
   const ac = _adfAudioCtx(), v = b206r.aud.ivol / 10;
   try {

@@ -29,7 +29,7 @@ export function fakeLink() {   // teamsky.mjs 도 쓴다
   };
 }
 // 마이크 — 머리 없는 브라우저에는 장치가 없다: 소리 만드는 것(oscillator)을 마이크로 준다
-function fakeMic() {
+export function fakeMic() {   // teamradio.mjs 도 쓴다
   const gum = async () => {
     const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), d = ac.createMediaStreamDestination();
     o.connect(d); o.start(); return d.stream;
