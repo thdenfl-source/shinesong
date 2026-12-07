@@ -655,6 +655,40 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
 #team-coord-card b { color: #8dffb9; font-size: 16px; } #team-coord-card span { font-size: 13px; }
 #team-coord-card div { display: flex; gap: 6px; } #team-coord-card .sim-btn { width: auto; flex: none; margin: 0; padding: 6px 14px; }
 #team-coord-card .sim-btn.on { background: #14532d; color: #fff; border-color: #3aa76d; font-weight: bold; }
+/* 💡 건의사항(73-feedback.js) — 시작 화면 단추 · 창(시작 잠금 덮개 2147483000 보다 위) */
+#gate-fb { order: 9; display: flex; gap: 6px; align-items: baseline; justify-content: center; margin-top: 4px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px dashed #5a6a3a; background: rgba(255,210,58,0.06); color: #ffe48a; font-size: 14px; }
+#gate-fb span { font-size: 11px; color: #a9b28a; }
+#gate-fb:hover, #gate-fb:focus { border-style: solid; border-color: #ffd23a; background: rgba(255,210,58,0.14); outline: none; }
+#fb-wrap { display: none; position: fixed; inset: 0; z-index: 2147483100; align-items: center; justify-content: center; padding: 12px; background: rgba(0,0,0,0.6); overflow-y: auto; }
+#fb-wrap .fb-box { display: flex; flex-direction: column; gap: 8px; width: min(640px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; margin: auto; padding: 14px 16px;
+  background: #0d151d; border: 1px solid #ffd23a; border-radius: 10px; color: #e6edf3; font: 13px/1.5 sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+#fb-wrap .fb-head { display: flex; align-items: center; gap: 8px; font-size: 16px; color: #ffe48a; }
+#fb-wrap .fb-sp { flex: 1; }
+#fb-wrap .fb-tabs, #fb-wrap .fb-tools, #fb-wrap .fb-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#fb-wrap .fb-tab { flex: 1; padding: 7px; border-radius: 6px; cursor: pointer; border: 1px solid #2f4a5a; background: rgba(255,255,255,0.04); color: #c8d6e2; font-size: 14px; }
+#fb-wrap .fb-tab.on { border-color: #ffd23a; background: rgba(255,210,58,0.16); color: #fff; font-weight: bold; }
+#fb-wrap .fb-btn { padding: 5px 10px; border-radius: 6px; cursor: pointer; border: 1px solid #2f5a6a; background: rgba(0,229,255,0.08); color: #e8f6ff; font-size: 13px; }
+#fb-wrap .fb-btn.on { border-color: var(--c-accent); background: rgba(0,229,255,0.22); font-weight: bold; }
+#fb-wrap .fb-go { border-color: #ffd23a; background: rgba(255,210,58,0.18); color: #fff; font-weight: bold; padding: 7px 16px; }
+#fb-wrap .fb-del { border-color: #7a3a3a; background: rgba(255,80,80,0.08); color: #ffc8c8; }
+#fb-wrap .fb-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#fb-wrap .fb-row input { flex: 1 1 180px; }
+#fb-wrap input, #fb-wrap select, #fb-wrap textarea { font: 14px sans-serif; padding: 7px 9px; border-radius: 6px; border: 1px solid #3a4a5a; background: #05080c; color: #fff; outline: none; box-sizing: border-box; }
+#fb-wrap textarea { width: 100%; resize: vertical; min-height: 120px; line-height: 1.5; }
+#fb-wrap input:focus, #fb-wrap textarea:focus, #fb-wrap select:focus { border-color: #ffd23a; }
+#fb-wrap .fb-note { color: #9fb0c0; font-size: 12px; }
+#fb-wrap .fb-cnt { color: #8fa6b6; font-size: 11px; }
+#fb-wrap .fb-msg { min-height: 16px; font-size: 12px; color: #9fb0c0; }
+#fb-wrap .fb-msg.ok { color: #7dff9a; } #fb-wrap .fb-msg.warn { color: #ffb15a; }
+#fb-wrap .fb-sub { margin-top: 4px; color: #ffe48a; font-weight: bold; font-size: 13px; } #fb-wrap .fb-sub i { color: #8fa6b6; font-weight: normal; font-size: 11px; }
+#fb-wrap .fb-list { display: flex; flex-direction: column; gap: 6px; }
+#fb-wrap .fb-item { padding: 8px 10px; border-radius: 8px; border: 1px solid #24384a; background: rgba(255,255,255,0.03); }
+#fb-wrap .fb-item.new { border-color: #ffd23a; }
+#fb-wrap .fb-meta { color: #8fa6b6; font-size: 11px; }
+#fb-wrap .fb-text { white-space: pre-wrap; word-break: break-word; margin: 4px 0; color: #f0f5fa; }
+#fb-wrap .fb-st.st-new { color: #ffd23a; } #fb-wrap .fb-st.st-read { color: #8fd3ff; } #fb-wrap .fb-st.st-done { color: #7dff9a; } #fb-wrap .fb-st.st-del { color: #c0a0a0; }
+#fb-wrap .fb-none { color: #8fa6b6; font-size: 12px; padding: 6px 0; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

@@ -107,6 +107,11 @@
     const pw = el('gate-pw');
     if (pw && (e.target === pw || e.target === el('gate-ok'))) return;
     if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn'))) return;   // 화면 고르기 버튼(Enter·Tab)
+    const fw = el('fb-wrap');
+    if (fw && fw.style.display === 'flex') {   // 💡 건의사항 창(73-feedback.js)이 떠 있으면 — 잠긴 채 그 창에 의견을 적는다(창 밖 글쇠는 막고 Esc 는 창을 닫는다)
+      if (!fw.contains(e.target)) { e.stopImmediatePropagation(); if (e.type === 'keydown' && e.key === 'Escape' && typeof fbClose === 'function') fbClose(); }
+      return;
+    }
     e.stopImmediatePropagation();
     if (pw && e.type === 'keydown') pw.focus();
   };
