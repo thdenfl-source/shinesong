@@ -63,6 +63,7 @@
  "joyOn": "12-joystick.js",
  "kaConState": "62b-ka32con.js",
  "kbdShortcuts": "07-sim.js",
+ "keyRemap": "00-ui.js 76-keys.js",
  "kuhSeat": "36-kuhsys.js",
  "layout:": "50-acui.js",
  "litCfg": "36-kuhsys.js",

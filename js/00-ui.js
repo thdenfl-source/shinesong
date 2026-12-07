@@ -324,7 +324,42 @@ function _keyRun(L, e) {
     if (stop) break;
   }
 }
-window.addEventListener('keydown', e => _keyRun(_keyR.win, e), true);
+// ── 단축키 바꾸기(23) — 물리 글쇠(e.code) → 앱이 받을 글쇠(e.code). 표는 76-keys.js 창이 고친다(localStorage 'keyRemap')
+//   바꾼 글쇠를 누르면(떼면) 원래 글쇠의 KeyboardEvent 를 같은 자리에 다시 쏜다 — 모든 처리(07-sim · 72-radio · 43b CN-235 ·
+//   12-joystick 키 배정 · 65-find …)가 고치지 않고 그대로 받는다. 다른 글쇠로 옮겨 간 원래 글쇠는 쉰다(그 글쇠가 다시
+//   다른 일을 맡았거나 조이스틱 설정에 배정됐으면 그대로). 글 입력 칸 · Ctrl/Alt/⌘ 조합 · 앱이 쏜 글쇠는 건드리지 않는다.
+//   keyRemap.cap — 76-keys 가 '새 글쇠를 누르십시오' 동안 거는 받개(다른 처리보다 먼저 받는다)
+const keyRemap = { map: {}, idle: new Set(), cap: null };
+const _KEY_TXT = { Space: ' ', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`',
+  NumpadEnter: 'Enter', NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', NumpadDecimal: '.' };
+function keyCodeKey(code, shift) {   // e.code → 그 글쇠가 내는 e.key(영문 배열 기준)
+  let m = /^Key([A-Z])$/.exec(code); if (m) return shift ? m[1] : m[1].toLowerCase();
+  m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (m) return m[1];
+  return _KEY_TXT[code] != null ? _KEY_TXT[code] : code;   // Enter · Tab · ArrowUp · PageUp · F1 … 는 이름 그대로
+}
+function keyRemapSet(m) {
+  const map = {};
+  Object.entries(m && typeof m === 'object' ? m : {}).forEach(([a, b]) => { if (/^[A-Za-z0-9]{2,24}$/.test(a) && /^[A-Za-z0-9]{2,24}$/.test(b) && a !== b) map[a] = b; });
+  keyRemap.map = map; keyRemap.idle = new Set(Object.values(map).filter(c => !map[c]));
+}
+keyRemapSet(lsJson('keyRemap', {}));
+function _keyRemapEv(e) {
+  if (!e.isTrusted || e._rk || !e.code) return false;
+  if (keyRemap.cap && e.type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); keyRemap.cap(e); return true; }
+  if (e.ctrlKey || e.metaKey || e.altKey || appKeyTyping(e)) return false;
+  const to = keyRemap.map[e.code];
+  if (!to) {
+    if (!keyRemap.idle.has(e.code) || (typeof joyKeyOwned === 'function' && joyKeyOwned(e))) return false;
+    e.preventDefault(); e.stopImmediatePropagation(); return true;   // 다른 글쇠로 옮겨 간 원래 글쇠 — 쉰다
+  }
+  e.preventDefault(); e.stopImmediatePropagation();
+  const ev = new KeyboardEvent(e.type, { key: keyCodeKey(to, e.shiftKey), code: to, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true, composed: true });
+  ev._rk = true;
+  (e.target && e.target.dispatchEvent ? e.target : document).dispatchEvent(ev);
+  return true;
+}
+window.addEventListener('keydown', e => { if (!_keyRemapEv(e)) _keyRun(_keyR.win, e); }, true);
+window.addEventListener('keyup', _keyRemapEv, true);
 document.addEventListener('keydown', e => _keyRun(_keyR.cap, e), true);
 document.addEventListener('keydown', e => _keyRun(_keyR.down, e));
 document.addEventListener('keyup', e => _keyRun(_keyR.up, e));

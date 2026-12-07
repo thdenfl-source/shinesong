@@ -523,7 +523,7 @@ function _setRender() {
 const SET_KEYS = ['appSet', 'envSet', 'scnList', 'fdrSaved', 'b206rad', 'shipMotion', 'simSound', 'autoMetarOn'];   // 예전 파일과 맞춤(늘 넣는다)
 const SET_SKIP = /^(helpDismissed|vfrUnlocked|vfrStartApt$|_|debug|diagErrLog)/;   // 진단 기록은 기기마다(옮기지 않는다)
 const SET_GROUPS = [
-  ['조종 장치', /^(joy|kbd|vStick|stick)/i],
+  ['조종 장치', /^(joy|kbd|vStick|stick|keyRemap)/i],
   ['단위', /^unit/],
   ['창 배치 · 화면', /(Split|Layout|Mode2|split|pfdSk|nightMode|extCam|fpvOn|sysLayout|Ratio|kuhSeat|fixLayer|rangeRings|trkColor|raStMode|lit)/],
   ['비행계획 · 차트', /^(fpl|savedCharts|chartCalib|navStby|vfrStartAptLast)/],
@@ -586,7 +586,7 @@ function settingsReset() {
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
-const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['📱 기기 분리(휴대폰 · 태블릿)', 'rdPanel'], ['🛰 인터넷 중계(상태 · 점검 · 예비)', 'relayOpen'], ['🛫 첫 비행 5분(시동 → 이륙)', 'ffOpen'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['💡 건의사항', 'toggleFeedback'], ['❓ 도움말', 'toggleHelp']];
+const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['📱 기기 분리(휴대폰 · 태블릿)', 'rdPanel'], ['🛰 인터넷 중계(상태 · 점검 · 예비)', 'relayOpen'], ['🛫 첫 비행 5분(시동 → 이륙)', 'ffOpen'], ['⌨ 단축키 바꾸기', 'keysOpen'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['💡 건의사항', 'toggleFeedback'], ['❓ 도움말', 'toggleHelp']];
 // 맨 위 두 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
 const TOOLS_LIVE = [
   ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],
