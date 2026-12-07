@@ -594,7 +594,7 @@ body.gate-open #gate-overlay { display: none; }
 }
 #gate-msg { min-height: 16px; color: #ff6666; font-size: 12px; text-align: center; }
 #gate-mode { display: none; flex-direction: column; gap: 10px; }
-#gate-box.choose > :not(#gate-mode):not(.gate-title) { display: none; }
+#gate-box.choose > :not(#gate-mode):not(.gate-title):not(#gate-fb) { display: none; }
 #gate-box.choose #gate-mode { display: flex; }
 .gate-mode-btn { display: flex; flex-direction: column; gap: 3px; align-items: center; padding: 12px 10px; border-radius: 8px; cursor: pointer;
                  border: 1px solid #2f5a6a; background: rgba(0,229,255,0.08); color: #e8f6ff; font-size: 15px; }
