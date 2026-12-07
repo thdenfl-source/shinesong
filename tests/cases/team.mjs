@@ -252,7 +252,8 @@ export async function run(page, t) {
   await p1.evaluate(() => { team.voiceT = 0; }); await p2.evaluate(() => { team.voiceT = 0; });
   const rtcOk = () => {
     const ids = Object.keys(team.pcs); if (!ids.length) return false;
-    const r = team.pcs[ids[0]]; return r.pc.signalingState === 'stable' && !!r.pc.remoteDescription && !!r.pc.localDescription;
+    const r = team.pcs[ids[0]]; return r.pc.signalingState === 'stable' && !!r.pc.remoteDescription && !!r.pc.localDescription &&
+      team.micOn && !!(r.tr && r.tr.sender.track);   // 마이크 소리가 실린 뒤(replaceTrack 은 비동기 — 바쁘면 늦다)
   };
   await p1.waitForFunction(rtcOk, null, { timeout: 15000 }).catch(() => {});
   await p2.waitForFunction(rtcOk, null, { timeout: 15000 }).catch(() => {});
