@@ -321,8 +321,10 @@
   }
   function _floatShown(el) { try { const v = el.ownerDocument.defaultView; return v.getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0; } catch (e) { return false; } }
   function _floatBefore() { if (!wins.length) { _floatSnap = null; return; } _floatSnap = new Set(_floatCands().filter(_floatShown)); }
+  // 그 문서가 아직 살아 있는 창(본 창 · 열린 새 창)인가 — 누르고 곧바로 닫은 새 창으로 옮기면 창이 함께 사라진다
+  function _floatLiveDoc(doc) { return doc === D || live().some(w => { try { return w.win.document === doc; } catch (e) { return false; } }); }
   function _floatAfter(doc) {
-    if (!_floatSnap || !doc || !doc.body) return;
+    if (!_floatSnap || !doc || !doc.body || !_floatLiveDoc(doc)) return;   // 0.12초 사이 닫힌 새 창 — 닫을 때 본 창으로 되돌린 창을 다시 끌고 가지 않는다
     const before = _floatSnap;
     _floatCands().forEach(el => {
       if (before.has(el) || el.ownerDocument === doc || !_floatShown(el)) return;
@@ -330,7 +332,7 @@
     });
   }
   function popoutFloatHere(el, doc) {   // 다른 파일이 부른다 — 그 요소를 doc(누른 창)으로
-    if (!el || !doc || !doc.body || el.ownerDocument === doc) return el;
+    if (!el || !doc || !doc.body || el.ownerDocument === doc || !_floatLiveDoc(doc)) return el;
     try { doc.body.appendChild(el); if (doc !== D) _floatMoved.add(el); else _floatMoved.delete(el); } catch (e) { /* 무시 */ }
     return el;
   }
