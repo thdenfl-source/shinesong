@@ -618,7 +618,10 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #team-wrap .rvc-st { font-size: 13px; line-height: 1.5; }
 #team-wrap .rvc-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 #team-wrap .rvc-in label { display: flex; align-items: center; gap: 4px; font-size: 12px; }
-#team-wrap .rvc-in input[type=text] { width: 90px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; padding: 3px 6px; }
+#team-wrap .rvc-in input[type=text], #team-wrap .rvc-in input[type=password] { width: 90px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; padding: 3px 6px; }
+#team-wrap .rvc-sec input[type=password] { width: 150px; }
+#team-wrap .rvc-tag { font: 12px monospace; color: #86efac; }
+#team-wrap .rvc-lock { font-size: 12px; color: #86efac; }
 #team-wrap .rvc-in select { max-width: 220px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; }
 #team-wrap .rvc-big { width: 100%; padding: 14px 8px; font-size: 15px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #team-wrap .rvc-ptt.rx { background: #14532d; color: #fff; border-color: #3aa76d; }
