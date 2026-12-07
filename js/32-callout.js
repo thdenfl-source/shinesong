@@ -70,7 +70,8 @@ setInterval(() => { try { raCalloutStep(); } catch (e) { _swallow(e); } }, 150);
 
 // ── ② 관제 응답 ──
 // 콜사인 — ⚙ 설정에서 바꾼다(33-train4.js appSet.callsign)
-const atcCs = () => (typeof appSet !== 'undefined' && appSet.callsign) || 'Coastguard zero one';
+//   TEAM WORK 방의 기체면 그 방 콜사인(70-team.js teamCallsign — 방을 만들 때 정한다)
+const atcCs = () => (typeof teamCallsign === 'function' && teamCallsign()) || (typeof appSet !== 'undefined' && appSet.callsign) || 'Coastguard zero one';
 const _apEn = { 인천: 'Incheon', 김포: 'Gimpo', 김해: 'Gimhae', 제주: 'Jeju', 광주: 'Gwangju', 목포: 'Mokpo', 무안: 'Muan', 군산: 'Gunsan', 여수: 'Yeosu',
   사천: 'Sacheon', 울산: 'Ulsan', 포항: 'Pohang', 대구: 'Daegu', 청주: 'Cheongju', 원주: 'Wonju', 양양: 'Yangyang', 서산: 'Seosan', 수원: 'Suwon',
   오산: 'Osan', 평택: 'Pyeongtaek', 강릉: 'Gangneung', 예천: 'Yecheon', 속초: 'Sokcho', 울진: 'Uljin', 태안: 'Taean', 정석: 'Jeongseok', 성무: 'Seongmu',

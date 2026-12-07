@@ -200,7 +200,7 @@ function _rpPos() {
     return `${Math.round(bd)} miles ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(b / 45) % 8]} of ${best.ident}`;
   } catch (e) { return 'position unknown'; }
 }
-function _rpCs() { try { return appSet.callsign || 'Coastguard zero one'; } catch (e) { return 'Coastguard zero one'; } }
+function _rpCs() { try { return atcCs(); } catch (e) { return 'Coastguard zero one'; } }   // TEAM WORK 방 콜사인 · ⚙ 설정 콜사인(32-callout.js)
 function _rpEnd() { try { const E = fuelEndurance(); if (E && E.toZeroH) return `${Math.floor(E.toZeroH)} hours ${Math.round((E.toZeroH % 1) * 60)} minutes`; } catch (e) { _swallow(e); } return 'one hour'; }
 const RADIO_PHRASES = [
   ['관제', [

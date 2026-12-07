@@ -392,7 +392,8 @@ function trafficMapSync() {
   for (const [id, m] of _tfcMk) if (!live.has(id)) { leafMap.removeLayer(m); _tfcMk.delete(id); }
   for (const t of shown) {
     const col = t.st === 'RA' ? '#ff3030' : t.st === 'TA' ? '#ffb000' : '#ffffff';
-    const html = `<div style="color:${col};font:bold 11px Arial;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 2px #000">◆ ${tcasAltTag(t)}</div>`;
+    const cs = t.remote && t.cs ? escHtml(String(t.cs).slice(0, 24)) + ' ' : '';   // 함께 나는 다른 기기의 기체(협동 비행 · TEAM WORK · 같은 하늘)는 콜사인도
+    const html = `<div style="color:${col};font:bold 11px Arial;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 2px #000">◆ ${cs}${tcasAltTag(t)}</div>`;
     let m = _tfcMk.get(t.id);
     if (!m) { m = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: 'tfc-mk', html, iconSize: [0, 0] }), interactive: false }).addTo(leafMap); _tfcMk.set(t.id, m); m._h = html; }
     else { m.setLatLng([t.lat, t.lon]); if (m._h !== html) { m.setIcon(L.divIcon({ className: 'tfc-mk', html, iconSize: [0, 0] })); m._h = html; } }
