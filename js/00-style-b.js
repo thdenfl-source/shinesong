@@ -613,6 +613,12 @@ body.gate-open #gate-overlay { display: none; }
 .acui-tour-h span { color: #8fa6b6; font-size: 11px; }
 .acui-tour p { margin: 8px 0 10px; }
 .acui-tour-b { display: flex; gap: 6px; justify-content: flex-end; }
+.ff-card .ff-dots { display: flex; gap: 4px; margin-top: 8px; }
+.ff-card .ff-dots i { flex: 1; height: 5px; border-radius: 3px; background: #34414e; }
+.ff-card .ff-dots i.ok { background: #22c55e; }
+.ff-card .ff-dots i.now { background: #ffd23a; }
+.ff-card .ff-note { color: #8fa6b6; }
+.ff-card .acui-tour-b { flex-wrap: wrap; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: var(--c-accent); background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
