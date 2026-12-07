@@ -225,7 +225,9 @@ export async function run(page, t) {
   const lb = await box('#lcon-wrap .ov-plate[data-pl="1"] .ov-lbl');
   await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2);
   // 확대 움직임이 끝날 때까지(바쁠 때 400ms 로는 덜 커진 판을 재 62% 로 실패했다 — tests/flaky.md)
-  await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8; }, null, { timeout: 6000 }).catch(() => {});
+  //   크기가 80% 를 넘은 것만으로는 아직 움직이는 중일 수 있다(82% 에서 재고 스위치를 눌러, 누른 자리가 움직이던 판의 옛 자리였다 —
+  //   2026-12-07 main CI) — 앱이 움직임 표지(ov-anim)를 걷을 때까지 기다린다
+  await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8 && !document.getElementById('lcon-stage').classList.contains('ov-anim'); }, null, { timeout: 6000 }).catch(() => {});
   const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
     return { i: consoleZoomed('lcon'), k: r.width / wr.width, back: getComputedStyle(document.getElementById('lcon-back')).display !== 'none' }; });
   await press('[data-ov="bdiPwr"] [data-hz="top"]'); const zOn = await get('bdiPwr');
@@ -242,7 +244,7 @@ export async function run(page, t) {
     document.getElementById('lcon-back').click(); await w(400);
     return { pressed, z, z0: consoleZoomed('lcon') };
   });
-  t.ok(z1.i === 1 && z1.k > 0.8 && z1.back && zOn === 'ON' && z2 === -1, `판 확대 — BLADE DE-ICE 를 누르면 창 가득(${(z1.k * 100).toFixed(0)}%) · 확대한 채 ON/OFF 조작 · Esc 로 전체`);
+  t.ok(z1.i === 1 && z1.k > 0.8 && z1.back && zOn === 'ON' && z2 === -1, `판 확대 — BLADE DE-ICE 를 누르면 창 가득(${(z1.k * 100).toFixed(0)}%) · 확대한 채 ON/OFF 조작 · Esc 로 전체(판 ${z1.i} · 돌아가기 ${z1.back} · POWER ${zOn} · Esc 뒤 ${z2})`);
   t.ok(tz.pressed === 0 && tz.z === 0 && tz.z0 === -1, `손가락 (${JSON.stringify(tz)})  — 첫 누름은 판 확대에만(PRESS TO TEST 가 눌리지 않는다) · ◀ 전체 콘솔로 돌아온다`);
   if (process.env.SHOT) {
     await page.evaluate(() => { ovhdSet('bdiPwr', 'ON'); sdfKey('pwr'); SDF.test = 0; });
