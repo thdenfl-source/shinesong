@@ -176,6 +176,33 @@ export async function run(page, t) {
   });
   t.ok(ck.view && ck.ck && ck.out, `팬더 — 3D 단독은 보기만(조종간 없음) · 거기서 Cockpit 을 누르면 Cockpit Mode(조종간) · 한 번 더 누르면 분할 (${JSON.stringify(ck)})`);
 
+  // HSI HDG 노브로 고른 헤딩으로 HDG 모드가 실제로 돈다(MASTER 쪽) · MASTER 가 아닌 쪽은 그 버그만 — 왜 안 도는지 알린다 ·
+  //   칵핏 겹친 HSI 는 노브가 돌리는 MASTER 쪽 버그를 그린다(Cockpit Mode 를 끈 뒤 — 검사 창의 3D 조종석은 한 박자가 0.5초를 넘어 비행이 멎는다)
+  const hd = await page.evaluate(() => {
+    const o = {}, k0 = { m: plc.master, run: S.running, spd: S.spd, alt: S.alt, hdg: S.hdg, sel: selHdg };
+    plc.master = 'PIL'; panSelSync(); S.spd = 90; S.alt = 1500; S.hdg = 100; S.running = true;
+    if (hdgSelOn) hdgRelease(); fcpPre.hdg = false; plcCdv('hdg'); o.on = hdgSelOn;   // 지금 헤딩으로 걸고
+    o.want = String(((Math.round(hdgInd()) + 30 + 359) % 360) + 1).padStart(3, '0');
+    panSelStep('R', 'hdg', 30); o.sel = panSelHdgTxt();                              // 기장 HSI HDG 노브 +30°
+    o.k0 = k0;
+    return o;
+  });
+  const turned = await page.waitForFunction(() => S.bnk > 3 && S.hdg > 101, null, { timeout: 8000 }).then(() => true).catch(() => false);
+  const hd2 = await page.evaluate(k0 => {
+    const o = { hdg: Math.round(S.hdg), bnk: Math.round(S.bnk) }, toasts = () => [...document.querySelectorAll('.ui-toast-wrap > *')].map(e => e.textContent).join(' | ');
+    try {
+      _panSideHintT = -1e9; const s0 = selHdg; panSelStep('L', 'hdg', -40); o.coupler = selHdg === s0; o.hint = /부조종사\(왼쪽\) HSI HDG — AFCS MASTER 가 PIL/.test(toasts());
+      let sd = null; const d0 = _panHsi; _panHsi = function (g, cx, cy, R, v, win, s) { sd = s; return d0.apply(this, arguments); };
+      try { plc.master = 'COP'; panSelSync(); const c = document.createElement('canvas'); c.width = 600; c.height = 420; pantherOverlayDraw(c.getContext('2d'), 0, 0, 600, 420); o.ovSd = sd; } finally { _panHsi = d0; }
+    } finally {
+      if (hdgSelOn) hdgRelease(); plc.master = k0.m; panSelSync();
+      S.running = k0.run; S.spd = k0.spd; S.alt = k0.alt; S.hdg = k0.hdg; S.bnk = 0; bankTarget = 0; selHdg = k0.sel; panSelSync();
+    }
+    return o;
+  }, hd.k0);
+  t.ok(hd.on && hd.sel === hd.want && turned, `HSI HDG 노브(기장 · AFCS MASTER PIL) — HDG 모드가 고른 헤딩(${hd.sel})으로 선회한다 (HDG ${hd2.hdg}° · 뱅크 ${hd2.bnk}°)`);
+  t.ok(hd2.coupler && hd2.hint && hd2.ovSd === 'L', `MASTER 가 아닌 쪽(부조종사) HSI 노브 — 커플러는 그대로 · 까닭을 알린다(${hd2.hint}) · 칵핏 겹친 HSI 는 MASTER 쪽 버그(COP → ${hd2.ovSd})`);
+
   // 지도 타일을 얹어도 판 캔버스가 오염되지 않는다(진짜 타일 서버처럼 CORS 헤더 · 받은 뒤 그 판의 픽셀을 읽는다 — CI 에서 깨졌던 것)
   const tile = pngOf(256, 256, () => [10, 200, 40]);
   const hdr = { 'access-control-allow-origin': '*', 'content-type': 'image/png' };

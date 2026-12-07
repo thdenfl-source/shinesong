@@ -273,7 +273,16 @@ function panSelStep(sd, k, d) {
   const m = panMasterSd(), P = panSel[sd === 'L' ? 'L' : 'R'];
   if (k === 'hdg') { if (sd === m) applyDelta('hdg', d); else P.hdg = normA(P.hdg - 1 + d) + 1; }
   else if (k === 'vs') { if (sd === m) selVS = clamp(Math.round((selVS + d * 100) / 100) * 100, -3000, 3000); else P.vs = clamp(P.vs + d * 100, -3000, 3000); }
+  if (sd !== m && (k === 'hdg' || k === 'vs')) panSideHint(sd, k);
   panSelSync();
+}
+// MASTER 가 아닌 쪽 노브 — 그 버그만 움직이고 커플러는 그대로다(실기대로). 왜 돌지 않는지 알린다(5초에 한 번 · 누르고 있어도 한 번)
+let _panSideHintT = -1e9;
+function panSideHint(sd, k) {
+  const now = performance.now(); if (now - _panSideHintT < 5000) return; _panSideHintT = now;
+  const me = sd === 'L' ? '부조종사(왼쪽)' : '기장(오른쪽)', mm = panMasterSd() === 'L' ? 'COP(왼쪽)' : 'PIL(오른쪽)';
+  const cur = k === 'hdg' ? `HDG ${panSelHdgTxt()}` : `V/S ${Math.round(selVS)}ft/min`;
+  try { uiToast(`${me} ${k === 'hdg' ? 'HSI HDG' : '승강계 V/S'} — AFCS MASTER 가 ${mm} 라 커플러로 가지 않습니다(커플러 ${cur}) · 하부 콘솔 AFCS MASTER 를 ${sd === 'L' ? 'COP' : 'PIL'} 로 돌리면 이 값으로`, 'warn', 4000); } catch (e) { _swallow(e); }
 }
 if (typeof PAN_ON !== 'undefined' && PAN_ON) setInterval(() => { try { panSelSync(); } catch (e) { _swallow(e); } }, 300);   // 판이 안 보여도 MASTER 를 돌리면 커플러로
 function panSelHdgTxt(sd) { try { const h = sd ? panSelOf(sd, 'hdg') : ((Math.round(selHdg) + 359) % 360) + 1; return String(h).padStart(3, '0'); } catch (e) { return '---'; } }
@@ -653,7 +662,7 @@ function pantherOverlayDraw(g, x, y, w, h) {
   b206Altimeter(g, 496, 108, R, v.alt, v.baro);
   _panTwin(g, 104, 318, R * 0.98, { lo: 0, hi: 120, maj: 10, min: 5, lab: q => q % 20 === 0 ? String(q) : null, fs: R * 0.17,
     bands: [[0, PAN_LIM.tqCont, B206_COL.green], [PAN_LIM.tqCont, PAN_LIM.tqMax, B206_COL.yellow]], redline: [PAN_LIM.tqMax], title: ['TQ %'], tags: ['1', '2'] }, [v.e1.tq, v.e2.tq]);
-  _panHsi(g, 300, 318, R * 0.98, v, false, 'R');   // 12시 선택 헤딩 창 · HDG · CRS 노브(1° · 누르고 있으면 빨라진다 — panOvHit)
+  _panHsi(g, 300, 318, R * 0.98, v, false, panMasterSd());   // 12시 선택 헤딩 창 · HDG · CRS 노브(1° · 누르고 있으면 빨라진다 — panOvHit) — 노브가 돌리는 AFCS MASTER 쪽 버그
   panVsi(g, 496, 318, R * 0.98, v.vs, panSelOf(panMasterSd(), 'vs'));   // 칵핏 겹친 계기 — AFCS MASTER 쪽 VS 버그 · 5시 노브
   g.restore();
 }
