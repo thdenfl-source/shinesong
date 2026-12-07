@@ -162,6 +162,7 @@ const CORE  = [
   './js/71-devscr.js',
   './js/72-radio.js',
   './js/73-feedback.js',
+  './js/74-relay.js',
   './js/remote-view.js',
 ];
 

@@ -36,6 +36,7 @@ function rvParse() {
   rv.key = (q.get('k') || '').replace(/[^\w-]/g, '').slice(0, 64);
   rv.s = (q.get('s') || 'cdu').replace(/[^\w-]/g, '').slice(0, 16) || 'cdu';
   rv.o = (q.get('o') || '').replace(/[^\w-]/g, '').slice(0, 6000);
+  rtcRelayMem(q.get('m') || '');   // PC 의 예비 중계(28 · 00-link.js) — 이 창에서만 쓰고 기기에 저장하지 않는다
   return !!(rv.room && rv.key);
 }
 function rvDevName() {

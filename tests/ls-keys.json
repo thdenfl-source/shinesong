@@ -91,6 +91,7 @@
  "rangeRingsOn": "05-gps.js",
  "rdSess": "71-devscr.js",
  "rdrChart": "37-mission.js",
+ "rtcRelay": "00-link.js 74-relay.js",
  "rvPref": "remote-view.js",
  "s92ConState": "63b-s92con.js",
  "s92State": "63-s92.js",

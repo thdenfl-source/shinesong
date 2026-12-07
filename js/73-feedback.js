@@ -92,11 +92,12 @@ function _fbMqOpen(url, onMsg) {
     _sub(t) { pid = pid % 65000 + 1; try { L.ws.send(_mq.pkt(0x82, [pid >> 8, pid & 255, ..._mq.str(t), 0])); } catch (e) { _swallow(e); } },
     pub(t, text, retain) { const p = _mq.pkt(retain ? 0x31 : 0x30, [..._mq.str(t), ..._fbTxt(text)]); if (L.ready) { try { L.ws.send(p); } catch (e) { _swallow(e); } } else { L.q.push(p); if (L.q.length > 60) L.q.shift(); } },
     sub(t) { if (L.subs.has(t)) return; L.subs.add(t); if (L.ready) L._sub(t); },
-    close() { L.closed = true; L.ready = false; clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
+    close() { L.closed = true; L.ready = false; rtcLinkUntrack(L); clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
+  rtcLinkTrack(L, 'fb');   // 중계 상태(28)
   const go = () => {
     if (L.closed) return;
     let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { _swallow(e); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer';
+    L.ws = ws; ws.binaryType = 'arraybuffer'; _rtcWsStart(L, ws, url);
     const st = { buf: new Uint8Array(0) };
     ws.onopen = () => { try { ws.send(_mq.connect('ssf' + Math.random().toString(36).slice(2, 12))); } catch (e) { _swallow(e); } };
     ws.onmessage = ev => {
@@ -105,8 +106,10 @@ function _fbMqOpen(url, onMsg) {
         if (p.type === 0x20) {
           L.ready = true; L.subs.forEach(t => L._sub(t));
           L.q.splice(0).forEach(x => { try { ws.send(x); } catch (e) { _swallow(e); } });
-          clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (e) { _swallow(e); } }, 30000);
-        } else if (p.type === 0x30) { try { onMsg(p.topic, p.text); } catch (e) { _swallow(e); } }
+          _rtcWsAck(L, ws);
+          clearInterval(L.ping); L.ping = setInterval(() => _rtcPing(L, ws), 30000);
+        } else if (p.type === 0xd0) _rtcPong(L);
+        else if (p.type === 0x30) { try { onMsg(p.topic, p.text); } catch (e) { _swallow(e); } }
       }
     };
     ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed && was) setTimeout(go, 3000); };
@@ -118,7 +121,7 @@ function _fbMqOpen(url, onMsg) {
 function _fbLinks() {
   if (fb.links.length) return fb.links;
   const on = (t, x) => _fbRx(t, x);
-  fb.links = typeof window._teamLinkFactory === 'function' ? [window._teamLinkFactory(on)] : RTC_MQTT_URLS.map(u => _fbMqOpen(u, on));
+  fb.links = typeof window._teamLinkFactory === 'function' ? [window._teamLinkFactory(on)] : rtcMqttUrls().map(u => _fbMqOpen(u, on));   // 예비 중계가 있으면 그곳에도(28)
   return fb.links;
 }
 function _fbLinksClose() { fb.links.forEach(L => { try { L.close(); } catch (e) { _swallow(e); } }); fb.links = []; fb.listen = false; }

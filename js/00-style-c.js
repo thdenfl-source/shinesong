@@ -689,6 +689,17 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
 #fb-wrap .fb-text { white-space: pre-wrap; word-break: break-word; margin: 4px 0; color: #f0f5fa; }
 #fb-wrap .fb-st.st-new { color: #ffd23a; } #fb-wrap .fb-st.st-read { color: #8fd3ff; } #fb-wrap .fb-st.st-done { color: #7dff9a; } #fb-wrap .fb-st.st-del { color: #c0a0a0; }
 #fb-wrap .fb-none { color: #8fa6b6; font-size: 12px; padding: 6px 0; }
+/* 🛰 인터넷 중계 상태 · 점검 · 예비 중계(74-relay.js · 28) — 상태 알약은 창 위 막대(TEAM WORK · 기기 분리) 오른쪽 */
+.rtc-st { margin-left: auto; margin-right: 8px; padding: 2px 8px; border-radius: 10px; border: 1px solid #3a4a56; font-size: 12px; font-weight: normal; white-space: nowrap; cursor: pointer; color: #9fb3c2; background: #0d151b; }
+.rtc-st[data-lvl="ok"] { color: #7dff9a; border-color: #2f6f52; } .rtc-st[data-lvl="wait"] { color: #ffd23a; border-color: #7a6a20; } .rtc-st[data-lvl="bad"] { color: #ff7b7b; border-color: #7a2a2a; }
+#relay-wrap { display: none; position: fixed; inset: 0; z-index: 30040; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+#relay-wrap .set-box { width: min(620px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#relay-wrap .rl-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; padding: 2px 0; }
+#relay-wrap .rl-row > span { color: var(--c-muted); font-size: 12px; } #relay-wrap .rl-row i { color: #ffd23a; font-style: normal; font-size: 11px; }
+#relay-wrap .rl-row.ok > b { color: #7dff9a; } #relay-wrap .rl-row.wait > b { color: #ffd23a; } #relay-wrap .rl-row.bad > b { color: #ff7b7b; }
+#relay-wrap input[data-rlv="url"] { width: 100%; box-sizing: border-box; padding: 6px 8px; background: #000; color: #e8f4ff; border: 1px solid #2a4a5a; border-radius: 4px; font-family: monospace; font-size: 13px; }
+#relay-wrap .rl-btns { display: flex; flex-wrap: wrap; gap: 4px; } #relay-wrap .rl-msg { min-height: 1em; font-size: 12px; color: #8fd3ff; }
+#relay-wrap .tp-none { padding: 4px 12px; font-size: 12px; color: var(--c-muted); line-height: 1.5; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
