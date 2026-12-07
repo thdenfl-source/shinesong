@@ -262,7 +262,7 @@ function panSelSync() {
   const m = panMasterSd();
   try {
     if (!panSel.init) { panSel.init = true; ['L', 'R'].forEach(k => { panSel[k].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[k].vs = Math.round(selVS); }); }
-    if (_panMasterPrev && m !== _panMasterPrev) { selHdg = panSel[m].hdg; selVS = panSel[m].vs; try { uiToast(`AFCS MASTER — ${m === 'L' ? 'CO-PILOT(왼쪽)' : 'PILOT(오른쪽)'} 계기의 HDG ${String(panSel[m].hdg).padStart(3, '0')} · V/S ${panSel[m].vs}ft/min 을 커플러로`, '', 2200); } catch (e) { _swallow(e); } }
+    if (_panMasterPrev && m !== _panMasterPrev) { selHdg = panSel[m].hdg; selVS = panSel[m].vs; try { uiToast(`AFCS MASTER — ${m === 'L' ? 'CO-PILOT(왼쪽)' : 'PILOT(오른쪽)'} 계기의 HDG ${_panHdgMagTxt(panSel[m].hdg)} · V/S ${panSel[m].vs}ft/min 을 커플러로`, '', 2200); } catch (e) { _swallow(e); } }
     else { panSel[m].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[m].vs = Math.round(selVS); }
   } catch (e) { _swallow(e); }
   _panMasterPrev = m;
@@ -285,7 +285,9 @@ function panSideHint(sd, k) {
   try { uiToast(`${me} ${k === 'hdg' ? 'HSI HDG' : '승강계 V/S'} — AFCS MASTER 가 ${mm} 라 커플러로 가지 않습니다(커플러 ${cur}) · 하부 콘솔 AFCS MASTER 를 ${sd === 'L' ? 'COP' : 'PIL'} 로 돌리면 이 값으로`, 'warn', 4000); } catch (e) { _swallow(e); }
 }
 if (typeof PAN_ON !== 'undefined' && PAN_ON) setInterval(() => { try { panSelSync(); } catch (e) { _swallow(e); } }, 300);   // 판이 안 보여도 MASTER 를 돌리면 커플러로
-function panSelHdgTxt(sd) { try { const h = sd ? panSelOf(sd, 'hdg') : ((Math.round(selHdg) + 359) % 360) + 1; return String(h).padStart(3, '0'); } catch (e) { return '---'; } }
+// 창에는 자북(selHdg · panSel 은 진방위 — 07-sim.js HDG SEL 이 hdgInd 와 견준다) — PFD · FCP 의 HDG 칸과 같게
+const _panHdgMagTxt = h => String(((Math.round(toMag(h)) + 359) % 360) + 1).padStart(3, '0');   // (panSelSync 안에서도 — panSelOf 를 다시 부르지 않는다)
+function panSelHdgTxt(sd) { try { return _panHdgMagTxt(sd ? panSelOf(sd, 'hdg') : selHdg); } catch (e) { return '---'; } }
 // 승강계 — 흰 VS 버그(노브로 고른 승강률) · 5시 노브
 const _panVsMap = v => -90 + clamp(v, -2000, 2000) / 2000 * 170;
 function _panVsBug(g, cx, cy, R, bug) {
@@ -325,7 +327,8 @@ function _panRa(g, cx, cy, R, ra) {
 // HSI — 방향지시계 위에 코스 바늘 · 편차 막대(GPS/VOR · 25-b206panel.js b206Cdi)
 function _panHsi(g, cx, cy, R, v, win, sd) {
   if (win) { g.save(); g.fillStyle = '#2a1c18'; g.fillRect(cx - R * 1.05, cy - R * 1.08, R * 2.1, R * 2.16); g.restore(); }   // 사진 — 주황빛 HSI 틀(RANGE · COURSE 창)
-  b206Dg(g, cx, cy, R, v.hdg, sd ? panSelOf(sd, 'hdg') : v.hdgBug);   // 그 쪽 HDG 버그(AFCS MASTER 쪽이 커플러)
+  const H = sd === 'L' ? v.hdg : v.hdgI;   // 카드 — 기장은 GYRO 1(hdgInd · DG 오차 포함 — HDG 모드가 맞추는 값) · 부조종사는 자기 헤딩(모두 자북)
+  b206Dg(g, cx, cy, R, H, sd ? toMag(panSelOf(sd, 'hdg')) : v.hdgBug);   // 그 쪽 HDG 버그(AFCS MASTER 쪽이 커플러) — 선택 헤딩은 진방위로 지니고 자북으로 그린다
   if (sd) _pan7(g, cx, cy - R * 1.08 - R * 0.13, R * 0.24, panSelHdgTxt(sd));   // 12시 — HDG 노브로 고른 헤딩(1° · 누르고 있으면 빨라진다)
   let c = null; try { c = b206Cdi(); } catch (e) { _swallow(e); }
   if (win) {
@@ -343,7 +346,7 @@ function _panHsi(g, cx, cy, R, v, win, sd) {
   }
   if (!c || !c.ok) { _b206Text(g, 'NAV', cx, cy + R * 0.42, R * 0.13, '#e8231c'); return; }
   const crsM = typeof toMag === 'function' ? toMag(c.crs) : c.crs;
-  g.save(); g.translate(cx, cy); g.rotate((crsM - v.hdg) * D2R);
+  g.save(); g.translate(cx, cy); g.rotate((crsM - H) * D2R);
   g.strokeStyle = '#ffd23a'; g.fillStyle = '#ffd23a'; g.lineWidth = R * 0.05;
   g.beginPath(); g.moveTo(0, -R * 0.62); g.lineTo(0, -R * 0.30); g.moveTo(0, R * 0.30); g.lineTo(0, R * 0.62); g.stroke();
   g.beginPath(); g.moveTo(0, -R * 0.72); g.lineTo(-R * 0.07, -R * 0.60); g.lineTo(R * 0.07, -R * 0.60); g.closePath(); g.fill();

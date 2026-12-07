@@ -151,7 +151,7 @@ function fmsDirect(target) {
   // 선회 방향 — LEFT/RIGHT 면 HDG 로 그쪽으로 돌다가 30° 안에 들면 NAV(롤 스티어링)
   const brg = bearing(S.lat, S.lon, wp.lat, wp.lon);
   if (cn.fms.turn !== 'AUTO') {
-    try { if (navApOn) toggleNavAp(); selHdg = ((Math.round(toMag(brg)) + 359) % 360) + 1; hdgSelOn = true; rollApOn = true; hdgTurnDir = cn.fms.turn === 'LEFT' ? -1 : 1; cn.fms.pendDir = 1; } catch (e) { _swallow(e); }
+    try { if (navApOn) toggleNavAp(); selHdg = ((Math.round(brg) + 359) % 360) + 1; hdgSelOn = true; rollApOn = true; hdgTurnDir = cn.fms.turn === 'LEFT' ? -1 : 1; cn.fms.pendDir = 1; } catch (e) { _swallow(e); }
   } else { try { if (!navApOn) toggleNavAp(); } catch (e) { _swallow(e); } }
   _fmsMsg(`DTO ${wp.ident || 'WPT'} ${cn.fms.turn}`);
   return true;
