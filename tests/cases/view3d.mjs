@@ -71,7 +71,9 @@ export async function run(page, t) {
   await page.evaluate(async () => { exitSolo(); await new Promise(r => setTimeout(r, 200)); if (_view3dOn) toggle3dMap(); });
 
   // ── 3D 창(탭의 3D)에도 같은 계기 — PFD 창이 함께 보여도 따로 그린다 ──
-  await page.evaluate(async () => { selectPanel('right', 'm3d', true); await new Promise(r => setTimeout(r, 1200)); });
+  await page.evaluate(() => selectPanel('right', 'm3d', true));
+  // 3D 창에 계기가 자리 잡을 때까지(고정 1.2초로는 바쁠 때(JOBS=4) 칸 너비 0 에서 재 실패했다 — tests/flaky.md)
+  await page.waitForFunction(() => { const o = document.getElementById('pfd-ov'); return !!o && o.classList.contains('show') && o.parentElement.id === 'map3d-wrap' && o.getBoundingClientRect().width > 0; }, null, { timeout: 15000 }).catch(() => {});
   const win = await page.evaluate(OVINFO);
   const winMore = await page.evaluate(() => {
     const ov = document.getElementById('pfd-ov').getBoundingClientRect(), fly = document.getElementById('fly3d-btn').getBoundingClientRect();

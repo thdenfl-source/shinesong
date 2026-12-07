@@ -105,11 +105,23 @@ export async function run(page, t) {
   F.env = await pop.evaluate(() => { const m = document.getElementById('env-wrap'); return !!m && m.ownerDocument === document; });
   await pop.close();
   await until(page, () => ['tools-menu', 'sar-panel', 'env-wrap'].every(id => { const e = document.getElementById(id); return e && e.ownerDocument === document; }));
-  F.home = await page.evaluate(() => ['tools-menu', 'sar-panel', 'env-wrap'].every(id => { const e = document.getElementById(id); return e && e.ownerDocument === document; }));
+  F.home = await page.evaluate(() => ['tools-menu', 'sar-panel', 'env-wrap'].filter(id => { const e = document.getElementById(id); return !(e && e.ownerDocument === document); }).join(' ') || true);
+  // 누르고 곧바로 닫아도(0.12초 안) — 누름 뒤의 '새로 뜬 창은 누른 창으로' 처리가 닫을 때 본 창으로 되돌린 창을
+  //   닫힌 새 창의 문서로 다시 끌고 가지 않는다(2026-12-07 main CI — ENV 창이 본 창에서 사라졌다)
+  await page.evaluate(() => { const e = document.getElementById('env-wrap'); if (e) e.style.display = 'none'; });
+  const [pop2] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => popoutScreen('m3d'))]);
+  await pop2.waitForFunction(() => !!document.getElementById('tools3d-btn'), null, { timeout: 20000 });
+  await pop2.waitForLoadState('load').catch(() => {});
+  await pop2.click('#tools3d-btn'); await pop2.waitForFunction(() => { const m = document.getElementById('tools-menu'); return !!m && m.ownerDocument === document && m.style.display === 'block'; }, null, { timeout: 10000 }).catch(() => {});
+  await pop2.click('#tools-menu [data-tool="toggleEnvPanel"]');
+  await pop2.close();
+  await page.evaluate(() => new Promise(r => setTimeout(r, 300)));   // 누름 뒤 처리(0 · 0.12초)가 다 돈 뒤
+  F.fast = await page.evaluate(() => { const e = document.getElementById('env-wrap'); return e ? (e.ownerDocument === document ? 'home' : 'away') : 'gone'; });
   await page.evaluate(() => { ['sar-panel', 'env-wrap'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); });
   t.ok(F.tools && F.closed, 'SIM Mode 3D 새 창 — 🧰 도구 메뉴가 그 창에 열리고(창 안에 맞춰) · 바깥을 누르면 닫힌다');
   t.ok(F.sar && F.env, '🛟 SAR 창 · 도구에서 연 ENV 창도 그 창에 열린다');
-  t.ok(F.home, '새 창을 닫으면 옮겨 간 창들은 본 창으로 돌아온다');
+  t.ok(F.home === true, `새 창을 닫으면 옮겨 간 창들은 본 창으로 돌아온다${F.home === true ? '' : '(안 돌아옴: ' + F.home + ')'}`);
+  t.eq(F.fast, 'home', 'ENV 를 열고 곧바로 새 창을 닫아도 ENV 창은 본 창에 남는다');
 
   // ── 콘솔 덮개 — 열고 닫기(닫으면 스위치를 제자리로) ──
   const GD = await page.evaluate(() => { ovhdReset(); ovhdGuardSet('trng1', true); ovhdSet('trng1', 'TRNG'); const o = { open: ovhdGuardOpen('trng1'), up: ovhdGet('trng1') === 'TRNG' };
