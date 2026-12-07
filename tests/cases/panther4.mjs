@@ -28,6 +28,16 @@ export async function run(page, t) {
     startTrimHold('F'); stopTrimHold(); o.spd1 = selSpd;
     startTrimHold('F'); const s0 = selSpd; await w(900); const s1 = selSpd; await w(900); const s2 = selSpd; stopTrimHold(); await w(300);
     o.spdHold = [s1 - s0, s2 - s1, selSpd - s2];
+    // 그리기가 무거워도(한 번에 0.12초 — 느린 태블릿) 누르고 있으면 같은 빠르기 — 걸음 시각은 누른 때부터(밀린 걸음은 따라잡는다)
+    //   예전(박자 수로 빨라짐)은 1.8초에 7걸음에 머물렀다(가벼울 때 30)
+    const rdw = _panRedraw; _panRedraw = function () { const e = performance.now() + 120; while (performance.now() < e); return rdw.apply(this, arguments); };
+    try {
+      startTrimHold('F'); const hv0 = selSpd, ta = performance.now(); await w(1800); const hv1 = selSpd, el = performance.now() - ta; stopTrimHold();
+      let due = PAN_ACC.first, n = 0; while (due <= el) { n++; due += Math.max(PAN_ACC.gapMin, PAN_ACC.gap0 * Math.pow(PAN_ACC.k, n)); }   // 그동안 와야 할 걸음
+      o.heavy = { got: hv1 - hv0, want: n, ms: Math.round(el) };
+      await w(300); o.heavy.after = selSpd - hv1;
+    } finally { _panRedraw = rdw; }
+    selSpd = s2;
     startTrimHold('A'); stopTrimHold(); o.spdA = s2 - selSpd;
     o.win2 = seen().includes(String(Math.round(selSpd)).padStart(3, ' '));
     // A/S 를 풀면 창은 ---, BEEP 은 평소 트림(선택 속도를 옮기지 않는다 · 이 경로가 맡지 않는다)
@@ -41,6 +51,8 @@ export async function run(page, t) {
   t.ok(r.as && r.spd0 === 70 && r.win1.includes(' 70'), `A/S 를 걸 때의 속도(70kt)가 기준 — 미리 고른 60kt 는 쓰지 않는다 (${r.spd0} · 창 ${r.win1.join(' · ')})`);
   t.eq(r.spd1, 71, '사이클릭 BEEP 앞 — 한 번 누르면 1kt');
   t.ok(r.spdHold[0] >= 2 && r.spdHold[1] > r.spdHold[0] * 2 && r.spdHold[2] === 0, `BEEP 을 누르고 있으면 빨라지고(${r.spdHold[0]} → ${r.spdHold[1]}kt) 떼면 멎는다`);
+  t.ok(r.heavy.got >= r.heavy.want * 0.6 && r.heavy.got <= r.heavy.want + 1 && r.heavy.after === 0,
+    `그리기가 무거워도(0.12초) BEEP 을 누르고 있으면 같은 빠르기 — ${r.heavy.ms}ms 에 ${r.heavy.got}kt(와야 할 걸음 ${r.heavy.want}) · 떼면 멎는다(${r.heavy.after})`);
   t.ok(r.spdA === 1 && r.win2, `BEEP 뒤 — 1kt 줄이고 속도계 창이 따라간다`);
   t.ok(!r.off && r.win3.includes('   ') && r.beepOff === false, 'A/S 를 풀면 속도 창은 빈다 · BEEP 은 평소 트림으로');
 

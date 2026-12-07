@@ -791,11 +791,21 @@ function _panClkHit(id, cx, cy, R) { const [kx, ky] = _pt(cx, cy, R * 1.08, PAN_
 // ── 누르고 있으면 빨라지는 한 단위 조절(HDG · CRS 노브 · 사이클릭 BEEP 트림 → 선택 속도) ──
 //   딸깍 한 번이 1(° · kt). 0.4초 넘게 누르고 있으면 되풀이하고, 되풀이 간격이 0.18초에서 0.03초까지 점점 짧아진다
 //   (2초쯤 지나면 초당 30 남짓). alive() 가 false 가 되면(손을 떼면) 멎는다
-const PAN_ACC = { first: 400, gap0: 180, gapMin: 30, k: 0.85 };
+//   걸음 시각은 누른 때부터 정해 둔다(due) — 박자가 늦게 오면(그리기가 무거운 태블릿 · 바쁜 PC) 밀린 걸음을 한 박자에
+//   (10걸음까지) 따라잡는다. 예전에는 박자 수로 빨라져, 그리기에 0.1초 걸리는 기기에서는 누르고 있어도 초당 10 에 머물렀다
+const PAN_ACC = { first: 400, gap0: 180, gapMin: 30, k: 0.85, catchUp: 10 };
 function panAccel(step, alive) {
   step();
-  let n = 0, t = null;
-  const tick = () => { if (!alive()) return; step(); n++; _panRedraw(); t = setTimeout(tick, Math.max(PAN_ACC.gapMin, PAN_ACC.gap0 * Math.pow(PAN_ACC.k, n))); };
+  let n = 0, t = null, due = performance.now() + PAN_ACC.first;
+  const gap = () => Math.max(PAN_ACC.gapMin, PAN_ACC.gap0 * Math.pow(PAN_ACC.k, n));
+  const tick = () => {
+    if (!alive()) return;
+    const now = performance.now(); let c = 0;
+    while (now >= due && c < PAN_ACC.catchUp) { step(); n++; c++; due += gap(); }
+    if (now >= due) due = now + gap();   // 너무 밀렸으면(숨은 탭 등) 거기서 다시 센다
+    if (c) _panRedraw();
+    t = setTimeout(tick, Math.max(4, due - performance.now()));
+  };
   t = setTimeout(tick, PAN_ACC.first);
   return () => { if (t) clearTimeout(t); t = null; };
 }
@@ -808,6 +818,7 @@ function panKnobHold(k, d, sd) {
 }
 // 사이클릭 BEEP 트림 전후 — A/S(속도 유지)가 걸려 있으면 선택 속도를 1kt 씩(누르고 있으면 빨라진다 · 01-state.js startTrimHold 가 먼저 묻는다)
 //   손을 떼면(stopTrimHold · _trimDir 이 바뀌면) 멎는다. 걸려 있지 않으면 false — 평소 트림 그대로
+let _panBeepGen = 0;
 function panBeepSpd(dir) {
   if (!PAN_ON || (dir !== 'F' && dir !== 'A')) return false;
   let on = false; try { on = iasModeOn(); } catch (e) { on = false; }
@@ -820,7 +831,8 @@ function panBeepSpd(dir) {
     } catch (e) { _swallow(e); }
     try { if (typeof _plcVne === 'function') selSpd = Math.min(selSpd, _plcVne()); } catch (e) { _swallow(e); }   // IAS 목표는 VNE 까지(48d AFCS)
   };
-  panAccel(step, () => _trimDir === dir);
+  const gen = ++_panBeepGen;   // 떼었다 곧바로 같은 쪽을 다시 누르면 앞의 되풀이는 멎는다(둘이 함께 돌지 않게)
+  panAccel(step, () => _trimDir === dir && gen === _panBeepGen);
   return true;
 }
 if (PAN_ON) {

@@ -119,8 +119,19 @@ async function chartRound(page, { vw, tap, devRoot, waitDev }) {
     return r.right <= q.left || r.left >= q.right || r.bottom <= q.top || r.top >= q.bottom ? '' : 'rv-bar 자리';
   });
   await tap('[data-rv-root] [data-act=closePdfViewer]');
+  // 닫기는 두 단계 — PC 가 차트를 닫고(누름이 PC 에 닿아) · 기기가 PC 의 CDU 장을 받는다. 단계마다 따로 기다리고(바쁜 CI 에서
+  //   한 15초에 둘을 몰아 기다리다 모자랐다 — 2026-12-07 느린 환경) 실패하면 어느 단계에서 멈췄는지 값을 남긴다
+  const tc = Date.now();
+  const pcMs = await page.waitForFunction(() => !document.getElementById('pdfViewerOverlay'), null, { timeout: 20000 }).then(() => Date.now() - tc).catch(() => -1);
   await waitDev('cdu-scaler');
-  return { id: d.id, pg: d.pg, ...pc0, cov, closed: await page.evaluate(() => !document.getElementById('pdfViewerOverlay')), back: (await devRoot()).id };
+  const back = (await devRoot()).id;
+  let why = '';
+  if (back !== 'cdu-scaler') {
+    const p = await page.evaluate(() => { const st = rd.S.get('cdu'); return st ? `PC 판 ${st.pg} · 장 ${st.n} · 뿌리 ${st.root ? st.root.id : '없음'} · dirty ${st.dirty} · 기기 ${rd.viewers.size}` : 'PC cdu 없음'; }).catch(e => 'PC ' + e.message);
+    const q = await vw.evaluate(() => `기기 판 ${rv.pg} · 장 ${rv.n} · 덮개 ${document.getElementById('rv-cover').hidden ? '없음' : '있음'} · 끊김 ${rv.lost}`).catch(e => '기기 ' + e.message);
+    why = ` · ${p} · ${q}`;
+  }
+  return { id: d.id, pg: d.pg, ...pc0, cov, closed: pcMs >= 0, pcMs, back, why };
 }
 
 // ── 1 — 통로 · 비밀번호 · PC 패널 · 기기에서 누르기 · CDU 묶음 · 차트 ──
@@ -288,7 +299,7 @@ async function part1(page, t) {
   await chartPut(page);
   const c1 = await chartRound(page, D);
   t.ok(c1.id === 'pdfViewerOverlay' && c1.pg === 'chart' && c1.park && Math.abs(c1.w / c1.h - 390 / 844) < 0.03 && !c1.cov && c1.closed && c1.back === 'cdu-scaler',
-    `차트 — PC 에 CDU 가 없으면 기기 화면 비율로 펴서 기기에(${c1.w}×${c1.h}) · '← 목록'이 가리지 않고${c1.cov ? '(' + c1.cov + ')' : ''} 닫으면 CDU 로`);
+    `차트 — PC 에 CDU 가 없으면 기기 화면 비율로 펴서 기기에(${c1.w}×${c1.h}) · '← 목록'이 가리지 않고${c1.cov ? '(' + c1.cov + ')' : ''} 닫으면 CDU 로(PC 닫힘 ${c1.pcMs}ms · 뒤 ${c1.back}${c1.why})`);
 
   t.eq(verr.length, 0, `기기 화면에 오류 없음${verr.length ? ' — ' + verr[0] : ''}`);
 }
@@ -336,7 +347,7 @@ async function part2(page, t) {
   await page.evaluate(() => { if (cduOvOn) toggleCduOverlay(); });
   const c2 = await chartRound(page, D);
   t.ok(c2.id === 'pdfViewerOverlay' && !c2.park && !c2.cov && c2.closed && c2.back === 'cdu-scaler',
-    `Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU(기기 ${c2.id}/${c2.pg} · 보관 ${c2.park} · 가림 ${c2.cov || '없음'} · 닫힘 ${c2.closed} · 뒤 ${c2.back})`);
+    `Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU(기기 ${c2.id}/${c2.pg} · 보관 ${c2.park} · 가림 ${c2.cov || '없음'} · PC 닫힘 ${c2.pcMs}ms · 뒤 ${c2.back}${c2.why})`);
   await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
   await vw.evaluate(() => rvSwitch('map'));
   await waitDev('map-wrap');
