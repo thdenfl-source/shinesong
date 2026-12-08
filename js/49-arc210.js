@@ -50,7 +50,7 @@ try {
     arc[u].ch = clamp(+arc[u].ch || 1, 1, ARC_NPRE);
   });
 } catch (e) { _swallow(e); }
-function _arcSave() { lsSet(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); }
+function _arcSave() { consoleSave(ARC_KEY, () => JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); }
 
 // 대역 · 칸 — 밖이면 움직인 쪽의 다음 대역 끝으로
 function arcBand(f) { return f == null ? null : ARC_BANDS.find(([lo, hi]) => f >= lo - 1e-6 && f <= hi + 1e-6) || null; }

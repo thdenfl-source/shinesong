@@ -30,7 +30,7 @@ function slcStep(dt) {
 }
 function slcRender() {
   if (!_msnEl) return;
-  const T = slc.test, blink = Math.floor(performance.now() / 400) % 2 === 0;
+  const T = slc.test, blink = lampBlink(800);
   const L = { FAULT: hsl.fault, LSR: slc.lsr, LAMP: hsl.lit || (hsl.lamp && blink), PWR: hsl.pwr, BLK: hsl.pwr && (hsl.stowed || !!hsl.mv), AUTO: srch.mode !== 'MAN', IR: hsl.ir, STW: hsl.stowed || (hsl.mv && hsl.mv.to === 'STOW' && blink) };
   _msnEl.querySelectorAll('[data-sll]').forEach(e => { const n = e.dataset.sll; e.classList.toggle('on', !!(T || L[n])); e.classList.toggle('f', n === 'FAULT'); });
   const lm = _msnEl.querySelector('[data-m="slclm"]'); if (lm) { lm.classList.toggle('dim', slc.dim < 0.75); lm.style.opacity = String(0.4 + 0.6 * slc.dim); }

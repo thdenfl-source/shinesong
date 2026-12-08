@@ -68,7 +68,8 @@ function sndAutoOn() {
 // 오버헤드 스위치 덮개 열림 여부
 function ovhdGuardOpen(id) { return !!_ovhdGuard[id]; }
 // 콘솔 판 확대 여부
-function consoleZoomed(key) { const C = OVHD_CONSOLES[key]; return C && C.zm ? (C.zm.p.nodeType === 1 ? 99 : C.plates.indexOf(C.zm.p)) : -1; }
+function consoleZoomed(key) { const C = OVHD_CONSOLES[key], p = C && C.Z && C.Z.cur; return p ? (p.nodeType === 1 ? 99 : C.plates.indexOf(p)) : -1; }
+function consoleZoomBusy(key) { const C = OVHD_CONSOLES[key]; return !!(C && C.Z && C.Z.busy); }
 
 // ── js/19-lower.js ──
 // 블레이드 방빙 가열 중인지
@@ -141,7 +142,7 @@ function rdrPower(on) { rdr.pwr = !!on; if (rdr.pwr) rdr.warm = RDR_WARM_S; else
 
 // ── js/37c-msn-light.js ──
 // Vendor 화면 확대 배율 · 옮김 읽기(두 손가락 벌리기 · ＋ − 단추)
-function msnZoomGet() { return { k: mz.k, tx: mz.tx, ty: mz.ty }; }
+function msnZoomGet() { return { k: mz.k, tx: mz.x, ty: mz.y }; }
 
 // ── js/37b-msnview.js ──
 // 전탐석이 패널 안에 열렸는지
@@ -173,6 +174,66 @@ function s92StbyDraw(c) {
 // S-92 콘솔 판 확대 여부
 function s92ConZoomed(hid) { const SH = S9_SHEETS[hid]; return SH ? SH.zm.cur : null; }
 
+// ── js/51-touch.js ──
+// PFD 계기판 — 화면 좌표 (cx, cy) 를 붙박고 배율을 k 로(두 손가락 벌리기와 같은 셈 · 00-console.js zoomXf)
+function tzZoomAt(k, cx, cy) { TZ.at(k, cx, cy); }
+
 // ── js/59-tapzoom.js ──
 // 판 확대(탭 확대) 여부
 function tzkZoomed(id) { const w = document.getElementById(id); return !!(w && w._tzk); }
+
+// ── js/00-console.js · js/00-sched.js(단순화 15 · 16 · 17) ──
+// 콘솔 저장 — 쓴 횟수 · 미뤄 둔 열쇠
+function consoleSaveStat() { return { n: _cs.n, q: [..._cs.q.keys()] }; }
+// 경고등 그림이 예전과 같은가 — 두 캔버스에 같은 자리 · 같은 값으로 그려 다른 화소 수를 센다(0 이면 같다)
+function lampDiff(a, b, W = 140, H = 70) {
+  const mk = f => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); f(g); return g.getImageData(0, 0, W, H).data; };
+  const p = mk(a), q = mk(b); let n = 0;
+  for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) > 1 || Math.abs(p[i + 1] - q[i + 1]) > 1 || Math.abs(p[i + 2] - q[i + 2]) > 1 || Math.abs(p[i + 3] - q[i + 3]) > 1) n++;
+  return n;
+}
+// 예전 그리기(단순화 17 앞 — 기종 파일마다 따로 있던 것)를 그대로 옮겨 둔다 — lampDraw 꼴이 같은 그림을 내는지 견준다
+function lampOldB206(g, x, y, w, h, txt, on, col) {
+  g.save(); g.fillStyle = on ? col : '#2a1d16'; g.fillRect(x, y, w, h); g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(x, y, w, h); g.restore();
+  _b206Text(g, txt, x + w / 2, y + h / 2 + 1, Math.min(h * 0.5, 13), on ? '#1a0a00' : '#5a4434');
+}
+function lampOldCn(g, x, y, w, h, txt, on, col, fs) {
+  g.save();
+  g.fillStyle = '#151617'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+  if (on && cn.ov && cn.ov.annLt === 'DIM') g.globalAlpha = 0.6;
+  if (on) { g.shadowColor = col; g.shadowBlur = 10; }
+  g.fillStyle = on ? col : _cnDim(col); g.fillRect(x, y, w, h); g.shadowBlur = 0;
+  const L = String(txt).split('\n'), f = fs || Math.min(h * 0.42 / Math.max(1, L.length * 0.8), 15);
+  L.forEach((t, i) => _cnT(g, t, x + w / 2, y + h / 2 + (i - (L.length - 1) / 2) * f * 1.05, f, on ? (col === '#ffd21a' || col === '#f39a1f' ? '#2a1600' : '#fff') : 'rgba(255,255,255,0.28)'));
+  g.restore();
+}
+function lampOldPan(g, x, y, w, h, txt, lit, col, dim) {
+  g.save();
+  g.fillStyle = lit ? col : '#16181a'; g.globalAlpha = lit && dim ? 0.55 : 1; g.fillRect(x, y, w, h); g.globalAlpha = 1;
+  g.strokeStyle = '#3a3f44'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  if (txt) {
+    g.fillStyle = lit ? '#111' : '#7d858c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = Math.min(h * 0.62, 12); g.font = `bold ${fs}px ${B206_FONT}`;
+    while (fs > 6 && g.measureText(txt).width > w - 4) { fs -= 0.5; g.font = `bold ${fs}px ${B206_FONT}`; }
+    g.fillText(txt, x + w / 2, y + h / 2 + 0.5);
+  }
+  g.restore();
+}
+function lampOldKa(g, x, y, w, h, txt, on, col) {
+  g.save(); g.fillStyle = on ? col : '#2a2c2e'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); g.restore();
+  _kaText(g, txt, x + w / 2, y + h / 2 + 1, Math.min(10, h * 0.55), on ? '#111' : '#777');
+}
+function lampOldS92(g, x, y, w, h, t, on, col) {
+  const T = (s, tx, ty, fs, c) => { g.fillStyle = c; g.font = `bold ${fs}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, tx, ty); };
+  g.save();
+  g.fillStyle = '#0a0b0c'; g.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
+  g.fillStyle = on ? col : (col === '#ffb000' ? '#3c2c08' : '#3c0f0c'); g.fillRect(x, y, w, h);
+  if (on) { g.shadowColor = col; g.shadowBlur = 8; g.fillRect(x, y, w, h); g.shadowBlur = 0; }
+  T(t, x + w / 2, y + h * .42, 6.2, on ? '#1a0a00' : (col === '#ffb000' ? '#9a7420' : '#a8302a'));
+  g.font = '3.2px Arial'; g.fillStyle = on ? '#3a1a00' : '#6a4a40'; g.fillText('PRESS TO RESET', x + w / 2, y + h * .82);
+  g.restore();
+}
+// 한 기종의 경고등 몇 개(켜짐 · 꺼짐 · 색 · 글 길이)를 새 · 예전 그리기로 견준다 — 다른 화소 수의 합
+function lampDiffAll(fNew, fOld, rows) {
+  return rows.reduce((n, r) => n + lampDiff(g => fNew(g, 12, 12, ...r), g => fOld(g, 12, 12, ...r)), 0);
+}

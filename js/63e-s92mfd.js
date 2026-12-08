@@ -35,7 +35,7 @@ try {
   }
 } catch (e) { _swallow(e); }
 function _s92mSave() {
-  lsSetJson(S92M_KEY, { ag: s92m.ag, cfg: s92m.cfg, exc: s92m.exc.slice(-30), crewT: s92m.hl.crewT });
+  consoleSave(S92M_KEY, () => ({ ag: s92m.ag, cfg: s92m.cfg, exc: s92m.exc.slice(-30), crewT: s92m.hl.crewT }));
 }
 const _s92mT = (g, t, x, y, fs, col = S92P_C.wht, al = 'left') => { g.font = _spF(fs); g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(t, x, y); };
 const _s92mZ = ms => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}Z`; };

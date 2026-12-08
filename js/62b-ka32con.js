@@ -42,9 +42,8 @@ const KC_SECS = {
   hdg: [15, 485, 220, 215], ball: [250, 485, 360, 215], inst: [625, 485, 340, 215],
   lt: [15, 715, 590, 245], com: [620, 715, 170, 245], xpdr: [800, 715, 165, 245], aft: [15, 975, 950, 390],
 };
-const KC_ZM = { cur: null, vb: [0, 0, KC_W, KC_H], raf: 0, tok: 0, busy: false };
 let _kcFlash = { k: '', until: 0 };   // 막 누른 자판 · 단추(잠깐 밝게)
-function _kcSave() { lsSetJson(KC_KEY, kaCon); }
+function _kcSave() { consoleSave(KC_KEY, () => kaCon); }
 function kaConReset() { kaCon = Object.assign({}, KC_DEF); _kcSave(); kaConRender(true); }
 const _kcT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 
@@ -352,46 +351,26 @@ function kaConAct(k, side) {
   _kcSave();
   kaConRender(true);
 }
-// ── 확대 ──
+// ── 확대(확대 엔진 00-console.js zoomView) ──
 function _kcSvg() { const h = document.getElementById('kacon'); return h && h.querySelector('.kc-svg'); }
-function _kcVbSet(v) { KC_ZM.vb = v; const r = _kcSvg(); if (r) r.setAttribute('viewBox', v.map(n => +n.toFixed(2)).join(' ')); }
-function _kcVbTo(t, ms = 240) {
-  cancelAnimationFrame(KC_ZM.raf);
-  const f = KC_ZM.vb.slice(), t0 = performance.now(), tok = ++KC_ZM.tok;
-  if (ms <= 0 || document.hidden) { _kcVbSet(t); KC_ZM.busy = false; return; }
-  KC_ZM.busy = true;
-  const step = now => { if (tok !== KC_ZM.tok) return; const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _kcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) KC_ZM.raf = requestAnimationFrame(step); else KC_ZM.busy = false; };
-  setTimeout(() => { if (tok === KC_ZM.tok && KC_ZM.busy) { cancelAnimationFrame(KC_ZM.raf); _kcVbSet(t); KC_ZM.busy = false; } }, ms + 150);   // 그리기 신호가 멈춘 창
-  KC_ZM.raf = requestAnimationFrame(step);
-}
+const KC_ZM = zoomView({ full: [0, 0, KC_W, KC_H], cls: 'kc-zoom', host: () => document.getElementById('kacon'), svg: _kcSvg });
 // 판 하나를 창 가득(가로세로 비는 창에 맞춰 둘레를 넓힌다) · null 이면 전체
 function kaConZoom(sec, ms) {
-  const host = document.getElementById('kacon'), r = _kcSvg(); if (!host || !r) return;
-  if (!sec || !KC_SECS[sec]) { KC_ZM.cur = null; host.classList.remove('kc-zoom'); _kcVbTo([0, 0, KC_W, KC_H], ms); return; }
-  let [x, y, w, h] = KC_SECS[sec]; const pad = 10; x -= pad; y -= pad; w += 2 * pad; h += 2 * pad;
-  const b = r.getBoundingClientRect(), ar = b.width > 0 && b.height > 0 ? b.width / b.height : KC_W / KC_H;
-  if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
-  KC_ZM.cur = sec; host.classList.add('kc-zoom'); _kcVbTo([x, y, w, h], ms);
-}
-// 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤 meet)
-function _kcToSvg(cx, cy) {
-  const r = _kcSvg(); if (!r) return null;
-  const b = r.getBoundingClientRect(), [vx, vy, vw, vh] = KC_ZM.vb, k = Math.min(b.width / vw, b.height / vh);
-  if (!(k > 0)) return null;
-  return [vx + (cx - b.left - (b.width - vw * k) / 2) / k, vy + (cy - b.top - (b.height - vh * k) / 2) / k];
+  const r = _kcSvg(); if (!r || !document.getElementById('kacon')) return;
+  const b = r.getBoundingClientRect(), ok = sec && KC_SECS[sec];
+  KC_ZM.go(ok ? sec : null, ok && zoomFit(KC_ZM, KC_SECS[sec], { pad: 10, ar: b.width > 0 && b.height > 0 ? b.width / b.height : KC_W / KC_H }), ms);
 }
 function _kcSecAt(cx, cy) {
-  const p = _kcToSvg(cx, cy); if (!p) return null;
+  const p = KC_ZM.local(cx, cy); if (!p) return null;
   for (const [k, [x, y, w, h]] of Object.entries(KC_SECS)) if (p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h) return k;
   return null;
 }
 // 누르기 앞 — 확대를 먼저 가린다. true 면 이 누름은 확대에만 쓴다
 function _kcZoomTap(e, g) {
   if (e.target.closest && e.target.closest('.kc-back')) return true;
-  const sec = _kcSecAt(e.clientX, e.clientY), touch = !!e.pointerType && e.pointerType !== 'mouse';
-  if (!KC_ZM.cur) { if (sec && (touch || !g)) { kaConZoom(sec); return true; } return false; }
-  if (sec === KC_ZM.cur) return false;
-  kaConZoom(sec || null); return true;              // 옆 판이면 그 판으로 · 판 밖이면 전체로
+  const go = zoomTapGo(KC_ZM.cur, _kcSecAt(e.clientX, e.clientY), e, !!g);   // 옆 판이면 그 판으로 · 판 밖이면 전체로
+  if (go === undefined) return false;
+  kaConZoom(go); return true;
 }
 function _kcDown(e) {
   // 콘솔 안의 누를 자리만(조종석 팝아웃 창 #ck-pop 도 data-k 를 쓴다 — 그것까지 잡으면 빈 곳 누름이 확대가 안 된다)
@@ -411,12 +390,11 @@ function kaConBuild() {
   host.innerHTML = kaConSvg() + '<button type="button" class="kc-back" title="전체 콘솔로 돌아가기(Esc)">◀ 전체 콘솔</button>';
   host.addEventListener('pointerdown', _kcDown);
   host.querySelector('.kc-back').addEventListener('click', e => { e.stopPropagation(); kaConZoom(null); });
-  KC_ZM.cur = null; KC_ZM.vb = [0, 0, KC_W, KC_H];
+  KC_ZM.clear();
   const rs = document.getElementById('lcon-reset');
   if (rs && !rs.dataset.kc) { rs.dataset.kc = '1'; rs.addEventListener('click', () => kaConReset()); }
   kaConRender(true);
 }
 try { appRegister({ kaConReset, kaConZoom }); } catch (e) { _swallow(e); }
-appEscOn(() => { if (KC_ZM.cur) { const r = _kcSvg(); if (r && r.getClientRects().length) kaConZoom(null); } });
 kaConBuild();
 setInterval(() => { try { kaConBuild(); kaConRender(); } catch (e) { _swallow(e); } }, 500);

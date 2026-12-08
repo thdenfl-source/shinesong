@@ -25,7 +25,7 @@ try {
   if (v) for (const k of Object.keys(pans)) if (v[k] !== undefined) pans[k] = (pans[k] && typeof pans[k] === 'object') ? Object.assign(pans[k], v[k]) : v[k];
   pans.hf.tune = 0;
 } catch (e) { _swallow(e); }
-function _pansSave() { lsSetJson(PANS_KEY, pans); }
+function _pansSave() { consoleSave(PANS_KEY, () => pans); }
 // 차단기 — 당겨 두었으면(true) 그 계통이 꺼진다
 function panBrkOn(n) { return !PAN_ON || !pans.brk[n]; }
 function panFuelKg() { return pans.fuel.fwd + pans.fuel.aft; }

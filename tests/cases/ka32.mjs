@@ -13,6 +13,9 @@ export async function run(page, t) {
     await appStarted(page);
   };
   await go('ka32');
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw)가 예전 kaLamp 와 같은 화소
+  const LP = await page.evaluate(() => lampDiffAll(kaLamp, lampOldKa, [[44, 16, 'FIRE', true, '#ff3b30'], [44, 16, 'FIRE', false, '#ff3b30'], [60, 14, 'ГЛАВНЫЙ РЕД', true, '#ffd21a'], [30, 10, 'GEN', true, '#3cff6a']]));
+  t.ok(LP === 0, `경고등 그리기 — 공통 lampDraw 가 예전 KA-32 등과 같은 화소(다른 화소 ${LP})`);
   const A = await page.evaluate(() => {
     const o = { ac: AC_TYPE, eng: acInfo().engines, cls: document.documentElement.classList.contains('ac-ka32'),
       gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac + ':' + !!b.querySelector('.gate-ac-ico svg')).join(','),
@@ -102,7 +105,7 @@ export async function run(page, t) {
     // 토글 · 덮개 · 레버 — 위치가 바뀌고 기억한다
     hit('ltLand'); hit('ltLand'); o.land = kaCon.ltLand;
     hit('fire1'); o.fire = kaCon.fire1; hit('eng2'); o.eng = kaCon.eng2; hit('rotDisc'); o.rot = kaCon.rotDisc;
-    o.saved = JSON.parse(localStorage.getItem('kaConState') || '{}').ltLand;
+    consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('kaConState') || '{}').ltLand;
     // HDG SYS — MAG(MG) ↔ GYRO(DG) · SET +
     const r0 = hdgRef; if (hdgRef !== 'MG') toggleHdgRef();
     hit('hdgSys'); o.dg = hdgRef; hit('dgP'); o.err = dgErr;

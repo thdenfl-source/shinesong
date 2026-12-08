@@ -196,13 +196,8 @@ function b206CdiGauge(g, cx, cy, R, c) {
   _b206Text(g, c.src || '', cx, cy + R * 0.7, R * 0.1, '#9ad');
 }
 // 경고 · 주의등 — 켜지면 밝게, 꺼지면 어둡게
-function _b206Lamp(g, x, y, w, h, txt, on, col) {
-  g.save();
-  g.fillStyle = on ? col : '#2a1d16'; g.fillRect(x, y, w, h);
-  g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
-  g.restore();
-  _b206Text(g, txt, x + w / 2, y + h / 2 + 1, Math.min(h * 0.5, 13), on ? '#1a0a00' : '#5a4434');
-}
+const B206_LAMP = { off: '#2a1d16', line: ['#111', 2], fs: h => Math.min(h * 0.5, 13), ink: ['#1a0a00', '#5a4434'] };   // 경고등 꼴(00-console.js lampDraw)
+function _b206Lamp(g, x, y, w, h, txt, on, col) { lampDraw(g, x, y, w, h, txt, on, col, B206_LAMP); }
 // 지금 켜진 경고 · 주의등
 // RPM 경고등은 로터가 처질 때(NR 90% 아래)만 — 넘침(107% 위)은 회전계의 빨간 선으로 본다(실기와 같다)
 function b206Annun(v) {
@@ -217,18 +212,16 @@ function b206Annun(v) {
 // ── 주의등 줄 · MASTER CAUTION · CAUTION LT TEST ──
 // 새 주의등이 켜지면 MASTER CAUTION 이 깜빡인다 — 누르면 지금 켜진 것을 알았다고 치고 끈다(새 것이 켜지면 다시).
 // CAUTION LT TEST 를 누르고 있는 동안 경고 · 주의등이 다 켜지고 경고음이 난다(전구 · 경고음 점검).
-let b206TestOn = false, _b206Ack = new Set();
+let b206TestOn = false; const _b206Ack = lampAck();   // 승인 기억(00-console.js lampAck)
 function b206Cautions(v, an) {
   return [['HYD PRESS', !b206HydOn()], ['GEN FAIL', !v.run], ['ENG CHIP', typeof b206c !== 'undefined' && !!b206c.chip], ['XMSN OIL', an.xmsnOil], ['ENG OIL', an.engOil], ['T/R CHIP', false], ['FUEL FILT', false], ['LOW FUEL', an.lowFuel]];
 }
 function b206MasterCaution(v, an) {
-  const on = b206Cautions(v, an).filter(c => c[1]).map(c => c[0]);
-  for (const k of [..._b206Ack]) if (!on.includes(k)) _b206Ack.delete(k);   // 꺼진 것은 잊는다 — 다시 켜지면 새 것
-  return on.some(k => !_b206Ack.has(k));
+  return _b206Ack.pending(b206Cautions(v, an).filter(c => c[1]).map(c => c[0]));   // 꺼진 것은 잊는다 — 다시 켜지면 새 것
 }
 function b206MasterAck() {
   const v = b206Vals(), an = b206Annun(v);
-  b206Cautions(v, an).forEach(([k, on]) => { if (on) _b206Ack.add(k); });
+  _b206Ack.ack(b206Cautions(v, an).filter(c => c[1]).map(c => c[0]));
 }
 // 판 그림 좌표의 단추 — CAUTION LT TEST · MASTER CAUTION · FUEL QTY(재급유)
 const B206_HIT = { test: [888, 22, 52, 52], master: [810, 26, 70, 36], fuel: [94, 340, 112, 112], mute: [12, 24, 44, 40], hyd: [890, 108, 80, 100],
@@ -256,7 +249,7 @@ function b206Draw(g, x, y, w, h) {
   const cau = b206Cautions(v, an);
   cau.forEach(([t, on], i) => _b206Lamp(g, 246 + i * 69, 30, 65, 28, t, T || on, '#ffb21a'));
   // MASTER CAUTION — 새 주의등이면 깜빡인다(누르면 끈다)
-  { const m = T || (b206MasterCaution(v, an) && (performance.now() % 1000) < 600);
+  { const m = T || (b206MasterCaution(v, an) && lampBlink(1000, 0.6));
     g.save(); g.fillStyle = '#121212'; g.fillRect(806, 24, 78, 40); g.restore();
     _b206Lamp(g, 810, 28, 70, 32, '', m, '#ffb21a');
     _b206Text(g, 'MASTER', 845, 38, 10, m ? '#1a0a00' : '#5a4434'); _b206Text(g, 'CAUTION', 845, 51, 10, m ? '#1a0a00' : '#5a4434'); }
@@ -392,7 +385,7 @@ function r22Draw(g, x, y, w, h) {
     { lo: 0, hi: 100, maj: 50, min: 10, lab: q => String(q / 10), bands: [[0, 70, B206_COL.green]], redline: [100], val: v.load, unit: 'AMP' },
     { lo: 0, hi: 30, maj: 10, min: 5, lab: q => String(q), bands: [[4, 25, B206_COL.green]], redline: [4, 25], val: v.fuelP, unit: 'PSI' }, ['VOLT', 'AMP']);
   // 오른쪽 칸 — MASTER CAUTION · CAUTION TEST · 주의등 묶음 · HYD SYS · 이름
-  { const m = T || (b206MasterCaution(v, an) && (performance.now() % 1000) < 600);
+  { const m = T || (b206MasterCaution(v, an) && lampBlink(1000, 0.6));
     _b206Lamp(g, 852, 30, 68, 36, '', m, '#ffb21a');
     _b206Text(g, 'MASTER', 886, 42, 10, m ? '#1a0a00' : '#5a4434'); _b206Text(g, 'CAUTION', 886, 55, 10, m ? '#1a0a00' : '#5a4434'); }
   g.save(); g.fillStyle = '#0d0d0d'; g.fillRect(930, 26, 52, 44); g.fillStyle = T ? '#ff3a2a' : '#7a0d0d'; g.beginPath(); g.arc(956, 48, T ? 8 : 10, 0, 7); g.fill(); g.restore();

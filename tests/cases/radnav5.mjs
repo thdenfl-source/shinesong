@@ -17,7 +17,7 @@ export async function run(page, t) {
     o.set = npxTableSet(20, 'rx', 'M72'); o.c20 = Object.assign({}, npxChan(20));
     o.badF = npxTableSet(20, 'tx', '100');
     npxTableSet(20, 'name', 'my ch-1!'); o.nm = npxChan(20).name;
-    o.saved = JSON.parse(localStorage.getItem('npx138')).chans.some(c => c.n === 20);
+    consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('npx138')).chans.some(c => c.n === 20);
     toggleNpxTable(); const w = document.getElementById('npxtab-wrap'); o.rows = w ? w.querySelectorAll('tr').length - 1 : 0; o.open = w && w.style.display === 'flex' && getComputedStyle(w).position === 'fixed';
     // 표에서 칸을 고친다(change)
     const inp = w.querySelector('[data-nti="tx:20"]'); inp.value = 'M16'; inp.dispatchEvent(new Event('change', { bubbles: true }));

@@ -12,12 +12,10 @@
 // ══════════════════════════════════════════════════════
 // 기종 전용 꾸밈(00-style-c.js appStyleAdd) — 팬더 오버헤드 · 하부 콘솔(48-panther.js · 48b · 48d) · 이 기종일 때만 붙는다(CSS 안에 역따옴표 · 역빗금 · '$'+'{' 금지)
 try { appStyleAdd('as565', String.raw`#panovhd { display: block; position: relative; height: 100%; min-height: 240px; margin: 0; padding: 0; background: #0b0b0c; overflow: hidden; }
-#panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; } #panovhd .oc-root.lc-zoom .lc-back { display: block; }
+#panovhd .oc-root { display: block; position: absolute; inset: 0; } #panovhd .lc-back { box-shadow: none; }
 .pan-part { background: #101214; overflow: hidden; } .pan-part-cv { display: block; width: 100%; height: 100%; touch-action: none; }   /* 팬더 계기판 부분 팝아웃(48-panther.js PAN_PARTS) */
 #panrad { display: block; position: relative; padding: 0; box-sizing: border-box; height: 100%; background: #0b0b0c; font-family: Arial, sans-serif; color: #dfe3e6; overflow: hidden; }
 #panrad .lc-root { display: block; position: absolute; inset: 0; }
-#panrad .lc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-#panrad .lc-root.lc-zoom .lc-back { display: block; }
 #panrad .lc-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
 `); } catch (e) { _swallow(e); }
 const PAN_ON = acIs('as565');
@@ -52,7 +50,7 @@ try {
   if (!pano.nav || !pano.nav.L || !pano.nav.R) pano.nav = { L: { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, R: { b1: 'ADF', b2: 'VOR', crs: 'NAV' } };
   if (!['L', 'OFF', 'R'].includes(pano.fuel.xfer)) pano.fuel.xfer = 'OFF';   // 예전 저장(켜기/끄기)
 } catch (e) { _swallow(e); }
-function _panoSave() { lsSetJson(PANO_KEY, pano); }
+function _panoSave() { consoleSave(PANO_KEY, () => pano); }
 // 가운데 지도 칸 · 바퀴/유압 묶음 자리 — 지도를 키우려고 HYD AUX · L.G. PUMP · L/G 를 오른쪽 아래(x 662 ~ · y 486 ~)로 옮겼다
 const PAN_MAP = { x: 352, y: 146, w: 180, h: 186 };
 const PAN_LG = { dx: 0, dy: 0 };   // (예전 옮김 — 이제 배치도대로 지도 오른쪽 좁은 칸에 바로 그린다)
@@ -202,18 +200,9 @@ function _panApAnn(g, x, y, w, h) {
 }
 // ── 그리기 조각 ──
 const PAN_COL = { panel: '#26292c', edge: '#141618', screw: '#4a4f54', label: '#d8dcdf' };
-function _panLamp(g, x, y, w, h, txt, lit, col, dim) {
-  g.save();
-  g.fillStyle = lit ? col : '#16181a'; g.globalAlpha = lit && dim ? 0.55 : 1; g.fillRect(x, y, w, h); g.globalAlpha = 1;
-  g.strokeStyle = '#3a3f44'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  if (txt) {
-    g.fillStyle = lit ? '#111' : '#7d858c'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let fs = Math.min(h * 0.62, 12); g.font = `bold ${fs}px ${B206_FONT}`;
-    while (fs > 6 && g.measureText(txt).width > w - 4) { fs -= 0.5; g.font = `bold ${fs}px ${B206_FONT}`; }
-    g.fillText(txt, x + w / 2, y + h / 2 + 0.5);
-  }
-  g.restore();
-}
+// 경고등(00-console.js lampDraw) — 글자는 칸에 맞춰 6px 까지 줄인다 · dim(DIM)이면 켜진 바탕만 어둡게
+const PAN_LAMP = { off: '#16181a', line: ['#3a3f44', 1, 0.5], fs: h => Math.min(h * 0.62, 12), fit: 6, dy: 0.5, ink: ['#111', '#7d858c'] }, PAN_LAMP_DIM = { ...PAN_LAMP, dim: 0.55 };
+function _panLamp(g, x, y, w, h, txt, lit, col, dim) { lampDraw(g, x, y, w, h, txt, lit, col, dim ? PAN_LAMP_DIM : PAN_LAMP); }
 // 겹바늘 원형 계기(T4 · 토크 · NG · NR+NTL) — 바늘 1(흰) · 2(노랑) · 끝에 번호
 function _panTwin(g, cx, cy, R, o, vals) {
   b206RoundGauge(g, cx, cy, R, Object.assign({}, o, { val: vals[0] }));

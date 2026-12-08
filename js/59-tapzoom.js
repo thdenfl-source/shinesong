@@ -7,7 +7,7 @@
 //   손가락: 처음 누름은 확대에만(작은 단추를 잘못 누르지 않게) · 확대한 기기 안은 그대로 조작
 //           옆 기기를 누르면 그쪽으로 · 빈 바닥을 누르면 전체로
 //   마우스: 조작하는 곳이 아닌 자리(손 모양 커서가 아닌 곳)를 누르면 확대
-//   돌아오기: '◀ 전체' 단추 · Esc · (기기 단위 창은) 빈 바닥 누르기
+//   돌아오기: '◀ 전체' 단추 · Esc · (기기 단위 창은) 빈 바닥 누르기 — 확대 · Esc · 단추는 엔진 하나(00-console.js zoomView)
 // 창의 자식들을 한꺼번에 옮기고 키운다(transform) — 누른 자리는 화면 좌표로 셈하므로 단추 · 캔버스 누르기가 그대로 맞는다.
 // ══════════════════════════════════════════════════════
 const TZK_PANELS = [
@@ -30,13 +30,9 @@ function _tzkToWrap(w, cx, cy) {
   if (z) { x = (x - z.tx) / z.k; y = (y - z.ty) / z.k; }
   return [x, y];
 }
-function _tzkBoxOf(w, el) {
-  const r = el.getBoundingClientRect(), a = _tzkToWrap(w, r.left, r.top), b = _tzkToWrap(w, r.right, r.bottom);
-  return [a[0], a[1], b[0] - a[0], b[1] - a[1]];
-}
 // CN-235 판 그림 — 캔버스 안에서 판이 그려진 칸(가운데 맞춤 — 43-cn235panel.js _cnHit 의 tx · ty)
 function _tzkCanvasBox(w, c) {
-  const b = _tzkBoxOf(w, c), H = c._cnHit; if (!H || !(c.width > 0)) return b;
+  const b = _tzkZ(w).box(c), H = c._cnHit; if (!H || !(c.width > 0)) return b;
   const cs = b[2] / c.width, ox = Math.max(0, H.tx) * cs, oy = Math.max(0, H.ty) * cs;
   return [b[0] + ox, b[1] + oy, Math.max(20, b[2] - ox * 2), Math.max(20, b[3] - oy * 2)];
 }
@@ -54,7 +50,6 @@ function _tzkBack(w) {
     b.addEventListener('click', e => { e.stopPropagation(); tzkZoom(w, null); });
     w.appendChild(b);
   }
-  const s = _tzkScale(w); b.style.transform = s > 0 && s < 0.95 ? `scale(${Math.min(3, 1 / s).toFixed(3)})` : '';
   return b;
 }
 // 자식들에게 같은 옮김 · 키움을 준다(원점은 창의 왼쪽 위)
@@ -78,35 +73,39 @@ function _tzkApply(w) {
   w.querySelectorAll('canvas.cnp-cv').forEach(c => { c.dataset.tzk = z ? z.k.toFixed(2) : ''; });
   try { if (typeof cnScreensDraw === 'function' && w.querySelector('canvas.cnp-cv')) cnScreensDraw(true); } catch (e) { _swallow(e); }
 }
+// 창마다 확대 엔진 하나(00-console.js zoomView — 움직임 없이 곧바로) — 보이는 상자를 자식들의 옮김 · 키움으로(1.2~4배 · 창 밖(빈 바닥)이 덜 보이게)
+function _tzkZ(w) {
+  return w._tzZ || (w._tzZ = zoomView({
+    full: () => [0, 0, w.clientWidth, w.clientHeight], host: () => w, back: () => _tzkBack(w), escAll: true, escMs: 0,
+    local: (cx, cy) => _tzkToWrap(w, cx, cy),
+    draw: v => {
+      const Z = w._tzZ, W = w.clientWidth, H = w.clientHeight;
+      if (!Z || !Z.on) w._tzk = null;
+      else {
+        const [x, y, bw, bh] = v, k = clamp(Math.min(W / bw, H / bh), 1.2, TZK_MAX);
+        w._tzk = { unit: Z.cur, k, tx: clamp(W / 2 - (x + bw / 2) * k, W - W * k, 0), ty: clamp(H / 2 - (y + bh / 2) * k, H - H * k, 0) };
+      }
+      _tzkApply(w);
+    },
+  }));
+}
 // 확대 — unit: 기기 요소 · 'canvas' 면 캔버스 판 · null 이면 전체로. (px, py) 는 누른 화면 자리(넓은 판에서 그 둘레로)
+//   창 가득이어도 별로 안 커지는(1.6 배 아래) 판은 누른 자리 둘레를 2.4 배로(그 판 안에서)
 function tzkZoom(w, unit, px, py) {
   if (typeof w === 'string') w = document.getElementById(w);
   if (!w) return;
-  if (!unit) { w._tzk = null; _tzkApply(w); return; }
-  const P = _tzkPanel(w); if (!P) return;
-  if (w._tzk) { w._tzk = null; _tzkApply(w); }          // 옆 기기로 옮길 때 — 확대 전 자리로 셈한다
+  const Z = _tzkZ(w);
+  if (!unit) { Z.go(null, null, 0); return; }
+  if (!_tzkPanel(w)) return;
+  if (w._tzk) Z.go(null, null, 0);                       // 옆 기기로 옮길 때 — 확대 전 자리로 셈한다
   w.scrollTop = 0; w.scrollLeft = 0;
   const W = w.clientWidth, H = w.clientHeight; if (!(W > 0 && H > 0)) return;
   const cv = unit.tagName === 'CANVAS' ? unit : null;
-  let [x, y, bw, bh] = cv ? _tzkCanvasBox(w, cv) : _tzkBoxOf(w, unit);
-  if (!cv) { const pad = 8; x -= pad; y -= pad; bw += pad * 2; bh += pad * 2; }
-  let k = Math.min(W / bw, H / bh);
-  if (k < 1.6) {                                          // 창 가득이어도 별로 안 커지는 판 — 누른 자리 둘레를 2.4 배로(그 판 안에서)
-    const cl = (v, a, b) => clamp(v, a, b);
-    const [cx, cy] = Number.isFinite(px) ? _tzkToWrap(w, px, py) : [x + bw / 2, y + bh / 2];
-    const nw = Math.min(bw, W / TZK_PT), nh = Math.min(bh, H / TZK_PT);
-    x = cl(cx - nw / 2, x, x + bw - nw); y = cl(cy - nh / 2, y, y + bh - nh); bw = nw; bh = nh;
-    k = Math.min(W / bw, H / bh);
-  }
-  k = clamp(k, 1.2, TZK_MAX);
-  let tx = W / 2 - (x + bw / 2) * k, ty = H / 2 - (y + bh / 2) * k;
-  tx = Math.min(0, Math.max(W - W * k, tx)); ty = Math.min(0, Math.max(H - H * k, ty));   // 창 밖(빈 바닥)이 덜 보이게
-  w._tzk = { unit, k, tx, ty };
-  _tzkApply(w);
+  Z.go(unit, zoomFit(Z, cv ? _tzkCanvasBox(w, cv) : Z.box(unit), { pad: cv ? 0 : 8, k: TZK_PT, over: 1.6, view: [W, H], mid: true, px, py }), 0);
   // 안의 그림을 새로 만들면(창을 다시 그림) 새 자식에게도 · 창 크기가 바뀌면 전체로
   if (!w._tzkObs) {
     w._tzkObs = true;
-    try { new MutationObserver(() => { if (w._tzk) { if (!w._tzk.unit.isConnected) { w._tzk = null; } _tzkApply(w); } }).observe(w, { childList: true }); } catch (e) { _swallow(e); }
+    try { new MutationObserver(() => { if (w._tzk) { if (!w._tzk.unit.isConnected) { Z.clear(); w._tzk = null; } _tzkApply(w); } }).observe(w, { childList: true }); } catch (e) { _swallow(e); }
     let sz = [w.clientWidth, w.clientHeight];
     try { new ResizeObserver(() => { const n = [w.clientWidth, w.clientHeight]; if (Math.abs(n[0] - sz[0]) > 2 || Math.abs(n[1] - sz[1]) > 2) { sz = n; if (w._tzk) tzkZoom(w, null); } }).observe(w); } catch (e) { _swallow(e); }
   }
@@ -116,13 +115,10 @@ window.addEventListener('pointerdown', e => {
   if (e.button) return;
   const w = _tzkWrapOf(e.target); if (!w || w.classList.contains('page-hidden')) return;
   if (e.target.closest('.tzk-back')) return;
-  const P = _tzkPanel(w), touch = !!e.pointerType && e.pointerType !== 'mouse';
+  const P = _tzkPanel(w);
   const unit = P.canvas ? (e.target.tagName === 'CANVAS' && e.target.classList.contains('cnp-cv') ? e.target : null) : e.target.closest(P.units);
-  const cur = w._tzk && w._tzk.unit;
-  let go;
-  if (!cur) { if (unit && (touch || !tzkIsCtrl(e.target, e))) go = unit; else return; }
-  else if (unit === cur) return;                        // 확대한 기기 안 — 그대로 조작
-  else go = unit || null;                                // 옆 기기 · 빈 바닥(전체로)
+  const go = zoomTapGo(w._tzk && w._tzk.unit, unit, e, () => tzkIsCtrl(e.target, e));   // 확대한 기기 안은 그대로 조작 · 옆 기기 · 빈 바닥(전체로)
+  if (go === undefined) return;
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
   _tzkT = performance.now();
   tzkZoom(w, go, e.clientX, e.clientY);
@@ -137,7 +133,4 @@ window.addEventListener('touchstart', e => {
   if (performance.now() - _tzkT > 400 || !_tzkWrapOf(e.target)) return;
   e.stopPropagation(); e.stopImmediatePropagation();
 }, { capture: true, passive: true });
-appEscOn(() => {
-  document.querySelectorAll('.page-content.tzk-on').forEach(w => tzkZoom(w, null));
-});
 try { appRegister({ tzkZoom }); } catch (e) { _swallow(e); }

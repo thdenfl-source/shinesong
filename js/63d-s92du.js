@@ -51,11 +51,7 @@ try {
   }
 } catch (e) { _swallow(e); }
 function _s92dSave() {
-  try {
-    const o = { win: s92du.win };
-    S92D_IDS.forEach(k => { const d = s92du[k]; o[k] = {}; S92D_SAVE.forEach(n => { o[k][n] = d[n]; }); });
-    lsSetJson(S92D_KEY, o);
-  } catch (e) { _swallow(e); }
+  consoleSave(S92D_KEY, () => { const o = { win: s92du.win }; S92D_IDS.forEach(k => { const d = s92du[k]; o[k] = {}; S92D_SAVE.forEach(n => { o[k][n] = d[n]; }); }); return o; });
 }
 // 이름으로 부른다(있으면) — 흰수리 FCP · 소프트키와 같은 함수
 const _s92dCall = (n, ...a) => { const f = window[n]; if (typeof f !== 'function') return undefined; try { return f(...a); } catch (e) { _swallow(e); return undefined; } };

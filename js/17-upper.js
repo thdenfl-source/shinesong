@@ -144,12 +144,8 @@ function _ovhdAddPlates(plates) {
   }));
 }
 _ovhdAddPlates(OVHD_PLATES);
-function _ovhdSave() {
-  try {
-    const o = {};
-    Object.keys(ovhdState).forEach(k => { const d = _ovhdDefs[k]; if (!_ovhdMomentary(d.t)) o[k] = ovhdState[k]; });
-    lsSetJson(OVHD_KEY, o);
-  } catch (e) { _swallow(e); }
+function _ovhdSave() {   // 모아서 저장(00-sched.js consoleSave)
+  consoleSave(OVHD_KEY, () => { const o = {}; Object.keys(ovhdState).forEach(k => { if (!_ovhdMomentary(_ovhdDefs[k].t)) o[k] = ovhdState[k]; }); return o; });
 }
 function ovhdGet(id) { return ovhdState[id]; }
 function ovhdOn(fn) { if (typeof fn === 'function') _ovhdFns.push(fn); }
@@ -289,7 +285,7 @@ function consoleBuild(key) {
     `</div><button id="${key}-reset" class="ov-reset-btn" type="button" title="이 콘솔의 스위치를 처음 위치로">RESET</button>` +
     `<button id="${key}-zones" class="ov-zones-btn" type="button" title="터치 영역을 테두리로 보이기/감추기">ZONES</button>` +
     (C.zoom ? `<button id="${key}-back" class="ov-back" type="button" title="전체 콘솔로 돌아가기(Esc)">◀ 전체 콘솔</button>` : '');
-  C.zm = null; wrap.classList.remove('ov-zoomed');
+  if (C.Z) C.Z.clear();
   C.plates.forEach(p => p.items.forEach(it => { if (it.id) _ovhdPaint(it.id); }));
   _ovhdLampsPaint();
   wrap.querySelector('.ov-reset-btn').addEventListener('click', () => ovhdReset(key));
@@ -331,44 +327,31 @@ function consoleFit(key) {
     C.plates[0].items.forEach(it => fit(it.hid && document.getElementById(it.hid)));
     return;
   }
-  const [bx, by, bw, bh] = C.zm ? C.zm.box : [0, 0, C.W, C.H];
+  const [bx, by, bw, bh] = C.Z ? C.Z.vb : [0, 0, C.W, C.H];
   const k = Math.min(W / bw, H / bh);
   st.style.transform = `translate(${(W / 2 - (bx + bw / 2) * k).toFixed(1)}px, ${(H / 2 - (by + bh / 2) * k).toFixed(1)}px) scale(${k.toFixed(4)})`;
 }
 // ── 판 확대(팬더 콘솔처럼) — 판을 누르면 그 판이 창에 꽉 차게 · '◀ 전체 콘솔' · Esc · 판 밖 누르기로 돌아온다 ──
 //   손가락: 처음 누름은 확대에만 쓴다(작은 스위치를 잘못 누르지 않게) · 마우스: 판의 빈 곳(글씨 · 나사)을 누르면 확대
 //   확대된 채로 다른 판을 누르면 그 판으로 옮겨 간다. 콘솔을 등록할 때 zoom: true 로 켠다(하부 콘솔).
+//   움직임 · Esc · 돌아가기 단추는 확대 엔진 하나(00-console.js zoomView) — 콘솔마다 C.Z
+function _conZ(key) {
+  const C = OVHD_CONSOLES[key];
+  return C.Z || (C.Z = zoomView({
+    full: [0, 0, C.W, C.H], cls: 'ov-zoomed', host: () => document.getElementById(C.wrap), back: () => document.getElementById(`${key}-back`),
+    draw: () => consoleFit(key),
+    local: (cx, cy) => { const s = document.getElementById(`${key}-stage`); if (!s) return null; const r = s.getBoundingClientRect(), k = r.width / C.W || 1; return [(cx - r.left) / k, (cy - r.top) / k]; },
+  }));
+}
 function consoleZoom(key, pl, ms = 240, px, py) {
-  const C = OVHD_CONSOLES[key], wrap = C && document.getElementById(C.wrap), st = document.getElementById(`${key}-stage`);
-  if (!wrap || !st) return;
+  const C = OVHD_CONSOLES[key], wrap = C && document.getElementById(C.wrap);
+  if (!wrap || !document.getElementById(`${key}-stage`)) return;
   if (typeof pl === 'number') pl = C.plates[pl];
   else if (typeof pl === 'string') pl = C.plates.find(p => p.items.some(it => it.id === pl || it.hid === pl)) || null;   // 컨트롤 · 장치 이름으로도(검사 · 교관)
   else if (pl && pl.nodeType === 1 && pl.classList.contains('ov-plate')) pl = C.plates[+pl.dataset.pl] || null;
-  if (!pl) C.zm = null;
-  else {
-    let x, y, w, h;
-    if (pl.nodeType === 1) {                            // 판 안의 기기 하나(zoomUnits — Bell 206 무전 · 항법 스택의 한 대)
-      const sr = st.getBoundingClientRect(), r = pl.getBoundingClientRect(), k = sr.width / C.W || 1;
-      x = (r.left - sr.left) / k; y = (r.top - sr.top) / k; w = r.width / k; h = r.height / k;
-    } else { x = pl.x; y = pl.y; w = pl.w; h = pl.h; }
-    const pad = 14; x -= pad; y -= pad; w += pad * 2; h += pad * 2;
-    if (w < 300) { x -= (300 - w) / 2; w = 300; } if (h < 200) { y -= (200 - h) / 2; h = 200; }   // 아주 작은 판은 둘레를 조금 함께
-    // 넓은 판(창 가득 커져도 1.6 배가 안 되는 판)은 누른 자리 둘레를 2.4 배로 — 그 판 안에서
-    const W = wrap.clientWidth, H = wrap.clientHeight, k0 = Math.min(W / C.W, H / C.H);
-    if (W > 0 && H > 0 && Math.min(W / w, H / h) < k0 * 1.6 && Number.isFinite(px)) {
-      const sr = st.getBoundingClientRect(), sk = sr.width / C.W || 1, cx = (px - sr.left) / sk, cy = (py - sr.top) / sk;
-      const kz = k0 * 2.4, nw = Math.min(w, W / kz), nh = Math.min(h, H / kz), cl = (v, a, b) => clamp(v, a, b);
-      x = cl(cx - nw / 2, x, x + w - nw); y = cl(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
-    }
-    C.zm = { p: pl, box: [x, y, w, h] };
-  }
-  wrap.classList.toggle('ov-zoomed', !!C.zm);
-  st.classList.toggle('ov-anim', ms > 0 && !document.hidden);
-  clearTimeout(C._zmT); C._zmT = setTimeout(() => st.classList.remove('ov-anim'), ms + 80);
-  consoleFit(key);
-  // 창이 통째로 줄어 보이면(07a 창 배율) 돌아가기 단추가 손가락보다 작아진다 — 줄어든 만큼 되키운다
-  const bk = wrap.querySelector('.ov-back'), k = wrap.getBoundingClientRect().width / (wrap.offsetWidth || 1);
-  if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
+  const Z = _conZ(key), b = pl && (pl.nodeType === 1 ? Z.box(pl) : [pl.x, pl.y, pl.w, pl.h]);   // 판 안의 기기 하나(zoomUnits — Bell 206 무전 · 항법 스택의 한 대)
+  // 아주 작은 판은 둘레를 조금 함께 · 넓은 판(창 가득 커져도 1.6 배가 안 되는 판)은 누른 자리 둘레를 2.4 배로 — 그 판 안에서
+  Z.go(pl, b && zoomFit(Z, b, { pad: 14, min: [300, 200], k: 2.4, over: 1.6, view: [wrap.clientWidth, wrap.clientHeight], px, py }), ms);
 }
 // 누른 자리가 조작하는 것인가 — 스위치 · 노브 · 단추(손 모양 커서가 뜨는 곳)
 function ovIsCtrl(t) {
@@ -382,25 +365,13 @@ function _consoleZoomTap(key, e) {
   if (!C || !C.zoom || e.button) return;
   if (e.target.closest('.ov-back, .ov-reset-btn, .ov-zones-btn')) return;
   const plEl = e.target.closest('.ov-plate');
-  const unit = C.zoomUnits ? e.target.closest(C.zoomUnits) : null;
-  const pl = C.zoomUnits ? unit : plEl ? C.plates[+plEl.dataset.pl] : null;
-  const touch = !!e.pointerType && e.pointerType !== 'mouse';
-  const ctrl = !e.target.closest('.ov-deco') && ovIsCtrl(e.target);
-  const cur = C.zm && C.zm.p;
-  let go;
-  if (!cur) { if (pl && (touch || !ctrl)) go = pl; else return; }
-  else if (pl === cur) return;
-  else go = pl || null;                                 // 옆 판 · 판 밖(빈 바닥)
+  const pl = C.zoomUnits ? e.target.closest(C.zoomUnits) : plEl ? C.plates[+plEl.dataset.pl] : null;
+  const go = zoomTapGo(C.Z && C.Z.cur, pl, e, () => !e.target.closest('.ov-deco') && ovIsCtrl(e.target));
+  if (go === undefined) return;
   e.preventDefault(); e.stopPropagation();
   document.getElementById(C.wrap)._ovZmT = performance.now();
   consoleZoom(key, go, undefined, e.clientX, e.clientY);
 }
-appEscOn(() => {
-  Object.keys(OVHD_CONSOLES).forEach(key => {
-    const C = OVHD_CONSOLES[key], w = C.zm && document.getElementById(C.wrap);
-    if (w && w.getClientRects().length) consoleZoom(key, null);
-  });
-});
 // 자가 맞춤 — 콘솔 창이 보이는데 아직 안 만들어졌거나(검게 비어 누를 수 없음) 크기가 창과 어긋나 있으면 다시 맞춘다.
 // (창을 옮기는 사이 크기 관찰(ResizeObserver)이 놓치는 때가 있다 — 1초마다 가볍게 본다)
 frameOn('consoleFit', () => {
@@ -411,9 +382,9 @@ frameOn('consoleFit', () => {
       if (!document.getElementById(`${key}-stage`)) { delete wrap.dataset.built; consoleBuild(key); }
       const st = document.getElementById(`${key}-stage`);
       if (!st) return;
-      if (st.classList.contains('ov-anim')) return;   // 확대 · 축소가 움직이는 중
+      if (C.Z && C.Z.busy) return;   // 확대 · 축소가 움직이는 중
       const r = st.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
-      const bx = C.zm ? C.zm.box : [0, 0, C.W, C.H], k = Math.min(wr.width / bx[2], wr.height / bx[3]);
+      const bx = C.Z ? C.Z.vb : [0, 0, C.W, C.H], k = Math.min(wr.width / bx[2], wr.height / bx[3]);
       if (!(r.width > 0) || Math.abs(r.width - C.W * k) > 2 || Math.abs(r.height - C.H * k) > 2) consoleFit(key);
     } catch (e) { _swallow(e); }
   });

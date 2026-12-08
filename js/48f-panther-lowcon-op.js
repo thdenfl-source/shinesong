@@ -443,57 +443,23 @@ function _plcWheel(e) {
   const p = _plcPos(el, e); plcDo(el.dataset.lc, e.deltaY > 0 ? -1 : 1, el.dataset.lk === 'v' ? false : p.q < (+el.dataset.lin || 2));
 }
 // ── 기기 확대 — 판(.lc-pl)을 누르면 그 판이 창에 꽉 차게(SVG viewBox) · '◀ 전체' · Esc · 판 밖 누르기로 돌아온다 ──
-const PLC_ZM = { vb: [0, 0, LC_W, LC_H], cur: null, raf: 0, min: [300, 220] };
+//   움직임 · Esc · 돌아가기 단추는 확대 엔진 하나(00-console.js zoomView)
 function _plcSvgEl() { return _plcRoot ? _plcRoot.querySelector('.lc-svg') : null; }
-function _plcVbSet(v) { PLC_ZM.vb = v; const s = _plcSvgEl(); if (s) s.setAttribute('viewBox', v.map(n => +n.toFixed(1)).join(' ')); }
-function _plcVbTo(t, ms = 240) {
-  cancelAnimationFrame(PLC_ZM.raf);
-  const f = PLC_ZM.vb.slice(), t0 = performance.now();
-  if (ms <= 0 || document.hidden) { _plcVbSet(t); PLC_ZM.busy = false; return; }
-  PLC_ZM.busy = true;   // 움직이는 중(검사가 끝날 때까지 기다린다)
-  const tok = PLC_ZM.tok = (PLC_ZM.tok || 0) + 1;
-  const step = now => { if (tok !== PLC_ZM.tok) return; const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _plcVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) PLC_ZM.raf = requestAnimationFrame(step); else PLC_ZM.busy = false; };
-  // 바쁘거나 가려진 창에서는 그리기 신호(rAF)가 멈출 수 있다 — 제때 끝나지 않으면 끝 자리로 곧바로
-  setTimeout(() => { if (tok === PLC_ZM.tok && PLC_ZM.busy) { cancelAnimationFrame(PLC_ZM.raf); _plcVbSet(t); PLC_ZM.busy = false; } }, ms + 150);
-  PLC_ZM.raf = requestAnimationFrame(step);
-}
-// 화면 좌표 → 그림 좌표(지금 viewBox · 가운데 맞춤)
-function _plcToSvg(cx, cy) {
-  const s = _plcSvgEl(), r = s.getBoundingClientRect(), [vx, vy, vw, vh] = PLC_ZM.vb, k = Math.min(r.width / vw, r.height / vh) || 1;
-  return [vx + (cx - r.left - (r.width - vw * k) / 2) / k, vy + (cy - r.top - (r.height - vh * k) / 2) / k];
-}
-// 판의 그림 좌표 상자(눕힌 기장 오디오도 화면 상자로 셈하므로 그대로 맞는다)
-function _plcBox(pl) {
-  const r = pl.getBoundingClientRect(), a = _plcToSvg(r.left, r.top), b = _plcToSvg(r.right, r.bottom);
-  return [a[0], a[1], b[0] - a[0], b[1] - a[1]];
-}
+const PLC_ZM = zoomView({ full: [0, 0, LC_W, LC_H], cls: 'lc-zoom', host: () => _plcRoot, svg: _plcSvgEl, back: () => _plcRoot && _plcRoot.querySelector('.lc-back') });
+// 판의 그림 좌표 상자(눕힌 기장 오디오도 화면 상자로 셈하므로 그대로 맞는다) — 아주 작은 판(AFCS MASTER 등)은 둘레를 조금 함께 ·
+//   넓은 판(전기 관리 · 차단기 판 등)은 누른 자리 둘레를 2.4배로 · 그림 밖(검은 바닥)이 덜 보이게
 function plcZoom(pl, ms, px, py) {
   if (!_plcRoot) return;
   if (typeof pl === 'string') pl = _plcRoot.querySelector(`[data-lc="${pl}"]`)?.closest('.lc-pl') || null;   // 컨트롤 이름으로도(검사 · 교관)
-  if (!pl) { PLC_ZM.cur = null; _plcRoot.classList.remove('lc-zoom'); _plcVbTo([0, 0, LC_W, LC_H], ms); return; }
-  let [x, y, w, h] = _plcBox(pl); const pad = 12;
-  x -= pad; y -= pad; w += pad * 2; h += pad * 2;
-  // 아주 작은 판(AFCS MASTER 등)은 너무 커지지 않게 둘레를 조금 함께
-  const [mw, mh] = PLC_ZM.min; if (w < mw) { x -= (mw - w) / 2; w = mw; } if (h < mh) { y -= (mh - h) / 2; h = mh; }
-  // 넓은 판(전기 관리 · 차단기 판 등)은 판 전체로는 별로 커지지 않는다 — 누른 자리 둘레를 2.4배로
-  { const zk = 2.4, mw = LC_W / zk, mh = LC_H / zk;
-    if ((w > mw * 1.05 || h > mh * 1.05) && Number.isFinite(px)) {
-      const [cx, cy] = _plcToSvg(px, py), nw = Math.min(w, mw), nh = Math.min(h, Math.max(mh * 0.5, nw * 0.75));
-      x = clamp(cx - nw / 2, x, x + w - nw); y = clamp(cy - nh / 2, y, y + h - nh); w = nw; h = nh; } }
-  x = w < LC_W ? clamp(x, 0, LC_W - w) : x; y = h < LC_H ? clamp(y, 0, LC_H - h) : y;   // 그림 밖(검은 바닥)이 덜 보이게
-  PLC_ZM.cur = pl; _plcRoot.classList.add('lc-zoom'); _plcVbTo([x, y, w, h], ms);
-  // 창이 통째로 줄어 보이면(07a 창 배율) 돌아가기 단추가 손가락보다 작아진다 — 줄어든 만큼 되키운다
-  const bk = _plcRoot.querySelector('.lc-back'), k = _plcRoot.getBoundingClientRect().width / (_plcRoot.offsetWidth || 1);
-  if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
+  const b = pl && PLC_ZM.box(pl);
+  PLC_ZM.go(pl, b && zoomFit(PLC_ZM, b, { pad: 12, min: [300, 220], k: 2.4, hk: 0.75, inside: 1, px, py }), ms);
 }
 // 누르기 앞 — 확대를 먼저 가린다. 돌려주는 값이 true 면 이 누름은 확대에만 쓴다
 function _plcZoomTap(e, el) {
-  if (PLC_ZM.cur && !PLC_ZM.cur.isConnected) { PLC_ZM.cur = null; PLC_ZM.vb = [0, 0, LC_W, LC_H]; }   // 그림을 새로 얹었으면(창을 다시 만듦) 확대 기억을 버린다
-  const pl = e.target.closest('.lc-pl'), touch = !!e.pointerType && e.pointerType !== 'mouse';
-  if (!PLC_ZM.cur) { if (pl && (touch || !el)) { plcZoom(pl, undefined, e.clientX, e.clientY); return true; } return false; }
-  if (pl === PLC_ZM.cur) return false;
-  if (pl) { plcZoom(pl, undefined, e.clientX, e.clientY); return true; }          // 커진 채로 옆 판을 누르면 그 판으로
-  plcZoom(null); return true;                    // 판 밖(빈 바닥)
+  if (PLC_ZM.cur && !PLC_ZM.cur.isConnected) PLC_ZM.clear();   // 그림을 새로 얹었으면(창을 다시 만듦) 확대 기억을 버린다
+  const go = zoomTapGo(PLC_ZM.cur, e.target.closest('.lc-pl'), e, !!el);
+  if (go === undefined) return false;
+  plcZoom(go, undefined, e.clientX, e.clientY); return true;
 }
 function plcMount() {
   const host = document.getElementById('panrad');
@@ -506,15 +472,12 @@ function plcMount() {
   b.addEventListener('pointerdown', e => e.stopPropagation());
   b.addEventListener('click', e => { e.stopPropagation(); plcZoom(null); });
   host.classList.add('lc-on');
-  _plcRoot = d; _plcIndex(); PLC_ZM.cur = null; PLC_ZM.vb = [0, 0, LC_W, LC_H];
+  _plcRoot = d; _plcIndex(); PLC_ZM.clear();
   d.addEventListener('pointerdown', _plcDown); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => d.addEventListener(v, _plcStop));
   d.addEventListener('wheel', _plcWheel, { passive: false });
   plcRender();
 }
-if (PLC_ON) {
-  appEscOn(() => { if (PLC_ZM.cur && _plcRoot && _plcRoot.getClientRects().length) plcZoom(null); });
-  try { appRegister({ plcZoom }); } catch (e) { _swallow(e); }
-}
+if (PLC_ON) try { appRegister({ plcZoom }); } catch (e) { _swallow(e); }
 // ── EMERG FLOAT — MAN: 늘 무장 · AUTO: 80kt 이상 · 200ft 이상에서 무장(땅에 닿으면 해제) · OFF ──
 //   무장(회로 통전)이면 1 · 2 등과 계기판 FLOAT 등이 켜지고, 오른쪽 바퀴집의 침수 감지기가 물에 닿으면 저절로 부풀린다
 const PLC_FLT_KT = 80, PLC_FLT_FT = 200;   // AUTO 무장 조건(속도 · 전파고도)

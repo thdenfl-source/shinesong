@@ -11,7 +11,7 @@ const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364,
   gps: { on: true, page: 'NAV', i: 0 }, dop: { pwr: 'ON', sea: true, test: 'OFF' }, lane: { test: 0 } };
 const PANR_GPS_PAGES = ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'];
 try { const v = lsJson(PANR_KEY, null); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
-function _panrSave() { lsSetJson(PANR_KEY, panr); }
+function _panrSave() { consoleSave(PANR_KEY, () => panr); }
 function _panrSync() {
   try { if (typeof window.cduSetRadio === 'function') window.cduSetRadio('com1', panr.vhf.f[0], panr.vhf.f[1]); } catch (e) { _swallow(e); }
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }

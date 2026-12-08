@@ -61,8 +61,7 @@ try {
 } catch (e) { _swallow(e); }
 if (!npx) npx = _npxFresh();
 function _npxSave() {
-  const { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st } = npx;
-  lsSetJson(NPX_KEY, { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st });
+  consoleSave(NPX_KEY, () => { const { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st } = npx; return { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st }; });
 }
 const _npxPad = (s, n) => (String(s) + ' '.repeat(n)).slice(0, n);
 const _npxR = (s, n) => (' '.repeat(n) + String(s)).slice(-n);

@@ -227,7 +227,7 @@ function _dvrImgOf(u) {
 }
 function dvrRender() {
   if (!_msnEl) return;
-  const blink = Math.floor(performance.now() / 500) % 2 === 0, on = dvr.pwr && dvr.boot <= 0;
+  const blink = lampBlink(1000), on = dvr.pwr && dvr.boot <= 0;
   const L = (n, c) => { const e = _msnEl.querySelector(`[data-dvl="${n}"]`), k = 'dvr-led' + (c ? ' ' + c : ''); if (e && e.className !== k) e.className = k; };   // 같은 값은 다시 쓰지 않는다
   L('pwr', dvr.pwr ? 'red' : ''); L('rec', on ? (dvr.rec ? (blink ? 'on' : '') : 'on') : ''); L('play', on && dvr.play ? 'blue' : '');
   [1, 2, 3, 4].forEach(n => L('ch' + n, on && dvrConn(n) && dvr.ch[n] ? (dvr.rec ? (blink ? 'on' : '') : 'on') : ''));

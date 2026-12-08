@@ -217,6 +217,7 @@ export async function appStarted(page) {
 //   (검사가 처음부터 한 기종이면 reopenApp 대신 검사 파일에 export const ac = 'b206' — 처음부터 그 기종으로 연다)
 export async function reopenApp(page, params = {}) {
   const old = page;
+  await old.evaluate(() => consoleSaveFlush()).catch(() => {});   // 모아 둔 콘솔 저장(00-sched.js)을 새 탭이 읽게 — 앱은 떠날 때(pagehide) 한다
   const p = await openApp(null, { context: old.context(), url: old.url(), params, viewport: old.viewportSize() || null });
   await old.close().catch(() => {});
   return p;

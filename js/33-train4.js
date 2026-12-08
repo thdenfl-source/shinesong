@@ -570,6 +570,7 @@ const SET_GROUPS = [
 function _setGroup(k) { for (const [g, re] of SET_GROUPS) if (re.test(k)) return g; return '환경 · 임무 · 기타'; }
 function settingsCollect() {
   const o = {};
+  consoleSaveFlush();   // 미뤄 둔 콘솔 스위치 저장까지(00-sched.js)
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i); if (!k || SET_SKIP.test(k)) continue;

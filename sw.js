@@ -43,6 +43,7 @@ const CORE  = [
   './js/00-style-c.js',
   './js/00-gate.js',
   './js/00-ui.js',
+  './js/00-console.js',
   './js/00-link.js',
   './js/01-state.js',
   './js/01b-state-nav.js',

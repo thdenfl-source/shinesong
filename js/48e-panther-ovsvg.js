@@ -256,47 +256,24 @@ function ocRender() {
   _ocRoot.classList.toggle('night', tod === 'NIGHT');
 }
 
-// ── 판 확대(하부 콘솔과 같은 방식 — 손가락으로 판을 누르면 크게 · ◀ 전체 · Esc · 판 밖) ──
-const OC_ZM = { vb: [0, 0, OC_W, OC_H], cur: null, raf: 0 };
-function _ocVbSet(v) { OC_ZM.vb = v; const s = _ocRoot && _ocRoot.querySelector('.lc-svg'); if (s) s.setAttribute('viewBox', v.map(n => +n.toFixed(1)).join(' ')); }
-function _ocVbTo(t, ms = 240) {
-  cancelAnimationFrame(OC_ZM.raf); const f = OC_ZM.vb.slice(), t0 = performance.now();
-  if (!(ms > 0) || document.hidden) { _ocVbSet(t); return; }
-  const tok = OC_ZM.tok = (OC_ZM.tok || 0) + 1;
-  const step = n => { if (tok !== OC_ZM.tok) return; const k = Math.min(1, (n - t0) / ms), e = 1 - Math.pow(1 - k, 3); _ocVbSet(f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) OC_ZM.raf = requestAnimationFrame(step); else OC_ZM.done = true; };
-  OC_ZM.done = false;
-  setTimeout(() => { if (tok === OC_ZM.tok && !OC_ZM.done) { cancelAnimationFrame(OC_ZM.raf); _ocVbSet(t); OC_ZM.done = true; } }, ms + 150);   // rAF 가 멈춘 창에서도 끝 자리로
-  OC_ZM.raf = requestAnimationFrame(step);
-}
-function _ocToSvg(cx, cy) {
-  const s = _ocRoot.querySelector('.lc-svg'), r = s.getBoundingClientRect(), [vx, vy, vw, vh] = OC_ZM.vb, k = Math.min(r.width / vw, r.height / vh) || 1;
-  return [vx + (cx - r.left - (r.width - vw * k) / 2) / k, vy + (cy - r.top - (r.height - vh * k) / 2) / k];
-}
+// ── 판 확대(하부 콘솔과 같은 방식 — 손가락으로 판을 누르면 크게 · ◀ 전체 · Esc · 판 밖 · 확대 엔진 00-console.js zoomView) ──
+const OC_ZM = zoomView({ full: [0, 0, OC_W, OC_H], cls: 'lc-zoom', host: () => _ocRoot, svg: () => _ocRoot && _ocRoot.querySelector('.lc-svg'), back: () => _ocRoot && _ocRoot.querySelector('.lc-back') });
+// 큰 판(엔진 전기 제어반 · 오버헤드 판 …)은 판 전체로는 별로 커지지 않는다 — 누른 자리 둘레를 2.4배로
 function ocZoom(pl, ms, px, py) {
   if (!_ocRoot) return;
   if (typeof pl === 'string') pl = _ocRoot.querySelector(`[data-lc="${pl}"]`)?.closest('.lc-pl') || null;
-  if (!pl) { OC_ZM.cur = null; _ocRoot.classList.remove('lc-zoom'); _ocVbTo([0, 0, OC_W, OC_H], ms); return; }
-  const r = pl.getBoundingClientRect(), a = _ocToSvg(r.left, r.top), b = _ocToSvg(r.right, r.bottom), pad = 12;
-  let x = a[0] - pad, y = a[1] - pad, w = b[0] - a[0] + pad * 2, h = b[1] - a[1] + pad * 2;
-  // 큰 판(엔진 전기 제어반 · 오버헤드 판 …)은 판 전체로는 별로 커지지 않는다 — 누른 자리 둘레를 2.4배로
-  const zk = 2.4, mw = OC_W / zk, mh = OC_H / zk;
-  if ((w > mw * 1.05 || h > mh * 1.05) && Number.isFinite(px)) {
-    const [cx, cy] = _ocToSvg(px, py), nw = Math.min(w, mw), nh = Math.min(h, mh);
-    x = clamp(cx - nw / 2, x, x + w - nw); y = clamp(cy - nh / 2, y, y + h - nh); w = nw; h = nh;
-  }
-  x = w < OC_W ? clamp(x, 0, OC_W - w) : x; y = h < OC_H ? clamp(y, 0, OC_H - h) : y;
-  OC_ZM.cur = pl; _ocRoot.classList.add('lc-zoom'); _ocVbTo([x, y, w, h], ms);
-  const bk = _ocRoot.querySelector('.lc-back'), k = _ocRoot.getBoundingClientRect().width / (_ocRoot.offsetWidth || 1);
-  if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
+  const b = pl && OC_ZM.box(pl);
+  OC_ZM.go(pl, b && zoomFit(OC_ZM, b, { pad: 12, k: 2.4, inside: 1, px, py }), ms);
 }
 let _ocMom = null; const _ocRep = repeatTimer();
 function _ocStop() { _ocRep.stop(); if (_ocMom) { const id = _ocMom; _ocMom = null; ocUp(id); } }
 function _ocDown(e) {
   if (e.button) return;
-  const el = e.target.closest('[data-lc]'), pl = e.target.closest('.lc-pl'), touch = !!e.pointerType && e.pointerType !== 'mouse';
-  if (OC_ZM.cur && !OC_ZM.cur.isConnected) { OC_ZM.cur = null; OC_ZM.vb = [0, 0, OC_W, OC_H]; }
+  const el = e.target.closest('[data-lc]');
+  if (OC_ZM.cur && !OC_ZM.cur.isConnected) OC_ZM.clear();
   // 확대 먼저 — 손가락은 첫 누름이 확대 · 커진 채 옆 판은 그 판으로 · 판 밖은 돌아가기
-  if (!OC_ZM.cur ? (pl && (touch || !el)) : pl !== OC_ZM.cur) { e.preventDefault(); e.stopPropagation(); _ocStop(); ocZoom(pl || null, undefined, e.clientX, e.clientY); return; }
+  const go = zoomTapGo(OC_ZM.cur, e.target.closest('.lc-pl'), e, !!el);
+  if (go !== undefined) { e.preventDefault(); e.stopPropagation(); _ocStop(); ocZoom(go, undefined, e.clientX, e.clientY); return; }
   if (!el) return;
   e.preventDefault(); e.stopPropagation(); _ocStop();
   const id = el.dataset.lc, k = el.dataset.lk, p = _plcPos(el, e);
@@ -318,14 +295,13 @@ function ocMount() {
   const b = host.ownerDocument.createElement('button'); b.type = 'button'; b.className = 'lc-back'; b.textContent = '◀ 전체 오버헤드'; b.title = '전체로 돌아가기(Esc)'; d.appendChild(b);
   b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); ocZoom(null); });
   host.innerHTML = ''; host.appendChild(d); host.classList.add('oc-on');
-  _ocRoot = d; _ocIndex(); OC_ZM.cur = null; OC_ZM.vb = [0, 0, OC_W, OC_H];
+  _ocRoot = d; _ocIndex(); OC_ZM.clear();
   d.addEventListener('pointerdown', _ocDown); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => d.addEventListener(v, _ocStop));
   d.addEventListener('wheel', _ocWheel, { passive: false });
   ocRender();
 }
 if (OC_ON) {
   try { CKPIT_POP_AR.povhd = OC_W / OC_H; } catch (e) { _swallow(e); }   // 조종석 팝아웃 비율(15b)
-  appEscOn(() => { if (OC_ZM.cur && _ocRoot && _ocRoot.getClientRects().length) ocZoom(null); });
   try { appRegister({ ocZoom }); } catch (e) { _swallow(e); }
   ocMount(); setInterval(() => { try { ocMount(); ocRender(); } catch (e) { _swallow(e); } }, 400);
 }

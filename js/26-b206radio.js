@@ -30,7 +30,7 @@ const B206R_DEF = {
 let b206r = JSON.parse(JSON.stringify(B206R_DEF));
 try { const v = lsJson(B206R_KEY, null); if (v) for (const k of Object.keys(B206R_DEF)) if (v[k]) b206r[k] = Object.assign(b206r[k], v[k]); } catch (e) { _swallow(e); }
 b206r.gns.page = 'BOOT';                     // 켤 때마다 데이터베이스 화면부터
-function _b206rSave() { lsSetJson(B206R_KEY, b206r); }
+function _b206rSave() { consoleSave(B206R_KEY, () => b206r); }
 
 // ── 주파수 돌리기 — COM 118.000 ~ 136.975 (25 kHz) · NAV 108.00 ~ 117.95 (50 kHz) · 겹노브 셈은 02b-radio.js radioKnob ──
 const _wrap = (v, lo, hi) => { const n = hi - lo + 1; return ((v - lo) % n + n) % n + lo; };

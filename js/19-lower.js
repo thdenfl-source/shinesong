@@ -220,7 +220,7 @@ ovhdOn((id, v) => {
 const SDF_PRE = [121500, 243000, 406025, 156800];
 const SDF = { on: false, f: 121500, scan: false, hold: false, mag: false, brt: 4, test: 0, brg: null, sig: 0, dist: null, scanT: 0 };
 try { Object.assign(SDF, lsJson('sardf', {})); SDF.test = 0; SDF.brg = null; } catch (e) { _swallow(e); }
-function _sdfSave() { lsSetJson('sardf', { on: SDF.on, f: SDF.f, scan: SDF.scan, mag: SDF.mag, brt: SDF.brt }); }
+function _sdfSave() { consoleSave('sardf', () => ({ on: SDF.on, f: SDF.f, scan: SDF.scan, mag: SDF.mag, brt: SDF.brt })); }
 function sdfPowered() { let dc = true; try { dc = pwrDc(); } catch (e) { _swallow(e); } return SDF.on && dc; }
 // 비콘 신호 — 요구조자가 기다리는 중이고 비콘 주파수(121.5 · 243 · 406)일 때 · 가시거리(1.23√고도 nm, 최소 3nm) 안
 function sdfSignal() {

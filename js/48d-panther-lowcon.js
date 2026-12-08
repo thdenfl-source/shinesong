@@ -36,7 +36,7 @@ try {
 // EMERG FLOAT 스위치 자리(OFF · AUTO · MAN) — 예전 저장은 '무장 아니면 OFF'
 if (!PLC_FLT_OK(plc.fltMode) || (typeof panr !== 'undefined' && panr.float !== 'ARMED' && plc.fltMode === 'MAN')) plc.fltMode = 'OFF';
 function PLC_FLT_OK(m) { return ['OFF', 'AUTO', 'MAN'].includes(m); }
-function _plcSave() { lsSetJson(PLC_KEY, plc); }
+function _plcSave() { consoleSave(PLC_KEY, () => plc); }
 const _plcTry = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
 const _plcToast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 const _plcBrk = n => _plcTry(() => typeof panBrkOn !== 'function' || panBrkOn(n), true);

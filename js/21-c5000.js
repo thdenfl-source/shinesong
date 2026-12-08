@@ -55,7 +55,7 @@ try {
 } catch (e) { _swallow(e); }
 if (!c5) c5 = _c5Fresh();
 function _c5Save() {
-  lsSetJson(C5_KEY, { v2: 1, on: c5.on, dim: c5.dim, ch: c5.ch, r: c5.r, mode: c5.mode, line: c5.line });
+  consoleSave(C5_KEY, () => ({ v2: 1, on: c5.on, dim: c5.dim, ch: c5.ch, r: c5.r, mode: c5.mode, line: c5.line }));
 }
 const _c5pad = (s, n) => (String(s) + ' '.repeat(n)).slice(0, n);
 const _c5rpad = (s, n) => (' '.repeat(n) + String(s)).slice(-n);

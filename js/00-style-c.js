@@ -404,10 +404,9 @@ html.ac-as565 #pfd-wrap > .ctrl-bar, html.ac-as565 #fcp-btn, html.ac-as565 #fcp-
 html.ac-as565 #sim-ckpit #ck-mini-povhd { background: transparent; border: 0; }
 html.ac-as565 #sim-ckpit #ck-mini-povhd > #povhd-wrap { background: transparent; }
 html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 #sim-ckpit #ck-mini-povhd #panovhd { background: transparent; }   /* T 자 바깥 귀퉁이의 검은 바탕 */
-/* 판 확대(17-upper.js consoleZoom — 하부 콘솔) */
-.ov-stage.ov-anim { transition: transform .24s cubic-bezier(.2,.7,.3,1); }
-.ov-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.ov-zoomed .ov-back { display: block; }
+/* 판 확대 '◀ 전체' 단추 — 확대 엔진(00-console.js zoomView)이 그릇에 zm-on 을 붙인다(흰수리 · Bell 206 콘솔 · 모든 패널 · S-92 · 팬더 · KA-32) */
+.ov-back, .tzk-back, .s9-back, .lc-back, .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.zm-on > .ov-back, .zm-on > .tzk-back, .zm-on > .s9-back, .zm-on > .lc-back, .zm-on > .kc-back { display: block; }
 .ov-lamp.amb.on .ov-sq, .lamptest .ov-lamp.amb .ov-sq { color: #2a1600; background: #ffb000; box-shadow: 0 0 8px #ffb000, 0 0 0 2px #0e0f10; }
 /* ICE RATE METER(19-lower.js iceSvg) — FAIL 깃발은 고장 · 시험 때만 */
 #iceRate .ice-flag { display: none; } #iceRate.fail .ice-flag { display: inline; }
@@ -441,8 +440,7 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .a790 .ov-knob { background: radial-gradient(circle at 40% 35%, #4a4b4e, #0f1011 70%); }
 /* 모든 패널 — 누르면 확대(59-tapzoom.js) */
 .page-content.tzk-on { overflow: hidden !important; }
-.tzk-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 30; transform-origin: 0 0; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.tzk-on > .tzk-back { display: block; }
+.tzk-back { z-index: 30; }
 /* 팬더 무전기 숫자창(02b-gauges.js seg7Html) — 숨은 글자는 읽기 · 검사용 */
 .seg7 { display: inline-flex; align-items: center; position: relative; line-height: 0; }
 .seg7-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -560,8 +558,6 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 .s9-host .s9-hit { cursor: pointer; }
 .s9-host .s9-flash { fill: #5a6a74 !important; }
 .s9-host:not(.s9-zoom) .s9-svg { cursor: zoom-in; }
-.s9-host .s9-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.s9-host.s9-zoom .s9-back { display: block; }
 #sim-ckpit .s9-ckc { background: transparent; border: 0; border-radius: 0; }   /* S-92 조종석 안 콘솔 그림(63b-s92con.js s92CkViewHtml) — 판 테두리가 그림에 있다 */
 #sim-ckpit .s9-ckc > .s9-ckv { display: block; width: 100%; height: 100%; }
 #sim-ckpit .s9-ckc:hover { outline: 2px solid rgba(120,220,255,.55); outline-offset: -2px; }

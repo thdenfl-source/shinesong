@@ -91,7 +91,7 @@ function sysTestStep(dt) {
 //   DISPLAY 스위치(상부 콘솔 DAY · NIGHT · NVG) · MFD IR 센서 · CDU 광센서는 시간대(ENV 주간 · 황혼 · 야간)로 본다
 const litCfg = { cdu: 'AUTO', mfd: 'REMOTE', cduBrt: 80 };
 try { Object.assign(litCfg, lsJson('litCfg', {})); } catch (e) { _swallow(e); }
-function litSave() { lsSetJson('litCfg', litCfg); }
+function litSave() { consoleSave('litCfg', () => litCfg); }
 function litSet(k, v) { if (k === 'cdu' || k === 'mfd') litCfg[k] = v; litSave(); litApply(); _ksRefresh(); }
 function litBrt(d) { litCfg.cduBrt = clamp(litCfg.cduBrt + d, 10, 100); litSave(); litApply(); _ksRefresh(); }
 function _litAmb() { const t = _ks(() => env.tod, 'DAY'); return t === 'NIGHT' ? 0.55 : t === 'DUSK' ? 0.75 : 1; }
@@ -563,7 +563,7 @@ const navStby = { NAV1: '113.00', NAV2: '113.25' };
 try { Object.assign(navStby, lsJson('navStby', {})); } catch (e) { _swallow(e); }
 const navDmeHold = { NAV1: null, NAV2: null };
 let _navSwapping = false;
-function _navStbySave() { lsSetJson('navStby', navStby); }
+function _navStbySave() { consoleSave('navStby', () => navStby); }
 // 주파수를 바꾸면 전 주파수를 STBY 로(01b-state-nav.js setNavRadio 의 연결점)
 appHook('navRadioSet', (navId, freq, old, now) => {
   if (!_navSwapping && freq != null && old != null && Math.abs(parseFloat(old) - parseFloat(now)) >= 0.001) { navStby[navId] = Number(old).toFixed(2); _navStbySave(); }

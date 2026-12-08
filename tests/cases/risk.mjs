@@ -75,6 +75,7 @@ export async function run(page, t) {
   const N1 = await page.evaluate(() => {
     if (!npx.on) npxMn(1);
     npx.edit = 'NORM'; npx.scanSw = 'NORM'; npx.ch = 1; npxChanSw(1); npxChanSw(1);
+    consoleSaveFlush();   // 콘솔 저장은 모아서 한다(00-sched.js) — 다른 탭이 읽기 전에 지금
     const v = JSON.parse(localStorage.getItem('npx138') || '{}');
     return { ch: npx.ch, saved: v.ch, ac: AC_TYPE };
   });
@@ -86,8 +87,8 @@ export async function run(page, t) {
     await p2.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
     const N2 = await p2.evaluate(() => {
       const o = { ac: AC_TYPE, ch: npx.ch, lcd: (npxLines().l || []).join('/') };
-      s92ConAct('npxChan', 1); o.ch2 = npx.ch; o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;
-      npx.ch = 1; _npxSave();                       // 처음대로
+      s92ConAct('npxChan', 1); o.ch2 = npx.ch; consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;
+      npx.ch = 1; _npxSave(); consoleSaveFlush();   // 처음대로
       return o;
     });
     t.ok(N2.ac === 's92' && N2.ch === 3 && /\b03\b|CH ?3\b/.test(N2.lcd), `S-92 NPX — 흰수리에서 고른 CH 3 그대로(${N2.lcd})`);

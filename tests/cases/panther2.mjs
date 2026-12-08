@@ -235,6 +235,10 @@ export async function run(page, t) {
   });
   t.ok(NV.b1 === 'TK' && NV.b2 === 'BRG' && NV.crs === 'VOR,NAV1' && NV.crs2 === 'NAV,FMS' && NV.hits && NV.hdg === 5 && NV.ptr === '["p1","p2"]',
     `HSI 셀렉터 — ◆ ${NV.b1} · ▲ ${NV.b2} · CRS ${NV.crs} → ${NV.crs2} · HDG 노브 +${NV.hdg}° · 방위 지침 ${NV.ptr}`);
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw)가 예전 _panLamp 와 같은 화소(글이 길면 줄여 맞춤 · 어둡게)
+  const LP = await page.evaluate(() => lampDiffAll(_panLamp, lampOldPan, [[40, 13, 'BATT', true, '#ffb000'], [40, 13, 'BATT', false, '#ffb000'], [30, 12, 'XMSN OIL P', true, '#ff3b30'],
+    [36, 13, 'LAND LT', true, '#3cff6a', true], [14, 13, '', true, '#ffb000', true], [14, 13, '', false, '#ffb000']]));
+  t.ok(LP === 0, `경고등 그리기 — 공통 lampDraw 가 예전 팬더 등과 같은 화소(다른 화소 ${LP})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

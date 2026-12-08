@@ -135,7 +135,7 @@ export async function run(page, t) {
   t.ok(pulled[0] === 'PULLED' && pulled[1], 'APU FIRE EXTGH T-핸들을 당긴다');
 
   // 저장·알림(연동 고리)
-  const st = await page.evaluate(() => ({ saved: JSON.parse(localStorage.getItem('ovhdState') || '{}'), log: window._ovhdLog.length }));
+  const st = await page.evaluate(() => { consoleSaveFlush(); return { saved: JSON.parse(localStorage.getItem('ovhdState') || '{}'), log: window._ovhdLog.length }; });
   t.ok(st.saved.airSour === 'APU' && st.saved.fireDet === 'ENG1' && st.saved.instPlt === 3 && !('chipTest' in st.saved),
     '스위치 위치를 저장한다(스프링 스위치·누름 버튼은 빼고)');
   t.ok(st.log >= 10, `바뀔 때마다 ovhdOn 으로 알린다 (${st.log}번)`);
