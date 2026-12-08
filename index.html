@@ -569,25 +569,32 @@
                 </div>
             </div>
 
-            <div class="header-box">
+            <div class="header-box cns-com">
                 <div class="header-label">COM1</div>
-                <div class="freq-act" id="h-com1-act">133.30</div>
-                <div class="swap-arrow" data-act="swapFreq" data-arg='["com1"]'>↕</div>
-                <div class="freq-stby" id="h-com1-stb">121.90</div>
+                <div class="freq-act" id="h-com1-act">133.30</div><span class="cns-rx" id="h-com1-rx"></span>
+                <div class="swap-arrow" data-act="swapFreq" data-arg='["com1"]' title="COM1 대기 ⇄ 활성">↕</div>
+                <div class="freq-stby" id="h-com1-stb" data-act="cnsComStby" data-arg='["com1"]' title="COM1 대기 주파수 입력(COM STBY 창)">121.90</div>
+                <div class="cns-vol" id="h-com1-vol"></div>
             </div>
             
-            <div class="header-box">
-                <div class="header-label" style="margin-bottom:2px;">MIC</div>
-                <div class="green-ind" id="top-mic-val">COM1</div>
-                <div class="header-label" style="margin-top:2px; margin-bottom:2px;">MON</div>
-                <div class="green-ind" id="top-mon-val">1/2</div>
+            <div class="header-box" style="padding:0; gap:0;">
+                <div class="cns-hit" data-act="cnsMicToggle" title="MIC — 송신 무전기 COM1 ⇄ COM2(한 번에 하나로만 송신)">
+                    <div class="header-label">MIC</div>
+                    <div class="green-ind" id="top-mic-val">COM1</div>
+                </div>
+                <div style="width:80%; height:1px; background:#333;"></div>
+                <div class="cns-hit" data-act="cnsMonToggle" title="MON — 송신하지 않는 COM 도 듣기(여럿을 감시)">
+                    <div class="header-label">MON</div>
+                    <div class="green-ind" id="top-mon-val">1/2</div>
+                </div>
             </div>
             
-            <div class="header-box">
+            <div class="header-box cns-com">
                 <div class="header-label">COM2</div>
-                <div class="freq-act" id="h-com2-act">128.20</div>
-                <div class="swap-arrow" data-act="swapFreq" data-arg='["com2"]'>↕</div>
-                <div class="freq-stby" id="h-com2-stb">118.20</div>
+                <div class="freq-act" id="h-com2-act">128.20</div><span class="cns-rx" id="h-com2-rx"></span>
+                <div class="swap-arrow" data-act="swapFreq" data-arg='["com2"]' title="COM2 대기 ⇄ 활성">↕</div>
+                <div class="freq-stby" id="h-com2-stb" data-act="cnsComStby" data-arg='["com2"]' title="COM2 대기 주파수 입력(COM STBY 창)">118.20</div>
+                <div class="cns-vol" id="h-com2-vol"></div>
             </div>
             
             <div class="header-box" style="padding:0; gap:0;">

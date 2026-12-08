@@ -194,7 +194,10 @@ function drawPFD() {
   try { drawMwp(L); } catch (e) { _swallow(e); }
   try { drawTcasAnn(L); } catch (e) { _swallow(e); }
   const RC = pfdRightCol(L, W);
-  if (L.sideOn) drawPfdSideMsgs(L.side, RC.swY);
+  if (L.sideOn) {   // 활성 COM 칸을 맨 위에 두고 메시지는 그 아래(아래 끝 · 스톱워치 자리는 그대로)
+    const comH = drawPfdComBox(L.side.x, L.side.y, L.side.w, 18) ? 20 : 0;
+    drawPfdSideMsgs(comH ? { ...L.side, y: L.side.y + comH, h: L.side.h - comH } : L.side, RC.swY);
+  }
   if (L.insetOn) drawPfdInset(L.inset);
   // HOCAS 는 SYSTEM 창(18-system.js _sysHocasPage)에 보인다 — PFD 에는 그리지 않는다
   drawStopwatch(L.hsi.x, L.hsi.y, L.hsi.w, L.hsi.h, W / 2, RC);
@@ -250,6 +253,29 @@ function drawNavSrcBox(x, y, w, h) {
     ctx.fillText(dst, x + w - 4, y2);
   });
   ctx.restore();
+}
+
+// ── 활성 COM 칸(KUH-1CG FLM 7.15 — PFD 오른쪽 위) — 송신 무전기(MIC) · 활성 주파수 초록 · 스켈치 꺼짐 RX · 송신 중 TX ──
+//   자세계 오른쪽 칸(sideOn) 맨 위 — 그 아래가 메시지 시현창. 값은 CDU(09b cduPfdCom) · 그렸으면 true
+function drawPfdComBox(x, y, w, h) {
+  if (!(w > 60) || typeof cduPfdCom !== 'function') return false;
+  const c = cduPfdCom();
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#3a4653'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  const fs = clamp(h * 0.62, 8, 12), mid = y + h / 2 + fs * 0.36;
+  ctx.font = `${fs * 0.85}px Helvetica Neue, Arial, sans-serif`; ctx.textAlign = 'left'; ctx.fillStyle = '#d8dde2';
+  ctx.fillText(c.name, x + 4, mid);
+  let rx = x + w - 4;
+  if (c.tag) {
+    ctx.font = `bold ${fs * 0.8}px Helvetica Neue, Arial, sans-serif`; ctx.textAlign = 'right';
+    const tw = ctx.measureText(c.tag).width;
+    if (c.tag === 'TX') { ctx.fillStyle = '#fff'; ctx.fillRect(rx - tw - 2, y + 3, tw + 4, h - 6); ctx.fillStyle = '#000'; } else ctx.fillStyle = '#fff';
+    ctx.fillText(c.tag, rx, mid); rx -= tw + 6;
+  }
+  if (c.f) { ctx.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`; ctx.textAlign = 'right'; ctx.fillStyle = '#00e676'; ctx.fillText(c.f, rx, mid); }
+  ctx.restore();
+  return true;
 }
 
 // ── 속도계 아래 GS 칸 · 고도계 위 RA 칸 · 아래 QNH 칸 ──

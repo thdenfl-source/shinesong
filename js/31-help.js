@@ -96,6 +96,10 @@ const HELP_CARDS = {
   pansys: ['🚁 팬더 계통', ['하부 콘솔 — 기기(판)를 손가락으로 누르면 그 기기가 크게 · ◀ 전체 콘솔(Esc)로 돌아온다', '교범대로 — 연료 패널 FUEL TEST · FUEL JET(덮개) · EMERG FLOAT AUT(90kt) · CDV 155 CPL/F-D COLL·CYCL · CHECK · UPPER 전기 관리 패널 · FADEC MEM ▶', '하부 콘솔 W&B(오른쪽 위 빈 상자 자리) — 승무원 · 승객 · 화물 → 총중량 · 무게중심', 'BREAKER PANEL 5α — 당기면 그 장비가 꺼진다', '연료 — 앞(엔진1) · 뒤(엔진2) 묶음 · 비면 TRANSFER 를 연다', '계기판 7α · 9α 를 누르면 크게 · HARPOON 단추로 갑판 고정']],
   touch: ['📱 휴대폰 · 태블릿', ['계기판을 두 손가락으로 벌리면 크게(최대 4배) · 한 손가락으로 옮긴다', '두 번 톡 — 원래대로', '좁은 세로 화면은 처음 2분할로 열린다']],
   layout: ['🪟 기종별 창 배치', ['분할 · 창마다 고른 화면 · 비율을 기종마다 기억한다', '⚙ 설정 → 화면 → 이 기종 창 배치 처음으로']],
+  cdu715: ['📻 CDU 무전(교범 7.15)', ['CNS 막대 — MIC 를 누르면 송신 COM1 ⇄ COM2 · MON 은 다른 COM 듣기 · 대기 주파수를 누르면 COM STBY 창',
+    '활성 초록 · 노브로 맞추는 대기 연청록 · 스켈치를 끄면 흰 RX · 송신 중 TX(PFD 오른쪽 위 COM 칸도 같다)',
+    'COM STBY 창 🔍 Find — Recent · Nearest · Flight Plan · Favorite / Airport INFO 주파수 → Load Frequency(Active · Standby · Add to Favorites)',
+    '버튼 막대 ✉ MSG — 알림(Notifications) · ▲▼ 화면 넘기기 · XPDR 코드는 넷째 숫자 1.5 초 뒤 저절로 입력 · Utilities → Setup → Avionics Settings']],
 };
 // 카드가 있는 창 — { 카드: [창 그릇, 그 창을 그리는 함수의 걸이] } · 제목 줄(.set-bar)에 ❓ · 처음 열면 한 번 저절로
 const HELP_CARD_WINS = { spat: ['spat-wrap', 'spatRender'], drop: ['drop-wrap', 'dropRender'] };

@@ -35,6 +35,12 @@
     
     let xpdrState = { mode: 'Auto', code: '1234', active: 'XPDR1', adsb: true, flightId: 'KUHC 123' };
     let hfState = { tuning: 'Simplex', emission: 'LSB V', sql: 'SQ3', pwr: 'High' };
+    // KUH-1CG FLM 7.15 — 최근(Recent: 활성으로 올라간 COM 10개) · 즐겨찾기(Favorite) · Find 창 · 송신 중(TX) · XPDR IDENT · 알림(MSG)
+    let comRecent = lsJson('cduComRecent', []), comFav = lsJson('cduComFav', []);
+    if (!Array.isArray(comRecent)) comRecent = [];
+    if (!Array.isArray(comFav)) comFav = [];
+    let findTab = 'Recent', findTarget = 'com1', txCom = null, xpdrIdentUntil = 0, xpdrAutoT = 0, msgBack = 'HOME', avTab = 'System';
+    const cduMsgs = []; let cduMsgUnseen = 0;
     // Utilities(단위 환산기) 상태 · 자료 — js/09e-cdu-util.js 로 옮겼다
 
     // --- 성능 엔진(PERF) — js/09a-cdu-perf.js 로 옮겼다(CDU_PERF) · 이름은 그대로 이 클로저에서 쓴다 ---
@@ -400,7 +406,7 @@
         container.innerHTML = `<div style="display:flex; flex-direction:column; align-items:center; padding-top:10px;">
             ${activeFreqHtml}
             <div class="input-row" style="margin-top:0;">
-                <div class="item-btn" style="width:45px; height:45px;">🔍<br>Find</div>
+                <div class="item-btn" style="width:45px; height:45px;${inputTarget === 'hf' ? ' opacity:.4;' : ''}" ${inputTarget === 'hf' ? '' : act(inputTarget.startsWith('nav') ? 'openNavSel' : 'openFindCom', ...(inputTarget.startsWith('nav') ? [inputTarget] : []))}>🔍<br>Find</div>
                 <div class="freq-box-main">${displayVal}</div>
                 <div class="item-btn" style="width:45px; height:45px;" data-act="backspaceInput">⬅<br>Bksp</div>
             </div>
@@ -526,6 +532,132 @@
       footer.innerHTML = cduFooter("switchMode('HOME')");
     }
 
+    // ── KUH-1CG FLM 7.15 — CNS 막대 · Find COM Frequency · 즐겨찾기 · 알림(MSG) · 버튼 막대 Up/Down · Avionics Settings ──
+    const _f3 = f => (+f).toFixed(3);
+    const _isCom = f => +f >= 118 && +f < 137;
+    function comRecentAdd(f) {
+        if (!_isCom(f)) return;
+        const v = _f3(f);
+        comRecent = [v, ...comRecent.filter(x => x !== v)].slice(0, 10);
+        lsSetJson('cduComRecent', comRecent);
+    }
+    function comFavAdd(f, n) {
+        if (!_isCom(f)) return false;
+        const v = _f3(f);
+        if (comFav.some(x => x.f === v)) { cduNotify(`${fmtCom(v)} 는 이미 즐겨찾기에 있습니다`); return false; }
+        comFav = [...comFav, { f: v, n: String(n || '').slice(0, 28) }].slice(-30);
+        lsSetJson('cduComFav', comFav);
+        cduNotify(`즐겨찾기에 ${fmtCom(v)}${n ? ' ' + n : ''} 더함`);
+        return true;
+    }
+    function comFavDel(i) { comFav = comFav.filter((_, k) => k !== i); lsSetJson('cduComFav', comFav); renderContent(); }
+    function comFavHere() { comFavAdd(freqs[findTarget].stb, `${findTarget.toUpperCase()} 대기`); renderContent(); }
+    // CNS 막대 — MIC(송신 무전기 COM1 ⇄ COM2) · MON(송신하지 않는 COM 듣기) · COM 대기 누르면 COM STBY 창
+    function cnsMicToggle() { micSelected = micSelected === 'COM1' ? 'COM2' : 'COM1'; renderContent(); }
+    function cnsMonToggle() { const o = micSelected === 'COM2' ? 'com1' : 'com2'; monStates[o] = !monStates[o]; renderContent(); }
+    function cnsComStby(id) { switchMode('COM_INPUT', id); }
+    // 가운데 노브로 볼륨을 돌리면 CNS 막대 그 COM 칸에 1.5 초
+    function _cnsVolShow(id) {
+        const el = document.getElementById(`h-${id}-vol`);
+        if (!el) return;
+        el.textContent = `VOL ${volumes[id]}%`; el.classList.add('on');
+        clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1500);
+    }
+    // 알림(Notifications) — 버튼 막대 MSG 로 연다 · 안 읽은 것이 있으면 MSG 테가 청록
+    function cduNotify(t) {
+        cduMsgs.unshift({ t: String(t), at: new Date().toISOString().slice(11, 19) + 'Z' });
+        if (cduMsgs.length > 40) cduMsgs.length = 40;
+        if (currentMode === 'MSG') { renderContent(); return; }
+        cduMsgUnseen++;
+        const b = document.querySelector('#footerNav .cdu-msg');
+        if (b) b.classList.add('unread');
+    }
+    function cduMsgOpen() { if (currentMode !== 'MSG') msgBack = currentMode; switchMode('MSG'); }
+    function cduMsgClear() { cduMsgs.length = 0; renderContent(); }
+    function renderMsgScreen(container, footer, title) {
+        title.innerText = 'Notifications';
+        cduMsgUnseen = 0;
+        const cas = _casRows();
+        const hd = t => `<div style="color:#6a8494;font-size:9px;letter-spacing:1px;margin:6px 2px 4px;">${t}</div>`;
+        const row = (t, c, at) => `<div class="msg-row" style="display:flex;justify-content:space-between;gap:6px;padding:6px 8px;margin-bottom:3px;border:1px solid #1e2c38;border-radius:4px;background:#05090d;">` +
+            `<span style="color:${c};font-size:11px;font-weight:bold;">${escHtml(t)}</span>${at ? `<span style="color:#567;font-size:9px;white-space:nowrap;">${at}</span>` : ''}</div>`;
+        container.innerHTML = `<div style="padding:4px 6px;overflow-y:auto;height:100%;">` +
+            (cas.length ? hd('CAS') + cas.map(m => row(m.t, m.c, '')).join('') : '') +
+            hd('SYSTEM') + (cduMsgs.length ? cduMsgs.map(m => row(m.t, '#e6eef6', m.at)).join('')
+                : `<div style="color:#567;text-align:center;margin-top:18px;font-size:11px;">알림 없음</div>`) + `</div>`;
+        footer.innerHTML = cduFooter(() => switchMode(msgBack === 'MSG' ? 'HOME' : msgBack), `<div class="nav-btn" data-act="cduMsgClear"><span>🗑</span>Clear</div>`);
+    }
+    // Up · Down — 지금 화면에서 넘길 수 있는 칸을 한 쪽(70%)씩
+    function cduScroll(d) {
+        const root = document.getElementById('mainContentArea');
+        if (!root) return;
+        const el = [root, ...root.querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowY));
+        if (el) el.scrollTop += d * Math.max(40, el.clientHeight * 0.7);
+    }
+    // Find COM Frequency(COM STBY 창 🔍 Find) — Recent · Nearest(가까운 비행장 6곳) · Flight Plan(비행계획의 비행장) · Favorite
+    function openFindCom() { findTarget = (inputTarget === 'com2') ? 'com2' : 'com1'; switchMode('FIND_COM'); }
+    function findTabSet(t) { findTab = t; renderContent(); }
+    function findPick(f) {
+        freqs[findTarget].stb = _f3(f);
+        cduNotify(`${findTarget.toUpperCase()} STBY ← ${fmtCom(freqs[findTarget].stb)}`);
+        switchMode('COM_INPUT', findTarget);
+    }
+    // 비행장 한 곳(AIRFIELD_INFO)의 VHF COM 주파수 — TWR · APP · GND · ATIS(VOR 칸의 괄호)
+    function afComList(a) {
+        const out = [], seen = new Set();
+        [['twr', 'TWR'], ['app', 'APP'], ['gnd', 'GND'], ['vor', 'ATIS']].forEach(([k, n]) => {
+            (String(a[k] || '').match(/\d{3}\.\d{1,3}/g) || []).forEach(m => {
+                const v = _f3(m);
+                if (_isCom(m) && !seen.has(v)) { seen.add(v); out.push({ f: v, n }); }
+            });
+        });
+        return out;
+    }
+    function _findRows() {
+        if (findTab === 'Recent') return comRecent.map(f => ({ f, n: 'Recent' }));
+        if (findTab === 'Favorite') return comFav.map((x, i) => ({ f: x.f, n: x.n || 'Favorite', del: i }));
+        const AF = (typeof AIRFIELD_INFO !== 'undefined' ? AIRFIELD_INFO : []).filter(a => a.pub || _afldUnlocked);
+        const AP = typeof AIRPORTS_KR !== 'undefined' ? AIRPORTS_KR : [];
+        if (findTab === 'Nearest') {
+            return AF.map(a => ({ a, p: AP.find(x => x.icao === _afldIcao(a)) })).filter(o => o.p)
+                .map(o => ({ ...o, d: distance(S.lat, S.lon, o.p.lat, o.p.lon) })).sort((x, y) => x.d - y.d).slice(0, 6)
+                .flatMap(o => afComList(o.a).map(c => ({ f: c.f, n: `${_afldIcao(o.a)} ${o.a.name} ${c.n} · ${o.d < 100 ? o.d.toFixed(1) : Math.round(o.d)}NM` })));
+        }
+        const ids = new Set((S.wps || []).map(w => String(w.ident || '').toUpperCase()));
+        return AF.filter(a => ids.has(_afldIcao(a))).flatMap(a => afComList(a).map(c => ({ f: c.f, n: `${_afldIcao(a)} ${a.name} ${c.n}` })));
+    }
+    const FIND_EMPTY = { Recent: '최근에 쓴 주파수가 없습니다', Nearest: '가까운 비행장 주파수가 없습니다', 'Flight Plan': '비행계획에 비행장이 없습니다', Favorite: '즐겨찾기가 없습니다<br>Airport INFO 에서 주파수를 눌러 Add to Favorites' };
+    function renderFindComScreen(container, footer, title) {
+        title.innerText = `Find COM Frequency — ${findTarget.toUpperCase()}`;
+        const rows = _findRows();
+        const tabs = ['Recent', 'Nearest', 'Flight Plan', 'Favorite'];
+        container.innerHTML = `<div style="padding:4px;height:100%;display:flex;flex-direction:column;">` +
+            `<div class="cdu-tabs">${tabs.map(t => `<div class="${findTab === t ? 'on' : ''}" ${act('findTabSet', t)}>${t}</div>`).join('')}</div>` +
+            (findTab === 'Favorite' ? `<div class="item-btn" style="height:26px;font-size:9px;margin-bottom:5px;" ${act('comFavHere')}>☆ ${findTarget.toUpperCase()} 대기 ${fmtCom(freqs[findTarget].stb)} 즐겨찾기에</div>` : '') +
+            `<div class="find-list" style="flex:1;overflow-y:auto;">` +
+            (rows.map(r => `<div class="find-row" ${act('findPick', r.f)}><b>${fmtCom(r.f)}</b><span>${escHtml(r.n)}</span>${r.del !== undefined ? `<i ${act('comFavDel', r.del)} title="즐겨찾기에서 빼기">✕</i>` : '<i></i>'}</div>`).join('')
+                || `<div style="color:#567;text-align:center;margin-top:24px;font-size:11px;line-height:1.6;">${FIND_EMPTY[findTab]}</div>`) +
+            `</div></div>`;
+        footer.innerHTML = cduFooter(() => switchMode('COM_INPUT', findTarget));
+    }
+    // Avionics Settings(Utilities > Setup) — System 탭의 COM Channel Spacing · 다른 탭은 이 시뮬레이터에서 고를 수 없다(회색)
+    function avTabSet(t) { avTab = t; renderContent(); }
+    function renderAvSetScreen(container, footer, title) {
+        title.innerText = 'Avionics Settings';
+        const tabs = ['System', 'Units', 'Alerts', 'MFD Fields', 'Audio'];
+        const opt = (on, label, a) => `<div class="item-btn ${on ? 'on' : ''}" style="flex:1;height:34px;font-size:10px;" ${a}>${label}<div class="status-line"></div></div>`;
+        const line = (name, body) => `<div style="display:grid;grid-template-columns:96px 1fr;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #1a2a38;">` +
+            `<span style="color:#cfe0f0;font-size:10px;font-weight:bold;">${name}</span><div style="display:flex;gap:5px;">${body}</div></div>`;
+        const gray = v => `<div class="item-btn" style="flex:1;height:30px;font-size:9px;opacity:.4;pointer-events:none;">${v}</div>`;
+        container.innerHTML = `<div style="padding:4px 6px;">` +
+            `<div class="cdu-tabs">${tabs.map(t => `<div class="${avTab === t ? 'on' : ''}${t === 'System' ? '' : ' dim'}" ${act('avTabSet', t)}>${t}</div>`).join('')}</div>` +
+            line('COM Channel<br>Spacing', opt(comSpacing === '25', '25.0 kHz', act('setComSpacing', '25')) + opt(comSpacing === '8.33', '8.33 kHz', act('setComSpacing', '8.33'))) +
+            line('Time Format', gray('UTC')) + line('Time Offset', gray('+00:00')) + line('Flight Director', gray('Active')) +
+            `<div style="color:#6a8494;font-size:9px;line-height:1.5;margin-top:8px;">회색 칸은 이 시뮬레이터에서 고를 수 없습니다. 단위 · 경고 · 소리는 ⚙ Setting 에 있습니다.<br>` +
+            `25 kHz — 118.000~136.975 MHz 760채널(XXX.XX · .025 → .02) · 8.33 kHz — 2,280채널(XXX.XXX)</div></div>`;
+        footer.innerHTML = cduFooter(() => utilOpen('MENU'));
+    }
+
     // --- Main Content Renderer Route ---
     function renderContent() {
         window._cduRenderContent = renderContent; // 전역 노출 (Charts 기능에서 참조)
@@ -565,6 +697,9 @@
             case 'JOYSTICK': renderJoystickScreen(container, footer, title); break;
             case 'TRACKPOINT': renderTrackPointScreen(container, footer, title); break;
             case 'CHARTS': renderChartsScreen(container, footer, title); break;
+            case 'FIND_COM': renderFindComScreen(container, footer, title); break;
+            case 'MSG': renderMsgScreen(container, footer, title); break;
+            case 'AVSET': renderAvSetScreen(container, footer, title); break;
         }
 
         updateHeaderUI();
@@ -626,6 +761,7 @@
             volumes[id] = clamp((volumes[id] ?? 100) + 5 * d, 0, 100);
             if (id === 'uvhf') { try { if (typeof c5SetVolPct === 'function') c5SetVolPct(volumes[id]); } catch (e) { _swallow(e); } }
             if (currentMode === 'AUDIO') renderContent();
+            else if (id === 'com1' || id === 'com2') _cnsVolShow(id);   // CNS 막대에 잠깐(Audio & Radios 창에서는 그 슬라이더로 본다)
             return volumes[id];
         },
         midPush() {
@@ -633,6 +769,8 @@
             const id = _knobMicVol();
             knobSq[id] = !(knobSq[id] ?? true);
             uiToast(`${id.toUpperCase()} 스켈치 ${knobSq[id] ? 'ON' : 'OFF'}`, '', 1400);
+            updateHeaderUI();
+            if (currentMode === 'AUDIO') renderContent();
         },
         // 오른쪽 노브 — big: 큰 노브, d: ±1
         tune(big, d) {
@@ -662,6 +800,8 @@
             }
             if (_knobNavCtx()) { knobNav = knobNav === 'nav1' ? 'nav2' : 'nav1'; return; }
             knobTune = knobTune === 'com1' ? 'com2' : 'com1';
+            updateHeaderUI();
+            if (currentMode === 'AUDIO') renderContent();
         },
         hold() {
             if (_knobNavCtx() && typeof navSwap === 'function') { navSwap(knobNav.toUpperCase()); return; }   // NAV 예비 ⇄ 활성
@@ -705,8 +845,8 @@
                 <div style="color:var(--text-cyan); font-size:8px;">${uv.on ? (uv.ch + (uv.guard ? ' G' : '')) : 'C-5000 OFF'}</div>
                </div>` : `<div></div>`)
             : `<div class="freq-display-box" data-act="switchMode" data-arg='["COM_INPUT","${id}"]'>
-                <div style="color:white; font-size:10px; font-weight:bold;">${freqs[id].act}</div>
-                <div style="color:var(--text-cyan); font-size:8px;">${freqs[id].stb}</div>
+                <div style="color:var(--text-green); font-size:10px; font-weight:bold;">${fmtCom(freqs[id].act)}${_rxHtml(id)}</div>
+                <div class="aud-stby" style="color:${knobTune === id ? '#9ff3ff' : '#fff'}; font-size:8px;">${fmtCom(freqs[id].stb)}</div>
                </div>`;
 
         return `<div class="volume-row">
@@ -842,15 +982,31 @@
         if (!hasStartedTyping) { xpdrInput = num; hasStartedTyping = true; }
         else if (xpdrInput.length < 4) { xpdrInput += num; }
         renderContent();
+        _xpdrAutoArm();
+    }
+    // 넷째 숫자를 넣고 1.5 초 지나면 저절로 Enter(FLM 7.15 데이터 입력)
+    function _xpdrAutoArm() {
+        clearTimeout(xpdrAutoT);
+        if (!(hasStartedTyping && xpdrInput.length === 4)) return;
+        const v = xpdrInput;
+        xpdrAutoT = setTimeout(() => { if (currentMode === 'XPDR_CODE' && hasStartedTyping && xpdrInput === v) confirmXpdr(); }, 1500);
     }
     function backspaceXpdr() {
         if (!hasStartedTyping) { hasStartedTyping = true; }
         xpdrInput = xpdrInput.slice(0, -1); renderContent();
     }
-    function setXpdrPreset(code) { xpdrInput = code; hasStartedTyping = true; renderContent(); }
-    function flashIdent() { renderContent(); }
+    function setXpdrPreset(code) { xpdrInput = code; hasStartedTyping = true; renderContent(); _xpdrAutoArm(); }
+    // IDENT — CNS 막대 XPDR 칸에 18 초 동안 IDENT
+    function flashIdent() {
+        xpdrIdentUntil = Date.now() + 18000;
+        cduNotify(`XPDR IDENT · ${xpdrState.code}`);
+        renderContent();
+        setTimeout(updateHeaderUI, 18100);
+    }
+    const xpdrIdentOn = () => Date.now() < xpdrIdentUntil;
     function confirmXpdr() {
-        if(hasStartedTyping && xpdrInput.length === 4) { xpdrState.code = xpdrInput; }
+        clearTimeout(xpdrAutoT);
+        if (hasStartedTyping && xpdrInput.length === 4 && xpdrInput !== xpdrState.code) { xpdrState.code = xpdrInput; cduNotify(`XPDR 코드 ${xpdrState.code}`); }
         switchMode('XPDR_MODE');
     }
 
@@ -918,7 +1074,23 @@
         if (xpdrNameElem && xpdrNameElem.innerText !== xpdrState.active) xpdrNameElem.innerText = xpdrState.active;
         const xpdrCodeElem = document.getElementById('top-xpdr-code');
         if(xpdrCodeElem) xpdrCodeElem.innerText = xpdrState.code;
+        if (xpdrModeElem && xpdrIdentOn()) xpdrModeElem.innerText = 'IDENT';
+        // 대기 — 노브로 맞추는 쪽 연청록 · 다른 쪽 흰색 / 활성 옆 RX(스켈치 꺼짐) · TX(송신 중 — 그 무전기는 듣지 않는다)
+        ['com1', 'com2'].forEach(k => {
+            const st = document.getElementById(`h-${k}-stb`);
+            if (st) st.classList.toggle('tune', knobTune === k && !_knobNavCtx());
+            const rx = document.getElementById(`h-${k}-rx`), t = _rxTag(k);
+            if (rx && rx.textContent !== t) { rx.textContent = t; rx.classList.toggle('tx', t === 'TX'); }
+        });
     }
+    const _rxTag = k => txCom === k.toUpperCase() ? 'TX' : (knobSq[k] === false ? 'RX' : '');
+    const _rxHtml = k => { const t = _rxTag(k); return t ? `<span class="rx-tag${t === 'TX' ? ' tx' : ''}">${t}</span>` : ''; };
+    // 송신(32-callout.js kuhPtt → appHookRun('radioTx'))
+    appHook('radioTx', (on, t) => {
+        txCom = on && t ? t.name : null;
+        updateHeaderUI();
+        if (currentMode === 'AUDIO') renderContent();
+    });
 
     function handleVol(id, e, el) {
         const s = el || e.currentTarget;   // 위임에서는 currentTarget이 #cdu-wrap이므로 요소를 직접 받는다
@@ -936,6 +1108,7 @@
     function swapFreq(id) { 
         if(!freqs[id]) return;
         [freqs[id].act, freqs[id].stb] = [freqs[id].stb, freqs[id].act];
+        if (id === 'com1' || id === 'com2') comRecentAdd(freqs[id].act);
         renderContent();
     }
 
@@ -1068,11 +1241,14 @@ switchMode('HOME');
       afldPick,
       afldPutCom,
       afldPutNav,
+      afldFav,
       afldToggleAll,
       backspaceInput,
       backspaceSelcal,
       backspaceXpdr,
       cduOpenMap,
+      cnsMicToggle, cnsMonToggle, cnsComStby, cduMsgOpen, cduMsgClear, cduScroll,
+      openFindCom, findTabSet, findPick, comFavDel, comFavHere, avTabSet, setComSpacing,
       clInto,
       clOpen,
       clResetLeaf,
@@ -1169,6 +1345,17 @@ switchMode('HOME');
         return { act: freqs[k].act, stb: freqs[k].stb };
     };
     window.cduRadio          = k => freqs[k] ? { act: freqs[k].act, stb: freqs[k].stb } : null;
+    // FLM 7.15 — 알림(MSG) · 즐겨찾기 · 최근(Airport INFO 의 Load Frequency 가 쓴다) · PFD 활성 COM 칸(03-pfd.js)
+    window.cduNotify         = t => cduNotify(t);
+    window.cduMsgUnread      = () => cduMsgUnseen > 0;
+    window.cduComFavAdd      = (f, n) => comFavAdd(f, n);
+    window.cduComRecentAdd   = f => comRecentAdd(f);
+    window.cduComList        = () => ({ recent: [...comRecent], fav: comFav.map(x => ({ ...x })) });
+    window.cduPfdCom         = () => {
+        const k = micSelected === 'COM1' ? 'com1' : micSelected === 'COM2' ? 'com2' : null;
+        if (!k) return { name: micSelected && micSelected !== 'OFF' ? micSelected : 'MIC OFF', f: '', tag: '' };
+        return { name: micSelected, f: fmtCom(freqs[k].act), tag: _rxTag(k) };
+    };
     window.cduFreqs          = () => freqs;   // 무전기 주파수 그 자체(09i-cdu-afld.js 비행장 정보가 COM · NAV 에 넣는다)
     window.cduMonOn          = k => !!monStates[k];   // 감시(MON)를 켰는가 — 72-radio 가 듣는 무전기를 고른다
     // 흰수리 PTT(32-callout.js kuhPtt) — 지금 고른 MIC(COM1 · COM2 · U/VHF · VHF-FM · PA · OFF)
