@@ -396,10 +396,10 @@ frameOn('clAuto', clAutoRefresh, 1); // 그림만(단순화 23 — 한 그림 �
 // ── 흰수리(KUH-1CG) PTT — CDU AUDIO 의 MIC 로 고른 무전기로 송신한다 ──
 //   COM1 · COM2(VHF-AM) — 놓으면 그 주파수의 관제 시설이 답한다(atcOnTx · 리드백 확인도 Bell 과 같다)
 //   U/VHF(C-5000 RT1) · VHF-FM(NPX138) — 송신만(해상 · 경비 채널은 관제 응답이 없다) · PA · OFF 는 송신 안 됨
+//   흰수리의 기종 무전(02b-radio.js) · more(mic) — 기종이 더 가진 무전기(팬더 HF)를 마지막에 묻는다
 let _kuhTx = false, _kuhTxSnd = null, _kuhTxTgt = null;
-function kuhTxTarget() {
+function kuhTxTarget(more) {
   const mic = typeof cduMic === 'function' ? cduMic() : 'COM1';
-  try { if (typeof arcTxTarget === 'function') { const a = arcTxTarget(mic); if (a) return a; } } catch (e) { _swallow(e); }   // ARC-210(49-arc210.js) — 팬더 U/VHF · CN-235 ACU TX1/TX4
   const dc = (() => { try { return pwrDc(); } catch (e) { return true; } })();
   if (!mic || mic === 'OFF') return { name: 'OFF', ok: false, why: 'MIC 가 꺼져 있습니다(CDU AUDIO 에서 MIC 를 고르십시오)' };
   if (!dc) return { name: mic, ok: false, why: '전원(DC 버스)이 없습니다' };
@@ -413,13 +413,21 @@ function kuhTxTarget() {
     return { name: 'VHF-FM', ok: false, why: 'NPX138 이 꺼져 있습니다' };
   }
   if (mic === 'PA') return { name: 'PA', ok: true, noAtc: true };
-  if (mic === 'HF' && typeof panHfTxTarget === 'function') { const h = panHfTxTarget(); if (h) return h; }   // 팬더 HF 9100(48c)
+  if (more) { const h = more(mic); if (h) return h; }
   return { name: mic, ok: false, why: `${mic} 로는 송신하지 않습니다` };
 }
+// 듣는 무전기(72-radio) — CDU AUDIO 에서 MON 을 켠 것
+function kuhRxList(add) {
+  const mon = k => !!(window.cduMonOn && window.cduMonOn(k));
+  ['com1', 'com2'].forEach(k => { if (mon(k)) { const r = window.cduRadio && window.cduRadio(k); if (r) add(k.toUpperCase(), r.act); } });
+  if (mon('uvhf') && c5 && c5.on) { const ch = c5.ch[c5.r[0].ch]; if (ch) add('U/VHF', ch.rx); }
+  if (mon('vhffm') && npx && npx.on) { const ch = npx.chans.find(c => c.n === npx.ch); if (ch) add('VHF-FM', ch.rx); }
+}
+radioRegister('aw189', { tx: () => kuhTxTarget(), ptt: on => kuhPtt(on), rx: add => kuhRxList(add) });
 function kuhPtt(on) {
   on = !!on; if (on === _kuhTx) return;
   if (on) {
-    const t = kuhTxTarget();
+    const t = radioTxTarget();
     if (!t.ok) { uiToast(`송신 안 됨 — ${t.why}`, 'warn', 2000); return; }
     _kuhTx = true; _kuhTxTgt = t;
     appHookRun('radioTx', true, t);   // 📻 TEAM WORK 무전 음성(72-radio) — 이 주파수로 내 목소리를 보낸다
@@ -437,11 +445,10 @@ function kuhPtt(on) {
   try { if (on) fdrNote(`송신 ${_kuhTxTgt ? _kuhTxTgt.name : ''}${_kuhTxTgt && _kuhTxTgt.f ? ' ' + _kuhTxTgt.f.toFixed(3) : ''}`); } catch (e) { _swallow(e); }
 }
 function kuhTxOn() { return _kuhTx; }
-// 두 기종 함께 — 조이스틱 · 키 PTT
+// 모든 기종 — 조이스틱 · 키 PTT(기종 무전의 ptt)
 function radioPtt(on) {
   if (appHookPipe('radioPtt', false, !!on)) return;   // TEAM WORK 의 관제사 · 전탐사 · 모니터 — 무전 창에서 고른 주파수로(72-radio)
-  if (acB206()) { b206Ptt(on); }
-  else kuhPtt(on);
+  radioSet().ptt(on);
 }
 // CDU AUDIO 의 🎙 PTT 단추 — 누르는 동안(다시 그려져도 듣도록 문서에서 받는다)
 document.addEventListener('pointerdown', e => {

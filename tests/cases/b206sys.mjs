@@ -85,6 +85,8 @@ export async function run(page, t) {
     b206r.aud.mic = '1'; o.t1 = b206TxTarget();
     b206r.aud.mic = '2'; o.t2 = b206TxTarget();
     b206r.aud.mic = '3'; o.t3 = b206TxTarget(); b206Ptt(true); o.tx3 = b206TxOn(); b206Ptt(false);
+    // 기종 무전 등록(02b-radio.js) — Bell 이 제 무전(오디오 패널)을 등록했고 PTT · 무전 음성은 그것을 쓴다
+    b206r.aud.mic = '2'; o.reg = !!RADIO_SETS.b206 && JSON.stringify(radioTxTarget()) === JSON.stringify(b206TxTarget()) && radioSet().ptt === RADIO_SETS.b206.ptt;
     b206r.aud.mic = '2';
     const btn = host && host.querySelector('[data-ptt]');
     o.btn = !!btn;
@@ -97,8 +99,8 @@ export async function run(page, t) {
     b206r.aud.mic = '1';
     return o;
   });
-  t.ok(R.t1.ok && R.t1.name === 'COM1' && R.t2.ok && R.t2.name === 'COM2' && !R.t3.ok && !R.tx3,
-    `MIC 1 = COM1(GNS 430) · 2 = COM2(COMM) · 3 = 없는 무전기(송신 안 됨) (${R.t1.f} · ${R.t2.f})`);
+  t.ok(R.t1.ok && R.t1.name === 'COM1' && R.t2.ok && R.t2.name === 'COM2' && !R.t3.ok && !R.tx3 && R.reg,
+    `MIC 1 = COM1(GNS 430) · 2 = COM2(COMM) · 3 = 없는 무전기(송신 안 됨) · Bell 이 등록한 무전으로 송신 (${R.t1.f} · ${R.t2.f})`);
   t.ok(R.btn && R.txOn && /TX COM2/.test(R.lbl) && R.unitTx && R.txOff, `PTT 를 누르는 동안 송신 — 오디오 패널 "${R.lbl}" · COMM 창 TX · 놓으면 끝`);
 
   // ── HORN MUTE · 소리 우선순위 · 스타터 한계 · 한계 넘음 기록 · 알림 정리 · GNS CDI 감도 ──

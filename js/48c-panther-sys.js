@@ -244,13 +244,18 @@ function pansAct(a) {
 }
 // HF 주파수를 바꾸면 안테나 정합기(ATU)가 2초 맞춘다 — 그동안 송신 안 됨
 function panHfRetune() { pans.hf.tune = performance.now() + 2000; }
-// 송신 대상(32-callout.js kuhTxTarget — MIC 'HF')
+// 송신 대상(아래 기종 무전의 tx — MIC 'HF')
 function panHfTxTarget() {
   if (!PAN_ON || typeof panr === 'undefined') return null;
   if (!panr.hf.on || !panBrkOn('HF')) return { name: 'HF 9100', ok: false, why: 'HF 9100 전원이 꺼져 있습니다' };
   if (performance.now() < pans.hf.tune) return { name: 'HF 9100', ok: false, why: 'HF — 안테나 정합(TUNE) 중입니다' };
   return { name: 'HF 9100', f: panr.hf.f, ok: true, noAtc: true };
 }
+// 기종 무전(02b-radio.js) — 흰수리 CDU 무전 + ARC-210(MIC 'U/VHF') · HF 9100(MIC 'HF')
+radioRegister('as565', { arc: { u1: 'ARC-210' }, rx: add => { kuhRxList(add); arcRxList(add); }, tx: () => {
+  try { const a = (typeof cduMic === 'function' ? cduMic() : 'COM1') === 'U/VHF' && arcTxTarget('u1'); if (a) return a; } catch (e) { _swallow(e); }
+  return kuhTxTarget(mic => (mic === 'HF' ? panHfTxTarget() : null));
+} });
 // 그림(48d-panther-lowcon.js)이 매번 읽어 그린다 — 예전 목록 화면은 없앴다
 function panSysRender() { try { if (typeof plcRender === 'function') plcRender(); } catch (e) { _swallow(e); } }
 function panSysMount() {}

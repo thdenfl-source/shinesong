@@ -49,7 +49,7 @@ export async function run(page, t) {
     arcAct('u1', 'crs'); arcAct('u1', 'crs'); arcKnob('u1', 'crs', 1); r.man25 = arcFreq('u1');   // PUSH 두 번 → 25kHz 자리
     arc.u1.man = 399.975; arcKnob('u1', 'crs', 1); r.wrap = arcFreq('u1');   // 대역 끝 → 30.000
     arc.u1.man = 87.975; arcKnob('u1', 'crs', 1); r.gap = arcFreq('u1');      // 88~108 빈 구간 → 108.000(VOR/LOC 수신만)
-    r.rxOnly = arcTxTarget('U/VHF').ok === false && /RX ONLY/.test(arcDisplay('u1').l2);
+    r.rxOnly = arcTxTarget('u1').ok === false && /RX ONLY/.test(arcDisplay('u1').l2);
     arcKnob('u1', 'frq', -2); arc.u1.mar = 20; r.mar = [arc.u1.frq, arcFreq('u1')]; arcAct('u1', 'load'); r.shore = arcFreq('u1'); arcAct('u1', 'load');
     arcKnob('u1', 'frq', 3); r.f243 = arcFreq('u1');                          // MAR → 243
     arcKnob('u1', 'frq', 1); r.no121 = arc.u1.frq;                            // 당기지 않으면 121 로 가지 않는다
@@ -62,10 +62,13 @@ export async function run(page, t) {
     arcPull('u1', 'op'); arc.u1.pre = ARC_PRE_DEF.slice();
     arc.u1.op = 'TR'; arcKnob('u1', 'op', -2); r.test = [arc.u1.op, arcFreq('u1'), arcDisplay('u1').l1];
     arc.u1.test = 0; r.testGo = arcDisplay('u1').l1; arcSetBit('u1', 'PA'); r.testPa = arcDisplay('u1').l1;
-    arc.u1.op = 'TR+G'; r.txBad = arcTxTarget('U/VHF').ok; arcSetBit('u1', 'GO');
+    arc.u1.op = 'TR+G'; r.txBad = arcTxTarget('u1').ok; arcSetBit('u1', 'GO');
     arcPull('u1', 'sq'); r.sq = arc.u1.sqOff && /SQ OFF/.test(arcDisplay('u1').l2); arcPull('u1', 'sq');
-    r.tx = arcTxTarget('U/VHF'); r.txOther = arcTxTarget('COM1');
-    arc.u1.op = 'OFF'; r.txOff = arcTxTarget('U/VHF').ok; arc.u1.op = 'TR+G';
+    // 송신은 기종이 등록한 무전(02b-radio.js)으로 — MIC U/VHF = ARC-210 · COM1 은 CDU COM1 · HF = HF 9100(48c)
+    const mic0 = cduMic(), mic = m => { if (cduMic() !== m) CDU_ACT.setMic(m); };
+    mic('U/VHF'); r.tx = radioTxTarget(); mic('COM1'); r.txOther = radioTxTarget().name === 'ARC-210'; mic('HF'); r.hf = radioTxTarget().name; mic(mic0);
+    r.reg = !!RADIO_SETS.as565 && JSON.stringify(radioSet().arc) === '{"u1":"ARC-210"}' && arcTxTarget('u2') === null;
+    arc.u1.op = 'OFF'; r.txOff = arcTxTarget('u1').ok; arc.u1.op = 'TR+G';
     // 성능 — VNE 175(해면) · 5,000ft 160 · 비상 플로트 ARMED 90 · Vy 75 · NR 100% = 350rpm
     o.perf = { vne0: simVne(0), vne5: simVne(5000), vy: perfVy(), rpm: panRpm(100) };
     panrAct('flt:ARMED'); o.perf.flt = simVne(0); panrAct('flt:OFF');
@@ -124,7 +127,7 @@ export async function run(page, t) {
   t.ok(ov.gov && ov.pitot && ov.acol.join() === 'OFF,BRT' && /^Y /.test(ov.ro), `GOV MANU → GOV.1 · PITOT 2 OFF → 등 · ANTI COL → 외부 등화 · 판독창 PRMTR (${ov.ro})`);
   const gr = A.gr;
   t.ok(gr.html && gr.noFloat && gr.float && gr.gps && gr.fp, '조종간(사이클릭 1~7 · FLOAT) · GPS 2101 NRST · 연료 펌프 1 · 3 끄면 FUEL P');
-  t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.txOff === false && r.tab, `송신 — MIC U/VHF 가 ARC-210 · 꺼지면 송신 안 됨 · ARC-210 창(탭)은 없다`);
+  t.ok(r.tx && r.tx.ok && r.tx.name === 'ARC-210' && !r.txOther && r.hf === 'HF 9100' && r.reg && r.txOff === false && r.tab, `송신(팬더가 등록한 무전) — MIC U/VHF 가 ARC-210 · COM1 은 아님 · HF 는 HF 9100(${r.hf}) · 꺼지면 송신 안 됨 · ARC-210 창(탭)은 없다`);
   t.ok(r.xtOff && r.xtWait && r.xtOk, `CROSS TALK — 배터리 OFF 면 시동 불가 · ON 뒤 10초 기다림 · 그 뒤 배터리 전기로 시동(공압 없음)`);
   t.ok(r.same && r.pfdR && r.lconL, `분할창 — 줄마다 고를 수 있는 화면만(다른 창이 띄운 화면 없음 · ${r.rows}) · 오른쪽에 PFD · 왼쪽에 LOWER`);
 
@@ -133,8 +136,9 @@ export async function run(page, t) {
   const C = await page.evaluate(async () => {
     const o = { units: ARC_UNITS.join(','), ok: acScrOk('arc'), names: [ARC_NAME.u1, ARC_NAME.u2].join(',') };
     arc.u2.frq = 'MAN'; arc.u2.man = 251.0;
-    cn.acu.tx = 'TX4'; const t4 = arcTxTarget('COM1'); o.t4 = t4 && t4.name === 'V/U2' && t4.f === 251;
-    cn.acu.tx = 'TX3'; o.t3 = arcTxTarget('COM1') === null;
+    cn.acu.tx = 'TX4'; const t4 = radioTxTarget(); o.t4 = t4 && t4.name === 'V/U2' && t4.f === 251;
+    cn.acu.tx = 'TX3'; o.t3 = !/^V\/U/.test(radioTxTarget().name);
+    o.reg = !!RADIO_SETS.cn235 && radioSet().ownPttKey === true;   // 기종 무전 등록(45-cn235fms) — V 키 PTT 는 제 키 처리
     o.tabs = !document.querySelector('.page-tab[data-sel="arc"]') && !document.getElementById('arc-wrap');
     arcPop(); const pop = document.getElementById('arc-pop'); o.pop = !!pop && pop.querySelectorAll('.arc-u').length === 2; arcPop(false); o.popOff = !document.getElementById('arc-pop');
     // PFD 를 두 창에 — 거울 창도 CN-235 고유 FCP(html 기종 클래스를 거울에도)
@@ -143,7 +147,7 @@ export async function run(page, t) {
       applyPanels(); }
     return o;
   });
-  t.ok(C.units === 'u1,u2' && !C.ok && C.names === 'V/U1,V/U2' && C.t4 && C.t3 && C.tabs && C.pop && C.popOff && C.mir, `CN-235 — PFD 거울 창도 CN-235 FCP · ARC-210 둘(V/U1 · V/U2) · ACU TX4 = V/U2 송신 · TX3 은 VHF1 · ARC 창(탭) 없이 V/UHF 칸을 누르면 띄움 창 (${C.units})`);
+  t.ok(C.units === 'u1,u2' && !C.ok && C.names === 'V/U1,V/U2' && C.t4 && C.t3 && C.reg && C.tabs && C.pop && C.popOff && C.mir, `CN-235 — PFD 거울 창도 CN-235 FCP · ARC-210 둘(V/U1 · V/U2) · ACU TX4 = V/U2 송신 · TX3 은 VHF1 · ARC 창(탭) 없이 V/UHF 칸을 누르면 띄움 창 (${C.units})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

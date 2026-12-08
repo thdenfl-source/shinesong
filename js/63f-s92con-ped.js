@@ -67,8 +67,7 @@ function _s9Rtu(ox, n) {
   o.push(_s9Key(424 + ox, 253, 10, 7, 'half' + S, '1/2', { fs: 3, fill: '#d8dcdf', col: '#1a1c1e', act: () => _s9cToast('1/2 — 화면 반쪽(다른 RTU 와 나눠 보기)') }));
   o.push(_s9Knob(420 + ox, 280, 'tn:' + S, '', { lp: false, act: side => {
     const line = s92c[sk] || com;
-    if (/^com/.test(line)) _s9RadKnob(line, 118, 136.975, 0.025)(side);
-    else if (/^nav/.test(line)) _s9RadKnob(line, 108, 117.95, 0.05)(side);
+    if (/^(com|nav)/.test(line)) _s9RadKnob(line, side);
     else if (line === 'adf') { let f = (+s92c[ak] || 214) + side * 0.5; if (f < 190) f = 1799; if (f > 1799) f = 190; s92c[ak] = f.toFixed(1); _s9cSave(); }
     else { const c = String(_s9cT(() => cduXpdrCode(), '1200') || '1200').padStart(4, '0'); let v = parseInt(c, 8) + side; v = (v + 4096) % 4096; _s9cT(() => cduXpdrCode(v.toString(8).padStart(4, '0'))); }
   } }, 9.5));

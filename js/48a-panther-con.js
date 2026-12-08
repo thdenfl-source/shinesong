@@ -17,7 +17,7 @@ function _panrSync() {
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }
 }
 function panrKnob(k, d, outer) {
-  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = _comTune(panr.vhf.f[1], outer, d); }
+  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = radioKnob(panr.vhf.f[1], outer, d, RADIO_COM); }
   else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = clamp(+(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4), 2, 29.9999); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();

@@ -576,11 +576,8 @@ function navSwap(navId) {
   navStby[navId] = Number(old).toFixed(2); _navStbySave();
   try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); }
 }
-function navStbyStep(navId, big, d) {
-  let [mhz, khz] = String(navStby[navId]).split('.');
-  mhz = +mhz; khz = Math.round(+('0.' + (khz || '0')) * 1000);
-  if (big) mhz = 108 + ((mhz - 108 + d) % 10 + 10) % 10; else khz = ((khz + 50 * d) % 1000 + 1000) % 1000;
-  navStby[navId] = mhz + '.' + String(Math.round(khz / 10)).padStart(2, '0'); _navStbySave();
+function navStbyStep(navId, big, d) {   // 큰 노브 1 MHz(108 ~ 117) · 작은 노브 50 kHz — 02b-radio.js radioKnob
+  navStby[navId] = radioKnob(+navStby[navId], big, d, RADIO_NAV).toFixed(2); _navStbySave();
 }
 function navDmeHoldToggle(navId) {
   const r = navRadios[navId]; if (!r) return;

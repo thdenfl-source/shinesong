@@ -198,11 +198,11 @@ function plcDo(id, d = 1, inner = true) {
   }
   else if (/^(com|nav|adf):sto$/.test(id)) plcSto(p[0]);
   else if (id === 'com') {
-    if (plcUi.act.com > performance.now()) { const f = _plcTry(() => _comTune(panr.vhf.f[0], !inner, d), null); if (f && panr.vhf.on) { panr.vhf.f[0] = f; plcUi.act.com = performance.now() + 8000; _panrSave(); _panrSync(); } }
+    if (plcUi.act.com > performance.now()) { const f = radioKnob(panr.vhf.f[0], !inner, d, RADIO_COM); if (panr.vhf.on) { panr.vhf.f[0] = f; plcUi.act.com = performance.now() + 8000; _panrSave(); _panrSync(); } }
     else panrKnob('vhf', d, !inner);
   }
   else if (id === 'comSel') { if (d > 0 && !panr.vhf.on) panrAct('vhf:pwr'); else if (d > 0) plc.comSq = true; else if (plc.comSq) plc.comSq = false; else if (panr.vhf.on) panrAct('vhf:pwr'); }
-  else if (id === 'nav') { if (plc.navOff) return; const [a, b] = _plcNav(), act = plcUi.act.nav > performance.now(), f = _plcTry(() => _navTune(act ? a : b, !inner, d), null); if (f) { if (act) { plcUi.act.nav = performance.now() + 8000; _plcNavSet(f, b); } else _plcNavSet(a, f); } }
+  else if (id === 'nav') { if (plc.navOff) return; const [a, b] = _plcNav(), act = plcUi.act.nav > performance.now(), f = radioKnob(act ? a : b, !inner, d, RADIO_NAV); if (act) { plcUi.act.nav = performance.now() + 8000; _plcNavSet(f, b); } else _plcNavSet(a, f); }
   else if (id === 'navSel') plc.navOff = d < 0;
   else if ((p[0] === 'com' || p[0] === 'nav') && p[1] === 'act') plcUi.act[p[0]] = plcUi.act[p[0]] > performance.now() ? 0 : performance.now() + 8000;
   else if (p[1] === 'test' && p[0] !== 'cdv' && p[0] !== 'fu') plcUi.test[p[0]] = performance.now() + 2000;

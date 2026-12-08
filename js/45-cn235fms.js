@@ -23,7 +23,7 @@
 
 // ── RTU ──
 const RTU_MEM_N = 10;   // Collins 기억 채널 수
-const RTU_RANGE = { com: [118.0, 151.975, 0.025], nav: [108.0, 117.95, 0.05] };
+const RTU_BAND = { com: { ...RADIO_COM, hi: 151.975 }, nav: RADIO_NAV };   // VHF-22 COM 118.000 ~ 151.975 · NAV 108.00 ~ 117.95
 function _rtuMk(k) {
   const isNav = k.startsWith('nav');
   let r = null; try { r = typeof cduRadio === 'function' ? cduRadio(k) : null; } catch (e) { _swallow(e); }
@@ -34,12 +34,13 @@ function _rtuMk(k) {
 cn.rtu = { com1: _rtuMk('com1'), com2: _rtuMk('com2'), nav1: _rtuMk('nav1'), nav2: _rtuMk('nav2') };
 cn.acu = { tx: 'TX3', mute: false };
 const CN_TX = { TX1: 'V/U1', TX2: 'VHF2', TX3: 'VHF1', TX4: 'V/U2', TX5: 'HF', D: 'MULTI', IC: 'ICS' };
-function _rtuClamp(r, f) {
-  const [lo, hi, st] = RTU_RANGE[r.nav ? 'nav' : 'com'];
-  f = Math.round(f / st) * st;
-  if (f > hi + 1e-6) f = lo + (f - hi - st); if (f < lo - 1e-6) f = hi - (lo - f - st);
-  return +clamp(f, lo, hi).toFixed(3);
-}
+// 기종 무전(02b-radio.js) — 흰수리 CDU 무전 + ARC-210 둘 · ACU TX1 = V/U1 · TX4 = V/U2 송신 · V 키 PTT 는 43b-cn235ped
+radioRegister('cn235', { arc: { u1: 'V/U1', u2: 'V/U2' }, ownPttKey: true, rx: add => { kuhRxList(add); arcRxList(add); }, tx: () => {
+  try { const u = { TX1: 'u1', TX4: 'u2' }[cn.acu.tx], a = u && arcTxTarget(u); if (a) return a; } catch (e) { _swallow(e); }
+  return kuhTxTarget();
+} });
+// 눈금 · 대역 안으로(넘으면 반대 끝으로 돈다 — 02b-radio.js radioLine)
+function _rtuClamp(r, f) { return radioLine(f, 0, RTU_BAND[r.nav ? 'nav' : 'com']); }
 function rtuFmt(r, f) { return r.nav ? f.toFixed(2) : f.toFixed(3); }
 // 무전기에 맞춘다 — CDU AUDIO 의 주 · 예비(09b-cdu-screens.js) · NAV 는 VOR/ILS 국도(01-state.js setNavRadio)
 function rtuApply(r) {
@@ -49,9 +50,9 @@ function rtuApply(r) {
 }
 function rtuKnob(k, outer, d) {
   const r = cn.rtu[k]; if (!r || r.test > performance.now()) return;
-  const st = outer ? 1 : RTU_RANGE[r.nav ? 'nav' : 'com'][2];
-  if (r.direct > performance.now()) { r.act = _rtuClamp(r, r.act + d * st); r.direct = performance.now() + 5000; rtuApply(r); }
-  else { r.pre = _rtuClamp(r, r.pre + d * st); r.memLamp = false; r.memI = -1; }
+  const b = RTU_BAND[r.nav ? 'nav' : 'com'], by = outer ? 1 : b.step;   // 바깥 1 MHz · 안 25 / 50 kHz — MHz 를 넘어 센다(Collins)
+  if (r.direct > performance.now()) { r.act = radioLine(r.act, d, b, by); r.direct = performance.now() + 5000; rtuApply(r); }
+  else { r.pre = radioLine(r.pre, d, b, by); r.memLamp = false; r.memI = -1; }
 }
 function _rtuLev(r, p) { r.lev = p; r.levT = performance.now() + 350; }   // 토글이 잠깐 그쪽으로 — 놓으면 가운데(스프링)
 function rtuXfr(k) { const r = cn.rtu[k]; if (!r) return; _rtuLev(r, 'up'); const a = r.act; r.act = r.pre; r.pre = a; r.memLamp = false; r.direct = 0; rtuApply(r); }

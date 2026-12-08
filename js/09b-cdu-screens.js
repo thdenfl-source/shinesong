@@ -575,7 +575,7 @@
     // ── CDU 아래 노브(KUH-1CG FLM 7.15 · SDS 31-42) — 가운데 · 오른쪽 노브가 다루는 무전 · 데이터 입력 ──
     //   가운데: 고른 무전기(MIC) 볼륨 · 누르면 COM 스켈치 / Audio & Radios NAV 탭이면 NAV ID(모르스) 듣기
     //   오른쪽 큰·작은 노브: COM 대기 주파수 1 MHz · 25 kHz, 작은 노브 누름 COM1 ⇄ COM2 · 1.5 초 길게 누름 대기 ⇄ 활성
-    //     NAV 탭 — NAV1 · NAV2 활성 주파수(이 앱의 NAV 에는 대기가 없다) 1 MHz · 50 kHz, 누름 NAV1 ⇄ NAV2
+    //     NAV 탭 — NAV1 · NAV2 대기 주파수 1 MHz · 50 kHz(36-kuhsys.js navStbyStep), 누름 NAV1 ⇄ NAV2 · 길게 누름 대기 ⇄ 활성
     //     데이터 입력 화면(COM 대기 입력 · PERF 입력 · XPDR 코드) — 큰 노브 커서 · 작은 노브 숫자 · 누름 Enter
     let knobTune = 'com1', knobNav = 'nav1', knobCur = -1;
     // COM 채널 간격 — 25 kHz(118.000~136.975 · 760채널 · XXX.XX 로 시현 — .025 → .02) · 8.33 kHz(118.000~136.990 · 2,280채널 · XXX.XXX)
@@ -584,8 +584,6 @@
     try { if (lsGet('comSpacing', null) === '8.33') comSpacing = '8.33'; } catch (e) { _swallow(e); }
     function setComSpacing(v) { comSpacing = v === '8.33' ? '8.33' : '25'; lsSet('comSpacing', comSpacing); renderContent(); }
     const fmtCom = f => comSpacing === '25' ? String(f).replace(/^(\d+\.\d\d)\d$/, '$1') : String(f);
-    // 8.33 kHz 채널 이름 — 25 kHz 칸마다 .005 · .010 · .015(+25 · 50 · 75) → 1 MHz 에 120 · 136.990 까지
-    const COM833 = []; for (let h = 0; h < 1000; h += 25) [5, 10, 15].forEach(o => COM833.push(h + o));
     window.cduComFmt = fmtCom;
     window.cduComSpacing = v => { if (v) setComSpacing(v); return comSpacing; };   // 설정 줄(33-train4.js SET_ROWS 'com')
     const knobSq = { com1: true, com2: true, uvhf: true }, knobNavId = { nav1: false, nav2: false };
@@ -614,35 +612,12 @@
         const ch = i => (i === di ? `<span class="knob-cur" style="background:#2fe0e0;color:#000;text-decoration:underline">${shown[i] || '_'}</span>` : shown[i]);
         el.innerHTML = [...Array(Math.max(shown.length, di + 1)).keys()].map(ch).join('');
     }
+    // 노브 셈은 02b-radio.js radioKnob(겹노브 — 큰 노브 118 ~ 136 MHz · 작은 노브 25 kHz 또는 8.33 kHz 채널 이름이 그 MHz 안에서)
     function _knobComStep(id, big, d) {
-        let [mhz, khz] = String(freqs[id].stb).split('.');
-        mhz = +mhz; khz = Math.round(+('0.' + (khz || '0')) * 1000);
-        if (big) mhz = 118 + ((mhz - 118 + d) % 19 + 19) % 19;          // 118 ~ 136 MHz
-        else if (comSpacing === '8.33') {                              // 8.33 kHz 채널 — 가장 가까운 채널에서 한 칸
-            const n = COM833.length, at = COM833.indexOf(khz);
-            let i;
-            if (at >= 0) i = at + d;                                    // 채널 위면 한 칸
-            else if (d > 0) { i = COM833.findIndex(c => c > khz); if (i < 0) i = n; }   // 채널 사이면 그쪽 첫 채널
-            else { i = -1; COM833.forEach((c, j) => { if (c < khz) i = j; }); }
-            khz = COM833[(i % n + n) % n];
-        }
-        else khz = ((Math.round(khz / 25) * 25 + 25 * d) % 1000 + 1000) % 1000;              // 25 kHz
-        freqs[id].stb = mhz + '.' + String(khz).padStart(3, '0');
+        freqs[id].stb = radioKnob(+freqs[id].stb, big, d, RADIO_COM, comSpacing === '8.33').toFixed(3);
         updateHeaderUI();
         const el = document.getElementById(`h-${id}-stb`);
         if (el) { el.classList.add('knob-tuned'); clearTimeout(el._kt); el._kt = setTimeout(() => el.classList.remove('knob-tuned'), 3000); }
-    }
-    function _knobNavStep(id, big, d) {
-        let [mhz, khz] = String(freqs[id].act).split('.');
-        mhz = +mhz; khz = Math.round(+('0.' + (khz || '0')) * 1000);
-        if (big) mhz = 108 + ((mhz - 108 + d) % 10 + 10) % 10;          // 108 ~ 117 MHz
-        else khz = ((khz + 50 * d) % 1000 + 1000) % 1000;              // 50 kHz
-        const v = mhz + '.' + String(Math.round(khz / 10)).padStart(2, '0');
-        freqs[id].act = v;
-        const match = _resolveVor(v, null);
-        freqs[id].id = match ? match.id : '';
-        try { setNavRadio(id === 'nav1' ? 'NAV1' : 'NAV2', v, match ? match.id : null); } catch (e) { _swallow(e); }
-        renderContent();
     }
     window.cduKnobRadio = {
         // 가운데 노브
@@ -675,7 +650,7 @@
                 a[knobCur] = String(((n + d) % top + top) % top);
                 _knobBufSet(a.join('')); renderContent(); return;
             }
-            if (_knobNavCtx()) { if (typeof navStbyStep === 'function') { navStbyStep(knobNav.toUpperCase(), big, d); renderContent(); return; } return _knobNavStep(knobNav, big, d); }
+            if (_knobNavCtx()) { navStbyStep(knobNav.toUpperCase(), big, d); renderContent(); return; }
             _knobComStep(knobTune, big, d);
         },
         push() {

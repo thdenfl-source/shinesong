@@ -336,9 +336,9 @@ function kaConAct(k, side) {
   if (k === 'hdgSys') { try { toggleHdgRef(); } catch (e) { _swallow(e); } }
   else if (k === 'dgM' || k === 'dgP') { flash(); try { dgAdjust(k === 'dgM' ? -1 : 1); } catch (e) { _swallow(e); } }
   else if (k === 'comXfr') { flash(); const r = _kcT(() => cduRadio('com1'), null); if (r) _kcT(() => cduSetRadio('com1', r.stb, r.act)); }
-  else if (k === 'comKn') {                                  // 예비 주파수 ±25 kHz(118.000 … 136.975)
+  else if (k === 'comKn') {                                  // 예비 주파수 ±25 kHz(118.000 … 136.975 — 끝에서 반대 끝으로 · 02b-radio.js radioLine)
     const r = _kcT(() => cduRadio('com1'), null);
-    if (r) { let f = +r.stb + (side < 0 ? -0.025 : 0.025); if (f < 118) f = 136.975; if (f > 136.98) f = 118; _kcT(() => cduSetRadio('com1', r.act, f)); }
+    if (r) _kcT(() => cduSetRadio('com1', r.act, radioLine(+r.stb, side < 0 ? -1 : 1, RADIO_COM)));
   }
   else if (k.startsWith('xd:')) {                            // 트랜스폰더 숫자 하나 +1(0 … 7)
     const i = +k.slice(3), c = [...String(_kcT(() => cduXpdrCode(), '1200') || '1200').padStart(4, '0')];

@@ -47,6 +47,7 @@ const CORE  = [
   './js/01-state.js',
   './js/01b-state-nav.js',
   './js/02-math.js',
+  './js/02b-radio.js',
   './js/03-pfd.js',
   './js/03b-pfd-draw.js',
   './js/04-map.js',

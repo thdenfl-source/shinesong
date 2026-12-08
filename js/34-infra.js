@@ -77,7 +77,7 @@ window.addEventListener('pagehide', () => { if (_diagSaveT) { clearTimeout(_diag
 // 파일 → 기능 이름(진단 기록에서 '어느 기능에서 몇 번' 으로 읽히게)
 const DIAG_FILE_LABEL = {
   '00-aircraft': '기종', '00-edition': '판', '00-gate': '시작 잠금', '00-params': '조정값', '00-popout': '창 띄우기', '00-sched': '타이머', '00-ui': '대화상자', '00-link': '기기 통로',
-  '01-state': '상태 · 저장', '02-math': '계산', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
+  '01-state': '상태 · 저장', '02-math': '계산', '02b-radio': '무전 공용(주파수 · 해상 채널 · 기종 무전)', '03-pfd': 'PFD', '04-map': '지도', '04b-map-ui': '지도 · 3D 화면 도구', '05-gps': 'GPS · 3D 카메라', '06-nav': '항법', '07-sim': '화면 배치',
   '08-ifrdb': '계기 절차 자료', '09-cdu': 'CDU', '09f-ship3d': '함정 3D', '09a-start': '출발 공항', '09b-cdu-screens': 'CDU 화면', '10-tools': '도구', '10b-notam': 'NOTAM · 파일 재생', '11-charts': '차트',
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '13b-fcpser': 'FCP 패널(USB)', '13c-fcpfw': 'FCP 패널 코드', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',

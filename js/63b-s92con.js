@@ -246,8 +246,10 @@ const _s9Fcp = f => () => { try { f(); } catch (e) { _swallow(e); } try { fcpsSy
 const _s9Rot = (field, step) => side => { try { applyDelta(field, side * step); } catch (e) { _swallow(e); } try { fcpsSync(); } catch (e) { _swallow(e); } };
 const _s9Rad = k => _s9cT(() => cduRadio(k), null) || { act: '---.---', stb: '---.---' };
 const _s9Hdg = () => normA(Math.round(_s9cT(() => toMag(S.hdg), 0)));
-function _s9RadKnob(k, lo, hi, step) {
-  return side => { const r = _s9cT(() => cduRadio(k), null); if (!r) return; let f = +r.stb + side * step; if (f < lo - 1e-6) f = hi; if (f > hi + 1e-6) f = lo; _s9cT(() => cduSetRadio(k, r.act, f.toFixed(/^nav/.test(k) ? 2 : 3))); };
+// RTU 노브 — 예비 주파수 한 칸(COM 25 kHz · NAV 50 kHz · 끝에서 반대 끝으로 · 02b-radio.js radioLine)
+function _s9RadKnob(k, side) {
+  const r = _s9cT(() => cduRadio(k), null); if (!r) return;
+  _s9cT(() => cduSetRadio(k, r.act, radioLine(+r.stb, side, /^nav/.test(k) ? RADIO_NAV : RADIO_COM)));
 }
 
 // ═══ 오버헤드 — 그림 자료 3쪽(Overhead Control Panel) 그대로 · 회로차단기 판 뺌 ═══

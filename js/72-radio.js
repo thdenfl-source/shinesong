@@ -5,6 +5,7 @@
 //     — PTT 를 누르는 동안 내 마이크 소리를 그 주파수 통로로 보내고, 그 주파수를 듣고 있는 사람(다른 방 · 같은 방)에게 들린다
 //   · 조종사는 제 기체의 무전기대로 — 송신: 고른 MIC(흰수리 CDU AUDIO · Bell 오디오 패널 · 팬더/CN-235 ARC-210 …)의 주파수(32-callout kuhPtt · 26-b206radio b206Ptt 가 'radioTx' 걸이를 부른다)
 //     수신: 송신 무전기 + 감시(MON)를 켠 무전기들의 주 주파수(CDU AUDIO COM1 · COM2 · U/VHF · VHF-FM / Bell 오디오 패널 / ARC-210)
+//     — 기종이 등록한 무전에 묻는다(02b-radio.js)
 //   · 조종사가 아닌 임무(관제사 · 전탐사 · 모니터)는 이 창에서 고른 주파수 하나로 송수신한다(관제사가 TWR 주파수를 지키는 식)
 //   · 무전기처럼 한쪽씩 — 송신하는 동안에는 받지 못한다. 둘이 함께 송신하면 맥놀이 잡음(혼신) · 끝나면 스켈치 꼬리
 //   · 소리 — 8 kHz · IMA ADPCM(4bit · 32 kbps · 0.1초 토막마다 따로 풀린다 — 하나를 잃어도 다음은 들린다) · 받는 쪽은 0.18초 쌓아 고르게 튼다
@@ -104,26 +105,14 @@ const _rvcU8 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (
 // ── 무전기 — 지금 송신할 무전기 · 듣고 있는 무전기들 ──
 function _rvcTxTarget() {
   if (team.role !== 'pilot') return rvc.freq ? { name: '무전', f: rvc.freq, ok: true } : { name: '무전', ok: false, why: '주파수를 고르십시오' };
-  try { return acB206() ? b206TxTarget() : kuhTxTarget(); } catch (e) { _swallow(e); return null; }
+  try { return radioTxTarget(); } catch (e) { _swallow(e); return null; }
 }
 function rvcRxList() {
   if (!rvcActive()) return [];
   const L = [], add = (name, f) => { f = +f; if (Number.isFinite(f) && f > 1 && f < 1000 && !L.some(x => _rvcK(x.f) === _rvcK(f))) L.push({ name, f }); };
   if (team.role !== 'pilot') { if (rvc.freq) add('무전', rvc.freq); return L; }
   const t = _rvcTxTarget(); if (t && t.ok && t.f) add(t.name, t.f);   // 송신하는 무전기는 늘 듣는다
-  try {
-    if (acB206()) {
-      const a = b206r.aud, on = k => !!((a.phn && a.phn[k]) || (a.spk && a.spk[k]));
-      if (b206r.gns.on && on('com1')) add('COM1', b206r.gns.com[0]);
-      if (b206r.com.on && on('com2')) add('COM2', b206r.com.f[0]);
-    } else {
-      const mon = k => !!(window.cduMonOn && window.cduMonOn(k));
-      ['com1', 'com2'].forEach(k => { if (mon(k)) { const r = window.cduRadio && window.cduRadio(k); if (r) add(k.toUpperCase(), r.act); } });
-      if (mon('uvhf') && c5 && c5.on) { const ch = c5.ch[c5.r[0].ch]; if (ch) add('U/VHF', ch.rx); }
-      if (mon('vhffm') && npx && npx.on) { const ch = npx.chans.find(c => c.n === npx.ch); if (ch) add('VHF-FM', ch.rx); }
-      if (ARC_ON) ['u1', 'u2'].forEach(u => { const a = arc[u]; if (a && a.op && a.op !== 'OFF' && a.op !== 'ADF') { const f = arcFreq(u); if (f) add(ARC_NAME[u], f); } });
-    }
-  } catch (e) { _swallow(e); }
+  try { radioSet().rx(add); } catch (e) { _swallow(e); }
   return L;
 }
 function _rvcFreqDefault() {   // 관제사 등 — 같은 방 조종사가 송신하는 주파수 · 없으면 이 기기 COM1
@@ -554,7 +543,7 @@ document.addEventListener('keydown', e => {
 });
 appKeyOn('down', e => {
   if (e.key !== 'v' && e.key !== 'V') return;
-  if (acIs('cn235') || e.ctrlKey || e.metaKey || e.altKey || appKeyTyping(e)) return;   // CN-235 는 제 키 처리(43-cn235panel)
+  if (radioSet().ownPttKey || e.ctrlKey || e.metaKey || e.altKey || appKeyTyping(e)) return;   // 제 키로 PTT 하는 기종(CN-235 — 43b-cn235ped)
   if (!kbdShortcuts) return;
   e.preventDefault(); if (e.repeat || rvc.keyPtt) return;
   rvc.keyPtt = true; radioPtt(true);

@@ -51,6 +51,24 @@ export async function run(page, t) {
   });
   if (r.err) { t.ok(false, r.err); return; }
 
+  // ── 항로 픽스 · 항로 · 교차점은 js/data 한 곳(단순화 11) — IFR_FIXES · ENR_ROUTES · NAVAID_INT 가 같은 값을 쓴다 ──
+  const one = await page.evaluate(() => {
+    const t5 = v => +v.toFixed(5), vor = new Set(ENR_VORS.map(v => v.id)), fx = Object.fromEntries(ENR_FIXES.map(f => [f.name, f]));
+    const bad = [];
+    ENR_FIXES.forEach(f => { const g = IFR_FIXES[f.name]; if (!g || g.lat !== t5(f.lat) || g.lon !== t5(f.lon)) bad.push('FIX ' + f.name); });
+    ENR_VORS.forEach(v => { const g = IFR_FIXES[v.id]; if (!g || g.lat !== v.lat || g.lon !== v.lon) bad.push('VOR ' + v.id); });
+    ENR_ROUTES.forEach(r => {
+      r.wps.forEach(w => { if (w.vor ? !vor.has(w.n) : !(fx[w.n] && w.lat === t5(fx[w.n].lat) && w.lon === t5(fx[w.n].lon))) bad.push(r.route + '/' + w.n); });
+      if ((IFR_AIRWAYS[r.route] || []).join() !== r.wps.map(w => w.n).join()) bad.push('AWY ' + r.route);
+    });
+    const int = Object.fromEntries(NAVAID_INT.map(x => [x.id, x]));
+    ENR_FIXES.forEach(f => { const g = int[f.name]; if (!g || g.lat !== +f.lat.toFixed(6) || g.lon !== +f.lon.toFixed(6)) bad.push('INT ' + f.name); });
+    ENR_VORS.filter(v => !v.apt).forEach(v => { const g = int[v.id]; if (!g || g.lat !== v.lat || g.lon !== v.lon || g.freq !== v.freq) bad.push('INT ' + v.id); });
+    return { n: ENR_FIXES.length, routes: ENR_ROUTES.length, bad, noCopy: typeof _enrFixList === 'undefined' && typeof ENR_FIX_RAW === 'string' };
+  });
+  t.ok(one.n > 0 && one.routes > 0 && one.bad.length === 0 && one.noCopy,
+    `항로 픽스 ${one.n}곳 · 항로 ${one.routes}개 · 교차점(INT) — 좌표는 js/data 한 곳(ifr-fixes.js ENR_FIX_RAW · enr-vors.js)에서${one.bad.length ? ' — 어긋남 ' + one.bad.slice(0, 6).join(' ') : ''}`);
+
   // ── 경유점 좌표가 온전한가 ──
   const bad = [];
   const gaps = new Set();

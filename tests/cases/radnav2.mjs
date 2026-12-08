@@ -23,9 +23,9 @@ export async function run(page, t) {
     o.scan = seen.size; o.scanTag = /SCAN/.test(arcDisplay('u1').l2);
     // HDX — 27번 수신 161.000 → 송신은 저절로 156.400(해상 육상국 −4.6) · CHNG PRST 에서 LOAD 두 번(RX → TX)
     a.ch = 27; a.pre[26] = 161.0; a.htx[1] = null;
-    o.hdxTx = (arcTxTarget('U/VHF') || {}).f; o.hdxRx = arcFreq('u1');
+    o.hdxTx = (arcTxTarget('u1') || {}).f; o.hdxRx = arcFreq('u1');
     a.op = 'CHNG PRST'; a.edit = 162.0; arcAct('u1', 'load'); o.hstep = a.hstep; a.edit = 157.0; arcAct('u1', 'load');
-    a.op = 'TR'; o.hdx2 = [a.pre[26], (arcTxTarget('U/VHF') || {}).f].join(',');
+    a.op = 'TR'; o.hdx2 = [a.pre[26], (arcTxTarget('u1') || {}).f].join(',');
     // GPS 2101 — WPT 쪽 ENT = FPL 끝에 · FPL 쪽 CLR = 지움 · CALC 3쪽
     clearFP(); panr.gps.on = true;
     panrAct('gps:WPT'); panrAct('gps:ent'); o.wptAdd = S.wps.length;

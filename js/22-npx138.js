@@ -340,16 +340,8 @@ if (document.getElementById('npx')) npxBuild();
 //   '해경 채널표' — 해상 16 · 06 · 67 · 73 · 09 · 08 · 12 · 13 · 14 · 72 · 77 · 22A 와 해경 작전 · SAR(앞 7개는 처음 채널표와 같다)
 //   고친 채널은 기기 상태(localStorage 'npx138')에 남고 흰수리 · S-92 가 같이 쓴다
 // ══════════════════════════════════════════════════════
-const NPX_MAR_SIMPLEX = [6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 67, 68, 69, 71, 72, 73, 74, 77];
-function npxMarine(ch) {
-  const s = String(ch).toUpperCase().replace(/^M/, ''), a = /A$/.test(s), n = parseInt(s, 10);
-  if (!(n >= 1 && n <= 28) && !(n >= 60 && n <= 88)) return null;
-  if (n === 70) return null;                                                  // DSC 전용 — 음성 없음
-  const ship = n <= 28 ? 156 + 0.05 * n : 156.025 + 0.05 * (n - 60);
-  const f = v => Math.round(v * 1000) / 1000;
-  if (a || NPX_MAR_SIMPLEX.includes(n)) return { rx: f(ship), tx: f(ship), simplex: true };
-  return { rx: f(ship + 4.6), tx: f(ship), simplex: false };
-}
+// 채널표는 02b-radio.js marineCh(ARC-210 과 같다) · 70 은 DSC 전용이라 없다
+function npxMarine(ch) { const m = marineCh(ch); return m && !m.dsc ? { rx: m.coast, tx: m.ship, simplex: m.simplex } : null; }
 const NPX_KCG_SET = NPX_PRESET.map(c => Object.assign({}, c)).concat([
   [8, 'MARINE 08'], [12, 'MARINE 12'], [13, 'MARINE 13'], [14, 'MARINE 14'], [72, 'MARINE 72'], [77, 'MARINE 77'], ['22A', 'MARINE 22A']]
   .map(([m, name], i) => { const f = npxMarine(m); return { n: 8 + i, name, rx: f.rx, tx: f.tx, rxT: 0, txT: 0, nb: false, sc: false }; }));
