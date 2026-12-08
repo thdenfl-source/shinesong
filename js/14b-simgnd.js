@@ -48,7 +48,7 @@ function _simShipTopCalc(lat, lon, hdg) {
   const h = hdg * D2R, cl = Math.cos(lat * D2R);
   let top = null;
   for (let d = -SIM_AC_LEN / 2; d <= SIM_AC_LEN / 2 + 1e-9; d += 1) {
-    const m = shipDeckTopM(lat + d * Math.cos(h) / 111320, lon + d * Math.sin(h) / (111320 * cl));
+    const m = shipDeckTopM(lat + d * Math.cos(h) / M_PER_DEG, lon + d * Math.sin(h) / (M_PER_DEG * cl));
     if (m != null && (top === null || m > top)) top = m;
   }
   return top;
@@ -311,7 +311,7 @@ function godToggle(on) {
   if (want && !simModeOn) { try { toggleSimMode(true, { ground: S.alt <= simGroundFt() + 0.5 }); } catch (e) { _swallow(e); } }
   godOn = want && simModeOn;
   try { setSimSpeed(godOn ? 8 : 1); } catch (e) { _swallow(e); }   // GOD — 8배속(빨리 둘러본다) · 끄면 1배속
-  if (godOn) { try { if (vStickActive()) { vStick.coll = GOD_LEV_MID; if (typeof vStickRender === 'function') vStickRender(); } } catch (e) { _swallow(e); } godN = 0; godE = 0; simLat = 0; try { uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); } catch (e) { _swallow(e); } }
+  if (godOn) { try { if (vStickActive()) { vStick.coll = GOD_LEV_MID; if (typeof vStickRender === 'function') vStickRender(); } } catch (e) { _swallow(e); } godN = 0; godE = 0; simLat = 0; uiToast('⚡ GOD 모드 (8배속) — 컬렉티브로 곧바로 오르내림 · 사이클릭으로 곧바로 이동 · 페달 2배', 'ok', 2600); }
   else {
     // 끄면 지금 자리 · 속도에서 비행 모델로 이어 간다(레버 · 자세를 맞춘다)
     godN = 0; godE = 0; S.vs = 0; S.spd = Math.max(0, S.spd || 0); simLat = 0; simAcc = 0; simVsAcc = 0;
@@ -370,7 +370,7 @@ function simFly(dt) {
     simTouchdown(S.vs, S.spd);
     if (simParkBrake && S.spd > 5) {      // 활주 착륙 — 부서지지는 않지만 경고
       simParkWarn = 6;
-      try { uiToast('PARKING BRAKE SET — 활주 착륙', 'err', 4000); } catch (e) { _swallow(e); }
+      uiToast('PARKING BRAKE SET — 활주 착륙', 'err', 4000);
     }
   }
   if (simParkWarn > 0) simParkWarn = Math.max(0, simParkWarn - dt);

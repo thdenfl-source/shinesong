@@ -100,7 +100,7 @@ const MSN_MENU = [
 
 // ══ 화면 ══
 let msnOpen = false, _msnEl = null, _eoMap = null, _msnTickT = 0;
-function _mToast(t) { try { uiToast(t, '', 2200); } catch (e) { _swallow(e); } }
+function _mToast(t) { uiToast(t, '', 2200); }
 function _mNote(t) { try { fdrNote('전탐석 — ' + t); } catch (e) { _swallow(e); } }
 function _msnCss() {
   if (document.getElementById('msn-css')) return;

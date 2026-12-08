@@ -7,17 +7,10 @@
 // ══════════════════════════════════════════════════════
 const _cN = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function _cNote(txt, kind = '') { try { fdrNote(txt, kind); } catch (e) { _swallow(e); } }
-function _cToast(txt, kind = '', ms = 3500) { try { uiToast(txt, kind, ms); } catch (e) { _swallow(e); } }
+function _cToast(txt, kind = '', ms = 3500) { uiToast(txt, kind, ms); }
 function _cSay(txt) { try { speak(txt); } catch (e) { _swallow(e); } }
 // 한국어로 읽기(체크리스트 항목) — 한국어 목소리가 있으면 그것으로
-function _cSayKo(txt) {
-  try {
-    if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(String(txt)); u.lang = 'ko-KR'; u.rate = 1.05;
-    const v = (speechSynthesis.getVoices() || []).find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
-    speechSynthesis.speak(u); return true;
-  } catch (e) { return false; }
-}
+function _cSayKo(txt) { return appSpeak(txt, { lang: 'ko-KR', rate: 1.05 }); }
 
 // ── ① 가상 부조종사(PM) ──
 //   콜아웃(한 번씩): 이륙 뒤 'Positive climb'(승강 +300fpm · 전파고도 20ft 위) · 'Airspeed alive'(30kt) · 'V Y'(기종 Vy)
@@ -26,7 +19,7 @@ function _cSayKo(txt) {
 //   경고 뒤 5초가 지나도 그대로면 한 번 더 부르고 강평에 '반응 없음'으로 남긴다(CRM 평가)
 //   체크리스트: CDU 체크리스트(정상 · 특수 · 비상)를 PM 이 한 항목씩 읽고(한국어) 조종사가 '확인'(단추 · 음성)으로 답한다.
 //     콘솔로 확인할 수 있는 항목(32-callout.js clAutoState)이 아직 맞지 않으면 PM 이 "확인 필요 — 지금 …" 하고 한 번 막는다
-const pm = Object.assign({ on: false, voice: true }, (() => { try { return JSON.parse(localStorage.getItem('pmCfg') || 'null') || {}; } catch (e) { return {}; } })(),
+const pm = Object.assign({ on: false, voice: true }, (() => { try { return lsJson('pmCfg', null) || {}; } catch (e) { return {}; } })(),
   { air: null, phase: '', once: {}, devT: {}, dev: {}, log: [], cl: null, rec: null });
 function _pmSave() { lsSetJson('pmCfg', { on: pm.on, voice: pm.voice }); }
 function _pmAir() { try { return typeof sndOnGround === 'function' ? !sndOnGround() : S.alt > 5; } catch (e) { return true; } }
@@ -118,14 +111,10 @@ function pmClEnd(stop) {
 // 음성으로 답하기(되는 브라우저) — '확인 · 체크 · 완료 · 셋 · 온 · 오프' 또는 그 항목의 값
 function _pmListen() {
   _pmListenStop();
-  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R || !pm.voice || !pm.cl) return;
-  try {
-    const r = new R(); r.lang = 'ko-KR'; r.interimResults = false; r.continuous = false;
-    const want = (_pmChallenge(pm.cl.items[pm.cl.i] || '').resp || '').toLowerCase().split(/[\s/,()]+/).filter(w => w.length > 1);
-    r.onresult = e => { const heard = Array.from(e.results).map(x => x[0].transcript).join(' ').toLowerCase(); if (/확인|체크|완료|셋|세트|온|오프|check|set|on|off|confirmed/.test(heard) || want.some(w => heard.includes(w))) pmClAnswer(); };
-    r.onerror = () => { /* 못 들음 — 단추로 */ };
-    setTimeout(() => { try { r.start(); pm.rec = r; } catch (e) { _swallow(e); } }, 1200);   // PM 이 읽는 동안은 듣지 않는다
-  } catch (e) { _swallow(e); }
+  if (!appCanListen() || !pm.voice || !pm.cl) return;
+  const want = (_pmChallenge(pm.cl.items[pm.cl.i] || '').resp || '').toLowerCase().split(/[\s/,()]+/).filter(w => w.length > 1);
+  const onResult = e => { const heard = Array.from(e.results).map(x => x[0].transcript).join(' ').toLowerCase(); if (/확인|체크|완료|셋|세트|온|오프|check|set|on|off|confirmed/.test(heard) || want.some(w => heard.includes(w))) pmClAnswer(); };
+  setTimeout(() => { pm.rec = appListen({ lang: 'ko-KR', onResult }); }, 1200);   // PM 이 읽는 동안은 듣지 않는다
 }
 function _pmListenStop() { try { if (pm.rec) pm.rec.abort(); } catch (e) { _swallow(e); } pm.rec = null; }
 let _pmLast = 0;
@@ -170,7 +159,7 @@ function _pmRender() {
   }
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>👨‍✈️ 가상 부조종사(PM)</b><button class="sim-btn" data-pm="x">✕</button></div>
     ${row('함께 타기', tg('on', pm.on))}
-    ${row('음성으로 답하기', tg('voice', pm.voice) + ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '' : ' <span class="tp-none">(이 브라우저는 받아쓰기가 없어 단추로)</span>'))}
+    ${row('음성으로 답하기', tg('voice', pm.voice) + (appCanListen() ? '' : ' <span class="tp-none">(이 브라우저는 받아쓰기가 없어 단추로)</span>'))}
     ${row('최근 콜아웃', pm.log.length ? pm.log.slice(0, 6).map(x => `<span class="${x.kind}">${escHtml(x.txt)}</span>`).join(' · ') : '<span class="tp-none">아직 없음</span>')}
     <div class="set-row"><span>체크리스트</span><div class="pm-cls">${clHtml}</div></div>
     <div class="set-note">콜아웃: Positive climb · Airspeed alive · V Y / 편차: Bank angle(30°) · Sink rate(1,000ft 아래 −1,000fpm) · Torque · Rotor low/high · Speed(VNE). 5초 안에 고치지 않으면 다시 부르고 강평에 '반응 없음'으로 남습니다.</div></div>`;
@@ -255,7 +244,7 @@ function _assetMap() {
   } catch (e) { _swallow(e); }
 }
 let _assetLastT = 0;
-setInterval(() => { const now = performance.now(), dt = Math.min(2, (now - (_assetLastT || now)) / 1000); _assetLastT = now; if (S.running) try { assetStep(dt * (typeof simSpeed === 'number' && simSpeed > 0 ? simSpeed : 1)); } catch (e) { _swallow(e); } }, 1000);
+setInterval(() => { const now = performance.now(), dt = Math.min(2, (now - (_assetLastT || now)) / 1000); _assetLastT = now; if (S.running) try { assetStep(dt * (simSpeed || 1)); } catch (e) { _swallow(e); } }, 1000);
 function toggleAssets() {
   let w = document.getElementById('asset-wrap');
   if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
@@ -382,7 +371,7 @@ setInterval(() => {
   _wingMap(); _wingRender();
 }, 1000);
 // 앱을 다시 열면 들어가 있던 방으로(12시간 안)
-setTimeout(() => { try { const r = JSON.parse(localStorage.getItem('wingRoom') || 'null'); if (r && r.code && Date.now() - (r.t || 0) < 12 * 3600e3 && !wing.room) wingJoin(r.code, { role: r.role }); } catch (e) { _swallow(e); } }, 2000);
+setTimeout(() => { try { const r = lsJson('wingRoom', null); if (r && r.code && Date.now() - (r.t || 0) < 12 * 3600e3 && !wing.room) wingJoin(r.code, { role: r.role }); } catch (e) { _swallow(e); } }, 2000);
 const WING_QUICK = ['구역 북쪽 맡음', '구역 남쪽 맡음', '요구조자 발견', '현장으로 갑니다', '연료 BINGO — 귀환', '고도 바꿈 — 500ft 차이 유지'];
 function toggleWing() {
   let w = document.getElementById('wing-wrap');

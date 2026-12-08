@@ -276,16 +276,10 @@ function ka32SetZoom(on) {
   try { drawPFD(); } catch (e) { _swallow(e); }
   try { if (typeof ckpitDraw === 'function') ckpitDraw(); } catch (e) { _swallow(e); }
 }
-document.addEventListener('pointerdown', ev => {
-  if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) {   // 조종석 — 판은 그대로 · 뒤따르는 click 이 PFD 팝아웃을 연다(가운데면 확대해서)
-    ka32SetZoom(ka32PanelHit(ev) === 'zoom');
-    return;
-  }
-  const h = ka32PanelHit(ev); if (!h) return;
-  ev.stopPropagation(); ev.preventDefault();
-  ka32SetZoom(h === 'zoom');
-}, true);
-document.addEventListener('click', ev => { if (ev.target && ev.target.classList && ev.target.classList.contains('ck-scr')) return; if (ka32PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);   // 따라오는 click 은 팝아웃 등으로 가지 않게
+// 조종석 칸(ck-scr) — 판은 그대로 · 뒤따르는 click 이 PFD 팝아웃을 연다(가운데면 확대해서)
+const _kaCk = ev => ev.target && ev.target.classList && ev.target.classList.contains('ck-scr');
+panelHitReg(ev => { if (!_kaCk(ev)) return ka32PanelHit(ev); ka32SetZoom(ka32PanelHit(ev) === 'zoom'); return null; },
+  h => ka32SetZoom(h === 'zoom'), ev => !_kaCk(ev) && ka32PanelHit(ev));   // 따라오는 click 은 팝아웃 등으로 가지 않게
 appEscOn(() => { if (kaZoom) ka32SetZoom(false); });
 // 가운데 EFIS — 흰수리 PFD 를 따로 그려(03-pfd.js drawPfdTo · FCP 없이) 칸에 옮긴다
 function kaEfis(g, x, y, w, h) {

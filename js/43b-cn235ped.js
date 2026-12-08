@@ -56,7 +56,7 @@ function cnPedDraw(g) {
   // GUST LOCK
   g.save(); g.fillStyle = cn.gust ? '#c8c8c8' : '#555'; g.beginPath(); g.ellipse(166, cn.gust ? 372 : 352, 18, 20, 0, 0, 7); g.fill(); g.restore();
   _cnT(g, 'GUST LOCK', 168, 404, 9, '#fff'); _cnT(g, cn.gust ? 'LOCK' : '← REL', 168, 416, 8, cn.gust ? '#ffd21a' : '#ccc');
-  _cnHit(146, 330, 44, 92, () => { cn.gust = !cn.gust; try { uiToast(cn.gust ? 'GUST LOCK — 조종면 묶임 · 파워 FLT IDLE 위로 못 올린다' : 'GUST LOCK REL', cn.gust ? 'warn' : ''); } catch (e) { _swallow(e); } });
+  _cnHit(146, 330, 44, 92, () => { cn.gust = !cn.gust; uiToast(cn.gust ? 'GUST LOCK — 조종면 묶임 · 파워 FLT IDLE 위로 못 올린다' : 'GUST LOCK REL', cn.gust ? 'warn' : ''); });
   // 파워 레버 둘(끌기 — MAX POWER · FLT IDLE · GND IDLE · REV)
   g.save(); g.fillStyle = '#111'; g.fillRect(196, 286, 196, 254); g.restore();
   _cnT(g, 'MAX', 300, 296, 9, '#fff'); _cnT(g, 'POWER', 300, 306, 9, '#fff'); _cnT(g, 'FLT IDLE', 232, CN_PL_Y.fi - 8, 8, '#fff'); _cnT(g, 'GND IDLE', 232, CN_PL_Y.fi + 26, 8, '#fff'); _cnT(g, 'REV', 232, CN_PL_Y.rev - 6, 9, '#fff');
@@ -91,7 +91,7 @@ function cnPedDraw(g) {
   // 착륙장치 비상(빨간 손잡이 · 덮개)
   g.save(); g.fillStyle = '#202224'; g.fillRect(560, 290, 120, 160); g.fillStyle = '#b81b1b'; g.fillRect(572, 360, 96, 74); g.restore();
   _cnT(g, 'LANDING GEAR', 620, 376, 9, '#fff'); _cnT(g, 'EMERGENCY', 620, 388, 9, '#fff'); _cnT(g, 'DOWN', 620, 400, 9, '#fff'); _cnT(g, 'OPEN DOOR', 620, 418, 7, '#fff');
-  _cnHit(560, 290, 120, 160, () => { cnGearSet(true); try { uiToast('LANDING GEAR EMERGENCY DOWN — 착륙장치 내림', 'warn'); } catch (e) { _swallow(e); } });
+  _cnHit(560, 290, 120, 160, () => { cnGearSet(true); uiToast('LANDING GEAR EMERGENCY DOWN — 착륙장치 내림', 'warn'); });
   // 아래 — 범위 · 속도 · 코스 노브(겉모양) · V/UHF · 기상 레이다
   _cnBlackPanel(g, 40, 548, 620, 120);
   ['RANGE', 'NAV-BRG', 'BARO SET', 'SPEED', 'ALT PRESEL', 'SPEED', 'RANGE', 'NAV-BRG', 'BARO SET'].forEach((t, i) => { const cx = 70 + i * 68; pnlKnob(g, cx, 600, 13, 0); _cnT(g, t, cx, 576, 7, '#ddd', false); });
@@ -109,7 +109,7 @@ function cnPedDraw(g) {
   // RUDDER TRIM · MUTE WRN LDG GR · EMER TRIMS · FLT CONS DISC · ANTISKID
   _cnBlackPanel(g, 230, 672, 240, 312);
   _cnT(g, 'RUDDER TRIM', 300, 690, 10, '#fff'); _cnT(g, 'L', 270, 704, 9, '#fff'); _cnT(g, 'R', 330, 704, 9, '#fff');
-  pnlKnob(g, 300, 730, 20, cn.rudTrim * 0.8 * 180 / Math.PI);
+  pnlKnob(g, 300, 730, 20, cn.rudTrim * 0.8 * R2D);
   _cnHit(272, 704, 28, 56, () => cnRudTrim(-0.05)); _cnHit(300, 704, 28, 56, () => cnRudTrim(0.05));
   _cnT(g, 'MUTE  WRN', 410, 690, 10, '#fff'); _cnT(g, 'LDG GR', 410, 702, 10, '#fff');
   g.save(); g.fillStyle = cn.mute ? '#ffd21a' : '#000'; g.beginPath(); g.arc(410, 728, 10, 0, 7); g.fill(); g.strokeStyle = '#888'; g.stroke(); g.restore(); _cnHit(396, 714, 28, 28, () => { cn.mute = !cn.mute; });
@@ -271,15 +271,12 @@ function cnYokePress(k, down) {
   _cnRedraw();
 }
 if (CN_ON) {
-  document.addEventListener('pointerdown', e => {
-    const t = e.target && e.target.closest && e.target.closest('[data-cnk]'); if (!t) return;
-    e.preventDefault(); e.stopPropagation();
+  panelHitReg(e => e.target && e.target.closest && e.target.closest('[data-cnk]'), t => {
     const k = t.dataset.cnk; cnYokePress(k, true);
     const up = () => { cnYokePress(k, false); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); };
     document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
     try { setTimeout(() => gripPanelRender(true), 30); } catch (er) { _swallow(er); }
-  }, true);
-  document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-cnk]')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  });
 }
 
 // ══ PFD 아래 조작 띠(#cn-fcp) — 흰수리 FCP 대신 CN-235 방식 ══
@@ -400,10 +397,8 @@ function cnScreensDraw(now) {
   if (!CN_ON) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   document.querySelectorAll('.cnp-wrap:not(.page-hidden) > canvas.cnp-cv').forEach(c => {
-    const w = c.clientWidth, h = c.clientHeight; if (!(w > 20 && h > 20)) return;
-    const zk = Math.min(4 / dpr, Math.max(1, +c.dataset.tzk || 1));   // 누르면 확대(59-tapzoom.js) — 커진 만큼 촘촘히
-    const W = Math.round(w * dpr * zk), H = Math.round(h * dpr * zk);
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    // 누르면 확대(59-tapzoom.js) — 커진 만큼 촘촘히
+    if (!canvasFit(c, { min: 20, k: Math.min(4 / dpr, Math.max(1, +c.dataset.tzk || 1)) })) return;
     try { cnDrawTo(c, c.dataset.cnpPage); } catch (e) { _swallow(e); }
   });
 }

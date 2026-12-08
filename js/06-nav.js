@@ -54,7 +54,7 @@ function _fplPersist() {
 }
 function _fplRestore() {
   try {
-    const s = JSON.parse(localStorage.getItem('fplSave') || 'null');
+    const s = lsJson('fplSave', null);
     if (s && Array.isArray(s.wps) && s.wps.length) {
       S.wps = s.wps;
       S.awp = (typeof s.awp === 'number' && s.awp < s.wps.length) ? s.awp : -1;

@@ -26,7 +26,7 @@ const s92m = {
     set(v) { const d = typeof s92DuUse === 'function' ? s92DuUse() : null; if (!d) return; if (!d.hlv) d.hlv = { view: 'STAT', line: 0, ssPg: 0, hums: 'ENG' }; d.hlv[k] = v; } });
 });
 try {
-  const v = JSON.parse(localStorage.getItem(S92M_KEY) || 'null');
+  const v = lsJson(S92M_KEY, null);
   if (v) {
     if (v.ag) ['crew', 'pax', 'cargo', 'hoist'].forEach(k => { if (Number.isFinite(v.ag[k])) s92m.ag[k] = v.ag[k]; });
     if (v.cfg) Object.keys(s92m.cfg).forEach(k => { if (typeof v.cfg[k] === 'boolean') s92m.cfg[k] = v.cfg[k]; });

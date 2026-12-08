@@ -49,7 +49,7 @@ const _DIAG_ERR = [];                        // 잡히지 않은 오류(화면 �
 //   앱을 다시 열어도 '지난 실행 오류'로 본다(최근 DIAG_LOG_MAX 건 · 판 · 기종과 함께). 🩺 진단 기록 → 💾 파일로 저장 · 📤 보내기
 const DIAG_LOG_KEY = 'diagErrLog', DIAG_LOG_MAX = 60, DIAG_TOAST_GAP = 60000;
 const _diagT0 = Date.now();
-const _diagPrev = (() => { try { const a = JSON.parse(localStorage.getItem(DIAG_LOG_KEY) || '[]'); return Array.isArray(a) ? a.filter(e => e && e.t < _diagT0).slice(-DIAG_LOG_MAX) : []; } catch (e) { return []; } })();
+const _diagPrev = (() => { try { const a = lsJson(DIAG_LOG_KEY, []); return Array.isArray(a) ? a.filter(e => e && e.t < _diagT0).slice(-DIAG_LOG_MAX) : []; } catch (e) { return []; } })();
 let _diagSaveT = 0, _diagToastAt = 0;
 function _diagVer() { const s = [...document.scripts].map(x => x.src).find(u => /\?v=\d+/.test(u)); return s ? 'v' + s.match(/\?v=(\d+)/)[1] : '?'; }
 function diagLogSave() {
@@ -57,7 +57,7 @@ function diagLogSave() {
   try {
     const ver = _diagVer(), ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : '';
     const now = _DIAG_ERR.map(e => ({ t: e.t, msg: String(e.msg).slice(0, 300), at: e.at || '', v: e.v || ver, ac: e.ac || ac }));
-    localStorage.setItem(DIAG_LOG_KEY, JSON.stringify(_diagPrev.concat(now).slice(-DIAG_LOG_MAX)));
+    lsSetJson(DIAG_LOG_KEY, _diagPrev.concat(now).slice(-DIAG_LOG_MAX));
   } catch (e) { /* 저장 공간이 없어도 앱은 돈다 */ }
 }
 // kind 'err' = 잡히지 않은 화면 오류(알림 띠를 한 번 띄운다 · 1분에 한 번 · 자동 검사에서는 띄우지 않는다)
@@ -66,7 +66,7 @@ function diagErrAdd(o, kind) {
   if (!_diagSaveT) _diagSaveT = setTimeout(diagLogSave, 1000);
   if (kind === 'err' && !navigator.webdriver && Date.now() - _diagToastAt > DIAG_TOAST_GAP) {
     _diagToastAt = Date.now();
-    try { uiToast('오류를 기록했습니다 — 🧰 → 🩺 진단 기록에서 보고 파일로 보낼 수 있습니다', 'warn', 3500); } catch (e) { /* 진단이 진단을 부르지 않게 */ }
+    uiToast('오류를 기록했습니다 — 🧰 → 🩺 진단 기록에서 보고 파일로 보낼 수 있습니다', 'warn', 3500);
   }
   return o;
 }
@@ -159,7 +159,6 @@ function diagText(r) {
   return L.join('\n');
 }
 function _kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : (n / 1024).toFixed(1) + 'KB'; }
-function _dgEsc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function toggleDiag() {
   let w = document.getElementById('diag-wrap');
   if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
@@ -187,21 +186,21 @@ function _diagRender() {
   const r = diagReport(), td = Object.entries(r.tune);
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🩺 진단 기록</b><button class="sim-btn" data-diag="x">✕</button></div>
-    ${row('판 · 기종', `${_dgEsc(r.ver)} · ${_dgEsc(r.ac)} · ${_dgEsc(r.edition)} <button class="sim-btn" data-diag="upd">새 판 확인</button>`)}
+    ${row('판 · 기종', `${escHtml(r.ver)} · ${escHtml(r.ac)} · ${escHtml(r.edition)} <button class="sim-btn" data-diag="upd">새 판 확인</button>`)}
     ${row('저장 공간', '<span id="diag-quota">재는 중…</span>')}
     ${row('오프라인 준비', '<span id="diag-offline">확인 중…</span> <button class="sim-btn" data-diag="offline">지금 모두 받아 두기</button>' + (typeof toggleOfflineNote === 'function' ? ' <button class="sim-btn" data-act="toggleOfflineNote">📴 안내</button>' : ''))}
     ${row('저장 비행', `${fdrSavedList().length}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
-    ${row('3D 지도(WebGL)', r.maps.length ? r.maps.map(m => `${m.name} <i>${m.shown ? '보임' : '숨김'} · ${m.w}×${m.h}</i>`).join(' · ') + ' — 숨은 EO/IR · 전탐석 지도 · 호이스트 카메라는 몇 초 뒤 저절로 거둡니다' : '없음')}${typeof gl3dStatus === 'function' ? ' · <b>' + _dgEsc(gl3dStatus()) + '</b>' : ''}
+    ${row('3D 지도(WebGL)', r.maps.length ? r.maps.map(m => `${m.name} <i>${m.shown ? '보임' : '숨김'} · ${m.w}×${m.h}</i>`).join(' · ') + ' — 숨은 EO/IR · 전탐석 지도 · 호이스트 카메라는 몇 초 뒤 저절로 거둡니다' : '없음')}${typeof gl3dStatus === 'function' ? ' · <b>' + escHtml(gl3dStatus()) + '</b>' : ''}
     ${row('타이머', r.timers ? `${r.timers.tasks}개를 한 박자로 · 오류 ${r.timers.list.reduce((a, t) => a + t.err, 0)}` : '—')}
-    ${row('바꾼 조정값', td.length ? td.map(([k, v]) => `${_dgEsc(k)}=${_dgEsc(v)}`).join(' · ') + ' <button class="sim-btn" data-diag="tune">기본으로</button>' : '없음(00-params.js 기본)')}
+    ${row('바꾼 조정값', td.length ? td.map(([k, v]) => `${escHtml(k)}=${escHtml(v)}`).join(' · ') + ' <button class="sim-btn" data-diag="tune">기본으로</button>' : '없음(00-params.js 기본)')}
     <div class="diag-h">화면 오류 ${r.errors.length}</div>
-    <div class="diag-list">${r.errors.slice().reverse().map(e => `<div>${new Date(e.t).toLocaleTimeString()} · ${_dgEsc(e.msg)} <i>${_dgEsc(e.at)}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
+    <div class="diag-list">${r.errors.slice().reverse().map(e => `<div>${new Date(e.t).toLocaleTimeString()} · ${escHtml(e.msg)} <i>${escHtml(e.at)}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">지난 실행에서 남은 오류 ${r.prev.length}(이 기기에 최근 ${DIAG_LOG_MAX}건까지)</div>
-    <div class="diag-list">${r.prev.slice().reverse().slice(0, 15).map(e => `<div>${new Date(e.t).toLocaleString()} · ${_dgEsc(e.msg)} <i>${_dgEsc(e.at || '')} ${_dgEsc(e.v || '')} ${_dgEsc(e.ac || '')}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
+    <div class="diag-list">${r.prev.slice().reverse().slice(0, 15).map(e => `<div>${new Date(e.t).toLocaleString()} · ${escHtml(e.msg)} <i>${escHtml(e.at || '')} ${escHtml(e.v || '')} ${escHtml(e.ac || '')}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">삼킨 예외 — 기능별 누적 ${r.swallowN}회(많은 것이 숨은 고장)</div>
-    <div class="diag-list">${r.byFile.slice(0, 15).map(f => `<div><b>${f.n}×</b> ${_dgEsc(diagFileLabel(f.file))} <i>${_dgEsc(f.file.replace(/^js\//, ''))}</i>${f.top.length ? ` — ${f.top.map(x => `${_dgEsc(x.line)}줄 ${x.n}× ${_dgEsc(x.msg)}`).join(' · ')}` : ''}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
+    <div class="diag-list">${r.byFile.slice(0, 15).map(f => `<div><b>${f.n}×</b> ${escHtml(diagFileLabel(f.file))} <i>${escHtml(f.file.replace(/^js\//, ''))}</i>${f.top.length ? ` — ${f.top.map(x => `${escHtml(x.line)}줄 ${x.n}× ${escHtml(x.msg)}`).join(' · ')}` : ''}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">삼킨 예외(앱은 계속 돈다) — 종류별(최근 200건)</div>
-    <div class="diag-list">${r.swallowed.map(([m, n]) => `<div><b>${n}×</b> ${_dgEsc(m)}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
+    <div class="diag-list">${r.swallowed.map(([m, n]) => `<div><b>${n}×</b> ${escHtml(m)}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="set-row"><span></span><div><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="save">💾 파일로 저장</button>${navigator.share ? '<button class="sim-btn" data-diag="share">📤 보내기</button>' : ''}<button class="sim-btn" data-diag="clear">지우기</button></div></div>
     <textarea readonly style="display:none"></textarea></div>`;
   storageEstimate().then(q => { const el = document.getElementById('diag-quota'); if (el) el.textContent = storageText(q); });
@@ -238,7 +237,7 @@ function instGuardCheck() {
   bad.forEach(k => { S[k] = _instGood && Number.isFinite(_instGood[k]) ? _instGood[k] : 0; });
   instGuardHits++;
   diagErrAdd({ t: Date.now(), msg: `계기 보호 — 숫자가 아닌 값을 되돌림(${bad.join(' · ')})`, at: 'instGuard' });
-  if (Date.now() - _instGuardToast > 30000) { _instGuardToast = Date.now(); try { uiToast(`계기 보호 — 잘못된 비행 값(${bad.join(' · ')})을 직전 값으로 되돌렸습니다(🩺 진단 기록)`, 'warn', 4000); } catch (e) { _swallow(e); } }
+  if (Date.now() - _instGuardToast > 30000) { _instGuardToast = Date.now(); uiToast(`계기 보호 — 잘못된 비행 값(${bad.join(' · ')})을 직전 값으로 되돌렸습니다(🩺 진단 기록)`, 'warn', 4000); }
   return bad.length;
 }
 setInterval(() => { try { instGuardCheck(); } catch (e) { _swallow(e); } }, 100);
@@ -246,7 +245,7 @@ setInterval(() => { try { instGuardCheck(); } catch (e) { _swallow(e); } }, 100)
 // ── ③ 저장 공간 ──
 function storageLocalSizes() {
   const out = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out.push([k, (k.length + (localStorage.getItem(k) || '').length) * 2]); } } catch (e) { _swallow(e); }
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out.push([k, (k.length + (lsGet(k, null) || '').length) * 2]); } } catch (e) { _swallow(e); }
   return out.sort((a, b) => b[1] - a[1]);
 }
 async function storageEstimate() {
@@ -300,7 +299,7 @@ function swUpdateBanner() {
 // 지금 새 판을 묻는다(🩺 진단 기록 '새 판 확인') — 받으면 '새 버전' 띠 · 없으면 지금 판 번호를 알린다
 function swCheckNow() {
   const ver = (() => { const e = document.querySelector('script[src*="?v="]'); return e ? 'v' + (e.getAttribute('src').split('?v=')[1] || '') : ''; })();
-  if (!('serviceWorker' in navigator)) { try { uiToast(`이 브라우저는 오프라인 판을 쓰지 않습니다 — 새로고침하면 새 판입니다 ${ver}`); } catch (e) { _swallow(e); } return Promise.resolve(false); }
+  if (!('serviceWorker' in navigator)) { uiToast(`이 브라우저는 오프라인 판을 쓰지 않습니다 — 새로고침하면 새 판입니다 ${ver}`); return Promise.resolve(false); }
   return navigator.serviceWorker.getRegistration().then(r => r ? r.update().then(() => r) : null).then(r => {
     const neu = !!(r && (r.installing || r.waiting));
     if (neu) swUpdateBanner(); else uiToast(`지금이 최신 판입니다 (${ver})`, '', 2500);
@@ -316,7 +315,7 @@ function swCheckNow() {
   setInterval(ask, 30 * 60 * 1000);
   // 다시 이 앱으로 돌아올 때(태블릿을 다시 켜거나 탭을 고를 때)도 물어본다 — 10분에 한 번까지
   let lastAsk = 0;
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastAsk > 10 * 60 * 1000) { lastAsk = Date.now(); ask(); } });
+  appOnShow(() => { if (Date.now() - lastAsk > 10 * 60 * 1000) { lastAsk = Date.now(); ask(); } });
   // 이미 받아 둔 새 판이 기다리고 있으면(다른 탭이 잡고 있어 아직 바뀌지 않음) 곧바로 알린다
   try { navigator.serviceWorker.getRegistration().then(r => { if (r && r.waiting && had) swUpdateBanner(); }).catch(() => {}); } catch (e) { _swallow(e); }
 })();
@@ -370,7 +369,7 @@ function tilesRouteList(pts, nm, opt) {
   return out.sort((p, q) => p.z - q.z || p.d - q.d);
 }
 // 자주 쓰는 지역 — 이름 · 가운데 · 반경을 이 기기(localStorage 'tileAreas')에 남겨 두고 다시 받는다(받은 날도 적는다)
-function tileAreas() { try { const a = JSON.parse(localStorage.getItem('tileAreas') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function tileAreas() { try { const a = lsJson('tileAreas', []); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function tileAreasSave(a) { lsSetJson('tileAreas', a.slice(0, 20)); }
 function tileAreaAdd(name, lat, lon, nm) {
   const a = tileAreas().filter(x => x.name !== name);
@@ -380,8 +379,8 @@ function tileAreaAdd(name, lat, lon, nm) {
 function _fplPts() { try { return (S.wps || []).map(w => ({ lat: +w.lat, lon: +w.lon })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)); } catch (e) { return []; } }
 // 인터넷이 끊기면 알린다 — 받아 둔 지도로 계속 돈다
 try {
-  window.addEventListener('offline', () => { try { uiToast('인터넷 끊김 — 받아 둔 지도(🧰 → 🗺 지도 미리 받기)로 계속합니다', 'warn', 5000); } catch (e) { _swallow(e); } });
-  window.addEventListener('online', () => { try { uiToast('인터넷 다시 연결됨'); } catch (e) { _swallow(e); } });
+  window.addEventListener('offline', () => { uiToast('인터넷 끊김 — 받아 둔 지도(🧰 → 🗺 지도 미리 받기)로 계속합니다', 'warn', 5000); });
+  window.addEventListener('online', () => { uiToast('인터넷 다시 연결됨'); });
 } catch (e) { _swallow(e); }
 // 받기 — 이미 캐시에 있으면 건너뛴다. 위성 사진은 3D(?blankTile=false)와 2D · MFD(꼬리표 없음) 두 이름으로 넣는다
 const tilePrep = { busy: false, stop: false, done: 0, have: 0, fail: 0, total: 0 };
@@ -464,9 +463,9 @@ async function tileStorageInfo() {
 setTimeout(async () => {
   try {
     if (!('caches' in window)) return;
-    const last = +(localStorage.getItem('tileTrimAt') || 0); if (Date.now() - last < 86400000) return;
+    const last = +(lsGet('tileTrimAt', null) || 0); if (Date.now() - last < 86400000) return;
     const o = await tileCacheStats(); if (o.sat + o.dem + o.osm <= TILE_AUTO_CAP) return;
-    localStorage.setItem('tileTrimAt', String(Date.now()));
+    lsSet('tileTrimAt', String(Date.now()));
     const r = await tileCacheTrim();
     if (r.removed) uiToast(`오프라인 지도 정리 — 저장 지역 밖 타일 ${r.removed}장을 지웠습니다(남김 ${r.kept}장)`);
   } catch (e) { _swallow(e); }

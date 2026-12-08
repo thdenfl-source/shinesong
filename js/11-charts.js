@@ -126,16 +126,16 @@ const chartAirportList = [
 // --- Charts Functions ---
 function loadSavedCharts() {
     try {
-        const raw = JSON.parse(localStorage.getItem('savedCharts') || '[]');
+        const raw = lsJson('savedCharts', []);
         let dirty = false;
         raw.forEach(c => {
             if (c.url && c.url.startsWith('http://')) { c.url = c.url.replace('http://', 'https://'); dirty = true; }
         });
-        if (!localStorage.getItem('verifyFix_v1')) {
+        if (!lsGet('verifyFix_v1', null)) {
             raw.forEach(c => {
                 if (c.status === 'verified' && !isSectionLink(c)) { c.status = 'unverified'; delete c.verifiedAt; dirty = true; }
             });
-            localStorage.setItem('verifyFix_v1', '1');
+            lsSet('verifyFix_v1', '1');
         }
         const seen = new Set();
         const deduped = [];
@@ -143,7 +143,7 @@ function loadSavedCharts() {
             const key = `${c.icao}|${c.chartNum}|${c.airac}`;
             if (!seen.has(key)) { seen.add(key); deduped.push(c); } else { dirty = true; }
         });
-        if (dirty) localStorage.setItem('savedCharts', JSON.stringify(deduped));
+        if (dirty) lsSetJson('savedCharts', deduped);
         return deduped;
     } catch(e) { return []; }
 }
@@ -546,9 +546,7 @@ async function _saveChartEntries(entries, opts) {
 
     // 진행 중 부분 저장(크래시 복구용). 용량 초과 시 최근분만 보존.
     const persistSaved = () => {
-        try {
-            localStorage.setItem('savedCharts', JSON.stringify(saved));
-        } catch(storageErr) {
+        if (!lsSetJson('savedCharts', saved)) {
             console.warn('localStorage 용량 초과, 최근 50개만 보존');
             lsSetJson('savedCharts', saved.slice(-50));
         }
@@ -662,7 +660,7 @@ let _pdfFixList = [];         // 현재 PDF에서 추출한 픽스 목록 [{name
 // 엉뚱한 자리에 항공기가 그려졌다. 쪽 표시가 없는 예전 기록('ICAO|번호')은 쪽을 모르는 것으로 둔다.
 function _loadChartCalib(key, page) {
     try {
-        const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
+        const m = lsJson('chartCalib', {});
         let cal = page != null ? m[`${key}#${page}`] : null;
         if (cal) cal.page = page;
         else { cal = m[key] || null; if (cal) cal.page = null; }
@@ -676,17 +674,17 @@ function _loadChartCalib(key, page) {
 }
 function _saveChartCalib(key, cal) {
     try {
-        const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
+        const m = lsJson('chartCalib', {});
         m[cal.page != null ? `${key}#${cal.page}` : key] = { pts: cal.pts };   // 원자료(점들)만 저장 — fit은 로드 시 재계산
-        localStorage.setItem('chartCalib', JSON.stringify(m));
+        lsSetJson('chartCalib', m);
     } catch(e) { _swallow(e); }
 }
 function _pdfClearCalib() {
     try {
-        const m = JSON.parse(localStorage.getItem('chartCalib') || '{}');
+        const m = lsJson('chartCalib', {});
         const cal = _pdfCalibration;
         delete m[cal && cal.page != null ? `${_pdfChartKey}#${cal.page}` : _pdfChartKey];
-        localStorage.setItem('chartCalib', JSON.stringify(m));
+        lsSetJson('chartCalib', m);
     } catch(e) { _swallow(e); }
     _pdfCalibration = _loadChartCalib(_pdfChartKey, _pdfCurPage); _pdfUpdateAcMarker();
 }
@@ -734,7 +732,7 @@ function _solve3(M, b) {
 // 메르카토르 계열)를 회전+균일축척+평행이동(닮음변환)으로 정확히 모델링할 수 있다.
 function _pdfGeoXY(lat, lon, lat0) {
     const φ = clamp(lat, -85, 85) * D2R;
-    return { x: lon, y: Math.log(Math.tan(Math.PI / 4 + φ / 2)) * 180 / Math.PI };
+    return { x: lon, y: Math.log(Math.tan(Math.PI / 4 + φ / 2)) * R2D };
 }
 
 // 닮음변환(회전·균일축척·평행이동, 4파라미터) 최소자승 — Helmert 변환.

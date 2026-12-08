@@ -74,11 +74,19 @@ export async function run(page, t) {
     const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
     const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
     const at = x => { const d = ctx.getImageData(x, 100, 1, 1).data; return d[0] * 256 + d[1] + d[2] / 256 - 32768; };
-    return { done: demWorkerStats().done - d0, on: demWorkerStats().on, v: [at(30), at(90), at(160), at(220)] };
+    // 활주로가 걸친 타일도 일꾼이 끝까지 고친다(일꾼 안에서 D2R 이 없어 오류로 꺼지던 일 — 그 뒤 모든 타일이 앞 일꾼으로 돌았다)
+    const ap = RUNWAYS.find(a => a.rwys && a.rwys.length), r0 = ap.rwys[0], la = (r0.a[0] + r0.b[0]) / 2, lo = (r0.a[1] + r0.b[1]) / 2;
+    const n = 1 << RWY_MIN_Z, rx = Math.floor((lo + 180) / 360 * n), rl = la * Math.PI / 180;
+    const ry = Math.floor((1 - Math.log(Math.tan(rl) + 1 / Math.cos(rl)) / Math.PI) / 2 * n);
+    const d1 = demWorkerStats().done, zn = _demTileZones(RWY_MIN_Z, rx, ry).length;
+    await _demTile(RWY_MIN_Z, rx, ry);
+    return { done: demWorkerStats().done - d0, on: demWorkerStats().on, v: [at(30), at(90), at(160), at(220)],
+             rwy: { zn, done: demWorkerStats().done - d1, on: demWorkerStats().on, off: demWorkerStats().off } };
   });
   await page.unroute('**/elevation-tiles-prod/terrarium/**');
   t.ok(w.done >= 1 && w.on, `12 지형 타일은 일꾼이 고친다 (${w.done}장)`);
   t.eq(w.v.join(','), '0,0,7.5,100', '12 일꾼이 고친 높이가 전과 같다(바다 0 · 잔물결 0 · 10m→7.5 · 땅 100)');
+  t.ok(w.rwy.zn > 0 && w.rwy.done === 1 && w.rwy.on && !w.rwy.off, `12 활주로 타일도 일꾼이 고치고 일꾼이 꺼지지 않는다(활주로 ${w.rwy.zn} · 고침 ${w.rwy.done} · 꺼짐 ${w.rwy.off})`);
 
   // 10 · 14 · 15
   const m = await page.evaluate(async () => {

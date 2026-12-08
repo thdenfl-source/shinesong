@@ -11,7 +11,7 @@ const SCN_KEY = 'scnList';
 // 목록은 메모리(_scnMem)에 두고 IndexedDB(28-debrief.js 의 'shinesong' 데이터베이스 · 비행 저장과 같은 곳)에 적는다 —
 // localStorage 5MB 한계를 벗어난다. IndexedDB 를 못 쓰면 localStorage 로 돌아간다. 옛 localStorage 목록은 처음 열 때 옮기고 지운다.
 let _scnMem = null;
-function _scnLs() { try { const a = JSON.parse(localStorage.getItem(SCN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _scnLs() { try { const a = lsJson(SCN_KEY, []); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function scnList() { return (_scnMem || _scnLs()).slice(); }
 function _scnIdbPut(a) {
   return new Promise(ok => {
@@ -21,8 +21,8 @@ function _scnIdbPut(a) {
 }
 function _scnSaveList(a) {
   _scnMem = a.slice();
-  if (typeof _fdrIdb !== 'undefined' && _fdrIdb) { _scnIdbPut(a).then(ok => { if (!ok) { try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { _swallow(er); } } }); return; }
-  try { localStorage.setItem(SCN_KEY, JSON.stringify(a)); } catch (e) { _swallow(e); try { uiToast('저장 공간이 모자랍니다', 'err'); } catch (er) { _swallow(er); } }
+  if (typeof _fdrIdb !== 'undefined' && _fdrIdb) { _scnIdbPut(a).then(ok => { if (!ok) { uiToast('저장 공간이 모자랍니다', 'err'); } }); return; }
+  if (!lsSetJson(SCN_KEY, a)) uiToast('저장 공간이 모자랍니다', 'err');
 }
 const scnStoreReady = (async () => {
   try { if (typeof fdrStoreReady !== 'undefined') await fdrStoreReady; } catch (e) { _swallow(e); }
@@ -58,7 +58,7 @@ function scnCapture(name) {
 function scnLayoutKeys(ac) { return ['layout:' + ac, 'splitMode', 'tripleMode2', 'triSplit', 'quadSplit', 'splitRatio']; }
 function scnLayoutCapture() {
   const o = {}, ac = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
-  try { for (const k of scnLayoutKeys(ac)) { const v = localStorage.getItem(k); if (v != null) o[k] = v; } } catch (e) { _swallow(e); }
+  try { for (const k of scnLayoutKeys(ac)) { const v = lsGet(k, null); if (v != null) o[k] = v; } } catch (e) { _swallow(e); }
   return o;
 }
 // 이 페이지의 표시 — 세트를 맡긴 페이지(곧 떠난다)는 그것을 꺼내 쓰지 않는다
@@ -69,10 +69,10 @@ function scnStartSet(sc) {
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189', ac = sc.ac || cur;
   try {
     const lay = sc.lay || {};
-    for (const k of scnLayoutKeys(ac)) { if (lay[k] != null) localStorage.setItem(k, lay[k]); else localStorage.removeItem(k); }
+    for (const k of scnLayoutKeys(ac)) { if (lay[k] != null) lsSet(k, lay[k]); else lsDel(k); }
     const txt = JSON.stringify(Object.assign({}, sc, { _from: _scnPageId, _t: Date.now() }));
     sessionStorage.setItem('scnPending', txt);
-    localStorage.setItem('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로
+    lsSet('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로
   } catch (e) { _swallow(e); return scnApply(sc); }   // 저장소를 못 쓰면 지금 기종 · 배치로만
   if (ac !== cur) setAircraftType(ac);
   else setTimeout(() => location.reload(), 200);                     // 저장소가 적힐 틈을 조금 두고 다시 부른다
@@ -83,10 +83,10 @@ function scnPendingApply() {
   let sc = null;
   try {
     let t = sessionStorage.getItem('scnPending');
-    if (!t) { const l = localStorage.getItem('scnPending'); const v = l && JSON.parse(l); if (v && Date.now() - (v._t || 0) < 120000) t = l; }
+    if (!t) { const l = lsGet('scnPending', null); const v = l && JSON.parse(l); if (v && Date.now() - (v._t || 0) < 120000) t = l; }
     if (t) {
       const v = JSON.parse(t); if (v && v._from === _scnPageId) return false;
-      sessionStorage.removeItem('scnPending'); localStorage.removeItem('scnPending'); sc = v;
+      sessionStorage.removeItem('scnPending'); lsDel('scnPending'); sc = v;
     }
   } catch (e) { sc = null; }
   if (!sc) return false;
@@ -105,7 +105,7 @@ function scnPendingApply() {
 function scnApply(sc) {
   if (!sc || !sc.pos) return false;
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
-  if (sc.ac && sc.ac !== cur) { try { uiToast(`이 시나리오는 ${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : 'KUH-1CG'} 기종입니다 — 기종이 달라 연료 · 무게는 건너뜁니다`, 'warn', 4000); } catch (e) { _swallow(e); } }
+  if (sc.ac && sc.ac !== cur) { uiToast(`이 시나리오는 ${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : 'KUH-1CG'} 기종입니다 — 기종이 달라 연료 · 무게는 건너뜁니다`, 'warn', 4000); }
   try { S.running = false; updateFlyBtns(); } catch (e) { _swallow(e); }
   Object.assign(S, { lat: sc.pos.lat, lon: sc.pos.lon, alt: sc.pos.alt, hdg: sc.pos.hdg, spd: sc.pos.spd || 0, vs: sc.pos.vs || 0, bnk: 0, pit: 0 });
   S.trail = []; S.lastT = null;
@@ -133,7 +133,7 @@ function scnApply(sc) {
   try { setSimSpeed(sc.speed || 1); } catch (e) { _swallow(e); }
   try { leafMap.setView([S.lat, S.lon], leafMap.getZoom(), { animate: false }); updateAcOnMap(); updateTrail(); updateNav(); } catch (e) { _swallow(e); }
   try { fdrClear(); fdrNote(`시나리오 — ${sc.name}`); } catch (e) { _swallow(e); }
-  try { uiToast(`시나리오 "${sc.name}" — 준비되었습니다(▶ 로 시작)`); } catch (e) { _swallow(e); }
+  uiToast(`시나리오 "${sc.name}" — 준비되었습니다(▶ 로 시작)`);
   return true;
 }
 function scnSave(name) {
@@ -153,7 +153,7 @@ function scnImport(text) {
     _scnSaveList(a);
   } catch (e) { _swallow(e); }
   scnRender();
-  try { uiToast(n ? `시나리오 ${n}개를 들여왔습니다` : '시나리오 파일을 읽지 못했습니다', n ? '' : 'err'); } catch (e) { _swallow(e); }
+  uiToast(n ? `시나리오 ${n}개를 들여왔습니다` : '시나리오 파일을 읽지 못했습니다', n ? '' : 'err');
   return n;
 }
 // ── 창 ──
@@ -180,7 +180,7 @@ function toggleScenario() {
       const b = e.target.closest('[data-scn]'); if (!b) return;
       const [k, i] = b.dataset.scn.split(':');
       if (k === 'close') w.style.display = 'none';
-      else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; try { uiToast(`"${sc.name}" 저장`); } catch (er) { _swallow(er); } }
+      else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; uiToast(`"${sc.name}" 저장`); }
       else if (k === 'load') { if (scnApply(scnList()[+i])) w.style.display = 'none'; }
       else if (k === 'set') scnStartSet(scnList()[+i]);
       else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });

@@ -27,7 +27,7 @@ function acuiLayoutNow() {
   try {
     return { n: quadMode ? 4 : tripleMode ? 3 : 2, sel: [leftSel, midSel, rightSel, botSel],
       tri: typeof triRatio !== 'undefined' ? triRatio : null, quad: typeof quadRatio !== 'undefined' ? quadRatio : null,
-      split: parseFloat(localStorage.getItem('splitRatio')) || null };
+      split: parseFloat(lsGet('splitRatio', null)) || null };
   } catch (e) { return null; }
 }
 function acuiLayoutSave() {
@@ -121,7 +121,7 @@ try { appRegister({ tourStart, tourStep }); } catch (e) { _swallow(e); }
     }
     setInterval(() => { try { acuiHelpBtn(); } catch (e) { _swallow(e); } }, 1000);
     // 처음 안내 — 이 기종을 처음 열었고(적어 둔 것이 없다) 사람이 쓰는 브라우저면 · 또는 ?tour=1
-    let seen = true; try { seen = localStorage.getItem(ACUI_TOUR_KEY) === '1'; } catch (e) { _swallow(e); }
+    let seen = true; seen = lsGet(ACUI_TOUR_KEY, null) === '1';
     const forced = /[?&]tour=1\b/.test(location.search);
     if (forced || (!seen && !navigator.webdriver)) setTimeout(() => { if (acuiTourI < 0) tourStart(); }, forced ? 300 : 2500);
   };

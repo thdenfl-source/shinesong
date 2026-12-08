@@ -35,7 +35,7 @@ function gl3dStep() {
   if (slowIds.size && !gl3d.warned) {
     gl3d.warned = true;
     const names = vis.filter(m => slowIds.has(m.id)).map(m => m.name).join(' · ');
-    try { uiToast(`3D 화면 ${vis.length}장이 함께 떠 있습니다(이 기기 몫 ${B}) — ${names} 을(를) 초당 4번으로 줄여 본 화면을 지킵니다`, 'warn', 5000); } catch (e) { _swallow(e); }
+    uiToast(`3D 화면 ${vis.length}장이 함께 떠 있습니다(이 기기 몫 ${B}) — ${names} 을(를) 초당 4번으로 줄여 본 화면을 지킵니다`, 'warn', 5000);
   }
   if (!slowIds.size) gl3d.warned = false;
   gl3d.last = { all: all.map(m => m.id), vis: vis.map(m => m.id), budget: B, slow: [...slowIds] };

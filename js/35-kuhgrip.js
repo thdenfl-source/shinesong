@@ -18,7 +18,7 @@ const KG_LDG = { on: 60, max: 87.5, rate: 40, reach: 2400, k: 1.4 };
 const kgLt = { ldgE: 0, ldgTgt: null, srch: false, az: 0, el: 30, br: 1 };   // 착륙등 펼친 각(°) · 저절로 가는 목표 · 서치라이트 켬 · 방향(기수 기준 ° · 아래로 °) · 광도(0.2~1)
 const kgLdgDown = () => 90 - kgLt.ldgE;                        // 착륙등이 비추는 아래쪽 각(°)
 function kgOn() { return !acB206() && !acFixedWing(); }   // CN-235 — 조종간(요크)은 43-cn235panel.js
-function _kgToast(t, k) { try { uiToast(t, k || '', 2200); } catch (e) { _swallow(e); } }
+function _kgToast(t, k) { uiToast(t, k || '', 2200); }
 function _kgLdg() { return typeof env !== 'undefined' && !!env.ldg; }
 function kgLdgSet(on) {
   if (on && kgLt.ldgE < 1) kgLt.ldgTgt = KG_LDG.on;              // 접혀 있으면 켜는 대로 전방 30° 까지 펼친다(펼쳐 둔 자리면 그대로)

@@ -251,7 +251,7 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'fu:xfer') panrAct('fuel:xfer:' + _plcStep(['R', 'OFF', 'L'], pano.fuel.xfer, d));   // 왼쪽(+) ⇐ · 오른쪽(−) ⇒
   else if (p[0] === 'fu') { const k = p[1], isOn = pano.fuel[k] === 'ON'; if (up !== isOn) panrAct('fuel:' + k); }
   else if (id === 'elt') { const n = _plcStep(['OFF', 'ARM', 'ON'], panr.elt, d); if (n !== panr.elt) panrAct('elt:' + n); }
-  else if (id === 'hook') { plc.nwLock = !plc.nwLock; try { uiToast(plc.nwLock ? 'NOSE WHEEL LOCKED — 앞바퀴 고정(곧게)' : 'NOSE WHEEL FREE — 앞바퀴 자유(택시 선회)', '', 1800); } catch (e) { _swallow(e); } }
+  else if (id === 'hook') { plc.nwLock = !plc.nwLock; uiToast(plc.nwLock ? 'NOSE WHEEL LOCKED — 앞바퀴 고정(곧게)' : 'NOSE WHEEL FREE — 앞바퀴 자유(택시 선회)', '', 1800); }
   else if (id === 'hookArm') { try { if (typeof panSysHit === 'function') panSysHit('harpoon'); } catch (e) { _swallow(e); } }
   // DIRECT GYRO 1(기장 HSI — hdgRef) · 2(부조종사 쪽 상태)
   else if (id === 'dg1') { const want = up ? 'MG' : 'DG'; try { if (typeof hdgRef !== 'undefined' && hdgRef !== want) toggleHdgRef(); } catch (e) { _swallow(e); } }
@@ -405,9 +405,9 @@ function plcRender() {
 function _plcDial(V, A, v) { for (let i = 1; i < V.length; i++) if (v <= V[i]) { const t = clamp((v - V[i - 1]) / (V[i] - V[i - 1]), 0, 1); return Math.round(A[i - 1] + (A[i] - A[i - 1]) * t); } return A[A.length - 1]; }
 
 // ── 누름 ──
-let _plcHold = null, _plcRep = null, _plcMom = null;
+let _plcMom = null; const _plcRep = repeatTimer();
 let _plcAcc = null;   // 누르고 있으면 빨라지는 노브(H.HT · CR.HT — 48-panther.js panAccel)
-function _plcStop() { if (_plcAcc) { _plcAcc.on = false; _plcAcc.stop(); _plcAcc = null; } clearTimeout(_plcHold); clearInterval(_plcRep); _plcHold = _plcRep = null; if (_plcMom) { const id = _plcMom; _plcMom = null; plcUp(id); } }
+function _plcStop() { if (_plcAcc) { _plcAcc.on = false; _plcAcc.stop(); _plcAcc = null; } _plcRep.stop(); if (_plcMom) { const id = _plcMom; _plcMom = null; plcUp(id); } }
 // 누른 자리 — 컨트롤 가운데에서의 어긋남(눕힌 판은 되돌려서) · 반지름 비
 function _plcPos(el, e) {
   const r = (el.querySelector(':scope > circle') || el).getBoundingClientRect();   // 몸통(첫 원)이 기준 — 돌아가는 바늘이 상자를 키우지 않게
@@ -434,7 +434,7 @@ function _plcDown(e) {
       A.stop = panAccel(() => plcDo(id, d, inner), () => A.on && performance.now() - A.t0 < 15000);
       return;
     }
-    plcDo(id, d, inner); _plcHold = setTimeout(() => { _plcRep = setInterval(() => plcDo(id, d, inner), 140); }, 420);
+    plcDo(id, d, inner); _plcRep(() => plcDo(id, d, inner), 140, 420);
   }
 }
 function _plcWheel(e) {

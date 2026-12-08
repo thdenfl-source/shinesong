@@ -20,7 +20,7 @@ function sysFallbackPages() { return [..._sysFallback]; }
 //   HOCAS 는 반쪽 크기 화면이라 HALF 에서 다른 쪽이 비거나 같은 HOCAS 면 TCAS(교통)를 띄운다.
 let sysLayout = 'HALF',   // 지상 전원 인가 시 MFD3 · 4 는 HALF 로 시작(FLM 7.15.1.3) — 저장한 설정이 있으면 그것
     sysHalf = { L: 'asys_hocas', R: 'tcas' }, sysSel = 'L';
-try { const v = JSON.parse(localStorage.getItem('sysLayout') || 'null'); if (v) { if (v.layout === 'FULL' || v.layout === 'HALF') sysLayout = v.layout; if (v.half && SYS_PAGES[v.half.L] && SYS_PAGES[v.half.R]) sysHalf = v.half; if (v.sel === 'R') sysSel = 'R'; } } catch (e) { _swallow(e); }
+try { const v = lsJson('sysLayout', null); if (v) { if (v.layout === 'FULL' || v.layout === 'HALF') sysLayout = v.layout; if (v.half && SYS_PAGES[v.half.L] && SYS_PAGES[v.half.R]) sysHalf = v.half; if (v.sel === 'R') sysSel = 'R'; } } catch (e) { _swallow(e); }
 if (sysLayout === 'HALF') sysPage = sysHalf[sysSel];
 function _sysLayoutSave() { lsSetJson('sysLayout', { layout: sysLayout, half: sysHalf, sel: sysSel }); }
 function sysLayoutToggle() {
@@ -273,7 +273,7 @@ const FUEL_FULL = { ft1: 266, ft2: 305, fwd: 653, aft: 420, f5: 270, auxL: FUEL_
 // CDU Fuel Configuration(실기 GTC 화면) — 연료 종류 · E-AUX 탱크 장착 · 귀환 연료(Return Fuel) — 이 기기에 남긴다
 const FUEL_TYPES = ['JET A-1', 'JET A', 'JP-8', 'JP-5'];
 let fuelCfg = { type: 'JET A-1', eaux: true, ret: 0 };
-try { const v = JSON.parse(localStorage.getItem('fuelCfg') || 'null'); if (v) fuelCfg = Object.assign(fuelCfg, v); } catch (e) { _swallow(e); }
+try { const v = lsJson('fuelCfg', null); if (v) fuelCfg = Object.assign(fuelCfg, v); } catch (e) { _swallow(e); }
 function _fuelCfgSave() { lsSetJson('fuelCfg', fuelCfg); }
 const _auxFull = () => (fuelCfg.eaux ? FUEL_AUX_FULL : 0);
 let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));   // L 956 · R 958 · AUX 1050(E-AUX 장착 시)
@@ -472,12 +472,8 @@ function sysEnsure() {
   if (!wrap) return null;
   let c = wrap.querySelector('canvas');
   if (!c) { c = document.createElement('canvas'); c.id = 'sysp-cvs'; wrap.appendChild(c); }
-  const dpr = window.devicePixelRatio || 1, W = wrap.clientWidth, H = wrap.clientHeight;
-  if (!(W > 0 && H > 0)) return null;
-  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
-    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
-    c.style.width = W + 'px'; c.style.height = H + 'px';
-  }
+  const W = wrap.clientWidth, H = wrap.clientHeight, f = canvasFit(c, { w: W, h: H }); if (!f) return null;
+  const dpr = f.d; if (c.style.width !== W + 'px' || c.style.height !== H + 'px') { c.style.width = W + 'px'; c.style.height = H + 'px'; }
   return { c, g: c.getContext('2d'), W, H, dpr };
 }
 function sysDraw() {

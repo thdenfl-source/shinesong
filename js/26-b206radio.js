@@ -28,7 +28,7 @@ const B206R_DEF = {
   xpdr: { mode: 'ALT', code: '0000', idt: 0 },
 };
 let b206r = JSON.parse(JSON.stringify(B206R_DEF));
-try { const v = JSON.parse(localStorage.getItem(B206R_KEY) || 'null'); if (v) for (const k of Object.keys(B206R_DEF)) if (v[k]) b206r[k] = Object.assign(b206r[k], v[k]); } catch (e) { _swallow(e); }
+try { const v = lsJson(B206R_KEY, null); if (v) for (const k of Object.keys(B206R_DEF)) if (v[k]) b206r[k] = Object.assign(b206r[k], v[k]); } catch (e) { _swallow(e); }
 b206r.gns.page = 'BOOT';                     // 켤 때마다 데이터베이스 화면부터
 function _b206rSave() { lsSetJson(B206R_KEY, b206r); }
 
@@ -168,7 +168,7 @@ function _b206TxNoise(ac, vol) {
 function b206Ptt(on) {
   on = !!on; if (on === _b206Tx) return;
   const t = b206TxTarget();
-  if (on && !t.ok) { try { uiToast(`송신 안 됨 — ${t.why}`, 'warn', 2000); } catch (e) { _swallow(e); } return; }
+  if (on && !t.ok) { uiToast(`송신 안 됨 — ${t.why}`, 'warn', 2000); return; }
   _b206Tx = on;
   appHookRun('radioTx', on, t);   // 📻 TEAM WORK 무전 음성(72-radio)
   if (on && typeof atcPttStart === 'function') atcPttStart();     // 리드백이면 듣기 시작(32-callout.js)
@@ -255,7 +255,7 @@ function _adfBfoSet(on) {
 }
 // 첫 터치 · 키에서 소리 장치를 연다(브라우저는 사람의 손이 닿기 전에는 소리를 막는다)
 ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => {
-  try { if (acIs('b206')) { const ac = _adfAudioCtx(); if (ac && ac.state === 'suspended') ac.resume(); } } catch (e) { _swallow(e); }
+  if (acIs('b206')) appAudioResume(_adfAudioCtx());
 }, { passive: true }));
 setInterval(() => {
   if (!acIs('b206')) return;

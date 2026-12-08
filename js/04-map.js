@@ -156,7 +156,7 @@ let map3dQuality = 'mid';
 // 고른 값 — 'high' · 'mid' · 'low' · 'auto'(자동: 프레임이 모자라면 한 단계씩 낮추고, 넉넉하면 다시 올린다)
 let map3dQualityPick = 'mid';
 try {
-  const v = localStorage.getItem('map3dQuality');
+  const v = lsGet('map3dQuality', null);
   if (v === 'auto') map3dQualityPick = 'auto';
   else if (MAP3D_QUALITY[v]) { map3dQuality = v; map3dQualityPick = v; }
   else if (v == null && (map3dTouchDevice() || !navigator.webdriver)) {
@@ -347,14 +347,14 @@ const RWY_MIN_Z = 12;     // 3D 지형은 이 단계부터 편다(한 칸 30m �
 const _rwyZones = (typeof RUNWAYS === 'undefined' ? [] : RUNWAYS).flatMap(ap => {
   const elevM = ap.elev * FT2M;
   const zone = (lat0, lon0, ux, uy, half, halfW, rad, rwy, blend = RWY_BLEND_M) => {
-    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
+    const kx = mPerDegLon(lat0), ky = M_PER_DEG;
     const R = half + halfW + rad + blend;
     return { elevM, lat0, lon0, kx, ky, ux, uy, half, halfW, rad, rwy, blend,
              s: lat0 - R / ky, n: lat0 + R / ky, w0: lon0 - R / kx, e: lon0 + R / kx };
   };
   if (ap.rwys) return ap.rwys.flatMap(r => {
     const lat0 = (r.a[0] + r.b[0]) / 2, lon0 = (r.a[1] + r.b[1]) / 2;
-    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
+    const kx = mPerDegLon(lat0), ky = M_PER_DEG;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy) || 1;
     return [zone(lat0, lon0, dx / L, dy / L, L / 2 + RWY_END_M, r.w / 2 + RWY_SIDE_M, 0, true),    // 활주로 면(끝 · 옆 여유)
             zone(lat0, lon0, 1, 0, 0, 0, APT_FLAT_M, false, APT_BLEND_M)];                         // 가운데 반경 1NM
@@ -412,7 +412,7 @@ async function _demMake(z, x, y) {
 }
 // 타일 한 장에 걸칠 수 있는 활주로(타일 가장자리로 넉넉히 추린다 — _demFix 가 픽셀 범위로 다시 추린다)
 function _demTileZones(z, x, y) {
-  const n = 1 << z, lon = t => t / n * 360 - 180, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * 180 / Math.PI;
+  const n = 1 << z, lon = t => t / n * 360 - 180, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * R2D;
   return _rwyZonesIn(lat(y + 1), lat(y), lon(x), lon(x + 1));
 }
 // 지형 타일 픽셀(terrarium RGBA)을 그 자리에서 고친다 — 바꾼 것이 있으면 true. 일꾼에서도 이 함수 그대로 돈다(바깥 것을 쓰지 않는다:
@@ -436,7 +436,7 @@ function _demFix(d, W, H, z, x, y, zonesAll) {
     const gx = lon => (lon + 180) / 360 * n * W - x * W;
     const gy = lat => { const r = lat * D2R; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * H - y * H; };
     const lonAt = px => (x + (px + 0.5) / W) / n * 360 - 180;
-    const latAt = py => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / H) / n))) * 180 / Math.PI;
+    const latAt = py => Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / H) / n))) * R2D;
     const s0 = latAt(H - 1), n0 = latAt(0), w0 = lonAt(0), e0 = lonAt(W - 1);
     const zones = (zonesAll || []).filter(zz => zz.n >= s0 && zz.s <= n0 && zz.e >= w0 && zz.w0 <= e0);
     const done = zones.length ? new Uint8Array(W * H) : null;   // 겹친 둘레의 칸을 두 번 펴지 않게
@@ -469,7 +469,7 @@ function _demWorker() {
   if (_demW.w) return _demW.w;
   if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') { _demW.off = true; return null; }
   const src = [
-    `'use strict'; const SEA_FLAT_M = ${SEA_FLAT_M}, SEA_BLEND_M = ${SEA_BLEND_M}, RWY_MIN_Z = ${RWY_MIN_Z};`,
+    `'use strict'; const SEA_FLAT_M = ${SEA_FLAT_M}, SEA_BLEND_M = ${SEA_BLEND_M}, RWY_MIN_Z = ${RWY_MIN_Z}, D2R = Math.PI / 180, R2D = 180 / Math.PI;`,   // _demFix 가 쓰는 상수(없으면 활주로 타일에서 일꾼이 꺼졌다)
     seaFlatM.toString(), rwyFlatAt.toString(), rwyFlatM.toString(), _demFix.toString(),
     `self.onmessage = async e => {
       const { id, blob, z, x, y, zones } = e.data;
@@ -831,6 +831,30 @@ function mapGlGuard(map, name, rebuild, waitMs = 3000) {
   // 거둘 때(remove) — 그 뒤의 신호는 듣지 않는다(새로 만든 지도를 잘못 거두지 않게)
   const rm = map.remove.bind(map);
   map.remove = function () { map._glGone = true; clearTimeout(t); return rm(); };
+}
+// ── 보조 3D 지도(호이스트 카메라 · EO/IR · 전탐석 NAVI) — 같은 차례를 한 곳에(단순화 27 — 세 파일에 같은 열 줄이 있었다)
+//   같은 꾸밈 · 만지지 않음 · 옮겨 그릴 수 있게(preserveDrawingBuffer) · 3D 지도 수(64-gl3d) · 오류 기록 · 문맥 잃음(onLost — 거두기) ·
+//   opt: 지도 설정(zoom · pitch …) + layers(1 함정 · 요구조자 / 2 + 교통) · terrain · sky → map(못 만들면 null)
+function mapAux(el, name, opt, onLost) {
+  const { layers = 0, terrain = false, sky = false, ...mo } = opt || {};
+  try {
+    const map = new maplibregl.Map(Object.assign({ container: el, style: _map3dStyle(), center: [S.lon, S.lat], interactive: false, attributionControl: false,
+      pixelRatio: map3dPixelRatio(true), canvasContextAttributes: { preserveDrawingBuffer: true } }, mo));
+    appHookRun('map3dNew', map);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
+    map.on('error', e => console.warn(`[${name}]`, e && e.error ? e.error.message : e));
+    try { mapGlGuard(map, name, onLost); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(쓰는 쪽이 다시 만든다)
+    // 꾸밈이 서면 함정 · 요구조자(· 교통)를 얹고(타일을 기다리지 않는다), 다 뜨면 지형 · 하늘
+    if (layers) map.on('style.load', () => {
+      try { if (!map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
+      try { if (!map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
+      if (layers > 1) try { if (typeof TFC3D_LAYER !== 'undefined' && !map.getLayer('traffic-3d')) map.addLayer(Object.assign({}, TFC3D_LAYER)); } catch (e) { _swallow(e); }
+    });
+    if (terrain || sky) map.on('load', () => {
+      if (terrain) try { map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); } catch (e) { _swallow(e); }
+      if (sky) try { map.setSky(MAP3D_SKY); } catch (e) { _swallow(e); }
+    });
+    return map;
+  } catch (e) { console.warn(`[${name}] map failed:`, e); return null; }
 }
 // 본 3D 지도를 새로 만든다(문맥을 잃은 채 돌아오지 않을 때) — 모형 · 꾸밈은 style.load 에서 다시 얹힌다
 function _ml3dRebuild(map) {

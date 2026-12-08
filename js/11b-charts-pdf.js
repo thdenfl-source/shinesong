@@ -766,13 +766,13 @@ function closePdfViewer() {
 
 function deleteSavedChart(icao, chartNum) {
     let saved = loadSavedCharts().filter(c => !(c.icao === icao && c.chartNum === chartNum));
-    localStorage.setItem('savedCharts', JSON.stringify(saved));
+    lsSetJson('savedCharts', saved);
     idbDeleteByPrefix(`${icao}|${chartNum}`).then(() => refreshLocalPdfKeys());
 }
 
 async function deleteAirportCharts(icao) {
     let saved = loadSavedCharts().filter(c => c.icao !== icao);
-    localStorage.setItem('savedCharts', JSON.stringify(saved));
+    lsSetJson('savedCharts', saved);
     await idbDeleteByPrefix(`${icao}|`);
     await refreshLocalPdfKeys();
 }

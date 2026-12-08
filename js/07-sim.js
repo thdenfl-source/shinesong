@@ -182,7 +182,7 @@ const _keyMap = {
 };
 // 물리 키보드 단축키(DeX·데스크톱에서 오작동 시 설정에서 끌 수 있음)
 let kbdShortcuts = true;
-try { kbdShortcuts = localStorage.getItem('kbdShortcuts') !== '0'; } catch(e) { _swallow(e); }
+kbdShortcuts = lsGet('kbdShortcuts', null) !== '0';
 function toggleKbdShortcuts() {
   kbdShortcuts = !kbdShortcuts;
   lsSet('kbdShortcuts', kbdShortcuts ? '1' : '0');
@@ -258,7 +258,7 @@ function stopAllHolds() {
   try { stopTrimHold(); } catch(e) { _swallow(e); }
 }
 window.addEventListener('blur', stopAllHolds);
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllHolds(); });
+appOnHide(() => stopAllHolds());
 document.addEventListener('pointerup', stopAllHolds);
 document.addEventListener('pointercancel', stopAllHolds);
 
@@ -532,7 +532,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
         }
         // GOD 모드(14-simmode.js) — 사이클릭이 곧바로 정한 땅에 대한 속도로(바람 · TAS 없이)
         if (simModeOn && typeof godOn !== 'undefined' && godOn) { gsN = godN; gsE = godE; }
-        const sc = NM2M/3600 * dt / 111320;
+        const sc = NM2M/3600 * dt / M_PER_DEG;
         const _lat0 = S.lat, _lon0 = S.lon;
         S.lat += gsN * sc;
         S.lon += gsE * sc / Math.cos(S.lat * D2R);

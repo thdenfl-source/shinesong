@@ -21,7 +21,7 @@ const PAN_HF_CH = [2.182, 4.125, 6.215, 8.291, 8.364, 12.290];   // 조난 2182k
 const pans = { fuel: { fwd: PAN_FUEL_CAP.fwd, aft: PAN_FUEL_CAP.aft }, wb: { crew: 2, pax: 0, cargo: 0 }, brk: {}, harp: 'OFF',
   hf: { tune: 0, ch: -1 }, fd: { on: false } };
 try {
-  const v = JSON.parse(localStorage.getItem(PANS_KEY) || 'null');
+  const v = lsJson(PANS_KEY, null);
   if (v) for (const k of Object.keys(pans)) if (v[k] !== undefined) pans[k] = (pans[k] && typeof pans[k] === 'object') ? Object.assign(pans[k], v[k]) : v[k];
   pans.hf.tune = 0;
 } catch (e) { _swallow(e); }
@@ -75,7 +75,7 @@ function panSysCaution(v, add) {
 }
 function _panWarn(k, msg, kind = 'warn', ms = 3500, gap = 8000) {
   const now = performance.now(); if (panSt.warn[k] !== undefined && now - panSt.warn[k] < gap) return;
-  panSt.warn[k] = now; try { uiToast(msg, kind, ms); } catch (e) { _swallow(e); }
+  panSt.warn[k] = now; uiToast(msg, kind, ms);
   try { fdrNote('팬더 — ' + msg, kind === 'err' ? 'err' : ''); } catch (e) { _swallow(e); }
 }
 
@@ -155,7 +155,7 @@ let _panFuelSync = false;
 function panSlopeDeg() {
   try {
     if (typeof _simOnDeck !== 'undefined' && _simOnDeck) { const a = shipDeckAttitude(S.hdg); return Math.max(Math.abs(a.pitch), Math.abs(a.bank)); }
-    const d = 15, la = d / 111320, lo = d / (111320 * Math.cos(S.lat * D2R)), h = S.hdg * D2R;
+    const d = 15, la = d / M_PER_DEG, lo = d / mPerDegLon(S.lat), h = S.hdg * D2R;
     const at = (f, r) => terrainFtAt(S.lat + la * (f * Math.cos(h) - r * Math.sin(h)), S.lon + lo * (f * Math.sin(h) + r * Math.cos(h)));
     const a = at(1, 0), b = at(-1, 0), c = at(0, 1), e = at(0, -1);
     if ([a, b, c, e].some(x => x == null)) return 0;
@@ -179,12 +179,12 @@ function panGearLever() {
   if (!hydOk && pano.lgPump !== 'EMERG') { _panWarn('lgh', 'GEAR — 유압이 없습니다(L.G. PUMP EMERG 로 내리십시오)', 'warn', 2500, 1500); return; }
   if (!hydOk && pano.gear === 'DN') { _panWarn('lgh2', 'GEAR — 비상 펌프로는 내리기만 됩니다', 'warn', 2200, 1500); return; }
   pano.gear = pano.gear === 'DN' ? 'UP' : 'DN';
-  try { uiToast(`LANDING GEAR ${pano.gear === 'DN' ? 'DOWN' : 'UP'}`, '', 1500); } catch (e) { _swallow(e); }
+  uiToast(`LANDING GEAR ${pano.gear === 'DN' ? 'DOWN' : 'UP'}`, '', 1500);
   _panoSave();
 }
 function panSysHit(h) {
   if (h === 'gear') panGearLever();
-  else if (h === 'harpoon') { pans.harp = pans.harp === 'OFF' ? 'ARMED' : 'OFF'; try { uiToast(`HARPOON ${pans.harp === 'ARMED' ? 'ARMED — 갑판에 닿으면 걸립니다' : '풀림'}`, '', 1800); } catch (e) { _swallow(e); } _pansSave(); }
+  else if (h === 'harpoon') { pans.harp = pans.harp === 'OFF' ? 'ARMED' : 'OFF'; uiToast(`HARPOON ${pans.harp === 'ARMED' ? 'ARMED — 갑판에 닿으면 걸립니다' : '풀림'}`, '', 1800); _pansSave(); }
   else if (h === 'z9a') panZoom = '9a';
   else if (h === 'zcap') panZoom = 'cap';
   else if (h === 'zoomClose') panZoom = null;
@@ -228,7 +228,7 @@ function panFdDraw(g, cx, cy, R) {
 // ── 하부 콘솔(48d 실기 배치)의 계통 — HF 채널 · FDC 155 · W&B · BREAKER PANEL 5α ──
 function pansAct(a) {
   const [k, x] = a.split(':');
-  if (k === 'brk') { pans.brk[x] = !pans.brk[x]; try { uiToast(`차단기 ${x} ${pans.brk[x] ? '당김(꺼짐)' : '밀어 넣음'}`, pans.brk[x] ? 'warn' : '', 1500); } catch (e) { _swallow(e); } }
+  if (k === 'brk') { pans.brk[x] = !pans.brk[x]; uiToast(`차단기 ${x} ${pans.brk[x] ? '당김(꺼짐)' : '밀어 넣음'}`, pans.brk[x] ? 'warn' : '', 1500); }
   else if (k === 'hfch') { if (typeof panr !== 'undefined' && panr.hf.on && panBrkOn('HF')) { pans.hf.ch = (pans.hf.ch + 1) % PAN_HF_CH.length; panr.hf.f = PAN_HF_CH[pans.hf.ch]; panHfRetune(); } }
   else if (k === 'fd') pans.fd.on = !pans.fd.on;
   else if (k === 'fdm') {
@@ -270,7 +270,7 @@ if (PAN_ON) perfModAdd('panther', {
 
 if (PAN_ON) {
   let last = performance.now();
-  setInterval(() => { const now = performance.now(), dt = Math.min(1, (now - last) / 1000) * (typeof simSpeed === 'number' && simSpeed > 0 ? simSpeed : 1); last = now; try { panSysTick(dt); } catch (e) { _swallow(e); } }, 250);
+  setInterval(() => { const now = performance.now(), dt = Math.min(1, (now - last) / 1000) * (simSpeed || 1); last = now; try { panSysTick(dt); } catch (e) { _swallow(e); } }, 250);
   setInterval(() => { try { panSysMount(); panSysRender(); } catch (e) { _swallow(e); } }, 500);
   // 흰수리 연료 화면 · 교관이 연료를 바꾸면(fuelSetTotal) 팬더 탱크도 같은 비율로
   try {

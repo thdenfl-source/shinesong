@@ -44,7 +44,7 @@ function _c5Fresh() {
   };
 }
 try {
-  const v = JSON.parse(localStorage.getItem(C5_KEY) || 'null');
+  const v = lsJson(C5_KEY, null);
   if (v && Array.isArray(v.ch) && Array.isArray(v.r)) {
     c5 = Object.assign(_c5Fresh(), v, { page: v.on ? 'HOME' : 'OFF', ng: null, ngc: 'sel', line: 0 });
     if (!v.v2) {                         // 예전 저장값 — 실기 기본 화면(..M → 278.400 · NORMAL · GUARD)으로 맞춘다
@@ -250,15 +250,8 @@ function c5Vol(i, d) {
 //        켜짐 0.4초 · 꺼짐 0.2초로 다섯 번 깜빡인 뒤 꺼진다(손을 떼도 멈추지 않는다). 켜기는 1초 누르기 그대로.
 // 실기 영상대로 — 켜짐 0.4초 · 꺼짐 0.2초를 다섯 번(약 3초)
 const C5_OFF_ON_MS = 400, C5_OFF_OFF_MS = 200, C5_OFF_N = 5;
-let _c5PwrT = null, _c5OffT = null, _c5Blank = false, _c5Ac = null;
-function _c5Beep(ms = 120, hz = 2000) {
-  try {
-    _c5Ac = _c5Ac || appAudioCtx(); if (!_c5Ac) return; if (_c5Ac.state === 'suspended') _c5Ac.resume();
-    const o = _c5Ac.createOscillator(), g = _c5Ac.createGain(), t = _c5Ac.currentTime;
-    o.type = 'square'; o.frequency.value = hz; g.gain.setValueAtTime(0.06, t); g.gain.setValueAtTime(0, t + ms / 1000);
-    o.connect(g); g.connect(_c5Ac.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
-  } catch (e) { _swallow(e); }
-}
+let _c5PwrT = null, _c5OffT = null, _c5Blank = false;
+function _c5Beep(ms = 120, hz = 2000) { appBeep([[hz, 0, ms / 1000]], { type: 'square', vol: 0.06, ramp: 0.002, wake: true }); }
 function c5PwrDown() {
   if (!_c5Pwr() || _c5OffT) return;
   if (!c5.on) { _c5PwrT = setTimeout(() => { c5.on = true; c5.page = 'HOME'; _c5flash('WULFSBERG C-5000', 'SELF TEST OK', 1200); _c5Save(); c5Render(); }, 1000); return; }

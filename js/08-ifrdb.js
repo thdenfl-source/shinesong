@@ -20,7 +20,7 @@ const APT_NAME    = Object.fromEntries(AIRPORTS_KR.map(a => [a.icao, a.name]));
 //  ELEV / ARP / 활주로 / 주파수(TWR·GND·APP·ATIS 등) → METAR 팝업에 표시
 async function _getAptInfo(icao) {
   try {
-    const cache = JSON.parse(localStorage.getItem('aptInfoDB2') || '{}');
+    const cache = lsJson('aptInfoDB2', {});
     if (cache[icao]) return cache[icao];
     // 차트 저장소에서 해당 공항 TEXT PDF 탐색
     const keys = await idbGetAllKeys();
@@ -488,7 +488,7 @@ function appAutoTune(icao, app) {
   if (loc) setNavRadio('NAV2', loc.freq, loc.id);
   const msg = [vor ? `NAV1 ${vor.id} ${vor.freq}` : '', loc ? `NAV2 ${loc.id} ${loc.freq}(RWY ${loc.rwy} LOC)` : '']
     .filter(Boolean).join(' · ');
-  if (msg) { try { uiToast(`${msg} — 자동 튜닝`); } catch (e) { _swallow(e); } }
+  if (msg) { uiToast(`${msg} — 자동 튜닝`); }
   return { vor, loc };
 }
 
@@ -503,7 +503,7 @@ function closeHelp() {
 }
 function showHelpOnLaunch() {
   let dismissed = null;
-  try { dismissed = localStorage.getItem('helpDismissed'); } catch(e) { _swallow(e); }
+  dismissed = lsGet('helpDismissed', null);
   if (dismissed !== HELP_VERSION) document.getElementById('help-overlay').style.display = 'flex';
 }
 

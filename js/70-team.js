@@ -33,8 +33,8 @@ const TEAM_ST_MS = 200, TEAM_HB_MS = 2000, TEAM_GONE_MS = 15000, TEAM_ANN_MS = 1
 const TEAM_ROOM_LIVE = 45000, TEAM_ROOM_PURGE = 600000, TEAM_KDF_N = 150000;
 const team = {
   id: Math.random().toString(36).slice(2, 10),
-  nm: (() => { try { return localStorage.getItem('teamName') || ''; } catch (e) { return ''; } })(),
-  role: (() => { try { const r = localStorage.getItem('teamRole'); return TEAM_ROLES[r] ? r : 'pilot'; } catch (e) { return 'pilot'; } })(),
+  nm: lsGet('teamName', null) || '',
+  role: (() => { try { const r = lsGet('teamRole', null); return TEAM_ROLES[r] ? r : 'pilot'; } catch (e) { return 'pilot'; } })(),
   room: null, key: null, since: 0, link: null, bc: null, lbc: null, byeTxt: null,
   mem: {}, rooms: {}, seen: new Map(), lobby: false, pick: null, err: '',
   buf: [], folMapT: 0, raf: 0, ranT: 0,
@@ -43,7 +43,7 @@ const team = {
   pcs: {}, iceQ: {}, mic: null, micOn: false, spk: true, needTap: false, ac: null, an: {}, lvl: 0,
   view: 'all', coordIn: null, coordRx: null, coordN: 0, atcAptFor: null, atcvSig: '',
 };
-const _tmToast = (t, k, ms) => { try { uiToast(t, k, ms); } catch (e) { _swallow(e); } };
+const _tmToast = (t, k, ms) => { uiToast(t, k, ms); };
 const _tmMid = () => Math.random().toString(36).slice(2, 12);
 const _tmLT = id => `${TEAM_T}/rooms/${id}`;
 const _tmRT = () => team.room ? `${TEAM_T}/r/${team.room.id}` : '';
@@ -904,7 +904,7 @@ function _tmTapPlay() {   // 자동 재생이 막혔으면(새로 불러 들어�
   if (!team.needTap) return;
   team.needTap = false;
   Object.values(team.pcs).forEach(r => { if (r.au) { const p = r.au.play(); if (p && p.catch) p.catch(() => { team.needTap = true; }); } });
-  try { if (team.ac && team.ac.state === 'suspended') team.ac.resume(); } catch (e) { _swallow(e); }
+  appAudioResume(team.ac);
   _tmBar();
 }
 document.addEventListener('pointerdown', () => { if (team.needTap) _tmTapPlay(); }, true);

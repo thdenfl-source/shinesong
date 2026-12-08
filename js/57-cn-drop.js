@@ -30,7 +30,6 @@ function dropTarget(k = drop.target) {
   return null;
 }
 function _dropAglM() { let ra = 0; try { ra = radarAltFt(); } catch (e) { ra = S.alt || 0; } return Math.max(0, ra) * FT2M; }
-const _dropOff = (lat, lon, n, e) => [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))];
 // 놓으면 떨어질 곳까지의 변위(북 · 동 m) · 낙하 시간
 function dropDisplacement(store = drop.store, aglM = _dropAglM()) {
   const st = DROP_STORES[store], T = aglM / st.vz, [vn, ve] = dropAcVelNE(), [wn, we] = dropWindNE();
@@ -40,20 +39,20 @@ function dropDisplacement(store = drop.store, aglM = _dropAglM()) {
 // CARP — 목표에서 변위만큼 거슬러
 function dropCarp(store = drop.store) {
   const tg = dropTarget(); if (!tg) return null;
-  const d = dropDisplacement(store), [la, lo] = _dropOff(tg.lat, tg.lon, -d.n, -d.e);
+  const d = dropDisplacement(store), [la, lo] = llOffM(tg.lat, tg.lon, -d.n, -d.e);
   const [vn, ve] = dropAcVelNE(), gs = Math.hypot(vn, ve);
-  const dn = (la - S.lat) * 111320, de = (lo - S.lon) * 111320 * Math.cos(S.lat * D2R);
+  const dn = (la - S.lat) * M_PER_DEG, de = (lo - S.lon) * mPerDegLon(S.lat);
   const along = gs > 1 ? (dn * vn + de * ve) / gs : Math.hypot(dn, de), cross = gs > 1 ? (-dn * ve + de * vn) / gs : 0;
   return { lat: la, lon: lo, tg, d, dist: Math.hypot(dn, de), brg: (Math.atan2(de, dn) / D2R + 360) % 360, along, cross, tta: gs > 1 ? along / gs : null, gs,
     cue: gs > 1 && Math.abs(along) < gs * 0.5 && Math.abs(cross) < 50 };
 }
 // 투하 — 떨어지는 것을 하나 띄운다
 function dropRelease() {
-  const k = drop.store; if (!(drop.left[k] > 0)) { try { uiToast(`${DROP_STORES[k].name} — 남은 것이 없습니다`, 'warn', 2000); } catch (e) { _swallow(e); } return false; }
+  const k = drop.store; if (!(drop.left[k] > 0)) { uiToast(`${DROP_STORES[k].name} — 남은 것이 없습니다`, 'warn', 2000); return false; }
   drop.left[k]--;
   const [vn, ve] = dropAcVelNE(), c = dropCarp();
   drop.items.push({ k, lat: S.lat, lon: S.lon, z: _dropAglM(), vn, ve, t: 0, tg: c ? c.tg : null, cueAt: c ? c.cue : false });
-  try { uiToast(`${DROP_STORES[k].name} 투하${c ? (c.cue ? ' — CARP 에서' : ` — CARP ${Math.round(Math.abs(c.along))}m ${c.along > 0 ? '앞' : '지나서'}`) : ''}`, 'ok', 2200); } catch (e) { _swallow(e); }
+  uiToast(`${DROP_STORES[k].name} 투하${c ? (c.cue ? ' — CARP 에서' : ` — CARP ${Math.round(Math.abs(c.along))}m ${c.along > 0 ? '앞' : '지나서'}`) : ''}`, 'ok', 2200);
   try { fdrNote(`투하 — ${DROP_STORES[k].name}`); } catch (e) { _swallow(e); }
   dropRender(); return true;
 }
@@ -65,13 +64,13 @@ function dropStep(dt) {
     const st = DROP_STORES[it.k], n = Math.max(1, Math.ceil(dt / 0.05)), s = dt / n;
     for (let i = 0; i < n && it.z > 0; i++) {
       it.vn += (wn - it.vn) * (s / st.tau); it.ve += (we - it.ve) * (s / st.tau);
-      [it.lat, it.lon] = _dropOff(it.lat, it.lon, it.vn * s, it.ve * s); it.z -= st.vz * s; it.t += s;
+      [it.lat, it.lon] = llOffM(it.lat, it.lon, it.vn * s, it.ve * s); it.z -= st.vz * s; it.t += s;
     }
     if (it.z > 0) return true;
     const miss = it.tg ? distance(it.lat, it.lon, it.tg.lat, it.tg.lon) * NM2M : null;
     drop.log.unshift({ k: it.k, lat: it.lat, lon: it.lon, miss, t: it.t, cue: it.cueAt });
     drop.log = drop.log.slice(0, 10);
-    try { uiToast(`${DROP_STORES[it.k].name} 착수${miss != null ? ` — 목표에서 ${Math.round(miss)}m` : ''}`, miss != null && miss <= 50 ? 'ok' : 'warn', 3500); } catch (e) { _swallow(e); }
+    uiToast(`${DROP_STORES[it.k].name} 착수${miss != null ? ` — 목표에서 ${Math.round(miss)}m` : ''}`, miss != null && miss <= 50 ? 'ok' : 'warn', 3500);
     try { fdrNote(`착수 — ${DROP_STORES[it.k].name}${miss != null ? ` · 빗나감 ${Math.round(miss)}m` : ''}`); } catch (e) { _swallow(e); }
     dropMapSync(); dropRender();
     return false;

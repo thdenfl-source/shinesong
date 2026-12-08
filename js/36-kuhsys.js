@@ -22,7 +22,7 @@ function _ksTime() { const d = new Date(); return d.toTimeString().slice(0, 8); 
 //   계산 자료 없음 — 이면 곧바로) BITE. 외부 장착물(슬링)이 있는데 Allow 로 두면 BITE 가 GRA1 · GRA2 SERVICE(PFL)를 낸다 —
 //   슬링 운용 때는 Inhibit 로 둔다
 const raSt = { mode: 'ALLOW', sling: false, boot: false, t: 0, pfl: [], n: 0, last: '' };
-try { if (localStorage.getItem('raStMode') === 'INHIBIT') raSt.mode = 'INHIBIT'; } catch (e) { _swallow(e); }
+try { if (lsGet('raStMode', null) === 'INHIBIT') raSt.mode = 'INHIBIT'; } catch (e) { _swallow(e); }
 function raStSet(m) {
   raSt.mode = m === 'INHIBIT' ? 'INHIBIT' : 'ALLOW';
   lsSet('raStMode', raSt.mode);
@@ -90,7 +90,7 @@ function sysTestStep(dt) {
 //   CDU 밝기: DAY · NVIS · AUTO(광센서) · RMT(DISPLAY 스위치 · 하부 콘솔 조명 노브) — MFD(SYSTEM · PFD): DAY · NVIS · REMOTE(DISPLAY 스위치)
 //   DISPLAY 스위치(상부 콘솔 DAY · NIGHT · NVG) · MFD IR 센서 · CDU 광센서는 시간대(ENV 주간 · 황혼 · 야간)로 본다
 const litCfg = { cdu: 'AUTO', mfd: 'REMOTE', cduBrt: 80 };
-try { Object.assign(litCfg, JSON.parse(localStorage.getItem('litCfg') || '{}')); } catch (e) { _swallow(e); }
+try { Object.assign(litCfg, lsJson('litCfg', {})); } catch (e) { _swallow(e); }
 function litSave() { lsSetJson('litCfg', litCfg); }
 function litSet(k, v) { if (k === 'cdu' || k === 'mfd') litCfg[k] = v; litSave(); litApply(); _ksRefresh(); }
 function litBrt(d) { litCfg.cduBrt = clamp(litCfg.cduBrt + d, 10, 100); litSave(); litApply(); _ksRefresh(); }
@@ -121,7 +121,7 @@ function litApply() {
 //   비밀번호는 교범에 없어 설정값(localStorage 'maintPw', 처음 ADMIN)
 //   CMC 결함 목록(MFL) — PFL(시스템 메시지)이 생기고 풀릴 때마다 SET · CLEARED 로 쌓인다(맨 아래가 최근)
 const maint = { step: 'PASSWORD', err: false, folder: null, mfl: [], seen: new Set(), t0: new Date() };
-function _maintPw() { try { return localStorage.getItem('maintPw') || 'ADMIN'; } catch (e) { return 'ADMIN'; } }
+function _maintPw() { return lsGet('maintPw', null) || 'ADMIN'; }
 function maintPwEnter() {
   const el = document.getElementById('maint-pw'), v = el ? el.value : '';
   if (String(v).trim().toUpperCase() === _maintPw().toUpperCase()) { maint.err = false; maint.step = 'SYS_MAINT'; }
@@ -185,7 +185,7 @@ function _fBleed(n) {
   const o = 3 - n, P = _ks(() => engParams(), null), tq = P ? (o === 1 ? P.e1 : P.e2).tq : 0;
   return fadec.e[o].ph === 'RUN' && _fLever(o) === 'FLY' && tq >= 60 && _ks(() => engParams().nr, 0) >= 99.5;
 }
-function _fSay(msg, kind) { try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); } try { fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } }
+function _fSay(msg, kind) { uiToast(msg, kind || 'warn', 3500); try { fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } }
 function _fAbort(e, why, cool) { e.ph = 'ABORT'; e.why = why; if (cool) e.stCool = FADEC.starterCool; _fSay(`ENG${e.n} 시동 중지 — ${why}`, 'err'); }
 function fadecStep(dt) {
   if (_ksB206() || !fadec.on) return;
@@ -506,7 +506,7 @@ function kuhKnob(k, op, a) {
   if (radarCtl.open && radarShown() && typeof rdr !== 'undefined' && typeof rdrRngStep === 'function') {
     // 흰수리 — 전탐석과 같은 탐색레이더(37-mission.js rdr). 조종실 권한(RDR > CMD 가 CABIN 이면 듣지 않는다)
     if (!['rot', 'rotIn', 'push', 'hold'].includes(op)) return false;
-    if (!rdrCkptOk()) { try { uiToast('RDR CMD CABIN — 전탐석이 레이더를 쥐고 있습니다', '', 2200); } catch (e) { _swallow(e); } return true; }
+    if (!rdrCkptOk()) { uiToast('RDR CMD CABIN — 전탐석이 레이더를 쥐고 있습니다', '', 2200); return true; }
     if (k === 'L' && op === 'rot') rdrRngStep(a);
     else if (k === 'R' && op === 'rot') rdr.tilt = clamp(rdr.tilt + a, -15, 15);
     else if (k === 'R' && op === 'rotIn') rdr.gain = clamp(rdr.gain + a, 0, 30);
@@ -560,7 +560,7 @@ function radarDraw(g, x, y, w, h) {
 //   ↕(교환) · CDU 오른쪽 노브(NAV 탭 — 예비를 1 MHz · 50 kHz · 1.5초 누름 교환) · DME HOLD(켜 둔 국의 거리를 계속 — 'H')
 //   ILS/LOC 접근: CDI 가 FMS 인 채로 FAF 15NM 안에서 최종 접근 진로(LOC)에 들면 그 LOC 를 맞춘 NAV 로 바뀐다(FLM 7.15.3.8)
 const navStby = { NAV1: '113.00', NAV2: '113.25' };
-try { Object.assign(navStby, JSON.parse(localStorage.getItem('navStby') || '{}')); } catch (e) { _swallow(e); }
+try { Object.assign(navStby, lsJson('navStby', {})); } catch (e) { _swallow(e); }
 const navDmeHold = { NAV1: null, NAV2: null };
 let _navSwapping = false;
 function _navStbySave() { lsSetJson('navStby', navStby); }
@@ -808,7 +808,7 @@ function perfMfdDraw(g, x, y, w, h) {
 //     고장이 풀리면 약 17.5초 뒤 정상으로 돌아온다
 //   배터리 단독: MFD3 · CDU2 꺼짐(MFD1 · MFD2 · MFD4 · CDU1 은 돈다) — 기장 자리면 CDU 가, 부기장 자리면 SYSTEM 창이 꺼진다
 const mfdSys = { seat: 'PLT', fail: { pfd: false, sys: false }, rev: false, revT: 0, revDue: 0, recT: 0 };
-try { if (localStorage.getItem('kuhSeat') === 'CPLT') mfdSys.seat = 'CPLT'; } catch (e) { _swallow(e); }
+try { if (lsGet('kuhSeat', null) === 'CPLT') mfdSys.seat = 'CPLT'; } catch (e) { _swallow(e); }
 function mfdIds() { return mfdSys.seat === 'PLT' ? { pfd: 'MFD2', sys: 'MFD4', cdu: 'CDU2' } : { pfd: 'MFD1', sys: 'MFD3', cdu: 'CDU1' }; }
 function mfdSeatSet(s) { mfdSys.seat = s === 'CPLT' ? 'CPLT' : 'PLT'; lsSet('kuhSeat', mfdSys.seat); try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); } }
 function _battOnly() { try { return !_ksB206() && elecState().battOnly; } catch (e) { return false; } }

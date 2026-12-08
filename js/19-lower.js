@@ -101,7 +101,7 @@ const bdi = { st: 'OFF', t: 0, cool: 0, ibit: 0, ibitN: 0, hold: -1, gnd: 0, gnd
 function _bdiOat() { try { return typeof oatNowC === 'function' ? oatNowC() : 15; } catch (e) { return 15; } }
 function _bdiWow() { try { return !!fuelWow(); } catch (e) { return false; } }
 function _bdiNr() { try { return engParams().nr || 0; } catch (e) { return 0; } }
-function _bdiSay(t, k) { try { uiToast(t, k || '', 3500); } catch (e) { _swallow(e); } }
+function _bdiSay(t, k) { uiToast(t, k || '', 3500); }
 function bdiOn() { return ovhdGet('bdiPwr') === 'ON' && _iceDc(); }       // 스위치 ON · 전원 있음
 function bdiReady() { return bdi.st === 'READY'; }                         // PBIT 를 마쳤다(POWER 등)
 // 가열 시간(EOT · 한 쌍) · 쉬는 시간(OT)
@@ -219,7 +219,7 @@ ovhdOn((id, v) => {
 //   화살표 ▲▼ 25kHz · ◀▶ 화면 밝기 · ENT 상대(REL) ↔ 자방위(MAG) · 노브 ON/OFF
 const SDF_PRE = [121500, 243000, 406025, 156800];
 const SDF = { on: false, f: 121500, scan: false, hold: false, mag: false, brt: 4, test: 0, brg: null, sig: 0, dist: null, scanT: 0 };
-try { Object.assign(SDF, JSON.parse(localStorage.getItem('sardf') || '{}')); SDF.test = 0; SDF.brg = null; } catch (e) { _swallow(e); }
+try { Object.assign(SDF, lsJson('sardf', {})); SDF.test = 0; SDF.brg = null; } catch (e) { _swallow(e); }
 function _sdfSave() { lsSetJson('sardf', { on: SDF.on, f: SDF.f, scan: SDF.scan, mag: SDF.mag, brt: SDF.brt }); }
 function sdfPowered() { let dc = true; try { dc = pwrDc(); } catch (e) { _swallow(e); } return SDF.on && dc; }
 // 비콘 신호 — 요구조자가 기다리는 중이고 비콘 주파수(121.5 · 243 · 406)일 때 · 가시거리(1.23√고도 nm, 최소 3nm) 안
@@ -325,10 +325,7 @@ function paTone(id, on) {
     if (_paSnd) { const s = _paSnd; _paSnd = null; try { s.g.gain.setTargetAtTime(0, s.ctx.currentTime, 0.03); s.o.stop(s.ctx.currentTime + 0.2); if (s.l) s.l.stop(s.ctx.currentTime + 0.2); } catch (e) { _swallow(e); } }
     if (!on || !(ovhdGet('paVol') > 0)) return;
     if (id === 'paPlay') {                               // 녹음해 둔 경고 방송(정선 명령)
-      if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance('여기는 해양경찰 헬기입니다. 즉시 정선하십시오.'); u.lang = 'ko-KR'; u.volume = Math.min(1, ovhdGet('paVol') / 10);
-      speechSynthesis.speak(u); return;
+      appSpeak('여기는 해양경찰 헬기입니다. 즉시 정선하십시오.', { lang: 'ko-KR', volume: Math.min(1, ovhdGet('paVol') / 10), cancel: true }); return;
     }
     _paCtx = _paCtx || appAudioCtx(); if (!_paCtx) return;
     const ctx = _paCtx, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
@@ -543,7 +540,7 @@ function avcsActive() {
   return avcsOn() && !wow;
 }
 // (AVCS 를 처음부터 켜 둔 판보다 먼저 저장된 꺼짐 값은 한 번 켠 쪽으로 맞춘다)
-try { if (!localStorage.getItem('avcsDefOn')) { localStorage.setItem('avcsDefOn', '1'); if (ovhdGet('avcsPower') !== 'IN') ovhdSet('avcsPower', 'IN'); } } catch (e) { _swallow(e); }
+try { if (!lsGet('avcsDefOn', null)) { lsSet('avcsDefOn', '1'); if (ovhdGet('avcsPower') !== 'IN') ovhdSet('avcsPower', 'IN'); } } catch (e) { _swallow(e); }
 function lconShow() { consoleBuild('lcon'); consoleFit('lcon'); if (typeof c5Build === 'function') c5Build(); if (typeof npxBuild === 'function') npxBuild(); if (typeof b206rBuild === 'function') b206rBuild(); if (typeof kaConBuild === 'function') kaConBuild(); if (typeof vccpBuild === 'function') vccpBuild(); try { sdfBuild(); iceRender(1); } catch (e) { _swallow(e); } }   // C-5000(21-c5000.js) · NPX138(22-npx138.js)
 try {
   const w = document.getElementById('lcon-wrap');

@@ -37,7 +37,7 @@ const S92D_SAVE = ['brt', 'lum', 'cont', 'nav', 'povl', 'pfdFmt', 'obe', 'cwm', 
 // VIDEO 화면 — 위 VIDEO 단추를 (이미 VIDEO 일 때) 누를 때마다 HOIST → EO/IR → MAP 차례로(DU 마다 따로 기억)
 const S92D_VID = ['HOIST', 'EO/IR', 'MAP'];
 try {
-  const v = JSON.parse(localStorage.getItem(S92D_KEY) || 'null');
+  const v = lsJson(S92D_KEY, null);
   if (v) {
     S92D_IDS.forEach(k => {
       const o = v[k], d = s92du[k]; if (!o || typeof o !== 'object') return;
@@ -54,7 +54,7 @@ function _s92dSave() {
   try {
     const o = { win: s92du.win };
     S92D_IDS.forEach(k => { const d = s92du[k]; o[k] = {}; S92D_SAVE.forEach(n => { o[k][n] = d[n]; }); });
-    localStorage.setItem(S92D_KEY, JSON.stringify(o));
+    lsSetJson(S92D_KEY, o);
   } catch (e) { _swallow(e); }
 }
 // 이름으로 부른다(있으면) — 흰수리 FCP · 소프트키와 같은 함수
@@ -350,7 +350,7 @@ function s92RdrBtn(n) {
   if (typeof rdr === 'undefined') return false;
   if (n === 1) { rdrChartSet(!rdr.chart); return true; }
   if (!rdrCkptOk()) {
-    try { uiToast('레이더 권한이 전탐석(CABIN)에 있습니다 — RDR CMD 를 SHARE · CKPT 로', 'warn', 2500); } catch (e) { _swallow(e); }
+    uiToast('레이더 권한이 전탐석(CABIN)에 있습니다 — RDR CMD 를 SHARE · CKPT 로', 'warn', 2500);
     return false;
   }
   if (n === 2) { const i = RDR_RNG.indexOf(rdr.rng); rdrRngStep(i >= RDR_RNG.length - 1 ? -(RDR_RNG.length - 1) : 1); }
@@ -491,22 +491,19 @@ function s92DuHit(px, py, lay) {
 function _s92dBind(c, duOf) {
   if (!c || c._s92d) return;
   c._s92d = 1;
-  let rep = null, hold = null;
-  const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = null; };
+  const rep = holdRepeat(c);
   c.addEventListener('pointerdown', e => {
     const lay = _s92dLay.get(c);
     if (!lay) return;
     const r = c.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0)) return;
-    const key = s92DuHit((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height, lay);
+    const key = s92DuHit(...canvasPx(c, e, r), lay);
     if (!key) return;
     e.preventDefault(); e.stopPropagation();
     const du = duOf();
     s92DuKey(du, key);
-    stop();
-    if (s92DuKeyRep(du, key)) hold = setTimeout(() => { rep = setInterval(() => s92DuKey(du, key), 90); }, 380);
+    if (s92DuKeyRep(du, key)) rep(() => s92DuKey(du, key), 90, 380); else rep.stop();
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => c.addEventListener(ev, stop));
 }
 // SYSTEM 창(18-system.js sysDraw) — S-92 면 s92du.win 의 DU 를 베젤째
 function s92SysDraw(E) {

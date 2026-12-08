@@ -231,25 +231,11 @@ function _eoMapEnsure() {
   const el = _eoHostPlace();
   if (_eoMap) return _eoMap;
   if (!(el.clientWidth > 20 && el.clientHeight > 20)) return null;
-  try {
-    const map = new maplibregl.Map({ container: el, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 14, pitch: 80, bearing: S.hdg, maxPitch: 180, maxZoom: 24,
-      interactive: false, attributionControl: false, pixelRatio: map3dPixelRatio(true),
-      canvasContextAttributes: { preserveDrawingBuffer: true } });   // 조종석 SYSTEM 창 · MFD 로 옮겨 그릴 수 있게
-    appHookRun('map3dNew', map);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
-    map.on('error', e => console.warn('[EO/IR]', e && e.error ? e.error.message : e));
-    try { mapGlGuard(map, 'EO/IR', m => { if (_eoMap === m) _eoMapDrop(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(다음 그림에서 새로 만든다)
-    map.on('style.load', () => {
-      try { if (!map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
-      try { if (!map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
-      try { if (typeof TFC3D_LAYER !== 'undefined' && !map.getLayer('traffic-3d')) map.addLayer(Object.assign({}, TFC3D_LAYER)); } catch (e) { _swallow(e); }
-    });
-    map.on('load', () => {
-      try { map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); } catch (e) { _swallow(e); }
-      try { map.setSky(MAP3D_SKY); } catch (e) { _swallow(e); }
-    });
-    try { map.setCenterClampedToGround(false); } catch (e) { _swallow(e); }
-    _eoMap = map;
-  } catch (e) { console.warn('[EO/IR] map failed:', e); _eoMap = null; }
+  // 조종석 SYSTEM 창 · MFD 로 옮겨 그릴 수 있게(04-map.js mapAux) · 함정 · 요구조자 · 교통 · 지형 · 하늘 — 문맥을 잃으면 거두고 다음 그림에서 새로 만든다
+  const map = mapAux(el, 'EO/IR', { zoom: 14, pitch: 80, bearing: S.hdg, maxPitch: 180, maxZoom: 24, layers: 2, terrain: true, sky: true },
+    m => { if (_eoMap === m) _eoMapDrop(); });
+  if (map) try { map.setCenterClampedToGround(false); } catch (e) { _swallow(e); }
+  _eoMap = map;
   return _eoMap;
 }
 function _eoMapDrop() { try { if (_eoMap) _eoMap.remove(); } catch (e) { _swallow(e); } _eoMap = null; try { if (_eoHost) _eoHost.remove(); } catch (e) { _swallow(e); } _eoHost = null; }

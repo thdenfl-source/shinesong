@@ -29,7 +29,7 @@ const plc = {
 };
 function _plcAud(mic) { return { mic, sel: 'N', vol: { ics: 7, vhf: 7, spare: 0, hf: 5, uhf: 7 }, lis: { sp: false, adf: false, vor: true, dme: false } }; }
 try {
-  const v = JSON.parse(localStorage.getItem(PLC_KEY) || 'null');
+  const v = lsJson(PLC_KEY, null);
   const merge = (o, n) => { for (const k of Object.keys(o)) if (n && n[k] !== undefined && typeof n[k] === typeof o[k]) { if (o[k] && typeof o[k] === 'object') merge(o[k], n[k]); else o[k] = n[k]; } };
   if (v) merge(plc, v);
 } catch (e) { _swallow(e); }
@@ -38,7 +38,7 @@ if (!PLC_FLT_OK(plc.fltMode) || (typeof panr !== 'undefined' && panr.float !== '
 function PLC_FLT_OK(m) { return ['OFF', 'AUTO', 'MAN'].includes(m); }
 function _plcSave() { lsSetJson(PLC_KEY, plc); }
 const _plcTry = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch (e) { return d; } };
-const _plcToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+const _plcToast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 const _plcBrk = n => _plcTry(() => typeof panBrkOn !== 'function' || panBrkOn(n), true);
 const _plcPwr = () => _plcTry(() => pwrDc(), true);
 // AFCS 판이 쓰는 스위치(흰수리 AFCAU ⑯ 와 같은 이름) — 팬더는 흰수리 하부 콘솔을 등록하지 않으므로 여기서 이름만 등록한다(그림 없음)

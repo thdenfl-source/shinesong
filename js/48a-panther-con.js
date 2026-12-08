@@ -10,7 +10,7 @@ const PANR_KEY = 'panrad';
 const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364, mode: 'USB' }, tdr: { mode: 'ALT', code: '1200', idt: 0 }, elt: 'ARM', float: 'OFF',
   gps: { on: true, page: 'NAV', i: 0 }, dop: { pwr: 'ON', sea: true, test: 'OFF' }, lane: { test: 0 } };
 const PANR_GPS_PAGES = ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'];
-try { const v = JSON.parse(localStorage.getItem(PANR_KEY) || 'null'); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
+try { const v = lsJson(PANR_KEY, null); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
 function _panrSave() { lsSetJson(PANR_KEY, panr); }
 function _panrSync() {
   try { if (typeof window.cduSetRadio === 'function') window.cduSetRadio('com1', panr.vhf.f[0], panr.vhf.f[1]); } catch (e) { _swallow(e); }
@@ -30,8 +30,8 @@ function panrAct(a) {
   else if (a.startsWith('tdr:m:')) panr.tdr.mode = a.slice(6);
   else if (a === 'tdr:idt') { if (panr.tdr.mode !== 'STBY') panr.tdr.idt = performance.now() + 18000; }
   else if (a === 'tdr:vfr') panr.tdr.code = '1200';
-  else if (a.startsWith('elt:')) { panr.elt = a.slice(4); if (panr.elt === 'ON') { try { uiToast('KANNAD ELT ON — 406 MHz · 121.5 MHz 비상 신호 송신 중', 'warn', 2500); } catch (e) { _swallow(e); } } }
-  else if (a.startsWith('flt:')) { panr.float = a.slice(4); try { if (typeof plc !== 'undefined' && (panr.float === 'ARMED') !== (plc.fltMode !== 'OFF' && typeof plcFloatArmedWant === 'function' && plcFloatArmedWant())) plc.fltMode = panr.float === 'ARMED' ? 'MAN' : 'OFF'; } catch (e) { _swallow(e); } if (panr.float !== 'ARMED') panr.floatInfl = false; try { ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { try { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } catch (e) { _swallow(e); } } }
+  else if (a.startsWith('elt:')) { panr.elt = a.slice(4); if (panr.elt === 'ON') { uiToast('KANNAD ELT ON — 406 MHz · 121.5 MHz 비상 신호 송신 중', 'warn', 2500); } }
+  else if (a.startsWith('flt:')) { panr.float = a.slice(4); try { if (typeof plc !== 'undefined' && (panr.float === 'ARMED') !== (plc.fltMode !== 'OFF' && typeof plcFloatArmedWant === 'function' && plcFloatArmedWant())) plc.fltMode = panr.float === 'ARMED' ? 'MAN' : 'OFF'; } catch (e) { _swallow(e); } if (panr.float !== 'ARMED') panr.floatInfl = false; try { ovhdSet('fltArmSw', panr.float === 'ARMED' ? 'ARMED' : 'OFF'); } catch (e) { _swallow(e); } if (panr.float === 'ARMED') { uiToast('EMER FLOAT ARMED — VNE 90kt', 'warn', 2000); } }
   else if (a.startsWith('gps:')) {
     const G = panr.gps, k = a.slice(4);
     if (k === 'pwr') G.on = !G.on;

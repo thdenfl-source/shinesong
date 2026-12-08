@@ -35,7 +35,7 @@ const KC_POS = {
   rotDisc: ['ENGAGED', 'DISCONN'],
 };
 let kaCon = Object.assign({}, KC_DEF);
-try { const s = JSON.parse(localStorage.getItem(KC_KEY) || 'null'); if (s && typeof s === 'object') for (const k in KC_DEF) if (k in s) kaCon[k] = s[k]; } catch (e) { _swallow(e); }
+try { const s = lsJson(KC_KEY, null); if (s && typeof s === 'object') for (const k in KC_DEF) if (k in s) kaCon[k] = s[k]; } catch (e) { _swallow(e); }
 // 확대할 판(그림 좌표 — kaConSvg 의 판과 같다)
 const KC_SECS = {
   eng: [15, 15, 220, 455], cdu: [250, 15, 495, 455], light: [760, 15, 205, 455],
@@ -47,11 +47,10 @@ let _kcFlash = { k: '', until: 0 };   // 막 누른 자판 · 단추(잠깐 밝�
 function _kcSave() { lsSetJson(KC_KEY, kaCon); }
 function kaConReset() { kaCon = Object.assign({}, KC_DEF); _kcSave(); kaConRender(true); }
 const _kcT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
-const _kcEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ── 그림 조각 ──
 function _kcTxt(x, y, s, o = {}) {
-  return `<text x="${x}" y="${y}" font-size="${o.fs || 11}" fill="${o.col || KC_COL.grn}" text-anchor="${o.a || 'middle'}"${o.cls ? ` class="${o.cls}"` : ''}${o.id ? ` data-d="${o.id}"` : ''} font-family="Arial, Helvetica, sans-serif" font-weight="${o.w || 'bold'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${_kcEsc(s)}</text>`;
+  return `<text x="${x}" y="${y}" font-size="${o.fs || 11}" fill="${o.col || KC_COL.grn}" text-anchor="${o.a || 'middle'}"${o.cls ? ` class="${o.cls}"` : ''}${o.id ? ` data-d="${o.id}"` : ''} font-family="Arial, Helvetica, sans-serif" font-weight="${o.w || 'bold'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${escHtml(s)}</text>`;
 }
 // 판 — 팬더 하부 패널 색감(48d lc-gry · lc-blk): 밝은 판은 진회색 · 어두운 판은 검정 그라디언트 · 위 가장자리 빛 · 검은 받침 · 은빛 홈 나사
 function _kcPlate(x, y, w, h, o = {}) {

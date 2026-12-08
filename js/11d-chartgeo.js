@@ -378,7 +378,7 @@ function chartGeoNorthDeg(toFrac, lat, lon, W, H) {
     const a = toFrac(lat, lon), b = toFrac(lat + 0.01, lon);
     if (!a || !b) return 0;
     const dx = (b.fx - a.fx) * W, dy = (b.fy - a.fy) * H;
-    return Math.atan2(dx, -dy) * 180 / Math.PI;
+    return Math.atan2(dx, -dy) * R2D;
 }
 
 // ── 열어 둔 차트의 쪽마다 맞춤을 한 번만 푼다 ──

@@ -14,14 +14,14 @@
 // 있어 되살렸더라도(localStorage 의 스냅숏은 6시간 남는다) 묻고, 건너뛰면 되살린 자리에서 이어 간다.
 // 공항에서 새로 시작하면 시동 · 전기 · 전자장비는 모두 켜고 AFCAU 의 AUTO TRIM(YAW · ROLL ·
 // PITCH)만 꺼 둔다(startStateApply) — AUTO TRIM 은 HOVER FOLLOW 만 맡는다(14-simmode.js).
-var START_APT_DEF = (() => { try { return localStorage.getItem('vfrStartAptLast') || 'RKSS'; } catch (e) { return 'RKSS'; } })();   // 지난번에 고른 출발 공항(없으면 김포)   // var — init()(이 파일 앞쪽)이 먼저 부른다
+var START_APT_DEF = lsGet('vfrStartAptLast', null) || 'RKSS';   // 지난번에 고른 출발 공항(없으면 김포)   // var — init()(이 파일 앞쪽)이 먼저 부른다
 var _startPicked = false;          // 창에서 공항을 골랐으면 load 때 기본 공항으로 되돌리지 않는다
 // 훈련 세트(30-scenario.js scnStartSet)로 새로 연 것 — 세트가 자리 · 기수를 정하므로 출발 공항으로 되돌리지 않고 고르기 창도 띄우지 않는다
 //   (부하가 크면 load 때의 기본 공항 자리 잡기가 세트보다 늦게 돌아 기수를 활주로 방향으로 덮어쓰던 일)
 function _startSetPending() {
   try {
     if (window._scnSetApplied || sessionStorage.getItem('scnPending')) return true;
-    const l = localStorage.getItem('scnPending'), v = l && JSON.parse(l);   // 2분 안에 맡긴 것만(오래 남은 것은 무시)
+    const l = lsGet('scnPending', null), v = l && JSON.parse(l);   // 2분 안에 맡긴 것만(오래 남은 것은 무시)
     return !!(v && Date.now() - (v._t || 0) < 120000);
   } catch (e) { return !!window._scnSetApplied; }
 }
@@ -54,10 +54,10 @@ function startRunwayOf(icao) {
   let best = null;
   for (const r of ap.rwys) {
     const lat0 = (r.a[0] + r.b[0]) / 2, lon0 = (r.a[1] + r.b[1]) / 2;
-    const kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
+    const kx = mPerDegLon(lat0), ky = M_PER_DEG;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy);
     if (!best || L > best.L) {
-      const hdg = ((Math.atan2(dx, dy) * 180 / Math.PI) + 360) % 360;   // a(첫 번호 쪽 시단) → b
+      const hdg = ((Math.atan2(dx, dy) * R2D) + 360) % 360;   // a(첫 번호 쪽 시단) → b
       best = { lat: lat0, lon: lon0, hdg, id: r.id.split('/')[0], L };
     }
   }
@@ -100,7 +100,7 @@ function startAirportSet(icao, opt = {}) {
   _startGroundSettle();
   try { leafMap.setView([S.lat, S.lon], 13, { animate: false }); } catch (e) { _swallow(e); }
   try { updateAcOnMap(); updateNav(); updateCenterCoord(); } catch (e) { _swallow(e); }
-  if (!opt.quiet) try { uiToast(`${a.ident} ${a.name} ${rw ? 'RWY ' + rw.id + ' 가운데' : ''}에서 시작합니다 — 시동 · 전자장비 ON · AUTO TRIM OFF`); } catch (e) { _swallow(e); }
+  if (!opt.quiet) uiToast(`${a.ident} ${a.name} ${rw ? 'RWY ' + rw.id + ' 가운데' : ''}에서 시작합니다 — 시동 · 전자장비 ON · AUTO TRIM OFF`);
   return true;
 }
 // 옮긴 자리의 지형 고도는 조금 뒤에 들어온다(14-simmode.js simGroundFt) — 그 사이 0ft 에 놓였으면 땅속(김포 59ft)에 묻힌다.
@@ -180,23 +180,23 @@ function startRunwayEnds(icao) {
   if (!ap || !ap.rwys || !ap.rwys.length) return null;
   let best = null;
   for (const r of ap.rwys) {
-    const lat0 = (r.a[0] + r.b[0]) / 2, kx = 111320 * Math.cos(lat0 * D2R), ky = 110540;
+    const lat0 = (r.a[0] + r.b[0]) / 2, kx = mPerDegLon(lat0), ky = M_PER_DEG;
     const dx = (r.b[1] - r.a[1]) * kx, dy = (r.b[0] - r.a[0]) * ky, L = Math.hypot(dx, dy);
     if (!best || L > best.L) {
       const [ia, ib] = String(r.id || '').split('/');
-      best = { a: { lat: r.a[0], lon: r.a[1] }, b: { lat: r.b[0], lon: r.b[1] }, hdg: ((Math.atan2(dx, dy) * 180 / Math.PI) + 360) % 360, L, idA: ia || '', idB: ib || '' };
+      best = { a: { lat: r.a[0], lon: r.a[1] }, b: { lat: r.b[0], lon: r.b[1] }, hdg: ((Math.atan2(dx, dy) * R2D) + 360) % 360, L, idA: ia || '', idB: ib || '' };
     }
   }
   return best;
 }
 // 한 점에서 방위(진) · 거리(m)만큼 간 자리
 function _startMove(p, brg, m) {
-  const r = brg * D2R, ky = 110540, kx = 111320 * Math.cos(p.lat * D2R);
+  const r = brg * D2R, ky = M_PER_DEG, kx = mPerDegLon(p.lat);
   return { lat: p.lat + m * Math.cos(r) / ky, lon: p.lon + m * Math.sin(r) / kx };
 }
 function _startBrg(p, q) {
-  const kx = 111320 * Math.cos(p.lat * D2R);
-  return ((Math.atan2((q.lon - p.lon) * kx, (q.lat - p.lat) * 110540) * 180 / Math.PI) + 360) % 360;
+  const kx = mPerDegLon(p.lat);
+  return ((Math.atan2((q.lon - p.lon) * kx, (q.lat - p.lat) * M_PER_DEG) * R2D) + 360) % 360;
 }
 // 아홉 자리 — { k, air, lat, lon, hdg, label }
 function startPositions(icao) {
@@ -241,7 +241,7 @@ function startPosSet(icao, k) {
   }
   try { leafMap.setView([S.lat, S.lon], P.air ? 11 : 13, { animate: false }); } catch (e) { _swallow(e); }
   try { updateAcOnMap(); updateNav(); updateCenterCoord(); } catch (e) { _swallow(e); }
-  try { uiToast(`${icao} ${P.label}${P.air ? ` · ${START_AIR_NM}NM · ${START_AIR_FT}ft · ${S.spd}kt` : ''}에서 시작합니다`); } catch (e) { _swallow(e); }
+  uiToast(`${icao} ${P.label}${P.air ? ` · ${START_AIR_NM}NM · ${START_AIR_FT}ft · ${S.spd}kt` : ''}에서 시작합니다`);
   return true;
 }
 // 시작 자리 고르기 창 — 활주로 그림(첫 번호 쪽이 왼쪽) 위 아홉 칸(스케치: 땅 셋 · 양 끝 바깥 5NM 셋씩)

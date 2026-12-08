@@ -128,7 +128,7 @@ const _ovhdMomentary = t => t === 'pb' || t === 'mom' || t === 'key';
 function _ovhdDefault(d) { return (d.t === 'pb' || d.t === 'key') ? 0 : d.t === 'th' ? 'IN' : d.def; }
 function _ovhdAddPlates(plates) {
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(OVHD_KEY) || '{}') || {}; } catch (e) { _swallow(e); }
+  try { saved = lsJson(OVHD_KEY, {}) || {}; } catch (e) { _swallow(e); }
   plates.forEach(p => p.items.forEach(it => {
     if (it.t === 'lamp') { it._lamp = _ovhdLamps.length; _ovhdLamps.push(it); return; }
     if (!it.id) return;
@@ -148,7 +148,7 @@ function _ovhdSave() {
   try {
     const o = {};
     Object.keys(ovhdState).forEach(k => { const d = _ovhdDefs[k]; if (!_ovhdMomentary(d.t)) o[k] = ovhdState[k]; });
-    localStorage.setItem(OVHD_KEY, JSON.stringify(o));
+    lsSetJson(OVHD_KEY, o);
   } catch (e) { _swallow(e); }
 }
 function ovhdGet(id) { return ovhdState[id]; }

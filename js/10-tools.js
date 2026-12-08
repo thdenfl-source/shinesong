@@ -41,9 +41,7 @@ function _trkCapture() {
 }
 // 화면 이탈/새로고침 직전 마지막 상태 백업
 window.addEventListener('pagehide', () => { if (_trkRec) _trkSaveBackup(); });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && _trkRec) _trkSaveBackup();
-});
+appOnHide(() => { if (_trkRec) _trkSaveBackup(); });
 async function _trkStop() {
   _trkRec = false;
   if (_trkTimer) { clearInterval(_trkTimer); _trkTimer = null; }
@@ -83,7 +81,7 @@ function _trkToKml(trkPts = _trkPts) {
 // 시작 시 미종료 백업이 있으면 복구 제안(새로고침·크래시로 끊긴 녹화)
 setTimeout(async () => {
   let bak = null;
-  try { bak = JSON.parse(localStorage.getItem(TRK_BAK_KEY) || 'null'); } catch(e) { _swallow(e); }
+  bak = lsJson(TRK_BAK_KEY, null);
   if (!Array.isArray(bak) || bak.length < 2) return;
   const pts = bak.map(a => ({ lat: a[0], lon: a[1], altM: a[2], t: a[3] }));
   const from = new Date(pts[0].t), p2 = n => String(n).padStart(2, '0');
@@ -121,9 +119,7 @@ function _wakeRelease() {
 function _wakeWanted() { return gpsMode || S.running || _trkRec; }
 setInterval(() => { _wakeWanted() ? _wakeAcquire() : _wakeRelease(); }, 5000);
 // 백그라운드 복귀 시 OS가 해제한 락 재획득
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && _wakeWanted()) _wakeAcquire();
-});
+appOnShow(() => { if (_wakeWanted()) _wakeAcquire(); });
 
 // ═══════════════════════════════════════════════════════════════
 //  공역 접근/진입 경보 — 패널에서 켠(aspcOn) 구역 대상
@@ -134,8 +130,8 @@ let _aspcAlertState = {};        // id → 'in' | 'near' | undefined
 // ── 경보 INHIBIT (공역경보 / HTAWS) ──
 let inhibAspc = false, inhibTaws = false;
 try {
-  inhibAspc = localStorage.getItem('inhibAspc') === '1';
-  inhibTaws = localStorage.getItem('inhibTaws') === '1';
+  inhibAspc = lsGet('inhibAspc', null) === '1';
+  inhibTaws = lsGet('inhibTaws', null) === '1';
 } catch(e) { _swallow(e); }
 function toggleInhibMenu(force) {
   const m = document.getElementById('inhib-menu');
@@ -372,7 +368,7 @@ const ENR_FIX_RAW =
 
 let _fixMarkers = [];
 let fixLayerOn = false;
-try { fixLayerOn = localStorage.getItem('fixLayerOn') === '1'; } catch(e) { _swallow(e); }
+fixLayerOn = lsGet('fixLayerOn', null) === '1';
 
 function _enrFixList() {
   const dms = (d, degLen) => (+d.slice(0, degLen)) + (+d.slice(degLen, degLen + 2)) / 60 + (+d.slice(degLen + 2)) / 3600;
@@ -528,7 +524,7 @@ const APP_FIX_DB = [
 ];
 let _appFixMarkers = [];
 let appFixOn = {};
-try { appFixOn = JSON.parse(localStorage.getItem('appFixOn') || '{}') || {}; } catch(e) { appFixOn = {}; }
+try { appFixOn = lsJson('appFixOn', {}) || {}; } catch(e) { appFixOn = {}; }
 const _appFixGrps = () => { const g = []; APP_FIX_DB.forEach(f => { if (!g.includes(f.grp)) g.push(f.grp); }); return g; };
 const _appFixAnyOn = () => _appFixGrps().some(g => appFixOn[g]);
 
@@ -610,7 +606,7 @@ let _awyLayers = [];
 // 카테고리별 표시 상태: Conventional 항로 / RNAV 항로 / VOR 표지소
 let awyCat = { conv: false, rnav: false, vor: false, aptvor: false, loc: false };
 try {
-  const s = JSON.parse(localStorage.getItem('awyCat') || 'null');
+  const s = lsJson('awyCat', null);
   // 이전 버전은 VOR이 한 항목이었으므로, 저장값에 aptvor가 없으면 vor 상태를 물려받는다
   if (s) awyCat = { conv: !!s.conv, rnav: !!s.rnav, vor: !!s.vor, loc: !!s.loc,
                     aptvor: s.aptvor === undefined ? !!s.vor : !!s.aptvor };

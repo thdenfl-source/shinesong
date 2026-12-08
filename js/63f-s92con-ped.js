@@ -190,7 +190,7 @@ function _s9NpxLcd(x, y, w, h, L) {
     const cx = x + 5 + cw * (ci + .5), by = y + 18 + li * 22, on = cur && cur[0] === li && ci >= cur[1] && ci < cur[1] + cur[2];
     if (on) s += `<rect x="${(cx - cw / 2 + 1).toFixed(2)}" y="${by + 2}" width="${(cw - 2).toFixed(2)}" height="2" fill="${col}"/>`;
     const t = ch === '§' ? 'sc' : ch === '¶' ? 'P1' : on && ch === ' ' ? '_' : ch;
-    if (t.trim()) s += `<text x="${cx.toFixed(2)}" y="${(t.length > 1 ? by - 4 : by).toFixed(2)}" font-size="${t.length > 1 ? 9 : 19}" fill="${col}" text-anchor="middle" font-family="'Courier New', Consolas, monospace" font-weight="bold">${_s9cEsc(t)}</text>`;
+    if (t.trim()) s += `<text x="${cx.toFixed(2)}" y="${(t.length > 1 ? by - 4 : by).toFixed(2)}" font-size="${t.length > 1 ? 9 : 19}" fill="${col}" text-anchor="middle" font-family="'Courier New', Consolas, monospace" font-weight="bold">${escHtml(t)}</text>`;
   }));
   return s + '</g>';
 }

@@ -55,7 +55,7 @@ function instFailApply() {
 
 // ── 설정(⚙) — 이 기기 'appSet' ──
 const appSet = { callsign: 'Coastguard zero one', atcVoice: true, readback: true, rate: 1.05, mission: 'patrol', voice: '', stickK: 1, stickDead: 0 };   // voice — 관제 목소리 이름('' 이면 자동)   // mission — Watchman 교신의 임무(patrol · medevac · sar)
-try { Object.assign(appSet, JSON.parse(localStorage.getItem('appSet') || '{}')); } catch (e) { _swallow(e); }
+try { Object.assign(appSet, lsJson('appSet', {})); } catch (e) { _swallow(e); }
 function appSetSave() { lsSetJson('appSet', appSet); }
 
 // ── ② 로터 하강풍 — 브라운아웃 · 화이트아웃 · 바다 물보라 · 요구조자를 밀어낸다 ──
@@ -112,10 +112,10 @@ function envDustVisM() { return envDustOp < 0.05 ? Infinity : Math.max(15, Math.
 // 요구조자를 밀어내는 속도(kt · 방향 = 기체에서 요구조자 쪽) — 24-sar.js 가 부른다
 function downwashPushAt(lat, lon) {
   const ac = downwashAc(), dw = downwashK(); if (!ac || !(dw > 0)) return { kt: 0, dir: 0 };
-  const n = (lat - S.lat) * 110540, e = (lon - S.lon) * 111320 * Math.cos(S.lat * D2R), r = Math.hypot(n, e), D = ac[0];
+  const n = (lat - S.lat) * M_PER_DEG, e = (lon - S.lon) * mPerDegLon(S.lat), r = Math.hypot(n, e), D = ac[0];
   if (r < 0.5 * D || r > 2 * D) return { kt: 0, dir: 0 };
   const rk = r < D ? (r - 0.5 * D) / (0.5 * D) : (2 * D - r) / D;        // 0.5D 에서 오르기 시작 · 1D 에서 가장 세고 · 2D 에서 사라진다
-  return { kt: 0.8 * dw * rk, dir: (Math.atan2(e, n) * 180 / Math.PI + 360) % 360 };
+  return { kt: 0.8 * dw * rk, dir: (Math.atan2(e, n) * R2D + 360) % 360 };
 }
 setInterval(() => { try { envDustStep(); } catch (e) { _swallow(e); } }, 100);
 
@@ -133,8 +133,7 @@ const TFC_SPD = { kuh: [125, 140], b206: [100, 110] }, TFC_PAT_SPD = { kuh: 90, 
 const _TT = TUNE.tfc;   // 00-params.js — 장주 옆 · 연장 · 이륙 뒤(NM) · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm)
 const TFC_PAT = { off: _TT.patOff, ext: _TT.patExt, up: _TT.patUp, alt: _TT.patAlt, turn: _TT.patTurn, vsMax: _TT.patVs };
 const TFC_LEG = ['upwind', 'crosswind', 'downwind', 'base', 'final', 'touch and go'];
-const _tfcR2D = 180 / Math.PI;
-function _tfcBrg(la1, lo1, la2, lo2) { const v = _tNE(la1, lo1, la2, lo2); return (Math.atan2(v.e, v.n) * _tfcR2D + 360) % 360; }
+function _tfcBrg(la1, lo1, la2, lo2) { const v = _tNE(la1, lo1, la2, lo2); return (Math.atan2(v.e, v.n) * R2D + 360) % 360; }
 // 가까운 활주로(15NM 안) — { ap, r }
 function _tfcNearRwy() {
   let best = null, bd = 15;
@@ -189,7 +188,7 @@ function _tfcSpawn(toward, i) {
   }
   const b = Math.random() * 2 * Math.PI, r = 6 + Math.random() * 6;
   const la = S.lat + r * Math.cos(b) / 60, lo = S.lon + r * Math.sin(b) / 60 / Math.cos(S.lat * D2R);
-  const hd = toward ? ((b * 180 / Math.PI + 180) % 360 + (Math.random() - 0.5) * 20) : Math.random() * 360;
+  const hd = toward ? ((b * R2D + 180) % 360 + (Math.random() - 0.5) * 20) : Math.random() * 360;
   const sp = TFC_SPD[ac];
   return { id, ac, mode: 'rte', lat: la, lon: lo, alt: Math.max(500, S.alt + (toward ? (Math.random() - 0.5) * 600 : (Math.random() - 0.5) * 3000)),
            hdg: (hd + 360) % 360, spd: sp[0] + Math.random() * (sp[1] - sp[0]), vs: 0, bnk: 0, pit: -3, st: 'OT' };
@@ -201,7 +200,7 @@ function _tfcPatStep(t, dt) {
   const turn = clamp(dh, -TFC_PAT.turn * dt, TFC_PAT.turn * dt);
   t.hdg = (t.hdg + turn + 360) % 360;
   const rate = dt > 0 ? turn / dt : 0;                                   // °/s
-  t.bnk = Math.atan(t.spd * 0.5144 * rate * D2R / 9.81) * _tfcR2D;
+  t.bnk = Math.atan(t.spd * 0.5144 * rate * D2R / 9.81) * R2D;
   const v = _tNE(t.lat, t.lon, w.lat, w.lon), dist = Math.hypot(v.n, v.e);
   const tLeft = dist / Math.max(1, t.spd) * 60;                          // 분
   t.vs = clamp((w.alt - t.alt) / Math.max(0.2, tLeft), -TFC_PAT.vsMax, TFC_PAT.vsMax);
@@ -232,7 +231,7 @@ function trafficStep(dtSim) {
 //   ADS-B: Traffic Display(끄면 비위협 교통을 숨긴다) · Motion Vector(켜면 VECT Duration 동안 갈 자리까지 선) · VECT Duration 30초 · 1 · 2 · 5분
 //   System Test: 8초 동안 시험 그림(+10 비위협 · +02 RA · −02 TA · 근접) 뒤 "TCAS two system test passed"
 const tcasCfg = { mode: 'Auto', alt: 'Relative', range: 'Normal', adsb: true, motion: false, vect: 60 };
-try { Object.assign(tcasCfg, JSON.parse(localStorage.getItem('tcasCfg') || '{}')); } catch (e) { _swallow(e); }
+try { Object.assign(tcasCfg, lsJson('tcasCfg', {})); } catch (e) { _swallow(e); }
 function tcasCfgSave() { lsSetJson('tcasCfg', tcasCfg); }
 const TCAS_RANGE = { Normal: [2700, 2700], Above: [9000, 2700], Below: [2700, 9000], Unrestricted: [9900, 9900] };
 const TCAS_RANGES = ['Normal', 'Above', 'Below', 'Unrestricted'], TCAS_VECTS = [30, 60, 120, 300];
@@ -438,16 +437,16 @@ function envApplyMetar(raw, icao, elevFt) {
   const r = envFromMetar(raw, elevFt || 0);
   envSet(r.env);
   if (r.wind.spd != null) { try { if (r.wind.dir != null) windDir = r.wind.dir; windSpd = r.wind.spd; } catch (e) { _swallow(e); } }
-  try { uiToast(`METAR ${icao || ''} — 바람 ${r.wind.dir ?? 'VRB'}°/${r.wind.spd ?? 0}kt${r.env.gust ? ' G+' + r.env.gust : ''} · 시정 ${r.env.vis ? r.env.vis + 'km' : '10km+'} · 구름 ${r.env.ceil ? r.env.ceil + 'ft' : '없음'} · ${({ DAY: '주간', DUSK: '황혼', NIGHT: '야간' })[r.env.tod]}`); } catch (e) { _swallow(e); }
+  uiToast(`METAR ${icao || ''} — 바람 ${r.wind.dir ?? 'VRB'}°/${r.wind.spd ?? 0}kt${r.env.gust ? ' G+' + r.env.gust : ''} · 시정 ${r.env.vis ? r.env.vis + 'km' : '10km+'} · 구름 ${r.env.ceil ? r.env.ceil + 'ft' : '없음'} · ${({ DAY: '주간', DUSK: '황혼', NIGHT: '야간' })[r.env.tod]}`);
   return r;
 }
 async function envMetarNearest() {
   const near = _nearestAirport();
-  if (!near) { try { uiToast('가까운 공항이 없습니다'); } catch (e) { _swallow(e); } return null; }
-  const ctl = new AbortController(); setTimeout(() => ctl.abort(), 7000);
+  if (!near) { uiToast('가까운 공항이 없습니다'); return null; }
+  const sig = sigT(7000);
   let raw = null;
-  try { raw = await _ivaoMetar(near.a.icao, ctl.signal); } catch (e) { try { raw = await _vatsimMetar(near.a.icao, ctl.signal); } catch (e2) { _swallow(e2); } }
-  if (!raw) { try { uiToast(`${near.a.icao} METAR 를 받지 못했습니다(인터넷 연결 확인)`, 'warn'); } catch (e) { _swallow(e); } return null; }
+  try { raw = await _ivaoMetar(near.a.icao, sig); } catch (e) { try { raw = await _vatsimMetar(near.a.icao, sig); } catch (e2) { _swallow(e2); } }
+  if (!raw) { uiToast(`${near.a.icao} METAR 를 받지 못했습니다(인터넷 연결 확인)`, 'warn'); return null; }
   const rw = (typeof RUNWAYS !== 'undefined') ? RUNWAYS.find(x => x.apt === near.a.icao) : null;
   return envApplyMetar(raw.split('\n')[0], near.a.icao, rw ? rw.elev : 0);
 }
@@ -542,7 +541,7 @@ function settingsCollect() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i); if (!k || SET_SKIP.test(k)) continue;
-      const v = localStorage.getItem(k); if (v !== null && v.length < 2e6) o[k] = v;
+      const v = lsGet(k, null); if (v !== null && v.length < 2e6) o[k] = v;
     }
   } catch (e) { _swallow(e); }
   try { { const a = scnList(); if (a.length) o.scnList = JSON.stringify(a); } } catch (e) { _swallow(e); }        // 시나리오는 IndexedDB
@@ -557,7 +556,7 @@ function settingsExport() {
   const o = settingsCollect();
   o._meta = JSON.stringify({ app: 'shinesong', ed: typeof APP_EDITION !== 'undefined' ? APP_EDITION : '', at: new Date().toISOString() });
   appDownload('shinesong-settings.json', JSON.stringify(o), 'application/json');
-  try { uiToast(`설정을 내보냈습니다 — ${settingsSummary(settingsCollect())}`, '', 4000); } catch (e) { _swallow(e); }
+  uiToast(`설정을 내보냈습니다 — ${settingsSummary(settingsCollect())}`, '', 4000);
   appHookRun('settingsExport', o);   // 61-admin — 백업 시각
   return o;
 }
@@ -569,12 +568,12 @@ function settingsImport(text) {
       if (k === '_meta' || SET_SKIP.test(k) || typeof o[k] !== 'string') continue;
       if (k === 'fdrSaved') fdrSavedReplace(JSON.parse(o[k]));
       else if (k === 'scnList') _scnSaveList(JSON.parse(o[k]));
-      else localStorage.setItem(k, o[k]);
+      else lsSet(k, o[k]);
       n++;
     }
-    if (n) try { uiToast(`설정 ${n}가지를 들여왔습니다(${settingsSummary(o)}) — 다시 열면 모두 반영됩니다`, '', 5000); } catch (e) { _swallow(e); }
+    if (n) uiToast(`설정 ${n}가지를 들여왔습니다(${settingsSummary(o)}) — 다시 열면 모두 반영됩니다`, '', 5000);
   } catch (e) { _swallow(e); }
-  if (!n) try { uiToast('설정 파일을 읽지 못했습니다', 'err'); } catch (e) { _swallow(e); }
+  if (!n) uiToast('설정 파일을 읽지 못했습니다', 'err');
   return n;
 }
 function settingsReset() {
@@ -582,7 +581,7 @@ function settingsReset() {
   ks.forEach(k => { lsDel(k); });
   try { fdrSavedReplace([]); } catch (e) { _swallow(e); }
   try { _scnSaveList([]); } catch (e) { _swallow(e); }
-  try { uiToast('설정을 지웠습니다 — 다시 열면 처음 상태입니다'); } catch (e) { _swallow(e); }
+  uiToast('설정을 지웠습니다 — 다시 열면 처음 상태입니다');
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
@@ -677,4 +676,4 @@ function qrScanStop() { const st = _qrScan; _qrScan = null; if (!st) return; st.
 try { appRegister({ toggleSettings, toggleTools, envMetarNearest }); } catch (e) { _swallow(e); }
 
 // 예전 교관 연결 · 보조 계기판이 남긴 것을 지운다
-try { ['rtcPair', 'iosPanelPage'].forEach(k => localStorage.removeItem(k)); } catch (e) { _swallow(e); }
+try { ['rtcPair', 'iosPanelPage'].forEach(k => lsDel(k)); } catch (e) { _swallow(e); }

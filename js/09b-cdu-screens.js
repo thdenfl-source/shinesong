@@ -620,7 +620,7 @@
     // COM 채널 간격 — 25 kHz(118.000~136.975 · 760채널 · XXX.XX 로 시현 — .025 → .02) · 8.33 kHz(118.000~136.990 · 2,280채널 · XXX.XXX)
     //   (FLM 7.15 — Utilities > Setup > Avionics Settings > System > COM Channel Spacing · CDU Setting 에 둔다)
     let comSpacing = '25';
-    try { if (localStorage.getItem('comSpacing') === '8.33') comSpacing = '8.33'; } catch (e) { _swallow(e); }
+    try { if (lsGet('comSpacing', null) === '8.33') comSpacing = '8.33'; } catch (e) { _swallow(e); }
     function setComSpacing(v) { comSpacing = v === '8.33' ? '8.33' : '25'; lsSet('comSpacing', comSpacing); renderContent(); }
     const fmtCom = f => comSpacing === '25' ? String(f).replace(/^(\d+\.\d\d)\d$/, '$1') : String(f);
     // 8.33 kHz 채널 이름 — 25 kHz 칸마다 .005 · .010 · .015(+25 · 50 · 75) → 1 MHz 에 120 · 136.990 까지
@@ -695,7 +695,7 @@
             if (_knobNavCtx()) { knobNavId[knobNav] = !knobNavId[knobNav]; renderContent(); return; }
             const id = _knobMicVol();
             knobSq[id] = !(knobSq[id] ?? true);
-            try { uiToast(`${id.toUpperCase()} 스켈치 ${knobSq[id] ? 'ON' : 'OFF'}`, '', 1400); } catch (e) { _swallow(e); }
+            uiToast(`${id.toUpperCase()} 스켈치 ${knobSq[id] ? 'ON' : 'OFF'}`, '', 1400);
         },
         // 오른쪽 노브 — big: 큰 노브, d: ±1
         tune(big, d) {

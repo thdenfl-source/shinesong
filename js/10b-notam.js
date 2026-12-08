@@ -15,7 +15,6 @@
 //  · 자료가 오래됐으면(수집이 멈춘 것) 알린다.
 //  · 종전처럼 사이트에서 내려받은 KML/GPX 파일로 그리는 길은 '파일로 불러오기' 로 남긴다.
 // 시뮬레이터는 보조항법장치(thdenfl-source/Map)가 모아 둔 같은 자료를 읽는다(수집 스크립트 · Actions 는 Map 에 있다)
-const _ntmEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOTAM_RELAY_URL = 'https://raw.githubusercontent.com/thdenfl-source/Map/notam-data/notam.json';
 const NOTAM_CACHE_KEY = 'notamRelayCache';
 const NOTAM_STALE_MS = 6 * 3600 * 1000;      // 수집은 2시간 간격 — 6시간 넘으면 멈춘 것
@@ -57,7 +56,7 @@ function openNotamFile() {
 
 function _notamCacheGet() {
   try {
-    const s = localStorage.getItem(NOTAM_CACHE_KEY);
+    const s = lsGet(NOTAM_CACHE_KEY, null);
     if (!s) return null;
     const d = JSON.parse(s);
     return d && Array.isArray(d.notams) ? d : null;
@@ -68,10 +67,8 @@ function _notamCachePut(text) {
 }
 
 async function _notamFetch() {
-  const ctl = new AbortController();
-  const to = setTimeout(() => ctl.abort(), NOTAM_FETCH_MS);
   try {
-    const r = await fetch(NOTAM_RELAY_URL, { signal: ctl.signal, cache: 'no-cache' });
+    const r = await fetchT(NOTAM_RELAY_URL, NOTAM_FETCH_MS, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
     const d = JSON.parse(text);
@@ -80,7 +77,7 @@ async function _notamFetch() {
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('응답이 없습니다(시간 초과)');
     throw e;
-  } finally { clearTimeout(to); }
+  }
 }
 
 // 받아서 그린다. 못 받으면 기기에 남은 마지막 자료로, 그것도 없으면 알린다.
@@ -235,17 +232,17 @@ function _notamRenderPanel(open) {
   const now = Date.now();
   let h = '<div class="ntm-hdr">NOTAM — 국내 유효 고시보</div>';
   if (s.none) {
-    h += `<div class="ntm-warn">자료를 받지 못했습니다<br><small>${_ntmEsc(s.err || '')}</small></div>`;
+    h += `<div class="ntm-warn">자료를 받지 못했습니다<br><small>${escHtml(s.err || '')}</small></div>`;
     h += '<div class="ntm-dim">기기에 남은 자료도 없습니다. 사이트에서 내려받은 KML/GPX 파일로 그릴 수 있습니다.</div>';
   } else if (s.file) {
-    h += `<div class="ntm-row">파일: <b>${_ntmEsc(s.name || '')}</b> · ${s.shown}개 도형</div>`;
+    h += `<div class="ntm-row">파일: <b>${escHtml(s.name || '')}</b> · ${s.shown}개 도형</div>`;
     h += '<div class="ntm-dim">파일 자료는 기간을 거르지 않습니다 — 내려받은 시점의 것입니다.</div>';
   } else {
     const age = isFinite(s.gen) ? now - s.gen : NaN;
     const stale = isFinite(age) && age > NOTAM_STALE_MS;
     const at = isFinite(s.gen) ? new Date(s.gen).toISOString().slice(5, 16).replace('T', ' ') + 'Z' : '모름';
     h += `<div class="ntm-row">수집 <b>${at}</b> <span class="${stale ? 'ntm-bad' : 'ntm-ok'}">(${isFinite(age) ? _notamDur(age) + ' 전' : '?'})</span></div>`;
-    if (s.fromCache) h += `<div class="ntm-warn">오프라인 — 기기에 남은 마지막 자료입니다<br><small>${_ntmEsc(s.err || '')}</small></div>`;
+    if (s.fromCache) h += `<div class="ntm-warn">오프라인 — 기기에 남은 마지막 자료입니다<br><small>${escHtml(s.err || '')}</small></div>`;
     else if (stale) h += '<div class="ntm-warn">자료가 오래됐습니다 — 수집이 멈췄을 수 있습니다. 비행 전 AIM 에서 확인하십시오.</div>';
     h += `<div class="ntm-row">지도 표시 <b>${s.shown}</b>건` +
          (s.upcoming ? ` · <span class="ntm-up">예정 ${s.upcoming}</span>` : '') + '</div>';
@@ -253,8 +250,8 @@ function _notamRenderPanel(open) {
          (s.expired ? ` · 기간 지나 거름 ${s.expired}건` : '') + '</div>';
     if (s.flat && s.flat.length) {
       h += `<details class="ntm-more"><summary>지도에 없는 고시보 ${s.flat.length}건 (FIR 전역 안내 등)</summary>` +
-           s.flat.map((n, i) => `<div class="ntm-li" onclick="_notamShowFlat(${i})"><b>${_ntmEsc(n.no || '')}</b> ` +
-             `${_ntmEsc(String(n.text || '').replace(/\s+/g, ' ').slice(0, 90))}</div>`).join('') + '</details>';
+           s.flat.map((n, i) => `<div class="ntm-li" onclick="_notamShowFlat(${i})"><b>${escHtml(n.no || '')}</b> ` +
+             `${escHtml(String(n.text || '').replace(/\s+/g, ' ').slice(0, 90))}</div>`).join('') + '</details>';
     }
     h += '<div class="ntm-legend"><span style="color:#ff3b30">■</span>공역 제한 <span style="color:#ff9800">■</span>경고 ' +
          '<span style="color:#b388ff">■</span>공역·항로 <span style="color:#ffd54f">■</span>비행장·시설 <span class="ntm-dash">┅</span>예정</div>';
@@ -491,13 +488,13 @@ function _notamPopupHtml(name, desc, statusHtml) {
   const raw = (desc || '').trim();
   const interp = _interpretNotam(raw || name || '');
   let html = '<div class="ntm-pop" style="max-height:220px;overflow-y:auto;font-size:11px;line-height:1.5">';
-  if (name) html += `<div style="font-weight:bold;color:#ffcc00;margin-bottom:4px">${_ntmEsc(name)}</div>`;
+  if (name) html += `<div style="font-weight:bold;color:#ffcc00;margin-bottom:4px">${escHtml(name)}</div>`;
   if (statusHtml) html += statusHtml;
   if (interp) {
     html += `<div style="background:rgba(0,60,120,0.7);border-radius:4px;padding:4px 6px;color:#a8d8ff;margin-bottom:5px">${interp.replace(/\n/g,'<br>')}</div>`;
   }
   if (raw) {
-    html += `<div style="color:#ccc;white-space:pre-wrap;font-size:10px">${_ntmEsc(raw)}</div>`;
+    html += `<div style="color:#ccc;white-space:pre-wrap;font-size:10px">${escHtml(raw)}</div>`;
   }
   html += '</div>';
   return html;

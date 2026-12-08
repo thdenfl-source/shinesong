@@ -199,7 +199,8 @@ export async function run(page, t) {
     o.k0 = k0;
     return o;
   });
-  const turned = await page.waitForFunction(() => S.bnk > 3 && S.hdg > 101, null, { timeout: 8000 }).then(() => true).catch(() => false);
+  // 시뮬 시간으로 기다린다 — 바쁜 CI 에서는 0.5초 넘는 박자에 시뮬 시간이 흐르지 않아(07-sim.js) 8초(실시간)에 뱅크 5° · 헤딩 100° 에 머문 적이 있다(flaky.md) · 맞으면 곧바로 끝난다
+  const turned = await page.waitForFunction(() => S.bnk > 3 && S.hdg > 101, null, { timeout: 25000 }).then(() => true).catch(() => false);
   const hd2 = await page.evaluate(k0 => {
     const o = { hdg: Math.round(S.hdg), bnk: Math.round(S.bnk) }, toasts = () => [...document.querySelectorAll('.ui-toast-wrap > *')].map(e => e.textContent).join(' | ');
     try {

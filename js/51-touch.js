@@ -75,7 +75,7 @@ function _tzMount() {
 function _tzPhoneLayout() {
   try {
     const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
-    if (localStorage.getItem('splitMode') || localStorage.getItem('layout:' + ac)) return false;
+    if (lsGet('splitMode', null) || lsGet('layout:' + ac, null)) return false;
     if (!(window.innerWidth < 600 && window.innerHeight > window.innerWidth)) return false;
     setSplitMode(2); return true;
   } catch (e) { _swallow(e); }

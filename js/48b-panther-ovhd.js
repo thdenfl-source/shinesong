@@ -54,7 +54,7 @@ function panoReadout(n) {
 const PAN_MEM = ['A', 'B', 'C', 'E', 'G', 'H', 'J', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'X', 'OEITQ', 'AEOTQ', 'Z'];
 const panMem = { 1: { runS: 0, starts: 0, oeiS: 0, oeiN: 0, oeiHS: 0, oeiHN: 0, tqMax: 0, oeiTqMax: 0, t4Max: 0, wasRun: false, wasOei: false }, 2: null };
 panMem[2] = JSON.parse(JSON.stringify(panMem[1]));
-try { const v = JSON.parse(localStorage.getItem('panmem') || 'null'); if (v) [1, 2].forEach(n => Object.assign(panMem[n], v[n] || {})); } catch (e) { _swallow(e); }
+try { const v = lsJson('panmem', null); if (v) [1, 2].forEach(n => Object.assign(panMem[n], v[n] || {})); } catch (e) { _swallow(e); }
 function panMemTick(dt) {
   let ep = null; try { ep = engParams(); } catch (e) { return; }
   const oei = (() => { try { return typeof simEng !== 'undefined' && simEng === 1; } catch (e) { return false; } })();
@@ -82,7 +82,7 @@ function panoAct(a) {
   if (k === 'start') pano.start[x] = y;
   else if (k === 'tng') pano.tng = x;
   else if (k === 'gov') pano.gov[x] = pano.gov[x] === 'AUTO' ? 'MANU' : 'AUTO';
-  else if (k === 'nr365') { pano.nr365 = !pano.nr365; try { uiToast(pano.nr365 ? 'NR 365 ON — 365rpm(이착륙 · 갑판) · VNE 135kt' : 'NR 365 OFF — 가변 NR(345~360rpm)', '', 2000); } catch (e) { _swallow(e); } }
+  else if (k === 'nr365') { pano.nr365 = !pano.nr365; uiToast(pano.nr365 ? 'NR 365 ON — 365rpm(이착륙 · 갑판) · VNE 135kt' : 'NR 365 OFF — 가변 NR(345~360rpm)', '', 2000); }
   else if (k === 'sel') pano.sel = PANO_SEL[(PANO_SEL.indexOf(pano.sel) + (+x || 1) + PANO_SEL.length) % PANO_SEL.length];
   else if (k === 'shut') pano.shut[x] = !pano.shut[x];
   else if (k === 'cock') { if (!pano.cock) pano.cock = { 1: 'OPEN', 2: 'OPEN' }; pano.cock[x] = pano.cock[x] === 'SHUT' ? 'OPEN' : 'SHUT'; }
@@ -98,7 +98,7 @@ function panoAct(a) {
 const PAN_EL_METER = ['EXT', 'BAT', 'GEN 1', 'GEN 2', '~1', '~2', '~A', '~B', '~C'];   // ~A · ~B · ~C — ALT(MGB 교류 발전기) 상
 const panElUi = { shedCov: 0, cutCov: 0 };
 function panElAct(x) {
-  const E = pano.el, now = performance.now(), toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+  const E = pano.el, now = performance.now(), toast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
   if (x === 'inv1' || x === 'inv2') E[x] = { ON: 'OFF', OFF: 'TRF', TRF: 'ON' }[E[x]] || 'ON';
   else if (x === 'gen1' || x === 'gen2') { if (E[x] === 'ON') E[x] = 'OFF'; else { E[x] = 'ON'; toast(`${x.toUpperCase().replace('GEN', 'GEN ')} RST — 발전기 재설정 · 다시 연결`, '', 1600); } }
   else if (x === 'bat1' || x === 'bat2') E[x] = E[x] === 'ON' ? 'OFF' : 'ON';
@@ -117,7 +117,7 @@ function panXtalkTick() {
   const on = panBatOn(), now = performance.now();
   if (on && !panXt.on) { panXt.t0 = now; panXt.ok = false; }
   if (!on) panXt.ok = false;
-  else if (!panXt.ok && now - panXt.t0 >= PAN_XTALK_S * 1000) { panXt.ok = true; try { uiToast('CROSS TALK 형성 — 배터리 전기로 시동할 수 있습니다', '', 2000); } catch (e) { _swallow(e); } }
+  else if (!panXt.ok && now - panXt.t0 >= PAN_XTALK_S * 1000) { panXt.ok = true; uiToast('CROSS TALK 형성 — 배터리 전기로 시동할 수 있습니다', '', 2000); }
   panXt.on = on;
 }
 function panXtalkOk() { panXtalkTick(); return panXt.ok; }
@@ -339,7 +339,7 @@ function panGripPress(k) {
   if (k === 'jett') { try { uiToast('EXT LOAD JETTISON — 화물 고리(외부 하중) 투하', 'warn', 2200); fdrNote('외부 하중 투하'); } catch (e) { _swallow(e); } return true; }
   // 교범 7.6 · 9.21 — 컬렉티브: GO AROUND(G/A · T.UP) · 착륙등 · 호이스트 케이블 절단(덮개) · 와이퍼 · COLL REL(컬렉티브 채널 · 커플 모드 풀기)
   //                    사이클릭: GSTC/SAS 걸기 · 풀기 · IAS / G.SPD 유지(느리면 G.SPD)
-  const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
+  const toast = (m, kd = '', ms = 1800) => { uiToast(m, kd, ms); };
   if (k === 'ga') { try { if (gaOn) { gaRelease(); toast('GO AROUND 풀림'); } else { gaEngage(); toast('GO AROUND — G/A(T.UP) 모드', '', 1800); } } catch (e) { _swallow(e); } return true; }
   // LEFT LIGHT SELECT(하부 콘솔 · 48d) 가 CO-PILOT 이면 착륙등은 부조종사 컬렉티브가 맡는다 — 기장 컬렉티브의 착륙등 조작은 듣지 않는다
   if (/^ldg/.test(k) && typeof plc !== 'undefined' && plc.leftLt === 'COP') { toast('LEFT LIGHT SELECT — CO-PILOT: 착륙등은 부조종사 컬렉티브가 조작합니다(하부 콘솔 노브를 PILOT 으로)', 'warn', 2400); return true; }
@@ -362,7 +362,7 @@ function panGripPress(k) {
   }
   if (k === 'gstc') { try { const v = ovhdGet('tfCyc') === 'IN' ? 'OUT' : 'IN'; ovhdSet('tfCyc', v); toast(`GSTC/SAS — ${v === 'IN' ? 'SAS 만(자세 유지 풀림)' : '자세 유지(GSTC) 다시 걸림'}`); } catch (e) { _swallow(e); } return true; }
   if (k === 'spdHold' && (S.spd || 0) < 40) { try { toggleGspd(); toast(`G.SPD ${gspdOn ? '유지' : '풀림'}`, '', 1500); } catch (e) { _swallow(e); } return true; }
-  if (k === 'spdHold') { try { simIasToggle(); uiToast(`SPEED HOLD ${iasModeOn() ? 'ON' : 'OFF'}`, '', 1500); } catch (e) { try { uiToast('속도 유지는 SIM 모드에서 씁니다', 'warn', 1800); } catch (er) { _swallow(er); } } return true; }
+  if (k === 'spdHold') { try { simIasToggle(); uiToast(`SPEED HOLD ${iasModeOn() ? 'ON' : 'OFF'}`, '', 1500); } catch (e) { uiToast('속도 유지는 SIM 모드에서 씁니다', 'warn', 1800); } return true; }
   if (k === 'oeiCont') {
     try { if (typeof simEng === 'undefined' || simEng !== 1) uiToast('OEI 연속 정격은 한 엔진 상황(OEI)에서만 씁니다', 'warn', 2200); else { simOeiT = simOeiLim(); uiToast('OEI CONT — 연속 정격', '', 2000); } } catch (e) { _swallow(e); }
     return true;

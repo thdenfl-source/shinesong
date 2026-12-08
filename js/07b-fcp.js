@@ -152,7 +152,7 @@ setInterval(() => { try { fcpsSync(); } catch (e) { _swallow(e); } }, 250);
 const SK_IDLE_MS = 45000;
 const skState = { tfcMap: false, traffic: false, detail: 'ALL', terrain: 'OFF', wx: false, ltg: false, layout: 'Inset Map',
                   meters: false, ra: 'RA1' };
-try { const v = JSON.parse(localStorage.getItem('pfdSk') || 'null'); if (v) { Object.assign(skState, v.s || {}); if (v.baro) pfdBaroUnit = v.baro; } } catch (e) { _swallow(e); }
+try { const v = lsJson('pfdSk', null); if (v) { Object.assign(skState, v.s || {}); if (v.baro) pfdBaroUnit = v.baro; } } catch (e) { _swallow(e); }
 function _skSave() { lsSetJson('pfdSk', { s: skState, baro: pfdBaroUnit }); }
 const _skCyc = (k, arr) => () => { skState[k] = arr[(arr.indexOf(skState[k]) + 1) % arr.length]; _skSave(); };
 const _skTog = k => () => { skState[k] = !skState[k]; _skSave(); };

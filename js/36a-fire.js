@@ -16,7 +16,7 @@ const FIRE_ZONES = {
 const FIRE_OUT_S = 3;                                   // 방출 뒤 불이 꺼지기까지(초)
 const fireSys = { on: {}, need: {}, hit: {}, outT: {}, btl: { MAIN: true, RESERVE: true }, log: [] };
 function _fireSay(msg, kind) {
-  try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); }
+  uiToast(msg, kind || 'warn', 3500);
   try { fdrNote(msg, kind === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); }
   fireSys.log.push(msg); if (fireSys.log.length > 20) fireSys.log.shift();
 }
