@@ -12,7 +12,9 @@
 //   · 📡 전파 거리(가시선) — 켜면 VHF/UHF 는 1.23·(√h1+√h2) NM 밖의 기체 소리가 끊기고 가장자리에서는 잡음이 커진다(HF 는 상관없다)
 //   · PTT — 키보드 V(모든 기종 · CN-235 는 제 키 처리) · 조이스틱 'PTT' 단추 · 흰수리 그립 · 팀 막대 · 무전 창의 단추(누르고 있는 동안)
 //   · 마이크 — PC 는 헤드셋(고르면 그 마이크) · 휴대폰 · 태블릿은 기기 마이크와 스피커. 송신이 끝나고 한동안 쉬면 마이크를 놓는다
-//   · 무전 음성은 같은 하늘 통로처럼 방 열쇠로 암호화하지 않는다(그 주파수를 듣는 누구나 들을 수 있다 — 실제 무전과 같다)
+//   · 🔐 보안 무전(고르기) — 평문(그 주파수를 듣는 누구나 · 실제 무전과 같다) · 우리 방만(방 열쇠에서 뽑은 열쇠) · 암구호 맞춘 사람만(다른 방과도)
+//     토막의 소리 · 콜사인 · 자리를 AES-GCM 으로 싸서 보낸다(x = 열쇠 표지). 열쇠가 맞으면 풀어 듣고, 없으면 '🔐 암호 신호 — 해독 불가' 와 암호 잡음만 들린다
+//     암구호는 저장하지 않는다 — PBKDF2 로 뽑은 열쇠와 표지(🔑 같은 암구호면 같은 표지)만 radioVoice 에 둔다
 // ══════════════════════════════════════════════════════
 const RVC_T = `${TEAM_T}/radio`;          // 주파수 통로 RVC_T/<kHz> · 누가 무엇을 듣는지 RVC_T/p
 const RVC_SR = 8000, RVC_FRAME = 800;      // 8 kHz · 토막 하나 0.1초
@@ -30,13 +32,46 @@ const rvc = {
   tx: null, txEnd: 0, txTok: 0, keyPtt: false,
   mic: null, micAc: null, src: null, cap: null, wk: null, sr: 48000, rsPos: 0, rsPrev: 0, acc: [], enc: { p: 0, i: 0 }, lvl: 0,
   rx: {}, pres: {}, presT: 0, presSig: '', log: [], bus: null, freq: null, freqSet: false, devs: [], devT: 0,
-  cfg: Object.assign({ dev: '', vol: 80, range: false }, lsJson('radioVoice', {})),
-  stat: { txFrames: 0, rxFrames: 0, rxRms: 0, drop: 0 },
+  cfg: Object.assign({ dev: '', vol: 80, range: false, sec: '', pk: '', pt: '' }, lsJson('radioVoice', {})),
+  stat: { txFrames: 0, rxFrames: 0, rxRms: 0, drop: 0, dec: 0, garble: 0 }, dq: {},
 };
 const _rvcF = k => (k / 1000).toFixed(3);
 const _rvcK = f => Math.round(+f * 1000);
 function rvcActive() { return !!(team.room && tmSky.on); }
-function _rvcSave() { lsSetJson('radioVoice', { dev: rvc.cfg.dev, vol: rvc.cfg.vol, range: !!rvc.cfg.range }); }
+if (!['', 'room', 'pass'].includes(rvc.cfg.sec) || (rvc.cfg.sec === 'pass' && !rvc.cfg.pk)) rvc.cfg.sec = rvc.cfg.sec === 'pass' ? 'room' : '';
+function _rvcSave() { const c = rvc.cfg; lsSetJson('radioVoice', { dev: c.dev, vol: c.vol, range: !!c.range, sec: c.sec, pk: c.pk, pt: c.pt }); }
+
+// ── 🔐 보안 무전 — 열쇠(방 열쇠 · 암구호에서 뽑는다) · 표지(열쇠를 드러내지 않고 같은 열쇠인지 알아보는 짧은 글) ──
+const RVC_SEC_NM = { room: '우리 방만', pass: '암구호' };
+let _rvcKS = { sig: null, p: null };
+async function _rvcDerive(kind, src) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`shinesong-radio/${kind}/${src}`)));
+  const t = new Uint8Array(await crypto.subtle.digest('SHA-256', h));
+  return { kind, kb: _rvcB64(h.slice(0, 16)), tag: _rvcB64(t.slice(0, 6)) };
+}
+function _rvcSecKeys() {   // 지금 가진 열쇠들(약속) — 방 · 암구호가 바뀔 때만 다시 뽑는다
+  const rk = team.room && team.key ? team.key : '', pk = rvc.cfg.pk || '', sig = rk + '|' + pk;
+  if (_rvcKS.sig !== sig) _rvcKS = { sig, p: Promise.all([rk && _rvcDerive('room', rk), pk && _rvcDerive('pass', pk)]).then(L => L.filter(Boolean)) };
+  return _rvcKS.p;
+}
+function _rvcSecMode() { const c = rvc.cfg; return c.sec === 'pass' ? (c.pk ? 'pass' : '') : c.sec === 'room' && team.key ? 'room' : ''; }
+// 암구호 → 열쇠(PBKDF2 · 암구호 자체는 어디에도 두지 않는다)
+async function rvcPassSet(v) {
+  v = String(v || '').trim();
+  if (v.length < 4) { _tmToast('🔐 암구호는 4자 이상으로 넣으십시오', 'warn', 3000); return false; }
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('shinesong-radio-pass/v1'), iterations: 100000 }, base, 256));
+  rvc.cfg.pk = _rvcB64(bits); rvc.cfg.pt = (await _rvcDerive('pass', rvc.cfg.pk)).tag; rvc.cfg.sec = 'pass'; _rvcSave(); _rvcSecUi();
+  _tmToast(`🔐 암구호를 넣었습니다 — 표지 🔑 ${rvc.cfg.pt}(같은 암구호를 넣은 사람과 표지가 같아야 합니다)`, 'ok', 3500);
+  return true;
+}
+function rvcPassClear() { const c = rvc.cfg; c.pk = ''; c.pt = ''; if (c.sec === 'pass') c.sec = 'room'; _rvcSave(); _rvcSecUi(); }
+// 해독 못 하는 토막 — 디지털 암호 잡음(실제 보안 무전을 평문 무전기로 들을 때처럼)
+function _rvcGarble(n) {
+  const o = new Float32Array(n); let ph = Math.random() * 6;
+  for (let k = 0; k < n; k++) { ph += 0.9 + 0.5 * Math.sin(k / 37); o[k] = (Math.random() * 2 - 1) * 0.22 * (Math.sin(ph) > 0 ? 1 : 0.35); }
+  return o;
+}
 
 // ── IMA ADPCM — 16bit → 4bit. 토막 머리에 그 토막을 시작할 때의 예측값 · 걸음 번호를 함께 보내 토막마다 따로 푼다 ──
 function rvcAdpcmEnc(pcm, st) {
@@ -132,7 +167,7 @@ async function rvcTxStart(t) {
   if (!rvcActive() || !t || !t.ok || !Number.isFinite(+t.f) || +t.f <= 1) return false;
   if (rvc.tx) return true;
   const tok = ++rvc.txTok, k = _rvcK(t.f);
-  rvc.tx = { k, name: String(t.name || ''), t: Math.random().toString(36).slice(2, 10), s: 0, t0: Date.now(), live: false };
+  rvc.tx = { k, name: String(t.name || ''), t: Math.random().toString(36).slice(2, 10), s: 0, t0: Date.now(), live: false, sec: _rvcSecMode(), q: null };
   rvc.enc = { p: 0, i: 0 }; rvc.acc = []; rvc.rsPos = 0; rvc.rsPrev = 0;
   Object.keys(rvc.rx).forEach(x => _rvcEnd(x, false));   // 송신하는 동안은 받지 못한다
   _rvcUi(); _tmBar();
@@ -146,9 +181,10 @@ function rvcTxStop() {
   const T = rvc.tx; if (!T) return;
   rvc.txTok++;
   if (T.live && rvc.acc.length) _rvcSendFrame(rvc.acc.splice(0));   // 남은 조각
-  if (T.live) _rvcPub(`${RVC_T}/${T.k}`, { k: 'e', f: T.k, t: T.t, s: T.s + 1 });
+  const fin = () => _rvcPub(`${RVC_T}/${T.k}`, { k: 'e', f: T.k, t: T.t, s: T.s + 1 });
+  if (T.live) { if (T.q) T.q.then(fin); else fin(); }   // 싸는 중인 토막 뒤에
   rvc.tx = null; rvc.txEnd = Date.now(); rvc.lvl = 0;
-  if (T.live) _rvcLog({ t0: T.t0, cs: _rvcMyCs(), rn: '', f: T.k, dur: (Date.now() - T.t0) / 1000, me: true });
+  if (T.live) _rvcLog({ t0: T.t0, cs: _rvcMyCs(), rn: '', f: T.k, dur: (Date.now() - T.t0) / 1000, me: true, sec: T.sec ? 1 : 0 });
   _rvcUi(); _tmBar();
 }
 function _rvcMyCs() { return team.role === 'pilot' ? _tmCs() : _tmNm(); }
@@ -212,8 +248,17 @@ function _rvcSendFrame(a) {
   const p = rvc.enc.p, i = rvc.enc.i, d = _rvcB64(rvcAdpcmEnc(pcm, rvc.enc));
   const m = { k: 'v', f: T.k, t: T.t, s: ++T.s, p, i, n: pcm.length, d, rid: team.room ? team.room.id : '', rn: team.room ? team.room.name.slice(0, 40) : '', cs: _rvcMyCs(), r: team.role };
   if (team.role === 'pilot') { m.la = +(+S.lat).toFixed(4); m.lo = +(+S.lon).toFixed(4); m.al = Math.round(+S.alt || 0); }
-  _rvcPub(`${RVC_T}/${T.k}`, m);
+  if (T.sec) _rvcSecOut(T, `${RVC_T}/${T.k}`, m); else _rvcPub(`${RVC_T}/${T.k}`, m);
   rvc.stat.txFrames++;
+}
+// 🔐 소리 · 콜사인 · 자리를 싸서 보낸다 — 밖에는 주파수 · 송신 번호 · 방 번호(인터콤 겹침 거르기)와 열쇠 표지만. 차례는 T.q 로 지킨다
+function _rvcSecOut(T, topic, m) {
+  const { k, f, t, s, rid } = m, inner = Object.assign({}, m); ['k', 'f', 't', 's', 'rid'].forEach(x => delete inner[x]);
+  T.q = (T.q || Promise.resolve()).then(async () => {
+    const K = (await _rvcSecKeys()).find(x => x.kind === T.sec); if (!K) return;   // 열쇠가 없으면 보내지 않는다(평문으로 새지 않게)
+    const z = await rtcEncU8(K.kb, new TextEncoder().encode(JSON.stringify(inner)));
+    _rvcPub(topic, { k, f, t, s, rid, x: K.tag, z });
+  }).catch(_swallow);
 }
 
 // ── 수신 ──
@@ -227,25 +272,46 @@ function _rvcMsg(topic, text) {
   const tt = String(m.t || '').slice(0, 12), key = m.id + ':' + tt, dk = key + ':' + (m.s | 0) + m.k;
   if (rvc.seen.has(dk)) return;   // BroadcastChannel · 중계 둘로 온 같은 토막
   rvc.seen.add(dk); if (rvc.seen.size > 800) rvc.seen.delete(rvc.seen.values().next().value);
-  if (m.k === 'e') { if (rvc.rx[key]) _rvcEnd(key, true); return; }
+  if (m.k === 'e') {
+    const fin = () => { delete rvc.dq[key]; if (rvc.rx[key]) _rvcEnd(key, true); };
+    if (rvc.dq[key]) rvc.dq[key].then(fin); else fin();   // 🔐 푸는 중인 토막 뒤에 닫는다
+    return;
+  }
   if (rvc.tx) return;   // 내가 송신하는 동안은 받지 못한다(무전기는 한쪽씩)
   // 같은 방 — 인터콤으로 이미 들리면 무전으로 또 틀지 않는다
   if (team.room && m.rid === team.room.id && team.spk && team.mem[m.id] && team.mem[m.id].mic && team.pcs[m.id] && team.pcs[m.id].st === 'connected') return;
+  if (m.x != null) { _rvcSecIn(m, f, key); return; }
+  _rvcVoiceIn(m, f, key);
+}
+// 🔐 싼 토막 — 맞는 열쇠가 있으면 풀어 듣고, 없으면 암호 잡음. 보낸 차례대로(rvc.dq)
+function _rvcSecIn(m, f, key) {
+  const x = String(m.x).slice(0, 16), z = String(m.z || '');
+  const q = rvc.dq[key] = (rvc.dq[key] || Promise.resolve()).then(async () => {
+    const K = (await _rvcSecKeys()).find(k => k.tag === x);
+    let o = null;
+    if (K) { try { o = JSON.parse(new TextDecoder().decode(await rtcDecU8(K.kb, z))); } catch (e) { _swallow(e); o = null; } }
+    if (!rvc.on || rvc.tx) return;
+    if (o && typeof o === 'object') { rvc.stat.dec++; _rvcVoiceIn({ id: m.id, rid: m.rid, sec: 1, p: o.p, i: o.i, n: o.n, d: o.d, cs: o.cs, rn: o.rn, r: o.r, la: o.la, lo: o.lo, al: o.al }, f, key); }
+    else { rvc.stat.garble++; _rvcVoiceIn({ id: m.id, rid: m.rid, n: RVC_FRAME, sec: 2 }, f, key); }
+  }).catch(_swallow);
+  q.then(() => { if (rvc.dq[key] === q) delete rvc.dq[key]; });
+}
+function _rvcVoiceIn(m, f, key) {
   const weak = _rvcRange(m, f); if (weak < 0) { rvc.stat.drop++; return; }
   let st = rvc.rx[key];
   if (!st) {
     if (Object.keys(rvc.rx).length >= 6) return;
-    const cs = _tmCsClean(m.cs) || '?', rn = String(m.rn || '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 40);
+    const g = m.sec === 2, cs = g ? '🔐 암호 신호' : _tmCsClean(m.cs) || '?', rn = g ? '' : String(m.rn || '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 40);
     const rx = rvc.rxL.find(x => _rvcK(x.f) === f);
-    st = rvc.rx[key] = { key, id: m.id, cs, rn, f, name: rx ? rx.name : '', t0: Date.now(), last: 0, next: 0, frames: 0, weak: 0, same: !!(team.room && m.rid === team.room.id), atc: m.r === 'atc' };
-    try { fdrNote(`📻 수신 ${_rvcF(f)} — ${cs}${rn ? `(${rn})` : ''}`); } catch (e) { _swallow(e); }
+    st = rvc.rx[key] = { key, id: m.id, cs, rn, f, name: rx ? rx.name : '', t0: Date.now(), last: 0, next: 0, frames: 0, weak: 0, same: !!(team.room && m.rid === team.room.id), atc: m.r === 'atc', sec: m.sec | 0 };
+    try { fdrNote(`📻 수신 ${_rvcF(f)} — ${g ? '🔐 암호 신호(해독 불가)' : `${cs}${rn ? `(${rn})` : ''}${m.sec ? ' 🔐' : ''}`}`); } catch (e) { _swallow(e); }
     _rvcUi(); _tmBar();
   }
   const fresh = !st.frames;
   st.last = Date.now(); st.frames++; st.weak = weak;
   clearTimeout(st.to); st.to = setTimeout(() => _rvcEnd(key, true), RVC_GONE + 150);   // 끝 글을 잃어도 닫힌다(창이 숨어 박자가 멈춰도)
   const n = clamp(+m.n | 0, 1, 2000);
-  let pcm; try { pcm = rvcAdpcmDec(_rvcU8(String(m.d || '')), +m.p, +m.i, n); } catch (e) { _swallow(e); return; }
+  let pcm; try { pcm = m.sec === 2 ? _rvcGarble(n) : rvcAdpcmDec(_rvcU8(String(m.d || '')), +m.p, +m.i, n); } catch (e) { _swallow(e); return; }
   let s = 0; for (let k = 0; k < pcm.length; k++) s += pcm[k] * pcm[k];
   rvc.stat.rxFrames++; rvc.stat.rxRms = Math.sqrt(s / pcm.length);
   _rvcPlay(st, pcm);
@@ -261,7 +327,7 @@ function _rvcRange(m, f) {
 function _rvcEnd(key, tail) {
   const st = rvc.rx[key]; if (!st) return;
   delete rvc.rx[key]; clearTimeout(st.to);
-  if (st.frames) _rvcLog({ t0: st.t0, cs: st.cs, rn: st.rn, f: st.f, dur: (st.last - st.t0) / 1000 + 0.1, me: false });
+  if (st.frames) _rvcLog({ t0: st.t0, cs: st.cs, rn: st.rn, f: st.f, dur: (st.last - st.t0) / 1000 + 0.1, me: false, sec: st.sec });
   if (tail && rvc.bus) { try { const ac = rvc.bus.ac, at = Math.max(ac.currentTime, st.next || 0), v = rvc.cfg.vol / 100; rvc.bus.tail.gain.setValueAtTime(0.09 * v, at); rvc.bus.tail.gain.linearRampToValueAtTime(0, at + 0.16); } catch (e) { _swallow(e); } }   // 스켈치 꼬리
   _rvcBusTick(); _rvcUi(); _tmBar();
 }
@@ -384,7 +450,8 @@ function _rvcRxNow() { const L = Object.values(rvc.rx); return L.length ? L.sort
 function _rvcBarHtml() {
   if (!rvc.on) return '';
   const T = rvc.tx, R = _rvcRxNow(), tg = _rvcTxTarget(), tk = tg && tg.ok && tg.f ? _rvcK(tg.f) : null;
-  const lbl = T ? `🔴 TX ${_rvcF(T.k)}` : R ? `🟢 ${escHtml(R.cs.slice(0, 14))} ${_rvcF(R.f)}` : `📻 ${tk ? _rvcF(tk) : '—'}`;
+  const lk = (T ? T.sec : _rvcSecMode()) ? '🔐' : '';
+  const lbl = T ? `🔴 TX${lk} ${_rvcF(T.k)}` : R ? `🟢 ${escHtml(R.cs.slice(0, 14))} ${_rvcF(R.f)}` : `📻${lk} ${tk ? _rvcF(tk) : '—'}`;
   return `<button type="button" class="sim-btn rvc-ptt${T ? ' tx' : R ? ' rx' : ''}" data-rvc="ptt" title="무전 PTT — 누르고 있는 동안 송신(키보드 V · 조이스틱 PTT 단추도 됩니다)">${lbl}</button>`;
 }
 function _rvcStHtml() {
@@ -392,18 +459,19 @@ function _rvcStHtml() {
   const tg = _rvcTxTarget(), tk = tg && tg.ok && tg.f ? _rvcK(tg.f) : null, T = rvc.tx;
   const lis = tk ? _rvcListeners(tk) : [];
   const who = lis.length ? lis.map(P => `${escHtml(P.cs)}${P.rn && P.rid !== team.room.id ? `(${escHtml(P.rn)})` : ''}${P.role !== 'pilot' ? ` ${TEAM_ROLES[P.role][1]}` : ''}`).join(' · ') : '<i>아직 아무도</i>';
-  const tx = T ? `<b class="rvc-tx">🔴 송신 중 ${_rvcF(T.k)}${T.live ? '' : ' — 🎙 마이크 준비 중…'}</b> <i class="rvc-lv" style="width:${Math.min(60, Math.round(rvc.lvl * 300))}px"></i>`
-    : tg && tg.ok && tg.f ? `▶ 송신 <b>${escHtml(tg.name)} ${_rvcF(tk)}</b>` : `▶ 송신 안 됨 — ${escHtml((tg && tg.why) || '무전기를 고르십시오')}`;
+  const sm = T ? T.sec : _rvcSecMode(), sl = sm ? ` <span class="rvc-lock">🔐 ${RVC_SEC_NM[sm]}</span>` : '';
+  const tx = T ? `<b class="rvc-tx">🔴 송신 중 ${_rvcF(T.k)}${T.live ? '' : ' — 🎙 마이크 준비 중…'}</b>${sl} <i class="rvc-lv" style="width:${Math.min(60, Math.round(rvc.lvl * 300))}px"></i>`
+    : tg && tg.ok && tg.f ? `▶ 송신 <b>${escHtml(tg.name)} ${_rvcF(tk)}</b>${sl}` : `▶ 송신 안 됨 — ${escHtml((tg && tg.why) || '무전기를 고르십시오')}`;
   const rxs = rvc.rxL.length ? rvc.rxL.map(x => `${escHtml(x.name)} ${_rvcF(_rvcK(x.f))}`).join(' · ') : '<i>없음</i>';
   const R = Object.values(rvc.rx), per = {}; R.forEach(s => { per[s.f] = (per[s.f] || 0) + 1; });
-  const now = R.length ? R.map(s => `<b class="rvc-rx">🟢 수신 ${_rvcF(s.f)} — ${escHtml(s.cs)}${s.rn && !s.same ? `(${escHtml(s.rn)})` : ''}${s.atc ? ' 📡' : ''}</b>`).join('<br>') +
+  const now = R.length ? R.map(s => `<b class="rvc-rx">🟢 수신 ${_rvcF(s.f)} — ${escHtml(s.cs)}${s.rn && !s.same ? `(${escHtml(s.rn)})` : ''}${s.atc ? ' 📡' : ''}${s.sec === 1 ? ' 🔐' : s.sec === 2 ? ' — 해독 불가(열쇠가 다릅니다)' : ''}</b>`).join('<br>') +
     (Object.values(per).some(n => n > 1) ? '<br><b class="rvc-blk">⚠ 동시 송신 — 혼신</b>' : '') : '';
   return `<div>${tx}</div><div>◀ 수신 ${rxs}</div>${tk ? `<div class="tp-none">${_rvcF(tk)} 듣는 사람 ${lis.length} — ${who}</div>` : ''}${now ? `<div>${now}</div>` : ''}`;
 }
 function _rvcLog(e) { rvc.log.unshift(e); if (rvc.log.length > 12) rvc.log.pop(); }
 function _rvcLogHtml() {
   if (!rvc.log.length) return '<span class="tp-none">교신 기록이 여기에 남습니다</span>';
-  return rvc.log.map(e => `<div>${new Date(e.t0).toTimeString().slice(0, 8)} ${e.me ? '▶ 나' : `◀ ${escHtml(e.cs)}${e.rn ? `(${escHtml(e.rn)})` : ''}`} · ${_rvcF(e.f)} · ${e.dur.toFixed(1)}초</div>`).join('');
+  return rvc.log.map(e => `<div>${new Date(e.t0).toTimeString().slice(0, 8)} ${e.me ? '▶ 나' : `◀ ${escHtml(e.cs)}${e.rn ? `(${escHtml(e.rn)})` : ''}`} · ${_rvcF(e.f)} · ${e.dur.toFixed(1)}초${e.sec === 1 && !/🔐/.test(e.cs) ? ' 🔐' : ''}</div>`).join('');
 }
 function _rvcDevOpts() {
   const o = [`<option value="">기본 마이크(헤드셋을 꽂으면 보통 그것)</option>`];
@@ -426,9 +494,20 @@ function _rvcRoomHtml() {
     ${nonPilot ? `<div class="rvc-in"><input type="text" data-rvcv="freq" inputmode="decimal" maxlength="7" value="${rvc.freq ? rvc.freq.toFixed(3) : ''}" placeholder="118.850"><button type="button" class="sim-btn" data-rvc="freq">주파수 맞춤</button></div>` : ''}
     <div class="rvc-in"><button type="button" class="sim-btn rvc-ptt rvc-big" data-rvc="ptt">📻 PTT — 누르고 있는 동안 송신</button></div>
     <div class="rvc-in"><label>🎙 <select data-rvc="dev">${_rvcDevOpts()}</select></label><label>🔊 <input type="range" data-rvc="vol" min="0" max="100" value="${rvc.cfg.vol}"></label><label class="tm-sky-chk" title="켜면 VHF · UHF 는 가시선 거리 밖 기체의 소리가 끊기고 가장자리에서는 잡음이 커집니다(HF 는 상관없음)"><input type="checkbox" data-rvc="range"${rvc.cfg.range ? ' checked' : ''}> 📡 전파 거리(가시선)</label></div>
+    ${_rvcSecHtml()}
     <div id="rvc-log" class="as-list">${_rvcLogHtml()}</div>
-    <div class="tp-none">${nonPilot ? '고른 주파수 하나로 송수신합니다(관제사는 TWR · APP 주파수를 넣으십시오).' : '기체 무전기대로 — 송신은 고른 MIC 의 무전기, 수신은 그 무전기와 감시(MON)를 켠 무전기들입니다.'} PTT: 키보드 V · 조이스틱 PTT 단추 · 위 단추(누르고 있는 동안). 송신하는 동안에는 받지 못합니다. PC 는 헤드셋, 휴대폰 · 태블릿은 기기 마이크와 스피커를 씁니다. 무전 음성은 암호화하지 않습니다(실제 무전처럼 그 주파수를 듣는 누구나 들을 수 있습니다).</div>
+    <div class="tp-none">${nonPilot ? '고른 주파수 하나로 송수신합니다(관제사는 TWR · APP 주파수를 넣으십시오).' : '기체 무전기대로 — 송신은 고른 MIC 의 무전기, 수신은 그 무전기와 감시(MON)를 켠 무전기들입니다.'} PTT: 키보드 V · 조이스틱 PTT 단추 · 위 단추(누르고 있는 동안). 송신하는 동안에는 받지 못합니다. PC 는 헤드셋, 휴대폰 · 태블릿은 기기 마이크와 스피커를 씁니다. 🔐 평문은 실제 무전처럼 그 주파수를 듣는 누구나 들을 수 있습니다 — '우리 방만'은 같은 방(팀)만, '암구호'는 같은 암구호를 넣은 사람만(다른 방과도) 풀어 듣고, 나머지에게는 암호 잡음만 들립니다.</div>
   </div></div>`;
+}
+function _rvcSecHtml() {
+  const c = rvc.cfg, o = (v, t, dis) => `<option value="${v}"${(c.sec || '') === v ? ' selected' : ''}${dis ? ' disabled' : ''}>${t}</option>`;
+  return `<div class="rvc-in rvc-sec"><label title="보안 무전 — 소리 · 콜사인 · 자리를 암호화해 보냅니다(열쇠가 맞는 사람만 풀어 듣습니다)">🔐 <select data-rvc="sec">${o('', '평문 — 누구나 들음')}${o('room', '우리 방만 — 방 열쇠')}${o('pass', '암구호 맞춘 사람만', !c.pk)}</select></label>`
+    + `<input type="password" data-rvcv="pass" maxlength="64" autocomplete="off" placeholder="${c.pk ? '암구호 바꾸기' : '암구호(다른 방과 함께)'}"><button type="button" class="sim-btn" data-rvc="passset">넣기</button>`
+    + (c.pk ? `<span class="rvc-tag" title="같은 암구호를 넣은 사람은 표지가 같습니다(암구호 자체는 저장하지 않습니다)">🔑 ${escHtml(c.pt || '')}</span><button type="button" class="sim-btn" data-rvc="passclr">지우기</button>` : '') + '</div>';
+}
+function _rvcSecUi() {
+  const el = document.querySelector('#team-wrap .rvc-sec'); if (el) el.outerHTML = _rvcSecHtml();
+  _rvcUi(); _tmBar();
 }
 function _rvcUi() {
   const a = document.getElementById('rvc-st'); if (a) domSet(a, 'html', _rvcStHtml());
@@ -454,19 +533,27 @@ document.addEventListener('pointerdown', e => {
 ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { if (_rvcUiPtt) { _rvcUiPtt = false; radioPtt(false); } }, true));
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-rvc="ptt"]')) e.preventDefault(); }, true);   // 휴대폰 길게 누름 메뉴
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-rvc="freq"]'); if (!b) return;
-  const i = document.querySelector('#team-wrap [data-rvcv="freq"]'); if (i) rvcSetFreq(i.value);
+  const b = e.target.closest && e.target.closest('[data-rvc="freq"],[data-rvc="passset"],[data-rvc="passclr"]'); if (!b) return;
+  const a = b.dataset.rvc;
+  if (a === 'passclr') { rvcPassClear(); return; }
+  const i = document.querySelector(`#team-wrap [data-rvcv="${a === 'freq' ? 'freq' : 'pass'}"]`); if (!i) return;
+  if (a === 'freq') rvcSetFreq(i.value); else { const v = i.value; i.value = ''; rvcPassSet(v).catch(_swallow); }
 });
 document.addEventListener('change', e => {
   const x = e.target; if (!x || !x.dataset || !x.dataset.rvc) return;
   if (x.dataset.rvc === 'dev') { rvc.cfg.dev = x.value; _rvcSave(); _rvcMicClose(); }
   else if (x.dataset.rvc === 'range') { rvc.cfg.range = !!x.checked; _rvcSave(); }
+  else if (x.dataset.rvc === 'sec') { rvc.cfg.sec = ['room', 'pass'].includes(x.value) && (x.value !== 'pass' || rvc.cfg.pk) ? x.value : ''; _rvcSave(); _rvcUi(); _tmBar(); }
 });
 document.addEventListener('input', e => {
   const x = e.target; if (!x || !x.dataset || x.dataset.rvc !== 'vol') return;
   rvc.cfg.vol = clamp(Math.round(+x.value || 0), 0, 100); _rvcSave(); _rvcBusTick();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.rvcv === 'freq') { e.preventDefault(); rvcSetFreq(e.target.value); } });
+document.addEventListener('keydown', e => {
+  const x = e.target; if (e.key !== 'Enter' || !x || !x.dataset) return;
+  if (x.dataset.rvcv === 'freq') { e.preventDefault(); rvcSetFreq(x.value); }
+  else if (x.dataset.rvcv === 'pass') { e.preventDefault(); const v = x.value; x.value = ''; rvcPassSet(v).catch(_swallow); }
+});
 appKeyOn('down', e => {
   if (e.key !== 'v' && e.key !== 'V') return;
   if (acIs('cn235') || e.ctrlKey || e.metaKey || e.altKey || appKeyTyping(e)) return;   // CN-235 는 제 키 처리(43-cn235panel)

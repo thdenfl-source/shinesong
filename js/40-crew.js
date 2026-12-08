@@ -307,7 +307,7 @@ function wingJoin(code, opt = {}) {
     _wingIn(m);
   };
   try { wing.bc = new BroadcastChannel('shinesong-wing-' + wing.room); wing.bc.onmessage = e => onText(e.data); } catch (e) { wing.bc = null; }
-  try { { const t = 'shinesong/wing/' + wing.room; wing.link = rtcLinkOpen(t, t, onText); } } catch (e) { _swallow(e); }
+  try { { const t = 'shinesong/wing/' + wing.room; wing.link = rtcLinkOpen(t, t, onText, 'wing'); } } catch (e) { _swallow(e); }
   lsSetJson('wingRoom', { code: `SS4|${wing.room}|${wing.key}`, t: Date.now(), role: wing.role });
   _cNote(wing.role === 'atc' ? '협동 비행 방에 관제사로 들어감' : '협동 비행 방에 들어감');
   wingSend(true); _wingRender(true);

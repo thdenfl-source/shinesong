@@ -38,6 +38,25 @@ export async function run(page, t) {
   t.ok(r.activeVis, '고른 탭이 가려져 있으면 보이는 자리로 옮긴다');
   t.ok(r.tabCols.every(c => c === 'rgb(242, 242, 242)'), `창 위 탭 — 검은 바탕에 흰 글씨로 통일(${r.tabCols.join(' · ')})`);
   t.ok(/transform/.test(r.trans) && +r.dis < 0.6 && r.warn === 'rgb(255, 82, 82)' && r.rules.every(Boolean), `단추 — 움직임 · 못 씀 흐림(${r.dis}) · 경고 색 · 눌림 · 자판 테`);
+  // 27 — !important 를 걷은 자리(선택자를 구체적으로)가 여전히 이긴다 — 앱과 같은 짜임을 만들어 잰다
+  const I = await page.evaluate(() => {
+    const mk = h => { const d = document.createElement('div'); d.innerHTML = h; document.body.appendChild(d); return d; };
+    const cs = (root, q) => getComputedStyle(root.querySelector(q));
+    const o = {};
+    let d = mk('<div class="tm-coord-box"><div class="tm-c-foot"><button class="sim-btn on tm-send">x</button></div></div>');
+    o.send = [cs(d, '.tm-send').backgroundColor, cs(d, '.tm-send').fontSize]; d.remove();
+    d = mk('<div id="sar-panel"><div class="sar-row"><button class="ship-tab sar-h">x</button></div></div>');
+    o.sar = [cs(d, '.sar-h').fontSize, cs(d, '.sar-h').paddingTop]; d.remove();
+    d = mk('<div class="ov-plate"><div class="ov-br" style="width:40px"><span>x</span></div></div>');
+    o.br = cs(d, '.ov-br').height; d.remove();
+    d = mk('<div id="pm-wrap" class="crew-wrap"><div class="set-box"><div class="set-row"><span>a</span><div class="pm-cls">b</div></div><div class="set-row"><span>a</span><div class="as-list">c</div></div><button class="sim-btn on pm-big">x</button></div></div>');
+    o.pm = [cs(d, '.pm-cls').alignItems, cs(d, '.as-list').alignItems, cs(d, '.pm-big').paddingLeft]; d.remove();
+    d = mk('<div class="leaflet-container"><div class="leaflet-popup apt-wx-popup"><a class="leaflet-popup-close-button" href="#">×</a></div></div>');
+    o.lf = [cs(d, 'a').color, cs(d, 'a').fontSize, cs(d, 'a').top]; d.remove();
+    return o;
+  });
+  t.ok(I.send.join() === 'rgb(20, 83, 45),14px' && I.sar.join() === '12px,9px' && I.br === '8px' && I.pm.join() === 'stretch,stretch,18px' && I.lf[1] === '18px' && I.lf[2] === '4px' && I.lf[0] !== 'rgb(117, 117, 117)',
+    `27 · !important 없이도 이긴다 — 좌표 전송 ${I.send.join(' ')} · 호이스트 ${I.sar.join(' ')} · 오버헤드 묶음 테 ${I.br} · 부조종사 ${I.pm.join(' ')} · 공항 기상 닫기 ${I.lf.join(' ')}`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

@@ -3,7 +3,7 @@
 //   PTT 누르는 동안 송신 → 다른 팀이 듣는다(콜사인 · 방 · 소리) · 놓으면 끝 · 교신 기록 · 듣는 사람 수 ·
 //   주파수가 다르면 안 들림 · 감시(MON) 무전기로 듣기 · 한쪽씩(송신 중엔 못 받음) · 동시 송신 혼신 · 전파 거리 ·
 //   관제사(사람)는 창에서 고른 주파수로 · 키보드 V · 사람 관제사가 들으면 가상 관제는 비킴 · 마이크 눌림 끊기 · 쉬면 마이크 놓기 ·
-//   같은 하늘을 끈 방은 무전 없음
+//   같은 하늘을 끈 방은 무전 없음 · 🔐 보안 무전(우리 방만 · 암구호 — 열쇠가 없으면 암호 잡음)
 //   인터넷 중계는 team.mjs 의 가짜 중계(fakeLink) · 마이크는 소리 만드는 것(fakeMic)으로 바꿔 낀다
 import { netGuard } from '../lib/env.mjs';
 import { fakeLink, fakeMic } from './team.mjs';
@@ -88,6 +88,59 @@ export async function run(page, t) {
   t.ok(!E1.tx && !E1.kuh && /▶ 나 · 118\.850/.test(E1.log), `놓으면 송신 끝 · 기록 '${E1.log.replace(/\s+/g, ' ').slice(0, 40)}'`);
   t.ok(E2.rx === 0 && /Coastguard 501\(부산 순찰 1팀\) 118\.850/.test(E2.log) && !/\b(rx|tx)\b/.test(E2.cls), `받는 쪽도 끝(스켈치 꼬리) · 기록 '${E2.log}'`);
   t.ok(E2.n > 0 && E2.n <= E1.n, `같은 토막을 두 길(창끼리 · 중계)로 받아도 한 번만 튼다(보냄 ${E1.n} · 틂 ${E2.n})`);
+
+  // ── 4b 🔐 보안 무전 — 우리 방만(다른 방은 암호 잡음) · 같은 방은 풀어 듣는다 · 암구호(다른 방과도) · 암구호는 저장하지 않는다 ──
+  await p1.evaluate(() => toggleTeam(true));
+  await p1.selectOption('#team-wrap [data-rvc="sec"]', 'room');
+  const z0 = await p1.evaluate(() => ({ n: window.__tmPubs.length, bar: (document.querySelector('#team-bar [data-rvc="ptt"]') || {}).textContent || '', st: (document.getElementById('rvc-st') || {}).textContent || '', sec: rvc.cfg.sec }));
+  t.ok(z0.sec === 'room' && /🔐/.test(z0.bar) && /🔐 우리 방만/.test(z0.st), `🔐 우리 방만 — 막대 '${z0.bar}' · 무전 줄에 표시`);
+  const g0 = await p2.evaluate(() => rvc.stat.garble);
+  await p1.evaluate(() => radioPtt(true));
+  await p2.waitForFunction(n => rvc.stat.garble > n + 3, g0, { timeout: 10000 }).catch(() => {});
+  const Z1 = await p2.evaluate(() => { const s = Object.values(rvc.rx)[0] || {}; return { cs: s.cs, sec: s.sec, st: _rvcStHtml(), rms: rvc.stat.rxRms }; });
+  const Z1p = await p1.evaluate(n => window.__tmPubs.slice(n).filter(p => p.t.includes('/radio/') && /"k":"v"/.test(p.text)).map(p => p.text), z0.n);
+  const V1 = Z1p.length ? JSON.parse(Z1p[0]) : {};
+  t.ok(Z1p.length > 0 && Z1p.every(x => !/"d":|"cs":|"rn":|"la":|Coastguard/.test(x)) && typeof V1.x === 'string' && typeof V1.z === 'string' && V1.f === K,
+    `보내는 토막에는 소리 · 콜사인 · 자리가 드러나지 않는다(싼 글 z · 열쇠 표지 x=${V1.x})`);
+  t.ok(Z1.sec === 2 && /암호 신호/.test(Z1.cs) && Z1.rms > 0.01 && /해독 불가/.test(Z1.st), `다른 방(목포 2팀)은 풀지 못한다 — '${Z1.cs}' · 암호 잡음 ${(Z1.rms || 0).toFixed(2)}`);
+  await p1.evaluate(() => radioPtt(false));
+  await p2.waitForFunction(() => !Object.keys(rvc.rx).length, null, { timeout: 5000 }).catch(() => {});
+  const Z2 = await p2.evaluate(() => ({ rx: Object.keys(rvc.rx).length, log: rvc.log[0] ? rvc.log[0].cs : '' }));
+  t.ok(Z2.rx === 0 && /암호 신호/.test(Z2.log), `끝 글도 푸는 차례 뒤에 — 받는 쪽 닫힘 · 기록 '${Z2.log}'`);
+  const Z3 = await p2.evaluate(async K => {   // 같은 방 팀원(가짜 id)이 방 열쇠로 싸 보낸 토막
+    const R = (await _rvcSecKeys()).find(k => k.kind === 'room');
+    const pcm = new Int16Array(800); for (let k = 0; k < 800; k++) pcm[k] = Math.round(9000 * Math.sin(k / 3));
+    const inner = { p: 0, i: 0, n: 800, d: btoa(String.fromCharCode(...rvcAdpcmEnc(pcm, { p: 0, i: 0 }))), cs: 'Coastguard 777', rn: team.room.name, r: 'pilot' };
+    const z = await rtcEncU8(R.kb, new TextEncoder().encode(JSON.stringify(inner))), d0 = rvc.stat.dec, tp = `shinesong/teamwork/v1/radio/${K}`;
+    _rvcMsg(tp, JSON.stringify({ v: 1, id: 'mate77', k: 'v', f: K, t: 'mt77', s: 1, rid: team.room.id, x: R.tag, z }));
+    await rvc.dq['mate77:mt77'];
+    const s = rvc.rx['mate77:mt77'] || {}, r = { cs: s.cs, sec: s.sec, same: s.same, dec: rvc.stat.dec - d0, rms: rvc.stat.rxRms };
+    _rvcMsg(tp, JSON.stringify({ v: 1, id: 'mate77', k: 'e', f: K, t: 'mt77', s: 2 }));
+    return r;
+  }, K);
+  t.ok(Z3.dec === 1 && Z3.sec === 1 && Z3.cs === 'Coastguard 777' && Z3.same && Z3.rms > 0.05, `같은 방(팀)은 방 열쇠로 풀어 듣는다 — ${Z3.cs} 🔐 · 소리 ${(Z3.rms || 0).toFixed(2)}`);
+  const PW = 'pw' + Math.random().toString(36).slice(2, 10);   // 시험마다 새로 만든 암구호
+  for (const p of [p1, p2]) {
+    await p.evaluate(() => toggleTeam(true));
+    await p.fill('#team-wrap [data-rvcv="pass"]', PW);
+    await p.press('#team-wrap [data-rvcv="pass"]', 'Enter');
+    await p.waitForFunction(() => !!rvc.cfg.pk && !!document.querySelector('#team-wrap .rvc-tag'), null, { timeout: 15000 }).catch(() => {});
+  }
+  const P1 = await p1.evaluate(() => ({ pt: rvc.cfg.pt, sec: rvc.cfg.sec, ls: localStorage.getItem('radioVoice') || '', sel: (document.querySelector('#team-wrap [data-rvc="sec"]') || {}).value, inp: (document.querySelector('#team-wrap [data-rvcv="pass"]') || {}).value }));
+  const P2 = await p2.evaluate(() => rvc.cfg.pt);
+  t.ok(!!P1.pt && P1.pt === P2 && P1.sec === 'pass' && P1.sel === 'pass' && !P1.ls.includes(PW) && P1.inp === '', `암구호 — 두 방의 표지가 같다(🔑 ${P1.pt}) · 저장한 곳에 암구호 글이 없다 · 입력칸 비움`);
+  const d1 = await p2.evaluate(() => rvc.stat.dec);
+  await p1.evaluate(() => radioPtt(true));
+  await p2.waitForFunction(n => rvc.stat.dec > n + 3, d1, { timeout: 10000 }).catch(() => {});
+  const P3 = await p2.evaluate(() => { const s = Object.values(rvc.rx)[0] || {}; return { cs: s.cs, rn: s.rn, sec: s.sec, rms: rvc.stat.rxRms }; });
+  t.ok(P3.sec === 1 && P3.cs === 'Coastguard 501' && P3.rn === '부산 순찰 1팀' && P3.rms > 0.05, `같은 암구호면 다른 방이라도 풀어 듣는다 — ${P3.cs}(${P3.rn}) 🔐 · 소리 ${(P3.rms || 0).toFixed(2)}`);
+  await p1.evaluate(() => radioPtt(false));
+  await p2.waitForFunction(() => !Object.keys(rvc.rx).length, null, { timeout: 5000 }).catch(() => {});
+  await p1.click('#team-wrap [data-rvc="passclr"]');
+  const P4 = await p1.evaluate(() => ({ pk: rvc.cfg.pk, sec: rvc.cfg.sec, dis: !!(document.querySelector('#team-wrap [data-rvc="sec"] option[value="pass"]') || {}).disabled }));
+  t.ok(!P4.pk && P4.sec === 'room' && P4.dis, `암구호를 지우면 '우리 방만'으로(평문으로 새지 않게) · 암구호 고르기 막힘`);
+  await p1.selectOption('#team-wrap [data-rvc="sec"]', '');
+  await p2.evaluate(() => { rvcPassClear(); rvc.cfg.sec = ''; _rvcSave(); });
 
   // ── 5 주파수가 다르면 안 들린다 · 감시(MON)를 켠 COM2 로는 들린다 ──
   await p2.evaluate(() => { cduSetRadio('com1', 121.5); cduSetRadio('com2', 118.85); if (cduMonOn('com2')) CDU_ACT.toggleMon('com2'); });

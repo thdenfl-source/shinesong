@@ -39,7 +39,8 @@
 }
 .apt-wx-popup .leaflet-popup-tip { background: #0a1a0a; }
 .apt-wx-popup .leaflet-popup-content { margin: 0; min-width: 240px; }
-.apt-wx-popup .leaflet-popup-close-button { color: var(--c-ok) !important; font-size: 18px !important; top: 4px !important; right: 6px !important; }
+/* 27 — leaflet 의 .leaflet-container a.leaflet-popup-close-button(:hover) 보다 구체적으로(!important 없이) */
+.leaflet-container .leaflet-popup.apt-wx-popup a.leaflet-popup-close-button { color: var(--c-ok); font-size: 18px; top: 4px; right: 6px; }
 #wx-panel {
   display: none; position: absolute; top: 80px; right: 8px; z-index: 1100;
   width: 380px; background: rgba(5,14,5,0.97); border: 1.5px solid #226622;
@@ -612,6 +613,12 @@ body.gate-open #gate-overlay { display: none; }
 .acui-tour-h span { color: #8fa6b6; font-size: 11px; }
 .acui-tour p { margin: 8px 0 10px; }
 .acui-tour-b { display: flex; gap: 6px; justify-content: flex-end; }
+.ff-card .ff-dots { display: flex; gap: 4px; margin-top: 8px; }
+.ff-card .ff-dots i { flex: 1; height: 5px; border-radius: 3px; background: #34414e; }
+.ff-card .ff-dots i.ok { background: #22c55e; }
+.ff-card .ff-dots i.now { background: #ffd23a; }
+.ff-card .ff-note { color: #8fa6b6; }
+.ff-card .acui-tour-b { flex-wrap: wrap; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: var(--c-accent); background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -691,7 +698,7 @@ body.gate-open #gate-overlay { display: none; }
 #sar-panel .sar-lbl b { font-size: 8px; }
 #sar-panel .sar-row { display: flex; gap: 4px; }
 #sar-panel .sar-row .ship-tab { font-size: 10px; padding: 6px 0; touch-action: none; }
-#sar-panel .sar-h { font-size: 12px !important; padding: 9px 0 !important; }
+#sar-panel .sar-row .ship-tab.sar-h { font-size: 12px; padding: 9px 0; }   /* 27 — 위 .sar-row .ship-tab 보다 구체적으로 */
 #sar-panel .sar-st { margin: 8px 0; padding-top: 6px; border-top: 1px solid #1e1e1e; font-size: 10px; line-height: 16px; }
 #sar-panel .sar-st b { color: #fff; }
 #sar-panel .sar-bar { height: 6px; background: #222; border-radius: 3px; overflow: hidden; margin: 3px 0; }
@@ -721,7 +728,7 @@ body.gate-open #gate-overlay { display: none; }
 .ov-pl.top { top: -40px; } .ov-pl.bot { top: 27px; }
 .ov-pl.side { left: -18px; top: -6px; transform: translateX(-100%); }
 .ov-lbl { transform: translate(-50%, -50%); font-size: 13px; } .ov-lbl.sm { font-size: 10px; }
-.ov-br { height: 8px !important; border: 2px solid #dde; border-bottom: none; }
+.ov-br, .ov-plate > .ov-br { height: 8px; border: 2px solid #dde; border-bottom: none; }   /* 27 — .ov-plate > div(높이 0)보다 구체적으로 */
 .ov-br span { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); background: #32353a; padding: 0 6px;
   font-size: 13px; font-weight: bold; white-space: nowrap; }
 /* 토글 */

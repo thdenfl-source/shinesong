@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v913';
+const CACHE = 'vfr-flight-v914';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -66,6 +66,7 @@ const CORE  = [
   './js/09e-cdu-util.js',
   './js/09g-cdu-cl-ctl.js',
   './js/09h-cdu-home-perf.js',
+  './js/09i-cdu-afld.js',
   './js/09b-cdu-screens.js',
   './js/10-tools.js',
   './js/10b-notam.js',
@@ -76,6 +77,7 @@ const CORE  = [
   './js/12-joystick.js',
   './js/13-joyhid.js',
   './js/14-simmode.js',
+  './js/14c-simrotor.js',
   './js/14a-simview.js',
   './js/14b-simgnd.js',
   './js/15-heli3d.js',
@@ -110,12 +112,14 @@ const CORE  = [
   './js/37c-msn-light.js',
   './js/37a-dvr.js',
   './js/37b-msnview.js',
+  './js/37d-msnwin.js',
   './js/38-mirror.js',
   './js/39-train5.js',
   './js/40-crew.js',
   './js/41-atc.js',
   './js/42-cn235.js',
   './js/43-cn235panel.js',
+  './js/43b-cn235ped.js',
   './js/44-cn235sys.js',
   './js/45-cn235fms.js',
   './js/00-acload.js',
@@ -158,6 +162,10 @@ const CORE  = [
   './js/71-devscr.js',
   './js/72-radio.js',
   './js/73-feedback.js',
+  './js/74-relay.js',
+  './js/75-firstflt.js',
+  './js/76-keys.js',
+  './js/77-glove.js',
   './js/remote-view.js',
 ];
 

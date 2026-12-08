@@ -18,7 +18,7 @@
 |---|---|
 | `deploy.yml` 배포 · 태그 · 되돌리기 | 배포 태그 `deploy-YYYYMMDD-rN` 을 남긴다. Actions 배포면 줄인 배포본을 만들고 캐시 번호에 꼬리(`v859.57`)를 붙여 검사한 뒤 배포한다. |
 | `sync-fs.yml` Flightsimulator 자동 복사 | 앱 파일을 Flightsimulator main 에 곧바로 넣는다(캐시 꼬리 `.sN`). 못 넣으면 `auto-sync/<커밋>` PR 을 연다. |
-| `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(8조각). |
+| `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(12조각 · 조각마다 3~4분 — 조각은 tests/timings.json 으로 고르게 나눈다 · 검사가 늘면 `node tools/update-timings.mjs --ci`). |
 | `live.yml` 실제 사이트 점검 | 배포가 끝나면 실제 사이트를 연다(`tools/check-live.mjs`) — 새 판(sw.js CACHE)이 올라왔는지 · 스크립트 꼬리표 · 오프라인 파일이 다 받아지는지 · 잠금 화면 · 앱 · 오프라인 캐시 · 📱 기기 화면. 빨가면 Summary 에 틀린 것이 적힌다. 손으로: Actions → 실제 사이트 점검 → Run workflow. |
 | `slow.yml` 느린 환경 검사 | 매주(일요일 밤) 검사 창 CPU 를 네 배 늦춰 전체 검사를 돈다 — CI 에서만 가끔 실패하는 검사를 미리 찾는다. 손으로: `npm run test:slow` 또는 `CPU_SLOW=4 node tests/run.mjs '<이름>'`. |
 
@@ -53,6 +53,16 @@
 - 비밀번호 바꾸기(열쇠 · 받은 의견은 그대로): `node tools/fb-admin-key.mjs --rewrap` — 표준 입력 첫 줄 지금 비밀번호, 둘째 줄 새 비밀번호. 찍어 준 `FB_KEYS` 를 js/73-feedback.js 에 넣고 PR.
   맞는지 보기: `node tools/fb-admin-key.mjs --check`(첫 줄 비밀번호). **비밀번호를 명령줄 인자 · 코드 · 커밋 · PR 에 적지 않는다.**
 - 열쇠를 새로 만들기(`--new`)는 비밀번호를 잊었을 때만 — 그 전에 받은 의견은 더는 풀 수 없다.
+
+## 6-2. 🛰 인터넷 중계 · 예비 중계 (js/74-relay.js · js/00-link.js)
+- TEAM WORK · 📻 무전 · 📱 기기 분리 · 편대 비행 · 💡 건의사항은 공개 MQTT 중계 셋(hivemq · emqx · mosquitto)으로 기기끼리 잇는다.
+  TEAM WORK · 기기 분리 창 위 막대의 **🛰 알약**이 지금 상태(초록 이어짐 · 노랑 잇는 중/느림 · 빨강 안 됨)와 왕복 시간을 보인다 — 누르면 중계 창.
+- **🔎 중계 점검** — 중계마다 이어 보고 걸린 시간을 잰다. 부대 망이 특정 중계를 막으면 여기서 ✗ 로 보인다.
+- **예비 중계** — 공개 중계가 막히거나 느리면 직접 띄운 MQTT 웹소켓 중계를 넣는다(🧰 도구 → 🛰 인터넷 중계). 넣은 것을 맨 앞에서 먼저 잇는다.
+  - 같은 방의 **모든 기기에 같은 주소**를 넣어야 서로 들린다(📱 기기 분리 QR 은 PC 의 예비 중계를 함께 싣고, 휴대 기기는 그 창에서만 쓴다).
+  - 앱이 https 라 **wss://**(TLS 웹소켓)만 된다. 예: Mosquitto 2.x 에 `listener 8884` · `protocol websockets` · `certfile` · `keyfile`(인증서는 Let's Encrypt 등) ·
+    `allow_anonymous true`(글은 방 열쇠로 이미 암호화돼 오간다 — 중계는 내용을 못 읽는다). 주소 예: `wss://relay.예시.kr:8884/mqtt`.
+  - 저장 키 `rtcRelay`(이 기기만) · 지우기를 누르면 공개 중계 셋으로 돌아간다.
 
 ## 7. 코드 관리 도구
 | 도구 | 쓰임 |

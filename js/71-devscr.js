@@ -114,6 +114,7 @@ function rdUrl(s) {
   if (!rd.room) return '';
   const u = new URL('remote.html', location.href);
   u.search = ''; u.hash = `r=${rd.room}&k=${rd.key}&s=${s || _rdPick()}`;
+  const rl = rtcRelayGet(); if (rl) u.hash += '&m=' + encodeURIComponent(rl);   // 예비 중계를 함께(28 — 기기도 같은 중계에 붙어야 서로 들린다)
   return u.href;
 }
 
@@ -749,7 +750,7 @@ function _rdUi() {
   const camV = w.querySelector('.rd-cam video');   // 카메라 화면은 다시 그려도 그대로 옮겨 둔다(읽는 중)
   const near = location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '';
   const chips = rdScreens().map(([k, n]) => `<button class="sim-btn rd-chip${k === pick ? ' on' : ''}" data-rd="scr" data-s="${escHtml(k)}">${escHtml(n)}</button>`).join('');
-  w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📱 기기 분리 — 화면을 휴대폰 · 태블릿에</b><button class="sim-btn" data-rd="x">✕</button></div>
+  w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📱 기기 분리 — 화면을 휴대폰 · 태블릿에</b>${rtcStHtml()}<button class="sim-btn" data-rd="x">✕</button></div>
     <div class="set-row"><span>띄울 화면</span><div class="rd-chips">${chips}</div></div>
     <div class="sqr-qr rd-qr">QR 만드는 중…</div>
     ${R ? `<div class="set-note rd-pair"><b>📷 인터넷 없이 잇기(QR 두 번)</b><br>

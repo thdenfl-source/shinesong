@@ -53,6 +53,54 @@ async function rtcUnpack(keyB64, s) {
 }
 const RTC_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];   // 직접 통로의 바깥 주소 찾기(TEAM WORK 인터콤 · 기기 분리)
 const RTC_MQTT_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081'];
+// ── 28 예비 중계 · 중계 상태 ──
+//   예비 중계(직접 띄운 MQTT 웹소켓 중계 — 부대 서버 · 같은 와이파이의 노트북 등)를 넣으면 공개 중계 셋보다 먼저 잇는다.
+//   서로 들으려면 같은 방의 모든 기기에 같은 예비 중계를 넣는다(기기 분리 QR 은 PC 의 예비 중계를 함께 싣는다 · 74-relay.js).
+//   https 로 연 앱에서는 wss:// 만 된다(ws:// 는 이 기기 안 localhost · 127.0.0.1 만 — 브라우저가 섞인 내용을 막는다).
+const RTC_RELAY_KEY = 'rtcRelay';
+let _rtcRelayMem = null;   // 이번 창에서만(기기 분리 QR 로 받은 예비 중계 — 기기에 저장하지 않는다)
+function rtcRelayOk(u) {
+  const m = /^(wss?):\/\/([^\s/:?#]+)(:\d{1,5})?(\/[^\s]*)?$/i.exec(String(u || '').trim());
+  if (!m) return false;
+  return m[1].toLowerCase() === 'wss' || /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(m[2]) || (typeof location !== 'undefined' && location.protocol === 'http:');
+}
+function rtcRelayGet() {
+  if (_rtcRelayMem) return _rtcRelayMem;
+  let v = ''; try { v = localStorage.getItem(RTC_RELAY_KEY) || ''; } catch (e) { v = ''; }
+  return rtcRelayOk(v) ? v.trim() : '';
+}
+function rtcRelayMem(u) { _rtcRelayMem = rtcRelayOk(u) ? String(u).trim() : null; }
+function rtcMqttUrls() { const c = rtcRelayGet(); return c ? [c, ...RTC_MQTT_URLS.filter(u => u !== c)] : RTC_MQTT_URLS.slice(); }
+//   열린 중계 줄 — 무엇(kind)이 어느 중계(url)에 이어졌는지 · 잇는 데 걸린 시간(conMs) · 왕복 시간(rtt · PING) · 이어진 때(since)
+const RTC_LINKS = new Set();
+function rtcLinkTrack(L, kind) { L.kind = kind; RTC_LINKS.add(L); return L; }
+function rtcLinkUntrack(L) { RTC_LINKS.delete(L); }
+function _rtcWsStart(L, ws, url) { L.url = url; L.t0 = Date.now(); L.rtt = null; L.conMs = null; L.since = 0; }
+function _rtcWsAck(L, ws) { L.conMs = Date.now() - L.t0; L.since = Date.now(); _rtcPing(L, ws); }
+function _rtcPing(L, ws) { L.pingT = Date.now(); try { ws.send(new Uint8Array([0xc0, 0])); } catch (e) { _swallow(e); } }
+function _rtcPong(L) { if (L.pingT) L.rtt = Date.now() - L.pingT; }
+function rtcRelayHost(u) { try { return new URL(String(u).replace(/^ws/i, 'http')).hostname.replace(/^(broker|www)\./, ''); } catch (e) { return String(u || ''); } }
+function rtcRelayStat() {
+  return [...RTC_LINKS].filter(L => !L.closed).map(L => ({ kind: L.kind || '', ready: !!L.ready, url: L.url || '', host: rtcRelayHost(L.url || ''), conMs: L.conMs, rtt: L.rtt, since: L.since || 0, custom: !!L.url && L.url === rtcRelayGet() }));
+}
+// 중계 점검 — 잇고(CONNECT → CONNACK) 걸린 시간을 잰 뒤 곧 닫는다(ms 안에 못 이으면 안 됨)
+function rtcRelayProbe(url, ms = 6000) {
+  return new Promise(res => {
+    const t0 = Date.now(); let done = false, ws = null;
+    const end = (ok, err) => { if (done) return; done = true; clearTimeout(tm); try { if (ws) ws.close(); } catch (e) { _swallow(e); } res({ url, ok, ms: Date.now() - t0, err: err || '' }); };
+    const tm = setTimeout(() => end(false, '응답 없음'), ms);
+    try { ws = new WebSocket(url, ['mqtt']); } catch (e) { end(false, '주소 잘못'); return; }
+    ws.binaryType = 'arraybuffer';
+    const st = { buf: new Uint8Array(0) };
+    ws.onopen = () => { try { ws.send(_mq.connect('ssp' + Math.random().toString(36).slice(2, 12))); } catch (e) { end(false, '보내기 실패'); } };
+    ws.onmessage = e => {
+      const nb = new Uint8Array(e.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
+      if (_mq.parse(st).some(p => p.type === 0x20)) end(true);
+    };
+    ws.onerror = () => end(false, '이을 수 없음');
+    ws.onclose = () => end(false, '닫힘');
+  });
+}
 // MQTT 3.1.1(QoS 0) 아주 작은 부분만 — CONNECT · SUBSCRIBE · PUBLISH · PINGREQ
 const _mq = {
   str(t) { const b = new TextEncoder().encode(t); return [b.length >> 8, b.length & 255, ...b]; },
@@ -82,10 +130,10 @@ const _mq = {
 //   · 끊기면 다시 잇는다 — 첫 중계부터(이어졌던 중계를 버리고 다음 중계로 가면 건너편과 다른 중계에 붙어 서로 못 들었다)
 //   · 죽은 줄 — 기기가 잠들었다 깨거나 Wi-Fi 가 바뀌면 웹소켓이 닫혔다는 알림 없이 멎는다: 20초마다 PING 을 보내고
 //     45초 동안 아무것도(PINGRESP 도) 못 들으면 끊고 다시 잇는다 · kick() — 곧바로 다시 잇는다(기기가 다시 보일 때 · 망이 돌아올 때)
-function rtcLinkOpen(rx, tx, onText) {
+function rtcLinkOpen(rx, tx, onText, kind) {
   if (typeof window._rtcLinkFactory === 'function') return window._rtcLinkFactory(rx, tx, onText);
   const L = { ready: false, closed: false, ws: null, ping: null, rxT: 0, kicks: 0, pub(t) { if (L.ready) try { L.ws.send(_mq.publish(tx, t)); } catch (e) { _swallow(e); } },
-    close() { L.closed = true; clearInterval(L.ping); try { L.ws.close(); } catch (e) { _swallow(e); } },
+    close() { L.closed = true; rtcLinkUntrack(L); clearInterval(L.ping); try { L.ws.close(); } catch (e) { _swallow(e); } },
     kick() {
       if (L.closed) return;
       L.kicks++; k = 0;
@@ -93,11 +141,14 @@ function rtcLinkOpen(rx, tx, onText) {
       if (w && w.readyState <= 1) { L.now = true; try { w.close(); } catch (e) { _swallow(e); } }   // onclose 가 곧바로 다시 잇는다
     } };
   let k = 0;
+  rtcLinkTrack(L, kind || 'link');
   const go = () => {
     if (L.closed) return;
-    if (k >= RTC_MQTT_URLS.length) { k = 0; setTimeout(go, 5000); return; }      // 모두 안 되면 5초 뒤 처음부터
-    let ws; try { ws = new WebSocket(RTC_MQTT_URLS[k++], ['mqtt']); } catch (e) { _swallow(e); go(); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer';
+    const U = rtcMqttUrls();   // 예비 중계가 있으면 맨 앞(28)
+    if (k >= U.length) { k = 0; setTimeout(go, 5000); return; }      // 모두 안 되면 5초 뒤 처음부터
+    const url = U[k++];
+    let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { _swallow(e); go(); return; }
+    L.ws = ws; ws.binaryType = 'arraybuffer'; _rtcWsStart(L, ws, url);
     const st = { buf: new Uint8Array(0) };
     ws.onopen = () => ws.send(_mq.connect('ss' + Math.random().toString(36).slice(2, 12)));
     ws.onmessage = e => {
@@ -106,12 +157,14 @@ function rtcLinkOpen(rx, tx, onText) {
       for (const p of _mq.parse(st)) {
         if (p.type === 0x20) {
           ws.send(_mq.subscribe(rx)); L.ready = true; k = 0;   // 다음에 끊기면 첫 중계부터
+          _rtcWsAck(L, ws);
           clearInterval(L.ping);
           L.ping = setInterval(() => {
             if (Date.now() - L.rxT > 45000) { try { ws.close(); } catch (er) { _swallow(er); } return; }   // 죽은 줄 — 닫고 다시
-            try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); }
+            _rtcPing(L, ws);
           }, 20000);
         }
+        else if (p.type === 0xd0) _rtcPong(L);   // PINGRESP — 왕복 시간
         else if (p.type === 0x30 && p.topic === rx) onText(p.text);
       }
     };
@@ -155,7 +208,7 @@ function rdBus(room, key, side, onMsg) {
     });
   };
   try { B.bc = new BroadcastChannel('ss-rd-' + room); B.bc.onmessage = e => { const d = e.data; if (d && d.s === other) rx(d.p, 'bc'); }; } catch (e) { B.bc = null; }
-  B.link = rtcLinkOpen(base + other, base + side, s => rx(s, 'mq'));
+  B.link = rtcLinkOpen(base + other, base + side, s => rx(s, 'mq'), 'devscr');
   B.send = (obj, to = {}) => {
     if (B.closed) return B.qTx;
     const msg = obj.m ? obj : { ...obj, m: rdId() };

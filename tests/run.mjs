@@ -131,6 +131,10 @@ import * as team from './cases/team.mjs';
 import * as teamsky from './cases/teamsky.mjs';
 import * as teamradio from './cases/teamradio.mjs';
 import * as feedback from './cases/feedback.mjs';
+import * as relaySt from './cases/relay.mjs';
+import * as firstFlt from './cases/firstflt.mjs';
+import * as keysT from './cases/keys.mjs';
+import * as gloveT from './cases/glove.mjs';
 import * as risk from './cases/risk.mjs';
 import * as s92sys from './cases/s92sys.mjs';
 import * as flyenv from './cases/flyenv.mjs';
@@ -146,7 +150,7 @@ import * as chartrelay from './cases/chartrelay.mjs';
 import * as ka32 from './cases/ka32.mjs';
 import * as s92 from './cases/s92.mjs';
 
-const SUITES0 = [smoke, actions, coords, chartcal, hold, nav, gspd, dialog, chartview, procdata, simspd, tascalc, brg, fpwpt, maprot, map3d, dmearc, dme, fporder, wptcrs, brglbl, directto, crssync, locsta, susp, layout, gslope, joystick, geosearch, simmode, ga, tdown, bbtrim, physics2, hocas, joycenter, ship3d, heli3d, ralt, startapt, hdgref, sound, view3d, runway, apptune, lock, popout, upper, system, lower, c5000, npx138, fuelsys, afcslink, gtc, edition, cockpit, pfdmsg, fcpsimple, pfdsk, cdulive, sar, eisrev, b206, b206sys, debrief, b206sim, train3, train4, r4, kuhgrip, r5, r40, cduknob, cas, kuhsys, kuhsys2, kuhsys3, r22, proccyc, extlts, fmodel3, infra2, mission, mirror, alta, fcp2, glguard, train5, crew, atcT, cn235, god, ckbtns, gns430, panther, radnav2, panther2, acui, panther3, offline, touch, design, designb, designc, sarpat, mission2, cndrop, helpqr, effic, panther4, tapzoom, seg7, acswitch, bowan, notam, admin, chartrelay, ka32, s92, storm, findgl, phone, envtab, chartgeo, team, teamsky, teamradio, feedback, risk, s92sys, flyenv, radnav5, infra6, infra7, acmix4, infra8, devscr];
+const SUITES0 = [smoke, actions, coords, chartcal, hold, nav, gspd, dialog, chartview, procdata, simspd, tascalc, brg, fpwpt, maprot, map3d, dmearc, dme, fporder, wptcrs, brglbl, directto, crssync, locsta, susp, layout, gslope, joystick, geosearch, simmode, ga, tdown, bbtrim, physics2, hocas, joycenter, ship3d, heli3d, ralt, startapt, hdgref, sound, view3d, runway, apptune, lock, popout, upper, system, lower, c5000, npx138, fuelsys, afcslink, gtc, edition, cockpit, pfdmsg, fcpsimple, pfdsk, cdulive, sar, eisrev, b206, b206sys, debrief, b206sim, train3, train4, r4, kuhgrip, r5, r40, cduknob, cas, kuhsys, kuhsys2, kuhsys3, r22, proccyc, extlts, fmodel3, infra2, mission, mirror, alta, fcp2, glguard, train5, crew, atcT, cn235, god, ckbtns, gns430, panther, radnav2, panther2, acui, panther3, offline, touch, design, designb, designc, sarpat, mission2, cndrop, helpqr, effic, panther4, tapzoom, seg7, acswitch, bowan, notam, admin, chartrelay, ka32, s92, storm, findgl, phone, envtab, chartgeo, team, teamsky, teamradio, feedback, relaySt, firstFlt, keysT, gloveT, risk, s92sys, flyenv, radnav5, infra6, infra7, acmix4, infra8, devscr];
 // 여러 묶음으로 나뉜 검사(suites 를 내보내는 파일)는 펼친다
 // 두 판(shinesong · Flightsimulator)은 비밀번호만 다르고 기능이 같다 — 모든 검사를 함께 돌린다
 const SUITES = SUITES0.flatMap(m => m.suites ? m.suites : [m]);
@@ -190,6 +194,8 @@ try {
     let tim = null; try { tim = JSON.parse(fs.readFileSync(new URL('./timings.json', import.meta.url), 'utf8')); } catch (e) { tim = null; }
     if (tim) {
       const est = s => Number.isFinite(tim[s.name]) ? tim[s.name] : 20;      // 표에 없는 새 검사는 20초로 친다
+      const miss = picked.filter(s => !Number.isFinite(tim[s.name])).length;
+      if (miss > 5) console.log(`시간표에 없는 묶음 ${miss}개 — 조각이 고르지 않을 수 있다(node tools/update-timings.mjs --ci)`);
       const load = Array(n).fill(0), part = Array.from({ length: n }, () => []);
       picked.map((s, k) => ({ s, k, t: est(s) })).sort((a, b) => b.t - a.t || a.k - b.k).forEach(x => {
         let j = 0; for (let q = 1; q < n; q++) if (load[q] < load[j]) j = q;

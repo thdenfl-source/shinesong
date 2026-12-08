@@ -1,6 +1,7 @@
 // 환경 창 주제별 탭(29-env.js ENV_CATS · envTab) · 🧰 도구 메뉴 굴림(33-train4.js toggleTools)
 //   작은 화면(휴대폰 가로 844 × 390)에서 환경 창이 화면 안에 들고 · 탭마다 끝까지 굴러 보이고 ·
 //   도구 메뉴가 화면을 넘으면 메뉴 안에서 굴려 맨 아래 항목까지 누를 수 있다.
+import { frames } from '../lib/env.mjs';
 export const name = '환경 탭 · 도구 메뉴 굴림';
 
 export async function run(page, t) {
@@ -44,7 +45,7 @@ export async function run(page, t) {
 
   // ── 3 휴대폰 가로(844 × 390) — 환경 창이 화면 안 · 탭마다 끝까지 굴러 보인다 ──
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(200);
+  await frames(page, 3);   // 창 크기를 바꾼 뒤 그림 박자(27 — 고정 대기 대신)
   const D = await page.evaluate(() => {
     toggleEnvPanel();
     const w = document.getElementById('env-wrap'), box = w.querySelector('.env-box'), body = w.querySelector('.env-body');
@@ -70,7 +71,7 @@ export async function run(page, t) {
     document.body.appendChild(b);
   });
   await page.click('#__tt-btn');
-  await page.waitForTimeout(150);
+  await frames(page, 2);
   const E = await page.evaluate(() => {
     const m = document.getElementById('tools-menu'), r = m.getBoundingClientRect(), all = m.querySelectorAll('[data-tool]');
     const last = all[all.length - 1];
@@ -94,9 +95,9 @@ export async function run(page, t) {
 
   // ── 5 큰 화면 — 메뉴가 다 들어가면 굴림 없이 예전 그대로 ──
   await page.setViewportSize(vp0 || { width: 1400, height: 900 });
-  await page.waitForTimeout(200);
+  await frames(page, 3);
   await page.click('#__tt-btn');
-  await page.waitForTimeout(150);
+  await frames(page, 2);
   const G = await page.evaluate(() => {
     const m = document.getElementById('tools-menu'), r = m.getBoundingClientRect();
     const o = { top: r.top, bottom: r.bottom, ih: innerHeight, mh: m.style.maxHeight, fits: m.scrollHeight <= innerHeight - 12 };

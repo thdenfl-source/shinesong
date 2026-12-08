@@ -75,13 +75,16 @@ function teamLinkOpen(onMsg) {
     },
     sub(t) { if (L.subs.has(t)) return; L.subs.add(t); if (L.ready) try { L.ws.send(_tmPkt(0x82, nid(), [..._mq.str(t), 0])); } catch (e) { _swallow(e); } },
     unsub(t) { if (!L.subs.delete(t)) return; if (L.ready) try { L.ws.send(_tmPkt(0xa2, nid(), _mq.str(t))); } catch (e) { _swallow(e); } },
-    close() { L.closed = true; L.ready = false; clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
+    close() { L.closed = true; L.ready = false; rtcLinkUntrack(L); clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
   let k = 0;
+  rtcLinkTrack(L, 'team');   // 중계 상태(28 · 74-relay.js)
   const go = () => {
     if (L.closed) return;
-    if (k >= RTC_MQTT_URLS.length) { k = 0; setTimeout(go, 5000); return; }
-    let ws; try { ws = new WebSocket(RTC_MQTT_URLS[k++], ['mqtt']); } catch (e) { _swallow(e); go(); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer';
+    const U = rtcMqttUrls();   // 예비 중계가 있으면 맨 앞(28)
+    if (k >= U.length) { k = 0; setTimeout(go, 5000); return; }
+    const url = U[k++];
+    let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { _swallow(e); go(); return; }
+    L.ws = ws; ws.binaryType = 'arraybuffer'; _rtcWsStart(L, ws, url);
     const st = { buf: new Uint8Array(0) };
     ws.onopen = () => ws.send(_mq.connect('sst' + Math.random().toString(36).slice(2, 12)));
     ws.onmessage = e => {
@@ -91,8 +94,10 @@ function teamLinkOpen(onMsg) {
           L.ready = true; k = 0;
           L.subs.forEach(t => { try { ws.send(_tmPkt(0x82, nid(), [..._mq.str(t), 0])); } catch (er) { _swallow(er); } });
           const q = L.q.splice(0); q.forEach(x => { try { ws.send(x); } catch (er) { _swallow(er); } });
-          clearInterval(L.ping); L.ping = setInterval(() => { try { ws.send(new Uint8Array([0xc0, 0])); } catch (er) { _swallow(er); } }, 30000);
-        } else if (p.type === 0x30) { try { onMsg(p.topic, p.text, !!p.ret); } catch (er) { _swallow(er); } }
+          _rtcWsAck(L, ws);
+          clearInterval(L.ping); L.ping = setInterval(() => _rtcPing(L, ws), 30000);
+        } else if (p.type === 0xd0) _rtcPong(L);
+        else if (p.type === 0x30) { try { onMsg(p.topic, p.text, !!p.ret); } catch (er) { _swallow(er); } }
       }
     };
     ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); };
@@ -1100,7 +1105,7 @@ function _tmRender(full) {
   if (!full && w.querySelector('input:focus')) return;   // 적는 중에는 칸을 다시 그리지 않는다
   w.dataset.sig = sig;
   const roles = Object.keys(TEAM_ROLES).map(r => `<button type="button" class="sim-btn${team.role === r ? ' on' : ''}" data-tm="role:${r}" title="${TEAM_ROLE_TIP[r]}">${TEAM_ROLES[r][1]} ${TEAM_ROLES[r][0]}</button>`).join('');
-  const head = `<div class="set-bar"><b>👥 TEAM WORK${team.room ? ` — ${escHtml(team.room.name)}${team.room.lock ? ' 🔒' : ''}` : ''}</b><button type="button" class="sim-btn" data-tm="x">✕</button></div>`;
+  const head = `<div class="set-bar"><b>👥 TEAM WORK${team.room ? ` — ${escHtml(team.room.name)}${team.room.lock ? ' 🔒' : ''}` : ''}</b>${rtcStHtml()}<button type="button" class="sim-btn" data-tm="x">✕</button></div>`;   // 🛰 중계 상태(74-relay.js)
   const err = team.err ? `<div class="set-row"><span></span><div class="err">${escHtml(team.err)}</div></div>` : '';
   const lh = team.room ? '' : _tmListHtml(), ph = team.room ? _tmPplHtml() : '';
   let body;
