@@ -10,7 +10,7 @@ const FIND_ITEMS = [
   ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
-  ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR'],
+  ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR REC 항적 GPX KML 로그북'],
   ['🎬 시나리오', 'toggleScenario', '시나리오 고장 비상 훈련 문제'],
   ['⚙ 설정(조이스틱 · 단위 · 내보내기)', 'toggleSettings', '설정 옵션 조이스틱 단위 백업 내보내기 들여오기 키'],
   ['📻 교신 연습', 'toggleRadioPractice', '교신 무선 ATC 관제 MAYDAY 무전'],

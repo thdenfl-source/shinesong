@@ -954,76 +954,21 @@ body.solo-mode .solo-panel-visible {
   font-size: 10px; font-weight: bold; line-height: 1.4; color: #ffd54f; white-space: nowrap;
   pointer-events: none;
 }
-/* FDR upload button — above Leaflet zoom control (bottom-right) */
+/* REC · FDR — Leaflet 줌 위(오른쪽 아래) · 둘 다 📋 강평을 연다(28-debrief.js · 단순화 3 — REC 빨강 = 적는 중 · FDR = GPX/KML 열기) */
 #fdr-btn-wrap {
   position: absolute; bottom: calc(20% + 120px); right: 10px; z-index: 1000;
 }
-#fdr-btn {
+#rec-btn, #fdr-btn {
   display: block; width: 36px;
   background: rgba(20,20,20,0.88); border: 1px solid #444; border-radius: 4px;
   color: #ccc; font-size: 10px; font-weight: bold; font-family: var(--f-ui);
   padding: 6px 2px; text-align: center; cursor: pointer;
   transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
+#rec-btn { margin-bottom: 4px; }
 #fdr-btn:hover    { background: rgba(0,30,60,0.92); border-color: #4488ff; color: #88ccff; }
-#rec-btn {
-  display: block; width: 36px; margin-bottom: 4px;
-  background: rgba(20,20,20,0.88); border: 1px solid #444; border-radius: 4px;
-  color: #ccc; font-size: 10px; font-weight: bold; font-family: var(--f-ui);
-  padding: 6px 2px; text-align: center; cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
-}
 #rec-btn:hover  { background: rgba(60,0,0,0.92); border-color: #ff4444; color: #ff8888; }
-#rec-btn.active {
-  background: rgba(90,0,0,0.92); border-color: #ff4444; color: #ff6666;
-  animation: recblink 1.2s infinite;
-}
-@keyframes recblink { 0%,100%{ box-shadow: 0 0 6px rgba(255,68,68,0.7);} 50%{ box-shadow: none;} }
-#fdr-btn.active   { background: rgba(0,30,80,0.92); border-color: #4488ff; color: #88ccff;
-                    box-shadow: 0 0 8px rgba(68,136,255,0.4); }
-/* FDR panel */
-#fdr-panel {
-  display: none; position: absolute; bottom: calc(20% + 165px); right: 10px; z-index: 1100;
-  width: 220px; background: rgba(8,12,20,0.96); border: 1px solid #2a4a7a;
-  border-radius: 6px; padding: 8px; color: #ccc;
-  font-family: var(--f-ui); font-size: 11px;
-}
-#fdr-panel.open { display: block; }
-#fdr-panel-title {
-  color: var(--c-link); font-size: 10px; font-weight: bold; letter-spacing: 1px;
-  border-bottom: 1px solid #1a3050; padding-bottom: 5px; margin-bottom: 7px;
-  display: flex; justify-content: space-between; align-items: center;
-}
-#fdr-file-row { display: flex; gap: 4px; margin-bottom: 6px; }
-#fdr-file-row label {
-  flex: 1; background: rgba(0,20,50,0.9); border: 1px solid #2a4a7a;
-  border-radius: 4px; padding: 5px 6px; cursor: pointer; text-align: center;
-  color: #88ccff; font-size: 10px;
-}
-#fdr-file-row label:hover { border-color: #4488ff; }
-#fdr-status {
-  font-size: 10px; color: #aaa; min-height: 14px; margin-bottom: 5px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-#fdr-track-info {
-  font-size: 10px; color: var(--c-link); margin-bottom: 6px; display: none;
-}
-#fdr-controls { display: none; gap: 4px; }
-#fdr-controls button {
-  flex: 1; background: rgba(0,20,50,0.9); border: 1px solid #2a4a7a;
-  border-radius: 4px; padding: 4px 2px; color: #88ccff;
-  font-size: 11px; cursor: pointer;
-}
-#fdr-controls button:hover  { border-color: #4488ff; }
-#fdr-controls button.active { background: rgba(0,40,100,0.9); border-color: #4488ff; }
-#fdr-speed { display: none; align-items: center; gap: 4px; margin-top: 5px; font-size: 10px; }
-#fdr-speed label { color: #aaa; }
-#fdr-speed select {
-  background: rgba(0,20,50,0.9); border: 1px solid #2a4a7a;
-  border-radius: 3px; color: #88ccff; font-size: 10px; padding: 2px;
-}
-#fdr-timeline { display: none; margin-top: 5px; }
-#fdr-timeline input[type=range] { width: 100%; accent-color: #4488ff; }
+#rec-btn.active { background: rgba(90,0,0,0.92); border-color: #ff4444; color: #ff6666; }   /* 비행 중에는 늘 적으므로 깜빡이지 않는다 */
 /* ── Map top button bar ── */
 /* 3D 화면에 겹쳐 띄우는 계기 — 3D 화면 왼쪽 위(가로 1/4 · 높이 3/5). 좁은 창에서는 읽을 만큼은
    키우되(가로 300px) 오른쪽 3D 버튼 줄(화질·FLY·SOUND·계기·MG/DG)은 가리지 않는다.

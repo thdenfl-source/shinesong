@@ -413,7 +413,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
     const mdt = (ts - S.lastT) / 1000 * simSpeed;
     if (mdt > 0 && mdt < 0.5 * simSpeed) { try { shipMotionStep(mdt); } catch (e) { _swallow(e); } }
   }
-  if(S.running && !gpsMode && !_fdrPlaying && S.lastT!==null){
+  if(S.running && !gpsMode && S.lastT!==null){
     const _raw=(ts-S.lastT)/1000;
     // 배속: 한 프레임에 흐르게 할 시뮬 시간 = 실제 경과시간 × simSpeed.
     // 한 번에 몰아 적분하면 큰 dt 에서 오차가 커지므로(선회 중 특히) 0.2초를
@@ -743,17 +743,16 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
     const _swReal = ts - _swPrevTs;
     if (_swReal > 0 && _swReal < 2000) {
       swAddMs(gpsMode ? _swReal
-            : (S.running && !_fdrPlaying) ? _swReal * simSpeed : 0);
+            : S.running ? _swReal * simSpeed : 0);
     }
   }
   _swPrevTs = ts;
   swRender();
   // 발열 저감: GPS 모드(데이터 3초 주기)에서는 PFD를 10fps로 제한.
-  // 시뮬 비행·FDR 리플레이는 기존 60fps 유지.
-  let _lowFps = false;
-  if (gpsMode) _lowFps = !_fdrPlaying;
+  // 시뮬 비행은 기존 60fps 유지.
+  const _lowFps = gpsMode;
   // 시뮬이 멈춰 있으면(일시정지 · 시작 전) PFD 는 초당 20번이면 충분하다 — 노브 · 버튼은 그대로 바로 보인다(누르면 drawPFD 를 따로 부른다)
-  let _pfdGap = _lowFps ? 100 : (!S.running && !_fdrPlaying ? 50 : 0);
+  let _pfdGap = _lowFps ? 100 : (!S.running ? 50 : 0);
   // 효율 7 — PFD 창이 안 보이면(다른 화면 · 접힘) 초당 4번만(계기 그림에 딸린 상태 · 경고 셈은 그대로 돈다)
   // 효율 8 — 멈춰 있고(시작 전 · 일시정지) 자세 · 자리 · 속도가 그대로이며 잠시 만진 것도 없으면 초당 5번(값이 바뀌면 바로 그린다)
   { const _pw0 = document.getElementById('pfd-wrap');

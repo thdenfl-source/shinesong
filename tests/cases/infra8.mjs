@@ -24,7 +24,7 @@ export async function run(page, t) {
   const order = (a, b) => html.indexOf(`js/${a}`) > 0 && html.indexOf(`js/${a}`) < html.indexOf(`js/${b}`);
   t.ok(pairs.every(([a, b]) => order(a, b) && sw.includes(`'./js/${b}'`) && kb(a) < 60 && kb(b) < 60),
     `22 큰 파일 나누기 — ${pairs.map(([a, b]) => `${a.replace('.js', '')} ${kb(a).toFixed(0)}+${kb(b).toFixed(0)}KB`).join(' · ')} · 읽는 순서 · 오프라인 목록`);
-  const F = await page.evaluate(() => ['loadNotamRelay', 'fdrPlay', 'runGeoSearch', 'hslStep', 'dispSet', 'vccpRender', 'toggleFcp3d', 'toggleRain', 'tileIdleCheck', 'toggleTrackRec', 'rdrLandRow'].filter(k => typeof window[k] !== 'function'));
+  const F = await page.evaluate(() => ['loadNotamRelay', 'loadNotamFile', 'runGeoSearch', 'hslStep', 'dispSet', 'vccpRender', 'toggleFcp3d', 'toggleRain', 'tileIdleCheck', 'toggleInhib', 'rdrLandRow'].filter(k => typeof window[k] !== 'function'));
   t.ok(F.length === 0, '22 나눈 뒤에도 함수가 모두 있다' + (F.length ? ' — 없음: ' + F.join(', ') : ''));
   let sizeOut = '', sizeOk = true;
   try { sizeOut = execFileSync(process.execPath, [path.join(ROOT, 'tests', 'check-size.mjs')], { encoding: 'utf8' }); } catch (e) { sizeOk = false; sizeOut = String(e.stderr || e.message); }

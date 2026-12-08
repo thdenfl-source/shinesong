@@ -411,44 +411,10 @@
       <!-- 지도 중앙 십자마크 + 중앙(1인칭: 항공기) 좌표 표시 -->
       <div id="map-crosshair"><div class="ch-h"></div><div class="ch-v"></div></div>
       <div id="center-coord"></div>
-      <!-- FDR upload button + panel (above Leaflet zoom) -->
+      <!-- REC · FDR (Leaflet 줌 위) — 비행 기록 · 재생은 📋 강평 하나(28-debrief.js · 단순화 3) -->
       <div id="fdr-btn-wrap">
-        <button id="rec-btn" data-act="toggleTrackRec">REC</button>
-        <button id="fdr-btn" data-act="toggleFdrPanel">FDR</button>
-      </div>
-      <div id="fdr-panel">
-        <div id="fdr-panel-title">
-          <span>⏺ FDR REPLAY</span>
-          <span data-act="toggleFdrPanel" style="cursor:pointer;color:#555;font-size:13px;">✕</span>
-        </div>
-        <div id="fdr-file-row">
-          <label for="fdr-file-input">📂 GPX / KML 파일 열기</label>
-          <input id="fdr-file-input" type="file" style="display:none" onchange="loadFdrFile(this)">
-        </div>
-        <div id="fdr-status">파일을 선택하세요</div>
-        <div id="fdr-track-info"></div>
-        <div id="fdr-controls" style="display:none;gap:4px;display:none;">
-          <button id="fdr-play-btn"  data-act="fdrPlay">▶</button>
-          <button id="fdr-pause-btn" data-act="fdrPause">⏸</button>
-          <button id="fdr-stop-btn"  data-act="fdrStop">⏹</button>
-        </div>
-        <div id="fdr-speed" style="display:none;">
-          <label>배속</label>
-          <select id="fdr-speed-sel" onchange="fdrSetSpeed(this.value)">
-            <option value="1">1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
-            <option value="8">8×</option>
-          </select>
-        </div>
-        <div id="fdr-timeline" style="display:none;">
-          <input type="range" id="fdr-slider" min="0" value="0" oninput="fdrSeek(this.value)">
-          <div id="fdr-time-label" style="text-align:right;color:#888;font-size:9px;margin-top:2px;"></div>
-        </div>
-        <div style="margin-top:7px;border-top:1px solid #2a4a7a;padding-top:5px;">
-          <div style="color:#7ab8f5;font-size:10px;font-weight:bold;letter-spacing:1px;">📒 로그북 (REC 항적)</div>
-          <div id="logbook-list" style="max-height:130px;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
-        </div>
+        <button id="rec-btn" data-act="toggleDebrief" title="비행 기록 · 강평 — 날거나 GPS 를 켜면 1초마다 적는다(빨강 = 적는 중) · GPX/KML 저장">REC</button>
+        <button id="fdr-btn" data-act="dbfImport" title="GPX · KML 파일 열기 — 강평에서 항적 · 그래프 · 3D 다시 보기">FDR</button>
       </div>
 
       <div id="gps-status"></div>

@@ -429,7 +429,6 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 #map-wrap.tcut-off #map-sim-bar { bottom: 0; }
 #map-wrap.tcut-off #center-coord { bottom: 44px; }
 #map-wrap.tcut-off #fdr-btn-wrap { bottom: 120px; }
-#map-wrap.tcut-off #fdr-panel { bottom: 165px; }
 #map-wrap.tcut-off.map3d-on #fdr-btn-wrap { bottom: 175px; }
 #map-tcut-btn.active { color: var(--c-accent); border-color: var(--c-accent); box-shadow: 0 0 6px rgba(0,229,255,0.35); }
 `;

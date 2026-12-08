@@ -274,13 +274,13 @@ const HELI3D_LAYER = model3dLayer('heli-3d', function (gl, main) {
   if (!heli3dShown()) return;
   let h;
   try { h = _h3Init(gl); } catch (e) { _swallow(e); return; }
-  // 로터는 시뮬 시간으로 돈다(멈추면 멈춘다 · 배속이면 빨리). GPS·리플레이는 실제 시간.
+  // 로터는 시뮬 시간으로 돈다(멈추면 멈춘다 · 배속이면 빨리). GPS 는 실제 시간.
   const now = performance.now();
   const dt = _h3T ? Math.min(0.25, (now - _h3T) / 1000) : 0;
   _h3T = now;
   let k = 0;
   try {
-    if (gpsMode || _fdrPlaying) k = 1;
+    if (gpsMode) k = 1;
     else if (S.running) k = simSpeed * ((typeof simModeOn !== 'undefined' && simModeOn) ? Math.max(0, simNr) / 100 : 1);
   } catch (e) { k = S.running ? 1 : 0; }
   _h3Phase  = (_h3Phase  + dt * k * HELI3D_RPS * 2 * Math.PI) % (2 * Math.PI);
@@ -460,7 +460,7 @@ function heli3dTick() {
   if (!heli3dShown() || !_map3dShown()) return;
   const sim = ((typeof simModeOn !== 'undefined') && simModeOn) || simExtView;
   let blink = false; try { blink = extLightState().blink; } catch (e) { _swallow(e); }   // 멈춰 있어도 깜빡이는 등은 그린다
-  if (!(S.running || gpsMode || _fdrPlaying || sim || blink)) return;
+  if (!(S.running || gpsMode || sim || blink)) return;
   // 화면 밖에 있으면 다시 그릴 까닭이 없다(지도를 손으로 옮겨 다른 곳을 볼 때)
   if (!sim) {
     try {

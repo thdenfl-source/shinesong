@@ -954,7 +954,6 @@ function _init3dMap() {
     try { if (typeof _ship3dEnsure === 'function') _ship3dEnsure(); } catch (e) { _swallow(e); }
     // 흰수리 3D 모형(15-heli3d.js) — 실제 크기(전장 20m)
     try { if (typeof heli3dAddTo === 'function') heli3dAddTo(_ml3d); } catch (e) { _swallow(e); }
-    if (_fdrTrack.length) _fdrDraw3dTrackRoute();
     // 레이더가 이미 켜져 있으면 3D에도 적용
     if (rainActive && _rainFrames.length) {
       const f = _rainFrames[_rainFrameIdx];

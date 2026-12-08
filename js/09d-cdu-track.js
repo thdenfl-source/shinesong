@@ -158,120 +158,21 @@
     function tpSelNone() { const cf = _curFolder(); if (!cf) return; cf.folder.pts.forEach(p => p.show = false); _tpSave('tpFolders', cf.f); _tpRenderMapPoints(); switchMode('TRACKPOINT'); }
     function _tpSelCount() { const cf = _curFolder(); return cf ? cf.folder.pts.filter(p => p.show).length : 0; }
 
-    // ── GPX/KML 빌더 ──
-    function _gpxPts(pts) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n` +
-        pts.map(p => `<wpt lat="${p.lat}" lon="${p.lon}"><name>${escHtml(p.name)}</name></wpt>`).join('\n') + `\n</gpx>`;
-    }
-    function _kmlPts(pts, docName) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${escHtml(docName||'Points')}</name>\n` +
-        pts.map(p => `<Placemark><name>${escHtml(p.name)}</name><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`).join('\n') + `\n</Document></kml>`;
-    }
-    function _gpxTrack(t) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n<rte><name>${escHtml(t.name)}</name>\n` +
-        t.pts.map(p => `<rtept lat="${p.lat}" lon="${p.lon}"><name>${escHtml(p.ident||'')}</name></rtept>`).join('\n') + `\n</rte>\n</gpx>`;
-    }
-    function _kmlTrack(t) {
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document><name>${escHtml(t.name)}</name>\n<Placemark><name>${escHtml(t.name)}</name><LineString><coordinates>\n` +
-        t.pts.map(p => `${p.lon},${p.lat},0`).join(' ') + `\n</coordinates></LineString></Placemark>\n</Document></kml>`;
-    }
+    // ── GPX/KML — 읽기 · 쓰기 · 파일 고르기는 28-debrief.js 한 곳(gpxKmlParse · gpxKmlSave · gpxKmlPick — 단순화 3 · 누를 때만 부른다) ──
     // ── 포인트 내보내기(선택 또는 전체) ──
     function tpExportPoints(fmt) {
       const cf = _curFolder(); if (!cf) return;
       const shown = cf.folder.pts.filter(p => p.show);
       const pts = shown.length ? shown : cf.folder.pts;
       if (!pts.length) { uiAlert('내보낼 포인트가 없습니다.'); return; }
-      const base = cf.folder.name.replace(/[^\w가-힣]+/g, '_');
-      if (fmt === 'gpx') appDownload(base + '.gpx', _gpxPts(pts), 'application/gpx+xml', 2000);
-      else appDownload(base + '.kml', _kmlPts(pts, cf.folder.name), 'application/vnd.google-earth.kml+xml', 2000);
+      gpxKmlSave(cf.folder.name.replace(/[^\w가-힣]+/g, '_'), fmt, { name: cf.folder.name, wpts: pts });
     }
-    // ── 파일 파서 ──
-    function _parsePointsFile(text) {
-      const doc = new DOMParser().parseFromString(text, 'application/xml');
-      const out = [];
-      Array.from(doc.getElementsByTagNameNS('*', 'wpt')).forEach(w => {
-        const lat = parseFloat(w.getAttribute('lat')), lon = parseFloat(w.getAttribute('lon'));
-        if (isNaN(lat)) return;
-        const nm = w.getElementsByTagNameNS('*', 'name')[0];
-        out.push({ name: (nm && nm.textContent.trim()) || 'PT', lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
-      });
-      Array.from(doc.getElementsByTagNameNS('*', 'Placemark')).forEach(pm => {
-        const pt = pm.getElementsByTagNameNS('*', 'Point')[0]; if (!pt) return;
-        const co = pt.getElementsByTagNameNS('*', 'coordinates')[0]; if (!co) return;
-        const [lon, lat] = co.textContent.trim().split(',').map(Number);
-        if (isNaN(lat)) return;
-        const nm = pm.getElementsByTagNameNS('*', 'name')[0];
-        out.push({ name: (nm && nm.textContent.trim()) || 'PT', lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
-      });
-      return out;
-    }
-    function _parseTrackFile(text) {
-      const doc = new DOMParser().parseFromString(text, 'application/xml');
-      let pts = [];
-      // GPX rtept/trkpt — 고도(ele)·시간(time) 포함
-      ['rtept', 'trkpt'].forEach(tag => Array.from(doc.getElementsByTagNameNS('*', tag)).forEach(p => {
-        const lat = parseFloat(p.getAttribute('lat')), lon = parseFloat(p.getAttribute('lon'));
-        if (isNaN(lat)) return;
-        const nm = p.getElementsByTagNameNS('*', 'name')[0];
-        const el = p.getElementsByTagNameNS('*', 'ele')[0];
-        const tm = p.getElementsByTagNameNS('*', 'time')[0];
-        const o = { ident: (nm && nm.textContent.trim()) || undefined, lat, lon };
-        if (el) o.altM = parseFloat(el.textContent);
-        if (tm) { const ms = Date.parse(tm.textContent); if (!isNaN(ms)) o.t = ms; }
-        pts.push(o);
-      }));
-      // KML gx:Track (when + gx:coord) — 고도·시간
-      if (!pts.length) {
-        const whens = Array.from(doc.getElementsByTagNameNS('*', 'when'));
-        const coords = Array.from(doc.getElementsByTagNameNS('*', 'coord'));
-        if (coords.length) coords.forEach((c, i) => {
-          const [lon, lat, alt] = c.textContent.trim().split(/\s+/).map(Number);
-          if (isNaN(lat)) return;
-          const o = { lat, lon };
-          if (!isNaN(alt)) o.altM = alt;
-          if (whens[i]) { const ms = Date.parse(whens[i].textContent); if (!isNaN(ms)) o.t = ms; }
-          pts.push(o);
-        });
-      }
-      // KML LineString coordinates (lon,lat[,alt])
-      if (!pts.length) {
-        const ls = doc.getElementsByTagNameNS('*', 'LineString')[0];
-        const co = ls && ls.getElementsByTagNameNS('*', 'coordinates')[0];
-        if (co) co.textContent.trim().split(/\s+/).forEach(c => {
-          const [lon, lat, alt] = c.split(',').map(Number);
-          if (isNaN(lat)) return;
-          const o = { lat, lon };
-          if (!isNaN(alt) && alt !== 0) o.altM = alt;
-          pts.push(o);
-        });
-      }
-      // 시간 정보가 있으면 구간 속도(kt) 계산
-      for (let i = 1; i < pts.length; i++) {
-        if (pts[i].t != null && pts[i-1].t != null) {
-          const dtH = (pts[i].t - pts[i-1].t) / 3600000;
-          if (dtH > 0) pts[i].spdKt = +(distance(pts[i-1].lat, pts[i-1].lon, pts[i].lat, pts[i].lon) / dtH).toFixed(1);
-        }
-      }
-      return pts;
-    }
-    function _tpPickFile(cb) {
-      const inp = document.createElement('input');
-      inp.type = 'file';
-      // iOS 파일앱은 accept의 UTI가 안 맞으면 GPX/KML을 선택 불가(회색)로 처리 →
-      // 제한을 두지 않아 모든 파일을 고를 수 있게 하고, 파서가 GPX/KML을 판별한다.
-      inp.style.display = 'none';
-      document.body.appendChild(inp);
-      inp.onchange = () => {
-        const f = inp.files[0];
-        if (f) { const r = new FileReader(); r.onload = e => cb(e.target.result, f.name); r.readAsText(f); }
-        inp.remove();
-      };
-      inp.click();
-    }
+    // 파일의 포인트(GPX wpt · KML Point) — 이름 · 소수 6자리
+    function _tpPts(text) { return gpxKmlParse(text).wpts.map(p => ({ name: p.name || 'PT', lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) })); }
     function tpImportPoints() {
       const cf = _curFolder(); if (!cf) return;
-      _tpPickFile((text) => {
-        let pts = []; try { pts = _parsePointsFile(text); } catch(e) { _swallow(e); }
+      gpxKmlPick((text) => {
+        const pts = _tpPts(text);
         if (!pts.length) { uiAlert('파일에서 포인트를 찾지 못했습니다.\n(GPX wpt / KML Placemark Point 지원)'); return; }
         cf.folder.pts.push(...pts); _tpSave('tpFolders', cf.f);
         uiAlert(`${pts.length}개 포인트를 "${cf.folder.name}" 폴더에 가져왔습니다.`);
@@ -297,7 +198,7 @@
         const r = await fetch('points/' + e.file + '?_=' + Date.now());
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const text = await r.text();
-        const pts = _parsePointsFile(text);
+        const pts = _tpPts(text);
         if (!pts.length) { uiAlert('파일에서 포인트를 찾지 못했습니다: ' + e.file); return; }
         const fname = String(e.folder || e.name || e.file);
         const f = tpFolders();
@@ -371,17 +272,15 @@
     }
     function tpExportTrack(i, fmt) {
       const t = tpTracks()[i]; if (!t) return;
-      const base = t.name.replace(/[^\w가-힣]+/g, '_');
-      if (fmt === 'gpx') appDownload(base + '.gpx', _gpxTrack(t), 'application/gpx+xml', 2000);
-      else appDownload(base + '.kml', _kmlTrack(t), 'application/vnd.google-earth.kml+xml', 2000);
+      gpxKmlSave(t.name.replace(/[^\w가-힣]+/g, '_'), fmt, { name: t.name, route: t.pts });
     }
     function tpImportTrack() {
-      _tpPickFile(async (text) => {
-        let pts = []; try { pts = _parseTrackFile(text); } catch(e) { _swallow(e); }
-        if (pts.length < 2) { uiAlert('파일에서 트랙(경로)을 찾지 못했습니다.\n(GPX rte/trk / KML LineString 지원)'); return; }
+      gpxKmlPick(async (text) => {
+        const pts = gpxKmlTrack(gpxKmlParse(text));
+        if (pts.length < 2) { uiAlert('파일에서 트랙(경로)을 찾지 못했습니다.\n(GPX rte/trk / KML LineString · gx:Track 지원)'); return; }
         const arr = tpTracks();
         const name = (await uiPrompt('트랙 이름', 'TRK' + (arr.length + 1)) || '').trim() || ('TRK' + (arr.length + 1));
-        arr.push({ name, pts: pts.map((p, k) => ({ ident: p.ident || ('WP' + (k + 1)), lat: p.lat, lon: p.lon })) });
+        arr.push({ name, pts: pts.map((p, k) => ({ ident: p.name || ('WP' + (k + 1)), lat: p.lat, lon: p.lon })) });
         _tpSave('tpTracks', arr);
         uiAlert(`트랙 "${name}"(${pts.length}개 지점)을 가져왔습니다.`);
         switchMode('TRACKPOINT');

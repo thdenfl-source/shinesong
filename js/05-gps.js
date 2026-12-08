@@ -314,15 +314,10 @@ let vorCrsLine = L.polyline([],{color:'#44aaff',weight:1.5,dashArray:'10 5',opac
 let spdVecLine = L.polyline([], {color:'#ff1744', weight:2.5, opacity:0.95}).addTo(leafMap);
 let spdVecHead = L.polygon([],  {color:'#ff1744', weight:1, fillColor:'#ff1744', fillOpacity:1, opacity:1}).addTo(leafMap);
 
-// FDR 재생 여부 — 선언이 FDR 블록(아래쪽)에 있었는데 여기서 먼저 읽어
-// 기동 중 TDZ 예외("Cannot access '_fdrPlaying' before initialization")가
-// 조용히 삼켜지고 있었다. 첫 사용처보다 앞으로 옮겨 근본 원인을 없앤다.
-let _fdrPlaying = false;
-
 function updateSpeedVector() {
   // 1분 예상궤적: 선회 중(뱅크)에는 선회율+바람을 적분한 곡선,
-  // 직진 시에는 기존처럼 직선. GPS/FDR 모드는 지상속도·트랙 그대로 직선.
-  const simMode = !gpsMode && !_fdrPlaying;
+  // 직진 시에는 기존처럼 직선. GPS 모드는 지상속도·트랙 그대로 직선.
+  const simMode = !gpsMode;
   const airSpd = Math.min(Math.max(S.spd || 0, 0), 130);   // 130kt 상한
   const wEff = (simMode) ? effectiveWindSpd() : 0;
   const wt = normA(windDir + 180) * D2R;
