@@ -98,7 +98,7 @@ const DIAG_FILE_LABEL = {
   '55-sar-pattern': '수색 패턴', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
   '61-admin': '관리', '62-ka32': 'KA-32 계기', '62b-ka32con': 'KA-32 콘솔', '63-s92': 'S-92 계통', '63b-s92con': 'S-92 콘솔',
   '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
-  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK', '71-devscr': '기기 분리(휴대 기기 화면)', '72-radio': '무전 음성(TEAM WORK)', '73-feedback': '건의사항', '74-relay': '인터넷 중계 상태', '75-firstflt': '첫 비행 5분', '76-keys': '단축키 바꾸기', '77-glove': '큰 단추 모드', 'remote-view': '휴대 기기 화면 보기',
+  '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK', '71-devscr': '기기 분리(휴대 기기 화면)', '72-radio': '무전 음성(TEAM WORK)', '73-feedback': '건의사항', '74-relay': '인터넷 중계 상태', '76-keys': '단축키 바꾸기', '77-glove': '큰 단추 모드', 'remote-view': '휴대 기기 화면 보기',
 };
 // 진단 기록 화면에 보일 파일 이름표(표에 없으면 파일 이름 그대로)
 function diagFileLabel(f) { const k = String(f).replace(/^js\//, '').replace(/\.js$/, ''); return DIAG_FILE_LABEL[k] || k; }

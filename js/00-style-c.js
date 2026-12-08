@@ -251,7 +251,7 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
 /* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
 @media (pointer: coarse) {
-  .arc-u button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
+  .arc-u button, .g4-k { min-height: 40px; min-width: 40px; font-size: 13px; }
   .arc-knob { min-width: 48px; min-height: 48px; }
   .page-tab { min-height: 36px; }
 }
@@ -284,7 +284,7 @@ html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 .tabs-scroll.sc-l.sc-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-scroll { scroll-behavior: smooth; }
 /* ③ 단추 — 모양 · 움직임 · 상태를 한 규칙으로: 누르면 살짝 눌림 · 자판으로 고르면 하늘색 테 · 못 쓰면 흐리게 */
-.sim-btn, .page-tab, .arc-u button, .acui-tour .sim-btn {
+.sim-btn, .page-tab, .arc-u button {
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 0.08s ease;
 }
 .sim-btn:active, .arc-u button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }

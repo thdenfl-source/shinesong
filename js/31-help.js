@@ -75,7 +75,6 @@ const HELP_TOUR_COMMON = [
   ['창 고르기', '창 위의 탭(PFD · CDU · MAP · 3D …)을 누르면 그 창에 띄울 화면을 바꿉니다. 고른 배치는 이 기종에 맞춰 기억합니다.'],
   ['분할', '지도 창의 분할 단추로 2 · 3 · 4 분할을 바꿉니다. 창 사이 경계를 끌면 비율이 바뀝니다.'],
   ['SIM · 3D', 'SIM 모드를 켜면 조이스틱(또는 화면 막대)으로 직접 조종합니다. 3D 창의 조종석 ON 으로 1인칭 조종석을 봅니다.'],
-  ['🛫 첫 비행 5분', '아래 단추 · 도구 메뉴의 \'🛫 첫 비행 5분\' — 시동부터 이륙(지면 위 500 ft)까지 한 걸음씩 따라 해 봅니다. 할 일을 하면 저절로 넘어갑니다.'],
 ];
 const HELP_TOUR_AC = {
   aw189: [['흰수리 KUH-1CG', 'GLASS Cockpit — PFD · CDU · SYSTEM(MFD 계통) · UPPER(상부 콘솔) · LOWER(하부 콘솔) 탭이 있습니다. 시동은 UPPER 의 엔진 스위치부터.']],
@@ -148,8 +147,7 @@ function _helpTab(tab, card) {
   } else if (tab === 'items') {
     body.innerHTML = `<div class="help-list">${HELP_ITEMS.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
   } else if (tab === 'tour') {
-    body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>` +
-      '<div class="help-acts"><button type="button" class="sim-btn on" data-act="ffOpen">🛫 첫 비행 5분 — 시동부터 이륙까지 따라 하기</button></div>';
+    body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
     lsSet(`tour:${AC_TYPE}`, '1');
   } else {
     body.innerHTML = Object.entries(HELP_CARDS).map(([k, [t, L]]) =>
