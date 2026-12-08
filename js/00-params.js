@@ -51,7 +51,8 @@ const TUNE_DEFAULT = {
   tcas: { raNm: 3, raFt: 600, raTau: 25, taNm: 6, taFt: 1200, taTau: 40, taNear: 2 },
   // AFCS(14-simmode.js) — ALT 피치 축: 1fpm 차이마다 k° · 최대 max° · Vy 아래 hys kt 에서 컬렉티브로 ·
   //   Vy+guard kt 안으로 들어오면 기수 들기를 줄인다(속도를 지나치게 잃지 않게) · CRHT 지면 거르기(s)
-  afcs: { altPitchK: 0.0025, altPitchMax: 4, altPitchHys: 5, altPitchGuard: 15, crhtGndTau: 2 },
+  //   상위모드 걸기 속도(흰수리 운용 절차 — 01-state.js afcsEngageWhy): IAS iasMin kt 이상 · HDG hdgMin kt 이상(ALT 는 0kt ~ VNE)
+  afcs: { altPitchK: 0.0025, altPitchMax: 4, altPitchHys: 5, altPitchGuard: 15, crhtGndTau: 2, iasMin: 40, hdgMin: 45 },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },
   // 기종별 조종 특성(14-simmode.js simHand) — 흰수리 기준 1 · 큰 값일수록(시간) 굼뜨고 · 작은 값일수록(빠르기) 굼뜨다

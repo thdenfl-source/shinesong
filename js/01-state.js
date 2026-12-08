@@ -108,6 +108,41 @@ let hdgTurnDir = 0;
 // 조종사가 AFCS 를 손댄 때(ms) — 이 직후(0.6초 안)에 풀린 모드는 스스로 푼 것(경보 없음 · 03-pfd.js 모드 풀림 경보)
 let _pilotInT = -1e9;
 function afcsCmd() { _pilotInT = performance.now(); }
+// ── 상위모드 걸기 조건(흰수리 운용 절차) — IAS 40kt 이상 · HDG 45kt 이상 · ALT 0kt ~ VNE(00-params.js TUNE.afcs) ──
+//   걸 때만 따진다(이미 걸린 모드는 속도가 떨어져도 그대로 · 누르면 푼다). 못 걸면 까닭을 알림으로 보이고 아무것도 바꾸지 않는다.
+//   ALT 가 잡는 축(Vy 아래 컬렉티브 · Vy 이상 피치)은 14-simmode.js afcsAltPitch.
+//   팬더는 제 교범(CDV 155 — 48f-panther-lowcon-op.js plcCdvEnv · IAS 30 · HDG 26kt)을 따르고 고정익(CN-235)은 따지지 않는다.
+function afcsIasNow() { return simModeOn && typeof simAirspeed === 'function' ? simAirspeed() : (S.spd || 0); }
+function afcsIasMin() { return acFixedWing() || acIs('as565') ? 0 : TUNE.afcs.iasMin; }
+function afcsEngageWhy(k) {
+  if (acFixedWing()) return '';
+  if (acIs('as565')) { try { return typeof plcCdvEnv === 'function' ? plcCdvEnv(k === 'ias' ? 'as' : k) : ''; } catch (e) { _swallow(e); return ''; } }
+  const ias = afcsIasNow(), kt = v => `${Math.round(v)}kt`;
+  if (k === 'ias' && ias < TUNE.afcs.iasMin) return `IAS — ${TUNE.afcs.iasMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
+  if (k === 'hdg' && ias < TUNE.afcs.hdgMin) return `HDG — ${TUNE.afcs.hdgMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
+  if (k === 'alt' && typeof simVne === 'function') { const vne = simVne(); if (ias > vne) return `ALT — VNE(${kt(vne)}) 아래에서 겁니다(지금 ${kt(ias)})`; }
+  return '';
+}
+// 걸 수 있으면 true · 못 걸면 까닭을 알리고 false
+function afcsEngageOk(k) {
+  const why = afcsEngageWhy(k);
+  if (why) { try { uiToast(why, 'warn', 2500); } catch (e) { _swallow(e); } return false; }
+  return true;
+}
+// IAS 를 걸 수 없는 속도에서 IAS 노브를 돌리면 — 기준만 고른다고 알린다(4초에 한 번)
+let _afcsHintT = -1e9;
+function afcsIasLowHint() {
+  if (!afcsEngageWhy('ias') || performance.now() - _afcsHintT < 4000) return;
+  _afcsHintT = performance.now();
+  try { uiToast(`IAS 는 ${TUNE.afcs.iasMin}kt 이상에서 겁니다 — 노브는 기준 속도만 고릅니다(그 아래에서는 조종간 · 4-WAY 전후 트림으로 속도를 냅니다)`, '', 3000); } catch (e) { _swallow(e); }
+}
+// NAV 가 풀릴 때 롤 축을 넘겨받는다 — 지금 헤딩 유지(HDG). HDG 를 걸 수 없는 속도(45kt 아래)면 날개만 수평으로 두고 HDG 는 걸지 않는다
+function afcsHdgRevert() {
+  bankTarget = 0;
+  selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;
+  if (afcsEngageWhy('hdg')) { hdgSelOn = false; rollApOn = false; return false; }
+  hdgSelOn = true; rollApOn = true; return true;
+}
 // AFCS가 뱅크를 지령할 때의 롤 프로파일 — 각가속도를 제한해 롤인/롤아웃이 부드럽게
 // (즉시 뱅크가 서지 않고, 목표 뱅크에 오버슛 없이 사그라들며 들어간다)
 let _rollRate = 0;                 // 현재 롤 각속도(°/s)
@@ -764,6 +799,7 @@ function altLimMsgs() {
 }
 function toggleAltHold() {
   afcsCmd();
+  if (!altHoldOn && !afcsEngageOk('alt')) return;   // ALT — 0kt ~ VNE 에서 건다
   altHoldOn = !altHoldOn;
   if (altHoldOn) hhtOn = false;
   if (altHoldOn) {
@@ -1135,9 +1171,7 @@ function toggleNavAp() {
   if (!navApOn) {
     navBcOn = false;                 // 백코스도 함께 푼다
     if (holdOn) holdExit();          // NAV 해제 시 홀딩도 해제
-    bankTarget = 0;
-    selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;   // 현재 헤딩 유지로 복귀
-    hdgSelOn = true; rollApOn = true;
+    afcsHdgRevert();                 // 현재 헤딩 유지로 복귀(45kt 아래면 HDG 없이 날개 수평)
   }
   try { updateApInhibit(); } catch(e) { _swallow(e); }
 }

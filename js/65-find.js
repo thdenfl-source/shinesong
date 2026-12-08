@@ -6,7 +6,7 @@
 //   ↑ ↓ 로 고르고 Enter 로 연다 · Esc 로 닫는다. 초성만 쳐도 된다(ㅅㅎ → 소화).
 const FIND_ITEMS = [
   ['🌙 환경(날씨 · 시정 · 바다 상태 · 뇌우 · 해무 · 착빙 · 돌풍)', 'toggleEnvPanel', '날씨 기상 비 눈 안개 구름 실링 시정 야간 NVG 바다 파도 해상상태 뇌우 번개 천둥 난기류 돌풍 해무 착빙 결빙 외기온도'],
-  ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기)', 'toggleFirePanel', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU'],
+  ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기 — 🎬 시나리오 · 🚨 비상절차)', 'scnEmgOpen', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU 비상절차 교관', ['toggleFirePanel']],
   ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
@@ -15,13 +15,10 @@ const FIND_ITEMS = [
   ['⚙ 설정(조이스틱 · 단위 · 내보내기)', 'toggleSettings', '설정 옵션 조이스틱 단위 백업 내보내기 들여오기 키'],
   ['📻 교신 연습', 'toggleRadioPractice', '교신 무선 ATC 관제 MAYDAY 무전'],
   ['👨‍✈️ 부조종사(PM) — 콜아웃 · 체크리스트', 'toggleCrewPm', '부조종사 PM 콜아웃 체크리스트 승무원'],
-  ['🚤 협동 자산(함정 · 고속단정)', 'toggleAssets', '함정 고속단정 협동 구조 자산 인계'],
   ['✈ 협동 비행 → 👥 TEAM WORK 🌐 같은 하늘', 'teamSkyOpen', '편대 협동비행 두대 윙맨 같은하늘 함께 날기 다른 기기 기체'],
   ['📱 기기 분리 — CDU 를 휴대폰 · 태블릿 · 새 창에', 'rdPanel', '기기 분리 휴대폰 태블릿 아이패드 스마트폰 폰 카메라 QR 외부 장치 두번째 모니터 보조 화면 시현창 CDU 원격 리모트 분리'],
   ['💡 건의사항(개선 의견 보내기 · 관리자 보기)', 'toggleFeedback', '건의 의견 제안 개선 불편 오류 고장 신고 피드백 관리자'],
   ['⌨ 단축키 바꾸기(기능마다 내 글쇠)', 'keysOpen', '단축키 키보드 글쇠 키 바꾸기 배정 PTT V 무전 트림 keyboard shortcut remap hotkey'],
-  ['🧤 큰 단추 모드(장갑 · 진동 — 켜기 · 끄기)', 'gloveToggle', '큰 단추 장갑 진동 떨림 손가락 터치 크게 두 번 눌림 잘못 누름 글자 크기 태블릿 glove big button touch'],
-  ['🛫 첫 비행 5분(시동부터 이륙까지 안내)', 'ffOpen', '처음 신규 훈련생 입문 시동 냉시동 이륙 호버 투어 안내 따라하기 연습 start takeoff tutorial'],
   ['🛰 인터넷 중계(상태 · 중계 점검 · 예비 중계)', 'relayOpen', '중계 인터넷 MQTT 브로커 relay 서버 끊김 지연 느림 연결 예비 TEAM 기기 분리 무전'],
   ['👥 TEAM WORK(조종사 · 전탐사 · 관제사 · 모니터)', 'toggleTeam', '팀워크 팀 방 그룹 함께 공유 위치 화면 인터콤 음성 통화 마이크 헤드셋 전탐사 관제사 모니터 좌표 전송 VENDOR'],
   ['📡 ATC 관제석', 'openAtc', 'ATC 관제 관제석 교관'],

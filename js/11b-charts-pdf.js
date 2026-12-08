@@ -1074,7 +1074,6 @@ appRegister({
   togglePfdOverlay,
   toggleCduOverlay,
   toggleMapOverlay,
-  toggleFpv,
   dgAdjust,
   setSimSpeed,
   toggleHoldEntry,

@@ -6,6 +6,8 @@
 // 담는 것: 기종 · 자리 · 고도 · 기수 · 속도 · 땅 위인가 · 바람 · 환경(29-env.js 시간대 · 시정 · 비 · NVG · 바다 상태)
 //          연료(흰수리 lbs · Bell 갤런과 W&B) · 비행계획(지점 · 활성 지점) · SAR 요구조자 · 배속
 // JSON 파일로 내보내고 들여올 수 있다(다른 기기 · 교관끼리 나누기). 지도 창 · 3D 창의 🎬 SCN 단추로 연다.
+// 창 아래 '🚨 비상절차(교관)' — 교관이 비행 중에 거는 것(🔥 화재 · 소화 · ⚡ 송전선 · 케이블). 조종석 🧰 도구 메뉴에서 이리로 옮겼다.
+//   뒤 파일이 SCN_EMG 에 줄을 더한다([이름, 함수 이름, () => 지금 상태 글]) — 이 파일은 그 파일들을 모른다.
 // ══════════════════════════════════════════════════════
 const SCN_KEY = 'scnList';
 // 목록은 메모리(_scnMem)에 두고 IndexedDB(28-debrief.js 의 'shinesong' 데이터베이스 · 비행 저장과 같은 곳)에 적는다 —
@@ -151,9 +153,26 @@ function scnImport(text) {
   uiToast(n ? `시나리오 ${n}개를 들여왔습니다` : '시나리오 파일을 읽지 못했습니다', n ? '' : 'err');
   return n;
 }
+// ── 🚨 비상절차(교관) ──
+const SCN_EMG = [];
+function _scnEmgHtml() {
+  return SCN_EMG.map(([t, , st], i) => { let s = ''; try { s = st ? st() : ''; } catch (e) { _swallow(e); } return `<button class="sim-btn${/ON|불/.test(s) ? ' on' : ''}" data-scn="emg:${i}">${t}${s ? ' — ' + s : ''}</button>`; }).join('');
+}
+function _scnEmgRun(i) {
+  const it = SCN_EMG[i]; if (!it) return;
+  try { const fn = window[it[1]]; if (typeof fn === 'function') fn(); } catch (e) { _swallow(e); }
+  scnRender();
+}
+// 🔍 기능 찾기에서 — 시나리오 창을 비상절차 묶음에 맞춰 열고 그 줄을 누른다(fn — 함수 이름)
+function scnEmgOpen(fn) {
+  if (!_scnWin.isOpen()) _scnWin.open();
+  const e = document.querySelector('#scn-wrap .scn-emg'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
+  if (fn) _scnEmgRun(SCN_EMG.findIndex(x => x[1] === fn));
+}
 // ── 창 ──
 function scnRender() {
   const w = document.getElementById('scn-wrap'); if (!w) return;
+  const em = w.querySelector('[data-scnv="emg"]'); if (em) em.innerHTML = _scnEmgHtml();
   const a = scnList(), fmt = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   w.querySelector('[data-scnv="list"]').innerHTML = a.length ? a.map((sc, i) => `<div class="scn-item"><div><b>${sc.name.replace(/</g, '&lt;')}</b>` +
     `<small>${(typeof AC_TYPES !== 'undefined' && AC_TYPES[sc.ac]) ? AC_TYPES[sc.ac].name : 'KUH-1CG'}${sc.lay && Object.keys(sc.lay).length ? ' · 창 배치' : ''} · ${Math.round(sc.pos.alt)}ft · ${Math.round(sc.pos.spd)}kt · 바람 ${Math.round(sc.wind ? sc.wind.dir : 0)}°/${Math.round(sc.wind ? sc.wind.spd : 0)}kt · 지점 ${(sc.wps || []).length}${sc.sar ? ' · SAR' : ''} · ${fmt(sc.at)}</small></div>` +
@@ -166,7 +185,8 @@ const _scnWin = appModal('scn-wrap', {
     w.innerHTML = `<div class="scn-box"><div class="scn-bar"><b>🎬 시나리오 (SCN)</b><button class="sim-btn" data-scn="close">✕</button></div>` +
       `<div class="scn-new"><input type="text" maxlength="40" placeholder="이름 (예: 착함 · 야간 · 해상 4)" data-scnv="name"><button class="sim-btn on" data-scn="save">지금 상태 저장</button></div>` +
       `<div class="scn-list" data-scnv="list"></div>` +
-      `<div class="scn-io"><button class="sim-btn" data-scn="export">파일로 내보내기</button><label class="sim-btn">파일 들여오기<input type="file" accept=".json,application/json" data-scnv="file" hidden></label></div></div>`;
+      `<div class="scn-io"><button class="sim-btn" data-scn="export">파일로 내보내기</button><label class="sim-btn">파일 들여오기<input type="file" accept=".json,application/json" data-scnv="file" hidden></label></div>` +
+      `<div class="scn-emg"><b>🚨 비상절차 (교관)</b><div data-scnv="emg"></div></div></div>`;
     w.querySelector('[data-scnv="file"]').addEventListener('change', e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       f.text().then(scnImport); e.target.value = '';
@@ -180,8 +200,9 @@ const _scnWin = appModal('scn-wrap', {
     else if (k === 'set') scnStartSet(scnList()[+i]);
     else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });
     else if (k === 'export') scnExport();
+    else if (k === 'emg') _scnEmgRun(+i);
   },
   onOpen: () => scnRender(),
 });
 function toggleScenario() { _scnWin.toggle(); }
-try { appRegister({ toggleScenario }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleScenario, scnEmgOpen }); } catch (e) { _swallow(e); }

@@ -46,10 +46,11 @@ export async function run(page, t) {
     const on = () => { const seen = []; const proto = CanvasRenderingContext2D.prototype, oT = proto.fillText; let col = null;
       proto.fillText = function (x, ...a) { if (String(x) === 'IAS') col = this.fillStyle; return oT.call(this, x, ...a); };
       try { drawPFD(); } finally { proto.fillText = oT; } return col; };
+    const spd0 = S.spd; S.spd = 100;   // IAS 는 40kt 이상에서 건다(01-state afcsEngageWhy)
     const o = { sim: simModeOn, c0: on(), m0: iasModeOn() };
     fcpSync('ias'); o.c1 = on(); o.m1 = iasModeOn(); o.lamp1 = document.querySelector('#fcp-simple [data-fk="ias"]') ? null : null;
     fcpSync('ias'); o.c2 = on(); o.m2 = iasModeOn();
-    applyDelta('spd', 5); o.m3 = iasModeOn(); applyDelta('spd', -5); afcsReleaseAll();
+    applyDelta('spd', 5); o.m3 = iasModeOn(); applyDelta('spd', -5); afcsReleaseAll(); S.spd = spd0;
     return o;
   });
   t.ok(!I.sim && !I.m0 && I.m1 && !I.m2 && !I.m3 && I.c0 !== I.c1 && I.c2 === I.c0,

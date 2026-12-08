@@ -251,23 +251,10 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #pfdov-size span { flex: 0 0 auto; min-width: 34px; text-align: center; color: #9fb4c6; font: bold 10px 'Helvetica Neue', Arial, sans-serif; }
 /* ── 손가락으로 쓰는 기기(51-touch.js) — 콘솔 · 무전기 · 오버헤드 단추를 누르기 쉽게 크게 · 확대한 계기판은 손이 끄는 대로 ── */
 @media (pointer: coarse) {
-  .arc-u button, .g4-k, .acui-tour .sim-btn { min-height: 40px; min-width: 40px; font-size: 13px; }
+  .arc-u button, .g4-k { min-height: 40px; min-width: 40px; font-size: 13px; }
   .arc-knob { min-width: 48px; min-height: 48px; }
   .page-tab { min-height: 36px; }
 }
-/* 큰 단추 모드(77-glove.js · html.glove) — 장갑 · 진동: 누를 곳을 손가락 크기로 · 글자 크게 · 사이를 조금 띄운다 */
-html.glove .sim-btn { min-height: 40px; padding: 8px 6px; font-size: 13px; }
-html.glove #map-sim-bar .sim-btn { padding: 8px 2px; font-size: 11px; }   /* 좁은 지도 아래 줄 — 높이만 키우고 글자는 조금만(잘림이 늘지 않게) */
-html.glove .page-tab, html.glove .split-tab, html.glove .grip-tab, html.glove .msn-tab, html.glove .atc-tab,
-html.glove .ck-mode-tab, html.glove .ship-tab { min-height: 42px; font-size: 13px; }
-html.glove .arc-u button, html.glove .g4-k, html.glove .c5-key, html.glove .fp-key, html.glove .fp-pad-key,
-html.glove .trim-cell, html.glove .simspd-btn, html.glove .ship-num, html.glove .rnp-btn, html.glove .po-btn,
-html.glove .rc-opt, html.glove .tools-btn, html.glove .sim-mode-btn, html.glove .coll-btn, html.glove .pedal-btn,
-html.glove .gate-ac-btn, html.glove .gate-mode-btn { min-height: 44px; min-width: 44px; font-size: 14px; }
-html.glove .arc-knob { min-width: 56px; min-height: 56px; }
-html.glove .set-box select, html.glove .set-box input, html.glove .set-row select { min-height: 40px; font-size: 14px; }
-html.glove .set-row > div { gap: 6px; }
-html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 #pfd-wrap.tz-on, .tz-on { touch-action: none; }
 #pfd { touch-action: manipulation; }
 /* ── 디자인 A(52-design.js) ── */
@@ -284,7 +271,7 @@ html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 .tabs-scroll.sc-l.sc-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-scroll { scroll-behavior: smooth; }
 /* ③ 단추 — 모양 · 움직임 · 상태를 한 규칙으로: 누르면 살짝 눌림 · 자판으로 고르면 하늘색 테 · 못 쓰면 흐리게 */
-.sim-btn, .page-tab, .arc-u button, .acui-tour .sim-btn {
+.sim-btn, .page-tab, .arc-u button {
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 0.08s ease;
 }
 .sim-btn:active, .arc-u button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
