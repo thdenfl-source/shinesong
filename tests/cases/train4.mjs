@@ -92,13 +92,13 @@ export async function run(page, t) {
     appSet.callsign = 'Coastguard zero one'; appSetSave();
     // 모든 설정 — 조이스틱 배정 · 단위도 들어가고, 들여오면 되돌아온다 · 단위 단추
     localStorage.setItem('joyBinds', JSON.stringify({ 3: 'gspd' }));
-    sw.querySelector('[data-set="unit:alt=m"]').click(); o.unitM = unitAlt === 'm' && localStorage.getItem('unitAlt') === 'm';
+    sw.querySelector(`[data-arg='["unit-alt","m"]']`).click(); o.unitM = unitAlt === 'm' && localStorage.getItem('unitAlt') === 'm';
     const all = settingsCollect(); o.allKeys = !!all.joyBinds && all.unitAlt === 'm' && /조종 장치/.test(settingsSummary(all)) && /단위/.test(settingsSummary(all));
-    document.querySelector('#set-wrap [data-set="unit:alt=ft"]').click();
+    document.querySelector(`#set-wrap [data-arg='["unit-alt","ft"]']`).click();
     localStorage.removeItem('joyBinds');
     o.imp = settingsImport(JSON.stringify({ joyBinds: all.joyBinds, unitAlt: 'm' })) === 2 && localStorage.getItem('joyBinds') === all.joyBinds;
     setUnit('alt', 'ft'); localStorage.removeItem('joyBinds');
-    o.joyRow = !!document.querySelector('#set-wrap [data-set="joy:1"]') && !!document.querySelector('#set-wrap [data-set="kbd:1"]');
+    o.joyRow = !!document.querySelector('#set-wrap [data-sid="joyMap"] .sim-btn') && !!document.querySelector('#set-wrap [data-sid="keys"] .sim-btn');
     sw.style.display = 'none';
     // 도구 메뉴 — 누르면 메뉴 · 메뉴에서 설정
     toggleTools(); const tm = document.getElementById('tools-menu');

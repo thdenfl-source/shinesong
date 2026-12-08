@@ -139,21 +139,14 @@ async function sqrScan() {
     for (;;) { const txt = await qrScan(host, /^SSET\|/); const r = await sqrFeed(txt); _sqrStatus(r); if (!r.ok || r.done) break; }
   } catch (e) { _sqrStatus({ ok: false, why: '카메라를 쓸 수 없습니다 — 코드 붙여 넣기를 쓰세요' }); _swallow(e); }
 }
-// 설정 창(⚙ — 33-train4.js · 54-design-c.js 분류)에 줄을 더한다
-function _sqrSetRow() {
-  const box = document.querySelector('#set-wrap .set-box'); if (!box || box.querySelector('[data-sqr-row]')) return;
-  const note = box.querySelector('.set-note');
-  const row = document.createElement('div'); row.className = 'set-row'; row.dataset.sqrRow = '1';
-  row.innerHTML = `<span>모든 설정 — 다른 기기로(QR)</span><div><button class="sim-btn" data-act="sqrShow">📤 QR 만들기</button><button class="sim-btn" data-act="sqrRead">📷 QR 읽기 · 붙여 넣기</button></div>`;
-  box.insertBefore(row, note || null);
-  try { dzSetDecorate(); } catch (e) { _swallow(e); }
-}
+// ⚙ 설정 연결 · 자료 탭의 한 줄(33-train4.js SET_ROWS — 안내 글 앞에)
+setRowAdd({ id: 'sqr', t: '모든 설정 — 다른 기기로(QR)', cat: 'data', b: [['show', '📤 QR 만들기'], ['read', '📷 QR 읽기 · 붙여 넣기']], do: k => k === 'show' ? sqrShow() : sqrRead() }, 'dataNote');
 try { appRegister({ helpCard, sqrShow, sqrRead }); } catch (e) { _swallow(e); }
 (function hqInit() {
-  // 다시 그리는 창들(설정 · 수색 패턴 · 투하 · 도움말)을 지켜보며 붙인다
-  const go = () => { try { _hcDecorate(); _sqrSetRow(); } catch (e) { _swallow(e); } };
+  // 다시 그리는 창들(수색 패턴 · 투하 · 도움말)을 지켜보며 붙인다
+  const go = () => { try { _hcDecorate(); } catch (e) { _swallow(e); } };
   // 창을 다시 그리는 함수가 끝나면 곧바로 붙인다(깜박이지 않게 — 그 함수들의 연결점)
-  ['spatRender', 'dropRender', 'setRender'].forEach(n => appHook(n, go));
+  ['spatRender', 'dropRender'].forEach(n => appHook(n, go));
   //   새로 붙는 창(도움말 등)은 body 를 지켜본다 — 예전의 0.4초 되풀이는 뺐다(최적화 23 · 수색 패턴 · 투하 창은 열 때 다시 그린다)
   try { new MutationObserver(go).observe(document.body, { childList: true, subtree: false }); } catch (e) { _swallow(e); }
 })();

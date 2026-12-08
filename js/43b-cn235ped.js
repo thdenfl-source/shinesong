@@ -137,7 +137,7 @@ if (CN_ON) {
   appKeyOn('down', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (appKeyTyping(e)) return;
-    try { if (typeof kbdShortcuts !== 'undefined' && !kbdShortcuts) return; if (joyKeyOwned(e)) return; } catch (er) { _swallow(er); }
+    if (!kbdShortcuts) return;
     const k = e.key;
     if (k === 'g' || k === 'G') { if (!e.repeat) cnGearToggle(); }
     else if (k === 'f') cnFlapStep(1);

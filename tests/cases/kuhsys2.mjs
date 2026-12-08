@@ -16,10 +16,10 @@ export async function run(page, t) {
     fadecSync(); o.startOff = !cnt(texts(() => drawPFD()));
     // ── 8.33 kHz ──
     CDU_ACT.switchMode('HOME'); await w(20);
-    CDU_ACT.setComSpacing('8.33'); await w(20);
+    setRowDo('com', '8.33'); await w(20);   // 설정 줄(SET_ROWS 'com' — CDU Settings · ⚙ 같은 표)
     const s0 = R.state().freqs.com1.stb; cduKnobOp('R', 'rotIn', 1); o.k833 = [s0, R.state().freqs.com1.stb, document.getElementById('h-com1-stb').textContent];
     cduKnobOp('R', 'rotIn', 1); cduKnobOp('R', 'rotIn', 1); cduKnobOp('R', 'rotIn', 1); o.k833b = R.state().freqs.com1.stb;
-    CDU_ACT.setComSpacing('25'); await w(20); o.k25 = document.getElementById('h-com1-stb').textContent;
+    setRowDo('com', '25'); await w(20); o.k25 = document.getElementById('h-com1-stb').textContent;
     // ── Flight ID ──
     CDU_ACT.switchMode('TCAS_XPDR'); await w(20);
     CDU_ACT.fidEditToggle(); await w(20); o.fidLbl = /Data Entry/.test(document.getElementById('cdu-lbl-R').textContent);

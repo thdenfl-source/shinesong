@@ -726,6 +726,7 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
 #keys-wrap .ky-row.moved kbd { color: #7dff9a; border-color: #2f7a45; }
 #keys-wrap .ky-row.wait kbd { color: #ffd23a; border-color: #ffd23a; }
 #keys-wrap .ky-msg { min-height: 1em; padding: 6px 12px 0; font-size: 12px; color: #8fd3ff; }
+#keys-wrap .ky-grp { padding: 10px 0 2px; font-size: 11px; color: var(--c-muted); letter-spacing: 1px; }
 #keys-wrap .ky-btns { display: flex; justify-content: flex-end; padding: 6px 12px 0; }
 `;
   if (st) st.textContent += css;

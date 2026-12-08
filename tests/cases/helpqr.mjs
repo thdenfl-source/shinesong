@@ -24,9 +24,9 @@ export async function run(page, t) {
     o.done = last && last.done; o.back = localStorage.getItem('unitAlt') === 'm' && JSON.parse(localStorage.getItem('layout:aw189')).n === 2 && localStorage.getItem('qrTestBig') === big;
     localStorage.removeItem('qrTestBig'); localStorage.removeItem('fplTestX'); localStorage.removeItem('unitAlt'); localStorage.removeItem('layout:aw189');
     // 설정 창 — 연결 · 자료 탭에 'QR' 줄
-    toggleSettings(); await w(100); dzSetTab('data'); await w(50);
-    const row = document.querySelector('#set-wrap [data-sqr-row]'); o.row = !!row && row.style.display !== 'none';
-    dzSetTab('sound'); o.rowHidden = !!row && document.querySelector('#set-wrap [data-sqr-row]').style.display === 'none'; toggleSettings(); dzSetTab('sound');
+    toggleSettings(); await w(100); setRowTab('data'); await w(50);
+    const row = document.querySelector('#set-wrap [data-sid="sqr"]'); o.row = !!row && row.style.display !== 'none';
+    setRowTab('sound'); o.rowHidden = !!row && document.querySelector('#set-wrap [data-sid="sqr"]').style.display === 'none'; toggleSettings(); setRowTab('sound');
     // QR 그림
     await sqrShow(); for (let i = 0; i < 30 && !document.querySelector('#sqr-wrap .sqr-qr svg'); i++) await w(100);
     o.svg = !!document.querySelector('#sqr-wrap .sqr-qr svg') && /1 \/ \d+/.test(document.querySelector('#sqr-wrap .sqr-pg span').textContent);

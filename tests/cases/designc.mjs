@@ -20,19 +20,19 @@ export async function run(page, t) {
     const sw = document.getElementById('set-wrap');
     o.tabs = sw.querySelectorAll('.dz-set-tabs [data-cat]').length;
     const vis = () => [...sw.querySelectorAll('.set-row')].filter(r => r.style.display !== 'none').map(r => r.querySelector('span').textContent);
-    dzSetTab('unit'); o.unit = vis().join('|');
-    dzSetTab('view'); o.view = vis().join('|');
-    sw.querySelector('[data-cat="sound"]').click(); await w(50); o.sound = vis().some(t => /소리 크기/.test(t)) && vis().some(t => /관제 음성/.test(t));
-    // 화면 탭의 야간 모드 단추 — 누르면 바뀌고 창도 다시 그린다
-    dzSetTab('view'); const n0 = nightMode; sw.querySelector('[data-act="toggleNightMode"]').click(); await w(100);
-    o.night = nightMode !== n0 && /켬|끔/.test(sw.querySelector('[data-act="toggleNightMode"]').textContent) && sw.querySelectorAll('.dz-set-tabs').length === 1;
+    setRowTab('unit'); o.unit = vis().join('|');
+    setRowTab('view'); o.view = vis().join('|');
+    sw.querySelector('.dz-set-tabs [data-cat="sound"]').click(); await w(50); o.sound = vis().some(t => /소리 크기/.test(t)) && vis().some(t => /관제 음성/.test(t));
+    // 화면 탭의 야간 모드 — [켬][끔] 중 꺼진 쪽을 누르면 바뀌고 창도 다시 그린다(켜진 단추가 새 값)
+    setRowTab('view'); const n0 = nightMode; sw.querySelector('[data-sid="night"] .sim-btn:not(.on)').click(); await w(100);
+    o.night = nightMode !== n0 && sw.querySelector('[data-sid="night"] .sim-btn.on').textContent === (nightMode ? '켬' : '끔') && sw.querySelectorAll('.dz-set-tabs').length === 1;
     if (nightMode !== n0) toggleNightMode();
-    toggleSettings(); dzSetTab('sound');
+    toggleSettings(); setRowTab('sound');
     return o;
   });
   t.ok(r.wrapped && r.hl > 15 && r.sh > 5, `둥근 계기에 유리 반사(위 +${r.hl}) · 테두리 안쪽 그늘(아래 −${r.sh})`);
   t.ok(r.gateGrid === 'grid' && /🚁/.test(r.gateIcon), `첫 화면 — 화면 모드를 그림 붙은 카드 격자로(${r.gateGrid} · ${r.gateIcon})`);
-  t.ok(r.tabs === 5 && /^단위$/.test(r.unit) && /야간/.test(r.view) && /3D 화질/.test(r.view) && /처음 안내/.test(r.view) && /창 배치/.test(r.view) && !/단위/.test(r.view) && r.sound,
+  t.ok(r.tabs === 5 && r.unit === '고도|거리|속도|온도' && /야간/.test(r.view) && /3D 화질/.test(r.view) && /처음 안내/.test(r.view) && /창 배치/.test(r.view) && !/단위/.test(r.view) && r.sound,
     `설정 — 탭 다섯 · 고른 탭만(단위: ${r.unit} / 화면: ${r.view})`);
   t.ok(r.night, '설정 화면 탭의 야간 모드 — 누르면 바뀌고 창이 다시 그려진다(탭은 하나)');
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));

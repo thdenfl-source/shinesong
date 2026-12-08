@@ -11,12 +11,12 @@ export async function run(page, t) {
 
   // ── 1 ⚙ 설정의 조종 장치 줄에서 연다 · 도구 메뉴 · 기능 찾기에도 ──
   await page.evaluate(() => toggleSettings());
-  await page.click('#set-wrap [data-act="dzSetTab"][data-cat="ctl"]');   // 🎮 조종 탭
-  const hasBtn = await page.evaluate(() => !!document.querySelector('#set-wrap [data-act="keysOpen"]'));
-  await page.click('#set-wrap [data-act="keysOpen"]');
+  await page.click('#set-wrap .dz-set-tabs [data-act="setRowTab"][data-cat="ctl"]');   // 🎮 조종 탭
+  const hasBtn = await page.evaluate(() => !!document.querySelector('#set-wrap [data-sid="keys"] .sim-btn'));
+  await page.click('#set-wrap [data-sid="keys"] .sim-btn');
   await page.waitForFunction(() => { const w = document.getElementById('keys-wrap'); return w && w.style.display === 'flex'; }, null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(() => { const w = document.getElementById('set-wrap'); if (w) w.style.display = 'none'; });
-  const O = await page.evaluate(() => ({ n: document.querySelectorAll('#keys-wrap .ky-row').length, acts: KEY_ACTS.filter(a => !a[2] || acIs(a[2])).length, tools: TOOLS.some(x => x[1] === 'keysOpen'), find: FIND_ITEMS.some(x => x[1] === 'keysOpen') }));
+  const O = await page.evaluate(() => ({ n: document.querySelectorAll('#keys-wrap .ky-row').length, acts: KEY_ACTS.filter(a => !a[2] || acIs(a[2])).length + JOY_ACTIONS.length, tools: TOOLS.some(x => x[1] === 'keysOpen'), find: FIND_ITEMS.some(x => x[1] === 'keysOpen') }));
   const V0 = await row('KeyV');
   t.ok(hasBtn && O.n === O.acts && O.tools && O.find && V0 && V0.kbd === 'V' && !V0.moved, `⚙ 설정 → ⌨ 단축키 바꾸기 — 기능 ${O.n}줄 · 무전 PTT 는 V · 도구 메뉴 · 기능 찾기에도`);
 

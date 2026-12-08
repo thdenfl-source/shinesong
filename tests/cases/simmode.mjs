@@ -1317,17 +1317,18 @@ async function part3(page, t) {
     key('keyup', 'ArrowUp'); hat(REST);
     simTrimReset();
 
-    // ⑤ 조종 장치 설정에서 ↑ 키를 다른 동작(ALT +)에 배정해 두면 키보드 트림은 비켜선다
-    joySetBind('kArrowUp', 'altUp');
-    const alt0 = altaSelGet();   // ALT + 는 ALT.A 목표 고도를 고른다(01-state.js)
-    key('keydown', 'ArrowUp'); key('keyup', 'ArrowUp');
-    const boundKey = { pitch: simTrim.pitch, alt: altaSel - alt0 };
-    simTrimReset(); selAlt = alt0; altHoldOn = false;
-
     joyBinds = savedBinds; joySave(); kbdShortcuts = savedKbd;
     return { btnArmed, btnClick, btnThree, btnPitch, btnHeld, btnStop,
-             hatClick, hatThree, hatRoll, hatHeld, dupKeyFirst, dupHeld, dupPadFirst, boundKey };
+             hatClick, hatThree, hatRoll, hatHeld, dupKeyFirst, dupHeld, dupPadFirst };
   })()`);
+  // ⑤ ⌨ 단축키에서 ↑ 글쇠를 조종 장치 동작(ALT +)에 주면 키보드 트림은 비켜선다(글쇠 배정은 76-keys 한 곳 — 단순화 7)
+  //   keyRemap 층은 실제 누름만 받으므로 page.keyboard 로 누른다
+  const bk0 = await page.evaluate(() => { const kbd = kbdShortcuts; kbdShortcuts = true; simTrimReset(); keyRemapSet({ ArrowUp: 'joy:altUp' }); return { kbd, alt: altaSelGet() }; });   // ALT + 는 ALT.A 목표 고도를 고른다(01-state.js)
+  await page.keyboard.press('ArrowUp');
+  joyTrim.boundKey = await page.evaluate(b => {
+    const r = { pitch: simTrim.pitch, alt: altaSel - b.alt };
+    keyRemapSet(lsJson('keyRemap', {})); simTrimReset(); selAlt = b.alt; altHoldOn = false; kbdShortcuts = b.kbd; return r;
+  }, bk0);
   t.eq(joyTrim.btnClick.roll, 0.5, `4방향 트림 딸깍 한 번이면 0.5° 다 (${joyTrim.btnClick.roll}°)`);
   t.ok(joyTrim.btnArmed && joyTrim.btnClick.timer === null && joyTrim.btnClick.int === null,
     '누르는 동안 홀드가 걸려 있다가 떼면 풀린다');
@@ -1345,7 +1346,7 @@ async function part3(page, t) {
     `그때도 누르고 있으면 이어 간다 — 뒤에 들어온 쪽이 홀드를 끊지 않는다 (${joyTrim.dupHeld}°)`);
   t.eq(joyTrim.dupPadFirst, 0.25, `햇이 먼저 들어와도 한 칸이다 (${joyTrim.dupPadFirst}°)`);
   t.ok(joyTrim.boundKey.alt === 100 && joyTrim.boundKey.pitch === 0,
-    `조종 장치에 배정한 키는 키보드 단축키가 또 받지 않는다 (ALT +${joyTrim.boundKey.alt} · 트림 ${joyTrim.boundKey.pitch}°)`);
+    `조종 장치 동작에 준 글쇠는 키보드 단축키가 또 받지 않는다 (ALT +${joyTrim.boundKey.alt} · 트림 ${joyTrim.boundKey.pitch}°)`);
 
   // ── SIM 모드에서 GSPD — 트림은 기준속도, 조종간은 fly-through ──
   // GSPD 가 걸리면 4방향 트림은 자세가 아니라 GSPD 기준속도를 옮긴다. 조종간을

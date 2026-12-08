@@ -517,51 +517,12 @@
         footer.innerHTML = cduFooter("switchMode('XPDR_MODE')", `<div class="nav-btn enter-btn-blue" data-act="confirmXpdr"><span>↩</span>Enter</div>`);
     }
 
+    // 설정 — 줄은 33-train4.js SET_ROWS(⚙ 설정과 같은 표) · 그리기는 09g-cdu-cl-ctl.js setRowsCdu
     function renderSettingsScreen(container, footer, title) {
       title.innerText = 'Settings';
-      const back = `<div data-act="switchMode" data-arg='["HOME"]' style="display:inline-flex;align-items:center;gap:4px;` +
+      container.innerHTML = `<div data-act="switchMode" data-arg='["HOME"]' style="display:inline-flex;align-items:center;gap:4px;` +
         `padding:5px 10px;margin-bottom:8px;border:1px solid #2a4a5a;border-radius:4px;background:#0a1620;color:#00cfff;` +
-        `font-size:10px;font-weight:bold;cursor:pointer;">🏠 홈</div>`;
-      const TOG = _setRowTog, ACT = _setRowAct;
-      // 단위 선택(2지선다) 행
-      const UNI = (kind, label, opts, cur) =>
-        `<div style="display:flex;align-items:center;justify-content:space-between;` +
-          `padding:8px 10px;margin-bottom:5px;border:1px solid #1e2630;border-radius:5px;background:#0a1116;">` +
-          `<div style="color:#cdd6df;font-size:12px;font-weight:bold;">${label}</div>` +
-          `<div style="display:flex;gap:4px;">` +
-          opts.map(o => `<div data-act="setUnit" data-arg='["${kind}","${o.v}');switchMode('SETTINGS"]' ` +
-            `style="cursor:pointer;padding:4px 12px;border-radius:4px;font-size:11px;font-weight:bold;` +
-            `border:1px solid ${cur===o.v?'#00e5ff':'#3a4653'};background:${cur===o.v?'#00303c':'#161c23'};` +
-            `color:${cur===o.v?'#00e5ff':'#8a97a5'};">${o.t}</div>`).join('') +
-          `</div></div>`;
-      container.innerHTML = back +
-        `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:2px 0 5px;">단위 (정보 표시)</div>` +
-        UNI('alt',  '고도', [{v:'ft',t:'ft'},   {v:'m',t:'m'}],      unitAlt) +
-        UNI('dist', '거리', [{v:'NM',t:'NM'},   {v:'km',t:'km'}],    unitDist) +
-        UNI('spd',  '속도', [{v:'kt',t:'kt'},   {v:'kmh',t:'km/h'}], unitSpd) +
-        UNI('temp', '온도', [{v:'C',t:'°C'},    {v:'F',t:'°F'}],     unitTemp) +
-        `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:5px;border:1px solid #1e2630;border-radius:5px;background:#0a1116;">` +
-          `<div style="color:#cdd6df;font-size:12px;font-weight:bold;">자리(CDU · MFD)</div><div style="display:flex;gap:4px;">` +
-          [['PLT', '기장 CDU2 · MFD2/4'], ['CPLT', '부기장 CDU1 · MFD1/3']].map(([v, t]) => { const on = typeof mfdSys !== 'undefined' && mfdSys.seat === v; return `<div data-act="mfdSeatSet" data-arg='["${v}"]' style="cursor:pointer;padding:4px 8px;border-radius:4px;font-size:10px;font-weight:bold;` +
-            `border:1px solid ${on ? '#00e5ff' : '#3a4653'};background:${on ? '#00303c' : '#161c23'};color:${on ? '#00e5ff' : '#8a97a5'};">${t}</div>`; }).join('') + `</div></div>` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:5px;border:1px solid #1e2630;border-radius:5px;background:#0a1116;">` +
-          `<div style="color:#cdd6df;font-size:12px;font-weight:bold;">COM Channel Spacing</div><div style="display:flex;gap:4px;">` +
-          [['25', '25 kHz'], ['8.33', '8.33 kHz']].map(([v, t]) => `<div data-act="setComSpacing" data-arg='["${v}"]' style="cursor:pointer;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:bold;` +
-            `border:1px solid ${comSpacing === v ? '#00e5ff' : '#3a4653'};background:${comSpacing === v ? '#00303c' : '#161c23'};color:${comSpacing === v ? '#00e5ff' : '#8a97a5'};">${t}</div>`).join('') + `</div></div>` +
-        `<div style="color:#4a5563;font-size:9px;margin:-1px 0 8px 2px;line-height:1.4;">` +
-          `PFD 계기(속도·고도·CRHT·VSI·BRG)와 지도·T-CUT·VNAV·INFO·경보에 모두 적용됩니다.<br>` +
-          `고도를 m로 두면 수직속도(VSI)는 m/s로 표시됩니다.</div>` +
-        `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:2px 0 5px;">표시 / 경보</div>` +
-        TOG('night', '야간 모드', '지도·화면 저휘도 + 붉은 딤', nightMode) +
-        TOG('rings', '레인지 링', `항공기 중심 ${ringRadii.join('/')} NM 거리·방위 링`, rangeRingsOn) +
-        TOG('metar', '자동 METAR', '근처 공항 METAR로 OAT 자동 반영', autoMetarOn) +
-        TOG('aspc', '공역 경보', inhibAspc ? 'INHIBIT(억제됨)' : '접근/진입 경보 사용', !inhibAspc) +
-        TOG('taws', 'HTAWS 지형경보', inhibTaws ? 'INHIBIT(억제됨)' : '전방 지형 경보 사용', !inhibTaws) +
-        ACT(act('switchMode', 'CONTROLS'), '조종 장치', '조이스틱 · 게임패드 · 버튼 배정 · 키보드 단축키 — CDU 홈의 조종장치') +
-        `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">앱 / 오프라인</div>` +
-        ACT(act('pwaInstall'), '홈 화면에 추가', 'PWA 설치(앱처럼 실행)') +
-        ACT(act('prefetchTiles'), '주변 지도 캐시', '현재 화면 주변 타일 미리 저장') +
-        ACT(act('showHelpOverlay'), '사용 안내 다시 보기', '시작 안내 오버레이 표시');
+        `font-size:10px;font-weight:bold;cursor:pointer;">🏠 홈</div>` + setRowsCdu('cdu');
       footer.innerHTML = cduFooter("switchMode('HOME')");
     }
 
@@ -626,6 +587,7 @@
     // 8.33 kHz 채널 이름 — 25 kHz 칸마다 .005 · .010 · .015(+25 · 50 · 75) → 1 MHz 에 120 · 136.990 까지
     const COM833 = []; for (let h = 0; h < 1000; h += 25) [5, 10, 15].forEach(o => COM833.push(h + o));
     window.cduComFmt = fmtCom;
+    window.cduComSpacing = v => { if (v) setComSpacing(v); return comSpacing; };   // 설정 줄(33-train4.js SET_ROWS 'com')
     const knobSq = { com1: true, com2: true, uvhf: true }, knobNavId = { nav1: false, nav2: false };
     const _knobMicVol = () => ({ 'COM1': 'com1', 'COM2': 'com2', 'U/VHF': 'uvhf', 'VHF-FM': 'vhffm', 'HF': 'hf' })[micSelected] || 'com1';
     const _knobNavCtx = () => currentMode === 'AUDIO' && audioTab === 'NAV';
@@ -1114,8 +1076,6 @@ switchMode('HOME');
       perfCfgSet,
       perfUseDefaults,
       fidEditToggle,
-      setComSpacing,
-      _setToggle,
       joyPick,
       joyUnbind,
       joyHidPick,
@@ -1158,15 +1118,11 @@ switchMode('HOME');
       openUbikais,
       acSysOpen, wptOpen, navaidAdd, navSortToggle,
       pickNavVor,
-      prefetchTiles,
-      pwaInstall,
       setMic,
-      setUnit,
       setVoxMode,
       setXpdrMode,
       setXpdrPreset,
       tcasCduMode, tcasCduSet, tcasCduCycle, tcasCduXpdr, tcasCduTest,
-      showHelpOverlay: () => { document.getElementById('help-overlay').style.display = 'flex'; },
       swapFreq,
       switchAudioTab,
       switchMode,

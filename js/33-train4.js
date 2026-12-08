@@ -452,24 +452,76 @@ async function envMetarNearest() {
 }
 
 // ── ⑤ 설정 창(⚙) — 흩어진 설정을 한곳에 · 모든 설정 내보내기/들여오기/초기화 ──
+// 설정 한 줄 표(단순화 2) — 설정 하나를 여기 한 번만 적고 ⚙ 설정 · CDU Settings · CDU 조종장치(09g-cdu-cl-ctl.js setRowsCdu)가 함께 그린다
+//   (예전에는 ⚙ 창을 여섯 파일이 DOM 에 줄을 끼워 만들고 CDU Settings 는 따로 짰다 — 같은 설정이 두 벌 · ⚙ 의 🎮/⌨ 는 켜짐을 뒤집었다)
+//   id · t 이름 · cat ⚙ 탭(SET_CATS) · set: false — ⚙ 에는 없다 · cdu / ctl — CDU Settings / 조종장치에 둘 때 그 묶음 제목(표 차례대로)
+//   sub 설명(글 또는 함수 — CDU 는 이름 아래 · ⚙ 는 단추 뒤) · get() 지금 값(같은 값 단추가 켜짐) · do(값) 누르면
+//   단추: tog — [켬][끔](do 에 참 · 거짓) · b [[값, 이름], …] · go 이름(단추 하나 — CDU 는 › 줄) · close — ⚙ 를 닫고 부른다(다른 창을 여는 단추)
+//   html() — ⚙ 에만 그리는 줄 안쪽(입력 칸 · 목록) · note — t 가 안내 글
+//   뒤에 읽히는 파일(54 · 58 · 61 · 76 · 77)은 setRowAdd(줄, 앞에 둘 id) 로 더한다
+const SET_CATS = [['sound', '🔊 소리 · 음성'], ['ctl', '🎮 조종'], ['view', '🖥 화면'], ['unit', '📏 단위'], ['data', '🔗 연결 · 자료']];
+const _setAs = k => ({ get: () => appSet[k], do: v => { appSet[k] = v; appSetSave(); } });          // appSet 의 값 하나
+const _setFlip = (get, f) => ({ tog: 1, get, do: v => { if (!!v !== !!get()) f(); } });            // 뒤집는 함수 하나뿐인 켬 · 끔
+const _setUnit = (k, t, b, get) => ({ id: 'unit-' + k, t, cat: 'unit', cdu: '단위 (정보 표시)', b, get, do: v => setUnit(k, v) });
+const _SET_CDU2 = '표시 / 경보', _SET_CDU3 = '앱 / 오프라인';
+const SET_ROWS = [
+  { id: 'sound', t: '로터 소리', cat: 'sound', ..._setFlip(() => typeof sndOn !== 'undefined' && sndOn, () => typeof toggleSound === 'function' && toggleSound()) },
+  { id: 'vol', t: '소리 크기', cat: 'sound', b: [[-10, '−'], [10, '+']], sub: () => `${typeof sndVol !== 'undefined' ? sndVol : 100}%`, do: d => typeof sndVolStep === 'function' && sndVolStep(d) },
+  { id: 'raCall', t: 'RA 콜아웃(흰수리)', cat: 'sound', tog: 1, get: () => env.raCall, do: v => envSet({ raCall: v }) },
+  { id: 'atcVoice', t: '관제 음성', cat: 'sound', tog: 1, ..._setAs('atcVoice') },
+  { id: 'readback', t: '리드백 확인(음성 인식)', cat: 'sound', tog: 1, ..._setAs('readback') },
+  { id: 'rate', t: '말 빠르기', cat: 'sound', b: [[0.85, '느리게'], [1.05, '보통'], [1.3, '빠르게']], ..._setAs('rate') },
+  { id: 'voice', t: '관제 목소리', cat: 'sound', html: _setVoiceSel, go: '▶ 들어 보기', do: () => speak(`${appSet.callsign}, radar contact, maintain VFR.`) },
+  { id: 'mission', t: '임무(Watchman 교신)', cat: 'sound', b: [['patrol', 'Sea patrol'], ['medevac', 'MEDEVAC'], ['sar', 'Search and Rescue']], ..._setAs('mission') },
+  { id: 'callsign', t: '콜사인(관제)', cat: 'sound', html: () => `<input type="text" data-setv="callsign" value="${escHtml(appSet.callsign)}">` },
+  // 조종 장치 — 🎮 · ⌨ 는 배정 화면을 연다(켜고 끄기는 [켬][끔] 줄 · CDU 조종장치와 같은 줄)
+  { id: 'joy', t: '조종 장치 사용', cat: 'ctl', ctl: '조이스틱 · 게임패드', ..._setFlip(() => joyOn, () => toggleJoy()),
+    sub: () => joyOn ? (joyPadName ? `연결됨 — ${escHtml(joyPadName)}` : '켜짐 — 장치를 꽂고 아무 버튼이나 한 번 누르십시오') : '해제됨' },
+  { id: 'joyMap', t: '버튼 · 축 배정', cat: 'ctl', ctl: '조이스틱 · 게임패드', go: '🎮 조이스틱 축 · 버튼', close: 1, do: () => joyScreenOpen(),
+    sub: () => `축 ${Object.keys(joyAxes).length} · 버튼 ${Object.keys(joyBinds).length}개 배정 — 버튼별 동작 · SIM 조종간 축 · 입력 진단` },
+  { id: 'kbd', t: '키보드 단축키', cat: 'ctl', ctl: '키보드', ..._setFlip(() => kbdShortcuts, () => toggleKbdShortcuts()),
+    sub: () => kbdShortcuts ? '숫자 · 방향키로 계기 조작' : '해제됨(DeX 등 물리 키보드 오작동 방지)' },
+  // 화면 조종간(STICK) 감도 · 데드존(14-simmode.js vStickCyclic)
+  { id: 'stickK', t: 'STICK 감도', cat: 'ctl', b: [0.5, 0.75, 1, 1.5].map(v => [v, '×' + v]), ..._setAs('stickK') },
+  { id: 'stickDead', t: 'STICK 데드존', cat: 'ctl', b: [[0, '없음'], [0.05, '5%'], [0.1, '10%']], ..._setAs('stickDead') },
+  // 여기부터 CDU Settings 차례 — 단위 · 자리 · COM 간격 / 표시 · 경보 / 앱 · 오프라인
+  _setUnit('alt', '고도', [['ft', 'ft'], ['m', 'm']], () => unitAlt), _setUnit('dist', '거리', [['NM', 'NM'], ['km', 'km']], () => unitDist),
+  _setUnit('spd', '속도', [['kt', 'kt'], ['kmh', 'km/h']], () => unitSpd), _setUnit('temp', '온도', [['C', '°C'], ['F', '°F']], () => unitTemp),
+  { id: 'seat', t: '자리(CDU · MFD)', cat: 'view', cdu: '단위 (정보 표시)', b: [['PLT', '기장 CDU2 · MFD2/4'], ['CPLT', '부기장 CDU1 · MFD1/3']], get: () => mfdSys.seat, do: v => mfdSeatSet(v) },
+  { id: 'com', t: 'COM Channel Spacing', cat: 'sound', cdu: '단위 (정보 표시)', b: [['25', '25 kHz'], ['8.33', '8.33 kHz']], get: () => cduComSpacing(), do: v => cduComSpacing(v) },
+  { id: 'unitNote', note: 1, cat: 'unit', cdu: '단위 (정보 표시)', t: 'PFD 계기(속도·고도·CRHT·VSI·BRG)와 지도·T-CUT·VNAV·INFO·경보에 모두 적용됩니다.<br>고도를 m로 두면 수직속도(VSI)는 m/s로 표시됩니다.' },
+  { id: 'night', t: '야간 모드(모든 화면)', cat: 'view', cdu: _SET_CDU2, sub: '지도·화면 저휘도 + 붉은 딤', ..._setFlip(() => nightMode, () => toggleNightMode()) },
+  { id: 'rings', t: '레인지 링', cat: 'view', cdu: _SET_CDU2, sub: () => `항공기 중심 ${ringRadii.join('/')} NM 거리·방위 링`, ..._setFlip(() => rangeRingsOn, () => toggleRangeRings()) },
+  { id: 'metar', t: '자동 METAR', cat: 'data', cdu: _SET_CDU2, sub: '근처 공항 METAR로 OAT 자동 반영', tog: 1, get: () => autoMetarOn, do: v => { autoMetarOn = v; lsSet('autoMetarOn', v ? '1' : '0'); } },
+  { id: 'aspc', t: '공역 경보', cat: 'view', cdu: _SET_CDU2, sub: () => inhibAspc ? 'INHIBIT(억제됨)' : '접근/진입 경보 사용', ..._setFlip(() => !inhibAspc, () => toggleInhib('aspc')) },
+  { id: 'taws', t: 'HTAWS 지형경보', cat: 'view', cdu: _SET_CDU2, sub: () => inhibTaws ? 'INHIBIT(억제됨)' : '전방 지형 경보 사용', ..._setFlip(() => !inhibTaws, () => toggleInhib('taws')) },
+  { id: 'ctlGo', t: '조종 장치', set: false, cdu: _SET_CDU2, sub: '조이스틱 · 게임패드 · 버튼 배정 · 키보드 단축키 — CDU 홈의 조종장치', go: '›', do: () => switchMode('CONTROLS') },
+  { id: 'pwa', t: '홈 화면에 추가', cat: 'data', cdu: _SET_CDU3, sub: 'PWA 설치(앱처럼 실행)', go: '📲 추가', do: () => pwaInstall() },
+  { id: 'tiles', t: '🗺 지도 미리 받기', cat: 'data', cdu: _SET_CDU3, sub: '오프라인에서도 2D · 3D · MFD 지도가 뜨게 타일을 받아 둡니다', go: '열기', close: 1, do: () => toggleTilePrep() },
+  { id: 'help', t: '사용 안내 다시 보기', cat: 'view', cdu: _SET_CDU3, sub: '시작 안내 오버레이 표시', go: '보기', close: 1, do: () => { document.getElementById('help-overlay').style.display = 'flex'; } },
+  { id: 'q3d', t: '3D 화질', cat: 'view', go: () => { const q = document.getElementById('q3d-btn'); return q ? q.textContent : '화질'; }, sub: '누를 때마다 상 → 중 → 하 → 자동', do: () => cycleMap3dQuality() },
+  { id: 'tour', t: '처음 안내', cat: 'view', go: '🧭 다시 보기', do: () => tourStart() },
+  { id: 'backup', t: '전체 백업', cat: 'data', html: () => '<label class="sim-btn">들여오기<input type="file" accept=".json" data-setv="file" hidden></label>', b: [['export', '내보내기'], ['reset', '초기화']],
+    do: k => k === 'export' ? settingsExport() : Promise.resolve(uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.')).then(ok => { if (ok) settingsReset(); }) },
+  { id: 'dataNote', note: 1, cat: 'data', t: '내보내기 파일에는 조이스틱 축 · 버튼 배정 · 키보드 단축키 · 단위 · 창 배치 · 환경 · 시나리오 · 저장 비행 · 비행계획이 모두 들어갑니다.<br>환경(시간대 · 시정 · 바다 · 돌풍 · 구름 · 지면 · 교통량)은 🌙 ENV 에서 고릅니다.' },
+];
+function setRowAdd(r, before) { const i = SET_ROWS.findIndex(x => x.id === before); SET_ROWS.splice(i < 0 ? SET_ROWS.length : i, 0, r); }
+function setRowVal(r, k) { return typeof r[k] === 'function' ? r[k]() : r[k]; }
+function setRowBtns(r) { return r.tog ? [[true, '켬'], [false, '끔']] : r.go ? [[0, setRowVal(r, 'go')]] : r.b || []; }   // [[값, 이름], …]
+function setRowDo(id, v) {
+  const r = SET_ROWS.find(x => x.id === id); if (!r || !r.do) return;
+  if (r.close) _setWin.close();
+  try { r.do(v); } catch (e) { _swallow(e); }
+  setRowsRefresh();
+}
+// 열린 설정 화면(⚙ · CDU Settings · 조종장치)을 다시 그린다 — 다른 곳에서 바꾼 것도(settingsChanged 걸이 — 야간 · 3D 화질 · 소리 크기)
+function setRowsRefresh() {
+  if (_setWin.isOpen()) _setRender();
+  if (currentMode === 'SETTINGS' || currentMode === 'CONTROLS') cduRerender();
+}
+appHook('settingsChanged', () => setTimeout(setRowsRefresh, 30));
 const _setWin = appModal('set-wrap', {
   attr: 'set',
-  onClick(val) {
-    const [k, v] = val.split(':');
-    if (k === 'sound' && typeof toggleSound === 'function') toggleSound();
-    else if (k === 'atcVoice' || k === 'readback') { appSet[k] = v === '1'; appSetSave(); }
-    else if (k === 'rate') { appSet.rate = +v; appSetSave(); }
-    else if (k === 'mission') { appSet.mission = v; appSetSave(); }
-    else if (k === 'stickK' || k === 'stickDead') { appSet[k] = +v; appSetSave(); }   // 화면 조종간(STICK) 감도 · 데드존(14-simmode.js vStickCyclic)
-    else if (k === 'voiceTest') { speak(`${appSet.callsign}, radar contact, maintain VFR.`); }
-    else if (k === 'raCall') envSet({ raCall: v === '1' });
-    else if (k === 'export') settingsExport();
-    else if (k === 'reset') Promise.resolve(uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.')).then(ok => { if (ok) settingsReset(); });
-    else if (k === 'unit') { const [kind, uv] = v.split('='); setUnit(kind, uv); }
-    else if (k === 'joy') { _setWin.close(); toggleJoy(); return; }
-    else if (k === 'kbd') { _setWin.close(); toggleKbdShortcuts(); return; }
-    _setRender();
-  },
   init(w) {
     w.addEventListener('change', e => {
       if (e.target.dataset.setv === 'voice') { appSet.voice = e.target.value; appSetSave(); speak(`${appSet.callsign}, wind two seven zero at eight, cleared to land.`); }
@@ -479,37 +531,32 @@ const _setWin = appModal('set-wrap', {
   },
   onOpen: () => _setRender(),
 });
-function toggleSettings() { _setWin.toggle(); }
+function toggleSettings(f) { return _setWin.toggle(f); }
+// 고른 탭(localStorage 'dzSetCat' — 예전 54-design-c 탭의 이름 그대로) · 다른 탭의 줄은 숨겨 둔다(기능 찾기가 단추를 찾는다)
+let setCat = 'sound';
+{ const v = lsGet('dzSetCat', null); if (SET_CATS.some(c => c[0] === v)) setCat = v; }
+function setRowTab(k) { setCat = k; lsSet('dzSetCat', k); _setRender(); const b = document.querySelector('#set-wrap .set-box'); if (b) b.scrollTop = 0; }
+function _setVoiceSel() {
+  const vs = speakVoices(), cur = speakVoice();
+  return `<select data-setv="voice"><option value="" ${!appSet.voice ? 'selected' : ''}>자동(자연스러운 여성 영어${cur && !appSet.voice ? ' — ' + escHtml(cur.name) : ''})</option>` +
+    vs.map(v => `<option value="${escHtml(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${escHtml(v.name)} · ${escHtml(v.lang)}</option>`).join('') + '</select>';
+}
 function _setRender() {
   const w = document.getElementById('set-wrap'); if (!w) return;
-  const on = (k, v, cur) => `<button class="sim-btn ${cur ? 'on' : ''}" data-set="${k}:${v}">${cur ? '켬' : '끔'}</button>`;
-  const tg = (k, val) => `<button class="sim-btn ${val ? 'on' : ''}" data-set="${k}:1">켬</button><button class="sim-btn ${!val ? 'on' : ''}" data-set="${k}:0">끔</button>`;
-  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>⚙ 설정</b><button class="sim-btn" data-set="x">✕</button></div>
-    <div class="set-row"><span>로터 소리</span><div>${on('sound', 1, typeof sndOn !== 'undefined' && sndOn)}</div></div>
-    <div class="set-row"><span>RA 콜아웃(흰수리)</span><div>${tg('raCall', typeof env !== 'undefined' && env.raCall)}</div></div>
-    <div class="set-row"><span>관제 음성</span><div>${tg('atcVoice', appSet.atcVoice)}</div></div>
-    <div class="set-row"><span>리드백 확인(음성 인식)</span><div>${tg('readback', appSet.readback)}</div></div>
-    <div class="set-row"><span>말 빠르기</span><div>${[0.85, 1.05, 1.3].map(r => `<button class="sim-btn ${appSet.rate === r ? 'on' : ''}" data-set="rate:${r}">${r === 0.85 ? '느리게' : r === 1.05 ? '보통' : '빠르게'}</button>`).join('')}</div></div>
-    <div class="set-row"><span>관제 목소리</span><div><select data-setv="voice">${(() => {
-      const vs = speakVoices(), cur = speakVoice();
-      return `<option value="" ${!appSet.voice ? 'selected' : ''}>자동(자연스러운 여성 영어${cur && !appSet.voice ? ' — ' + escHtml(cur.name) : ''})</option>` +
-        vs.map(v => `<option value="${escHtml(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${escHtml(v.name)} · ${escHtml(v.lang)}</option>`).join('');
-    })()}</select><button class="sim-btn" data-set="voiceTest:1">▶ 들어 보기</button></div></div>
-    <div class="set-row"><span>임무(Watchman 교신)</span><div>${[['patrol', 'Sea patrol'], ['medevac', 'MEDEVAC'], ['sar', 'Search and Rescue']].map(([v, l]) => `<button class="sim-btn ${appSet.mission === v ? 'on' : ''}" data-set="mission:${v}">${l}</button>`).join('')}</div></div>
-    <div class="set-row"><span>콜사인(관제)</span><div><input type="text" data-setv="callsign" value="${appSet.callsign.replace(/"/g, '&quot;')}"></div></div>
-    <div class="set-row"><span>STICK 감도</span><div>${[0.5, 0.75, 1, 1.5].map(v => `<button class="sim-btn ${appSet.stickK === v ? 'on' : ''}" data-set="stickK:${v}">×${v}</button>`).join('')}</div></div>
-    <div class="set-row"><span>STICK 데드존</span><div>${[0, 0.05, 0.1].map(v => `<button class="sim-btn ${appSet.stickDead === v ? 'on' : ''}" data-set="stickDead:${v}">${v ? Math.round(v * 100) + '%' : '없음'}</button>`).join('')}</div></div>
-    <div class="set-row"><span>단위</span><div>${(() => {
-      const u = (kind, val, lbl, cur) => `<button class="sim-btn ${cur === val ? 'on' : ''}" data-set="unit:${kind}=${val}">${lbl}</button>`;
-      const g = (a, b) => typeof a !== 'undefined' ? a : b;
-      return [u('alt', 'ft', 'ft', g(unitAlt, 'ft')) + u('alt', 'm', 'm', g(unitAlt, 'ft')), u('dist', 'NM', 'NM', g(unitDist, 'NM')) + u('dist', 'km', 'km', g(unitDist, 'NM')),
-        u('spd', 'kt', 'kt', g(unitSpd, 'kt')) + u('spd', 'kmh', 'km/h', g(unitSpd, 'kt')), u('temp', 'C', '°C', g(unitTemp, 'C')) + u('temp', 'F', '°F', g(unitTemp, 'C'))].join('<span class="set-gap"></span>');
-    })()}</div></div>
-    <div class="set-row"><span>조종 장치</span><div><button class="sim-btn" data-set="joy:1">🎮 조이스틱 축 · 버튼</button><button class="sim-btn" data-set="kbd:1">⌨ 키보드 단축키</button><span class="set-sum">${_setJoySum()}</span></div></div>
-    <div class="set-row"><span>모든 설정</span><div><button class="sim-btn" data-set="export">내보내기</button><label class="sim-btn">들여오기<input type="file" accept=".json" data-setv="file" hidden></label><button class="sim-btn" data-set="reset">초기화</button></div></div>
-    <div class="set-note">내보내기 파일에는 조이스틱 축 · 버튼 배정 · 키보드 단축키 · 단위 · 창 배치 · 환경 · 시나리오 · 저장 비행 · 비행계획이 모두 들어갑니다.<br>
-      환경(시간대 · 시정 · 바다 · 돌풍 · 구름 · 지면 · 교통량)은 🌙 ENV 에서 고릅니다.</div></div>`;
-  appHookRun('setRender');   // 덧붙이는 줄 — 58-help-qr(QR) · 61-admin(기록 · 자료 · 백업) · 54-design-c(탭)
+  const st = (w.querySelector('.set-box') || {}).scrollTop || 0;
+  const rows = SET_ROWS.filter(r => r.set !== false).map(r => {
+    try {
+      const a = ` data-sid="${r.id}" data-cat="${r.cat}"${r.cat === setCat ? '' : ' style="display:none"'}`;
+      if (r.note) return `<div class="set-note"${a}>${setRowVal(r, 't')}</div>`;
+      const cur = r.get && r.get(), sub = setRowVal(r, 'sub');
+      return `<div class="set-row"${a}><span>${r.t}</span><div>${r.html ? r.html() : ''}` +
+        setRowBtns(r).map(([v, l]) => `<button type="button" class="sim-btn${r.get && (r.tog ? !!cur === v : cur === v) ? ' on' : ''}" ${act('setRowDo', r.id, v)}>${l}</button>`).join('') +
+        (sub ? `<span class="set-sum">${sub}</span>` : '') + '</div></div>';
+    } catch (e) { _swallow(e); return ''; }
+  }).join('');
+  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>⚙ 설정</b><button class="sim-btn" data-set="x">✕</button></div><div class="dz-set-tabs" role="tablist">` +
+    SET_CATS.map(([k, t]) => `<button type="button" class="sim-btn${k === setCat ? ' on' : ''}" role="tab" aria-selected="${k === setCat}" ${act('setRowTab', k)} data-cat="${k}">${t}</button>`).join('') + `</div>${rows}</div>`;
+  w.querySelector('.set-box').scrollTop = st;
 }
 // 모든 설정 — 이 기기 localStorage 의 앱 항목을 묶음별로 내보내고 들여온다(조이스틱 · 단위 · 창 배치까지).
 //   빼는 것: 한 번 본 안내 표시 · 지도 타일 같은 캐시(Cache Storage — 지도 미리 받기가 따로 맡는다)
@@ -524,13 +571,6 @@ const SET_GROUPS = [
   ['시나리오 · 저장 비행', /^(scnList|fdrSaved)$/],
 ];
 function _setGroup(k) { for (const [g, re] of SET_GROUPS) if (re.test(k)) return g; return '환경 · 임무 · 기타'; }
-function _setJoySum() {
-  try {
-    const nb = typeof joyBinds === 'object' && joyBinds ? Object.keys(joyBinds).length : 0;
-    const ax = typeof joyAxes === 'object' && joyAxes ? Object.keys(joyAxes).length : 0;
-    return `축 ${ax} · 버튼 ${nb}개 배정${typeof joyOn !== 'undefined' && joyOn ? ' · 켜짐' : ''}`;
-  } catch (e) { return ''; }
-}
 function settingsCollect() {
   const o = {};
   try {
@@ -668,7 +708,7 @@ async function qrScan(host, want = /^SS/) {   // want — 받을 QR 글머리(�
 }
 function qrScanStop() { const st = _qrScan; _qrScan = null; if (!st) return; st.stop = true; try { st.stream.getTracks().forEach(t => t.stop()); } catch (e) { _swallow(e); } }
 
-try { appRegister({ toggleSettings, toggleTools, envMetarNearest }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleSettings, toggleTools, envMetarNearest, setRowDo, setRowTab }); } catch (e) { _swallow(e); }
 
 // 예전 교관 연결 · 보조 계기판이 남긴 것을 지운다
 try { ['rtcPair', 'iosPanelPage'].forEach(k => lsDel(k)); } catch (e) { _swallow(e); }

@@ -254,17 +254,8 @@ function renderChecklistScreen(container, footer, title) {
 }
 
 
-// ── 설정(Settings) 화면 ──
-function _setToggle(which) {
-  if (which === 'night') toggleNightMode();
-  else if (which === 'rings') toggleRangeRings();
-  else if (which === 'metar') { autoMetarOn = !autoMetarOn; lsSet('autoMetarOn', autoMetarOn ? '1' : '0'); }
-  else if (which === 'aspc') toggleInhib('aspc');
-  else if (which === 'taws') toggleInhib('taws');
-  else if (which === 'kbd') toggleKbdShortcuts();
-  else if (which === 'joy') toggleJoy();
-  switchMode(which === 'joy' || which === 'kbd' ? 'CONTROLS' : 'SETTINGS');   // 조종 장치 · 키보드는 조종장치 화면에 있다
-}
+// ⚙ 설정의 🎮(33-train4.js SET_ROWS 'joyMap') — CDU 를 띄우고 버튼 · 축 배정 화면으로
+function joyScreenOpen() { cduGo('cdu'); switchMode('JOYSTICK'); }
 
 // ── 조종 장치(조이스틱 · 게임패드) 배정 화면 ──
 // 동작 행을 누르면 '입력 대기' 가 되고, 그때 누른 버튼이 그 자리에서 잡힌다.
@@ -326,7 +317,8 @@ function renderJoystickScreen(container, footer, title) {
   const head = `<div style="padding:8px 10px;margin-bottom:6px;border:1px solid #1e2630;border-radius:5px;background:#0a1116;` +
     `font-size:10px;line-height:1.5;color:#cdd6df;">${conn}<br>` +
     `<span style="color:#567;">동작을 누른 뒤 원하는 버튼을 누르면 그 버튼으로 잡힙니다. ` +
-    `햇(HAT)처럼 축으로 올라오는 입력도 방향별로 잡을 수 있습니다.</span></div>`;
+    `햇(HAT)처럼 축으로 올라오는 입력도 방향별로 잡을 수 있습니다. 글쇠(키보드 · 안드로이드에서 키로 올라오는 버튼)는 ` +
+    `<span ${act('keysOpen', true)} style="color:#00cfff;text-decoration:underline;cursor:pointer;">⌨ 단축키 바꾸기</span>에서 배정합니다.</span></div>`;
   // ── 연결된 장치 — 여럿을 함께 쓴다 · 장치마다 켜고 끈다 ──
   const devRows = devs.length ? (`<div style="color:#556;font-size:9px;letter-spacing:1px;margin:2px 0 4px;">연결된 장치 (${devs.length})</div>` +
     devs.map(d => `<div style="display:flex;align-items:center;gap:6px;padding:7px 8px;margin-bottom:3px;` +
@@ -470,38 +462,34 @@ function renderJoystickScreen(container, footer, title) {
   }, 120);
   _joyCapWas = !!(joyCapture || joyAxCapture);
 }
-// 설정 행(켬/끔 · 들어가기) — 설정 화면 · 조종장치 화면이 함께 쓴다
-function _setRowTog(which, label, sub, on) { return (
-  `<div data-act="_setToggle" data-arg='["${which}"]' style="display:flex;align-items:center;justify-content:space-between;` +
-    `padding:9px 10px;margin-bottom:5px;border:1px solid ${on ? '#00e5ff66' : '#1e2630'};border-radius:5px;` +
-    `background:#0a1116;cursor:pointer;">` +
-    `<div><div style="color:#cdd6df;font-size:12px;font-weight:bold;">${label}</div>` +
-    `<div style="color:#567;font-size:9px;margin-top:1px;">${sub}</div></div>` +
-    `<div style="flex:0 0 auto;width:46px;height:22px;border-radius:11px;background:${on ? '#00485a' : '#20262e'};` +
-    `border:1px solid ${on ? '#00e5ff' : '#3a4653'};position:relative;">` +
-    `<div style="position:absolute;top:1px;${on ? 'right:1px' : 'left:1px'};width:18px;height:18px;border-radius:50%;` +
-    `background:${on ? '#00e5ff' : '#6b7683'};"></div></div></div>`); }
-function _setRowAct(attrs, label, sub) { return (
-  `<div ${attrs} style="display:flex;align-items:center;justify-content:space-between;` +
-    `padding:9px 10px;margin-bottom:5px;border:1px solid #2a3a4a;border-radius:5px;background:#0a1420;cursor:pointer;">` +
-    `<div><div style="color:#8ac6ff;font-size:12px;font-weight:bold;">${label}</div>` +
-    `<div style="color:#567;font-size:9px;margin-top:1px;">${sub}</div></div>` +
-    `<div style="color:#4a7aaa;font-size:14px;">›</div></div>`); }
-// ── 조종장치(CDU 홈) — 조이스틱 · 게임패드 사용 · 버튼/축 배정 · 키보드 단축키 ──
+// 설정 줄(33-train4.js SET_ROWS — ⚙ 설정과 같은 표) — CDU Settings('cdu') · 조종장치('ctl') 가 줄마다 적힌 묶음 제목 아래 그린다
+//   tog — 밀어 켜는 단추 · go — 들어가기(›) · b — 고르는 칩 · note — 작은 안내 글
+function setRowsCdu(at) {
+  let sec = '';
+  const box = (bd, x) => `display:flex;align-items:center;justify-content:space-between;padding:9px 10px;margin-bottom:5px;border:1px solid ${bd};border-radius:5px;background:#0a1116;${x || ''}`;
+  return SET_ROWS.filter(r => r[at]).map(r => { try {
+    const head = r[at] === sec ? '' : `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:${sec ? 10 : 2}px 0 5px;">${sec = r[at]}</div>`;
+    if (r.note) return head + `<div style="color:#4a5563;font-size:9px;margin:-1px 0 8px 2px;line-height:1.4;">${setRowVal(r, 't')}</div>`;
+    const cur = r.get && r.get(), sub = setRowVal(r, 'sub');
+    const lbl = c => `<div><div style="color:${c};font-size:12px;font-weight:bold;">${r.t}</div>${sub ? `<div style="color:#567;font-size:9px;margin-top:1px;">${sub}</div>` : ''}</div>`;
+    if (r.tog) return head + `<div ${act('setRowDo', r.id, !cur)} style="${box(cur ? '#00e5ff66' : '#1e2630', 'cursor:pointer;')}">${lbl('#cdd6df')}` +
+      `<div style="flex:0 0 auto;width:46px;height:22px;border-radius:11px;background:${cur ? '#00485a' : '#20262e'};border:1px solid ${cur ? '#00e5ff' : '#3a4653'};position:relative;">` +
+      `<div style="position:absolute;top:1px;${cur ? 'right' : 'left'}:1px;width:18px;height:18px;border-radius:50%;background:${cur ? '#00e5ff' : '#6b7683'};"></div></div></div>`;
+    if (r.go) return head + `<div ${act('setRowDo', r.id, 0)} style="${box('#2a3a4a', 'background:#0a1420;cursor:pointer;')}">${lbl('#8ac6ff')}<div style="color:#4a7aaa;font-size:14px;">›</div></div>`;
+    return head + `<div style="${box('#1e2630')}">${lbl('#cdd6df')}<div style="display:flex;gap:4px;">` + setRowBtns(r).map(([v, l]) => { const on = cur === v;
+      return `<div ${act('setRowDo', r.id, v)} style="cursor:pointer;padding:4px 10px;border-radius:4px;font-size:11px;font-weight:bold;border:1px solid ${on ? '#00e5ff' : '#3a4653'};` +
+        `background:${on ? '#00303c' : '#161c23'};color:${on ? '#00e5ff' : '#8a97a5'};">${l}</div>`; }).join('') + '</div></div>';
+  } catch (e) { _swallow(e); return ''; } }).join('');
+}
+// ── 조종장치(CDU 홈) — 조이스틱 · 게임패드 사용 · 버튼/축 배정 · 키보드 단축키(설정 줄) · FCP 패널 ──
 function renderControlsScreen(container, footer, title) {
   title.innerText = '조종장치';
-  const st = joyOn ? (joyPadName ? `연결됨 — ${joyPadName}` : '켜짐 — 장치를 꽂고 아무 버튼이나 한 번 누르십시오') : '해제됨';
-  container.innerHTML =
-    `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:2px 0 5px;">조이스틱 · 게임패드</div>` +
-    _setRowTog('joy', '조종 장치 사용', st, joyOn) +
-    _setRowAct(act('switchMode', 'JOYSTICK'), '버튼 · 축 배정', '버튼별 동작(FORCE TRIM · PTT · 외부 시점 …) · SIM 조종간 축 · 입력 진단') +
-    `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">키보드</div>` +
-    _setRowTog('kbd', '키보드 단축키', kbdShortcuts ? '숫자 · 방향키로 계기 조작' : '해제됨(DeX 등 물리 키보드 오작동 방지)', kbdShortcuts) +
+  container.innerHTML = setRowsCdu('ctl') +
     // 직접 만든 FCP 패널(아두이노 · USB 시리얼) — 13b-fcpser.js
     `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">FCP 패널 (직접 만든 하드웨어)</div>` +
     fcpSerRow() +
     `<div style="color:#4a5563;font-size:9px;margin:8px 2px 0;line-height:1.5;">조이스틱을 꽂은 뒤 아무 버튼이나 한 번 누르면 연결됩니다. ` +
-    `게임패드로 잡히지 않는 장치는 '버튼 · 축 배정' 화면에서 직접 엽니다. ` +
+    `게임패드로 잡히지 않는 장치는 '버튼 · 축 배정' 화면에서 직접 엽니다. 글쇠(키보드 · 키로 올라오는 버튼)는 '단축키 바꾸기'에서 배정합니다. ` +
     `FCP 패널 코드는 '패널 코드 올리기'로 바로 올립니다. 아두이노 IDE 로 올릴 때는 먼저 <b>해제</b>를 누르십시오(포트는 한 프로그램만 씁니다).</div>`;
   footer.innerHTML = cduFooter("switchMode('HOME')");
 }
