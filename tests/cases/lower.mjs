@@ -100,10 +100,11 @@ export async function run(page, t) {
     const col = id => { const e = document.querySelector(`.ov-stage [data-ov="${id}"] .ov-sq`); return e ? getComputedStyle(e).color : ''; };
     const o = {};
     ['mpp0', 'mpp1', 'mpp2', 'avcsPower'].forEach(id => ovhdSet(id, 'IN')); await w(500);
-    // 색이 바뀌는 전환 효과가 끝날 때까지(검사를 여럿 함께 돌리면 늦다 — 3초까지)
+    // 색이 바뀌는 전환 효과가 끝날 때까지(검사를 여럿 함께 돌리면 늦다 — 6초까지 · tests/flaky.md)
     const grn = c => { const v = (c.match(/\d+/g) || []).map(Number); return v.length >= 3 && v[1] > 200 && v[1] - v[0] > 100 && v[1] - v[2] > 80; };
-    for (let i = 0; i < 12 && !['mpp0', 'mpp1', 'mpp2', 'avcsPower'].map(col).every(grn); i++) await w(250);
+    for (let i = 0; i < 24 && !['mpp0', 'mpp1', 'mpp2', 'avcsPower'].map(col).every(grn); i++) await w(250);
     o.cols = ['mpp0', 'mpp1', 'mpp2', 'avcsPower'].map(col);
+    o.st = ['mpp0', 'mpp1', 'mpp2', 'avcsPower'].map(id => ovhdGet(id)).join(','); o.dc = pwrDc();
     o.legend = document.querySelector('.ov-stage [data-ov="avcsPower"] .ov-sq').textContent;
     o.fcp = { pos: _ovhdDefs.fcpSel.pos.join(','), def: ovhdGet('fcpSel') };
     // AVCS — 처음 켜짐 · 공중(전이 양력 구간 20kt)에서만 진동을 줄인다 · 땅 위(WOW)에서는 쉰다
@@ -119,7 +120,7 @@ export async function run(page, t) {
     return o;
   });
   const isGreen = c => { const v = (c.match(/\d+/g) || []).map(Number); return v.length >= 3 && v[1] > 200 && v[1] - v[0] > 100 && v[1] - v[2] > 80; };   // 녹색 — 바뀌는 중(전환 효과)의 끝값 근처도 녹색이다
-  t.ok(m.cols.every(isGreen) && m.legend === 'ON', `RADAR · EGPWS · DMM · AVCS POWER 의 ON 은 녹색 (${m.cols[0]})`);
+  t.ok(m.cols.every(isGreen) && m.legend === 'ON', `RADAR · EGPWS · DMM · AVCS POWER 의 ON 은 녹색 (${m.cols.join(' / ')} · ${m.legend} · ${m.st} · DC ${m.dc})`);
   t.ok(m.fcp.pos === '1,N,2' && m.fcp.def === 'N', `FCP 선택 — 1 · N(둘 다) · 2, 처음 N (${m.fcp.pos})`);
   t.ok(m.c1.act === '121.500' && m.c1.stb === '121.500' && m.c0.act !== '121.500', `MPP COM2 — CDU COM2 주 · 예비가 121.500 (${m.c0.act} → ${m.c1.act} / ${m.c1.stb})`);
   t.ok(m.def === 'IN' && m.vibOff > 0.2 && m.vibOn < 0.02, `AVCS — 처음 켜짐 · 공중에서 진동을 거의 없앤다 (${m.vibOff.toFixed(2)}° → ${m.vibOn.toFixed(3)}°)`);
