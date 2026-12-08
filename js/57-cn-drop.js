@@ -111,7 +111,7 @@ function dropRender() {
     <div class="set-row"><span></span><div><button class="sim-btn on" data-dropb="rel">🪂 투하</button><button class="sim-btn" data-dropb="reload">다시 싣기</button></div></div>
     ${last ? `<div class="set-note">마지막 착수 — ${DROP_STORES[last.k].name}${last.miss != null ? ` · 목표에서 <b>${Math.round(last.miss)}m</b>` : ''} · 낙하 ${last.t.toFixed(1)}s${last.cue ? ' · CARP 에서 투하' : ''}</div>` : ''}
     <div class="set-note">바람을 안고(맞바람으로) 낮게 · 천천히 지나가며 CARP 에서 놓는다 — 뗏목은 요구조자 바람 위쪽에 떨어지면 떠내려와 닿는다.</div></div>`;
-  appHookRun('dropRender');   // 58-help-qr — 도움말 카드
+  appHookRun('dropRender');   // 31-help — 제목 줄 ❓ · 새 기능 카드
 }
 const _dropWin = appModal('drop-wrap', {
   attr: 'dropb',

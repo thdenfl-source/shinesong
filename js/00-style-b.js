@@ -568,7 +568,6 @@ body.night-mode::after {
   background: rgba(40,0,0,0.16); mix-blend-mode: multiply;
 }
 
-/* ── 시작 안내 오버레이 ── */
 /* ── 시작 잠금(비밀번호) — 무엇보다 위에서 앱 전체를 덮는다 ── */
 #gate-overlay {
   position: fixed; inset: 0; z-index: 2147483000;
@@ -622,13 +621,14 @@ body.gate-open #gate-overlay { display: none; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: var(--c-accent); background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+/* ── ❓ 도움말 창(31-help.js) — 탭 넷(사용 안내 · 단추와 기능 · 처음 안내 · 새 기능) · 아래 '시작하기' 줄은 켤 때 띄운 때만 ── */
 #help-overlay {
-  position: fixed; inset: 0; z-index: 5000;
+  position: fixed; inset: 0; z-index: 30010;
   background: rgba(0,0,0,0.72);
   display: flex; align-items: center; justify-content: center;
 }
 #help-panel {
-  width: min(560px, 92vw); max-height: 86vh;
+  width: min(640px, 94vw); max-height: 86vh;
   background: #0c1118; border: 1px solid #3a6ea5; border-radius: 10px;
   display: flex; flex-direction: column; overflow: hidden;
   box-shadow: 0 8px 40px rgba(0,0,0,0.8);
@@ -636,15 +636,21 @@ body.gate-open #gate-overlay { display: none; }
 }
 #help-head {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 10px 14px; background: #101a28; border-bottom: 1px solid #24405e;
+  padding: 10px 14px; background: #101a28;
   color: var(--c-link); font-size: 14px; font-weight: bold; letter-spacing: 0.5px;
 }
 #help-head button {
   background: none; border: none; color: #ff6655; font-size: 16px; font-weight: bold;
   cursor: pointer; padding: 0 4px;
 }
+#help-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 10px; background: #101a28; border-bottom: 1px solid #24405e; }
+#help-tabs button { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; margin-bottom: -1px;
+  color: #8fa6b6; font-size: 12px; padding: 6px 10px; cursor: pointer; }
+#help-tabs button.on { background: #0c1118; border-color: #24405e; color: #ffd54f; font-weight: bold; }
+#help-tabs button.dot::after { content: ' ●'; color: #ffd23a; font-size: 9px; }
+@media (max-width: 480px) { #help-tabs { padding: 0 6px; } #help-tabs button { padding: 6px 6px; font-size: 11.5px; } #help-body { padding: 8px 12px; } }
 #help-body {
-  padding: 10px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 10px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-height: 120px;
   color: #ccc; font-size: 12px; line-height: 1.55;
 }
 #help-body h3 { color: #8ac6ff; font-size: 12px; margin: 10px 0 4px; letter-spacing: 0.5px; }
@@ -657,10 +663,21 @@ body.gate-open #gate-overlay { display: none; }
 #help-body td { border: 1px solid #223349; padding: 3px 7px; }
 #help-body td b { color: #7fffb0; }
 #help-body .help-note { color: #778; font-size: 10px; margin-top: 4px; }
+#help-body .help-list, #help-body .help-tour, #help-body .hc-card { font-size: 13px; }
+#help-body .help-list > div { padding: 6px 0; border-bottom: 1px solid #22313d; }
+#help-body .help-list b, #help-body .help-tour b, #help-body .hc-card > b { display: block; color: var(--c-accent); margin-bottom: 2px; }
+#help-body .help-tour { margin: 4px 0 8px; padding-left: 22px; }
+#help-body .help-tour li { margin-bottom: 8px; }
+#help-body .help-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+#help-body .help-acts .sim-btn { width: auto; flex: none; padding: 6px 12px; margin: 0; }
+#help-body .hc-card { border: 1px solid #22313d; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+#help-body .hc-card.on { border-color: var(--c-accent); }
+#help-body .hc-card ol { margin: 0; padding-left: 20px; line-height: 1.6; }
 #help-foot {
   display: flex; justify-content: space-between; align-items: center;
   padding: 9px 14px; background: #101a28; border-top: 1px solid #24405e;
 }
+#help-overlay:not(.launch) #help-foot { display: none; }
 #help-foot label { color: #99a; font-size: 11px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
 #help-foot button {
   background: #14324f; border: 1px solid #4a90d9; color: #8ac6ff;

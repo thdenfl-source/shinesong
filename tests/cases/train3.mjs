@@ -172,8 +172,8 @@ export async function run(page, t) {
     o.idb = await new Promise(ok => { const q = indexedDB.open('shinesong'); q.onsuccess = () => { const r = q.result.transaction('flights').objectStore('flights').get('list'); r.onsuccess = () => ok(Array.isArray(r.result) && r.result.length === 1 && r.result[0].name === '검사 비행'); r.onerror = () => ok(false); }; q.onerror = () => ok(false); });
     fdrSavedReplace(keep);
     // 도움말
-    document.getElementById('map-help-btn').click(); const hw = document.getElementById('help-wrap');
-    o.help = getComputedStyle(hw).display !== 'none' && hw.querySelectorAll('.help-list > div').length >= 10; hw.style.display = 'none';
+    document.getElementById('map-help-btn').click(); const hw = document.getElementById('help-overlay');
+    o.help = getComputedStyle(hw).display !== 'none' && hw.querySelectorAll('.help-list > div').length >= 10; closeHelp();
     return o;
   });
   t.ok(C.calls.join(',') === 'five hundred,one hundred,fifty' && C.off === 0, `RA 콜아웃(흰수리) — 내려가며 ${C.calls.join(' · ')} · ENV 에서 끄면 조용`);

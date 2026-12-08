@@ -35,7 +35,10 @@ const FIND_ITEMS = [
   ['👁 밖에서 보기(외부화면)', 'toggleExtView', '외부화면 외부 시점 EXT 3인칭 밖'],
   ['🌀 회전익 특성(LTE · 꼬리로터 고장)', 'toggleRotorChar', '회전익 특성 LTE 꼬리로터 토크 드리프트 전이양력'],
   ['📘 교관 교범', 'openManual', '교범 매뉴얼 교관'],
-  ['❓ 도움말', 'toggleHelp', '도움말 사용법 안내 단축키'],
+  ['❓ 도움말 — 단추와 기능', 'toggleHelp', '도움말 사용법 안내 단추 기능 설명'],
+  ['📖 사용 안내(화면 구성 · 기본 비행 · 키보드 · 조이스틱)', 'helpOpen', '사용 안내 시작 안내 사용법 설명서 매뉴얼 화면 구성 키보드 단축키 조이스틱 게임패드 처음', ['guide']],
+  ['🧭 처음 안내(이 기종 소개)', 'tourStart', '처음 안내 투어 기종 소개 tour 시작'],
+  ['🆕 새 기능 안내(수색 패턴 · 투하 · 호이스트 · LSO …)', 'helpOpen', '새 기능 카드 수색 패턴 투하 CARP 호이스트 LSO 착함 팬더 계통 휴대폰 창 배치', ['new']],
   ['🗺 지도 미리 받기(오프라인)', 'toggleTilePrep', '오프라인 지도 타일 미리받기 저장'],
   ['🖼 3D 화질 바꾸기', 'cycleMap3dQuality', '화질 3D 그래픽 해상도 느림 끊김 FPS'],
   ['🔄 새 판 확인(업데이트)', 'swCheckNow', '업데이트 새판 새버전 버전 최신 반영 캐시 새로고침'],
@@ -62,11 +65,11 @@ function findIndex() {
     if (seen.has(k) || !_findFn(act)) return;
     seen.add(k); out.push({ label, keys: keys || '', act, args: args || [], src });
   };
-  FIND_ITEMS.forEach(([l, f, k]) => push(l, k, f, [], 'list'));
+  FIND_ITEMS.forEach(([l, f, k, a]) => push(l, k, f, a, 'list'));   // 넷째 칸 — 함수에 넘길 것(있으면 · 예: 도움말 탭)
   try { if (typeof TOOLS !== 'undefined') TOOLS.forEach(([l, f]) => push(l, '', f, [], 'tools')); } catch (e) { _swallow(e); }
-  // 지금 화면에 있는 단추 — 조종석 · CDU · 콘솔 그림 안 단추는 빼고(이름이 짧은 스위치가 너무 많다)
+  // 지금 화면에 있는 단추 — 조종석 · CDU · 콘솔 그림 안 단추는 빼고(이름이 짧은 스위치가 너무 많다) · ❓ 도움말 창의 탭은 위 목록에 있다
   document.querySelectorAll('button[data-act], .sim-btn[data-act], [data-act][title]').forEach(b => {
-    if (b.closest('#find-wrap, #cdu-wrap, #sim-ckpit, #ck-pop, svg')) return;
+    if (b.closest('#find-wrap, #cdu-wrap, #sim-ckpit, #ck-pop, svg, #help-overlay')) return;
     let args = [];
     if (b.dataset.arg) { try { args = JSON.parse(b.dataset.arg); } catch (e) { return; } }
     if (args.some(a => a === '$event' || a === '$el')) return;
@@ -129,7 +132,7 @@ function toggleFind(on) { _findWin.toggle(on); }
 function findRender(keepRes) {
   const w = document.getElementById('find-wrap'); if (!w) return;
   const q = w.querySelector('#find-q').value;
-  if (!keepRes) _findRes = q.trim() ? findSearch(q) : FIND_ITEMS.filter(([, f]) => _findFn(f)).slice(0, 8).map(([l, f, k]) => ({ label: l, keys: k, act: f, args: [], src: 'list' }));
+  if (!keepRes) _findRes = q.trim() ? findSearch(q) : FIND_ITEMS.filter(([, f]) => _findFn(f)).slice(0, 8).map(([l, f, k, a]) => ({ label: l, keys: k, act: f, args: a || [], src: 'list' }));
   w.querySelector('#find-list').innerHTML = _findRes.length
     ? _findRes.map((it, i) => `<button class="sim-btn find-row${i === _findSel ? ' on' : ''}" data-fi="${i}" style="display:block;width:100%;text-align:left;margin:2px 0">${escHtml(it.label)}</button>`).join('')
     : '<div class="set-note">찾은 것이 없습니다 — 다른 말로 찾아 보십시오</div>';

@@ -98,7 +98,7 @@ function _ffFlySteps() {
 }
 
 // ── 열기 · 시작 · 걸음 ──
-function ffOpen() { if (acuiTourI >= 0) tourStep(0); ff.on = true; ff.pick = true; ff.end = null; frameOff('ffTick'); _ffRender(); }   // 처음 안내(50-acui)와 같은 자리 — 그것은 닫는다
+function ffOpen() { closeHelp(); ff.on = true; ff.pick = true; ff.end = null; frameOff('ffTick'); _ffRender(); }   // ❓ 도움말 창(🧭 처음 안내 탭의 단추)이 열려 있으면 닫는다
 function ffStart(cold) {
   ff.pick = false; ff.cold = !!cold; ff.end = null; ff.i = 0; ff.held = 0; ff.skip = 0; ff.t0 = Date.now();
   // SIM 을 먼저 켠다 — SIM 을 켤 때 엔진 상태를 다시 맞추므로(14-simmode simEngApply) 냉시동은 그 뒤에
@@ -136,7 +136,7 @@ function _ffTick() {
 }
 const _ffMmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// ── 카드(오른쪽 아래 — 50-acui 처음 안내와 같은 모양) ──
+// ── 카드(오른쪽 아래 — 가리지 않는다 · 꾸밈은 예전 처음 안내 카드의 .acui-tour 를 그대로 쓴다) ──
 function _ffHtml() {
   const B = (act, txt, on, arg) => `<button type="button" class="sim-btn${on ? ' on' : ''}" data-act="${act}"${arg ? ` data-arg='${arg}'` : ''}>${txt}</button>`;
   if (ff.pick) {

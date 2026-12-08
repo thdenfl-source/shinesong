@@ -1,10 +1,23 @@
 'use strict';
 // ══════════════════════════════════════════════════════
-// 31-help.js — 도움말(❓) — 단추와 기능 목록
-//   (예전 31-ios.js 의 교관 화면 · 기기 잇기 · 보조 계기판 · 확장 기기는 없앴다 — 인터넷이 늘 안정적이어야 하고 무겁고 복잡해서.
-//    두 대 협동 비행 · 설정 옮기기 QR 이 쓰는 인터넷 중계 · QR 은 33-train4.js 에 남아 있다)
+// 31-help.js — ❓ 도움말 창 하나 — 탭 넷(단순화 1)
+//   📖 사용 안내   — 처음 켜면 한 번(localStorage helpDismissed ≠ HELP_VERSION · 아래 '다시 보지 않기') · CDU 홈 → 설정 '사용 안내 다시 보기'.
+//                    글(약 110KB)은 이 탭을 열 때 js/31b-help-guide.js 를 읽는다 — index.html 에는 type="text/plain" 으로만 적혀 있어
+//                    처음에는 받지 않는다(오프라인 캐시 sw.js CORE 에는 들어 있다 · helpGuideLoad)
+//   ❓ 단추와 기능 — HELP_ITEMS(37d-msnwin · 70-team 도 더한다) · 지도 ❓ HELP · 🧰 도구 · 기능 찾기(toggleHelp)
+//   🧭 처음 안내   — 기종마다 몇 줄 + 공통(tourStart). 그 기종을 처음 열면 한 번 저절로(사용 안내를 띄울 때는 탭에 ● 만) ·
+//                    자동 검사(웹드라이버)에서는 저절로 뜨지 않는다 · 주소 ?tour=1 이면 늘 · 보면 'tour:<기종>' 에 적는다
+//   🆕 새 기능     — 수색 패턴 · 투하 · 호이스트 · LSO 같은 기능마다 짧은 카드(helpCard). 수색 패턴 · 투하 창 제목 줄에 ❓ 단추 ·
+//                    그 창을 처음 열면 한 번 저절로(그 창을 그리는 함수의 걸이 spatRender · dropRender · 자동 검사에서는 뜨지 않는다)
+//   (예전에는 시작 안내 오버레이(index.html 의 118KB) · ❓ 도움말 창 · 오른쪽 아래 처음 안내 카드(50-acui) · 새 기능 카드(58-help-qr)가
+//    따로 있었고, 도움말 창에 단추 · 목록을 붙이려고 1초 되풀이(50-acui)와 화면 전체 감시(58 MutationObserver)를 썼다 — 이제 창이 제 탭을 그린다)
+//   그릇 #help-overlay 는 index.html 에 빈 채로 있다(67-offline 이 닫히는 순간을 지켜본다) — 처음 열 때 안을 짓는다.
+//   (예전 31-ios.js 의 교관 화면 · 기기 잇기 · 보조 계기판 · 확장 기기는 없앴다 — 두 대 협동 비행 · 설정 옮기기 QR 은 33-train4.js)
 // ══════════════════════════════════════════════════════
-// ── 도움말(❓) ──
+// 사용 안내가 크게 바뀌면 올린다 → '다시 보지 않기'를 했어도 한 번 더 띄운다
+const HELP_VERSION = '2';
+const HELP_TABS = [['guide', '📖 사용 안내'], ['items', '❓ 단추와 기능'], ['tour', '🧭 처음 안내'], ['new', '🆕 새 기능']];
+// ── ❓ 단추와 기능 ──
 const HELP_ITEMS = [
   ['📱 기기 분리', '칵핏 모드 🪟 패널 → 📱 기기 분리 — QR 을 휴대폰 · 태블릿 카메라로 찍으면 CDU 가 그 기기에 열린다. 기기에서 누른 버튼 · 노브 · 슬라이더는 PC 의 CDU 에 그대로 간다(계산은 PC). PC 에서 CDU 를 닫아도 기기는 계속 본다. 같은 PC 의 새 창(두 번째 모니터) · 같은 Wi-Fi(직접) · 인터넷 중계 — 모두 암호화. 🔑 새 열쇠로 모두 끊는다.'],
   ['👥 TEAM WORK · 📻 무전', '🧰 도구 → 👥 TEAM WORK — 방 하나가 한 팀(항공기 한 대 · 콜사인)이다. 🌐 같은 하늘을 켠 방끼리는 서로의 기체가 보이고, 무전기 주파수로 말할 수 있다 — PTT(키보드 V · 조이스틱 PTT · 흰수리 그립 · 아래 막대 📻 단추)를 누르는 동안 고른 MIC 무전기의 주파수로 송신하고, 같은 주파수를 듣는 사람(다른 방도)에게 들린다. 조종사는 기체 무전기대로(송신 = 고른 MIC · 수신 = 그 무전기와 MON 을 켠 무전기), 관제사 · 전탐사 · 모니터는 TEAM WORK 창에서 주파수 하나를 고른다. PC 는 헤드셋 마이크, 휴대폰 · 태블릿은 기기 마이크와 스피커. 무전 음성은 암호화하지 않는다.'],
@@ -56,12 +69,140 @@ const HELP_ITEMS = [
   ['TCAS 교통', 'ENV 교통량 — 둘레에 다른 항공기. TA "Traffic" · RA(흰수리) "Climb/Descend". PFD TCAS 창 · 지도 · 3D 에 보인다.'],
   ['평가', '오토로테이션 착지 · VRS 회복(방법 · 시간 · 고도 손실) · 착수(흰수리 플로트) 를 판정해 강평에 남긴다.'],
 ];
-const _helpWin = appModal('help-wrap', {
-  attr: 'help',
-  init(w) {
-    w.innerHTML = `<div class="help-box"><div class="help-bar"><b>❓ 도움말 — 단추와 기능</b><button class="sim-btn" data-help="x">✕</button></div>` +
-      `<div class="help-list">${HELP_ITEMS.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div></div>`;
+
+// ── 🧭 처음 안내 — 이 기종 것 다음에 공통(예전 50-acui.js ㉛ 의 카드) · 보면 localStorage 'tour:<기종>' ──
+const HELP_TOUR_COMMON = [
+  ['창 고르기', '창 위의 탭(PFD · CDU · MAP · 3D …)을 누르면 그 창에 띄울 화면을 바꿉니다. 고른 배치는 이 기종에 맞춰 기억합니다.'],
+  ['분할', '지도 창의 분할 단추로 2 · 3 · 4 분할을 바꿉니다. 창 사이 경계를 끌면 비율이 바뀝니다.'],
+  ['SIM · 3D', 'SIM 모드를 켜면 조이스틱(또는 화면 막대)으로 직접 조종합니다. 3D 창의 조종석 ON 으로 1인칭 조종석을 봅니다.'],
+  ['🛫 첫 비행 5분', '아래 단추 · 도구 메뉴의 \'🛫 첫 비행 5분\' — 시동부터 이륙(지면 위 500 ft)까지 한 걸음씩 따라 해 봅니다. 할 일을 하면 저절로 넘어갑니다.'],
+];
+const HELP_TOUR_AC = {
+  aw189: [['흰수리 KUH-1CG', 'GLASS Cockpit — PFD · CDU · SYSTEM(MFD 계통) · UPPER(상부 콘솔) · LOWER(하부 콘솔) 탭이 있습니다. 시동은 UPPER 의 엔진 스위치부터.']],
+  b206: [['Bell 206B-3', '아날로그 계기판(PFD 창) · LOWER 탭은 항공전자 스택(GNS 430 · 무전기). CDU 는 없습니다.']],
+  r22: [['R22', '단발 아날로그 계기판 — PFD 창에 계기, LOWER 탭에 무전기가 있습니다.']],
+  as565: [['AS565MB 팬더', '아날로그 계기판 — 7α · 9α 를 누르면 크게 봅니다. HARPOON 단추로 갑판 고정 · 바퀴 레버 · HYD AUX · L.G. PUMP.'],
+          ['팬더 콘솔', 'UPPER 탭 = 오버헤드(엔진 전기 제어반 · 조명 노브) · LOWER 탭 = 실기 배치 하부 콘솔(GPS 2101 · ARC-210 · HF · AFCS · W&B · 차단기 — 기기를 누르면 크게, ◀ 전체 콘솔로 돌아옴) · ARC-210 탭.']],
+  ka32: [['KA-32', '동축 반전 로터(꼬리로터 없음) — PFD 창에 사진 배치 계기판: 기장 · 부조종사 아날로그 계기(속도 km/h · 고도 m · 승강 m/s) · 가운데 EFIS PFD · 엔진 막대 화면.'],
+         ['KA-32 콘솔', 'CDU · UPPER · LOWER 는 아직 흰수리 것을 씁니다(시동은 UPPER 의 엔진 스위치부터). 사진 배치 콘솔은 차례로 넣습니다.']],
+  s92: [['S-92A', 'GLASS Cockpit — 조종석에 DU 다섯(PFD · MFD · 가운데 EICAS) · 차양의 주경고 · 주의등 · 가운데 소화 T 손잡이 · 예비 계기. 비행 모델 · CDU · 계통은 흰수리와 같습니다.'],
+         ['S-92 콘솔', 'UPPER 탭 = 오버헤드(외부 등 · 방빙 · 전원 · 연료 · 유압 · 엔진 레버 OFF/STOP/IDLE/FLY · 로터 브레이크) · LOWER 탭 = 센터 페디스털(AFCS · 무전 · 표시 조절 · FMS · 착륙장치 손잡이)과 사이드 콘솔 — 판을 누르면 크게, ◀ 로 돌아옵니다.']],
+  cn235: [['CN-235', '고정익 — CENTER · GLARE · OVHD · PED 탭 · ARC-210 탭(V/U1 · V/U2). 요크와 스로틀로 조종합니다.']],
+};
+// ── 🆕 새 기능 카드(예전 58-help-qr.js ⑰) — { 키: [제목, [할 일 …]] } ──
+const HELP_CARDS = {
+  spat: ['🔎 해상 수색 패턴', ['ES 확대 사각형 — 기준점이 정확할 때 · S, S, 2S, 2S … 오른쪽으로 넓혀 간다', 'PS 평행 탐색 — 넓은 구역 · VS 섹터 — 작은 구역을 120°씩 세 번', '탐색 조건을 고르면 간격 · 고도 · 속도가 권고값으로 · 야간은 좁고 낮게', '🗺 지도에 보기 → ✈ 비행계획에 깔기(ES00 …) — NAV 로 따라 난다']],
+  drop: ['🪂 투하 — CARP', ['투하물과 목표(요구조자 · 기준점)를 고른다', '맞바람으로 낮게 · 천천히 지나가며 노란 CARP 원을 향한다', '초록 ▼ DROP 이 깜박이면 투하 — 바람에 밀려 목표 근처에 떨어진다', '착수하면 목표에서 빗나간 거리를 알려 준다']],
+  hoist: ['🪝 호이스트', ['SAR CONTROL ▲▼ 로 케이블을 풀고 감는다', '아래 띠의 운용사 콜아웃(Forward · Right · Hook down · Steady)대로 기체를 옮긴다', '고리는 진자 — 급히 움직이면 흔들린다(hook swinging) · 부드럽게', '높이 10ft · 반경 10m 안에 20초면 결속 → 감아 올린다(85kg 이 무게에 더해진다)']],
+  lso: ['🚢 함정 착함 신호(LSO)', ['착함 원 400m · 갑판 위 300ft 안에서 3D 화면 오른쪽 위에 신호', 'COME ON → 앞/뒤 · 왼/오른 → MOVE DOWN → LAND', '갑판 요동이 한계(롤 6° · 피치 3°)를 넘으면 HOVER · 60ft 아래면 WAVE OFF(빨강)', '팬더는 HARPOON 을 ARMED 로 — 갑판에 닿으면 걸린다']],
+  pansys: ['🚁 팬더 계통', ['하부 콘솔 — 기기(판)를 손가락으로 누르면 그 기기가 크게 · ◀ 전체 콘솔(Esc)로 돌아온다', '교범대로 — 연료 패널 FUEL TEST · FUEL JET(덮개) · EMERG FLOAT AUT(90kt) · CDV 155 CPL/F-D COLL·CYCL · CHECK · UPPER 전기 관리 패널 · FADEC MEM ▶', '하부 콘솔 W&B(오른쪽 위 빈 상자 자리) — 승무원 · 승객 · 화물 → 총중량 · 무게중심', 'BREAKER PANEL 5α — 당기면 그 장비가 꺼진다', '연료 — 앞(엔진1) · 뒤(엔진2) 묶음 · 비면 TRANSFER 를 연다', '계기판 7α · 9α 를 누르면 크게 · HARPOON 단추로 갑판 고정']],
+  touch: ['📱 휴대폰 · 태블릿', ['계기판을 두 손가락으로 벌리면 크게(최대 4배) · 한 손가락으로 옮긴다', '두 번 톡 — 원래대로', '좁은 세로 화면은 처음 2분할로 열린다']],
+  layout: ['🪟 기종별 창 배치', ['분할 · 창마다 고른 화면 · 비율을 기종마다 기억한다', '⚙ 설정 → 화면 → 이 기종 창 배치 처음으로']],
+};
+// 카드가 있는 창 — { 카드: [창 그릇, 그 창을 그리는 함수의 걸이] } · 제목 줄(.set-bar)에 ❓ · 처음 열면 한 번 저절로
+const HELP_CARD_WINS = { spat: ['spat-wrap', 'spatRender'], drop: ['drop-wrap', 'dropRender'] };
+
+// ── 창 ──
+const _help = { tab: 'items', launch: null, launched: null, guide: null };   // launch — 앱을 켤 때 연 탭(그동안 아래 '시작하기' 줄) · launched — 켤 때 무엇을 띄웠나 · guide — 사용 안내 글 읽기(Promise)
+const _helpM = appModal('help-overlay', {
+  onClose(w) {   // ✕ · 시작하기 · 배경 · Esc 모두 — '다시 보지 않기'는 켤 때 띄운 사용 안내에서만
+    if (_help.launch === 'guide' && document.getElementById('help-dontshow')?.checked) lsSet('helpDismissed', HELP_VERSION);
+    _help.launch = null; w.classList.remove('launch');
   },
 });
-function toggleHelp() { _helpWin.toggle(); }
-try { appRegister({ toggleHelp }); } catch (e) { _swallow(e); }
+function _helpShell() {
+  const w = _helpM.el();
+  if (w.firstElementChild) return w;
+  w.innerHTML = `<div id="help-panel" role="dialog" aria-modal="true" aria-label="도움말">
+    <div id="help-head"><span>✈ Flight Simulator 도움말</span><button data-act="closeHelp" title="닫기">✕</button></div>
+    <div id="help-tabs" role="tablist">${HELP_TABS.map(([k, l]) => `<button type="button" role="tab" data-ht="${k}" data-act="helpOpen" data-arg='["${k}"]'>${l}</button>`).join('')}</div>
+    <div id="help-body"></div>
+    <div id="help-foot"><label><input type="checkbox" id="help-dontshow"> 다시 보지 않기</label><button data-act="closeHelp">시작하기</button></div>
+  </div>`;
+  w.addEventListener('click', e => { if (e.target === w) closeHelp(); });   // 그릇이 index.html 에 있어 appModal 이 배경 누름을 달지 않는다
+  return w;
+}
+// 사용 안내 글 — 처음 한 번 읽는다(index.html 의 text/plain 꼬리표와 같은 주소 → 같은 캐시)
+function helpGuideLoad() {
+  if (typeof HELP_GUIDE_HTML === 'string') return Promise.resolve(HELP_GUIDE_HTML);
+  return _help.guide || (_help.guide = new Promise((ok, no) => {
+    const tag = document.querySelector('script[data-lazy="help-guide"]');
+    const s = document.createElement('script'); s.src = tag ? tag.getAttribute('src') : 'js/31b-help-guide.js';
+    s.onload = () => (typeof HELP_GUIDE_HTML === 'string' ? ok(HELP_GUIDE_HTML) : no(new Error('사용 안내 글이 없다')));
+    s.onerror = () => { _help.guide = null; s.remove(); no(new Error('불러오지 못함: ' + s.src)); };
+    document.head.appendChild(s);
+  }));
+}
+function _helpTab(tab, card) {
+  if (!HELP_TABS.some(([k]) => k === tab)) tab = 'items';
+  _help.tab = tab;
+  document.querySelectorAll('#help-tabs [data-ht]').forEach(b => {
+    const on = b.dataset.ht === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) b.classList.remove('dot');
+  });
+  const body = document.getElementById('help-body'); body.scrollTop = 0;
+  if (tab === 'guide') {
+    const has = typeof HELP_GUIDE_HTML === 'string';
+    body.innerHTML = has ? HELP_GUIDE_HTML : '<p class="help-note">사용 안내를 여는 중…</p>';
+    if (!has) helpGuideLoad().then(h => { if (_help.tab === 'guide') body.innerHTML = h; },
+      e => { _swallow(e); if (_help.tab === 'guide') body.innerHTML = '<p>사용 안내를 불러오지 못했습니다 — 새로고침한 뒤 다시 여십시오.</p>'; });
+  } else if (tab === 'items') {
+    body.innerHTML = `<div class="help-list">${HELP_ITEMS.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
+  } else if (tab === 'tour') {
+    body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>` +
+      '<div class="help-acts"><button type="button" class="sim-btn on" data-act="ffOpen">🛫 첫 비행 5분 — 시동부터 이륙까지 따라 하기</button></div>';
+    lsSet(`tour:${AC_TYPE}`, '1');
+  } else {
+    body.innerHTML = Object.entries(HELP_CARDS).map(([k, [t, L]]) =>
+      `<section class="hc-card" data-hc="${k}"><b>${t}</b><ol>${L.map(x => `<li>${x}</li>`).join('')}</ol></section>`).join('');
+    const c = card && body.querySelector(`[data-hc="${card}"]`);
+    if (c) { c.classList.add('on'); c.scrollIntoView({ block: 'nearest' }); }
+  }
+}
+// 연다(열려 있으면 탭만 바꾼다) — tab: guide · items · tour · new · card: 새 기능 카드 키 · launch: 앱을 켤 때(아래 '시작하기' 줄)
+function helpOpen(tab, card, launch) {
+  const w = _helpShell();
+  if (!_helpM.isOpen()) { _help.launch = launch ? tab : null; w.querySelector('#help-dontshow').checked = false; }
+  w.classList.toggle('launch', !!_help.launch);
+  w.querySelector('#help-foot label').style.visibility = _help.launch === 'guide' ? '' : 'hidden';
+  _helpM.open();
+  _helpTab(tab || _help.tab, card);
+  return true;
+}
+function closeHelp() { return _helpM.close(); }
+// 지도 ❓ HELP · 🧰 도구 · 기능 찾기 — 단추와 기능(같은 탭이 열려 있으면 닫는다)
+function toggleHelp(tab) {
+  if (_helpM.isOpen() && (tab === undefined || tab === _help.tab)) return closeHelp();
+  return helpOpen(tab || 'items');
+}
+function tourStart() { return helpOpen('tour'); }
+function helpCard(k) {
+  if (!HELP_CARDS[k]) return false;
+  helpOpen('new', k);
+  lsSet(`hc:${k}`, '1');
+  return true;
+}
+// 카드가 있는 창을 그린 뒤(그 창의 걸이) — 제목 줄에 ❓ · 처음이면 카드
+function _helpCardWin(k) {
+  const w = document.getElementById(HELP_CARD_WINS[k][0]); if (!w || w.style.display === 'none') return;
+  const bar = w.querySelector('.set-bar');
+  if (bar && !bar.querySelector('.hc-btn')) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sim-btn hc-btn'; b.dataset.act = 'helpCard'; b.dataset.arg = JSON.stringify([k]); b.title = '이 기능 도움말'; b.textContent = '❓';
+    bar.insertBefore(b, bar.lastElementChild);
+  }
+  if (lsGet(`hc:${k}`, null) !== '1' && !navigator.webdriver && !_helpM.isOpen()) helpCard(k);
+}
+// 앱을 켤 때 — 사용 안내(처음 · 판이 바뀌었으면) · 아니면 이 기종의 처음 안내(처음 탄 기종) · ?tour=1 이면 처음 안내
+function helpLaunch() {
+  const forced = /[?&]tour=1\b/.test(location.search);
+  const tour = forced || (lsGet(`tour:${AC_TYPE}`, null) !== '1' && !navigator.webdriver);
+  const tab = forced ? 'tour' : lsGet('helpDismissed', null) !== HELP_VERSION ? 'guide' : tour ? 'tour' : null;
+  _help.launched = tab;
+  if (!tab) return null;
+  helpOpen(tab, null, true);
+  if (tab === 'guide' && tour) document.querySelector('#help-tabs [data-ht="tour"]').classList.add('dot');   // 사용 안내 다음에 볼 것
+  return tab;
+}
+
+try { appRegister({ toggleHelp, helpOpen, closeHelp, tourStart, helpCard }); } catch (e) { _swallow(e); }
+for (const [k, [, hook]] of Object.entries(HELP_CARD_WINS)) appHook(hook, () => _helpCardWin(k));   // 55-sar-pattern · 57-cn-drop 이 그린 뒤 부른다
+try { helpLaunch(); } catch (e) { _swallow(e); }

@@ -1,13 +1,14 @@
-// 기종별 화면(js/50-acui.js) — ㉙ 창 배치를 기종마다 기억 · ㉛ 처음 안내 카드 · ㉜ 로그인 기종 단추 그림
+// 기종별 화면(js/50-acui.js) — ㉙ 창 배치를 기종마다 기억 · ㉜ 로그인 기종 단추 그림 · ㉛ 처음 안내(❓ 도움말 창의 🧭 탭 — js/31-help.js)
 import { reopenApp, appStarted } from '../lib/env.mjs';
 export const name = '기종별 화면';
 
 export async function run(page, t) {
   const go = async (ac, extra = {}) => {
     page = await reopenApp(page, { ac, tour: null, ...extra });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
-    await page.waitForFunction(() => typeof S === 'object' && typeof tourStart === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
+    await page.waitForFunction(() => typeof S === 'object' && typeof acuiLayoutSave === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await appStarted(page);
-    await page.waitForTimeout(500);
+    // 배치 되살리기 · 함수 감싸기는 appReady 다음 박자(50-acui.js acuiInit) — 감싼 setSplitMode 가 APP_ACT 에 들어간 뒤
+    await page.waitForFunction(() => !!(window.setSplitMode && window.setSplitMode._acui), null, { timeout: 10000 }).catch(() => {});
   };
   await page.evaluate(() => Object.keys(localStorage).filter(k => /^layout:|^tour:/.test(k)).forEach(k => localStorage.removeItem(k)));
   await go('aw189');
@@ -31,22 +32,18 @@ export async function run(page, t) {
   // data-act 단추로 바꿔도 적는다(감싼 함수가 APP_ACT 에)
   const D = await page.evaluate(() => { const b = document.querySelector('#page-tabs .page-tab[data-sel="povhd"]'); if (b) b.click(); return { clicked: !!b, saved: (JSON.parse(localStorage.getItem('layout:as565') || 'null') || {}).sel }; });
   t.ok(D.clicked && D.saved && D.saved[2] === 'povhd', `창 탭(data-act)으로 고른 것도 적는다(${D.saved && D.saved.join(',')})`);
-  // ㉛ 처음 안내 — 자동 검사에서는 저절로 안 뜬다 · ?tour=1 이면 뜬다 · 다음/끝 → 다시 안 뜬다
-  const auto = await page.evaluate(() => !!document.getElementById('acui-tour'));
+  // ㉛ 처음 안내 — 자동 검사에서는 저절로 안 뜬다 · ?tour=1 이면 켤 때 ❓ 창의 🧭 처음 안내 탭(팬더 것부터) · 보면 적어 둔다
+  const auto = await page.evaluate(() => ({ launched: _help.launched, saved: localStorage.getItem('tour:as565') }));
   await go('as565', { tour: '1' });
-  await page.waitForSelector('#acui-tour', { timeout: 5000 }).catch(() => {});
-  const T = await page.evaluate(async () => {
-    const c = () => document.getElementById('acui-tour'), o = { first: c() ? c().textContent : '' };
-    const n = acuiTourSteps().length; o.n = n;
-    for (let i = 0; i < n; i++) c().querySelector('[data-arg="[1]"]').click();
-    o.gone = !c(); o.saved = localStorage.getItem('tour:as565');
-    return o;
+  const T = await page.evaluate(() => ({ launched: _help.launched, saved: localStorage.getItem('tour:as565') }));
+  const T2 = await page.evaluate(() => {
+    tourStart(); const li = [...document.querySelectorAll('#help-body .help-tour > li')];
+    const o = { open: document.getElementById('help-overlay').style.display === 'flex' && _help.tab === 'tour', first: li.length ? li[0].textContent : '', n: li.length, want: (HELP_TOUR_AC.as565 || []).length + HELP_TOUR_COMMON.length };
+    closeHelp(); return o;
   });
-  t.ok(!auto, '자동 검사(웹드라이버)에서는 안내가 저절로 뜨지 않는다');
-  t.ok(/팬더/.test(T.first) && T.n >= 4 && T.gone && T.saved === '1', `처음 안내 — 팬더 카드부터 ${T.n}장 · 끝까지 넘기면 닫히고 적어 둔다`);
-  // 도움말에 '처음 안내 다시 보기'
-  const H = await page.evaluate(async () => { toggleHelp(); await new Promise(r => setTimeout(r, 1200)); const b = document.querySelector('#help-wrap [data-act="tourStart"]'); if (b) b.click(); const ok = !!b && !!document.getElementById('acui-tour'); tourStep(0); return ok; });
-  t.ok(H, '도움말 ❓ — 처음 안내 다시 보기');
+  t.ok(auto.launched !== 'tour' && auto.saved === null, '자동 검사(웹드라이버)에서는 처음 안내가 저절로 뜨지 않는다');
+  t.ok(T.launched === 'tour' && T.saved === '1', '?tour=1 — 켤 때 🧭 처음 안내 탭을 띄우고 본 것으로 적어 둔다');
+  t.ok(T2.open && /팬더/.test(T2.first) && T2.n === T2.want && T2.n >= 4, `처음 안내 다시 보기(tourStart) — 팬더 것부터 ${T2.n}줄`);
   await page.evaluate(() => { setSplitMode(3); Object.keys(localStorage).filter(k => /^layout:/.test(k)).forEach(k => localStorage.removeItem(k)); });
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));

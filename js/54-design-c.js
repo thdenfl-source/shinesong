@@ -87,7 +87,7 @@ function _dzSetWrap() {
 
 try { appRegister({ dzSetTab, dzSetLayoutReset, dzGlassToggle }); } catch (e) { _swallow(e); }
 // 설정 창에서 부르는 것 — 다른 파일이 단추에 걸어 두지 않은 이름도 이어 둔다(있으면)
-try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality', 'tourStart'].forEach(n => { if (typeof window[n] === 'function' && !(typeof APP_ACT !== 'undefined' && APP_ACT[n])) m[n] = (...a) => window[n](...a); }); appRegister(m); } catch (e) { _swallow(e); }
+try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality'].forEach(n => { if (typeof window[n] === 'function' && !(typeof APP_ACT !== 'undefined' && APP_ACT[n])) m[n] = (...a) => window[n](...a); }); appRegister(m); } catch (e) { _swallow(e); }
 (function dzcInit() {
   const go = () => {
     try { _dzGlassWrap(); } catch (e) { _swallow(e); }

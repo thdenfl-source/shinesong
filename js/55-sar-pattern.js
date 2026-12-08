@@ -96,7 +96,7 @@ function spatRender() {
     <div class="spat-sum"><b>${b.len.toFixed(1)}</b> NM · <b>${Math.floor(b.min / 60)}:${String(Math.round(b.min % 60)).padStart(2, '0')}</b> 시간 · 면적 <b>${b.area.toFixed(1)}</b> NM² · 지점 <b>${b.pts.length}</b></div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-spatb="apply">✈ 비행계획에 깔기</button><button class="sim-btn" data-spatb="prev">🗺 지도에 보기</button></div></div>
     <div class="set-note">야간은 IAMSAR 권고처럼 간격을 좁히고 낮게 · 느리게 — 탐조등 0.3NM · 300ft · 60kt / NVG 0.6NM · 500ft. ES 는 기준점이 정확할 때, PS 는 넓은 구역, VS 는 작은 구역을 여러 번.</div></div>`;
-  appHookRun('spatRender');   // 58-help-qr — 도움말 카드
+  appHookRun('spatRender');   // 31-help — 제목 줄 ❓ · 새 기능 카드
 }
 const _spatWin = appModal('spat-wrap', {
   attr: 'spatb',

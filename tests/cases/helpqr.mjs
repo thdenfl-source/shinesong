@@ -1,17 +1,18 @@
-// ⑰ 새 기능 도움말 카드 · ⑱ 설정 QR(js/58-help-qr.js)
+// ⑰ 새 기능 도움말 카드(❓ 도움말 창의 🆕 새 기능 탭 — js/31-help.js) · ⑱ 설정 QR(js/58-help-qr.js)
 export const name = '도움말 카드 · 설정 QR';
 
 export async function run(page, t) {
   const r = await page.evaluate(async () => {
     const w = ms => new Promise(res => setTimeout(res, ms)), o = {};
-    // ⑰ 카드 · 창 제목의 ❓ · 도움말의 '새 기능' 목록
-    o.card = helpCard('spat') && /수색 패턴/.test(document.querySelector('#hc-wrap .hc-card').textContent) && document.querySelectorAll('#hc-wrap li').length >= 3;
-    document.getElementById('hc-wrap').style.display = 'none';
+    // ⑰ 카드(❓ 창의 새 기능 탭 — 그 카드를 짚는다) · 수색 패턴 창 제목의 ❓ · 새 기능 탭의 카드 수
+    const hw = document.getElementById('help-overlay'), on = () => document.querySelector('#help-body .hc-card.on');
+    o.card = helpCard('spat') && hw.style.display === 'flex' && /수색 패턴/.test(on().textContent) && on().querySelectorAll('li').length >= 3;
+    closeHelp();
     toggleSarPattern(); await w(100);
     const qb = document.querySelector('#spat-wrap .set-bar .hc-btn'); o.btn = !!qb;
-    if (qb) qb.click(); await w(50); o.btnOpens = document.getElementById('hc-wrap').style.display === 'flex';
-    document.getElementById('hc-wrap').style.display = 'none'; toggleSarPattern();
-    toggleHelp(); await w(100); o.list = document.querySelectorAll('#help-wrap .hc-list [data-act="helpCard"]').length; toggleHelp();
+    if (qb) qb.click(); await w(50); o.btnOpens = hw.style.display === 'flex' && on() && on().dataset.hc === 'spat' && +getComputedStyle(hw).zIndex > +getComputedStyle(document.getElementById('spat-wrap')).zIndex;
+    closeHelp(); toggleSarPattern();
+    helpOpen('new'); o.list = document.querySelectorAll('#help-body .hc-card').length; closeHelp();
     // ⑱ 설정 QR — 가벼운 설정만 · 여러 장 · 아무 차례로 받아도 들여온다
     const big = Array.from({ length: 2600 }, () => String.fromCharCode(33 + Math.floor(Math.random() * 90))).join('');
     localStorage.setItem('unitAlt', 'm'); localStorage.setItem('layout:aw189', JSON.stringify({ n: 2, sel: ['pfd', 'map', 'cdu', 'cdu'] })); localStorage.setItem('qrTestBig', big);
@@ -33,7 +34,7 @@ export async function run(page, t) {
     document.getElementById('sqr-wrap').style.display = 'none';
     return o;
   });
-  t.ok(r.card && r.btn && r.btnOpens && r.list >= 6, `도움말 카드 — 수색 패턴 창 제목의 ❓ · 도움말의 '새 기능' ${r.list}개`);
+  t.ok(r.card && r.btn && r.btnOpens && r.list >= 6, `도움말 카드 — 수색 패턴 창 제목의 ❓(창 위에 뜬다) · 도움말의 '새 기능' ${r.list}개`);
   t.ok(r.skip, '설정 QR — 가벼운 설정만(비행계획 · 저장 비행 등은 뺀다)');
   t.ok(r.parts >= 2 && r.prefix && r.bad, `QR ${r.parts}장(SSET|번호|장 수|…) · 다른 QR 은 받지 않는다`);
   t.ok(r.done && r.back, '거꾸로 차례로 받아도 다 모이면 들여온다(단위 · 기종별 배치 · 큰 값)');
