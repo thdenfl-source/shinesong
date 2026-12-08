@@ -165,6 +165,7 @@ const CORE  = [
   './js/74-relay.js',
   './js/75-firstflt.js',
   './js/76-keys.js',
+  './js/77-glove.js',
   './js/remote-view.js',
 ];
 

@@ -36,7 +36,7 @@ function _dzGlassWrap() {
 
 // ── ⑧ 설정 창 — 분류 탭 · 더한 설정 ──
 const DZ_SET_CATS = [['sound', '🔊 소리 · 음성', /소리|음성|관제|말 빠르기|리드백|콜사인|RA 콜아웃|임무/], ['ctl', '🎮 조종', /STICK|조종 장치/],
-  ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
+  ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치|큰 단추/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
 let dzSetCat = 'sound';
 try { const v = localStorage.getItem('dzSetCat'); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
 function dzSetTab(k) { dzSetCat = k; lsSet('dzSetCat', k); dzSetDecorate(); }
