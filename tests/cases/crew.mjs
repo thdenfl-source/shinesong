@@ -1,9 +1,9 @@
-// 함께 나는 사람들(40-crew.js) — 가상 부조종사(콜아웃 · 편차 · 체크리스트) · 협동 구조 자산(경비함 · 고속단정) ·
-//   ✈ 협동 비행 입구(이제 👥 TEAM WORK 🌐 같은 하늘 — 70-team.js)
+// 함께 나는 사람들(40-crew.js) — 가상 부조종사(콜아웃 · 편차 · 체크리스트) ·
+//   ✈ 협동 비행 입구(이제 👥 TEAM WORK 🌐 같은 하늘 — 70-team.js) · 예전 협동 구조 자산(경비함 · 고속단정)은 없앴다
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/env.mjs';
-export const name = '부조종사 · 협동 자산 · 협동 비행';
+export const name = '부조종사 · 협동 비행';
 
 export async function run(page, t) {
   // ── 가상 부조종사 ──
@@ -36,46 +36,23 @@ export async function run(page, t) {
   t.ok(P.nCl >= 5 && P.first && P.done && P.koEnd, `PM 체크리스트 — ${P.nCl}개 가운데 첫 것을 읽고(“${P.first}”) 답하면 끝까지 · 완료를 알린다`);
   t.ok(P.panel, '🧰 도구 → 👨‍✈️ 부조종사(PM) 창');
 
-  // ── 협동 구조 자산 ──
-  const A = await page.evaluate(() => {
-    const o = {}, sp = window.speak, said = []; window.speak = x => { said.push(x); return true; };
-    assetClear(); sarPlaceAt(...destPoint(S.lat, S.lon, 90, 0.5)); sar.state = 'wait';
-    const r = assetDispatch('rib', { anywhere: true, brg: 0, nm: 1, rescue: true }); o.made = !!r;
-    o.contact = msnContacts().some(c => c.id === r.id && c.ais && c.ais.name === 'RESCUE 1');
-    for (let i = 0; i < 60 && r.st === 'enroute'; i++) assetStep(5);
-    o.onscene = r.st; o.calls = said.filter(x => /mile|on scene/.test(x)).length;
-    for (let i = 0; i < 14; i++) assetStep(5);
-    o.rescued = sar.state === 'aboard' && r.st === 'done';
-    // 경비함 인계 — 헬기가 구조한 뒤 0.3NM · 20kt 안
-    const sh = assetDispatch('ship', { anywhere: true, brg: 180, nm: 2 });
-    const lat0 = S.lat, lon0 = S.lon, spd0 = S.spd;
-    o.far = assetHandover() === false;
-    S.lat = sh.lat; S.lon = sh.lon; S.spd = 10; o.hand = assetHandover() === true && sh.handed;
-    S.lat = lat0; S.lon = lon0; S.spd = spd0;
-    o.map = !!_assetLayer && _assetLayer.getLayers().length === 2;
-    toggleAssets(); o.panel = /협동 구조 자산/.test(document.getElementById('asset-wrap').textContent); toggleAssets();
-    assetClear(); if (sar.on) sarToggleOn(); window.speak = sp;
-    return o;
-  });
-  t.ok(A.made && A.contact, '고속단정 출동 — 레이더 · AIS(RESCUE 1)에 표적으로');
-  t.ok(A.onscene === 'onscene' && A.calls >= 2 && A.rescued, `요구조자 쪽으로 가며 무전(${A.calls}번) · 현장 도착 · '단정이 구조' 60초 뒤 구조`);
-  t.ok(A.far && A.hand && A.map && A.panel, `경비함 — 멀면 인계 거절 · 0.3NM · 20kt 안에서 인계 · 2D 지도 표시 · 창 (${A.far} ${A.hand} ${A.map} ${A.panel})`);
-
   // ── ✈ 협동 비행 → 👥 TEAM WORK 🌐 같은 하늘(단순화 4) — 따로 된 편대 방 · 연결 · 박자 · 관제 분기는 없고 예전 입구는 같은 하늘 칸을 연다 ──
   //   (다른 기기의 기체가 교통 · ATC · 지도(콜사인 · 수색 항로)에 보이는 것은 'TEAM WORK · 같은 하늘' · 'ATC 관제석' 묶음이 본다)
   const src = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
   const crewJs = src('40-crew.js'), atcJs = src('41-atc.js');
   const G = {
-    crewTimers: (crewJs.match(/setInterval\(/g) || []).length,                       // PM · 협동 자산 둘만(편대 1초 박자는 없다)
+    crewTimers: (crewJs.match(/setInterval\(/g) || []).length,                       // PM 하나만(편대 1초 박자 · 협동 자산 박자는 없다)
     crewLink: /rtcLinkOpen|mqLink|BroadcastChannel|wingRoom/.test(crewJs),           // 편대 연결 · 방 다시 들기(2초 뒤 박자)
+    crewAsset: /crewAssets|assetDispatch|toggleAssets|asset-wrap/.test(crewJs),      // 협동 구조 자산(없앴다)
     atcWing: /\bwing\b|_wingPub|atcOnWing|atcWingBeat|_atcCtlSweep/.test(atcJs),
   };
   Object.assign(G, await page.evaluate(() => ({
-    rt: ['wing', 'wingJoin', 'wingSend', 'toggleWing', 'WING_QUICK', 'atcOnWing', 'atcWingBeat'].filter(n => { try { return typeof window.eval(n) !== 'undefined'; } catch (e) { return false; } }),
-    wrap: !!document.getElementById('wing-wrap'), ls: localStorage.getItem('wingRoom'),
+    rt: ['wing', 'wingJoin', 'wingSend', 'toggleWing', 'WING_QUICK', 'atcOnWing', 'atcWingBeat', 'crewAssets', 'assetDispatch', 'toggleAssets'].filter(n => { try { return typeof window.eval(n) !== 'undefined'; } catch (e) { return false; } }),
+    wrap: !!document.getElementById('wing-wrap') || !!document.getElementById('asset-wrap'), ls: localStorage.getItem('wingRoom'),
+    tool: TOOLS.some(x => x[1] === 'toggleAssets') || FIND_ITEMS.some(x => x[1] === 'toggleAssets'),
   })));
-  t.ok(G.crewTimers === 2 && !G.crewLink && !G.atcWing && !G.rt.length && !G.wrap && G.ls === null,
-    `예전 협동 비행 — 편대 연결 · 박자 · 방 저장 · 관제 분기가 없다 (${JSON.stringify(G)})`);
+  t.ok(G.crewTimers === 1 && !G.crewLink && !G.crewAsset && !G.atcWing && !G.rt.length && !G.wrap && !G.tool && G.ls === null,
+    `예전 협동 비행 · 협동 자산 — 편대 연결 · 박자 · 방 저장 · 관제 분기 · 자산 창 · 도구 줄이 없다 (${JSON.stringify(G)})`);
   await page.evaluate(() => { window._teamLinkFactory = () => ({ ready: false, pub() {}, sub() {}, unsub() {}, close() {} }); toggleTools(); });
   const T = await page.evaluate(() => {
     document.querySelector('#tools-menu [data-tool="teamSkyOpen"]').click();   // 🧰 도구 → ✈ 협동 비행

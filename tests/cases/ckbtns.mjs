@@ -8,11 +8,11 @@ export async function run(page, t) {
     const w = ms => new Promise(res => setTimeout(res, ms)), o = {};
     const shown = el => !!el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
     cockpitStart(); await w(1500);
-    // 화질 — 버튼 줄에서는 안 보이고 도구 메뉴 맨 위에(FPV · 큰 단추 · 첫 비행 줄은 없앴다)
+    // 화질 — 버튼 줄에서는 안 보이고 도구 메뉴 맨 위에(FPV · 큰 단추 · 첫 비행 · 협동 자산 줄은 없앴다)
     o.hidden = !shown(document.getElementById('q3d-btn')) && !document.getElementById('fpv-btn');
     document.getElementById('tools3d-btn').click(); await w(150);
     const m = document.getElementById('tools-menu'), live = [...m.querySelectorAll('[data-live]')].map(b => b.textContent);
-    o.live = live.length === 1 && /화질/.test(live[0]) && !m.querySelector('[data-tool="toggleFpv"], [data-tool="gloveToggle"], [data-tool="ffOpen"]');
+    o.live = live.length === 1 && /화질/.test(live[0]) && !m.querySelector('[data-tool="toggleFpv"], [data-tool="gloveToggle"], [data-tool="ffOpen"], [data-tool="toggleAssets"]');
     const q0 = map3dQualityPick, qb = () => m.querySelector('[data-tool="cycleMap3dQuality"]');
     qb().click(); await w(80);
     o.q3d = map3dQualityPick !== q0 && m.style.display === 'block' && qb().textContent === '🖼 ' + document.getElementById('q3d-btn').textContent;

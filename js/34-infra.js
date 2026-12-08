@@ -84,7 +84,7 @@ const DIAG_FILE_LABEL = {
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
   '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '31b-help-guide': '도움말 — 사용 안내 글', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
   '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 조작기 · EO/IR', '37d-msnwin': '전탐석 해도 · Vendor 창',
-  '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산', '41-atc': 'ATC 관제석',
+  '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '가상 부조종사(PM)', '41-atc': 'ATC 관제석',
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
   '00-acload': '기종 파일 읽기', '00-style': '화면 꾸밈', '00-style-a': '화면 꾸밈 1b', '00-style-b': '화면 꾸밈 2', '00-style-c': '화면 꾸밈 3', '00-sched': '타이머 · 그림 박자',
   '01b-state-nav': '함정 TACAN · 홀딩 · NAV 무선', '03b-pfd-draw': 'PFD 그리기', '07a-panels': '창 배치 · 화면 모드', '07b-fcp': 'FCP · PFD 소프트키',
