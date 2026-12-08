@@ -559,7 +559,7 @@ function _rpMini() {
       `<button class="sim-btn" data-rp="play">❚❚</button><button class="sim-btn" data-rp="f10" title="10초 앞으로">⏩</button><button class="sim-btn" data-rp="evn" title="다음 사건">⏭</button><button class="sim-btn" data-rp="spd">×1</button>` +
       `<div class="rp-bar"><input type="range" min="0" max="0" value="0" data-rp="rng"><div class="rp-marks" data-rp="marks"></div></div><span data-rp="t"></span>` +
       `<button class="sim-btn" data-rp="loop" title="A ~ B 구간 반복(강평 창 채점의 A · B, 없으면 지금 자리에서 A → 다시 누르면 B)">⟲ A~B</button>` +
-      `<button class="sim-btn" data-rp="ext" title="외부 시점(SIM)">EXT</button><button class="sim-btn" data-rp="end">✕ 끝내기</button>`;
+      `<button class="sim-btn" data-rp="ext" title="외부 시점 — 뒤에서 따라가며 내 헬기를 봅니다(3D 화면의 외부화면 버튼과 같다)">외부화면</button><button class="sim-btn" data-rp="end">✕ 끝내기</button>`;
     document.body.appendChild(m);
     m.addEventListener('click', e => {
       const b = e.target.closest('button[data-rp]'); if (!b) return;
