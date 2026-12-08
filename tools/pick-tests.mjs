@@ -33,13 +33,30 @@ if (LOCAL) {
   try { changed = lines(sh(`git diff --name-only ${base}...HEAD`)); }
   catch (e) { try { changed = lines(sh(`git diff --name-only ${base} HEAD`)); } catch (e2) { changed = null; } }
 }
+// 단순화 28 — 캐시 번호(sw.js vfr-flight-vNNN · index.html/remote.html 의 ?v=NNN)만 바뀐 화면 파일은 바뀐 것으로 치지 않는다
+//   (번호를 올릴 때마다 index.html · sw.js 가 바뀌어 늘 전체 검사(ALL)가 돌았다 — 검사할 코드는 그대로다)
+const VER_ONLY = new Set(['index.html', 'sw.js', 'remote.html']);
+const verStrip = l => l.replace(/\?v=\d+(?:\.s\d+)?/g, '?v=#').replace(/vfr-flight-v\d+(?:\.s\d+)?/g, 'vfr-flight-v#');
+function versionOnly(f) {
+  if (!VER_ONLY.has(f)) return false;
+  let d;
+  try { d = LOCAL ? sh(`git diff -U0 ${sh(`git merge-base ${base} HEAD`).trim()} -- ${f}`) : sh(`git diff -U0 ${base}...HEAD -- ${f}`); }
+  catch (e) { return false; }
+  const rows = d.split('\n').filter(l => /^[-+]/.test(l) && !/^(---|\+\+\+) /.test(l));
+  if (!rows.length) return false;
+  const minus = rows.filter(l => l[0] === '-').map(l => verStrip(l.slice(1))).sort();
+  const plus = rows.filter(l => l[0] === '+').map(l => verStrip(l.slice(1))).sort();
+  return minus.length === plus.length && minus.every((l, i) => l === plus[i]);
+}
+let verOnly = [];
+if (changed) { verOnly = changed.filter(versionOnly); changed = changed.filter(f => !verOnly.includes(f)); }
 const why = new Map();   // 묶음 파일 → 까닭
 const because = (c, r) => { if (!why.has(c)) why.set(c, []); if (why.get(c).length < 3) why.get(c).push(r); };
 const finish = list => {
   if (out) fs.writeFileSync(out, list + '\n');
   if (process.env.GITHUB_STEP_SUMMARY) {      // CI — 무엇을 왜 골랐는지 작업 요약에 남긴다(관리 28)
     const rows = list === 'ALL' ? [`전부(ALL) — ${allWhy || '고른 것이 많다'}`] : [...why].map(([c, r]) => `\`${c}\` ← ${r.join(' · ')}`);
-    try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### 돌릴 검사 고르기\n바뀐 파일 ${changed ? changed.length : '?'}개\n\n${rows.map(r => '- ' + r).join('\n')}\n`); } catch (e) { /* 그만 */ }
+    try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### 돌릴 검사 고르기\n바뀐 파일 ${changed ? changed.length : '?'}개${verOnly.length ? ` (캐시 번호만 바뀐 ${verOnly.join(' · ')} 는 뺐다)` : ''}\n\n${rows.map(r => '- ' + r).join('\n')}\n`); } catch (e) { /* 그만 */ }
   }
   if (WHY) { if (list === 'ALL') console.log(`ALL — ${allWhy}`); else for (const [c, r] of why) console.log(`${c}  ← ${r.join(' · ')}`); }
   else console.log(list);

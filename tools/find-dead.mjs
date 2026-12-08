@@ -24,14 +24,17 @@ const decl = [];
 for (const [f, s] of Object.entries(appSrc)) s.split('\n').forEach((ln, i) => {
   const m = ln.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/); if (m) decl.push({ name: m[1], file: f, line: i + 1 });
 });
-const count = (s, n) => (s.match(new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`, 'g')) || []).length;
+// 단순화 30 — 이름마다 파일마다 정규식을 새로 만들지 않고(함수 3700개 × 파일 146개), 낱말 빈도표를 한 번만 만든다.
+//   '앞뒤가 [\w$] 가 아닌 이름' = '[\w$]+ 로 끊은 낱말이 그 이름과 같다' 라서 세는 값은 예전과 같다
+const freq = s => { const m = new Map(); for (const [w] of s.matchAll(/[\w$]+/g)) m.set(w, (m.get(w) || 0) + 1); return m; };
+const appTotal = new Map();
+for (const s of Object.values(appSrc)) for (const [w, c] of freq(s)) appTotal.set(w, (appTotal.get(w) || 0) + c);
+const otherF = freq(other), testF = freq(testSrc);
 const dead = [], testOnly = [];
 for (const d of decl) {
-  let n = 0;
-  for (const [f, s] of Object.entries(appSrc)) n += count(s, d.name) - (f === d.file ? 1 : 0);   // 자기 선언 한 번은 뺀다
-  n += count(other, d.name);
+  const n = (appTotal.get(d.name) || 0) - 1 + (otherF.get(d.name) || 0);   // 자기 선언 한 번은 뺀다
   if (n > 0) continue;
-  (count(testSrc, d.name) ? testOnly : dead).push(d);
+  (testF.get(d.name) ? testOnly : dead).push(d);
 }
 const show = a => a.forEach(d => console.log(`  ${d.file}:${d.line}  ${d.name}`));
 console.log(`안 쓰는 함수 후보 ${dead.length}개 (맨 위 함수 ${decl.length}개 중)`); show(dead);

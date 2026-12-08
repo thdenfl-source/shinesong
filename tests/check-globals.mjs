@@ -35,33 +35,44 @@ function declNames(rest) {
   }
   return out;
 }
-const seen = new Map();   // 이름 → [{ file, line, kind }]
-for (const rel of files) {
-  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8').split('\n');
-  let inTpl = false;
-  src.forEach((ln, i) => {
-    // 여러 줄 템플릿 글(CSS · HTML) 안은 건너뛴다 — 줄에 역따옴표가 홀수 개면 안팎이 바뀐다
-    const ticks = (ln.replace(/\\`/g, '').match(/`/g) || []).length;
-    const wasTpl = inTpl; if (ticks % 2) inTpl = !inTpl;
-    if (wasTpl) return;
-    let m, kind, names = [];
-    if ((m = ln.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/))) { kind = 'function'; names = [m[1]]; }
-    else if ((m = ln.match(/^class\s+([A-Za-z_$][\w$]*)/))) { kind = 'class'; names = [m[1]]; }
-    else if ((m = ln.match(/^(const|let|var)\s+(.*)$/))) { kind = m[1]; names = declNames(m[2]); }
-    for (const n of names) { if (!seen.has(n)) seen.set(n, []); seen.get(n).push({ file: rel, line: i + 1, kind }); }
-  });
+// 화면마다 따로 본다 — remote.html(📱 기기 분리 화면)은 제 이름 공간이다(꾸밈 · 통로 · remote-view.js 만 읽는다)
+//   (단순화 30 — 예전에는 check-syntax.mjs 가 화면마다 같은 일을 한 번 더 했다)
+function scanNames(list) {
+  const seen = new Map();   // 이름 → [{ file, line, kind }]
+  for (const rel of list) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8').split('\n');
+    let inTpl = false;
+    src.forEach((ln, i) => {
+      // 여러 줄 템플릿 글(CSS · HTML) 안은 건너뛴다 — 줄에 역따옴표가 홀수 개면 안팎이 바뀐다
+      const ticks = (ln.replace(/\\`/g, '').match(/`/g) || []).length;
+      const wasTpl = inTpl; if (ticks % 2) inTpl = !inTpl;
+      if (wasTpl) return;
+      let m, kind, names = [];
+      if ((m = ln.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/))) { kind = 'function'; names = [m[1]]; }
+      else if ((m = ln.match(/^class\s+([A-Za-z_$][\w$]*)/))) { kind = 'class'; names = [m[1]]; }
+      else if ((m = ln.match(/^(const|let|var)\s+(.*)$/))) { kind = m[1]; names = declNames(m[2]); }
+      for (const n of names) { if (!seen.has(n)) seen.set(n, []); seen.get(n).push({ file: rel, line: i + 1, kind }); }
+    });
+  }
+  return seen;
 }
 let bad = 0, allowed = 0;
-for (const [n, a] of seen) {
-  const fs0 = new Set(a.map(x => x.file));
-  if (a.length < 2) continue;
-  const lexical = a.some(x => x.kind !== 'function' && x.kind !== 'var');
-  if (fs0.size < 2 && !lexical) continue;                           // 한 파일 안의 function 두 번 — 문법 검사가 아니라 여기선 넘긴다
-  if (fs0.size < 2 && lexical) { /* 한 파일 안 const 두 번은 문법 오류 — check-syntax 가 잡는다 */ continue; }
-  const where = a.map(x => `${x.file}:${x.line}(${x.kind})`).join(' · ');
-  if (ALLOW[n]) { allowed++; if (LIST) console.log(`  허용 ${n} — ${ALLOW[n]} — ${where}`); continue; }
-  bad++; console.error(`✗ ${n} — ${lexical ? '뒤 파일이 읽히지 않는다' : '뒤 것이 앞 것을 덮는다'} — ${where}`);
+function overlaps(seen, page) {
+  for (const [n, a] of seen) {
+    const fs0 = new Set(a.map(x => x.file));
+    if (a.length < 2) continue;
+    const lexical = a.some(x => x.kind !== 'function' && x.kind !== 'var');
+    if (fs0.size < 2) continue;                    // 한 파일 안 — function 두 번은 넘기고 const 두 번은 문법 오류(check-syntax 가 잡는다)
+    const where = a.map(x => `${x.file}:${x.line}(${x.kind})`).join(' · ');
+    if (ALLOW[n]) { allowed++; if (LIST) console.log(`  허용 ${n} — ${ALLOW[n]} — ${where}`); continue; }
+    bad++; console.error(`✗ ${page ? page + ' — ' : ''}${n} — ${lexical ? '뒤 파일이 읽히지 않는다' : '뒤 것이 앞 것을 덮는다'} — ${where}`);
+  }
 }
+const seen = scanNames(files);
+overlaps(seen, '');
+const remoteHtml = fs.existsSync(path.join(ROOT, 'remote.html')) ? fs.readFileSync(path.join(ROOT, 'remote.html'), 'utf8') : '';
+const remoteFiles = [...remoteHtml.matchAll(/<script[^>]*\ssrc="(?!https?:)(js\/[^"?]+)/g)].map(m => m[1]);
+if (remoteFiles.length) overlaps(scanNames(remoteFiles), 'remote.html');
 console.log(`${bad ? '✗' : '✓'} 전역 이름 ${seen.size}개 · 파일 ${files.length}개 — 겹침 ${bad}${allowed ? ` (허용 ${allowed})` : ''}`);
 
 // ── 최적화 29 — 검사 손잡이(tests/lib/app-hooks.js)가 앱 이름과 겹치지 않는다 ──

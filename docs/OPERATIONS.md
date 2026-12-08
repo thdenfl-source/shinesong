@@ -18,7 +18,7 @@
 |---|---|
 | `deploy.yml` 배포 · 태그 · 되돌리기 | 배포 태그 `deploy-YYYYMMDD-rN` 을 남긴다. Actions 배포면 줄인 배포본을 만들고 캐시 번호에 꼬리(`v859.57`)를 붙여 검사한 뒤 배포한다. |
 | `sync-fs.yml` Flightsimulator 자동 복사 | 앱 파일을 Flightsimulator main 에 곧바로 넣는다(캐시 꼬리 `.sN`). 못 넣으면 `auto-sync/<커밋>` PR 을 연다. |
-| `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(12조각 · 조각마다 3~4분 — 조각은 tests/timings.json 으로 고르게 나눈다 · 검사가 늘면 `node tools/update-timings.mjs --ci`). |
+| `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(조각마다 3~4분 — '검사 고르기' 작업이 고른 검사의 예상 시간으로 조각 수를 정한다(`tools/plan-shards.mjs` · 200초에 한 조각 · 전부면 12) · 조각은 tests/timings.json 으로 고르게 나눈다 · 검사가 늘면 `node tools/update-timings.mjs --ci` — main 의 마지막 성공 5번의 가운데값). 캐시 번호만 바뀐 index.html · sw.js 는 '전부'로 치지 않는다. 검사 파일(tests/cases/*.mjs)은 run.mjs 가 저절로 찾는다(따로 등록하지 않는다). 준비 단계(node · 크로미움)는 `.github/actions/setup-pw` 하나를 ci · slow · live · deploy 가 함께 쓴다. |
 | `live.yml` 실제 사이트 점검 | 배포가 끝나면 실제 사이트를 연다(`tools/check-live.mjs`) — 새 판(sw.js CACHE)이 올라왔는지 · 스크립트 꼬리표 · 오프라인 파일이 다 받아지는지 · 잠금 화면 · 앱 · 오프라인 캐시 · 📱 기기 화면. 빨가면 Summary 에 틀린 것이 적힌다. 손으로: Actions → 실제 사이트 점검 → Run workflow. |
 | `slow.yml` 느린 환경 검사 | 매주(일요일 밤) 검사 창 CPU 를 네 배 늦춰 전체 검사를 돈다 — CI 에서만 가끔 실패하는 검사를 미리 찾는다. 손으로: `npm run test:slow` 또는 `CPU_SLOW=4 node tests/run.mjs '<이름>'`. |
 
@@ -67,8 +67,9 @@
 ## 7. 코드 관리 도구
 | 도구 | 쓰임 |
 |---|---|
-| `npm run check` | 아래 정적 점검을 한 번에(CI 도 같은 것을 돌린다) |
-| `node tests/check-globals.mjs` | 파일끼리 같은 전역 이름 · 검사 손잡이(tests/lib/app-hooks.js)와 앱 이름 겹침 · 군더더기 typeof 가드 |
+| `npm run check` | 아래 정적 점검을 한 번에(CI 도 같은 것을 돌린다 — 점검을 더하면 package.json 'check' 한 곳에만 넣는다) |
+| `node tests/check-syntax.mjs` | js 문법(node:vm — 브라우저 없이) · index.html 에 없는 js 파일 |
+| `node tests/check-globals.mjs` | 파일끼리 같은 전역 이름(index.html · remote.html 따로) · 검사 손잡이(tests/lib/app-hooks.js)와 앱 이름 겹침 · 군더더기 typeof 가드 |
 | `node tests/check-size.mjs` | js 파일 120KB 상한(예외 없음 — 넘으면 조각으로 나눈다) |
 | `node tests/check-waits.mjs` | 검사의 고정 대기(waitForTimeout) 수 상한 — 새 검사는 조건 대기 |
 | `node tests/check-lskeys.mjs` | 앱이 쓰는 저장(localStorage) 키 목록(tests/ls-keys.json)과 코드가 같은지 |

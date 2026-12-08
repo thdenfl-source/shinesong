@@ -1,7 +1,8 @@
 name: CI
 
-# PR 에서는 바뀐 파일과 관련된 검사만(tools/pick-tests.mjs — 두루 걸치는 파일이 바뀌면 전부), main 에 들어간 뒤에는 전부 돈다(효율 16).
-# 전체 회귀 검사는 12 조각으로 나눠 함께 돌린다(한 줄로 돌리면 약 40분 → 조각마다 3~4분 · 30 검사 시간 단축 — 예전 8조각은 2분 47초~6분 29초로 고르지 않았다).
+# PR 에서는 바뀐 파일과 관련된 검사만(tools/pick-tests.mjs — 두루 걸치는 파일이 바뀌면 전부 · 캐시 번호만 바뀐 화면 파일은 셈에서 뺀다), main 에 들어간 뒤에는 전부 돈다(효율 16).
+# 회귀 검사는 조각으로 나눠 함께 돌린다 — 조각 수는 고른 검사의 예상 시간으로 정한다(tools/plan-shards.mjs · 200초에 한 조각 · 1~12 ·
+#   전부면 12 조각 · 조각마다 3~4분). 단순화 29 — 예전에는 묶음 몇 개만 골라도 늘 12 조각을 띄웠다.
 # 조각은 tests/timings.json(검사마다 걸린 초)으로 고르게 나눈다 — 새 검사가 늘면 node tools/update-timings.mjs --ci 로 고친다(main 의 마지막 CI 로그에서).
 # 이 저장소는 빌드가 없고 index.html 이 그대로 GitHub Pages 로 나가므로, 머지 전에 깨진 것을 잡는다.
 on:
@@ -31,27 +32,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 문법 검사
-        run: node tests/check-syntax.mjs
-      - name: 전역 이름 겹침 검사
-        run: node tests/check-globals.mjs
-      - name: 파일 크기 상한
-        run: node tests/check-size.mjs
-      # 최적화 27 — 검사의 고정 대기(waitForTimeout)는 더 늘리지 않는다(조건 대기를 쓴다)
-      - name: 검사 고정 대기 상한
-        run: node tests/check-waits.mjs
-      # 최적화 19 — 앱이 쓰는 저장(localStorage) 키를 tests/ls-keys.json 과 맞춰 본다
-      - name: 저장 키 목록
-        run: node tests/check-lskeys.mjs
-      # 관리 24 — 안 쓰는 함수 · 검사에서만 부르는 함수가 앱에 생기면 멈춘다(검사 손잡이는 tests/lib/app-hooks.js)
-      - name: 안 쓰는 함수
-        run: node tools/find-dead.mjs --strict
-      # 최적화 13 — 어디서도 쓰지 않는 CSS 규칙(00-style*.js · 기종 appStyleAdd)이 생기면 멈춘다
-      - name: 안 쓰는 CSS
-        run: node tools/find-dead-css.mjs --strict
-      # 최적화 8 — sw.js CORE(오프라인 캐시)는 index.html 에서 만든다(tools/gen-core.mjs) · 진단 이름표가 빠진 앱 파일이 없어야 한다
-      - name: 파일 목록(sw.js CORE · 진단 이름표)
-        run: node tools/gen-core.mjs --check
+      # 단순화 30 — 정적 검사 목록은 package.json 'check' 하나(문법 · 전역 이름 · 파일 크기 · 고정 대기 · 저장 키 ·
+      #   안 쓰는 함수 · 안 쓰는 CSS · sw.js CORE/진단 이름표 — docs/OPERATIONS.md). 예전에는 여기 8단계로 따로 적었다
+      - name: 정적 검사(npm run check)
+        run: npm run check
       # 관리 11 — 사이트를 Actions 로 배포하면(deploy.yml 이 배포마다 번호에 꼬리를 붙인다) 번호를 올리지 않아도 된다:
       #   그때는 꼬리표(?v=)가 sw.js 번호와 같은지만 본다. 'Deploy from a branch' 이면 예전처럼 올렸는지까지 본다.
       - name: 서비스워커 캐시 번호 확인
@@ -72,24 +56,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-      - name: 의존성 설치
-        run: npm ci --no-audit --no-fund
-      - name: 크로미움 캐시
-        id: pwcache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: 크로미움 설치
-        if: steps.pwcache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: 크로미움 시스템 라이브러리
-        if: steps.pwcache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - uses: ./.github/actions/setup-pw
       - name: 종합판
         run: node tests/run.mjs '스모크' '액션 위임'
       - name: 절차 훈련판
@@ -97,14 +64,16 @@ jobs:
           EDITION: proc
         run: node tests/run.mjs '스모크' '액션 위임'
 
-  test:
-    name: 회귀 검사 ${{ matrix.shard }}/12
+  # 단순화 29 — 돌릴 검사를 한 번만 고르고(예전에는 12 조각이 저마다 골랐다) · 조각 수를 정한다
+  plan:
+    name: 검사 고르기
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    timeout-minutes: 5
+    outputs:
+      n: ${{ steps.p.outputs.n }}
+      shards: ${{ steps.p.outputs.shards }}
+      skip: ${{ steps.p.outputs.skip }}
+      pick: ${{ steps.p.outputs.pick }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,14 +81,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
-      # PR — 바뀐 파일과 관련된 검사 묶음만 고른다(ALL 이면 전부)
-      - name: 돌릴 검사 고르기
-        if: github.event_name == 'pull_request'
+      - name: 돌릴 검사 · 조각 수
+        id: p
+        env:
+          EV: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags origin "${{ github.base_ref }}"
-          node tools/pick-tests.mjs "origin/${{ github.base_ref }}" "$RUNNER_TEMP/pick.txt"
-          echo "PICK_FILE=$RUNNER_TEMP/pick.txt" >> "$GITHUB_ENV"
+          if [ "$EV" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE"
+            node tools/pick-tests.mjs "origin/$BASE" "$RUNNER_TEMP/pick.txt"
+          else
+            echo ALL > "$RUNNER_TEMP/pick.txt"
+          fi
+          node tools/plan-shards.mjs "$RUNNER_TEMP/pick.txt" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: 회귀 검사 ${{ matrix.shard }}/${{ needs.plan.outputs.n }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
       # 검사용 지도 타일(tests/lib/env.mjs NET_CACHE) — 한 번 받은 것을 이어 써서 바깥 타일 서버에 매달리지 않는다(효율 18)
       - name: 검사 지도 타일 캐시
         uses: actions/cache@v4
@@ -129,24 +115,15 @@ jobs:
           restore-keys: |
             netcache-${{ matrix.shard }}-
             netcache-
-      - name: 의존성 설치
-        run: npm ci --no-audit --no-fund
-      # 크로미움 내려받기(약 150MB)는 playwright 판이 같으면 캐시에서 — 시스템 라이브러리만 깐다
-      - name: 크로미움 캐시
-        id: pwcache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: 크로미움 설치
-        if: steps.pwcache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: 크로미움 시스템 라이브러리
-        if: steps.pwcache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - uses: ./.github/actions/setup-pw
       - name: 회귀 검사
         env:
-          SHARD: ${{ matrix.shard }}/12
+          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.n }}
           TIMING: '1'
           NET_CACHE: ${{ runner.temp }}/vfrsim-netcache
-        run: node tests/run.mjs
+          PICK: ${{ needs.plan.outputs.pick }}
+          # 스모크 · 액션 위임은 '필수' 작업(fast)이 두 판으로 돌린다 — 조각에서는 뺀다
+          SKIP_SUITES: ${{ needs.plan.outputs.skip }}
+        run: |
+          printf '%s\n' "$PICK" > "$RUNNER_TEMP/pick.txt"
+          PICK_FILE="$RUNNER_TEMP/pick.txt" node tests/run.mjs

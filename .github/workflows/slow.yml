@@ -33,10 +33,6 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
       - name: 검사 지도 타일 캐시
         uses: actions/cache@v4
         with:
@@ -45,20 +41,7 @@ jobs:
           restore-keys: |
             netcache-slow-${{ matrix.shard }}-
             netcache-
-      - name: 의존성 설치
-        run: npm ci --no-audit --no-fund
-      - name: 크로미움 캐시
-        id: pwcache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: 크로미움 설치
-        if: steps.pwcache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: 크로미움 시스템 라이브러리
-        if: steps.pwcache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - uses: ./.github/actions/setup-pw
       - name: 느린 환경 검사
         env:
           SHARD: ${{ matrix.shard }}/8

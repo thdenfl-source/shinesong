@@ -65,8 +65,9 @@
 - 기종 · 판을 바꾸려고 검사에서 `page.goto` 로 다시 불러오지 않는다 — 처음부터면 `export const ac = 'b206'`, 중간이면
   `page = await reopenApp(page, { ac })`(tests/lib/env.mjs · 같은 저장소의 새 탭). 개수는 숫자로 못 박지 않고 자료에서 센다.
 - 기본은 **고친 부분과 관련된 검사 묶음만** 돌린다(`node tests/run.mjs '<이름>'`, 몇 분). 통과하면 바로 PR 을 올려
-  사용자가 직접 확인하게 한다. 전체 실행(혼자 돌리면 약 40분 · CI 는 main 에서 12조각 3~4분)을 기다리지 않는다.
-- CI 조각 시간표(tests/timings.json)는 검사를 여럿 더하거나 지웠으면 `node tools/update-timings.mjs --ci`(main 의 마지막 CI 로그)로 고친다.
+  사용자가 직접 확인하게 한다. 전체 실행(혼자 돌리면 약 40분 · CI 는 main 에서 12조각 3~4분 · PR 은 고른 검사 양만큼 조각)을 기다리지 않는다.
+- CI 조각 시간표(tests/timings.json)는 검사를 여럿 더하거나 지웠으면 `node tools/update-timings.mjs --ci`(main 의 마지막 성공 CI 5번 가운데값)로 고친다.
+- 새 검사 파일(tests/cases/*.mjs)은 run.mjs 가 저절로 찾는다 — 따로 import 하지 않는다. 정적 점검을 더하면 package.json 'check' 한 곳에만 넣는다(CI 도 그것을 돌린다).
 - 버튼·화면(index.html · data-act)을 건드렸으면 **'스모크' '액션 위임'** 도 함께 돌린다(1분 안팎) —
   버튼 연결이 빠진 것을 잡는다(파일 읽는 순서 때문에 appRegister 가 조용히 실패한 일이 있었다).
 - 전체 실행은 비행 물리처럼 여러 기능에 두루 걸치는 큰 변경이거나 사용자가 요청할 때만 한다.
