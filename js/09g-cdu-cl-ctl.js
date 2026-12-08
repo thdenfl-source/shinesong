@@ -502,7 +502,7 @@ function renderControlsScreen(container, footer, title) {
     fcpSerRow() +
     `<div style="color:#4a5563;font-size:9px;margin:8px 2px 0;line-height:1.5;">조이스틱을 꽂은 뒤 아무 버튼이나 한 번 누르면 연결됩니다. ` +
     `게임패드로 잡히지 않는 장치는 '버튼 · 축 배정' 화면에서 직접 엽니다. ` +
-    `FCP 패널에 코드를 새로 올릴 때는 먼저 <b>해제</b>를 누르십시오(포트는 한 프로그램만 씁니다).</div>`;
+    `FCP 패널 코드는 '패널 코드 올리기'로 바로 올립니다. 아두이노 IDE 로 올릴 때는 먼저 <b>해제</b>를 누르십시오(포트는 한 프로그램만 씁니다).</div>`;
   footer.innerHTML = cduFooter("switchMode('HOME')");
 }
 
