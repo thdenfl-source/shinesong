@@ -1,11 +1,11 @@
 // 묶음 7 — 진단 · 코드 · CDU(2026-12 추천 30가지 중)
 //   2 진단 이름표 — 읽힌 파일 모두에 이름이 있다 · 6 setInterval 이 한 박자(sched)에 모인다(native 는 짧은 것만)
-//   23 읽는 동안 삼킨 예외가 없다(늦게 선언한 let · 뒤 파일 함수) · 24 검사 전용 함수는 tests/test-hooks.json 에
+//   23 읽는 동안 삼킨 예외가 없다(늦게 선언한 let · 뒤 파일 함수 — 23b 느린 망에서도) · 24 검사 전용 함수는 tests/test-hooks.json 에
 //   7 Waypoint Info — VRP · User Waypoint 목록(Track & Point 폴더) · 9 SYSTEM · CDU 계통 화면에 '이름만'인 것이 없다
 //   8 CDU Engines · Aircraft Status — SYSTEM 창과 같은 값을 표로 · 19 09b 나누기(09e-cdu-util · Utilities 그대로)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../lib/env.mjs';
+import { ROOT, openApp, ticks } from '../lib/env.mjs';
 export const name = '진단 · 코드 묶음';
 
 export async function run(page, t) {
@@ -21,6 +21,29 @@ export async function run(page, t) {
   t.ok(D.miss.length === 0, `2 진단 기록 — 읽힌 파일마다 이름표가 있다` + (D.miss.length ? ` (없음: ${D.miss.join(', ')})` : ''));
   t.ok(D.tasks >= 5 && Number.isInteger(D.native) && D.native <= D.tasks, `6 주기 일 ${D.tasks}개가 한 박자(${D.min}ms 이상)에 모이고 따로 도는 것은 ${D.native}개`);
   t.ok(D.load.length === 0, '23 읽는 동안 늦게 선언한 이름 · 뒤 파일 함수를 불러 삼킨 예외가 없다' + (D.load.length ? ' — ' + D.load.join(' / ') : ''));
+
+  // ── 23b ── 느린 망 — 파일을 index.html 순서대로 조금씩 늦게 받게 해(앞 파일의 박자 · 그리기가 파일 사이에 돈다)
+  //   뒤 파일의 이름을 일찍 부르는 곳이 없는지 본다. 위 23 은 그 사이가 우연히 벌어질 때만 잡는다 —
+  //   main CI 에서 18-system.js(fuelLine · eisData)가 18b-sys-cdu.js 의 _ov · elecState 를 일찍 불러 깨진 일이 있었다
+  const order = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<script[^>]+src="js\/([^"?]+)/g)].map(m => m[1]);
+  const ctx = page.context(), STEP = 40;
+  const slow = async r => {
+    const i = order.indexOf(new URL(r.request().url()).pathname.split('/').pop());
+    if (i > 0) await new Promise(x => setTimeout(x, i * STEP));
+    await r.continue();
+  };
+  await ctx.route(/\/js\/[^/]+\.js/, slow);
+  let SL = null;
+  try {
+    const p2 = await openApp(null, { context: ctx });
+    try {
+      await ticks(p2, 300);   // 읽은 뒤 박자가 한 번 더 돈 것까지
+      SL = await p2.evaluate(() => [...new Set(_swallowed().filter(e => /before initialization|is not defined/.test(e.msg || ''))
+        .map(e => `${e.msg} ${e.at || ''}`))].slice(0, 3));
+    } finally { await p2.close().catch(() => {}); }
+  } finally { await ctx.unroute(/\/js\/[^/]+\.js/, slow); }
+  t.ok(order.length > 50 && SL && SL.length === 0, `23b 느린 망(파일 ${order.length}개를 ${STEP}ms 씩 늦게) — 읽는 사이 앞 파일의 박자 · 그리기가 뒤 파일 이름을 부르지 않는다` +
+    (SL && SL.length ? ' — ' + SL.join(' / ') : ''));
 
   // ── 24 · 최적화 15 ── 검사 전용 함수는 앱 파일이 아니라 tests/lib/app-hooks.js 에(검사 창마다 먼저 넣는다)
   //   앱에 남겨야 하는 것만 tests/test-hooks.json 에 까닭과 함께 적는다

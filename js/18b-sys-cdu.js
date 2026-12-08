@@ -157,11 +157,6 @@ function elecState() {
   return { gen1, gen2, apu, gpu, apuConn, gpuConn, mainGen, ac, tru1, tru2, dc, dcNess, batt, battBus: batt || dc, nGen, genA, truA, bat,
            tie, dropL, dropR, acNess, dcTie, battOnly };
 }
-// 전원 — 하부 콘솔 장치 · 연료 펌프 · AFCS 가 쓰는 버스(상부 콘솔 스위치를 따른 elecState)
-//   DC(필수) : 무전기(C-5000 · NPX138) · 승압 펌프 BP1/BP2 · AFCS(AP1 · AP2) · 하부 콘솔 표시등·버튼 글씨
-//   DC N-ESS : 이송 펌프(XFER · F5 · AUX1/2 XFER) — APU 발전기로만 버틸 때는 끊긴다
-function pwrDc() { try { return elecState().dc; } catch (e) { return true; } }
-function pwrDcNess() { try { return elecState().dcNess; } catch (e) { return true; } }
 // 둥근 계기(270° 호) — 값 → 바늘, 색 띠
 function _sysGauge(g, cx, cy, r, frac, bands) {
   const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
@@ -253,7 +248,6 @@ function _sysElecPage(g) {
 }
 
 // ── 공용 — 상부 콘솔 값 · 로터 · 바깥 기온 ──
-const _ov = (id, dflt) => { try { const v = ovhdGet(id); return v === undefined ? dflt : v; } catch (e) { return dflt; } };
 function _sysRotor() { try { return engParams().nr > 40; } catch (e) { return true; } }
 // 유압 1 · 2(psi) — 주 기어박스(MGB)에 달린 펌프라 로터가 돌 때(NR 40% 넘게 — 한 엔진 IDLE 47% 에서도) 압력이 선다.
 // 정상 범위 2600 ~ 3300(녹색 띠).
@@ -702,3 +696,28 @@ try { appRegister({ sysLayoutToggle, casAckAll, fuelAdjust, fuelSetTotal, fuelRe
 try { window.addEventListener('resize', () => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }
 // 상부 콘솔 스위치가 바뀌면 곧바로 다시 그린다(발전기·TRU·배터리 → Electrical)
 try { ovhdOn(() => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }
+
+// EIS 값 — SYSTEM 창 왼쪽 띠(MFD EIS · 18-system.js)와 PFD 대체 모드 EIS(03-pfd.js drawEisRev)가 같이 쓴다
+//   전기(elecState) · 유압(hydPsi)을 읽으므로 그것들이 있는 이 파일에 둔다 — 18-system.js 에 두었을 때는 이 파일을
+//   받기 전에 PFD 그리기가 불러 'elecState is not defined' 가 났다(drawEisRev 는 typeof eisData 로 기다린다)
+// EOP — 시동 중에는 5초 뒤부터 20초 동안 서서히 오른다(36-kuhsys.js fadecEopFrac)
+function _eopOf(n, run, v) {
+  try { if (typeof fadecEopFrac === 'function') { const f = fadecEopFrac(n); if (f !== null) return v * f; } } catch (e) { _swallow(e); }
+  return run ? v : 0;
+}
+function eisData(F) {
+  F = F || fuelFlow();
+  const P = F.P || { e1: { tgt: 0, ng: 0 }, e2: { tgt: 0, ng: 0 }, nr: 0 };
+  const run1 = P.e1.ng > 50, run2 = P.e2.ng > 50, rot = (P.nr || 0) > 50;
+  let bat = { a: 0, v: 25 };
+  try { bat = elecState().bat; } catch (e) { _swallow(e); }
+  const hp = hydPsi();
+  const D = {
+    P, rot,
+    eot: [run1 ? 91 : 30, run2 ? 93 : 30], eop: [_eopOf(1, run1, 68), _eopOf(2, run2, 66)], mgb: [rot ? 91 : 30, rot ? 43 : 0],
+    ff: [F.f1, F.f2], fp: [fuelPress(1), fuelPress(2)], hyd: [hp[1], hp[2]],
+    qty: { l: fuelLeft(), r: fuelRight(), aux: fuelAux(), tot: fuelTotal() }, bat, accp: rot ? 2837 : 0,
+  };
+  try { if (typeof s92EisAdj === 'function') s92EisAdj(D); } catch (e) { _swallow(e); }   // S-92 MGB 오일 · 3번 유압(63-s92.js)
+  return D;
+}
