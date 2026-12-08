@@ -430,7 +430,7 @@ const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
     const phys = Math.max(0, drawn / ex), altM = (t.alt + (t.vs || 0) * ahead / 60) * FT2M;
     const alt = Math.max(drawn, drawn + (altM - phys));
     const ty = H3_SPECS[t.ac] ? t.ac : 'kuh', SP = H3_SPECS[ty];
-    // 로터 위상 — 다른 기기의 기체(협동 비행 · TEAM WORK · 같은 하늘)는 id 가 글자라 더하면 NaN(날개가 안 그려졌다) — 한 번 정해 둔 수로
+    // 로터 위상 — 다른 기기의 기체(TEAM WORK · 같은 하늘)는 id 가 글자라 더하면 NaN(날개가 안 그려졌다) — 한 번 정해 둔 수로
     const off = typeof t.id === 'number' ? t.id : (t.ph0 = t.ph0 || Math.random() * 2 * Math.PI);
     const ph = (sec * SP.rps * 2 * Math.PI + off) % (2 * Math.PI), tph = (sec * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
     try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon, lat, alt, hdg: t.hdg, pit: t.pit || 0, bnk: t.bnk || 0 }, ph, tph, true); } catch (e) { _swallow(e); }

@@ -61,7 +61,7 @@ export async function run(page, t) {
   t.ok(MQ, 'MQTT 중계 패킷 — CONNECT · SUBSCRIBE · PUBLISH 를 만들고 이어 붙은 패킷도 나눠 읽는다');
   // 교관 화면 · 기기 잇기는 없앴다 — 예전 짝 정보를 지우는지
   t.ok(await page.evaluate(() => typeof openIos === 'undefined' && typeof rtcRequest === 'undefined' && typeof IOS_MODE === 'undefined' && !document.getElementById('map-ios-btn') && localStorage.getItem('rtcPair') === null),
-    '교관 화면 · 기기 잇기 · 보조 계기판은 없다(편대 방 중계 · QR 만 남는다)');
+    '교관 화면 · 기기 잇기 · 보조 계기판은 없다(중계 · QR 만 남는다)');
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

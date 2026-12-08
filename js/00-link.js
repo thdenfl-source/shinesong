@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════
 // 00-link.js — 기기 사이 통로(앱과 휴대 기기 화면 remote.html 이 함께 읽는다)
 //   · 암호 — 방 열쇠(AES-GCM 128)로 싸서 보낸다. 중계는 내용을 읽지 못한다(열쇠는 QR · 주소의 # 뒤에만 있다 — 서버로 가지 않는다)
-//   · 중계 — 공개 MQTT(웹소켓)의 같은 방 이름에 붙어 주고받는다: 두 대 협동 비행(40-crew) · TEAM WORK(70-team) ·
+//   · 중계 — 공개 MQTT(웹소켓)의 같은 방 이름에 붙어 주고받는다: TEAM WORK(70-team · 같은 하늘 · 협동 비행) ·
 //            설정 옮기기 QR(58-help-qr) · 기기 분리(71-devscr)
 //   · 같은 브라우저의 다른 창 — BroadcastChannel(인터넷 없이 곧바로)
 //   · 직접 — WebRTC 데이터 통로(같은 Wi-Fi 면 중계를 거치지 않는다 · 신호만 중계로)
@@ -198,7 +198,7 @@ function mqLink(o) {
   go();
   return L;
 }
-// 링크 하나 — rx 방을 듣고 tx 방으로 보낸다(두 대 협동 비행 · 기기 분리) · 검사는 window._rtcLinkFactory 로 바꿔 낀다
+// 링크 하나 — rx 방을 듣고 tx 방으로 보낸다(기기 분리) · 검사는 window._rtcLinkFactory 로 바꿔 낀다
 function rtcLinkOpen(rx, tx, onText, kind) {
   if (typeof window._rtcLinkFactory === 'function') return window._rtcLinkFactory(rx, tx, onText);
   const L = mqLink({ kind: kind || 'link', cid: 'ss', subs: [rx], pingMs: 20000, deadMs: 45000, onMsg: (t, text) => { if (t === rx) onText(text); } });

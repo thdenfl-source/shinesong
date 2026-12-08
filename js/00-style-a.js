@@ -390,13 +390,12 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 #iimc-wrap .gr-우수 { color: #7dff3a; } #iimc-wrap .gr-만족 { color: #4fc3f7; } #iimc-wrap .gr-보통 { color: var(--c-caution); } #iimc-wrap .gr-미흡, #iimc-wrap .gr-불만족 { color: var(--c-warn); }
 #iimc-wrap .sim-btn.on, #bingo-wrap .sim-btn.on, #radio-wrap .sim-btn.on { background: #1d5a7a; color: #fff; }
 #radio-wrap textarea { width: 100%; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; font-size: 13px; } #radio-wrap .radio-ex { flex: 1; color: #bfe3ff; font-size: 13px; }
-#pm-wrap .set-box, #wing-wrap .set-box, #asset-wrap .set-box { width: min(640px, 96vw); }
+#pm-wrap .set-box, #asset-wrap .set-box { width: min(640px, 96vw); }
 .crew-wrap .sim-btn.on { background: #1d5a7a; color: #fff; } .crew-wrap .tp-none { color: var(--c-muted); } .crew-wrap .warn { color: var(--c-caution); } .crew-wrap .err { color: var(--c-warn); } .crew-wrap .ok { color: #7dff3a; }
 .crew-wrap input[type=text] { flex: 1; min-width: 120px; background: #0d1318; color: var(--c-text); border: 1px solid var(--c-line); border-radius: 4px; padding: 3px 6px; }
 #pm-wrap .pm-cls { flex-direction: column; align-items: stretch; } #pm-wrap .pm-cl-h { color: #8fd3ff; font-weight: bold; } #pm-wrap .pm-cl-it { font-size: 16px; margin: 6px 0; }
 #pm-wrap .pm-big { font-size: 15px; padding: 6px 18px; } #pm-wrap .pm-cl-n { font-size: 12px; color: var(--c-muted); display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; } #pm-wrap .pm-cl-n .cur { color: #fff; }
 .crew-wrap .as-list, .crew-wrap .set-row > .as-list { flex-direction: column; align-items: stretch; } .crew-wrap .as-row { font-size: 13px; padding: 1px 0; } .crew-wrap .as-chk { font-size: 12px; color: #cfe; display: inline-flex; gap: 4px; align-items: center; }
-#wing-wrap .wg-qr svg { width: 140px; height: 140px; background: #fff; padding: 4px; } #wing-wrap .wg-code code { font-size: 11px; word-break: break-all; color: #bfe3ff; display: block; margin-bottom: 4px; }
 .asset-tip { background: rgba(10,20,28,0.85); color: #e8f4ff; border: 1px solid #456; font-size: 11px; padding: 1px 5px; box-shadow: none; }
 #radio-wrap .radio-chk { font-size: 13px; line-height: 1.6; } #radio-wrap .radio-chk span { margin-right: 6px; white-space: nowrap; }
 #tileprep-wrap .sim-btn.on { background: #1d5a7a; color: #fff; } #tileprep-wrap .tp-bar { height: 8px; background: #26323c; border-radius: 4px; overflow: hidden; margin-bottom: 4px; } #tileprep-wrap .tp-bar i { display: block; height: 100%; background: #3fb950; }

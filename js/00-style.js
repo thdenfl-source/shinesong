@@ -1058,8 +1058,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
   max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 #tools-menu .sim-btn { display: block; width: 100%; margin: 3px 0; text-align: left; padding: 8px 12px; font-size: 14px; }
-#set-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #wing-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #rd-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#sqr-wrap .spat-box, #rd-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box, #wing-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#set-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #rd-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#sqr-wrap .spat-box, #rd-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 .set-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }
@@ -1070,7 +1070,7 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 .set-box input[type=text] { flex: 1; min-width: 0; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 8px; font-size: 14px; }
 .set-box textarea { width: 100%; height: 70px; background: #0b1218; color: #cfe; border: 1px solid var(--c-line); border-radius: 4px; font: 11px monospace; }
 .tfc-mk { pointer-events: none; }
-/* QR 찍는 카메라(33-train4.js qrScan — 편대 방 · 설정 옮기기) */
+/* QR 찍는 카메라(33-train4.js qrScan — 설정 옮기기 · 기기 분리) */
 .rtc-cam { width: min(360px, 86vw); border-radius: 6px; background: #000; }
 /* 태블릿 세로 — 조종석의 컬렉티브 · 사이클릭 큰 창도 화면 폭 안에 */
 @media (orientation: portrait) { #kg-pop, #cn-yk-pop, #b206-coll-pop { max-width: calc(100vw - 130px); } }

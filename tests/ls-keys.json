@@ -137,6 +137,5 @@
  "vfrHandoff": "00-gate.js",
  "vfrStartAptLast": "09a-start.js",
  "videoCfg": "18b-sys-cdu.js",
- "wingRoom": "40-crew.js",
  "wireOn": "69-wire.js"
 }

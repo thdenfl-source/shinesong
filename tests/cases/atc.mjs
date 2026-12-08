@@ -1,4 +1,4 @@
-// ATC 관제석(41-atc.js) — ASR · PAR(활공로 · 중심선 · GCA 문구) · 관제 지시 · 협동 비행 방에서 관제사로
+// ATC 관제석(41-atc.js) — ASR · PAR(활공로 · 중심선 · GCA 문구) · 관제 지시 · 👥 TEAM WORK 기체 관제(다른 기기의 기체는 TEAM 하나에서)
 export const name = 'ATC 관제석';
 
 export async function run(page, t) {
@@ -45,12 +45,12 @@ export async function run(page, t) {
     const lit = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 16) if (d[i] > 120) n++; return n; };
     o.asr = cv.width > 50 && lit(cv) > 20; o.par = cp.width > 50 && lit(cp) > 20;
     o.tabs = document.querySelectorAll('.page-tab.atc-tab').length >= 3 && TOOLS.some(([, f]) => f === 'openAtc');
-    // 박자(단순화 8) — 그리기는 창이 보일 때만 frameOn('atcDraw') · 시설 알림 지우기 · 지난 자리 · 자동 유도는 0.5초 박자 하나
+    // 박자(단순화 8) — 그리기는 창이 보일 때만 frameOn('atcDraw') · 지난 자리 · 자동 유도는 0.5초 박자 하나
     const fr = () => frameStats().list.some(x => x.name === 'atcDraw' && x.hz === 4);
     const dn = () => (_frame.list.get('atcDraw') || { n: -1 }).n, n0 = dn(), t0 = performance.now();
     while (dn() < n0 + 2 && performance.now() - t0 < 5000) await new Promise(r => requestAnimationFrame(r));   // 그림 박자가 두 번 돌 때까지
     o.drawOn = fr() && dn() >= n0 + 2;
-    const st = schedStats().list; o.sched = st.filter(x => x.name === 'atcTick').map(x => x.ms).join(',') + '|' + st.filter(x => /atc\.shown|_atcDraw|typeof wing/.test(x.name)).length;
+    const st = schedStats().list; o.sched = st.filter(x => x.name === 'atcTick').map(x => x.ms).join(',') + '|' + st.filter(x => /atc\.shown|_atcDraw/.test(x.name)).length;
     Object.assign(S, keep); selectPanel('right', 'map');
     o.drawOff = !atc.shown && !fr();
     return o;
@@ -68,33 +68,46 @@ export async function run(page, t) {
   t.ok(A.drawOn && A.drawOff && A.sched === '500|0', `관제 박자 — 그리기는 창이 보일 때만(초당 4번 · 닫으면 멈춤) · 나머지는 0.5초 박자 하나 (${A.sched})`);
   t.ok(A.asr && A.par && A.tabs, 'ASR · PAR 화면을 그린다 · 탭 · 🧰 도구');
 
-  // ── 멀티 관제 — 관제사 창 + 조종사 창(같은 브라우저 · BroadcastChannel) ──
-  const noNet = () => { window._rtcLinkFactory = () => ({ ready: false, pub() {}, close() {} }); };
-  await page.evaluate(noNet);
-  const code = await page.evaluate(() => { const c = wingCreate(); wingLeave(true); wingJoin(c, { role: 'atc' }); atc.apt = 'RKPK'; atc.rwy = '36L'; atc.own = true; return c; });
-  const [p2] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.href, '_blank'); })]);
-  await p2.waitForFunction(() => typeof wingJoin === 'function' && typeof atcOnWing === 'function', null, { timeout: 30000 });
-  await p2.evaluate(noNet);
-  await p2.evaluate(c => { appSet.callsign = 'Shine two'; S.alt = 2500; wingJoin(c); wingSend(true); }, code);
-  await page.waitForFunction(() => traffic.some(x => x.remote && x.cs === 'Shine two'), null, { timeout: 10000 }).catch(() => {});
-  await p2.waitForFunction(() => Object.values(wing.ctl || {}).some(c => /RKPK APP/.test(c.name)), null, { timeout: 10000 }).catch(() => {});
-  const M = await page.evaluate(() => {
-    const o = {}; o.noOwn = !atcTargets().some(x => x.kind === 'own');   // 관제사 기기는 제 기체를 보이지 않는다
-    const t = atcTargets().find(x => x.cs === 'Shine two'); o.tgt = !!t;
-    if (t) { atc.sel = t.id; atcSend(t, atcPhrase('alt', t, { alt: 3000 })); }
+  // ── 멀티 관제 — 다른 기기의 기체는 👥 TEAM WORK 하나에서 온다(단순화 4 — 예전 ✈ 협동 비행 방의 따로 된 분기는 없다) ──
+  //   ATC 창 위 👥 TEAM 단추 → TEAM 창(관제사로 골라 둔 채 · 🌐 같은 하늘 칸) · 관제사로 방에 들면 제 기체는 빼고 ·
+  //   🌐 같은 하늘의 다른 팀 기체가 표적 · 지도(콜사인 · 수색 항로) · 지시는 같은 하늘로 가고 WILCO 가 돌아온다
+  //   (두 창이 실제로 주고받는 것은 'TEAM WORK' · 'TEAM WORK · 같은 하늘' 묶음 — 여기서는 받은 글을 바로 넣는다)
+  const M = await page.evaluate(async () => {
+    const o = {}, role0 = team.role;
+    window.__pubs = []; window._teamLinkFactory = () => ({ ready: true, pub(tp, x) { window.__pubs.push({ tp, x }); }, sub() {}, unsub() {}, close() {} });
+    selectPanel('right', 'atc'); atc.apt = 'RKPK'; atc.rwy = '36L'; atc.own = true; atcPanelSync(true);
+    const btn = document.querySelector('#atc-root [data-at="team:1"]'); o.btn = btn ? btn.textContent : '';
+    btn.click();
+    const w = document.getElementById('team-wrap');
+    o.open = w.style.display === 'flex' && team.role === 'atc' && !!w.querySelector('.set-row.tm-focus [data-tmv="rsky"]:checked') && !!w.querySelector('[data-tm="role:atc"].on');
+    toggleTeam(false);
+    await teamCreate('ATC 검사', '', { sky: true });
+    o.noOwn = !atcTargets().some(x => x.kind === 'own');   // 관제사 기기는 제 기체를 표적으로 두지 않는다
+    const E = atcRwy(), [la, lo] = destPoint(E.td.lat, E.td.lon, (E.hdg + 180) % 360, 6);
+    _tmSkyRx(JSON.stringify({ v: 1, id: 'peer0001', k: 'pos', rid: 'rpeerroom1', rn: '다른 팀', cs: 'Shine two', ac: 's92', lat: la, lon: lo, alt: 2500, hdg: E.hdg, spd: 90, vs: 0, bnk: 0, pit: 0, run: true,
+      wps: [[la, lo], [E.td.lat, E.td.lon]] }));
+    const tg = atcTargets().find(x => x.cs === 'Shine two') || {};
+    o.tg = { kind: tg.kind, sky: tg.sky, peer: tg.peer };
+    atcPanelSync(true);
+    o.side = /🌐 다른 팀/.test(document.querySelector('#atc-root .atc-list').textContent) && /관제사 · 조종사 0명 · 🌐 다른 팀 1대/.test(document.querySelector('#atc-root .atc-h').textContent);
+    o.top = document.querySelector('#atc-root [data-at="team:1"]').textContent;
+    trafficMapSync();
+    const mk = [..._tfcMk.values()].find(m => /Shine two/.test(m._h || ''));
+    o.map = !!mk && !!mk._rt && mk._rt.getLatLngs().length === 2;
+    atc.sel = tg.id; atcSend(tg, atcPhrase('alt', tg, { alt: 3000 }));
+    const sent = window.__pubs.map(p => p.tp === 'shinesong/teamwork/v1/sky' ? JSON.parse(p.x) : null).find(m => m && m.k === 'atc');
+    o.sent = !!sent && sent.to === 'peer0001' && /maintain 3000 feet/.test(sent.text) && sent.from === 'RKPK APP';
+    _tmSkyRx(JSON.stringify({ v: 1, id: 'peer0001', k: 'atcr', rid: 'rpeerroom1', to: team.id, cs: 'Shine two', text: 'WILCO' }));
+    o.back = atc.log.some(l => l.dir === '◀' && l.txt === 'Shine two: WILCO');
+    teamLeave();
+    o.left = !traffic.some(x => x.mode === 'sky') && !atcTargets().some(x => x.cs === 'Shine two');
+    team.role = role0; delete window._teamLinkFactory; selectPanel('right', 'map');
     return o;
   });
-  const said2 = await p2.evaluate(() => { window.__said = []; const sp = window.speak; window.speak = x => { window.__said.push(x); return sp(x); }; return true; });
-  await page.evaluate(() => { const t = atcTargets().find(x => x.cs === 'Shine two'); if (t) atcSend(t, atcPhrase('hdg', t, { hdg: 90 })); });
-  await p2.waitForFunction(() => document.getElementById('atc-reply') && getComputedStyle(document.getElementById('atc-reply')).display === 'flex', null, { timeout: 8000 }).catch(() => {});
-  const P2 = await p2.evaluate(() => ({ ctl: Object.values(wing.ctl || {}).map(c => c.name).join(), card: !!document.getElementById('atc-reply') && /heading 0 9 0/.test(document.getElementById('atc-reply').textContent), said: (window.__said || []).some(x => /heading 0 9 0/.test(x)) }));
-  await p2.evaluate(() => document.querySelector('#atc-reply [data-atr="WILCO"]').click());
-  await page.waitForFunction(() => atc.log.some(l => l.dir === '◀' && /Shine two: WILCO/.test(l.txt)), null, { timeout: 8000 }).catch(() => {});
-  const back = await page.evaluate(() => atc.log.some(l => l.dir === '◀' && /Shine two: WILCO/.test(l.txt)));
-  await p2.evaluate(() => wingLeave()); await p2.close();
-  await page.evaluate(() => { wingLeave(); delete window._rtcLinkFactory; appSet.callsign = 'Coastguard zero one'; });
-  t.ok(M.noOwn && M.tgt && /RKPK APP/.test(P2.ctl), `관제사로 참가 — 제 기체는 빼고 조종사 기체를 표적으로 · 조종사 기기에 관제 시설(${P2.ctl})`);
-  t.ok(P2.card && P2.said && back, '지시가 조종사 기기에 가서 읽히고(답 카드) · WILCO 가 관제사 교신 기록에 돌아온다');
+  t.ok(/TEAM/.test(M.btn) && M.open, `ATC 창 위 '${M.btn}' → 👥 TEAM 창 — 관제사로 골라 둔 채 · 🌐 같은 하늘 칸`);
+  t.ok(M.noOwn && M.tg.kind === 'team' && M.tg.sky && M.side && /관제 중/.test(M.top), `관제사로 방에 — 제 기체는 빼고 같은 하늘의 다른 팀 기체가 표적(${M.tg.kind} · 🌐) · 머리글 · 단추 '${M.top}'`);
+  t.ok(M.map, '그 기체가 2D 지도에 콜사인 · 수색 항로(점선)로 보인다');
+  t.ok(M.sent && M.back && M.left, `지시는 TEAM(같은 하늘)으로 그 기체에 가고 · WILCO 가 교신 기록에 돌아온다 · 방을 나오면 표적도 빠진다 (${M.sent} ${M.back} ${M.left})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.eq(errs.length, 0, `페이지 오류 없음${errs.length ? ' — ' + errs[0] : ''}`);
 }

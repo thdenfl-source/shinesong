@@ -1,5 +1,5 @@
 // 기종 묶음(2026-12 추천 30가지 중) — KA-32 로 열고 S-92 는 같은 저장소의 새 탭(reopenApp)
-//   10 S-92 · KA-32 무게 · 무게중심(68-wb.js — S-92 는 MFD AGW 와 같은 값) · 11 PM 점검표 기종별 · 편대 기종 표시
+//   10 S-92 · KA-32 무게 · 무게중심(68-wb.js — S-92 는 MFD AGW 와 같은 값) · 11 PM 점검표 기종별 · 같은 하늘(TEAM) 기종 표시
 //   12 KA-32 방향 조종 고장(페달 차동 피치) · 13 S-92 HOVER 화면 기준점 · 드리프트 · 18 송전선 · 케이블(69-wire.js — OSM 자료)
 import { reopenApp } from '../lib/env.mjs';
 export const name = '기종 묶음 4';
@@ -38,11 +38,11 @@ export async function run(page, t) {
     `10 KA-32 W&B — 총중량 ${Math.round(W.gw)}kg · 무게중심 허용 안 · 🧰 도구 · 기능 찾기`);
   t.ok(W.dGw === 170 && W.dLb > 0, `10 창의 + 단추로 승객 둘(+${W.dGw}kg) → SIM 성능 무게도 늘어난다(+${W.dLb}lb 몫)`);
 
-  // ── 11 PM 점검표 · 편대 기종 ──
-  const P = await page.evaluate(() => ({ cl: pmChecklists().map(c => c.name), root: cduChecklistRoot().children.map(c => c.name), wing: wingAcKey(), list: WING_ACS }));
+  // ── 11 PM 점검표 · 같은 하늘(TEAM WORK) 기종 — 받는 쪽이 그 기종 3D 모양으로 ──
+  const P = await page.evaluate(() => ({ cl: pmChecklists().map(c => c.name), root: cduChecklistRoot().children.map(c => c.name), wing: _tmAcKey(AC_TYPE), s92: _tmAcKey('s92') }));
   t.ok(P.root.every(n => /KA-32/.test(n)) && P.cl.some(n => /방향 조종 고장/.test(n)) && !P.cl.some(n => /외부 점검/.test(n)),
     `11 KA-32 — CDU 점검표 · PM 이 KA-32 것을 읽는다(${P.root.join(' · ')})`);
-  t.ok(P.wing === 'ka32' && P.list.includes('s92'), '11 편대 비행 — KA-32 · S-92 를 제 모양으로 보낸다(전에는 흰수리로)');
+  t.ok(P.wing === 'ka32' && P.s92 === 's92', '11 같은 하늘(TEAM) — KA-32 · S-92 를 제 모양으로 그린다(흰수리로 뭉뚱그리지 않는다)');
 
   // ── 12 KA-32 방향 조종 고장 ──
   const F = await page.evaluate(() => {
@@ -89,7 +89,7 @@ export async function run(page, t) {
     const a = acWb(), g = s92Agw(), o = { ac: a.ac, same: Math.abs(a.gw - g.gw / 2.20462) < 1, mtow: Math.round(a.mtow), max: Math.round(g.max / 2.20462) };
     const p0 = s92m.ag.pax; acwbSet('pax', 1); o.pax = s92m.ag.pax - p0; o.same2 = Math.abs(acWb().gw - s92Agw().gw / 2.20462) < 1;
     Object.assign(s92m.ag, JSON.parse(keep));
-    o.cl = cduChecklistRoot().children.map(c => c.name).join(' · '); o.wing = wingAcKey();
+    o.cl = cduChecklistRoot().children.map(c => c.name).join(' · '); o.wing = _tmAcKey(AC_TYPE);
     // 13 HOVER — 기준점을 기체 앞 40ft · 오른쪽 30ft 에
     const D = Math.PI / 180, h = S.hdg * D, FT = 6076.12 * 60, fw = 40, rt = 30;
     const dN = fw * Math.cos(h) - rt * Math.sin(h), dE = fw * Math.sin(h) + rt * Math.cos(h);
@@ -103,7 +103,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(S9.ac === 's92' && S9.same && S9.same2 && S9.mtow === S9.max && S9.pax === 1, `10 S-92 W&B — MFD UTIL AGW 와 같은 총중량 · 최대(${S9.mtow}kg) · 승객을 바꾸면 AGW 칸도`);
-  t.ok(/S-92/.test(S9.cl) && S9.wing === 's92', `11 S-92 — 점검표(${S9.cl}) · 편대 기종 s92`);
+  t.ok(/S-92/.test(S9.cl) && S9.wing === 's92', `11 S-92 — 점검표(${S9.cl}) · 같은 하늘 기종 s92`);
   t.ok(S9.ref && S9.ref.join(',') === '40,30,50' && /REF 50 FT/.test(S9.txt) && /FWD 40 {2}R 30/.test(S9.txt), `13 S-92 HOVER — 기준점까지 앞 ${S9.ref && S9.ref[0]} · 오른쪽 ${S9.ref && S9.ref[1]}ft · 드리프트 ${S9.ref && S9.ref[2]}ft 를 그린다`);
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile|WebGL|webgl/i.test(e));
