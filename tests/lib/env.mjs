@@ -177,12 +177,26 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
   await page.getByText('시작하기').click().catch(() => {});
   // 최적화 27 — 고정 대기 대신 조건 대기: 도움말이 닫히고 두 프레임 그린 뒤 · CDU 는 화면 글이 선 뒤
   await page.waitForFunction(() => { const h = document.getElementById('help-overlay'); return !h || getComputedStyle(h).display === 'none'; }, null, { timeout: 5000 }).catch(() => {});
+  await helpForceClose(page);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   if (cdu) {
     await page.evaluate(() => selectPanel('right', 'cdu'));
     await page.waitForFunction(() => { const e = document.getElementById('mainContentArea'); return !!(e && e.offsetParent && e.textContent.trim()); }, null, { timeout: 5000 }).catch(() => {});
   }
   return page;
+}
+
+// 시작 안내가 '시작하기' 누름으로도 닫히지 않았으면(누름 실패는 catch 로 삼킨다) 앱의 closeHelp 로 직접 닫고 알린다 —
+//   2026-12-08 CI(#459 조각 2/12): 안내가 남은 채 검사가 page.evaluate 로만 이어지다 첫 page.click 에서 30초 시간 초과
+//   ('help-overlay intercepts pointer events') — 어디서 막혔는지 보이지 않았다(tests/flaky.md)
+async function helpForceClose(page) {
+  const forced = await page.evaluate(() => {
+    const h = document.getElementById('help-overlay');
+    if (!h || getComputedStyle(h).display === 'none') return false;
+    closeHelp(); return true;
+  }).catch(() => false);
+  if (forced) console.log('    (시작 안내가 「시작하기」 누름으로 닫히지 않아 closeHelp 로 직접 닫았다 — tests/flaky.md)');
+  return forced;
 }
 
 // 최적화 27 — 도움말('시작하기')이 떠 있으면 닫고, 닫혀 있으면 바로 넘어간다(두 프레임 그린 뒤 돌아온다)
@@ -192,7 +206,7 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
 export async function appStarted(page) {
   await page.waitForFunction(() => typeof switchMode === 'function', null, { timeout: 30000 }).catch(() => {});
   const shown = await page.evaluate(() => { const h = document.getElementById('help-overlay'); return !!h && getComputedStyle(h).display !== 'none'; }).catch(() => false);
-  if (shown) await page.getByText('시작하기').click({ timeout: 5000 }).catch(() => {});
+  if (shown) { await page.getByText('시작하기').click({ timeout: 5000 }).catch(() => {}); await helpForceClose(page); }
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
 }
 
