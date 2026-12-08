@@ -120,6 +120,9 @@ export async function run(page, t) {
   await page.evaluate(() => { npx.ch = 1; _npxSave(); consoleSaveFlush(); });
 
   // ── ③ 경고등 — 예전 그림과 같은 화소 · 승인 · 깜빡임 ──
+  //   (Bell 206 경고등은 25-b206panel.js — 그 기종일 때만 읽힌다(단순화 14) · Bell 206 으로 다시 연다)
+  page = await reopenApp(page, { ac: 'b206' });
+  await page.waitForFunction(() => typeof _b206Lamp === 'function', null, { timeout: 30000 });
   const A = await page.evaluate(() => {
     const rows = [[80, 28, 'GEN FAIL', true, '#ffb21a'], [80, 28, 'GEN FAIL', false, '#ffb21a'], [66, 28, 'ENG OUT', true, '#ff3a2a'], [70, 32, '', true, '#ffb21a'], [104, 36, 'ROTOR RPM', false, '#ff3a2a']];
     const o = { px: lampDiffAll(_b206Lamp, lampOldB206, rows) };
