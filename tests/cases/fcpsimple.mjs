@@ -1,4 +1,8 @@
 // FCP SIMPLE — 실기 AFCS 조작 패널 모양 FCP(07-sim.js) + UPLIM 오른쪽 사용자 기능 영역. 옛 FCP 줄은 모두 없앴다(SIMPLE/FULL 구분 없음).
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { ROOT } from '../lib/env.mjs';
 export const name = 'FCP SIMPLE';
 
 export async function run(page, t) {
@@ -101,4 +105,118 @@ export async function run(page, t) {
   t.ok(h.alt1 && h.alt2 && h.altLit, 'ALT 버튼 — 누르면 ALT 유지 · 뗄 때 다시 풀리지 않는다 · 화면 ALT 도 켜진다');
   t.ok(!h.blank && h.junk.every(x => !x) && h.ready, '빈 버튼 · 모르는 이름 · 깨진 줄은 무시 · READY 를 알아본다');
   t.ok(h.row && h.drop && /받은 신호 \d+ · 마지막 ENC,HDG,\+1/.test(h.live), `조종장치 화면에 FCP 패널 연결 · 해제 — 받은 신호가 바로 보인다 (${h.live})`);
+
+  // ── 패널 코드 올리기(STK500v2 · 13b-fcpser.js FCPSTK) — 메가 부트로더처럼 대답하는 가짜 포트에 올려 본다 ──
+  const ino = fs.readFileSync(path.join(ROOT, 'docs/fcp_panel/fcp_panel.ino'), 'utf8');
+  const sha = crypto.createHash('sha256').update(ino).digest('hex');
+  const fw = await page.evaluate(async () => {
+    const o = {};
+    // 가짜 메가: 9600 이면 앱(READY) · 115200 + DTR 리셋이면 부트로더(STK500v2 — 대답 앞에 잡음 · 두 조각으로 나눠 보낸다)
+    const mega = (opt = {}) => {
+      const flash = new Uint8Array(262144).fill(0xff), sig = opt.sig || [0x1E, 0x98, 0x01];
+      const st = { baud: 0, boot: false, dtr: [], resets: 0, addr: 0, ign: 0, ignored: 0, opens: 0, left: false, ctrl: null };
+      const send = b => { try { if (st.ctrl) st.ctrl.enqueue(new Uint8Array(b)); } catch (e) { /* 닫힘 */ } };
+      const reply = (seq, body) => {
+        const f = [0x1B, seq, body.length >> 8, body.length & 0xff, 0x0E, ...body];
+        f.push(f.reduce((x, b) => x ^ b, 0));
+        setTimeout(() => { send([0x00, 0x21, 0x1B]); send(f.slice(0, 4)); send(f.slice(4)); }, 1);
+      };
+      const onWrite = c => {
+        if (st.baud !== 115200 || !st.boot || opt.dead) return;
+        const n = (c[2] << 8) | c[3];
+        if (c[0] !== 0x1B || c[4] !== 0x0E || c.length !== n + 6 || c.reduce((x, b) => x ^ b, 0) !== 0) return;
+        const seq = c[1], b = [...c.slice(5, 5 + n)];
+        if (b[0] === 0x01) { if (st.ign > 0) { st.ign--; st.ignored++; return; } reply(seq, [0x01, 0, 8, ...[...'AVRISP_2'].map(ch => ch.charCodeAt(0))]); }
+        else if (b[0] === 0x1B) reply(seq, [0x1B, 0, sig[b[4]], 0]);
+        else if (b[0] === 0x10) reply(seq, [0x10, 0]);
+        else if (b[0] === 0x06) { st.addr = (((b[1] & 0x7f) << 24) | (b[2] << 16) | (b[3] << 8) | b[4]) * 2; reply(seq, [0x06, 0]); }
+        else if (b[0] === 0x13) { const k = (b[1] << 8) | b[2]; flash.set(b.slice(10, 10 + k), st.addr); st.addr += k; reply(seq, [0x13, 0]); }
+        else if (b[0] === 0x14) {
+          const k = (b[1] << 8) | b[2], d = [...flash.slice(st.addr, st.addr + k)];
+          if (opt.badRead) d[7] ^= 0xff;
+          st.addr += k; reply(seq, [0x14, 0, ...d, 0]);
+        } else if (b[0] === 0x11) { st.boot = false; st.left = true; reply(seq, [0x11, 0]); }
+      };
+      const port = {
+        readable: null, writable: null, st, flash,
+        getInfo: () => ({ usbVendorId: 0x2341, usbProductId: 0x0042 }),
+        async open(op) {
+          if (port.readable) throw new DOMException('열려 있음', 'InvalidStateError');
+          if (opt.busy) throw new DOMException('다른 프로그램이 씀', 'NetworkError');
+          st.baud = op.baudRate; st.opens++; st.boot = false;
+          port.readable = new ReadableStream({ start(c) { st.ctrl = c; }, cancel() { st.ctrl = null; } });
+          port.writable = new WritableStream({ write(c) { onWrite(c); } });
+          if (st.baud === 9600) setTimeout(() => send([...'READY\r\n'].map(ch => ch.charCodeAt(0))), 5);
+        },
+        async close() {
+          if (port.readable.locked || port.writable.locked) throw new TypeError('잠겨 있음');
+          port.readable = null; port.writable = null; st.ctrl = null;
+        },
+        async setSignals(s) {
+          const prev = st.dtr[st.dtr.length - 1]; st.dtr.push(s.dataTerminalReady);
+          if (s.dataTerminalReady && prev === false) { st.boot = true; st.resets++; st.ign = opt.sleepy || 0; }
+        },
+      };
+      return port;
+    };
+    const img = FCPSTK.image(FCPFW.hex);
+    o.img = { len: img.length, head: [img[0], img[1]].map(x => x.toString(16)).join(' '), page: img.length % 256 === 0 };
+    // 틀 — 만들고 · 잡음 · 깨진 틀을 건너 꺼낸다
+    const fr = [...FCPSTK.frame(5, [0x01])], bad = [...FCPSTK.frame(6, [0x02, 0])]; bad[bad.length - 1] ^= 1;
+    const buf = [0x55, 0x1B, ...bad, 0x00, ...fr.slice(0, 3)], first = FCPSTK.take(buf);
+    buf.push(...fr.slice(3)); const second = FCPSTK.take(buf);
+    o.frame = fr.join(',') === '27,5,0,1,14,1,' + (27 ^ 5 ^ 0 ^ 1 ^ 14 ^ 1) && first === null && second && second.seq === 5 && second.body.join() === '1' && !buf.length;
+    // HEX 읽기 — 검사합이 틀리거나 메가 자리를 넘으면 거절
+    const err = h => { try { FCPSTK.image(h); return ''; } catch (e) { return e.message; } };
+    const rec = (a, type, d) => { const b = [d.length, a >> 8, a & 0xff, type, ...d]; b.push((256 - (b.reduce((x, y) => x + y, 0) & 0xff)) & 0xff);
+      return ':' + b.map(x => x.toString(16).padStart(2, '0').toUpperCase()).join(''); };
+    o.hexBad = [err(':0400000001020304F1'), err(rec(0, 4, [0, 3]) + '\n' + rec(0xE000, 0, [1, 2, 3, 4])), err(''),
+                err(rec(0, 0, [0x0C, 0x94]) + '\n' + rec(0, 1, []))];   // 마지막은 바른 HEX(빈 글 = 됨)
+    // 올리기 — 부트로더가 처음 두 번은 아직 깨지 않아 대답이 없다(다시 인사)
+    const m = mega({ sleepy: 2 }), steps = [];
+    const r = await FCPSTK.flashPort(m, img, (msg, pct) => steps.push(pct));
+    o.flash = { ok: r.bytes === img.length, same: img.every((b, i) => m.flash[i] === b), rest: m.flash[img.length] === 0xff,
+                ignored: m.st.ignored, resets: m.st.resets, baud: m.st.baud, left: m.st.left, closed: !m.readable,
+                pct: steps[steps.length - 1], mono: steps.every((p, i) => !i || p >= steps[i - 1]) };
+    // 실패 — 까닭을 알려 주고 포트는 닫는다
+    const fail = async opt => { const p = mega(opt); try { await FCPSTK.flashPort(p, img); return 'ok?'; } catch (e) { return (p.readable ? '안 닫힘 ' : '') + e.message; } };
+    o.fail = { sig: await fail({ sig: [0x1E, 0x95, 0x0F] }), verify: await fail({ badRead: true }), busy: await fail({ busy: true }), dead: await fail({ dead: true }) };
+    // 화면 — 연결된 패널(가짜)에 '패널 코드 올리기' → 확인 → 올린 뒤 9600 으로 다시 이어 READY
+    selectPanel('right', 'cdu', true); switchMode('CONTROLS');
+    const el = document.getElementById('mainContentArea');
+    o.rows = ['fcpFwFlash', 'fcpFwDownload'].every(a => el.querySelector(`[data-act="${a}"]`)) && !!document.getElementById('fcpfw-st');
+    o.supported = fcpSerStatus().supported;
+    let fake = null;
+    if (o.supported) {
+      fake = mega({ sleepy: 1 });
+      await _fcpSerOpen(fake);
+      const go = fcpFwFlash();
+      const ok = await new Promise(res => { const t0 = Date.now(); (function look() { const b = document.querySelector('.ui-dlg-ok'); if (b) { b.click(); res(true); } else if (Date.now() - t0 > 3000) res(false); else setTimeout(look, 20); })(); });
+      o.ui = { dlg: ok, ret: await go, fw: FCPSER.fw && FCPSER.fw.msg, same: img.every((b, i) => fake.flash[i] === b), port: FCPSER.port === fake,
+               baud: fake.st.baud, opens: fake.st.opens };
+      await new Promise(res => { const t0 = Date.now(); (function look() { if (FCPSER.ready || Date.now() - t0 > 2000) res(); else setTimeout(look, 20); })(); });
+      o.ui.ready = FCPSER.ready;
+      o.ui.st = document.getElementById('fcpfw-st').textContent;
+      await _fcpSerClose();
+    }
+    FCPSER.fw = null; FCPSER.err = ''; switchMode('HOME');
+    o.src = FCPFW.src; o.sha = FCPFW.sha256; o.bytes = FCPFW.bytes; o.board = FCPFW.board;
+    return o;
+  });
+  t.ok(fw.sha === sha && fw.src === ino, `패널 코드(HEX)가 docs/fcp_panel/fcp_panel.ino 로 구운 것이다 — .ino 를 고쳤으면 node tools/build-fcp-fw.mjs (sha ${fw.sha.slice(0, 8)} · 파일 ${sha.slice(0, 8)})`);
+  t.ok(fw.board === 'Arduino Mega 2560' && fw.img.head === 'c 94' && fw.img.page && fw.img.len >= fw.bytes && fw.img.len - fw.bytes < 256,
+    `HEX → 메가 2560 이미지(첫 명령 JMP · 256 바이트 쪽 · ${fw.bytes} → ${fw.img.len} 바이트)`);
+  t.ok(fw.frame, 'STK500v2 틀 — 만들기 · 잡음과 깨진 틀을 건너 꺼내기 · 덜 온 틀은 기다린다');
+  t.ok(/검사합/.test(fw.hexBad[0]) && /자리를 넘/.test(fw.hexBad[1]) && /비었/.test(fw.hexBad[2]) && fw.hexBad[3] === '',
+    `HEX 검사 — 검사합 · 메가 자리(부트로더 앞까지) · 빈 HEX 를 거절 (${fw.hexBad.join(' / ')})`);
+  t.ok(fw.flash.ok && fw.flash.same && fw.flash.rest && fw.flash.ignored === 2 && fw.flash.resets === 1 && fw.flash.baud === 115200 && fw.flash.left && fw.flash.closed,
+    `부트로더에 올리기 — 리셋 · 늦게 깨도 다시 인사 · 쓴 것을 다시 읽어 맞춤 · 끝내고 포트 닫음 (${JSON.stringify(fw.flash)})`);
+  t.ok(fw.flash.pct === 100 && fw.flash.mono, '진행 0 → 100% 로만 늘어난다');
+  t.ok(/메가 2560 이 아닙니다\(칩 서명 1e 95 0f\)/.test(fw.fail.sig) && /다시 읽어 보니 값이 다릅니다/.test(fw.fail.verify) && /포트를 열 수 없습니다/.test(fw.fail.busy) && /응답하지 않습니다/.test(fw.fail.dead),
+    `실패하면 까닭 — 다른 칩 · 다시 읽기 다름 · 포트 쓰는 중 · 응답 없음 (${Object.values(fw.fail).map(x => x.slice(0, 22)).join(' / ')})`);
+  t.ok(fw.rows, '조종장치 화면 — 패널 코드 올리기 · 코드 받기(.ino · HEX)');
+  if (fw.supported) {
+    t.ok(fw.ui.dlg && fw.ui.ret && fw.ui.same && fw.ui.port && fw.ui.baud === 9600 && fw.ui.ready && /다 올렸습니다/.test(fw.ui.st),
+      `화면에서 올리기 — 확인 → 올림 → 9600 으로 다시 이어 READY (${JSON.stringify(fw.ui)})`);
+  } else t.ok(true, '이 브라우저에는 Web Serial 이 없어 화면 흐름은 건너뜀(올리기 자체는 위에서 확인)');
 }
