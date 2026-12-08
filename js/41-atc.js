@@ -57,8 +57,10 @@ function atcTargets() {
   const out = [];
   try {
     // (관제사로 든 기기는 제 기체를 표적으로 두지 않는다 — TEAM WORK(70-team.js) 모니터는 따라 보는 조종사 기체의 콜사인으로)
-    if (atc.own && teamRole() !== 'atc')
-      out.push({ id: 'OWN', kind: 'own', cs: teamOwnCs() || atcCs(), lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
+    //  70-team.js 는 이 파일보다 뒤에 읽힌다 — 0.5초 박자(atcTick)가 읽는 사이에 부를 수 있어 '있으면 부른다'(검사 23b 느린 망)
+    const tm = typeof teamRole === 'function';
+    if (atc.own && !(tm && teamRole() === 'atc'))
+      out.push({ id: 'OWN', kind: 'own', cs: (tm && teamOwnCs()) || atcCs(), lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
   } catch (e) { _swallow(e); }
   try {
     for (const t of (typeof traffic !== 'undefined' ? traffic : [])) {
