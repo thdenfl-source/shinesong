@@ -179,7 +179,7 @@ function _cnRot(g, x, y, label, pos, list, fn) {
   if (label) _cnT(g, label, x, y - 30, 9, '#fff');
   const i = Math.max(0, list.indexOf(pos)), n = list.length, a0 = -60, a1 = 60;
   list.forEach((p, j) => { const a = (a0 + (a1 - a0) * (n > 1 ? j / (n - 1) : 0.5) - 90) * D2R; _cnT(g, p, x + Math.cos(a) * 26, y + Math.sin(a) * 22, 7, j === i ? '#3cff6a' : '#bbb', false); });
-  pnlKnob(g, x, y, 11, a0 + (a1 - a0) * (n > 1 ? i / (n - 1) : 0.5));   // 팬더 검은 노브 · 흰 금이 고른 자리(60-seg7.js)
+  pnlKnob(g, x, y, 11, a0 + (a1 - a0) * (n > 1 ? i / (n - 1) : 0.5));   // 팬더 검은 노브 · 흰 금이 고른 자리(02b-gauges.js)
   _cnHit(x - 18, y - 18, 36, 36, () => fn(list[(i + 1) % n]));
 }
 function _cnMini(g, cx, cy, R, title, val, lo, hi, unit, bands) {

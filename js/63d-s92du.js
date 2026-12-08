@@ -722,26 +722,19 @@ function _s92dFrac(v, ylw, red) {
   if (v <= red) return 0.66 + (v - ylw) / (red - ylw) * 0.18;
   return Math.min(1, 0.84 + (v - red) / (red * 0.15) * 0.16);
 }
+// 유압 작은 호(0~4000psi) — 녹색 띠 2600~3300 · 빨간 한계 금 · 세모 바늘(02b-gauges.js glassDial)
 function _s92dHyd(g, cx, cy, psi, n) {
-  const r = 22, a0 = Math.PI * 0.62, a1 = Math.PI * 1.38, ang = v => a0 + (a1 - a0) * clamp(v / 4000, 0, 1);
-  g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke();
-  g.strokeStyle = S92P_C.grn; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r - 3, ang(2600), ang(3300)); g.stroke();
-  g.strokeStyle = S92P_C.red; g.lineWidth = 2.4;
-  [2200, 3500].forEach(v => { const a = ang(v); g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9)); g.lineTo(cx + Math.cos(a) * (r + 5), cy + Math.sin(a) * (r + 5)); g.stroke(); });
-  const a = ang(psi), ok = psi >= 2600 && psi <= 3300;
-  g.fillStyle = ok ? S92P_C.grn : psi > 0 ? S92P_C.yel : S92P_C.red;
-  g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1)); g.lineTo(cx + Math.cos(a + 1.75) * 6, cy + Math.sin(a + 1.75) * 6); g.lineTo(cx + Math.cos(a - 1.75) * 6, cy + Math.sin(a - 1.75) * 6); g.closePath(); g.fill();
+  const ok = psi >= 2600 && psi <= 3300, col = ok ? S92P_C.grn : psi > 0 ? S92P_C.yel : S92P_C.red;
+  glassDial(g, cx, cy, 22, { a0: Math.PI * 0.62, span: Math.PI * 1.38 - Math.PI * 0.62, hi: 4000, ring: [S92P_C.wht, 2], bands: [[2600, 3300, S92P_C.grn]], bandR: 19, bandW: 5,
+    ticks: [2200, 3500], tick: [13, 27, S92P_C.red, 2.4], needles: [{ v: psi, tri: [21, 6, 1.75], col }] });
   _s92dT(g, String(n), cx - 6, cy + 46, 18);
 }
 function _s92dBar(g, x, top, h, v, lim, low) {
   const w = 16, f = _s92dFrac(v, lim[0], lim[1]);
-  g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.strokeRect(x - w / 2, top, w, h);
   const col = v > lim[1] ? S92P_C.red : v > lim[0] ? S92P_C.yel : S92P_C.grn;
-  if (f > 0) { g.fillStyle = col; g.fillRect(x - w / 2 + 2, top + h * (1 - f), w - 4, h * f - 2); }
-  g.strokeStyle = S92P_C.red; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x - w / 2 - 2, top + h * 0.16); g.lineTo(x + w / 2 + 2, top + h * 0.16); g.stroke();
-  if (low) {   // 압력 — 아래 노란(낮음 주의) · 빨간(낮음 경고) 줄
-    [[low[0], S92P_C.yel], [low[1], S92P_C.red]].forEach(([lv, cc]) => { const yy = top + h * (1 - _s92dFrac(lv, lim[0], lim[1])); g.strokeStyle = cc; g.beginPath(); g.moveTo(x - w / 2 - 2, yy); g.lineTo(x + w / 2 + 2, yy); g.stroke(); });
-  }
+  // 위 빨간 줄(한계) · 압력이면 아래 노란(낮음 주의) · 빨간(낮음 경고) 줄 — 그리기는 02b-gauges.js glassBar
+  const lines = [[0.84, S92P_C.red]].concat(low ? [[_s92dFrac(low[0], lim[0], lim[1]), S92P_C.yel], [_s92dFrac(low[1], lim[0], lim[1]), S92P_C.red]] : []);
+  glassBar(g, x - w / 2, top, w, h, f, { edge: [S92P_C.wht, 2], col, pad: 2, lw: 2.4, lines });
   return col;
 }
 function _s92dEicas(g) {

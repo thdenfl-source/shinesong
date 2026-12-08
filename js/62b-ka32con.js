@@ -90,16 +90,14 @@ function _kcBtn(x, y, w, h, k, label, o = {}) {
   return `<g data-k="${k}" class="kc-hit"><rect data-d="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${o.fill || '#2a3036'}" stroke="#0a0c0e" stroke-width="1.5"/>` +
     _kcTxt(x + w / 2, y + h / 2 + (o.fs || 11) * 0.36, label, { fs: o.fs || 11, col: o.col || '#e6ecef', cls: o.lit ? 'kc-lbl' : '' }) + '</g>';
 }
-// 7-seg 숫자(60-seg7.js 의 획 표를 그대로) — 한 칸 너비 16 · 높이 22 단위를 h 에 맞춘다
+// 7-seg 숫자(02b-gauges.js seg7Path 의 조각 꼴) — 한 칸 너비 16 · 높이 22 단위를 h 에 맞춘다
 function _kcSeg(x, y, h, txt, col) {
   const k = h / 22, s = String(txt);
-  if (typeof SEG7S === 'undefined' || typeof _seg7Of !== 'function') return _kcTxt(x, y + h * 0.85, s, { fs: h, col, a: 'start', w: 'normal' });
   let px = 0, all = '', lit = '';
-  const seg = (ax, ay, bx, by) => `M${(ax + px) * k + x} ${ay * k + y}L${(bx + px) * k + x} ${by * k + y}`;
   for (const ch of s) {
     if (ch === '.') { lit += `M${(px + 2.4) * k + x} ${19.6 * k + y}l0.01 0`; px += 7; continue; }
-    const on = _seg7Of(ch);
-    for (const q in SEG7S) { const [[a, b], [c, d]] = SEG7S[q]; all += seg(a, b, c, d); if (on.includes(q)) lit += seg(a, b, c, d); }
+    const [off, on] = seg7Path(ch, (a, b) => `${(a + px) * k + x} ${b * k + y}`);
+    all += off + on; lit += on;
     px += 16;
   }
   return `<path d="${all}" stroke="${col}" stroke-opacity=".08" stroke-width="${2.3 * k}" stroke-linecap="round" fill="none"/>` +

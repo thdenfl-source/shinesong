@@ -157,19 +157,10 @@ function elecState() {
   return { gen1, gen2, apu, gpu, apuConn, gpuConn, mainGen, ac, tru1, tru2, dc, dcNess, batt, battBus: batt || dc, nGen, genA, truA, bat,
            tie, dropL, dropR, acNess, dcTie, battOnly };
 }
-// 둥근 계기(270° 호) — 값 → 바늘, 색 띠
+// 둥근 계기(270° 호) — 값(0~1) → 바늘, 색 띠 · 그리기는 02b-gauges.js glassDial
 function _sysGauge(g, cx, cy, r, frac, bands) {
-  const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
-  g.strokeStyle = '#3a4a3a'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-  bands.forEach(([f0, f1, col]) => {
-    g.strokeStyle = col; g.lineWidth = 9;
-    g.beginPath(); g.arc(cx, cy, r - 6, a0 + span * f0, a0 + span * f1); g.stroke();
-  });
-  const a = a0 + span * clamp(frac, 0, 1);
-  g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10)); g.stroke();
-  g.lineCap = 'butt';
-  g.fillStyle = '#444'; g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.fill();
+  glassDial(g, cx, cy, r, { a0: Math.PI * 0.75, span: Math.PI * 1.5, ring: ['#3a4a3a', 3, true], bands, bandR: r - 6, bandW: 9,
+    needles: [{ v: frac, r1: r - 10, w: 4, col: '#fff', cap: 'round' }], hub: [9, '#444'] });
 }
 function _sysElecPage(g) {
   const E = elecState();
@@ -421,22 +412,11 @@ function _sysEnginePage(g, F) {
 }
 
 // ── Aircraft Status — 유압 · 연료(FQMS) · 화재 탐지/소화 · ADS 가열 · 기타 · 방빙 ──
+// 둥근 계기(270° 호 · min~max) — 색 띠 · 눈금 · 글자 · 바늘(값이 없으면 바늘 없이) · 그리기는 02b-gauges.js glassDial
 function _sysDial(g, cx, cy, r, min, max, val, bands, ticks, fmt) {
-  const a0 = Math.PI * 0.75, span = Math.PI * 1.5, A = v => a0 + span * (clamp(v, min, max) - min) / (max - min);
-  bands.forEach(([v0, v1, col]) => { g.strokeStyle = col; g.lineWidth = 12; g.beginPath(); g.arc(cx, cy, r, A(v0), A(v1)); g.stroke(); });
-  g.strokeStyle = '#ddd'; g.lineWidth = 1.5;
-  ticks.forEach(v => {
-    const a = A(v);
-    g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); g.lineTo(cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6)); g.stroke();
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = _f(12, false);
-    g.fillText(fmt ? fmt(v) : String(v), cx + Math.cos(a) * (r - 22), cy + Math.sin(a) * (r - 22) + 4);
-  });
-  if (Number.isFinite(val)) {
-    const a = A(val);
-    g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); g.stroke(); g.lineCap = 'butt';
-  }
-  g.fillStyle = '#333'; g.beginPath(); g.arc(cx, cy, 14, 0, Math.PI * 2); g.fill();
+  glassDial(g, cx, cy, r, { a0: Math.PI * 0.75, span: Math.PI * 1.5, lo: min, hi: max, bands, bandW: 12, ticks, tick: [r - 6, r + 6, '#ddd', 1.5],
+    lab: fmt || String, labR: r - 22, labDy: 4, font: _f(12, false), labCol: '#fff',
+    needles: Number.isFinite(val) ? [{ v: val, r1: r - 4, w: 6, col: '#fff', cap: 'round' }] : [], hub: [14, '#333'] });
 }
 function _sysStatusPage(g, F) {
   const rot = _sysRotor(), oat = _sysOatC();

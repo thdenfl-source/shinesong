@@ -28,8 +28,14 @@ export async function run(page, t) {
     { const sp = S.spd; S.spd = 125; for (let i = 0; i < 20; i++) applyDelta('spd', 1); o.nsMax = S.spd; S.spd = 100; applyDelta('spd', 3);
       try { fcpsSync(); } catch (e) { /* 없으면 그만 */ } const el = document.getElementById('fks-ias'); o.fcpIas = el ? +el.textContent : null; o.asi = b206Vals().ias; S.spd = sp; }
     o.cdi = (() => { const c = b206Cdi(); return Number.isFinite(c.dev) && Math.abs(c.dev) <= 1; })();
+    // 단순화 14 — Bell 206 계기판 · 컬렉티브(25 · 27)는 이 기종일 때 읽힌다 · b206Vals 는 키트의 비행 계기 값(gaugeVals)에 엔진 값을 더한다
+    o.load = acLoadInfo().filter(x => /25-b206panel|27-b206coll/.test(x.src)).map(x => x.st).join(',');
+    o.fn = [typeof b206Draw, typeof r22Draw, typeof b206cRender, typeof b206RoundGauge].join(',');
+    { const g = gaugeVals(), b = b206Vals(); o.gv = ['ias', 'alt', 'vs', 'pit', 'bnk', 'hdg', 'hdgBug', 'hdgI', 'slip', 'baro'].every(k => k in g && Object.is(g[k], b[k])); }
     return o;
   });
+  t.ok(A.load === 'load,load' && A.fn === 'function,function,function,function' && A.gv,
+    `Bell 206 전용 파일(계기판 · 컬렉티브)을 이 기종에서 읽는다(${A.load} · ${A.fn}) · 비행 계기 값은 키트(gaugeVals)와 같다`);
   t.ok(A.ac === 'b206' && A.cls && A.info === 1, `?ac=b206 — 기종 Bell 206B-3(단발) (${A.ac})`);
   t.ok(A.gate === 7 && /S-92/.test(A.gateTxt) && /R22/.test(A.gateTxt) && /CN-235/.test(A.gateTxt) && /AS565MB/.test(A.gateTxt) && /KA-32/.test(A.gateTxt) && !/전탐석/.test(A.gateTxt) && /KUH-1CG/.test(A.gateTxt) && !/AW189/.test(A.gateTxt) && /GLASS Cockpit/.test(A.gateSub), `시작 화면에 기종 고르기 버튼 일곱(흰수리 · Bell 206 · R22 · AS565MB 팬더 · S-92 · KA-32 · CN-235 — 전탐석은 흰수리 창 위 탭 Vendor 로) — 흰수리는 KUH-1CG (${A.gateTxt} · ${A.gateSub})`);
   t.ok(A.nB === 1 && A.nAI === 0, `PFD 창에는 유리 PFD 대신 Bell 206 아날로그 계기판 (b206Draw ${A.nB} · drawAI ${A.nAI})`);

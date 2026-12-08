@@ -206,7 +206,7 @@ function plcDo(id, d = 1, inner = true) {
   else if (id === 'navSel') plc.navOff = d < 0;
   else if ((p[0] === 'com' || p[0] === 'nav') && p[1] === 'act') plcUi.act[p[0]] = plcUi.act[p[0]] > performance.now() ? 0 : performance.now() + 8000;
   else if (p[1] === 'test' && p[0] !== 'cdv' && p[0] !== 'fu') plcUi.test[p[0]] = performance.now() + 2000;
-  // ADF(RMI 바늘이 b206r.adf 를 읽는다 — 25-b206panel.js)
+  // ADF(RMI 바늘이 b206r.adf 를 읽는다 — 02b-gauges.js b206Rmi)
   else if (p[0] === 'adf' || id === 'adfSel') {
     const A = _plcAdf(); if (!A) return;
     if (id === 'adfSel') { const m = _plcStep(PLC_ADF, !A.on ? 'OFF' : A.bfo ? 'TONE' : A.mode, d); A.on = m !== 'OFF'; A.mode = m === 'ANT' ? 'ANT' : 'ADF'; A.bfo = m === 'TONE'; }

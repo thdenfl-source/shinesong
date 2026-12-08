@@ -50,7 +50,7 @@ function _b206rXpdrPush() { try { if (typeof window.cduXpdrCode === 'function') 
 //   ENR 5.0NM — 목적지(계획의 끝)에서 30NM 넘게(GNS 430 · 비 WAAS)
 //   TERM 1.0NM — 목적지 30NM 안 · 또는 접근(APP) 구간을 날지만 FAF 2NM 밖
 //   APR 0.3NM — FAF 2NM 안으로 들어오면 2NM 에 걸쳐 1.0 → 0.3 으로 좁혀지고, FAF 를 지나면 0.3
-//   FAF = 계획의 APP 구간 끝에서 둘째 점(마지막은 활주로 · MAPt). Bell 206 계기판 CDI(25-b206panel.js b206Cdi)가 이 값을 쓴다
+//   FAF = 계획의 APP 구간 끝에서 둘째 점(마지막은 활주로 · MAPt). Bell 206 계기판 CDI(02b-gauges.js b206Cdi)가 이 값을 쓴다
 function gnsCdiScale() {
   const o = { fs: 5.0, mode: 'ENR' };
   try {
@@ -181,7 +181,7 @@ radioRegister('b206', { tx: () => b206TxTarget(), ptt: on => b206Ptt(on), rx: ad
   if (b206r.com.on && on('com2')) add('COM2', b206r.com.f[0]);
 } });
 // ── ADF 가 잡는 NDB — USE 주파수의 NDB(20-navaids.js NAVAID_NDB) 가운데 가장 가까운 국(수신 거리 안) ──
-// ADF 가 꺼졌거나 ANT 모드(방위 없이 듣기만)면 null — RMI 의 ADF 바늘(25-b206panel.js)이 이것을 가리킨다
+// ADF 가 꺼졌거나 ANT 모드(방위 없이 듣기만)면 null — RMI 의 ADF 바늘(02b-gauges.js b206Rmi)이 이것을 가리킨다
 const ADF_RANGE_NM = 150;
 function b206AdfStation() {
   const a = b206r.adf;
@@ -273,8 +273,8 @@ setInterval(() => {
 }, 500);
 
 // ── 그리기 ──
-// 숫자 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(60-seg7.js seg7Html) · 없으면 글자로
-const _seg = (t, cls = '') => typeof seg7Html === 'function' ? `<span class="b2r-seg7 ${cls}">${seg7Html(t, 58)}</span>` : `<span class="b2r-seg ${cls}">${t}</span>`;
+// 숫자 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(02b-gauges.js seg7Html)
+const _seg = (t, cls = '') => `<span class="b2r-seg7 ${cls}">${seg7Html(t, 58)}</span>`;
 const _mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60) % 100}:${String(s % 60).padStart(2, '0')}`; };
 function b206rRender() {
   const host = document.getElementById('b206rad');

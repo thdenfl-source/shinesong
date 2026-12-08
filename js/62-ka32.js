@@ -35,7 +35,7 @@ let kaZoom = false;         // 가운데 판 확대(누르면 켜고 · 다시 �
 function ka32Vals() {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
   const e1 = ep ? ep.e1 : { tq: 0, ng: 0, tgt: 0, np: 0 }, e2 = ep ? ep.e2 : e1, nr = ep ? ep.nr : 0;
-  const v = b206Vals();
+  const v = gaugeVals();   // 비행 계기 값(02b-gauges.js)
   const P = (typeof TUNE !== 'undefined' && TUNE.ka32Perf) || { fuelKg: 2500 };
   const frac = _kn(() => clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1), 0.7);
   const run1 = e1.ng > 50, run2 = e2.ng > 50;

@@ -6,7 +6,7 @@
 //     가운데          : NR TACHY ROTOR(NR + NTL 1 · 2) · DME 42 · 예비 자세계 / CAUTION ADVISORY PANEL 7 Alpha /
 //                       T4 겹바늘 · COUPLEMETRE(토크 겹바늘) · NG 겹바늘(VALEUR DOUBLE) · MGB 기름(압력 · 온도) · 연료
 //     오른쪽(기장)    : 위 ANNUNCIATOR · 속도계 · 자세계 · 고도계 / RMI · HSI · 승강계 / 시계 · 전파고도계
-//   계기 그림은 Bell 206 판의 것(25-b206panel.js 바늘 · 눈금 · 자세계 · 고도계 · 승강계 · RMI)을 같이 쓴다.
+//   계기 그림은 Bell 206 판과 같은 키트(02b-gauges.js 바늘 · 눈금 · 자세계 · 고도계 · 승강계 · RMI)를 같이 쓴다.
 //   값은 흰수리 비행 모델(03-pfd.js engParams — 엔진 둘의 TQ · NG · TGT(=T4) · NP(=NTL) · NR)에서 온다.
 //   7 Alpha — TEST(누르는 동안 모두 켠다) · DIM(밝기 반) · 등은 계통 상태로 켜진다(엔진 · 발전기 · MGB · 유압 · NR · 연료 · AP).
 // ══════════════════════════════════════════════════════
@@ -70,7 +70,7 @@ const PAN_CLK_KNOB = 150;   // 5시 방향(12시에서 시계 방향 150°)
 function pantherVals() {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
   const e1 = ep ? ep.e1 : { tq: 0, ng: 0, tgt: 0, np: 0 }, e2 = ep ? ep.e2 : e1, nr = ep ? ep.nr : 0;
-  const v = b206Vals();
+  const v = gaugeVals();   // 비행 계기 값(02b-gauges.js)
   let air = false; try { air = simModeOn ? !_simOnGnd : (S.alt || 0) > 50 && (S.spd || 0) > 20; } catch (e) { _swallow(e); }
   let ap = { apOff: false, fail: false }; try { ap = afcsAxes(); } catch (e) { _swallow(e); }
   // 연료 — 흰수리 기내 연료(FUEL_MAX)의 비율로 팬더 탱크(1,135L ≈ 1,985lb)를 채운다
@@ -228,10 +228,10 @@ function _panTwin(g, cx, cy, R, o, vals) {
   _b206Hub(g, cx, cy, R * 0.08);
 }
 // ── 일곱 조각 숫자 창(하부 콘솔 무전기 표시창과 같은 주황 숫자 · 꺼진 조각이 엷게 비친다 · 살짝 기울임) ──
-//   cx · cy 는 창 가운데 · h 는 창 높이. 글자 수만큼 칸을 잡는다('-' · ' ' 도 한 칸)
-const PAN7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
+//   cx · cy 는 창 가운데 · h 는 창 높이(숫자는 그 0.62). 글자 수만큼 칸을 잡는다('-' · ' ' 도 한 칸)
+//   어느 조각이 켜지나는 02b-gauges.js 한 표(_seg7Of) · 조각 자리(PAN7S — 좁은 칸 · 빛 없는 가는 획)는 이 창만의 꼴이라 그대로 둔다
 const PAN7S = { a: [[0.15, 0], [0.85, 0]], b: [[1, 0.08], [1, 0.46]], c: [[1, 0.54], [1, 0.92]], d: [[0.15, 1], [0.85, 1]], e: [[0, 0.54], [0, 0.92]], f: [[0, 0.08], [0, 0.46]], g: [[0.15, 0.5], [0.85, 0.5]] };
-function _pan7(g, cx, cy, h, txt, col = '#ff7a33') {
+function _pan7(g, cx, cy, h, txt, col = SEG7_COL) {
   const s = String(txt), dh = h * 0.62, dw = dh * 0.52, gap = dw * 0.55, w = s.length * dw + (s.length - 1) * gap + h * 0.5;
   g.save();
   g.fillStyle = '#0a0304'; g.fillRect(cx - w / 2, cy - h / 2, w, h);                 // 검은 유리
@@ -240,7 +240,7 @@ function _pan7(g, cx, cy, h, txt, col = '#ff7a33') {
   let x = cx - w / 2 + h * 0.25;
   const y0 = cy - dh / 2, sk = Math.tan(5 * D2R);
   for (const ch of s) {
-    const on = PAN7[ch] === undefined ? '' : PAN7[ch];
+    const on = _seg7Of(ch);
     for (const [k, [[ax, ay], [bx, by]]] of Object.entries(PAN7S)) {
       g.strokeStyle = col; g.globalAlpha = on.includes(k) ? 1 : 0.08;
       g.beginPath(); g.moveTo(x + ax * dw + (1 - ay) * dh * sk, y0 + ay * dh); g.lineTo(x + bx * dw + (1 - by) * dh * sk, y0 + by * dh); g.stroke();
@@ -324,7 +324,7 @@ function _panRa(g, cx, cy, R, ra) {
   g.save(); g.fillStyle = '#0b0c0d'; g.beginPath(); g.arc(cx + R * 0.86, cy - R * 0.86, R * 0.13, 0, 7); g.fill(); g.fillStyle = '#4a4f54'; g.beginPath(); g.arc(cx + R * 0.86, cy - R * 0.86, R * 0.09, 0, 7); g.fill(); g.restore();
   _b206Text(g, 'DH', cx + R * 0.86, cy - R * 1.08, R * 0.11, '#9aa0a6');
 }
-// HSI — 방향지시계 위에 코스 바늘 · 편차 막대(GPS/VOR · 25-b206panel.js b206Cdi)
+// HSI — 방향지시계 위에 코스 바늘 · 편차 막대(GPS/VOR · 02b-gauges.js b206Cdi)
 function _panHsi(g, cx, cy, R, v, win, sd) {
   if (win) { g.save(); g.fillStyle = '#2a1c18'; g.fillRect(cx - R * 1.05, cy - R * 1.08, R * 2.1, R * 2.16); g.restore(); }   // 사진 — 주황빛 HSI 틀(RANGE · COURSE 창)
   const H = sd === 'L' ? v.hdg : v.hdgI;   // 카드 — 기장은 GYRO 1(hdgInd · DG 오차 포함 — HDG 모드가 맞추는 값) · 부조종사는 자기 헤딩(모두 자북)
@@ -473,7 +473,7 @@ function _pan9a(g, x, y, w, h, v) {
 }
 // 숫자 창(녹색 7세그먼트 느낌)
 let panDmeTxt = { id: '', d: null };
-const SEG7_COL_PAN = '#ff7a33';   // 무전기 필라멘트 주황(60-seg7.js SEG7_COL 과 같다)   // DME 42 창에 지금 쓴 것(검사가 읽는다)
+const SEG7_COL_PAN = '#ff7a33';   // 무전기 필라멘트 주황(02b-gauges.js SEG7_COL 과 같다)   // DME 42 창에 지금 쓴 것(검사가 읽는다)
 function _panDigi(g, x, y, w, h, txt, col = '#3cff6a') {
   g.save(); g.fillStyle = '#050806'; g.fillRect(x, y, w, h); g.strokeStyle = '#2a2e32'; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   g.fillStyle = col; g.font = `bold ${Math.round(h * 0.72)}px 'Courier New', monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x + w / 2, y + h / 2 + 1); g.restore();
@@ -631,15 +631,13 @@ function pantherDraw(g, x, y, w, h) {
   _b206Text(g, 'DME 42', 780, 299, 7.5, PAN_COL.label);
   // 숫자 왼쪽 — NAV1 에 맞춘 국 이름(YAG 등 · 01b-state-nav.js navRadios) · 오른쪽 — 거리(NM). 국을 못 찾으면 이름 없이 '---.-'
   { let d = null, id = ''; try { const nv = navRadios && navRadios.NAV1; if (nv && Number.isFinite(nv.lat)) { id = String(nv.id || '').toUpperCase().slice(0, 4); d = distance(S.lat, S.lon, nv.lat, nv.lon); } } catch (e) { _swallow(e); }
-    // 무전기 주파수와 같은 주황 필라멘트 — 거리는 일곱 조각(60-seg7.js seg7Draw) · 국 이름(글자)은 같은 주황 빛 글자
+    // 무전기 주파수와 같은 주황 필라멘트 — 거리는 일곱 조각(02b-gauges.js seg7Draw) · 국 이름(글자)은 같은 주황 빛 글자
     const dTxt = d === null ? '---.-' : (d >= 1000 ? '999.9' : d.toFixed(1));
-    if (typeof seg7Draw === 'function') {
-      seg7Draw(g, 734, 307, 92, 26, '', { glare: false });                                  // 검은 유리 창
-      seg7Draw(g, 770, 309, 54, 22, dTxt, { glass: false, align: 'right', pad: 2 });
-    } else { _panDigi(g, 734, 308, 92, 22, dTxt, '#ff7a33'); }
+    seg7Draw(g, 734, 307, 92, 26, '', { glare: false });                                  // 검은 유리 창
+    seg7Draw(g, 770, 309, 54, 22, dTxt, { glass: false, align: 'right', pad: 2 });
     if (id) { g.save(); g.fillStyle = SEG7_COL_PAN; g.shadowColor = 'rgba(255,122,51,0.85)'; g.shadowBlur = 3; g.textBaseline = 'middle'; g.textAlign = 'left';
       g.font = `bold 12px 'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif`; g.fillText(id, 739, 321); g.restore(); }
-    if (typeof seg7Draw === 'function') seg7Draw(g, 734, 307, 92, 26, '', { bg: false });   // 덮개 유리 빛(숫자 위)
+    seg7Draw(g, 734, 307, 92, 26, '', { bg: false });   // 덮개 유리 빛(숫자 위)
     panDmeTxt = { id, d: d === null ? null : +d.toFixed(1) }; }
   [752, 780, 808].forEach(bx => { g.save(); g.fillStyle = '#2c3035'; g.beginPath(); g.arc(bx, 346, 4.5, 0, 7); g.fill(); g.strokeStyle = '#6b737b'; g.stroke(); g.restore(); });
   // HARPOON — 배치도대로 기장 계기판 왼쪽 위(HRPN) · ARMED(녹색) · 갑판에 걸림 LOCKED(황색) · 누르면 ARMED ⇄ 풀림(48c)

@@ -470,10 +470,9 @@ window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { s92sl: 's92sl-wra
 
 // ── 바뀌는 곳 그리기 ──
 const _s9ElY = { STOP: 517, IDLE: 529, FLY: 564 };
-// 필라멘트 일곱 조각(팬더 무전기 60-seg7.js 와 같은 조각 꼴 · 꺼진 조각이 엷게 비친다 · 5° 기울임) — SVG 안에 그린다 · 색은 받는다
+// 필라멘트 일곱 조각(팬더 무전기와 같은 조각 꼴 — 02b-gauges.js seg7Path · 꺼진 조각이 엷게 비친다 · 5° 기울임) — SVG 안에 그린다 · 색은 받는다
 function _s9Seg7(x, y, w, h, txt, col) {
-  const t = String(txt == null ? '' : txt), U = typeof _seg7Units === 'function' ? _seg7Units(t) : t.length * 16;
-  if (typeof SEG7S === 'undefined' || typeof _seg7Of !== 'function') return _s9Txt(x + w / 2, y + h * .72, t, { fs: h * .62, col, w: 'bold' });
+  const t = String(txt == null ? '' : txt), U = _seg7Units(t);
   const k = Math.min((h * .8) / 21, (w * .9) / (U + 2)), sk = Math.tan(5 * D2R), x0 = x + (w - U * k) / 2, y0 = y + (h - 20 * k) / 2;
   const P = (cx, ax, ay) => `${(x0 + (cx + ax) * k + (20 - ay) * k * sk).toFixed(2)} ${(y0 + ay * k).toFixed(2)}`;
   let cx = 0, off = '', on = '', dot = '';
@@ -482,8 +481,7 @@ function _s9Seg7(x, y, w, h, txt, col) {
       (ch === '.' ? [18.6] : [6, 14]).forEach(yy => { const [a, b] = P(cx, 1.2, yy).split(' '); dot += `<rect x="${a}" y="${b}" width="${(2.4 * k).toFixed(2)}" height="${(2.4 * k).toFixed(2)}" rx="${(.6 * k).toFixed(2)}"/>`; });
       cx += 7; continue;
     }
-    const lit = _seg7Of(ch);
-    for (const [q, [[ax, ay], [bx, by]]] of Object.entries(SEG7S)) { const d = `M${P(cx, ax, ay)}L${P(cx, bx, by)}`; if (lit.includes(q)) on += d; else off += d; }
+    const [o0, o1] = seg7Path(ch, (ax, ay) => P(cx, ax, ay)); off += o0; on += o1;
     cx += 16;
   }
   const sw = (2.3 * k).toFixed(2);

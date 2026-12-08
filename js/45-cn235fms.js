@@ -73,7 +73,7 @@ function rtuTx(k) {
 }
 // RTU 한 대(그림 좌표 w×h) — 창 둘 · 등 · XFR/MEM · STO · TEST · ACT · 노브(바깥 · 안 — 왼쪽 반 −, 오른쪽 반 +)
 function cnRtuDraw(g, x, y, w, h, k, mini) {
-  // 배치(숫자창 · ACT/MEM/TX 등 · XFR · STO · ACT · MEM · TEST · GUARD · 겹노브)는 그대로 — 노브 · 숫자창의 모양 · 질감 · 빛만 팬더처럼(60-seg7.js)
+  // 배치(숫자창 · ACT/MEM/TX 등 · XFR · STO · ACT · MEM · TEST · GUARD · 겹노브)는 그대로 — 노브 · 숫자창의 모양 · 질감 · 빛만 팬더처럼(02b-gauges.js)
   //   페데스탈 위의 작은 것(mini)도 같은 그림(누를 자리 없이 — 누르면 RTU 창)
   const r = cn.rtu[k], now = performance.now(), test = r.test > now, s = Math.min(w / 240, h / 182);
   const H = mini ? () => {} : _cnHit;
@@ -105,8 +105,7 @@ function cnRtuDraw(g, x, y, w, h, k, mini) {
   if (!r.nav) { _cnBtn(g, x + 110 * s, y + 142 * s, 40 * s, 22 * s, 'GUARD', false, 8 * s); H(x + 110 * s, y + 142 * s, 40 * s, 22 * s, () => rtuGuard(k)); }
   // 겹노브 — 팬더 톱니 겹노브(바깥 MHz · 안 kHz) · 둘레에 − / +
   const cx = x + 196 * s, cy = y + 136 * s;
-  if (typeof pnlBigKnob === 'function') pnlBigKnob(g, cx, cy, 30 * s);
-  else { g.save(); g.fillStyle = '#6c7378'; g.beginPath(); g.arc(cx, cy, 30 * s, 0, 7); g.fill(); g.restore(); }
+  pnlBigKnob(g, cx, cy, 30 * s);
   _cnT(g, '−', cx - 38 * s, cy, 11 * s, '#fff'); _cnT(g, '+', cx + 38 * s, cy, 11 * s, '#fff');
   _cnT(g, 'MHz', cx, cy - 38 * s, 7 * s, '#ddd', false); _cnT(g, (r.nav ? '50k' : '25k') + '  − / +', cx, cy + 38 * s, 6.5 * s, '#ddd', false);
   H(cx - 30 * s, cy - 30 * s, 14 * s, 60 * s, () => rtuKnob(k, true, -1)); H(cx + 16 * s, cy - 30 * s, 14 * s, 60 * s, () => rtuKnob(k, true, 1));

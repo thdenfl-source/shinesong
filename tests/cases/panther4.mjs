@@ -226,7 +226,7 @@ export async function run(page, t) {
       let got = null; const d0 = b206Dg; b206Dg = function (g, cx, cy, R, hdg, bug) { if (got === null) got = [hdg, bug]; return d0.apply(this, arguments); };
       try { const c = document.createElement('canvas'); c.width = 600; c.height = 420; pantherOverlayDraw(c.getContext('2d'), 0, 0, 600, 420); } finally { b206Dg = d0; }
       o.card = Math.round(got[0]); o.bugOff = Math.round(normAS(got[1] - got[0])); o.win = panSelHdgTxt('R'); o.want = String(Math.round(card)).padStart(3, '0');
-      const v = b206Vals(); o.b206 = Math.round(normAS(v.hdgBug - v.hdgI));
+      const v = gaugeVals(); o.b206 = Math.round(normAS(v.hdgBug - v.hdgI));   // 비행 계기 값(02b-gauges.js — 팬더 · B206 계열이 같이 읽는다)
     } finally { S.hdg = k0.hdg; selHdg = k0.sel; plc.master = k0.m; panSelSync(); }
     return o;
   });

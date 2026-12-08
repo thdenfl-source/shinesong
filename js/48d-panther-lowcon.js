@@ -78,16 +78,13 @@ const _lcDot = (id, x, y, t) => _lcHit(id, 'b', x, y, `<rect x="-11" y="-12" wid
 const _lcLamp = (id, x, y, r = 9) => `<g transform="translate(${x} ${y})"><circle r="${r + 4}" fill="#18181a" stroke="#000"/><circle r="${r}" class="lc-lamp" data-ll="${id}"/><path d="M0 ${-r * 0.7}V${r * 0.7}" stroke="#6a4300" stroke-width="1.2" opacity=".5"/></g>`;
 // 글자창 — x · y 는 왼쪽 밑 · data-ld 에 글을 넣는다
 const _lcD = (id, x, y, s, cls = '', a = 'start') => `<text class="ld ${cls}" data-ld="${id}" x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" xml:space="preserve"></text>`;
-// 일곱 조각 숫자(Collins CTL 주황 숫자) — data-l7 자리에 길(path)을 넣는다
-const _LC7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', A: 'abcefg', F: 'aefg', L: 'def', b: 'cdefg', t: 'defg', n: 'ceg', o: 'cdeg', P: 'abefg', d: 'bcdeg', E: 'adefg', C: 'adef', H: 'bcefg', U: 'bcdef', r: 'eg', S: 'afgcd', '-': 'g', '_': 'd', ' ': '' };
-const _LC7S = { a: 'M2 0H10', b: 'M11 1V9', c: 'M11 11V19', d: 'M2 20H10', e: 'M1 11V19', f: 'M1 1V9', g: 'M2 10H10' };
+// 일곱 조각 숫자(Collins CTL 주황 숫자) — data-l7 자리에 길(path)을 넣는다 · 조각 꼴은 02b-gauges.js seg7Path(한 칸 16 × 20)
 function _lc7(txt) {
   let x = 0, d = '';
   for (const ch of String(txt)) {
     if (ch === '.') { d += `<rect x="${x - 2.6}" y="19" width="2.6" height="2.6" class="l7dot"/>`; x += 2; continue; }
-    const on = _LC7[ch] === undefined ? '' : _LC7[ch];
-    const P = on.split('').map(k => _LC7S[k]).join('');
-    d += `<g transform="translate(${x} 0)"><path d="${Object.values(_LC7S).join('')}" class="l7off"/>${P ? `<path d="${P}" class="l7on"/>` : ''}</g>`; x += 16;
+    const [off, on] = seg7Path(ch);
+    d += `<g transform="translate(${x} 0)"><path d="${off + on}" class="l7off"/>${on ? `<path d="${on}" class="l7on"/>` : ''}</g>`; x += 16;
   }
   return d;
 }
@@ -104,7 +101,7 @@ function _lc7Parts(t) {
   return out;
 }
 // 일곱 조각으로 그릴 수 있나(숫자 · 점 · 아는 글자만)
-const _lc7Ok = t => _lc7Parts(t).every(([c]) => c === '.' || _LC7[c] !== undefined);
+const _lc7Ok = t => _lc7Parts(t).every(([c]) => c === '.' || SEG7[c] !== undefined);
 // 글자창 안에 그릴 일곱 조각(정렬 a) — 커서 자리는 노랑(l7cur)
 function _lc7Txt(t, a) {
   const P = _lc7Parts(t); let u = 0; P.forEach(([c]) => { u += c === '.' ? 2 : 16; });

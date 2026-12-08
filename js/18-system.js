@@ -727,13 +727,7 @@ function _sysBars(g, x, y, w, h, lbls, vals, frac, lines) {
     while (fs > 9 && g.measureText(v).width > colW - 3) { fs -= 1; g.font = _f(fs); }   // 네 자리(HYD P)는 칸에 맞춰 줄인다
     g.fillText(v, cx, y + 26);
     const bw = Math.min(14, colW * 0.42), by = y + 34, bh = h - 40, bx = cx - bw / 2;
-    g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.strokeRect(bx, by, bw, bh);
-    const f = clamp(frac[i], 0, 1);
-    g.fillStyle = SYS_GREEN; g.fillRect(bx + 1.5, by + bh * (1 - f), bw - 3, bh * f - 1.5);
-    (lines || []).forEach(([fr, col]) => {
-      g.strokeStyle = col; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(bx - 2, by + bh * (1 - fr)); g.lineTo(bx + bw + 2, by + bh * (1 - fr)); g.stroke();
-    });
+    glassBar(g, bx, by, bw, bh, clamp(frac[i], 0, 1), { edge: ['#ddd', 1.2], col: SYS_GREEN, pad: 1.5, lw: 2, lines, empty: true });   // 02b-gauges.js
   });
 }
 // SYSTEM 창(SYSTEM 탭 · Cockpit Mode 의 SYSTEM MFD)이 지금 화면에 있나 — 없으면 PFD 가 대체 모드 EIS 로 그린다(03-pfd.js)

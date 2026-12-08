@@ -190,17 +190,14 @@ function _s92pAttTxt(g) {
 
 // ── 왼쪽 원호 계기 셋 — NR(로터) · TGT · Q(토크) · 엔진 1 · 2 바늘 ──
 function _s92pArc(g, cx, cy, r, lo, hi, bands, vals, lab, txt) {
-  const a0 = 110, a1 = 325, ang = v => (a0 + (clamp(v, lo, hi) - lo) / (hi - lo) * (a1 - a0)) * D2R;   // 왼쪽 아래 → 위 → 오른쪽 위(오른쪽 아래가 열린 호 · 글자 자리)
-  g.lineWidth = 3; g.strokeStyle = S92P_C.wht; g.beginPath(); g.arc(cx, cy, r, a0 * D2R, a1 * D2R); g.stroke();
-  bands.forEach(([b0, b1, col]) => { g.strokeStyle = col; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, r - 6, ang(b0), ang(b1)); g.stroke(); });
-  vals.forEach((v, i) => {
-    if (v == null) return;
-    const a = ang(v), ex = cx + Math.cos(a) * (r - 4), ey = cy + Math.sin(a) * (r - 4);
-    g.strokeStyle = S92P_C.wht; g.lineWidth = 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * (r * .2), cy + Math.sin(a) * (r * .2)); g.lineTo(ex, ey); g.stroke();
+  // 110° → 325°: 왼쪽 아래 → 위 → 오른쪽 위(오른쪽 아래가 열린 호 · 글자 자리) · 그리기는 02b-gauges.js glassDial
+  const tag = (a, t) => {   // 바늘 가운데의 검은 원 · 엔진 번호(하나면 R)
     g.fillStyle = '#000'; g.beginPath(); g.arc(cx + Math.cos(a) * r * .55, cy + Math.sin(a) * r * .55, 8, 0, Math.PI * 2); g.fill();
     g.fillStyle = S92P_C.wht; g.font = _spF(12); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(vals.length > 1 ? String(i + 1) : 'R', cx + Math.cos(a) * r * .55, cy + Math.sin(a) * r * .55 + 1);
-  });
+    g.fillText(t, cx + Math.cos(a) * r * .55, cy + Math.sin(a) * r * .55 + 1);
+  };
+  const needles = vals.map((v, i) => v == null ? null : { v, r0: r * .2, r1: r - 4, w: 3, col: S92P_C.wht, after: a => tag(a, vals.length > 1 ? String(i + 1) : 'R') }).filter(n => n);
+  glassDial(g, cx, cy, r, { a0: 110 * D2R, span: 215 * D2R, lo, hi, ring: [S92P_C.wht, 3], bands, bandR: r - 6, bandW: 7, needles });
   g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillStyle = S92P_C.wht; g.font = _spF(15); g.fillText(lab, cx + r * 1.05, cy + 22);
   g.fillStyle = S92P_C.grn; g.font = _spF(22); g.fillText(txt, cx + r * 1.05, cy + 46);
 }
