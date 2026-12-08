@@ -29,7 +29,17 @@ function _fcpsKnob(k) {
     `<div class="fks-knob">${d.rot ? `<b class="fks-dn" data-rot="${d.rot[0]},${-d.rot[1]}">‹</b><b class="fks-up" data-rot="${d.rot[0]},${d.rot[1]}">›</b>` : ''}` +
     `<i class="fks-push"${push}></i></div><div class="fks-val" id="fks-${k}"></div></div>`;
 }
-function _fcpsBtn(id, lbl, act, framed) {
+// 사각 버튼 — 화면(FCP SIMPLE)과 실물 패널(13b-fcpser.js — 아두이노)이 함께 쓴다
+const FCPS_BTNS = {
+  alt:   { lbl: 'ALT',      act: 'toggleAltHold', framed: true },
+  b1:    { lbl: '',         act: '' },
+  navd:  { lbl: 'NAVD CPL', act: 'navCplPush',    framed: true },
+  b2:    { lbl: '',         act: '' },
+  tdown: { lbl: 'T-DOWN',   act: 'tdownSet' },
+  tdh:   { lbl: 'T.D.HOV',  act: 'tdhEngage' },
+};
+function _fcpsBtn(id) {
+  const { lbl, act, framed } = FCPS_BTNS[id];
   return `<div class="fks-cell"><div class="fks-lbl">${lbl || '&nbsp;'}</div>` +
     `<div class="fks-sq${framed ? ' framed' : ''}${act ? '' : ' fks-none'}" id="fks-${id}"${act ? ` data-act="${act}"` : ''}></div><div class="fks-val"></div></div>`;
 }
@@ -38,9 +48,9 @@ function _fcpsBuild() {
   if (!bar || document.getElementById('fcp-simple')) return;
   const p = document.createElement('div'); p.id = 'fcp-simple';
   p.innerHTML = `<div class="fks-main"><div class="fks-l">` +
-      _fcpsKnob('ias') + _fcpsKnob('hdg') + _fcpsKnob('vs') + _fcpsKnob('alta') + _fcpsBtn('alt', 'ALT', 'toggleAltHold', true) + _fcpsKnob('crht') +
-      _fcpsBtn('b1', '', '') + _fcpsBtn('navd', 'NAVD CPL', 'navCplPush', true) + _fcpsBtn('b2', '', '') +
-      _fcpsBtn('tdown', 'T-DOWN', 'tdownSet') + _fcpsBtn('tdh', 'T.D.HOV', 'tdhEngage') + _fcpsKnob('hht') +
+      _fcpsKnob('ias') + _fcpsKnob('hdg') + _fcpsKnob('vs') + _fcpsKnob('alta') + _fcpsBtn('alt') + _fcpsKnob('crht') +
+      _fcpsBtn('b1') + _fcpsBtn('navd') + _fcpsBtn('b2') +
+      _fcpsBtn('tdown') + _fcpsBtn('tdh') + _fcpsKnob('hht') +
     `</div><div class="fks-div"></div><div class="fks-r">` +
       _fcpsKnob('baro') + _fcpsKnob('uplim') + _fcpsKnob('crs') + _fcpsKnob('dh') + `</div></div>` +
     // UPLIM · DH 오른쪽 — 구분선 + 사용자 기능 영역(바람 노브 · RNP · SIM SPD · FORCE TRIM · G/A · GSPD · 트림 · 페달)

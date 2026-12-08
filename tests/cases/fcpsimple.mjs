@@ -62,4 +62,43 @@ export async function run(page, t) {
   t.ok(r.altBtn && r.altLit, 'ALT 버튼 — ALT 유지가 걸리고 녹색으로 켜진다');
   t.ok(r.navd, 'NAVD CPL — NAV 결합(조건 밖이면 무장)');
   t.ok(r.uplimOff, 'UPLIM · DH — 고도 경고 노브(누르면 RA ⇄ BARO)');
+
+  // ── 직접 만든 FCP 패널(아두이노 · USB 시리얼 — 13b-fcpser.js) ──
+  // 장치를 꽂을 수 없으므로 아두이노가 보내는 줄을 fcpSerLine · fcpSerFeed 에 바로 넣는다
+  const h = await page.evaluate(() => {
+    const o = {};
+    const hdg0 = selHdg; o.hdgOk = fcpSerLine('ENC,HDG,+3'); o.hdg = (selHdg - hdg0 + 360) % 360;
+    const alt0 = altaSelGet(); fcpSerLine('ENC,ALTA,+2'); fcpSerLine('ENC,ALT.A,+1'); o.alt = altaSel - alt0;   // 이름은 점을 가리지 않는다
+    const hht0 = selHht; fcpSerLine('ENC,E6,+2'); o.hht = selHht - hht0;              // 처음 아두이노 코드의 E6 = H.HT
+    window._qnhHpa = 1013; fcpSerLine('ENC,BARO,-3'); o.baro = window._qnhHpa;
+    // 줄 중간에서 끊겨 와도 · 한 번에 여러 줄이 와도
+    const hdg1 = selHdg; o.n = [fcpSerFeed('EN'), fcpSerFeed('C,HDG,+1\nENC,H'), fcpSerFeed('DG,+1\n')]; o.feed = (selHdg - hdg1 + 360) % 360;
+    // 노브 누름 · 버튼 — 누를 때만(뗄 때는 그대로)
+    fcpSerLine('PUSH,BARO,1'); o.std = window._qnhHpa; fcpSerLine('PUSH,BARO,0'); o.std2 = window._qnhHpa;
+    altHoldOn = false; fcpSerLine('BTN,ALT,1'); o.alt1 = altHoldOn; fcpSerLine('BTN,ALT,0'); o.alt2 = altHoldOn;
+    fcpsSync(); o.altLit = document.getElementById('fks-alt').classList.contains('on');
+    if (altHoldOn) toggleAltHold();
+    o.blank = fcpSerLine('BTN,B1,1');                                                  // 빈 버튼 — 할 일 없음
+    o.junk = [fcpSerLine('ENC,XYZ,+1'), fcpSerLine('hello'), fcpSerLine('')];
+    FCPSER.ready = false; o.ready = fcpSerLine('READREADY') && FCPSER.ready;          // 보내다 다시 시작하면 앞 조각이 붙는다
+    window._qnhHpa = 1013.25;
+    // 조종장치 화면 — 연결 줄 · 열려 있으면 받은 신호가 그 자리에서 바뀐다
+    selectPanel('right', 'cdu', true); switchMode('CONTROLS');
+    const el = document.getElementById('mainContentArea'), st = fcpSerStatus();
+    const pick = el.querySelector('[data-act="fcpSerPick"]');
+    o.row = !!pick && pick.innerText.includes('FCP 패널') && (st.supported ? !pick.innerText.includes('못 씀') : pick.innerText.includes('못 씀'));
+    FCPSER.port = {}; FCPSER.dev = 'Arduino (2341:0042)'; switchMode('CONTROLS');
+    o.drop = !!el.querySelector('[data-act="fcpSerDrop"]');
+    fcpSerFeed('ENC,HDG,+1\n'); o.live = document.getElementById('fcpser-st').textContent;
+    fcpSerLine('ENC,HDG,-1');
+    FCPSER.port = null; FCPSER.dev = ''; switchMode('HOME');
+    return o;
+  });
+  t.ok(h.hdgOk && h.hdg === 3 && h.alt === 300 && h.hht === 20 && h.baro === 1010,
+    `패널 노브 n 칸 = 화면 노브 n 번 — HDG +3 · ALT.A +300 · H.HT +20 · BARO 1010 (${h.hdg} · ${h.alt} · ${h.hht} · ${h.baro})`);
+  t.ok(h.feed === 2 && h.n.join(',') === '0,1,1', `줄이 끊겨 와도 한 줄씩 처리한다 (HDG +${h.feed} · ${h.n})`);
+  t.ok(h.std === 1013.25 && h.std2 === 1013.25, 'BARO 노브 누름 = STD · 뗄 때는 그대로');
+  t.ok(h.alt1 && h.alt2 && h.altLit, 'ALT 버튼 — 누르면 ALT 유지 · 뗄 때 다시 풀리지 않는다 · 화면 ALT 도 켜진다');
+  t.ok(!h.blank && h.junk.every(x => !x) && h.ready, '빈 버튼 · 모르는 이름 · 깨진 줄은 무시 · READY 를 알아본다');
+  t.ok(h.row && h.drop && /받은 신호 \d+ · 마지막 ENC,HDG,\+1/.test(h.live), `조종장치 화면에 FCP 패널 연결 · 해제 — 받은 신호가 바로 보인다 (${h.live})`);
 }

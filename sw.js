@@ -76,6 +76,7 @@ const CORE  = [
   './js/11d-chartgeo.js',
   './js/12-joystick.js',
   './js/13-joyhid.js',
+  './js/13b-fcpser.js',
   './js/14-simmode.js',
   './js/14c-simrotor.js',
   './js/14a-simview.js',
