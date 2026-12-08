@@ -161,6 +161,15 @@ export async function run(page, t) {
     o.calls = speakLog.slice();
     envSet({ raCall: false }); speakLog.length = 0; for (ra = 700; ra >= 40; ra -= 10) raCalloutStep(); o.off = speakLog.length; envSet({ raCall: true });
     window.radarAltFt = ra0; S.running = run0;
+    // 콜아웃 박자 하나(단순화 8) — RA 콜아웃(0.15초)과 관제 자리 기록(2초)이 한 박자 calloutTick 에서 돈다
+    const st = schedStats().list;
+    o.tick = st.filter(x => x.name === 'calloutTick').map(x => x.ms).join(',') + '|' + st.filter(x => /_atcTrack|raCalloutStep/.test(x.name)).length;
+    const tr0 = _atcTrack.slice(), tt0 = _atcTrackT; _atcTrack.length = 0; _atcTrackT = 0; _raPrev = null;
+    calloutTick(); calloutTick(); const n1 = _atcTrack.length;                 // 처음은 적고 · 곧바로 다시는 아직(2초 박자)
+    _atcTrackT = Date.now() - 1; calloutTick(); const n2 = _atcTrack.length;    // 2초가 되면 또
+    for (let i = 0; i < 20; i++) { _atcTrackT = 0; calloutTick(); } const n3 = _atcTrack.length;   // 12개(약 24초)까지만
+    _atcTrack.length = 0; _atcTrack.push(...tr0); _atcTrackT = tt0;
+    o.track = [n1, n2, n3].join(',');
     // 비행 저장 · 불러오기 · 보고서
     await fdrStoreReady; const keep = fdrSavedList(); fdrSavedReplace([]);
     fdrClear(); fdr.on = true; for (let i = 0; i < 12; i++) { S.alt = 1000 + i * 10; fdrStep(1); }
@@ -177,6 +186,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(C.calls.join(',') === 'five hundred,one hundred,fifty' && C.off === 0, `RA 콜아웃(흰수리) — 내려가며 ${C.calls.join(' · ')} · ENV 에서 끄면 조용`);
+  t.ok(C.tick === '150|0' && C.track === '1,2,12', `콜아웃 박자 하나 — RA 콜아웃 0.15초 · 관제 자리 2초 박자(따로 돌던 타이머 없음 · ${C.tick} · ${C.track})`);
   t.ok(C.saved && C.empty === 0 && C.loaded && C.report && C.idb, '비행 저장(IndexedDB) · 불러오기(기록은 멈춤) · 보고서(요약 · 항적 · 그래프 · 사건 — 인쇄/PDF)');
   t.ok(C.help, '❓ HELP — 새 단추와 기능 도움말');
 

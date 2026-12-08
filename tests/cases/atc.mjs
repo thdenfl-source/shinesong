@@ -45,7 +45,14 @@ export async function run(page, t) {
     const lit = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 16) if (d[i] > 120) n++; return n; };
     o.asr = cv.width > 50 && lit(cv) > 20; o.par = cp.width > 50 && lit(cp) > 20;
     o.tabs = document.querySelectorAll('.page-tab.atc-tab').length >= 3 && TOOLS.some(([, f]) => f === 'openAtc');
+    // 박자(단순화 8) — 그리기는 창이 보일 때만 frameOn('atcDraw') · 시설 알림 지우기 · 지난 자리 · 자동 유도는 0.5초 박자 하나
+    const fr = () => frameStats().list.some(x => x.name === 'atcDraw' && x.hz === 4);
+    const dn = () => (_frame.list.get('atcDraw') || { n: -1 }).n, n0 = dn(), t0 = performance.now();
+    while (dn() < n0 + 2 && performance.now() - t0 < 5000) await new Promise(r => requestAnimationFrame(r));   // 그림 박자가 두 번 돌 때까지
+    o.drawOn = fr() && dn() >= n0 + 2;
+    const st = schedStats().list; o.sched = st.filter(x => x.name === 'atcTick').map(x => x.ms).join(',') + '|' + st.filter(x => /atc\.shown|_atcDraw|typeof wing/.test(x.name)).length;
     Object.assign(S, keep); selectPanel('right', 'map');
+    o.drawOff = !atc.shown && !fr();
     return o;
   });
   t.ok(A.shown && A.apts >= 5, `창 위 ATC 탭 — 관제석이 뜬다(활주로 자료가 있는 공항 ${A.apts}곳)`);
@@ -58,6 +65,7 @@ export async function run(page, t) {
   t.ok(A.said.some(x => /turn left heading 2 7 0|turn right heading 2 7 0/.test(x)) && A.said.some(x => /and maintain 3000 feet/.test(x)) && A.said.some(x => /radar contact/.test(x)) && A.log,
     `관제 지시 — 내 기체면 읽어 준다(${A.said.length}개) · 교신 기록`);
   t.ok(A.autoOn && A.autoOff && A.autoS === 15, `자동 PAR 유도 — 단추로 켜고 끈다 · ${A.autoS}초마다`);
+  t.ok(A.drawOn && A.drawOff && A.sched === '500|0', `관제 박자 — 그리기는 창이 보일 때만(초당 4번 · 닫으면 멈춤) · 나머지는 0.5초 박자 하나 (${A.sched})`);
   t.ok(A.asr && A.par && A.tabs, 'ASR · PAR 화면을 그린다 · 탭 · 🧰 도구');
 
   // ── 멀티 관제 — 관제사 창 + 조종사 창(같은 브라우저 · BroadcastChannel) ──

@@ -404,22 +404,18 @@ setInterval(() => {
   try { trafficStep(dt * k); trafficMapSync(); } catch (e) { _swallow(e); }
 }, 250);
 
-// ── ④ METAR 로 환경 맞추기 — 바람 · 돌풍 · 시정 · 구름 밑면(가장 낮은 BKN/OVC) · 비 · 해(시간대) ──
+// ── ④ METAR 로 환경 맞추기 — 바람 · 돌풍 · 시정 · 구름 밑면(가장 낮은 BKN/OVC/VV) · 비 · 눈 · 해(시간대) ──
+//   읽기는 CDU METAR 화면과 같은 metarParse(09-cdu.js · 단순화 8) — 여기서는 그 값을 ENV 단계로 고른다
 function envFromMetar(raw, fieldElevFt = 0, when = new Date(), lat = S.lat, lon = S.lon) {
-  const o = {}, w = {};
-  const wm = raw.match(/\b(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/);
-  if (wm) { const k = wm[4] === 'MPS' ? 1.944 : 1; w.dir = wm[1] === 'VRB' ? null : +wm[1]; w.spd = Math.round(+wm[2] * k); o.gust = wm[3] ? Math.min(20, Math.round((+wm[3] - +wm[2]) * k / 5) * 5) : 0; }
-  if (/\bCAVOK\b/.test(raw)) { o.vis = 0; o.ceil = 0; o.ctop = 0; o.rain = 0; o.snow = 0; }
+  const o = {}, w = {}, p = metarParse(raw), W = p.wind;
+  if (W) { const k = W.unit === 'MPS' ? 1.944 : 1; w.dir = W.dir; w.spd = Math.round(W.spd * k); o.gust = W.gust != null ? Math.min(20, Math.round((W.gust - W.spd) * k / 5) * 5) : 0; }
+  if (p.cavok) { o.vis = 0; o.ceil = 0; o.ctop = 0; o.rain = 0; o.snow = 0; }
   else {
-    const vm = raw.match(/\s(\d{4})(?:\s|NDV)/); const sm = raw.match(/\b(\d+(?:\/\d+)?)SM\b/);
-    let km = vm ? (+vm[1] >= 9999 ? 99 : +vm[1] / 1000) : sm ? (sm[1].includes('/') ? eval(sm[1]) : +sm[1]) * 1.609 : 99;
-    const steps = [10, 5, 3, 1.5, 0.8, 0.4];
+    const km = p.visKm ?? 99, steps = [10, 5, 3, 1.5, 0.8, 0.4];
     o.vis = km >= 10 ? 0 : steps.reduce((b, s) => Math.abs(s - km) < Math.abs(b - km) ? s : b, 10);
-    let ceil = 0; const re = /\b(BKN|OVC|VV)(\d{3})\b/g; let m;
-    while ((m = re.exec(raw))) { const ft = +m[2] * 100 + fieldElevFt; if (!ceil || ft < ceil) ceil = ft; }
+    const ceil = p.ceil != null ? p.ceil + fieldElevFt : 0;
     o.ceil = ceil ? [500, 1000, 1500, 2500, 4000].reduce((b, s) => Math.abs(s - ceil) < Math.abs(b - ceil) ? s : b, 500) : 0;
-    o.rain = /\+(?:SH|TS)?RA\b/.test(raw) ? 2 : /\b-?(?:SH|TS)?(?:RA|DZ)\b/.test(raw) ? 1 : 0;
-    o.snow = /\+(?:SH|BL)?SN\b/.test(raw) ? 2 : /\b-?(?:SH|BL|DR)?(?:SN|SG)\b/.test(raw) ? 1 : 0;   // 눈(SN · SG)
+    o.rain = p.rain; o.snow = p.snow;   // 비 · 눈(SN · SG) — 1 · 2(+ 강함)
     o.ctop = 0;   // METAR 는 밑면만 준다 — 윗면은 자동(+1,500ft)
   }
   // 해의 높이(°)로 시간대 — 6° 위 주간 · −6 ~ 6° 황혼 · 그 밑 야간
@@ -441,14 +437,12 @@ function envApplyMetar(raw, icao, elevFt) {
   return r;
 }
 async function envMetarNearest() {
-  const near = _nearestAirport();
-  if (!near) { uiToast('가까운 공항이 없습니다'); return null; }
-  const sig = sigT(7000);
-  let raw = null;
-  try { raw = await _ivaoMetar(near.a.icao, sig); } catch (e) { try { raw = await _vatsimMetar(near.a.icao, sig); } catch (e2) { _swallow(e2); } }
-  if (!raw) { uiToast(`${near.a.icao} METAR 를 받지 못했습니다(인터넷 연결 확인)`, 'warn'); return null; }
-  const rw = (typeof RUNWAYS !== 'undefined') ? RUNWAYS.find(x => x.apt === near.a.icao) : null;
-  return envApplyMetar(raw.split('\n')[0], near.a.icao, rw ? rw.elev : 0);
+  const q = metarNearest(Infinity, 7000);   // 09-cdu.js — 자동 METAR 와 같은 받기(IVAO → VATSIM)
+  if (!q) { uiToast('가까운 공항이 없습니다'); return null; }
+  const m = await q;
+  if (!m.raw) { uiToast(`${m.icao} METAR 를 받지 못했습니다(인터넷 연결 확인)`, 'warn'); return null; }
+  const rw = (typeof RUNWAYS !== 'undefined') ? RUNWAYS.find(x => x.apt === m.icao) : null;
+  return envApplyMetar(m.raw, m.icao, rw ? rw.elev : 0);
 }
 
 // ── ⑤ 설정 창(⚙) — 흩어진 설정을 한곳에 · 모든 설정 내보내기/들여오기/초기화 ──

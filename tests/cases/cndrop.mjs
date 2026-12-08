@@ -42,6 +42,35 @@ export async function run(page, t) {
   t.ok(!r.cueEarly && r.missEarly > 250, `CARP 300m 앞에서 놓으면 목표 앞에 떨어진다(${r.missEarly}m · 신호 없음)`);
   t.ok(r.left === 1 && r.empty, '남은 수 — 뗏목 2개를 다 쓰면 더 놓지 않는다');
   t.ok(r.tool && r.ui && r.map, "도구 메뉴 '🪂 투하(CARP)'(CN-235) — 창 · 지도에 CARP");
+
+  // ── 단순화 10 — CN-235 전용 파일(00-acload.js) · 박자(dropTick 100ms)는 떨어지는 것이 있거나 창이 열려 있을 때만 돈다 ──
+  const noTick = () => !schedStats().list.some(x => x.name === 'dropTick');
+  await page.waitForFunction(noTick, null, { timeout: 10000 });   // 위에서 다 떨어지고 창도 닫았다 — 다음 박자에 스스로 멈춘다
+  const L0 = await page.evaluate(() => {
+    const o = {}, has = () => schedStats().list.some(x => x.name === 'dropTick' && x.ms === 100);
+    const ld = acLoadInfo().find(x => /57-cn-drop/.test(x.src));
+    o.loaded = !!ld && ld.ac === 'cn235' && ld.st === 'load' && appStyleTags().includes('cn-drop') && /drop-cue/.test(document.getElementById('app-style').textContent);
+    o.idle = !has();
+    toggleDrop(); o.open = has(); toggleDrop();   // 창이 열려 있으면 돈다(CARP 를 0.25초마다 다시 그린다)
+    return o;
+  });
+  await page.waitForFunction(noTick, null, { timeout: 10000 });   // 창을 닫으면 멈춘다
+  const L1 = await page.evaluate(() => {
+    const o = {};
+    window.__dropKeep = { ra: radarAltFt, sr: simRate };
+    radarAltFt = () => 30; simRate = () => 1;   // 30ft — 해상 표지는 0.3초 만에 떨어진다(비행은 멈춘 채로 투하물만)
+    drop.store = 'marker'; drop.left.marker = 6; o.n0 = drop.log.length;
+    dropRelease(); o.run = schedStats().list.some(x => x.name === 'dropTick') && drop.items.length === 1;
+    return o;
+  });
+  await page.waitForFunction(() => drop.items.length === 0 && !schedStats().list.some(x => x.name === 'dropTick'), null, { timeout: 10000 });   // 착수하면 스스로 멈춘다
+  const L2 = await page.evaluate(n0 => {
+    radarAltFt = window.__dropKeep.ra; simRate = window.__dropKeep.sr; delete window.__dropKeep;
+    return { landed: drop.log.length === Math.min(10, n0 + 1) && drop.log[0].k === 'marker' };
+  }, L1.n0);
+  t.ok(L0.loaded, 'CN-235 — 투하 파일(57-cn-drop.js)과 그 꾸밈을 이 기종일 때만 읽는다');
+  t.ok(L0.idle && L0.open, '박자 — 아무것도 없으면 쉬고 · 창이 열려 있으면 돌고 · 닫으면 멈춘다');
+  t.ok(L1.run && L2.landed, '투하하면 박자가 돌아 떨어뜨리고(실제 시간) · 착수하면 스스로 멈춘다');
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

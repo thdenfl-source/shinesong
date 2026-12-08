@@ -103,13 +103,7 @@ async function showAptWx(icao, name, latlng) {
   const sig = ctl.signal;
 
   try {
-    let raw = '';
-    try {
-      raw = await raceValid(
-        [_ivaoMetar(icao, sig), _vatsimMetar(icao, sig), _metarTafScrape(icao, sig)],
-        v => typeof v === 'string' && v.length >= 8 && v.toUpperCase().includes(icao)
-      );
-    } catch { raw = ''; }
+    const raw = await metarFetch(icao, sig, true);   // 09-cdu.js — CDU METAR/TAF 와 같은 받기(셋을 한꺼번에)
     if (ctl.signal.aborted) return;
     if (raw.length >= 8) {
       renderWxMetar(raw, div, icao);

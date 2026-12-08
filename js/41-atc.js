@@ -22,7 +22,7 @@ const ATC_INT_MAX = 45, ATC_INT_PER_NM = 90;   // 좌우 유도 — 45° NAV 원
 const ATC_UNITS = { APP: 'approach', TWR: 'tower', GCA: 'precision' };
 const atc = Object.assign({ apt: 'RKPK', rwy: '', view: 'both', rng: 20, own: true, auto: false, unit: 'APP' },
   (() => { try { return lsJson('atcCfg', null) || {}; } catch (e) { return {}; } })(),
-  { sel: null, hist: {}, histT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
+  { sel: null, hist: {}, histT: 0, ctlT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
 function _atcSave() { lsSetJson('atcCfg', { apt: atc.apt, rwy: atc.rwy, view: atc.view, rng: atc.rng, own: atc.own, auto: atc.auto, unit: atc.unit }); }
 const _aNE = (la0, lo0, la, lo) => ({ n: (la - la0) * 60, e: (lo - lo0) * 60 * Math.cos(la0 * D2R) });   // NM
 const _aMag = h => { try { return typeof toMag === 'function' ? toMag(h) : h; } catch (e) { return h; } };
@@ -175,11 +175,12 @@ function atcOnWing(m) {
 let _atcBeatN = 0;
 function atcWingBeat() { if ((_atcBeatN++ % 3) !== 0) return; try { const E = atcRwy(); _wingPub({ type: 'ctl', id: wing.id, name: atcFac(), apt: atc.apt, rwy: E ? E.id : '' }); } catch (e) { _swallow(e); } }
 // 관제 시설 알림이 10초 넘게 없으면 지운다(조종사 쪽)
-setInterval(() => { try { if (typeof wing === 'undefined' || !wing.ctl) return; const now = Date.now(); let ch = false; for (const k of Object.keys(wing.ctl)) if (now - wing.ctl[k].t > 10000) { delete wing.ctl[k]; ch = true; } if (ch) _wingRender(true); } catch (e) { _swallow(e); } }, 2000);
+function _atcCtlSweep(now) { if (typeof wing === 'undefined' || !wing.ctl) return; let ch = false; for (const k of Object.keys(wing.ctl)) if (now - wing.ctl[k].t > 10000) { delete wing.ctl[k]; ch = true; } if (ch) _wingRender(true); }
 
-// ── 지난 자리 · 자동 유도 ──
-setInterval(() => {
+// ── 관제 박자 하나(0.5초 · 단순화 8) — 2초마다 시설 알림 지우기 · 4초마다 지난 자리 · 자동 유도(그리기는 atcDrawTick) ──
+function atcTick() {
   const now = Date.now();
+  if (now - atc.ctlT >= 2000) { atc.ctlT = now; try { _atcCtlSweep(now); } catch (e) { _swallow(e); } }
   if (now - atc.histT >= 4000) {
     atc.histT = now; const seen = new Set();
     for (const t of atcTargets()) { seen.add(t.id); const H = atc.hist[t.id] || (atc.hist[t.id] = []); H.push([t.lat, t.lon, t.alt]); if (H.length > 8) H.shift(); }
@@ -188,15 +189,17 @@ setInterval(() => {
   if (atc.auto && now - atc.autoT >= ATC_AUTO_S * 1000) {
     const t = atcTarget(); if (t) { const txt = atcTalk(t); if (txt) { atc.autoT = now; atcSend(t, txt, { quiet: true }); } }
   }
-}, 500);
+}
+setInterval(atcTick, 500);
 
 // ── 창 ──
 function atcPanelSync(want) {
   const wrap = document.getElementById('atc-wrap'); if (!wrap) return;
   atc.shown = !!want;
-  if (!want) return;
+  if (!want) { frameOff('atcDraw'); return; }
   if (!atc.el || !wrap.contains(atc.el)) { atc.el = _atcBuild(); wrap.innerHTML = ''; wrap.appendChild(atc.el); }
   _atcRenderTop(); _atcRenderSide(); _atcDraw();
+  frameOn('atcDraw', atcDrawTick, 4);
 }
 function _atcBuild() {
   const R = document.createElement('div'); R.id = 'atc-root';
@@ -368,6 +371,11 @@ function atcDrawPar(cv) {
     }
   }
 }
-setInterval(() => { if (atc.shown) { _atcDraw(); if ((atc._sideN = (atc._sideN || 0) + 1) % 4 === 0) { const a = document.activeElement; if (!(a && atc.el && atc.el.contains(a) && a.tagName === 'INPUT')) _atcRenderSide(); } } }, 250);
+// 그림 — 창이 보일 때만 초당 4번(atcPanelSync 가 frameOn) · 옆 목록은 1초마다(입력 중이면 건너뛴다)
+function atcDrawTick() {
+  if (!atc.shown) { frameOff('atcDraw'); return; }
+  _atcDraw();
+  if ((atc._sideN = (atc._sideN || 0) + 1) % 4 === 0) { const a = document.activeElement; if (!(a && atc.el && atc.el.contains(a) && a.tagName === 'INPUT')) _atcRenderSide(); }
+}
 function openAtc() { try { selectPanel('right', 'atc'); } catch (e) { _swallow(e); } }
 try { appRegister({ openAtc, atcPanelSync }); } catch (e) { _swallow(e); }

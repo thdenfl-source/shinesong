@@ -348,12 +348,6 @@ html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 #lso-sig.lso-waveoff { border-color: var(--c-alert); animation: ui-toast-alert 0.8s ease-in-out infinite; } #lso-sig.lso-waveoff i { color: var(--c-alert); }
 #lso-sig.lso-hold { border-color: var(--c-caution); } #lso-sig.lso-hold i { color: var(--c-caution); }
 #lso-sig.lso-land i { color: var(--c-ok); }
-/* ── CN-235 투하 · CARP(57-cn-drop.js) ── */
-#drop-wrap { background: rgba(0, 0, 0, 0.25); }
-#drop-wrap .spat-box { width: min(600px, 96vw); }
-.drop-cue { margin: 6px 12px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--c-line); background: #0b1218; color: var(--c-text); font: bold 15px var(--f-mono); text-align: center; }
-.drop-cue.go { border-color: var(--c-ok); color: #001a08; background: var(--c-ok); animation: ui-toast-alert 0.6s ease-in-out infinite; }
-#drop-wrap .sim-btn small { opacity: 0.75; margin-left: 4px; }
 /* ── 수색 패턴 · 투하 창 제목 줄의 ❓(31-help.js — 새 기능 카드) · 설정 QR(58-help-qr.js) ── */
 .hc-btn { margin-left: auto; margin-right: 6px; }
 #sqr-wrap .spat-box { width: min(440px, 96vw); }

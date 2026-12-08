@@ -163,10 +163,11 @@ function fmsPattern() {
   if (P.datum !== 'PPOS') { const c = _fmsCand(P.datum); if (c) d0 = c; }
   const trk = Number.isFinite(P.trk) ? P.trk : S.hdg;
   const at = (p, brg, dist) => { const b = brg * D2R; const [la, lo] = llOffM(p.lat, p.lon, Math.cos(b) * dist * nm, Math.sin(b) * dist * nm); return { lat: la, lon: lo }; };
-  const pts = [], S2 = P.sp, L = P.len, n = Math.max(2, P.n);
-  const t = CN_PATS[P.type];
-  if (t === 'RISING LADDER') { let p = d0; for (let i = 0; i < n; i++) { const q = at(p, i % 2 ? trk + 180 : trk, L); pts.push(q); p = at(q, trk + 90, S2); if (i < n - 1) pts.push(p); } }
-  else if (t === 'EXP SQUARE') { let p = d0; pts.push(p); for (let i = 0; i < n * 2; i++) { p = at(p, trk + 90 * i, S2 * (Math.floor(i / 2) + 1)); pts.push(p); } }
+  let pts = [];
+  const S2 = P.sp, L = P.len, n = Math.max(2, P.n), t = CN_PATS[P.type];
+  // 사다리 · 확대 사각형은 헬기 수색 패턴과 같은 셈(55-sar-pattern.js sarPatVerts — 단순화 10) · 사다리는 기준점을 빼고 첫 다리 끝부터
+  if (t === 'RISING LADDER') pts = sarPatVerts('PS', d0, trk, { S: S2, L, n }, at).slice(1);
+  else if (t === 'EXP SQUARE') pts = sarPatVerts('ES', d0, trk, { S: S2, n: n * 2 }, at);
   else if (t === 'RACE TRACK') { const a = d0, b = at(a, trk, L), c = at(b, trk + 90, S2), d = at(a, trk + 90, S2); for (let i = 0; i < Math.ceil(n / 2); i++) pts.push(a, b, c, d); }
   else if (t === 'SECTOR') { [0, 60, 120, 180, 240, 300].forEach((o, i) => { pts.push(at(d0, trk + o, L)); if (i % 2) pts.push(d0); }); }
   else if (t === 'ORBIT') { for (let i = 0; i <= 12; i++) pts.push(at(d0, trk + i * 30, S2)); }

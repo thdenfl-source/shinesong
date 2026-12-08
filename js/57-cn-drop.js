@@ -8,7 +8,14 @@
 //     떨어진 곳 = 놓은 곳 + (기체 대지 속도 − 바람) × τ + 바람 × T  ⇒  CARP = 목표 − 그 거리
 //   패널: 목표(요구조자 · 수색 기준점 · 지도 가운데) · 투하물 · AGL · 대지 속도 · 낙하 시간 · 바람 표류 ·
 //         CARP 까지 방위 · 거리 · 시간 · DROP 신호(0.5초 안 · 옆으로 50m 안) · 투하 단추 · 남은 수 · 착수 지점과 빗나간 거리
+//   CN-235 전용 파일(index.html data-ac="cn235" — 00-acload.js 가 그 기종일 때만 읽는다 · 단순화 10). 다른 파일은 이 파일의
+//   이름을 부르지 않는다(도움말 카드는 appHook('dropRender') · 58-help-qr.js). 꾸밈(#drop-wrap · .drop-cue)도 여기서 붙인다.
 // ══════════════════════════════════════════════════════
+try { appStyleAdd('cn-drop', String.raw`#drop-wrap { background: rgba(0, 0, 0, 0.25); }
+#drop-wrap .spat-box { width: min(600px, 96vw); }
+.drop-cue { margin: 6px 12px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--c-line); background: #0b1218; color: var(--c-text); font: bold 15px var(--f-mono); text-align: center; }
+.drop-cue.go { border-color: var(--c-ok); color: #001a08; background: var(--c-ok); animation: ui-toast-alert 0.6s ease-in-out infinite; }
+#drop-wrap .sim-btn small { opacity: 0.75; margin-left: 4px; }`); } catch (e) { _swallow(e); }
 const DROP_STORES = {
   raft:   { name: '구명뗏목(6인)', vz: 9,  tau: 1.6, n: 2 },
   marker: { name: '해상 표지(연막 · 조명)', vz: 30, tau: 0.8, n: 6 },
@@ -54,7 +61,7 @@ function dropRelease() {
   drop.items.push({ k, lat: S.lat, lon: S.lon, z: _dropAglM(), vn, ve, t: 0, tg: c ? c.tg : null, cueAt: c ? c.cue : false });
   uiToast(`${DROP_STORES[k].name} 투하${c ? (c.cue ? ' — CARP 에서' : ` — CARP ${Math.round(Math.abs(c.along))}m ${c.along > 0 ? '앞' : '지나서'}`) : ''}`, 'ok', 2200);
   try { fdrNote(`투하 — ${DROP_STORES[k].name}`); } catch (e) { _swallow(e); }
-  dropRender(); return true;
+  _dropRun(); dropRender(); return true;
 }
 // 한 걸음(dt 시뮬 초)
 function dropStep(dt) {
@@ -121,19 +128,21 @@ const _dropWin = appModal('drop-wrap', {
     else if (k === 'reload') dropSet('reload');
     else dropSet(k, v);
   },
-  onOpen: () => { dropRender(); dropMapSync(); },
+  onOpen: () => { dropRender(); dropMapSync(); _dropRun(); },
   onClose: () => dropMapSync(),
 });
 function toggleDrop() { _dropWin.toggle(); }
 try { appRegister({ toggleDrop, dropRelease }); } catch (e) { _swallow(e); }
 // 도구 메뉴 — 고정익에서만
 try { if (DROP_ON() && typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleDrop')) TOOLS.splice(Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleSarPattern') + 1), 0, ['🪂 투하(CARP)', 'toggleDrop']); } catch (e) { _swallow(e); }
-(function dropInit() {
-  let last = performance.now(), ui = 0;
-  setInterval(() => {
-    const now = performance.now(), dtr = Math.min(0.5, (now - last) / 1000); last = now;
-    const k = simRate();
-    try { dropStep(dtr * k); } catch (e) { _swallow(e); }
-    if (now - ui > 250) { ui = now; try { dropRender(); if (document.getElementById('drop-wrap') && document.getElementById('drop-wrap').style.display !== 'none') dropMapSync(); } catch (e) { _swallow(e); } }
-  }, 100);
-})();
+// 박자(100ms) — 떨어지는 것이 있거나 창이 열려 있을 때만 돈다(단순화 10 — 전에는 모든 기종에서 늘 돌았다).
+//   투하(dropRelease) · 창 열기가 걸고, 다 떨어지고 창이 닫히면 스스로 멈춘다 · 창이 열려 있으면 0.25초마다 CARP 를 다시 그린다
+const _dropLoop = { id: 0, last: 0, ui: 0 };
+function dropTick() {
+  const now = performance.now(), dtr = Math.min(0.5, (now - _dropLoop.last) / 1000); _dropLoop.last = now;
+  try { dropStep(dtr * simRate()); } catch (e) { _swallow(e); }
+  const open = _dropWin.isOpen();
+  if (open && now - _dropLoop.ui > 250) { _dropLoop.ui = now; try { dropRender(); dropMapSync(); } catch (e) { _swallow(e); } }
+  if (!open && !drop.items.length) { clearInterval(_dropLoop.id); _dropLoop.id = 0; }
+}
+function _dropRun() { if (_dropLoop.id) return; _dropLoop.last = performance.now(); _dropLoop.id = setInterval(dropTick, 100); }
