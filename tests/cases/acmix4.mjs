@@ -31,12 +31,23 @@ export async function run(page, t) {
     const plus = () => [...w.querySelectorAll('[data-wb]')].find(x => x.dataset.wb === '["pax", 1]');   // 창의 + 단추(창이 받는다)
     plus().click(); plus().click(); const b = acWb(); o.dGw = Math.round(b.gw - a.gw); o.dLb = Math.round(perfWeightLb() - lb0);
     o.tool = TOOLS.some(x => x[1] === 'toggleAcWb') && FIND_ITEMS.some(x => x[1] === 'toggleAcWb');
+    // 단순화 19 — 셈은 팬더와 같은 하나(09a wbCalc) · 값은 예전 68-wb 셈과 똑같다(연료를 고정해 잰다)
+    { const wc = wbCalc, fk = acwbFuelKg; let calls = 0;
+      wbCalc = (...x) => { calls++; return wc(...x); };
+      try {
+        o.same = [[[2, 16, 1500, 2500], [12130, 5.010964550700742, true, true]], [[6, 10, 700, 1234.5], [9894.5, 4.874632371519532, false, true]]].map(([[crew, pax, cargo, fuel], want]) => {
+          Object.assign(acwb, { crew, pax, cargo }); acwbFuelKg = () => fuel;
+          const R = acWb(), got = [R.gw, R.cg, R.over, R.cgOk]; return got.every((v, i) => v === want[i]) ? 'ok' : JSON.stringify(got);
+        }).join(',') + ':' + calls;
+      } finally { wbCalc = wc; acwbFuelKg = fk; }
+    }
     toggleAcWb(); Object.assign(acwb, JSON.parse(keep)); localStorage.setItem('acwb', keep);
     return o;
   });
   t.ok(W.ac === 'ka32' && W.gw > 6600 && W.cgOk && W.open && /KA-32 무게/.test(W.txt) && /연습용 근사/.test(W.txt) && W.tool,
     `10 KA-32 W&B — 총중량 ${Math.round(W.gw)}kg · 무게중심 허용 안 · 🧰 도구 · 기능 찾기`);
   t.ok(W.dGw === 170 && W.dLb > 0, `10 창의 + 단추로 승객 둘(+${W.dGw}kg) → SIM 성능 무게도 늘어난다(+${W.dLb}lb 몫)`);
+  t.ok(W.same === 'ok,ok:2', `10 KA-32 W&B — 팬더와 같은 공용 셈(wbCalc · 단순화 19) · 총중량 · 무게중심이 예전 값과 같다 (${W.same})`);
 
   // ── 11 PM 점검표 · 같은 하늘(TEAM WORK) 기종 — 받는 쪽이 그 기종 3D 모양으로 ──
   const P = await page.evaluate(() => ({ cl: pmChecklists().map(c => c.name), root: cduChecklistRoot().children.map(c => c.name), wing: _tmAcKey(AC_TYPE), s92: _tmAcKey('s92') }));
@@ -88,6 +99,13 @@ export async function run(page, t) {
     const keep = JSON.stringify(s92m.ag);
     const a = acWb(), g = s92Agw(), o = { ac: a.ac, same: Math.abs(a.gw - g.gw / 2.20462) < 1, mtow: Math.round(a.mtow), max: Math.round(g.max / 2.20462) };
     const p0 = s92m.ag.pax; acwbSet('pax', 1); o.pax = s92m.ag.pax - p0; o.same2 = Math.abs(acWb().gw - s92Agw().gw / 2.20462) < 1;
+    // 단순화 19 — 공용 셈(wbCalc)에 AGW 총중량 · 최대를 그대로 넘긴다 · 값은 예전 68-wb 셈과 똑같다(AGW 를 고정해 잰다)
+    { const wc = wbCalc, ag = s92Agw; let G = null;
+      wbCalc = (...x) => { G = x[3]; return wc(...x); }; s92Agw = () => ({ fuel: 2345.6, gw: 27100.3, max: 26500 });
+      try { Object.assign(s92m.ag, { crew: 4, pax: 12, cargo: 800, hoist: 600 }); const R = acWb();
+        o.agw = !!G && [R.gw, R.cg, R.empty, R.mtow, R.over, R.cgOk].join() === [12292.503923578668, 7.956457482758494, 9233.526321996536, 12020.212100044453, true, true].join();
+      } finally { wbCalc = wc; s92Agw = ag; }
+    }
     Object.assign(s92m.ag, JSON.parse(keep));
     o.cl = cduChecklistRoot().children.map(c => c.name).join(' · '); o.wing = _tmAcKey(AC_TYPE);
     // 13 HOVER — 기준점을 기체 앞 40ft · 오른쪽 30ft 에
@@ -103,6 +121,7 @@ export async function run(page, t) {
     return o;
   });
   t.ok(S9.ac === 's92' && S9.same && S9.same2 && S9.mtow === S9.max && S9.pax === 1, `10 S-92 W&B — MFD UTIL AGW 와 같은 총중량 · 최대(${S9.mtow}kg) · 승객을 바꾸면 AGW 칸도`);
+  t.ok(S9.agw, '10 S-92 W&B — 공용 셈(wbCalc · 단순화 19)에 AGW 총중량 · 최대를 넘겨 예전과 같은 총중량 · 무게중심 · 빈 무게');
   t.ok(/S-92/.test(S9.cl) && S9.wing === 's92', `11 S-92 — 점검표(${S9.cl}) · 같은 하늘 기종 s92`);
   t.ok(S9.ref && S9.ref.join(',') === '40,30,50' && /REF 50 FT/.test(S9.txt) && /FWD 40 {2}R 30/.test(S9.txt), `13 S-92 HOVER — 기준점까지 앞 ${S9.ref && S9.ref[0]} · 오른쪽 ${S9.ref && S9.ref[1]}ft · 드리프트 ${S9.ref && S9.ref[2]}ft 를 그린다`);
 

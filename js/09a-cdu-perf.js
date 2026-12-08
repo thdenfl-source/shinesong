@@ -326,6 +326,15 @@ function perfModAdd(key, m) {
 }
 function _perfWtMod(w) { for (const m of _perfMods) if (m.wt) w = m.wt(w); return w; }
 function _perfHovMod(p, w) { for (const m of _perfMods) { if (p && m.hov) p = m.hov(p, w); if (m.wt) w = m.wt(w); } return p; }
+// ── 무게 · 무게중심(W&B) 셈 하나(단순화 19) — 팬더(48c panWb) · S-92 · KA-32(68-wb acWb)가 저마다의 표로 부른다(예전에는 팬더가 사본을 따로 두었다)
+//   W — { empty · person · mtow(kg) · arm: { empty, crew, pax, cargo, fuel }(팔 길이 m) · cgFwd · cgAft } · L — { crew · pax(사람 수) · cargo(kg) } · fuel(kg)
+//   G — 총중량을 따로 셌으면(S-92 MFD AGW) { gw, mtow } — 빈 무게는 그 나머지
+function wbCalc(W, L, fuel, G) {
+  const crew = L.crew * W.person, pax = L.pax * W.person, cargo = L.cargo, A = W.arm;
+  const gw = G ? G.gw : W.empty + crew + pax + cargo + fuel, empty = G ? gw - crew - pax - cargo - fuel : W.empty, mtow = G ? G.mtow : W.mtow;
+  const cg = (empty * A.empty + crew * A.crew + pax * A.pax + cargo * A.cargo + fuel * A.fuel) / gw;
+  return { gw, cg, fuel, crew, pax, cargo, empty, mtow, over: gw > mtow, cgOk: cg >= W.cgFwd && cg <= W.cgAft };
+}
 const CDU_HOME_BUTTONS = (function () {
     // --- High-fidelity SVG Icons ---
     const homeButtons = [

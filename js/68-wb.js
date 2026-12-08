@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════
 // 68-wb.js — S-92 · KA-32 무게 · 무게중심(W&B) — 그 기종일 때만 읽힌다(index.html data-ac="s92 ka32")
 //   빈 무게 · 승무원 · 승객 · 화물 · 연료 → 총중량 · 무게중심(팔 길이 m) · 한계 · SIM 성능(호버 토크 · 상승률) 반영
-//   팬더(48c-panther-sys.js panWb)와 같은 방식. 숫자는 연습용 근사(교범 값 아님 — 실제 운용은 그 기체의 W&B 표로)
+//   셈은 팬더(48c-panther-sys.js panWb)와 같은 하나(09a-cdu-perf.js wbCalc). 숫자는 연습용 근사(교범 값 아님 — 실제 운용은 그 기체의 W&B 표로)
 //   연료는 계기판과 같은 연료(fuelLeft + fuelRight — 흰수리 lbs 비율)를 그 기종 탱크 크기(TUNE.*Perf.fuelKg)로 옮긴 값
 //   열기: 🧰 도구 → ⚖ 무게 · 무게중심 · 기능 찾기
 // ══════════════════════════════════════════════════════
@@ -40,14 +40,12 @@ function acWb() {
   _acwbIn = true;
   try { return (_acwbLast = _acWbCalc()); } finally { _acwbIn = false; }
 }
+// 셈은 팬더와 같은 하나(09a-cdu-perf.js wbCalc) — S-92 는 AGW 의 총중량 · 연료 · 최대를 그대로(빈 무게는 나머지)
 function _acWbCalc() {
   const k = acwbKey(); if (!k) return null;
-  const W = ACWB_SPEC[k], A = W.arm, L = acwbLoad();
-  const crew = L.crew * W.person, pax = L.pax * W.person, cargo = L.cargo;
-  let f = acwbFuelKg(W), gw = W.empty + crew + pax + cargo + f, mtow = W.mtow, empty = W.empty;
-  if (_acwbS92()) { const G = s92Agw(); f = G.fuel / ACWB_LB; gw = G.gw / ACWB_LB; mtow = G.max / ACWB_LB; empty = gw - crew - pax - cargo - f; }
-  const cg = (empty * A.empty + crew * A.crew + pax * A.pax + cargo * A.cargo + f * A.fuel) / gw;
-  return { ac: k, gw, cg, fuel: f, crew, pax, cargo, load: L, empty, mtow, over: gw > mtow, cgOk: cg >= W.cgFwd && cg <= W.cgAft, spec: W };
+  const W = ACWB_SPEC[k], L = acwbLoad(), G = _acwbS92() && s92Agw();
+  const R = G ? wbCalc(W, L, G.fuel / ACWB_LB, { gw: G.gw / ACWB_LB, mtow: G.max / ACWB_LB }) : wbCalc(W, L, acwbFuelKg(W));
+  return Object.assign(R, { ac: k, load: L, spec: W });
 }
 function acwbSet(k, d) {
   const W = ACWB_SPEC[acwbKey()]; if (!W) return;

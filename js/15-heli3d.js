@@ -607,15 +607,22 @@ function _h3StFine(st, dx) {
   out.push(st[st.length - 1].slice());
   return out;
 }
-// 도색 — 뒤로 기운 띠(u = x + 0.6·z): 파랑 < 0.80 ≤ 노랑 < 1.31 ≤ 빨강 < 1.95 ≤ 흰(지붕 2.8m 위는 빨강)
-function _h3KaPaint(p) {
-  const x = p[0], z = p[2], u = x + 0.6 * z;
-  if (u < 0.80) return H3C.blue;
-  if (u < 1.31) return H3C.yellow;
-  if (u < 1.95) return H3C.red;
-  return z > 2.80 && x < 4.0 ? H3C.red : H3C.white;
+// ── 해경 도색 — Ka-32 · S-92(15c)가 함께 쓴다(단순화 19 — 예전에는 띠 · 표지 · 글씨 붙이기를 두 벌 짰다) ──
+// 띠(u = x + k·z): 파랑 < band[0] ≤ 노랑 < band[1] ≤ 빨강 < band[2] ≤ 흰 · 지붕(z > roof[0] 이고 x < roof[1])은 빨강
+//   pre — 띠보다 먼저 보는 칸 [(x, z) => 참이면, 색] · cuts — 그 칸의 경계 평면(띠 · 지붕 경계 뒤에 — _h3PutCut 이 잘라 칠한다)
+function _h3KcgPaint(k, band, roof, pre = [], cuts = []) {
+  const f = p => { const x = p[0], z = p[2], u = x + k * z, P = pre.find(q => q[0](x, z));
+    return P ? P[1] : u < band[0] ? H3C.blue : u < band[1] ? H3C.yellow : u < band[2] ? H3C.red : z > roof[0] && x < roof[1] ? H3C.red : H3C.white; };
+  f.cuts = [...band.map(c => [[1, 0, k], c]), [[0, 0, 1], roof[0]], [[1, 0, 0], roof[1]], ...cuts];
+  return f;
 }
-_h3KaPaint.cuts = [[[1, 0, 0.6], 0.80], [[1, 0, 0.6], 1.31], [[1, 0, 0.6], 1.95], [[0, 0, 1], 2.80], [[1, 0, 0], 4.0]];
+// 해경 표지(금 고리 · 남색 원) — 옆면(sd = ±1) (x, sd·y, z) · 고리 반지름 r · 원 반지름 ri(0.02m 바깥에)
+function _h3KcgBadge(m, sd, x, y, z, r, ri) {
+  _h3Lathe(m, [x, sd * y, z], [0, sd, 0], [[0, 0], [r, 0], [r, 0.02], [0, 0.02]], [0.93, 0.74, 0.20], 18);
+  _h3Lathe(m, [x, sd * (y + 0.02), z], [0, sd, 0], [[0, 0], [ri, 0], [ri, 0.01], [0, 0.01]], [0.10, 0.16, 0.42], 18);
+}
+// Ka-32 — 뒤로 기운 띠(u = x + 0.6·z): 파랑 < 0.80 ≤ 노랑 < 1.31 ≤ 빨강 < 1.95 ≤ 흰(지붕 2.8m 위는 빨강)
+const _h3KaPaint = _h3KcgPaint(0.6, [0.80, 1.31, 1.95], [2.80, 4.0]);
 // 볼록 다각형을 반평면(a·s + b·t < c)으로 자른다
 function _h3Clip(poly, a, b, c) {
   const out = [], f = q => a * q[0] + b * q[1] - c;
@@ -660,7 +667,7 @@ function _h3Decal(m, key, cw, ch, draw, palette, p0, p1, h, W) {
     [a, b, c, a, c, e].forEach(q => _h3Put(m, q, n, cc, 0));
   });
 }
-// Ka-32 설계도의 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505
+// 해경 글씨 · 그림(Ka-32 · S-92) — '해양경찰' 한글 글꼴 · 태극기 · 글씨 그리기 · 옆면에 붙이기
 const _H3KA_FONT_KR = "'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', 'NanumGothic', sans-serif";
 // 태극기(흰 바탕 · 가운데 태극 · 네 모서리 괘) — Ka-32 · S-92 가 함께 쓴다(데칼 캐시 열쇠 'flag')
 function _h3FlagDraw(g, cw, ch) {
@@ -681,27 +688,22 @@ function _h3FlagDraw(g, cw, ch) {
     g.restore();
   });
 }
-function _h3KaDecals(m) {
-  const fit = (g, txt, font, cw, ch, max) => { let fs = max; do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); };
-  const kr = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, '해양경찰', `900 #px ${_H3KA_FONT_KR}`, cw, ch, ch); g.fillText('해양경찰', cw / 2, ch / 2 + 1); };
-  const en = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'KOREA COAST GUARD', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('KOREA COAST GUARD', cw / 2, ch / 2 + 1); };
-  const n122 = (g, cw, ch) => { g.font = `italic 900 ${ch * 0.95}px Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
-    g.lineWidth = ch * 0.10; g.strokeStyle = '#ffffff'; g.strokeText('122', cw / 2, ch / 2 + 2); g.fillStyle = '#ffffff'; g.fillText('122', cw / 2, ch / 2 + 2); };
-  const b505 = (g, cw, ch) => { g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'B505', 'bold #px Arial, sans-serif', cw, ch, ch); g.fillText('B505', cw / 2, ch / 2 + 1); };
-  const flag = _h3FlagDraw;
-  [-1, 1].forEach(sd => {
-    const W = [0, sd, 0], P = (x, y, z) => [x, sd * y, z];
-    // 글 읽는 쪽 — 오른쪽(+Y)에서 보면 기수가 오른쪽이라 꼬리 → 기수(+X), 왼쪽에서는 기수 → 꼬리(−X)(설계도 측면도)
-    const run = (xa, xb, ya, yb, z) => sd < 0 ? [P(xa, ya, z), P(xb, yb, z)] : [P(xb, yb, z), P(xa, ya, z)];
-    let [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.86); _h3Decal(m, 'kr', 176, 44, kr, ['#1c2e8c'], a, b, 0.34, W);
-    [a, b] = run(3.45, 2.12, 1.075, 1.075, 1.64); _h3Decal(m, 'en', 220, 20, en, ['#1a1a1a'], a, b, 0.15, W);
-    [a, b] = run(-2.62, -3.38, 0.645, 0.53, 1.90); _h3Decal(m, '122', 96, 54, n122, ['#ffffff'], a, b, 0.42, W);
-    [a, b] = run(-4.98, -5.46, 2.075, 2.075, 2.74); _h3Decal(m, 'flag', 96, 64, flag, ['#ffffff', '#c60c30', '#003478', '#000000'], a, b, 0.32, W);
-    [a, b] = run(-4.90, -5.52, 2.075, 2.075, 2.34); _h3Decal(m, 'b505', 104, 40, b505, ['#1a1a1a'], a, b, 0.24, W);
-  });
+_h3FlagDraw.pal = ['#ffffff', '#c60c30', '#003478', '#000000'];   // 데칼 색(_h3Decal palette)
+// 글씨 데칼 — 가운데 맞춘 한 줄(칸 너비에 맞게 글자를 줄인다 · font 의 # 자리가 글자 크기) · 색은 col 하나
+function _h3TextDraw(txt, col, font) {
+  return Object.assign((g, cw, ch) => { g.fillStyle = col; g.textBaseline = 'middle'; g.textAlign = 'center'; let fs = ch;
+    do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); g.fillText(txt, cw / 2, ch / 2 + 1); }, { pal: [col] });
+}
+// 해경 글씨 · 그림을 좌우 옆면에 — 칸마다 [열쇠, cw, ch, 그리기(.pal 색), xa, xb, ya, yb, z, 높이](오른쪽 +Y 기준 · xa 가 앞 끝)
+//   글 읽는 쪽 — 오른쪽(+Y)에서 보면 기수가 오른쪽이라 꼬리 → 기수(+X), 왼쪽에서는 기수 → 꼬리(−X)(설계도 측면도)
+function _h3KcgDecals(m, list) {
+  [-1, 1].forEach(sd => list.forEach(([key, cw, ch, draw, xa, xb, ya, yb, z, h]) => {
+    const a = [xa, sd * ya, z], b = [xb, sd * yb, z];
+    _h3Decal(m, key, cw, ch, draw, draw.pal, sd < 0 ? a : b, sd < 0 ? b : a, h, [0, sd, 0]);
+  }));
 }
 function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
-  const m = _h3New(), R = SP.rotor, NAVY = [0.10, 0.16, 0.42], GOLD = [0.93, 0.74, 0.20];
+  const m = _h3New(), R = SP.rotor;
   _h3Loft(m, _h3StFine(H3P_KA_FUSE, 0.25), _h3KaPaint, 0, false);
   _h3Loft(m, _h3StFine(H3P_KA_COWL, 0.25), _h3KaPaint, 0, false);
   // 기수 아래 둥근 턱(레이더 · 탐조등 덮개)
@@ -733,9 +735,7 @@ function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
     _h3Plate(m, [[3.82, 1.62], [3.82, 2.70], [3.70, 2.70], [3.70, 1.62]], [0, sd * 1.045, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.dark);   // 창틀
     _h3Plate(m, [[5.35, 0.98], [5.35, 1.30], [4.85, 1.30], [4.80, 0.98]], [0, sd * 0.84, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 발밑 창
     for (const x of [3.30, 2.45, -0.15]) _h3Plate(m, [[x, 2.28], [x, 2.72], [x - 0.62, 2.72], [x - 0.62, 2.28]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);   // 객실 창(글씨 위)
-    // 해경 표지(금 고리 · 남색 원)
-    _h3Lathe(m, [1.62, sd * 1.05, 1.92], [0, sd, 0], [[0, 0], [0.27, 0], [0.27, 0.02], [0, 0.02]], GOLD, 18);
-    _h3Lathe(m, [1.62, sd * 1.07, 1.92], [0, sd, 0], [[0, 0], [0.21, 0], [0.21, 0.01], [0, 0.01]], NAVY, 18);
+    _h3KcgBadge(m, sd, 1.62, 1.05, 1.92, 0.27, 0.21);   // 해경 표지(금 고리 · 남색 원)
     // 외부 연료탱크(좌우 · 흰 상자형)
     _h3Pod(m, 0.85, 3.05, sd * 1.22, 1.00, 0.28, 0.36, H3C.white, 4, 3.0);
   });
@@ -747,7 +747,15 @@ function _h3BuildBodyKA32(SP = H3_SPECS.ka32) {
     _h3Plate(m, _h3Clip(FIN, 1, 0.3, -3.91), [0, sd * 1.98, 0], H3X, H3Z, H3Y, 0.12, H3C.red);      // 뒤 아래 → 빨강
   });
   _h3Rod(m, [-4.70, 0, 1.95], [-4.95, 0, 1.45], 0.04, H3C.dark);
-  _h3KaDecals(m);   // 해양경찰 · KOREA COAST GUARD · 122 · 태극기 · B505(설계도)
+  // 글씨 · 그림(설계도) — 해양경찰 · KOREA COAST GUARD(객실 옆) · 122(꼬리붐) · 태극기 · B505(꼬리날개 바깥)
+  const n122 = Object.assign((g, cw, ch) => { g.font = `italic 900 ${ch * 0.95}px Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
+    g.lineWidth = ch * 0.10; g.strokeStyle = '#ffffff'; g.strokeText('122', cw / 2, ch / 2 + 2); g.fillStyle = '#ffffff'; g.fillText('122', cw / 2, ch / 2 + 2); }, { pal: ['#ffffff'] });
+  _h3KcgDecals(m, [
+    ['kr', 176, 44, _h3TextDraw('해양경찰', '#1c2e8c', `900 #px ${_H3KA_FONT_KR}`), 3.45, 2.12, 1.075, 1.075, 1.86, 0.34],
+    ['en', 220, 20, _h3TextDraw('KOREA COAST GUARD', '#1a1a1a', 'bold #px Arial, sans-serif'), 3.45, 2.12, 1.075, 1.075, 1.64, 0.15],
+    ['122', 96, 54, n122, -2.62, -3.38, 0.645, 0.53, 1.90, 0.42],
+    ['flag', 96, 64, _h3FlagDraw, -4.98, -5.46, 2.075, 2.075, 2.74, 0.32],
+    ['b505', 104, 40, _h3TextDraw('B505', '#1a1a1a', 'bold #px Arial, sans-serif'), -4.90, -5.52, 2.075, 2.075, 2.34, 0.24]]);
   // 바퀴 넷(고정) — 앞 둘 · 뒤 둘(바깥 버팀대)
   [-1, 1].forEach(sd => {
     _h3Lathe(m, [3.55, sd * 0.70, 0.27], H3Y, [[0, -0.08], [0.17, -0.08], [0.27, -0.06], [0.27, 0.06], [0.17, 0.08], [0, 0.08]], H3C.black, 16);

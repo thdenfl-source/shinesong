@@ -29,13 +29,8 @@ function _pansSave() { lsSetJson(PANS_KEY, pans); }
 // 차단기 — 당겨 두었으면(true) 그 계통이 꺼진다
 function panBrkOn(n) { return !PAN_ON || !pans.brk[n]; }
 function panFuelKg() { return pans.fuel.fwd + pans.fuel.aft; }
-// 총중량 · 무게중심(m)
-function panWb() {
-  const W = PAN_WB, A = W.arm, f = panFuelKg(), crew = pans.wb.crew * W.person, pax = pans.wb.pax * W.person, cargo = pans.wb.cargo;
-  const gw = W.empty + crew + pax + cargo + f;
-  const cg = (W.empty * A.empty + crew * A.crew + pax * A.pax + cargo * A.cargo + f * A.fuel) / gw;
-  return { gw, cg, fuel: f, over: gw > W.mtow, cgOk: cg >= W.cgFwd && cg <= W.cgAft };
-}
+// 총중량 · 무게중심(m) — 셈은 S-92 · KA-32 와 같은 하나(09a wbCalc)
+function panWb() { return wbCalc(PAN_WB, pans.wb, panFuelKg()); }
 function panGearDown() { return !PAN_ON || (typeof pano === 'undefined') || pano.gear !== 'UP'; }
 
 // ── 9α 실제 값 — 천천히 따라가는 온도 · 계통에서 나온 압력 ──
