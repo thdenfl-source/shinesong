@@ -1,5 +1,5 @@
 // Cockpit 3D 버튼 줄 정리 · 함정 좌표 놓기 · 좌표 해석(도분 · 도분초)
-//   🧰 도구 메뉴 위에 화질 · FPV(버튼 줄에서는 뺌) · 🪟 패널(PFD · LowerC · UpperC · CDU · MAP · FCP 를 펼쳐 고른다) · Control(종전 STICK)
+//   🧰 도구 메뉴 위에 화질(버튼 줄에서는 뺌) · 🪟 패널(PFD · LowerC · UpperC · CDU · MAP · FCP 를 펼쳐 고른다) · Control(종전 STICK)
 //   회전익 특성의 효과 단추는 감춘다(기능은 그대로 · 로터 회전방향 CW · CCW 는 남긴다) · SHIP 설정창의 좌표로 놓기 · SAR 과 같은 좌표 해석
 export const name = 'Cockpit 버튼 정리 · 함정 좌표';
 
@@ -8,14 +8,15 @@ export async function run(page, t) {
     const w = ms => new Promise(res => setTimeout(res, ms)), o = {};
     const shown = el => !!el && el.offsetParent !== null && getComputedStyle(el).display !== 'none';
     cockpitStart(); await w(1500);
-    // 화질 · FPV — 버튼 줄에서는 안 보이고 도구 메뉴 맨 위에
-    o.hidden = !shown(document.getElementById('q3d-btn')) && !shown(document.getElementById('fpv-btn'));
+    // 화질 — 버튼 줄에서는 안 보이고 도구 메뉴 맨 위에(FPV · 큰 단추 · 첫 비행 줄은 없앴다)
+    o.hidden = !shown(document.getElementById('q3d-btn')) && !document.getElementById('fpv-btn');
     document.getElementById('tools3d-btn').click(); await w(150);
     const m = document.getElementById('tools-menu'), live = [...m.querySelectorAll('[data-live]')].map(b => b.textContent);
-    o.live = live.length === 2 && /화질/.test(live[0]) && /FPV (ON|OFF)/.test(live[1]);
-    const f0 = fpvOn; m.querySelector('[data-tool="toggleFpv"]').click(); await w(80);
-    o.fpv = fpvOn !== f0 && m.style.display === 'block' && new RegExp('FPV ' + (fpvOn ? 'ON' : 'OFF')).test(m.querySelector('[data-tool="toggleFpv"]').textContent);
-    if (fpvOn !== f0) toggleFpv(); m.style.display = 'none';
+    o.live = live.length === 1 && /화질/.test(live[0]) && !m.querySelector('[data-tool="toggleFpv"], [data-tool="gloveToggle"], [data-tool="ffOpen"]');
+    const q0 = map3dQualityPick, qb = () => m.querySelector('[data-tool="cycleMap3dQuality"]');
+    qb().click(); await w(80);
+    o.q3d = map3dQualityPick !== q0 && m.style.display === 'block' && qb().textContent === '🖼 ' + document.getElementById('q3d-btn').textContent;
+    setMap3dQuality(q0); m.style.display = 'none';
     // 패널 — 접혀 있다가 누르면 펼쳐 PFD · LowerC · UpperC · CDU · MAP · FCP
     togglePanelGroup(false); await w(50);
     const ids = ['pfdov-btn', 'cduov-btn', 'mapov-btn', 'fcp-l-btn'];
@@ -38,7 +39,7 @@ export async function run(page, t) {
     o.bad = shipPlaceCoord('엉뚱한 글') === false;
     return o;
   });
-  t.ok(r.hidden && r.live && r.fpv, `🧰 도구 — 맨 위에 화질 · FPV(버튼 줄에서는 뺌 · 누르면 바뀌고 메뉴는 열린 채)`);
+  t.ok(r.hidden && r.live && r.q3d, `🧰 도구 — 맨 위에 화질(버튼 줄에서는 뺌 · 누르면 바뀌고 메뉴는 열린 채)`);
   t.ok(r.closed && r.open, `🪟 패널 — 접혀 있다가 누르면 PFD(계기) · LowerC · UpperC · CDU · MAP · FCP 가 펼쳐진다`);
   t.ok(r.ctl && r.rotor, `Control(종전 STICK) · 회전익 특성 — 효과 단추는 감추고 로터 회전방향(CW · CCW)은 남긴다`);
   const near = (a, b) => a && Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3;

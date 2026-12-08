@@ -99,16 +99,4 @@ export async function run(page, t) {
   t.ok(!apu.t0.on && !apu.t0.gen && !apu.t16 && apu.t17, `APU CONTR ON 뒤 17초에 APU ON (0초 ${apu.t0.on} · 16초 ${apu.t16} · 17초 ${apu.t17})`);
   t.ok(!apu.genOff && apu.gen, 'APU 가 돈 뒤 APU GEN 스위치를 켜면 APU GEN');
   t.ok(!apu.offGen.on && !apu.offGen.gen && !apu.offGen.elec && !apu.restart, 'CONTR OFF 면 APU GEN 이 켜져 있어도 발전 · 메시지 없음(다시 켜면 17초부터)');
-  // ── FPV — 자세계 밖으로 나가도(저속에서 크게 오르내림) 가장자리에 점선으로 남는다 ──
-  const fpv = await page.evaluate(() => {
-    const c = document.createElement('canvas'); c.width = 600; c.height = 700; c.dataset.noFcp = '1';
-    const s0 = { spd: S.spd, vs: S.vs }, f0 = fpvOn;
-    const green = () => { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 40 && d[i + 1] > 230 && d[i + 2] > 110 && d[i + 2] < 160) n++; return n; };
-    S.spd = 10; S.vs = 1500;
-    fpvOn = true; drawPfdTo(c); const on = green();
-    fpvOn = false; drawPfdTo(c); const off = green();
-    S.spd = s0.spd; S.vs = s0.vs; fpvOn = f0;
-    return { on, off };
-  });
-  t.ok(fpv.on > fpv.off + 20, `저속에서 크게 올라도 FPV 가 보인다(가장자리 · 점선) (녹색 점 ${fpv.on} vs 끔 ${fpv.off})`);
 }

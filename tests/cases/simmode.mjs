@@ -2594,14 +2594,6 @@ async function part5(page, t) {
   t.ok(tko.minVs > 0 && tko.near[1] > tko.at20[1] + 300 && tko.near[1] > tko.fast[1] + 200,
     `같은 토크로 가속하면 Vy 까지 상승률이 오르고 넘으면 준다 (20kt ${tko.at20[1].toFixed(0)} · Vy ${tko.near[1].toFixed(0)} · ${tko.fast[0].toFixed(0)}kt ${tko.fast[1].toFixed(0)}fpm)`);
 
-  // FPV(예상 항적) 버튼
-  const fpv = await page.evaluate(() => {
-    const b = document.getElementById('fpv-btn'); const o = { a: fpvOn };
-    toggleFpv(); o.b = fpvOn; o.txt = b.textContent; toggleFpv(); o.c = fpvOn;
-    return o;
-  });
-  t.ok(fpv.a && !fpv.b && fpv.txt === 'FPV OFF' && fpv.c, 'FPV 버튼으로 ADI 예상 항적을 끄고 켠다');
-
   // 회전익 특성 — 20kt 이상이면 컬렉티브 투 피치만 남는다
   const rcFast = await page.evaluate(() => {
     rotorChar = true; rotorDir = 'CW'; S.spd = 25;
