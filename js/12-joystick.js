@@ -459,6 +459,7 @@ keyRemap.act = (id, e) => {
   try {
     if (e.type === 'keyup') { if (h) { delete _joyKeyHeld[id]; h(); } return; }
     if (h || e.repeat || window.gateLocked) return;
+    if (!joyOn && !kbdShortcuts) return;   // 조종 장치 · 키보드 단축키를 모두 끄면 글쇠 동작도 쉰다(예전 조이스틱 화면 글쇠는 조종 장치를 켤 때만 들었다)
     if (a.kind === 'hold') { a.on(); _joyKeyHeld[id] = () => a.off(); return; }
     a.run();
     if (a.kind === 'repeat') { const go = repeatTimer(); go(() => { try { a.run(); } catch (er) { _swallow(er); } }, JOY_REPEAT_INT, JOY_REPEAT_DELAY - JOY_REPEAT_INT); _joyKeyHeld[id] = go.stop; }

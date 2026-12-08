@@ -82,6 +82,15 @@ export async function run(page, t) {
   await page.keyboard.press('KeyJ');
   const ran = await page.evaluate(() => { const r = gspdOn; if (gspdOn) toggleGspd(); return r; });
   t.eq(ran, true, '옮긴 글쇠(J)를 누르면 그 동작(GSPD)이 돈다');
+  // 조종 장치 · 키보드 단축키를 모두 끄면 글쇠 동작도 쉰다 — 하나라도 켜져 있으면 돈다
+  const sw = [];
+  for (const [j, k] of [[false, false], [false, true], [true, false]]) {
+    await page.evaluate(([j, k]) => { joyOn = j; kbdShortcuts = k; gspdOn = false; }, [j, k]);
+    await page.keyboard.press('KeyJ');
+    sw.push(await page.evaluate(() => { const r = gspdOn; if (gspdOn) toggleGspd(); return r; }));
+  }
+  await page.evaluate(() => { joyOn = true; kbdShortcuts = true; });
+  t.ok(sw[0] === false && sw[1] === true && sw[2] === true, `조종 장치 · 키보드 단축키를 모두 끄면 J 는 쉰다 · 하나만 켜도 돈다 (${sw.join(',')})`);
   page = await reopenApp(page);   // 두 번째로 열 때는 옮길 것이 없다(한 번만)
   await page.waitForFunction(() => typeof keyRemap === 'object' && typeof switchMode === 'function', null, { timeout: 30000 });
   const M2 = await page.evaluate(() => Object.assign({}, keyRemap.map));
