@@ -250,7 +250,7 @@ function init(){
     if (py >= fmaTop && py <= fmaBtm) {
       if (boxIdx === 1) {
         const v = await uiPrompt('HDG preselect (1–360°M):', fmtA(toMag(selHdg)), { numeric: true });
-        if (v !== null) { const n = parseInt(v, 10); if (!isNaN(n)) { if (navApOn) toggleNavAp(); selHdg = toTrue(clamp(n, 1, 360)) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; } }   // HDG 를 걸면 NAV 는 풀린다(같은 롤 축)
+        if (v !== null) { const n = parseInt(v, 10); if (!isNaN(n)) { if (!hdgSelOn && !afcsEngageOk('hdg')) { selHdg = toTrue(clamp(n, 1, 360)) || 360; fcpPre.hdg = true; } else { if (navApOn) toggleNavAp(); selHdg = toTrue(clamp(n, 1, 360)) || 360; hdgTurnDir = 0; hdgSelOn = true; rollApOn = true; } } }   // HDG 를 걸면 NAV 는 풀린다(같은 롤 축) · 45kt 아래면 버그만 옮긴다(afcsEngageWhy)
       } else if (boxIdx === 2) {
         const v = await uiPrompt('IAS preselect (kt):', selSpd, { numeric: true });
         if (v !== null) { const n = parseInt(v, 10); if (!isNaN(n) && n >= 0) selSpd = n; }

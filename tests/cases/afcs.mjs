@@ -15,6 +15,7 @@ export async function run(page, t) {
       return seen.filter(x => x === 'SAS').length;
     };
     const afcsMsgs = () => msgs().filter(m => /APM|AFCS|BOTH ON|BACKUP/.test(m));
+    const spd0 = S.spd; S.spd = 100;   // HDG 는 45kt 이상에서 건다(01-state afcsEngageWhy)
     o.m0 = afcsMsgs(); o.s0 = fma();
     // AP1 OFF — 1 APM OFF 만(SAS 아님)
     ovhdSet('ap1', 'IN'); o.ap1 = msgs().includes('1 APM OFF') && !msgs().includes('2 APM OFF') && fma() === 0;
@@ -73,6 +74,7 @@ export async function run(page, t) {
     o.alive = pwrDc() && !lcd.classList.contains('off') && !document.getElementById('lcon-wrap').classList.contains('lcon-nopwr') && !msgs().includes('AFCS FAIL');
     ovhdReset('lcon'); localStorage.removeItem('ovhdState');
     try { if (hdgSelOn) hdgRelease(); } catch (e) { /* */ }
+    S.spd = spd0;
     return o;
   });
   t.ok(R.m0.length === 0 && R.s0 === 0, `평소 — AFCS 메시지 없음 · SAS 없음 (${R.m0.join(',')})`);

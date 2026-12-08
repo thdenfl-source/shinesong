@@ -360,10 +360,18 @@ function simIasRelease() {
 }
 function simIasToggle() { afcsCmd(); if (simIasOn) simIasRelease(); else simIasEngage(); }
 // 기준 속도를 d(kt)만큼 옮긴다 — 꺼져 있으면 지금 속도에서 켜고 옮긴다
+//   IAS 를 걸 수 없는 속도(40kt 아래 — 01-state.js afcsEngageWhy)면 켜지 않고 기준만 고른다(누르면 그 기준으로 건다 — fcpSync 'ias')
+//   걸려 있는 IAS 의 기준은 40kt 아래로 내리지 않는다(더 느리게는 IAS 를 풀고 조종간으로)
 function simIasStep(d) {
   if (!simModeOn) return;
+  if (!simIasOn && afcsEngageWhy('ias')) {
+    if (!fcpPre.ias) selSpd = Math.round(simAirspeed());
+    fcpPre.ias = true; afcsIasLowHint();
+    selSpd = simIasClamp(selSpd + d);
+    return;
+  }
   if (!simIasOn) simIasEngage();
-  selSpd = simIasClamp(selSpd + d);
+  selSpd = Math.max(Math.min(afcsIasMin(), selSpd), simIasClamp(selSpd + d));
 }
 // 선택 속도에 서는 자세 — 아래 simFly 의 '피치 → 속도' 식을 거꾸로 푼다
 // (오르내리는 동안에도 같은 자세 — 상승·강하로 어긋나지 않는다).
