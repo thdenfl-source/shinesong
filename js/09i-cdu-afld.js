@@ -28,10 +28,19 @@ function _afldFreqHtml(str) {
 // 주파수 탭 → 어느 라디오에 넣을지 선택 대기
 function afldPick(freq, type) { _afldPending = { freq, type }; _afldMsg = ''; switchMode('AIRFIELD_DETAIL'); }
 function afldCancelPick() { _afldPending = null; switchMode('AIRFIELD_DETAIL'); }
-// VHF/ATIS → 선택한 COM(STBY)
-function afldPutCom(freq, id) {   // id: 'com1' | 'com2'
-    cduFreqs()[id].stb = freq;
-    _afldMsg = `${id.toUpperCase()} STBY ← ${freq}`;
+// VHF/ATIS → Load Frequency(FLM 7.15 그림 — Active · Standby · Add to Favorites) — slot: 'act' | 'stb'(기본)
+function afldPutCom(freq, id, slot) {   // id: 'com1' | 'com2'
+    const f = cduFreqs()[id], v = (+freq).toFixed(3);
+    if (slot === 'act') { f.act = v; cduComRecentAdd(v); } else f.stb = v;
+    _afldMsg = `${id.toUpperCase()} ${slot === 'act' ? 'ACTIVE' : 'STBY'} ← ${freq}`;
+    cduNotify(_afldMsg);
+    _afldPending = null;
+    switchMode('AIRFIELD_DETAIL');
+}
+function afldFav(freq) {
+    const a = (typeof AIRFIELD_INFO !== 'undefined' ? AIRFIELD_INFO : [])[_afldIdx];
+    const ok = cduComFavAdd(freq, a ? `${_afldIcao(a)} ${a.name}` : '');
+    _afldMsg = ok ? `★ ${freq} 즐겨찾기` : '';
     _afldPending = null;
     switchMode('AIRFIELD_DETAIL');
 }
@@ -99,17 +108,23 @@ function renderAirfieldDetailScreen(container, footer, title) {
     let msg;
     if (_afldPending) {
         const f = _afldPending.freq, isCom = _afldPending.type === 'COM';
-        const btn = (id, label, col) => `<span ${act(isCom ? 'afldPutCom' : 'afldPutNav', f, id)} style="cursor:pointer;padding:6px 14px;border-radius:5px;font-weight:bold;font-size:12px;border:1px solid ${col};color:${col};">${label}</span>`;
-        msg = `<div style="background:#0a1626;border:1px solid #2a4a7a;border-radius:6px;padding:8px;margin-bottom:8px;">
-            <div style="color:#cfe0f0;font-size:11px;margin-bottom:7px;"><b style="color:${isCom ? '#8fe6c8' : '#9fd0ff'};">${f}</b> — 어느 라디오에 넣을까요?</div>
-            <div style="display:flex;gap:8px;align-items:center;">
-                ${isCom ? btn('com1','COM1','#8fe6c8') + btn('com2','COM2','#8fe6c8') : btn('nav1','NAV1','#9fd0ff') + btn('nav2','NAV2','#9fd0ff')}
-                <span data-act="afldCancelPick" style="cursor:pointer;padding:6px 12px;border-radius:5px;font-size:12px;border:1px solid #555;color:#aaa;">취소</span>
-            </div></div>`;
+        const btn = (id, label, col, slot) => `<span ${isCom ? act('afldPutCom', f, id, slot) : act('afldPutNav', f, id)} style="cursor:pointer;padding:6px 10px;border-radius:5px;font-weight:bold;font-size:11px;border:1px solid ${col};color:${col};white-space:nowrap;">${label}</span>`;
+        const cancel = `<span data-act="afldCancelPick" style="cursor:pointer;padding:6px 10px;border-radius:5px;font-size:11px;border:1px solid #555;color:#aaa;">취소</span>`;
+        msg = isCom
+            ? `<div class="afld-load" style="background:#0a1626;border:1px solid #2a4a7a;border-radius:6px;padding:8px;margin-bottom:8px;">
+            <div style="color:#cfe0f0;font-size:11px;margin-bottom:7px;"><b>Load Frequency</b> — <b style="color:#8fe6c8;">${f}</b></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                ${btn('com1', 'COM1 Active', '#4ade80', 'act')}${btn('com1', 'COM1 Standby', '#8fe6c8', 'stb')}
+                ${btn('com2', 'COM2 Active', '#4ade80', 'act')}${btn('com2', 'COM2 Standby', '#8fe6c8', 'stb')}
+                <span ${act('afldFav', f)} style="cursor:pointer;padding:6px 10px;border-radius:5px;font-size:11px;font-weight:bold;border:1px solid #facc15;color:#facc15;text-align:center;">☆ Add to Favorites</span>${cancel}
+            </div></div>`
+            : `<div style="background:#0a1626;border:1px solid #2a4a7a;border-radius:6px;padding:8px;margin-bottom:8px;">
+            <div style="color:#cfe0f0;font-size:11px;margin-bottom:7px;"><b style="color:#9fd0ff;">${f}</b> — 어느 라디오에 넣을까요?</div>
+            <div style="display:flex;gap:8px;align-items:center;">${btn('nav1','NAV1','#9fd0ff')}${btn('nav2','NAV2','#9fd0ff')}${cancel}</div></div>`;
     } else if (_afldMsg) {
-        msg = `<div style="background:#062a1c;border:1px solid #0a6;border-radius:5px;color:#4ade80;font-size:11px;font-weight:bold;padding:6px 8px;margin-bottom:8px;">✓ ${_afldMsg} 튜닝됨</div>`;
+        msg = `<div style="background:#062a1c;border:1px solid #0a6;border-radius:5px;color:#4ade80;font-size:11px;font-weight:bold;padding:6px 8px;margin-bottom:8px;">✓ ${_afldMsg}${/^★/.test(_afldMsg) ? '' : ' 튜닝됨'}</div>`;
     } else {
-        msg = `<div style="color:#7a90a4;font-size:10px;margin-bottom:8px;">파란(NAV)/초록(COM) 주파수를 누르면 넣을 라디오(1/2)를 선택합니다 (UHF 제외).</div>`;
+        msg = `<div style="color:#7a90a4;font-size:10px;margin-bottom:8px;">초록(COM) 주파수를 누르면 Load Frequency(Active · Standby · Add to Favorites) · 파란(NAV)은 NAV1/2 를 고릅니다 (UHF 제외).</div>`;
     }
     container.innerHTML = `<div style="padding:8px 8px;overflow-y:auto;height:100%;">
         ${msg}

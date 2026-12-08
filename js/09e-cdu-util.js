@@ -147,10 +147,12 @@
       { id:'FUEL',    name:'Fuel Conversion',   sub:'gal · L · lb · kg' },
       { id:'DENSALT', name:'Density Altitude',  sub:'IA · Alt setting · OAT → DA' },
       { id:'TAS',     name:'True / Indicated Airspeed', sub:'PA · OAT → IAS ↔ TAS' },
+      { id:'SETUP',   name:'Setup — Avionics Settings', sub:'System · COM Channel Spacing (25 · 8.33 kHz)' },
     ];
 
     function utilOpen(id) {
       if (id === 'SETTINGS') { switchMode('SETTINGS'); return; }
+      if (id === 'SETUP') { switchMode('AVSET'); return; }   // FLM 7.15 — Utilities > Setup > Avionics Settings(09b)
       utilTab   = id;
       utilInput = '';
       if (id !== 'MENU') {

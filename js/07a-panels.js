@@ -811,10 +811,14 @@ function fpBackToCdu() {
 //   · 함수   : data-act 위임으로 실행한다. CDU 캡슐화 IIFE 안의 함수(clBack 등)는
 //             전역에 없어 인라인 onclick 으로는 "not defined" 가 나므로 이쪽을 써야 한다.
 let _cduBackFn = null;
+// 버튼 막대(KUH-1CG FLM 7.15 ④) — Home · Full · MSG(알림 창 · 안 읽은 알림이 있으면 청록 테) · Up/Down(화면 넘기기) · Back(늘 맨 오른쪽)
 function cduFooter(back, extra) {
+  const unread = typeof cduMsgUnread === 'function' && cduMsgUnread();
   let h = `<div class="nav-btn" data-act="switchMode" data-arg='["HOME"]'><span>🏠</span>Home</div>`
         + cduFullNavBtn()
-        + `<div class="nav-btn" data-act="switchMode" data-arg='["SETTINGS"]'><span>⚙</span>Setting</div>`;
+        + `<div class="nav-btn" data-act="switchMode" data-arg='["SETTINGS"]'><span>⚙</span>Setting</div>`
+        + `<div class="nav-btn cdu-msg${unread ? ' unread' : ''}" data-act="cduMsgOpen" title="Notifications — 알림 창"><span>✉</span>MSG</div>`
+        + `<div class="nav-btn nav-updn" title="Up · Down — 화면 넘기기"><div data-act="cduScroll" data-arg='[-1]'>▲</div><div data-act="cduScroll" data-arg='[1]'>▼</div></div>`;
   if (extra) h += extra;
   // BACK은 항상 제일 우측
   if (typeof back === 'function') {

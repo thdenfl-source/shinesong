@@ -345,7 +345,31 @@
             align-items: center; justify-content: center; position: relative; overflow: hidden; }
         .header-label { font-size: 6px; color: #888; text-align: center; width: 100%; pointer-events: none; }
         .freq-act { color: white; font-size: 11px; font-weight: bold; }
-        .freq-stby { color: var(--text-cyan); font-size: 10px; font-weight: bold; }
+        .freq-stby { color: #fff; font-size: 10px; font-weight: bold; cursor: pointer; }
+        /* CNS 막대(KUH-1CG FLM 7.15) — 활성 COM 초록 · 노브로 맞추는 대기 연청록 · 다른 대기 흰색 · 스켈치 꺼짐 RX · 송신 TX · 볼륨 */
+        .cns-com .freq-act { color: var(--text-green); }
+        .freq-stby.tune { color: #9ff3ff; }
+        .cns-rx { position: absolute; right: 2px; top: 12px; font-size: 7px; font-weight: bold; color: #fff; line-height: 1; pointer-events: none; }
+        .cns-rx.tx { color: #000; background: #fff; padding: 0 1px; border-radius: 1px; }
+        .cns-vol { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; display: none; background: #0a2a30; color: #9ff3ff; font-size: 8px; font-weight: bold; text-align: center; line-height: 12px; pointer-events: none; }
+        .cns-vol.on { display: block; }
+        .cns-hit { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; gap: 1px; }
+        .cns-hit:active { background: #1a1a1a; }
+        .nav-btn.cdu-msg.unread { border-color: #2fe0e0; box-shadow: inset 0 0 6px #2fe0e0; }
+        .nav-btn.nav-updn { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
+        .nav-updn > div { flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+        .nav-updn > div + div { border-left: 1px solid #444; }
+        .nav-updn > div:active { background: #333; }
+        .rx-tag { color: #fff; font-size: 8px; font-weight: bold; margin-left: 3px; }
+        .rx-tag.tx { color: #000; background: #fff; padding: 0 2px; border-radius: 2px; }
+        .cdu-tabs { display: flex; gap: 3px; margin-bottom: 6px; }
+        .cdu-tabs > div { flex: 1; text-align: center; padding: 6px 2px; border: 1px solid #2a3a48; border-radius: 4px; color: #9ab; font-size: 10px; font-weight: bold; cursor: pointer; background: #0a1018; }
+        .cdu-tabs > div.on { border-color: #2fe0e0; color: #2fe0e0; background: #06202a; }
+        .cdu-tabs > div.dim { opacity: .4; pointer-events: none; }
+        .find-row { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 6px; padding: 8px 8px; margin-bottom: 4px; border: 1px solid #234; border-radius: 5px; cursor: pointer; }
+        .find-row b { color: var(--text-green); font-size: 13px; }
+        .find-row span { color: #9fb4c8; font-size: 10px; }
+        .find-row i { font-style: normal; color: #ff8a80; font-size: 12px; padding: 0 4px; }
         .swap-arrow { font-size: 10px; color: #777; cursor: pointer; padding: 2px; z-index: 10;}
         .green-ind { color: var(--text-green); font-size: 8px; font-weight: bold; text-align: center; line-height: 1.1; }
 

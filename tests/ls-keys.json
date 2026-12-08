@@ -23,6 +23,8 @@
  "backupNag": "61-admin.js",
  "bingoCfg": "39-train5.js",
  "c5000": "21-c5000.js",
+ "cduComFav": "09b-cdu-screens.js",
+ "cduComRecent": "09b-cdu-screens.js",
  "cduOverlay": "07a-panels.js",
  "chartCalib": "11-charts.js",
  "ckPopK": "15b-ckpit.js",
