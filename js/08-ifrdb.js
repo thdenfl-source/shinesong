@@ -103,13 +103,7 @@ async function showAptWx(icao, name, latlng) {
   const sig = ctl.signal;
 
   try {
-    let raw = '';
-    try {
-      raw = await raceValid(
-        [_ivaoMetar(icao, sig), _vatsimMetar(icao, sig), _metarTafScrape(icao, sig)],
-        v => typeof v === 'string' && v.length >= 8 && v.toUpperCase().includes(icao)
-      );
-    } catch { raw = ''; }
+    const raw = await metarFetch(icao, sig, true);   // 09-cdu.js — CDU METAR/TAF 와 같은 받기(셋을 한꺼번에)
     if (ctl.signal.aborted) return;
     if (raw.length >= 8) {
       renderWxMetar(raw, div, icao);
@@ -491,19 +485,3 @@ function appAutoTune(icao, app) {
   if (msg) { uiToast(`${msg} — 자동 튜닝`); }
   return { vor, loc };
 }
-
-// ── 시작 안내 오버레이 ──
-// 안내 내용이 크게 바뀌면 이 버전을 올린다 → '다시 보지 않기'를 했어도 한 번 더 표시
-const HELP_VERSION = '2';
-function closeHelp() {
-  if (document.getElementById('help-dontshow')?.checked) {
-    lsSet('helpDismissed', HELP_VERSION);
-  }
-  document.getElementById('help-overlay').style.display = 'none';
-}
-function showHelpOnLaunch() {
-  let dismissed = null;
-  dismissed = lsGet('helpDismissed', null);
-  if (dismissed !== HELP_VERSION) document.getElementById('help-overlay').style.display = 'flex';
-}
-

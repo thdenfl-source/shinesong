@@ -60,7 +60,6 @@ function raCalloutStep() {
   }
   _raPrev = ra;
 }
-setInterval(() => { try { raCalloutStep(); } catch (e) { _swallow(e); } }, 150);
 
 // ── ② 관제 응답 ──
 // 콜사인 — ⚙ 설정에서 바꾼다(33-train4.js appSet.callsign)
@@ -109,7 +108,15 @@ function atcRunway(rwyStr) {
 //   방향(north · east · south · west bound)은 비행계획에서 공항 5NM 밖 첫 웨이포인트 쪽 — 비행계획이 없으면 장주(pattern) 비행으로 본다.
 const atcTwr = { icao: null, phase: null };            // phase: 'taxi' · 'ready' · 'left' · 'inbound' · 'final'
 const _atcTrack = [];                                  // 2초마다 자리 — 다가오나 멀어지나
-setInterval(() => { try { _atcTrack.push({ t: Date.now(), lat: S.lat, lon: S.lon }); while (_atcTrack.length > 12) _atcTrack.shift(); } catch (e) { _swallow(e); } }, 2000);
+let _atcTrackT = 0;                                    // 다음 기록 때
+// 콜아웃 박자 하나(단순화 8) — 0.15초마다 RA 콜아웃 · 2초 박자로 자리 기록(밀리지 않게 · 오래 멈췄으면 지금부터)
+function calloutTick() {
+  try { raCalloutStep(); } catch (e) { _swallow(e); }
+  const now = Date.now(); if (now < _atcTrackT) return;
+  _atcTrackT = (now - _atcTrackT < 2000 ? _atcTrackT : now) + 2000;
+  _atcTrack.push({ t: now, lat: S.lat, lon: S.lon }); while (_atcTrack.length > 12) _atcTrack.shift();
+}
+setInterval(calloutTick, 150);
 function atcTrend(ap) {                                 // + 멀어진다 · − 다가온다(NM · 약 10초 사이)
   const old = _atcTrack.find(p => Date.now() - p.t >= 8000) || _atcTrack[0];
   if (!old) return 0;

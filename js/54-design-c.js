@@ -35,7 +35,7 @@ function _dzGlassWrap() {
 
 // ── ⑧ 설정 창 — 탭 · 줄은 33-train4.js SET_ROWS(단순화 2 — 예전에는 여기서 줄을 끼우고 이름을 보고 탭을 갈랐다). 이 파일의 두 줄만 ──
 function dzSetLayoutReset() {
-  try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; lsDel('layout:' + ac); lsDel('splitMode'); lsDel('triSplit'); lsDel('quadSplit'); lsDel('splitRatio'); } catch (e) { _swallow(e); }
+  layoutStore.reset();   // 이 기종 배치 · 마지막 분할(tripleMode2 까지) · 비율 — 07a-panels.js 한 목록(단순화 9)
   try { setSplitMode(3); uiToast('이 기종의 창 배치를 처음(3분할)으로 돌렸습니다', 'ok', 2200); } catch (e) { _swallow(e); }
 }
 function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { lsSet('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } }

@@ -70,7 +70,7 @@ function restoreSession() {
 // ── 야간 모드 ──
 let nightMode = false;
 nightMode = lsGet('nightMode', null) === '1';
-function applyNightMode() { document.body.classList.toggle('night-mode', nightMode); }
+function applyNightMode() { document.body.classList.toggle('night-mode', nightMode); appHookRun('lightSync'); }   // 53 — NVG 호환 조명
 function toggleNightMode() {
   nightMode = !nightMode;
   lsSet('nightMode', nightMode ? '1' : '0');
@@ -79,7 +79,7 @@ function toggleNightMode() {
 }
 
 // ── 근처 공항 자동 METAR → OAT/QNH 자동 반영 ──
-let autoMetarOn = true, _autoMetarLast = 0, _autoMetarIcao = '';
+let autoMetarOn = true, _autoMetarLast = 0;
 autoMetarOn = lsGet('autoMetarOn', null) !== '0';
 function _nearestAirport() {
   let best = null, bd = Infinity;
@@ -93,26 +93,23 @@ async function _autoMetarTick() {
   if (!autoMetarOn) return;
   if (!(gpsMode || S.running)) return;             // 실제 비행/시뮬 중에만
   if (Date.now() - _autoMetarLast < 5 * 60 * 1000) return;   // 5분 스로틀
-  const near = _nearestAirport();
-  if (!near || near.d > 60) return;                // 60NM 넘으면 생략
+  const q = metarNearest(60, 6000);                // 60NM 넘으면 생략
+  if (!q) return;
   _autoMetarLast = Date.now();
-  _autoMetarIcao = near.a.icao;
-  try {
-    const sig = sigT(6000);
-    let raw = null;
-    try { raw = await _ivaoMetar(near.a.icao, sig); }
-    catch(e) { try { raw = await _vatsimMetar(near.a.icao, sig); } catch(e2) { _swallow(e2); } }
-    if (raw) _parseMetar(raw.split('\n')[0]);       // _oatSurfaceC 자동 갱신
-  } catch(e) { _swallow(e); }
+  const m = await q;
+  if (m.raw) metarApply(metarParse(m.raw));        // _oatSurfaceC · QNH 자동 갱신
 }
-setInterval(() => { try { _autoMetarTick(); } catch(e) { _swallow(e); } }, 30000);
+setInterval(() => { _autoMetarTick().catch(_swallow); }, 30000);
 
-// ── PWA 설치 프롬프트 ──
+// ── PWA 설치 — 안드로이드 크롬은 브라우저 설치 창 · 아이폰/아이패드(설치 창이 없다)는 61-admin.js 홈 화면 안내 하나로(단순화 5)
+//   (지도 미리 받기는 🗺 지도 미리 받기 toggleTilePrep 하나 — 예전 CDU '주변 지도 캐시'는 따로 OSM 타일을 받아 오프라인 지도 캐시에 들지도 않았다)
 let _deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _deferredPrompt = e; });
 function pwaInstall() {
-  if (_deferredPrompt) { _deferredPrompt.prompt(); _deferredPrompt = null; }
-  else uiAlert('홈 화면에 추가:\n\niOS Safari — 공유 버튼 → "홈 화면에 추가"\nAndroid Chrome — 메뉴(⋮) → "앱 설치"');
+  if (_deferredPrompt) { _deferredPrompt.prompt(); _deferredPrompt = null; return; }
+  if (adminStandalone()) { uiToast('이미 홈 화면 앱으로 열려 있습니다', 'ok', 2500); return; }
+  if (adminIsIos()) { adminInstallHint(true); return; }
+  uiAlert('홈 화면에 추가:\n\nAndroid Chrome — 메뉴(⋮) → "앱 설치"\nPC Chrome · Edge — 주소창 오른쪽 설치(⊕) 단추');
 }
 
 // ⟳ 새로고침: 세션을 지우고 초기 상태로 리로드(백그라운드 복원 종료)
@@ -161,8 +158,7 @@ window.addEventListener('pagehide', saveSession);
 
 function init(){
   resizePFD();
-  applyNightMode();   // 야간 모드 복원
-  showHelpOnLaunch();
+  applyNightMode();   // 야간 모드 복원(시작 안내는 31-help.js 가 읽힐 때 띄운다)
   const _restored = restoreSession();   // 자동 리로드 복원(있으면 FPL 복원 생략)
   if (!_restored) _fplRestore();        // 저장된 비행계획 복원(새로고침 대비)
   _startPosInit(_restored);             // 시작 위치(GPS 는 쓰지 않는다) · 처음이면 출발 공항을 묻는다
@@ -681,26 +677,9 @@ function setWxIcao(icao, btn) {
 }
 
 // ── METAR/TAF fetcher ──
-// Strategy: fire all 6 transport options simultaneously and take the FIRST
-// valid response (Promise.any). Then cache by URL for 5 min.
-// aviationweather.gov blocks some proxies → wider net + JSON wrapper
-// (allorigins /get) lets us verify upstream HTTP status to filter HTML errors.
-
+// 직접 · 프록시 셋을 한꺼번에 두드려 먼저 온 유효한 본문(저마다 3초 — fetchT) · 주소마다 10분 캐시
 const _wxCache = new Map();
 const WX_CACHE_TTL = 10 * 60 * 1000;
-
-// 첫 번째 유효 결과 반환, 3초 초과 시 timeout으로 reject
-const raceValid = (promises, guard) => {
-  const race = new Promise((resolve, reject) => {
-    let pending = promises.length, lastErr = null;
-    if (!pending) return reject(new Error('no sources'));
-    promises.forEach(p => p
-      .then(v => { if (guard(v)) resolve(v); else if (--pending === 0) reject(lastErr || new Error('no valid data')); })
-      .catch(e => { lastErr = e; if (--pending === 0) reject(e); })
-    );
-  });
-  return timeoutP(race, 3000);
-};
 
 async function _wxGet(url, sig) {
   const c = _wxCache.get(url);
@@ -714,7 +693,7 @@ async function _wxGet(url, sig) {
   ];
 
   const tryFetch = async (u) => {
-    const r = await fetch(u, { signal: sig });
+    const r = await fetchT(u, 3000, { signal: sig });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const body = (await r.text()).trim();
     if (body.startsWith('<')) throw new Error('html');
@@ -722,17 +701,10 @@ async function _wxGet(url, sig) {
     return body;
   };
 
-  const body = await timeoutP(Promise.any(proxies.map(u => tryFetch(u))), 3000);
+  const body = await Promise.any(proxies.map(u => tryFetch(u)));
 
   if (body) _wxCache.set(url, { data: body, ts: Date.now() });
   return body;
-}
-
-function _ivaoMetar(icao, sig) {
-  return _wxGet(`https://metar.ivao.aero/${icao}`, sig);
-}
-function _vatsimMetar(icao, sig) {
-  return _wxGet(`https://metar.vatsim.net/metar.php?id=${icao}`, sig);
 }
 
 async function _metarTafScrape(icao, sig) {
@@ -744,7 +716,7 @@ async function _metarTafScrape(icao, sig) {
   ];
   const re = new RegExp(icao + '\\s+\\d{6}Z\\b[^<\\n]*', 'i');
   return Promise.any(proxies.map(async px => {
-    const r = await fetch(px, { signal: sig });
+    const r = await fetchT(px, 3000, { signal: sig });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const html = await r.text();
     const m = html.match(re);
@@ -753,6 +725,57 @@ async function _metarTafScrape(icao, sig) {
     if (txt.length < 8) throw new Error('too short');
     return txt;
   }));
+}
+
+// ── METAR 받기 · 읽기 한 곳(단순화 8) — CDU · 지도 공항 팝업 · 자동 METAR · 🌙 ENV(33-train4)가 함께 쓴다
+// metarFetch — 본문(여러 줄일 수 있다) · 못 받으면 ''. all: IVAO · VATSIM · metar-taf 를 한꺼번에(화면) · 아니면 IVAO → VATSIM(배경)
+async function metarFetch(icao, sig, all = false) {
+  const get = u => _wxGet(u, sig), ivao = () => get(`https://metar.ivao.aero/${icao}`), vatsim = () => get(`https://metar.vatsim.net/metar.php?id=${icao}`);
+  try {
+    if (!all) { try { return await ivao(); } catch (e) { return await vatsim(); } }
+    const ok = v => { if (typeof v === 'string' && v.length >= 8 && v.toUpperCase().includes(icao)) return v; throw new Error('no valid data'); };
+    return await Promise.any([ivao(), vatsim(), _metarTafScrape(icao, sig)].map(p => p.then(ok)));
+  } catch (e) { if (!all) _swallow(e); return ''; }
+}
+// metarNearest — 가까운 공항(maxNm 안)의 METAR 첫 줄 → Promise<{ icao, d, raw }> · 그런 공항이 없으면 null(받지 않는다)
+function metarNearest(maxNm = Infinity, ms = 7000) {
+  const near = _nearestAirport(); if (!near || near.d > maxNm) return null;
+  return metarFetch(near.a.icao, sigT(ms)).then(raw => ({ icao: near.a.icao, d: near.d, raw: raw.split('\n')[0] }));
+}
+// metarParse — METAR 한 줄 → 값(CDU 화면 글 · OAT/QNH · ENV 가 모두 이것을 읽는다): wind.dir 는 VRB 면 null · visM(9999 = 10km 이상) ·
+//   rain · snow 0 · 1 · 2(+) · ceil 은 가장 낮은 BKN · OVC · VV(ft · 없으면 null) · qnh(hPa) · inHg(A 로 왔을 때)
+const METAR_WX = /^([-+]|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|FG|BR|SA|DU|HZ|FU|PY|VA|PO|SQ|FC|SS|DS)+)$/;
+function metarParse(raw) {
+  raw = String(raw || '').replace(/=+\s*$/, '');
+  const p = { raw, time: null, wind: null, cavok: /\bCAVOK\b/.test(raw), visM: null, visSM: null, visKm: null, wx: [], rain: 0, snow: 0, sky: [], clear: false, ceil: null, temp: null, dew: null, qnh: null, inHg: null };
+  const tm = raw.match(/\b(\d{2})(\d{2})(\d{2})Z\b/); if (tm) p.time = tm.slice(1, 4);
+  const wm = raw.match(/\b(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)\b/);
+  if (wm) p.wind = { dir: wm[1] === 'VRB' ? null : +wm[1], spd: +wm[2], gust: wm[3] ? +wm[3] : null, unit: wm[4] };
+  if (!p.cavok) {
+    const vm = raw.match(/(?:^|\s)(\d{4})(?:NDV)?(?=\s|$)/), sm = raw.match(/\b((\d+)(?:\/(\d+))?)\s*SM\b/);
+    if (vm) { p.visM = +vm[1]; p.visKm = p.visM >= 9999 ? 99 : p.visM / 1000; }
+    if (sm) { p.visSM = sm[1]; p.visKm = (sm[3] ? sm[2] / sm[3] : +sm[2]) * 1.609; }   // 법정 마일(미국식)
+    for (const t of raw.split(/\s+/)) {   // 기상 현상 — 세기(− · +) · 근처(VC) · 서술 + 현상
+      const m = t.match(METAR_WX); if (!m) continue;
+      p.wx.push(t); if (m[1] === 'VC') continue;
+      const ph = m[3].match(/../g), hv = m[1] === '+';
+      if (ph.includes('RA') || ph.includes('DZ')) p.rain = Math.max(p.rain, hv && ph.includes('RA') ? 2 : 1);
+      if (ph.includes('SN') || ph.includes('SG')) p.snow = Math.max(p.snow, hv && ph.includes('SN') && m[2] !== 'DR' ? 2 : 1);
+    }
+    const skRe = /\b(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?\b/g; let k;
+    while ((k = skRe.exec(raw))) { const L = { cov: k[1], ft: +k[2] * 100, cb: k[3] || '' }; p.sky.push(L); if (/BKN|OVC|VV/.test(L.cov) && (p.ceil == null || L.ft < p.ceil)) p.ceil = L.ft; }
+    p.clear = /\b(SKC|CLR|NSC|NCD)\b/.test(raw);
+  }
+  const td = raw.match(/\b(M?\d{1,2})\/(M?\d{1,2})\b/);
+  if (td) { const c = s => parseInt(s.replace('M', '-'), 10); p.temp = c(td[1]); p.dew = c(td[2]); }
+  const q = raw.match(/\bQ(\d{4})\b/), a = !q && raw.match(/\bA(\d{4})\b/);
+  if (q) p.qnh = parseInt(q[1], 10); else if (a) { p.inHg = parseInt(a[1], 10) / 100; p.qnh = p.inHg * 33.8639; }
+  return p;
+}
+// PFD OAT(지면 기온) · QNH — 가장 최근에 받거나 본 METAR 로
+function metarApply(p) {
+  if (p.temp != null) _oatSurfaceC = p.temp;
+  if (p.qnh != null) window._qnhHpa = p.qnh;
 }
 
 async function fetchWx(type) {
@@ -773,14 +796,7 @@ async function fetchWx(type) {
 
   try {
     if (type === 'METAR') {
-      let raw = '';
-      try {
-        raw = await raceValid(
-          [_ivaoMetar(icao, sig), _vatsimMetar(icao, sig), _metarTafScrape(icao, sig)],
-          v => typeof v === 'string' && v.length >= 8 && v.toUpperCase().includes(icao)
-        );
-      } catch { raw = ''; }
-
+      const raw = await metarFetch(icao, sig, true);
       if (raw.length < 8) {
         resultEl.innerHTML = `<span style="color:#ff8800;">${icao}: METAR 없음</span> — ${AMO_LINK}`;
         return;
@@ -828,73 +844,12 @@ async function fetchWx(type) {
   }
 }
 
-// Regex-based METAR parser — works on raw METAR string
-function _parseMetar(raw) {
-  const p = { time:'---', wind:'---', vis:'---', wx:'', sky:[], temp:'---', qnh:'---' };
-
-  // Time: DDHHmmZ
-  const tm = raw.match(/\b(\d{2})(\d{2})(\d{2})Z\b/);
-  if (tm) p.time = `${tm[1]}일 ${tm[2]}:${tm[3]}Z`;
-
-  // Wind: VRB or 3-digit dir, 2-3 digit speed, optional gust, KT or MPS
-  const wm = raw.match(/\b(VRB|\d{3})(\d{2,3})(G(\d{2,3}))?(KT|MPS)\b/);
-  if (wm) {
-    const dir = wm[1] === 'VRB' ? 'VRB' : wm[1] + '°';
-    p.wind = `${dir} ${wm[2]}${wm[5]}${wm[4] ? ' G' + wm[4] + wm[5] : ''}`;
-  }
-
-  // CAVOK
-  if (/\bCAVOK\b/.test(raw)) {
-    p.vis = 'CAVOK (>10km, 무구름, 기상현상 없음)';
-    p.sky = ['CAVOK'];
-  } else {
-    // Metric visibility: 4-digit (meters)
-    const vm = raw.match(/\b(9999|\d{4})\b/);
-    if (vm) {
-      const m = parseInt(vm[1]);
-      p.vis = m >= 9999 ? '10km 이상' : `${m}m`;
-    }
-    // SM visibility (US format)
-    const sm = raw.match(/\b(\d+(?:\/\d+)?)\s*SM\b/);
-    if (sm) p.vis = `${sm[1]}SM (${(parseFloat(sm[1]) * 1.852).toFixed(1)}km)`;
-
-    // Present weather (simplified: tokens between vis and clouds)
-    const wxM = raw.match(/\b([-+]?(?:VC)?(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|FG|BR|SA|DU|HZ|FU|PY|VA|PO|SQ|FC|SS|DS)+)\b/g);
-    if (wxM) p.wx = wxM.join(' ');
-
-    // Cloud layers: FEW/SCT/BKN/OVC + 3-digit height + optional CB/TCU
-    const skRe = /\b(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?\b/g;
-    let sk;
-    while ((sk = skRe.exec(raw)) !== null)
-      p.sky.push(`${sk[1]} ${parseInt(sk[2]) * 100}ft${sk[3] ? ' ' + sk[3] : ''}`);
-    if (!p.sky.length && /\b(SKC|CLR|NSC|NCD)\b/.test(raw)) p.sky.push('Clear');
-  }
-
-  // Temp/Dew: ##/## or M##/## etc.
-  const tdm = raw.match(/\b(M?\d{1,2})\/(M?\d{1,2})\b/);
-  if (tdm) {
-    const toC = s => uTemp(parseInt(s.replace('M', '-'), 10));
-    p.temp = `${toC(tdm[1])} / DP ${toC(tdm[2])}`;
-    // PFD OAT 계산용 지면 온도 갱신(가장 최근 조회한 METAR 기준)
-    _oatSurfaceC = parseInt(tdm[1].replace('M', '-'), 10);
-  }
-
-  // QNH
-  const qm = raw.match(/\bQ(\d{4})\b/);
-  if (qm) { p.qnh = `Q${qm[1]} hPa`; window._qnhHpa = parseInt(qm[1], 10); }
-  else {
-    const am = raw.match(/\bA(\d{4})\b/);
-    if (am) { p.qnh = `${(parseInt(am[1]) / 100).toFixed(2)} inHg (≈${Math.round(parseInt(am[1]) / 100 * 33.8639)} hPa)`; window._qnhHpa = parseInt(am[1]) / 100 * 33.8639; }
-  }
-
-  return p;
-}
-
 function renderWxMetar(text, el, icao) {
   // text may contain multiple METARs (one per line) — use the most recent
   const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 5);
   const raw = lines[0];
-  const p = _parseMetar(raw);
+  const p = metarParse(raw), z = (n, w) => String(n).padStart(w, '0'), sm = p.visSM, W = p.wind, sky = p.sky.filter(L => L.cov !== 'VV');
+  metarApply(p);   // 가장 최근에 본 METAR 로 OAT · QNH
 
   const ROW = (lbl, val, clr) =>
     `<div style="display:grid;grid-template-columns:60px 1fr;gap:4px;margin-bottom:4px;">` +
@@ -904,13 +859,13 @@ function renderWxMetar(text, el, icao) {
   el.innerHTML =
     `<div style="color:#00ff88;font-size:20px;font-weight:bold;margin-bottom:5px;letter-spacing:0.5px;">${icao} — METAR</div>` +
     `<div style="color:#559955;font-size:16px;margin-bottom:8px;word-break:break-all;line-height:1.6;border-left:2px solid #1a3a1a;padding-left:5px;">${raw}</div>` +
-    ROW('TIME', p.time) +
-    ROW('WIND', p.wind) +
-    ROW('VIS',  p.vis) +
-    (p.wx ? ROW('WX', p.wx, '#ffaa44') : '') +
-    ROW('SKY',  p.sky.join('  ') || '---') +
-    ROW('TEMP', p.temp) +
-    ROW('QNH',  p.qnh, '#66ccff') +
+    ROW('TIME', p.time ? `${p.time[0]}일 ${p.time[1]}:${p.time[2]}Z` : '---') +
+    ROW('WIND', W ? `${W.dir == null ? 'VRB' : z(W.dir, 3) + '°'} ${z(W.spd, 2)}${W.unit}${W.gust != null ? ` G${z(W.gust, 2)}${W.unit}` : ''}` : '---') +
+    ROW('VIS',  p.cavok ? 'CAVOK (>10km, 무구름, 기상현상 없음)' : sm ? `${sm}SM (${p.visKm.toFixed(1)}km)` : p.visM != null ? (p.visM >= 9999 ? '10km 이상' : `${p.visM}m`) : '---') +
+    (p.wx.length ? ROW('WX', p.wx.join(' '), '#ffaa44') : '') +
+    ROW('SKY',  p.cavok ? 'CAVOK' : sky.length ? sky.map(L => `${L.cov} ${L.ft}ft${L.cb ? ' ' + L.cb : ''}`).join('  ') : p.clear ? 'Clear' : '---') +
+    ROW('TEMP', p.temp != null ? `${uTemp(p.temp)} / DP ${uTemp(p.dew)}` : '---') +
+    ROW('QNH',  p.inHg != null ? `${p.inHg.toFixed(2)} inHg (≈${Math.round(p.qnh)} hPa)` : p.qnh != null ? `Q${z(p.qnh, 4)} hPa` : '---', '#66ccff') +
     (lines.length > 1
       ? `<div style="color:#335533;font-size:16px;margin-top:5px;">+ ${lines.length - 1}건 추가 관측</div>`
       : '');

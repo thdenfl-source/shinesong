@@ -30,6 +30,7 @@ function mirrorSync(list) {
 function _mirrorDrop(host) {
   const r = _mirrors.get(host); if (!r) return;
   _mirrors.delete(host);
+  if (!_mirrors.size) frameOff('mirror');
   try { r.mo.disconnect(); } catch (e) { _swallow(e); }
   try { r.box.remove(); } catch (e) { _swallow(e); }
 }
@@ -49,7 +50,7 @@ function _mirrorMake(host, k, src) {
     '#mir-stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}' +
     '#mir-stage>*{position:relative !important;left:0 !important;top:0 !important;width:100% !important;height:100% !important;display:block !important;margin:0 !important;transform:none !important}';
   doc.head.appendChild(st);
-  const r = { k, src, host, box, ifr, doc, stage: doc.getElementById('mir-stage'), clone: null, dirty: true, srcCv: [], cv: [], w: 0, h: 0, f: 1, ox: 0, oy: 0 };
+  const r = { k, src, host, box, ifr, doc, stage: doc.getElementById('mir-stage'), clone: null, dirty: true, srcCv: [], cv: [], w: 0, h: 0, f: 1, ox: 0, oy: 0, t0: performance.now(), tFix: 0 };
   r.mo = new MutationObserver(() => { r.dirty = true; });
   r.mo.observe(src, { subtree: true, childList: true, attributes: true, characterData: true });
   // 누름 · 키를 진짜 화면으로
@@ -59,6 +60,7 @@ function _mirrorMake(host, k, src) {
     e.preventDefault();
   }, true));
   _mirrors.set(host, r);
+  if (_mirrors.size === 1) frameOn('mirror', _mirrorTick, 10);   // 거울이 있을 때만 돈다(단순화 6)
   _mirrorRender(r);
 }
 // 진짜 화면을 다시 복제(글자 · 속성이 바뀌었을 때) — id 는 그대로 둔다(거울은 제 문서라 본 문서의 id 와 겹치지 않는다)
@@ -128,14 +130,14 @@ function _mirrorFwd(r, e) {
   r.dirty = true;
 }
 // 거울을 그린다 — 10번/초(진짜 화면이 바뀌었으면 다시 복제 · 캔버스는 늘 옮긴다)
-setInterval(() => {
+//   단순화 6 — 거울이 하나도 없어도 늘 돌던 타이머 둘(0.1초 · 1초)을 그림 박자 하나로: 첫 거울이 생기면 켜고 마지막 거울을 거두면 끈다
+function _mirrorTick(now) {
   for (const [h, r] of _mirrors) {
     if (!h.isConnected || !r.src.isConnected) { _mirrorDrop(h); continue; }
+    if (!r.clone || (now - r.t0 < 5000 && now - r.tFix >= 1000)) { r.dirty = true; r.tFix = now; }   // 글꼴 · 스타일이 늦게 붙는 화면 — 처음 5초는 1초마다 다시 복제
     try { _mirrorRender(r); } catch (e) { _swallow(e); }
   }
-}, 100);
-// (글꼴 · 스타일이 늦게 붙는 화면 — 처음 몇 초는 1초마다 다시 복제)
-setInterval(() => { for (const r of _mirrors.values()) if (!r.clone || performance.now() - (r._t0 || (r._t0 = performance.now())) < 5000) r.dirty = true; }, 1000);
+}
 (function _mirrorCss() {
   const st = document.createElement('style');
   st.textContent = '.mirror-box{position:relative;flex:1 1 auto;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;background:#000}' +

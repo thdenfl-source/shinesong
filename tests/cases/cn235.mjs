@@ -221,6 +221,34 @@ export async function run(page, t) {
   t.ok(FM.pats.every(n => n >= 4) && FM.vnav && FM.tacco && FM.cbFail, `FMS — 수색 6가지(${FM.pats.join('·')} 지점) · VNAV 강하 · TACCO 면 조종석 CDU 잠김 · 차단기 FMS`);
   t.ok(FM.knob && FM.xfr && FM.mem && FM.sto && FM.mem10 && FM.lev && FM.wrap && FM.guard && FM.nav && FM.test, 'RTU — 노브 1MHz/25kHz · XFR/MEM 토글(XFR 무전기 맞춤 · MEM 기억 채널 10개 차례로) · STO(아래 주파수 → 지금 채널) · 범위 감김 · GUARD 121.5 · NAV 맞춤 · TEST');
   t.ok(FM.fmsHits >= 60 && FM.rtuHits >= 40, `FMS CDU · RTU 쪽 누를 자리(${FM.fmsHits} · ${FM.rtuHits})`);
+  // FMS 수색 패턴(단순화 10) — 사다리 · 확대 사각형은 헬기 수색 패턴과 같은 sarPatVerts(55-sar-pattern.js)로 셈하고 예전과 똑같은 점을 낸다
+  const PT = await page.evaluate(() => {
+    const r = {}, P = cn.fms.pat, keep = { ...P }, s0 = { lat: S.lat, lon: S.lon, hdg: S.hdg };
+    S.lat = 35.2; S.lon = 129.1; S.hdg = 250;
+    const at = (p, brg, dist) => { const b = brg * D2R; const [la, lo] = llOffM(p.lat, p.lon, Math.cos(b) * dist * NM2M, Math.sin(b) * dist * NM2M); return { lat: la, lon: lo }; };
+    // 예전 셈(단순화 10 앞의 fmsPattern 그대로)
+    const old = (t, d0, trk, S2, L, n) => {
+      const pts = [];
+      if (t === 'RISING LADDER') { let p = d0; for (let i = 0; i < n; i++) { const q = at(p, i % 2 ? trk + 180 : trk, L); pts.push(q); p = at(q, trk + 90, S2); if (i < n - 1) pts.push(p); } }
+      else { let p = d0; pts.push(p); for (let i = 0; i < n * 2; i++) { p = at(p, trk + 90 * i, S2 * (Math.floor(i / 2) + 1)); pts.push(p); } }
+      return pts;
+    };
+    const calls = [], v0 = window.sarPatVerts; window.sarPatVerts = (...a) => { calls.push(a[0]); return v0(...a); };
+    const same = (a, b) => a.length === b.length && a.every((p, i) => p.lat === b[i].lat && p.lon === b[i].lon);
+    r.eq = [['RISING LADDER', 2, 8, 6], ['RISING LADDER', 1.5, 5, 3], ['EXP SQUARE', 2, 8, 6], ['EXP SQUARE', 0.7, 8, 4]].map(([t, sp, len, n]) => {
+      Object.assign(P, { type: CN_PATS.indexOf(t), sp, len, n, trk: null, datum: 'PPOS' }); fmsPattern();
+      return same(S.wps, old(t, { lat: S.lat, lon: S.lon }, S.hdg, sp, len, Math.max(2, n)));
+    }).join(',');
+    window.sarPatVerts = v0; r.calls = calls.join(',');
+    // 같은 걸음이면 헬기 창과 CN FMS 가 같은 점 — 확대 사각형(다리 2n) = 헬기 ES
+    Object.assign(P, { type: CN_PATS.indexOf('EXP SQUARE'), sp: 1.2, n: 5 }); fmsPattern();
+    r.esSame = same(S.wps, sarPatVerts('ES', { lat: S.lat, lon: S.lon }, S.hdg, { S: 1.2, n: 10 }, at));
+    Object.assign(P, keep); Object.assign(S, s0);
+    try { clearFP(); afcsReleaseAll(); } catch (e) { /* */ }
+    return r;
+  });
+  t.eq(PT.eq, 'true,true,true,true', 'FMS 수색 패턴 — 사다리 · 확대 사각형이 예전과 똑같은 지점을 낸다');
+  t.ok(PT.calls === 'PS,PS,ES,ES' && PT.esSame, `FMS 수색 패턴은 헬기 수색 패턴과 같은 sarPatVerts 로 셈한다(${PT.calls})`);
   // 위 창 탭 — CN 화면(CENTER · GLARE · OVHD · C/B · CONSOLE · W&B · FMS · RTU · PED) · Vendor · LOWER 없음 · 화면 캔버스 누름 · 끌기
   const TB = await page.evaluate(async () => {
     const r = {};

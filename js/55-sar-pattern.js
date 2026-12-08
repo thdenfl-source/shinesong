@@ -30,20 +30,20 @@ function spatDatum(k = spat.datum) {
 }
 // 첫 침로(참) — 따로 정하지 않으면 지금 기수(자북 입력이면 참으로 바꾼다)
 function _spatTrk() { if (Number.isFinite(spat.trk)) { try { return typeof toTrue === 'function' ? toTrue(spat.trk) : spat.trk; } catch (e) { return spat.trk; } } return S.hdg || 0; }
+// 패턴 꼭짓점(기준점 포함 · 단순화 10) — 이 창과 CN-235 FMS(45-cn235fms.js — EXP SQUARE = ES · RISING LADDER = PS 에서 기준점 뺌)가 함께 쓴다
+//   T 첫 침로(참) · o: S 간격 · L 다리(PS) · R 반지름(VS) · n 다리 수 · at(점, 방위, NM) 한 걸음(기본 대권 · CN FMS 는 제 평면 근사)
+function sarPatVerts(type, d0, T, o, at = _spatAt) {
+  let p = { lat: d0.lat, lon: d0.lon }; const pts = [p];
+  if (type === 'ES') for (let i = 0; i < o.n; i++) pts.push(p = at(p, T + 90 * i, o.S * (Math.floor(i / 2) + 1)));
+  else if (type === 'PS') for (let i = 0; i < o.n; i++) { pts.push(p = at(p, i % 2 ? T + 180 : T, o.L)); if (i < o.n - 1) pts.push(p = at(p, T + 90, o.S)); }
+  else [1, 1, 2, 1, 2, 1, 1].forEach((k, i) => pts.push(p = at(p, T + 120 * i, o.R * k)));   // VS — 120° 오른쪽으로 R · R · 2R …
+  return pts;
+}
 // 패턴 지점들(기준점 포함) · 다리 길이 합
 function spatBuild(o = spat) {
-  const d0 = spatDatum(o.datum), T = _spatTrk(), pts = [{ lat: d0.lat, lon: d0.lon }];
-  const Sp = Math.max(0.1, +o.S || 1);
-  if (o.type === 'ES') {
-    const legs = Math.max(4, Math.round(+o.n || 8)); let p = pts[0];
-    for (let i = 0; i < legs; i++) { p = _spatAt(p, T + 90 * i, Sp * (Math.floor(i / 2) + 1)); pts.push(p); }
-  } else if (o.type === 'PS') {
-    const legs = Math.max(2, Math.round(+o.n || 6)), L = Math.max(0.5, +o.L || 6); let p = pts[0];
-    for (let i = 0; i < legs; i++) { p = _spatAt(p, i % 2 ? T + 180 : T, L); pts.push(p); if (i < legs - 1) { p = _spatAt(p, T + 90, Sp); pts.push(p); } }
-  } else {   // VS
-    const R = Math.max(0.2, +o.R || 2); let p = pts[0];
-    [1, 1, 2, 1, 2, 1, 1].forEach((k, i) => { p = _spatAt(p, T + 120 * i, R * k); pts.push(p); });
-  }
+  const d0 = spatDatum(o.datum), T = _spatTrk(), Sp = Math.max(0.1, +o.S || 1);
+  const pts = sarPatVerts(o.type === 'ES' || o.type === 'PS' ? o.type : 'VS', d0, T, { S: Sp, L: Math.max(0.5, +o.L || 6), R: Math.max(0.2, +o.R || 2),
+    n: o.type === 'ES' ? Math.max(4, Math.round(+o.n || 8)) : Math.max(2, Math.round(+o.n || 6)) });
   let len = 0; for (let i = 1; i < pts.length; i++) len += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
   const spd = Math.max(20, +o.spd || 90), min = len / spd * 60;
   // 덮는 면적 — ES · PS 는 길이 × 간격, VS 는 반지름 R 의 원(기준점 둘레를 촘촘히)
@@ -96,7 +96,7 @@ function spatRender() {
     <div class="spat-sum"><b>${b.len.toFixed(1)}</b> NM · <b>${Math.floor(b.min / 60)}:${String(Math.round(b.min % 60)).padStart(2, '0')}</b> 시간 · 면적 <b>${b.area.toFixed(1)}</b> NM² · 지점 <b>${b.pts.length}</b></div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-spatb="apply">✈ 비행계획에 깔기</button><button class="sim-btn" data-spatb="prev">🗺 지도에 보기</button></div></div>
     <div class="set-note">야간은 IAMSAR 권고처럼 간격을 좁히고 낮게 · 느리게 — 탐조등 0.3NM · 300ft · 60kt / NVG 0.6NM · 500ft. ES 는 기준점이 정확할 때, PS 는 넓은 구역, VS 는 작은 구역을 여러 번.</div></div>`;
-  appHookRun('spatRender');   // 58-help-qr — 도움말 카드
+  appHookRun('spatRender');   // 31-help — 제목 줄 ❓ · 새 기능 카드
 }
 const _spatWin = appModal('spat-wrap', {
   attr: 'spatb',

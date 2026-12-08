@@ -19,12 +19,12 @@ export async function run(page, t) {
   // ── 1 도구 메뉴 · 기능 찾기 · 도움말에서 연다 — 처음 카드(냉시동부터 · 이륙만 · 교범 안내) ──
   const M = await page.evaluate(() => ({ tools: TOOLS.some(x => x[1] === 'ffOpen'), find: FIND_ITEMS.some(x => x[1] === 'ffOpen'), act: typeof APP_ACT.ffOpen === 'function' }));
   t.ok(M.tools && M.find && M.act, '🛫 첫 비행 5분 — 도구 메뉴 · 기능 찾기에 있고 단추로 열린다');
-  await page.evaluate(() => { if (typeof tourStart === 'function') tourStart(); });
+  await page.evaluate(() => tourStart());   // ❓ 도움말 창의 🧭 처음 안내 탭
   await page.evaluate(() => APP_ACT.ffOpen());
   const C0 = await card(page);
-  const tourGone = await page.evaluate(() => !document.getElementById('acui-tour'));
+  const tourGone = await page.evaluate(() => document.getElementById('help-overlay').style.display === 'none');
   t.ok(!!C0 && /첫 비행 5분/.test(C0.title) && C0.acts.includes('ffStart[true]') && C0.acts.includes('ffStart[false]') && /교범/.test(C0.text) && tourGone,
-    `처음 카드 — 냉시동부터 · 이륙만 · '실제 절차는 교범' 안내 · 처음 안내 카드는 닫힘`);
+    `처음 카드 — 냉시동부터 · 이륙만 · '실제 절차는 교범' 안내 · 처음 안내(❓ 창)는 닫힘`);
 
   // ── 2 이륙만 — SIM → 호버(3초 머무름) → 40 kt → 500 ft → 기록 ──
   await page.click('#ff-card [data-act="ffStart"][data-arg="[false]"]');

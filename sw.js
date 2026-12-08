@@ -104,6 +104,7 @@ const CORE  = [
   './js/29b-storm.js',
   './js/30-scenario.js',
   './js/31-help.js',
+  './js/31b-help-guide.js',
   './js/32-callout.js',
   './js/33-train4.js',
   './js/34-infra.js',

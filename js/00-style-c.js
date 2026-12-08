@@ -285,7 +285,7 @@ html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 .tabs-scroll.sc-l.sc-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .tabs-scroll { scroll-behavior: smooth; }
 /* ③ 단추 — 모양 · 움직임 · 상태를 한 규칙으로: 누르면 살짝 눌림 · 자판으로 고르면 하늘색 테 · 못 쓰면 흐리게 */
-.sim-btn, .page-tab, .arc-u button, .acui-tour .sim-btn, .help-bar .sim-btn {
+.sim-btn, .page-tab, .arc-u button, .acui-tour .sim-btn {
   transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 0.08s ease;
 }
 .sim-btn:active, .arc-u button:active, .page-tab.tab-act:active { transform: translateY(1px) scale(0.98); }
@@ -348,20 +348,8 @@ html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 #lso-sig.lso-waveoff { border-color: var(--c-alert); animation: ui-toast-alert 0.8s ease-in-out infinite; } #lso-sig.lso-waveoff i { color: var(--c-alert); }
 #lso-sig.lso-hold { border-color: var(--c-caution); } #lso-sig.lso-hold i { color: var(--c-caution); }
 #lso-sig.lso-land i { color: var(--c-ok); }
-/* ── CN-235 투하 · CARP(57-cn-drop.js) ── */
-#drop-wrap { background: rgba(0, 0, 0, 0.25); }
-#drop-wrap .spat-box { width: min(600px, 96vw); }
-.drop-cue { margin: 6px 12px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--c-line); background: #0b1218; color: var(--c-text); font: bold 15px var(--f-mono); text-align: center; }
-.drop-cue.go { border-color: var(--c-ok); color: #001a08; background: var(--c-ok); animation: ui-toast-alert 0.6s ease-in-out infinite; }
-#drop-wrap .sim-btn small { opacity: 0.75; margin-left: 4px; }
-/* ── 새 기능 도움말 카드 · 설정 QR(58-help-qr.js) ── */
-#hc-wrap { z-index: 30010; }
-.hc-card { width: min(460px, 94vw); background: var(--c-panel); border: 1px solid var(--c-accent); border-radius: var(--r-lg); color: var(--c-text); padding: 10px 14px 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.55); }
-.hc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } .hc-h b { font-size: var(--fs-lg); }
-.hc-card ol { margin: 0 0 0 20px; line-height: 1.6; font-size: var(--fs-md); } .hc-card .sim-btn { flex: none; width: auto; padding: 4px 10px; }
+/* ── 수색 패턴 · 투하 창 제목 줄의 ❓(31-help.js — 새 기능 카드) · 설정 QR(58-help-qr.js) ── */
 .hc-btn { margin-left: auto; margin-right: 6px; }
-#help-wrap .hc-list { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 10px; border-bottom: 1px solid var(--c-line); margin-bottom: 8px; }
-#help-wrap .hc-list span { display: flex; flex-wrap: wrap; gap: 4px; } #help-wrap .hc-list .sim-btn { flex: none; width: auto; padding: 4px 8px; }
 #sqr-wrap .spat-box { width: min(440px, 96vw); }
 .sqr-qr { display: flex; justify-content: center; padding: 10px; background: #fff; margin: 8px 12px; border-radius: var(--r-md); min-height: 200px; align-items: center; color: #222; }
 .sqr-qr svg { width: min(300px, 80vw); height: auto; }

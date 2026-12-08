@@ -57,7 +57,7 @@ function envApply3d() {
 function envApply() {
   const h = document.documentElement;
   h.classList.toggle('env-dusk', env.tod === 'DUSK'); h.classList.toggle('env-night', env.tod === 'NIGHT');
-  h.classList.toggle('env-nvg', !!env.nvg);
+  h.classList.toggle('env-nvg', !!env.nvg); appHookRun('lightSync');   // 53 — 야간 모드 + NVG 면 녹색 조명
   h.classList.toggle('env-moon', env.tod === 'NIGHT' && (+env.moon || 0) > 0);
   h.classList.toggle('env-rain1', env.rain === 1); h.classList.toggle('env-rain2', env.rain === 2);
   // 빗줄기 — 3D 창 위(누름은 아래로 지나간다)
