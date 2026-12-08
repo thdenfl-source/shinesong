@@ -30,7 +30,7 @@ const GNS_KEY = 'gns430';
 const gns4 = { g: 0, p: 0, crsr: false, row: 0, ovl: null, sub: null, mrow: 0, dto: null, msgs: [], msgNew: false,
   wsel: {}, rng: 4, cdiSel: 'AUTO', mapUp: 'NORTH', dclr: 0, odo: 0, vmax: 0 };
 try {
-  const v = JSON.parse(localStorage.getItem(GNS_KEY) || 'null');
+  const v = lsJson(GNS_KEY, null);
   if (v) { if (GNS_RNG[v.rng] !== undefined) gns4.rng = v.rng; if (GNS_CDI_SEL.includes(v.cdiSel)) gns4.cdiSel = v.cdiSel; if (v.mapUp === 'TRACK') gns4.mapUp = 'TRACK'; }
 } catch (e) { _swallow(e); }
 function _gnsSave() { lsSetJson(GNS_KEY, { rng: gns4.rng, cdiSel: gns4.cdiSel, mapUp: gns4.mapUp }); }
@@ -43,7 +43,6 @@ function gnsMsg(t) {
 const _gM3 = t => { let v = Math.round(normA(typeof toMag === 'function' ? toMag(t) : t)); if (v === 0) v = 360; return String(v).padStart(3, '0'); };
 const _gDis = d => !Number.isFinite(d) ? '__._' : d < 10 ? d.toFixed(2) : d < 100 ? d.toFixed(1) : String(Math.round(d));
 const _gHm = min => { if (!Number.isFinite(min) || min < 0) return '__:__'; const m = Math.round(min); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
-const _gEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const _gTrk = () => Number.isFinite(S.trk) ? S.trk : S.hdg;
 const _gGs = () => Math.max(0, S.spd || 0);
 
@@ -336,7 +335,7 @@ function _gnsDefNav(n) {
   } catch (e) { _swallow(e); }
   const from = (S.wps && S.fwp >= 0 && S.wps[S.fwp]) ? (S.wps[S.fwp].ident || '').slice(0, 6) : (S.awp >= 0 ? 'D→' : '');
   const cdi = n.dev === null ? '<div class="b2r-cdi g4-cdi off">CDI</div>' : `<div class="b2r-cdi g4-cdi"><i style="left:${(50 + n.dev * 45).toFixed(1)}%"></i></div>`;
-  return `<div class="b2r-gnav g4-nav"><div class="b2r-gwpt">GPS&nbsp; ${from === 'D→' ? 'D→ ' : from ? _gEsc(from) + ' → ' : ''}<b>${_gEsc(n.wpt)}</b></div>${cdi}` +
+  return `<div class="b2r-gnav g4-nav"><div class="b2r-gwpt">GPS&nbsp; ${from === 'D→' ? 'D→ ' : from ? escHtml(from) + ' → ' : ''}<b>${escHtml(n.wpt)}</b></div>${cdi}` +
     `<div class="g4-2c">${_gRow('DIS', n.dis + 'nm')}${_gRow('GS', n.gs + 'kt')}${_gRow('DTK', n.dtk + '°')}${_gRow('TRK', n.trk + '°')}` +
     `${_gRow('BRG', brg + '°')}${_gRow('ETE', n.ete)}</div>${_gRow('XTK', xtk, 'g4-xtk')}</div>`;
 }
@@ -347,18 +346,18 @@ function _gnsList(title, rows, hdr) {
   return `<div class="g4-list"><em class="g4-t">${title}</em>${hdr ? `<div class="g4-li g4-hd">${hdr}</div>` : ''}${body || '<div class="g4-li">NONE WITHIN RANGE</div>'}</div>`;
 }
 function _gnsPop(title, items, row) {
-  return `<div class="g4-pop"><em class="g4-t">${title}</em>${items.map((it, i) => `<div class="g4-li${i === row ? ' cur' : ''}${it.f ? '' : ' dim'}">${_gEsc(it.t)}</div>`).join('')}</div>`;
+  return `<div class="g4-pop"><em class="g4-t">${title}</em>${items.map((it, i) => `<div class="g4-li${i === row ? ' cur' : ''}${it.f ? '' : ' dim'}">${escHtml(it.t)}</div>`).join('')}</div>`;
 }
 function _gnsBody(n) {
   const o = gns4.ovl;
   if (o === 'MENU') { const m = _gnsMenu(); const back = gns4.ovl; gns4.ovl = gns4.menuBack || null; const under = _gnsBody(n); gns4.ovl = back; return under + _gnsPop(m.title, m.items, gns4.mrow); }
   if (o === 'DTO') {
     const t = gns4.dto || { buf: '', pos: 0 }, c = _gnsDtoCand(), shown = (t.edit ? (c && c.id.startsWith(t.buf.trim()) ? c.id : t.buf) : (c ? c.id : t.buf)).padEnd(6, '_').slice(0, 6);
-    const cells = shown.split('').map((ch, i) => `<span class="${t.edit && i === t.pos ? 'cur' : ''}${t.edit && i >= t.buf.length ? ' fill' : ''}">${ch === ' ' ? '_' : _gEsc(ch)}</span>`).join('');
+    const cells = shown.split('').map((ch, i) => `<span class="${t.edit && i === t.pos ? 'cur' : ''}${t.edit && i >= t.buf.length ? ' fill' : ''}">${ch === ' ' ? '_' : escHtml(ch)}</span>`).join('');
     const d = c ? distance(S.lat, S.lon, c.lat, c.lon) : NaN, b = c ? bearing(S.lat, S.lon, c.lat, c.lon) : NaN;
     const kind = c ? ({ APT: 'AIRPORT', VOR: 'VOR', NDB: 'NDB', INT: 'INTERSECTION', FPL: 'FLIGHT PLAN' }[c.cat] || c.cat) : '';
     return `<div class="g4-dto"><em class="g4-t">DIRECT TO</em><div class="g4-id">${cells}</div>` +
-      `${_gRow('TYPE', c ? kind : '— —')}${_gRow('NAME', c ? _gEsc(String(c.name || c.id).slice(0, 14)) + (c.freq ? ' ' + _gEsc(c.freq) : '') : 'NOT IN DATABASE')}` +
+      `${_gRow('TYPE', c ? kind : '— —')}${_gRow('NAME', c ? escHtml(String(c.name || c.id).slice(0, 14)) + (c.freq ? ' ' + escHtml(c.freq) : '') : 'NOT IN DATABASE')}` +
       `<div class="g4-2c">${_gRow('BRG', c ? _gM3(b) + '°' : '___')}${_gRow('DIS', c ? _gDis(d) + 'nm' : '__._')}</div>` +
       `${_gRow('CRS', c ? _gM3(b) + '°' : '___')}<div class="g4-act${c ? '' : ' off'}">Activate?</div></div>`;
   }
@@ -366,7 +365,7 @@ function _gnsBody(n) {
     const W = S.wps || [];
     const rows = W.map((w, i) => {
       const p = i > 0 ? W[i - 1] : null, dtk = p ? _gM3(bearing(p.lat, p.lon, w.lat, w.lon)) + '°' : '___', dis = p ? _gDis(distance(p.lat, p.lon, w.lat, w.lon)) : '';
-      return { h: `<span>${i === S.awp ? '→' : '&nbsp;'}${_gEsc((w.ident || 'WPT').slice(0, 7))}</span><span>${dtk}</span><span>${dis}</span>`, cls: i === S.awp ? 'act' : '' };
+      return { h: `<span>${i === S.awp ? '→' : '&nbsp;'}${escHtml((w.ident || 'WPT').slice(0, 7))}</span><span>${dtk}</span><span>${dis}</span>`, cls: i === S.awp ? 'act' : '' };
     });
     return _gnsList('ACTIVE FLIGHT PLAN', rows, '<span>WAYPOINT</span><span>DTK</span><span>DIS</span>');
   }
@@ -375,7 +374,7 @@ function _gnsBody(n) {
     return _gnsPop(s ? `${s.apt} — ${s.kind === 'APP' ? 'APPROACH' : s.kind === 'STAR' ? 'ARRIVAL' : 'DEPARTURE'}` : 'PROCEDURES', _gnsProcItems(), gns4.mrow);
   }
   if (o === 'MSG') {
-    const m = gns4.msgs.map(x => `<div class="g4-li">${_gEsc(x.t)}</div>`).join('') || '<div class="g4-li">NO MESSAGES</div>';
+    const m = gns4.msgs.map(x => `<div class="g4-li">${escHtml(x.t)}</div>`).join('') || '<div class="g4-li">NO MESSAGES</div>';
     return `<div class="g4-list"><em class="g4-t">MESSAGES</em>${m}</div>`;
   }
   const v = gnsView();
@@ -383,17 +382,17 @@ function _gnsBody(n) {
   if (v === 'NAV:MAP') return '<canvas class="g4-map" data-gmap="1"></canvas>';
   if (v === 'NAV:NAV/COM') {
     const nc = _gnsNavCom();
-    if (nc.locked) return `<div class="g4-list"><em class="g4-t">NAV/COM ${_gEsc(nc.id)}</em><div class="g4-li">${_gEsc(nc.name)} — 군 비행장 · 주파수 잠김</div></div>`;
-    return _gnsList(`NAV/COM ${_gEsc(nc.id)} ${_gEsc(nc.name)}`, nc.rows.map(r => ({ h: `<span>${r.k}</span><span>${r.f.toFixed(r.com ? 3 : 2)}</span><span>${r.com ? 'COM' : 'VLOC'}</span>` })),
+    if (nc.locked) return `<div class="g4-list"><em class="g4-t">NAV/COM ${escHtml(nc.id)}</em><div class="g4-li">${escHtml(nc.name)} — 군 비행장 · 주파수 잠김</div></div>`;
+    return _gnsList(`NAV/COM ${escHtml(nc.id)} ${escHtml(nc.name)}`, nc.rows.map(r => ({ h: `<span>${r.k}</span><span>${r.f.toFixed(r.com ? 3 : 2)}</span><span>${r.com ? 'COM' : 'VLOC'}</span>` })),
       gns4.crsr ? '<span>ENT → STBY</span>' : '');
   }
   if (v === 'NAV:POSITION') {
     let ll = ''; try { ll = sarFmtDdm(S.lat, S.lon); } catch (e) { _swallow(e); }
     const vr = gnsNearest('VOR', 1)[0], t = new Date();
-    return `<div class="g4-pos"><em class="g4-t">PRESENT POSITION</em><div class="g4-ll">${_gEsc(ll)}</div>` +
+    return `<div class="g4-pos"><em class="g4-t">PRESENT POSITION</em><div class="g4-ll">${escHtml(ll)}</div>` +
       `<div class="g4-2c">${_gRow('ALT', Math.round(S.alt || 0) + 'ft')}${_gRow('TRK', _gM3(_gTrk()) + '°')}${_gRow('GS', Math.round(_gGs()) + 'kt')}` +
       `${_gRow('UTC', `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}:${String(t.getUTCSeconds()).padStart(2, '0')}`)}</div>` +
-      (vr ? _gRow('REF VOR', `${_gEsc(vr.id)} ${_gM3(bearing(vr.lat, vr.lon, S.lat, S.lon))}° FR ${_gDis(vr.d)}nm`) : '') + '</div>';
+      (vr ? _gRow('REF VOR', `${escHtml(vr.id)} ${_gM3(bearing(vr.lat, vr.lon, S.lat, S.lon))}° FR ${_gDis(vr.d)}nm`) : '') + '</div>';
   }
   if (v === 'NAV:SATELLITE STATUS') {
     const m = Math.floor(Date.now() / 60000), prn = [2, 5, 7, 9, 12, 15, 17, 20, 24, 26, 29, 31];
@@ -407,22 +406,22 @@ function _gnsBody(n) {
       const d = distance(S.lat, S.lon, w.lat, w.lon), gs = _gGs();
       if (gs > 5 && d > 0.05) { const min = d / gs * 60, vs = (tgt - (S.alt || 0)) / min; req = `${vs >= 0 ? '+' : '−'}${Math.abs(Math.round(vs / 10) * 10)}`; const need = Math.abs((S.alt || 0) - tgt) / 500; ttd = _gHm(Math.max(0, min - need)); }
     }
-    return `<div class="g4-pos"><em class="g4-t">VERTICAL NAV</em>${_gRow('TGT ALT', tgt !== null ? Math.round(tgt) + 'ft' : '_____ft')}${_gRow('AT WPT', w ? _gEsc(w.ident || 'WPT') : '_____')}` +
+    return `<div class="g4-pos"><em class="g4-t">VERTICAL NAV</em>${_gRow('TGT ALT', tgt !== null ? Math.round(tgt) + 'ft' : '_____ft')}${_gRow('AT WPT', w ? escHtml(w.ident || 'WPT') : '_____')}` +
       `${_gRow('VS TGT', '−500fpm')}${_gRow('VS REQ', req + 'fpm')}${_gRow('TIME TO VNAV', ttd)}<div class="g4-hint">VNAV 고도는 비행계획 지점 카드에서 넣는다</div></div>`;
   }
   if (/^WPT:/.test(v)) {
     const cat = GNS_CAT[_gnsPage()], s = _gnsWptSel(cat);
     if (!s) return `<div class="g4-pos"><em class="g4-t">${_gnsPage()}</em><div class="g4-li">NO DATA</div></div>`;
     let ll = ''; try { ll = sarFmtDdm(s.lat, s.lon); } catch (e) { ll = `${s.lat.toFixed(4)} ${s.lon.toFixed(4)}`; }
-    return `<div class="g4-pos"><em class="g4-t">${_gnsPage()} ${s.i + 1}/${s.n}</em><div class="g4-wid${gns4.crsr ? ' cur' : ''}">${_gEsc(s.id)}</div>` +
-      `${_gRow('NAME', _gEsc(String(s.name || s.id).slice(0, 16)))}${s.freq ? _gRow('FREQ', _gEsc(s.freq)) : ''}<div class="g4-ll">${_gEsc(ll)}</div>` +
+    return `<div class="g4-pos"><em class="g4-t">${_gnsPage()} ${s.i + 1}/${s.n}</em><div class="g4-wid${gns4.crsr ? ' cur' : ''}">${escHtml(s.id)}</div>` +
+      `${_gRow('NAME', escHtml(String(s.name || s.id).slice(0, 16)))}${s.freq ? _gRow('FREQ', escHtml(s.freq)) : ''}<div class="g4-ll">${escHtml(ll)}</div>` +
       `<div class="g4-2c">${_gRow('BRG', _gM3(bearing(S.lat, S.lon, s.lat, s.lon)) + '°')}${_gRow('DIS', _gDis(s.d) + 'nm')}</div></div>`;
   }
   if (v === 'AUX:TRIP PLANNING') {
     const W = S.wps || [], last = W[W.length - 1];
     let dis = NaN; if (last && S.awp >= 0) { dis = distance(S.lat, S.lon, W[S.awp].lat, W[S.awp].lon); for (let i = S.awp + 1; i < W.length; i++) dis += distance(W[i - 1].lat, W[i - 1].lon, W[i].lat, W[i].lon); }
     const gs = _gGs(), ete = gs > 5 ? dis / gs * 60 : NaN, eta = Number.isFinite(ete) ? new Date(Date.now() + ete * 60000) : null;
-    return `<div class="g4-pos"><em class="g4-t">TRIP PLANNING — P.POS → ${_gEsc(last ? last.ident : '____')}</em>` +
+    return `<div class="g4-pos"><em class="g4-t">TRIP PLANNING — P.POS → ${escHtml(last ? last.ident : '____')}</em>` +
       `${_gRow('DTK', last ? _gM3(bearing(S.lat, S.lon, last.lat, last.lon)) + '°' : '___')}${_gRow('DIS (FPL)', _gDis(dis) + 'nm')}${_gRow('GS', Math.round(gs) + 'kt')}` +
       `${_gRow('ETE', _gHm(ete))}${_gRow('ETA (UTC)', eta ? `${String(eta.getUTCHours()).padStart(2, '0')}:${String(eta.getUTCMinutes()).padStart(2, '0')}` : '__:__')}</div>`;
   }
@@ -439,7 +438,7 @@ function _gnsBody(n) {
   }
   if (/^NRST:/.test(v)) {
     const cat = GNS_CAT[_gnsPage().replace('NEAREST ', '')];
-    const rows = gnsNearest(cat).map(x => ({ h: `<span>${_gEsc(x.id)}</span><span>${_gM3(bearing(S.lat, S.lon, x.lat, x.lon))}°</span><span>${_gDis(x.d)}</span><span>${_gEsc(cat === 'APT' ? String(x.name || '').slice(0, 4) : x.freq || '')}</span>` }));
+    const rows = gnsNearest(cat).map(x => ({ h: `<span>${escHtml(x.id)}</span><span>${_gM3(bearing(S.lat, S.lon, x.lat, x.lon))}°</span><span>${_gDis(x.d)}</span><span>${escHtml(cat === 'APT' ? String(x.name || '').slice(0, 4) : x.freq || '')}</span>` }));
     return _gnsList(_gnsPage(), rows, `<span>IDENT</span><span>BRG</span><span>DIS</span><span>${cat === 'APT' ? '' : 'FREQ'}</span>`);
   }
   return '';
@@ -516,10 +515,8 @@ function _gnsMapPaint(c) {
   });
 }
 function gnsMapDraw() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
   document.querySelectorAll('#b206rad canvas[data-gmap]').forEach(c => {
-    const w = c.clientWidth, h = c.clientHeight; if (!(w > 20 && h > 20)) return;
-    const W = Math.round(w * dpr), H = Math.round(h * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    if (!canvasFit(c, { min: 20 })) return;
     try { _gnsMapPaint(c); } catch (e) { _swallow(e); }
   });
 }

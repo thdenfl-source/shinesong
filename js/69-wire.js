@@ -16,7 +16,7 @@ const WIRE_KINDS = {                 // 종류 → 색 · 이름
   aerial: { col: '#ff4fd8', name: '케이블카 · 삭도' }, bridge: { col: '#4fd8ff', name: '현수 · 사장교' },
 };
 const wire = { on: false, cells: new Map(), lines: [], busy: false, err: '', layer2d: null, warnT: {}, near: null, n: 0 };
-try { wire.on = localStorage.getItem(WIRE_KEY) === '1'; } catch (e) { _swallow(e); }
+wire.on = lsGet(WIRE_KEY, null) === '1';
 
 function _wireKind(tags) {
   tags = tags || {};
@@ -95,7 +95,7 @@ function _wireDraw3d(fresh) {
 }
 // ── 가까움 · 경고 ──
 function _wireSegM(lat, lon, a, b) {   // 점에서 선분까지(m) — 좁은 곳이라 평면으로
-  const k = Math.cos(lat * D2R), M = 111320;
+  const k = Math.cos(lat * D2R), M = M_PER_DEG;
   const ax = (a[1] - lon) * k * M, ay = (a[0] - lat) * M, bx = (b[1] - lon) * k * M, by = (b[0] - lat) * M;
   const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0;
   return Math.hypot(ax + t * dx, ay + t * dy);
@@ -116,7 +116,7 @@ function wireCheck(ra) {
   const now = Date.now();
   if (now - (wire.warnT[n.id] || 0) < WIRE_WARN_EVERY) return n;
   wire.warnT[n.id] = now;
-  try { uiToast(`⚡ WIRE — ${WIRE_KINDS[n.kind].name}${n.name ? ' ' + n.name : ''} ${Math.round(n.m)}m · 전파고도 ${Math.round(ra)}ft`, 'warn', 4000); } catch (e) { _swallow(e); }
+  uiToast(`⚡ WIRE — ${WIRE_KINDS[n.kind].name}${n.name ? ' ' + n.name : ''} ${Math.round(n.m)}m · 전파고도 ${Math.round(ra)}ft`, 'warn', 4000);
   try { speak('Wire'); } catch (e) { _swallow(e); }
   try { fdrNote(`WIRE 주의 — ${WIRE_KINDS[n.kind].name} ${Math.round(n.m)}m`, 'warn'); } catch (e) { _swallow(e); }
   return n;
@@ -124,7 +124,7 @@ function wireCheck(ra) {
 function toggleWires(force) {
   wire.on = force === undefined ? !wire.on : !!force;
   lsSet(WIRE_KEY, wire.on ? '1' : '0');
-  try { uiToast(wire.on ? '⚡ 송전선 · 케이블 — 켬(OpenStreetMap 자료 · 빠진 선이 있을 수 있습니다)' : '⚡ 송전선 · 케이블 — 끔', wire.on ? 'ok' : ''); } catch (e) { _swallow(e); }
+  uiToast(wire.on ? '⚡ 송전선 · 케이블 — 켬(OpenStreetMap 자료 · 빠진 선이 있을 수 있습니다)' : '⚡ 송전선 · 케이블 — 끔', wire.on ? 'ok' : '');
   if (wire.on) wireLoad().catch(e => _swallow(e)); else { _wireDraw2d(); _wireDraw3d(); }
   return wire.on;
 }

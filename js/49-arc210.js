@@ -44,7 +44,7 @@ function _arcMk() { return { op: 'TR+G', frq: 'PRST', man: 121.5, ch: 1, mar: 16
 const arc = {};
 ARC_UNITS.forEach(u => { arc[u] = _arcMk(); });
 try {
-  const v = JSON.parse(localStorage.getItem(ARC_KEY) || 'null');
+  const v = lsJson(ARC_KEY, null);
   if (v) ARC_UNITS.forEach(u => {
     if (!v[u]) return;
     Object.assign(arc[u], v[u], { edit: null, test: 0, pull: { op: false, frq: false }, hstep: null, scanI: 0, scanT: 0 });
@@ -153,12 +153,12 @@ function arcKnob(u, k, d) {
   if (k === 'op' || k === 'frq') {
     const L = k === 'op' ? ARC_OP : ARC_FRQ, cur = k === 'op' ? a.op : a.frq;
     let i = clamp(L.indexOf(cur) + d, 0, L.length - 1);
-    if (L[i] === ARC_PULL[k] && !a.pull[k]) { try { uiToast(`${ARC_PULL[k]} — 노브를 당긴(PULL) 뒤 돌립니다`, 'warn', 1500); } catch (e) { _swallow(e); } i = L.indexOf(cur); }
+    if (L[i] === ARC_PULL[k] && !a.pull[k]) { uiToast(`${ARC_PULL[k]} — 노브를 당긴(PULL) 뒤 돌립니다`, 'warn', 1500); i = L.indexOf(cur); }
     if (k === 'op') {
       if (a.op === 'OFF' && L[i] !== 'OFF') a.pull.frq = false;
       const was = a.op; a.op = L[i];
       if (a.op === 'TEST' && was !== 'TEST') a.test = performance.now() + 3000;
-      if (a.op === 'ZRO' && was !== 'ZRO') { a.pre = Array(ARC_NPRE).fill(null); a.man = 243.0; a.edit = null; try { uiToast(`${ARC_NAME[u]} ZRO — 프리셋 · 설정을 모두 지웠습니다`, 'warn', 2000); } catch (e) { _swallow(e); } }
+      if (a.op === 'ZRO' && was !== 'ZRO') { a.pre = Array(ARC_NPRE).fill(null); a.man = 243.0; a.edit = null; uiToast(`${ARC_NAME[u]} ZRO — 프리셋 · 설정을 모두 지웠습니다`, 'warn', 2000); }
       if (a.op !== 'CHNG PRST') { a.edit = null; a.hstep = null; }
     } else if (a.op !== 'OFF') { a.frq = L[i]; a.edit = null; }
   } else if (k === 'vol') a.vol = clamp(a.vol + d * 5, 0, 100);
@@ -191,15 +191,15 @@ function arcAct(u, act) {
   if (act === 'load') {                                         // LOAD/OFST
     if (a.op === 'CHNG PRST' && a.frq === 'PRST' && arcHdx(a) && a.hstep === 'tx') {        // 반이중 — 두 번째 LOAD 는 송신 주파수
       const t = a.edit !== null ? a.edit : arcHdxTx(a); a.htx[a.ch - 26] = t; a.edit = null; a.hstep = null;
-      try { uiToast(`${ARC_NAME[u]} PRESET ${a.ch} HDX TX ← ${Number.isFinite(t) ? t.toFixed(3) : '---'}`, 'ok', 1600); } catch (e) { _swallow(e); }
+      uiToast(`${ARC_NAME[u]} PRESET ${a.ch} HDX TX ← ${Number.isFinite(t) ? t.toFixed(3) : '---'}`, 'ok', 1600);
     } else if (a.op === 'CHNG PRST' && a.frq === 'PRST' && a.edit !== null) {
       a.pre[a.ch - 1] = a.edit; a.edit = null;
-      try { uiToast(`${ARC_NAME[u]} PRESET ${String(a.ch).padStart(2, '0')} ← ${a.pre[a.ch - 1].toFixed(3)}${arcHdx(a) ? ' (RX) — 송신 주파수를 고치고 LOAD' : ''}`, 'ok', 1600); } catch (e) { _swallow(e); }
+      uiToast(`${ARC_NAME[u]} PRESET ${String(a.ch).padStart(2, '0')} ← ${a.pre[a.ch - 1].toFixed(3)}${arcHdx(a) ? ' (RX) — 송신 주파수를 고치고 LOAD' : ''}`, 'ok', 1600);
       if (arcHdx(a)) { a.hstep = 'tx'; a.edit = arcHdxTx(a); }
     } else if (a.frq === 'MAR') a.shore = !a.shore;
     else if (a.frq === 'MAN' && arcIn833(a.man)) {                                          // ICAO 대역 — 25kHz ⇄ 8.33kHz
       a.s833 = !a.s833; a.man = a.s833 ? arc833Snap(a.man) : arcSnap(a.man, 1);
-      try { uiToast(`${ARC_NAME[u]} 채널 간격 ${a.s833 ? '8.33' : '25'} kHz`, 'ok', 1400); } catch (e) { _swallow(e); }
+      uiToast(`${ARC_NAME[u]} 채널 간격 ${a.s833 ? '8.33' : '25'} kHz`, 'ok', 1400);
     }
   }
   _arcSave(); arcRender();

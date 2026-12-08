@@ -11,13 +11,7 @@ let _uiBeepT = 0;
 function uiAlertBeep() {
   if (typeof sndOn === 'undefined' || !sndOn || typeof _snd === 'undefined' || !_snd || !_snd.ctx) return false;
   const now = performance.now(); if (now - _uiBeepT < 1500) return false; _uiBeepT = now;
-  try {
-    const c = _snd.ctx, t0 = c.currentTime, g = c.createGain(), v = 0.18 * (typeof sndVolGain === 'function' ? sndVolGain() : 1);
-    g.gain.value = 0; g.connect(c.destination);
-    [0, 0.22].forEach(d => { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 880; o.connect(g); o.start(t0 + d); o.stop(t0 + d + 0.12);
-      g.gain.setValueAtTime(v, t0 + d); g.gain.setValueAtTime(0, t0 + d + 0.12); });
-    return true;
-  } catch (e) { _swallow(e); return false; }
+  return appBeep([[880, 0, 0.12], [880, 0.22, 0.12]], { ac: _snd.ctx, type: 'square', vol: 0.18 * (typeof sndVolGain === 'function' ? sndVolGain() : 1), ramp: 0.002 });
 }
 // ⑤ NVG 호환 조명 — 야간 모드 + NVG 를 쓰면 body.nvg-light
 function dzLightSync() {

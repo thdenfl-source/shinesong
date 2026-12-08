@@ -171,7 +171,7 @@ function cnTqCmd() { return cn.pl >= 0 ? 8 + 92 * cn.pl : 8 + 100 * -cn.pl; }
 function cnFlapSet(f) { if (CN_P.flaps.includes(+f)) { cn.flapSel = +f; _cnRedraw(); } }
 function cnFlapStep(d) { const F = CN_P.flaps, i = F.indexOf(cn.flapSel); cnFlapSet(F[clamp(i + d, 0, F.length - 1)]); }
 function cnGearSet(dn) {
-  if (!dn && cn.onGnd) { try { uiToast('땅 위에서는 착륙장치를 올리지 않는다(WOW)', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (!dn && cn.onGnd) { uiToast('땅 위에서는 착륙장치를 올리지 않는다(WOW)', 'warn'); return; }
   cn.gearDn = !!dn; _cnRedraw();
 }
 function cnGearToggle() { cnGearSet(!cn.gearDn); }
@@ -234,7 +234,7 @@ function fwFly(dt) {
     const grade = cn.belly ? '동체 착륙(GEAR UP)' : v <= 360 ? '부드러운 접지' : v <= 600 ? '단단한 접지' : '충격 착륙';
     cn.lastTd = { vs: v, spd: S.spd, grade };
     try { if (typeof simLastTouchdown !== 'undefined') simLastTouchdown = { vs: v, spd: S.spd, grade }; } catch (e) { _swallow(e); }
-    try { uiToast(`접지 ${Math.round(v)}fpm · ${Math.round(S.spd)}kt — ${grade}`, cn.belly || v > 600 ? 'err' : v > 360 ? 'warn' : '', 4000); } catch (e) { _swallow(e); }
+    uiToast(`접지 ${Math.round(v)}fpm · ${Math.round(S.spd)}kt — ${grade}`, cn.belly || v > 600 ? 'err' : v > 360 ? 'warn' : '', 4000);
     try { if (typeof cnSysEvent === 'function') cnSysEvent('touchdown', v); } catch (e) { _swallow(e); }
     cn.gamma = 0;
   }
@@ -243,7 +243,7 @@ function fwFly(dt) {
   try { _simOnGnd = cn.onGnd; } catch (e) { _swallow(e); }
   cnLeverStep(a, dt); cnMechStep(dt);
   if (cn.gust) cn.pl = Math.min(cn.pl, 0.12);
-  if (cn.pl < 0 && S.spd > 120) { cn.pl = 0; if (!cn._revWarn) { cn._revWarn = true; try { uiToast('역추력 — 120KIAS 위에서는 쓰지 않는다(AOM)', 'warn'); } catch (e) { _swallow(e); } } } else if (S.spd < 110) cn._revWarn = false;
+  if (cn.pl < 0 && S.spd > 120) { cn.pl = 0; if (!cn._revWarn) { cn._revWarn = true; uiToast('역추력 — 120KIAS 위에서는 쓰지 않는다(AOM)', 'warn'); } } else if (S.spd < 110) cn._revWarn = false;
   try { if (typeof cnSysStep === 'function') cnSysStep(dt); } catch (e) { _swallow(e); }
   const sig = cnSigma(), tr = tasRatio();
   let vT = Math.max(0, S.spd) * KT * tr;                     // 진대기속도(m/s)
@@ -330,7 +330,7 @@ function fwFly(dt) {
 // ── 조종간 단추(AOM 그림 1-1-14) — AP(오토파일럿 끊기) · GA(복행) · SYN(맞춤) · PTT ──
 function cnApDisc() {
   const was = cn.ap; cn.ap = false; cn.ga = false;
-  if (was) { cn.apWarn = 4; try { uiToast('AUTOPILOT DISCONNECT', 'warn', 2500); } catch (e) { _swallow(e); } try { fdrNote('AP 끊김(조종간 AP)'); } catch (e) { _swallow(e); } }
+  if (was) { cn.apWarn = 4; uiToast('AUTOPILOT DISCONNECT', 'warn', 2500); try { fdrNote('AP 끊김(조종간 AP)'); } catch (e) { _swallow(e); } }
   _cnRedraw();
 }
 function cnApEng() {
@@ -350,7 +350,7 @@ function cnGa() {
   if (cn.flapSel === 23) cnFlapSet(15);
   const cfg = (typeof joyAxes === 'object' && joyAxes) ? joyAxes.coll : null;
   if (!(cfg && cfg.abs)) cn.pl = 1;
-  try { uiToast('GO AROUND — FD 복행 자세 · 플랩 APPR · 최대 출력', '', 3000); } catch (e) { _swallow(e); }
+  uiToast('GO AROUND — FD 복행 자세 · 플랩 APPR · 최대 출력', '', 3000);
   _cnRedraw();
 }
 function cnRudTrim(d) { cn.rudTrim = clamp(Math.round((cn.rudTrim + d) * 20) / 20, -1, 1); _cnRedraw(); }

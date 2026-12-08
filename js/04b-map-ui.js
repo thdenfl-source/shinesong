@@ -113,7 +113,7 @@ function syncFcp3d() {
 }
 function toggleFcp3d(side) {
   if (!fcp3dAvail()) {
-    try { uiToast('FCP 는 Cockpit Mode 화면에서 엽니다 — 분할 화면은 PFD 아래에 FCP 가 있습니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast('FCP 는 Cockpit Mode 화면에서 엽니다 — 분할 화면은 PFD 아래에 FCP 가 있습니다', '', 2500);
     return;
   }
   fcpL = !fcpL; fcpR = false;          // 한 창(왼쪽 아래)

@@ -21,7 +21,7 @@ const ATC_AUTO_S = 15;   // 자동 PAR 유도 — 몇 초마다 부르는가
 const ATC_INT_MAX = 45, ATC_INT_PER_NM = 90;   // 좌우 유도 — 45° NAV 원칙: 중심선에서 0.5NM 이상이면 45° 로 붙이고, 가까울수록 줄인다(1NM 당 90° · 5° 아래로는 내리지 않는다)
 const ATC_UNITS = { APP: 'approach', TWR: 'tower', GCA: 'precision' };
 const atc = Object.assign({ apt: 'RKPK', rwy: '', view: 'both', rng: 20, own: true, auto: false, unit: 'APP' },
-  (() => { try { return JSON.parse(localStorage.getItem('atcCfg') || 'null') || {}; } catch (e) { return {}; } })(),
+  (() => { try { return lsJson('atcCfg', null) || {}; } catch (e) { return {}; } })(),
   { sel: null, hist: {}, histT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
 function _atcSave() { lsSetJson('atcCfg', { apt: atc.apt, rwy: atc.rwy, view: atc.view, rng: atc.rng, own: atc.own, auto: atc.auto, unit: atc.unit }); }
 const _aNE = (la0, lo0, la, lo) => ({ n: (la - la0) * 60, e: (lo - lo0) * 60 * Math.cos(la0 * D2R) });   // NM
@@ -40,7 +40,7 @@ function atcRwyEnds(apt = atc.apt) {
   for (const r of R.rwys || []) {
     const [i1, i2] = String(r.id).split('/');
     const mk = (id, a, b) => {
-      const v = _aNE(a[0], a[1], b[0], b[1]), hdg = (Math.atan2(v.e, v.n) * 180 / Math.PI + 360) % 360, L = Math.hypot(v.n, v.e);
+      const v = _aNE(a[0], a[1], b[0], b[1]), hdg = (Math.atan2(v.e, v.n) * R2D + 360) % 360, L = Math.hypot(v.n, v.e);
       const f = Math.min(ATC_TD_NM, L / 3) / Math.max(1e-6, L);
       return { id, thr: { lat: a[0], lon: a[1] }, end: { lat: b[0], lon: b[1] }, hdg, len: L, td: { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f }, elev: R.elev || 0 };
     };
@@ -77,7 +77,7 @@ function atcPar(t, E = atcRwy()) {
   const d = _aNE(E.td.lat, E.td.lon, t.lat, t.lon);
   const R = -(d.n * u.n + d.e * u.e), cross = d.n * r.n + d.e * r.e;                // R: 접지점 앞(접근 쪽)으로 NM · cross: 중심선 오른쪽(+) NM
   const h = (t.alt || 0) - E.elev, gpFt = Math.max(0, R) * 6076 * Math.tan(ATC_GP * D2R);
-  const elevDeg = R > 0.02 ? Math.atan2(h, R * 6076) * 180 / Math.PI : 0, azDeg = R > 0.02 ? Math.atan2(cross, R) * 180 / Math.PI : 0;
+  const elevDeg = R > 0.02 ? Math.atan2(h, R * 6076) * R2D : 0, azDeg = R > 0.02 ? Math.atan2(cross, R) * R2D : 0;
   const dE = elevDeg - ATC_GP, aA = Math.abs(azDeg), aE = Math.abs(dE);
   const inCov = R > 0 && R <= ATC_PAR_NM && aA <= 20 && elevDeg > -1 && elevDeg < 8;
   const elevTxt = aE < 0.15 ? 'on glidepath' : `${aE < 0.35 ? 'slightly ' : aE < 0.7 ? '' : 'well '}${dE > 0 ? 'above' : 'below'} glidepath`;
@@ -115,7 +115,7 @@ function atcSend(t, text, opt = {}) {
 function atcPhrase(k, t, v = {}) {
   if (!t) return null;
   const cs = t.cs, fac = atcFacSay(), apt = atcApt(), E = atcRwy(), rw = E ? _aRwySay(E.id) : '';
-  if (k === 'contact') { const d = apt ? _aNE(apt.lat, apt.lon, t.lat, t.lon) : { n: 0, e: 0 }, nm = Math.hypot(d.n, d.e), b = (Math.atan2(d.e, d.n) * 180 / Math.PI + 360) % 360;
+  if (k === 'contact') { const d = apt ? _aNE(apt.lat, apt.lon, t.lat, t.lon) : { n: 0, e: 0 }, nm = Math.hypot(d.n, d.e), b = (Math.atan2(d.e, d.n) * R2D + 360) % 360;
     return `${cs}, ${fac}, radar contact, ${Math.round(nm)} miles ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(b / 45) % 8]} of ${atc.apt}.`; }
   if (k === 'hdg') { const h = Number.isFinite(+v.hdg) ? +v.hdg : _aMag(t.hdg); const cur = _aMag(t.hdg), dl = ((h - cur + 540) % 360) - 180;
     return `${cs}, turn ${dl >= 0 ? 'right' : 'left'} heading ${_aSay3(h)}.`; }
@@ -131,7 +131,7 @@ function atcPhrase(k, t, v = {}) {
 // 조종사 쪽 — 지시를 듣는다(내 기체 · 다른 기기에서 온 것)
 function _atcHear(m) {
   try { speak(m.text); } catch (e) { _swallow(e); }
-  try { uiToast(`📡 ${m.from}: ${m.text}`, '', 7000); } catch (e) { _swallow(e); }
+  uiToast(`📡 ${m.from}: ${m.text}`, '', 7000);
   try { if (m.id !== 'local') fdrNote(`ATC ${m.from}: ${m.text}`); } catch (e) { _swallow(e); }
   atc.reply = m.id === 'local' ? null : { to: m.id, from: m.from, text: m.text, t: Date.now(), via: m.via || '' };   // via 'team' — TEAM WORK 방으로 답한다
   _atcReplyCard();
@@ -161,12 +161,12 @@ function atcOnWing(m) {
   if (m.type === 'ctl') {
     const fresh = !wing.ctl[m.id];
     wing.ctl[m.id] = { name: m.name, apt: m.apt, rwy: m.rwy, t: Date.now() };
-    if (fresh) { try { uiToast(`📡 관제 ${m.name} 이(가) 방에 들어왔습니다 — 지시를 따르십시오`, 'ok', 5000); } catch (e) { _swallow(e); } try { _wingRender(true); } catch (e) { _swallow(e); } }
+    if (fresh) { uiToast(`📡 관제 ${m.name} 이(가) 방에 들어왔습니다 — 지시를 따르십시오`, 'ok', 5000); try { _wingRender(true); } catch (e) { _swallow(e); } }
     return true;
   }
   if (m.type === 'atc') { if (m.to === wing.id || m.to === '*') _atcHear({ from: m.from, text: m.text, id: m.id }); return true; }
   if (m.type === 'atcr') {
-    if (m.to === wing.id) { atcLog('◀', `${m.cs}: ${m.text}`); try { uiToast(`📡 ${m.cs}: ${m.text}`, m.text === 'WILCO' ? 'ok' : 'warn', 3500); } catch (e) { _swallow(e); } }
+    if (m.to === wing.id) { atcLog('◀', `${m.cs}: ${m.text}`); uiToast(`📡 ${m.cs}: ${m.text}`, m.text === 'WILCO' ? 'ok' : 'warn', 3500); }
     return true;
   }
   return false;
@@ -219,11 +219,11 @@ function _atcBuild() {
     if (k === 'view') atc.view = v;
     else if (k === 'rng') atc.rng = +v;
     else if (k === 'own') atc.own = !atc.own;
-    else if (k === 'auto') { atc.auto = !atc.auto; atc.autoT = 0; try { uiToast(atc.auto ? `📡 자동 PAR 유도 켬 — ${ATC_AUTO_S}초마다 불러 줍니다` : '📡 자동 PAR 유도 끔'); } catch (er) { _swallow(er); } try { fdrNote(`ATC 자동 PAR 유도 ${atc.auto ? '켬' : '끔'}`); } catch (er) { _swallow(er); } }
+    else if (k === 'auto') { atc.auto = !atc.auto; atc.autoT = 0; uiToast(atc.auto ? `📡 자동 PAR 유도 켬 — ${ATC_AUTO_S}초마다 불러 줍니다` : '📡 자동 PAR 유도 끔'); try { fdrNote(`ATC 자동 PAR 유도 ${atc.auto ? '켬' : '끔'}`); } catch (er) { _swallow(er); } }
     else if (k === 'sel') atc.sel = v + (b.dataset.at.split(':').slice(2).length ? ':' + b.dataset.at.split(':').slice(2).join(':') : '');
     else if (k === 'say' && t) { const val = { hdg: R.querySelector('[data-atcv="ihdg"]').value, alt: R.querySelector('[data-atcv="ialt"]').value, spd: R.querySelector('[data-atcv="ispd"]').value };
-      if ((v === 'hdg' && val.hdg === '') || (v === 'alt' && val.alt === '') || (v === 'spd' && val.spd === '')) { try { uiToast('값을 먼저 넣으십시오', 'warn'); } catch (er) { _swallow(er); } return; }
-      const txt = atcPhrase(v, t, val); if (txt) atcSend(t, txt); else try { uiToast('PAR 범위 밖입니다(10NM · ±20° 안의 접근 쪽)', 'warn'); } catch (er) { _swallow(er); } }
+      if ((v === 'hdg' && val.hdg === '') || (v === 'alt' && val.alt === '') || (v === 'spd' && val.spd === '')) { uiToast('값을 먼저 넣으십시오', 'warn'); return; }
+      const txt = atcPhrase(v, t, val); if (txt) atcSend(t, txt); else uiToast('PAR 범위 밖입니다(10NM · ±20° 안의 접근 쪽)', 'warn'); }
     else if (k === 'free' && t) { const i = R.querySelector('[data-atcv="ifree"]'); const txt = i.value.trim(); if (txt) { atcSend(t, `${t.cs}, ${txt}`); i.value = ''; } }
     else if (k === 'wing') { toggleWing(); return; }
     _atcSave(); _atcRenderTop(); _atcRenderSide(); _atcDraw();
@@ -271,9 +271,8 @@ function _atcRenderSide() {
   el.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
 }
 function _atcFit(cv) {
-  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
-  if (W > 0 && H > 0 && (cv.width !== W || cv.height !== H)) { cv.width = W; cv.height = H; }
-  return { W: cv.width, H: cv.height, k: dpr };
+  const r = cv.getBoundingClientRect(), f = canvasFit(cv, { w: r.width, h: r.height });
+  return { W: cv.width, H: cv.height, k: f ? f.d : Math.min(2, window.devicePixelRatio || 1) };
 }
 function _atcPick(cv, e) {
   const apt = atcApt(); if (!apt) return;

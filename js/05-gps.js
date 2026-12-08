@@ -1243,7 +1243,7 @@ function toggleMapOrient() {
 }
 // ── 레인지 링(거리·방위 링) ──
 let rangeRingsOn = false, ringRadii = [5, 10];   // NM
-try { rangeRingsOn = localStorage.getItem('rangeRingsOn') === '1'; } catch(e) { _swallow(e); }
+rangeRingsOn = lsGet('rangeRingsOn', null) === '1';
 let _ringLayer = null;
 function _updateRangeRings() {
   if (_ringLayer) { leafMap.removeLayer(_ringLayer); _ringLayer = null; }
@@ -1404,11 +1404,7 @@ function drawHoldEntry() {
   const T = _holdEntryTarget();
   const fixEl = document.getElementById('hold-entry-fix');
 
-  const W = cv.clientWidth || 210, H = cv.clientHeight || 210;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  }
+  const W = cv.clientWidth || 210, H = cv.clientHeight || 210, dpr = canvasFit(cv, { w: W, h: H }).d;
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);

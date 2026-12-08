@@ -195,7 +195,7 @@ const RVC_WORKLET = `class RdCap extends AudioWorkletProcessor {
 registerProcessor('rvc-cap', RdCap);`;
 async function _rvcMicOpen() {
   const ac = appAudioCtx(); if (!ac) { _tmToast('📻 이 브라우저는 소리를 다루지 못합니다', 'warn', 3000); return false; }
-  try { if (ac.state === 'suspended') ac.resume(); } catch (e) { _swallow(e); }
+  appAudioResume(ac);
   if (rvc.mic && rvc.cap && rvc.micAc === ac && rvc.mic.getAudioTracks().some(x => x.readyState === 'live')) return true;
   _rvcMicClose();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { _tmToast('📻 마이크를 쓸 수 없습니다 — https 주소에서 여십시오', 'warn', 4000); return false; }
@@ -525,7 +525,6 @@ function rvcSetFreq(v) {
 // ── 누르기 — PTT 단추(누르고 있는 동안) · 주파수 · 마이크 · 소리 크기 · 전파 거리 · 키보드 V ──
 let _rvcUiPtt = false;
 document.addEventListener('pointerdown', e => {
-  if (rvc.on) { try { const ac = appAudioCtx(); if (ac && ac.state === 'suspended') ac.resume(); } catch (er) { _swallow(er); } }   // 손이 닿으면 소리를 깨운다(자동 재생 막힘)
   const b = e.target.closest && e.target.closest('[data-rvc="ptt"]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   if (!_rvcUiPtt) { _rvcUiPtt = true; radioPtt(true); }

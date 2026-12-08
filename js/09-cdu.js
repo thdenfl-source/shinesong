@@ -24,13 +24,13 @@ function saveSession() {
       nav: { obsOn, navSrc, navRadios, vorObsCrs },
       view: { mapHdgUp, followMode, leftSel, midSel, rightSel, tripleMode },
     };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+    lsSetJson(SESSION_KEY, snap);
   } catch(e) { _swallow(e); }
 }
 
 function restoreSession() {
   let snap = null;
-  try { snap = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) { _swallow(e); }
+  snap = lsJson(SESSION_KEY, null);
   if (!snap || snap.v !== 1 || (Date.now() - snap.ts) > SESSION_TTL) return false;
   try {
     const s = snap.s || {};
@@ -69,7 +69,7 @@ function restoreSession() {
 
 // ── 야간 모드 ──
 let nightMode = false;
-try { nightMode = localStorage.getItem('nightMode') === '1'; } catch(e) { _swallow(e); }
+nightMode = lsGet('nightMode', null) === '1';
 function applyNightMode() { document.body.classList.toggle('night-mode', nightMode); }
 function toggleNightMode() {
   nightMode = !nightMode;
@@ -80,7 +80,7 @@ function toggleNightMode() {
 
 // ── 근처 공항 자동 METAR → OAT/QNH 자동 반영 ──
 let autoMetarOn = true, _autoMetarLast = 0, _autoMetarIcao = '';
-try { autoMetarOn = localStorage.getItem('autoMetarOn') !== '0'; } catch(e) { _swallow(e); }
+autoMetarOn = lsGet('autoMetarOn', null) !== '0';
 function _nearestAirport() {
   let best = null, bd = Infinity;
   (WX_AIRPORTS || []).forEach(a => {
@@ -98,11 +98,10 @@ async function _autoMetarTick() {
   _autoMetarLast = Date.now();
   _autoMetarIcao = near.a.icao;
   try {
-    const ctl = new AbortController();
-    setTimeout(() => ctl.abort(), 6000);
+    const sig = sigT(6000);
     let raw = null;
-    try { raw = await _ivaoMetar(near.a.icao, ctl.signal); }
-    catch(e) { try { raw = await _vatsimMetar(near.a.icao, ctl.signal); } catch(e2) { _swallow(e2); } }
+    try { raw = await _ivaoMetar(near.a.icao, sig); }
+    catch(e) { try { raw = await _vatsimMetar(near.a.icao, sig); } catch(e2) { _swallow(e2); } }
     if (raw) _parseMetar(raw.split('\n')[0]);       // _oatSurfaceC 자동 갱신
   } catch(e) { _swallow(e); }
 }
@@ -184,7 +183,7 @@ async function goStartScreen() {
 
 // 주기적 + 이탈 시점 저장
 setInterval(saveSession, 4000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSession(); });
+appOnHide(() => saveSession());
 window.addEventListener('pagehide', saveSession);
 
 function init(){
@@ -315,7 +314,7 @@ let shipInputMode = 'SPD', shipInput = '';
 const SHIP_LVL_KT = { HI: 2, MID: 1, LO: 0 };
 const SHIP_VAR_RATE = 0.1;
 let shipLvl = 'LO';
-try { const v = localStorage.getItem('shipLvl'); if (v && SHIP_LVL_KT[v] !== undefined) shipLvl = v; } catch (e) { _swallow(e); }
+try { const v = lsGet('shipLvl', null); if (v && SHIP_LVL_KT[v] !== undefined) shipLvl = v; } catch (e) { _swallow(e); }
 let shipVar = 0, shipVarTgt = 0, shipVarNext = 0;
 function shipSpdNow() { return shipSpd > 0 ? Math.max(0, shipSpd + shipVar) : 0; }
 function shipVarStep(dt, rnd) {
@@ -350,7 +349,7 @@ const SHIP_ROLL_MAX = 10, SHIP_PITCH_MAX = 5, SHIP_ROLL_T = 9, SHIP_PITCH_T = 6.
 const SHIP_HEAVE_MAX = 3, SHIP_HEAVE_T = [7.5, 11.3], SHIP_GROUP_T = 23;
 let shipRollAmp = 0, shipPitchAmp = 0, shipHeaveAmp = 0, shipMotT = 0;
 try {
-  const a = JSON.parse(localStorage.getItem('shipMotion') || 'null');
+  const a = lsJson('shipMotion', null);
   if (a && Number.isFinite(a.r) && Number.isFinite(a.p)) {
     shipRollAmp = clamp(a.r, 0, SHIP_ROLL_MAX); shipPitchAmp = clamp(a.p, 0, SHIP_PITCH_MAX);
     if (Number.isFinite(a.h)) shipHeaveAmp = clamp(a.h, 0, SHIP_HEAVE_MAX);
@@ -479,15 +478,15 @@ function shipPlaceHeli() {
   try { if (typeof simParkBrake !== 'undefined') simParkBrake = false; } catch (e) { _swallow(e); }
   try { if (typeof simEmerBrake !== 'undefined') simEmerBrake = false; } catch (e) { _swallow(e); }
   const fwd = SHIP3D_TD.fwd, h = shipHdg * D2R;                   // 착함 원 한가운데(함정 가운데에서 30m 뒤)
-  S.lat = shipLat + fwd * Math.cos(h) / 111320;
-  S.lon = shipLon + fwd * Math.sin(h) / (111320 * Math.cos(shipLat * D2R));
+  S.lat = shipLat + fwd * Math.cos(h) / M_PER_DEG;
+  S.lon = shipLon + fwd * Math.sin(h) / mPerDegLon(shipLat);
   S.hdg = shipHdg;
   try { simStartGround(); } catch (e) { _swallow(e); }           // 갑판 높이에 세운다(simFloorFt 가 갑판을 본다)
   try { if (typeof _simOnDeck !== 'undefined') _simOnDeck = true; } catch (e) { _swallow(e); }   // 이미 갑판 위 — 함정 속도를 또 얹지 않는다
   try { selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }
   try { updateAcOnMap(); leafMap.setView([S.lat, S.lon]); } catch (e) { _swallow(e); }
   try { const m = document.getElementById('ship-menu'); if (m) m.classList.remove('open'); } catch (e) { _swallow(e); }
-  try { uiToast('헬기를 함정 갑판(착함 원)에 앉혔습니다', '', 2500); } catch (e) { _swallow(e); }
+  uiToast('헬기를 함정 갑판(착함 원)에 앉혔습니다', '', 2500);
 }
 // 함정이 흔들리는 동안 그 위 헬기가 느끼는 갑판 자세(헬기 기수 기준) — 피치(기수 들림 +) · 뱅크(오른쪽 내림 +)
 function shipDeckAttitude(hdg) {
@@ -521,10 +520,10 @@ function shipPlaceCoord(str) {
   const inp = document.getElementById('ship-coord-in');
   const txt = typeof str === 'string' ? str : (inp ? inp.value : '');
   const c = typeof sarParseCoord === 'function' ? sarParseCoord(txt) : null;
-  if (!c) { try { uiToast('좌표를 읽지 못했습니다 — 예: 35.2058, 129.1315 · N35 12.345 E129 07.890 · 35°12\'20"N 129°07\'53"E', 'warn', 4500); } catch (e) { _swallow(e); } return false; }
+  if (!c) { uiToast('좌표를 읽지 못했습니다 — 예: 35.2058, 129.1315 · N35 12.345 E129 07.890 · 35°12\'20"N 129°07\'53"E', 'warn', 4500); return false; }
   shipPlaceAt(c.lat, c.lon);
   let far = ''; try { far = ` · 기체에서 ${distance(S.lat, S.lon, c.lat, c.lon).toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, c.lat, c.lon))}°`; } catch (e) { _swallow(e); }
-  try { uiToast(`⛵ 함정 — ${typeof sarFmtDdm === 'function' ? sarFmtDdm(c.lat, c.lon) : c.lat.toFixed(4) + ', ' + c.lon.toFixed(4)}${far}`, 'ok', 4000); } catch (e) { _swallow(e); }
+  uiToast(`⛵ 함정 — ${typeof sarFmtDdm === 'function' ? sarFmtDdm(c.lat, c.lon) : c.lat.toFixed(4) + ', ' + c.lon.toFixed(4)}${far}`, 'ok', 4000);
   return true;
 }
 function updateShipMarker() {
@@ -727,8 +726,7 @@ const raceValid = (promises, guard) => {
       .catch(e => { lastErr = e; if (--pending === 0) reject(e); })
     );
   });
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000));
-  return Promise.race([race, timeout]);
+  return timeoutP(race, 3000);
 };
 
 async function _wxGet(url, sig) {
@@ -751,10 +749,7 @@ async function _wxGet(url, sig) {
     return body;
   };
 
-  const body = await Promise.race([
-    Promise.any(proxies.map(u => tryFetch(u))),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
-  ]);
+  const body = await timeoutP(Promise.any(proxies.map(u => tryFetch(u))), 3000);
 
   if (body) _wxCache.set(url, { data: body, ts: Date.now() });
   return body;
@@ -847,10 +842,7 @@ async function fetchWx(type) {
           if (t.length >= 10) return t;
           throw new Error('empty');
         };
-        rawTaf = await Promise.race([
-          Promise.any(proxies.map(u => fetchTaf(u))),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
-        ]);
+        rawTaf = await timeoutP(Promise.any(proxies.map(u => fetchTaf(u))), 3000);
       } catch { rawTaf = ''; }
 
       if (!rawTaf) { resultEl.innerHTML = `<span style="color:#ff8800;">${icao}: TAF 없음</span>`; return; }

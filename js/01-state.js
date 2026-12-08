@@ -10,7 +10,7 @@
 // 버튼이 조용히 죽어도 흔적이 남지 않아, 사용자가 화면을 보고 신고해야만 알 수 있었다.
 // 이제 모든 무시 예외는 여기를 지난다. 평소 동작은 종전과 같고(아무것도 안 함),
 // 디버그 모드에서만 콘솔에 남긴다. 최근 200건은 항상 메모리에 보관한다.
-//   디버그 켜기: URL 에 ?debug=1 · localhost · localStorage.setItem('debug','1')
+//   디버그 켜기: URL 에 ?debug=1 · localhost · lsSet('debug', '1')
 //   확인:        _swallowed()          최근 무시 예외 목록
 //                _swallowSummary()     메시지별 발생 횟수(반복되는 것이 진짜 문제)
 const _SWALLOW_LOG = [];
@@ -54,7 +54,7 @@ function _swallowSummary() {
 try {
   _DEBUG = /[?&]debug=1/.test(location.search)
         || location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-        || localStorage.getItem('debug') === '1';
+        || lsGet('debug', null) === '1';
 } catch (e) { _swallow(e); }
 // ══════════════════════════════════════════════════════
 // DATABASE
@@ -593,7 +593,7 @@ function updateHoverBtns() {
 }
 
 function toggleHoverPage() {
-  if (acFixedWing()) { try { uiToast('고정익(CN-235)에는 HOVER 화면이 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing()) { uiToast('고정익(CN-235)에는 HOVER 화면이 없습니다', 'warn'); return; }
   if (!hoverPageOn && !hoverEligible()) return;
   hoverPageOn = !hoverPageOn;
   if (hoverPageOn) {
@@ -613,7 +613,7 @@ function toggleHoverPage() {
 }
 
 function toggleGspd() {
-  if (acFixedWing() && !gspdOn) { try { uiToast('고정익(CN-235)에는 GSPD(호버 지상속도)가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing() && !gspdOn) { uiToast('고정익(CN-235)에는 GSPD(호버 지상속도)가 없습니다', 'warn'); return; }
   afcsCmd();
   gspdOn = !gspdOn;
   if (gspdOn) {
@@ -710,14 +710,7 @@ function collTrimStep(dir) {
 }
 // 목표 1,000ft 전 알림(1초 '삐')
 function altAlertTone() {
-  try {
-    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
-    const ac = _fmaAc; if (ac.state !== 'running') return;
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.type = 'sine'; o.frequency.value = 1000; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.02);
-    g.gain.setValueAtTime(0.09, t + 0.97); g.gain.linearRampToValueAtTime(0, t + 1.0);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1.05);
-  } catch (e) { _swallow(e); }
+  appBeep([[1000, 0, 1.0]], { vol: 0.09, ramp: 0.02 });
 }
 let altAlertCount = 0;
 // 한 걸음 — 1,000ft 전 알림 · 300ft 전 VS → ALT(무장이 걸린다)
@@ -749,16 +742,7 @@ function altLimStep(k, d) {
 }
 function altLimSrc(k) { const L = altLim[k]; if (!L) return; L.src = L.src === 'RA' ? 'BARO' : 'RA'; L.over = false; }
 function altLimTone(n) {
-  try {
-    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
-    const ac = _fmaAc; if (ac.state !== 'running') return;
-    for (let i = 0; i < n; i++) {
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.35;
-      o.type = 'square'; o.frequency.value = 750; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01);
-      g.gain.setValueAtTime(0.05, t + 0.22); g.gain.linearRampToValueAtTime(0, t + 0.25);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.3);
-    }
-  } catch (e) { _swallow(e); }
+  appBeep(Array.from({ length: n }, (_, i) => [750, i * 0.35, 0.25]), { type: 'square', vol: 0.05, ramp: 0.01 });
 }
 let altLimAlertCount = 0;
 function altLimTick() {
@@ -988,7 +972,7 @@ let hoverPosOn  = false;
 let hoverPosLat = null, hoverPosLon = null;
 
 function toggleHoverPosition() {
-  if (acFixedWing() && !hoverPosOn) { try { uiToast('고정익(CN-235)에는 호버 위치 유지가 없습니다', 'warn'); } catch (e) { _swallow(e); } return; }
+  if (acFixedWing() && !hoverPosOn) { uiToast('고정익(CN-235)에는 호버 위치 유지가 없습니다', 'warn'); return; }
   if (hoverPosOn) {
     hoverPosOn  = false;
     hoverPosLat = null;

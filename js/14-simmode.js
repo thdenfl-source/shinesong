@@ -51,7 +51,7 @@ function simSpaceDown(now) {
   simWheelBrake = true;
   if (now - _simSpaceAt <= 1000) {
     simParkBrake = !simParkBrake; _simSpaceAt = -1e9;
-    try { uiToast(simParkBrake ? 'PARKING BRAKE SET' : 'PARKING BRAKE RELEASE', simParkBrake ? 'warn' : '', 2000); } catch (e) { _swallow(e); }
+    uiToast(simParkBrake ? 'PARKING BRAKE SET' : 'PARKING BRAKE RELEASE', simParkBrake ? 'warn' : '', 2000);
     // 하부 콘솔 PARKING BRAKE 레버도 함께(SET · RELEASE)
     try { if (typeof ovhdSet === 'function') ovhdSet('parkBrake', simParkBrake ? 'SET' : 'RELEASE'); } catch (e) { _swallow(e); }
   } else _simSpaceAt = now;
@@ -81,7 +81,7 @@ let _simCoaxRevT = -1e9;
 function simCoaxRevNote(on) {
   if (!on || performance.now() - _simCoaxRevT < 20000) return;
   _simCoaxRevT = performance.now();
-  try { uiToast('KA-32 오토로테이션 — 출력이 빠져 페달이 거꾸로 듣습니다: 페달은 작게 · 속도를 붙이면 방향타가 잡아 줍니다', 'warn', 4500); } catch (e) { _swallow(e); }
+  uiToast('KA-32 오토로테이션 — 출력이 빠져 페달이 거꾸로 듣습니다: 페달은 작게 · 속도를 붙이면 방향타가 잡아 줍니다', 'warn', 4500);
   try { if (typeof fdrNote === 'function') fdrNote('KA-32 페달 역전(오토로테이션 저속)', 'warn'); } catch (e) { _swallow(e); }
 }
 function simCoaxYawK(tq, kt) {
@@ -301,7 +301,7 @@ function _gaClimb(fromAccel) {
   selSpd = fromAccel ? _gaSpdTgt : _gaSpd0;
 }
 function gaEngage() {
-  if (!simModeOn) { try { uiToast('G/A 는 SIM 모드에서 씁니다', '', 2000); } catch (e) { _swallow(e); } return; }
+  if (!simModeOn) { uiToast('G/A 는 SIM 모드에서 씁니다', '', 2000); return; }
   try { if (gspdOn) toggleGspd(); } catch (e) { _swallow(e); }
   try { if (gsOn || gsArmed) toggleGs(); } catch (e) { _swallow(e); }
   altHoldOn = false; crhtOn = false;
@@ -376,11 +376,11 @@ const TD_MIN_KT = 50, TD_MIN_AGL = 200, TD_ANG = 3, TD_AMBER_KT = 45, TD_DECPL_K
 let tdOn = false, _tdV0 = 0, _tdH0 = 1, _tdDecpl = false, _tdDone = false;
 function tdhEngage() {
   if (tdOn) { tdownRelease(); return; }
-  if (!simModeOn) { try { uiToast('T/D to H 는 SIM 모드에서 씁니다', '', 2000); } catch (e) { _swallow(e); } return; }
+  if (!simModeOn) { uiToast('T/D to H 는 SIM 모드에서 씁니다', '', 2000); return; }
   const ra = radarAltFt();
   if (S.spd < TD_MIN_KT || ra < TD_MIN_AGL || ra <= selHht + 10) {
     const why = S.spd < TD_MIN_KT ? `속도 ${TD_MIN_KT}kt 이상` : ra < TD_MIN_AGL ? `전파고도 ${TD_MIN_AGL}ft 이상` : 'HHT 보다 높은 곳';
-    try { uiToast(`T/D to H 조건 — ${why}에서 걸 수 있습니다`, '', 2500); } catch (e) { _swallow(e); }
+    uiToast(`T/D to H 조건 — ${why}에서 걸 수 있습니다`, '', 2500);
     return;
   }
   try { if (gspdOn) toggleGspd(); } catch (e) { _swallow(e); }
@@ -590,10 +590,10 @@ function simOeiInfo() {
 }
 function simOeiLim() { return simOeiMode === 'LOW' ? OEI_LO_SEC : OEI_25_SEC; }
 function simOeiToggle() {
-  if (simEng !== 1) { try { uiToast('OEI 출력 전환은 한 엔진 상황(OEI)에서만 씁니다', 'warn', 2500); } catch (e) { _swallow(e); } return false; }
+  if (simEng !== 1) { uiToast('OEI 출력 전환은 한 엔진 상황(OEI)에서만 씁니다', 'warn', 2500); return false; }
   simOeiMode = simOeiMode === 'HI' ? 'LOW' : 'HI'; simOeiT = 0;
   const txt = simOeiMode === 'HI' ? 'OEI HI — 2.5분 정격' : 'OEI LOW — 10분 정격';
-  try { uiToast(txt, '', 2500); } catch (e) { _swallow(e); }
+  uiToast(txt, '', 2500);
   try { if (typeof fdrNote === 'function') fdrNote(txt); } catch (e) { _swallow(e); }
   return true;
 }
@@ -652,7 +652,7 @@ function simEngApply(quiet) {
     else if (simEng === 1) msg = `ENG ${simEngFail} ${st[simEngFail]} — OEI(2.5분 정격)`;
     else msg = (st[1] === 'OFF' && st[2] === 'OFF') ? '두 엔진 OFF — 동력 없는 오토로테이션' : '두 엔진 IDLE — 동력 없는 오토로테이션';
   }
-  if (msg) { try { uiToast(msg, kind, 2500); } catch (e) { _swallow(e); } }
+  if (msg) { uiToast(msg, kind, 2500); }
 }
 function simEngAvail() {
   const m = mtaNow(), ice = typeof iceEngK === 'function' ? iceEngK() : 1;   // 엔진 착빙(29-env.js) — 엔진마다 최대 6% 덜 낸다
@@ -698,12 +698,12 @@ function _bump(x, c, w) { const d = Math.abs(((x - c + 540) % 360) - 180); retur
 let simTrFail = null, _trFailTq = 0, simTrYaw = 0, _simLastDt = 0.05;
 function simTrFailSet(mode) {
   // KA-32(동축 반전) — 꼬리로터가 없다. 그 기종의 방향 조종은 위 · 아래 로터 피치 차(페달) — 이것이 굳는 'coax'(방향 조종 고장)만 걸린다
-  if (mode && simCoax() && mode !== 'coax') { try { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 대신 방향 조종 고장(페달 차동 피치)을 거십시오', 'warn', 3000); } catch (e) { _swallow(e); } mode = null; }
+  if (mode && simCoax() && mode !== 'coax') { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 대신 방향 조종 고장(페달 차동 피치)을 거십시오', 'warn', 3000); mode = null; }
   if (mode === 'coax' && !simCoax()) mode = null;
   simTrFail = mode || null; _trFailTq = S.tq; simTrYaw = 0;
   try { if (typeof fdrNote === 'function') fdrNote(mode ? (mode === 'coax' ? 'KA-32 방향 조종 고장(페달 차동 피치)' : `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}`) : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
-  if (mode === 'coax') try { uiToast('KA-32 방향 조종 고장 — 페달이 굳었다: 출력을 천천히 · 속도 40kt 넘게(꼬리날개) · 활주 착륙', 'err', 6000); } catch (e) { _swallow(e); }
-  else if (mode) try { uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000); } catch (e) { _swallow(e); }
+  if (mode === 'coax') uiToast('KA-32 방향 조종 고장 — 페달이 굳었다: 출력을 천천히 · 속도 40kt 넘게(꼬리날개) · 활주 착륙', 'err', 6000);
+  else if (mode) uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000);
 }
 function simTrFailStep(dt, onGnd) {
   if (!simTrFail || onGnd) { simTrYaw *= Math.max(0, 1 - dt * 2); return; }
@@ -733,7 +733,7 @@ function simVrsEval(onGnd) {
       const grade = onGnd ? '실패' : loss <= 100 ? '좋음' : loss <= 300 ? '보통' : '늦음';
       R.last = { t: R.t, loss, how, grade }; R.on = false;
       const txt = `VRS 회복 — ${how} · ${R.t.toFixed(1)}초 · 고도 손실 ${Math.round(loss)}ft · ${grade}`;
-      try { uiToast(txt, grade === '좋음' ? '' : 'warn', 5000); } catch (e) { _swallow(e); }
+      uiToast(txt, grade === '좋음' ? '' : 'warn', 5000);
       try { if (typeof fdrNote === 'function') fdrNote(txt, grade === '좋음' ? '' : 'warn'); } catch (e) { _swallow(e); }
     }
   }
@@ -782,7 +782,7 @@ function simDitchCheck(vs, spd) {
   if (/성공/.test(grade) && sea > seaMax) grade = `전복 — 해상 상태 ${sea}(플로트 한계 ${seaMax})`;   // 높은 파도 — 플로트가 펴져도 넘어간다
   simDitchLast = { vs: v, spd: gs, armed, grade };
   const txt = `착수 ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(gs)}kt`;
-  try { uiToast(txt, /성공/.test(grade) ? '' : 'err', 6000); } catch (e) { _swallow(e); }
+  uiToast(txt, /성공/.test(grade) ? '' : 'err', 6000);
   try { if (typeof fdrNote === 'function') fdrNote(txt, /성공/.test(grade) ? '' : 'err'); } catch (e) { _swallow(e); }
   if (!/성공/.test(grade)) { S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); } }
   return true;
@@ -832,7 +832,7 @@ function simB206Hazards(dt, a, onGnd) {
     if (L.t > 0.3) L.r = Math.min(60, L.r + LOWG_ROLL * Math.min(1, (LOWG_N - L.n) / LOWG_N + 0.3) * dt);
     if (!L.warned && L.t > 0.5) {
       L.warned = true;
-      try { uiToast('LOW G — 사이클릭을 부드럽게 뒤로(G 회복) · 그다음 롤 바로잡기', 'err', 3500); } catch (e) { _swallow(e); }
+      uiToast('LOW G — 사이클릭을 부드럽게 뒤로(G 회복) · 그다음 롤 바로잡기', 'err', 3500);
       try { if (typeof fdrNote === 'function') fdrNote(`저중력 Low-G (n ${L.n.toFixed(2)})`, 'err'); } catch (e) { _swallow(e); }
     }
     if (L.t > 0.3 && (a.roll < -0.3 || S.bnk > 25)) L.bump += dt; else L.bump = Math.max(0, L.bump - dt * 0.5);
@@ -868,7 +868,7 @@ function simLteStep(dt, a, onGnd) {
   if (Math.abs(T.yaw) > 10 && !T.warned) {
     T.warned = true;
     const ped = side > 0 ? '왼쪽' : '오른쪽';
-    try { uiToast(`LTE — 기수가 저절로 돈다: ${ped} 페달 끝까지 · 사이클릭 앞으로(속도) · 고도 여유 있으면 컬렉티브 낮춤`, 'err', 4500); } catch (e) { _swallow(e); }
+    uiToast(`LTE — 기수가 저절로 돈다: ${ped} 페달 끝까지 · 사이클릭 앞으로(속도) · 고도 여유 있으면 컬렉티브 낮춤`, 'err', 4500);
     try { if (typeof fdrNote === 'function') fdrNote(`LTE (상대풍 ${rel0.toFixed(0)}° · ${windSpd.toFixed(0)}kt · ${V.toFixed(0)}kt)`, 'err'); } catch (e) { _swallow(e); }
   }
   if (Math.abs(T.yaw) < 3) T.warned = false;

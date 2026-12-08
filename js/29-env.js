@@ -21,7 +21,7 @@ const ENV_SEA_HEAVE = [0, 0.1, 0.3, 0.6, 1.0, 1.6, 2.4];   // 함정 상하 운�
 const ENV_SEA_DRIFT = [0, 0.1, 0.3, 0.6, 0.9, 1.3, 1.8];      // 익수자 바람 쪽 표류(kt) — 파도 · 바람에 밀린다
 const ENV_SEA_NAME = ['0 잔잔', '1 잔물결', '2 약', '3 보통', '4 약간 높음', '5 높음', '6 매우 높음'];
 const env = { tod: 'DAY', vis: 0, rain: 0, snow: 0, nvg: false, sea: 0, gust: 0, ceil: 0, ctop: 0, ldg: false, raCall: true, surface: 'normal', traffic: 0, tfcType: 'mix', tfcPat: 1, oat: 'auto', parked: true, iceSev: 2, iceDetFail: false, seaFog: 0, seaFogVis: 0.2, seaFogIimc: false, ts: 0, moon: 0 };
-try { Object.assign(env, JSON.parse(localStorage.getItem(ENV_KEY) || '{}')); } catch (e) { _swallow(e); }
+try { Object.assign(env, lsJson(ENV_KEY, {})); } catch (e) { _swallow(e); }
 function _envSave() { lsSetJson(ENV_KEY, env); }
 // 시정(km) → 안개가 짙어지는 자리(0 = 화면 가운데 · 1 = 지평선)
 function envFogBlend(km) { if (!(km > 0)) return 0.9; return clamp(0.06 * km, 0.02, 0.9); }
@@ -158,7 +158,7 @@ function envIceStep(dt) {
       envIce._shedNext = 0; envIce.shed = 3; envIce.shedN++;
       envIce.acc = cl(envIce.acc - 0.25);
       try { fdrNote('로터 얼음 떨어짐 — 진동', 'warn'); } catch (e) { _swallow(e); }
-      try { uiToast('로터 얼음이 떨어졌습니다 — 진동(결빙 조건을 벗어나십시오)', 'warn', 3000); } catch (e) { _swallow(e); }
+      uiToast('로터 얼음이 떨어졌습니다 — 진동(결빙 조건을 벗어나십시오)', 'warn', 3000);
     }
   } else envIce._shedNext = 0;
   // 피토관 착빙 — 속도계가 굳는다(교관이 건 속도계 고장과 겹치지 않게 제가 굳힌 것만 푼다)
@@ -209,7 +209,7 @@ function envSeaFrac(lat = S.lat, lon = S.lon) {
   const pts = [[0, 0], [ENV_SEAFOG_EDGE_M, 0], [-ENV_SEAFOG_EDGE_M, 0], [0, ENV_SEAFOG_EDGE_M], [0, -ENV_SEAFOG_EDGE_M]];
   let n = 0, sea = 0;
   for (const [dn, de] of pts) {
-    const [la, lo] = _envOff(lat, lon, dn, de), w = _envSeaAt(la, lo);
+    const [la, lo] = llOffM(lat, lon, dn, de), w = _envSeaAt(la, lo);
     if (w === null) continue; n++; if (w) sea++;
   }
   return n ? sea / n : null;
@@ -254,7 +254,7 @@ function envSeaDrift() {
 // 주제별 탭 — 고른 탭은 기억한다(localStorage 'envCat')
 const ENV_CATS = [['wx', '☀ 날씨'], ['cloud', '☁ 구름 · 해무'], ['night', '🌙 야간 · 등'], ['sea', '🌊 바다 · 지면'], ['ice', '❄ 착빙'], ['tfc', '✈ 교통 · 기타']];
 let envCat = 'wx';
-try { const v = localStorage.getItem('envCat'); if (v && ENV_CATS.some(c => c[0] === v)) envCat = v; } catch (e) { _swallow(e); }
+try { const v = lsGet('envCat', null); if (v && ENV_CATS.some(c => c[0] === v)) envCat = v; } catch (e) { _swallow(e); }
 function envTab(k) {
   if (!ENV_CATS.some(c => c[0] === k)) return;
   envCat = k; lsSet('envCat', k);
@@ -370,7 +370,7 @@ function envGustNow() {
   const n = 0.5 + 0.35 * Math.sin(t * 0.37) + 0.25 * Math.sin(t * 1.13 + 1.7) + 0.15 * Math.sin(t * 2.9 + 0.4);
   return { dk: g * clamp(n, 0, 1), dd: g * 1.2 * (0.7 * Math.sin(t * 0.23 + 3) + 0.3 * Math.sin(t * 0.81)) };
 }
-setInterval(() => { try { if (S.running) _gustT += 0.1 * (typeof simSpeed === 'number' ? simSpeed : 1); } catch (e) { _swallow(e); } }, 100);
+setInterval(() => { try { if (S.running) _gustT += 0.1 * (simSpeed || 1); } catch (e) { _swallow(e); } }, 100);
 
 // ── 구름(실링) · 밤 불빛 — 3D 창 위 덧그림(누름은 아래로 지나간다) ──
 // 불빛은 maplibre 캔버스(밤에는 어둡게 거른다) 밖의 캔버스에 그려 밤에도 밝다:
@@ -392,8 +392,7 @@ function _envFxEls() {
   return _envFx;
 }
 const NVG_HALO_K = 2.2;   // NVG — 불빛 번짐(할로) 배율
-function _envOff(lat, lon, n, e) { return [lat + n / 110540, lon + e / (111320 * Math.cos(lat * D2R))]; }
-function _envDist(la1, lo1, la2, lo2) { const n = (la2 - la1) * 110540, e = (lo2 - lo1) * 111320 * Math.cos(la1 * D2R); return { n, e, d: Math.hypot(n, e) }; }
+function _envDist(la1, lo1, la2, lo2) { const n = (la2 - la1) * M_PER_DEG, e = (lo2 - lo1) * mPerDegLon(la1); return { n, e, d: Math.hypot(n, e) }; }
 // 지금 켜진 빛 무리 — [{ lat, lon, r(m), k(세기 0~1) }]
 function envBeams() {
   const out = []; let agl = 1000; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
@@ -405,8 +404,8 @@ function envBeams() {
     const d = aglM / Math.tan(dn * D2R); if (!(d > 0) || d > reach) return;
     const h = hd + az * D2R;
     let la0 = S.lat, lo0 = S.lon, sl = null;
-    if (src) { [la0, lo0] = _envOff(S.lat, S.lon, src.f * Math.cos(hd) - src.r * Math.sin(hd), src.f * Math.sin(hd) + src.r * Math.cos(hd)); sl = { lat: la0, lon: lo0 }; }
-    const [la, lo] = _envOff(la0, lo0, d * Math.cos(h), d * Math.sin(h));
+    if (src) { [la0, lo0] = llOffM(S.lat, S.lon, src.f * Math.cos(hd) - src.r * Math.sin(hd), src.f * Math.sin(hd) + src.r * Math.cos(hd)); sl = { lat: la0, lon: lo0 }; }
+    const [la, lo] = llOffM(la0, lo0, d * Math.cos(h), d * Math.sin(h));
     out.push({ lat: la, lon: lo, r: Math.max(8, d * wide), k: k * Math.max(0, 1 - 0.75 * d / reach), src: sl });
   };
   try {
@@ -425,15 +424,15 @@ function _envLightPts(t) {
     for (const ap of (typeof RUNWAYS !== 'undefined' ? RUNWAYS : [])) for (const r of (ap.rwys || [])) {
       if (_envDist(la0, lo0, r.a[0], r.a[1]).d > 15000) continue;
       const v = _envDist(r.a[0], r.a[1], r.b[0], r.b[1]), L = v.d, ux = v.e / L, uy = v.n / L, px = uy, py = -ux, hw = r.w / 2 + 3;
-      for (let s0 = 0; s0 <= L; s0 += 60) for (const sd of [-1, 1]) { const [la, lo] = _envOff(r.a[0], r.a[1], uy * s0 + py * hw * sd, ux * s0 + px * hw * sd); P.push([la, lo, '#fff6d8', 1]); }
-      for (const [o, end] of [[0, r.a], [L, r.b]]) for (let k = -2; k <= 2; k++) { const [la, lo] = _envOff(r.a[0], r.a[1], uy * o + py * hw * k / 2, ux * o + px * hw * k / 2); P.push([la, lo, '#3dff6a', 1]); }
+      for (let s0 = 0; s0 <= L; s0 += 60) for (const sd of [-1, 1]) { const [la, lo] = llOffM(r.a[0], r.a[1], uy * s0 + py * hw * sd, ux * s0 + px * hw * sd); P.push([la, lo, '#fff6d8', 1]); }
+      for (const [o, end] of [[0, r.a], [L, r.b]]) for (let k = -2; k <= 2; k++) { const [la, lo] = llOffM(r.a[0], r.a[1], uy * o + py * hw * k / 2, ux * o + px * hw * k / 2); P.push([la, lo, '#3dff6a', 1]); }
     }
   } catch (e) { _swallow(e); }
   // 함정
   try {
     if (typeof shipLat !== 'undefined' && shipLat !== null && shipVisible !== false) {
       const h = shipHdg * D2R, F = [Math.cos(h), Math.sin(h)], R = [-Math.sin(h), Math.cos(h)];   // [북, 동]
-      const at = (x, y) => { const f = -y; return _envOff(shipLat, shipLon, F[0] * f + R[0] * x, F[1] * f + R[1] * x); };
+      const at = (x, y) => { const f = -y; return llOffM(shipLat, shipLon, F[0] * f + R[0] * x, F[1] * f + R[1] * x); };
       const B = SHIP3D_BEAM / 2, y0 = SHIP3D_BRIDGE_AFT, y1 = SHIP3D_LEN / 2;
       for (let y = y0; y <= y1; y += 5) for (const x of [-B, B]) { const [la, lo] = at(x, y); P.push([la, lo, '#ffffff', 0.9]); }
       for (let x = -B; x <= B; x += 5) { const [la, lo] = at(x, y1); P.push([la, lo, '#ffffff', 0.9]); }
@@ -466,7 +465,7 @@ function _envLightPts(t) {
 function shipLsoSignal() {
   if (typeof shipLat === 'undefined' || shipLat === null || !shipVisible) return null;
   const D = D2R, h = shipHdg * D, F = [Math.cos(h), Math.sin(h)];
-  const td = _envOff(shipLat, shipLon, F[0] * SHIP3D_TD.fwd, F[1] * SHIP3D_TD.fwd);
+  const td = llOffM(shipLat, shipLon, F[0] * SHIP3D_TD.fwd, F[1] * SHIP3D_TD.fwd);
   const v = _envDist(td[0], td[1], S.lat, S.lon);                          // 착함 원 → 내 기체(북 · 동 m)
   const along = v.n * F[0] + v.e * F[1], cross = -v.n * F[1] + v.e * F[0];  // 함수 쪽 + · 우현 쪽 +
   const hft = S.alt - SHIP3D_DECK / FT2M, dist = v.d;
@@ -528,7 +527,7 @@ function envLightVisible(m, eye, la, lo, hM) {
     const ex = (typeof MAP3D_EXAG === 'number' && MAP3D_EXAG > 0) ? MAP3D_EXAG : 1;
     const lh = (hM && typeof hM === 'object') ? gd + Math.max(3, hM.air - gd / ex) : gd + (hM || 3);   // 불 높이 — 땅 불은 지면 + 3m
     // 먼 불일수록 촘촘히 짚는다(150m 마다 · 12~32곳) — 성긴 짚기로 능선 사이를 빠져나가 보이던 일
-    const dKm = Math.hypot((la - eye.lat) * 110.54, (lo - eye.lng) * 111.32 * Math.cos(la * D2R));
+    const dKm = Math.hypot((la - eye.lat) * (M_PER_DEG / 1000), (lo - eye.lng) * (M_PER_DEG / 1000) * Math.cos(la * D2R));
     const N = clamp(Math.round(dKm * 1000 / 150), ENV_OCC_N, 32);
     for (let i = 1; i < N; i++) {
       const k = i / N, sla = eye.lat + (la - eye.lat) * k, slo = eye.lng + (lo - eye.lng) * k;
@@ -549,7 +548,7 @@ function envBeamCone(g, r, m, p, rp, b, first) {
   else {                                                                // 헬기 자리 — 땅 위 점을 높이만큼(화면 축척) 위로
     // 축척(px/m)은 화면 가로(카메라 방위에 직각)로 잰다 — 앞뒤로 재면 원근에 눌려 빛줄기가 하늘에서 내려오는 것처럼 보였다
     const cb = ((m.getBearing ? m.getBearing() : 0) + 90) * D2R;
-    const o0 = b.src || { lat: S.lat, lon: S.lon }, a = m.project([o0.lon, o0.lat]), [la3, lo3] = _envOff(o0.lat, o0.lon, 100 * Math.cos(cb), 100 * Math.sin(cb)), a2 = m.project([lo3, la3]);
+    const o0 = b.src || { lat: S.lat, lon: S.lon }, a = m.project([o0.lon, o0.lat]), [la3, lo3] = llOffM(o0.lat, o0.lon, 100 * Math.cos(cb), 100 * Math.sin(cb)), a2 = m.project([lo3, la3]);
     const ppm = Math.hypot(a2.x - a.x, a2.y - a.y) / 100, agl = radarAltFt() * FT2M;
     s = { x: a.x, y: a.y - Math.min(r.height * 0.6, Math.max(6, agl * ppm * Math.sin(((m.getPitch ? m.getPitch() : 60)) * D2R))) };
   }
@@ -584,10 +583,8 @@ function envFxFrame() {
   // 겹 캔버스가 안 보이면(3D 창을 닫았거나 다른 창) 그리지 않는다(효율 7)
   const _hid = !cv.parentElement || cv.parentElement.getClientRects().length === 0 || document.hidden;
   if (_hid || (!dark && !tfc.length && !dayBeams) || !m || !m.project) { if (cv.width) { cv.width = 0; } return; }
-  const r = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  const r = cv.parentElement.getBoundingClientRect(), f = canvasFit(cv, { w: r.width, h: r.height }); if (!f) return;
+  const dpr = f.d, g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
   const t = performance.now() / 1000, camB = (m.getBearing() || 0) * D2R;
   const visM = envVisKm() > 0 ? envVisKm() * 1000 : 30000;
   // 카메라 자리(조종석이면 기체 · 지도식 3D 면 위쪽 어딘가)에서 앞쪽에 있는 불만 그린다
@@ -626,7 +623,7 @@ function envFxFrame() {
   for (const b0 of envBeams()) {
     const b = { ...b0, k: b0.k * beamK };
     const f = inFront(b.lat, b.lon); if (!f.ok) continue;
-    const p = m.project([b.lon, b.lat]), [la2, lo2] = _envOff(b.lat, b.lon, 0, b.r), p2 = m.project([lo2, la2]);
+    const p = m.project([b.lon, b.lat]), [la2, lo2] = llOffM(b.lat, b.lon, 0, b.r), p2 = m.project([lo2, la2]);
     const rp = clamp(Math.hypot(p2.x - p.x, p2.y - p.y), 6, 400);
     try { envBeamCone(g, r, m, p, rp, b, first); } catch (e) { _swallow(e); }
     const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rp);
@@ -690,7 +687,6 @@ function envPrecipStep(nowMs) {
   const W = host.clientWidth, H = host.clientHeight;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const dt = _envP.last ? Math.min(0.06, (nowMs - _envP.last) / 1000) : 0.016; _envP.last = nowMs;
-  const k = (typeof simSpeed === 'number' && simSpeed > 0 && S.running) ? 1 : 1;
   // 바람(화면에서 옆으로) · 앞으로 나는 빠르기(가운데에서 바깥으로)
   let ws = 0, rel = 0; try { ws = typeof windSpd === 'number' ? windSpd : 0; rel = ((typeof windDir === 'number' ? windDir : 0) - (S.hdg || 0)) * D2R; } catch (e) { _swallow(e); }
   const side = -Math.sin(rel) * Math.min(1, ws / 40), fwd = clamp((S.spd || 0) / 120, 0, 1);
@@ -705,7 +701,7 @@ function envPrecipStep(nowMs) {
     for (const p of R) {
       const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1;
       const vx = (side * 0.45 + fwd * 1.6 * dx / d) * p.v, vy = (1 - fwd * 0.55) * p.v + fwd * 1.6 * p.v * dy / d;
-      p.x += vx * dt * k; p.y += vy * dt * k;
+      p.x += vx * dt; p.y += vy * dt;
       const sp = Math.hypot(vx, vy) || 1, L = p.l * (1 + fwd * 1.5);
       g.strokeStyle = `rgba(200,215,230,${(p.a * (env.rain === 2 ? 1 : 0.75)).toFixed(3)})`; g.lineWidth = 0.6 + 1.2 * p.z;
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - vx / sp * L, p.y - vy / sp * L); g.stroke();
@@ -735,7 +731,7 @@ function envPrecipStep(nowMs) {
     p.ph += dt * (0.8 + p.z);
     const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1;
     const vx = Math.sin(p.ph) * p.sw * (1 - fwd) + side * 90 * p.z + fwd * 420 * p.z * dx / d, vy = p.v * (1 - fwd * 0.6) + fwd * 420 * p.z * dy / d;
-    p.x += vx * dt * k; p.y += vy * dt * k;
+    p.x += vx * dt; p.y += vy * dt;
     const a = p.a * (night ? 0.55 : 1) * (env.snow === 2 ? 1 : 0.8);
     if (p.z > 0.8) { const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 1.6); gr.addColorStop(0, `rgba(255,255,255,${(a * 0.8).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r * 1.6, 0, 6.28); g.fill(); }   // 가까운 송이는 흐릿하게 크게
     else { g.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.28); g.fill(); }

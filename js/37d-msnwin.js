@@ -201,14 +201,7 @@ function _msnFit(cv) { const r = cv.getBoundingClientRect(); let d = Math.min(2,
 let _nvMap = null;
 function _nvEnsure(el) {
   if (_nvMap || typeof maplibregl === 'undefined' || !(el.clientWidth > 20 && el.clientHeight > 20)) return _nvMap;
-  try {
-    _nvMap = new maplibregl.Map({ container: el, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 11, pitch: 0, bearing: 0, interactive: false, attributionControl: false,
-      canvasContextAttributes: { preserveDrawingBuffer: true },   // 녹화기 CH4 가 옮겨 담을 수 있게
-      pixelRatio: map3dPixelRatio(true) });
-    appHookRun('map3dNew', _nvMap);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
-    _nvMap.on('error', e => console.warn('[NAVI]', e && e.error ? e.error.message : e));
-    try { mapGlGuard(_nvMap, '전탐석 지도', m => { if (_nvMap === m) _nvDrop(); }); } catch (e) { _swallow(e); }
-  } catch (e) { console.warn('[NAVI] map failed:', e); _nvMap = null; }
+  _nvMap = mapAux(el, '전탐석 지도', { zoom: 11, pitch: 0, bearing: 0 }, m => { if (_nvMap === m) _nvDrop(); });   // 녹화기 CH4 가 옮겨 담을 수 있게
   return _nvMap;
 }
 function _nvDrop() { try { if (_nvMap) _nvMap.remove(); } catch (e) { _swallow(e); } _nvMap = null; }
@@ -387,7 +380,7 @@ function msnStep() {
   const now = performance.now(), dt = _msnT ? Math.min(0.25, (now - _msnT) / 1000) : 0; _msnT = now;
   if (!dt) return;
   const run = typeof S !== 'undefined' && S.running;
-  try { if (run) _vslStep(dt * ((typeof simSpeed !== 'undefined' && Number(simSpeed)) || 1)); } catch (e) { _swallow(e); }
+  try { if (run) _vslStep(dt * (simSpeed || 1)); } catch (e) { _swallow(e); }
   try { eoStep(dt); } catch (e) { _swallow(e); }
   try { rdrStep(dt); } catch (e) { _swallow(e); }
   try { hslStep(dt); if (_slHold) srchMan(_slHold, dt); slcStep(dt); srchStep(dt); } catch (e) { _swallow(e); }

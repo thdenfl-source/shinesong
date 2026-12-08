@@ -32,7 +32,7 @@ function iimcStart(opt = {}) {
     maxBnk: 0, minPit: 0, maxPit: 0, minIas: 999, maxIas: 0, minRa: 99999, res: null, fail: '',
     i0: (typeof fdr !== 'undefined' && fdr.rows) ? Math.max(0, fdr.rows.length - 1) : -1 });
   try { fdrNote(`IIMC 시작 — ${Math.round(alt)}ft · 안전고도 ${iimc.safeAlt}ft`, 'warn'); } catch (e) { _swallow(e); }
-  try { uiToast(opt.msg || `⚠ IIMC — 구름 속입니다. 자세(수평) · 출력(상승) · 속도 · ${iimc.safeAlt}ft 까지`, 'warn', 6000); } catch (e) { _swallow(e); }
+  uiToast(opt.msg || `⚠ IIMC — 구름 속입니다. 자세(수평) · 출력(상승) · 속도 · ${iimc.safeAlt}ft 까지`, 'warn', 6000);
   return true;
 }
 // dt — 시뮬 초
@@ -99,7 +99,7 @@ function iimcResShow() {
 let _iimcLast = 0;
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - (_iimcLast || now)) / 1000); _iimcLast = now;
-  if (iimc.on && S.running) iimcStep(dt * (typeof simSpeed === 'number' && simSpeed > 0 ? simSpeed : 1));
+  if (iimc.on && S.running) iimcStep(dt * (simSpeed || 1));
 }, 250);
 
 // ── ② 연료 계획 · BINGO — 기지(출발 공항 · 가장 가까운 공항 · 함정 · 정한 곳)로 돌아갈 연료 + 예비 ──
@@ -108,7 +108,7 @@ setInterval(() => {
 //   Bell 206 — 갤런(25-b206panel.js) 을 lb(6.7)로 · 순항 100kt · 순항 27gph
 //   남은 여유가 150 lb 아래면 'BINGO 가까움'(노랑) · 0 이하면 'BINGO FUEL'(빨강 · 음성) — 각각 한 번씩 알리고 강평에 남긴다.
 const bingoCfg = Object.assign({ home: 'start', resMin: 20, ptLat: null, ptLon: null, on: true },
-  (() => { try { return JSON.parse(localStorage.getItem('bingoCfg') || 'null') || {}; } catch (e) { return {}; } })());
+  (() => { try { return lsJson('bingoCfg', null) || {}; } catch (e) { return {}; } })());
 function _bingoSave() { lsSetJson('bingoCfg', bingoCfg); }
 const bingoSt = { lvl: 0 };   // 0 여유 · 1 가까움 · 2 BINGO
 function bingoHome() {
@@ -146,7 +146,7 @@ function bingoStep() {
   const lvl = B.margin <= 0 ? 2 : B.margin < 150 ? 1 : 0;
   if (lvl > bingoSt.lvl) {
     const txt = lvl === 2 ? `BINGO FUEL — ${B.home.name} 귀환 ${Math.round(B.bingo)}lb · 남은 ${Math.round(B.fuel)}lb` : `BINGO 가까움 — 여유 ${Math.round(B.margin)}lb(약 ${Math.max(0, B.toBingoMin || 0).toFixed(0)}분)`;
-    try { uiToast('⛽ ' + txt, lvl === 2 ? 'err' : 'warn', 7000); } catch (e) { _swallow(e); }
+    uiToast('⛽ ' + txt, lvl === 2 ? 'err' : 'warn', 7000);
     try { fdrNote(txt, lvl === 2 ? 'err' : 'warn'); } catch (e) { _swallow(e); }
     if (lvl === 2) try { speak('Bingo fuel, bingo fuel'); } catch (e) { _swallow(e); }
   }
@@ -256,10 +256,9 @@ async function radioRecStart() {
     };
     radio.rec.start();
     // 받아쓰기(있으면) — 말한 내용을 글로 받아 형식 점검에 쓴다
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) { try { const r = new SR(); r.lang = 'en-US'; r.continuous = true; r.interimResults = false; r.onresult = e => { const ta = document.querySelector('#radio-wrap [data-rdv="txt"]'); if (ta) { ta.value = Array.from(e.results).map(x => x[0].transcript).join(' '); _radioCheck(); } }; r.start(); radio.recog = r; } catch (e) { _swallow(e); } }
+    radio.recog = appListen({ lang: 'en-US', continuous: true, onResult: e => { const ta = document.querySelector('#radio-wrap [data-rdv="txt"]'); if (ta) { ta.value = Array.from(e.results).map(x => x[0].transcript).join(' '); _radioCheck(); } } });
     _radioRender(); return true;
-  } catch (e) { radio.rec = null; try { uiToast('마이크를 쓸 수 없습니다 — 브라우저 마이크 권한을 확인하십시오. 아래 칸에 직접 적어 형식 점검은 할 수 있습니다.', 'warn', 6000); } catch (er) { _swallow(er); } return false; }
+  } catch (e) { radio.rec = null; uiToast('마이크를 쓸 수 없습니다 — 브라우저 마이크 권한을 확인하십시오. 아래 칸에 직접 적어 형식 점검은 할 수 있습니다.', 'warn', 6000); return false; }
 }
 function radioRecStop() { try { if (radio.recog) { radio.recog.stop(); radio.recog = null; } } catch (e) { _swallow(e); } try { if (radio.rec && radio.rec.state !== 'inactive') radio.rec.stop(); } catch (e) { _swallow(e); } }
 function toggleRadioPractice() {

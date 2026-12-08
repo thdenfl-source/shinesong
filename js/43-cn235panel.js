@@ -13,7 +13,7 @@
 // ══════════════════════════════════════════════════════
 const CNP_BG = '#4b4a4e', CNP_EDGE = '#0b0b0c', CNP_DARK = '#1c1c1f';   // 팬더 하부 패널 색감(회색 판 · 검은 테 · 검은 기기)
 const CNP_SIZE = { LH: [1000, 640], CTR: [1000, 660], GLR: [2000, 260], ALL: [2000, 920], OVHD: [1400, 800], CB: [1400, 560], CONS: [1400, 720], PERF: [1000, 640], FMS: [700, 960], RTU: [1000, 640], PED: [700, 1000], CONSL: [700, 720], CONSR: [700, 720] };
-let cnPage = (() => { try { return localStorage.getItem('cnPage') || 'AUTO'; } catch (e) { return 'AUTO'; } })();
+let cnPage = lsGet('cnPage', null) || 'AUTO';
 function cnPageSet(p) { cnPage = p; lsSet('cnPage', p); _cnRedraw(); }
 
 // ── 누를 자리(그림 좌표) — 그리면서 적고, 캔버스에 붙여 둔다 ──

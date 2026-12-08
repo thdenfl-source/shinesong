@@ -23,7 +23,7 @@ let chartRelayBusy = false;
 function _chartRelayOptional(c) { return CHART_RELAY_OPT_RE.test(c.name || '') || CHART_RELAY_OPT_RE.test(c.file || ''); }
 
 function _chartRelayUrl(file) { return CHART_RELAY_BASE + String(file).split('/').map(encodeURIComponent).join('/'); }
-function _chartRelayLoad(key) { try { return JSON.parse(localStorage.getItem(key) || 'null') || {}; } catch (e) { return {}; } }
+function _chartRelayLoad(key) { try { return lsJson(key, null) || {}; } catch (e) { return {}; } }
 function _chartRelaySave(key, v) { lsSetJson(key, v); }
 // 수집기 목록의 한 줄 → ZIP 가져오기와 같은 풀이(같은 저장 열쇠 'ICAO|번호')
 function _chartRelayMeta(c) {
@@ -39,25 +39,21 @@ function _chartRelayAiracId(published) {
 }
 
 async function chartRelayIndex() {
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
-  try {
-    const r = await fetch(CHART_RELAY_BASE + 'charts.json?t=' + Date.now(), { signal: ctl.signal, cache: 'no-cache' });
-    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-    const d = await r.json();
-    if (!d || d.format !== 1 || !Array.isArray(d.charts)) throw new Error('목록 형식이 다릅니다');
-    return d;
-  } finally { clearTimeout(tm); }
+  const r = await fetchT(CHART_RELAY_BASE + 'charts.json?t=' + Date.now(), 20000, { cache: 'no-cache' });
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  const d = await r.json();
+  if (!d || d.format !== 1 || !Array.isArray(d.charts)) throw new Error('목록 형식이 다릅니다');
+  return d;
 }
 
 // 수집기 진행 상황 — 없거나 못 받으면 null
 async function chartRelayServerStatus() {
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
   try {
-    const r = await fetch(CHART_RELAY_STATUS_URL + '?t=' + Date.now(), { signal: ctl.signal, cache: 'no-cache' });
+    const r = await fetchT(CHART_RELAY_STATUS_URL + '?t=' + Date.now(), 15000, { cache: 'no-cache' });
     if (!r.ok) return null;
     const st = await r.json();
     return st && typeof st.state === 'string' ? st : null;
-  } catch (e) { return null; } finally { clearTimeout(tm); }
+  } catch (e) { return null; }
 }
 // 지금 모으는 중인가 — 15분 넘게 소식이 없으면 멈춘 것으로 본다
 function _chartRelayRunning(st) {
@@ -207,15 +203,14 @@ function chartRelayBtnHtml() {
 async function _chartRelayFetchPdf(c) {
   let err;
   for (let i = 0; i < 2; i++) {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
     try {
-      const r = await fetch(_chartRelayUrl(c.file), { signal: ctl.signal, cache: 'no-cache' });
+      const r = await fetchT(_chartRelayUrl(c.file), 90000, { cache: 'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const buf = await r.arrayBuffer();
       const h = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
       if (String.fromCharCode(...h) !== '%PDF') throw new Error('PDF 가 아닙니다');
       return buf;
-    } catch (e) { err = e; } finally { clearTimeout(tm); }
+    } catch (e) { err = e; }
   }
   throw err;
 }

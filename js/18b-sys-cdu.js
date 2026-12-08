@@ -54,7 +54,7 @@ async function fuelReturnSet() {
 function fuelEndurance() {
   const F = fuelFlow(), ff = F.f1 + F.f2, tot = fuelTotal(), ret = fuelCfg.ret || 0;
   let gs = 0; try { gs = Math.max(0, groundSpdKt()); } catch (e) { gs = Math.max(0, S.spd || 0); }
-  const k = (typeof simSpeed === 'number' && simSpeed > 0) ? simSpeed : 1;
+  const k = (simSpeed || 1);
   if (!(ff > 0)) return { ff: 0, gs, toRetH: null, toZeroH: null, rangeNm: null, etaRet: null };
   const toRetH = Math.max(0, tot - ret) / ff, toZeroH = tot / ff;
   return { ff, gs, toRetH, toZeroH, rangeNm: toRetH * gs, etaRet: new Date(Date.now() + toRetH * 3600e3 / k) };
@@ -548,7 +548,7 @@ function _sysStatusPage(g, F) {
 //    Brightness · Contrast · Saturation(−/+ 5%). 이 기기에 남긴다
 const VIDEO_CH = ['RADAR', 'DMM', 'EO/IR', 'HOIST'], VIDEO_DEF = { ch: 'RADAR', src: 'Digital', bri: 50, con: 50, sat: 50 };
 let videoCfg = Object.assign({}, VIDEO_DEF), _videoPick = false;
-try { const v = JSON.parse(localStorage.getItem('videoCfg') || 'null'); if (v) videoCfg = Object.assign(videoCfg, v); } catch (e) { _swallow(e); }
+try { const v = lsJson('videoCfg', null); if (v) videoCfg = Object.assign(videoCfg, v); } catch (e) { _swallow(e); }
 function _videoSave() { lsSetJson('videoCfg', videoCfg); }
 function videoCduHtml() { return `<div class="gtc-page" id="vidc"></div>`; }
 function _videoCduRender() {

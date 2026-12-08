@@ -7,22 +7,9 @@
 // 조종사가 막 누르거나 키를 친 직후(0.6초 안)에 풀린 것은 스스로 푼 것으로 보아 경보하지 않는다(소리 · 깜빡임 없음).
 const FMA_DROP_MS = 5000;
 const _fmaDrop = [null, null, null], _fmaOnPrev = [], _fmaLblPrev = [];
-let _fmaAc = null;   // _pilotInT · afcsCmd — 01-state.js
-['pointerdown', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, () => {
-  _pilotInT = performance.now();
-  try { if (_fmaAc && _fmaAc.state === 'suspended') _fmaAc.resume(); } catch (e) { _swallow(e); }
-}, { capture: true, passive: true }));
-function afcsDropTone() {
-  try {
-    if (!_fmaAc) { _fmaAc = appAudioCtx(); if (!_fmaAc) return; }
-    const ac = _fmaAc; if (ac.state !== 'running') return;
-    [[880, 0], [660, 0.22]].forEach(([f, dt]) => {
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + dt;
-      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4);
-    });
-  } catch (e) { _swallow(e); }
-}
+// _pilotInT · afcsCmd — 01-state.js (멈춘 소리 장치 깨우기는 00-ui appAudioResume 한 곳)
+['pointerdown', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, () => { _pilotInT = performance.now(); }, { capture: true, passive: true }));
+function afcsDropTone() { appBeep([[880, 0, 0.35], [660, 0.22, 0.35]], { vol: 0.08, ramp: 0.02, decay: true }); }
 let afcsDropCount = 0, afcsAlertCount = 0;   // 풀린 횟수 · 그 가운데 경보(스스로 푼 것 빼고)
 function _fmaDropCheck(i, on, label, now) {
   if (_fmaOnPrev[i] && !on) {
@@ -1199,7 +1186,7 @@ const HOVER_FT = 50;
 // 어떤 좌표의 기체 기준(body frame) 상대 위치를 ft로 반환.
 // HOVER PAGE의 세 지시자(호버 위치·SHIP·WPT)가 같은 계산을 각자 갖고 있던 것을 통합.
 function bodyRelFt(lat, lon) {
-  const M_PER_DEG = 111320, FT_PER_M = 3.28084;
+  const FT_PER_M = 3.28084;
   const relN = (lat - S.lat) * M_PER_DEG * FT_PER_M;
   const relE = (lon - S.lon) * M_PER_DEG * Math.cos(S.lat * D2R) * FT_PER_M;
   const c = Math.cos(S.hdg * D2R), sn = Math.sin(S.hdg * D2R);

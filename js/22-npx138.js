@@ -52,7 +52,7 @@ function _npxFresh() {
   };
 }
 try {
-  const v = JSON.parse(localStorage.getItem(NPX_KEY) || 'null');
+  const v = lsJson(NPX_KEY, null);
   if (v && Array.isArray(v.chans)) {
     npx = Object.assign(_npxFresh(), v, { edit: 'NORM', scanSw: v.scanSw === 'SCAN' ? 'NORM' : (v.scanSw || 'NORM') });
     npx.st = Object.assign(_npxFresh().st, v.st || {});
@@ -387,7 +387,7 @@ function toggleNpxTable() {
     w.addEventListener('change', e => {
       const i = e.target.closest('[data-nti]'); if (!i) return;
       const [k, n] = i.dataset.nti.split(':');
-      if (!npxTableSet(+n, k, i.value)) { try { uiToast(`주파수는 ${NPX_FMIN} ~ ${NPX_FMAX} MHz · 해상 채널은 M16 처럼`, 'warn', 2500); } catch (er) { _swallow(er); } }
+      if (!npxTableSet(+n, k, i.value)) { uiToast(`주파수는 ${NPX_FMIN} ~ ${NPX_FMAX} MHz · 해상 채널은 M16 처럼`, 'warn', 2500); }
       _npxTableRender();
     });
   }

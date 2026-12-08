@@ -17,15 +17,14 @@
 // ══════════════════════════════════════════════════════
 const S9C_KEY = 's92ConState';
 let s92c = {};
-try { const v = JSON.parse(localStorage.getItem(S9C_KEY) || 'null'); if (v && typeof v === 'object') s92c = v; } catch (e) { _swallow(e); }
+try { const v = lsJson(S9C_KEY, null); if (v && typeof v === 'object') s92c = v; } catch (e) { _swallow(e); }
 const _S9C = {};                 // 조작 이름 → { pos, def, ov, from, to, get, set, act, knob, tog, mom, guard … }
 let _s9cFlash = { k: '', until: 0 };
 const _s9cGuardT = {};           // 덮개 열린 때(이름 → 닫힐 시각)
 const _s9cMom = {};              // 놓으면 돌아오는 자리(RESET · TEST) — 이름 → 돌아올 시각
 function _s9cSave() { lsSetJson(S9C_KEY, s92c); }
 const _s9cT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
-const _s9cEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const _s9cToast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+const _s9cToast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 function _s9cReg(k, spec = {}) {
   spec = _S9C[k] = Object.assign({}, _S9C[k], spec);   // 먼저 등록한 일(act · get)은 그림 조각이 덮어쓰지 않는다
   if (spec.ov || spec.get || spec.disp || spec.lamp || spec.leg) return;
@@ -79,7 +78,7 @@ const S9F = 'Arial Narrow, Roboto Condensed, Arial, Helvetica, sans-serif';
 let _s9P = 'o';                  // 줄무늬 무늬 이름(판마다 다르게)
 function _s9Txt(x, y, s, o = {}) {
   return `<text x="${x}" y="${y}" font-size="${o.fs || 4.2}" fill="${o.col || S9C.wht}" text-anchor="${o.a || 'middle'}"${o.id ? ` data-d="${o.id}"` : ''}` +
-    `${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''} font-family="${S9F}" font-weight="${o.w || 'bold'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${_s9cEsc(s)}</text>`;
+    `${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''} font-family="${S9F}" font-weight="${o.w || 'bold'}"${o.ls ? ` letter-spacing="${o.ls}"` : ''}>${escHtml(s)}</text>`;
 }
 // 여러 줄 이름 — 마지막 줄이 y
 const _s9Lbl = (x, y, s, o = {}) => String(s).split('\n').map((l, i, a) => _s9Txt(x, y - (a.length - 1 - i) * (o.lh || 5.4), l, o)).join('');
@@ -199,7 +198,7 @@ function _s9Key(x, y, w, h, k, leg, spec = {}) {
   const fs = spec.fs || 3.8;
   return `<g data-k="${k}" class="s9-hit"><rect x="${x - w / 2 - 1.5}" y="${y - h / 2 - 1.5}" width="${w + 3}" height="${h + 3}" fill="transparent"/>` +
     `<rect data-d="${k}" data-btn="1" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx=".8" fill="${spec.fill || '#141618'}" stroke="${spec.edge || '#7d838a'}" stroke-width=".55"/>` +
-    String(leg).split('\n').map((l, i, a) => `<text x="${x}" y="${(y + fs * .36 + (i - (a.length - 1) / 2) * fs * 1.05).toFixed(2)}" font-size="${fs}" text-anchor="middle" font-family="${S9F}" font-weight="bold" fill="${spec.lit ? '#3d5240' : (spec.col || '#e8ecef')}"${spec.lit || spec.legTxt ? ` data-d="${k}:leg"` : ''} pointer-events="none">${_s9cEsc(l)}</text>`).join('') + '</g>';
+    String(leg).split('\n').map((l, i, a) => `<text x="${x}" y="${(y + fs * .36 + (i - (a.length - 1) / 2) * fs * 1.05).toFixed(2)}" font-size="${fs}" text-anchor="middle" font-family="${S9F}" font-weight="bold" fill="${spec.lit ? '#3d5240' : (spec.col || '#e8ecef')}"${spec.lit || spec.legTxt ? ` data-d="${k}:leg"` : ''} pointer-events="none">${escHtml(l)}</text>`).join('') + '</g>';
 }
 // 표시창 — text() 가 돌려준 줄들(at: [[x, y, 정렬, 색, 크기] …] 면 그 자리마다 · lines 면 위에서부터)
 function _s9Disp(x, y, w, h, key, o = {}) {

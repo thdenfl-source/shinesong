@@ -38,10 +38,10 @@ function _dzGlassWrap() {
 const DZ_SET_CATS = [['sound', '🔊 소리 · 음성', /소리|음성|관제|말 빠르기|리드백|콜사인|RA 콜아웃|임무/], ['ctl', '🎮 조종', /STICK|조종 장치/],
   ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치|큰 단추/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
 let dzSetCat = 'sound';
-try { const v = localStorage.getItem('dzSetCat'); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
+try { const v = lsGet('dzSetCat', null); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
 function dzSetTab(k) { dzSetCat = k; lsSet('dzSetCat', k); dzSetDecorate(); }
 function dzSetLayoutReset() {
-  try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; localStorage.removeItem('layout:' + ac); localStorage.removeItem('splitMode'); localStorage.removeItem('triSplit'); localStorage.removeItem('quadSplit'); localStorage.removeItem('splitRatio'); } catch (e) { _swallow(e); }
+  try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; lsDel('layout:' + ac); lsDel('splitMode'); lsDel('triSplit'); lsDel('quadSplit'); lsDel('splitRatio'); } catch (e) { _swallow(e); }
   try { setSplitMode(3); uiToast('이 기종의 창 배치를 처음(3분할)으로 돌렸습니다', 'ok', 2200); } catch (e) { _swallow(e); }
 }
 function dzSetDecorate() {
@@ -73,8 +73,8 @@ function dzSetDecorate() {
   });
   const note = box.querySelector('.set-note'); if (note) note.style.display = dzSetCat === 'data' ? '' : 'none';
 }
-function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { localStorage.setItem('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } _dzSetRefresh(); }
-try { dzGlassOn = localStorage.getItem('dzGlass') !== '0'; } catch (e) { _swallow(e); }
+function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { lsSet('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } _dzSetRefresh(); }
+dzGlassOn = lsGet('dzGlass', null) !== '0';
 function _dzSetRefresh() { try { if (document.getElementById('set-wrap') && document.getElementById('set-wrap').style.display === 'flex') _setRender(); } catch (e) { _swallow(e); } }
 let _dzSetHooked = false;
 function _dzSetWrap() {

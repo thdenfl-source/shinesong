@@ -40,9 +40,9 @@ let tripleMode = true;                  // 3분할(PFD·CDU·MAP) 여부 — 4�
 // 4분할 — 위에 PFD · 3D · MAP, 아래에 CDU(아래 창 botSel)
 let quadMode = false, botSel = 'cdu';
 try {
-  const v = localStorage.getItem('tripleMode2');
+  const v = lsGet('tripleMode2', null);
   if (v !== null) tripleMode = (v === '1');
-  const m = localStorage.getItem('splitMode');
+  const m = lsGet('splitMode', null);
   if (m === '4') { quadMode = true; tripleMode = true; }
   else if (m === '3') tripleMode = true;
   else if (m === '2') tripleMode = false;
@@ -56,7 +56,7 @@ function panelSides() { return quadMode ? ['left', 'mid', 'right', 'bot'] : trip
 const TRI_MIN = 12;                     // 한 창의 최소 비율(%)
 let triRatio = null;
 try {
-  const s = JSON.parse(localStorage.getItem('triSplit') || 'null');
+  const s = lsJson('triSplit', null);
   if (Array.isArray(s) && s.length === 2 && s.every(v => typeof v === 'number')) triRatio = s;
 } catch(e) { _swallow(e); }
 
@@ -84,7 +84,7 @@ function toggleTriple(on) {
 // 2 · 3 · 4 분할. 기본 배치 — 2분할 PFD · MAP / 3분할 PFD · CDU · MAP / 4분할 위 PFD · 3D · MAP · 아래 CDU
 function setSplitMode(n) {
   quadMode = n === 4; tripleMode = n >= 3;
-  try { localStorage.setItem('splitMode', String(n)); localStorage.setItem('tripleMode2', tripleMode ? '1' : '0'); } catch(e) { _swallow(e); }
+  lsSet('splitMode', String(n)); lsSet('tripleMode2', tripleMode ? '1' : '0');
   if (quadMode) { leftSel = 'pfd'; midSel = 'm3d'; rightSel = 'map'; botSel = 'cdu'; }
   else if (tripleMode) { leftSel = 'pfd'; midSel = 'cdu'; rightSel = 'map'; }
   else { leftSel = 'pfd'; rightSel = 'map'; }
@@ -93,7 +93,7 @@ function setSplitMode(n) {
 // ── 4분할 비율 — [1열 폭 %, 2열 폭 %, 3열 위 창 높이 %] · 경계 그립을 끌어 바꾼다 ──
 const QUAD_DEF = [36, 32, 55], QUAD_MIN = 12;
 let quadRatio = QUAD_DEF.slice();
-try { const q = JSON.parse(localStorage.getItem('quadSplit') || 'null'); if (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)) quadRatio = q; } catch (e) { _swallow(e); }
+try { const q = lsJson('quadSplit', null); if (Array.isArray(q) && q.length === 3 && q.every(Number.isFinite)) quadRatio = q; } catch (e) { _swallow(e); }
 function applyQuadRatio() {
   const app = document.getElementById('app'); if (!app) return;
   app.style.setProperty('--q1', quadRatio[0].toFixed(2) + '%');
@@ -457,7 +457,7 @@ function applyPoRatio() {
   };
 
   // 저장된 비율 복원
-  const saved = parseFloat(localStorage.getItem('splitRatio'));
+  const saved = parseFloat(lsGet('splitRatio', null));
   if (!isNaN(saved) && saved >= 25 && saved <= 75) applyRatio(saved);
   if (tripleMode) applyTriRatio();
   afterResize();
@@ -901,7 +901,7 @@ function setSolo(screen) {
 // PFD 창이 함께 보여도 되도록 칸에는 제 캔버스(#pfd-ov-cvs)를 두고 매 프레임 따로 그린다.
 const PFD_OV_PREF = 'pfdOverlay';
 let pfdOvOn = true;
-try { pfdOvOn = localStorage.getItem(PFD_OV_PREF) !== '0'; } catch (e) { pfdOvOn = true; }
+pfdOvOn = lsGet(PFD_OV_PREF, null) !== '0';
 // 3D 지도가 지금 화면에 떠 있으면 그 창(겹친 계기를 붙일 자리)
 function pfdOvHost() {
   const d3 = document.getElementById('map3d');
@@ -911,7 +911,7 @@ function pfdOvHost() {
 // 겹친 계기 크기(3D 단독 등) — 3D 창의 계기 −/+ 로 60~160%(이 기기에 적어 둔다)
 const PFD_OV_SCALE_KEY = 'pfdOvScale';
 let pfdOvScale = 1;
-try { const v = parseFloat(localStorage.getItem(PFD_OV_SCALE_KEY)); if (v >= 0.6 && v <= 1.6) pfdOvScale = v; } catch (e) { _swallow(e); }
+try { const v = parseFloat(lsGet(PFD_OV_SCALE_KEY, null)); if (v >= 0.6 && v <= 1.6) pfdOvScale = v; } catch (e) { _swallow(e); }
 function pfdOvSize(d) {
   pfdOvScale = Math.round(clamp(pfdOvScale + 0.1 * (Number(d) || 0), 0.6, 1.6) * 10) / 10;
   lsSet(PFD_OV_SCALE_KEY, String(pfdOvScale));
@@ -957,7 +957,7 @@ function pfdOverlayDraw(force) {
 }
 // ADI 의 예상 항적(FPV · 초록 원) 켜기/끄기 — 3D 창의 FPV 버튼
 let fpvOn = true;
-try { fpvOn = localStorage.getItem('fpvOn') !== '0'; } catch (e) { _swallow(e); }
+fpvOn = lsGet('fpvOn', null) !== '0';
 // PFD 를 그리는 모든 곳(본 PFD · 3D 에 겹친 계기 · SIM 조종석 MFD)과 FCP 값을 지금 다시 그린다 — 단위 · FPV 처럼
 // 표시만 바뀌는 설정을 바꾼 즉시 보이게(다음 프레임을 기다리지 않는다)
 function pfdRefreshAll() {
@@ -988,7 +988,7 @@ function togglePfdOverlay() {
 // 3D 창의 'CDU' 버튼으로 켜고 끈다(이 기기에 적어 둔다). 분할 화면에는 CDU 창이 따로 있다.
 const CDU_OV_PREF = 'cduOverlay';
 let cduOvOn = false;
-try { cduOvOn = localStorage.getItem(CDU_OV_PREF) === '1'; } catch (e) { cduOvOn = false; }
+cduOvOn = lsGet(CDU_OV_PREF, null) === '1';
 const _cduOvHome = { cdu: null, plan: null };   // 제자리 표시
 const CDU_OV_WRAP = { cdu: 'cdu-wrap', plan: 'fp-wrap' };
 // 겹친 CDU 가 보여 줄 화면 — CDU 또는 그 안에서 연 Flight Plan(PROC 포함). CDU 의 버튼이 단독 화면을 바꾸려 하면
@@ -1054,7 +1054,7 @@ let _cduOvWas = false;
 // 자리는 CDU 칸(켜져 있으면) 또는 3D 버튼 줄 바로 왼쪽. 'MAP' 버튼(CDU 아래)이나 겹친 CDU 의 MAP 으로 켠다.
 const MAP_OV_PREF = 'mapOverlay';
 let mapOvOn = false;
-try { mapOvOn = localStorage.getItem(MAP_OV_PREF) === '1'; } catch (e) { mapOvOn = false; }
+mapOvOn = lsGet(MAP_OV_PREF, null) === '1';
 let _mapOvHome = null;
 function mapOvActive() { return mapOvOn && cduOvAvail(); }
 function _mapOvPlace(box) {
@@ -1105,7 +1105,7 @@ function syncMapOverlay() {
 }
 function toggleMapOverlay() {
   if (!cduOvAvail()) {
-    try { uiToast('MAP 겹치기는 Cockpit Mode 화면에서 씁니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast('MAP 겹치기는 Cockpit Mode 화면에서 씁니다', '', 2500);
     return;
   }
   mapOvOn = !mapOvOn;
@@ -1136,7 +1136,7 @@ function cduOvRoute(screen) {
 }
 function toggleCduOverlay() {
   if (!cduOvAvail()) {
-    try { uiToast('CDU 겹치기는 Cockpit Mode 화면에서 씁니다 — 분할 화면에는 CDU 창이 따로 있습니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast('CDU 겹치기는 Cockpit Mode 화면에서 씁니다 — 분할 화면에는 CDU 창이 따로 있습니다', '', 2500);
     return;
   }
   cduOvOn = !cduOvOn;

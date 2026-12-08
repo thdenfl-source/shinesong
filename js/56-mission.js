@@ -14,7 +14,7 @@
 const HS = { x: 0, y: 0, vx: 0, vy: 0, vN: null, vE: null, callT: 0, call: '', on: true };   // 고리 흔들림(북 · 동 m)
 const HOIST_LOAD_KG = 85;
 const LSO_LIM = { roll: 6, pitch: 3 };
-try { HS.on = localStorage.getItem('hoistCall') !== '0'; } catch (e) { _swallow(e); }
+HS.on = lsGet('hoistCall', null) !== '0';
 // 매단 · 태운 하중(kg)
 function hoistLoadKg() { try { if (typeof sar === 'undefined') return 0; return (sar.state === 'hooked' || sar.state === 'aboard') ? HOIST_LOAD_KG : 0; } catch (e) { return 0; } }
 // 흔들림 한 걸음(dt — 시뮬 초)
@@ -60,11 +60,11 @@ function _hoistCallShow(t) {
   if (!el) { el = document.createElement('div'); el.id = 'hoist-call'; el.setAttribute('role', 'status'); el.innerHTML = '<em>HOIST</em><span></span>'; document.body.appendChild(el); }
   const s = el.querySelector('span'); if (s.textContent !== t) s.textContent = t;
 }
-function hoistCallToggle() { HS.on = !HS.on; lsSet('hoistCall', HS.on ? '1' : '0'); if (!HS.on) _hoistCallShow(''); try { uiToast(`호이스트 콜아웃 ${HS.on ? '켬' : '끔'}`, '', 1500); } catch (e) { _swallow(e); } }
+function hoistCallToggle() { HS.on = !HS.on; lsSet('hoistCall', HS.on ? '1' : '0'); if (!HS.on) _hoistCallShow(''); uiToast(`호이스트 콜아웃 ${HS.on ? '켬' : '끔'}`, '', 1500); }
 
 // ── ② LSO ──
 let lsoSig = null, _lsoPrev = null;
-function lsoSpot() { if (typeof shipVisible === 'undefined' || !shipVisible || shipLat === null) return null; const f = SHIP3D_TD.fwd, h = shipHdg * D2R; return { lat: shipLat + f * Math.cos(h) / 111320, lon: shipLon + f * Math.sin(h) / (111320 * Math.cos(shipLat * D2R)) }; }
+function lsoSpot() { if (typeof shipVisible === 'undefined' || !shipVisible || shipLat === null) return null; const f = SHIP3D_TD.fwd, h = shipHdg * D2R; return { lat: shipLat + f * Math.cos(h) / M_PER_DEG, lon: shipLon + f * Math.sin(h) / mPerDegLon(shipLat) }; }
 function lsoMotionOk() { try { if (!shipMotionOn()) return true; const m = shipMotion(); return Math.abs(m.roll) <= LSO_LIM.roll && Math.abs(m.pitch) <= LSO_LIM.pitch; } catch (e) { return true; } }
 // 지금 줄 신호 — null 이면 보이지 않는다
 function lsoSignal() {
@@ -98,7 +98,7 @@ function _lsoShow(sg) {
 function lsoTick() {
   const sg = lsoSignal(); lsoSig = sg; _lsoShow(sg);
   if (sg && sg.k === 'WAVEOFF' && (!_lsoPrev || _lsoPrev.k !== 'WAVEOFF')) {
-    try { uiToast('LSO — WAVE OFF! 착함 거부(갑판 요동 한계) · 올라가 다시 기다리십시오', 'err', 4000); } catch (e) { _swallow(e); }
+    uiToast('LSO — WAVE OFF! 착함 거부(갑판 요동 한계) · 올라가 다시 기다리십시오', 'err', 4000);
     try { fdrNote('LSO WAVE OFF — 갑판 요동 한계', 'err'); } catch (e) { _swallow(e); }
   }
   _lsoPrev = sg;
@@ -108,7 +108,7 @@ appHook('simTouchdown', () => {
   let deck = false; try { deck = typeof simDeckFt === 'function' && simDeckFt() != null && Math.abs(S.alt - simDeckFt()) < 3; } catch (e) { _swallow(e); }
   if (deck && !lsoMotionOk()) {
     const m = shipMotion();
-    try { uiToast(`착함 — 갑판 요동 한계 넘음(롤 ${Math.abs(m.roll).toFixed(1)}° · 피치 ${Math.abs(m.pitch).toFixed(1)}°) · LSO WAVE OFF`, 'err', 5000); } catch (e) { _swallow(e); }
+    uiToast(`착함 — 갑판 요동 한계 넘음(롤 ${Math.abs(m.roll).toFixed(1)}° · 피치 ${Math.abs(m.pitch).toFixed(1)}°) · LSO WAVE OFF`, 'err', 5000);
     try { fdrNote(`착함 — 요동 한계 넘음(롤 ${m.roll.toFixed(1)}° · 피치 ${m.pitch.toFixed(1)}°)`, 'err'); } catch (e) { _swallow(e); }
   }
 });
@@ -120,7 +120,7 @@ perfModAdd('hoist', {
     return Object.assign({}, p, { oge: Number.isFinite(p.oge) ? p.oge * k : p.oge, ige: Number.isFinite(p.ige) ? p.ige * k : p.ige }); },
 });
 // 흔들린 만큼 고리 자리를 옮긴다(결속 · 매단 요구조자 — 24-sar.js sarHookLL 의 연결점)
-appHook('sarHookLL', ([la, lo]) => !(hoistFt > 0) ? [la, lo] : [la + HS.x / 111320, lo + HS.y / (111320 * Math.cos(la * D2R))]);
+appHook('sarHookLL', ([la, lo]) => !(hoistFt > 0) ? [la, lo] : [la + HS.x / M_PER_DEG, lo + HS.y / mPerDegLon(la)]);
 try { appRegister({ hoistCallToggle }); } catch (e) { _swallow(e); }
 (function mInit() {
   let last = performance.now();

@@ -165,7 +165,7 @@ function ocSvg() {
 // ── 누름 → 상태(pano) ──
 function ocDo(id, d = 1) {
   const [k, x] = id.split(':'), up = d > 0, now = performance.now(), st = (L, v) => L[clamp(L.indexOf(v) + d, 0, L.length - 1)];
-  const toast = (m, kd = '', ms = 1800) => { try { uiToast(m, kd, ms); } catch (e) { _swallow(e); } };
+  const toast = (m, kd = '', ms = 1800) => { uiToast(m, kd, ms); };
   if (k === 'lt') return panoAct(`lt:${x}:${d}`);
   if (k === 'sw') {
     const S2 = { hydIso: ['NORM', 'OFF', 'CUT'], baran: ['2', '1+2', '1'], swell: ['NORM', 'LONG'], atc: ['NORM', 'BAT'], vg: ['RST', 'OFF', 'ON'], vg2: ['RST', 'OFF', 'ON'], rotBrk: null };
@@ -289,8 +289,8 @@ function ocZoom(pl, ms, px, py) {
   const bk = _ocRoot.querySelector('.lc-back'), k = _ocRoot.getBoundingClientRect().width / (_ocRoot.offsetWidth || 1);
   if (bk) bk.style.transform = k > 0 && k < 0.95 ? `scale(${Math.min(3, 1 / k).toFixed(3)})` : '';
 }
-let _ocHold = null, _ocRep = null, _ocMom = null;
-function _ocStop() { clearTimeout(_ocHold); clearInterval(_ocRep); _ocHold = _ocRep = null; if (_ocMom) { const id = _ocMom; _ocMom = null; ocUp(id); } }
+let _ocMom = null; const _ocRep = repeatTimer();
+function _ocStop() { _ocRep.stop(); if (_ocMom) { const id = _ocMom; _ocMom = null; ocUp(id); } }
 function _ocDown(e) {
   if (e.button) return;
   const el = e.target.closest('[data-lc]'), pl = e.target.closest('.lc-pl'), touch = !!e.pointerType && e.pointerType !== 'mouse';
@@ -301,9 +301,9 @@ function _ocDown(e) {
   e.preventDefault(); e.stopPropagation(); _ocStop();
   const id = el.dataset.lc, k = el.dataset.lk, p = _plcPos(el, e);
   if (k === 'b') ocDo(id, 1);
-  else if (k === 't') { const d = p.dy < 0 ? 1 : -1; ocDo(id, d); if (id.startsWith('thr:')) _ocHold = setTimeout(() => { _ocRep = setInterval(() => { ocDo(id, d); ocRender(); }, 160); }, 420); }
+  else if (k === 't') { const d = p.dy < 0 ? 1 : -1; ocDo(id, d); if (id.startsWith('thr:')) _ocRep(() => { ocDo(id, d); ocRender(); }, 160, 420); }
   else if (k === 'm') { ocDo(id, 1); _ocMom = id; }
-  else { const d = p.dx < 0 ? -1 : 1; ocDo(id, d); if (id.startsWith('lt:')) _ocHold = setTimeout(() => { _ocRep = setInterval(() => ocDo(id, d), 160); }, 420); }
+  else { const d = p.dx < 0 ? -1 : 1; ocDo(id, d); if (id.startsWith('lt:')) _ocRep(() => ocDo(id, d), 160, 420); }
   ocRender();
 }
 function _ocWheel(e) {

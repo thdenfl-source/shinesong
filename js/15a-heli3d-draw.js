@@ -386,13 +386,13 @@ function tfcParkedList() {
   for (const ap of RUNWAYS) {
     const r = ap.rwys && ap.rwys[0]; if (!r) continue;
     const la = (r.a[0] + r.b[0]) / 2, lo = (r.a[1] + r.b[1]) / 2;
-    if (Math.hypot((la - S.lat) * 110.54, (lo - S.lon) * 111.32 * Math.cos(S.lat * D2R)) < PARKED_KM) near.push(ap);
+    if (Math.hypot((la - S.lat) * (M_PER_DEG / 1000), (lo - S.lon) * (M_PER_DEG / 1000) * Math.cos(S.lat * D2R)) < PARKED_KM) near.push(ap);
   }
   const key = near.map(a => a.apt).join(',');
   if (key !== _parkedKey) {
     _parkedKey = key; _parkedList = [];
     near.forEach((ap, ai) => {
-      const r = ap.rwys[0], kx = 111320 * Math.cos(r.a[0] * D2R), ky = 110540;
+      const r = ap.rwys[0], kx = mPerDegLon(r.a[0]), ky = M_PER_DEG;
       const n = (r.b[0] - r.a[0]) * ky, e = (r.b[1] - r.a[1]) * kx, L = Math.hypot(n, e) || 1, u = { n: n / L, e: e / L }, lf = { n: u.e, e: -u.n };
       const off = (r.w || 45) / 2 + PARKED_OFF, la0 = (r.a[0] + r.b[0]) / 2, lo0 = (r.a[1] + r.b[1]) / 2;
       const hdgRwy = (Math.atan2(-lf.e, -lf.n) / D2R + 360) % 360;      // 활주로 쪽을 본다
@@ -403,7 +403,7 @@ function tfcParkedList() {
     });
   }
   // 내 기체가 그 자리에 서 있으면(주기장에서 시작) 그 칸은 비운다
-  return _parkedList.filter(p => Math.hypot((p.lat - S.lat) * 110540, (p.lon - S.lon) * 111320 * Math.cos(S.lat * D2R)) > 40);
+  return _parkedList.filter(p => Math.hypot((p.lat - S.lat) * M_PER_DEG, (p.lon - S.lon) * mPerDegLon(S.lat)) > 40);
 }
 const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
   const parked = (() => { try { return tfcParkedList(); } catch (e) { return []; } })();
@@ -424,7 +424,7 @@ const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
   for (const t of traffic) {
     const d = ahead * t.spd / 3600, hr = t.hdg * D2R;                // NM
     const lat = t.lat + d * Math.cos(hr) / 60, lon = t.lon + d * Math.sin(hr) / 60 / Math.cos(t.lat * D2R);
-    const dn = (lat - S.lat) * 110540, de = (lon - S.lon) * 111320 * Math.cos(S.lat * D2R);
+    const dn = (lat - S.lat) * M_PER_DEG, de = (lon - S.lon) * mPerDegLon(S.lat);
     if (Math.hypot(dn, de) > TFC3D_MAX_M) continue;
     const drawn = map3dGroundM(this.map, lat, lon);
     const phys = Math.max(0, drawn / ex), altM = (t.alt + (t.vs || 0) * ahead / 60) * FT2M;
@@ -447,7 +447,7 @@ function heli3dScreenLen(map) {
   map = map || _ml3d;
   try {
     const h = S.hdg * D2R, half = HELI3D_LEN / 2, cl = Math.cos(S.lat * D2R);
-    const at = d => [S.lon + d * Math.sin(h) / (111320 * cl), S.lat + d * Math.cos(h) / 111320];
+    const at = d => [S.lon + d * Math.sin(h) / (M_PER_DEG * cl), S.lat + d * Math.cos(h) / M_PER_DEG];
     const a = map.project(at(half)), b = map.project(at(-half));
     return Math.hypot(a.x - b.x, a.y - b.y);
   } catch (e) { return 0; }
@@ -485,7 +485,7 @@ let _extFloor = null, _extFloorT = 0;
 const EXT_ZOOM_STEP = 1.1, EXT_ZOOM_MIN = 0.5, EXT_ZOOM_MAX = 25;
 let extCam = { yaw: 0, elev: 0, zoom: 1 };
 // 둘레 · 높이 · 거리를 기억한다 — 다음에 EXT 를 켜도 그 자리에서(DEFAULT 로 지운다)
-try { const v = JSON.parse(localStorage.getItem('extCam') || 'null'); if (v && [v.yaw, v.elev, v.zoom].every(Number.isFinite)) extCam = { yaw: v.yaw, elev: v.elev, zoom: clamp(v.zoom, 0.5, 25) }; } catch (e) { _swallow(e); }
+try { const v = lsJson('extCam', null); if (v && [v.yaw, v.elev, v.zoom].every(Number.isFinite)) extCam = { yaw: v.yaw, elev: v.elev, zoom: clamp(v.zoom, 0.5, 25) }; } catch (e) { _swallow(e); }
 function _extCamSave() { lsSetJson('extCam', extCam); }
 function extCamStep(dir) {
   if (dir === 'L') extCam.yaw = normAS(extCam.yaw - 1);
@@ -498,16 +498,9 @@ function extCamStep(dir) {
   updateExtCamInfo();
 }
 function extCamDefault() { extCam = { yaw: 0, elev: 0, zoom: 1 }; _extCamSave(); try { if (_ml3d) _applyFollow(); } catch (e) { _swallow(e); } updateExtCamInfo(); }
-let _extHoldT = null, _extHoldI = null;
-function extCamHold(dir) {
-  extCamStop();
-  extCamStep(dir);
-  _extHoldT = setTimeout(() => { _extHoldI = setInterval(() => extCamStep(dir), 50); }, 350);
-}
-function extCamStop() {
-  if (_extHoldT) { clearTimeout(_extHoldT); _extHoldT = null; }
-  if (_extHoldI) { clearInterval(_extHoldI); _extHoldI = null; }
-}
+const _extRep = repeatTimer();
+function extCamHold(dir) { extCamStep(dir); _extRep(() => extCamStep(dir), 50, 350); }
+function extCamStop() { _extRep.stop(); }
 function updateExtCamInfo() {
   _extCamSave();
   const el = document.getElementById('extcam-info');
@@ -580,8 +573,8 @@ function heli3dExtPose() {
   const R = Math.max(EXT_DIST, EXT_SPAN / 2 / Math.tan(hHalf)) * extCam.zoom;
   let horiz = R * Math.cos(el * D2R), up = R * Math.sin(el * D2R);
   const cl = Math.cos(pose.lat * D2R);
-  const camLon = pose.lon - horiz * Math.sin(az * D2R) / (111320 * cl);
-  const camLat = pose.lat - horiz * Math.cos(az * D2R) / 111320;
+  const camLon = pose.lon - horiz * Math.sin(az * D2R) / (M_PER_DEG * cl);
+  const camLat = pose.lat - horiz * Math.cos(az * D2R) / M_PER_DEG;
   // 카메라가 땅(그려진 지형) 아래로 들어가지 않게 — 그만큼 들어 올리고 다시 헬기를 겨눈다.
   // 그 바닥은 부드럽게 따라간다(능선을 넘는 순간 카메라가 덜컥 뛰지 않게 — 오를 때는
   // 빨리, 내릴 때는 천천히).

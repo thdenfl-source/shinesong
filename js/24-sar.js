@@ -32,12 +32,10 @@ function hoistPowered() {
   return dc && _sarOv('hoistEnable', 'OFF') === 'ON';
 }
 // 미터 ↔ 위경도(작은 거리)
-function _sarOff(lat, lon, n, e) { return [lat + n / 111320, lon + e / (111320 * Math.cos(lat * D2R))]; }
-function _sarNE(lat0, lon0, lat, lon) { return [(lat - lat0) * 111320, (lon - lon0) * 111320 * Math.cos(lat0 * D2R)]; }
 // 고리의 수평 자리 — 기체 자리에서 호이스트 붐 끝(앞 0.9m · 오른쪽 1.45m)만큼
 function sarHookLL() {
   const h = (S.hdg || 0) * D2R, f = HOIST_PT[0], r = HOIST_PT[1];
-  return appHookPipe('sarHookLL', _sarOff(S.lat, S.lon, f * Math.cos(h) - r * Math.sin(h), f * Math.sin(h) + r * Math.cos(h)));   // 56-mission 호이스트 흔들림
+  return appHookPipe('sarHookLL', llOffM(S.lat, S.lon, f * Math.cos(h) - r * Math.sin(h), f * Math.sin(h) + r * Math.cos(h)));   // 56-mission 호이스트 흔들림
 }
 function _sarRa() { try { return radarAltFt(); } catch (e) { return 0; } }
 // 지금 고리와 요구조자 — 높이 차(ft, + 면 고리가 위) · 수평 거리(m)
@@ -46,8 +44,8 @@ function sarGeom() {
   const [hl, ho] = sarHookLL();
   let dist = null, brg = null;
   if (sar.on && sar.lat !== null) {
-    const [n, e] = _sarNE(hl, ho, sar.lat, sar.lon);
-    dist = Math.hypot(n, e); brg = (Math.atan2(e, n) * 180 / Math.PI + 360) % 360;
+    const [n, e] = llNEm(hl, ho, sar.lat, sar.lon);
+    dist = Math.hypot(n, e); brg = (Math.atan2(e, n) * R2D + 360) % 360;
   }
   return { hookAgl, dh: hookAgl - SAR_SURV_FT, dist, brg };
 }
@@ -93,14 +91,14 @@ function sarWptFollow(force) {
   const now = performance.now(); if (!force && now - _sarWptT < 1000) return false;
   _sarWptT = now;
   const i = sarWptIndex(); if (i < 0) return false;
-  const w = S.wps[i], [n, e] = _sarNE(w.lat, w.lon, sar.lat, sar.lon);
+  const w = S.wps[i], [n, e] = llNEm(w.lat, w.lon, sar.lat, sar.lon);
   if (!force && Math.hypot(n, e) < 3) return false;
   w.lat = +sar.lat.toFixed(6); w.lon = +sar.lon.toFixed(6);
   try { updateWpMarkers(); } catch (e) { _swallow(e); }
   try { updateNav(); } catch (e) { _swallow(e); }
   return true;
 }
-function sarPlaceAhead() { const [lat, lon] = _sarOff(S.lat, S.lon, 100 * Math.cos(S.hdg * D2R), 100 * Math.sin(S.hdg * D2R)); sarPlaceAt(lat, lon); }
+function sarPlaceAhead() { const [lat, lon] = llOffM(S.lat, S.lon, 100 * Math.cos(S.hdg * D2R), 100 * Math.sin(S.hdg * D2R)); sarPlaceAt(lat, lon); }
 function sarPlaceCenter() {
   let c = null;
   try { if (typeof _view3dOn !== 'undefined' && _view3dOn && _ml3d) { const k = _ml3d.getCenter(); c = [k.lat, k.lng]; } } catch (e) { _swallow(e); }
@@ -128,7 +126,7 @@ function sarTick(dt) {
   if (!sar.on || sar.lat === null) return;
   if (sar.state === 'hooked') {
     const [l, o] = sarHookLL(); sar.lat = l; sar.lon = o;
-    if (hoistFt <= 0.5) { sar.state = 'aboard'; hoistFt = 0; try { uiToast('구조 완료 — 요구조자를 기내로 올렸습니다', 'ok'); } catch (e) { _swallow(e); } }
+    if (hoistFt <= 0.5) { sar.state = 'aboard'; hoistFt = 0; uiToast('구조 완료 — 요구조자를 기내로 올렸습니다', 'ok'); }
     return;
   }
   if (sar.state !== 'wait') return;
@@ -137,26 +135,26 @@ function sarTick(dt) {
   if (kt > 0) {
     sar.dir = (sar.dir + (Math.random() - 0.5) * (sar.type === 'water' ? 4 : 50) * dt + 360) % 360;
     const m = kt * 0.514444 * dt, d = sar.dir * D2R;
-    [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
+    [sar.lat, sar.lon] = llOffM(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
   }
   // 바다 상태(29-env.js) — 익수자는 파도 · 바람에 바람 쪽으로 더 밀린다
   if (sar.type === 'water' && typeof envSeaDrift === 'function') {
     const sd = envSeaDrift();
-    if (sd.kt > 0) { const m = sd.kt * 0.514444 * dt, d = sd.dir * D2R; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d)); }
+    if (sd.kt > 0) { const m = sd.kt * 0.514444 * dt, d = sd.dir * D2R; [sar.lat, sar.lon] = llOffM(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d)); }
   }
   // 로터 하강풍(33-train4.js) — 기체 둘레(0.5D ~ 2D) 익수자는 바깥으로 밀려난다 · 바로 위에서는 밀지 않는다
   if (sar.type === 'water' && typeof downwashPushAt === 'function') {
     const p = downwashPushAt(sar.lat, sar.lon);
     if (p.kt > 0) {
-      const m = p.kt * 0.514444 * dt, d = p.dir * D2R; [sar.lat, sar.lon] = _sarOff(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
-      if (p.kt > 0.4 && !sar._dwWarned) { sar._dwWarned = true; try { uiToast('하강풍이 요구조자를 밀어냅니다 — 높이를 올리거나 바람 아래쪽에서 천천히 다가가십시오', 'warn', 4000); } catch (e) { _swallow(e); } try { if (typeof fdrNote === 'function') fdrNote('하강풍이 요구조자를 밀어냄', 'warn'); } catch (e) { _swallow(e); } }
+      const m = p.kt * 0.514444 * dt, d = p.dir * D2R; [sar.lat, sar.lon] = llOffM(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
+      if (p.kt > 0.4 && !sar._dwWarned) { sar._dwWarned = true; uiToast('하강풍이 요구조자를 밀어냅니다 — 높이를 올리거나 바람 아래쪽에서 천천히 다가가십시오', 'warn', 4000); try { if (typeof fdrNote === 'function') fdrNote('하강풍이 요구조자를 밀어냄', 'warn'); } catch (e) { _swallow(e); } }
     } else if (sar._dwWarned) sar._dwWarned = false;
   }
   // 자동 결속 — 높이 차 10ft · 반경 10m 안에 20초
   const g = sarGeom();
   if (hoistPowered() && hoistFt > 0 && Math.abs(g.dh) <= SAR_CAP_DH && g.dist !== null && g.dist <= SAR_CAP_R) {
     sar.hold += dt;
-    if (sar.hold >= SAR_CAP_T) { sar.state = 'hooked'; sar.hold = SAR_CAP_T; try { uiToast('요구조자가 호이스트 고리에 붙었습니다 — 케이블을 감아 올리세요', 'ok'); } catch (e) { _swallow(e); } }
+    if (sar.hold >= SAR_CAP_T) { sar.state = 'hooked'; sar.hold = SAR_CAP_T; uiToast('요구조자가 호이스트 고리에 붙었습니다 — 케이블을 감아 올리세요', 'ok'); }
   } else sar.hold = 0;
 }
 let _sarT = 0, _sarUiT = 0;
@@ -254,14 +252,14 @@ function sarPlaceExact(lat, lon, why) {
   try { if (typeof _mWater === 'function') { const w = _mWater(lat, lon); if (w === false && sar.type === 'water') sarSetType('land'); else if (w === true && sar.type === 'land' && _tcElev(lat, lon) != null) sarSetType('water'); } } catch (e) { _swallow(e); }
   try { if (typeof leafMap !== 'undefined') leafMap.panTo([lat, lon]); } catch (e) { _swallow(e); }
   let far = ''; try { const nm = distance(S.lat, S.lon, lat, lon); far = ` · 기체에서 ${nm.toFixed(1)}NM ${fmtA(bearing(S.lat, S.lon, lat, lon))}°`; } catch (e) { _swallow(e); }
-  try { uiToast(`🛟 요구조자 — ${sarFmtDdm(lat, lon)}${why ? ' (' + why + ')' : ''}${far}`, 'ok', 4500); } catch (e) { _swallow(e); }
+  uiToast(`🛟 요구조자 — ${sarFmtDdm(lat, lon)}${why ? ' (' + why + ')' : ''}${far}`, 'ok', 4500);
   try { if (typeof fdrNote === 'function') fdrNote(`요구조자 놓음 — ${sarFmtDdm(lat, lon)}${why ? ' · ' + why : ''}`); } catch (e) { _swallow(e); }
   sarPanelRender();
 }
 function sarPlaceCoordInput() {
   const p = document.getElementById('sar-panel'), inp = p && p.querySelector('[data-sarv="coord"]'); if (!inp) return false;
   const c = sarParseCoord(inp.value);
-  if (!c) { try { uiToast('좌표를 읽지 못했습니다 — 예: 35.2058, 129.1315 · N35 12.345 E129 07.890', 'warn', 4500); } catch (e) { _swallow(e); } return false; }
+  if (!c) { uiToast('좌표를 읽지 못했습니다 — 예: 35.2058, 129.1315 · N35 12.345 E129 07.890', 'warn', 4500); return false; }
   sarPlaceExact(c.lat, c.lon, '좌표 입력'); return true;
 }
 let _sarGeo = [];
@@ -497,7 +495,7 @@ function _sarLayer(cam) {
     }
     if (!showSurv) return;
     // 요구조자 — 헬기 쪽을 본다
-    const face = (Math.atan2((S.lon - sar.lon) * Math.cos(sar.lat * D2R), S.lat - sar.lat) * 180 / Math.PI + 360) % 360;
+    const face = (Math.atan2((S.lon - sar.lon) * Math.cos(sar.lat * D2R), S.lat - sar.lat) * R2D + 360) % 360;
     const R = heli3dRot(face, 0, 0);
     if (sar.state === 'hooked' && hoistW) {
       const L = hoistFt * FT2M, s = hoistW.s;
@@ -564,22 +562,10 @@ function _sarCamCreate(el, mode) {
   const hud = document.createElement('canvas'); hud.className = 'hcam-hud';
   el.appendChild(mapEl); el.appendChild(hud);
   _sarCam.el = el; _sarCam.hud = hud; _sarCam.mode = mode; _sarCam.offT = performance.now();
-  try {
-    const map = new maplibregl.Map({ container: mapEl, style: _map3dStyle(), center: [S.lon, S.lat], zoom: 19, pitch: 0, bearing: S.hdg,
-      maxZoom: 24, interactive: false, attributionControl: false, pixelRatio: map3dPixelRatio(true),
-      canvasContextAttributes: { preserveDrawingBuffer: true } });   // 조종석 MFD 캔버스로 옮겨 그릴 수 있게
-    appHookRun('map3dNew', map);   // 64-gl3d — 함께 보이는 3D 지도 수(최적화 23)
-    map.on('error', e => console.warn('[HOIST CAM]', e && e.error ? e.error.message : e));
-    map.on('render', () => { _sarCam.seq++; });
-    try { mapGlGuard(map, '호이스트 카메라', m => { if (_sarCam.map === m) _sarCamDestroy(); }); } catch (e) { _swallow(e); }   // 그래픽 문맥을 잃고 안 돌아오면 거둔다(쓰는 쪽이 다시 만든다)
-    // 꾸밈이 서면 함정 · 요구조자 · 고리를 얹고(타일을 기다리지 않는다), 다 뜨면 지형을 건다
-    map.on('style.load', () => {
-      try { if (!map.getSource('ship-3d')) _ship3dAddTo(map); } catch (e) { _swallow(e); }
-      try { if (!map.getLayer('sar-3d')) map.addLayer(_sarLayer(true)); } catch (e) { _swallow(e); }
-    });
-    map.on('load', () => { try { map.setTerrain({ source: 'terrain', exaggeration: MAP3D_EXAG }); } catch (e) { _swallow(e); } });
-    _sarCam.map = map;
-  } catch (e) { console.warn('[HOIST CAM] map failed:', e); }
+  // 조종석 MFD 캔버스로 옮겨 그릴 수 있게(04-map.js mapAux) · 함정 · 요구조자 · 고리 · 지형
+  const map = mapAux(mapEl, '호이스트 카메라', { zoom: 19, pitch: 0, bearing: S.hdg, maxZoom: 24, layers: 1, terrain: true },
+    m => { if (_sarCam.map === m) _sarCamDestroy(); });
+  if (map) { map.on('render', () => { _sarCam.seq++; }); _sarCam.map = map; }
   frameOn('sarCam', _sarCamUpdate, 20);   // 화면 그리기 박자(00-sched) — 창이 숨으면 쉰다 · 카메라를 거두면 멈춘다(최적화 22)
 }
 // Cockpit Mode SYSTEM MFD(15-heli3d.js ckpitDraw)가 부른다 — SYSTEM 창이 화면에 없으면 화면 밖에 지도를 두고
@@ -638,8 +624,7 @@ function _sarCamUpdate() {
   else if (performance.now() - (_sarCam.repT || 0) > 250) { _sarCam.repT = performance.now(); try { map.jumpTo({ center: [ho, hl], zoom: z, bearing: S.hdg, pitch: 0 }); } catch (e) { _swallow(e); } }   // 요구조자 · 함정이 움직인다 — 그대로여도 초당 4번
   // HUD — 가운데 십자(바로 아래 = 고리가 내려가는 자리) · 케이블 · 높이 차 · 거리 · 유지 시간
   const c = _sarCam.hud; if (!c || !(w > 0 && H > 0)) return;
-  const dpr = window.devicePixelRatio || 1;
-  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(H * dpr); }
+  const dpr = canvasFit(c, { w, h: H }).d;
   // 보일 것이 그대로면 HUD 를 다시 그리지 않는다
   const G0 = sarGeom(), hudKey = [w, H, dpr, view, hoistPowered(), Math.round(hoistFt), Math.round(_sarRa()), sar.on, sar.state, Math.round(G0.dh),
     G0.dist === null ? '' : Math.round(G0.dist), Math.round(((G0.brg - S.hdg + 360) % 360) / 30), (+sar.hold || 0).toFixed(1)].join('|');

@@ -46,7 +46,7 @@ const pano = { start: { 1: 'FLT', 2: 'FLT' }, tng: 'FLT', gov: { 1: 'AUTO', 2: '
   nav: { L: { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, R: { b1: 'ADF', b2: 'VOR', crs: 'NAV' } },
   el: { inv1: 'ON', inv2: 'ON', gen1: 'ON', gen2: 'ON', bat1: 'ON', bat2: 'ON', alt: 'ON', shed: 'NORM', meter: 'BAT', cut: false }, memI: 0, ldgLt: 'OFF', hydAux: 'NORM', lgPump: 'NORM' };
 try {
-  const v = JSON.parse(localStorage.getItem(PANO_KEY) || 'null');
+  const v = lsJson(PANO_KEY, null);
   if (v) for (const k of Object.keys(pano)) if (v[k] !== undefined) pano[k] = (pano[k] && typeof pano[k] === 'object') ? Object.assign(pano[k], v[k]) : v[k];
   pano.fireTest = false;
   if (!pano.nav || !pano.nav.L || !pano.nav.R) pano.nav = { L: { b1: 'ADF', b2: 'VOR', crs: 'NAV' }, R: { b1: 'ADF', b2: 'VOR', crs: 'NAV' } };
@@ -262,7 +262,7 @@ function panSelSync() {
   const m = panMasterSd();
   try {
     if (!panSel.init) { panSel.init = true; ['L', 'R'].forEach(k => { panSel[k].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[k].vs = Math.round(selVS); }); }
-    if (_panMasterPrev && m !== _panMasterPrev) { selHdg = panSel[m].hdg; selVS = panSel[m].vs; try { uiToast(`AFCS MASTER — ${m === 'L' ? 'CO-PILOT(왼쪽)' : 'PILOT(오른쪽)'} 계기의 HDG ${_panHdgMagTxt(panSel[m].hdg)} · V/S ${panSel[m].vs}ft/min 을 커플러로`, '', 2200); } catch (e) { _swallow(e); } }
+    if (_panMasterPrev && m !== _panMasterPrev) { selHdg = panSel[m].hdg; selVS = panSel[m].vs; uiToast(`AFCS MASTER — ${m === 'L' ? 'CO-PILOT(왼쪽)' : 'PILOT(오른쪽)'} 계기의 HDG ${_panHdgMagTxt(panSel[m].hdg)} · V/S ${panSel[m].vs}ft/min 을 커플러로`, '', 2200); }
     else { panSel[m].hdg = ((Math.round(selHdg) + 359) % 360) + 1; panSel[m].vs = Math.round(selVS); }
   } catch (e) { _swallow(e); }
   _panMasterPrev = m;
@@ -282,7 +282,7 @@ function panSideHint(sd, k) {
   const now = performance.now(); if (now - _panSideHintT < 5000) return; _panSideHintT = now;
   const me = sd === 'L' ? '부조종사(왼쪽)' : '기장(오른쪽)', mm = panMasterSd() === 'L' ? 'COP(왼쪽)' : 'PIL(오른쪽)';
   const cur = k === 'hdg' ? `HDG ${panSelHdgTxt()}` : `V/S ${Math.round(selVS)}ft/min`;
-  try { uiToast(`${me} ${k === 'hdg' ? 'HSI HDG' : '승강계 V/S'} — AFCS MASTER 가 ${mm} 라 커플러로 가지 않습니다(커플러 ${cur}) · 하부 콘솔 AFCS MASTER 를 ${sd === 'L' ? 'COP' : 'PIL'} 로 돌리면 이 값으로`, 'warn', 4000); } catch (e) { _swallow(e); }
+  uiToast(`${me} ${k === 'hdg' ? 'HSI HDG' : '승강계 V/S'} — AFCS MASTER 가 ${mm} 라 커플러로 가지 않습니다(커플러 ${cur}) · 하부 콘솔 AFCS MASTER 를 ${sd === 'L' ? 'COP' : 'PIL'} 로 돌리면 이 값으로`, 'warn', 4000);
 }
 if (typeof PAN_ON !== 'undefined' && PAN_ON) setInterval(() => { try { panSelSync(); } catch (e) { _swallow(e); } }, 300);   // 판이 안 보여도 MASTER 를 돌리면 커플러로
 // 창에는 자북(selHdg · panSel 은 진방위 — 07-sim.js HDG SEL 이 hdgInd 와 견준다) — PFD · FCP 의 HDG 칸과 같게
@@ -881,8 +881,7 @@ if (PAN_ON) {
   setInterval(() => {
     document.querySelectorAll('canvas.pan-part-cv').forEach(c => {
       const w = c.parentElement; if (!w || w.classList.contains('page-hidden') || !c.getClientRects().length) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
-      if (!(W > 4 && H > 4)) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      if (!canvasFit(c, { min: 2 })) return;
       try { _panPartDraw(c, c.dataset.part); } catch (e) { _swallow(e); }
     });
   }, 120);

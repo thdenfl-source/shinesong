@@ -79,7 +79,7 @@ function cnStartStep(e, i, dt) {
     e.itt += ((lit ? 640 + 4 * Math.max(0, 40 - e.ng) : 60) - e.itt) * Math.min(1, dt / 2);
     e.np += ((lit ? e.ng * 0.9 : e.ng * 0.3) - e.np) * Math.min(1, dt / 2);
     e.ff = lit ? 90 : 0; e.tq = lit ? 5 : 0;
-    if (lit && e.ng >= 60) { e.run = true; e.starting = false; try { uiToast(`#${i + 1} ENG START — 시동 완료`, 'ok'); } catch (er) { _swallow(er); } }
+    if (lit && e.ng >= 60) { e.run = true; e.starting = false; uiToast(`#${i + 1} ENG START — 시동 완료`, 'ok'); }
     if (!lit && e.ng >= 25 && cn.cond[i] === 'OFF') { /* 크랭킹만 */ }
   } else {
     e.ng = Math.max(0, e.ng - 6 * dt); e.np = Math.max(0, e.np - (o.propBrake && i === 1 ? 20 : 8) * dt); e.itt += (30 - e.itt) * Math.min(1, dt / 8); e.tq = 0; e.ff = 0;
@@ -87,9 +87,9 @@ function cnStartStep(e, i, dt) {
 }
 function cnStart(i) {
   const e = cn.eng[i], o = cn.ov;
-  if (e.run) { try { uiToast(`#${i + 1} 엔진은 이미 돌고 있다`, ''); } catch (er) { _swallow(er); } return; }
-  if (o.startMode === 'OFF') { try { uiToast('ENGINE START MODE SEL — BAT 또는 GPU', 'warn'); } catch (er) { _swallow(er); } return; }
-  if (cn.cond[i] === 'OFF') { try { uiToast(`컨디션 레버 #${i + 1} 을 START 로(페데스탈)`, 'warn'); } catch (er) { _swallow(er); } }
+  if (e.run) { uiToast(`#${i + 1} 엔진은 이미 돌고 있다`, ''); return; }
+  if (o.startMode === 'OFF') { uiToast('ENGINE START MODE SEL — BAT 또는 GPU', 'warn'); return; }
+  if (cn.cond[i] === 'OFF') { uiToast(`컨디션 레버 #${i + 1} 을 START 로(페데스탈)`, 'warn'); }
   e.starting = true;
 }
 
@@ -124,14 +124,14 @@ function cnSysStep(dt) {
   // 땅 — 타이어 한계(지상속도 139kt) · 앞바퀴 조향 손잡이(WHL STEER · 유압)
   if (cn.onGnd) {
     let gs = S.spd || 0; try { gs = groundSpdKt(); } catch (e) { _swallow(e); }
-    if (gs > CNS.vTire && !_cnTireWarn) { _cnTireWarn = true; try { uiToast(`타이어 한계 ${CNS.vTire}kt(지상속도) 넘음`, 'err', 3500); } catch (e) { _swallow(e); } }
+    if (gs > CNS.vTire && !_cnTireWarn) { _cnTireWarn = true; uiToast(`타이어 한계 ${CNS.vTire}kt(지상속도) 넘음`, 'err', 3500); }
     if (gs < CNS.vTire - 10) _cnTireWarn = false;
     if (cn.tiller && o.whlSteer && cnHydOk() && S.spd < 60) { S.hdg = normA(S.hdg + cn.tiller * 30 * Math.min(1, (S.spd || 0) / 4) * dt); try { selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); } }
   }
 }
 // 뜰 때 · 내려앉을 때 — 무게 한계 · 측풍 · 접지 강하율(AOM)
 function cnSysEvent(k, vs) {
-  const m = cnMassKg(), say = (t, c) => { try { uiToast(t, c || 'warn', 4000); } catch (e) { _swallow(e); } try { fdrNote(t, c === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } };
+  const m = cnMassKg(), say = (t, c) => { uiToast(t, c || 'warn', 4000); try { fdrNote(t, c === 'err' ? 'err' : 'warn'); } catch (e) { _swallow(e); } };
   if (k === 'liftoff') { if (m > CNS.mtow) say(`MTOW 초과 이륙 — ${Math.round(m)}kg(한계 ${CNS.mtow})`, 'err'); return; }
   if (k === 'touchdown') {
     if (m > CNS.mlw) say(`과중량 착륙 — ${Math.round(m)}kg(MLW ${CNS.mlw})`, 'err');
@@ -278,7 +278,7 @@ function cnOvhdDraw(g) {
   _cnPB(g, 840, 520, 44, 36, 'FAIL', 'OFF', false, false, () => {}, '#e8231c', '#f39a1f'); _cnPB(g, 890, 520, 44, 36, 'FAIL', 'OFF', false, false, () => {}, '#e8231c', '#f39a1f'); _cnPB(g, 1000, 520, 44, 36, 'FAIL', 'OFF', false, false, () => {}, '#e8231c', '#f39a1f');
   // 5열 — CARGO DOOR · HYDR UTILITY · AIR CONDITIONING · INTERNAL LTG
   P(1082, 10, 308, 140, 'CARGO DOOR CONTROL');
-  _cnTog(g, 1120, 82, '', o.cargo === 'OPEN', () => { if (!cnHydOk()) { try { uiToast('화물문 — 유압이 없다', 'warn'); } catch (e) { _swallow(e); } return; } o.cargo = o.cargo === 'OPEN' ? 'CLOSE' : 'OPEN'; }, 'OPEN', 'CLOSE');
+  _cnTog(g, 1120, 82, '', o.cargo === 'OPEN', () => { if (!cnHydOk()) { uiToast('화물문 — 유압이 없다', 'warn'); return; } o.cargo = o.cargo === 'OPEN' ? 'CLOSE' : 'OPEN'; }, 'OPEN', 'CLOSE');
   _cnPB(g, 1200, 46, 46, 44, 'OPEN', 'UNLKD', o.cargo === 'OPEN', o.cargo === 'OPEN', () => {}, '#f39a1f', '#e8231c');
   _cnT(g, 'RAMP CYL', 1320, 60, 9, '#ccc'); _cnLamp(g, 1302, 70, 36, 22, 'ON', o.cargo === 'OPEN', '#f39a1f', 9);
   P(1082, 156, 308, 84, 'HYDR UTILITY');

@@ -424,7 +424,7 @@ function simAutoTouchdown(vs, spd) {
   const A = TUNE.autoTd, grade = v <= A.goodFpm && g <= A.goodKt && nr >= A.goodNr ? '좋음' : v <= A.roughFpm && g <= A.roughKt ? '거침' : '손상';
   simAuto.last = { vs: v, spd: g, nr, flare: simAuto.flareAgl, nrMin: simAuto.nrMin, grade };
   const txt = `오토로테이션 착지 — ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(g)}kt · NR ${Math.round(nr)}% · 플레어 ${simAuto.flareAgl == null ? '없음' : Math.round(simAuto.flareAgl) + 'ft'}`;
-  try { uiToast(txt, grade === '좋음' ? '' : 'err', 6000); } catch (e) { _swallow(e); }
+  uiToast(txt, grade === '좋음' ? '' : 'err', 6000);
   try { if (typeof fdrNote === 'function') fdrNote(txt, grade === '좋음' ? '' : grade === '거침' ? 'warn' : 'err'); } catch (e) { _swallow(e); }
   simAuto.flareAgl = null; simAuto.nrMin = 100;
 }
@@ -437,10 +437,8 @@ function simTouchdown(vs, spd) {
   const grade = v <= TD_SOFT ? '부드러운 접지' : v <= TD_HARD ? '단단한 접지' : '충격 착륙';
   simLastTouchdown = { vs: v, spd, grade };
   if (v < TD_QUIET) return;
-  try {
-    uiToast(`접지 ${Math.round(v)}fpm · ${Math.round(Math.max(0, spd))}kt — ${grade}`,
+  uiToast(`접지 ${Math.round(v)}fpm · ${Math.round(Math.max(0, spd))}kt — ${grade}`,
             v > TD_HARD ? 'err' : v > TD_SOFT ? 'warn' : '', 4000);
-  } catch (e) { _swallow(e); }
 }
 // 조종간 몫 — { lat: 좌우, fwd: 전후 } (-1…1, 중립이면 0). GSPD 가 아니면 null.
 function simGspdStick() {

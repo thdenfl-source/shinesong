@@ -746,10 +746,7 @@ function b206PanelHit(ev) {
   return null;
 }
 function _b206TestEnd() { if (b206TestOn) { b206TestOn = false; try { drawPFD(); } catch (e) { _swallow(e); } } }
-document.addEventListener('pointerdown', ev => {
-  try { const c = _b206Horn && appAudioCtx(); if (c && c.state === 'suspended') c.resume(); } catch (e) { _swallow(e); }
-  const h = b206PanelHit(ev); if (!h) return;
-  ev.stopPropagation(); ev.preventDefault();
+panelHitReg(b206PanelHit, h => {
   if (h === 'test') { b206TestOn = true; b206HornAudio(true); }
   else if (h === 'master') b206MasterAck();
   else if (h === 'mute') { if (b206HornCond()) _b206HornMuted = true; }
@@ -758,8 +755,7 @@ document.addEventListener('pointerdown', ev => {
   else if (h === 'dgSw') { try { toggleHdgRef(); } catch (e) { _swallow(e); } }
   else if (h === 'dgM' || h === 'dgP') { try { dgAdjust(h === 'dgM' ? -1 : 1); } catch (e) { _swallow(e); } }
   try { drawPFD(); } catch (e) { _swallow(e); }
-}, true);
-document.addEventListener('click', ev => { if (b206PanelHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+});
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, _b206TestEnd, true));
 
 // ── 경고음(ENG OUT · 낮은 로터 RPM) — 공중에서 N1 55% 아래 · NR 90% 아래면 울린다 ──
@@ -855,7 +851,7 @@ function b206WbOpen() {
         b206WbSet(read()); w.style.display = 'none';
         const gw = b206GrossWt();
         const cgOk = b206CgOk();
-        try { uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : ''); } catch (er) { _swallow(er); }
+        uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : '');
       }
     });
     w._sum = sum;
@@ -876,7 +872,7 @@ function _b206ExHit(key, on, txt, val, dt, minS = 0) {
       e.logged = true;
       const m = `${txt} (${val.toFixed(0)})`;
       b206Exceed.push({ key, txt: m, at: Date.now() });
-      try { uiToast(`한계 넘음 — ${m} · 엔진 점검 필요`, 'err', 3500); } catch (er) { _swallow(er); }
+      uiToast(`한계 넘음 — ${m} · 엔진 점검 필요`, 'err', 3500);
       try { if (typeof fdrNote === 'function') fdrNote(`한계 넘음 — ${m}`, 'err'); } catch (er) { _swallow(er); }
     }
   } else { e.t = 0; e.max = 0; e.logged = false; }
@@ -906,7 +902,7 @@ function b206HydOn() {
   let nr = 100; try { nr = engParams().nr; } catch (e) { _swallow(e); }
   return nr > 50;
 }
-function b206HydSet(on) { b206Hyd.sw = !!on; try { uiToast(on ? 'HYD SYS ON' : 'HYD SYS OFF — 조종이 무거워진다', on ? '' : 'warn'); } catch (e) { _swallow(e); } try { drawPFD(); } catch (e) { _swallow(e); } }
+function b206HydSet(on) { b206Hyd.sw = !!on; uiToast(on ? 'HYD SYS ON' : 'HYD SYS OFF — 조종이 무거워진다', on ? '' : 'warn'); try { drawPFD(); } catch (e) { _swallow(e); } }
 
 // ── 무게중심(CG · 세로, 기준선에서 in) — 206B-3 대략 팔 길이 ──
 //   자중 1,950lb @116.5 · 조종석 65 · 뒷좌석 104 · 화물칸 148 · 연료 110.3

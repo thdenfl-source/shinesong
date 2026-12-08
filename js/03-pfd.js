@@ -853,7 +853,7 @@ function pfdMwpHit(px, py) {
   const inR = r => r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
   if (inR(R.WARN) || inR(R.CAUT)) { casAckAll('MWP'); return true; }
   if (inR(R.REV)) { try { if (typeof mfdRevPress === 'function') mfdRevPress(); } catch (e) { _swallow(e); } return true; }   // REV — 2초 안에 대체 모드
-  if (inR(R.MSG)) { try { uiToast('SYSTEM MESSAGE — ' + pfdSysMsgs().join(' · '), 'warn', 3000); } catch (e) { _swallow(e); } return true; }
+  if (inR(R.MSG)) { uiToast('SYSTEM MESSAGE — ' + pfdSysMsgs().join(' · '), 'warn', 3000); return true; }
   return false;
 }
 // 점멸 — 승인하지 않은 경고 · 주의는 글자가 0.5 초마다 흐려진다(색은 그대로)

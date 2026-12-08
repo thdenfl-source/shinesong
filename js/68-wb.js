@@ -16,7 +16,7 @@ const ACWB_SPEC = {
 };
 function acwbKey() { return acIs('s92') ? 's92' : acIs('ka32') ? 'ka32' : null; }
 const acwb = { crew: 4, pax: 0, cargo: 0 };
-try { const v = JSON.parse(localStorage.getItem(ACWB_KEY) || 'null'); if (v && typeof v === 'object') Object.assign(acwb, v); } catch (e) { _swallow(e); }
+try { const v = lsJson(ACWB_KEY, null); if (v && typeof v === 'object') Object.assign(acwb, v); } catch (e) { _swallow(e); }
 function _acwbSave() { lsSetJson(ACWB_KEY, acwb); }
 // 연료(kg) — 계기판 연료 비율 × 그 기종 탱크
 function acwbFuelKg(W) {

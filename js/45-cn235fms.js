@@ -59,11 +59,11 @@ function rtuMem(k) { const r = cn.rtu[k]; if (!r) return; _rtuLev(r, 'dn'); r.me
 function rtuSto(k) {                                    // STO — 아래(예비) 주파수를 지금 기억 채널에
   const r = cn.rtu[k]; if (!r) return; const i = Math.max(0, r.memI);
   r.mem[i] = r.pre; r.memI = i; r.memLamp = true;
-  try { uiToast(`${k.toUpperCase()} CH ${i + 1} ← ${rtuFmt(r, r.pre)} 기억`, 'ok'); } catch (e) { _swallow(e); }
+  uiToast(`${k.toUpperCase()} CH ${i + 1} ← ${rtuFmt(r, r.pre)} 기억`, 'ok');
 }
 function rtuAct(k) { const r = cn.rtu[k]; if (r) r.direct = r.direct > performance.now() ? 0 : performance.now() + 5000; }
 function rtuTest(k) { const r = cn.rtu[k]; if (r) r.test = performance.now() + 7000; }
-function rtuGuard(k) { const r = cn.rtu[k]; if (!r || r.nav) return; r.pre = r.act; r.act = 121.5; rtuApply(r); try { uiToast(`${k.toUpperCase()} GUARD 121.500`, 'warn'); } catch (e) { _swallow(e); } }
+function rtuGuard(k) { const r = cn.rtu[k]; if (!r || r.nav) return; r.pre = r.act; r.act = 121.5; rtuApply(r); uiToast(`${k.toUpperCase()} GUARD 121.500`, 'warn'); }
 // 이 무전기가 지금 송신 중인가 — ACU 송신 셀렉터 + PTT
 function rtuTx(k) {
   let tx = false; try { tx = kuhTxOn(); } catch (e) { _swallow(e); }
@@ -162,7 +162,7 @@ function fmsPattern() {
   let d0 = { lat: S.lat, lon: S.lon };
   if (P.datum !== 'PPOS') { const c = _fmsCand(P.datum); if (c) d0 = c; }
   const trk = Number.isFinite(P.trk) ? P.trk : S.hdg;
-  const at = (p, brg, dist) => { const b = brg * D2R; const [la, lo] = _sarOff ? _sarOff(p.lat, p.lon, Math.cos(b) * dist * nm, Math.sin(b) * dist * nm) : [p.lat, p.lon]; return { lat: la, lon: lo }; };
+  const at = (p, brg, dist) => { const b = brg * D2R; const [la, lo] = llOffM(p.lat, p.lon, Math.cos(b) * dist * nm, Math.sin(b) * dist * nm); return { lat: la, lon: lo }; };
   const pts = [], S2 = P.sp, L = P.len, n = Math.max(2, P.n);
   const t = CN_PATS[P.type];
   if (t === 'RISING LADDER') { let p = d0; for (let i = 0; i < n; i++) { const q = at(p, i % 2 ? trk + 180 : trk, L); pts.push(q); p = at(q, trk + 90, S2); if (i < n - 1) pts.push(p); } }

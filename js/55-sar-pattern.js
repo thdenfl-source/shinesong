@@ -16,7 +16,7 @@ const SPAT_COND = {
 };
 const SPAT_TYPES = { ES: '확대 사각형(ES)', PS: '평행 탐색(PS)', VS: '섹터(VS)' };
 const spat = { type: 'ES', datum: 'ppos', trk: null, cond: 'day', S: 1.0, n: 8, L: 6, R: 2, spd: 90, alt: 500 };
-try { const v = JSON.parse(localStorage.getItem('sarPat') || 'null'); if (v) Object.assign(spat, v, { trk: null }); } catch (e) { _swallow(e); }
+try { const v = lsJson('sarPat', null); if (v) Object.assign(spat, v, { trk: null }); } catch (e) { _swallow(e); }
 function _spatSave() { lsSetJson('sarPat', spat); }
 const _spatAt = (p, brg, nm) => { const [la, lo] = destPoint(p.lat, p.lon, normA(brg), nm); return { lat: la, lon: lo }; };
 // 기준점
@@ -68,7 +68,7 @@ function spatApply() {
   b.pts.forEach((p, i) => pushWP({ ident: `${tag}${String(i).padStart(2, '0')}`, lat: p.lat, lon: p.lon, phase: 'SAR' }));
   try { _fplPersist(); } catch (e) { _swallow(e); }
   try { selAlt = spat.alt; selSpd = spat.spd; } catch (e) { _swallow(e); }
-  try { uiToast(`${SPAT_TYPES[tag]} ${b.pts.length}개 지점 — ${b.len.toFixed(1)}NM · ${Math.round(b.min)}분 · 고도 ${spat.alt}ft · ${spat.spd}kt`, 'ok', 4000); } catch (e) { _swallow(e); }
+  uiToast(`${SPAT_TYPES[tag]} ${b.pts.length}개 지점 — ${b.len.toFixed(1)}NM · ${Math.round(b.min)}분 · 고도 ${spat.alt}ft · ${spat.spd}kt`, 'ok', 4000);
   try { fdrNote(`수색 패턴 ${tag} — 기준점 ${b.datum.name} · 간격 ${spat.S}NM · ${b.len.toFixed(1)}NM`); } catch (e) { _swallow(e); }
   spatPreview(false);
   return b.pts.length;

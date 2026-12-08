@@ -53,7 +53,7 @@ function b206cThrottle(d) {
   if (j === i) return;
   // IDLE → OFF(닫기)는 IDLE REL 을 누른 뒤에만
   if (B206C_TH[j] === 'OFF' && !(performance.now() < b206c.idleRel)) {
-    try { uiToast('IDLE REL 단추를 누른 뒤에 스로틀을 OFF 로 닫으십시오'); } catch (e) { _swallow(e); }
+    uiToast('IDLE REL 단추를 누른 뒤에 스로틀을 OFF 로 닫으십시오');
     return;
   }
   b206c.th = B206C_TH[j];
@@ -74,7 +74,7 @@ function b206cStarter(on) {
   } else b206c.start = 0;
   b206cRender();
 }
-function _b206cToast(m, k) { try { uiToast(m, k || '', 3000); } catch (e) { _swallow(e); } }
+function _b206cToast(m, k) { uiToast(m, k || '', 3000); }
 // 곧 제 알림을 띄울 엔진 레버 변경 — 14-simmode.js 의 엔진 알림은 쉰다(겹침 방지)
 function _b206cQuietApply() { window._engToastQuiet = performance.now() + 400; _b206cApply(); }
 // 엔진 고장(교관 훈련) — 엔진이 멎는다(ENG OUT · 경고음). 스로틀을 OFF 로 닫았다가 다시 시동하면 되살아난다

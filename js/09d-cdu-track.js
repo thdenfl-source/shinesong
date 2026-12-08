@@ -330,7 +330,7 @@
     // 트랙 선 색상(선택 가능, 저장)
     const TRK_COLORS = ['#00e5ff', '#ff5252', '#ffd54f', '#00e07a', '#e040fb', '#ffffff', '#ff9800'];
     let trkColor = '#00e5ff';
-    try { const c = localStorage.getItem('trkColor'); if (c && TRK_COLORS.includes(c)) trkColor = c; } catch(e) { _swallow(e); }
+    try { const c = lsGet('trkColor', null); if (c && TRK_COLORS.includes(c)) trkColor = c; } catch(e) { _swallow(e); }
     function tpSetColor(c) {
       trkColor = c; lsSet('trkColor', c);
       if (_tpTrackShownIdx !== null) { const i = _tpTrackShownIdx; tpShowTrack(i); }   // 표시 중이면 즉시 반영

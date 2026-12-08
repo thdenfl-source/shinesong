@@ -166,25 +166,25 @@ const JOY_STD_BINDS = {
 };
 
 let joyOn = true;
-try { joyOn = localStorage.getItem('joyOn') !== '0'; } catch (e) { _swallow(e); }
+joyOn = lsGet('joyOn', null) !== '0';
 let joyBinds = {};
-try { joyBinds = JSON.parse(localStorage.getItem('joyBinds') || 'null') || {}; } catch (e) { joyBinds = {}; }
+try { joyBinds = lsJson('joyBinds', null) || {}; } catch (e) { joyBinds = {}; }
 // 예전 'G/S'(ILS 강하선) 동작은 없앴다 — 강하선은 이제 스스로 잡는다.
 // 조종사가 그 칸에 기대한 것은 지상속도(G/S = GSPD)이므로 그 배정을 GSPD 로 옮긴다.
 try {
   let moved = false;
   for (const c in joyBinds) if (joyBinds[c] === 'gs') { joyBinds[c] = 'gspd'; moved = true; }
-  if (moved) localStorage.setItem('joyBinds', JSON.stringify(joyBinds));
+  if (moved) lsSetJson('joyBinds', joyBinds);
 } catch (e) { _swallow(e); }
 let joyBindsSaved = false;
-try { joyBindsSaved = localStorage.getItem('joyBinds') !== null; } catch (e) { _swallow(e); }
+joyBindsSaved = lsGet('joyBinds', null) !== null;
 // '시야 둘러보기' 는 B0 이 기본이다. 한 번만 잡아 두고(그 뒤로 사용자가 바꾸면
 // 그 값이 이긴다), 이미 배정해 쓰던 장치라면 지금 바로 B0 에 옮겨 둔다.
 // 처음 쓰는 장치는 연결 후 첫 폴링에서 B0 이 비어 있을 때 잡는다(표준 패드의
 // 기본 배치를 먼저 깔아야 하므로).
 const _joyHadSaved = joyBindsSaved;   // 이번에 켜기 전부터 배정을 쓰던 장치인가
 let joyLookDefaultDone = false;
-try { joyLookDefaultDone = localStorage.getItem('joyLookB0') !== null; } catch (e) { _swallow(e); }
+joyLookDefaultDone = lsGet('joyLookB0', null) !== null;
 function joyLookDefault(force) {
   if (joyLookDefaultDone) return;
   const has = Object.keys(joyBinds).some(c => joyBinds[c] === 'lookMod');
@@ -197,7 +197,7 @@ function joyLookDefault(force) {
 // 이미 쓰던 배정에서 B1 에 있던 동작이 다른 버튼에 없으면 빈 버튼(B8·B10·B11)으로 옮겨
 // 잃지 않게 한다(표준 패드의 B1 은 종전에 GSPD 였다).
 let joyApOffDone = false;
-try { joyApOffDone = localStorage.getItem('joyApOffB1') !== null; } catch (e) { _swallow(e); }
+joyApOffDone = lsGet('joyApOffB1', null) !== null;
 function joyApOffDefault() {
   if (joyApOffDone) return;
   joyApOffDone = true;
@@ -237,7 +237,7 @@ function joyResetToDefault() {
   joyBinds = joyDefaultBinds();
   joySave();
   joyLookDefaultDone = true; joyApOffDone = true;
-  try { localStorage.setItem('joyLookB0', '1'); localStorage.setItem('joyApOffB1', '1'); } catch (e) { _swallow(e); }
+  lsSet('joyLookB0', '1'); lsSet('joyApOffB1', '1');
   try { if (typeof simLookHold === 'function') simLookHold(false); } catch (e) { _swallow(e); }
 }
 
@@ -264,7 +264,7 @@ function _joyCodeRaw(code) { const i = code.indexOf(':'); return i > 0 ? code.sl
 function _joyActOf(code) { return JOY_ACT_BY_ID[joyBinds[code] || joyBinds[_joyCodeRaw(code)]]; }
 // 장치 이름 기억(설정 화면에 이름으로 보이게)
 let joyDevNames = {};
-try { joyDevNames = JSON.parse(localStorage.getItem('joyDevNames') || '{}') || {}; } catch (e) { joyDevNames = {}; }
+try { joyDevNames = lsJson('joyDevNames', {}) || {}; } catch (e) { joyDevNames = {}; }
 function _joyNoteDev(p) {
   const k = joyDevKey(p), n = p.id || ('#' + p.index);
   if (joyDevNames[k] !== n) { joyDevNames[k] = n; lsSetJson('joyDevNames', joyDevNames); }
@@ -273,7 +273,7 @@ function joyDevName(k) { return (joyDevNames[k] || k).replace(/\s*\(.*?Vendor.*?
 function joyDevShort(k) { const n = joyDevName(k); return n.length > 18 ? n.slice(0, 17) + '…' : n; }
 // 장치 켜고 끄기
 let joyDevOff = {};
-try { joyDevOff = JSON.parse(localStorage.getItem('joyDevOff') || '{}') || {}; } catch (e) { joyDevOff = {}; }
+try { joyDevOff = lsJson('joyDevOff', {}) || {}; } catch (e) { joyDevOff = {}; }
 function joyDevIsOff(p) { return !!joyDevOff[joyDevKey(p)]; }
 function joyDevToggle(k) {
   if (joyDevOff[k]) delete joyDevOff[k]; else joyDevOff[k] = true;
@@ -303,10 +303,7 @@ function _joyAxUsed(i, p) {
 }
 let _joyRaf = null;
 
-function joySave() {
-  try { localStorage.setItem('joyBinds', JSON.stringify(joyBinds)); joyBindsSaved = true; }
-  catch (e) { _swallow(e); }
-}
+function joySave() { if (lsSetJson('joyBinds', joyBinds)) joyBindsSaved = true; }
 function joyBindOf(actId) {
   for (const c in joyBinds) if (joyBinds[c] === actId) return c;
   return '';
@@ -347,7 +344,7 @@ function joyBtnVal(b) {
 function joyBeginCapture(actId) {
   joyCapture = actId; joyLastCode = '';
   for (const k in _joyCapPrev) delete _joyCapPrev[k];
-  if (!joyOn) { toggleJoy(); try { uiToast('조종 장치 기능을 켰습니다', '', 2000); } catch (e) { _swallow(e); } }
+  if (!joyOn) { toggleJoy(); uiToast('조종 장치 기능을 켰습니다', '', 2000); }
 }
 function joyCancelCapture() { joyCapture = null; }
 // 배정 대기 중 — '꺼짐' 장치의 버튼도 본다. 새로 누른 버튼(뗀 것을 본 뒤 누름)이 있으면 그 장치를 켜고 그 버튼으로 잡는다
@@ -366,7 +363,7 @@ function _joyCapOffScan(pads, now) {
       if (on && was === false) {
         joyDevToggle(k);
         _joyPadList = pads;
-        try { uiToast(`${joyDevShort(k)} — 꺼져 있던 장치를 켰습니다`, '', 2500); } catch (e) { _swallow(e); }
+        uiToast(`${joyDevShort(k)} — 꺼져 있던 장치를 켰습니다`, '', 2500);
         _joyEdge(code, true, now);
       }
     });
@@ -493,9 +490,9 @@ const JOY_AX_ROLES = [
 ];
 const JOY_AX_DEAD = 0.08;          // 중립 근처 떨림 무시
 let joyAxes = {};
-try { joyAxes = JSON.parse(localStorage.getItem('joyAxes') || 'null') || {}; } catch (e) { joyAxes = {}; }
+try { joyAxes = lsJson('joyAxes', null) || {}; } catch (e) { joyAxes = {}; }
 let joyAxSaved = false;
-try { joyAxSaved = localStorage.getItem('joyAxes') !== null; } catch (e) { _swallow(e); }
+joyAxSaved = lsGet('joyAxes', null) !== null;
 // 흔한 조종간 배치 — 축 0 좌우(롤) · 1 전후(피치) · 2 스로틀(컬렉티브) · 5 비틀기(요).
 // 아직 아무것도 배정하지 않은 장치에만 한 번 넣어 준다(바꾸면 그 값이 이긴다).
 // 피치와 컬렉티브는 반전이 기본이다 — 조종간을 앞으로 밀면 축 값이 늘어나는
@@ -519,10 +516,7 @@ function joyAxApplyDefault(p, neu, dev) {
 }
 let joyAxCapture = null;           // 축 배정 대기 중인 역할 id
 
-function joyAxSave() {
-  try { localStorage.setItem('joyAxes', JSON.stringify(joyAxes)); joyAxSaved = true; }
-  catch (e) { _swallow(e); }
-}
+function joyAxSave() { if (lsSetJson('joyAxes', joyAxes)) joyAxSaved = true; }
 function joyAxBeginCapture(role) { joyAxCapture = role; }
 function joyAxCancelCapture() { joyAxCapture = null; }
 function joyAxClear(role) { delete joyAxes[role]; joyAxSave(); }
@@ -540,7 +534,7 @@ function joyAxLabel(role) {
 //   장치를 적지 않은 축(장치 하나로 쓰던 배정)은 그때 쓰던 장치(joyMainDev)를 계속 본다 —
 //   페달 같은 다른 장치를 더 꽂아도 사이클릭 축이 그쪽으로 옮겨 가지 않게
 let joyMainDev = '';
-try { joyMainDev = localStorage.getItem('joyMainDev') || ''; } catch (e) { joyMainDev = ''; }
+joyMainDev = lsGet('joyMainDev', null) || '';
 function _joyAxPad(a, pads) {
   pads = pads || joyPads();
   if (!pads.length) return null;
@@ -600,14 +594,14 @@ function joyAxCurvePath(role) {
 // 손을 뗀 지금 자리를 가운데로 삼는다(설정 화면 버튼 · 배정할 수 있는 동작 '조종간 중립 맞추기').
 function joyRecenter() {
   const pads = joyPads();
-  if (!pads.length) { try { uiToast('조종 장치가 없습니다', 'err', 2000); } catch (e) { _swallow(e); } return false; }
+  if (!pads.length) { uiToast('조종 장치가 없습니다', 'err', 2000); return false; }
   pads.forEach(p => { _joyNeutral[p.index] = Array.prototype.slice.call(p.axes || []); joyNeutralSave(p); });   // 연결된 장치 모두
-  try { uiToast('조종간 중립을 지금 자리로 맞췄습니다(이 장치에 저장)', '', 2000); } catch (e) { _swallow(e); }
+  uiToast('조종간 중립을 지금 자리로 맞췄습니다(이 장치에 저장)', '', 2000);
   return true;
 }
 // ── 맞춘 가운데를 기기에 저장 ── 장치 이름마다 따로 둔다. 다음에 열어도(장치를 다시 꽂아도) 처음 읽은 값 대신 이것을 쓴다.
 const JOY_NEU_KEY = 'joyNeutral';
-function _joyNeuStore() { try { return JSON.parse(localStorage.getItem(JOY_NEU_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function _joyNeuStore() { try { return lsJson(JOY_NEU_KEY, {}) || {}; } catch (e) { return {}; } }
 function joyNeutralSave(p) {
   if (!p || !p.id) return;
   const st = _joyNeuStore();
@@ -621,7 +615,7 @@ function joyNeutralDefault() {
   const st = _joyNeuStore();
   pads.forEach(q => { if (q.id) delete st[q.id]; _joyNeutral[q.index] = Array.prototype.slice.call(q.axes || []); });
   lsSetJson(JOY_NEU_KEY, st);
-  try { uiToast(p ? '저장한 가운데를 지웠습니다(기본값 — 지금 자리를 가운데로)' : '조종 장치가 없습니다', p ? '' : 'err', 2000); } catch (e) { _swallow(e); }
+  uiToast(p ? '저장한 가운데를 지웠습니다(기본값 — 지금 자리를 가운데로)' : '조종 장치가 없습니다', p ? '' : 'err', 2000);
   return !!p;
 }
 // 저장해 둔 가운데(축 수가 같을 때만) — 없으면 null

@@ -378,7 +378,7 @@ const RDR_WARM_S = 90;                                 // 다시 켠 뒤 예열(
 const RDR_RPM_S = 1;                                   // 칠해진 표적이 살아 있는 시간(초)의 바탕 — 전 방향 동시 갱신이라 짧다
 // 해도 바탕(CHART) — 레이더 그림을 해도 위에 겹친다(기종 공통 · 37b-msnview.js _rdrChart) · 켜고 끈 것은 이 기기에 남는다
 let _rdrChart0 = true;
-try { const v = localStorage.getItem('rdrChart'); if (v !== null) _rdrChart0 = v === '1'; } catch (e) { _swallow(e); }
+try { const v = lsGet('rdrChart', null); if (v !== null) _rdrChart0 = v === '1'; } catch (e) { _swallow(e); }
 const rdr = { pwr: true, chart: _rdrChart0, warm: 0, tx: false, mode: 'LRS', cmd: 'SHARED', rng: 20, tilt: 0, gain: 15, sector: 180, frz: false, ronly: false, wxr: false, tws: true,
   az: 0, dir: 1, cur: { az: 0, nm: 10 }, tgt: null, trkNo: {}, nTrk: 0, menu: null, menuI: 0, paint: {}, trk: {}, pcv: null, wx: null,
   sub: null, subI: 0, menuT: 0, agc: false, sts: false, tails: false, grey: false, link: false, flt: 'ALL', lblAll: true, ais: true, info: '', infoT: 0 };

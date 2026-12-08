@@ -15,10 +15,10 @@
 const S92_KEY = 's92State';
 const S92_DEF = { gear: 'DOWN', floatArm: 'OFF', depHvr: false };
 let s92s = Object.assign({}, S92_DEF);
-try { const v = JSON.parse(localStorage.getItem(S92_KEY) || 'null'); if (v && typeof v === 'object') for (const k in S92_DEF) if (k in v) s92s[k] = v[k]; } catch (e) { _swallow(e); }
+try { const v = lsJson(S92_KEY, null); if (v && typeof v === 'object') for (const k in S92_DEF) if (k in v) s92s[k] = v[k]; } catch (e) { _swallow(e); }
 function _s92Save() { lsSetJson(S92_KEY, s92s); }
 const _s92T = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
-const _s92Toast = (m, k = '', ms = 1800) => { try { uiToast(m, k, ms); } catch (e) { _swallow(e); } };
+const _s92Toast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 
 // ── Vendor(전탐석 — EO/IR · 탐색레이더 · 녹화기 · 표시기) 전원 ──
 //   흰수리는 하부 콘솔 MPP 패널 DMM 스위치를 거치지만 S-92 에는 그 패널이 없다 — 기체 AC 전기(발전기 · APU · 지상 전원)가 있으면 언제나 들어온다.
@@ -150,8 +150,7 @@ function s92GlareHit(ev) {
   const h = S92G_HIT.find(([hx, hy, hw, hh]) => x >= hx && x <= hx + hw && y >= hy && y <= hy + hh);
   return h ? h[4] : 'none';
 }
-document.addEventListener('pointerdown', ev => { const a = s92GlareHit(ev); if (!a) return; ev.stopPropagation(); ev.preventDefault(); if (a !== 'none') s92GlareAct(a); }, true);
-document.addEventListener('click', ev => { if (s92GlareHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+panelHitReg(s92GlareHit, a => { if (a !== 'none') s92GlareAct(a); });
 
 // ── 예비 계기(ESIS) — 자세(구) · 속도 띠 · 고도 띠 · 방위 · 200×200 칸에 그린다(차양 · 따로 쓰는 캔버스가 함께 쓴다) ──
 function _s92EsisPaint(g) {

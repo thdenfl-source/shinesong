@@ -276,22 +276,109 @@ function appAudioCtx() {
   try { _appAc = new AC(); } catch (e) { _swallow(e); return null; }
   return _appAc;
 }
+// ── 소리 · 말 · 듣기 한 곳(단순화 26 — 예전에는 파일마다 깨우기 · 삑 소리 · 읽기 · 받아쓰기를 따로 짰다) ──
+//   appAudioResume(ac) — 멈춘(suspended) 소리 장치를 깨운다. 사람 손이 닿을 때마다 여기 한 곳에서 부른다
+//     (브라우저는 사람 손이 닿기 전 소리를 막는다 · 탭을 숨길 때 멈춘 것은 16-sound 가 다시 켠다)
+function appAudioResume(ac = _appAc) {
+  try { if (ac && ac.state === 'suspended') ac.resume().catch(e => _swallow(e)); } catch (e) { _swallow(e); }
+  return ac;
+}
+['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => appAudioResume(), { capture: true, passive: true }));
+//   appBeep([[Hz, 시작 s, 길이 s], …], { type, vol, ramp, decay, wake, ac }) — 짧은 경고음 · 신호음
+//     장치가 깨어 있지 않으면 울리지 않는다(밀린 소리가 한꺼번에 나지 않게 · wake: true 면 깨우고 울린다)
+//     decay: true — 끝을 지수로 줄인다(딩 소리) · 아니면 ramp 초 만에 켜고 끈다
+function appBeep(seq, o = {}) {
+  const ac = o.ac || appAudioCtx(); if (!ac) return false;
+  if (ac.state !== 'running') { if (!o.wake) return false; appAudioResume(ac); }
+  try {
+    const t0 = ac.currentTime, vol = o.vol != null ? o.vol : 0.08, ramp = o.ramp != null ? o.ramp : 0.01;
+    for (const [hz, dt, dur] of seq) {
+      const osc = ac.createOscillator(), g = ac.createGain(), t = t0 + dt;
+      osc.type = o.type || 'sine'; osc.frequency.value = hz;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + ramp);
+      if (o.decay) g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      else { g.gain.setValueAtTime(vol, t + Math.max(ramp, dur - ramp)); g.gain.linearRampToValueAtTime(0, t + dur); }
+      osc.connect(g); g.connect(ac.destination); osc.start(t); osc.stop(t + dur + 0.05);
+    }
+    return true;
+  } catch (e) { _swallow(e); return false; }
+}
+//   appSpeak(글, { lang, rate, volume, voice, cancel }) — 소리 내어 읽기. voice 를 안 주면 그 말(lang 앞 두 글자)의 첫 목소리
+function appSpeak(text, o = {}) {
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
+    const lang = o.lang || 'en-US', u = new SpeechSynthesisUtterance(String(text));
+    const v = o.voice || (speechSynthesis.getVoices() || []).find(x => (x.lang || '').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
+    u.rate = o.rate || 1; u.pitch = 1; u.volume = o.volume != null ? o.volume : 1;
+    if (o.cancel) speechSynthesis.cancel();
+    speechSynthesis.speak(u); return true;
+  } catch (e) { _swallow(e); return false; }
+}
+//   appListen({ lang, continuous, onResult(e), onError }) — 받아쓰기(되는 브라우저만). 시작한 인식기 · 못 하면 null
+function appCanListen() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function appListen(o = {}) {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return null;
+  try {
+    const r = new R(); r.lang = o.lang || 'en-US'; r.interimResults = false; r.continuous = !!o.continuous;
+    if (o.onResult) r.onresult = o.onResult;
+    r.onerror = o.onError || (() => { /* 못 들음 — 단추로 */ });
+    r.start(); return r;
+  } catch (e) { _swallow(e); return null; }
+}
 
 // ── 노브를 누르고 있으면 되풀이(최적화 21 — 무전기 파일 넷에 같은 타이머 짝이 있었다).
 //   const repeat = holdRepeat(el, onStop) — 손을 떼거나(pointerup · cancel · leave) 벗어나면 멈추고 onStop() ·
-//   누를 때 repeat(fn, every, delay) — delay 뒤부터 every 마다 fn(). 첫 한 번은 부른 쪽이 바로 한다.
-function holdRepeat(el, onStop) {
+//   누를 때 repeat(fn, every, delay) — delay 뒤부터 every 마다 fn(). 첫 한 번은 부른 쪽이 바로 한다 · repeat.stop() 으로 멈춘다.
+//   repeatTimer(onStop) — 같은 것을 손 떼기 연결 없이(멈추는 때를 부른 쪽이 정할 때 · 단순화 27 — 파일 넷에 같은 setTimeout → setInterval 짝)
+function repeatTimer(onStop) {
   let t0 = null, rep = null;
-  const stop = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; if (onStop) onStop(); };
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, stop));
-  return (fn, every, delay) => { clearTimeout(t0); clearInterval(rep); t0 = setTimeout(() => { rep = setInterval(fn, every); }, delay); };
+  const clr = () => { clearTimeout(t0); clearInterval(rep); t0 = rep = null; };
+  const go = (fn, every, delay) => { clr(); t0 = setTimeout(() => { rep = setInterval(fn, every); }, delay); };
+  go.stop = () => { clr(); if (onStop) onStop(); };
+  return go;
+}
+function holdRepeat(el, onStop) {
+  const go = repeatTimer(onStop);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, go.stop));
+  return go;
 }
 
 // ── 문서(HTML)가 다 읽히면 부른다 — 이미 읽혔으면 바로(최적화 21 — 여섯 파일에 같은 두 갈래가 있었다)
 function appReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
 
+// canvasFit(c, { w, h, max, k, min }) — 캔버스 실제 화소를 보이는 크기(w · h — 안 주면 clientWidth · Height) × 화면 배율에 맞춘다
+//   (바뀔 때만 · 배율은 max(기본 2) 까지 · k 는 더 곱할 배율(확대 등)) → { W, H, d, w, h } · w · h 가 min 이하면 null
+//   단순화 27 — 파일 열두 곳에 같은 '배율 곱해 크기 맞추기'가 있었다(배율 상한도 제각각 — 이제 2 로 같다)
+function canvasFit(c, o = {}) {
+  const w = o.w != null ? o.w : c.clientWidth, h = o.h != null ? o.h : c.clientHeight, mn = o.min || 0;
+  if (!(w > mn && h > mn)) return null;
+  const d = Math.min(o.max || 2, window.devicePixelRatio || 1) * (o.k || 1), W = Math.round(w * d), H = Math.round(h * d);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  return { W, H, d, w, h };
+}
+// panelHitReg(hit, act, clickHit) — 계기판 캔버스 누름(단순화 27 — 기종 파일 넷에 같은 짝이 있었다):
+//   pointerdown 을 먼저(capture) 받아 hit(ev) 가 무엇을 돌려주면 그 누름은 여기서 끝내고(팝아웃 등으로 가지 않게) act(그것, ev) ·
+//   뒤따르는 click 도 clickHit(ev)(안 주면 hit) 가 맞으면 막는다
+function panelHitReg(hit, act, clickHit = hit) {
+  document.addEventListener('pointerdown', ev => { const h = hit(ev); if (!h) return; ev.stopPropagation(); ev.preventDefault(); if (act) act(h, ev); }, true);
+  if (clickHit) document.addEventListener('click', ev => { if (clickHit(ev)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+}
 // ── 누른 자리 → 캔버스 픽셀(최적화 21 — 계기판 파일 다섯 곳에 같은 식이 있었다) · r 은 이미 잰 getBoundingClientRect()
 function canvasPx(c, ev, r) { r = r || c.getBoundingClientRect(); return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height]; }
+
+// ── 시간 제한(단순화 27 — AbortController + setTimeout 짝이 파일 넷에 여덟 번 있었다)
+//   sigT(ms, sig) — ms 가 지나면(또는 sig 가 끊기면) 끊기는 신호 · fetchT(url, ms, opt) — 본문을 다 읽을 때까지 ms 안에(넘으면 AbortError)
+//   timeoutP(p, ms) — p 가 ms 안에 안 끝나면 Error('timeout')
+function sigT(ms, sig) {
+  const c = new AbortController(); setTimeout(() => c.abort(), ms);   // 다 받은 뒤 끊어도 아무 일 없다
+  if (sig) { if (sig.aborted) c.abort(); else sig.addEventListener('abort', () => c.abort(), { once: true }); }
+  return c.signal;
+}
+function fetchT(url, ms, opt = {}) { return fetch(url, { ...opt, signal: sigT(ms, opt.signal) }); }
+function timeoutP(p, ms) {
+  let t; return Promise.race([p, new Promise((_, rj) => { t = setTimeout(() => rj(new Error('timeout')), ms); })]).finally(() => clearTimeout(t));
+}
 
 // ── 파일로 내려받기(최적화 21 — 파일마다 따로 쓰던 <a download> 일곱 곳을 하나로) — data 는 글 또는 Blob
 function appDownload(name, data, type, keepMs) {

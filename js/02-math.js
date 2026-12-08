@@ -9,6 +9,12 @@
 const D2R = Math.PI / 180;
 // 단위 — 1 ft = 0.3048 m · 1 NM = 1852 m (최적화 18 · 앱 곳곳의 같은 숫자를 이 이름으로 · FT_PER_NM 은 01b-state-nav.js)
 const FT2M = 0.3048, NM2M = 1852;
+// 단순화 24 — 짧은 거리의 위경도 ↔ 북 · 동(m) 평면 근사는 이 한 벌만 쓴다(예전에는 파일마다 위도 1° 를 111320 · 110540 으로 섞어 썼다).
+//   위도 1° = M_PER_DEG · 경도 1° = M_PER_DEG · cos(위도) — 3D 지도(메르카토르)와 같은 가로세로 비율이라 그린 것과 계산이 맞는다
+const M_PER_DEG = 111320, R2D = 180 / Math.PI;
+function mPerDegLon(lat) { return M_PER_DEG * Math.cos(lat * D2R); }
+function llOffM(lat, lon, n, e) { return [lat + n / M_PER_DEG, lon + e / mPerDegLon(lat)]; }        // (lat, lon) 에서 북 n · 동 e (m) 만큼 간 곳
+function llNEm(lat0, lon0, lat, lon) { return [(lat - lat0) * M_PER_DEG, (lon - lon0) * mPerDegLon(lat0)]; }   // (lat0, lon0) → (lat, lon) 의 북 · 동 (m)
 // 한국 자기편차 — 현행 AIP AD 2 차트 기준 9°W (MAG = TRUE − VAR).
 // 울진·청주·김해 차트에 'MAG VAR 8°W → 9°W' 개정 이력이 명시되어 있다.
 // HOVER PAGE 판독(drawHsiHoverPage)에서도 참조하므로 여기서 선언해 TDZ를 피한다.
@@ -25,10 +31,10 @@ const R_NM = 3440.065;
 // ══════════════════════════════════════════════════════
 let unitAlt = 'ft', unitDist = 'NM', unitSpd = 'kt', unitTemp = 'C';
 try {
-  unitAlt  = localStorage.getItem('unitAlt')  || 'ft';
-  unitDist = localStorage.getItem('unitDist') || 'NM';
-  unitSpd  = localStorage.getItem('unitSpd')  || 'kt';
-  unitTemp = localStorage.getItem('unitTemp') || 'C';
+  unitAlt  = lsGet('unitAlt', null)  || 'ft';
+  unitDist = lsGet('unitDist', null) || 'NM';
+  unitSpd  = lsGet('unitSpd', null)  || 'kt';
+  unitTemp = lsGet('unitTemp', null) || 'C';
 } catch(e) { _swallow(e); }
 // ── 계기(PFD)용 원시 변환·라벨 헬퍼 (숫자만 반환) ──
 const A_CV = () => unitAlt  === 'm'   ? FT2M  : 1;        // ft → 표시
@@ -95,7 +101,7 @@ function destPoint(lat, lon, brg, distNM) {
 // ── 일출·일몰·시민박명 (NOAA sunrise equation) ──
 // lat/lon(십진도), date(대상 날짜) → {rise,set,dawn,dusk} Date | null(백야·극야)
 function _sunTimes(lat, lon, date) {
-  const dayMs = 86400000, R2D = 180 / Math.PI;
+  const dayMs = 86400000;
   const jdate = Math.floor(date.getTime() / dayMs) + 2440587.5;   // 해당 날짜 00:00 UTC
   const n = Math.ceil(jdate - 2451545.0 + 0.0008);
   const Jstar = n + (-lon) / 360;                                  // lw = -lon(서경 +)

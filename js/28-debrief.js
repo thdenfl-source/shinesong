@@ -108,7 +108,7 @@ function fdrCsv() {
   return L.join('\n');
 }
 function fdrSaveCsv() {
-  if (!fdr.rows.length) { try { uiToast('기록이 없습니다'); } catch (e) { _swallow(e); } return; }
+  if (!fdr.rows.length) { uiToast('기록이 없습니다'); return; }
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const name = `flight-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.csv`;
   appDownload(name, '﻿' + fdrCsv(), 'text/csv');
@@ -264,9 +264,8 @@ function dbfClose() { const w = document.getElementById('dbf-wrap'); if (w) w.st
 function toggleDebrief() { if (_dbf.open) dbfClose(); else dbfOpen(); }
 const _altCol = a => { const f = clamp(a / 5000, 0, 1); return `hsl(${Math.round(200 - f * 200)},90%,55%)`; };   // 0ft 청록 → 5,000ft 빨강
 function _cvs(c) {
-  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1, W = Math.max(10, Math.round(r.width * d)), H = Math.max(10, Math.round(r.height * d));
-  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return { g, w: r.width, h: r.height };
+  const r = c.getBoundingClientRect(), f = canvasFit(c, { w: Math.max(10, r.width), h: Math.max(10, r.height) });
+  const g = c.getContext('2d'); g.setTransform(f.d, 0, 0, f.d, 0, 0); return { g, w: r.width, h: r.height };
 }
 function dbfRender() {
   const w = document.getElementById('dbf-wrap'); if (!w || !_dbf.open) return;
@@ -383,7 +382,7 @@ function _dbfChart(c, rows, ci) {
 const FDR_SAVE_KEY = 'fdrSaved', FDR_SAVE_MAX = 30, FDR_LS_MAX = 8;
 const _FDR_F = ['t', 'lat', 'lon', 'alt', 'ias', 'hdg', 'vs', 'tq', 'nr', 'bnk', 'pit', 'gnd', 'modes', 'eng', 'tqOver', 'vneOver', 'nrLow'];
 let _fdrStore = null, _fdrIdb = null;      // _fdrIdb: IDBDatabase · false(못 씀) · null(여는 중)
-function _fdrLsList() { try { const a = JSON.parse(localStorage.getItem(FDR_SAVE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _fdrLsList() { try { const a = lsJson(FDR_SAVE_KEY, []); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function _fdrIdbOpen() {
   return new Promise(ok => {
     try {
@@ -406,32 +405,33 @@ const fdrStoreReady = (async () => {
   [...mem, ...got, ...ls].forEach(r => { const k = r && (r.at + '|' + r.name); if (r && !seen.has(k)) { seen.add(k); all.push(r); } });
   all.sort((x, y) => (y.at || 0) - (x.at || 0)); all.length = Math.min(all.length, FDR_SAVE_MAX);
   _fdrStore = all;
-  if (ls.length || mem.length) { await _fdrPersist(); try { if (ls.length) localStorage.removeItem(FDR_SAVE_KEY); } catch (e) { _swallow(e); } }
+  if (ls.length || mem.length) { await _fdrPersist(); try { if (ls.length) lsDel(FDR_SAVE_KEY); } catch (e) { _swallow(e); } }
 })();
 function _fdrPersist() {
   const a = _fdrStore || [];
   if (_fdrIdb) return new Promise(ok => {
-    try { const tx = _fdrIdb.transaction('flights', 'readwrite'); tx.objectStore('flights').put(a, 'list'); tx.oncomplete = () => ok(true); tx.onerror = tx.onabort = () => { try { uiToast('비행 저장 실패 — 저장 공간을 확인하십시오(도구 → 진단 기록)', 'err'); } catch (e) { _swallow(e); } ok(false); }; }
+    try { const tx = _fdrIdb.transaction('flights', 'readwrite'); tx.objectStore('flights').put(a, 'list'); tx.oncomplete = () => ok(true); tx.onerror = tx.onabort = () => { uiToast('비행 저장 실패 — 저장 공간을 확인하십시오(도구 → 진단 기록)', 'err'); ok(false); }; }
     catch (e) { _swallow(e); ok(false); }
   });
   if (_fdrIdb === false) {                                      // localStorage — 8개 · 넘치면 오래된 것부터 버린다
     const b = a.slice(0, FDR_LS_MAX);
     for (;;) {
-      try { localStorage.setItem(FDR_SAVE_KEY, JSON.stringify(b)); return Promise.resolve(true); }
-      catch (e) { if (b.length > 1) { b.pop(); continue; } try { uiToast('저장 공간이 모자랍니다 — CSV 로 저장하십시오', 'err'); } catch (er) { _swallow(er); } return Promise.resolve(false); }
+      if (lsSetJson(FDR_SAVE_KEY, b)) return Promise.resolve(true);
+      if (b.length > 1) { b.pop(); continue; }
+      uiToast('저장 공간이 모자랍니다 — CSV 로 저장하십시오', 'err'); return Promise.resolve(false);
     }
   }
   return fdrStoreReady.then(() => _fdrPersist());               // 아직 여는 중이면 열린 뒤에
 }
 function fdrSavedList() { return (_fdrStore || []).slice(); }
 function fdrSaveFlight(name) {
-  if (!fdr.rows.length) { try { uiToast('저장할 기록이 없습니다'); } catch (e) { _swallow(e); } return false; }
+  if (!fdr.rows.length) { uiToast('저장할 기록이 없습니다'); return false; }
   const rec = { name: String(name).slice(0, 60), at: Date.now(), ac: (typeof AC_TYPE !== 'undefined') ? AC_TYPE : '',
     f: _FDR_F, rows: fdr.rows.map(r => _FDR_F.map(k => typeof r[k] === 'number' ? +r[k].toFixed(k === 'lat' || k === 'lon' ? 6 : 1) : r[k])), ev: fdr.ev, grade: { a: _grade.a, b: _grade.b } };
   _fdrStore = _fdrStore || [];
   _fdrStore.unshift(rec); while (_fdrStore.length > FDR_SAVE_MAX) _fdrStore.pop();
   _fdrPersist();
-  try { uiToast(`비행 "${rec.name}" 저장 (${fdr.rows.length}초)`); } catch (e) { _swallow(e); }
+  uiToast(`비행 "${rec.name}" 저장 (${fdr.rows.length}초)`);
   return true;
 }
 function fdrLoadFlight(i) {
@@ -440,7 +440,7 @@ function fdrLoadFlight(i) {
   fdr.ev = r.ev || []; fdr.prev = fdr.rows[fdr.rows.length - 1] || null; fdr.t = fdr.prev ? fdr.prev.t : 0; fdr.nextT = fdr.t + 1;
   _grade.a = r.grade ? r.grade.a : -1; _grade.b = r.grade ? r.grade.b : -1;
   _dbf.live = false; _dbf.cur = 0; _dbf.frac = 0; _dbf.loaded = r.name;
-  try { uiToast(`저장한 비행 "${r.name}" — 기록은 멈췄습니다(● REC 로 다시 켭니다)`); } catch (e) { _swallow(e); }
+  uiToast(`저장한 비행 "${r.name}" — 기록은 멈췄습니다(● REC 로 다시 켭니다)`);
   dbfRender(); return true;
 }
 function fdrDeleteFlight(i) { if (!_fdrStore) return; _fdrStore.splice(i, 1); _fdrPersist(); }
@@ -468,12 +468,12 @@ function _dbfListOpen() {
 }
 // 보고서 — 새 창에 요약 · 항적 · 그래프 · 채점 · 사건을 한 장으로(인쇄 → PDF 로 저장)
 function fdrReport() {
-  if (!fdr.rows.length) { try { uiToast('기록이 없습니다'); } catch (e) { _swallow(e); } return null; }
+  if (!fdr.rows.length) { uiToast('기록이 없습니다'); return null; }
   const w = document.getElementById('dbf-wrap'); if (!w || !_dbf.open) dbfOpen();
   dbfRender();
   const box = document.getElementById('dbf-wrap');
   const trk = box.querySelector('[data-dbf-c="trk"]').toDataURL('image/png'), ch = box.querySelector('[data-dbf-c="chart"]').toDataURL('image/png');
-  const s = fdrSummary(), G = fdrGrade(), esc = x => String(x).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
+  const s = fdrSummary(), G = fdrGrade(), esc = escHtml;
   const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>비행 강평 보고서</title><style>
     body{font:13px -apple-system,'Segoe UI','Malgun Gothic',Arial,sans-serif;color:#111;margin:18px;} h1{font-size:20px;margin:0 0 4px} .sub{color:#555;margin-bottom:10px}
@@ -532,7 +532,7 @@ function _rpApply() {
   _rpMini();
 }
 function dbfReplay(on) {
-  if (on && fdr.rows.length < 2) { try { uiToast('다시 볼 기록이 없습니다'); } catch (e) { _swallow(e); } return; }
+  if (on && fdr.rows.length < 2) { uiToast('다시 볼 기록이 없습니다'); return; }
   if (on && !_rp.on) {
     _rp.snap = { lat: S.lat, lon: S.lon, alt: S.alt, hdg: S.hdg, pit: S.pit, bnk: S.bnk, spd: S.spd, vs: S.vs, running: S.running, trail: S.trail.slice() };
     S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); }
@@ -576,7 +576,7 @@ function _rpMini() {
         const ci = Math.max(0, _dbf.cur);
         if (_rp.loop) _rp.loop = false;
         else if (_grade.a >= 0 && _grade.b > _grade.a) { _rp.loop = true; if (ci < _grade.a || ci > _grade.b) { _dbf.cur = _grade.a; _dbf.frac = 0; _rpApply(); } }
-        else if (_grade.a < 0 || _grade.b >= 0) { _grade.a = ci; _grade.b = -1; try { uiToast('구간 A 를 정했습니다 — B 자리에서 한 번 더 누르십시오'); } catch (er) { _swallow(er); } }
+        else if (_grade.a < 0 || _grade.b >= 0) { _grade.a = ci; _grade.b = -1; uiToast('구간 A 를 정했습니다 — B 자리에서 한 번 더 누르십시오'); }
         else if (ci > _grade.a) { _grade.b = ci; _rp.loop = true; _dbf.cur = _grade.a; _dbf.frac = 0; _rpApply(); }
       }
       _rpMini();

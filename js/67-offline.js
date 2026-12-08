@@ -16,20 +16,19 @@ const OFFN_NEED_NET = [
   ['📄 차트 · NOTAM 갱신', '받아 둔 차트는 그대로 열립니다'],
   ['📍 공용 포인트 · CCTV', ''],
 ];
-function offlineNoteSeen() { try { return localStorage.getItem(OFFN_KEY) === '1'; } catch (e) { return true; } }
+function offlineNoteSeen() { return lsGet(OFFN_KEY, null) === '1'; }
 async function offlineNoteState() {
   const app = await offlineCheck();
   const areas = tileAreas();
   return { app, areas, appOk: !!app.cache && !app.missing.length, mapOk: areas.some(a => a.at), online: navigator.onLine !== false };
 }
-const _offEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 async function _offnRender() {
   const w = document.getElementById('offn-wrap'); if (!w) return null;
   const st = await offlineNoteState();
   const yes = (ok, a, b) => `<b class="${ok ? 'ok' : 'warn'}">${ok ? '✔' : '△'}</b> ${ok ? a : b}`;
   const appTxt = st.app.cache ? (st.appOk ? `준비됨(${st.app.total}개)` : `${st.app.total - st.app.missing.length}/${st.app.total} — ${st.app.missing.length}개 아직`) : '아직 받지 않음';
   const got = st.areas.filter(a => a.at);
-  const mapTxt = got.length ? `${got.length}곳(${got.slice(0, 3).map(a => _offEsc(a.name)).join(' · ')}${got.length > 3 ? ' …' : ''})` : '받아 둔 지역 없음 — 인터넷이 끊기면 위성 · 3D 지도가 비어 보입니다';
+  const mapTxt = got.length ? `${got.length}곳(${got.slice(0, 3).map(a => escHtml(a.name)).join(' · ')}${got.length > 3 ? ' …' : ''})` : '받아 둔 지역 없음 — 인터넷이 끊기면 위성 · 3D 지도가 비어 보입니다';
   w.innerHTML = `<div class="set-box"><div class="set-bar"><b>📴 인터넷 없이 쓸 때</b><button class="sim-btn" data-offn="x">✕</button></div>
     <div class="set-note">${st.online ? '지금은 인터넷이 연결돼 있습니다.' : '<b class="warn">지금 인터넷이 끊겨 있습니다.</b>'} 비행 · 계기 · 조종석 · 시나리오 · 저장 비행은 인터넷 없이도 돕니다.</div>
     <div class="set-row"><span>앱 파일</span><div>${yes(st.appOk, appTxt, appTxt)} ${st.appOk ? '' : '<button class="sim-btn" data-offn="app">지금 모두 받아 두기</button>'}</div></div>
@@ -51,7 +50,7 @@ function toggleOfflineNote(force) {
       if (b.dataset.offn === 'map') { w.style.display = 'none'; offlineNoteMark(); try { toggleTilePrep(); } catch (er) { _swallow(er); } }
       else if (b.dataset.offn === 'app') {
         b.disabled = true; b.textContent = '받는 중…';
-        offlinePrepare().then(r => { try { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '앱 파일 준비 완료 — 인터넷 없이도 열립니다'); } catch (er) { _swallow(er); } _offnRender(); });
+        offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '앱 파일 준비 완료 — 인터넷 없이도 열립니다'); _offnRender(); });
       }
     });
   }
@@ -83,7 +82,7 @@ function offlineAreaCheck() {
   const A = offlineAreaAt();
   const out = !A.inside;
   if (out && !_offArea.out) {
-    try { uiToast(A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000); } catch (e) { _swallow(e); }
+    uiToast(A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000);
     try { fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn'); } catch (e) { _swallow(e); }
   }
   _offArea.out = out;

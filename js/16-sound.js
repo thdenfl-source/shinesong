@@ -39,7 +39,7 @@ let _sndT  = 0;
 // 소리 크기(SOUND 아래 − / +) — 0~100%, 이 기기에 적어 둔다. 로터 · APU · 엔진 소리 모두에 곱한다
 const SND_VOL_PREF = 'simSoundVol';
 let sndVol = 100;
-try { const v = parseInt(localStorage.getItem(SND_VOL_PREF), 10); if (Number.isFinite(v)) sndVol = clamp(v, 0, 100); } catch (e) { sndVol = 100; }
+try { const v = parseInt(lsGet(SND_VOL_PREF, null), 10); if (Number.isFinite(v)) sndVol = clamp(v, 0, 100); } catch (e) { sndVol = 100; }
 function sndVolGain() { return sndVol / 100; }
 function sndVolStep(d) {
   sndVol = clamp(Math.round((sndVol + (Number(d) || 0)) / 10) * 10, 0, 100);
@@ -100,7 +100,7 @@ function sndStart() {
       _sndLoad();
     }
     if (_snd.cut) { _snd.cut = false; try { _snd.out.connect(_snd.ctx.destination); } catch (e) { _swallow(e); } }
-    if (_snd.ctx.state === 'suspended') _snd.ctx.resume().catch(e => _swallow(e));
+    appAudioResume(_snd.ctx);
   } catch (e) { _swallow(e); }
 }
 function _sndLoad() {
@@ -175,7 +175,7 @@ function sndFrame() {
 const SND_RESTORE = false;
 (function sndRestore() {
   let pref = false;
-  try { pref = SND_RESTORE && localStorage.getItem(SND_PREF) === '1'; } catch (e) { pref = false; }
+  try { pref = SND_RESTORE && lsGet(SND_PREF, null) === '1'; } catch (e) { pref = false; }
   if (!pref) return;
   sndOn = true;
   const go = () => {

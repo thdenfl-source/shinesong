@@ -209,7 +209,7 @@ function gyroFeed(ev) {
   if (!gyroActive() || !_gyroZero) return;
   if (_gyroZero.ang !== ang) {                         // 화면을 돌렸다 — 가운데가 어긋난다
     gyroAligned = false; syncGyro();
-    try { uiToast('화면 방향이 바뀌었습니다 — GYRO ALIGN 을 다시 누르십시오', 'err', 2500); } catch (e) { _swallow(e); }
+    uiToast('화면 방향이 바뀌었습니다 — GYRO ALIGN 을 다시 누르십시오', 'err', 2500);
     return;
   }
   const cyc = document.querySelector('#vstick .vs-cyc');
@@ -232,12 +232,12 @@ function syncGyro() {
 }
 async function toggleGyro() {
   if (!vStickAvail()) {
-    try { uiToast('GYRO 는 SIM 모드의 Cockpit Mode 화면에서 씁니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast('GYRO 는 SIM 모드의 Cockpit Mode 화면에서 씁니다', '', 2500);
     return;
   }
   if (gyroOn) { gyroOn = false; gyroAligned = false; _gyroZero = null; vStick.roll = vStick.pitch = 0; vStickRender(); syncGyro(); return; }
   if (typeof DeviceOrientationEvent === 'undefined') {
-    try { uiToast('이 기기에는 기울기(GYRO) 센서가 없습니다', 'err', 2500); } catch (e) { _swallow(e); }
+    uiToast('이 기기에는 기울기(GYRO) 센서가 없습니다', 'err', 2500);
     return;
   }
   // 아이폰·아이패드(Safari·Chrome)는 누른 그 순간에 허락을 받아야 한다
@@ -245,24 +245,24 @@ async function toggleGyro() {
     if (typeof DeviceOrientationEvent.requestPermission === 'function') {
       const r = await DeviceOrientationEvent.requestPermission();
       // ('prompt' 는 거절이 아니다 — 크롬은 묻지 않고 그대로 준다. 'denied' 만 막는다)
-      if (r === 'denied') { try { uiToast('기울기 센서 사용을 허락하지 않았습니다 — 브라우저 설정에서 동작·방향 접근을 허용하십시오', 'err', 3000); } catch (e) { _swallow(e); } return; }
+      if (r === 'denied') { uiToast('기울기 센서 사용을 허락하지 않았습니다 — 브라우저 설정에서 동작·방향 접근을 허용하십시오', 'err', 3000); return; }
     }
   } catch (e) { _swallow(e); }
   if (!_gyroBound) { window.addEventListener('deviceorientation', gyroFeed); _gyroBound = true; }
   gyroOn = true; gyroAligned = false; _gyroZero = null;
   syncGyro();
-  try { uiToast('기기를 편하게 잡은 자세에서 GYRO ALIGN 을 누르면 그때부터 기울기로 조종합니다', '', 3000); } catch (e) { _swallow(e); }
+  uiToast('기기를 편하게 잡은 자세에서 GYRO ALIGN 을 누르면 그때부터 기울기로 조종합니다', '', 3000);
 }
 function gyroAlign() {
   if (!gyroOn) return;
-  if (!_gyroLast) { try { uiToast('기울기 센서 값이 아직 없습니다 — 기기를 조금 움직인 뒤 다시 누르십시오', 'err', 2500); } catch (e) { _swallow(e); } return; }
+  if (!_gyroLast) { uiToast('기울기 센서 값이 아직 없습니다 — 기기를 조금 움직인 뒤 다시 누르십시오', 'err', 2500); return; }
   _gyroZero = { tilt: { ..._gyroLast.tilt }, ang: _gyroLast.ang };
   gyroAligned = true; vStick.roll = vStick.pitch = 0; vStickRender();
   syncGyro();
 }
 function toggleVStick() {
   if (!vStickAvail()) {
-    try { uiToast('화면 조종간은 Cockpit Mode 화면에서 씁니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast('화면 조종간은 Cockpit Mode 화면에서 씁니다', '', 2500);
     return;
   }
   vStickOn = !vStickOn;

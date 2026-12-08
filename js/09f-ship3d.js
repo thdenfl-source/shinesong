@@ -146,7 +146,7 @@ const SHIP3D_PARTS = (() => {
 function _ship3dLngLat([xr, ya]) {
   const h = shipHdg * D2R, sh = Math.sin(h), ch = Math.cos(h);
   const east = -ya * sh + xr * ch, north = -ya * ch - xr * sh;
-  return [shipLon + east / (111320 * Math.cos(shipLat * D2R)), shipLat + north / 111320];
+  return [shipLon + east / mPerDegLon(shipLat), shipLat + north / M_PER_DEG];
 }
 // 지도 데이터(채움 돌출) — 함정을 누르고 끌기(이벤트)·CHIN 창·검사가 쓴다. 눈에 보이는 함정은
 // 아래 _ship3dLayer(진짜 3D 모형 — 롤·피칭을 회전으로 기울인다)가 그린다.
@@ -290,7 +290,7 @@ function _ship3dLayer() {
 // 구조물 10m · 함교 17m. 함정 밖이면 null. 착함(14-simmode.js)이 이것을 바닥으로 쓴다.
 function shipDeckTopM(lat, lon) {
   if (!shipVisible || shipLat === null) return null;
-  const n = (lat - shipLat) * 111320, e = (lon - shipLon) * 111320 * Math.cos(shipLat * D2R);
+  const n = (lat - shipLat) * M_PER_DEG, e = (lon - shipLon) * mPerDegLon(shipLat);
   if (n * n + e * e > 60 * 60) return null;            // 함정(반 길이 50m)에서 멀다
   const h = shipHdg * D2R;
   const x = e * Math.cos(h) - n * Math.sin(h);           // 오른쪽 +
@@ -313,11 +313,11 @@ function shipDeckTopM(lat, lon) {
 // 함정이 침로를 바꾸면 갑판에 앉아 있는 헬기도 함정 중심을 축으로 같이 돈다
 function _shipCarryTurn(d) {
   if (!d || typeof simOnDeck !== 'function' || !simOnDeck()) return;
-  const n = (S.lat - shipLat) * 111320, e = (S.lon - shipLon) * 111320 * Math.cos(shipLat * D2R);
+  const n = (S.lat - shipLat) * M_PER_DEG, e = (S.lon - shipLon) * mPerDegLon(shipLat);
   const r = d * D2R;
   const n2 = n * Math.cos(r) - e * Math.sin(r), e2 = n * Math.sin(r) + e * Math.cos(r);
-  S.lat = shipLat + n2 / 111320;
-  S.lon = shipLon + e2 / (111320 * Math.cos(shipLat * D2R));
+  S.lat = shipLat + n2 / M_PER_DEG;
+  S.lon = shipLon + e2 / mPerDegLon(shipLat);
   S.hdg = normA(S.hdg + d);
   try { updateAcOnMap(); } catch (e) { _swallow(e); }
 }

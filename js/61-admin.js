@@ -8,9 +8,6 @@
 //   ⑲ 훈련 · 평가 기록부 — 비행마다 교육생 · 교관 · 과목 · 판정 · 강평 요약을 남기고 CSV · 인쇄(PDF)로 낸다
 //   ⑳ 전체 백업    — ⚙ 설정의 내보내기에 기록부까지 들어간다 · 백업한 지 오래면 알림 · 아이폰/아이패드 '홈 화면에 추가' 안내
 // ══════════════════════════════════════════════════════
-const _admEsc = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const _admLs = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-                 set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { _swallow(e); return false; } } };
 const _admDay = 864e5;
 const _admYmd = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
@@ -36,10 +33,10 @@ function adminAiracCheck(force) {
   const old = st.filter(m => m.behind == null || m.behind > 0);
   if (!old.length) return { cur, old: 0 };
   if (!force) {
-    if (_admLs.get('airacSeen', '') === cur.id) return { cur, old: old.length, shown: false };
-    _admLs.set('airacSeen', cur.id);
+    if (lsJson('airacSeen', '') === cur.id) return { cur, old: old.length, shown: false };
+    lsSetJson('airacSeen', cur.id);
   }
-  try { uiToast(`AIRAC ${cur.id} 발효(${_admYmd(cur.eff)}) — 항공 자료 ${old.length}가지가 이번 주기에 확인되지 않았습니다(🧰 → 📚 항공 자료)`, 'warn', 6000); } catch (e) { _swallow(e); }
+  uiToast(`AIRAC ${cur.id} 발효(${_admYmd(cur.eff)}) — 항공 자료 ${old.length}가지가 이번 주기에 확인되지 않았습니다(🧰 → 📚 항공 자료)`, 'warn', 6000);
   return { cur, old: old.length, shown: true };
 }
 
@@ -87,7 +84,7 @@ function _admRender() {
     <div class="set-row"><span>지금 AIRAC</span><div><b>${cur.id}</b> · ${_admYmd(cur.eff)} 발효 · 다음 ${airacAt(cur.next).id} ${_admYmd(cur.next)}</div></div>
     <div class="set-row"><span>NOTAM 수집</span><div>${ntm}</div></div>
     <table class="adm-t"><tr><th>자료</th><th>출처</th><th>개정판</th><th>확인일</th></tr>${st.map(m =>
-      `<tr><td>${_admEsc(m.name)}<small>${_admEsc(m.file)}</small></td><td>${_admEsc(m.src)}</td><td>${_admEsc(m.amdt || '—')}</td><td>${_admEsc(m.checked || '—')} ${tag(m)}</td></tr>`).join('')}</table>
+      `<tr><td>${escHtml(m.name)}<small>${escHtml(m.file)}</small></td><td>${escHtml(m.src)}</td><td>${escHtml(m.amdt || '—')}</td><td>${escHtml(m.checked || '—')} ${tag(m)}</td></tr>`).join('')}</table>
     <div class="set-note">자료를 AIP 와 맞춰 보면 js/data/aip-meta.js 의 개정판 · 확인일을 고칩니다. 확인일이 지난 주기 것이면 AIRAC 이 바뀔 때마다 한 번 알립니다.</div>
     <div class="adm-h">고지</div><ul class="adm-n">${ADMIN_NOTICE.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
 }
@@ -104,8 +101,8 @@ function toggleAdminInfo() {
 // ── ⑲ 훈련 · 평가 기록부 — localStorage 'trainLog'(요약만 · 최대 500건) ──
 const TLOG_KEY = 'trainLog', TLOG_MAX = 500;
 const TLOG_RES = { S: '만족', U: '불만족', '': '미정' };
-function tlogList() { const a = _admLs.get(TLOG_KEY, []); return Array.isArray(a) ? a : []; }
-function _tlogSave(a) { const ok = _admLs.set(TLOG_KEY, a.slice(0, TLOG_MAX)); if (!ok) try { uiToast('기록부 저장 실패 — 저장 공간을 확인하십시오', 'err'); } catch (e) { _swallow(e); } return ok; }
+function tlogList() { const a = lsJson(TLOG_KEY, []); return Array.isArray(a) ? a : []; }
+function _tlogSave(a) { const ok = lsSetJson(TLOG_KEY, a.slice(0, TLOG_MAX)); if (!ok) uiToast('기록부 저장 실패 — 저장 공간을 확인하십시오', 'err'); return ok; }
 // 이번 비행(강평 기록 — 실시간이든 불러온 비행이든)을 요약해 한 건으로 만든다
 function tlogFromFlight(form = {}) {
   const F = typeof fdr !== 'undefined' ? fdr : { rows: [], ev: [] };
@@ -128,11 +125,11 @@ function tlogFromFlight(form = {}) {
 }
 function tlogAdd(form) {
   const rec = tlogFromFlight(form);
-  if (!rec.trainee) { try { uiToast('교육생 이름을 적어 주십시오', 'warn'); } catch (e) { _swallow(e); } return null; }
+  if (!rec.trainee) { uiToast('교육생 이름을 적어 주십시오', 'warn'); return null; }
   const a = tlogList(); a.unshift(rec); _tlogSave(a);
-  _admLs.set('tlogLast', { trainee: rec.trainee, instructor: rec.instructor });
+  lsSetJson('tlogLast', { trainee: rec.trainee, instructor: rec.instructor });
   _admPersist();
-  try { uiToast(`기록부에 올렸습니다 — ${rec.trainee}${rec.subject ? ' · ' + rec.subject : ''} · ${TLOG_RES[rec.result]}`); } catch (e) { _swallow(e); }
+  uiToast(`기록부에 올렸습니다 — ${rec.trainee}${rec.subject ? ' · ' + rec.subject : ''} · ${TLOG_RES[rec.result]}`);
   return rec;
 }
 function tlogDelete(id) { _tlogSave(tlogList().filter(r => r.id !== id)); }
@@ -149,12 +146,12 @@ function tlogCsv(list = tlogList()) {
   return '﻿' + L.join('\r\n');
 }
 function tlogExportCsv(q) {
-  const list = tlogFilter(q); if (!list.length) { try { uiToast('기록이 없습니다'); } catch (e) { _swallow(e); } return ''; }
+  const list = tlogFilter(q); if (!list.length) { uiToast('기록이 없습니다'); return ''; }
   const t = tlogCsv(list); appDownload(`trainlog-${_admYmd(Date.now())}.csv`, t, 'text/csv'); return t;
 }
 // 평가 기록부 한 장 — 새 탭에 열어 인쇄 → PDF 로 저장(교육생별로 거르면 그 사람 것만)
 function tlogReport(q) {
-  const list = tlogFilter(q); if (!list.length) { try { uiToast('기록이 없습니다'); } catch (e) { _swallow(e); } return null; }
+  const list = tlogFilter(q); if (!list.length) { uiToast('기록이 없습니다'); return null; }
   const names = [...new Set(list.map(r => r.trainee))], nS = list.filter(r => r.result === 'S').length, nU = list.filter(r => r.result === 'U').length;
   const air = list.reduce((s, r) => s + (r.air || 0), 0);
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>훈련 · 평가 기록부</title><style>
@@ -162,11 +159,11 @@ function tlogReport(q) {
     table{border-collapse:collapse;width:100%;margin:6px 0 10px} th,td{border:1px solid #bbb;padding:3px 6px;text-align:left;vertical-align:top} th{background:#eef2f5}
     .U{color:#c00;font-weight:bold} .S{color:#070} small{color:#666} @media print{.noprint{display:none}}</style></head><body>
     <div class="noprint" style="text-align:right"><button onclick="print()">🖨 인쇄 / PDF 저장</button></div>
-    <h1>훈련 · 평가 기록부</h1><div class="sub">${_admEsc(names.length === 1 ? '교육생 ' + names[0] : `교육생 ${names.length}명`)} · ${list.length}건 · 만족 ${nS} · 불만족 ${nU} · 비행 ${_tlogHms(air)} · 작성 ${_tlogDt(Date.now())}</div>
+    <h1>훈련 · 평가 기록부</h1><div class="sub">${escHtml(names.length === 1 ? '교육생 ' + names[0] : `교육생 ${names.length}명`)} · ${list.length}건 · 만족 ${nS} · 불만족 ${nU} · 비행 ${_tlogHms(air)} · 작성 ${_tlogDt(Date.now())}</div>
     <table><tr><th>일시</th><th>교육생</th><th>교관</th><th>과목 · 임무</th><th>기종</th><th>판정</th><th>점수</th><th>비행</th><th>착륙(거친)</th><th>한계</th><th>비고 · 사건</th></tr>
-    ${list.map(r => `<tr><td>${_tlogDt(r.at)}</td><td>${_admEsc(r.trainee)}</td><td>${_admEsc(r.instructor)}</td><td>${_admEsc(r.subject)}</td><td>${_admEsc(r.ac)}</td>` +
-      `<td class="${r.result}">${TLOG_RES[r.result] || '미정'}</td><td>${r.score ?? '—'}${r.grade ? ' ' + _admEsc(r.grade) : ''}</td><td>${_tlogHms(r.air)}</td><td>${r.landings} (${r.hard})</td><td>${r.exceed}</td>` +
-      `<td>${_admEsc(r.remarks)}${(r.ev || []).length ? '<br><small>' + r.ev.slice(0, 8).map(e => _admEsc(`${_tlogHms(e.t)} ${e.txt}`)).join('<br>') + '</small>' : ''}</td></tr>`).join('')}</table>
+    ${list.map(r => `<tr><td>${_tlogDt(r.at)}</td><td>${escHtml(r.trainee)}</td><td>${escHtml(r.instructor)}</td><td>${escHtml(r.subject)}</td><td>${escHtml(r.ac)}</td>` +
+      `<td class="${r.result}">${TLOG_RES[r.result] || '미정'}</td><td>${r.score ?? '—'}${r.grade ? ' ' + escHtml(r.grade) : ''}</td><td>${_tlogHms(r.air)}</td><td>${r.landings} (${r.hard})</td><td>${r.exceed}</td>` +
+      `<td>${escHtml(r.remarks)}${(r.ev || []).length ? '<br><small>' + r.ev.slice(0, 8).map(e => escHtml(`${_tlogHms(e.t)} ${e.txt}`)).join('<br>') + '</small>' : ''}</td></tr>`).join('')}</table>
     <p style="color:#555;margin-top:14px">평가관 ______________________ (서명) &nbsp; 교육생 ______________________ (서명)</p></body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   try { uiOpenExternal(url); } catch (e) { _swallow(e); }
@@ -176,21 +173,21 @@ function tlogReport(q) {
 const _tlog = { q: '' };
 function _tlogRender() {
   const w = document.getElementById('tlog-wrap'); if (!w) return;
-  const last = _admLs.get('tlogLast', {}) || {}, list = tlogFilter(_tlog.q);
+  const last = lsJson('tlogLast', {}) || {}, list = tlogFilter(_tlog.q);
   const F = typeof fdr !== 'undefined' ? fdr : { rows: [] };
-  const fl = F.rows.length ? `${(typeof _dbf !== 'undefined' && _dbf.loaded) ? '저장한 비행 "' + _admEsc(_dbf.loaded) + '"' : '이번 비행'} · ${_tlogHms(F.rows[F.rows.length - 1].t - F.rows[0].t)}` : '<span class="adm-warn">기록된 비행이 없습니다 — 판정 · 비고만 남습니다</span>';
+  const fl = F.rows.length ? `${(typeof _dbf !== 'undefined' && _dbf.loaded) ? '저장한 비행 "' + escHtml(_dbf.loaded) + '"' : '이번 비행'} · ${_tlogHms(F.rows[F.rows.length - 1].t - F.rows[0].t)}` : '<span class="adm-warn">기록된 비행이 없습니다 — 판정 · 비고만 남습니다</span>';
   w.innerHTML = `<div class="set-box"><div class="set-bar"><b>📒 훈련 · 평가 기록부</b><button class="sim-btn" data-tl="x">✕</button></div>
-    <div class="set-row"><span>교육생</span><div><input type="text" data-tlv="trainee" value="${_admEsc(last.trainee || '')}" placeholder="이름"></div></div>
-    <div class="set-row"><span>교관 · 평가관</span><div><input type="text" data-tlv="instructor" value="${_admEsc(last.instructor || '')}" placeholder="이름"></div></div>
+    <div class="set-row"><span>교육생</span><div><input type="text" data-tlv="trainee" value="${escHtml(last.trainee || '')}" placeholder="이름"></div></div>
+    <div class="set-row"><span>교관 · 평가관</span><div><input type="text" data-tlv="instructor" value="${escHtml(last.instructor || '')}" placeholder="이름"></div></div>
     <div class="set-row"><span>과목 · 임무</span><div><input type="text" data-tlv="subject" placeholder="예: 비상절차 — 오토로테이션"></div></div>
     <div class="set-row"><span>판정</span><div>${['S', 'U', ''].map(k => `<label class="tl-res"><input type="radio" name="tl-res" value="${k}" ${k === '' ? 'checked' : ''}> ${TLOG_RES[k]}</label>`).join('')}</div></div>
     <div class="set-row"><span>비고</span><div><textarea data-tlv="remarks" rows="2" placeholder="강평 요점 · 다음 과제"></textarea></div></div>
     <div class="set-row"><span>강평 기록</span><div>${fl}</div></div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-tl="add">＋ 기록부에 올리기</button></div></div>
-    <div class="adm-h">기록 ${list.length}건 <input type="search" data-tlv="q" value="${_admEsc(_tlog.q)}" placeholder="이름 · 과목으로 거르기">
+    <div class="adm-h">기록 ${list.length}건 <input type="search" data-tlv="q" value="${escHtml(_tlog.q)}" placeholder="이름 · 과목으로 거르기">
       <button class="sim-btn" data-tl="csv">CSV</button><button class="sim-btn" data-tl="pdf">🖨 기록부(PDF)</button></div>
-    <div class="tl-list">${list.slice(0, 100).map(r => `<div class="tl-item"><div><b>${_admEsc(r.trainee)}</b> · ${_admEsc(r.subject || '과목 없음')} <span class="tl-${r.result || 'N'}">${TLOG_RES[r.result] || '미정'}</span>` +
-      `<small>${_tlogDt(r.at)} · ${_admEsc(r.ac)} · 비행 ${_tlogHms(r.air)}${r.score != null ? ' · 점수 ' + r.score : ''}${r.instructor ? ' · 교관 ' + _admEsc(r.instructor) : ''}</small></div><button class="sim-btn" data-tl="del:${r.id}">✕</button></div>`).join('') || '<div class="set-note">아직 기록이 없습니다.</div>'}</div>
+    <div class="tl-list">${list.slice(0, 100).map(r => `<div class="tl-item"><div><b>${escHtml(r.trainee)}</b> · ${escHtml(r.subject || '과목 없음')} <span class="tl-${r.result || 'N'}">${TLOG_RES[r.result] || '미정'}</span>` +
+      `<small>${_tlogDt(r.at)} · ${escHtml(r.ac)} · 비행 ${_tlogHms(r.air)}${r.score != null ? ' · 점수 ' + r.score : ''}${r.instructor ? ' · 교관 ' + escHtml(r.instructor) : ''}</small></div><button class="sim-btn" data-tl="del:${r.id}">✕</button></div>`).join('') || '<div class="set-note">아직 기록이 없습니다.</div>'}</div>
     <div class="set-note">기록부는 이 기기에 남습니다 — ⚙ 설정 → 전체 백업 내보내기에 함께 들어갑니다.</div></div>`;
 }
 function _tlogForm(w) {
@@ -234,30 +231,30 @@ function adminStandalone() {
 }
 function adminIsIos() { try { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
 async function backupStatus() {
-  const last = +(_admLs.get(BACKUP_KEY, 0) || 0);
+  const last = +(lsJson(BACKUP_KEY, 0) || 0);
   let persisted = null; try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) { _swallow(e); }
   const nLog = tlogList().length, newer = tlogList().filter(r => r.at > last).length;
   return { last, days: last ? Math.floor((Date.now() - last) / _admDay) : null, persisted, standalone: adminStandalone(), ios: adminIsIos(), nLog, newer };
 }
 // 내보내기를 감싼다 — 백업 시각을 적는다(33-train4.js settingsExport)
-appHook('settingsExport', () => { _admLs.set(BACKUP_KEY, Date.now()); _admPersist(); });
+appHook('settingsExport', () => { lsSetJson(BACKUP_KEY, Date.now()); _admPersist(); });
 // 백업 알림 — 기록부에 새 기록이 있는데 백업한 지 14일이 넘었으면(하루 한 번)
 async function adminBackupRemind(force) {
   const b = await backupStatus();
   if (!b.newer || (b.days != null && b.days < BACKUP_REMIND_DAYS && !force)) return { b, shown: false };
-  if (!force && _admLs.get('backupNag', '') === _admYmd(Date.now())) return { b, shown: false };
-  _admLs.set('backupNag', _admYmd(Date.now()));
-  try { uiToast(`${b.last ? `백업한 지 ${b.days}일` : '아직 백업한 적이 없습니다'} — 기록부 새 기록 ${b.newer}건 · ⚙ 설정 → 전체 백업 내보내기`, 'warn', 6000); } catch (e) { _swallow(e); }
+  if (!force && lsJson('backupNag', '') === _admYmd(Date.now())) return { b, shown: false };
+  lsSetJson('backupNag', _admYmd(Date.now()));
+  uiToast(`${b.last ? `백업한 지 ${b.days}일` : '아직 백업한 적이 없습니다'} — 기록부 새 기록 ${b.newer}건 · ⚙ 설정 → 전체 백업 내보내기`, 'warn', 6000);
   return { b, shown: true };
 }
 // 홈 화면 안내 — 아이폰/아이패드 Safari 에서 홈 화면 앱이 아니면 한 번(닫으면 다시 안 띄운다)
 function adminInstallHint(force) {
-  if (!force && (adminStandalone() || !adminIsIos() || _admLs.get('installHintSeen', false))) return false;
+  if (!force && (adminStandalone() || !adminIsIos() || lsJson('installHintSeen', false))) return false;
   let b = document.getElementById('inst-hint'); if (b) b.remove();
   b = document.createElement('div'); b.id = 'inst-hint';
   b.innerHTML = '📲 <b>홈 화면에 추가</b>하면 기록 · 설정이 지워지지 않고 오프라인에서도 열립니다 — Safari 아래 <b>공유</b>(□↑) → <b>홈 화면에 추가</b>' +
     '<button class="sim-btn" data-ih="x">알겠습니다</button>';
-  b.addEventListener('click', e => { if (e.target.closest('[data-ih]')) { _admLs.set('installHintSeen', true); b.remove(); } });
+  b.addEventListener('click', e => { if (e.target.closest('[data-ih]')) { lsSetJson('installHintSeen', true); b.remove(); } });
   document.body.appendChild(b);
   return true;
 }

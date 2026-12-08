@@ -9,7 +9,7 @@
 // 그림 좌표는 1600×900(화면을 가득 채워 늘린다).
 const CKPIT_PREF = 'ckpitOv';
 let ckpitOn = false;
-try { ckpitOn = localStorage.getItem(CKPIT_PREF) === '1'; } catch (e) { _swallow(e); }
+ckpitOn = lsGet(CKPIT_PREF, null) === '1';
 // MFD 화면 자리(그림 좌표) — 테두리 안쪽
 // Bell 206(00-aircraft.js) — 화면 넷 대신 가운데 아날로그 계기판 하나(25-b206panel.js · 1000×600 비율)
 // CN-235(43-cn235panel.js) — 글레어실드(경고 · 오토파일럿) · LH 계기판 · 가운데 계기판 · 지도(오른쪽 — 부조종사 MFD 자리)
@@ -90,7 +90,7 @@ function _ckLayer() {
 const CKPIT_POP_AR = { ovhd: 1000 / 1240, povhd: 1400 / 720, lcon: 1000 / 1400, pfd: 1.2, sysp: 1000 / 630, map: 1.3, cdu: 354 / 567 };
 // 팝아웃 크기 — 창 막대의 − · + 로 10% 씩(50~100% · 오른쪽 버튼 줄에 붙은 채) · 컬렉티브 · 사이클릭 창도 함께(35-kuhgrip.js)
 let ckPopK = 1;
-try { const v = parseFloat(localStorage.getItem('ckPopK')); if (v >= 0.5 && v <= 1) ckPopK = v; } catch (e) { _swallow(e); }
+try { const v = parseFloat(lsGet('ckPopK', null)); if (v >= 0.5 && v <= 1) ckPopK = v; } catch (e) { _swallow(e); }
 function ckPopScale(d) {
   ckPopK = clamp(Math.round((ckPopK + 0.1 * (Number(d) || 0)) * 10) / 10, 0.5, 1);
   lsSet('ckPopK', String(ckPopK));
@@ -173,7 +173,7 @@ function _ckPopSync() {
 }
 function toggleConsolePop(k) {
   if (k && !_ckPopOk(k)) {
-    try { uiToast(k === 'cdu' ? 'CDU 팝아웃은 Cockpit Mode 화면에서 됩니다' : '지도 팝아웃은 3D 를 제 창(3D 탭 · Cockpit Mode)으로 쓸 때 됩니다', '', 2500); } catch (e) { _swallow(e); }
+    uiToast(k === 'cdu' ? 'CDU 팝아웃은 Cockpit Mode 화면에서 됩니다' : '지도 팝아웃은 3D 를 제 창(3D 탭 · Cockpit Mode)으로 쓸 때 됩니다', '', 2500);
     return;
   }
   ckConPop = (k && ckConPop !== k && CKPIT_POP[k]) ? k : null;
@@ -737,7 +737,7 @@ setInterval(() => { try { _ckHeelsSync(); } catch (e) { _swallow(e); } }, 500); 
 window.addEventListener('ovhd', e => { try { if (e.detail && e.detail.id === 'wiper') _ckWipeSync(); } catch (er) { _swallow(er); } });
 // 조종석 투명도(틀 · 구조 — 스크린 · 콘솔은 그대로) — 3D 버튼 줄의 −/+ 로 10% 씩(0 = 불투명 · 100 = 투명 · 처음 50%)
 let ckTransp = 50;
-try { const v = parseInt(localStorage.getItem('ckTransp'), 10); if (v >= 0 && v <= 100) ckTransp = v; } catch (e) { _swallow(e); }
+try { const v = parseInt(lsGet('ckTransp', null), 10); if (v >= 0 && v <= 100) ckTransp = v; } catch (e) { _swallow(e); }
 function _ckOpApply() {
   const svg = document.querySelector('#sim-ckpit > svg');
   const op = String(((100 - ckTransp) / 100).toFixed(2));
@@ -784,7 +784,7 @@ function ckFixedBtnsOrder() {
 // Cockpit Mode(3D 단독)면 크게 — 조종석 그림이 꺼졌거나(조종석 OFF) 바깥 시점(EXT)이어도. 종전에는 조종석 그림이 보일 때만
 //   팝아웃을 띄우고 그 밖에는 숨은 오른쪽 창에 열어 ATC 가 안 열린 것처럼 보였다
 // 🪟 패널 — 누르면 펼쳐(다시 누르면 접어) PFD(계기) · LowerC · UpperC · CDU · MAP · FCP 를 고른다 · 펼침은 이 기기에 적어 둔다
-let panelGrpOpen = (() => { try { return localStorage.getItem('panelGrpOpen') === '1'; } catch (e) { return false; } })();
+let panelGrpOpen = lsGet('panelGrpOpen', null) === '1';
 function togglePanelGroup(on) {
   panelGrpOpen = on === undefined ? !panelGrpOpen : !!on;
   lsSet('panelGrpOpen', panelGrpOpen ? '1' : '0');

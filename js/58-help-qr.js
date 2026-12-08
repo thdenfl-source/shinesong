@@ -34,7 +34,7 @@ function _hcDecorate() {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sim-btn hc-btn'; b.dataset.act = 'helpCard'; b.dataset.arg = JSON.stringify([k]); b.title = '이 기능 도움말'; b.textContent = '❓';
       bar.insertBefore(b, bar.lastElementChild);
     }
-    let seen = true; try { seen = localStorage.getItem('hc:' + k) === '1'; } catch (e) { _swallow(e); }
+    let seen = true; seen = lsGet('hc:' + k, null) === '1';
     if (!seen && !navigator.webdriver && !document.getElementById('hc-wrap')?.style.display?.includes('flex')) helpCard(k);
   }
   // 도움말(❓ — 31-help.js toggleHelp)에 '새 기능' 목록
