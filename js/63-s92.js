@@ -306,7 +306,7 @@ const _s92Byp = () => _s92T(() => s92ConGet('mgbByp') === 'BYP', false);
 // 유압 압력(18b-sys-cdu.js hydPsi 가 부른다) — 고장난 계통은 0
 function s92HydAdj(h) { if (s92f.hyd1) h[1] = 0; if (s92f.hyd2) h[2] = 0; return h; }
 function s92Hyd3Psi(rot) { return rot && !s92f.hyd3 ? 3010 : 0; }
-// EICAS 값(18-system.js eisData 가 부른다) — MGB 오일 압력 · 온도
+// EICAS 값(18b-sys-cdu.js eisData 가 부른다) — MGB 오일 압력 · 온도
 function s92EisAdj(D) { if (s92f.mgb && D.rot) D.mgb = [Math.round(s92f.mgbT), Math.round(s92f.mgbP)]; D.hyd3 = s92Hyd3Psi(D.rot); return D; }
 function s92FailStep(dt) {
   if (!s92f.mgb || !_s92Rot()) return;

@@ -221,6 +221,15 @@ function sysMapSlot() {
   return slot;
 }
 
+// 상부 콘솔 스위치 읽기(_ov)와 전원 버스(pwrDc · pwrDcNess) — 18b-sys-cdu.js 도 쓰지만 여기(앞 파일)에 둔다:
+//   연료 라인(fuelLine)이 이것을 쓰고, PFD EIS 그리기 · fuelCas 가 18b 를 받기 전에 fuelLine 을 부른다(관리 15)
+const _ov = (id, dflt) => { try { const v = ovhdGet(id); return v === undefined ? dflt : v; } catch (e) { return dflt; } };
+// 전원 — 하부 콘솔 장치 · 연료 펌프 · AFCS 가 쓰는 버스(상부 콘솔 스위치를 따른 elecState)
+//   DC(필수) : 무전기(C-5000 · NPX138) · 승압 펌프 BP1/BP2 · AFCS(AP1 · AP2) · 하부 콘솔 표시등·버튼 글씨
+//   DC N-ESS : 이송 펌프(XFER · F5 · AUX1/2 XFER) — APU 발전기로만 버틸 때는 끊긴다
+function pwrDc() { try { return elecState().dc; } catch (e) { return true; } }
+function pwrDcNess() { try { return elecState().dcNess; } catch (e) { return true; } }
+
 // ── 연료(lbs) ──
 // 왼쪽 무리 = FT1(집합) + AFT + F5 · 오른쪽 무리 = FT2(집합) + FWD   (Aircraft Status 의 'AFT (LH) · FWD (RH) Fuel High')
 // 엔진은 제 쪽 집합 탱크에서 먹고(교차공급이면 건너편에서), 집합 탱크는 제 쪽 주 탱크(FT1 ← AFT · FT2 ← FWD)에서 저절로 채워진다.
@@ -452,7 +461,9 @@ function sysTick() {
     ac.style.color = P && !P.ap1 ? '#fff' : '#22e022';
   }
 }
-setInterval(sysTick, 250);
+// 박자는 파일을 다 읽은 뒤에 건다 — sysTick 이 18b-sys-cdu.js 의 _ov · afcsPhase · _statCduRefresh … 를 부르므로,
+//   18b 를 받는 사이(느린 망 · CI)에 250ms 가 먼저 지나면 '_ov is not defined' 가 났다
+appReady(() => setInterval(sysTick, 250));
 
 // ── 그리기 ──
 const SYS_GREEN = '#3ad13a', SYS_LINE = '#22c822', SYS_CYAN = '#2fe0e0', SYS_AMBER = '#ffb000';
@@ -728,28 +739,6 @@ function _sysBars(g, x, y, w, h, lbls, vals, frac, lines) {
       g.beginPath(); g.moveTo(bx - 2, by + bh * (1 - fr)); g.lineTo(bx + bw + 2, by + bh * (1 - fr)); g.stroke();
     });
   });
-}
-// EIS 값 — SYSTEM 창 왼쪽 띠(MFD EIS)와 PFD 대체 모드 EIS(03-pfd.js drawEisRev)가 같이 쓴다
-// EOP — 시동 중에는 5초 뒤부터 20초 동안 서서히 오른다(36-kuhsys.js fadecEopFrac)
-function _eopOf(n, run, v) {
-  try { if (typeof fadecEopFrac === 'function') { const f = fadecEopFrac(n); if (f !== null) return v * f; } } catch (e) { _swallow(e); }
-  return run ? v : 0;
-}
-function eisData(F) {
-  F = F || fuelFlow();
-  const P = F.P || { e1: { tgt: 0, ng: 0 }, e2: { tgt: 0, ng: 0 }, nr: 0 };
-  const run1 = P.e1.ng > 50, run2 = P.e2.ng > 50, rot = (P.nr || 0) > 50;
-  let bat = { a: 0, v: 25 };
-  try { bat = elecState().bat; } catch (e) { _swallow(e); }
-  const hp = hydPsi();
-  const D = {
-    P, rot,
-    eot: [run1 ? 91 : 30, run2 ? 93 : 30], eop: [_eopOf(1, run1, 68), _eopOf(2, run2, 66)], mgb: [rot ? 91 : 30, rot ? 43 : 0],
-    ff: [F.f1, F.f2], fp: [fuelPress(1), fuelPress(2)], hyd: [hp[1], hp[2]],
-    qty: { l: fuelLeft(), r: fuelRight(), aux: fuelAux(), tot: fuelTotal() }, bat, accp: rot ? 2837 : 0,
-  };
-  try { if (typeof s92EisAdj === 'function') s92EisAdj(D); } catch (e) { _swallow(e); }   // S-92 MGB 오일 · 3번 유압(63-s92.js)
-  return D;
 }
 // SYSTEM 창(SYSTEM 탭 · Cockpit Mode 의 SYSTEM MFD)이 지금 화면에 있나 — 없으면 PFD 가 대체 모드 EIS 로 그린다(03-pfd.js)
 let _sysShownT = 0, _sysShownV = true;

@@ -294,7 +294,7 @@ let _fOvBusy = false;
 // 엔진 오일 압력(EOP) — 시동을 건 뒤 5초부터 20초 동안 서서히 정상값까지(0 → 1)
 const FADEC_EOP_RUN = 68, FADEC_EOP_DELAY = 5, FADEC_EOP_RISE = 20;
 function fadecEopRamp(t) { return clamp((t - FADEC_EOP_DELAY) / FADEC_EOP_RISE, 0, 1); }
-// SYSTEM 창 EOP(18-system.js eisData) — 시동 중이거나 막 끝나 아직 오르는 중이면 그 몫(0~1), 아니면 null(평소 값)
+// SYSTEM 창 EOP(18b-sys-cdu.js eisData) — 시동 중이거나 막 끝나 아직 오르는 중이면 그 몫(0~1), 아니면 null(평소 값)
 function fadecEopFrac(n) {
   if (_ksB206() || !fadec.on) return null;
   const e = fadec.e[n]; if (!e || e.ph === null) return null;
