@@ -21,12 +21,14 @@ function applyDelta(field, d){
       if (acIs('b206')) {   // Bell 206 — AFCS 가 없다: 속도를 곧바로
         S.spd = clamp(S.spd + d, 0, B206P.vne); S.pit = pitchFromSpd(S.spd); break;
       }
-      if (_spdDirect) { iasNsOn = true; S.spd = clamp(S.spd + d, 0, 320); S.pit = pitchFromSpd(S.spd); selSpd = S.spd; break; }
+      // 4-WAY 전후 트림 — 속도를 곧바로 옮기고 IAS 로 잡는다. IAS 를 걸 수 없는 속도(40kt 아래)로 내려가면 IAS 는 풀린다(손 조종)
+      if (_spdDirect) { S.spd = clamp(S.spd + d, 0, 320); S.pit = pitchFromSpd(S.spd); selSpd = S.spd; iasNsOn = !afcsEngageWhy('ias'); break; }
       // IAS 노브는 기준 속도만 고른다 — 걸려 있으면 그 속도로, 꺼져 있으면 누를 때(fcpSync 'ias') 그 속도로 건다
       if (iasNsOn) selSpd = S.spd;                                  // 걸려 있으면(SIM 이 아니면 속도가 곧 기준) 지금 속도에서
       else if (!fcpPre.ias) selSpd = Math.round(S.spd);
-      if (!iasNsOn) fcpPre.ias = true;
-      selSpd = clamp(selSpd + d, 0, 320);
+      if (!iasNsOn) { fcpPre.ias = true; afcsIasLowHint(); }
+      // 걸려 있는 IAS 의 기준은 걸 수 있는 속도(40kt) 아래로 내리지 않는다 — 더 느리게는 IAS 를 풀고 4-WAY 트림으로
+      selSpd = clamp(selSpd + d, iasNsOn ? Math.min(afcsIasMin(), selSpd) : 0, 320);
       if (iasNsOn) { S.spd = selSpd; S.pit = pitchFromSpd(S.spd); }   // auto pitch from speed
       break;
     case 'hdg':
@@ -125,7 +127,8 @@ function fcpSync(which) {
   afcsCmd();
   if (which === 'ias') {
     // 켜져 있으면 끄고, 꺼져 있으면 건다 — 노브로 고른 속도가 있으면 그 속도로, 없으면 지금 속도로
-    const pre = fcpPre.ias ? selSpd : null; fcpPre.ias = false;
+    if (!iasModeOn() && !afcsEngageOk('ias')) return;   // IAS — 40kt 이상에서 건다(고른 기준은 그대로 둔다)
+    const pre = fcpPre.ias ? Math.max(afcsIasMin(), selSpd) : null; fcpPre.ias = false;   // 고른 기준이 40kt 아래면 40kt 로
     if (simModeOn) { const was = simIasOn; simIasToggle(); if (!was && simIasOn && pre !== null) selSpd = simIasClamp(pre); }
     else {
       iasNsOn = !iasNsOn;
@@ -135,6 +138,8 @@ function fcpSync(which) {
   } else if (which === 'hdg') {
     // IAS·ALT 처럼 한 번 더 누르면 푼다. NAV 가 걸려 있으면 HDG 로 넘긴다(NAV 를 풀고 — 같은 롤 축이라 함께 걸리지 않는다)
     //   NAV 중에 노브로 버그를 옮겨 두었으면 그 버그로, 아니면 지금 헤딩 유지
+    //   HDG 를 거는 쪽(NAV → HDG · 꺼진 HDG)은 45kt 이상에서만 — 못 걸면 NAV 도 그대로 둔다
+    if (!hdgSelOn && !afcsEngageOk('hdg')) return;
     if (navApOn) { const pre = fcpPre.hdg ? selHdg : null; toggleNavAp(); if (pre !== null) { selHdg = pre; hdgTurnDir = 0; } }
     else if (hdgSelOn) hdgRelease();
     else {
@@ -646,11 +651,10 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           if (S.awp + 1 < S.wps.length) {
             selectWP(S.awp + 1);
           } else if (navApOn && navSrc === 'FMS' && !obsOn) {
-            // Last WP passed in NAV AP mode — revert to HDG hold
+            // Last WP passed in NAV AP mode — revert to HDG hold(45kt 아래면 HDG 없이 날개 수평 — 01-state.js afcsHdgRevert)
             navApOn = false;
             { const b = document.getElementById('nav-ap-btn'); if (b) b.classList.remove('on'); }
-            bankTarget = 0;
-            selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; hdgSelOn = true;
+            afcsHdgRevert();
           }
         }
       }
@@ -678,11 +682,10 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
       // NAV AP: drive bankTarget for course tracking
       if (navApOn) {
         if (navSrc === 'FMS' && !obsOn && S.awp < 0) {
-          // No active WP — disengage NAV AP
+          // No active WP — disengage NAV AP(HDG 로 넘긴다 · 45kt 아래면 날개 수평만)
           navApOn = false;
           { const b = document.getElementById('nav-ap-btn'); if (b) b.classList.remove('on'); }
-          bankTarget = 0;
-          selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; hdgSelOn = true;
+          afcsHdgRevert();
         } else {
           holdSyncFromWp();                  // 활성 WP 에 홀딩이 있으면 자동 무장
           const hb = holdBankTarget(dt);     // 홀딩 중이면 홀딩 로직이 우선

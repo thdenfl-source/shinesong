@@ -12,7 +12,7 @@ export async function run(page, t) {
       try { drawPFD(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } return seen; };
     // ① HDG — 돌리면 버그만 · 누르면 그 버그로 걸고 · 다시 누르면 푼다
     if (navApOn) toggleNavAp(); if (hdgSelOn) hdgRelease(); fcpPre.hdg = false;
-    S.hdg = 90; selHdg = 90; for (let i = 0; i < 30; i++) applyDelta('hdg', 1);
+    S.spd = 100; S.hdg = 90; selHdg = 90; for (let i = 0; i < 30; i++) applyDelta('hdg', 1);   // HDG 는 45kt 이상에서 건다
     o.hdg = { sel: selHdg, on: hdgSelOn }; push('hdg'); o.hdg2 = { sel: selHdg, on: hdgSelOn }; push('hdg'); o.hdgOff = !hdgSelOn;
     // ② IAS — 돌리면 기준만 · 누르면 건다(절차 훈련: 그 속도로)
     if (iasModeOn()) fcpSync('ias'); fcpPre.ias = false; S.spd = 100;

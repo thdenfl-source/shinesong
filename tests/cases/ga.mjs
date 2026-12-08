@@ -47,7 +47,7 @@ export async function run(page, t) {
     // VNE 넘으면 VNE
     gaRelease(); S.spd = simVne() + 10; gaEngage(); o.over = { tgt: _gaSpdTgt, vne: simVne() };
     // ALT 를 걸면 GA·VS 가 풀린다
-    toggleAltHold(); o.altTake = { ga: gaOn, vsm: vsModeOn };
+    S.spd = 100; toggleAltHold(); o.altTake = { ga: gaOn, vsm: vsModeOn };   // ALT 는 VNE 아래에서 건다(바로 위에서 VNE + 10 으로 두었다)
     if (altHoldOn) toggleAltHold();
     gaRelease();
     // SIM 모드가 아니면 걸리지 않는다
