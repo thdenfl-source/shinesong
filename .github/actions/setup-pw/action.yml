@@ -1,0 +1,30 @@
+# 단순화 30 — 검사를 돌릴 준비(node · npm ci · 크로미움) 한 벌. ci.yml · slow.yml · deploy.yml · live.yml 이 함께 쓴다
+#   (예전에는 다섯 곳에 같은 단계를 복사해 두었고 · live · deploy 는 크로미움 캐시도 없었다)
+#   쓰는 법: actions/checkout 다음에  - uses: ./.github/actions/setup-pw
+name: 검사 준비(node · 크로미움)
+description: setup-node · npm ci · 크로미움 캐시/설치/시스템 라이브러리
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: npm
+    - name: 의존성 설치
+      shell: bash
+      run: npm ci --no-audit --no-fund
+    # 크로미움 내려받기(약 150MB)는 playwright 판이 같으면 캐시에서 — 시스템 라이브러리만 깐다
+    - name: 크로미움 캐시
+      id: pwcache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    - name: 크로미움 설치
+      if: steps.pwcache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx playwright install --with-deps chromium
+    - name: 크로미움 시스템 라이브러리
+      if: steps.pwcache.outputs.cache-hit == 'true'
+      shell: bash
+      run: npx playwright install-deps chromium

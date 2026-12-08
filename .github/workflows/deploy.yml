@@ -64,20 +64,15 @@ jobs:
         if: steps.mode.outputs.mode == 'workflow'
         with:
           ref: ${{ inputs.ref || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-pw
         if: steps.mode.outputs.mode == 'workflow'
-        with:
-          node-version: '20'
-          cache: npm
       - if: steps.mode.outputs.mode == 'workflow'
-        run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund terser@5
+        run: npm i --no-save --no-audit --no-fund terser@5
       - name: 줄인 배포본 · 캐시 번호 꼬리
         if: steps.mode.outputs.mode == 'workflow'
         run: |
           node tools/build-dist.mjs "$RUNNER_TEMP/site"
           node tools/stamp-cache.mjs "$RUNNER_TEMP/site" "${{ github.run_number }}"
-      - if: steps.mode.outputs.mode == 'workflow'
-        run: npx playwright install --with-deps chromium
       - name: 줄인 배포본으로 검사
         if: steps.mode.outputs.mode == 'workflow'
         env:
