@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v917';
+const CACHE = 'vfr-flight-v919';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -76,6 +76,8 @@ const CORE  = [
   './js/11d-chartgeo.js',
   './js/12-joystick.js',
   './js/13-joyhid.js',
+  './js/13b-fcpser.js',
+  './js/13c-fcpfw.js',
   './js/14-simmode.js',
   './js/14c-simrotor.js',
   './js/14a-simview.js',

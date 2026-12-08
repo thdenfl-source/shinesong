@@ -497,8 +497,12 @@ function renderControlsScreen(container, footer, title) {
     _setRowAct(act('switchMode', 'JOYSTICK'), '버튼 · 축 배정', '버튼별 동작(FORCE TRIM · PTT · 외부 시점 …) · SIM 조종간 축 · 입력 진단') +
     `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">키보드</div>` +
     _setRowTog('kbd', '키보드 단축키', kbdShortcuts ? '숫자 · 방향키로 계기 조작' : '해제됨(DeX 등 물리 키보드 오작동 방지)', kbdShortcuts) +
+    // 직접 만든 FCP 패널(아두이노 · USB 시리얼) — 13b-fcpser.js
+    `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">FCP 패널 (직접 만든 하드웨어)</div>` +
+    fcpSerRow() +
     `<div style="color:#4a5563;font-size:9px;margin:8px 2px 0;line-height:1.5;">조이스틱을 꽂은 뒤 아무 버튼이나 한 번 누르면 연결됩니다. ` +
-    `게임패드로 잡히지 않는 장치는 '버튼 · 축 배정' 화면에서 직접 엽니다.</div>`;
+    `게임패드로 잡히지 않는 장치는 '버튼 · 축 배정' 화면에서 직접 엽니다. ` +
+    `FCP 패널 코드는 '패널 코드 올리기'로 바로 올립니다. 아두이노 IDE 로 올릴 때는 먼저 <b>해제</b>를 누르십시오(포트는 한 프로그램만 씁니다).</div>`;
   footer.innerHTML = cduFooter("switchMode('HOME')");
 }
 
