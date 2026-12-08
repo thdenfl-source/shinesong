@@ -81,9 +81,10 @@
 - 3D 지도 그림을 재는 검사는 고정 대기 대신 `await __mapsIdle()`(tests/lib/env.mjs)로 지도가 다 그려질 때까지 기다린다.
 
 ### 공통 도우미 — 새 코드는 같은 일을 다시 짜지 않고 이것을 쓴다
-- `00-sched.js` — `frameOn` · `frameOff`(한 박자 그리기 · setInterval 대신) · `domSet`(값이 바뀔 때만 DOM 을 고친다) · `appOnHide` · `appOnShow`(탭 숨김) · `lsSet` · `lsSetJson` · `lsDel` · `lsGet` · `lsJson`(localStorage — try/catch 없이 · 새 키는 `node tests/check-lskeys.mjs --write` 로 tests/ls-keys.json 에)
-- `00-ui.js` — `libNeed('pdf'|'zip'|'qr'|'qrread'|'velocity')`(쓸 때 읽는 라이브러리 · LIB_SRC · LIB_CSS) · `appHook` · `appHookRun` · `appHookPipe`(파일끼리 '있으면 부른다' 대신 걸이) · `appAudioCtx` · `appKeyOn` · `appEscOn` · `appKeyTyping`(키 묶음 · Esc) · `escHtml` · `appDownload` · `canvasPx` · `holdRepeat`(누르고 있기) · `appReady`
-- `02-math.js` — `clamp` · `FT2M` · `NM2M` · `01-state.js` — `simRate` · `_swallow(e)`(삼킨 예외를 진단 기록에 — 빈 catch 대신)
+- `00-sched.js` — `frameOn` · `frameOff`(한 박자 그리기 · setInterval 대신 · 몇 Hz 로 다시 그리는 화면 · rAF 고리도 이것 하나에) · `domSet`(값이 바뀔 때만 DOM 을 고친다) · `appOnHide` · `appOnShow`(탭 숨김) · `lsSet` · `lsSetJson` · `lsDel` · `lsGet` · `lsJson`(localStorage — try/catch 없이 · 새 키는 `node tests/check-lskeys.mjs --write` 로 tests/ls-keys.json 에)
+- `00-ui.js` — `libNeed('pdf'|'zip'|'qr'|'qrread'|'velocity')`(쓸 때 읽는 라이브러리 · LIB_SRC · LIB_CSS) · `appHook` · `appHookRun` · `appHookPipe`(파일끼리 '있으면 부른다' 대신 걸이) · `appAudioCtx` · `appKeyOn` · `appEscOn` · `appKeyTyping`(키 묶음 · Esc) · `escHtml` · `appDownload` · `canvasPx` · `canvasFit`(캔버스 화소를 보이는 크기 × 배율에) · `holdRepeat`(누르고 있기) · `appReady` · `fetchT` · `sigT`(시간 넘으면 끊는 fetch) · `appModal('xx-wrap', { attr, onClick, onOpen, onClose, backdrop, keep })`(모달 창 — 그릇 · 배경 닫기 · ✕ · Esc · data- 단추를 짜지 않는다)
+- `00-link.js` — `mqLink({ kind, cid, url, subs, onMsg })`(MQTT 중계 한 줄 — 잇기 · 다시 잇기 · 살아 있나) · `pbkdf2Bits(비밀, salt, 횟수)`(PBKDF2 — 새 암호 키도 이것으로) · `rtcLinkOpen`(기기 분리 · 협동 비행)
+- `02-math.js` — `clamp` · `FT2M` · `NM2M` · `M_PER_DEG` · `mPerDegLon` · `llOffM` · `llNEm`(짧은 거리 위경도 ↔ 북 · 동 m — 111320 · 110540 을 다시 쓰지 않는다) · `01-state.js` — `simRate` · `_swallow(e)`(삼킨 예외를 진단 기록에 — 빈 catch 대신)
 - 늘 읽히는 앞 파일의 함수는 `typeof X === 'function'` 으로 감싸지 않고 바로 부른다(check-globals 가 군더더기 가드를 잡는다) — SIM 파일 · 기종 전용 파일(늦게 읽힘)의 함수만 '있으면 부른다'.
 
 ### 캐시 버전 올리기
