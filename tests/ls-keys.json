@@ -48,7 +48,6 @@
  "fplSave": "06-nav.js",
  "fpvOn": "07a-panels.js",
  "fuelCfg": "18-system.js",
- "gloveMode": "77-glove.js",
  "gns430": "47-gns430.js",
  "hc:*": "31-help.js",
  "helpDismissed": "31-help.js",

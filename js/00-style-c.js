@@ -255,19 +255,6 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
   .arc-knob { min-width: 48px; min-height: 48px; }
   .page-tab { min-height: 36px; }
 }
-/* 큰 단추 모드(77-glove.js · html.glove) — 장갑 · 진동: 누를 곳을 손가락 크기로 · 글자 크게 · 사이를 조금 띄운다 */
-html.glove .sim-btn { min-height: 40px; padding: 8px 6px; font-size: 13px; }
-html.glove #map-sim-bar .sim-btn { padding: 8px 2px; font-size: 11px; }   /* 좁은 지도 아래 줄 — 높이만 키우고 글자는 조금만(잘림이 늘지 않게) */
-html.glove .page-tab, html.glove .split-tab, html.glove .grip-tab, html.glove .msn-tab, html.glove .atc-tab,
-html.glove .ck-mode-tab, html.glove .ship-tab { min-height: 42px; font-size: 13px; }
-html.glove .arc-u button, html.glove .g4-k, html.glove .c5-key, html.glove .fp-key, html.glove .fp-pad-key,
-html.glove .trim-cell, html.glove .simspd-btn, html.glove .ship-num, html.glove .rnp-btn, html.glove .po-btn,
-html.glove .rc-opt, html.glove .tools-btn, html.glove .sim-mode-btn, html.glove .coll-btn, html.glove .pedal-btn,
-html.glove .gate-ac-btn, html.glove .gate-mode-btn { min-height: 44px; min-width: 44px; font-size: 14px; }
-html.glove .arc-knob { min-width: 56px; min-height: 56px; }
-html.glove .set-box select, html.glove .set-box input, html.glove .set-row select { min-height: 40px; font-size: 14px; }
-html.glove .set-row > div { gap: 6px; }
-html.glove #tools-menu .sim-btn { min-height: 46px; font-size: 14px; }
 #pfd-wrap.tz-on, .tz-on { touch-action: none; }
 #pfd { touch-action: manipulation; }
 /* ── 디자인 A(52-design.js) ── */

@@ -169,7 +169,6 @@ const CORE  = [
   './js/73-feedback.js',
   './js/74-relay.js',
   './js/76-keys.js',
-  './js/77-glove.js',
   './js/remote-view.js',
 ];
 

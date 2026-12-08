@@ -1,5 +1,5 @@
 // Cockpit 3D 버튼 줄 정리 · 함정 좌표 놓기 · 좌표 해석(도분 · 도분초)
-//   🧰 도구 메뉴 위에 화질 · FPV · 큰 단추(버튼 줄에서는 뺌) · 🪟 패널(PFD · LowerC · UpperC · CDU · MAP · FCP 를 펼쳐 고른다) · Control(종전 STICK)
+//   🧰 도구 메뉴 위에 화질 · FPV(버튼 줄에서는 뺌) · 🪟 패널(PFD · LowerC · UpperC · CDU · MAP · FCP 를 펼쳐 고른다) · Control(종전 STICK)
 //   회전익 특성의 효과 단추는 감춘다(기능은 그대로 · 로터 회전방향 CW · CCW 는 남긴다) · SHIP 설정창의 좌표로 놓기 · SAR 과 같은 좌표 해석
 export const name = 'Cockpit 버튼 정리 · 함정 좌표';
 
@@ -12,7 +12,7 @@ export async function run(page, t) {
     o.hidden = !shown(document.getElementById('q3d-btn')) && !shown(document.getElementById('fpv-btn'));
     document.getElementById('tools3d-btn').click(); await w(150);
     const m = document.getElementById('tools-menu'), live = [...m.querySelectorAll('[data-live]')].map(b => b.textContent);
-    o.live = live.length === 3 && /화질/.test(live[0]) && /FPV (ON|OFF)/.test(live[1]) && /큰 단추.*(ON|OFF)/.test(live[2]);   // 셋째 — 큰 단추 모드(77-glove)
+    o.live = live.length === 2 && /화질/.test(live[0]) && /FPV (ON|OFF)/.test(live[1]);
     const f0 = fpvOn; m.querySelector('[data-tool="toggleFpv"]').click(); await w(80);
     o.fpv = fpvOn !== f0 && m.style.display === 'block' && new RegExp('FPV ' + (fpvOn ? 'ON' : 'OFF')).test(m.querySelector('[data-tool="toggleFpv"]').textContent);
     if (fpvOn !== f0) toggleFpv(); m.style.display = 'none';
