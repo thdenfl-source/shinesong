@@ -5,7 +5,7 @@
 //   ② 오버헤드 FIRE EXTGH 덮개를 열고 MAIN(1번 병) 또는 RESERVE(2번 병) → ARM 된 곳으로 방출
 //   ③ 꺼지지 않으면 남은 병으로 한 번 더
 // 병은 둘 — 한 번 쓰면 빈다(FIRE EXTG M · FIRE EXTG R 조언). ARM 된 곳이 없으면 방출되지 않고 병도 남는다.
-// 불은 🧰 도구 → 🔥 화재(교관)에서 넣는다 — '잘 안 꺼지는 불'은 두 병이 다 들어가야 꺼진다.
+// 불은 🎬 시나리오 → 🚨 비상절차 → 🔥 화재 · 소화(교관)에서 넣는다 — '잘 안 꺼지는 불'은 두 병이 다 들어가야 꺼진다.
 
 const _frOv = (id, d) => { try { const v = ovhdGet(id); return v === undefined ? d : v; } catch (e) { return d; } };
 const FIRE_ZONES = {
@@ -75,7 +75,7 @@ function fireCas() {
 try { ovhdOn((id, v) => { if (id === 'fireExtRes' && (v === 'MAIN' || v === 'RESERVE')) fireDischarge(v); }); } catch (e) { _swallow(e); }
 setInterval(() => { try { fireStep(0.1); } catch (e) { _swallow(e); } }, 100);
 
-// ── 🔥 화재 패널(🧰 도구) — 교관이 불을 넣고 · 병을 채운다 ──
+// ── 🔥 화재 패널(🎬 시나리오 → 🚨 비상절차) — 교관이 불을 넣고 · 병을 채운다 ──
 const _fireWin = appModal('fire-wrap', {
   cls: 'diag-like', attr: 'fr',
   onClick(v) {
@@ -100,3 +100,5 @@ function firePanelRender() {
     ARM 된 곳이 없으면 방출되지 않습니다.</div></div>`;
 }
 try { appRegister({ toggleFirePanel, fireStart, fireReset, fireDischarge }); } catch (e) { _swallow(e); }
+// 🎬 시나리오 창 🚨 비상절차(교관) 줄 — 불이 난 곳 수를 함께 보인다
+SCN_EMG.push(['🔥 화재 · 소화', 'toggleFirePanel', () => { const n = Object.values(fireSys.on).filter(Boolean).length; return n ? `불 ${n}곳` : ''; }]);

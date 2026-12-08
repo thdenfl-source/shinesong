@@ -6,7 +6,7 @@
 //   ↑ ↓ 로 고르고 Enter 로 연다 · Esc 로 닫는다. 초성만 쳐도 된다(ㅅㅎ → 소화).
 const FIND_ITEMS = [
   ['🌙 환경(날씨 · 시정 · 바다 상태 · 뇌우 · 해무 · 착빙 · 돌풍)', 'toggleEnvPanel', '날씨 기상 비 눈 안개 구름 실링 시정 야간 NVG 바다 파도 해상상태 뇌우 번개 천둥 난기류 돌풍 해무 착빙 결빙 외기온도'],
-  ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기)', 'toggleFirePanel', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU'],
+  ['🔥 화재 · 소화(엔진 · APU 화재 넣기 · 병 채우기 — 🎬 시나리오 · 🚨 비상절차)', 'scnEmgOpen', '불 화재 소화기 FIRE EXTG T핸들 엔진화재 APU 비상절차 교관', ['toggleFirePanel']],
   ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],

@@ -18,8 +18,8 @@ export async function run(page, t) {
     return o;
   });
   t.eq(F.tools, 'toggleFind', '🧰 도구 맨 위 — 🔍 기능 찾기');
-  t.ok(F.ts === 'toggleEnvPanel' && F.fire === 'toggleFirePanel' && F.cho === 'toggleFirePanel' && F.multi === 'cycleMap3dQuality' && F.none === 0,
-    `찾기 — '뇌우' → 환경 · '소화기' · 초성 'ㅅㅎ' → 화재 · '3D 화질' → 화질 (${F.ts} · ${F.fire} · ${F.cho} · ${F.multi})`);
+  t.ok(F.ts === 'toggleEnvPanel' && F.fire === 'scnEmgOpen' && F.cho === 'scnEmgOpen' && F.multi === 'cycleMap3dQuality' && F.none === 0,
+    `찾기 — '뇌우' → 환경 · '소화기' · 초성 'ㅅㅎ' → 화재(🎬 시나리오 🚨 비상절차) · '3D 화질' → 화질 (${F.ts} · ${F.fire} · ${F.cho} · ${F.multi})`);
   t.ok(F.dom > 5 && F.dup === 0, `화면 단추도 찾는다(${F.dom}개) · 같은 일은 한 번만`);
 
   // 단축키로 열고 · 치고 · Enter 로 연다
