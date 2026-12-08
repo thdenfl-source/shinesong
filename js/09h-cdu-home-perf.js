@@ -11,7 +11,7 @@ function wptOpen(id) {
     if (id === 'wpt_create') { try { openFlightPlan(); fpGo('ADD'); } catch (e) { _swallow(e); } return; }
     // VOR · NDB — GPX 에서 만든 목록(20-navaids.js)을 보이고, 고르면 Flight Plan 에 넣는다
     // Airport — ICAO 이름이 있는 비행장(04-map.js AIRPORTS_KR)도 같은 목록으로
-    // INT — Fix.gpx 의 교차점(20-navaids.js NAVAID_INT)
+    // INT — 교차점(20-navaids.js NAVAID_INT — AIP 항로 픽스 · 항로 VOR · js/data 한 곳)
     // VRP · User Waypoint — Track & Point 폴더의 지점
     const K = { wpt_vor: 'VOR', wpt_ndb: 'NDB', wpt_apt: 'APT', wpt_int: 'INT', wpt_vrp: 'VRP', wpt_user: 'USER' }[id];
     if (K) { _navKind = K; switchMode('NAVLIST'); }

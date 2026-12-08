@@ -23,7 +23,7 @@
 
 // ── RTU ──
 const RTU_MEM_N = 10;   // Collins 기억 채널 수
-const RTU_RANGE = { com: [118.0, 151.975, 0.025], nav: [108.0, 117.95, 0.05] };
+const RTU_BAND = { com: { ...RADIO_COM, hi: 151.975 }, nav: RADIO_NAV };   // VHF-22 COM 118.000 ~ 151.975 · NAV 108.00 ~ 117.95
 function _rtuMk(k) {
   const isNav = k.startsWith('nav');
   let r = null; try { r = typeof cduRadio === 'function' ? cduRadio(k) : null; } catch (e) { _swallow(e); }
@@ -34,12 +34,13 @@ function _rtuMk(k) {
 cn.rtu = { com1: _rtuMk('com1'), com2: _rtuMk('com2'), nav1: _rtuMk('nav1'), nav2: _rtuMk('nav2') };
 cn.acu = { tx: 'TX3', mute: false };
 const CN_TX = { TX1: 'V/U1', TX2: 'VHF2', TX3: 'VHF1', TX4: 'V/U2', TX5: 'HF', D: 'MULTI', IC: 'ICS' };
-function _rtuClamp(r, f) {
-  const [lo, hi, st] = RTU_RANGE[r.nav ? 'nav' : 'com'];
-  f = Math.round(f / st) * st;
-  if (f > hi + 1e-6) f = lo + (f - hi - st); if (f < lo - 1e-6) f = hi - (lo - f - st);
-  return +clamp(f, lo, hi).toFixed(3);
-}
+// 기종 무전(02b-radio.js) — 흰수리 CDU 무전 + ARC-210 둘 · ACU TX1 = V/U1 · TX4 = V/U2 송신 · V 키 PTT 는 43b-cn235ped
+radioRegister('cn235', { arc: { u1: 'V/U1', u2: 'V/U2' }, ownPttKey: true, rx: add => { kuhRxList(add); arcRxList(add); }, tx: () => {
+  try { const u = { TX1: 'u1', TX4: 'u2' }[cn.acu.tx], a = u && arcTxTarget(u); if (a) return a; } catch (e) { _swallow(e); }
+  return kuhTxTarget();
+} });
+// 눈금 · 대역 안으로(넘으면 반대 끝으로 돈다 — 02b-radio.js radioLine)
+function _rtuClamp(r, f) { return radioLine(f, 0, RTU_BAND[r.nav ? 'nav' : 'com']); }
 function rtuFmt(r, f) { return r.nav ? f.toFixed(2) : f.toFixed(3); }
 // 무전기에 맞춘다 — CDU AUDIO 의 주 · 예비(09b-cdu-screens.js) · NAV 는 VOR/ILS 국도(01-state.js setNavRadio)
 function rtuApply(r) {
@@ -49,9 +50,9 @@ function rtuApply(r) {
 }
 function rtuKnob(k, outer, d) {
   const r = cn.rtu[k]; if (!r || r.test > performance.now()) return;
-  const st = outer ? 1 : RTU_RANGE[r.nav ? 'nav' : 'com'][2];
-  if (r.direct > performance.now()) { r.act = _rtuClamp(r, r.act + d * st); r.direct = performance.now() + 5000; rtuApply(r); }
-  else { r.pre = _rtuClamp(r, r.pre + d * st); r.memLamp = false; r.memI = -1; }
+  const b = RTU_BAND[r.nav ? 'nav' : 'com'], by = outer ? 1 : b.step;   // 바깥 1 MHz · 안 25 / 50 kHz — MHz 를 넘어 센다(Collins)
+  if (r.direct > performance.now()) { r.act = radioLine(r.act, d, b, by); r.direct = performance.now() + 5000; rtuApply(r); }
+  else { r.pre = radioLine(r.pre, d, b, by); r.memLamp = false; r.memI = -1; }
 }
 function _rtuLev(r, p) { r.lev = p; r.levT = performance.now() + 350; }   // 토글이 잠깐 그쪽으로 — 놓으면 가운데(스프링)
 function rtuXfr(k) { const r = cn.rtu[k]; if (!r) return; _rtuLev(r, 'up'); const a = r.act; r.act = r.pre; r.pre = a; r.memLamp = false; r.direct = 0; rtuApply(r); }
@@ -72,7 +73,7 @@ function rtuTx(k) {
 }
 // RTU 한 대(그림 좌표 w×h) — 창 둘 · 등 · XFR/MEM · STO · TEST · ACT · 노브(바깥 · 안 — 왼쪽 반 −, 오른쪽 반 +)
 function cnRtuDraw(g, x, y, w, h, k, mini) {
-  // 배치(숫자창 · ACT/MEM/TX 등 · XFR · STO · ACT · MEM · TEST · GUARD · 겹노브)는 그대로 — 노브 · 숫자창의 모양 · 질감 · 빛만 팬더처럼(60-seg7.js)
+  // 배치(숫자창 · ACT/MEM/TX 등 · XFR · STO · ACT · MEM · TEST · GUARD · 겹노브)는 그대로 — 노브 · 숫자창의 모양 · 질감 · 빛만 팬더처럼(02b-gauges.js)
   //   페데스탈 위의 작은 것(mini)도 같은 그림(누를 자리 없이 — 누르면 RTU 창)
   const r = cn.rtu[k], now = performance.now(), test = r.test > now, s = Math.min(w / 240, h / 182);
   const H = mini ? () => {} : _cnHit;
@@ -104,8 +105,7 @@ function cnRtuDraw(g, x, y, w, h, k, mini) {
   if (!r.nav) { _cnBtn(g, x + 110 * s, y + 142 * s, 40 * s, 22 * s, 'GUARD', false, 8 * s); H(x + 110 * s, y + 142 * s, 40 * s, 22 * s, () => rtuGuard(k)); }
   // 겹노브 — 팬더 톱니 겹노브(바깥 MHz · 안 kHz) · 둘레에 − / +
   const cx = x + 196 * s, cy = y + 136 * s;
-  if (typeof pnlBigKnob === 'function') pnlBigKnob(g, cx, cy, 30 * s);
-  else { g.save(); g.fillStyle = '#6c7378'; g.beginPath(); g.arc(cx, cy, 30 * s, 0, 7); g.fill(); g.restore(); }
+  pnlBigKnob(g, cx, cy, 30 * s);
   _cnT(g, '−', cx - 38 * s, cy, 11 * s, '#fff'); _cnT(g, '+', cx + 38 * s, cy, 11 * s, '#fff');
   _cnT(g, 'MHz', cx, cy - 38 * s, 7 * s, '#ddd', false); _cnT(g, (r.nav ? '50k' : '25k') + '  − / +', cx, cy + 38 * s, 6.5 * s, '#ddd', false);
   H(cx - 30 * s, cy - 30 * s, 14 * s, 60 * s, () => rtuKnob(k, true, -1)); H(cx + 16 * s, cy - 30 * s, 14 * s, 60 * s, () => rtuKnob(k, true, 1));

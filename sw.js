@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v923';
+const CACHE = 'vfr-flight-v924';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -43,10 +43,13 @@ const CORE  = [
   './js/00-style-c.js',
   './js/00-gate.js',
   './js/00-ui.js',
+  './js/00-console.js',
   './js/00-link.js',
   './js/01-state.js',
   './js/01b-state-nav.js',
   './js/02-math.js',
+  './js/02b-gauges.js',
+  './js/02b-radio.js',
   './js/03-pfd.js',
   './js/03b-pfd-draw.js',
   './js/04-map.js',
@@ -97,6 +100,7 @@ const CORE  = [
   './js/23-afcs.js',
   './js/24-sar.js',
   './js/25-b206panel.js',
+  './js/00-acload.js',
   './js/26-b206radio.js',
   './js/27-b206coll.js',
   './js/28-debrief.js',
@@ -125,7 +129,6 @@ const CORE  = [
   './js/43b-cn235ped.js',
   './js/44-cn235sys.js',
   './js/45-cn235fms.js',
-  './js/00-acload.js',
   './js/47-gns430.js',
   './js/48-panther.js',
   './js/48a-panther-con.js',
@@ -154,7 +157,6 @@ const CORE  = [
   './js/57-cn-drop.js',
   './js/58-help-qr.js',
   './js/59-tapzoom.js',
-  './js/60-seg7.js',
   './js/61-admin.js',
   './js/64-gl3d.js',
   './js/65-find.js',

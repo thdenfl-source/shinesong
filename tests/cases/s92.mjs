@@ -15,6 +15,10 @@ export async function run(page, t) {
   const errs = [];
   page.on('pageerror', e => errs.push(String(e && e.message || e)));
   await go('s92');
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw · S92_LAMP)가 예전 차양 등과 같은 화소(켜짐 빛 · PRESS TO RESET)
+  const LP = await page.evaluate(() => lampDiffAll((g, ...r) => lampDraw(g, ...r, S92_LAMP), lampOldS92,
+    [[26, 18, 'MASTER WARN', true, '#ff2a1f'], [26, 18, 'MASTER WARN', false, '#ff2a1f'], [26, 18, 'MASTER CAUT', true, '#ffb000'], [26, 18, 'MASTER CAUT', false, '#ffb000']]));
+  t.ok(LP === 0, `경고등 그리기 — 공통 lampDraw 가 예전 S-92 차양 등과 같은 화소(다른 화소 ${LP})`);
   const A = await page.evaluate(() => {
     const o = { ac: AC_TYPE, eng: acInfo().engines, cls: document.documentElement.classList.contains('ac-s92') && acIs('aw189'),
       gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac + ':' + !!b.querySelector('.gate-ac-ico svg')).join(','),
@@ -92,7 +96,7 @@ export async function run(page, t) {
     ovhdGuardSet('fireExtRes', false); ovhdSet('fire1', 'UNARMED'); fireReset(); return o; });
   await hitIn('S92OV', 'pitot'); O.p = await page.evaluate(() => ovhdGet('pitotHeat'));
   await hitIn('S92OV', 'ai1'); O.ai = await page.evaluate(() => ovhdGet('engAi1')); await hitIn('S92OV', 'ai1');
-  await hitIn('S92OV', 'logo'); O.logo = await page.evaluate(() => JSON.parse(localStorage.getItem('s92ConState') || '{}').logo);
+  await hitIn('S92OV', 'logo'); O.logo = await page.evaluate(() => { consoleSaveFlush(); return JSON.parse(localStorage.getItem('s92ConState') || '{}').logo; });
   await page.evaluate(() => s92ConRender('S92OV', true));
   O.lev = await page.evaluate(() => { const e = document.querySelector('#S92OV [data-d="batt"][data-tog]'); return e ? e.dataset.tog + ':' + e.querySelectorAll('line').length : 'none'; });
   t.ok(O.n > 60 && O.b0 === 'ON' && O.b1 === 'OFF', `오버헤드 — 한 장(누를 자리 ${O.n}) · BATT 는 흰수리 BATT(${O.b0} → ${O.b1}) · 레버 그림(${O.lev})`);

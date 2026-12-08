@@ -8,7 +8,8 @@ export async function run(page, t) {
     const w = ms => new Promise(r => setTimeout(r, ms));
     const o = {};
     // ① 조정값 — 다른 파일이 TUNE 을 읽는다
-    o.tune = B206P === TUNE.b206Perf && B206_ARM === TUNE.b206Arm && LOWG_N === TUNE.lowg.n && VRS_KT === TUNE.vrs.kt && Object.keys(tuneDiff()).length === 0;
+    //   (Bell W&B 팔 길이 B206_ARM 은 Bell 계기판 파일(25 — Bell · R22 에서만 읽힌다)에 있어 아래 Bell 탭에서 본다)
+    o.tune = B206P === TUNE.b206Perf && LOWG_N === TUNE.lowg.n && VRS_KT === TUNE.vrs.kt && Object.keys(tuneDiff()).length === 0;
     // ② 타이머 하나로 — 200ms 이상은 한 박자에서 · 한 작업의 예외가 다른 작업을 막지 않는다
     let a = 0, b = 0; const oe = window.onerror; window.onerror = () => true;
     const ia = setInterval(() => { a++; }, 250), ib = setInterval(() => { b++; throw new Error('검사용 예외'); }, 250);
@@ -60,7 +61,6 @@ export async function run(page, t) {
     _tcElev = te;
     return o;
   });
-  t.ok(A.tune, '조정값 — 성능 · W&B · 저중력 · VRS 가 00-params.js(TUNE) 한곳에서 온다');
   t.ok(A.sched.a1 >= 3 && A.sched.a1 <= 5 && A.sched.b1 >= 3 && A.sched.stopped && A.sched.ids && A.sched.hasErr,
     `타이머 하나로 — 250ms 작업 1.1초에 ${A.sched.a1}번 · 예외 내는 작업(${A.sched.b1}번)이 있어도 다른 작업은 돈다 · clearInterval 로 멈춘다 · 예외는 진단 기록에`);
   t.ok(A.sched.tasks >= 10, `앱의 주기 작업이 스케줄러에 모였다 (${A.sched.tasks}개)`);
@@ -84,7 +84,7 @@ export async function run(page, t) {
     const b = _h3BuildBody(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9;
     for (let i = 0; i < b.length; i += 10) { x0 = Math.min(x0, b[i]); x1 = Math.max(x1, b[i]); y0 = Math.min(y0, b[i + 1]); y1 = Math.max(y1, b[i + 1]); z0 = Math.min(z0, b[i + 2]); }
     const front = Math.max(x1, HELI3D_ROTOR.x + HELI3D_ROTOR.r), rear = Math.min(x0, HELI3D_TAIL.x - HELI3D_TAIL.r);
-    const o = { len: front - rear, rotorD: HELI3D_ROTOR.r * 2, blades: HELI3D_ROTOR.blades, tailY: HELI3D_TAIL.y, width: y1 - y0, z0, acLen: SIM_AC_LEN };
+    const o = { len: front - rear, rotorD: HELI3D_ROTOR.r * 2, blades: HELI3D_ROTOR.blades, tailY: HELI3D_TAIL.y, width: y1 - y0, z0, acLen: SIM_AC_LEN, arm: B206_ARM === TUNE.b206Arm };
     // Bell 은 ASE · HOVER FOLLOW 가 없다 — AFCAU 감시가 돌아도 꺼진 채
     aseOn = true; afcsGuard(); o.ase = aseOn === false;
     aseOn = true; aseFollowing = false; aseHoverFollow({ roll: 0.5, pitch: 0.5, yaw: 0, coll: 0 }, false, 0, 0); o.hf = aseFollowing === false; aseOn = false;
@@ -93,4 +93,5 @@ export async function run(page, t) {
   t.ok(Math.abs(B.len - 11.8) < 0.3 && Math.abs(B.rotorD - 10.16) < 0.1 && B.blades === 2 && B.tailY < 0 && B.width < 2.2 && Math.abs(B.z0) < 0.05 && B.acLen === 12,
     `Bell 3D 모형 — 전장 ${B.len.toFixed(2)}m · 주로터 ${B.rotorD.toFixed(2)}m 2날개 · 꼬리로터 왼쪽 · 스키드 폭 ${B.width.toFixed(2)}m · 바닥 0m`);
   t.ok(B.ase && B.hf, 'Bell — ASE(안정화) · HOVER FOLLOW 가 돌지 않는다(AFCS 없는 기체)');
+  t.ok(A.tune && B.arm, '조정값 — 성능 · W&B · 저중력 · VRS 가 00-params.js(TUNE) 한곳에서 온다');
 }

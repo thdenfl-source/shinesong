@@ -128,59 +128,12 @@ function _aspcAlertCheck() {
 }
 setInterval(() => { try { _aspcAlertCheck(); } catch(e) { _swallow(e); } }, 5000);
 
-// ── ENR 항로 픽스 오버레이 (AIP ENR 픽스 좌표표에서 전사) ──
-// 형식: 이름 위도(DDMMSS) 경도(DDDMMSS). 교차검증: SAKTI/BIGOB/ATASO/NONOS = ENR 3.6과 일치
-const ENR_FIX_RAW =
-  'AGAVO 371000 1240000,AGSUS 364521 1304044,AKPON 334650 1271953,ANDOL 373958 1330000,' +
-  'ANKUS 350730 1284616,ANROD 343758 1282952,ANSIM 372323 1245009,ANUBA 350746 1273523,' +
-  'APARU 352442 1290932,APELA 344323 1291400,ATASO 355344 1265657,ATINA 334320 1270423,' +
-  'ATOTI 300013 1251154,BASEM 365037 1275710,BEDAR 315401 1262910,BEDES 360905 1264844,' +
-  'BEDOM 352513 1291754,BELTU 371218 1254759,BEPKO 333910 1265514,BESNA 343718 1290751,' +
-  'BIDRI 362007 1242453,BIGOB 364325 1280952,BIKSI 374032 1283504,BILUM 334613 1270439,' +
-  'BINIL 372349 1251359,BITUX 361645 1280148,BODOL 371122 1244954,BOGAN 371241 1262812,' +
-  'BONSO 302840 1250851,BOPTA 364406 1263658,BULGA 355609 1294924,BULTI 364322 1264930,' +
-  'BUSKO 374033 1301610,DABIK 361743 1301143,DALPO 365835 1242453,DALSU 350731 1264206,' +
-  'DANPA 353036 1242453,DANTI 371806 1243929,DOMKO 322848 1255859,DOTOL 341515 1263637,' +
-  'EGOBA 372915 1272246,ELAPI 362014 1285051,ELGEP 314653 1255617,ELPOS 355410 1264707,' +
-  'ENGOT 344834 1282952,ENSAL 365554 1274747,ENSUM 321302 1244635,ENTEL 362311 1265705,' +
-  'ESNEG 371014 1295051,GOGET 372442 1263036,GONAV 371048 1242453,GONAX 362311 1265016,' +
-  'GOSBO 341517 1274734,GUKDO 370111 1273823,GUKSU 335251 1264357,GUNKU 363414 1265949,' +
-  'IGDOK 353104 1274907,IGRAS 371846 1324411,IKEDO 314314 1253948,INVOK 344719 1291923,' +
-  'IPDAS 341515 1264301,KAKSO 370745 1272637,KALEK 351232 1295305,KALMA 371845 1270645,' +
-  'KALOD 353012 1284626,KAMIT 341514 1264618,KANKA 313155 1253504,KANSU 383800 1322830,' +
-  'KARBU 373159 1273952,KIDOS 335028 1263402,LAMEN 313636 1240000,LANAT 362224 1312542,' +
-  'LAPAL 355413 1290452,LESBU 374116 1294104,LIMDI 333313 1254953,LINTA 353116 1265119,' +
-  'LOSNI 333315 1264153,LOSTO 362016 1292548,MAKDU 362712 1274909,MAKET 335452 1271953,' +
-  'MAKSA 353011 1265422,MALSO 375440 1314904,MANGI 353011 1264432,MANOL 333629 1265514,' +
-  'MASTA 352847 1283340,MEKIL 363322 1264953,MELES 355251 1271542,MONSI 371247 1265015,' +
-  'MOXID 362311 1264359,MUGUS 300006 1245712,NIRAT 320354 1260329,NISAV 341519 1275835,' +
-  'NOBUT 370715 1291957,NOGON 372250 1242505,NONOS 364046 1242453,NOPIK 372412 1253905,' +
-  'NULDI 342514 1263739,OLBIM 371411 1240751,OLMEN 364413 1265928,OLMUD 350225 1284916,' +
-  'OMKIM 331320 1264114,OMOTU 350033 1285022,ONATA 382832 1320602,ONIKU 321142 1263917,' +
-  'OPEDA 355149 1273652,OROGA 364456 1272718,OSPOT 365018 1272055,OSVOM 363844 1292331,' +
-  'PALDU 375813 1323625,PALSA 340131 1242453,PANSI 330014 1261225,PAPLU 333441 1270337,' +
-  'PEBRI 362311 1270013,PILIT 372631 1291731,POLEG 371249 1265935,PONIK 320021 1254659,' +
-  'POSAN 365615 1271316,POVEM 345523 1285416,POVOR 341520 1274400,REBIT 371203 1252913,' +
-  'REMOS 332605 1262329,RILRO 371033 1241442,RIMPO 350739 1273502,RINBO 355352 1265349,' +
-  'RUGMA 323012 1265753,RUNIT 350734 1282952,SABET 373829 1324019,SADLI 314948 1250000,' +
-  'SAKTI 365100 1274600,SAMDO 333503 1281857,SAMLO 323223 1261536,SAMUL 350736 1265154,' +
-  'SAPDI 350737 1282952,SAPRA 354926 1304325,SARAM 350736 1283147,SELPA 375515 1304911,' +
-  'SOSDO 330012 1262735,TAMNA 332815 1271953,TEBEX 363341 1275929,TEDAN 350744 1271852,' +
-  'TENAS 373820 1313427,TESIM 313526 1255128,TOLIS 335030 1242453,TOPAX 344555 1282952,' +
-  'TORUS 373625 1280807,TOSAN 330012 1264619,UGOVI 374105 1295051,UPGOS 335733 1271953,' +
-  'VASLI 364252 1273003';
+// ── ENR 항로 픽스 오버레이 — 좌표는 js/data/ifr-fixes.js ENR_FIX_RAW 하나(08-ifrdb.js ENR_FIXES 로 풀린다) ──
 
 let _fixMarkers = [];
 let fixLayerOn = false;
 fixLayerOn = lsGet('fixLayerOn', null) === '1';
 
-function _enrFixList() {
-  const dms = (d, degLen) => (+d.slice(0, degLen)) + (+d.slice(degLen, degLen + 2)) / 60 + (+d.slice(degLen + 2)) / 3600;
-  return ENR_FIX_RAW.split(',').map(s => {
-    const [name, la, lo] = s.trim().split(/\s+/);
-    return { name, lat: dms(la, 2), lon: dms(lo, 3) };
-  });
-}
 // ── 지도 심볼 공통 팝업: 좌표 확인·복사 / Flight Plan 추가 (+심볼별 추가 동작) ──
 //   o = { title, color, name, lat, lon, sub, note, extra:[{label,onclick,fg,bg}] }
 function _mapSymPopup(o) {
@@ -285,7 +238,7 @@ function fixAddToPlan(name, lat, lon) {
 
 function _drawFixLayer() {
   _clearFixLayer();
-  _enrFixList().forEach(f => {
+  ENR_FIXES.forEach(f => {
     const icon = L.divIcon({
       html: `<div style="position:relative;">
         <div style="position:absolute;left:-10px;top:-11px;width:30px;height:30px;"></div>
@@ -385,7 +338,7 @@ function _fixRenderPanel() {
   if (!p || !p.classList.contains('open')) return;
   let html = `<div class="fixp-hdr">항로 픽스</div>
     <label><input type="checkbox" ${fixLayerOn ? 'checked' : ''} onchange="toggleFixLayer()">
-      <span style="color:#26c6da;">▲</span> ENR 항로 픽스 <span style="color:#678;">(${_enrFixList().length})</span></label>
+      <span style="color:#26c6da;">▲</span> ENR 항로 픽스 <span style="color:#678;">(${ENR_FIXES.length})</span></label>
     <div class="fixp-hdr" style="margin-top:6px;">접근절차 픽스</div>`;
   _appFixGrps().forEach(g => {
     const n = APP_FIX_DB.filter(f => f.grp === g).length;
@@ -404,7 +357,7 @@ try { _fixUpdateBtn(); } catch(e) { _swallow(e); }
 
 // AIRFIELD_INFO 는 js/data/airfield-info.js 로 분리했다(로드 순서상 이 파일보다 먼저 실행된다).
 
-// ENR_ROUTES 는 js/data/enr-routes.js 로 분리했다(로드 순서상 이 파일보다 먼저 실행된다).
+// ENR_ROUTES 는 js/data/enr-routes.js 로 분리했다 — 경유점은 이름만 두고 좌표는 08-ifrdb.js 가 픽스 · VOR 에서 채운다.
 
 let _awyLayers = [];
 // 카테고리별 표시 상태: Conventional 항로 / RNAV 항로 / VOR 표지소
@@ -677,26 +630,5 @@ function toggleAspcPanel(){
 // 저장된 표시 상태 복원
 try { AIRSPACE_DB.forEach(a=>{ if(aspcOn[a.id]) _aspcDraw(a); }); _aspcUpdateBtn(); } catch(e){ _swallow(e); }
 
-// ── Flight Plan IFR DB를 AIP ENR 데이터로 동기화 (항로·픽스 단일 소스) ──
-(function syncIfrDbFromAip() {
-  try {
-    // ① 픽스: AIP 픽스 149개 + VOR id → IFR_FIXES 갱신/추가 (기존 오류 좌표 덮어씀)
-    _enrFixList().forEach(f => { IFR_FIXES[f.name] = { lat: +f.lat.toFixed(5), lon: +f.lon.toFixed(5) }; });
-    ENR_VORS.forEach(v => { IFR_FIXES[v.id] = { lat: v.lat, lon: v.lon }; });
-    // ② 항로: 임시 항로망 전면 교체 → AIP ENR 3.1/3.2의 53개 항로
-    Object.keys(IFR_AIRWAYS).forEach(k => delete IFR_AIRWAYS[k]);
-    ENR_ROUTES.forEach(r => { IFR_AIRWAYS[r.route] = r.wps.map(w => w.n); });
-    // ②-b 터미널 픽스 등록(항로 픽스에 없는 SID 전용 지점)
-    Object.entries(TERMINAL_FIXES).forEach(([k,v]) => { if (!IFR_FIXES[k]) IFR_FIXES[k] = { lat:v[0], lon:v[1] }; });
-    // ③ SID/STAR/APP 절차 경유점 좌표를 AIP 픽스와 동기화(이름 일치 시)
-    Object.values(IFR_DB).forEach(ap => {
-      ['sids', 'stars', 'approaches'].forEach(k => (ap[k] || []).forEach(proc => {
-        (proc.wps || []).forEach(wp => {
-          const f = IFR_FIXES[wp.ident];
-          if (f) { wp.lat = f.lat; wp.lon = f.lon; }
-        });
-      }));
-    });
-  } catch(e) { console.warn('IFR DB 동기화 실패:', e); }
-})();
+// Flight Plan IFR DB(IFR_FIXES · IFR_AIRWAYS)를 AIP ENR 자료로 맞추는 일은 08-ifrdb.js syncIfrDbFromAip 가 한다.
 // ── 이어지는 부분은 10b-notam.js ──

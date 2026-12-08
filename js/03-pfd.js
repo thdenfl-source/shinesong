@@ -825,7 +825,7 @@ function drawMwp(L) {
   // MSG — 시스템 메시지가 있으면 점멸
   const sm = pfdSysMsgs();
   if ((sm.length || lt) && msgFits) {                    // REV 오른쪽(왼쪽 EIS 칸과 겹치지 않게)
-    const x = x0 + 3 * (bw + gap), bl = Math.floor(performance.now() / 500) % 2 === 0;
+    const x = x0 + 3 * (bw + gap), bl = lampBlink(1000);
     ctx.fillStyle = bl ? '#ffffff' : '#000'; ctx.fillRect(x, y, bw, h);
     ctx.strokeStyle = '#fff'; ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, h - 1);
     ctx.fillStyle = bl ? '#000' : '#fff'; ctx.fillText('MSG', x + bw / 2, y + h / 2 + 1);
@@ -841,7 +841,7 @@ function drawTcasAnn(L) {
   ctx.save();
   ctx.font = `bold ${Math.max(10, h * 0.6)}px Helvetica Neue, Arial, sans-serif`;
   const w = ctx.measureText(a.txt).width + 14, x = fc.x0 + fc.total / 2 - w / 2;   // FMA 아래 가운데
-  const on = !a.blink || Math.floor(performance.now() / 400) % 2 === 0;
+  const on = !a.blink || lampBlink(800);
   ctx.fillStyle = on ? a.col : 'rgba(0,0,0,0.7)'; ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = a.col; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   ctx.fillStyle = on ? (a.col === '#ff3030' ? '#fff' : '#000') : a.col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -857,7 +857,7 @@ function pfdMwpHit(px, py) {
   return false;
 }
 // 점멸 — 승인하지 않은 경고 · 주의는 글자가 0.5 초마다 흐려진다(색은 그대로)
-function casBlinkAlpha(m) { return m && m.lvl < 3 && m.ack === false && Math.floor(performance.now() / 500) % 2 === 1 ? 0.25 : 1; }
+function casBlinkAlpha(m) { return m && m.lvl < 3 && m.ack === false && !lampBlink(1000) ? 0.25 : 1; }
 setInterval(() => {
   try {
     casUpdate(); casVoiceStep(performance.now());

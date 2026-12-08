@@ -116,7 +116,7 @@ export async function run(page, t) {
     await w(300);
     const u = document.querySelector('#lcon-wrap .b2r-unit.b2r-gns'), r0 = u.getBoundingClientRect().width;
     tap('#lcon-wrap .b2r-unit.b2r-gns .b2r-brand');
-    for (let i = 0; i < 30 && (consoleZoomed('lcon') !== 99 || document.getElementById('lcon-stage').classList.contains('ov-anim')); i++) await w(100);
+    for (let i = 0; i < 30 && (consoleZoomed('lcon') !== 99 || consoleZoomBusy('lcon')); i++) await w(100);
     o.z = consoleZoomed('lcon'); o.k = u.getBoundingClientRect().width / r0;
     // 처음 크기는 창 맞춤이 끝나기 전에 잴 수 있다 — 커진 기기가 창을 얼마나 채우는지로도 본다
     { const ur = u.getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); o.fill = Math.max(ur.width / wr.width, ur.height / wr.height); }

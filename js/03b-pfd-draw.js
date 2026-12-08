@@ -339,7 +339,7 @@ function drawAI(x, y, w, h) {
     const th = Math.max(16, wS * 0.045);
     warns.forEach(([txt, col], i) => {
       const tw = ctx.measureText(txt).width + 14, ty = aiY + 8 + i * (th + 4);
-      const blink = col === '#ff3030' && Math.floor(performance.now() / 400) % 2 === 0;
+      const blink = col === '#ff3030' && lampBlink(800);
       ctx.fillStyle = blink ? 'rgba(200,20,20,0.85)' : 'rgba(0,0,0,0.75)'; ctx.fillRect(cx - tw / 2, ty, tw, th);
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(cx - tw / 2, ty, tw, th);
       ctx.fillStyle = blink ? '#ffffff' : col; ctx.textAlign = 'center';
@@ -465,7 +465,7 @@ function drawTqGauge(x, y, w, h, vals) {
     ctx.fillStyle = '#ffffff'; ctx.fillText('NR ' + simNr.toFixed(0) + '%', x + w / 2, cy + 7);
   }
   if (rpmLow) {
-    const cy = y + h * 0.55, blink = Math.floor(performance.now() / 400) % 2 === 0;
+    const cy = y + h * 0.55, blink = lampBlink(800);
     ctx.fillStyle = blink ? 'rgba(220,30,30,0.9)' : 'rgba(0,0,0,0.85)';
     ctx.fillRect(x + 2, cy - 15, w - 4, 26);
     ctx.font = 'bold 8px Helvetica, Arial';

@@ -1,14 +1,54 @@
 // ─────────────────────────────────────────────────────────────
-// data/ifr-fixes.js — IFR 픽스 좌표 — 기동 시 AIP ENR 픽스·VOR 로 갱신된다
+// data/ifr-fixes.js — IFR 픽스 좌표(AIP ENR 4.4 항로 픽스 · 절차 전용 픽스)
+//   ENR_FIX_RAW — 항로 픽스 좌표의 한 곳(단순화 11). 08-ifrdb.js 가 풀어 ENR_FIXES 로 만들고 IFR_FIXES(FPL · 절차) ·
+//     ENR_ROUTES 경유점(항로 지도) · NAVAID_INT(CDU · GNS 430 교차점) · ENR 픽스 지도가 모두 그것을 쓴다 — AIRAC 은 여기만 고친다.
+//   IFR_FIXES — 절차(SID · STAR · 접근)에만 나오는 픽스. 항로 픽스 · VOR 은 기동 때 위 ENR_FIX_RAW · enr-vors.js 로 채워진다.
 // AIP 자료. 코드가 아니라 데이터이므로 따로 둔다(갱신이 코드 수정과 분리된다).
 // 클래식 스크립트라 전역을 공유하며, 이 파일은 이를 쓰는 코드보다 먼저 로드돼야 한다.
 // ─────────────────────────────────────────────────────────────
 // TERMINAL_FIXES 는 js/data/terminal-fixes.js 로 분리했다(로드 순서상 이 파일보다 먼저 실행된다).
+// AIP ENR 4.4 항로 픽스 — 형식: 이름 위도(DDMMSS) 경도(DDDMMSS) · 교차검증: SAKTI/BIGOB/ATASO/NONOS = ENR 3.6과 일치
+const ENR_FIX_RAW =
+  'AGAVO 371000 1240000,AGSUS 364521 1304044,AKPON 334650 1271953,ANDOL 373958 1330000,' +
+  'ANKUS 350730 1284616,ANROD 343758 1282952,ANSIM 372323 1245009,ANUBA 350746 1273523,' +
+  'APARU 352442 1290932,APELA 344323 1291400,ATASO 355344 1265657,ATINA 334320 1270423,' +
+  'ATOTI 300013 1251154,BASEM 365037 1275710,BEDAR 315401 1262910,BEDES 360905 1264844,' +
+  'BEDOM 352513 1291754,BELTU 371218 1254759,BEPKO 333910 1265514,BESNA 343718 1290751,' +
+  'BIDRI 362007 1242453,BIGOB 364325 1280952,BIKSI 374032 1283504,BILUM 334613 1270439,' +
+  'BINIL 372349 1251359,BITUX 361645 1280148,BODOL 371122 1244954,BOGAN 371241 1262812,' +
+  'BONSO 302840 1250851,BOPTA 364406 1263658,BULGA 355609 1294924,BULTI 364322 1264930,' +
+  'BUSKO 374033 1301610,DABIK 361743 1301143,DALPO 365835 1242453,DALSU 350731 1264206,' +
+  'DANPA 353036 1242453,DANTI 371806 1243929,DOMKO 322848 1255859,DOTOL 341515 1263637,' +
+  'EGOBA 372915 1272246,ELAPI 362014 1285051,ELGEP 314653 1255617,ELPOS 355410 1264707,' +
+  'ENGOT 344834 1282952,ENSAL 365554 1274747,ENSUM 321302 1244635,ENTEL 362311 1265705,' +
+  'ESNEG 371014 1295051,GOGET 372442 1263036,GONAV 371048 1242453,GONAX 362311 1265016,' +
+  'GOSBO 341517 1274734,GUKDO 370111 1273823,GUKSU 335251 1264357,GUNKU 363414 1265949,' +
+  'IGDOK 353104 1274907,IGRAS 371846 1324411,IKEDO 314314 1253948,INVOK 344719 1291923,' +
+  'IPDAS 341515 1264301,KAKSO 370745 1272637,KALEK 351232 1295305,KALMA 371845 1270645,' +
+  'KALOD 353012 1284626,KAMIT 341514 1264618,KANKA 313155 1253504,KANSU 383800 1322830,' +
+  'KARBU 373159 1273952,KIDOS 335028 1263402,LAMEN 313636 1240000,LANAT 362224 1312542,' +
+  'LAPAL 355413 1290452,LESBU 374116 1294104,LIMDI 333313 1254953,LINTA 353116 1265119,' +
+  'LOSNI 333315 1264153,LOSTO 362016 1292548,MAKDU 362712 1274909,MAKET 335452 1271953,' +
+  'MAKSA 353011 1265422,MALSO 375440 1314904,MANGI 353011 1264432,MANOL 333629 1265514,' +
+  'MASTA 352847 1283340,MEKIL 363322 1264953,MELES 355251 1271542,MONSI 371247 1265015,' +
+  'MOXID 362311 1264359,MUGUS 300006 1245712,NIRAT 320354 1260329,NISAV 341519 1275835,' +
+  'NOBUT 370715 1291957,NOGON 372250 1242505,NONOS 364046 1242453,NOPIK 372412 1253905,' +
+  'NULDI 342514 1263739,OLBIM 371411 1240751,OLMEN 364413 1265928,OLMUD 350225 1284916,' +
+  'OMKIM 331320 1264114,OMOTU 350033 1285022,ONATA 382832 1320602,ONIKU 321142 1263917,' +
+  'OPEDA 355149 1273652,OROGA 364456 1272718,OSPOT 365018 1272055,OSVOM 363844 1292331,' +
+  'PALDU 375813 1323625,PALSA 340131 1242453,PANSI 330014 1261225,PAPLU 333441 1270337,' +
+  'PEBRI 362311 1270013,PILIT 372631 1291731,POLEG 371249 1265935,PONIK 320021 1254659,' +
+  'POSAN 365615 1271316,POVEM 345523 1285416,POVOR 341520 1274400,REBIT 371203 1252913,' +
+  'REMOS 332605 1262329,RILRO 371033 1241442,RIMPO 350739 1273502,RINBO 355352 1265349,' +
+  'RUGMA 323012 1265753,RUNIT 350734 1282952,SABET 373829 1324019,SADLI 314948 1250000,' +
+  'SAKTI 365100 1274600,SAMDO 333503 1281857,SAMLO 323223 1261536,SAMUL 350736 1265154,' +
+  'SAPDI 350737 1282952,SAPRA 354926 1304325,SARAM 350736 1283147,SELPA 375515 1304911,' +
+  'SOSDO 330012 1262735,TAMNA 332815 1271953,TEBEX 363341 1275929,TEDAN 350744 1271852,' +
+  'TENAS 373820 1313427,TESIM 313526 1255128,TOLIS 335030 1242453,TOPAX 344555 1282952,' +
+  'TORUS 373625 1280807,TOSAN 330012 1264619,UGOVI 374105 1295051,UPGOS 335733 1271953,' +
+  'VASLI 364252 1273003';
 const IFR_FIXES = {
-  'BOPTA': { lat: 36.7350, lon: 126.6161 },
-  'AGAVO': { lat: 37.1667, lon: 124.0000 },
   // RKPK Gimhae
-  'KMH':   { lat: 35.19917, lon: 128.93556 },
   'IKHE':  { lat: 35.1967, lon: 128.9371 },
   'GAYHA': { lat: 35.2229, lon: 128.6318 },
   'GEOJE': { lat: 35.0154, lon: 128.7283 },
@@ -24,11 +64,7 @@ const IFR_FIXES = {
   'WAYBI': { lat: 35.1430, lon: 128.7300 },
   'ZIKKO': { lat: 35.1960, lon: 128.7790 },
   'DUBUN': { lat: 38.0874, lon: 128.8705 },
-  'YAG':   { lat: 38.0633, lon: 128.6615 },
-  'KAE':   { lat: 37.7008, lon: 128.7538 },
-  'BIKSI': { lat: 37.6756, lon: 128.5844 },
   'NIMAL': { lat: 38.07267, lon: 128.76661 },
-  'PILIT': { lat: 37.4419, lon: 129.2919 },
   'NY000': { lat: 38.0958, lon: 128.6472 },
   'NY040': { lat: 38.0408, lon: 128.7542 },
   'NY049': { lat: 37.75311, lon: 128.67353 },
@@ -43,28 +79,15 @@ const IFR_FIXES = {
   'NY003': { lat: 38.0025, lon: 128.7431 },
   // RKPK Gimhae – additional
   'IKMA':  { lat: 35.1971, lon: 128.9348 },
-  'PSN':   { lat: 35.12264, lon: 128.99958 },
   'ULSUK': { lat: 35.00667, lon: 128.74056 },
-  'MASTA': { lat: 35.4797, lon: 128.5611 },
-  'KALOD': { lat: 35.5033, lon: 128.7739 },
-  'SAPDI': { lat: 35.12694, lon: 128.49778 },
-  'TOPAX': { lat: 34.76528, lon: 128.49778 },
-  'ENGOT': { lat: 34.80958, lon: 128.49769 },
-  'BESNA': { lat: 34.62167, lon: 129.13083 },
-  'APELA': { lat: 34.72306, lon: 129.23333 },
-  'INVOK': { lat: 34.78861, lon: 129.32306 },
-  'KALEK': { lat: 35.20889, lon: 129.88472 },
-  'SARAM': { lat: 35.12675, lon: 128.52964 },
   'SOORO': { lat: 35.29167, lon: 128.71889 },
   'BEVSI': { lat: 35.30667, lon: 128.72944 },
   'ATLAX': { lat: 35.36361, lon: 129.075 },
   'OPONO': { lat: 35.30672, lon: 128.7295 },
   'AKEVI': { lat: 34.9750, lon: 128.9330 },
   'OLMOG': { lat: 35.0900, lon: 128.9370 },
-  'APARU': { lat: 35.4117, lon: 129.1589 },
   'BAHDA': { lat: 34.89289, lon: 128.95161 },
   'ARECO': { lat: 35.23947, lon: 128.78308 },
-  'ANROD': { lat: 34.6328, lon: 128.4978 },
   'BURIM': { lat: 34.99786, lon: 128.94669 },
   'HAEUN': { lat: 35.18994, lon: 129.68261 },
   'IKESI': { lat: 35.1600, lon: 128.9370 },
@@ -79,140 +102,6 @@ const IFR_FIXES = {
   'PC005': { lat: 33.539, lon: 126.587 },
   'PC250': { lat: 33.455, lon: 126.305 },
   'PC251': { lat: 33.483, lon: 126.399 },
-  // RKJK Gunsan (actual AIP coordinates)
-  'KUZ':   { lat: 35.9104, lon: 126.6114 },  // GUNSAN VORTAC 112.8
-  'LINTA': { lat: 35.5211, lon: 126.8553 },
-  'ENTEL': { lat: 36.3864, lon: 126.9514 },
+  // RKJK Gunsan (actual AIP coordinates) — KUZ · LINTA · ENTEL · MANGI 는 ENR 픽스 · VOR(위 ENR_FIX_RAW · enr-vors.js)
   'PORIX': { lat: 35.6742, lon: 126.7614 },
-  'MANGI': { lat: 35.5031, lon: 126.7421 },
-  // Korea AIP En-Route Fixes
-  'AGSUS': { lat: 36.7558, lon: 130.0789 },
-  'AKPON': { lat: 33.7806, lon: 127.3308 },
-  'ANDOL': { lat: 37.6661, lon: 133.0000 },
-  'ANKUS': { lat: 35.1250, lon: 128.7711 },
-  'ANSIM': { lat: 37.3897, lon: 124.8358 },
-  'ANUBA': { lat: 35.1294, lon: 127.5897 },
-  'ATASO': { lat: 35.8956, lon: 126.9492 },
-  'ATINA': { lat: 33.7222, lon: 127.0731 },
-  'ATOTI': { lat: 30.0036, lon: 125.1983 },
-  'BASEM': { lat: 36.8436, lon: 127.9528 },
-  'BEDAR': { lat: 31.9003, lon: 126.4861 },
-  'BEDES': { lat: 36.1514, lon: 126.8122 },
-  'BEDOM': { lat: 35.4203, lon: 129.2983 },
-  'BELTU': { lat: 37.2050, lon: 125.7997 },
-  'BEPKO': { lat: 33.6528, lon: 126.9206 },
-  'BIDRI': { lat: 36.3353, lon: 124.4147 },
-  'BIGOB': { lat: 36.7236, lon: 128.1644 },
-  'BILUM': { lat: 33.7703, lon: 127.0775 },
-  'BINIL': { lat: 37.3969, lon: 125.2331 },
-  'BITUX': { lat: 36.2792, lon: 128.0300 },
-  'BODOL': { lat: 37.1894, lon: 124.8317 },
-  'BOGAN': { lat: 37.2114, lon: 126.4700 },
-  'BONSO': { lat: 30.4778, lon: 125.1475 },
-  'BULGA': { lat: 35.9358, lon: 129.8233 },
-  'BULTI': { lat: 36.7228, lon: 126.8250 },
-  'BUSKO': { lat: 37.6758, lon: 130.2694 },
-  'DABIK': { lat: 36.2953, lon: 130.1953 },
-  'DALPO': { lat: 36.9764, lon: 124.4147 },
-  'DANPA': { lat: 35.5100, lon: 124.4147 },
-  'DANTI': { lat: 37.3017, lon: 124.6581 },
-  'DOMKO': { lat: 32.4800, lon: 125.9831 },
-  'DOTOL': { lat: 34.2542, lon: 126.6103 },
-  'EGOBA': { lat: 37.4875, lon: 127.3794 },
-  'ELAPI': { lat: 36.3372, lon: 128.8475 },
-  'ELGEP': { lat: 31.7814, lon: 125.9381 },
-  'ELPOS': { lat: 35.9028, lon: 126.7853 },
-  'ENSAL': { lat: 36.9317, lon: 127.7964 },
-  'ENSUM': { lat: 32.2172, lon: 124.7764 },
-  'ESNEG': { lat: 37.1706, lon: 129.8475 },
-  'GOGET': { lat: 37.4117, lon: 126.5100 },
-  'GONAV': { lat: 37.1800, lon: 124.4147 },
-  'GONAX': { lat: 36.3864, lon: 126.8378 },
-  'GOSBO': { lat: 34.25467, lon: 127.79289 },
-  'GUKDO': { lat: 37.0197, lon: 127.6397 },
-  'GUKSU': { lat: 33.8808, lon: 126.7325 },
-  'GUNKU': { lat: 36.5706, lon: 126.9969 },
-  'IGDOK': { lat: 35.5178, lon: 127.8186 },
-  'IGRAS': { lat: 37.3128, lon: 132.7364 },
-  'IKEDO': { lat: 31.7206, lon: 125.6633 },
-  'IPDAS': { lat: 34.2542, lon: 126.7169 },
-  'KAKSO': { lat: 37.1292, lon: 127.4436 },
-  'KALMA': { lat: 37.3125, lon: 127.1125 },
-  'KAMIT': { lat: 34.2539, lon: 126.7717 },
-  'KANKA': { lat: 31.5319, lon: 125.5844 },
-  'KANSU': { lat: 38.6333, lon: 132.4750 },
-  'KARBU': { lat: 37.5331, lon: 127.6644 },
-  'KIDOS': { lat: 33.8411, lon: 126.5672 },
-  'LAMEN': { lat: 31.6100, lon: 124.0000 },
-  'LANAT': { lat: 36.3733, lon: 131.4283 },
-  'LAPAL': { lat: 35.9036, lon: 129.0811 },
-  'LESBU': { lat: 37.6878, lon: 129.6844 },
-  'LIMDI': { lat: 33.5536, lon: 125.8314 },
-  'LOSNI': { lat: 33.5542, lon: 126.6981 },
-  'LOSTO': { lat: 36.3378, lon: 129.4300 },
-  'MAKDU': { lat: 36.4533, lon: 127.8192 },
-  'MAKET': { lat: 33.9144, lon: 127.3314 },
-  'MAKSA': { lat: 35.5031, lon: 126.9061 },
-  'MALSO': { lat: 37.9111, lon: 131.8178 },
-  'MANOL': { lat: 33.6081, lon: 126.9206 },
-  'MEKIL': { lat: 36.5561, lon: 126.8314 },
-  'MELES': { lat: 35.8808, lon: 127.2617 },
-  'MONSI': { lat: 37.2131, lon: 126.8375 },
-  'MOXID': { lat: 36.3864, lon: 126.7331 },
-  'MUGUS': { lat: 30.0017, lon: 124.9533 },
-  'NIRAT': { lat: 32.0650, lon: 126.0581 },
-  'NISAV': { lat: 34.2553, lon: 127.9764 },
-  'NOBUT': { lat: 37.1208, lon: 129.3325 },
-  'NOGON': { lat: 37.3806, lon: 124.4181 },
-  'NONOS': { lat: 36.6794, lon: 124.4147 },
-  'NOPIK': { lat: 37.4033, lon: 125.6514 },
-  'NULDI': { lat: 34.4206, lon: 126.6275 },
-  'OLBIM': { lat: 37.2364, lon: 124.1308 },
-  'OLMEN': { lat: 36.7369, lon: 126.9911 },
-  'OLMUD': { lat: 35.0403, lon: 128.8211 },
-  'OMKIM': { lat: 33.2222, lon: 126.6872 },
-  'OMOTU': { lat: 35.0092, lon: 128.8394 },
-  'ONATA': { lat: 38.4756, lon: 132.1006 },
-  'ONIKU': { lat: 32.1950, lon: 126.6547 },
-  'OPEDA': { lat: 35.8636, lon: 127.6144 },
-  'OROGA': { lat: 36.7489, lon: 127.4550 },
-  'OSPOT': { lat: 36.8383, lon: 127.3486 },
-  'OSVOM': { lat: 36.6456, lon: 129.3919 },
-  'PALDU': { lat: 37.9703, lon: 132.6069 },
-  'PALSA': { lat: 34.0253, lon: 124.4147 },
-  'PANSI': { lat: 33.0039, lon: 126.2069 },
-  'PAPLU': { lat: 33.5781, lon: 127.0603 },
-  'PEBRI': { lat: 36.3864, lon: 127.0036 },
-  'POLEG': { lat: 37.2136, lon: 126.9931 },
-  'PONIK': { lat: 32.0058, lon: 125.7831 },
-  'POSAN': { lat: 36.9375, lon: 127.2211 },
-  'POVEM': { lat: 34.9231, lon: 128.9044 },
-  'POVOR': { lat: 34.2556, lon: 127.7333 },
-  'REBIT': { lat: 37.2008, lon: 125.4869 },
-  'REMOS': { lat: 33.4347, lon: 126.3914 },
-  'RILRO': { lat: 37.1758, lon: 124.2450 },
-  'RIMPO': { lat: 35.1275, lon: 127.5839 },
-  'RINBO': { lat: 35.8978, lon: 126.8969 },
-  'RUGMA': { lat: 32.5033, lon: 126.9647 },
-  'RUNIT': { lat: 35.1261, lon: 128.4978 },
-  'SABET': { lat: 37.6414, lon: 132.6719 },
-  'SADLI': { lat: 31.8300, lon: 125.0000 },
-  'SAKTI': { lat: 36.8500, lon: 127.7667 },
-  'SAMDO': { lat: 33.5842, lon: 128.3158 },
-  'SAMLO': { lat: 32.5397, lon: 126.2600 },
-  'SAMUL': { lat: 35.1267, lon: 126.8650 },
-  'SAPRA': { lat: 35.8239, lon: 130.7236 },
-  'SELPA': { lat: 37.9208, lon: 130.8197 },
-  'SOSDO': { lat: 33.0033, lon: 126.4597 },
-  'TAMNA': { lat: 33.4708, lon: 127.3314 },
-  'TEBEX': { lat: 36.5614, lon: 127.9914 },
-  'TEDAN': { lat: 35.1289, lon: 127.3144 },
-  'TENAS': { lat: 37.6389, lon: 131.5742 },
-  'TESIM': { lat: 31.5906, lon: 125.8578 },
-  'TOLIS': { lat: 33.8417, lon: 124.4147 },
-  'TORUS': { lat: 37.6069, lon: 128.1353 },
-  'TOSAN': { lat: 33.0033, lon: 126.7719 },
-  'UGOVI': { lat: 37.6847, lon: 129.8475 },
-  'UPGOS': { lat: 33.9592, lon: 127.3314 },
-  'VASLI': { lat: 36.7144, lon: 127.5008 },
 };

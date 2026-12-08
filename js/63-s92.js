@@ -16,7 +16,7 @@ const S92_KEY = 's92State';
 const S92_DEF = { gear: 'DOWN', floatArm: 'OFF', depHvr: false };
 let s92s = Object.assign({}, S92_DEF);
 try { const v = lsJson(S92_KEY, null); if (v && typeof v === 'object') for (const k in S92_DEF) if (k in v) s92s[k] = v[k]; } catch (e) { _swallow(e); }
-function _s92Save() { lsSetJson(S92_KEY, s92s); }
+function _s92Save() { consoleSave(S92_KEY, () => s92s); }
 const _s92T = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _s92Toast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 
@@ -89,20 +89,17 @@ function _s92Dial(g, cx, cy, r, ticks, val, lab) {
   g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(val) * r * .82, cy - Math.cos(val) * r * .82); g.stroke(); g.lineCap = 'butt';
   g.fillStyle = '#888'; g.beginPath(); g.arc(cx, cy, 2.4, 0, 7); g.fill();
 }
+// MWS 경고등 꼴(00-console.js lampDraw — 경고등의 본보기) — 꺼지면 어두운 같은 색 · 켜지면 빛 번짐 · 아래 PRESS TO RESET
+const S92_LAMP = { bez: ['#0a0b0c', 1.5], glow: 8, off: c => (c === '#ffb000' ? '#3c2c08' : '#3c0f0c'), fs: 6.2, ty: 0.42, dy: 0, font: 'Arial, sans-serif',
+  ink: ['#1a0a00', c => (c === '#ffb000' ? '#9a7420' : '#a8302a')], sub: ['PRESS TO RESET', 3.2, 0.82, ['#3a1a00', '#6a4a40']] };
 function s92GlareDraw(c) {
   const g = c.getContext('2d'); if (!g) return;
-  const W = c.width, H = c.height, st = s92GlareState(), blink = Math.floor(performance.now() / 400) % 2 === 0;
+  const W = c.width, H = c.height, st = s92GlareState(), blink = lampBlink(800);
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
   g.setTransform(W / S92G_W, 0, 0, H / S92G_H, 0, 0);
   const T = (t, x, y, fs, col = '#eef1f3', a = 'center') => { g.fillStyle = col; g.font = `bold ${fs}px Arial, sans-serif`; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
   // MWS 묶음 — 빨간 · 노란 글자 창(꺼지면 어둡다)
-  const lamp = (x, y, w, h, t, on, col) => {
-    g.fillStyle = '#0a0b0c'; g.fillRect(x - 1.5, y - 1.5, w + 3, h + 3);
-    g.fillStyle = on ? col : (col === '#ffb000' ? '#3c2c08' : '#3c0f0c'); g.fillRect(x, y, w, h);
-    if (on) { g.shadowColor = col; g.shadowBlur = 8; g.fillRect(x, y, w, h); g.shadowBlur = 0; }
-    T(t, x + w / 2, y + h * .42, 6.2, on ? '#1a0a00' : (col === '#ffb000' ? '#9a7420' : '#a8302a'));
-    g.font = '3.2px Arial'; g.fillStyle = on ? '#3a1a00' : '#6a4a40'; g.fillText('PRESS TO RESET', x + w / 2, y + h * .82);
-  };
+  const lamp = (x, y, w, h, t, on, col) => lampDraw(g, x, y, w, h, t, on, col, S92_LAMP);
   const mws = x0 => {
     g.fillStyle = '#8a8e93'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 7, 97, 136, 46, 4) : g.rect(x0 - 7, 97, 136, 46); g.fill();   // 회색 테(사진 — 판 윗변에 걸친 작은 판)
     g.fillStyle = '#16171a'; g.beginPath(); g.roundRect ? g.roundRect(x0 - 4, 100, 130, 40, 3) : g.rect(x0 - 4, 100, 130, 40); g.fill();

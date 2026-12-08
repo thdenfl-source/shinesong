@@ -25,17 +25,12 @@ try {
   if (v) for (const k of Object.keys(pans)) if (v[k] !== undefined) pans[k] = (pans[k] && typeof pans[k] === 'object') ? Object.assign(pans[k], v[k]) : v[k];
   pans.hf.tune = 0;
 } catch (e) { _swallow(e); }
-function _pansSave() { lsSetJson(PANS_KEY, pans); }
+function _pansSave() { consoleSave(PANS_KEY, () => pans); }
 // 차단기 — 당겨 두었으면(true) 그 계통이 꺼진다
 function panBrkOn(n) { return !PAN_ON || !pans.brk[n]; }
 function panFuelKg() { return pans.fuel.fwd + pans.fuel.aft; }
-// 총중량 · 무게중심(m)
-function panWb() {
-  const W = PAN_WB, A = W.arm, f = panFuelKg(), crew = pans.wb.crew * W.person, pax = pans.wb.pax * W.person, cargo = pans.wb.cargo;
-  const gw = W.empty + crew + pax + cargo + f;
-  const cg = (W.empty * A.empty + crew * A.crew + pax * A.pax + cargo * A.cargo + f * A.fuel) / gw;
-  return { gw, cg, fuel: f, over: gw > W.mtow, cgOk: cg >= W.cgFwd && cg <= W.cgAft };
-}
+// 총중량 · 무게중심(m) — 셈은 S-92 · KA-32 와 같은 하나(09a wbCalc)
+function panWb() { return wbCalc(PAN_WB, pans.wb, panFuelKg()); }
 function panGearDown() { return !PAN_ON || (typeof pano === 'undefined') || pano.gear !== 'UP'; }
 
 // ── 9α 실제 값 — 천천히 따라가는 온도 · 계통에서 나온 압력 ──
@@ -249,13 +244,18 @@ function pansAct(a) {
 }
 // HF 주파수를 바꾸면 안테나 정합기(ATU)가 2초 맞춘다 — 그동안 송신 안 됨
 function panHfRetune() { pans.hf.tune = performance.now() + 2000; }
-// 송신 대상(32-callout.js kuhTxTarget — MIC 'HF')
+// 송신 대상(아래 기종 무전의 tx — MIC 'HF')
 function panHfTxTarget() {
   if (!PAN_ON || typeof panr === 'undefined') return null;
   if (!panr.hf.on || !panBrkOn('HF')) return { name: 'HF 9100', ok: false, why: 'HF 9100 전원이 꺼져 있습니다' };
   if (performance.now() < pans.hf.tune) return { name: 'HF 9100', ok: false, why: 'HF — 안테나 정합(TUNE) 중입니다' };
   return { name: 'HF 9100', f: panr.hf.f, ok: true, noAtc: true };
 }
+// 기종 무전(02b-radio.js) — 흰수리 CDU 무전 + ARC-210(MIC 'U/VHF') · HF 9100(MIC 'HF')
+radioRegister('as565', { arc: { u1: 'ARC-210' }, rx: add => { kuhRxList(add); arcRxList(add); }, tx: () => {
+  try { const a = (typeof cduMic === 'function' ? cduMic() : 'COM1') === 'U/VHF' && arcTxTarget('u1'); if (a) return a; } catch (e) { _swallow(e); }
+  return kuhTxTarget(mic => (mic === 'HF' ? panHfTxTarget() : null));
+} });
 // 그림(48d-panther-lowcon.js)이 매번 읽어 그린다 — 예전 목록 화면은 없앴다
 function panSysRender() { try { if (typeof plcRender === 'function') plcRender(); } catch (e) { _swallow(e); } }
 function panSysMount() {}

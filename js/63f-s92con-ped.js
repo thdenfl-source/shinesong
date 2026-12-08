@@ -67,8 +67,7 @@ function _s9Rtu(ox, n) {
   o.push(_s9Key(424 + ox, 253, 10, 7, 'half' + S, '1/2', { fs: 3, fill: '#d8dcdf', col: '#1a1c1e', act: () => _s9cToast('1/2 — 화면 반쪽(다른 RTU 와 나눠 보기)') }));
   o.push(_s9Knob(420 + ox, 280, 'tn:' + S, '', { lp: false, act: side => {
     const line = s92c[sk] || com;
-    if (/^com/.test(line)) _s9RadKnob(line, 118, 136.975, 0.025)(side);
-    else if (/^nav/.test(line)) _s9RadKnob(line, 108, 117.95, 0.05)(side);
+    if (/^(com|nav)/.test(line)) _s9RadKnob(line, side);
     else if (line === 'adf') { let f = (+s92c[ak] || 214) + side * 0.5; if (f < 190) f = 1799; if (f > 1799) f = 190; s92c[ak] = f.toFixed(1); _s9cSave(); }
     else { const c = String(_s9cT(() => cduXpdrCode(), '1200') || '1200').padStart(4, '0'); let v = parseInt(c, 8) + side; v = (v + 4096) % 4096; _s9cT(() => cduXpdrCode(v.toString(8).padStart(4, '0'))); }
   } }, 9.5));
@@ -471,10 +470,9 @@ window.EXTRA_WRAPS = Object.assign(window.EXTRA_WRAPS || {}, { s92sl: 's92sl-wra
 
 // ── 바뀌는 곳 그리기 ──
 const _s9ElY = { STOP: 517, IDLE: 529, FLY: 564 };
-// 필라멘트 일곱 조각(팬더 무전기 60-seg7.js 와 같은 조각 꼴 · 꺼진 조각이 엷게 비친다 · 5° 기울임) — SVG 안에 그린다 · 색은 받는다
+// 필라멘트 일곱 조각(팬더 무전기와 같은 조각 꼴 — 02b-gauges.js seg7Path · 꺼진 조각이 엷게 비친다 · 5° 기울임) — SVG 안에 그린다 · 색은 받는다
 function _s9Seg7(x, y, w, h, txt, col) {
-  const t = String(txt == null ? '' : txt), U = typeof _seg7Units === 'function' ? _seg7Units(t) : t.length * 16;
-  if (typeof SEG7S === 'undefined' || typeof _seg7Of !== 'function') return _s9Txt(x + w / 2, y + h * .72, t, { fs: h * .62, col, w: 'bold' });
+  const t = String(txt == null ? '' : txt), U = _seg7Units(t);
   const k = Math.min((h * .8) / 21, (w * .9) / (U + 2)), sk = Math.tan(5 * D2R), x0 = x + (w - U * k) / 2, y0 = y + (h - 20 * k) / 2;
   const P = (cx, ax, ay) => `${(x0 + (cx + ax) * k + (20 - ay) * k * sk).toFixed(2)} ${(y0 + ay * k).toFixed(2)}`;
   let cx = 0, off = '', on = '', dot = '';
@@ -483,8 +481,7 @@ function _s9Seg7(x, y, w, h, txt, col) {
       (ch === '.' ? [18.6] : [6, 14]).forEach(yy => { const [a, b] = P(cx, 1.2, yy).split(' '); dot += `<rect x="${a}" y="${b}" width="${(2.4 * k).toFixed(2)}" height="${(2.4 * k).toFixed(2)}" rx="${(.6 * k).toFixed(2)}"/>`; });
       cx += 7; continue;
     }
-    const lit = _seg7Of(ch);
-    for (const [q, [[ax, ay], [bx, by]]] of Object.entries(SEG7S)) { const d = `M${P(cx, ax, ay)}L${P(cx, bx, by)}`; if (lit.includes(q)) on += d; else off += d; }
+    const [o0, o1] = seg7Path(ch, (ax, ay) => P(cx, ax, ay)); off += o0; on += o1;
     cx += 16;
   }
   const sw = (2.3 * k).toFixed(2);
@@ -573,42 +570,25 @@ function s92ConRenderAll(force) { Object.keys(S9_SHEETS).forEach(h => s92ConRend
 
 // ── 확대(판 하나를 창 가득) ──
 function _s9Svg(hid) { const h = document.getElementById(hid); return h && h.querySelector('.s9-svg'); }
-function _s9VbSet(SH, v) { SH.zm.vb = v; const r = _s9Svg(SH.hid); if (r) r.setAttribute('viewBox', v.map(n => +n.toFixed(2)).join(' ')); }
-function _s9VbTo(SH, t, ms = 240) {
-  const Z = SH.zm; cancelAnimationFrame(Z.raf);
-  const f = Z.vb.slice(), t0 = performance.now(), tok = ++Z.tok;
-  if (ms <= 0 || document.hidden) { _s9VbSet(SH, t); return; }
-  const step = now => { if (tok !== Z.tok) return; const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); _s9VbSet(SH, f.map((v, i) => v + (t[i] - v) * e)); if (k < 1) Z.raf = requestAnimationFrame(step); };
-  setTimeout(() => { if (tok === Z.tok) _s9VbSet(SH, t); }, ms + 150);
-  Z.raf = requestAnimationFrame(step);
-}
 function s92ConZoom(hid, sec, ms, rect) {
   const SH = S9_SHEETS[hid], host = document.getElementById(hid), r = _s9Svg(hid); if (!SH || !host || !r) return;
   SH.zm.reg = !!rect;                // 조종석에서 고른 콘솔 자리(판 여럿) — 스위치는 바로 누르고 빈 곳은 그 판을 확대
-  if (!rect && (!sec || !SH.secs[sec])) { SH.zm.cur = null; host.classList.remove('s9-zoom'); _s9VbTo(SH, [SH.x0, SH.y0, SH.W, SH.H], ms); return; }
-  let [x, y, w, h] = rect || SH.secs[sec]; const pad = 5; x -= pad; y -= pad; w += 2 * pad; h += 2 * pad;
-  const b = r.getBoundingClientRect(), ar = b.width > 0 && b.height > 0 ? b.width / b.height : SH.W / SH.H;
-  if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; }
+  const b = r.getBoundingClientRect(), box = rect || (sec && SH.secs[sec]);
   // 판 밖(빈 곳)이 보이지 않게 판 안으로 민다 — 창 비율 때문에 늘어난 쪽은 판의 이웃 장비로 채운다(판보다 크면 가운데)
-  const inb = (v, n, a, A) => (n >= A ? a + (A - n) / 2 : clamp(v, a, a + A - n));
-  x = inb(x, w, SH.x0, SH.W); y = inb(y, h, SH.y0, SH.H);
-  SH.zm.cur = sec; host.classList.add('s9-zoom'); _s9VbTo(SH, [x, y, w, h], ms);
+  SH.zm.go(sec, box && zoomFit(SH.zm, box, { pad: 5, ar: b.width > 0 && b.height > 0 ? b.width / b.height : SH.W / SH.H, inside: 2 }), ms);
 }
 function _s9SecAt(SH, cx, cy) {
-  const r = _s9Svg(SH.hid); if (!r) return null;
-  const b = r.getBoundingClientRect(), [vx, vy, vw, vh] = SH.zm.vb, k = Math.min(b.width / vw, b.height / vh); if (!(k > 0)) return null;
-  const px = vx + (cx - b.left - (b.width - vw * k) / 2) / k, py = vy + (cy - b.top - (b.height - vh * k) / 2) / k;
-  for (const [s, [x, y, w, h]] of Object.entries(SH.secs)) if (px >= x && px <= x + w && py >= y && py <= y + h) return s;
+  const p = SH.zm.local(cx, cy); if (!p) return null;
+  for (const [s, [x, y, w, h]] of Object.entries(SH.secs)) if (p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h) return s;
   return null;
 }
 function _s9Down(SH, e) {
   if (e.target.closest && e.target.closest('.s9-back')) return;
   const g = e.target.closest && e.target.closest('.s9-svg [data-k]');
-  const sec = _s9SecAt(SH, e.clientX, e.clientY), touch = !!e.pointerType && e.pointerType !== 'mouse';
-  // 확대 — 손가락은 처음 누름이 확대 · 마우스는 빈 곳을 누르면 확대(스위치는 바로)
+  const sec = _s9SecAt(SH, e.clientX, e.clientY);
+  // 확대 — 손가락은 처음 누름이 확대 · 마우스는 빈 곳을 누르면 확대(스위치는 바로) · 커진 채 판 밖의 스위치는 그대로 누른다
   if (SH.zm.reg) { if (!g) { if (sec) { e.preventDefault(); e.stopPropagation(); s92ConZoom(SH.hid, sec); } return; } }
-  else if (!SH.zm.cur) { if (sec && (touch || !g)) { e.preventDefault(); e.stopPropagation(); s92ConZoom(SH.hid, sec); return; } }
-  else if (sec !== SH.zm.cur && !(g && !sec)) { e.preventDefault(); e.stopPropagation(); s92ConZoom(SH.hid, sec || null); return; }
+  else { const go = zoomTapGo(SH.zm.cur, sec, e, !!g); if (go !== undefined && (go || !g)) { e.preventDefault(); e.stopPropagation(); s92ConZoom(SH.hid, go); return; } }
   if (!g) return;
   e.preventDefault(); e.stopPropagation();
   let side = 1;
@@ -641,7 +621,7 @@ function s92ConBuild() {
     _s9cSave();
     host.addEventListener('pointerdown', e => _s9Down(SH, e));
     host.querySelector('.s9-back').addEventListener('click', e => { e.stopPropagation(); s92ConZoom(SH.hid, null); });
-    SH.zm.cur = null; SH.zm.vb = [SH.x0, SH.y0, SH.W, SH.H];
+    SH.zm.clear();
     s92ConRender(SH.hid, true);
   });
 }
@@ -652,7 +632,6 @@ function s92ConReset() {
   _s9cSave(); s92ConRenderAll(true);
 }
 try { appRegister({ s92ConZoom, s92ConReset }); } catch (e) { _swallow(e); }
-appEscOn(() => { Object.values(S9_SHEETS).forEach(SH => { const r = _s9Svg(SH.hid); if (SH.zm.cur && r && r.getClientRects().length) s92ConZoom(SH.hid, null); }); });
 // RESET 단추(콘솔 창 아래) — S-92 판의 제 스위치도 처음으로
 ['ovhd-reset', 'lcon-reset'].forEach(id => { const rs = document.getElementById(id); if (rs && !rs.dataset.s9) { rs.dataset.s9 = '1'; rs.addEventListener('click', () => s92ConReset()); } });
 s92ConBuild();

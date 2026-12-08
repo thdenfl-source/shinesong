@@ -10,6 +10,11 @@ export async function run(page, t) {
     o.ac = acLoadInfo();
     o.acN = document.querySelectorAll('script[data-ac]').length;   // index.html 의 기종 전용 파일 수(파일을 나누면 늘어난다)
     o.pan = typeof pantherDraw; o.cn = typeof cnDraw; o.ka = typeof ka32Draw; o.s92 = typeof s92ConRender;
+    // 단순화 14 — Bell 206 · R22 계기판 · 컬렉티브(25 · 27)도 그 기종일 때만 · 둥근 계기 키트(02b-gauges.js)는 늘 있다
+    o.b206 = [typeof b206Draw, typeof r22Draw, typeof b206cRender, typeof b206Vals].join(',');
+    o.kit = ['b206RoundGauge', 'b206Attitude', 'b206Dg', 'b206Rmi', 'b206RoomH', 'gaugeVals', 'seg7Draw', 'seg7Html', 'seg7Path', 'pnlKnob', 'glassDial', 'glassBar']
+      .filter(n => typeof window[n] !== 'function');
+    o.b206Src = acLoadInfo().filter(x => /25-b206panel|27-b206coll/.test(x.src)).map(x => x.st).join(',');
     o.zip0 = typeof JSZip; o.pdf0 = typeof pdfjsLib;
     await libNeed('zip'); o.zip1 = typeof JSZip;
     // 최적화 25 — 바람 입자(leaflet-velocity)도 WIND 를 켤 때 · QR 읽기는 줄인 사본(jsQR.min.js)
@@ -28,7 +33,9 @@ export async function run(page, t) {
     return o;
   });
   t.ok(a.ac.length >= 17 && a.ac.length === a.acN && a.ac.every(x => x.st === 'skip') && a.pan === 'undefined' && a.cn === 'undefined' && a.ka === 'undefined' && a.s92 === 'undefined',
-    `1 흰수리로 열면 팬더 · CN-235 · KA-32 · S-92 파일 ${a.ac.length}개를 읽지 않는다`);
+    `1 흰수리로 열면 팬더 · CN-235 · KA-32 · S-92 · Bell 206 파일 ${a.ac.length}개를 읽지 않는다`);
+  t.ok(a.b206Src === 'skip,skip' && a.b206 === 'undefined,undefined,undefined,undefined' && a.kit.length === 0,
+    `1 Bell 206 계기판 · 컬렉티브(${a.b206Src})는 읽지 않고(${a.b206}) 둥근 계기 · 숫자창 · 유리 계기 키트는 늘 있다(없는 것 ${a.kit.join(' ') || '0'})`);
   t.ok(a.zip0 === 'undefined' && a.pdf0 === 'undefined' && a.zip1 === 'function', '2 pdf.js · JSZip 은 처음에 없고 쓸 때 읽힌다');
   t.ok(a.vel0 === 'undefined' && a.vel1 === 'function' && a.velCss && a.qr0 === 'undefined' && a.qr1 === 'function',
     `2 바람 입자 · QR 읽기도 쓸 때 읽힌다(바람 ${a.vel0}→${a.vel1} · CSS ${a.velCss} · jsQR ${a.qr0}→${a.qr1})`);

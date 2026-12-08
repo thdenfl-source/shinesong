@@ -1,8 +1,35 @@
 // IFR_FIXES 는 js/data/ifr-fixes.js 로 분리했다(로드 순서상 이 파일보다 먼저 실행된다).
 
-// 항로망은 AIP ENR 3.1/3.2 기반 ENR_ROUTES(53개)로 런타임에 채워진다.
-// (syncIfrDbFromAip에서 이 객체를 비우고 다시 채우므로 초기값은 비어 있어야 한다)
+// ── 항로 픽스 · 항로 · 무선표지 — 한 곳(단순화 11) ──
+//   항로 픽스 좌표는 js/data/ifr-fixes.js ENR_FIX_RAW(AIP ENR 4.4) 하나뿐이다. 여기서 풀어 ENR_FIXES 로 두고
+//   IFR_FIXES(FPL · 절차) · ENR_ROUTES 경유점(10-tools.js 항로 지도) · NAVAID_INT(20-navaids.js 교차점) · ENR 픽스 지도가 그것을 쓴다.
+//   VOR 은 js/data/enr-vors.js ENR_VORS 하나. AIRAC 이 바뀌면 그 두 자료만 고친다.
+function _enrDms(d, n) { return (+d.slice(0, n)) + (+d.slice(n, n + 2)) / 60 + (+d.slice(n + 2)) / 3600; }
+const ENR_FIXES = ENR_FIX_RAW.split(',').map(s => { const [name, la, lo] = s.trim().split(/\s+/); return { name, lat: _enrDms(la, 2), lon: _enrDms(lo, 3) }; });
+// 항로망 — AIP ENR 3.1/3.2 ENR_ROUTES(53개) · 아래 syncIfrDbFromAip 가 채운다
 const IFR_AIRWAYS = {};
+// Flight Plan IFR DB 를 AIP ENR 자료로 맞춘다(자료를 읽은 바로 뒤 한 번)
+(function syncIfrDbFromAip() {
+  try {
+    // ① 픽스: AIP 항로 픽스 + VOR id → IFR_FIXES(소수 다섯째 자리까지)
+    ENR_FIXES.forEach(f => { IFR_FIXES[f.name] = { lat: +f.lat.toFixed(5), lon: +f.lon.toFixed(5) }; });
+    ENR_VORS.forEach(v => { IFR_FIXES[v.id] = { lat: v.lat, lon: v.lon }; });
+    // ② 항로: 경유점 이름 → { n, vor: 1 }(VOR) · { n, lat, lon }(픽스) — 그리고 IFR_AIRWAYS(이름 목록)
+    const vor = new Set(ENR_VORS.map(v => v.id));
+    ENR_ROUTES.forEach(r => {
+      if (typeof r.wps === 'string') r.wps = r.wps.split(' ').map(n => vor.has(n) ? { n, vor: 1 } : IFR_FIXES[n] ? { n, lat: IFR_FIXES[n].lat, lon: IFR_FIXES[n].lon } : { n });
+      IFR_AIRWAYS[r.route] = r.wps.map(w => w.n);
+    });
+    // ②-b 터미널 픽스 등록(항로 픽스에 없는 SID 전용 지점)
+    Object.entries(TERMINAL_FIXES).forEach(([k, v]) => { if (!IFR_FIXES[k]) IFR_FIXES[k] = { lat: v[0], lon: v[1] }; });
+    // ③ SID/STAR/APP 절차 경유점 좌표를 AIP 픽스와 동기화(이름 일치 시)
+    Object.values(IFR_DB).forEach(ap => {
+      ['sids', 'stars', 'approaches'].forEach(k => (ap[k] || []).forEach(proc => {
+        (proc.wps || []).forEach(wp => { const f = IFR_FIXES[wp.ident]; if (f) { wp.lat = f.lat; wp.lon = f.lon; } });
+      }));
+    });
+  } catch (e) { console.warn('IFR DB 동기화 실패:', e); }
+})();
 
 // IFR_DB 는 js/data/ifr-procedures.js 로 분리했다(로드 순서상 이 파일보다 먼저 실행된다).
 

@@ -33,7 +33,7 @@ try {
   const v = lsJson(GNS_KEY, null);
   if (v) { if (GNS_RNG[v.rng] !== undefined) gns4.rng = v.rng; if (GNS_CDI_SEL.includes(v.cdiSel)) gns4.cdiSel = v.cdiSel; if (v.mapUp === 'TRACK') gns4.mapUp = 'TRACK'; }
 } catch (e) { _swallow(e); }
-function _gnsSave() { lsSetJson(GNS_KEY, { rng: gns4.rng, cdiSel: gns4.cdiSel, mapUp: gns4.mapUp }); }
+function _gnsSave() { consoleSave(GNS_KEY, () => ({ rng: gns4.rng, cdiSel: gns4.cdiSel, mapUp: gns4.mapUp })); }
 function gnsMsg(t) {
   if (gns4.msgs.length && gns4.msgs[0].t === t) return;
   gns4.msgs.unshift({ t, at: Date.now() }); gns4.msgs = gns4.msgs.slice(0, 10); gns4.msgNew = true;

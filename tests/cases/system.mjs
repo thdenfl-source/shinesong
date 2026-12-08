@@ -1,5 +1,8 @@
 // SYSTEM 창 — MFD 계통 화면(js/18-system.js). CDU 의 Aircraft Systems 버튼이 화면을 고르고,
 // 지금 갖춘 Fuel 화면은 연료 모델(엔진마다 토크로 먹고 집합 탱크를 채워 둔다)을 그린다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../lib/env.mjs';
 export const name = 'SYSTEM 창';
 
 export async function run(page, t) {
@@ -258,4 +261,24 @@ export async function run(page, t) {
     return o;
   });
   t.ok(fb.home && fb.toggled && fb.label && fb.back && fb.other, 'CDU 가운데 단추는 SYSTEM 창 FULL ↔ HALF 만 바꾼다(CDU 단독 화면은 바꾸지 않는다 · 어느 CDU 화면에서든)');
+
+  // 단순화 18 — 유리 계기의 둥근 호 · 막대는 한 벌(02b-gauges.js glassDial · glassBar) — SYSTEM(ELEC 계기 · Status 유압 · 연료 화면 막대)과 S-92 EICAS · PFD 가 같이 쓴다
+  const gl = await page.evaluate(async () => {
+    const o = {}, n = { dial: 0, bar: 0 }, d0 = glassDial, b0 = glassBar, l0 = sysLayout;
+    glassDial = function () { n.dial++; return d0.apply(this, arguments); };
+    glassBar = function () { n.bar++; return b0.apply(this, arguments); };
+    try {
+      sysLayout = 'FULL'; const c = document.createElement('canvas'); c.width = SYS_W; c.height = SYS_H;
+      for (const id of ['asys_elec', 'asys_status', 'asys_fuel']) { n.dial = 0; n.bar = 0; sysDrawTo(c, id); o[id] = [n.dial, n.bar]; }
+    } finally { glassDial = d0; glassBar = b0; sysLayout = l0; }
+    return o;
+  });
+  // 앱 파일 가운데 이 둘을 지닌 것은 02b-gauges.js 하나 · 부르는 쪽(SYSTEM · S-92) — 파일을 읽어 본다(기종 전용 파일까지)
+  { const js = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')), src = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+    gl.def = js.filter(f => /function glass(Dial|Bar)\(/.test(src(f)));
+    gl.use = js.filter(f => /\bglass(Dial|Bar)\(g\b/.test(src(f))).map(f => f.replace(/\.js$/, '')); }
+  t.ok(gl.asys_elec[0] >= 5 && gl.asys_status[0] >= 3 && gl.asys_fuel[1] >= 8,
+    `SYSTEM — ELEC 계기 다섯 · Status 유압 · 연료 화면 막대가 한 벌의 유리 계기로 그려진다(ELEC ${gl.asys_elec} · Status ${gl.asys_status} · Fuel ${gl.asys_fuel})`);
+  t.ok(gl.def.join() === '02b-gauges.js' && ['18-system', '18b-sys-cdu', '63c-s92pfd', '63d-s92du'].every(f => gl.use.includes(f)),
+    `둥근 호 · 막대 그리기는 02b-gauges.js 한 곳(${gl.def.join(' ')}) · 쓰는 곳 ${gl.use.join(' · ')}`);
 }

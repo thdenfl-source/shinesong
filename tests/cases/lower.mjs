@@ -226,8 +226,8 @@ export async function run(page, t) {
   await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2);
   // 확대 움직임이 끝날 때까지(바쁠 때 400ms 로는 덜 커진 판을 재 62% 로 실패했다 — tests/flaky.md)
   //   크기가 80% 를 넘은 것만으로는 아직 움직이는 중일 수 있다(82% 에서 재고 스위치를 눌러, 누른 자리가 움직이던 판의 옛 자리였다 —
-  //   2026-12-07 main CI) — 앱이 움직임 표지(ov-anim)를 걷을 때까지 기다린다
-  await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8 && !document.getElementById('lcon-stage').classList.contains('ov-anim'); }, null, { timeout: 6000 }).catch(() => {});
+  //   2026-12-07 main CI) — 확대 엔진(00-console.js zoomView)의 움직임이 끝날 때까지 기다린다
+  await page.waitForFunction(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect(); return r.width / wr.width > 0.8 && !consoleZoomBusy('lcon'); }, null, { timeout: 6000 }).catch(() => {});
   const z1 = await page.evaluate(() => { const r = document.querySelector('#lcon-wrap .ov-plate[data-pl="1"]').getBoundingClientRect(), wr = document.getElementById('lcon-wrap').getBoundingClientRect();
     return { i: consoleZoomed('lcon'), k: r.width / wr.width, back: getComputedStyle(document.getElementById('lcon-back')).display !== 'none' }; });
   await press('[data-ov="bdiPwr"] [data-hz="top"]'); const zOn = await get('bdiPwr');

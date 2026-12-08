@@ -13,6 +13,9 @@ export async function run(page, t) {
     await appStarted(page);
   };
   await go('ka32');
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw)가 예전 kaLamp 와 같은 화소
+  const LP = await page.evaluate(() => lampDiffAll(kaLamp, lampOldKa, [[44, 16, 'FIRE', true, '#ff3b30'], [44, 16, 'FIRE', false, '#ff3b30'], [60, 14, 'ГЛАВНЫЙ РЕД', true, '#ffd21a'], [30, 10, 'GEN', true, '#3cff6a']]));
+  t.ok(LP === 0, `경고등 그리기 — 공통 lampDraw 가 예전 KA-32 등과 같은 화소(다른 화소 ${LP})`);
   const A = await page.evaluate(() => {
     const o = { ac: AC_TYPE, eng: acInfo().engines, cls: document.documentElement.classList.contains('ac-ka32'),
       gate: [...document.querySelectorAll('.gate-ac-btn')].map(b => b.dataset.ac + ':' + !!b.querySelector('.gate-ac-ico svg')).join(','),
@@ -67,6 +70,29 @@ export async function run(page, t) {
   t.ok(A.vs.join() === '-90,0,-180,80' && A.ra.join() === '-150,150,150' && Math.abs(A.ias - 100) < 1e-6, `단위 — 승강계 m/s(${A.vs}) · 전파고도계 m(${A.ra}) · 속도 값 kt 그대로(눈금이 km/h)`);
   t.ok(A.ck === 'ka32', `조종석 — 계기판 한 칸 (${A.ck})`);
   t.ok(A.own === 'ka32' && A.icon && A.m3.body > 1000 && A.m3.blades === 3 && A.m3.coax === 1.55 && A.m3.noTail && Math.abs(A.m3.r - 7.95) < 0.01, `3D — 동축 반전 로터(3날개 둘 · 위아래 · 지름 15.9m · 설계도) · 꼬리로터 없음 · 지도 기호`);
+  // ── 해경 도색 — Ka-32 · S-92 모형이 같은 도우미(15-heli3d.js _h3KcgPaint · _h3KcgBadge · _h3KcgDecals · 단순화 19)로 칠한다 ──
+  //   띠 · 지붕 경계(cuts)와 자리마다 색은 예전 두 벌(_h3KaPaint · _h3S92Paint 를 따로 짠 것)과 같다
+  const LV = await page.evaluate(() => {
+    const nm = c => Object.keys(H3C).find(k => H3C[k] === c) || 'x', log = [], d0 = _h3Decal, b0 = _h3KcgBadge, k0 = _h3KcgDecals;
+    _h3KcgBadge = (...a) => { log.push('표지'); return b0(...a); };
+    _h3KcgDecals = (m, list) => { log.push(list.map(x => x[0]).join('+')); return k0(m, list); };
+    _h3Decal = () => {};   // 글씨는 글꼴에 따라 꼭짓점이 달라진다 — 빼고 본다
+    try {
+      // 해경 표지(금 고리) — 좌우 한 쌍 · 그 자리(가운데 x · z)
+      const gold = a => { const L = [], R = []; for (let i = 0; i < a.length; i += 10) if (a[i + 6] === 0.93 && a[i + 7] === 0.74) (a[i + 1] < 0 ? L : R).push([a[i], a[i + 2]]);
+        const c = P => P.length ? [0, 1].map(k => +(P.reduce((s, p) => s + p[k], 0) / P.length).toFixed(2)).join('/') : '';
+        return L.length === R.length && L.length > 0 ? c(L) + '|' + c(R) : `좌 ${L.length} · 우 ${R.length}`; };
+      const ka = _h3BuildBodyKA32(), s9 = _h3BuildBodyS92();
+      return { log: log.join(','), kaG: gold(ka), s9G: gold(s9),
+        kaP: [[5, 0, 1.5], [0.9, 0, 1.0], [0.5, 0, 1.0], [-1, 0, 1.5], [2, 0, 3.0], [4.5, 0, 3.0]].map(p => nm(_h3KaPaint(p))).join(),
+        kaC: JSON.stringify(_h3KaPaint.cuts), s9C: JSON.stringify(_h3S92Paint.cuts) };
+    } finally { _h3Decal = d0; _h3KcgBadge = b0; _h3KcgDecals = k0; }
+  });
+  t.ok(LV.log === '표지,표지,kr+en+122+flag+b505,표지,표지,s92kr+s92en+flag+s92reg', `해경 도색 — Ka-32 · S-92 가 같은 표지 · 글씨 도우미로 만든다 (${LV.log})`);
+  t.ok(LV.kaG === '1.62/1.92|1.62/1.92' && LV.s9G === '5.05/1.32|5.05/1.32', `해경 표지 — Ka-32 객실 옆 (${LV.kaG}) · S-92 기수 옆 (${LV.s9G}) 좌우 한 쌍`);
+  t.ok(LV.kaP === 'white,red,yellow,blue,red,white' && LV.kaC === '[[[1,0,0.6],0.8],[[1,0,0.6],1.31],[[1,0,0.6],1.95],[[0,0,1],2.8],[[1,0,0],4]]' &&
+    LV.s9C === '[[[1,0,1.05],-2.75],[[1,0,1.05],-1.95],[[1,0,1.05],-1.15],[[0,0,1],2.62],[[1,0,0],6.3],[[1,0,0],6.75],[[1,0,0],-8],[[0,0,1],3.9]]',
+    `해경 도색 — 뒤로 기운 띠 · 빨간 지붕(Ka-32 ${LV.kaP}) · 경계가 예전과 같다`);
   // ── 센터 콘솔(LOWER CONSOLE) — 사진대로 SVG 한 장 · 누르면 스위치가 바뀌고 · HDG SYS 로 MG/DG · COM/XPDR 은 CDU 값 ──
   const C = await page.evaluate(() => {
     localStorage.removeItem('kaConState'); kaConReset();
@@ -79,7 +105,7 @@ export async function run(page, t) {
     // 토글 · 덮개 · 레버 — 위치가 바뀌고 기억한다
     hit('ltLand'); hit('ltLand'); o.land = kaCon.ltLand;
     hit('fire1'); o.fire = kaCon.fire1; hit('eng2'); o.eng = kaCon.eng2; hit('rotDisc'); o.rot = kaCon.rotDisc;
-    o.saved = JSON.parse(localStorage.getItem('kaConState') || '{}').ltLand;
+    consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('kaConState') || '{}').ltLand;
     // HDG SYS — MAG(MG) ↔ GYRO(DG) · SET +
     const r0 = hdgRef; if (hdgRef !== 'MG') toggleHdgRef();
     hit('hdgSys'); o.dg = hdgRef; hit('dgP'); o.err = dgErr;

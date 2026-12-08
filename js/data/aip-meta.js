@@ -9,9 +9,9 @@
 const AIP_META = [
   { file: 'airfield-info.js',  name: '비행장 주파수 · VOR · ILS · 활주로 · 표고', src: 'AIP AD 2 (각 비행장)',                       amdt: '',                          checked: '' },
   { file: 'airspace.js',       name: '공역(TMA · 관제권 · 제한/금지/위험 · FIR · KADIZ)', src: 'AIP ENR 2.1 · ENR 5.1~5.2',       amdt: '',                          checked: '' },
-  { file: 'enr-routes.js',     name: '항로',                                      src: 'AIP ENR 3.1 · 3.2',                         amdt: '',                          checked: '' },
+  { file: 'enr-routes.js',     name: '항로(경유점 이름만 — 좌표는 ifr-fixes.js · enr-vors.js)', src: 'AIP ENR 3.1 · 3.2',           amdt: '',                          checked: '' },
   { file: 'enr-vors.js',       name: '무선표지(VOR · VORTAC · TACAN)',              src: 'AIP ENR 4.1',                               amdt: '',                          checked: '' },
-  { file: 'ifr-fixes.js',      name: 'IFR 픽스',                                   src: 'AIP ENR 4.4',                               amdt: '',                          checked: '' },
+  { file: 'ifr-fixes.js',      name: 'IFR 픽스(항로 픽스 ENR_FIX_RAW — 한 곳 · 절차 전용 픽스)', src: 'AIP ENR 4.4 · AD 2 코딩 테이블', amdt: '',                    checked: '' },
   { file: 'ifr-procedures.js', name: 'SID · STAR · 접근절차',                        src: 'AIP AD 2 코딩 테이블 · 차트',                amdt: '2025~2026 AMDT(공항마다 다름)', checked: '' },
   { file: 'loc-stations.js',   name: '로컬라이저(ILS LOC) 표지소',                    src: 'AIP AD 2.19',                               amdt: 'AMDT 6/22 ~ 3/26(공항마다 — 파일 안 주석)', checked: '' },
   { file: 'runways.js',        name: '활주로 양끝 · 폭 · 공항표고',                     src: 'OurAirports runways.csv(공개 자료)',         amdt: '',                          checked: '' },

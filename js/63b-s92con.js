@@ -22,7 +22,7 @@ const _S9C = {};                 // 조작 이름 → { pos, def, ov, from, to, 
 let _s9cFlash = { k: '', until: 0 };
 const _s9cGuardT = {};           // 덮개 열린 때(이름 → 닫힐 시각)
 const _s9cMom = {};              // 놓으면 돌아오는 자리(RESET · TEST) — 이름 → 돌아올 시각
-function _s9cSave() { lsSetJson(S9C_KEY, s92c); }
+function _s9cSave() { consoleSave(S9C_KEY, () => s92c); }
 const _s9cT = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const _s9cToast = (m, k = '', ms = 1800) => { uiToast(m, k, ms); };
 function _s9cReg(k, spec = {}) {
@@ -240,14 +240,19 @@ function _s9DimRects(hid) {
     : [['ltSide', -500, -500, 3000, 3000]];
   return Z.map(([k, x, y, w, h]) => `<rect data-dim="${k}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity="0" pointer-events="none"/>`).join('');
 }
-function _s9Sheet(hid, x0, y0, W, H, secs, svg) { S9_SHEETS[hid] = { hid, x0, y0, W, H, secs, svg, zm: { cur: null, vb: [x0, y0, W, H], raf: 0, tok: 0 } }; }
+// 판마다 확대 엔진 하나(00-console.js zoomView — 63f s92ConZoom)
+function _s9Sheet(hid, x0, y0, W, H, secs, svg) {
+  S9_SHEETS[hid] = { hid, x0, y0, W, H, secs, svg, zm: zoomView({ full: [x0, y0, W, H], cls: 's9-zoom', host: () => document.getElementById(hid), svg: () => _s9Svg(hid) }) };
+}
 const _s9OnOff = (ov, on = 'ON') => ({ ov, pos: ['OFF', 'ON'], from: v => v === on ? 'ON' : 'OFF', to: v => v === 'ON' ? on : 'OFF' });
 const _s9Fcp = f => () => { try { f(); } catch (e) { _swallow(e); } try { fcpsSync(); drawPFD(); } catch (e) { _swallow(e); } };
 const _s9Rot = (field, step) => side => { try { applyDelta(field, side * step); } catch (e) { _swallow(e); } try { fcpsSync(); } catch (e) { _swallow(e); } };
 const _s9Rad = k => _s9cT(() => cduRadio(k), null) || { act: '---.---', stb: '---.---' };
 const _s9Hdg = () => normA(Math.round(_s9cT(() => toMag(S.hdg), 0)));
-function _s9RadKnob(k, lo, hi, step) {
-  return side => { const r = _s9cT(() => cduRadio(k), null); if (!r) return; let f = +r.stb + side * step; if (f < lo - 1e-6) f = hi; if (f > hi + 1e-6) f = lo; _s9cT(() => cduSetRadio(k, r.act, f.toFixed(/^nav/.test(k) ? 2 : 3))); };
+// RTU 노브 — 예비 주파수 한 칸(COM 25 kHz · NAV 50 kHz · 끝에서 반대 끝으로 · 02b-radio.js radioLine)
+function _s9RadKnob(k, side) {
+  const r = _s9cT(() => cduRadio(k), null); if (!r) return;
+  _s9cT(() => cduSetRadio(k, r.act, radioLine(+r.stb, side, /^nav/.test(k) ? RADIO_NAV : RADIO_COM)));
 }
 
 // ═══ 오버헤드 — 그림 자료 3쪽(Overhead Control Panel) 그대로 · 회로차단기 판 뺌 ═══

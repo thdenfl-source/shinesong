@@ -119,8 +119,28 @@ try {
 //   어떤 키를 쓰는지는 tests/ls-keys.json(npm run check 가 코드와 맞춰 본다 — tests/check-lskeys.mjs).
 // ══════════════════════════════════════════════════════
 function _lsErr(e) { try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { _lsErr(e); return false; } }
-function lsSetJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { _lsErr(e); return false; } }   // 글로 바꾸다 나는 예외(순환 참조)도 잡는다
-function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { _lsErr(e); } }
-function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { _lsErr(e); return d; } }
-function lsJson(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { _lsErr(e); return d; } }
+const CONSOLE_SAVE_MS = 800;
+const _cs = { q: new Map(), t: 0, n: 0 };   // 미룬 콘솔 저장(아래 consoleSave) — 바로 쓰거나 지우면 미룬 것은 버린다(나중 것이 이긴다)
+function lsSet(k, v) { _cs.q.delete(k); try { localStorage.setItem(k, v); return true; } catch (e) { _lsErr(e); return false; } }
+function lsSetJson(k, v) { _cs.q.delete(k); try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { _lsErr(e); return false; } }   // 글로 바꾸다 나는 예외(순환 참조)도 잡는다
+function lsDel(k) { _cs.q.delete(k); try { localStorage.removeItem(k); } catch (e) { _lsErr(e); } }
+function lsGet(k, d) { if (_cs.q.has(k)) consoleSaveFlush(); try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { _lsErr(e); return d; } }
+function lsJson(k, d) { if (_cs.q.has(k)) consoleSaveFlush(); try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { _lsErr(e); return d; } }
+// ── 콘솔 스위치 저장(단순화 16) — 누를 때마다 쓰지 않고 모아서 쓴다(콘솔 · 무전기 · 계기 화면 열다섯 곳이 따로 바로 쓰던 것)
+//   consoleSave(키, 값을 내는 함수) — 조용해진 뒤(CONSOLE_SAVE_MS) 키마다 한 번 · 창을 숨기거나 닫을 때(pagehide)는 곧바로.
+//   함수는 쓸 때 부른다(그때의 값 — 글이면 그대로 · 아니면 JSON). 같은 키를 읽으면(lsGet · lsJson) 먼저 쓰고, 바로 쓰거나 지우면(lsSet · lsSetJson · lsDel — 설정 들여오기 등) 미룬 것은 버린다.
+//   consoleSaveFlush() — 미룬 것을 모두 지금(설정 내보내기 앞 등) · _cs.n — 쓴 횟수(검사)
+function consoleSave(k, get) {
+  _cs.q.set(k, get);
+  clearTimeout(_cs.t); _cs.t = setTimeout(consoleSaveFlush, CONSOLE_SAVE_MS);
+}
+function consoleSaveFlush() {
+  clearTimeout(_cs.t); _cs.t = 0;
+  for (const [k, get] of _cs.q) {
+    _cs.q.delete(k);
+    let v; try { v = get(); } catch (e) { _lsErr(e); continue; }
+    if (typeof v === 'string' ? lsSet(k, v) : lsSetJson(k, v)) _cs.n++;
+  }
+}
+appOnHide(consoleSaveFlush);
+try { window.addEventListener('pagehide', consoleSaveFlush); } catch (e) { /* 그만 */ }

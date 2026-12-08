@@ -1,6 +1,6 @@
 'use strict';
 // ══════════════════════════════════════════════════════
-// S-92A(해양경찰) 3D 모형 — 15-heli3d.js 의 도구(_h3Loft · _h3Pod · _h3Plate · _h3Lathe · _h3Decal)로 만든다
+// S-92A(해양경찰) 3D 모형 — 15-heli3d.js 의 도구(_h3Loft · _h3Pod · _h3Plate · _h3Lathe · 해경 도색 _h3KcgPaint · _h3KcgDecals · _h3KcgBadge)로 만든다
 //   (내 기체 · 교통 · 공항 주기 기체가 함께 쓰므로 기종과 상관없이 늘 읽는다 — 15-heli3d.js 바로 뒤)
 //   치수(설계도 · 제원): 동체 17.1m · 주로터 지름 17.17m(4날개 · 시위 0.53m · 258rpm) · 꼬리로터 지름 3.35m(4날개 · 오른쪽)
 //     전장(로터 포함) 20.9m · 높이 4.71m(로터 머리 위) · 스폰슨(주바퀴 덮개) · 세발 접이식 바퀴(앞 둘 · 스폰슨 아래 주바퀴)
@@ -36,40 +36,14 @@ const H3P_S92_COWL = [
   [-3.00, 0.62, 2.96, 3.30, 2.8],
   [-3.90, 0.22, 2.94, 3.00, 2.2],
 ];
-// 도색 — 뒤로 기운 띠(u = x + 1.05·z · 설계도 측면도에서 잰 기울기): 흰 ≥ −1.15 > 빨강 ≥ −1.95 > 노랑 ≥ −2.75 > 파랑
+// 도색(15-heli3d.js _h3KcgPaint) — 뒤로 기운 띠(u = x + 1.05·z · 설계도 측면도에서 잰 기울기): 흰 ≥ −1.15 > 빨강 ≥ −1.95 > 노랑 ≥ −2.75 > 파랑
 //   지붕(2.62m 위 · 앞쪽은 기수 6.3m 까지)은 빨강 · 레이돔 끝(6.75m 앞)은 짙은 회색 · 꼬리 기둥 위(3.9m 위 · 8.0m 뒤)는 빨강
-function _h3S92Paint(p) {
-  const x = p[0], z = p[2], u = x + 1.05 * z;
-  if (x > 6.75) return H3C.dark;
-  if (x < -8.0 && z > 3.9) return H3C.red;
-  if (u < -2.75) return H3C.blue;
-  if (u < -1.95) return H3C.yellow;
-  if (u < -1.15) return H3C.red;
-  return z > 2.62 && x < 6.3 ? H3C.red : H3C.white;
-}
-_h3S92Paint.cuts = [[[1, 0, 1.05], -2.75], [[1, 0, 1.05], -1.95], [[1, 0, 1.05], -1.15], [[0, 0, 1], 2.62], [[1, 0, 0], 6.3], [[1, 0, 0], 6.75], [[1, 0, 0], -8.0], [[0, 0, 1], 3.9]];
-// 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD(스폰슨) · 태극기 · B713(꼬리 기둥)
-function _h3S92Decals(m) {
-  const FK = typeof _H3KA_FONT_KR !== 'undefined' ? _H3KA_FONT_KR : 'sans-serif';
-  const fit = (g, txt, font, cw, max) => { let fs = max; do { g.font = font.replace('#', fs); fs -= 1; } while (fs > 6 && g.measureText(txt).width > cw - 2); };
-  const kr = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, '해 양 경 찰', `900 #px ${FK}`, cw, ch); g.fillText('해 양 경 찰', cw / 2, ch / 2 + 1); };
-  const en = (g, cw, ch) => { g.fillStyle = '#1c2e8c'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'KOREA COAST GUARD', 'bold #px Arial, sans-serif', cw, ch); g.fillText('KOREA COAST GUARD', cw / 2, ch / 2 + 1); };
-  const reg = (g, cw, ch) => { g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.textAlign = 'center'; fit(g, 'B713', 'bold #px Arial, sans-serif', cw, ch); g.fillText('B713', cw / 2, ch / 2 + 1); };
-  [-1, 1].forEach(sd => {
-    const W = [0, sd, 0], P = (x, y, z) => [x, sd * y, z];
-    // 글 읽는 쪽 — 오른쪽(+Y)에서는 꼬리 → 기수, 왼쪽에서는 기수 → 꼬리
-    const run = (xa, xb, y, z) => sd < 0 ? [P(xa, y, z), P(xb, y, z)] : [P(xb, y, z), P(xa, y, z)];
-    let [a, b] = run(1.75, -0.95, 1.925, 1.30); _h3Decal(m, 's92kr', 220, 44, kr, ['#1c2e8c'], a, b, 0.36, W);
-    [a, b] = run(1.55, -0.75, 1.925, 1.05); _h3Decal(m, 's92en', 220, 22, en, ['#1c2e8c'], a, b, 0.17, W);
-    [a, b] = run(-8.35, -8.85, 0.225, 3.62); _h3Decal(m, 'flag', 96, 64, _h3FlagDraw, ['#ffffff', '#c60c30', '#003478', '#000000'], a, b, 0.32, W);   // 태극기
-    [a, b] = run(-8.30, -8.95, 0.225, 3.22); _h3Decal(m, 's92reg', 104, 40, reg, ['#ffffff'], a, b, 0.24, W);
-  });
-}
+const _h3S92Paint = _h3KcgPaint(1.05, [-2.75, -1.95, -1.15], [2.62, 6.3],
+  [[x => x > 6.75, H3C.dark], [(x, z) => x < -8.0 && z > 3.9, H3C.red]], [[[1, 0, 0], 6.75], [[1, 0, 0], -8.0], [[0, 0, 1], 3.9]]);
 function _h3BuildBodyS92(SP = H3_SPECS.s92) {
-  const m = _h3New(), R = SP.rotor, T = SP.tail, NAVY = [0.10, 0.16, 0.42], GOLD = [0.93, 0.74, 0.20];
-  const fine = typeof _h3StFine === 'function' ? st => _h3StFine(st, 0.25) : st => st;
-  _h3Loft(m, fine(H3P_S92_FUSE), _h3S92Paint, 0, false);
-  _h3Loft(m, fine(H3P_S92_COWL), _h3S92Paint, 0, false);
+  const m = _h3New(), R = SP.rotor, T = SP.tail;
+  _h3Loft(m, _h3StFine(H3P_S92_FUSE, 0.25), _h3S92Paint, 0, false);
+  _h3Loft(m, _h3StFine(H3P_S92_COWL, 0.25), _h3S92Paint, 0, false);
   // 엔진(지붕 좌우 · 붉은 나셀) — 앞 검은 흡입구 · 뒤 배기구(바깥으로 꺾인 검은 통)
   [-1, 1].forEach(sd => {
     _h3Pod(m, -3.30, 1.70, sd * 0.88, 3.38, 0.36, 0.34, _h3S92Paint, 3, 2.4);
@@ -96,9 +70,7 @@ function _h3BuildBodyS92(SP = H3_SPECS.s92) {
     for (const x of [2.55, 1.85, 1.15, 0.45, -0.25]) _h3Plate(m, [[x, 1.95], [x, 2.42], [x - 0.48, 2.42], [x - 0.48, 1.95]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);
     _h3Plate(m, [[-0.95, 1.80], [-0.95, 2.45], [-1.45, 2.45], [-1.45, 1.80]], [0, y, 0], H3X, H3Z, [0, sd, 0], 0.02, H3C.glass);
     [3.85, 3.05, -0.80, -1.60].forEach(x => _h3Plate(m, [[x, 0.62], [x + 0.05, 0.62], [x + 0.05, 2.80], [x, 2.80]], [0, sd * 1.228, 0], H3X, H3Z, [0, sd, 0], 0.015, H3C.dark));   // 문 틀
-    // 해경 표지(기수 옆 — 금 고리 · 남색 원)
-    _h3Lathe(m, [5.05, sd * 1.17, 1.32], [0, sd, 0], [[0, 0], [0.24, 0], [0.24, 0.02], [0, 0.02]], GOLD, 18);
-    _h3Lathe(m, [5.05, sd * 1.19, 1.32], [0, sd, 0], [[0, 0], [0.18, 0], [0.18, 0.01], [0, 0.01]], NAVY, 18);
+    _h3KcgBadge(m, sd, 5.05, 1.17, 1.32, 0.24, 0.18);   // 해경 표지(기수 옆 — 금 고리 · 남색 원)
     // 스폰슨(주바퀴 덮개 · 해양경찰 글씨) — 띠 도색이 이어진다
     _h3Pod(m, -2.10, 2.75, sd * 1.48, 1.17, 0.45, 0.48, _h3S92Paint, 3, 2.6);
   });
@@ -109,7 +81,12 @@ function _h3BuildBodyS92(SP = H3_SPECS.s92) {
   _h3Lathe(m, [T.x, 0.18, T.z], H3Y, [[0.30, 0], [0.30, 0.22], [0, 0.26]], H3C.red, 16);   // 꼬리로터 기어 박스
   _h3Plate(m, [[-8.05, -1.85], [-8.05, 1.85], [-8.80, 1.85], [-8.80, -1.85]], [0, 0, 2.70], H3X, H3Y, H3Z, 0.10, H3C.red);
   _h3Rod(m, [-8.20, 0, 2.30], [-8.45, 0, 1.85], 0.05, H3C.dark);
-  _h3S92Decals(m);
+  // 글씨 · 그림 — 해양경찰 · KOREA COAST GUARD(스폰슨) · 태극기 · B713(꼬리 기둥)
+  _h3KcgDecals(m, [
+    ['s92kr', 220, 44, _h3TextDraw('해 양 경 찰', '#1c2e8c', `900 #px ${_H3KA_FONT_KR}`), 1.75, -0.95, 1.925, 1.925, 1.30, 0.36],
+    ['s92en', 220, 22, _h3TextDraw('KOREA COAST GUARD', '#1c2e8c', 'bold #px Arial, sans-serif'), 1.55, -0.75, 1.925, 1.925, 1.05, 0.17],
+    ['flag', 96, 64, _h3FlagDraw, -8.35, -8.85, 0.225, 0.225, 3.62, 0.32],
+    ['s92reg', 104, 40, _h3TextDraw('B713', '#ffffff', 'bold #px Arial, sans-serif'), -8.30, -8.95, 0.225, 0.225, 3.22, 0.24]]);
   // 오른쪽 구조 호이스트(문 위 붐) · 기수 피토 · 기수 아래 탐조등 · 배 충돌방지등
   _h3Pod(m, 2.70, 3.75, 1.30, 3.02, 0.16, 0.16, H3C.gray, 3, 2);
   _h3Rod(m, [3.60, 1.24, 3.02], [3.60, 1.62, 3.02], 0.05, H3C.gray);

@@ -21,8 +21,6 @@ try { appStyleAdd('ka32', String.raw`#kacon { display: block; position: relative
 #kacon .kc-flash { fill: #5a6a74 !important; }
 #kacon .kc-sel { stroke: #4dff7a; stroke-width: 3; }
 #kacon:not(.kc-zoom) .kc-svg { cursor: zoom-in; }
-#kacon .kc-back { display: none; position: absolute; left: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 16px; background: rgba(12,12,14,.88); border: 1.5px solid var(--c-accent); border-radius: var(--r-md, 8px); color: #e8f7ff; font: bold 15px var(--f-ui); cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-#kacon.kc-zoom .kc-back { display: block; }
 `); } catch (e) { _swallow(e); }
 const KA_W = 1400, KA_H = 600;
 const KA_COL = { panel: '#1c1f22', edge: '#3c4248', label: '#c9ced3', beige: '#b9b2a2', lcd: '#04120a', bar: '#2fe05a', amber: '#ffb000', red: '#ff3a2a' };
@@ -35,7 +33,7 @@ let kaZoom = false;         // 가운데 판 확대(누르면 켜고 · 다시 �
 function ka32Vals() {
   let ep = null; try { ep = engParams(); } catch (e) { _swallow(e); }
   const e1 = ep ? ep.e1 : { tq: 0, ng: 0, tgt: 0, np: 0 }, e2 = ep ? ep.e2 : e1, nr = ep ? ep.nr : 0;
-  const v = b206Vals();
+  const v = gaugeVals();   // 비행 계기 값(02b-gauges.js)
   const P = (typeof TUNE !== 'undefined' && TUNE.ka32Perf) || { fuelKg: 2500 };
   const frac = _kn(() => clamp((fuelLeft() + fuelRight()) / FUEL_MAX, 0, 1), 0.7);
   const run1 = e1.ng > 50, run2 = e2.ng > 50;
@@ -170,10 +168,8 @@ function kaMini(g, cx, cy, R, title, lo, hi, val, green, red) {
   b206RoundGauge(g, cx, cy, R, { lo, hi, maj: (hi - lo) / 4, min: (hi - lo) / 8, fs: R * 0.26, lab: q => Math.abs(q - Math.round(q)) < 1e-6 ? String(Math.round(q)) : null,
     bands: green ? [[green[0], green[1], B206_COL.green]] : [], redline: red != null ? [red] : [], title: [title], ty: 0.42, val: clamp(val, lo, hi) });
 }
-function kaLamp(g, x, y, w, h, txt, on, col) {
-  g.save(); g.fillStyle = on ? col : '#2a2c2e'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); g.restore();
-  _kaText(g, txt, x + w / 2, y + h / 2 + 1, Math.min(10, h * 0.55), on ? '#111' : '#777');
-}
+const KA_LAMP = { off: '#2a2c2e', line: ['#000', 1.5], fs: h => Math.min(10, h * 0.55), ink: ['#111', '#777'] };   // 경고등 꼴(00-console.js lampDraw)
+function kaLamp(g, x, y, w, h, txt, on, col) { lampDraw(g, x, y, w, h, txt, on, col, KA_LAMP); }
 // 엔진 막대 화면(EDU) — 이름 · 값 · 막대(녹색 · 노랑 · 빨강 띠)
 function kaEdu(g, x, y, w, h, title, items) {
   g.save(); g.fillStyle = '#0c0d0e'; g.fillRect(x - 6, y - 6, w + 12, h + 12); g.fillStyle = KA_COL.lcd; g.fillRect(x, y, w, h);

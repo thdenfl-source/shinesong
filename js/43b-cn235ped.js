@@ -19,9 +19,8 @@ function cnPedDraw(g) {
   const W = 700, H = 1000;
   g.fillStyle = '#09090a'; g.fillRect(0, 0, W, H);
   g.fillStyle = CNP_BG; g.beginPath(); g.moveTo(10, 4); g.lineTo(690, 4); g.lineTo(690, 830); g.lineTo(480, 830); g.lineTo(480, 990); g.lineTo(220, 990); g.lineTo(220, 830); g.lineTo(10, 830); g.closePath(); g.fill(); g.save(); g.clip(); _cnSheen(g, 0, 0, W, H); g.restore();
-  // CONSTANT TORQUE · APR · ATC/TCAS — 팬더 하부 콘솔과 같은 회색 판 · 검은 유리 주황 숫자 · 검은 노브(60-seg7.js)
-  const PK = typeof pnlPlate === 'function';
-  if (PK) pnlPlate(g, 40, 30, 200, 232); else _cnBlackPanel(g, 40, 30, 200, 232);
+  // CONSTANT TORQUE · APR · ATC/TCAS — 팬더 하부 콘솔과 같은 회색 판 · 검은 유리 주황 숫자 · 검은 노브(02b-gauges.js)
+  pnlPlate(g, 40, 30, 200, 232);
   _cnT(g, 'CONSTANT TORQUE', 112, 46, 11, '#fff'); _cnT(g, 'APR', 214, 46, 11, '#fff');
   _cnDig(g, 104, 58, 82, 30, String(cn.ctq)); _cnLamp(g, 60, 60, 28, 28, '', cn.ctqOn, '#e8231c');
   _cnHit(60, 60, 28, 28, () => { cn.ctqOn = !cn.ctqOn; });
@@ -31,9 +30,9 @@ function cnPedDraw(g) {
   _cnLamp(g, 196, 104, 34, 14, 'L ENG', cn.apr && !cn.eng[0].run, '#f39a1f', 8); _cnLamp(g, 196, 120, 34, 14, 'R ENG', cn.apr && !cn.eng[1].run, '#f39a1f', 8);
   let xp = '7000'; try { if (typeof xpdrCode !== 'undefined') xp = String(xpdrCode); } catch (e) { _swallow(e); }
   // ATC/TCAS — 팬더 TDR 처럼 검은 유리 창의 주황 코드 · 아래 MODE · CODE 노브
-  if (PK) { pnlTag(g, 54, 142, 64, 16, 'ATC/TCAS'); } else _cnT(g, 'ATC/TCAS', 86, 150, 8, '#fff');
+  pnlTag(g, 54, 142, 64, 16, 'ATC/TCAS');
   _cnDig(g, 54, 162, 132, 40, xp.padStart(4, '0'));
-  if (PK) { pnlKnob(g, 84, 230, 12, -40); pnlKnob(g, 156, 230, 12, 20); pnlText(g, 'MODE', 84, 212, 7.5); pnlText(g, 'CODE', 156, 212, 7.5); }
+  pnlKnob(g, 84, 230, 12, -40); pnlKnob(g, 156, 230, 12, 20); pnlText(g, 'MODE', 84, 212, 7.5); pnlText(g, 'CODE', 156, 212, 7.5);
   // NAV · COM 넷 — 팬더 VHF · NAV 제어기(Collins CTL)와 같은 꼴: 위 검은 유리(사용 · 예비 주파수) · 아래 회색(ON/OFF · 겹노브)
   const rtuF = (k, w) => { try { const r = cn.rtu && cn.rtu[k.toLowerCase()]; if (r) return rtuFmt(r, w === 'pre' ? r.pre : r.act); } catch (e) { _swallow(e); } return ''; };
   [['NAV', 'NAV1'], ['NAV', 'NAV2'], ['COM', 'COM1'], ['COM', 'COM2']].forEach(([t, k], i) => {

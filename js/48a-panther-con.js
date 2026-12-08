@@ -11,13 +11,13 @@ const panr = { vhf: { on: true, f: [118.85, 124.6] }, hf: { on: false, f: 8.364,
   gps: { on: true, page: 'NAV', i: 0 }, dop: { pwr: 'ON', sea: true, test: 'OFF' }, lane: { test: 0 } };
 const PANR_GPS_PAGES = ['NAV', 'WPT', 'NRST', 'DTO', 'FPL', 'CALC', 'AUX', 'MSG'];
 try { const v = lsJson(PANR_KEY, null); if (v) for (const k of Object.keys(panr)) if (v[k] !== undefined) panr[k] = typeof panr[k] === 'object' ? Object.assign(panr[k], v[k]) : v[k]; } catch (e) { _swallow(e); }
-function _panrSave() { lsSetJson(PANR_KEY, panr); }
+function _panrSave() { consoleSave(PANR_KEY, () => panr); }
 function _panrSync() {
   try { if (typeof window.cduSetRadio === 'function') window.cduSetRadio('com1', panr.vhf.f[0], panr.vhf.f[1]); } catch (e) { _swallow(e); }
   try { if (typeof window.cduXpdrCode === 'function') window.cduXpdrCode(panr.tdr.code); } catch (e) { _swallow(e); }
 }
 function panrKnob(k, d, outer) {
-  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = _comTune(panr.vhf.f[1], outer, d); }
+  if (k === 'vhf') { if (!panr.vhf.on) return; panr.vhf.f[1] = radioKnob(panr.vhf.f[1], outer, d, RADIO_COM); }
   else if (k === 'hf') { if (!panr.hf.on) return; panr.hf.f = clamp(+(panr.hf.f + d * (outer ? 1 : 0.001)).toFixed(4), 2, 29.9999); try { if (typeof panHfRetune === 'function') panHfRetune(); } catch (e) { _swallow(e); } }
   else if (/^td[0-3]$/.test(k)) { const i = +k[2], c = panr.tdr.code.split(''); c[i] = String(((+c[i] + d) % 8 + 8) % 8); panr.tdr.code = c.join(''); }
   _panrSave(); _panrSync(); panrRender();

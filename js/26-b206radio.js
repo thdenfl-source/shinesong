@@ -22,7 +22,7 @@ const B206R_DEF = {
          phn: { com1: true, com2: true, com3: false, com4: false, nav1: false, nav2: false, dme: false, mkr: false, adf1: false, adf2: false },
          mic: '1', ivol: 6 },
   gns: { on: true, page: 'BOOT', foc: 'C', com: [118.85, 124.6], vloc: [111.75, 113.6] },
-  com: { on: true, f: [134.9, 126.47] },
+  com: { on: true, f: [134.9, 126.475] },   // 126.47 로 보인다(25 kHz 눈금)
   nav: { on: true, f: [111.75, 113.6] },
   adf: { on: true, f: [1188, 266], mode: 'ADF', bfo: false, timer: 'FLT', et: 0 },   // 처음 USE 1188 = BANGSAN NDB(김포 남서쪽)
   xpdr: { mode: 'ALT', code: '0000', idt: 0 },
@@ -30,21 +30,10 @@ const B206R_DEF = {
 let b206r = JSON.parse(JSON.stringify(B206R_DEF));
 try { const v = lsJson(B206R_KEY, null); if (v) for (const k of Object.keys(B206R_DEF)) if (v[k]) b206r[k] = Object.assign(b206r[k], v[k]); } catch (e) { _swallow(e); }
 b206r.gns.page = 'BOOT';                     // 켤 때마다 데이터베이스 화면부터
-function _b206rSave() { lsSetJson(B206R_KEY, b206r); }
+function _b206rSave() { consoleSave(B206R_KEY, () => b206r); }
 
-// ── 주파수 돌리기 ──
+// ── 주파수 돌리기 — COM 118.000 ~ 136.975 (25 kHz) · NAV 108.00 ~ 117.95 (50 kHz) · 겹노브 셈은 02b-radio.js radioKnob ──
 const _wrap = (v, lo, hi) => { const n = hi - lo + 1; return ((v - lo) % n + n) % n + lo; };
-// COM 118.000 ~ 136.975 (25 kHz) · NAV 108.00 ~ 117.95 (50 kHz)
-function _comTune(f, outer, d) {
-  let mhz = Math.floor(f + 1e-6), khz = Math.round((f - mhz) * 1000);
-  if (outer) mhz = _wrap(mhz + d, 118, 136); else khz = _wrap(khz / 25 + d, 0, 39) * 25;
-  return +(mhz + khz / 1000).toFixed(3);
-}
-function _navTune(f, outer, d) {
-  let mhz = Math.floor(f + 1e-6), khz = Math.round((f - mhz) * 100);
-  if (outer) mhz = _wrap(mhz + d, 108, 117); else khz = _wrap(khz / 5 + d, 0, 19) * 5;
-  return +(mhz + khz / 100).toFixed(2);
-}
 const _fCom = f => f.toFixed(2), _fNav = f => f.toFixed(2);
 // 시뮬레이터 NAV 수신기에 넣는다(VOR · LOC 을 그 주파수로 찾는다)
 function _b206rNavSet(id, f) { try { setNavRadio(id, f.toFixed(2), null); } catch (e) { _swallow(e); } }
@@ -61,7 +50,7 @@ function _b206rXpdrPush() { try { if (typeof window.cduXpdrCode === 'function') 
 //   ENR 5.0NM — 목적지(계획의 끝)에서 30NM 넘게(GNS 430 · 비 WAAS)
 //   TERM 1.0NM — 목적지 30NM 안 · 또는 접근(APP) 구간을 날지만 FAF 2NM 밖
 //   APR 0.3NM — FAF 2NM 안으로 들어오면 2NM 에 걸쳐 1.0 → 0.3 으로 좁혀지고, FAF 를 지나면 0.3
-//   FAF = 계획의 APP 구간 끝에서 둘째 점(마지막은 활주로 · MAPt). Bell 206 계기판 CDI(25-b206panel.js b206Cdi)가 이 값을 쓴다
+//   FAF = 계획의 APP 구간 끝에서 둘째 점(마지막은 활주로 · MAPt). Bell 206 계기판 CDI(02b-gauges.js b206Cdi)가 이 값을 쓴다
 function gnsCdiScale() {
   const o = { fs: 5.0, mode: 'ENR' };
   try {
@@ -103,9 +92,9 @@ function b206rKnob(dev, part, d) {           // part: 'outer' | 'inner'
   if (dev === 'gns2') { if (b206r.gns.on && b206r.gns.page !== 'BOOT' && typeof gnsRightKnob === 'function') gnsRightKnob(outer, d); }   // 오른쪽 노브 — 바깥 페이지 그룹 · 안 페이지(47-gns430.js)
   else if (dev === 'gns') {
     const g = b206r.gns; if (!g.on) return;
-    if (g.foc === 'C') g.com[1] = _comTune(g.com[1], outer, d); else g.vloc[1] = _navTune(g.vloc[1], outer, d);
-  } else if (dev === 'com') { if (b206r.com.on) b206r.com.f[1] = _comTune(b206r.com.f[1], outer, d); }
-  else if (dev === 'nav') { if (b206r.nav.on) b206r.nav.f[1] = _navTune(b206r.nav.f[1], outer, d); }
+    if (g.foc === 'C') g.com[1] = radioKnob(g.com[1], outer, d, RADIO_COM); else g.vloc[1] = radioKnob(g.vloc[1], outer, d, RADIO_NAV);
+  } else if (dev === 'com') { if (b206r.com.on) b206r.com.f[1] = radioKnob(b206r.com.f[1], outer, d, RADIO_COM); }
+  else if (dev === 'nav') { if (b206r.nav.on) b206r.nav.f[1] = radioKnob(b206r.nav.f[1], outer, d, RADIO_NAV); }
   else if (dev === 'adf') { if (b206r.adf.on) b206r.adf.f[1] = _wrap(b206r.adf.f[1] + d * (outer ? 100 : 1), 190, 1799); }
   else if (dev === 'ivol') b206r.aud.ivol = clamp(b206r.aud.ivol + d, 0, 10);
   else if (dev === 'mic') { const M = ['EMG', '1', '2', '3', '4', 'PA']; b206r.aud.mic = M[_wrap(M.indexOf(b206r.aud.mic) + d, 0, M.length - 1)]; }
@@ -185,8 +174,14 @@ function b206Ptt(on) {
   } catch (e) { _swallow(e); }
   b206rRender();
 }
+// 기종 무전(02b-radio.js) — Bell 갈래(R22 도): 오디오 패널 MIC 로 송신 · PHONE/SPEAKER 를 켠 COM 을 듣는다
+radioRegister('b206', { tx: () => b206TxTarget(), ptt: on => b206Ptt(on), rx: add => {
+  const a = b206r.aud, on = k => !!((a.phn && a.phn[k]) || (a.spk && a.spk[k]));
+  if (b206r.gns.on && on('com1')) add('COM1', b206r.gns.com[0]);
+  if (b206r.com.on && on('com2')) add('COM2', b206r.com.f[0]);
+} });
 // ── ADF 가 잡는 NDB — USE 주파수의 NDB(20-navaids.js NAVAID_NDB) 가운데 가장 가까운 국(수신 거리 안) ──
-// ADF 가 꺼졌거나 ANT 모드(방위 없이 듣기만)면 null — RMI 의 ADF 바늘(25-b206panel.js)이 이것을 가리킨다
+// ADF 가 꺼졌거나 ANT 모드(방위 없이 듣기만)면 null — RMI 의 ADF 바늘(02b-gauges.js b206Rmi)이 이것을 가리킨다
 const ADF_RANGE_NM = 150;
 function b206AdfStation() {
   const a = b206r.adf;
@@ -278,8 +273,8 @@ setInterval(() => {
 }, 500);
 
 // ── 그리기 ──
-// 숫자 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(60-seg7.js seg7Html) · 없으면 글자로
-const _seg = (t, cls = '') => typeof seg7Html === 'function' ? `<span class="b2r-seg7 ${cls}">${seg7Html(t, 58)}</span>` : `<span class="b2r-seg ${cls}">${t}</span>`;
+// 숫자 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(02b-gauges.js seg7Html)
+const _seg = (t, cls = '') => `<span class="b2r-seg7 ${cls}">${seg7Html(t, 58)}</span>`;
 const _mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60) % 100}:${String(s % 60).padStart(2, '0')}`; };
 function b206rRender() {
   const host = document.getElementById('b206rad');

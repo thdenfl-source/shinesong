@@ -705,49 +705,15 @@ function _pdfAttachMouse(area) {
     });
 }
 
+// 손가락 — 한 손가락 끌기 · 두 손가락 벌리기(처음 가운데를 붙박고) · 끝나면 보이는 영역 선명도 보정(손놀림은 00-console.js zoomPinch 하나)
+//   좌표 피커 · 보정 상단바 위의 터치는 차트 제스처로 처리하지 않음(목록 스크롤 허용) · 펜은 마우스 끌기(_pdfAttachMouse)가 받는다
 function _pdfAttachTouch(area) {
-    let t = null;
-    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    // 좌표 피커·보정 상단바 위의 터치는 차트 제스처로 처리하지 않음(목록 스크롤 허용)
-    const skipUi = e => e.target.closest && e.target.closest('#pdfFixPicker, #pdfCalBar');
-    area.addEventListener('touchstart', e => {
-        if (skipUi(e)) { t = null; return; }
-        e.preventDefault();
-        const rc = area.getBoundingClientRect();
-        if (e.touches.length === 1) {
-            t = { mode: 'pan', x0: e.touches[0].clientX, y0: e.touches[0].clientY, tx0: _pdfTx, ty0: _pdfTy };
-        } else if (e.touches.length >= 2) {
-            const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rc.left;
-            const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rc.top;
-            t = { mode: 'pinch', d0: dist(e.touches[0], e.touches[1]), s0: _pdfScale, cx, cy, tx0: _pdfTx, ty0: _pdfTy };
-        }
-    }, { passive: false });
-    area.addEventListener('touchmove', e => {
-        if (skipUi(e)) return;
-        e.preventDefault();
-        if (!t) return;
-        if (t.mode === 'pan' && e.touches.length === 1) {
-            _pdfTx = t.tx0 + e.touches[0].clientX - t.x0;
-            _pdfTy = t.ty0 + e.touches[0].clientY - t.y0;
-            _pdfApplyTransform();
-        } else if (t.mode === 'pinch' && e.touches.length >= 2) {
-            const newScale = Math.min(Math.max(t.s0 * dist(e.touches[0], e.touches[1]) / t.d0, _PDF_ZOOM_MIN), _PDF_ZOOM_MAX);
-            const r = newScale / t.s0;
-            _pdfScale = newScale;
-            _pdfTx = (t.cx - _pdfOx) * (1 - r) + t.tx0 * r;
-            _pdfTy = (t.cy - _pdfOy) * (1 - r) + t.ty0 * r;
-            _pdfApplyTransform();
-        }
-    }, { passive: false });
-    area.addEventListener('touchend', e => {
-        if (e.touches.length === 1 && t?.mode === 'pinch') {
-            t = { mode: 'pan', x0: e.touches[0].clientX, y0: e.touches[0].clientY, tx0: _pdfTx, ty0: _pdfTy };
-        } else if (e.touches.length === 0) {
-            // 핀치 줌·패닝 끝 → 보이는 영역 선명도 보정
-            if (t) _pdfScheduleQuality();
-            t = null;
-        }
-    }, { passive: false });
+    const X = {
+        get k() { return _pdfScale; }, get x() { return _pdfTx; }, get y() { return _pdfTy; }, min: _PDF_ZOOM_MIN, max: _PDF_ZOOM_MAX, s: () => 1,
+        local: (cx, cy) => { const rc = area.getBoundingClientRect(); return [cx - rc.left - _pdfOx, cy - rc.top - _pdfOy]; },
+        put: (k, x, y) => { _pdfScale = k; _pdfTx = x; _pdfTy = y; _pdfApplyTransform(); return k; },
+    };
+    zoomPinch(area, { X, on: t => !t.closest('#pdfFixPicker, #pdfCalBar'), one: true, slop: 0, two: false, pass: true, block: 1, pen: false, root: window, end: _pdfScheduleQuality });   // 예전처럼 다른 누르기가 먹어도 손놀림은 본다
 }
 
 async function _pdfPrev() { if (_pdfDoc && _pdfCurPage > 1) { _pdfCurPage--; await _pdfRender(); } }

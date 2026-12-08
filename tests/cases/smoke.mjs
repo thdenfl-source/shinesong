@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { frames } from '../lib/env.mjs';
 const _navSrc = readFileSync(new URL('../../js/20-navaids.js', import.meta.url), 'utf8');
 const _navPart = k => (_navSrc.split('const NAVAID_' + k)[1] || '').split('];')[0];
-const NAV_N = { vor: (_navPart('VOR').match(/"id":/g) || []).length, ndb: (_navPart('NDB').match(/"id":/g) || []).length, int: (_navPart('INT').match(/"id":/g) || []).length };
+// INT 는 js/data 에서 만든다(단순화 11) — AIP 항로 픽스(ifr-fixes.js ENR_FIX_RAW) + 항로 VOR(enr-vors.js · 비행장 VOR 빼고) + 20-navaids.js 에 남은 GPX 지점
+const _dataSrc = f => readFileSync(new URL('../../js/data/' + f, import.meta.url), 'utf8');
+const ENR_FIX_N = (_dataSrc('ifr-fixes.js').split('const ENR_FIX_RAW')[1].split(';')[0].match(/[A-Z0-9]+ \d{6} \d{7}/g) || []).length;
+const ENR_VOR_N = (_dataSrc('enr-vors.js').match(/^\s*\{ id: /gm) || []).length;
+const NAV_N = { vor: (_navPart('VOR').match(/"id":/g) || []).length, ndb: (_navPart('NDB').match(/"id":/g) || []).length, int: ENR_FIX_N + ENR_VOR_N + (_navPart('INT').match(/"id":/g) || []).length };
 const APT_N = (readFileSync(new URL('../../js/04-map.js', import.meta.url), 'utf8').split('const AIRPORTS_KR')[1].split('];')[0].match(/icao:/g) || []).length;
 export async function run(page, t) {
   t.eq(page.errors.length, 0, `로드 시 페이지 오류 없음${page.errors.length ? ': ' + page.errors.join(' | ') : ''}`);

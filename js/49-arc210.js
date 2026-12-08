@@ -10,12 +10,12 @@
 //   ③ VOL / SQ OFF(위 왼쪽): 돌려 음량 · 당기면(PULL) 스켈치 꺼짐 · 누르면(PUSH) 정상
 //   ④ CHAN/FREQ CRS(위 오른쪽 동축): 누르면(PUSH) 커서가 다음 자리로 · 돌리면 커서 자리 숫자(PRST · MAR 이면 채널)
 //      LOAD/OFST — CHNG PRST 에서 고친 값을 채널에 넣는다 · MAR 에서는 육상(SHORE)/함정(SHIP) 전환 · 커서(−) · 선택(▶) — 커서를 앞뒤로
-// 송신 — 팬더: CDU AUDIO 의 MIC 'U/VHF' · CN-235: ACU TX1(V/U1) · TX4(V/U2) — PTT 를 놓으면 그 주파수의 관제가 답한다(32-callout.js)
+// 몇 대 · 이름 · 송신은 기종 무전 등록(02b-radio.js arc · tx — 팬더 48c · CN-235 45)이 정한다 — PTT 를 놓으면 그 주파수의 관제가 답한다(32-callout.js)
 // 상태는 이 기기(localStorage 'arc210')에 남는다. 위 창 탭 'ARC-210' 에서 다룬다(팬더는 하부 콘솔에도 있다).
 // ══════════════════════════════════════════════════════
-const ARC_ON = acIs('as565') || acIs('cn235');
-const ARC_UNITS = acIs('cn235') ? ['u1', 'u2'] : ['u1'];
-const ARC_NAME = { u1: acIs('cn235') ? 'V/U1' : 'ARC-210', u2: 'V/U2' };
+const ARC_ON = !!radioSet().arc;
+const ARC_UNITS = ARC_ON ? Object.keys(radioSet().arc) : ['u1'];
+const ARC_NAME = Object.assign({ u1: 'ARC-210', u2: 'V/U2' }, radioSet().arc);
 // [아래, 위, 변조, 이름, 송신 가능]
 const ARC_BANDS = [[30, 87.975, 'FM', 'VHF/FM', true], [108, 117.975, 'AM', 'VOR/LOC', false], [118, 135.975, 'AM', 'VHF/AM ICAO', true],
   [136, 155.975, 'AM', 'VHF/AM MIL', true], [156, 173.975, 'FM', 'VHF/FM MAR', true], [225, 399.975, 'AM', 'UHF', true]];
@@ -31,13 +31,8 @@ const ARC_NPRE = 30;
 // 프리셋(해경 운용 예 — 마음대로 바꿔 쓴다) · 해상 채널
 const ARC_PRE_DEF = [243.0, 121.5, 278.4, 156.8, 123.45, 251.0, 282.8, 156.3, 156.45, 156.65, 126.2, 124.6, 129.05, 255.4, 340.2,
   264.6, 300.2, 311.0, 317.7, 225.0, 230.0, 235.0, 240.0, 245.0, 250.0, 255.0, 260.0, 265.0, 270.0, 275.0];
-// 해상 채널 — 함정(SHIP) 송신 주파수 · 쌍방 채널의 육상(SHORE)은 +4.6MHz
-function arcMarFreq(ch, shore) {
-  ch = +ch; let f;
-  if (ch >= 1 && ch <= 28) f = 156.0 + 0.05 * ch; else if (ch >= 60 && ch <= 88) f = 156.025 + 0.05 * (ch - 60); else f = 156.8;
-  const duplex = (ch >= 1 && ch <= 7) || (ch >= 18 && ch <= 28) || (ch >= 60 && ch <= 66) || (ch >= 78 && ch <= 88);
-  return +(f + (shore && duplex ? 4.6 : 0)).toFixed(3);
-}
+// 해상 채널 — 함정(SHIP) · 육상(SHORE) 주파수(02b-radio.js marineCh · 없는 채널은 16)
+function arcMarFreq(ch, shore) { const m = marineCh(ch) || marineCh(16); return shore ? m.coast : m.ship; }
 const ARC_MAR_CH = [...Array.from({ length: 28 }, (_, i) => i + 1), ...Array.from({ length: 29 }, (_, i) => i + 60)];
 function _arcMk() { return { op: 'TR+G', frq: 'PRST', man: 121.5, ch: 1, mar: 16, shore: false, pre: ARC_PRE_DEF.slice(), edit: null,
   vol: 70, sqOff: false, cur: 2, test: 0, bit: 'GO', pull: { op: false, frq: false }, s833: false, htx: Array(5).fill(null), hstep: null, scanI: 0, scanT: 0 }; }
@@ -55,25 +50,21 @@ try {
     arc[u].ch = clamp(+arc[u].ch || 1, 1, ARC_NPRE);
   });
 } catch (e) { _swallow(e); }
-function _arcSave() { lsSet(ARC_KEY, JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); }
+function _arcSave() { consoleSave(ARC_KEY, () => JSON.stringify(arc, (k, val) => (k === 'test' || k === 'pull' || k === 'edit' || k === 'hstep' || k === 'scanI' || k === 'scanT') ? undefined : val)); }
 
 // 대역 · 칸 — 밖이면 움직인 쪽의 다음 대역 끝으로
 function arcBand(f) { return f == null ? null : ARC_BANDS.find(([lo, hi]) => f >= lo - 1e-6 && f <= hi + 1e-6) || null; }
 function arcSnap(f, dir = 1) {
-  f = Math.round(f / 0.025) * 0.025;
+  f = radioSnap(f, 0.025);
   if (arcBand(f)) return +f.toFixed(3);
   if (dir >= 0) { const b = ARC_BANDS.find(([lo]) => lo > f); return b ? b[0] : ARC_BANDS[0][0]; }
   const b = ARC_BANDS.slice().reverse().find(([, hi]) => hi < f); return b ? b[1] : ARC_BANDS[ARC_BANDS.length - 1][1];
 }
 // ── 8.33kHz 채널 간격(ICAO 118.000~136.975 · 수동 MAN 에서 LOAD/OFST 로 켠다) ──
-//   실제 주파수 = 118 + k × 25/3 kHz · 채널 이름은 25kHz 칸마다 .005 · .010 · .015(예: 118.010 = 118.0083MHz)
-const ARC_833_LO = 118, ARC_833_HI = 136.975, ARC_833_STEP = 0.025 / 3;
+//   실제 주파수 = 118 + k × 25/3 kHz · 채널 이름은 25kHz 칸마다 .005 · .010 · .015(예: 118.010 = 118.0083MHz) — 셈은 02b-radio.js com833Snap · com833Name
+const ARC_833_LO = 118, ARC_833_HI = 136.975, ARC_833_KMAX = Math.round((ARC_833_HI + 0.02 - ARC_833_LO) / COM833_STEP);
 function arcIn833(f) { return f != null && f >= ARC_833_LO - 1e-6 && f <= ARC_833_HI + 0.02; }
-function arc833Snap(f) { const k = clamp(Math.round((f - ARC_833_LO) / ARC_833_STEP), 0, Math.round((ARC_833_HI + 0.02 - ARC_833_LO) / ARC_833_STEP)); return +(ARC_833_LO + k * ARC_833_STEP).toFixed(5); }
-function arc833Name(f) {
-  const k = Math.round((f - ARC_833_LO) / ARC_833_STEP), blk = Math.floor(k / 3), i = k - blk * 3;
-  return (ARC_833_LO + blk * 0.025 + [0.005, 0.010, 0.015][i]).toFixed(3);
-}
+function arc833Snap(f) { return com833Snap(f, ARC_833_KMAX); }
 // 지금 표시 · 셈에 쓰는 8.33 여부
 function _arc833On(a) { return a.frq === 'MAN' && a.s833 && arcIn833(a.man); }
 // ── 프리셋 22~25 = SCAN 목록 · 26~30 = 반이중(HDX — 수신 · 송신 주파수가 따로) ──
@@ -108,16 +99,12 @@ function arcFreq(u = 'u1') {
   if (a.frq === 'PRST') { const f = a.op === 'CHNG PRST' && a.edit !== null ? a.edit : a.pre[arcScanCh(a) - 1]; return Number.isFinite(f) ? f : null; }
   return null;                                                  // AJ · AJ/M — HAVE QUICK(도약 주파수)
 }
+// 듣는 장치(기종 무전의 rx) — 켜져 있고 ADF 가 아니면
+function arcRxList(add) { ARC_UNITS.forEach(u => { const a = arc[u]; if (ARC_ON && a && a.op && a.op !== 'OFF' && a.op !== 'ADF') { const f = arcFreq(u); if (f) add(ARC_NAME[u], f); } }); }
 function arcMod(f) { const b = arcBand(f); return b ? b[2] : '--'; }
-// 송신 대상(32-callout.js kuhTxTarget 이 부른다) — 팬더 MIC U/VHF · CN-235 ACU TX1/TX4
-function arcTxTarget(mic) {
-  if (!ARC_ON) return null;
-  let u = null;
-  try {
-    if (acIs('as565') && mic === 'U/VHF') u = 'u1';
-    else if (acIs('cn235') && typeof cn !== 'undefined' && cn.acu) u = cn.acu.tx === 'TX1' ? 'u1' : cn.acu.tx === 'TX4' ? 'u2' : null;
-  } catch (e) { _swallow(e); }
-  if (!u) return null;
+// 장치 u('u1' · 'u2')의 송신 대상(기종 무전의 tx 가 부른다) · 없는 장치면 null
+function arcTxTarget(u) {
+  if (!ARC_ON || !ARC_UNITS.includes(u)) return null;
   const a = arc[u], name = ARC_NAME[u];
   let f = arcFreq(u);
   if (a && a.op !== 'CHNG PRST' && arcHdx(a)) f = arcHdxTx(a);     // 반이중 — 송신 주파수로
@@ -170,7 +157,7 @@ function arcKnob(u, k, d) {
       if (a.cur < 0) { a.ch = ((a.ch - 1 + d + ARC_NPRE) % ARC_NPRE) + 1; a.edit = null; }          // 커서가 채널 칸
       else { const f0 = a.edit !== null ? a.edit : (a.pre[a.ch - 1] || 243.0); a.edit = arcSnap(f0 + ARC_CUR[a.cur] * d, d); }
     } else if (a.frq === 'MAN') {
-      if (_arc833On(a) && a.cur === ARC_CUR.length - 1) a.man = arc833Snap(a.man + ARC_833_STEP * d);   // 마지막 자리 = 8.33 한 칸
+      if (_arc833On(a) && a.cur === ARC_CUR.length - 1) a.man = arc833Snap(a.man + COM833_STEP * d);   // 마지막 자리 = 8.33 한 칸
       else { a.man = arcSnap(a.man + ARC_CUR[Math.max(0, a.cur)] * d, d); if (a.s833 && arcIn833(a.man)) a.man = arc833Snap(a.man); }
     }
   }
@@ -217,7 +204,7 @@ function arcDisplay(u) {
   if (a.frq === 'AJ') l1 = 'NO APP';
   else if (a.frq === 'AJ/M') l1 = 'AJ/M NET 000.000';
   else if (f === null) l1 = '---.---';
-  else l1 = _arc833On(a) ? arc833Name(f) : f.toFixed(3);
+  else l1 = _arc833On(a) ? com833Name(f).toFixed(3) : f.toFixed(3);
   const tags = [];
   if (a.frq === '121' || a.frq === '243') tags.push('GUARD');
   else tags.push(a.frq);

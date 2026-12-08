@@ -41,6 +41,21 @@ export async function run(page, t) {
     const W0 = Object.assign({}, pans.wb), g0 = panWb().gw;
     pansAct('wb:pax+'); pansAct('wb:pax+'); pansAct('wb:pax+'); o.wbPax = Math.round(panWb().gw - g0);
     pans.wb.pax = 10; pans.wb.cargo = 1000; o.over = panWb().over;
+    // 단순화 19 — 셈은 S-92 · KA-32 와 같은 하나(09a wbCalc) · 값은 예전 팬더 사본(48c panWb)으로 셈한 것과 똑같다
+    //   [승무원, 승객, 화물 kg, 앞 연료, 뒤 연료] → [총중량 kg, 무게중심 m, MTOW 넘음, 무게중심 허용 안]
+    { const F0 = Object.assign({}, pans.fuel), W1 = Object.assign({}, pans.wb), wc = wbCalc; let calls = 0;
+      wbCalc = (...a) => { calls++; return wc(...a); };
+      try {
+        o.wbSame = [[[2, 0, 0, 454, 454], [3928, 3.9242107942973523, false, true]], [[2, 3, 150, 300, 120.5], [3845.5, 3.897620595501235, false, true]],
+          [[3, 7, 850, 200.25, 333.75], [5084, 3.9240558615263574, true, true]], [[3, 10, 0, 0, 0], [3955, 3.76314791403287, false, false]],
+          [[1, 0, 8000, 454, 454], [11843, 4.29283543021194, true, false]]].map(([[crew, pax, cargo, fwd, aft], want]) => {
+          Object.assign(pans.wb, { crew, pax, cargo }); pans.fuel.fwd = fwd; pans.fuel.aft = aft;
+          const R = panWb(), got = [R.gw, R.cg, R.over, R.cgOk];
+          return got.every((v, i) => v === want[i]) ? 'ok' : JSON.stringify(got);
+        }).join(',');
+        o.wbCalls = calls;
+      } finally { wbCalc = wc; Object.assign(pans.fuel, F0); Object.assign(pans.wb, W1); }
+    }
     // ㉓ 성능 — 무거우면 호버 토크 · 무게(lb 몫)가 는다
     const hovHeavy = perfHoverTq().oge, wtHeavy = perfWeightLb();
     Object.assign(pans.wb, W0); const hovLight = perfHoverTq().oge, wtLight = perfWeightLb();
@@ -97,6 +112,7 @@ export async function run(page, t) {
     `TRANSFER 방향 — ⇒ 10분 앞 300 · 뒤 100 → ${r.xR} · ⇐ 20분 → ${r.xL} · 앞이 차면 멈춤 ${r.xFull} · 흐름 ${r.flR}/${r.flL}/${r.flFull}/${r.flOff}`);
   t.eq(r.flame, 'CLOSE', '앞 묶음이 비고 TRANSFER OFF → 엔진 1 연료 끊김');
   t.ok(r.wbPax === 255 && r.over, `W&B — 승객 3명 +${r.wbPax}kg · 승객 10 · 화물 1000kg 이면 MTOW 넘음`);
+  t.ok(r.wbSame === 'ok,ok,ok,ok,ok' && r.wbCalls === 5, `W&B — 공용 셈(wbCalc · 단순화 19)으로 총중량 · 무게중심 · 한계가 예전 팬더 값과 같다 (${r.wbSame} · ${r.wbCalls}번)`);
   t.ok(r.perf && Math.abs(r.wtLb - r.wtWant) <= 1, `성능 — 무거우면 호버 토크가 커진다 · 무게 몫 ${r.wtLb}lb`);
   t.ok(r.slope > 11 && r.slope < 13, `경사 — 발밑 12° 땅을 ${r.slope}° 로 잰다(10° 넘으면 경고)`);
   t.ok(r.hot, '고온 제자리비행 — T4 820°C 로 10초 넘게 호버하면 경고');
@@ -219,6 +235,10 @@ export async function run(page, t) {
   });
   t.ok(NV.b1 === 'TK' && NV.b2 === 'BRG' && NV.crs === 'VOR,NAV1' && NV.crs2 === 'NAV,FMS' && NV.hits && NV.hdg === 5 && NV.ptr === '["p1","p2"]',
     `HSI 셀렉터 — ◆ ${NV.b1} · ▲ ${NV.b2} · CRS ${NV.crs} → ${NV.crs2} · HDG 노브 +${NV.hdg}° · 방위 지침 ${NV.ptr}`);
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw)가 예전 _panLamp 와 같은 화소(글이 길면 줄여 맞춤 · 어둡게)
+  const LP = await page.evaluate(() => lampDiffAll(_panLamp, lampOldPan, [[40, 13, 'BATT', true, '#ffb000'], [40, 13, 'BATT', false, '#ffb000'], [30, 12, 'XMSN OIL P', true, '#ff3b30'],
+    [36, 13, 'LAND LT', true, '#3cff6a', true], [14, 13, '', true, '#ffb000', true], [14, 13, '', false, '#ffb000']]));
+  t.ok(LP === 0, `경고등 그리기 — 공통 lampDraw 가 예전 팬더 등과 같은 화소(다른 화소 ${LP})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.ok(errs.length === 0, '오류 없음' + (errs.length ? ' — ' + errs.slice(0, 2).join(' / ') : ''));
 }

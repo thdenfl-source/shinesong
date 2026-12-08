@@ -1,5 +1,7 @@
-// 팬더 무전기 숫자창(60-seg7.js) — CN-235 숫자창 · 페데스탈 무전기 판 · Bell 206 무전 · 항법 스택이 같은 주황 일곱 조각으로
-import { reopenApp, appStarted } from '../lib/env.mjs';
+// 팬더 무전기 숫자창(02b-gauges.js seg7Draw · seg7Html · seg7Path) — CN-235 숫자창 · 페데스탈 무전기 판 · Bell 206 무전 · 항법 스택이 같은 주황 일곱 조각으로
+import fs from 'node:fs';
+import path from 'node:path';
+import { reopenApp, appStarted, ROOT } from '../lib/env.mjs';
 export const name = '필라멘트 숫자창';
 export const ac = 'cn235';   // 처음부터 이 기종으로 연다(tests/run.mjs)
 
@@ -53,4 +55,22 @@ export async function run(page, t) {
     return { n, hits, sw };
   });
   t.ok(rtu.n === 4 && rtu.hits >= 4 * 9 + 2 + 7 && rtu.sw, `CN-235 RTU — 배치(XFR · MEM · STO · TEST · ACT · GUARD)는 그대로 · 겹노브 넷이 팬더 톱니 노브(${rtu.n}) · 누를 자리 ${rtu.hits} · XFR 로 사용 ⇄ 예비`);
+
+  // 단순화 13 — 일곱 조각 꼴(어느 조각이 켜지나 · 조각 자리)은 02b-gauges.js 한 곳 · SVG 숫자(Bell 무전 · 팬더 하부 콘솔 · KA-32 · S-92)는 seg7Path 로 조각을 고른다
+  const one = await page.evaluate(async () => {
+    const o = {};
+    const [off, on] = seg7Path('7'); o.p7 = [off.split('M').length - 1, on.split('M').length - 1].join(',');   // 7 = 켜진 a b c · 꺼진 넷
+    let n = 0; const p0 = seg7Path; seg7Path = function () { n++; return p0.apply(this, arguments); };
+    try { seg7Html('118.85', 40); } finally { seg7Path = p0; }
+    o.html = n;
+    return o;
+  });
+  // 앱 파일을 읽어 본다(기종 전용 파일까지) — 조각 표 · 조각 자리는 한 곳 · 없을 때 대신 그리던 사본은 없다
+  { const js = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')), src = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), nm = f => f.replace(/\.js$/, '');
+    one.table = js.filter(f => /'abcdefg'|SEG7S\s*=/.test(src(f))).map(nm);
+    one.use = js.filter(f => /\bseg7Path\(/.test(src(f))).map(nm);
+    one.fallback = js.filter(f => /typeof (seg7Draw|seg7Html|seg7Path|SEG7S|_seg7Of|_seg7Units|pnlPlate|pnlScrew|pnlKnob|pnlBigKnob|glassDial|glassBar)\b/.test(src(f))).map(nm); }
+  t.ok(one.p7 === '4,3' && one.html === 5, `seg7Path — 글자 하나의 꺼진 · 켜진 조각(7 → ${one.p7}) · seg7Html 도 이것으로(${one.html}번 — 점 빼고 다섯 글자)`);
+  t.ok(one.table.join() === '02b-gauges' && ['02b-gauges', '48d-panther-lowcon', '62b-ka32con', '63f-s92con-ped'].every(f => one.use.includes(f)) && one.fallback.length === 0,
+    `일곱 조각 표는 02b-gauges.js 한 곳(${one.table.join(' ')}) · 쓰는 곳 ${one.use.join(' · ')} · 없을 때 대신 그리던 사본 ${one.fallback.length}곳`);
 }

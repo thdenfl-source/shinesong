@@ -301,5 +301,13 @@ export async function run(page, t) {
   const VS = await page.evaluate(() => { toggleSimMode(true); _vStickBox(); vStick.coll = 0.6; vStickRender(); const l = document.querySelector('#vstick-coll .vs-lbl'); const lb = s => (document.querySelector('#vstick ' + s + ' .vs-lbl') || {}).textContent; const r = [l && l.textContent, lb('.vs-cyc'), lb('.vs-ped')].join('|'); toggleSimMode(false); return r; });
   t.ok(/^THR 60%\|YOKE\|RUDDER$/.test(VS || ''), `Cockpit 모드 STICK — 고정익은 THROTTLE · YOKE · RUDDER (${VS})`);
   t.ok(MK.ac === 'cn235' && MK.plane && MK.kuh, `지도 심볼 — CN-235 는 비행기 평면도 (${JSON.stringify(MK)})`);
+  // 경고등(단순화 17) — 공통 그리기(00-console.js lampDraw)가 예전 _cnLamp 와 같은 화소 · 밝기 DIM 도
+  const LP = await page.evaluate(() => {
+    const rows = [[60, 30, 'FUEL\nLOW', true, '#ffd21a'], [60, 30, 'FUEL\nLOW', false, '#ffd21a'], [48, 34, 'BETA\nMODE', true, '#f39a1f', 11], [70, 24, 'ENG FIRE', true, '#ff3b30'], [50, 24, 'GEN', false, '#3cff6a']];
+    const lt = cn.ov && cn.ov.annLt, o = { brt: lampDiffAll(_cnLamp, lampOldCn, rows) };
+    if (cn.ov) { cn.ov.annLt = 'DIM'; o.dim = lampDiffAll(_cnLamp, lampOldCn, rows); cn.ov.annLt = lt; } else o.dim = 0;
+    return o;
+  });
+  t.ok(LP.brt === 0 && LP.dim === 0, `경고등 그리기 — 공통 lampDraw 가 예전 CN-235 등과 같은 화소(다른 화소 BRT ${LP.brt} · DIM ${LP.dim})`);
   t.ok(page.errors.length === 0, `오류 없음${page.errors.length ? ' — ' + page.errors.join(' / ') : ''}`);
 }

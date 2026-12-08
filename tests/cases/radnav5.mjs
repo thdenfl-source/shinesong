@@ -1,5 +1,6 @@
 // 묶음 5 — 무전 · 항법
 //   21 NPX 해상 VHF 채널표(22-npx138.js) — 해상 채널 번호 → 주파수 · 해경 채널표 · 표에서 고치기
+//   21b 무전 공용(02b-radio.js) — 해상 채널표 하나(NPX138 · ARC-210 같은 값 · 06 단신) · 노브 한 칸(25 · 8.33 kHz · 끝에서 돈다) · 기종 무전 등록
 //   22 AIS 찾기(37b-msnview.js) — 이름 · MMSI · 고르면 지도 · 레이더 추적
 //   23 함정 TACAN(01b-state-nav.js) — 움직이고 도는 함정을 방위 · DME 가 따라간다 · 돛대 안테나 가시선 · 함정을 거두면 신호 없음
 //   24 GPS 끊김 · RAIM(66-gnss.js) — CAS · 접근이면 APPR UNAVAIL · 추측항법 오차가 FMS 편위에
@@ -16,7 +17,7 @@ export async function run(page, t) {
     o.set = npxTableSet(20, 'rx', 'M72'); o.c20 = Object.assign({}, npxChan(20));
     o.badF = npxTableSet(20, 'tx', '100');
     npxTableSet(20, 'name', 'my ch-1!'); o.nm = npxChan(20).name;
-    o.saved = JSON.parse(localStorage.getItem('npx138')).chans.some(c => c.n === 20);
+    consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('npx138')).chans.some(c => c.n === 20);
     toggleNpxTable(); const w = document.getElementById('npxtab-wrap'); o.rows = w ? w.querySelectorAll('tr').length - 1 : 0; o.open = w && w.style.display === 'flex' && getComputedStyle(w).position === 'fixed';
     // 표에서 칸을 고친다(change)
     const inp = w.querySelector('[data-nti="tx:20"]'); inp.value = 'M16'; inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -27,6 +28,42 @@ export async function run(page, t) {
   });
   t.ok(N.m16.rx === 156.8 && N.m16.simplex && N.m26.tx === 157.3 && N.m26.rx === 161.9 && !N.m26.simplex && N.m70 === null && N.bad === null && N.m22a.tx === 157.1,
     `21 해상 채널 → 주파수(16 ${N.m16.rx} · 26 송신 ${N.m26.tx}/수신 ${N.m26.rx} · 22A ${N.m22a.tx} · 70 DSC 없음)`);
+  // ── 21b 무전 공용 ──
+  const RC = await page.evaluate(() => {
+    const o = {};
+    // 해상 채널 — 06(선박 간 156.300)은 단신: NPX138 · ARC-210(SHIP · SHORE) 모두 156.300 · 두 무전기가 모든 채널에서 같은 표
+    o.n06 = npxMarine('06'); o.a06 = [arcMarFreq(6, false), arcMarFreq(6, true)];
+    const a = arc.u1, keep = { frq: a.frq, mar: a.mar, shore: a.shore, op: a.op };
+    a.op = 'TR'; a.frq = 'MAR'; a.mar = 6; a.shore = true; o.dev06 = arcFreq('u1'); Object.assign(a, keep);
+    o.diff = ARC_MAR_CH.filter(ch => { const n = npxMarine(ch); return ch === 70 ? n !== null : !n || n.tx !== arcMarFreq(ch, false) || n.rx !== arcMarFreq(ch, true); });
+    o.simplex = ARC_MAR_CH.filter(ch => marineCh(ch).simplex).join(' '); o.c26 = marineCh(26);
+    // 겹노브 한 칸 — 25 kHz(안 노브는 그 MHz 안에서 돈다 · 바깥은 MHz 만 · 대역 끝에서 돈다)
+    const K = (f, out, d, b, s) => radioKnob(f, out, d, b, s);
+    o.k25 = [K(121.5, false, 1, RADIO_COM), K(118.975, false, 1, RADIO_COM), K(118.0, false, -1, RADIO_COM), K(136.5, true, 1, RADIO_COM), K(118.5, true, -1, RADIO_COM),
+      K(117.95, false, 1, RADIO_NAV), K(117.95, true, 1, RADIO_NAV), K(126.47, false, 1, RADIO_COM)].join(',');
+    // 8.33 kHz — 채널 이름 .005 · .010 · .015 → 다음 25 kHz 칸 · MHz 끝에서 돈다
+    let f = 118.0; const s833 = []; for (let i = 0; i < 4; i++) { f = K(f, false, 1, RADIO_COM, true); s833.push(f); }
+    o.k833 = s833.join(',') + '|' + K(118.99, false, 1, RADIO_COM, true) + ',' + K(118.005, false, -1, RADIO_COM, true);
+    o.n833 = [com833Name(118 + 2 * COM833_STEP), com833Name(com833Snap(118.0101, ARC_833_KMAX)), com833Name(com833Snap(140, ARC_833_KMAX))].join(',');
+    // 한 줄 노브(RTU · KA-32 · S-92) — MHz 를 넘어 세고 대역 끝에서 반대 끝으로
+    o.line = [radioLine(136.975, 1, RADIO_COM), radioLine(118, -1, RADIO_COM), radioLine(124.6, 1, RADIO_COM, 1), radioLine(117.95, 1, RADIO_NAV), radioLine(126.47, 0, RADIO_COM)].join(',');
+    // 기종 무전 등록 — 모든 기종이 송신 · PTT · 수신을 가진다(제 것 · 갈래 · 흰수리 순서) · 공용 코드는 등록에만 묻는다
+    o.reg = Object.keys(AC_TYPES).filter(k => { const s = radioSet(k); return !['tx', 'ptt', 'rx'].every(x => typeof s[x] === 'function'); });
+    o.own = ['aw189', 'b206'].every(k => RADIO_SETS[k]) && radioSet('r22').tx === RADIO_SETS.b206.tx && radioSet('s92').tx === RADIO_SETS.aw189.tx && radioSet('ka32').ptt === RADIO_SETS.aw189.ptt;
+    o.tx = JSON.stringify(radioTxTarget()) === JSON.stringify(kuhTxTarget());
+    const L = []; radioSet().rx((name, fr) => L.push(name + ' ' + fr)); o.rx = L.join(' · ');
+    o.mon = !!(window.cduMonOn && window.cduMonOn('com1'));
+    return o;
+  });
+  t.ok(RC.n06 && RC.n06.simplex && RC.n06.tx === 156.3 && RC.n06.rx === 156.3 && RC.a06.join() === '156.3,156.3' && RC.dev06 === 156.3,
+    `21b 해상 06(선박 간) 단신 156.300 — NPX138 송신 ${RC.n06 && RC.n06.tx}/수신 ${RC.n06 && RC.n06.rx} · ARC-210 SHIP/SHORE ${RC.a06.join('/')} · 장치 ${RC.dev06}`);
+  t.ok(RC.diff.length === 0 && RC.simplex === '6 8 9 10 11 12 13 14 15 16 17 67 68 69 70 71 72 73 74 75 76 77 87 88' && RC.c26.coast === 161.9 && !RC.c26.simplex,
+    `21b 해상 채널표 하나 — NPX138 · ARC-210 이 모든 채널에서 같다${RC.diff.length ? '(다름 ' + RC.diff.join(' ') + ')' : ''} · 단신 ${RC.simplex}`);
+  t.ok(RC.k25 === '121.525,118,118.975,118.5,136.5,117,108.95,126.5', `21b 겹노브 25 kHz · NAV 50 kHz — 한 칸 · MHz 안에서 돈다 · 바깥 노브는 대역 끝에서 돈다 (${RC.k25})`);
+  t.ok(RC.k833 === '118.005,118.01,118.015,118.03|118.005,118.99' && RC.n833 === '118.015,118.01,136.99', `21b 8.33 kHz — 채널 이름을 한 칸씩 · MHz 끝에서 돈다 · 실제 주파수 ↔ 이름 (${RC.k833} · ${RC.n833})`);
+  t.ok(RC.line === '118,136.975,125.6,108,126.475', `21b 한 줄 노브 — 대역 끝을 넘으면 반대 끝 · 1 MHz 바깥 노브 · 눈금 맞춤 (${RC.line})`);
+  t.ok(RC.reg.length === 0 && RC.own && RC.tx, `21b 기종 무전 등록 — 모든 기종(${RC.reg.length ? '빠짐 ' + RC.reg.join(' ') : '빠짐 없음'})이 송신 · PTT · 수신을 가진다 · 흰수리 송신은 등록에서`);
+  t.ok(!RC.mon || /COM1 /.test(RC.rx), `21b 듣는 무전기 — 등록한 수신 목록(${RC.rx || '없음'})`);
   t.ok(N.n === N.setN && N.n >= 10 && /MARINE 16/.test(N.names) && /KCG SAR/.test(N.names) && /MARINE 22A/.test(N.names), `21 해경 채널표 — ${N.n}개(${N.names})`);
   t.ok(N.set && N.c20.rx === 156.625 && N.c20.tx === 156.625 && N.c20.name === 'MARINE 72' && N.badF === false && N.nm === 'MY CH-1' && N.saved,
     `21 표에서 고치기 — M72 → ${N.c20.rx} · 이름 ${N.nm} · 범위 밖 주파수는 받지 않는다 · 저장`);

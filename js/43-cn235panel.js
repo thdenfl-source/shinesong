@@ -31,10 +31,7 @@ function _cnSheen(g, x, y, w, h) {
   g.fillStyle = d; g.fillRect(x, y, w, h);
   g.restore();
 }
-function _cnScrew(g, x, y, r = 5) {
-  if (typeof pnlScrew === 'function') { pnlScrew(g, x, y, r); return; }   // 팬더 은빛 나사(60-seg7.js)
-  g.save(); g.fillStyle = '#827e7c'; g.strokeStyle = '#2a2827'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.restore();
-}
+function _cnScrew(g, x, y, r = 5) { pnlScrew(g, x, y, r); }   // 팬더 은빛 나사(02b-gauges.js)
 // 팔각 테(AOM 계기의 회색 테 · 나사 넷)
 function _cnOct(g, cx, cy, R) {
   const r = R * 1.22, c = r * 0.42;
@@ -46,24 +43,14 @@ function _cnOct(g, cx, cy, R) {
   g.restore();
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => _cnScrew(g, cx + dx * r * 0.80, cy + dy * r * 0.80, R * 0.07));
 }
-// 숫자창 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(60-seg7.js seg7Draw) · 기억 채널 등 따로 밝힐 때만 색을 받는다(SEG7_HI)
+// 숫자창 — 팬더 무전기와 같은 주황 필라멘트 일곱 조각(02b-gauges.js seg7Draw) · 기억 채널 등 따로 밝힐 때만 색을 받는다(SEG7_HI)
 const SEG7_HI = '#ffb43a';
-function _cnDig(g, x, y, w, h, s, col) {
-  if (typeof seg7Draw === 'function') { seg7Draw(g, x, y, w, h, s, { col: col === SEG7_HI ? SEG7_HI : undefined }); return; }
-  g.save(); g.fillStyle = '#0b0b0b'; g.strokeStyle = '#555'; g.lineWidth = 1; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
-  g.font = `bold ${Math.round(h * 0.82)}px "Courier New", monospace`; g.fillStyle = '#ff7a33'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + w / 2, y + h / 2 + 1); g.restore();
-}
+function _cnDig(g, x, y, w, h, s, col) { seg7Draw(g, x, y, w, h, s, { col: col === SEG7_HI ? SEG7_HI : undefined }); }
 // 알림등 — 켜지면 그 색으로 밝게 · 꺼지면 어두운 같은 색
-function _cnLamp(g, x, y, w, h, txt, on, col, fs) {
-  g.save();
-  g.fillStyle = '#151617'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
-  if (on && cn.ov && cn.ov.annLt === 'DIM') g.globalAlpha = 0.6;   // ANN LT DIM(RH 콘솔)
-  if (on) { g.shadowColor = col; g.shadowBlur = 10; }
-  g.fillStyle = on ? col : _cnDim(col); g.fillRect(x, y, w, h); g.shadowBlur = 0;
-  const L = String(txt).split('\n'), f = fs || Math.min(h * 0.42 / Math.max(1, L.length * 0.8), 15);
-  L.forEach((t, i) => _cnT(g, t, x + w / 2, y + h / 2 + (i - (L.length - 1) / 2) * f * 1.05, f, on ? (col === '#ffd21a' || col === '#f39a1f' ? '#2a1600' : '#fff') : 'rgba(255,255,255,0.28)'));
-  g.restore();
-}
+//   ANN LT DIM(RH 콘솔)이면 켜진 등이 어둡게 · 꼴은 00-console.js lampDraw
+const CN_LAMP = { bez: ['#151617', 3], glow: 10, dim: () => (cn.ov && cn.ov.annLt === 'DIM' ? 0.6 : 1), dimAll: true, off: _cnDim, dy: 0,
+  fs: (h, n) => Math.min(h * 0.42 / Math.max(1, n * 0.8), 15), ink: [c => (c === '#ffd21a' || c === '#f39a1f' ? '#2a1600' : '#fff'), 'rgba(255,255,255,0.28)'] };
+function _cnLamp(g, x, y, w, h, txt, on, col, fs) { lampDraw(g, x, y, w, h, txt, on, col, CN_LAMP, fs); }
 function _cnDim(col) { return { '#e8231c': '#4a1210', '#f39a1f': '#4d3410', '#ffd21a': '#4a4010', '#28e04a': '#11331a', '#3cf': '#123040' }[col] || '#2a2a2a'; }
 function _cnBtn(g, x, y, w, h, txt, on, fs) {
   g.save(); g.fillStyle = '#0f1011'; g.fillRect(x - 2, y - 2, w + 4, h + 4);
@@ -131,18 +118,17 @@ const CN_ANN_E2 = [
   [['#2 TRU', _CNA], ['—', _CNA], ['—', _CNA], ['—', _CNA]],
 ];
 let _cnAnnTest = 0;
-const _cnAck = new Set();
+const _cnAck = lampAck();   // 승인 기억(00-console.js lampAck) — 'W' · 'C' + 등 이름
 function cnAnnLit() {
   const lit = [];
   [CN_ANN_A, CN_ANN_A2, CN_ANN_E, CN_ANN_E2].forEach(T => T.forEach(r => r.forEach(([t, c, f]) => { if (f && f()) lit.push([t, c]); })));
   return lit;
 }
 function cnMaster() {
-  const lit = cnAnnLit();
-  ['W', 'C'].forEach(k => { for (const key of [..._cnAck]) if (key[0] === k && !lit.some(([t]) => k + t === key)) _cnAck.delete(key); });
-  return { warn: lit.some(([t, c]) => c === _CNR && !_cnAck.has('W' + t)), caut: lit.some(([t, c]) => c === _CNA && !_cnAck.has('C' + t)) };
+  const lit = cnAnnLit(), all = lit.flatMap(([t]) => ['W' + t, 'C' + t]), of = (col, k) => lit.filter(([, c]) => c === col).map(([t]) => k + t);
+  return { warn: _cnAck.pending(all, of(_CNR, 'W')), caut: _cnAck.pending(all, of(_CNA, 'C')) };
 }
-function cnMasterAck(k) { cnAnnLit().forEach(([t, c]) => { if ((k === 'W') === (c === _CNR)) _cnAck.add(k + t); }); _cnRedraw(); }
+function cnMasterAck(k) { _cnAck.ack(cnAnnLit().filter(([, c]) => (k === 'W') === (c === _CNR)).map(([t]) => k + t)); _cnRedraw(); }
 function cnPanelAnn() {
   const v = cnPanelVals(), air = !cn.onGnd;
   return {
@@ -361,7 +347,7 @@ function cnLhDraw(g, v) {
   _cnLamp(g, 398, 30, 48, 34, 'BETA\nMODE', cn.pl < 0 && cn.eng[0].run, '#f39a1f', 11);
   _cnLamp(g, 543, 30, 48, 34, 'BETA\nMODE', cn.pl < 0 && cn.eng[1].run, '#f39a1f', 11);
   _cnLamp(g, 625, 28, 62, 34, 'STALL', an.stall || (cn.stallTest || 0) > performance.now(), '#e8231c', 15);
-  _cnLamp(g, 733, 28, 62, 34, 'WARNING', M.warn && (performance.now() / 400 | 0) % 2 === 0, '#e8231c', 13); _cnHit(733, 28, 62, 34, () => cnMasterAck('W'));
+  _cnLamp(g, 733, 28, 62, 34, 'WARNING', M.warn && lampBlink(800), '#e8231c', 13); _cnHit(733, 28, 62, 34, () => cnMasterAck('W'));
   _cnLamp(g, 840, 28, 62, 34, 'CAUTION', M.caut, '#f39a1f', 13); _cnHit(840, 28, 62, 34, () => cnMasterAck('C'));
   // AHS(◀ ▶ DG)
   _cnBlackPanel(g, 95, 112, 148, 54); _cnT(g, 'AHS', 169, 122, 10, '#ddd'); _cnT(g, 'SLEW     MODE', 169, 132, 8, '#bbb', false);
@@ -484,7 +470,7 @@ function cnGlareDraw(g, v) {
   const arm = cn.apr && cn.eng[0].run && cn.eng[1].run && cn.pl > 0.6;
   _cnLamp(g, 900, 50, 56, 22, 'ARM', arm, '#28e04a', 12); _cnLamp(g, 900, 76, 56, 22, 'FAIL', !cn.eng[0].run || !cn.eng[1].run, '#e8231c', 12);
   _cnT(g, 'AUTO', 880, 120, 10, '#ddd'); _cnT(g, 'MAN', 960, 120, 10, '#ddd'); _cnT(g, 'CONTROL', 927, 222, 9, '#ddd');
-  pnlKnob(g, 927, 180, 15, 0);   // 팬더 검은 노브(60-seg7.js)
+  pnlKnob(g, 927, 180, 15, 0);   // 팬더 검은 노브(02b-gauges.js)
   // C — 오토파일럿 모드 선택(위 표시 · 단추 열)
   const md = cnApModes();
   _cnBlackPanel(g, 1014, 14, 380, 120);
