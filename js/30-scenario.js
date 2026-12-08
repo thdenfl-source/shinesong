@@ -55,12 +55,7 @@ function scnCapture(name) {
 // ── 훈련 세트(효율 20) — 시나리오에 창 배치까지 담아, 한 번 누르면 기종 · 창 배치 · 자리 · 기상 · 연료가 모두 같은 채로 시작한다.
 //   창 배치는 불러올 때(페이지를 새로 열 때) 잡히므로, 적어 둔 배치를 저장소에 넣고 시나리오는 'scnPending'(sessionStorage · localStorage 둘 다) 에
 //   맡긴 뒤 새로 불러온다(기종이 다르면 기종을 바꿔서). 다시 뜨면 첫 화면이 선 뒤(load) 그 시나리오를 얹는다.
-function scnLayoutKeys(ac) { return ['layout:' + ac, 'splitMode', 'tripleMode2', 'triSplit', 'quadSplit', 'splitRatio']; }
-function scnLayoutCapture() {
-  const o = {}, ac = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
-  try { for (const k of scnLayoutKeys(ac)) { const v = lsGet(k, null); if (v != null) o[k] = v; } } catch (e) { _swallow(e); }
-  return o;
-}
+function scnLayoutCapture() { return layoutStore.capture(); }   // 창 배치 키 목록은 07a-panels.js layoutStore 한 곳(단순화 9)
 // 이 페이지의 표시 — 세트를 맡긴 페이지(곧 떠난다)는 그것을 꺼내 쓰지 않는다
 //   (부하가 크면 떠나는 옛 페이지의 load 가 늦게 돌아 맡긴 세트를 먼저 꺼내 버려, 새 페이지가 출발 공항 그대로 뜨던 일)
 const _scnPageId = Math.random().toString(36).slice(2, 10);
@@ -69,7 +64,7 @@ function scnStartSet(sc) {
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189', ac = sc.ac || cur;
   try {
     const lay = sc.lay || {};
-    for (const k of scnLayoutKeys(ac)) { if (lay[k] != null) lsSet(k, lay[k]); else lsDel(k); }
+    layoutStore.put(ac, lay);
     const txt = JSON.stringify(Object.assign({}, sc, { _from: _scnPageId, _t: Date.now() }));
     sessionStorage.setItem('scnPending', txt);
     lsSet('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로

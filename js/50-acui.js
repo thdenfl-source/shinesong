@@ -22,7 +22,7 @@ function acuiGateIcons() {
 }
 
 // ── ㉙ 기종별 창 배치 ──
-const ACUI_LAYOUT_KEY = 'layout:' + ACUI_AC;
+const ACUI_LAYOUT_KEY = layoutStore.acKey(ACUI_AC);   // 저장 목록은 07a-panels.js layoutStore 한 곳
 function acuiLayoutNow() {
   try {
     return { n: quadMode ? 4 : tripleMode ? 3 : 2, sel: [leftSel, midSel, rightSel, botSel],

@@ -3,7 +3,7 @@
 // 67-offline.js — 오프라인 첫 안내(묶음 6 · 27)
 //   처음 쓰는 기기에서 한 번 — 인터넷 없이 무엇이 되고 무엇이 안 되는지, 지금 이 기기에 무엇이 받아져 있는지 알려 준다
 //     · 앱 파일(서비스 워커 캐시 — 34-infra.js offlineCheck) · 위성 지도 · 3D 지형(🗺 지도 미리 받기 — tileAreas)
-//     · 인터넷이 있어야 하는 것(실시간 기상 · 일반 지도(OSM) · 편대 방 · 원격 IOS · 미러 · 차트 갱신 · 공용 포인트)
+//     · 인터넷이 있어야 하는 것(실시간 기상 · 일반 지도(OSM) · TEAM WORK · 협동 비행 · 기기 분리 · 미러 · 차트 갱신 · 공용 포인트)
 //   시작 안내(help-overlay)가 닫힌 뒤에 띄운다(닫히는 일을 지켜본다 — 전에는 5초마다 물었다) · 인터넷이 끊기는 순간에 아직 안 봤으면 그때
 //   끊긴 채 받아 둔 지도 지역 밖으로 나가면 알린다(offlineAreaCheck)
 //   다시 보기: 🧰 도구 → 📴 오프라인 안내 · 기능 찾기 · 🩺 진단 기록
@@ -12,7 +12,7 @@ const OFFN_KEY = 'offlineNoteSeen';
 const OFFN_NEED_NET = [
   ['☁ 실시간 기상', 'METAR · TAF · 레이더 비 · Windy'],
   ['🗺 일반 지도(OSM)', '받아 둘 수 없습니다 — 위성 지도는 미리 받기로'],
-  ['✈ 편대 방 · 원격 IOS · 미러', '기기끼리 잇는 기능'],
+  ['👥 TEAM WORK · ✈ 협동 비행 · 📱 기기 분리 · 미러', '기기끼리 잇는 기능 — 🛰 인터넷 중계'],
   ['📄 차트 · NOTAM 갱신', '받아 둔 차트는 그대로 열립니다'],
   ['📍 공용 포인트 · CCTV', ''],
 ];
@@ -75,12 +75,15 @@ function offlineAreaAt(lat = S.lat, lon = S.lon) {
 }
 // 인터넷이 끊긴 채 받아 둔 지역 밖으로 나가면 한 번 알린다(다시 들어갔다 나가면 또) — 묶음 5 · 25
 const _offArea = { out: false };
+function _offAreaMsg(A) {   // 받아 둔 지역 밖일 때의 한 줄(지역 밖으로 나갈 때 · 끊기는 순간 함께 쓴다)
+  return A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내';
+}
 function offlineAreaCheck() {
   if (navigator.onLine !== false) { _offArea.out = false; return null; }
   const A = offlineAreaAt();
   const out = !A.inside;
   if (out && !_offArea.out) {
-    uiToast(A.got ? '받아 둔 지도 지역 밖입니다 — 위성 · 3D 지도가 비어 보일 수 있습니다(📴 오프라인 안내)' : '받아 둔 지도가 없어 위성 · 3D 지도가 비어 보일 수 있습니다 — 📴 오프라인 안내', 'warn', 5000);
+    uiToast(_offAreaMsg(A), 'warn', 5000);
     try { fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn'); } catch (e) { _swallow(e); }
   }
   _offArea.out = out;
@@ -102,14 +105,17 @@ function _offnTry() {
   };
   if (document.readyState === 'complete') setTimeout(() => { _offnTry(); watchHelp(); }, 1500);
   else window.addEventListener('load', () => setTimeout(() => { _offnTry(); watchHelp(); }, 1500), { once: true });
-  // 인터넷이 끊기는 순간 — 아직 안 봤으면 지금 · 봤으면 받아 둔 지역 밖인지 알린다
+  // 인터넷이 끊기는 순간 — 알림은 여기 하나(단순화 5 — 34-infra · 53 도 저마다 띄웠다):
+  //   아직 안내를 안 봤으면 안내 창이 곧 알림 · 봤으면 한 줄(받아 둔 지역 밖이면 그 말로)
   window.addEventListener('offline', () => {
     try {
-      if (!offlineNoteSeen()) { if (!navigator.webdriver) toggleOfflineNote(true); return; }
-      _offArea.out = false; offlineAreaCheck();
+      if (!offlineNoteSeen() && !navigator.webdriver) { toggleOfflineNote(true); return; }
+      const A = offlineAreaAt(); _offArea.out = !A.inside;   // (navigator.onLine 이 아직 참이어도 — 이 일이 곧 끊김이다)
+      uiToast('인터넷이 끊겼습니다 — ' + (A.inside ? `받아 둔 지도(${A.inside.name}) · 자료로 계속합니다` : _offAreaMsg(A)), 'warn', 5000);
+      if (!A.inside) fdrNote('오프라인 — 받아 둔 지도 지역 밖', 'warn');
     } catch (e) { _swallow(e); }
   });
-  window.addEventListener('online', () => { _offArea.out = false; });
+  window.addEventListener('online', () => { _offArea.out = false; uiToast('인터넷에 다시 이어졌습니다', 'ok', 3000); });
   // 끊긴 동안만 — 10초마다 지역 밖으로 나갔는지(인터넷이 있으면 바로 돌아간다)
   setInterval(() => { try { if (navigator.onLine === false) offlineAreaCheck(); } catch (e) { _swallow(e); } }, 10000);
 })();

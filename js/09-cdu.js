@@ -70,7 +70,7 @@ function restoreSession() {
 // ── 야간 모드 ──
 let nightMode = false;
 nightMode = lsGet('nightMode', null) === '1';
-function applyNightMode() { document.body.classList.toggle('night-mode', nightMode); }
+function applyNightMode() { document.body.classList.toggle('night-mode', nightMode); appHookRun('lightSync'); }   // 53 — NVG 호환 조명
 function toggleNightMode() {
   nightMode = !nightMode;
   lsSet('nightMode', nightMode ? '1' : '0');
@@ -107,39 +107,15 @@ async function _autoMetarTick() {
 }
 setInterval(() => { try { _autoMetarTick(); } catch(e) { _swallow(e); } }, 30000);
 
-// ── PWA 설치 프롬프트 ──
+// ── PWA 설치 — 안드로이드 크롬은 브라우저 설치 창 · 아이폰/아이패드(설치 창이 없다)는 61-admin.js 홈 화면 안내 하나로(단순화 5)
+//   (지도 미리 받기는 🗺 지도 미리 받기 toggleTilePrep 하나 — 예전 CDU '주변 지도 캐시'는 따로 OSM 타일을 받아 오프라인 지도 캐시에 들지도 않았다)
 let _deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _deferredPrompt = e; });
 function pwaInstall() {
-  if (_deferredPrompt) { _deferredPrompt.prompt(); _deferredPrompt = null; }
-  else uiAlert('홈 화면에 추가:\n\niOS Safari — 공유 버튼 → "홈 화면에 추가"\nAndroid Chrome — 메뉴(⋮) → "앱 설치"');
-}
-
-// ── 지도 타일 프리캐시(현재 화면 주변) — 음영지역 대비 ──
-function _lonLatToTile(lon, lat, z) {
-  const n = 1 << z;
-  const x = Math.floor((lon + 180) / 360 * n);
-  const latR = lat * D2R;
-  const y = Math.floor((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n);
-  return { x, y, n };
-}
-async function prefetchTiles() {
-  const c = leafMap.getCenter(), z0 = Math.round(leafMap.getZoom());
-  const sat = document.getElementById('layer-btn')?.classList.contains('sat');
-  const urlFor = (z, x, y) => sat
-    ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
-    : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-  let count = 0;
-  const zs = [z0, Math.min(18, z0 + 1)];
-  for (const z of zs) {
-    const t = _lonLatToTile(c.lng, c.lat, z);
-    for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) {
-      const x = t.x + dx, y = t.y + dy;
-      if (x < 0 || y < 0 || x >= t.n || y >= t.n) continue;
-      try { await fetch(urlFor(z, x, y), { mode: 'no-cors' }); count++; } catch(e) { _swallow(e); }
-    }
-  }
-  uiAlert(`주변 지도 타일 ${count}개를 캐시했습니다.\n(오프라인/음영지역에서 이 영역이 표시됩니다)`);
+  if (_deferredPrompt) { _deferredPrompt.prompt(); _deferredPrompt = null; return; }
+  if (adminStandalone()) { uiToast('이미 홈 화면 앱으로 열려 있습니다', 'ok', 2500); return; }
+  if (adminIsIos()) { adminInstallHint(true); return; }
+  uiAlert('홈 화면에 추가:\n\nAndroid Chrome — 메뉴(⋮) → "앱 설치"\nPC Chrome · Edge — 주소창 오른쪽 설치(⊕) 단추');
 }
 
 // ⟳ 새로고침: 세션을 지우고 초기 상태로 리로드(백그라운드 복원 종료)

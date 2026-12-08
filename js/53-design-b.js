@@ -54,7 +54,8 @@ function dzLoadingSync() {
   try { one(document.getElementById('map3d'), typeof _ml3d !== 'undefined' ? _ml3d : null, '3d', '🛰 지형 · 위성 지도'); } catch (e) { _swallow(e); }
   try { if (typeof _eoMap !== 'undefined' && _eoMap) one(_eoMap.getContainer().parentElement, _eoMap, 'eo', '📷 EO/IR 영상'); } catch (e) { _swallow(e); }
 }
-(function dzbInit() {
-  setInterval(() => { try { dzLightSync(); dzLoadingSync(); } catch (e) { _swallow(e); } }, 500);
-  ['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { try { dzLoadingSync(); uiToast(ev === 'offline' ? '인터넷이 끊겼습니다 — 저장된 지도 · 자료로 계속합니다' : '인터넷에 다시 이어졌습니다', ev === 'offline' ? 'warn' : 'ok', 3500); } catch (e) { _swallow(e); } }));
-})();
+// 단순화 5 — 늘 돌던 0.5초 타이머를 걷었다: 조명은 야간 모드 · 환경(NVG)이 바뀔 때만(09-cdu applyNightMode · 29-env envApply 가 'lightSync' 를 부른다) ·
+//   '불러오는 중' 표는 그림 박자(2Hz — 탭이 숨으면 쉰다) · 끊김 알림은 67-offline.js 하나(표만 여기서 바로 고친다)
+appHook('lightSync', dzLightSync); dzLightSync();
+frameOn('dzLoad', dzLoadingSync, 2);
+['online', 'offline'].forEach(ev => window.addEventListener(ev, () => { try { dzLoadingSync(); } catch (e) { _swallow(e); } }));

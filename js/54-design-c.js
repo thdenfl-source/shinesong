@@ -41,7 +41,7 @@ let dzSetCat = 'sound';
 try { const v = lsGet('dzSetCat', null); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
 function dzSetTab(k) { dzSetCat = k; lsSet('dzSetCat', k); dzSetDecorate(); }
 function dzSetLayoutReset() {
-  try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; lsDel('layout:' + ac); lsDel('splitMode'); lsDel('triSplit'); lsDel('quadSplit'); lsDel('splitRatio'); } catch (e) { _swallow(e); }
+  layoutStore.reset();   // 이 기종 배치 · 마지막 분할(tripleMode2 까지) · 비율 — 07a-panels.js 한 목록(단순화 9)
   try { setSplitMode(3); uiToast('이 기종의 창 배치를 처음(3분할)으로 돌렸습니다', 'ok', 2200); } catch (e) { _swallow(e); }
 }
 function dzSetDecorate() {

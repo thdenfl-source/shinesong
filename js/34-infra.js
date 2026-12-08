@@ -370,11 +370,7 @@ function tileAreaAdd(name, lat, lon, nm) {
   tileAreasSave(a); return a;
 }
 function _fplPts() { try { return (S.wps || []).map(w => ({ lat: +w.lat, lon: +w.lon })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)); } catch (e) { return []; } }
-// 인터넷이 끊기면 알린다 — 받아 둔 지도로 계속 돈다
-try {
-  window.addEventListener('offline', () => { uiToast('인터넷 끊김 — 받아 둔 지도(🧰 → 🗺 지도 미리 받기)로 계속합니다', 'warn', 5000); });
-  window.addEventListener('online', () => { uiToast('인터넷 다시 연결됨'); });
-} catch (e) { _swallow(e); }
+// (인터넷이 끊기고 이어질 때의 알림은 67-offline.js 한 곳 — 단순화 5: 여기 · 53 · 67 이 저마다 띄워 한 번에 셋이 떴다)
 // 받기 — 이미 캐시에 있으면 건너뛴다. 위성 사진은 3D(?blankTile=false)와 2D · MFD(꼬리표 없음) 두 이름으로 넣는다
 const tilePrep = { busy: false, stop: false, done: 0, have: 0, fail: 0, total: 0 };
 async function tilesPrefetch(list, onProgress) {

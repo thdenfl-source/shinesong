@@ -560,7 +560,7 @@
         ACT(act('switchMode', 'CONTROLS'), '조종 장치', '조이스틱 · 게임패드 · 버튼 배정 · 키보드 단축키 — CDU 홈의 조종장치') +
         `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:10px 0 5px;">앱 / 오프라인</div>` +
         ACT(act('pwaInstall'), '홈 화면에 추가', 'PWA 설치(앱처럼 실행)') +
-        ACT(act('prefetchTiles'), '주변 지도 캐시', '현재 화면 주변 타일 미리 저장') +
+        ACT(act('toggleTilePrep'), '지도 미리 받기', '오프라인 지도 — 지역 · 항로 따라 받기(🗺 지도 미리 받기 창)') +
         ACT(act('showHelpOverlay'), '사용 안내 다시 보기', '시작 안내 오버레이 표시');
       footer.innerHTML = cduFooter("switchMode('HOME')");
     }
@@ -1158,7 +1158,7 @@ switchMode('HOME');
       openUbikais,
       acSysOpen, wptOpen, navaidAdd, navSortToggle,
       pickNavVor,
-      prefetchTiles,
+      toggleTilePrep: () => toggleTilePrep(),   // 34-infra(뒤에 읽힘) — 🗺 지도 미리 받기 하나로(단순화 5)
       pwaInstall,
       setMic,
       setUnit,
