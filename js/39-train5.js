@@ -76,25 +76,23 @@ function iimcEnd(fail, opt = {}) {
   return R;
 }
 function iimcRestoreEnv() { if (iimc.snap) { envSet(iimc.snap); iimc.snap = null; } }
+const _iimcWin = appModal('iimc-wrap', {
+  cls: 'diag-like', attr: 'iimc',
+  onClick(k) {
+    if (k === 'env') iimcRestoreEnv();
+    else if (k === 'dbf') dbfOpen();
+    _iimcWin.close();
+  },
+});
 function iimcResShow() {
   const R = iimc.res; if (!R) return;
-  let w = document.getElementById('iimc-wrap');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'iimc-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      const b = e.target.closest('[data-iimc]'); if (e.target !== w && !b) return;
-      const k = b ? b.dataset.iimc : 'x';
-      if (k === 'env') iimcRestoreEnv();
-      else if (k === 'dbf') dbfOpen();
-      w.style.display = 'none';
-    });
-  }
+  const w = _iimcWin.el();
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>⚠ IIMC 회복 판정</b><button class="sim-btn" data-iimc="x">✕</button></div>
     <table class="gr-t iimc-t"><tr><th>항목</th><th>결과</th><th>점수</th></tr>${R.items.map(x => `<tr><td>${x.name}</td><td>${escHtml(x.txt)}</td><td class="${x.pts === x.max ? 'ok' : x.pts ? '' : 'bad'}">${x.pts} / ${x.max}</td></tr>`).join('')}</table>
     <div class="gr-sum">${R.fail ? `<b class="bad">${escHtml(R.fail)}</b> · ` : ''}점수 <b>${R.score}</b> · <b class="gr-${R.grade}">${R.grade}</b> · ${R.t.toFixed(0)}초</div>
     <div class="set-row"><span></span><div><button class="sim-btn" data-iimc="env">환경 되돌리기(구름 · 시정)</button><button class="sim-btn" data-iimc="dbf">📋 강평에서 다시 보기</button><button class="sim-btn" data-iimc="x">닫기</button></div></div>
     <div class="set-note">회복 순서 — 자세(날개 수평 · 기수 약간 위) → 출력(상승 토크) → 속도(Vy 근처) → 기수 유지 · 안전고도까지 상승 → 관제 연락</div></div>`;
-  w.style.display = 'flex';
+  _iimcWin.open();
 }
 let _iimcLast = 0;
 setInterval(() => {
@@ -154,24 +152,18 @@ function bingoStep() {
   _bingoRender(B);
 }
 setInterval(bingoStep, 1000);
-function toggleBingo() {
-  let w = document.getElementById('bingo-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'bingo-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-bg]'); if (!b) return;
-      const [k, v] = b.dataset.bg.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'home') { bingoCfg.home = v; if (v === 'pt') { bingoCfg.ptLat = S.lat; bingoCfg.ptLon = S.lon; } }
-      else if (k === 'res') bingoCfg.resMin = +v;
-      else if (k === 'on') bingoCfg.on = v === '1';
-      bingoSt.lvl = 0; _bingoSave(); _bingoRender(bingoCalc(), true);
-    });
-  }
-  w.style.display = 'flex'; _bingoRender(bingoCalc(), true);
-}
+const _bingoWin = appModal('bingo-wrap', {
+  cls: 'diag-like', attr: 'bg',
+  onClick(val) {
+    const [k, v] = val.split(':');
+    if (k === 'home') { bingoCfg.home = v; if (v === 'pt') { bingoCfg.ptLat = S.lat; bingoCfg.ptLon = S.lon; } }
+    else if (k === 'res') bingoCfg.resMin = +v;
+    else if (k === 'on') bingoCfg.on = v === '1';
+    bingoSt.lvl = 0; _bingoSave(); _bingoRender(bingoCalc(), true);
+  },
+  onOpen: () => _bingoRender(bingoCalc(), true),
+});
+function toggleBingo() { _bingoWin.toggle(); }
 function _bingoRender(B, full) {
   const w = document.getElementById('bingo-wrap'); if (!w || w.style.display !== 'flex') return;
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
@@ -261,26 +253,21 @@ async function radioRecStart() {
   } catch (e) { radio.rec = null; uiToast('마이크를 쓸 수 없습니다 — 브라우저 마이크 권한을 확인하십시오. 아래 칸에 직접 적어 형식 점검은 할 수 있습니다.', 'warn', 6000); return false; }
 }
 function radioRecStop() { try { if (radio.recog) { radio.recog.stop(); radio.recog = null; } } catch (e) { _swallow(e); } try { if (radio.rec && radio.rec.state !== 'inactive') radio.rec.stop(); } catch (e) { _swallow(e); } }
-function toggleRadioPractice() {
-  let w = document.getElementById('radio-wrap');
-  if (w && w.style.display === 'flex') { radioRecStop(); w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'radio-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { radioRecStop(); w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-rd]'); if (!b) return;
-      const [k, a, c] = b.dataset.rd.split(':');
-      if (k === 'x') { radioRecStop(); w.style.display = 'none'; return; }
-      if (k === 'ph') { const txt = RADIO_PHRASES[+a][1][+c][1](); const ex = w.querySelector('[data-rdv="ex"]'); ex.textContent = txt; try { speak(txt); } catch (er) { _swallow(er); } }
-      else if (k === 'rec') { if (radio.rec) radioRecStop(); else radioRecStart(); }
-      else if (k === 'play') { const cl = radio.clips[+a]; if (cl) { try { new Audio(cl.url).play(); } catch (er) { _swallow(er); } } }
-      else if (k === 'chk') _radioCheck();
-      else if (k === 'copy') { const ta = w.querySelector('[data-rdv="txt"]'), ex = w.querySelector('[data-rdv="ex"]'); ta.value = ex.textContent; _radioCheck(); }
-    });
-    w.addEventListener('input', e => { if (e.target.dataset.rdv === 'txt') _radioCheck(); });
-  }
-  w.style.display = 'flex'; _radioRender(true);
-}
+const _radioWin = appModal('radio-wrap', {
+  cls: 'diag-like', attr: 'rd',
+  onClick(v, b, e, w) {
+    const [k, a, c] = v.split(':');
+    if (k === 'ph') { const txt = RADIO_PHRASES[+a][1][+c][1](); const ex = w.querySelector('[data-rdv="ex"]'); ex.textContent = txt; try { speak(txt); } catch (er) { _swallow(er); } }
+    else if (k === 'rec') { if (radio.rec) radioRecStop(); else radioRecStart(); }
+    else if (k === 'play') { const cl = radio.clips[+a]; if (cl) { try { new Audio(cl.url).play(); } catch (er) { _swallow(er); } } }
+    else if (k === 'chk') _radioCheck();
+    else if (k === 'copy') { const ta = w.querySelector('[data-rdv="txt"]'), ex = w.querySelector('[data-rdv="ex"]'); ta.value = ex.textContent; _radioCheck(); }
+  },
+  init(w) { w.addEventListener('input', e => { if (e.target.dataset.rdv === 'txt') _radioCheck(); }); },
+  onOpen: () => _radioRender(true),
+  onClose: () => radioRecStop(),   // 닫으면 녹음 · 받아쓰기를 멈춘다(✕ · 배경 · Esc · 단추)
+});
+function toggleRadioPractice() { _radioWin.toggle(); }
 function _radioCheck() {
   const w = document.getElementById('radio-wrap'); if (!w) return null;
   const ta = w.querySelector('[data-rdv="txt"]'), out = w.querySelector('[data-rdv="chk"]'); if (!ta || !out) return null;

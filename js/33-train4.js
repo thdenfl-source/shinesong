@@ -452,39 +452,34 @@ async function envMetarNearest() {
 }
 
 // ── ⑤ 설정 창(⚙) — 흩어진 설정을 한곳에 · 모든 설정 내보내기/들여오기/초기화 ──
-function toggleSettings() {
-  let w = document.getElementById('set-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'set-wrap';
-    document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-set]'); if (!b) return;
-      const [k, v] = b.dataset.set.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'sound' && typeof toggleSound === 'function') toggleSound();
-      else if (k === 'atcVoice' || k === 'readback') { appSet[k] = v === '1'; appSetSave(); }
-      else if (k === 'rate') { appSet.rate = +v; appSetSave(); }
-      else if (k === 'mission') { appSet.mission = v; appSetSave(); }
-      else if (k === 'stickK' || k === 'stickDead') { appSet[k] = +v; appSetSave(); }   // 화면 조종간(STICK) 감도 · 데드존(14-simmode.js vStickCyclic)
-      else if (k === 'voiceTest') { speak(`${appSet.callsign}, radar contact, maintain VFR.`); }
-      else if (k === 'raCall') envSet({ raCall: v === '1' });
-      else if (k === 'export') settingsExport();
-      else if (k === 'reset') Promise.resolve(uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.')).then(ok => { if (ok) settingsReset(); });
-      else if (k === 'unit') { const [kind, val] = v.split('='); setUnit(kind, val); }
-      else if (k === 'joy') { w.style.display = 'none'; toggleJoy(); return; }
-      else if (k === 'kbd') { w.style.display = 'none'; toggleKbdShortcuts(); return; }
-      _setRender();
-    });
+const _setWin = appModal('set-wrap', {
+  attr: 'set',
+  onClick(val) {
+    const [k, v] = val.split(':');
+    if (k === 'sound' && typeof toggleSound === 'function') toggleSound();
+    else if (k === 'atcVoice' || k === 'readback') { appSet[k] = v === '1'; appSetSave(); }
+    else if (k === 'rate') { appSet.rate = +v; appSetSave(); }
+    else if (k === 'mission') { appSet.mission = v; appSetSave(); }
+    else if (k === 'stickK' || k === 'stickDead') { appSet[k] = +v; appSetSave(); }   // 화면 조종간(STICK) 감도 · 데드존(14-simmode.js vStickCyclic)
+    else if (k === 'voiceTest') { speak(`${appSet.callsign}, radar contact, maintain VFR.`); }
+    else if (k === 'raCall') envSet({ raCall: v === '1' });
+    else if (k === 'export') settingsExport();
+    else if (k === 'reset') Promise.resolve(uiConfirm('모든 설정(조이스틱 · 단위 · 창 배치 · 환경) · 시나리오 · 저장 비행을 지우고 처음으로 돌릴까요? 비행계획 · 차트는 남깁니다.')).then(ok => { if (ok) settingsReset(); });
+    else if (k === 'unit') { const [kind, uv] = v.split('='); setUnit(kind, uv); }
+    else if (k === 'joy') { _setWin.close(); toggleJoy(); return; }
+    else if (k === 'kbd') { _setWin.close(); toggleKbdShortcuts(); return; }
+    _setRender();
+  },
+  init(w) {
     w.addEventListener('change', e => {
       if (e.target.dataset.setv === 'voice') { appSet.voice = e.target.value; appSetSave(); speak(`${appSet.callsign}, wind two seven zero at eight, cleared to land.`); }
       if (e.target.dataset.setv === 'callsign') { appSet.callsign = e.target.value.trim() || 'Coastguard zero one'; appSetSave(); }
       if (e.target.dataset.setv === 'file') { const f = e.target.files && e.target.files[0]; if (f) f.text().then(settingsImport); e.target.value = ''; }
     });
-  }
-  w.style.display = 'flex'; _setRender();
-}
+  },
+  onOpen: () => _setRender(),
+});
+function toggleSettings() { _setWin.toggle(); }
 function _setRender() {
   const w = document.getElementById('set-wrap'); if (!w) return;
   const on = (k, v, cur) => `<button class="sim-btn ${cur ? 'on' : ''}" data-set="${k}:${v}">${cur ? '켬' : '끔'}</button>`;

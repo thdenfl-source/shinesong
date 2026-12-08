@@ -165,32 +165,28 @@ function scnRender() {
     `<button class="sim-btn on" data-scn="set:${i}" title="기종 · 창 배치까지 맞춰 새로 엽니다">▶ 세트로 시작</button><button class="sim-btn" data-scn="load:${i}">불러오기</button><button class="sim-btn" data-scn="del:${i}">✕</button></div>`).join('')
     : '<div class="scn-empty">저장한 시나리오가 없습니다 — 이름을 넣고 "지금 상태 저장"을 누르십시오.</div>';
 }
-function toggleScenario() {
-  let w = document.getElementById('scn-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'scn-wrap';
+const _scnWin = appModal('scn-wrap', {
+  attr: 'scn',
+  init(w) {
     w.innerHTML = `<div class="scn-box"><div class="scn-bar"><b>🎬 시나리오 (SCN)</b><button class="sim-btn" data-scn="close">✕</button></div>` +
       `<div class="scn-new"><input type="text" maxlength="40" placeholder="이름 (예: 착함 · 야간 · 해상 4)" data-scnv="name"><button class="sim-btn on" data-scn="save">지금 상태 저장</button></div>` +
       `<div class="scn-list" data-scnv="list"></div>` +
       `<div class="scn-io"><button class="sim-btn" data-scn="export">파일로 내보내기</button><label class="sim-btn">파일 들여오기<input type="file" accept=".json,application/json" data-scnv="file" hidden></label></div></div>`;
-    document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-scn]'); if (!b) return;
-      const [k, i] = b.dataset.scn.split(':');
-      if (k === 'close') w.style.display = 'none';
-      else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; uiToast(`"${sc.name}" 저장`); }
-      else if (k === 'load') { if (scnApply(scnList()[+i])) w.style.display = 'none'; }
-      else if (k === 'set') scnStartSet(scnList()[+i]);
-      else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });
-      else if (k === 'export') scnExport();
-    });
     w.querySelector('[data-scnv="file"]').addEventListener('change', e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       f.text().then(scnImport); e.target.value = '';
     });
-  }
-  w.style.display = 'flex'; scnRender();
-}
+  },
+  onClick(v, b, e, w) {
+    const [k, i] = v.split(':');
+    if (k === 'close') _scnWin.close();
+    else if (k === 'save') { const inp = w.querySelector('[data-scnv="name"]'); const sc = scnSave(inp.value); inp.value = ''; uiToast(`"${sc.name}" 저장`); }
+    else if (k === 'load') { if (scnApply(scnList()[+i])) _scnWin.close(); }
+    else if (k === 'set') scnStartSet(scnList()[+i]);
+    else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });
+    else if (k === 'export') scnExport();
+  },
+  onOpen: () => scnRender(),
+});
+function toggleScenario() { _scnWin.toggle(); }
 try { appRegister({ toggleScenario }); } catch (e) { _swallow(e); }

@@ -577,9 +577,9 @@ function unlockScreen() {
   const txt  = document.getElementById('lock-unlock-txt');
   const ov   = document.getElementById('lock-overlay');
   if (!btn || !ov) return;
-  let t0 = 0, raf = null;
+  let t0 = 0;
   const stop = () => {
-    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    frameOff('lockHold');
     t0 = 0; fill.style.width = '0%'; txt.textContent = '길게 눌러 해제';
   };
   const tick = () => {
@@ -588,13 +588,12 @@ function unlockScreen() {
     const p = Math.min(1, el / LOCK_HOLD_MS);
     fill.style.width = (p * 100) + '%';
     txt.textContent = p < 1 ? '해제 중…' : '해제';
-    if (p >= 1) { stop(); unlockScreen(); return; }
-    raf = requestAnimationFrame(tick);
+    if (p >= 1) { stop(); unlockScreen(); }
   };
   btn.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     try { btn.setPointerCapture(e.pointerId); } catch(err) { _swallow(err); }
-    t0 = performance.now(); tick();
+    t0 = performance.now(); tick(); frameOn('lockHold', tick);   // 한 그림 박자(00-sched · 단순화 23)
   });
   ['pointerup','pointercancel','pointerleave'].forEach(ev =>
     btn.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); stop(); }));

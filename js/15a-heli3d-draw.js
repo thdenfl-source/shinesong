@@ -521,18 +521,15 @@ function simCamTxK() {
 function _simCamTxStart(toExt) {
   if (!(((typeof simModeOn !== 'undefined' && simModeOn) || ckCamOn()) && _ml3d && _map3dShown())) { simCamTx = null; return; }
   simCamTx = { toExt, t0: performance.now() };
-  const tick = () => {
-    if (!simCamTx) return;
+  frameOn('simCamTx', () => {   // 한 그림 박자(00-sched · 단순화 23 — 두 번 눌러도 한 줄만 돈다)
+    if (!simCamTx) { frameOff('simCamTx'); return; }
     try { _applyFollow(); } catch (e) { _swallow(e); }
     if (performance.now() - simCamTx.t0 >= SIM_CAM_TX_MS) {
-      simCamTx = null;
+      simCamTx = null; frameOff('simCamTx');
       try { syncChinView(); } catch (e) { _swallow(e); }          // 조종석에 들어선 뒤에 기수
       try { _applyFollow(); } catch (e) { _swallow(e); }
-      return;
     }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  });
 }
 function toggleExtView(on) {
   const was = simExtView;

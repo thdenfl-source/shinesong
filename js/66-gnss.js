@@ -53,20 +53,8 @@ function gnssCas() {
   return out;
 }
 try { if (typeof CAS_VOICE === 'object') Object.assign(CAS_VOICE, { 'APPR UNAVAIL': ['APPROACH NOT AVAILABLE, GO AROUND', true] }); } catch (e) { _swallow(e); }
-function toggleGnss() {
-  let w = document.getElementById('gnss-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'gnss-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-gn]'); if (!b) return;
-      if (b.dataset.gn === 'x') { w.style.display = 'none'; return; }
-      gnssSet(b.dataset.gn);
-    });
-  }
-  w.style.display = 'flex'; _gnssRender();
-}
+const _gnssWin = appModal('gnss-wrap', { cls: 'diag-like', attr: 'gn', onClick: k => gnssSet(k), onOpen: () => _gnssRender() });
+function toggleGnss() { _gnssWin.toggle(); }
 function _gnssRender() {
   const w = document.getElementById('gnss-wrap'); if (!w || w.style.display !== 'flex') return;
   const btn = (v, l) => `<button class="sim-btn ${gnss.mode === v ? 'on' : ''}" data-gn="${v}">${l}</button>`;

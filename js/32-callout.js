@@ -384,7 +384,7 @@ function clAutoState(text) {
   if (now.some(v => v === undefined || v === null)) return null;
   return { ok: now.every(v => okVals.includes(String(v))), now: [...new Set(now)].join('/') };
 }
-setInterval(() => { try { clAutoRefresh(); } catch (e) { _swallow(e); } }, 1000);
+frameOn('clAuto', clAutoRefresh, 1); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 
 // ── 흰수리(KUH-1CG) PTT — CDU AUDIO 의 MIC 로 고른 무전기로 송신한다 ──
 //   COM1 · COM2(VHF-AM) — 놓으면 그 주파수의 관제 시설이 답한다(atcOnTx · 리드백 확인도 Bell 과 같다)

@@ -140,7 +140,7 @@
     rec.timer = setInterval(() => { if (win.closed && wins.includes(rec)) popoutClose(side); }, 500);
     // 본 창이 가려지면(새 창을 전체화면으로 키우면 그 아래에 깔린다) 브라우저가 본 창의 그리기 주기(rAF)를
     // 멈춰 세운다 — 시뮬·3D 지도가 멈춘다. 그때는 새 창의 그리기 주기로 시뮬 한 프레임을 대신 돌리고
-    // 3D 지도를 곧바로 그린다(본 창이 다시 돌기 시작하면 손을 뗀다).
+    // 3D 지도를 곧바로 그린다(frameOn 그림 박자도 함께 · 본 창이 다시 돌기 시작하면 손을 뗀다).
     const pump = () => {
       if (win.closed || !wins.includes(rec)) return;
       try {
@@ -149,6 +149,7 @@
           simStep(now, true);
           popoutRedrawMaps(win);
         }
+        frameKick(now);   // frameOn 그림(계기 · 콘솔 · 시계 …)도 본 창 박자가 멈췄으면 이 창 박자로(00-sched)
       } catch (e) { console.warn('[popout] pump', e); }
       try { win.requestAnimationFrame(pump); } catch (e) { /* 닫히는 중 */ }
     };

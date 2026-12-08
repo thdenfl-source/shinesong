@@ -59,8 +59,7 @@ function _rvcSecMode() { const c = rvc.cfg; return c.sec === 'pass' ? (c.pk ? 'p
 async function rvcPassSet(v) {
   v = String(v || '').trim();
   if (v.length < 4) { _tmToast('🔐 암구호는 4자 이상으로 넣으십시오', 'warn', 3000); return false; }
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('shinesong-radio-pass/v1'), iterations: 100000 }, base, 256));
+  const bits = await pbkdf2Bits(v, new TextEncoder().encode('shinesong-radio-pass/v1'), 100000);
   rvc.cfg.pk = _rvcB64(bits); rvc.cfg.pt = (await _rvcDerive('pass', rvc.cfg.pk)).tag; rvc.cfg.sec = 'pass'; _rvcSave(); _rvcSecUi();
   _tmToast(`🔐 암구호를 넣었습니다 — 표지 🔑 ${rvc.cfg.pt}(같은 암구호를 넣은 사람과 표지가 같아야 합니다)`, 'ok', 3500);
   return true;

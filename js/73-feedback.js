@@ -61,8 +61,7 @@ async function fbAdminUnlock(pw) {
   const S = crypto.subtle, L = FB_KEYS.lock;
   let priv = null;
   try {
-    const base = await S.importKey('raw', _fbTxt(fbQwerty(pw)), 'PBKDF2', false, ['deriveKey']);
-    const k = await S.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: _b64u8(L.s), iterations: L.n }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const k = await S.importKey('raw', await pbkdf2Bits(_fbTxt(fbQwerty(pw)), _b64u8(L.s), L.n), 'AES-GCM', false, ['decrypt']);   // 00-link(단순화 22)
     priv = JSON.parse(new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: _b64u8(L.i) }, k, _b64u8(L.c))));
   } catch (e) { return false; }   // 비밀번호가 다르다(AES-GCM 이 풀리지 않는다)
   fb.adm = {
@@ -86,38 +85,9 @@ async function _fbVerify(m) {
 }
 
 // ── 중계 — 세 곳 모두에 잇는다(한 곳이 남겨 둔 글을 잃어도 다른 곳에 있게) · 검사는 window._teamLinkFactory(가짜 중계) ──
-function _fbMqOpen(url, onMsg) {
-  let pid = 0;
-  const L = { ready: false, closed: false, ws: null, q: [], subs: new Set(), ping: null,
-    _sub(t) { pid = pid % 65000 + 1; try { L.ws.send(_mq.pkt(0x82, [pid >> 8, pid & 255, ..._mq.str(t), 0])); } catch (e) { _swallow(e); } },
-    pub(t, text, retain) { const p = _mq.pkt(retain ? 0x31 : 0x30, [..._mq.str(t), ..._fbTxt(text)]); if (L.ready) { try { L.ws.send(p); } catch (e) { _swallow(e); } } else { L.q.push(p); if (L.q.length > 60) L.q.shift(); } },
-    sub(t) { if (L.subs.has(t)) return; L.subs.add(t); if (L.ready) L._sub(t); },
-    close() { L.closed = true; L.ready = false; rtcLinkUntrack(L); clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
-  rtcLinkTrack(L, 'fb');   // 중계 상태(28)
-  const go = () => {
-    if (L.closed) return;
-    let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { _swallow(e); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer'; _rtcWsStart(L, ws, url);
-    const st = { buf: new Uint8Array(0) };
-    ws.onopen = () => { try { ws.send(_mq.connect('ssf' + Math.random().toString(36).slice(2, 12))); } catch (e) { _swallow(e); } };
-    ws.onmessage = ev => {
-      const nb = new Uint8Array(ev.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
-      for (const p of _mq.parse(st)) {
-        if (p.type === 0x20) {
-          L.ready = true; L.subs.forEach(t => L._sub(t));
-          L.q.splice(0).forEach(x => { try { ws.send(x); } catch (e) { _swallow(e); } });
-          _rtcWsAck(L, ws);
-          clearInterval(L.ping); L.ping = setInterval(() => _rtcPing(L, ws), 30000);
-        } else if (p.type === 0xd0) _rtcPong(L);
-        else if (p.type === 0x30) { try { onMsg(p.topic, p.text); } catch (e) { _swallow(e); } }
-      }
-    };
-    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed && was) setTimeout(go, 3000); };
-    ws.onerror = () => { try { ws.close(); } catch (e) { _swallow(e); } };
-  };
-  go();
-  return L;
-}
+// 중계 하나에 붙는 줄(공용 MQTT 통로 00-link mqLink · 단순화 22) — 중계마다 하나씩 따로(_fbLinks: 모든 중계에 같은 글을 둔다)
+//   이어지지 못하면 그 중계는 쉬고, 이어졌다 끊기면 3초 뒤 다시 · 보내는 글은 모두 남김(retain)이라 이어지기 전에도 줄을 서 기다린다
+function _fbMqOpen(url, onMsg) { return mqLink({ kind: 'fb', cid: 'ssf', url, backMs: 3000, onMsg: (t, x) => onMsg(t, x) }); }
 function _fbLinks() {
   if (fb.links.length) return fb.links;
   const on = (t, x) => _fbRx(t, x);
@@ -278,15 +248,10 @@ function fbAdminExport() {
 }
 
 // ── 화면 ──
-function _fbWrap() {
-  let w = document.getElementById('fb-wrap'); if (w) return w;
-  w = document.createElement('div'); w.id = 'fb-wrap'; document.body.appendChild(w);
-  w.addEventListener('click', e => {
-    if (e.target === w) { fbClose(); return; }
-    const b = e.target.closest && e.target.closest('[data-fb]'); if (!b) return;
-    const k = b.dataset.fb;
-    if (k === 'x') fbClose();
-    else if (k === 'send') fbSend();
+const _fbWin = appModal('fb-wrap', {
+  attr: 'fb',
+  onClick(k) {
+    if (k === 'send') fbSend();
     else if (k.startsWith('v:')) { fb.view = k.slice(2); _fbRender(); }
     else if (k === 'ago') _fbAdminGo();
     else if (k === 'alock') fbAdminLock();
@@ -297,25 +262,29 @@ function _fbWrap() {
       if (st === 'del' && fb.delAsk !== id) { fb.delAsk = id; _fbRenderParts(); return; }   // 지우기는 한 번 더 눌러야
       fb.delAsk = ''; fbAdminSet(id, st);
     }
-  });
-  w.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.fbv === 'text') _fbCount(); });
-  // 창 안 글쇠는 창에서 끝낸다 — 의견을 치는 동안 앱 단축키(V 무전 · 조종 글쇠 등)가 듣지 않게 · Enter(관리자 비밀번호) · Esc(닫기)
-  w.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); fbClose(); }
-    else if (e.key === 'Enter' && e.target.dataset && e.target.dataset.fbv === 'apw') { e.preventDefault(); _fbAdminGo(); }
-  });
-  ['keyup', 'keypress'].forEach(k => w.addEventListener(k, e => e.stopPropagation()));
-  return w;
-}
+  },
+  init(w) {
+    w.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.fbv === 'text') _fbCount(); });
+    // 창 안 글쇠는 창에서 끝낸다 — 의견을 치는 동안 앱 단축키(V 무전 · 조종 글쇠 등)가 듣지 않게 · Enter(관리자 비밀번호) · Esc(닫기)
+    //   (창 밖으로 새지 않으니 창 안 Esc 는 00-ui 모달 틀이 받지 못한다 — 여기서 닫는다 · 창 밖 Esc 는 모달 틀이)
+    w.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); fbClose(); }
+      else if (e.key === 'Enter' && e.target.dataset && e.target.dataset.fbv === 'apw') { e.preventDefault(); _fbAdminGo(); }
+    });
+    ['keyup', 'keypress'].forEach(k => w.addEventListener(k, e => e.stopPropagation()));
+  },
+  onClose: () => _fbClosed(),
+});
+function _fbWrap() { return _fbWin.el(); }
 function fbOpen(view) {
   const w = _fbWrap(); fb.open = true; if (view) fb.view = view;
-  w.style.display = 'flex'; fb.drawn = ''; _fbRender();
+  _fbWin.open(); fb.drawn = ''; _fbRender();
   fbRefresh(false); if (fb.adm) _fbAdminListen();
   setTimeout(() => { const t = w.querySelector(fb.view === 'admin' ? '[data-fbv="apw"]' : '[data-fbv="text"]'); if (t) try { t.focus(); } catch (e) { _swallow(e); } }, 50);
 }
-function fbClose() {
-  const w = document.getElementById('fb-wrap'); if (w) w.style.display = 'none';
+function fbClose() { if (_fbWin.isOpen()) _fbWin.close(); else _fbClosed(); }   // 닫혀 있어도 뒷정리는(예전처럼)
+function _fbClosed() {
   fb.open = false; fb.delAsk = '';
   if (fb.adm) fbAdminLock();   // 관리자는 창을 닫으면 잠근다(같이 쓰는 기기)
   _fbLinksCloseSoon();
@@ -381,7 +350,6 @@ function _fbRenderParts() {
   }, 30);
 }
 
-// 시작 화면의 💡 건의사항 단추 · 앱을 열 때 내 의견 다시 남기기 · Esc
+// 시작 화면의 💡 건의사항 단추 · 앱을 열 때 내 의견 다시 남기기(Esc 는 00-ui 모달 틀이)
 appReady(() => { const b = document.getElementById('gate-fb'); if (b) b.addEventListener('click', () => fbOpen('write')); });
 setTimeout(() => { fbRefresh(false).catch(_swallow); }, 10000);
-appEscOn(() => { if (fb.open) fbClose(); });

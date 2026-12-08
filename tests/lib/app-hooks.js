@@ -43,7 +43,7 @@ function pfdSkGo(m) {
 
 // ── js/12-joystick.js ──
 // 조이스틱 읽기 멈춤 — 검사가 가짜 조종 장치를 끼운다
-function joyStop() { if (_joyRaf != null) { cancelAnimationFrame(_joyRaf); _joyRaf = null; } joyReleaseAll(); }
+function joyStop() { frameOff('joy'); _joyOn = false; joyReleaseAll(); }
 
 // ── js/14b-simgnd.js ──
 // 기종별 최대 상승률

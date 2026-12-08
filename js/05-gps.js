@@ -539,14 +539,14 @@ function _vnavReadoutHtml() {
     `</div>`;
 }
 // UTIL VNAV 화면이 열려 있으면 리드아웃을 1초마다 실시간 갱신(입력 포커스는 유지)
-setInterval(() => {
+frameOn('vnavReadout', () => {
   try {
     if (typeof currentMode !== 'undefined' && currentMode === 'UTIL' && typeof utilTab !== 'undefined' && utilTab === 'VNAV') {
       const el = document.getElementById('vnav-readout');
       if (el) el.innerHTML = _vnavReadoutHtml();
     }
   } catch(e) { _swallow(e); }
-}, 1000);
+}, 1); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 
 function updateTerrainCut() {
   const cv = document.getElementById('tcut-canvas');
@@ -1567,4 +1567,4 @@ function toggleHoldEntry() {
 }
 
 // 항공기가 움직이는 동안 계속 다시 그린다(꺼져 있으면 첫 줄에서 곧장 빠진다)
-setInterval(() => { try { drawHoldEntry(); } catch (e) { _swallow(e); } }, 400);
+frameOn('holdEntry', drawHoldEntry, 2.5); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)

@@ -816,19 +816,16 @@ function b206WbSet(o) {
   for (const k of ['empty', 'pilot', 'copilot', 'rear', 'cargo']) if (Number.isFinite(+o[k])) b206Wb[k] = Math.max(0, +o[k]);
   if (Number.isFinite(+o.gal)) b206FuelSet(+o.gal);
 }
-function b206WbOpen() {
-  let w = document.getElementById('wb-wrap');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'wb-wrap';
+const _b206WbWin = appModal('wb-wrap', {
+  attr: 'wbx', backdrop: false,   // 예전처럼 배경을 눌러도 닫지 않는다(✕ · Esc 로 닫는다)
+  init(w) {
     const row = (k, t, u) => `<label><span>${t}</span><input type="number" inputmode="decimal" data-wb="${k}"><em>${u}</em></label>`;
     w.innerHTML = `<div class="wb-box"><div class="wb-bar"><b>${_R22 ? 'R22' : 'Bell 206B-3'} 무게 · 연료 (W&amp;B)</b><button class="sim-btn" data-wbx="close">✕</button></div>` +
       row('empty', '기본 자중', 'lb') + row('pilot', '조종사', 'lb') + row('copilot', '부조종사 · 교관', 'lb') + row('rear', _R22 ? '가운데 좌석' : '뒷좌석(3석 합)', 'lb') + row('cargo', '화물', 'lb') +
       row('gal', '연료', `gal (최대 ${B206_LIM.fuelCap})`) +
       `<div class="wb-sum" data-wbv="sum"></div><div class="wb-btns"><button class="sim-btn" data-wbx="full">연료 가득</button><button class="sim-btn on" data-wbx="ok">적용</button></div></div>`;
-    document.body.appendChild(w);
-    const read = () => { const o = {}; w.querySelectorAll('[data-wb]').forEach(i => { o[i.dataset.wb] = parseFloat(i.value); }); return o; };
     const sum = () => {
-      const o = read(), gal = clamp(o.gal || 0, 0, B206_LIM.fuelCap);
+      const o = _b206WbRead(w), gal = clamp(o.gal || 0, 0, B206_LIM.fuelCap);
       const gw = ['empty', 'pilot', 'copilot', 'rear', 'cargo'].reduce((a, k) => a + (o[k] || 0), 0) + gal * B206_WB.lbPerGal;
       const over = gw > B206_WB.max;
       const cg = b206Cg(o, gal), cgOk = b206CgOk(cg);
@@ -843,22 +840,25 @@ function b206WbOpen() {
         `<div class="wb-cgbar"><i style="left:${pct(B206_CG.fwd)}%;width:${pct(B206_CG.aft) - pct(B206_CG.fwd)}%"></i><b style="left:${pct(cg)}%" class="${cgOk ? '' : 'over'}"></b></div></div>` + hv;
     };
     w.addEventListener('input', sum);
-    w.addEventListener('click', e => {
-      const b = e.target.closest('[data-wbx]'); if (!b) return;
-      if (b.dataset.wbx === 'close') w.style.display = 'none';
-      else if (b.dataset.wbx === 'full') { w.querySelector('[data-wb="gal"]').value = B206_LIM.fuelCap; sum(); }
-      else if (b.dataset.wbx === 'ok') {
-        b206WbSet(read()); w.style.display = 'none';
-        const gw = b206GrossWt();
-        const cgOk = b206CgOk();
-        uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : '');
-      }
-    });
     w._sum = sum;
-  }
-  w.querySelectorAll('[data-wb]').forEach(i => { i.value = i.dataset.wb === 'gal' ? Math.round(b206FuelGal()) : b206Wb[i.dataset.wb]; });
-  w.style.display = 'flex'; w._sum();
-}
+  },
+  onClick(k, b, e, w) {
+    if (k === 'close') _b206WbWin.close();
+    else if (k === 'full') { w.querySelector('[data-wb="gal"]').value = B206_LIM.fuelCap; w._sum(); }
+    else if (k === 'ok') {
+      b206WbSet(_b206WbRead(w)); _b206WbWin.close();
+      const gw = b206GrossWt();
+      const cgOk = b206CgOk();
+      uiToast(`총중량 ${gw.toFixed(0)} lb · 무게중심 ${b206Cg().toFixed(1)} in · 연료 ${b206FuelGal().toFixed(0)} gal${gw > B206_WB.max ? ' — 최대 총중량 초과!' : ''}${cgOk ? '' : ' — 무게중심 범위 밖!'}`, gw > B206_WB.max || !cgOk ? 'err' : '');
+    }
+  },
+  onOpen(w) {
+    w.querySelectorAll('[data-wb]').forEach(i => { i.value = i.dataset.wb === 'gal' ? Math.round(b206FuelGal()) : b206Wb[i.dataset.wb]; });
+    w._sum();
+  },
+});
+function _b206WbRead(w) { const o = {}; w.querySelectorAll('[data-wb]').forEach(i => { o[i.dataset.wb] = parseFloat(i.value); }); return o; }
+function b206WbOpen() { _b206WbWin.open(); }
 
 // ── 엔진 · 로터 한계 넘음 기록(점검 필요) — 넘을 때마다 알림 · 비행 기록(28-debrief.js) 사건 ──
 //   TOT 시동 927°C 10초 넘게 · 1,093°C · 비행 810°C(빨강) · 738~810°C 5분 넘게 · TQ 100% · N1 105% · N2 105% · NR 107%

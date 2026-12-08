@@ -301,7 +301,7 @@ function _joyAxUsed(i, p) {
     return Object.keys(joyAxes).some(r => { const a = joyAxes[r]; if (!a || a.i !== i) return false; if (!p) return true; if (a.dev) return a.dev === k; const q = _joyAxPad(a); return !!q && q.index === p.index; });
   } catch (e) { return false; }
 }
-let _joyRaf = null;
+let _joyOn = false;   // 읽기 박자가 돌고 있는가(joyStart)
 
 function joySave() { if (lsSetJson('joyBinds', joyBinds)) joyBindsSaved = true; }
 function joyBindOf(actId) {
@@ -795,11 +795,8 @@ function joyMonitor() {
            pads: pads.map(one) };
 }
 
-function _joyLoop() {
-  try { joyPoll(performance.now()); } catch (e) { _swallow(e); }
-  _joyRaf = requestAnimationFrame(_joyLoop);
-}
-function joyStart() { if (_joyRaf == null) _joyLoop(); }
+// 한 그림 박자로 읽는다(00-sched frameOn · 단순화 23) — 본 창이 새 창에 가려져도 새 창 박자로 돈다(00-popout frameKick)
+function joyStart() { if (_joyOn) return; _joyOn = true; frameOn('joy', () => joyPoll(performance.now())); }
 
 window.addEventListener('gamepadconnected', e => {
   try {

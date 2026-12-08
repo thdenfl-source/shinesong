@@ -56,16 +56,12 @@ const HELP_ITEMS = [
   ['TCAS 교통', 'ENV 교통량 — 둘레에 다른 항공기. TA "Traffic" · RA(흰수리) "Climb/Descend". PFD TCAS 창 · 지도 · 3D 에 보인다.'],
   ['평가', '오토로테이션 착지 · VRS 회복(방법 · 시간 · 고도 손실) · 착수(흰수리 플로트) 를 판정해 강평에 남긴다.'],
 ];
-function toggleHelp() {
-  let w = document.getElementById('help-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'help-wrap';
+const _helpWin = appModal('help-wrap', {
+  attr: 'help',
+  init(w) {
     w.innerHTML = `<div class="help-box"><div class="help-bar"><b>❓ 도움말 — 단추와 기능</b><button class="sim-btn" data-help="x">✕</button></div>` +
       `<div class="help-list">${HELP_ITEMS.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div></div>`;
-    document.body.appendChild(w);
-    w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-help="x"]')) w.style.display = 'none'; });
-  }
-  w.style.display = 'flex';
-}
+  },
+});
+function toggleHelp() { _helpWin.toggle(); }
 try { appRegister({ toggleHelp }); } catch (e) { _swallow(e); }

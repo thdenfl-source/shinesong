@@ -18,6 +18,10 @@ export async function run(page, t) {
     o.vel1 = typeof L.velocityLayer; o.velCss = !!document.querySelector('link[href$="leaflet-velocity.min.css"]'); o.qr1 = typeof jsQR;
     o.sat = leafMap.hasLayer(satLayer) || leafMap.hasLayer(osmLayer);
     o.frames = frameStats().list.map(x => x.name);
+    // 단순화 23 — 본 창 박자가 멈추면(새 창이 덮음) 새 창 박자(00-popout pump)가 frameKick 으로 한 번 돌린다 · 막 돈 뒤면 건너뛴다
+    { const t = performance.now(), n0 = _frame.n; _frame.at = t - 500;
+      const k1 = frameKick(t), n1 = _frame.n, k2 = frameKick(t + 10);
+      o.kick = [k1, n1 - n0, k2, !!_frame.raf].join(','); }
     o.hideN = _vis.hide.length;
     const el = document.createElement('div');
     o.ds = [domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '0.5'), domSet(el, 'opacity', '1'), el.style.opacity];
@@ -30,6 +34,7 @@ export async function run(page, t) {
     `2 바람 입자 · QR 읽기도 쓸 때 읽힌다(바람 ${a.vel0}→${a.vel1} · CSS ${a.velCss} · jsQR ${a.qr0}→${a.qr1})`);
   t.ok(a.sat, '5 바탕 타일은 첫 화면(load) 뒤에 붙는다');
   t.ok(['envFx', 'envPrecip', 'sysSnd', 'q3dAuto'].every(k => a.frames.includes(k)), `6 그림 고리를 한 박자에 모은다 (${a.frames.join(' · ')})`);
+  t.eq(a.kick, 'true,1,false,true', '6 본 창 박자가 멈추면 새 창 박자가 한 번 돌리고(본 창 rAF 는 다시 건다) · 막 돈 뒤면 건너뛴다');
   t.ok(a.hideN >= 1, `11 창이 숨으면 쉬는 일(${a.hideN}개 — 소리 등)이 걸려 있다`);
   t.ok(a.ds.join(',') === 'true,false,true,1', `13 같은 값이면 DOM 에 쓰지 않는다 (${a.ds.join(',')})`);
 

@@ -38,23 +38,21 @@ async function _offnRender() {
     <div class="set-note">다시 보기 — 🧰 도구 → 📴 오프라인 안내</div></div>`;
   return st;
 }
+const _offnWin = appModal('offn-wrap', {
+  attr: 'offn',
+  onClick(k, b) {
+    if (k === 'ok') _offnWin.close();
+    else if (k === 'map') { _offnWin.close(); try { toggleTilePrep(); } catch (er) { _swallow(er); } }
+    else if (k === 'app') {
+      b.disabled = true; b.textContent = '받는 중…';
+      offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '앱 파일 준비 완료 — 인터넷 없이도 열립니다'); _offnRender(); });
+    }
+  },
+  onClose: () => offlineNoteMark(),   // 닫으면 본 것으로(✕ · 알겠습니다 · 배경 · Esc · 지도 미리 받기 · 단추)
+});
 function toggleOfflineNote(force) {
-  let w = document.getElementById('offn-wrap');
-  if (w && w.style.display === 'flex' && force !== true) { w.style.display = 'none'; return false; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'offn-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      const b = e.target.closest('[data-offn]');
-      if (e.target === w || (b && (b.dataset.offn === 'x' || b.dataset.offn === 'ok'))) { w.style.display = 'none'; offlineNoteMark(); return; }
-      if (!b) return;
-      if (b.dataset.offn === 'map') { w.style.display = 'none'; offlineNoteMark(); try { toggleTilePrep(); } catch (er) { _swallow(er); } }
-      else if (b.dataset.offn === 'app') {
-        b.disabled = true; b.textContent = '받는 중…';
-        offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '앱 파일 준비 완료 — 인터넷 없이도 열립니다'); _offnRender(); });
-      }
-    });
-  }
-  w.style.display = 'flex';
+  if (force !== true && _offnWin.isOpen()) return _offnWin.close();
+  _offnWin.open();
   return _offnRender();
 }
 function offlineNoteMark() { lsSet(OFFN_KEY, '1'); }

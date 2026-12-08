@@ -140,7 +140,7 @@ function fcpsSync() {
   if (nv) nv.classList.toggle('ap-inh', g(() => gspdOn || gspdCoasting, false));
 }
 try { _fcpsBuild(); } catch (e) { _swallow(e); }
-setInterval(() => { try { fcpsSync(); } catch (e) { _swallow(e); } }, 250);
+frameOn('fcpSimple', fcpsSync, 4); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 
 // ══════════════════════════════════════════════════════
 // PFD 소프트키(터치바) — KUH-1CG FLM 그림 5~8 의 트리. PFD 바로 아래(FCP 맨 위 한 줄) 12칸.
@@ -268,4 +268,4 @@ function pfdSkRender() {
   });
 }
 try { _pfdSkBuild(); } catch (e) { _swallow(e); }
-setInterval(() => { try { pfdSkRender(); } catch (e) { _swallow(e); } }, 250);
+frameOn('pfdSoftkeys', pfdSkRender, 4); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)

@@ -119,27 +119,21 @@ function _pmListen() {
 function _pmListenStop() { try { if (pm.rec) pm.rec.abort(); } catch (e) { _swallow(e); } pm.rec = null; }
 let _pmLast = 0;
 setInterval(() => { const now = performance.now(), dt = Math.min(1, (now - (_pmLast || now)) / 1000); _pmLast = now; try { pmStep(dt); } catch (e) { _swallow(e); } }, 500);
-function toggleCrewPm() {
-  let w = document.getElementById('pm-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'pm-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-pm]'); if (!b) return;
-      const [k, v] = b.dataset.pm.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'on') { pm.on = v === '1'; pm.air = null; pm.once = {}; pm.dev = {}; _pmSave(); _cToast(pm.on ? '👨‍✈️ 가상 부조종사가 함께 탑니다 — 콜아웃 · 편차 경고' : '가상 부조종사 내림'); }
-      else if (k === 'voice') { pm.voice = v === '1'; _pmSave(); }
-      else if (k === 'cl') pmClStart(+v);
-      else if (k === 'ok') pmClAnswer();
-      else if (k === 'stop') pmClEnd(true);
-      else if (k === 'again' && pm.cl) _pmClRead();
-      _pmRender();
-    });
-  }
-  w.style.display = 'flex'; _pmRender();
-}
+const _pmWin = appModal('pm-wrap', {
+  cls: 'diag-like crew-wrap', attr: 'pm',
+  onClick(val) {
+    const [k, v] = val.split(':');
+    if (k === 'on') { pm.on = v === '1'; pm.air = null; pm.once = {}; pm.dev = {}; _pmSave(); _cToast(pm.on ? '👨‍✈️ 가상 부조종사가 함께 탑니다 — 콜아웃 · 편차 경고' : '가상 부조종사 내림'); }
+    else if (k === 'voice') { pm.voice = v === '1'; _pmSave(); }
+    else if (k === 'cl') pmClStart(+v);
+    else if (k === 'ok') pmClAnswer();
+    else if (k === 'stop') pmClEnd(true);
+    else if (k === 'again' && pm.cl) _pmClRead();
+    _pmRender();
+  },
+  onOpen: () => _pmRender(),
+});
+function toggleCrewPm() { _pmWin.toggle(); }
 function _pmRender() {
   const w = document.getElementById('pm-wrap'); if (!w || w.style.display !== 'flex') return;
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
@@ -245,24 +239,18 @@ function _assetMap() {
 }
 let _assetLastT = 0;
 setInterval(() => { const now = performance.now(), dt = Math.min(2, (now - (_assetLastT || now)) / 1000); _assetLastT = now; if (S.running) try { assetStep(dt * (simSpeed || 1)); } catch (e) { _swallow(e); } }, 1000);
-function toggleAssets() {
-  let w = document.getElementById('asset-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'asset-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-as]'); if (!b) return;
-      const [k, v] = b.dataset.as.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'go') { if (!assetDispatch(v, { rescue: v === 'rib' && !!w.querySelector('[data-asv="rescue"]:checked') })) _cToast('둘레에 바다가 없어 띄우지 못했습니다(지형을 아직 모르면 잠시 뒤에)', 'warn'); }
-      else if (k === 'hand') assetHandover();
-      else if (k === 'clear') assetClear();
-      _assetRender();
-    });
-  }
-  w.style.display = 'flex'; _assetRender();
-}
+const _assetWin = appModal('asset-wrap', {
+  cls: 'diag-like crew-wrap', attr: 'as',
+  onClick(val, b, e, w) {
+    const [k, v] = val.split(':');
+    if (k === 'go') { if (!assetDispatch(v, { rescue: v === 'rib' && !!w.querySelector('[data-asv="rescue"]:checked') })) _cToast('둘레에 바다가 없어 띄우지 못했습니다(지형을 아직 모르면 잠시 뒤에)', 'warn'); }
+    else if (k === 'hand') assetHandover();
+    else if (k === 'clear') assetClear();
+    _assetRender();
+  },
+  onOpen: () => _assetRender(),
+});
+function toggleAssets() { _assetWin.toggle(); }
 function _assetRender() {
   const w = document.getElementById('asset-wrap'); if (!w || w.style.display !== 'flex') return;
   const g = _assetGoal();
@@ -373,30 +361,24 @@ setInterval(() => {
 // 앱을 다시 열면 들어가 있던 방으로(12시간 안)
 setTimeout(() => { try { const r = lsJson('wingRoom', null); if (r && r.code && Date.now() - (r.t || 0) < 12 * 3600e3 && !wing.room) wingJoin(r.code, { role: r.role }); } catch (e) { _swallow(e); } }, 2000);
 const WING_QUICK = ['구역 북쪽 맡음', '구역 남쪽 맡음', '요구조자 발견', '현장으로 갑니다', '연료 BINGO — 귀환', '고도 바꿈 — 500ft 차이 유지'];
-function toggleWing() {
-  let w = document.getElementById('wing-wrap');
-  if (w && w.style.display === 'flex') { try { qrScanStop(); } catch (e) { _swallow(e); } w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'wing-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', async e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-wg]'); if (!b) return;
-      const k = b.dataset.wg;
-      try {
-        if (k === 'x') { try { qrScanStop(); } catch (er) { _swallow(er); } w.style.display = 'none'; return; }
-        if (k === 'new') { wingCreate(); }
-        else if (k === 'join') { const v = w.querySelector('[data-wgv="code"]').value; wingJoin(v, { role: w.querySelector('[data-wgv="asatc"]:checked') ? 'atc' : 'pilot' }); }
-        else if (k === 'scan') { const atc = !!w.querySelector('[data-wgv="asatc"]:checked'); const view = w.querySelector('[data-wgv="view"]'); const code = await qrScan(view, /^SS4\|/); view.innerHTML = ''; wingJoin(code, { role: atc ? 'atc' : 'pilot' }); }
-        else if (k === 'leave') wingLeave();
-        else if (k === 'copy') { await navigator.clipboard.writeText(`SS4|${wing.room}|${wing.key}`); _cToast('코드를 복사했습니다'); }
-        else if (k.startsWith('q:')) wingMsg(WING_QUICK[+k.slice(2)]);
-        else if (k === 'send') { const i = w.querySelector('[data-wgv="msg"]'); if (wingMsg(i.value)) i.value = ''; }
-      } catch (er) { _swallow(er); _cToast((er && er.message) || '코드가 맞지 않습니다', 'err'); }
-      _wingRender(true);
-    });
-  }
-  w.style.display = 'flex'; _wingRender(true);
-}
+const _wingWin = appModal('wing-wrap', {
+  cls: 'diag-like crew-wrap', attr: 'wg',
+  async onClick(k, b, e, w) {
+    try {
+      if (k === 'new') { wingCreate(); }
+      else if (k === 'join') { const v = w.querySelector('[data-wgv="code"]').value; wingJoin(v, { role: w.querySelector('[data-wgv="asatc"]:checked') ? 'atc' : 'pilot' }); }
+      else if (k === 'scan') { const atc = !!w.querySelector('[data-wgv="asatc"]:checked'); const view = w.querySelector('[data-wgv="view"]'); const code = await qrScan(view, /^SS4\|/); view.innerHTML = ''; wingJoin(code, { role: atc ? 'atc' : 'pilot' }); }
+      else if (k === 'leave') wingLeave();
+      else if (k === 'copy') { await navigator.clipboard.writeText(`SS4|${wing.room}|${wing.key}`); _cToast('코드를 복사했습니다'); }
+      else if (k.startsWith('q:')) wingMsg(WING_QUICK[+k.slice(2)]);
+      else if (k === 'send') { const i = w.querySelector('[data-wgv="msg"]'); if (wingMsg(i.value)) i.value = ''; }
+    } catch (er) { _swallow(er); _cToast((er && er.message) || '코드가 맞지 않습니다', 'err'); }
+    _wingRender(true);
+  },
+  onOpen: () => _wingRender(true),
+  onClose: () => { try { qrScanStop(); } catch (e) { _swallow(e); } },   // 읽던 QR 카메라를 끈다(✕ · 배경 · Esc · 단추)
+});
+function toggleWing() { _wingWin.toggle(); }
 function _wingRender(full) {
   const w = document.getElementById('wing-wrap'); if (!w || w.style.display !== 'flex') return;
   const peers = Object.values(wing.peers);

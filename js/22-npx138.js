@@ -367,32 +367,28 @@ function npxTableSet(n, k, v) {
   _npxPut(c); _npxSave(); try { npxRender(); } catch (e) { _swallow(e); }
   return true;
 }
-function toggleNpxTable() {
-  let w = document.getElementById('npxtab-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'npxtab-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-nt]'); if (!b) return;
-      const [k, n] = b.dataset.nt.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'kcg') npxLoadKcg();
-      else if (k === 'add') { const used = npx.chans.map(c => c.n); let m = 1; while (used.includes(m) && m < 99) m++; npxTableSet(m, 'name', 'NEW'); }
-      else if (k === 'del') npxTableSet(+n, 'del');
-      else if (k === 'go') { npx.ch = +n; _npxSave(); try { npxRender(); } catch (er) { _swallow(er); } }
-      else if (k === 'sc' || k === 'nb') npxTableSet(+n, k, !npxChan(+n)[k]);
-      _npxTableRender();
-    });
+const _npxTabWin = appModal('npxtab-wrap', {
+  cls: 'diag-like', attr: 'nt',
+  onClick(v) {
+    const [k, n] = v.split(':');
+    if (k === 'kcg') npxLoadKcg();
+    else if (k === 'add') { const used = npx.chans.map(c => c.n); let m = 1; while (used.includes(m) && m < 99) m++; npxTableSet(m, 'name', 'NEW'); }
+    else if (k === 'del') npxTableSet(+n, 'del');
+    else if (k === 'go') { npx.ch = +n; _npxSave(); try { npxRender(); } catch (er) { _swallow(er); } }
+    else if (k === 'sc' || k === 'nb') npxTableSet(+n, k, !npxChan(+n)[k]);
+    _npxTableRender();
+  },
+  init(w) {
     w.addEventListener('change', e => {
       const i = e.target.closest('[data-nti]'); if (!i) return;
       const [k, n] = i.dataset.nti.split(':');
       if (!npxTableSet(+n, k, i.value)) { uiToast(`주파수는 ${NPX_FMIN} ~ ${NPX_FMAX} MHz · 해상 채널은 M16 처럼`, 'warn', 2500); }
       _npxTableRender();
     });
-  }
-  w.style.display = 'flex'; _npxTableRender();
-}
+  },
+  onOpen: () => _npxTableRender(),
+});
+function toggleNpxTable() { _npxTabWin.toggle(); }
 function _npxTableRender() {
   const w = document.getElementById('npxtab-wrap'); if (!w) return;
   const f = v => (+v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0');

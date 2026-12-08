@@ -403,7 +403,7 @@ appEscOn(() => {
 });
 // 자가 맞춤 — 콘솔 창이 보이는데 아직 안 만들어졌거나(검게 비어 누를 수 없음) 크기가 창과 어긋나 있으면 다시 맞춘다.
 // (창을 옮기는 사이 크기 관찰(ResizeObserver)이 놓치는 때가 있다 — 1초마다 가볍게 본다)
-setInterval(() => {
+frameOn('consoleFit', () => {
   Object.keys(OVHD_CONSOLES).forEach(key => {
     try {
       const C = OVHD_CONSOLES[key], wrap = document.getElementById(C.wrap);
@@ -417,7 +417,7 @@ setInterval(() => {
       if (!(r.width > 0) || Math.abs(r.width - C.W * k) > 2 || Math.abs(r.height - C.H * k) > 2) consoleFit(key);
     } catch (e) { _swallow(e); }
   });
-}, 1000);
+}, 1); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 function ovhdBuild() { consoleBuild('ovhd'); }
 function ovhdFit() { consoleFit('ovhd'); }
 function _ovhdEl(id) { return document.querySelector(`.ov-stage [data-ov="${id}"]`); }

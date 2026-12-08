@@ -76,23 +76,17 @@ try { ovhdOn((id, v) => { if (id === 'fireExtRes' && (v === 'MAIN' || v === 'RES
 setInterval(() => { try { fireStep(0.1); } catch (e) { _swallow(e); } }, 100);
 
 // ── 🔥 화재 패널(🧰 도구) — 교관이 불을 넣고 · 병을 채운다 ──
-function toggleFirePanel() {
-  let w = document.getElementById('fire-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'fire-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-fr]'); if (!b) return;
-      const [k, z, n] = b.dataset.fr.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'start') fireStart(z, +n);
-      else if (k === 'reset') fireReset();
-      firePanelRender();
-    });
-  }
-  w.style.display = 'flex'; firePanelRender();
-}
+const _fireWin = appModal('fire-wrap', {
+  cls: 'diag-like', attr: 'fr',
+  onClick(v) {
+    const [k, z, n] = v.split(':');
+    if (k === 'start') fireStart(z, +n);
+    else if (k === 'reset') fireReset();
+    firePanelRender();
+  },
+  onOpen: () => firePanelRender(),
+});
+function toggleFirePanel() { _fireWin.toggle(); }
 function firePanelRender() {
   const w = document.getElementById('fire-wrap'); if (!w || w.style.display !== 'flex') return;
   const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;

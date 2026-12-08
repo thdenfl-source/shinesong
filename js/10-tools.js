@@ -308,7 +308,6 @@ let _fdrTrack      = [];     // interpolated track for playback
 let _fdrRawTrack   = [];     // original GPX points — used for route preview line only
 let _fdrIdx        = 0;      // current playback index
 let _fdrSpeed      = 1;      // playback speed multiplier
-let _fdrRafId      = null;   // requestAnimationFrame handle
 let _fdrWallStart  = 0;      // wall-clock ms when play/resume began
 let _fdrTrackStart = 0;      // track timeMs at start of current play segment
 let _fdrLayer2d    = null;   // Leaflet polyline
