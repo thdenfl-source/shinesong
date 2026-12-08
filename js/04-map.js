@@ -469,7 +469,7 @@ function _demWorker() {
   if (_demW.w) return _demW.w;
   if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') { _demW.off = true; return null; }
   const src = [
-    `'use strict'; const SEA_FLAT_M = ${SEA_FLAT_M}, SEA_BLEND_M = ${SEA_BLEND_M}, RWY_MIN_Z = ${RWY_MIN_Z};`,
+    `'use strict'; const SEA_FLAT_M = ${SEA_FLAT_M}, SEA_BLEND_M = ${SEA_BLEND_M}, RWY_MIN_Z = ${RWY_MIN_Z}, D2R = Math.PI / 180, R2D = 180 / Math.PI;`,   // _demFix 가 쓰는 상수(없으면 활주로 타일에서 일꾼이 꺼졌다)
     seaFlatM.toString(), rwyFlatAt.toString(), rwyFlatM.toString(), _demFix.toString(),
     `self.onmessage = async e => {
       const { id, blob, z, x, y, zones } = e.data;
