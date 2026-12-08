@@ -82,7 +82,7 @@ export async function run(page, t) {
     await wireLoad();
     const o = { n: wire.lines.length, kinds: [...new Set(wire.lines.map(w => w.kind))].sort().join(','), layer: !!(wire.layer2d && leafMap.hasLayer(wire.layer2d)) };
     const near = wireCheck(200); o.near = near ? Math.round(near.m) : null; o.high = wireCheck(2000);
-    o.tool = TOOLS.some(x => x[1] === 'toggleWires') && FIND_ITEMS.some(x => x[1] === 'toggleWires') && OFFN_NEED_NET.some(x => /송전선/.test(x[0]));
+    o.tool = !TOOLS.some(x => x[1] === 'toggleWires') && SCN_EMG.some(x => x[1] === 'toggleWires') && FIND_ITEMS.some(x => x[1] === 'scnEmgOpen' && (x[3] || [])[0] === 'toggleWires') && OFFN_NEED_NET.some(x => /송전선/.test(x[0]));
     toggleWires(false); o.off = !(wire.layer2d && leafMap.hasLayer(wire.layer2d));
     if (keep === null) localStorage.removeItem('wireOn'); else localStorage.setItem('wireOn', keep);
     return o;
@@ -90,7 +90,7 @@ export async function run(page, t) {
   await page.unroute('**/overpass-api.de/**');
   t.ok(hits >= 1 && R.n === 2 && R.kinds === 'aerial,power' && R.layer, `18 송전선 · 케이블 — OSM 자료에서 선만 골라(${R.n}개 · ${R.kinds}) 2D 지도에 그린다`);
   t.ok(R.near !== null && R.near < 150 && R.high === null, `18 전파고도 500ft 아래 · 선까지 ${R.near}m — WIRE 주의 · 높으면 알리지 않는다`);
-  t.ok(R.off && R.tool, '18 끄면 지운다 · 🧰 도구 · 기능 찾기 · 오프라인 안내에 들어 있다');
+  t.ok(R.off && R.tool, '18 끄면 지운다 · 🧰 도구에는 없고 🎬 시나리오 🚨 비상절차 · 기능 찾기 · 오프라인 안내에 들어 있다');
 
   // ── S-92 — 새 탭 ──
   page = await reopenApp(page, { ac: 's92' });

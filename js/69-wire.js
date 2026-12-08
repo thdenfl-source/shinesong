@@ -4,7 +4,7 @@
 //   자료: OpenStreetMap 공개 자료(© OpenStreetMap contributors · ODbL)를 Overpass API 로 지금 자리 둘레만 받는다
 //     power=line(송전선) · power=minor_line(배전선) · aerialway(케이블카 · 삭도) · bridge:structure=suspension|cable-stayed(현수 · 사장교)
 //   좌표를 만들어 넣지 않는다 — 받은 것만 그린다(빠진 선이 있을 수 있다 · 높이는 대부분 없다). 항공 장애물 자료(AIP ENR 5.4)를 대신하지 않는다
-//   켜기: 🧰 도구 → ⚡ 송전선 · 케이블 · 기능 찾기(켠 상태는 이 기기에 남는다 · 처음에는 꺼짐 — 인터넷을 쓴다)
+//   켜기: 🎬 시나리오 → 🚨 비상절차(교관) → ⚡ 송전선 · 케이블 · 기능 찾기(켠 상태는 이 기기에 남는다 · 처음에는 꺼짐 — 인터넷을 쓴다)
 //   경고: 전파고도 500ft 아래에서 선까지 150m 안이면 'WIRE' 주의(같은 선은 20초에 한 번)
 // ══════════════════════════════════════════════════════
 const WIRE_KEY = 'wireOn';
@@ -136,6 +136,7 @@ setInterval(() => {
 }, 1000);
 if (wire.on) setTimeout(() => { try { wireLoad().catch(e => _swallow(e)); } catch (e) { _swallow(e); } }, 3000);
 try { appRegister({ toggleWires }); } catch (e) { _swallow(e); }
-try { if (typeof TOOLS !== 'undefined') { const i = TOOLS.findIndex(t => t[1] === 'toggleTilePrep'); TOOLS.splice(i < 0 ? TOOLS.length : i, 0, ['⚡ 송전선 · 케이블', 'toggleWires']); } } catch (e) { _swallow(e); }
-try { if (typeof FIND_ITEMS !== 'undefined') FIND_ITEMS.push(['⚡ 송전선 · 케이블 장애물', 'toggleWires', '송전선 전선 케이블 와이어 wire 장애물 철탑 케이블카 삭도 현수교 사장교']); } catch (e) { _swallow(e); }
+// 🎬 시나리오 창 🚨 비상절차(교관) 줄 — 조종석 🧰 도구 메뉴에서 옮겼다 · 찾기는 그 창을 열고 누른다
+SCN_EMG.push(['⚡ 송전선 · 케이블', 'toggleWires', () => wire.on ? 'ON' : 'OFF']);
+try { if (typeof FIND_ITEMS !== 'undefined') FIND_ITEMS.push(['⚡ 송전선 · 케이블 장애물(🎬 시나리오 · 🚨 비상절차)', 'scnEmgOpen', '송전선 전선 케이블 와이어 wire 장애물 철탑 케이블카 삭도 현수교 사장교 비상절차 교관', ['toggleWires']]); } catch (e) { _swallow(e); }
 try { if (typeof OFFN_NEED_NET !== 'undefined') OFFN_NEED_NET.push(['⚡ 송전선 · 케이블', '받아 둔 곳만 보입니다']); } catch (e) { _swallow(e); }

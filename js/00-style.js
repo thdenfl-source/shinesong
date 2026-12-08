@@ -1085,6 +1085,10 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #scn-wrap .scn-item { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #22313d; }
 #scn-wrap .scn-item > div { flex: 1; min-width: 0; } #scn-wrap .scn-item small { display: block; color: var(--c-muted); font-size: 11px; }
 #scn-wrap .scn-empty { color: var(--c-muted); padding: 10px 0; }
+/* 🚨 비상절차(교관) — 30-scenario.js SCN_EMG(화재 · 소화 · 송전선 · 케이블) */
+#scn-wrap .scn-emg { padding: 8px 10px 10px; border-top: 1px solid #22313d; }
+#scn-wrap .scn-emg > b { display: block; color: #ffb000; font-size: 13px; margin-bottom: 6px; }
+#scn-wrap .scn-emg > div { display: flex; flex-wrap: wrap; gap: 6px; }
 /* 비행 강평(28-debrief.js) */
 #dbf-wrap { display: none; position: fixed; inset: 0; z-index: 30000; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; }
 #dbf-wrap .dbf-box { width: min(1200px, 96vw); height: min(820px, 94vh); background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; display: flex; flex-direction: column; color: var(--c-text); font-size: 13px; overflow: hidden; }
