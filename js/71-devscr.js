@@ -110,6 +110,14 @@ function _rdPick() {
   if (L.some(x => x[0] === rd.pick)) return rd.pick;
   return (L.find(x => x[0] === 'cdu') || L[0] || ['pfd'])[0];
 }
+// 이 PC 의 새 창(두 번째 모니터) — 기기 분리(중계로 복제)가 아니라 ⧉ POP UP 으로(단순화 6): 진짜 화면을 그 창으로 옮겨
+//   중계 · 복제 없이 그림 · 누름이 그대로다. ⧉ 로 띄울 수 없는 화면(FCP · 기종 전용 창)은 창 위 ⧉ POP UP 을 알려 준다
+function rdPcWin(k) {
+  if (popoutHas('scr-' + k)) return popoutFocus('scr-' + k);   // 이미 떠 있으면 그 창을 앞으로(⧉ 는 한 번 더 누르면 되돌린다)
+  if (popoutScreen(k)) return true;
+  uiToast(`🖥 이 PC 의 새 창에는 그 화면이 든 창 위 ⧉ POP UP 을 누르세요 — ${_rdName(k)}`, 'warn', 4500);
+  return false;
+}
 function rdUrl(s) {
   if (!rd.room) return '';
   const u = new URL('remote.html', location.href);
@@ -723,7 +731,7 @@ const _rdWin = appModal('rd-wrap', {
   attr: 'rd',
   async onClick(k, b) {
     if (k === 'copy') { try { await navigator.clipboard.writeText(rdUrl()); uiToast('주소를 복사했습니다 — 메신저로 기기에 보내도 됩니다', 'ok', 2500); } catch (er) { _swallow(er); } }
-    else if (k === 'win') uiOpenExternal(rdUrl());   // 새 탭 — 두 번째 모니터로 끌어 두면 된다(설치한 앱에서도 앱 창을 덮지 않는다)
+    else if (k === 'win') { if (rdPcWin(_rdPick())) _rdWin.close(); }
     else if (k === 'rekey') rdRekey();
     else if (k === 'stop') { rdStop(); _rdWin.close(); uiToast('📱 기기 분리를 끝냈습니다', 'ok', 2000); }
     else if (k === 'ctl') { rd.ctl = !rd.ctl; _rdSave(); rd.kT = 0; _rdBeat(); _rdUi(); }
@@ -757,8 +765,8 @@ function _rdUi() {
       (PC 에 카메라가 있어야 합니다 · 기기는 인터넷이 될 때 한 번 이 화면을 열고 ☀ → 📥 저장 해 두어야 인터넷 없이도 열립니다)</div>
     <div class="set-note">휴대 기기의 <b>카메라로 QR 을 찍으면</b> <b>${escHtml(_rdName(pick))}</b> 이(가) 열립니다 — 기기에서 누르면(버튼 · 노브 · 슬라이더 · 입력칸) PC 에 그대로 전합니다.
       기기 위 <b>▤</b> 로 다른 화면(지금 기종에 있는 창)으로 바꿀 수 있고, PC 에서 그 창을 닫아도 기기는 계속 봅니다.</div>
-    ${near ? '<div class="set-note rd-warn">⚠ 이 주소(파일 · localhost)는 휴대 기기에서 열 수 없습니다 — 배포된 사이트에서 쓰세요. 이 PC 의 새 창(두 번째 모니터)은 됩니다.</div>' : ''}
-    <div class="set-row"><span>주소</span><div><input class="rd-url" readonly value="${escHtml(url)}"><button class="sim-btn" data-rd="copy">복사</button><button class="sim-btn" data-rd="win" title="이 PC 의 새 창(두 번째 모니터 등)에 고른 화면을 띄운다 — 인터넷 없이">🖥 이 PC 새 창</button></div></div>
+    ${near ? '<div class="set-note rd-warn">⚠ 이 주소(파일 · localhost)는 휴대 기기에서 열 수 없습니다 — 배포된 사이트에서 쓰세요. 이 PC 의 두 번째 모니터는 ⧉ 이 PC 새 창(⧉ POP UP)으로 띄우세요.</div>' : ''}
+    <div class="set-row"><span>주소</span><div><input class="rd-url" readonly value="${escHtml(url)}"><button class="sim-btn" data-rd="copy">복사</button><button class="sim-btn" data-rd="win" title="이 PC 의 새 창(두 번째 모니터 등)에 고른 화면을 ⧉ POP UP 으로 옮겨 띄운다 — 중계 없이">⧉ 이 PC 새 창</button></div></div>
     <div class="set-row"><span>붙은 기기</span><div class="rd-list"></div></div>
     <div class="set-row rd-errs" hidden></div>
     <div class="set-row"><span></span><div>

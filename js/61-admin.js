@@ -247,23 +247,15 @@ function adminInstallHint(force) {
   document.body.appendChild(b);
   return true;
 }
-// ⚙ 설정 창에 '항공 자료 · 고지' · '훈련 기록부' · 백업 상태 줄을 붙인다(33-train4.js _setRender 뒤에)
-appHook('setRender', () => {
-  const w = document.getElementById('set-wrap'), box = w && w.querySelector('.set-box'); if (!box) return;
-  const note = box.querySelector('.set-note');
-  const row = document.createElement('div'); row.className = 'set-row'; row.id = 'adm-set-row';
-  row.innerHTML = '<span>기록 · 자료</span><div><button class="sim-btn" data-admset="tlog">📒 훈련 기록부</button><button class="sim-btn" data-admset="aip">📚 항공 자료 · 고지</button></div>';
-  const st = document.createElement('div'); st.className = 'set-note'; st.id = 'adm-backup-st'; st.textContent = '백업 상태 확인 중…';
-  box.insertBefore(row, note); box.insertBefore(st, note);
-  row.addEventListener('click', e => { const k = e.target.closest('[data-admset]'); if (!k) return; w.style.display = 'none'; if (k.dataset.admset === 'tlog') toggleTrainLog(); else toggleAdminInfo(); });
-  backupStatus().then(b => {
-    st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` (백업 뒤 ${b.newer}건)` : ''} · ` +
-      `저장 보존 ${b.persisted ? '<span class="adm-ok">보장됨</span>' : '<span class="adm-warn">보장 안 됨</span>'}` +
-      (b.ios && !b.standalone ? ' · <b class="adm-warn">홈 화면에 추가하면 기록이 지워지지 않습니다</b>' : '');
-  });
-  // 이름도 '전체 백업'으로 — 기록부 · 시나리오 · 저장 비행까지 들어간다
-  [...box.querySelectorAll('.set-row > span')].forEach(s => { if (s.textContent === '모든 설정') s.textContent = '전체 백업'; });
-});
+// ⚙ 설정 연결 · 자료 탭 — '기록 · 자료' 줄 · 백업 상태 안내(33-train4.js SET_ROWS — 안내 글 앞에 · '전체 백업' 줄은 그 표에)
+setRowAdd({ id: 'adm', t: '기록 · 자료', cat: 'data', b: [['tlog', '📒 훈련 기록부'], ['aip', '📚 항공 자료 · 고지']], close: 1, do: k => k === 'tlog' ? toggleTrainLog() : toggleAdminInfo() }, 'dataNote');
+setRowAdd({ id: 'backupSt', note: 1, cat: 'data', t: () => { backupStatus().then(_admBackupSt, _swallow); return '백업 상태 확인 중…'; } }, 'dataNote');
+function _admBackupSt(b) {
+  const st = document.querySelector('#set-wrap [data-sid="backupSt"]'); if (!st) return;
+  st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` (백업 뒤 ${b.newer}건)` : ''} · ` +
+    `저장 보존 ${b.persisted ? '<span class="adm-ok">보장됨</span>' : '<span class="adm-warn">보장 안 됨</span>'}` +
+    (b.ios && !b.standalone ? ' · <b class="adm-warn">홈 화면에 추가하면 기록이 지워지지 않습니다</b>' : '');
+}
 // 🧰 메뉴에 넣는다(33-train4.js TOOLS — 메뉴는 처음 열 때 만든다) — 진단 기록 앞에
 try {
   if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleTrainLog')) {

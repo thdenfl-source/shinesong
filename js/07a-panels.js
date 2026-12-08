@@ -35,6 +35,18 @@ function scaleCdu() {
 let leftSel = 'pfd', rightSel = 'map';   // 'pfd' | 'map' | 'cdu' | (우측 한정 'plan')
 let midSel  = 'map';                    // 3분할일 때만 사용하는 중앙 패널
 // 처음 켜면 3분할 — 좌 PFD · 중 CDU · 우 MAP 이 기본 구성이다(2분할이면 PFD · MAP).
+// ── 창 배치 저장 한 곳(단순화 9) — 마지막 배치(분할 splitMode · tripleMode2 · 비율 triSplit · quadSplit · splitRatio)와
+//   기종마다의 배치('layout:<기종>' — 50-acui.js 가 적고 되살린다). 처음으로 되돌리기(54-design-c) · 훈련 세트(30-scenario) ·
+//   휴대폰 첫 배치(51-touch)가 모두 이 목록을 쓴다(예전에는 네 파일이 키를 저마다 적어 '처음으로'에서 tripleMode2 가 빠졌다 —
+//   2분할로 바꿔 둔 사람은 되돌려도 다음에 열면 다시 2분할이었다)
+const layoutStore = {
+  acKey: (ac = AC_TYPE) => 'layout:' + ac,
+  keys: (ac = AC_TYPE) => [layoutStore.acKey(ac), 'splitMode', 'tripleMode2', 'triSplit', 'quadSplit', 'splitRatio'],
+  saved: (ac = AC_TYPE) => lsGet('splitMode', null) != null || lsGet(layoutStore.acKey(ac), null) != null,   // 고른 배치가 있나(없으면 처음 배치)
+  reset(ac = AC_TYPE) { for (const k of layoutStore.keys(ac)) lsDel(k); },
+  capture(ac = AC_TYPE) { const o = {}; for (const k of layoutStore.keys(ac)) { const v = lsGet(k, null); if (v != null) o[k] = v; } return o; },
+  put(ac, o) { for (const k of layoutStore.keys(ac)) { if (o && o[k] != null) lsSet(k, o[k]); else lsDel(k); } },   // capture 한 것을 그대로(없는 키는 지운다)
+};
 // 사용자가 2분할을 골라 뒀으면(저장값 '0') 그 뜻을 따른다(배치를 바꾼 뒤로는 새 키로 본다).
 let tripleMode = true;                  // 3분할(PFD·CDU·MAP) 여부 — 4분할도 가운데 창을 쓰므로 함께 참
 // 4분할 — 위에 PFD · 3D · MAP, 아래에 CDU(아래 창 botSel)

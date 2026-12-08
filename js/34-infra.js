@@ -82,7 +82,7 @@ const DIAG_FILE_LABEL = {
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '13b-fcpser': 'FCP 패널(USB)', '13c-fcpfw': 'FCP 패널 코드', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR',
-  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
+  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '31b-help-guide': '도움말 — 사용 안내 글', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
   '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 조작기 · EO/IR', '37d-msnwin': '전탐석 해도 · Vendor 창',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '부조종사 · 협동 자산 · 협동 비행', '41-atc': 'ATC 관제석',
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
@@ -370,11 +370,7 @@ function tileAreaAdd(name, lat, lon, nm) {
   tileAreasSave(a); return a;
 }
 function _fplPts() { try { return (S.wps || []).map(w => ({ lat: +w.lat, lon: +w.lon })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)); } catch (e) { return []; } }
-// 인터넷이 끊기면 알린다 — 받아 둔 지도로 계속 돈다
-try {
-  window.addEventListener('offline', () => { uiToast('인터넷 끊김 — 받아 둔 지도(🧰 → 🗺 지도 미리 받기)로 계속합니다', 'warn', 5000); });
-  window.addEventListener('online', () => { uiToast('인터넷 다시 연결됨'); });
-} catch (e) { _swallow(e); }
+// (인터넷이 끊기고 이어질 때의 알림은 67-offline.js 한 곳 — 단순화 5: 여기 · 53 · 67 이 저마다 띄워 한 번에 셋이 떴다)
 // 받기 — 이미 캐시에 있으면 건너뛴다. 위성 사진은 3D(?blankTile=false)와 2D · MFD(꼬리표 없음) 두 이름으로 넣는다
 const tilePrep = { busy: false, stop: false, done: 0, have: 0, fail: 0, total: 0 };
 async function tilesPrefetch(list, onProgress) {

@@ -17,12 +17,12 @@ export async function run(page, t) {
 
   // ── 1 ⚙ 설정 🖥 화면 탭 → 큰 단추 '켬' ──
   await page.evaluate(() => toggleSettings());
-  await page.click('#set-wrap [data-act="dzSetTab"][data-cat="view"]');
-  const vis = await page.evaluate(() => { const r = document.getElementById('glove-set-row'), g = document.getElementById('glove-gap-row'); return !!r && !!g && r.offsetParent !== null && g.offsetParent !== null; });
-  await page.click('#glove-set-row [data-act="gloveSet"][data-arg="[true]"]');
+  await page.click('#set-wrap .dz-set-tabs [data-act="setRowTab"][data-cat="view"]');
+  const vis = await page.evaluate(() => { const r = document.querySelector('#set-wrap [data-sid="glove"]'), g = document.querySelector('#set-wrap [data-sid="gloveGap"]'); return !!r && !!g && r.offsetParent !== null && g.offsetParent !== null; });
+  await page.click(`#set-wrap [data-sid="glove"] [data-arg='["glove",true]']`);
   await page.waitForFunction(() => document.documentElement.classList.contains('glove'), null, { timeout: 5000 }).catch(() => {});
   const S1 = await H();
-  const L1 = await page.evaluate(() => ({ ls: localStorage.getItem('gloveMode'), on: (document.querySelector('#glove-set-row .sim-btn.on') || {}).textContent || '' }));
+  const L1 = await page.evaluate(() => ({ ls: localStorage.getItem('gloveMode'), on: (document.querySelector('#set-wrap [data-sid="glove"] .sim-btn.on') || {}).textContent || '' }));
   t.ok(vis && S1.cls && S1.h >= 40 && S1.h > S0.h && S1.fs > S0.fs && /"on":true/.test(L1.ls || '') && L1.on === '켬',
     `🖥 화면 탭 → 큰 단추 켬 — 단추 높이 ${S0.h.toFixed(0)} → ${S1.h.toFixed(0)}px · 글자 ${S0.fs} → ${S1.fs}px · 저장`);
 
@@ -54,9 +54,9 @@ export async function run(page, t) {
 
   // ── 4 간격 고르기 — '끔'이면 두 번 다 · 손가락 누름(pointerdown)도 같은 규칙 ──
   await page.evaluate(() => { toggleSettings(); });
-  await page.click('#set-wrap [data-act="dzSetTab"][data-cat="view"]');
-  await page.click('#glove-gap-row [data-act="gloveSet"][data-arg="[null,0]"]');
-  const G0 = await page.evaluate(() => ({ gap: glove.gap, on: glove.on, lbl: (document.querySelector('#glove-gap-row .sim-btn.on') || {}).textContent || '' }));
+  await page.click('#set-wrap .dz-set-tabs [data-act="setRowTab"][data-cat="view"]');
+  await page.click(`#set-wrap [data-sid="gloveGap"] [data-arg='["gloveGap",0]']`);
+  const G0 = await page.evaluate(() => ({ gap: glove.gap, on: glove.on, lbl: (document.querySelector('#set-wrap [data-sid="gloveGap"] .sim-btn.on') || {}).textContent || '' }));
   await page.evaluate(() => { toggleSettings(false); const w = document.getElementById('set-wrap'); if (w) w.style.display = 'none'; window.__gn.a = 0; });
   await page.mouse.click(ax, ay); await page.mouse.click(ax, ay);
   const N5 = await page.evaluate(() => window.__gn.a);

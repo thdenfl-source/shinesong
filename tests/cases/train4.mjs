@@ -92,13 +92,13 @@ export async function run(page, t) {
     appSet.callsign = 'Coastguard zero one'; appSetSave();
     // 모든 설정 — 조이스틱 배정 · 단위도 들어가고, 들여오면 되돌아온다 · 단위 단추
     localStorage.setItem('joyBinds', JSON.stringify({ 3: 'gspd' }));
-    sw.querySelector('[data-set="unit:alt=m"]').click(); o.unitM = unitAlt === 'm' && localStorage.getItem('unitAlt') === 'm';
+    sw.querySelector(`[data-arg='["unit-alt","m"]']`).click(); o.unitM = unitAlt === 'm' && localStorage.getItem('unitAlt') === 'm';
     const all = settingsCollect(); o.allKeys = !!all.joyBinds && all.unitAlt === 'm' && /조종 장치/.test(settingsSummary(all)) && /단위/.test(settingsSummary(all));
-    document.querySelector('#set-wrap [data-set="unit:alt=ft"]').click();
+    document.querySelector(`#set-wrap [data-arg='["unit-alt","ft"]']`).click();
     localStorage.removeItem('joyBinds');
     o.imp = settingsImport(JSON.stringify({ joyBinds: all.joyBinds, unitAlt: 'm' })) === 2 && localStorage.getItem('joyBinds') === all.joyBinds;
     setUnit('alt', 'ft'); localStorage.removeItem('joyBinds');
-    o.joyRow = !!document.querySelector('#set-wrap [data-set="joy:1"]') && !!document.querySelector('#set-wrap [data-set="kbd:1"]');
+    o.joyRow = !!document.querySelector('#set-wrap [data-sid="joyMap"] .sim-btn') && !!document.querySelector('#set-wrap [data-sid="keys"] .sim-btn');
     sw.style.display = 'none';
     // 도구 메뉴 — 누르면 메뉴 · 메뉴에서 설정
     toggleTools(); const tm = document.getElementById('tools-menu');
@@ -120,6 +120,67 @@ export async function run(page, t) {
   t.ok(M.unitM && M.allKeys && M.imp && M.joyRow, `⚙ 설정 — 단위 단추 · 조이스틱 줄 · 모든 설정(조이스틱 배정 · 단위)을 묶음별로 내보내고 들여온다 (${M.unitM} ${M.allKeys} ${M.imp} ${M.joyRow})`);
   t.ok(M.tools && M.toolSet, '🧰 도구 메뉴 — 시나리오 · 환경 · 강평 · 설정 · 도움말');
   t.ok(M.dust > 0.6 && M.dust0 < 0.1, `브라운아웃 — 모래 위 15ft 호버면 먼지가 가린다 (${M.dust.toFixed(2)})`);
+
+  // ── METAR 하나로(단순화 8) — CDU Weather · 지도 공항 팝업 · 자동 METAR · 🌙 ENV 가 같은 받기(metarFetch) · 같은 읽기(metarParse) ──
+  //   바깥 인터넷은 쓰지 않는다 — fetch 를 이 검사 안에서만 바꿔 끼운다(VATSIM 직접 주소만 답한다)
+  const MT = await page.evaluate(async () => {
+    const o = {}, raw = 'RKSS 151500Z 32015G25KT 2000 -RA BR BKN008 OVC020 03/01 Q1012';
+    const oat0 = window._oatSurfaceC, q0 = window._qnhHpa, e0 = { ...env }, w0 = [windDir, windSpd], s0 = { lat: S.lat, lon: S.lon, running: S.running }, auto0 = [autoMetarOn, _autoMetarLast];
+    // 같은 읽기 — CDU 화면(renderWxMetar)과 ENV(envFromMetar)가 metarParse 하나를 부르고 같은 값을 쓴다
+    const seen = [], mp0 = window.metarParse; window.metarParse = r => { seen.push(r); return mp0(r); };
+    const el = document.createElement('div'); renderWxMetar(raw, el, 'RKSS'); const ev = envFromMetar(raw, 59);
+    window.metarParse = mp0;
+    const p = metarParse(raw), rows = Object.fromEntries([...el.querySelectorAll('div > span:first-child')].map(s => [s.textContent, s.nextElementSibling.textContent]));
+    o.seen = seen.length === 2 && seen.every(r => r === raw);
+    o.p = [p.wind.dir, p.wind.spd, p.wind.gust, p.visM, p.wx.join(' '), p.rain, p.ceil, p.temp, p.qnh].join(',');
+    o.cdu = [rows.WIND, rows.VIS, rows.WX, rows.SKY, rows.QNH].join(' | ');
+    o.env = [ev.wind.dir, ev.wind.spd, ev.env.gust, ev.env.vis, ev.env.ceil, ev.env.rain].join(',');
+    o.apply = window._oatSurfaceC === 3 && window._qnhHpa === 1012;   // CDU 로 본 METAR 가 PFD OAT · QNH 로
+    // 고친 것 — 세기(− · +) · CB 붙은 구름 · 어는 비 · 섞인 비눈 · 미국식 법정 마일
+    const q = s => metarParse(s);
+    o.fix = [q('RKSS 080600Z 32010KT 2500 +TSRA BKN020CB 18/16 Q1004').ceil === 2000, q('RKSS 080600Z 32010KT 3000 FZRA OVC010 M01/M02 Q1012').rain === 1,
+      q('RKSS 080600Z 32010KT 3000 RASN OVC010 01/M01 Q1012').snow === 1, Math.abs(q('KORD 081251Z 27010KT 1/2SM -SN OVC008 M05/M07 A2990').visKm - 0.8045) < 1e-9,
+      q('RKSS 080600Z 34008KT 9999NDV SCT030 10/M05 Q1030').visM === 9999, q('RKSS 080600Z 34008KT 9999 FEW020 20/15 Q0998=').qnh === 998].join(',');
+    // 같은 받기 — 배경(자동 METAR · ENV)은 IVAO → 안 되면 VATSIM 차례로 · 화면(CDU · 지도 팝업)은 metar-taf.com 까지 셋을 한꺼번에
+    const f0 = window.fetch, calls = [], vat = 'https://metar.vatsim.net/metar.php?id=RKSS';
+    let body = raw;
+    window.fetch = async u => { calls.push(String(u)); if (String(u) === vat) return new Response(body); throw new TypeError('Failed to fetch'); };
+    try {
+      _wxCache.clear();
+      const ap = WX_AIRPORTS.find(a => a.icao === 'RKSS'); S.lat = ap.lat + 0.1; S.lon = ap.lon;
+      const near = await metarNearest(60, 3000);
+      const iv = calls.findIndex(u => /ivao/.test(u)), va = calls.indexOf(vat);
+      o.near = !!near && near.icao === 'RKSS' && near.raw === raw && iv >= 0 && iv < va && !calls.some(u => /metar-taf/.test(u));
+      o.far = metarNearest(0.01) === null;   // 가까운 공항이 그 안에 없으면 받지 않는다
+      // 🌙 ENV 'METAR 로 맞추기' — 같은 길(IVAO 먼저) · 같은 캐시(받은 VATSIM 은 10분 동안 다시 두드리지 않는다)
+      calls.length = 0; const r = await envMetarNearest();
+      o.envNear = !!r && r.wind.dir === 320 && r.env.vis === 1.5 && env.vis === 1.5 && windSpd === 15 && calls.some(u => /ivao/.test(u)) && !calls.includes(vat);
+      // 자동 METAR(30초 박자 · 5분마다) — 같은 받기 · 같은 읽기로 PFD OAT · QNH
+      _wxCache.clear(); body = 'RKSS 151500Z 32015KT 9999 FEW030 M05/M10 Q0998'; autoMetarOn = true; _autoMetarLast = 0; S.running = true;
+      await _autoMetarTick(); S.running = s0.running;
+      o.auto = window._oatSurfaceC === -5 && window._qnhHpa === 998 && _autoMetarLast > 0;
+      // 화면 — 셋을 한꺼번에(먼저 온 유효한 것)
+      _wxCache.clear(); calls.length = 0; body = raw; const all = await metarFetch('RKSS', null, true);
+      o.all = all === raw && calls.some(u => /ivao/.test(u)) && calls.includes(vat) && calls.some(u => /metar-taf/.test(u));
+      // 못 받으면 ''(CDU 는 'METAR 없음' · ENV 는 알림)
+      _wxCache.clear(); body = null; window.fetch = async () => { throw new TypeError('Failed to fetch'); };
+      o.none = (await metarFetch('RKSS', null)) === '' && (await metarFetch('RKSS', null, true)) === '';
+    } finally {
+      window.fetch = f0; _wxCache.clear(); Object.assign(S, s0); envSet(e0); [windDir, windSpd] = w0; [autoMetarOn, _autoMetarLast] = auto0;
+      window._oatSurfaceC = oat0; window._qnhHpa = q0;
+    }
+    return o;
+  });
+  t.ok(MT.seen, 'METAR 읽기 하나 — CDU 화면과 ENV 가 같은 metarParse 를 부른다');
+  t.eq(MT.p, '320,15,25,2000,-RA BR,1,800,3,1012', 'metarParse — 바람 · 시정 · 현상(세기 포함) · 비 · 구름 밑면 · 기온 · QNH');
+  t.eq(MT.cdu, '320° 15KT G25KT | 2000m | -RA BR | BKN 800ft  OVC 2000ft | Q1012 hPa', 'CDU METAR 화면 — 같은 값으로 쓴 글');
+  t.eq(MT.env, '320,15,10,1.5,1000,1', 'ENV — 같은 값으로 고른 단계(320°/15kt G+10 · 1.5km · 1000ft · 약한 비)');
+  t.ok(MT.apply, 'CDU 로 본 METAR 가 PFD OAT · QNH 로(예전처럼)');
+  t.eq(MT.fix, 'true,true,true,true,true,true', '하나로 모으며 고친 것 — CB 구름 밑면 · 어는 비 · 섞인 비눈 · 법정 마일 · 9999NDV · 끝 =');
+  t.ok(MT.near && MT.far, 'metarNearest — 가까운 공항 · IVAO 먼저, 안 되면 VATSIM(metar-taf 는 두드리지 않는다) · 범위 밖이면 받지 않는다');
+  t.ok(MT.envNear, "🌙 ENV 'METAR 로 맞추기' — 같은 받기(IVAO 먼저) · 같은 캐시(받은 것은 다시 두드리지 않는다) · 바람 · 시정을 맞춘다");
+  t.ok(MT.auto, '자동 METAR — 같은 받기 · 같은 읽기로 PFD OAT(−5°C) · QNH(998) 를 맞춘다');
+  t.ok(MT.all && MT.none, "화면(CDU · 지도 팝업)은 IVAO · VATSIM · metar-taf 셋을 한꺼번에 · 못 받으면 ''");
 
   // ── 착수(흰수리 비상 플로트) ──
   const D = await page.evaluate(() => {

@@ -1002,7 +1002,6 @@ appRegister({
   addStarWps,
   cduFullScreen,
   clearFP,
-  closeHelp,
   closePdfViewer,
   closeWxPanel,
   cycleIntercept,

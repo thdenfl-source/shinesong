@@ -74,8 +74,7 @@ function _tzMount() {
 // 좁은 세로 화면 — 처음이면 2분할
 function _tzPhoneLayout() {
   try {
-    const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
-    if (lsGet('splitMode', null) || lsGet('layout:' + ac, null)) return false;
+    if (layoutStore.saved()) return false;   // 고른 배치가 있으면 그대로(07a-panels.js)
     if (!(window.innerWidth < 600 && window.innerHeight > window.innerWidth)) return false;
     setSplitMode(2); return true;
   } catch (e) { _swallow(e); }

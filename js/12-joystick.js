@@ -313,7 +313,6 @@ function joyCodeLabel(code) {
   const dev = _joyCodeDev(code);
   if (dev) return `${joyDevShort(dev)} · ${joyCodeLabel(_joyCodeRaw(code))}`;
   if (code[0] === 'b') return `버튼 ${code.slice(1)}`;
-  if (code[0] === 'k') return `키 ${code.slice(1)}`;
   if (code[0] === 'h') {
     const d = code.replace(/^h\d+/, '');
     return `햇 ${code.slice(1, code.length - d.length)} ${JOY_HAT_LBL[d] || d}`;
@@ -377,7 +376,6 @@ function toggleJoy() {
 
 // 연결이 끊기거나 기능을 끌 때 — 누르고 있던 동작을 반드시 놓는다
 function joyReleaseAll() {
-  try { Object.keys(_joyKeys).forEach(c => delete _joyKeys[c]); } catch (e) { _swallow(e); }
   Object.keys(_joyDown).forEach(code => {
     const a = _joyActOf(code);
     if (a && a.kind === 'hold' && a.off) { try { a.off(); } catch (e) { _swallow(e); } }
@@ -452,32 +450,32 @@ function _joyEdge(code, pressed, now) {
   }
 }
 
-// ── 키 이벤트로 올라오는 버튼(안드로이드) ──
-// 안드로이드는 조종 장치의 버튼을 게임패드 버튼이 아니라 '키' 로 넘겨 주는
-// 기종이 많다(축·햇만 Gamepad API 로 오고 버튼은 조용한 증상). 그래서 키도
-// 같은 입력으로 받아 배정할 수 있게 한다. 배정한 키만 듣는다(배정 대기 제외).
-const _joyKeys = {};              // code → true (지금 눌려 있는 키)
-function joyKeyCode(e) { return 'k' + (e.code || e.keyCode); }
-// 이 키를 조종 장치 설정에서 배정해 두었는가 — 그러면 이쪽이 맡는다.
-// 키보드 단축키(07-sim.js)가 같은 키를 또 받으면 한 번 누름이 두 번 걸린다.
-function joyKeyOwned(e) { return joyOn && !!joyBinds[joyKeyCode(e)]; }
-function _joyKeyTyping(t) {
-  return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
-}
-appKeyOn('down', e => {
-  if (!joyOn || e.repeat || _joyKeyTyping(e.target)) return;
-  const code = joyKeyCode(e);
-  if (!joyCapture && !joyBinds[code]) return;   // 배정하지 않은 키는 건드리지 않는다
-  e.preventDefault();
-  _joyKeys[code] = true;
-  _joyEdge(code, true, (typeof performance !== 'undefined') ? performance.now() : 0);
-});
-appKeyOn('up', e => {
-  const code = joyKeyCode(e);
-  if (!_joyKeys[code]) return;
-  delete _joyKeys[code];
-  _joyEdge(code, false, (typeof performance !== 'undefined') ? performance.now() : 0);
-});
+// ── 글쇠로 부르는 동작 — 글쇠 배정은 ⌨ 단축키(76-keys.js) 한 곳(단순화 7 · 안드로이드에서 키로 올라오는 버튼도) ──
+// keyRemap 표의 '글쇠 → joy:<동작>' 을 00-ui.js 가 다른 처리보다 먼저 받아 여기로 보낸다(그 글쇠의 다른 처리는 받지 않는다).
+//   hold — 누르는 동안 · repeat — JOY_REPEAT_DELAY 뒤 이어서(글쇠 자동 반복은 쓰지 않는다)
+const _joyKeyHeld = {};   // 동작 id → 놓는 함수
+keyRemap.act = (id, e) => {
+  const a = JOY_ACT_BY_ID[id], h = _joyKeyHeld[id]; if (!a) return;
+  try {
+    if (e.type === 'keyup') { if (h) { delete _joyKeyHeld[id]; h(); } return; }
+    if (h || e.repeat || window.gateLocked) return;
+    if (!joyOn && !kbdShortcuts) return;   // 조종 장치 · 키보드 단축키를 모두 끄면 글쇠 동작도 쉰다(예전 조이스틱 화면 글쇠는 조종 장치를 켤 때만 들었다)
+    if (a.kind === 'hold') { a.on(); _joyKeyHeld[id] = () => a.off(); return; }
+    a.run();
+    if (a.kind === 'repeat') { const go = repeatTimer(); go(() => { try { a.run(); } catch (er) { _swallow(er); } }, JOY_REPEAT_INT, JOY_REPEAT_DELAY - JOY_REPEAT_INT); _joyKeyHeld[id] = go.stop; }
+  } catch (er) { _swallow(er); }
+};
+// 창을 떠나면 keyup 이 오지 않는다 — 누르고 있던 동작을 놓는다
+window.addEventListener('blur', () => Object.keys(_joyKeyHeld).forEach(id => keyRemap.act(id, { type: 'keyup' })));
+// 예전 조이스틱 화면의 글쇠 배정('k<글쇠>')을 ⌨ 표로 한 번 옮긴다(⌨ 에서 이미 바꾼 글쇠면 그쪽이 이긴다 — 예전에도 그랬다)
+(function joyKeyMigrate() {
+  const ks = Object.keys(joyBinds).filter(c => c[0] === 'k'); if (!ks.length) return;
+  const M = Object.assign({}, keyRemap.map);
+  ks.forEach(c => { const p = c.slice(1); if (!M[p] && JOY_ACT_BY_ID[joyBinds[c]]) M[p] = 'joy:' + joyBinds[c]; delete joyBinds[c]; });
+  keyRemapSet(M); if (Object.keys(keyRemap.map).length) lsSetJson('keyRemap', keyRemap.map); joySave();
+})();
+// 배정 대기 중에 글쇠를 누르면 — 글쇠는 ⌨ 단축키에서 배정한다고 알린다
+appKeyOn('down', e => { if (joyCapture && !e.repeat && !appKeyTyping(e)) uiToast('글쇠(키보드 · 키로 올라오는 버튼)는 ⌨ 단축키 바꾸기에서 배정합니다', '', 2500); });
 
 // ══ 아날로그 축 배정(SIM 모드 조종간) ══
 // 버튼과 달리 '얼마나 밀었는가' 가 그대로 쓰인다. 기종마다 축 번호가 달라
@@ -689,8 +687,6 @@ function _joyAxCaptureStep(pads) {
 function joyPoll(now) {
   // 시작 잠금(00-lock.js)이 걸려 있는 동안에는 조이스틱이 앱을 움직이지 않는다
   if (window.gateLocked) return;
-  // 눌려 있는 키의 연속 동작(repeat)도 여기서 돈다 — 장치가 없어도 듣는다
-  Object.keys(_joyKeys).forEach(code => _joyEdge(code, true, now));
   const pads = joyPads();
   _joyPadList = pads;
   if (!pads.length) { joyPadName = ''; joyActiveIdx = -1; joyReleaseAll(); return; }

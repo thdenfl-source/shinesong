@@ -555,7 +555,7 @@ document.addEventListener('keydown', e => {
 appKeyOn('down', e => {
   if (e.key !== 'v' && e.key !== 'V') return;
   if (acIs('cn235') || e.ctrlKey || e.metaKey || e.altKey || appKeyTyping(e)) return;   // CN-235 는 제 키 처리(43-cn235panel)
-  if (!kbdShortcuts || joyKeyOwned(e)) return;   // 조종 장치에 배정한 키
+  if (!kbdShortcuts) return;
   e.preventDefault(); if (e.repeat || rvc.keyPtt) return;
   rvc.keyPtt = true; radioPtt(true);
 });

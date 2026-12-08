@@ -85,6 +85,7 @@
 - `00-ui.js` — `libNeed('pdf'|'zip'|'qr'|'qrread'|'velocity')`(쓸 때 읽는 라이브러리 · LIB_SRC · LIB_CSS) · `appHook` · `appHookRun` · `appHookPipe`(파일끼리 '있으면 부른다' 대신 걸이) · `appAudioCtx` · `appKeyOn` · `appEscOn` · `appKeyTyping`(키 묶음 · Esc) · `escHtml` · `appDownload` · `canvasPx` · `canvasFit`(캔버스 화소를 보이는 크기 × 배율에) · `holdRepeat`(누르고 있기) · `appReady` · `fetchT` · `sigT`(시간 넘으면 끊는 fetch) · `appModal('xx-wrap', { attr, onClick, onOpen, onClose, backdrop, keep })`(모달 창 — 그릇 · 배경 닫기 · ✕ · Esc · data- 단추를 짜지 않는다)
 - `00-link.js` — `mqLink({ kind, cid, url, subs, onMsg })`(MQTT 중계 한 줄 — 잇기 · 다시 잇기 · 살아 있나) · `pbkdf2Bits(비밀, salt, 횟수)`(PBKDF2 — 새 암호 키도 이것으로) · `rtcLinkOpen`(기기 분리 · 협동 비행)
 - `02-math.js` — `clamp` · `FT2M` · `NM2M` · `M_PER_DEG` · `mPerDegLon` · `llOffM` · `llNEm`(짧은 거리 위경도 ↔ 북 · 동 m — 111320 · 110540 을 다시 쓰지 않는다) · `01-state.js` — `simRate` · `_swallow(e)`(삼킨 예외를 진단 기록에 — 빈 catch 대신)
+- 화면 기능(단순화 D) — `07a-panels.js` `layoutStore`(창 배치 키 한 곳 · capture · put · reset · saved · acKey) · `09-cdu.js` `metarFetch(icao, sig, all)` · `metarNearest(maxNm, ms)` · `metarParse(raw)` · `metarApply(p)`(METAR 받기 · 읽기 하나) · `31-help.js` `helpOpen(tab, card)`(❓ 창 하나 — guide · items · tour · new · 사용 안내 본문은 `31b-help-guide.js` 를 열 때 읽는다) · `33-train4.js` `SET_ROWS` · `setRowAdd(줄, 앞 id)`(⚙ · CDU 설정 · 조종장치가 같은 줄 표 — 뒤 파일은 DOM 을 끼우지 않고 줄을 더한다 · 글쇠 배정은 ⌨ 단축키 한 곳) · `55-sar-pattern.js` `sarPatVerts`(수색 패턴 꼭짓점 셈 하나)
 - 늘 읽히는 앞 파일의 함수는 `typeof X === 'function'` 으로 감싸지 않고 바로 부른다(check-globals 가 군더더기 가드를 잡는다) — SIM 파일 · 기종 전용 파일(늦게 읽힘)의 함수만 '있으면 부른다'.
 
 ### 캐시 버전 올리기

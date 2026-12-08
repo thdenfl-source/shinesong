@@ -192,7 +192,6 @@ appKeyOn('down', e => {
   if (!kbdShortcuts) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (appKeyTyping(e)) return;
-  if (typeof joyKeyOwned === 'function' && joyKeyOwned(e)) return;   // 조종 장치에 배정한 키
   const m = _keyMap[e.key];
   if (!m) return;
   e.preventDefault();
@@ -204,7 +203,6 @@ appKeyOn('down', e => {
   if (!kbdShortcuts) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (appKeyTyping(e)) return;
-  if (typeof joyKeyOwned === 'function' && joyKeyOwned(e)) return;   // 조종 장치에 배정한 키
   if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) forceTrim(); return; }
   if (e.key === ' ' || e.code === 'Space') {
     e.preventDefault();                        // 페이지 스크롤 방지

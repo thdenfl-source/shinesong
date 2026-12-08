@@ -96,11 +96,12 @@ export async function run(page, t) {
     const o = settingsExport(); r.inExport = typeof o.trainLog === 'string' && JSON.parse(o.trainLog).length === 1;
     const b1 = await backupStatus(); r.stamped = b1.last > 0 && b1.days === 0 && b1.newer === 0;
     toggleSettings(); const w = document.getElementById('set-wrap');
-    r.row = !!w.querySelector('#adm-set-row [data-admset="tlog"]') && !!w.querySelector('#adm-set-row [data-admset="aip"]');
+    const adm = w.querySelector('[data-sid="adm"]');   // 설정 줄(33-train4.js SET_ROWS — 61-admin 이 더한 줄)
+    r.row = !!adm && !!adm.querySelector(`[data-arg='["adm","tlog"]']`) && !!adm.querySelector(`[data-arg='["adm","aip"]']`);
     r.label = [...w.querySelectorAll('.set-row > span')].some(s => s.textContent === '전체 백업');
     await new Promise(res => setTimeout(res, 300));
-    r.st = (document.getElementById('adm-backup-st') || {}).textContent || '';
-    w.querySelector('[data-admset="tlog"]').click(); r.jump = document.getElementById('tlog-wrap').style.display === 'flex' && w.style.display === 'none';
+    r.st = (w.querySelector('[data-sid="backupSt"]') || {}).textContent || '';
+    adm.querySelector(`[data-arg='["adm","tlog"]']`).click(); r.jump = document.getElementById('tlog-wrap').style.display === 'flex' && w.style.display === 'none';
     document.getElementById('tlog-wrap').style.display = 'none';
     r.hint = adminInstallHint(true) && !!document.getElementById('inst-hint');
     document.querySelector('#inst-hint [data-ih]').click(); r.hintGone = !document.getElementById('inst-hint') && JSON.parse(localStorage.getItem('installHintSeen'));

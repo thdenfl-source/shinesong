@@ -1,9 +1,8 @@
 'use strict';
 // ══════════════════════════════════════════════════════
-// 디자인 C — ④ 아날로그 계기 질감 · ⑦ 첫 화면(꾸밈만 — 00-style.js) · ⑧ 설정 창 분류
+// 디자인 C — ④ 아날로그 계기 질감 · ⑦ 첫 화면(꾸밈만 — 00-style.js) · ⑧ 설정 줄 둘
 //   ④ 둥근 아날로그 계기(25-b206panel.js — Bell · R22 · 팬더 판이 같이 쓴다) 위에 유리 반사 · 테두리 안쪽 그늘을 얹는다
-//   ⑧ 설정(⚙ — 33-train4.js toggleSettings)을 '소리 · 음성 / 조종 / 화면 / 단위 / 연결 · 자료' 탭으로 · 빠진 설정을 더한다
-//      (소리 크기 · 야간 모드 · 3D 화질 · 처음 안내 다시 보기 · 이 기종 창 배치 처음으로)
+//   ⑧ 설정(⚙ — 33-train4.js SET_ROWS · 탭)에 계기 유리 반사 · 이 기종 창 배치 처음으로 줄을 더한다
 // ══════════════════════════════════════════════════════
 
 // ── ④ 유리 · 그늘 ──
@@ -34,64 +33,13 @@ function _dzGlassWrap() {
   });
 }
 
-// ── ⑧ 설정 창 — 분류 탭 · 더한 설정 ──
-const DZ_SET_CATS = [['sound', '🔊 소리 · 음성', /소리|음성|관제|말 빠르기|리드백|콜사인|RA 콜아웃|임무/], ['ctl', '🎮 조종', /STICK|조종 장치/],
-  ['view', '🖥 화면', /야간|3D 화질|처음 안내|창 배치|큰 단추/], ['unit', '📏 단위', /단위/], ['data', '🔗 연결 · 자료', /모든 설정/]];
-let dzSetCat = 'sound';
-try { const v = lsGet('dzSetCat', null); if (v && DZ_SET_CATS.some(c => c[0] === v)) dzSetCat = v; } catch (e) { _swallow(e); }
-function dzSetTab(k) { dzSetCat = k; lsSet('dzSetCat', k); dzSetDecorate(); }
+// ── ⑧ 설정 창 — 탭 · 줄은 33-train4.js SET_ROWS(단순화 2 — 예전에는 여기서 줄을 끼우고 이름을 보고 탭을 갈랐다). 이 파일의 두 줄만 ──
 function dzSetLayoutReset() {
-  try { const ac = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189'; lsDel('layout:' + ac); lsDel('splitMode'); lsDel('triSplit'); lsDel('quadSplit'); lsDel('splitRatio'); } catch (e) { _swallow(e); }
+  layoutStore.reset();   // 이 기종 배치 · 마지막 분할(tripleMode2 까지) · 비율 — 07a-panels.js 한 목록(단순화 9)
   try { setSplitMode(3); uiToast('이 기종의 창 배치를 처음(3분할)으로 돌렸습니다', 'ok', 2200); } catch (e) { _swallow(e); }
 }
-function dzSetDecorate() {
-  const w = document.getElementById('set-wrap'), box = w && w.querySelector('.set-box'); if (!box) return;
-  // 더한 설정(한 번만)
-  if (!box.querySelector('[data-dz-extra]')) {
-    const q = document.getElementById('q3d-btn');
-    const night = typeof nightMode !== 'undefined' && nightMode, vol = typeof sndVol !== 'undefined' ? sndVol : 100;
-    const rows = `<div class="set-row" data-dz-extra><span>소리 크기</span><div><button class="sim-btn" data-act="sndVolStep" data-arg="[-10]">−</button><span class="set-sum">${vol}%</span><button class="sim-btn" data-act="sndVolStep" data-arg="[10]">+</button></div></div>
-      <div class="set-row" data-dz-extra><span>야간 모드(모든 화면)</span><div><button class="sim-btn ${night ? 'on' : ''}" data-act="toggleNightMode">${night ? '켬' : '끔'}</button></div></div>
-      <div class="set-row" data-dz-extra><span>3D 화질</span><div><button class="sim-btn" data-act="cycleMap3dQuality">${q ? q.textContent : '화질'}</button><span class="set-sum">누를 때마다 상 → 중 → 하 → 자동</span></div></div>
-      <div class="set-row" data-dz-extra><span>계기 유리 반사</span><div><button class="sim-btn ${dzGlassOn ? 'on' : ''}" data-act="dzGlassToggle">${dzGlassOn ? '켬' : '끔'}</button></div></div>
-      <div class="set-row" data-dz-extra><span>처음 안내</span><div><button class="sim-btn" data-act="tourStart">🧭 다시 보기</button></div></div>
-      <div class="set-row" data-dz-extra><span>이 기종 창 배치</span><div><button class="sim-btn" data-act="dzSetLayoutReset">처음으로</button></div></div>`;
-    const bar = box.querySelector('.set-bar'); bar.insertAdjacentHTML('afterend', rows);
-  }
-  // 탭 줄
-  let tabs = box.querySelector('.dz-set-tabs');
-  if (!tabs) {
-    tabs = document.createElement('div'); tabs.className = 'dz-set-tabs'; tabs.setAttribute('role', 'tablist');
-    tabs.innerHTML = DZ_SET_CATS.map(([k, t]) => `<button type="button" class="sim-btn" role="tab" data-act="dzSetTab" data-arg='["${k}"]' data-cat="${k}">${t}</button>`).join('');
-    box.querySelector('.set-bar').insertAdjacentElement('afterend', tabs);
-  }
-  tabs.querySelectorAll('[data-cat]').forEach(b => { const on = b.dataset.cat === dzSetCat; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-  box.querySelectorAll('.set-row').forEach(r => {
-    const lab = (r.querySelector('span') || {}).textContent || '';
-    const cat = (DZ_SET_CATS.find(([, , re]) => re.test(lab)) || ['data'])[0];
-    r.dataset.cat = cat; r.style.display = cat === dzSetCat ? '' : 'none';
-  });
-  const note = box.querySelector('.set-note'); if (note) note.style.display = dzSetCat === 'data' ? '' : 'none';
-}
-function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { lsSet('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } _dzSetRefresh(); }
+function dzGlassToggle() { dzGlassOn = !dzGlassOn; try { lsSet('dzGlass', dzGlassOn ? '1' : '0'); drawPFD(); } catch (e) { _swallow(e); } }
 dzGlassOn = lsGet('dzGlass', null) !== '0';
-function _dzSetRefresh() { try { if (document.getElementById('set-wrap') && document.getElementById('set-wrap').style.display === 'flex') _setRender(); } catch (e) { _swallow(e); } }
-let _dzSetHooked = false;
-function _dzSetWrap() {
-  // 설정 창을 다시 그리면 탭을 붙인다(33-train4.js _setRender 의 연결점 — 58-help-qr · 61-admin 이 붙인 줄 뒤에)
-  if (_dzSetHooked) return; _dzSetHooked = true;
-  appHook('setRender', () => { try { dzSetDecorate(); } catch (e) { _swallow(e); } });
-  // 설정 창 안의 소리 크기 · 야간 · 3D 화질 단추를 누르면 바로 다시 그린다(그 함수들의 연결점)
-  appHook('settingsChanged', () => setTimeout(_dzSetRefresh, 30));
-}
-
-try { appRegister({ dzSetTab, dzSetLayoutReset, dzGlassToggle }); } catch (e) { _swallow(e); }
-// 설정 창에서 부르는 것 — 다른 파일이 단추에 걸어 두지 않은 이름도 이어 둔다(있으면)
-try { const m = {}; ['toggleNightMode', 'sndVolStep', 'cycleMap3dQuality', 'tourStart'].forEach(n => { if (typeof window[n] === 'function' && !(typeof APP_ACT !== 'undefined' && APP_ACT[n])) m[n] = (...a) => window[n](...a); }); appRegister(m); } catch (e) { _swallow(e); }
-(function dzcInit() {
-  const go = () => {
-    try { _dzGlassWrap(); } catch (e) { _swallow(e); }
-    try { _dzSetWrap(); } catch (e) { _swallow(e); }
-  };
-  appReady(go);
-})();
+setRowAdd({ id: 'glass', t: '계기 유리 반사', cat: 'view', ..._setFlip(() => dzGlassOn, dzGlassToggle) }, 'tour');
+setRowAdd({ id: 'layout', t: '이 기종 창 배치', cat: 'view', go: '처음으로', do: dzSetLayoutReset });
+appReady(() => { try { _dzGlassWrap(); } catch (e) { _swallow(e); } });

@@ -441,32 +441,35 @@ export async function run(page, t) {
   t.eq(off.on, true, '다시 켜면 듣는다');
   t.eq(off.name, 'TEST STICK', '꺼져 있어도 연결 여부는 알려 준다');
 
-  // ── 버튼이 '키' 로 올라오는 기종(안드로이드) ──
-  // 안드로이드는 조종 장치의 버튼을 게임패드 버튼이 아니라 키 이벤트로 넘기는
-  // 기종이 많다(축·햇만 잡히고 버튼은 조용한 증상). 키도 같은 입력으로 받는다.
-  const key = await page.evaluate(`(() => {
-    (${SETUP.toString()})();
-    const hit = (type, code) => document.dispatchEvent(
-      new KeyboardEvent(type, { code, bubbles: true }));
-    joyBeginCapture('gspd');
-    hit('keydown', 'F13'); hit('keyup', 'F13');      // 배정
-    const bound = joyBindOf('gspd');
-    gspdOn = false;
-    hit('keydown', 'F13');                            // 이제 동작을 부른다
-    const ran = gspdOn;
-    hit('keyup', 'F13');
-    // 배정하지 않은 키는 건드리지 않는다(기존 키보드 단축키와 다투지 않게)
-    let stray = false;
-    const before = selHdg;
-    hit('keydown', 'F14'); hit('keyup', 'F14');
-    stray = (selHdg !== before);
-    if (gspdOn) toggleGspd();
-    return { bound, ran, stray, label: joyCodeLabel(bound) };
-  })()`);
-  t.eq(key.bound, 'kF13', '키로 올라오는 버튼도 배정된다');
-  t.eq(key.ran, true, '배정한 키를 누르면 동작이 돈다');
-  t.eq(key.stray, false, '배정하지 않은 키는 건드리지 않는다');
-  t.eq(key.label, '키 F13', '화면에는 키 이름으로 나온다');
+  // ── 버튼이 '키' 로 올라오는 기종(안드로이드) — 글쇠 배정은 ⌨ 단축키(76-keys) 한 곳이다(단순화 7) ──
+  // 안드로이드는 조종 장치의 버튼을 키 이벤트로 넘기는 기종이 많다. 예전에는 이 배정 화면에서도 키를 받아
+  // ⌨ 단축키와 같은 글쇠를 다퉜다 — 이제 배정 대기 중에 키를 눌러도 배정되지 않고, ⌨ 에서 동작에 글쇠를 준다.
+  // (keyRemap 층은 실제 누름만 받으므로 page.keyboard 로 누른다)
+  await page.evaluate(`(() => { (${SETUP.toString()})(); gspdOn = false; joyBeginCapture('gspd'); })()`);
+  await page.keyboard.press('KeyJ');
+  const key = await page.evaluate(() => {
+    const r = { bound: joyBindOf('gspd'), gspd: gspdOn, waiting: joyCapture === 'gspd', id: keyId({ code: '', keyCode: 131 }), lbl: _keysLbl('131') };
+    joyCancelCapture(); keysReset(); keysOpen(true); return r;
+  });
+  await page.click('#keys-wrap [data-ky="set:joy:gspd"]');
+  await page.keyboard.press('KeyJ');
+  const key2 = await page.evaluate(() => {
+    const kbd = document.querySelector('#keys-wrap [data-ky="set:joy:gspd"]').closest('.ky-row').querySelector('kbd').textContent;
+    keysOpen(false); gspdOn = false; return { to: keyRemap.map.KeyJ, kbd };
+  });
+  await page.keyboard.down('KeyJ');
+  const ran = await page.evaluate(() => gspdOn);
+  await page.keyboard.up('KeyJ');
+  const stray0 = await page.evaluate(() => selHdg);
+  await page.keyboard.press('KeyK');
+  const key3 = await page.evaluate(s0 => { const r = { stray: selHdg !== s0 }; if (gspdOn) toggleGspd(); keysReset(); return r; }, stray0);
+  t.eq(key.bound, '', '조이스틱 배정 대기 중에 누른 키는 배정되지 않는다(⌨ 단축키에서 배정)');
+  t.ok(key.waiting && key.gspd === false, '그 키는 동작을 부르지 않고 버튼 · 축을 계속 기다린다');
+  t.ok(key.id === '131' && key.lbl === '키 131', `글쇠 이름이 없는 키(keyCode 만)도 숫자로 잡아 보인다 (${key.id} · ${key.lbl})`);
+  t.eq(key2.to, 'joy:gspd', '⌨ 단축키에서 조종 장치 동작(GSPD)에 글쇠를 준다');
+  t.eq(key2.kbd, 'J', `그 줄에 글쇠 이름이 나온다 (${key2.kbd})`);
+  t.eq(ran, true, '배정한 키를 누르면 동작이 돈다');
+  t.eq(key3.stray, false, '배정하지 않은 키는 건드리지 않는다');
 
   // ── 게임패드로 안 잡히는 장치를 직접 여는 길(WebHID) ──
   // 리포트 서술자(WebHID 가 풀어 준 items)를 따라 비트를 잘라 낸다.

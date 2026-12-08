@@ -20,12 +20,11 @@ const glove = { on: false, gap: 300, eaten: 0, ck: { el: null, t: 0, x: 0, y: 0 
 function _gloveApply() { document.documentElement.classList.toggle('glove', glove.on); }
 _gloveApply();
 function _gloveSave() { if (!glove.on && glove.gap === 300) lsDel(GLOVE_LS); else lsSetJson(GLOVE_LS, { on: glove.on, gap: glove.gap }); }
-function _gloveSetRefresh() { const w = document.getElementById('set-wrap'); if (w && w.style.display === 'flex') _setRender(); }
 // 켜기 · 끄기 · 두 번 닿음 막기 간격(ms — 0 끔)
 function gloveSet(on, gap) {
   if (on != null) glove.on = !!on;
   if (gap != null && GLOVE_GAPS.some(g => g[0] === +gap)) glove.gap = +gap;
-  _gloveApply(); _gloveSave(); _gloveSetRefresh();
+  _gloveApply(); _gloveSave(); setRowsRefresh();
   return { on: glove.on, gap: glove.gap };
 }
 function gloveToggle() {
@@ -50,15 +49,7 @@ window.addEventListener('click', e => {
   if (e.target && e.target.closest && e.target.closest('input, select, textarea')) return;
   if (_gloveDup(glove.ck, e)) _gloveEat(e);
 }, true);
-// ⚙ 설정 — 🖥 화면 탭에 줄 하나(33-train4 _setRender 가 부르는 걸이 · 54-design-c 탭 나눔보다 먼저)
-appHook('setRender', () => {
-  const box = document.querySelector('#set-wrap .set-box'); if (!box || box.querySelector('#glove-set-row')) return;
-  const row = document.createElement('div'); row.className = 'set-row'; row.id = 'glove-set-row';
-  const b = (v, cur, lbl, arg) => `<button type="button" class="sim-btn ${cur ? 'on' : ''}" data-act="gloveSet" data-arg='${arg}'>${lbl}</button>`;
-  row.innerHTML = `<span>큰 단추(장갑 · 진동)</span><div>${b(1, glove.on, '켬', '[true]')}${b(0, !glove.on, '끔', '[false]')}</div>`;
-  const row2 = document.createElement('div'); row2.className = 'set-row'; row2.id = 'glove-gap-row';
-  row2.innerHTML = `<span>두 번 닿음 막기(큰 단추)</span><div>${GLOVE_GAPS.map(([g, l]) => b(g, glove.gap === g, l, `[null,${g}]`)).join('')}</div>`;
-  const note = box.querySelector('.set-note');
-  box.insertBefore(row, note); box.insertBefore(row2, note);
-});
-appRegister({ gloveSet, gloveToggle });
+// ⚙ 설정 🖥 화면 탭의 두 줄(33-train4.js SET_ROWS)
+setRowAdd({ id: 'glove', t: '큰 단추(장갑 · 진동)', cat: 'view', tog: 1, get: () => glove.on, do: v => gloveSet(v) });
+setRowAdd({ id: 'gloveGap', t: '두 번 닿음 막기(큰 단추)', cat: 'view', b: GLOVE_GAPS, get: () => glove.gap, do: g => gloveSet(null, g) });
+appRegister({ gloveToggle });

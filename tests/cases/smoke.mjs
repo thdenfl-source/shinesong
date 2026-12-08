@@ -137,7 +137,7 @@ export async function runDegenerate(page, t) {
     CDU_ACT.switchMode('HOME'); await wait(50);
     document.querySelector('#mainContentArea [data-arg=\'["CONTROLS"]\']').click(); await wait(60);
     const t1 = title(), txt = document.getElementById('mainContentArea').textContent;
-    document.querySelector('#mainContentArea [data-arg=\'["JOYSTICK"]\']').click(); await wait(60);
+    document.querySelector('#mainContentArea [data-arg=\'["joyMap",0]\']').click(); await wait(60);   // 설정 줄 '버튼 · 축 배정'(SET_ROWS joyMap)
     const t2 = title(); document.querySelector('#mainContentArea [data-arg=\'["CONTROLS"]\']').click(); await wait(60);
     const t3 = title();
     CDU_ACT.switchMode('SETTINGS'); await wait(60);
