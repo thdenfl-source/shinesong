@@ -17,19 +17,19 @@
      CDN 을 쓰면 한 번이라도 못 받는 순간 앱이 통째로 죽는다 — 비행 중에는
      그럴 여지를 두지 않는다. -->
 <!-- 패널 새 창(다중 모니터) — 라이브러리가 거는 이벤트까지 받아 적어야 하므로 맨 먼저 -->
-<script src="js/00-edition.js?v=914"></script>
-<script src="js/00-aircraft.js?v=914"></script>
-<script src="js/00-params.js?v=914"></script>
-<script src="js/00-sched.js?v=914"></script>
-<script src="js/00-popout.js?v=914"></script>
+<script src="js/00-edition.js?v=915"></script>
+<script src="js/00-aircraft.js?v=915"></script>
+<script src="js/00-params.js?v=915"></script>
+<script src="js/00-sched.js?v=915"></script>
+<script src="js/00-popout.js?v=915"></script>
 <link rel="stylesheet" href="vendor/leaflet.css"/>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre-gl.css"/>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="js/00-style.js?v=914"></script>
-<script src="js/00-style-a.js?v=914"></script>
-<script src="js/00-style-b.js?v=914"></script>
-<script src="js/00-style-c.js?v=914"></script>
+<script src="js/00-style.js?v=915"></script>
+<script src="js/00-style-a.js?v=915"></script>
+<script src="js/00-style-b.js?v=915"></script>
+<script src="js/00-style-c.js?v=915"></script>
 </head>
 <body>
 <!-- 시작 잠금 — 비밀번호를 넣어야 시뮬을 쓸 수 있다(js/00-gate.js). 다른 무엇보다 먼저 덮는다 -->
@@ -65,7 +65,7 @@
     </div>
   </form>
 </div>
-<script src="js/00-gate.js?v=914"></script>
+<script src="js/00-gate.js?v=915"></script>
 <!-- ── 단일화면 선택 바 (기본 숨김) ── -->
 <!-- ── 시작 안내(사용법/키보드) 오버레이 ── -->
 <div id="help-overlay" style="display:none;">
@@ -316,7 +316,7 @@
             화면을 가로·세로로 돌리면 다시 ALIGN 해야 합니다.<br>
             <b>FCP ON/OFF</b>(3D 오른쪽 버튼 묶음) — <b>Cockpit Mode 화면</b>에서 PFD 소프트키(위) + FCP 패널(아래)을 <b>3D 화면 왼쪽 아래에 한 창</b>으로 띄웁니다
             (화면 너비의 반 · 높이의 45% 안으로 줄여 그림). 버튼 그대로라 기능이 같습니다. 분할 화면에서는 PFD 아래에 FCP 가 있으므로 열지 않습니다.<br>
-            <b>외부 시점(EXT)</b> — 3D 오른쪽 버튼 묶음의 <b>EXT</b> 버튼을 누르면 <b>뒤에서 따라가며 내 헬기(흰수리)</b>를 봅니다
+            <b>외부 시점(외부화면)</b> — 3D 오른쪽 버튼 묶음의 <b>외부화면</b> 버튼을 누르면 <b>뒤에서 따라가며 내 헬기(흰수리)</b>를 봅니다
             (한 번 더 누르면 1인칭 · 조이스틱 버튼에 「외부 시점」을 배정할 수도 있습니다). 헬기 뒤 조금 위(12°)에서
             기수 방향으로 내려다보고, <b>시야 둘러보기(B0 + 햇)</b>로 ◀▶ 는 헬기 둘레를 돌고 ▲▼ 는 위아래로
             오르내립니다(놓으면 다시 뒤로). 창이 좁으면 헬기 전체가 들어오게 그만큼 물러섭니다.
@@ -1099,8 +1099,8 @@
           <!-- 3D 화질 — 상 → 중 → 하(낮출수록 부드럽다 · 04-map.js) -->
           <button class="sim-btn" id="q3d-btn" data-act="cycleMap3dQuality" title="3D 화질 — 누를 때마다 상 → 중 → 하 → 자동. 낮출수록 저고도에서도 부드럽습니다. 자동은 프레임이 모자라면 낮추고 넉넉하면 올립니다">화질 중</button>
           <!-- 1인칭 ↔ 외부 시점(뒤에서 내 헬기를 본다) — SIM · Cockpit · 절차 훈련판 모두 -->
-          <button class="sim-btn show" id="ext-btn" data-act="toggleExtView" title="외부 시점(External view) — 뒤에서 따라가며 내 헬기를 봅니다(SIM · Cockpit · 절차 훈련판 모두). 아래 버튼으로 둘레를 돌고 거리 · 높이를 바꿉니다">EXT</button>
-          <!-- 외부 시점 카메라 — EXT 일 때만 · EXT 버튼 바로 밑(15-heli3d.js extCam*) -->
+          <button class="sim-btn show" id="ext-btn" data-act="toggleExtView" title="외부 시점(External view) — 뒤에서 따라가며 내 헬기를 봅니다(SIM · Cockpit · 절차 훈련판 모두). 아래 버튼으로 둘레를 돌고 거리 · 높이를 바꿉니다">외부화면</button>
+          <!-- 외부 시점 카메라 — 외부화면일 때만 · 외부화면 버튼 바로 밑(15-heli3d.js extCam*) -->
           <div id="extcam-3d">
             <div class="extcam-row"><button class="sim-btn" data-act="extCamHold" data-arg='["L"]' data-on="pointerdown" title="헬기를 축으로 왼쪽으로 1° 돈다(누르고 있으면 이어 간다)">◀</button><button class="sim-btn" data-act="extCamHold" data-arg='["R"]' data-on="pointerdown" title="오른쪽으로 1° 돈다">▶</button></div>
             <div class="extcam-row"><button class="sim-btn" data-act="extCamHold" data-arg='["U"]' data-on="pointerdown" title="위에서 내려다보게 1°">▲</button><button class="sim-btn" data-act="extCamHold" data-arg='["D"]' data-on="pointerdown" title="아래에서 올려다보게 1°">▼</button></div>
@@ -1490,143 +1490,143 @@
 <!-- 앱 코드 — 클래식 스크립트(모듈 아님)라 전역 스코프를 공유한다.
      순서가 곧 실행 순서이므로 임의로 바꾸지 말 것. -->
   <!-- AIP 데이터 — 코드보다 먼저 로드한다 -->
-  <script src="js/data/terminal-fixes.js?v=914"></script>
-  <script src="js/data/ifr-fixes.js?v=914"></script>
-  <script src="js/data/ifr-procedures.js?v=914"></script>
-  <script src="js/data/airfield-info.js?v=914"></script>
-  <script src="js/data/enr-vors.js?v=914"></script>
-  <script src="js/data/loc-stations.js?v=914"></script>
-  <script src="js/data/enr-routes.js?v=914"></script>
-  <script src="js/data/airspace.js?v=914"></script>
-  <script src="js/data/runways.js?v=914"></script>
-  <script src="js/data/aip-meta.js?v=914"></script>
+  <script src="js/data/terminal-fixes.js?v=915"></script>
+  <script src="js/data/ifr-fixes.js?v=915"></script>
+  <script src="js/data/ifr-procedures.js?v=915"></script>
+  <script src="js/data/airfield-info.js?v=915"></script>
+  <script src="js/data/enr-vors.js?v=915"></script>
+  <script src="js/data/loc-stations.js?v=915"></script>
+  <script src="js/data/enr-routes.js?v=915"></script>
+  <script src="js/data/airspace.js?v=915"></script>
+  <script src="js/data/runways.js?v=915"></script>
+  <script src="js/data/aip-meta.js?v=915"></script>
   <!-- 앱 코드 -->
-  <script src="js/00-ui.js?v=914"></script>
-  <script src="js/00-link.js?v=914"></script>
-  <script src="js/01-state.js?v=914"></script>
-  <script src="js/01b-state-nav.js?v=914"></script>
-  <script src="js/02-math.js?v=914"></script>
-  <script src="js/03-pfd.js?v=914"></script>
-  <script src="js/03b-pfd-draw.js?v=914"></script>
-  <script src="js/04-map.js?v=914"></script>
-  <script src="js/04b-map-ui.js?v=914"></script>
-  <script src="js/05-gps.js?v=914"></script>
-  <script src="js/06-nav.js?v=914"></script>
-  <script src="js/07-sim.js?v=914"></script>
-  <script src="js/07a-panels.js?v=914"></script>
-  <script src="js/07b-fcp.js?v=914"></script>
-  <script src="js/08-ifrdb.js?v=914"></script>
-  <script src="js/09a-start.js?v=914"></script>
-  <script src="js/09-cdu.js?v=914"></script>
-  <script src="js/09f-ship3d.js?v=914"></script>
-  <script src="js/09a-cdu-perf.js?v=914"></script>
-<script src="js/09c-cdu-checklist.js?v=914"></script>
-  <script src="js/09d-cdu-track.js?v=914"></script>
-  <script src="js/09e-cdu-util.js?v=914"></script>
-  <script src="js/09g-cdu-cl-ctl.js?v=914"></script>
-  <script src="js/09h-cdu-home-perf.js?v=914"></script>
-  <script src="js/09i-cdu-afld.js?v=914"></script>
-  <script src="js/09b-cdu-screens.js?v=914"></script>
-  <script src="js/10-tools.js?v=914"></script>
-  <script src="js/10b-notam.js?v=914"></script>
-  <script src="js/11-charts.js?v=914"></script>
-  <script src="js/11b-charts-pdf.js?v=914"></script>
-  <script src="js/11c-charts-relay.js?v=914"></script>
-  <script src="js/11d-chartgeo.js?v=914"></script>
-  <script src="js/12-joystick.js?v=914"></script>
-  <script src="js/13-joyhid.js?v=914"></script>
-  <script src="js/14-simmode.js?v=914"></script>
-  <script src="js/14c-simrotor.js?v=914"></script>
-  <script src="js/14a-simview.js?v=914"></script>
-  <script src="js/14b-simgnd.js?v=914"></script>
-  <script src="js/15-heli3d.js?v=914"></script>
-  <script src="js/15c-heli3d-s92.js?v=914"></script>
-  <script src="js/15a-heli3d-draw.js?v=914"></script>
-  <script src="js/15b-ckpit.js?v=914"></script>
-  <script src="js/16-sound.js?v=914"></script>
-  <script src="js/17-upper.js?v=914"></script>
-  <script src="js/18-system.js?v=914"></script>
-  <script src="js/18b-sys-cdu.js?v=914"></script>
-  <script src="js/19-lower.js?v=914"></script>
-  <script src="js/20-navaids.js?v=914"></script>
-  <script src="js/21-c5000.js?v=914"></script>
-  <script src="js/22-npx138.js?v=914"></script>
-  <script src="js/23-afcs.js?v=914"></script>
-  <script src="js/24-sar.js?v=914"></script>
-  <script src="js/25-b206panel.js?v=914"></script>
-  <script src="js/26-b206radio.js?v=914"></script>
-  <script src="js/27-b206coll.js?v=914"></script>
-  <script src="js/28-debrief.js?v=914"></script>
-  <script src="js/29-env.js?v=914"></script>
-  <script src="js/29b-storm.js?v=914"></script>
-  <script src="js/30-scenario.js?v=914"></script>
-  <script src="js/31-help.js?v=914"></script>
-  <script src="js/32-callout.js?v=914"></script>
-  <script src="js/33-train4.js?v=914"></script>
-  <script src="js/34-infra.js?v=914"></script>
-  <script src="js/35-kuhgrip.js?v=914"></script>
-  <script src="js/36-kuhsys.js?v=914"></script>
-  <script src="js/36a-fire.js?v=914"></script>
-  <script src="js/37-mission.js?v=914"></script>
-  <script src="js/37c-msn-light.js?v=914"></script>
-  <script src="js/37a-dvr.js?v=914"></script>
-  <script src="js/37b-msnview.js?v=914"></script>
-  <script src="js/37d-msnwin.js?v=914"></script>
-  <script src="js/38-mirror.js?v=914"></script>
-  <script src="js/39-train5.js?v=914"></script>
-  <script src="js/40-crew.js?v=914"></script>
-  <script src="js/41-atc.js?v=914"></script>
-  <script src="js/42-cn235.js?v=914" type="text/plain" data-ac="cn235"></script>
-  <script src="js/43-cn235panel.js?v=914" type="text/plain" data-ac="cn235"></script>
-  <script src="js/43b-cn235ped.js?v=914" type="text/plain" data-ac="cn235"></script>
-  <script src="js/44-cn235sys.js?v=914" type="text/plain" data-ac="cn235"></script>
-  <script src="js/45-cn235fms.js?v=914" type="text/plain" data-ac="cn235"></script>
-  <script src="js/00-acload.js?v=914"></script>
-  <script src="js/47-gns430.js?v=914"></script>
-  <script src="js/48-panther.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/48a-panther-con.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/48b-panther-ovhd.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/48c-panther-sys.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/00-acload.js?v=914"></script>
-  <script src="js/49-arc210.js?v=914"></script>
-  <script src="js/48d-panther-lowcon.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/48f-panther-lowcon-op.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/48e-panther-ovsvg.js?v=914" type="text/plain" data-ac="as565"></script>
-  <script src="js/62-ka32.js?v=914" type="text/plain" data-ac="ka32"></script>
-  <script src="js/62b-ka32con.js?v=914" type="text/plain" data-ac="ka32"></script>
-  <script src="js/63-s92.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/63b-s92con.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/63f-s92con-ped.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/63c-s92pfd.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/63d-s92du.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/63e-s92mfd.js?v=914" type="text/plain" data-ac="s92"></script>
-  <script src="js/68-wb.js?v=914" type="text/plain" data-ac="s92 ka32"></script>
-  <script src="js/00-acload.js?v=914"></script>
-  <script src="js/50-acui.js?v=914"></script>
-  <script src="js/51-touch.js?v=914"></script>
-  <script src="js/52-design.js?v=914"></script>
-  <script src="js/53-design-b.js?v=914"></script>
-  <script src="js/54-design-c.js?v=914"></script>
-  <script src="js/55-sar-pattern.js?v=914"></script>
-  <script src="js/56-mission.js?v=914"></script>
-  <script src="js/57-cn-drop.js?v=914"></script>
-  <script src="js/58-help-qr.js?v=914"></script>
-  <script src="js/59-tapzoom.js?v=914"></script>
-  <script src="js/60-seg7.js?v=914"></script>
-  <script src="js/61-admin.js?v=914"></script>
-<script src="js/64-gl3d.js?v=914"></script>
-<script src="js/65-find.js?v=914"></script>
-  <script src="js/66-gnss.js?v=914"></script>
-  <script src="js/67-offline.js?v=914"></script>
-  <script src="js/69-wire.js?v=914"></script>
-  <script src="js/70-team.js?v=914"></script>
-  <script src="js/71-devscr.js?v=914"></script>
-  <script src="js/72-radio.js?v=914"></script>
-  <script src="js/73-feedback.js?v=914"></script>
-  <script src="js/74-relay.js?v=914"></script>
-  <script src="js/75-firstflt.js?v=914"></script>
-  <script src="js/76-keys.js?v=914"></script>
-  <script src="js/77-glove.js?v=914"></script>
+  <script src="js/00-ui.js?v=915"></script>
+  <script src="js/00-link.js?v=915"></script>
+  <script src="js/01-state.js?v=915"></script>
+  <script src="js/01b-state-nav.js?v=915"></script>
+  <script src="js/02-math.js?v=915"></script>
+  <script src="js/03-pfd.js?v=915"></script>
+  <script src="js/03b-pfd-draw.js?v=915"></script>
+  <script src="js/04-map.js?v=915"></script>
+  <script src="js/04b-map-ui.js?v=915"></script>
+  <script src="js/05-gps.js?v=915"></script>
+  <script src="js/06-nav.js?v=915"></script>
+  <script src="js/07-sim.js?v=915"></script>
+  <script src="js/07a-panels.js?v=915"></script>
+  <script src="js/07b-fcp.js?v=915"></script>
+  <script src="js/08-ifrdb.js?v=915"></script>
+  <script src="js/09a-start.js?v=915"></script>
+  <script src="js/09-cdu.js?v=915"></script>
+  <script src="js/09f-ship3d.js?v=915"></script>
+  <script src="js/09a-cdu-perf.js?v=915"></script>
+<script src="js/09c-cdu-checklist.js?v=915"></script>
+  <script src="js/09d-cdu-track.js?v=915"></script>
+  <script src="js/09e-cdu-util.js?v=915"></script>
+  <script src="js/09g-cdu-cl-ctl.js?v=915"></script>
+  <script src="js/09h-cdu-home-perf.js?v=915"></script>
+  <script src="js/09i-cdu-afld.js?v=915"></script>
+  <script src="js/09b-cdu-screens.js?v=915"></script>
+  <script src="js/10-tools.js?v=915"></script>
+  <script src="js/10b-notam.js?v=915"></script>
+  <script src="js/11-charts.js?v=915"></script>
+  <script src="js/11b-charts-pdf.js?v=915"></script>
+  <script src="js/11c-charts-relay.js?v=915"></script>
+  <script src="js/11d-chartgeo.js?v=915"></script>
+  <script src="js/12-joystick.js?v=915"></script>
+  <script src="js/13-joyhid.js?v=915"></script>
+  <script src="js/14-simmode.js?v=915"></script>
+  <script src="js/14c-simrotor.js?v=915"></script>
+  <script src="js/14a-simview.js?v=915"></script>
+  <script src="js/14b-simgnd.js?v=915"></script>
+  <script src="js/15-heli3d.js?v=915"></script>
+  <script src="js/15c-heli3d-s92.js?v=915"></script>
+  <script src="js/15a-heli3d-draw.js?v=915"></script>
+  <script src="js/15b-ckpit.js?v=915"></script>
+  <script src="js/16-sound.js?v=915"></script>
+  <script src="js/17-upper.js?v=915"></script>
+  <script src="js/18-system.js?v=915"></script>
+  <script src="js/18b-sys-cdu.js?v=915"></script>
+  <script src="js/19-lower.js?v=915"></script>
+  <script src="js/20-navaids.js?v=915"></script>
+  <script src="js/21-c5000.js?v=915"></script>
+  <script src="js/22-npx138.js?v=915"></script>
+  <script src="js/23-afcs.js?v=915"></script>
+  <script src="js/24-sar.js?v=915"></script>
+  <script src="js/25-b206panel.js?v=915"></script>
+  <script src="js/26-b206radio.js?v=915"></script>
+  <script src="js/27-b206coll.js?v=915"></script>
+  <script src="js/28-debrief.js?v=915"></script>
+  <script src="js/29-env.js?v=915"></script>
+  <script src="js/29b-storm.js?v=915"></script>
+  <script src="js/30-scenario.js?v=915"></script>
+  <script src="js/31-help.js?v=915"></script>
+  <script src="js/32-callout.js?v=915"></script>
+  <script src="js/33-train4.js?v=915"></script>
+  <script src="js/34-infra.js?v=915"></script>
+  <script src="js/35-kuhgrip.js?v=915"></script>
+  <script src="js/36-kuhsys.js?v=915"></script>
+  <script src="js/36a-fire.js?v=915"></script>
+  <script src="js/37-mission.js?v=915"></script>
+  <script src="js/37c-msn-light.js?v=915"></script>
+  <script src="js/37a-dvr.js?v=915"></script>
+  <script src="js/37b-msnview.js?v=915"></script>
+  <script src="js/37d-msnwin.js?v=915"></script>
+  <script src="js/38-mirror.js?v=915"></script>
+  <script src="js/39-train5.js?v=915"></script>
+  <script src="js/40-crew.js?v=915"></script>
+  <script src="js/41-atc.js?v=915"></script>
+  <script src="js/42-cn235.js?v=915" type="text/plain" data-ac="cn235"></script>
+  <script src="js/43-cn235panel.js?v=915" type="text/plain" data-ac="cn235"></script>
+  <script src="js/43b-cn235ped.js?v=915" type="text/plain" data-ac="cn235"></script>
+  <script src="js/44-cn235sys.js?v=915" type="text/plain" data-ac="cn235"></script>
+  <script src="js/45-cn235fms.js?v=915" type="text/plain" data-ac="cn235"></script>
+  <script src="js/00-acload.js?v=915"></script>
+  <script src="js/47-gns430.js?v=915"></script>
+  <script src="js/48-panther.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/48a-panther-con.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/48b-panther-ovhd.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/48c-panther-sys.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/00-acload.js?v=915"></script>
+  <script src="js/49-arc210.js?v=915"></script>
+  <script src="js/48d-panther-lowcon.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/48f-panther-lowcon-op.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/48e-panther-ovsvg.js?v=915" type="text/plain" data-ac="as565"></script>
+  <script src="js/62-ka32.js?v=915" type="text/plain" data-ac="ka32"></script>
+  <script src="js/62b-ka32con.js?v=915" type="text/plain" data-ac="ka32"></script>
+  <script src="js/63-s92.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/63b-s92con.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/63f-s92con-ped.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/63c-s92pfd.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/63d-s92du.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/63e-s92mfd.js?v=915" type="text/plain" data-ac="s92"></script>
+  <script src="js/68-wb.js?v=915" type="text/plain" data-ac="s92 ka32"></script>
+  <script src="js/00-acload.js?v=915"></script>
+  <script src="js/50-acui.js?v=915"></script>
+  <script src="js/51-touch.js?v=915"></script>
+  <script src="js/52-design.js?v=915"></script>
+  <script src="js/53-design-b.js?v=915"></script>
+  <script src="js/54-design-c.js?v=915"></script>
+  <script src="js/55-sar-pattern.js?v=915"></script>
+  <script src="js/56-mission.js?v=915"></script>
+  <script src="js/57-cn-drop.js?v=915"></script>
+  <script src="js/58-help-qr.js?v=915"></script>
+  <script src="js/59-tapzoom.js?v=915"></script>
+  <script src="js/60-seg7.js?v=915"></script>
+  <script src="js/61-admin.js?v=915"></script>
+<script src="js/64-gl3d.js?v=915"></script>
+<script src="js/65-find.js?v=915"></script>
+  <script src="js/66-gnss.js?v=915"></script>
+  <script src="js/67-offline.js?v=915"></script>
+  <script src="js/69-wire.js?v=915"></script>
+  <script src="js/70-team.js?v=915"></script>
+  <script src="js/71-devscr.js?v=915"></script>
+  <script src="js/72-radio.js?v=915"></script>
+  <script src="js/73-feedback.js?v=915"></script>
+  <script src="js/74-relay.js?v=915"></script>
+  <script src="js/75-firstflt.js?v=915"></script>
+  <script src="js/76-keys.js?v=915"></script>
+  <script src="js/77-glove.js?v=915"></script>
 
 <input type="file" id="zipFileInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" style="display:none" onchange="handleZipFile(this.files[0]); this.value='';"></body>
 </html>

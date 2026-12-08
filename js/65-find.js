@@ -32,7 +32,7 @@ const FIND_ITEMS = [
   ['🔊 소리 켜기 · 끄기', 'toggleSound', '소리 사운드 음량 엔진소리 로터소리'],
   ['🕹 SIM 모드(조이스틱 직접 조종)', 'toggleSimMode', 'SIM 시뮬 조이스틱 직접조종 수동 비행모델'],
   ['🛩 조종석 보기(Cockpit)', 'toggleCockpitView', '조종석 칵핏 1인칭 계기판 앞유리'],
-  ['👁 밖에서 보기(EXT)', 'toggleExtView', '외부 시점 EXT 3인칭 밖'],
+  ['👁 밖에서 보기(외부화면)', 'toggleExtView', '외부화면 외부 시점 EXT 3인칭 밖'],
   ['🌀 회전익 특성(LTE · 꼬리로터 고장)', 'toggleRotorChar', '회전익 특성 LTE 꼬리로터 토크 드리프트 전이양력'],
   ['📘 교관 교범', 'openManual', '교범 매뉴얼 교관'],
   ['❓ 도움말', 'toggleHelp', '도움말 사용법 안내 단축키'],
