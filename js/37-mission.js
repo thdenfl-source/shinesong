@@ -313,7 +313,7 @@ function aisMapSync() {
     }
   } catch (e) { _swallow(e); }
 }
-setInterval(() => { if (ais.map) aisMapSync(); }, 2000);
+frameOn('aisMap', () => { if (ais.map) aisMapSync(); }, 0.5); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 // 지금 받는 AIS(거리 안) — 레이더와 같은 id 로
 function aisTargets() {
   const out = [];

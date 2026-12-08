@@ -222,7 +222,6 @@ let rainLayer = null;
 let rainActive = false;
 let _rainFrames = [];
 let _rainFrameIdx = 0;
-let _rainAnimTimer = null;
 let _rainRefreshTimer = null;
 let _rain3dLayerId = null;
 
@@ -262,16 +261,15 @@ function _setRainFrame(host, frame) {
 }
 
 function _startRainAnim() {
-  if (_rainAnimTimer) clearInterval(_rainAnimTimer);
-  _rainAnimTimer = setInterval(() => {
+  frameOn('rainAnim', () => {   // 한 그림 박자(00-sched · 단순화 23) — 0.8초마다 다음 장
     if (!_rainFrames.length) return;
     _rainFrameIdx = (_rainFrameIdx + 1) % _rainFrames.length;
     _setRainFrame(_rainFrames[0]._host, _rainFrames[_rainFrameIdx]);
-  }, 800);
+  }, 1.25);
 }
 
 function _stopRainAnim() {
-  if (_rainAnimTimer) { clearInterval(_rainAnimTimer); _rainAnimTimer = null; }
+  frameOff('rainAnim');
 }
 
 async function toggleRain() {

@@ -105,33 +105,27 @@ function findRun(it) {
   return true;
 }
 let _findSel = 0, _findRes = [];
-function toggleFind(on) {
-  let w = document.getElementById('find-wrap');
-  const show = on === undefined ? !(w && w.style.display === 'flex') : !!on;
-  if (!show) { if (w) w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'find-wrap'; w.className = 'diag-like';
+const _findWin = appModal('find-wrap', {
+  cls: 'diag-like', attr: 'fx',
+  init(w) {
     w.innerHTML = `<div class="set-box find-box"><div class="set-bar"><b>🔍 기능 찾기</b><button class="sim-btn" data-fx="x">✕</button></div>
       <input id="find-q" type="search" autocomplete="off" placeholder="무엇을 찾을까요? (예: 뇌우 · 소화 · 화질 · ㅇㄹ)" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin:6px 0">
       <div id="find-list"></div><div class="set-note">↑ ↓ 고르기 · Enter 열기 · Esc 닫기 · 단축키 Ctrl+K · /</div></div>`;
-    document.body.appendChild(w);
     const q = w.querySelector('#find-q');
     q.addEventListener('input', () => { _findSel = 0; findRender(); });
-    q.addEventListener('keydown', e => {
+    q.addEventListener('keydown', e => {   // Esc 는 모달 틀(00-ui appModal)이 닫는다
       if (e.key === 'ArrowDown') { _findSel = Math.min(_findRes.length - 1, _findSel + 1); findRender(true); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { _findSel = Math.max(0, _findSel - 1); findRender(true); e.preventDefault(); }
       else if (e.key === 'Enter') { findRun(_findRes[_findSel]); e.preventDefault(); }
-      else if (e.key === 'Escape') { toggleFind(false); e.preventDefault(); }
     });
-    w.addEventListener('click', e => {
-      if (e.target === w || e.target.closest('[data-fx="x"]')) { toggleFind(false); return; }
-      const r = e.target.closest('[data-fi]'); if (r) findRun(_findRes[+r.dataset.fi]);
-    });
-  }
-  w.style.display = 'flex';
-  const q = w.querySelector('#find-q'); q.value = ''; _findSel = 0; findRender();
-  setTimeout(() => { try { q.focus(); } catch (e) { _swallow(e); } }, 0);
-}
+    w.addEventListener('click', e => { const r = e.target.closest('[data-fi]'); if (r) findRun(_findRes[+r.dataset.fi]); });
+  },
+  onOpen(w) {
+    const q = w.querySelector('#find-q'); q.value = ''; _findSel = 0; findRender();
+    setTimeout(() => { try { q.focus(); } catch (e) { _swallow(e); } }, 0);
+  },
+});
+function toggleFind(on) { _findWin.toggle(on); }
 function findRender(keepRes) {
   const w = document.getElementById('find-wrap'); if (!w) return;
   const q = w.querySelector('#find-q').value;

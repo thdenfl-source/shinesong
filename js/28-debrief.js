@@ -122,10 +122,28 @@ const DBF_SPEEDS = [1, 2, 4, 8, 10, 0.5], DBF_TICK_MS = 50;   // (0.5 — 3D 다
 function _dbfSpdNext() { const i = DBF_SPEEDS.indexOf(_dbf.play); _dbf.play = DBF_SPEEDS[(i + 1) % DBF_SPEEDS.length]; }
 function _dbfSpd() { return DBF_SPEEDS.includes(_dbf.play) ? _dbf.play : DBF_SPEEDS[0]; }
 const _hms = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-function _dbfBuild() {
-  let w = document.getElementById('dbf-wrap');
-  if (w) return w;
-  w = document.createElement('div'); w.id = 'dbf-wrap';
+const _dbfWin = appModal('dbf-wrap', {
+  attr: 'dbf', backdrop: false,   // 거의 온 화면 — 그래프 · 시간 막대를 끌다 밖에서 떼어도 닫히지 않게(예전처럼 ✕ 로 · 이제 Esc 도)
+  init: w => _dbfBuild(w),
+  onClick(k) {
+    if (k === 'close') dbfClose();
+    else if (k === 'rec') { fdr.on = !fdr.on; dbfRender(); }
+    else if (k === 'csv') fdrSaveCsv();
+    else if (k === 'clr') Promise.resolve(uiConfirm('비행 기록을 모두 지울까요?')).then(ok => { if (ok) { fdrClear(); _dbf.cur = -1; _dbf.live = true; _dbfMap(false); dbfRender(); } });
+    else if (k === 'map') _dbfMap(!_dbf.track);
+    else if (k === 'play') _dbfPlay(!_dbf.playT);
+    else if (k === 'spd') { _dbfSpdNext(); dbfRender(); }
+    else if (k === 'live') { _dbf.live = true; _dbf.cur = -1; _dbfPlay(false); dbfRender(); }
+    else if (k === 'ga' || k === 'gb') { const ci = _dbf.live || _dbf.cur < 0 ? fdr.rows.length - 1 : _dbf.cur; _grade[k === 'ga' ? 'a' : 'b'] = ci; if (k === 'ga') _grade.tgt = { alt: null, ias: null, hdg: null }; _dbfTab('gr'); dbfRender(); }
+    else if (k === 'r3d') dbfReplay(true);
+    else if (k === 'save') Promise.resolve(uiPrompt('저장할 비행 이름', `비행 ${new Date().toLocaleString()}`)).then(n => { if (n) fdrSaveFlight(n); });
+    else if (k === 'list') _dbfListOpen();
+    else if (k === 'report') fdrReport();
+    else if (k.startsWith('tab:')) _dbfTab(k.slice(4));
+  },
+  onClose: () => _dbfStop(),
+});
+function _dbfBuild(w) {
   w.innerHTML = `<div class="dbf-box">
     <div class="dbf-bar"><b>📋 비행 강평 (DEBRIEF)</b>
       <button class="sim-btn" data-dbf="rec"></button><button class="sim-btn" data-dbf="map">지도에 항적</button>
@@ -142,25 +160,8 @@ function _dbfBuild() {
     <div class="dbf-bot"><div class="dbf-read" data-dbf-v="read"></div>
       <div class="dbf-side"><div class="dbf-tabs"><button class="sim-btn on" data-dbf="tab:ev">사건</button><button class="sim-btn" data-dbf="tab:gr">채점</button></div>
         <div class="dbf-ev" data-dbf-v="ev"></div><div class="dbf-gr" data-dbf-v="gr" style="display:none"></div></div></div></div>`;
-  document.body.appendChild(w);
-  w.addEventListener('click', e => {
-    const b = e.target.closest('[data-dbf]'); if (!b) { const ev = e.target.closest('[data-ev]'); if (ev) { _dbfSeek(+ev.dataset.ev); } return; }
-    const k = b.dataset.dbf;
-    if (k === 'close') dbfClose();
-    else if (k === 'rec') { fdr.on = !fdr.on; dbfRender(); }
-    else if (k === 'csv') fdrSaveCsv();
-    else if (k === 'clr') Promise.resolve(uiConfirm('비행 기록을 모두 지울까요?')).then(ok => { if (ok) { fdrClear(); _dbf.cur = -1; _dbf.live = true; _dbfMap(false); dbfRender(); } });
-    else if (k === 'map') _dbfMap(!_dbf.track);
-    else if (k === 'play') _dbfPlay(!_dbf.playT);
-    else if (k === 'spd') { _dbfSpdNext(); dbfRender(); }
-    else if (k === 'live') { _dbf.live = true; _dbf.cur = -1; _dbfPlay(false); dbfRender(); }
-    else if (k === 'ga' || k === 'gb') { const ci = _dbf.live || _dbf.cur < 0 ? fdr.rows.length - 1 : _dbf.cur; _grade[k === 'ga' ? 'a' : 'b'] = ci; if (k === 'ga') _grade.tgt = { alt: null, ias: null, hdg: null }; _dbfTab('gr'); dbfRender(); }
-    else if (k === 'r3d') dbfReplay(true);
-    else if (k === 'save') Promise.resolve(uiPrompt('저장할 비행 이름', `비행 ${new Date().toLocaleString()}`)).then(n => { if (n) fdrSaveFlight(n); });
-    else if (k === 'list') _dbfListOpen();
-    else if (k === 'report') fdrReport();
-    else if (k.startsWith('tab:')) _dbfTab(k.slice(4));
-  });
+  // 사건 줄을 누르면 그 순간으로(단추는 위 onClick)
+  w.addEventListener('click', e => { if (e.target.closest('[data-dbf]')) return; const ev = e.target.closest('[data-ev]'); if (ev) _dbfSeek(+ev.dataset.ev); });
   // 채점 — 목표 · 허용 · 쓰기
   w.addEventListener('change', e => {
     const i = e.target.closest('[data-gr]'); if (!i) return;
@@ -174,7 +175,6 @@ function _dbfBuild() {
   const seekChart = e => { if (!(e.buttons & 1) && e.type !== 'pointerdown') return; const r = chart.getBoundingClientRect(), n = fdr.rows.length; if (n < 2) return;
     const L0 = 46, f = clamp((e.clientX - r.left - L0) / (r.width - L0 - 8), 0, 1); _dbfSeek(Math.round(f * (n - 1))); };
   chart.addEventListener('pointerdown', seekChart); chart.addEventListener('pointermove', seekChart);
-  return w;
 }
 function _dbfSeek(i) { _dbf.live = false; _dbf.frac = 0; _dbf.cur = clamp(i | 0, 0, fdr.rows.length - 1); dbfRender(); _rpApply(); }
 function _dbfTab(t) {
@@ -259,8 +259,9 @@ function _dbfMap(on) {
   } catch (e) { _swallow(e); }
   dbfRender();
 }
-function dbfOpen() { _dbfBuild().style.display = 'flex'; _dbf.open = true; if (!DBF_SPEEDS.includes(_dbf.play)) _dbf.play = DBF_SPEEDS[0]; dbfRender(); }
-function dbfClose() { const w = document.getElementById('dbf-wrap'); if (w) w.style.display = 'none'; _dbf.open = false; _dbfPlay(false); }
+function dbfOpen() { _dbfWin.open(); _dbf.open = true; if (!DBF_SPEEDS.includes(_dbf.play)) _dbf.play = DBF_SPEEDS[0]; dbfRender(); }
+function _dbfStop() { _dbf.open = false; _dbfPlay(false); }
+function dbfClose() { if (_dbfWin.isOpen()) _dbfWin.close(); else _dbfStop(); }   // 닫혀 있어도 재생은 멈춘다(예전처럼)
 function toggleDebrief() { if (_dbf.open) dbfClose(); else dbfOpen(); }
 const _altCol = a => { const f = clamp(a / 5000, 0, 1); return `hsl(${Math.round(200 - f * 200)},90%,55%)`; };   // 0ft 청록 → 5,000ft 빨강
 function _cvs(c) {
@@ -446,25 +447,22 @@ function fdrLoadFlight(i) {
 function fdrDeleteFlight(i) { if (!_fdrStore) return; _fdrStore.splice(i, 1); _fdrPersist(); }
 // 들여오기(설정 파일) — 목록을 통째로 바꾼다
 function fdrSavedReplace(a) { if (!Array.isArray(a)) return false; _fdrStore = a.slice(0, FDR_SAVE_MAX); _fdrPersist(); return true; }
+const _dbfListWin = appModal('dbf-list', {   // 강평 위에 뜨는 저장 목록 — Esc 가 이것부터 닫게 같은 틀로
+  attr: 'fl',
+  onClick(v) {
+    const [k, i] = v.split(':');
+    if (k === 'open') { fdrLoadFlight(+i); _dbfListWin.close(); }
+    else if (k === 'del') { fdrDeleteFlight(+i); _dbfListOpen(); }
+  },
+});
 function _dbfListOpen() {
   const a = fdrSavedList();
-  let w = document.getElementById('dbf-list');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'dbf-list'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-fl]'); if (!b) return;
-      const [k, i] = b.dataset.fl.split(':');
-      if (k === 'x') w.style.display = 'none';
-      else if (k === 'open') { fdrLoadFlight(+i); w.style.display = 'none'; }
-      else if (k === 'del') { fdrDeleteFlight(+i); _dbfListOpen(); }
-    });
-  }
+  const w = _dbfListWin.el();
   const fmt = t => new Date(t).toLocaleString();
   w.innerHTML = `<div class="dbf-lbox"><div class="dbf-bar"><b>저장한 비행</b><button class="sim-btn" data-fl="x">✕</button></div>` +
     (a.length ? a.map((r, i) => `<div class="dbf-litem"><div><b>${String(r.name).replace(/</g, '&lt;')}</b><small>${r.ac === 'b206' ? 'Bell 206' : r.ac === 'r22' ? 'R22' : 'KUH-1CG'} · ${_hms(r.rows.length ? r.rows[r.rows.length - 1][0] - r.rows[0][0] : 0)} · ${fmt(r.at)}</small></div>` +
       `<button class="sim-btn" data-fl="open:${i}">열기</button><button class="sim-btn" data-fl="del:${i}">✕</button></div>`).join('') : '<div class="dbf-litem">저장한 비행이 없습니다.</div>') + '</div>';
-  w.style.display = 'flex';
+  _dbfListWin.open();
 }
 // 보고서 — 새 창에 요약 · 항적 · 그래프 · 채점 · 사건을 한 장으로(인쇄 → PDF 로 저장)
 function fdrReport() {
@@ -537,7 +535,7 @@ function dbfReplay(on) {
     _rp.snap = { lat: S.lat, lon: S.lon, alt: S.alt, hdg: S.hdg, pit: S.pit, bnk: S.bnk, spd: S.spd, vs: S.vs, running: S.running, trail: S.trail.slice() };
     S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); }
     _rp.on = true; _dbf.live = false; if (_dbf.cur < 0) _dbf.cur = 0;
-    const w = document.getElementById('dbf-wrap'); if (w) w.style.display = 'none'; _dbf.open = false;
+    _dbfWin.close(); _dbf.open = false;
     _rp.solo = false;
     try { if (typeof _soloActive !== 'undefined' && !_soloActive) { enterSolo('m3d'); _rp.solo = true; } } catch (e) { _swallow(e); }
     _rpApply(); _dbfPlay(true);

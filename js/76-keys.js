@@ -45,26 +45,19 @@ function keysReset() { keyRemapSet({}); _keysSave(); }
 function _keysSave() { if (Object.keys(keyRemap.map).length) lsSetJson(KEYS_LS, keyRemap.map); else lsDel(KEYS_LS); }
 
 // ── 창 ──
-function keysOpen(force) {
-  let w = document.getElementById('keys-wrap');
-  const open = !!(w && w.style.display === 'flex');
-  if (force === false || (force === undefined && open)) { _keysWait(null); if (w) w.style.display = 'none'; return false; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'keys-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { keysOpen(false); return; }
-      const b = e.target.closest('[data-ky]'); if (!b) return;
-      const [k, c] = b.dataset.ky.split(':');
-      if (k === 'x') { keysOpen(false); return; }
-      if (k === 'set') { _keysWait(keysUi.wait === c ? null : c); }
-      else if (k === 'undo') { const lost = keysAssign(c, c); keysUi.msg = `${_keysName(c)} — ${_keysLbl(c)} 로 되돌렸습니다${lost.length ? ` · '${lost.map(_keysName).join(' · ')}' 는 글쇠가 없어졌습니다` : ''}`; }
-      else if (k === 'reset') { keysReset(); keysUi.msg = '모든 단축키를 처음대로 되돌렸습니다'; _keysWait(null); }
-      _keysRender();
-    });
-  }
-  keysUi.msg = ''; w.style.display = 'flex'; _keysRender();
-  return true;
-}
+const _keysWin = appModal('keys-wrap', {
+  cls: 'diag-like crew-wrap', attr: 'ky',
+  onClick(v) {
+    const [k, c] = v.split(':');
+    if (k === 'set') { _keysWait(keysUi.wait === c ? null : c); }
+    else if (k === 'undo') { const lost = keysAssign(c, c); keysUi.msg = `${_keysName(c)} — ${_keysLbl(c)} 로 되돌렸습니다${lost.length ? ` · '${lost.map(_keysName).join(' · ')}' 는 글쇠가 없어졌습니다` : ''}`; }
+    else if (k === 'reset') { keysReset(); keysUi.msg = '모든 단축키를 처음대로 되돌렸습니다'; _keysWait(null); }
+    _keysRender();
+  },
+  onOpen() { keysUi.msg = ''; _keysRender(); },
+  onClose: () => _keysWait(null),   // 새 글쇠 기다리기를 그친다(✕ · 배경 · Esc · 단추)
+});
+function keysOpen(force) { return _keysWin.toggle(force); }
 function _keysWait(c) {
   keysUi.wait = c;
   keyRemap.cap = c ? e => {

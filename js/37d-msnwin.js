@@ -462,26 +462,22 @@ function aisFindGo(id) {
   try { fdrNote(`AIS 찾기 — ${c.ais.name}(MMSI ${c.ais.mmsi}) ${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM`); } catch (e) { _swallow(e); }
   return true;
 }
-function toggleAisFind() {
-  let w = document.getElementById('aisf-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'aisf-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
+const _aisfWin = appModal('aisf-wrap', {
+  cls: 'diag-like', attr: 'af',
+  init(w) {
     w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🛳 AIS 찾기</b><button class="sim-btn" data-af="x">✕</button></div>
       <div class="set-row"><span>이름 · MMSI</span><div><input data-afq="1" placeholder="예: SAMHO · 440…" style="width:200px" autocomplete="off"></div></div>
       <div data-afv="list" style="overflow:auto;max-height:50vh"></div>
       <div class="set-note">지금 받는 AIS(${AIS_NM}NM 안)만 찾습니다 — 고르면 2D 지도에 AIS 를 겹쳐 그 배로 옮기고 레이더 추적 표적으로 지정합니다. AIS 가 없는 배(NO AIS)는 레이더 · EO/IR 로 찾습니다.</div></div>`;
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-af]'); if (!b) return;
-      if (b.dataset.af === 'x') { w.style.display = 'none'; return; }
-      if (aisFindGo(b.dataset.af)) _aisFindRender();
-    });
     w.querySelector('[data-afq]').addEventListener('input', () => _aisFindRender());
-  }
-  w.style.display = 'flex'; _aisFindRender();
-  try { w.querySelector('[data-afq]').focus(); } catch (e) { _swallow(e); }
-}
+  },
+  onClick(k) { if (aisFindGo(k)) _aisFindRender(); },
+  onOpen(w) {
+    _aisFindRender();
+    try { w.querySelector('[data-afq]').focus(); } catch (e) { _swallow(e); }
+  },
+});
+function toggleAisFind() { _aisfWin.toggle(); }
 function _aisFindRender() {
   const w = document.getElementById('aisf-wrap'); if (!w) return;
   const q = w.querySelector('[data-afq]').value, L = aisFind(q);

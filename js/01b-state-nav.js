@@ -840,5 +840,5 @@ function swText() {
 function swRender() { /* 프레임마다 drawPFD 가 swText() 를 그린다 */ }
 // 시계는 1초마다 — 시뮬이 멈춰 있어도 PFD 의 시각이 흐르게
 function clockRender() { if (_swMode === 'clock' && !S.running) _swRedraw(); }
-setInterval(clockRender, 1000);
+frameOn('clock', clockRender, 1); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 

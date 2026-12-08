@@ -680,7 +680,7 @@ function ckPopMapSync() {
   const sz = `${st.width}x${st.height}`;
   if (sz !== _ckMapSz && m.querySelector('#map-wrap')) { _ckMapSz = sz; try { leafMap.invalidateSize(); } catch (e) { _swallow(e); } }
 }
-setInterval(() => {
+frameOn('ckpit', () => {
   try { ckpitDraw(); _ckWipeSync(); } catch (e) { _swallow(e); }
   try { ckPopMapSync(); } catch (e) { _swallow(e); }
   // PFD 팝아웃 — 창으로 옮겨진 뒤 크기가 바뀌면 계기 캔버스를 다시 맞춘다(안 하면 옛 크기로 그려 HSI 아래가 잘린다)
@@ -693,17 +693,17 @@ setInterval(() => {
   } catch (e) { _swallow(e); }
   // Cockpit Mode — 비행이 멈춰 있으면 지도가 카메라를 다시 놓지 않는다(updateAcOnMap 이 안 불린다). 여기서 조종석 시야를 붙든다
   try { if (ckCamOn() && !S.running && _ml3d) _follow3d(); } catch (e) { _swallow(e); }
-}, 100);
+}, 10); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 // 3D 화면이 사라졌는데(SIM 끔 · 다른 창으로) 팝아웃이 남아 있으면 닫는다 — 빈 팝아웃 칸이 다른 창 위를 덮어
 // 검게 보이고 누를 수 없던 일을 막는다(1인칭 카메라가 멈추면 ckpitSync 가 불리지 않는다)
-setInterval(() => {
+frameOn('ckLayer', () => {
   try {
     const L = document.getElementById('ck-layer');
     const vis = _ck3dVisible();
     if (L && L.classList.contains('ck-off') !== !vis) L.classList.toggle('ck-off', !vis);
     if (ckConPop && !vis) { ckConPop = null; _ckPopSync(); applyPanels(); try { syncCduOverlay(); } catch (e) { _swallow(e); } }
   } catch (e) { _swallow(e); }
-}, 500);
+}, 2); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 // 와이퍼 — 상부 콘솔 WINDSLD WIPER(17-upper.js 'wiper': WASH · OFF · LOW · HI)를 따라 움직인다.
 // 스위치를 돌리는 즉시(ovhdOn) · 조종석이 보일 때마다(ckpitSync) 맞춘다 — 시뮬이 멈춰 1인칭 카메라가 서 있어도 듣는다
 function _ckWipeSync() {
@@ -732,7 +732,7 @@ function _ckHeelsSync() {
   if (h.classList.contains('on') !== on) h.classList.toggle('on', on);
 }
 window.addEventListener('ovhd', () => { try { _ckHeelsSync(); } catch (er) { _swallow(er); } });
-setInterval(() => { try { _ckHeelsSync(); } catch (e) { _swallow(e); } }, 500);   // 발전기 · NR 은 스위치 없이도 바뀐다
+frameOn('ckHeels', _ckHeelsSync, 2);   // 발전기 · NR 은 스위치 없이도 바뀐다 · 그림만(단순화 23)
 // (17-upper.js 가 이 파일보다 늦게 읽혀 ovhdOn 은 아직 없다 — ovhdSet 이 내는 'ovhd' 알림을 듣는다)
 window.addEventListener('ovhd', e => { try { if (e.detail && e.detail.id === 'wiper') _ckWipeSync(); } catch (er) { _swallow(er); } });
 // 조종석 투명도(틀 · 구조 — 스크린 · 콘솔은 그대로) — 3D 버튼 줄의 −/+ 로 10% 씩(0 = 불투명 · 100 = 투명 · 처음 50%)
@@ -800,7 +800,7 @@ function ckAtcOpen() {
   try { if (_ck3dVisible() && _ckPopOk('atc')) { toggleConsolePop(ckConPop === 'atc' ? null : 'atc'); return; } } catch (e) { _swallow(e); }
   try { if (typeof openAtc === 'function') openAtc(); } catch (e) { _swallow(e); }
 }
-setInterval(() => { try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); } }, 500);
+frameOn('ckFixedBtns', ckFixedBtnsOrder, 2); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 try { ckFixedBtnsOrder(); } catch (e) { _swallow(e); }
 try { CKPIT_POP.atc = 'ATC'; CKPIT_POP_AR.atc = 1.6; } catch (e) { _swallow(e); }   // ATC 관제석도 크게(팝아웃) 띄울 수 있다
 // S-92 조종석 콘솔 그림을 누르면(63b-s92con.js s92CkViewHtml) — 그 파일은 S-92 일 때만 읽으므로 이름은 여기서 등록한다

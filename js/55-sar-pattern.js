@@ -98,24 +98,19 @@ function spatRender() {
     <div class="set-note">야간은 IAMSAR 권고처럼 간격을 좁히고 낮게 · 느리게 — 탐조등 0.3NM · 300ft · 60kt / NVG 0.6NM · 500ft. ES 는 기준점이 정확할 때, PS 는 넓은 구역, VS 는 작은 구역을 여러 번.</div></div>`;
   appHookRun('spatRender');   // 58-help-qr — 도움말 카드
 }
-function toggleSarPattern() {
-  let w = document.getElementById('spat-wrap');
-  if (w && w.style.display !== 'none') { w.style.display = 'none'; spatPreview(false); return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'spat-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; spatPreview(false); return; }
-      const b = e.target.closest('[data-spatb]'); if (!b) return;
-      const [k, v] = b.dataset.spatb.split(':');
-      if (k === 'x') { w.style.display = 'none'; spatPreview(false); }
-      else if (k === 'apply') { spatApply(); w.style.display = 'none'; }
-      else if (k === 'prev') { spatPreview(true); try { const ll = spatBuild().pts.map(p => [p.lat, p.lon]); leafMap.fitBounds(ll, { padding: [30, 30] }); } catch (er) { _swallow(er); } }
-      else spatSet(k, v);
-    });
-    w.addEventListener('change', e => { const k = e.target.dataset.spat; if (k) spatSet(k, e.target.value); });
-  }
-  w.style.display = 'flex'; spatRender(); spatPreview(true);
-}
+const _spatWin = appModal('spat-wrap', {
+  attr: 'spatb',
+  onClick(val) {
+    const [k, v] = val.split(':');
+    if (k === 'apply') { spatApply(); _spatWin.close(); }
+    else if (k === 'prev') { spatPreview(true); try { const ll = spatBuild().pts.map(p => [p.lat, p.lon]); leafMap.fitBounds(ll, { padding: [30, 30] }); } catch (er) { _swallow(er); } }
+    else spatSet(k, v);
+  },
+  init(w) { w.addEventListener('change', e => { const k = e.target.dataset.spat; if (k) spatSet(k, e.target.value); }); },
+  onOpen: () => { spatRender(); spatPreview(true); },
+  onClose: () => spatPreview(false),   // 지도 미리 보기를 걷는다(깔기는 spatApply 가 이미 걷었다)
+});
+function toggleSarPattern() { _spatWin.toggle(); }
 try { appRegister({ toggleSarPattern }); } catch (e) { _swallow(e); }
 // 도구 메뉴(33-train4.js TOOLS)에 넣는다 — 있으면
 try { if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleSarPattern')) TOOLS.splice(Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleBingo') + 1), 0, ['🔎 수색 패턴', 'toggleSarPattern']); } catch (e) { _swallow(e); }

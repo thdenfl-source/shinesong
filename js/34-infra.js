@@ -159,28 +159,21 @@ function diagText(r) {
   return L.join('\n');
 }
 function _kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : (n / 1024).toFixed(1) + 'KB'; }
-function toggleDiag() {
-  let w = document.getElementById('diag-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'diag-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-diag]'); if (!b) return;
-      const k = b.dataset.diag;
-      if (k === 'x') w.style.display = 'none';
-      else if (k === 'copy') { const t = diagText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => uiToast('진단 기록을 복사했습니다 — 개발자에게 붙여 보내십시오'), () => { const ta = w.querySelector('textarea'); if (ta) { ta.style.display = 'block'; ta.value = t; ta.select(); } }); }
-      else if (k === 'clear') { if (typeof _SWALLOW_LOG !== 'undefined') _SWALLOW_LOG.length = 0; if (typeof _SWALLOW_BY !== 'undefined') { Object.keys(_SWALLOW_BY).forEach(k2 => delete _SWALLOW_BY[k2]); _SWALLOW_N = 0; Object.keys(_diagSpikePrev).forEach(k2 => delete _diagSpikePrev[k2]); } diagLogClear(); _diagRender(); }
-      else if (k === 'save') diagSaveFile();
-      else if (k === 'share') diagShare();
-      else if (k === 'tune') { tuneReset(); uiToast('조정값을 기본으로 돌렸습니다 — 다시 열면 반영됩니다'); }
-      else if (k === 'refresh') _diagRender();
-      else if (k === 'upd') swCheckNow();
-      else if (k === 'offline') { b.disabled = true; b.textContent = '받는 중…'; offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '오프라인 준비 완료 — 인터넷 없이도 앱이 열립니다'); _diagRender(); }); }
-    });
-  }
-  w.style.display = 'flex'; _diagRender();
-}
+const _diagWin = appModal('diag-wrap', {
+  attr: 'diag',
+  onClick(k, b, e, w) {
+    if (k === 'copy') { const t = diagText(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => uiToast('진단 기록을 복사했습니다 — 개발자에게 붙여 보내십시오'), () => { const ta = w.querySelector('textarea'); if (ta) { ta.style.display = 'block'; ta.value = t; ta.select(); } }); }
+    else if (k === 'clear') { if (typeof _SWALLOW_LOG !== 'undefined') _SWALLOW_LOG.length = 0; if (typeof _SWALLOW_BY !== 'undefined') { Object.keys(_SWALLOW_BY).forEach(k2 => delete _SWALLOW_BY[k2]); _SWALLOW_N = 0; Object.keys(_diagSpikePrev).forEach(k2 => delete _diagSpikePrev[k2]); } diagLogClear(); _diagRender(); }
+    else if (k === 'save') diagSaveFile();
+    else if (k === 'share') diagShare();
+    else if (k === 'tune') { tuneReset(); uiToast('조정값을 기본으로 돌렸습니다 — 다시 열면 반영됩니다'); }
+    else if (k === 'refresh') _diagRender();
+    else if (k === 'upd') swCheckNow();
+    else if (k === 'offline') { b.disabled = true; b.textContent = '받는 중…'; offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '오프라인 준비 완료 — 인터넷 없이도 앱이 열립니다'); _diagRender(); }); }
+  },
+  onOpen: () => _diagRender(),
+});
+function toggleDiag() { _diagWin.toggle(); }
 function _diagRender() {
   const w = document.getElementById('diag-wrap'); if (!w) return;
   const r = diagReport(), td = Object.entries(r.tune);
@@ -478,39 +471,33 @@ function _tpEst(nm) {
   else L = tilesAreaList(S.lat, S.lon, nm);
   return { n: L.length, mb: L.length * TILE_PREP_KB / 1024, list: L };
 }
-function toggleTilePrep() {
-  let w = document.getElementById('tileprep-wrap');
-  if (w && w.style.display === 'flex') { if (!tilePrep.busy) w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'tileprep-wrap'; w.className = 'diag-like'; document.body.appendChild(w);
-    w.addEventListener('click', async e => {
-      if (e.target === w && !tilePrep.busy) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-tp]'); if (!b) return;
-      const k = b.dataset.tp;
-      if (k === 'x') { if (!tilePrep.busy) w.style.display = 'none'; }
-      else if (k === 'stop') tilePrep.stop = true;
-      else if (k === 'trim') { if (await uiConfirm(`저장한 지역(📍)과 지금 자리 둘레 ${TILE_KEEP_HERE_NM}NM 밖의 지도 타일을 지울까요?`)) { const r = await tileCacheTrim(); uiToast(`정리 — ${r.removed}장 지움 · ${r.kept}장 남김`); _tpRender(); } }
-      else if (k === 'clear') { if (await uiConfirm('받아 둔 지도 타일(위성 · 지형 · 지도)을 모두 지울까요?')) { await tileCacheClear(); _tpRender(); } }
-      else if (k.startsWith('nm')) { _tpNm = +k.slice(2); _tpRender(); }
-      else if (k.startsWith('src:')) { _tpSrc = k.slice(4); _tpRender(); }
-      else if (k === 'save') {
-        const nm = await uiPrompt('이 지역 이름(예: 제주 기지 · 서귀포 해역)', '');
-        if (nm && nm.trim()) { tileAreaAdd(nm.trim(), S.lat, S.lon, _tpNm); _tpSrc = 'area:0'; _tpRender(); }
-      }
-      else if (k.startsWith('adel:')) { const a = tileAreas(); a.splice(+k.slice(5), 1); tileAreasSave(a); _tpSrc = 'here'; _tpRender(); }
-      else if (k === 'go') {
-        const est = _tpEst(_tpNm);
-        if (est.n > TILE_PREP_MAX) { uiAlert(`${est.n}장 — 한 번에 ${TILE_PREP_MAX}장까지입니다. 반경을 줄이십시오.`); return; }
-        _tpRender();
-        const r = await tilesPrefetch(est.list, () => _tpProg());
-        uiToast(r.stopped ? `멈춤 — ${r.done}/${r.total}장` : r.ok ? `작전 구역 지도 준비 — ${r.total}장(이미 있던 ${r.have} · 못 받은 ${r.fail})` : r.why, r.fail ? 'warn' : '', 4000);
-        if (r.ok && _tpSrc.startsWith('area:')) { const a = tileAreas(), A = a[+_tpSrc.slice(5)]; if (A) { A.at = new Date().toISOString().slice(0, 10); tileAreasSave(a); } }
-        _tpRender();
-      }
-    });
-  }
-  w.style.display = 'flex'; _tpRender();
-}
+const _tpWin = appModal('tileprep-wrap', {
+  cls: 'diag-like', attr: 'tp',
+  keep: () => tilePrep.busy,   // 받는 동안은 닫지 않는다(✕ · 배경 · Esc — 멈춤으로 그친다)
+  async onClick(k) {
+    if (k === 'stop') tilePrep.stop = true;
+    else if (k === 'trim') { if (await uiConfirm(`저장한 지역(📍)과 지금 자리 둘레 ${TILE_KEEP_HERE_NM}NM 밖의 지도 타일을 지울까요?`)) { const r = await tileCacheTrim(); uiToast(`정리 — ${r.removed}장 지움 · ${r.kept}장 남김`); _tpRender(); } }
+    else if (k === 'clear') { if (await uiConfirm('받아 둔 지도 타일(위성 · 지형 · 지도)을 모두 지울까요?')) { await tileCacheClear(); _tpRender(); } }
+    else if (k.startsWith('nm')) { _tpNm = +k.slice(2); _tpRender(); }
+    else if (k.startsWith('src:')) { _tpSrc = k.slice(4); _tpRender(); }
+    else if (k === 'save') {
+      const nm = await uiPrompt('이 지역 이름(예: 제주 기지 · 서귀포 해역)', '');
+      if (nm && nm.trim()) { tileAreaAdd(nm.trim(), S.lat, S.lon, _tpNm); _tpSrc = 'area:0'; _tpRender(); }
+    }
+    else if (k.startsWith('adel:')) { const a = tileAreas(); a.splice(+k.slice(5), 1); tileAreasSave(a); _tpSrc = 'here'; _tpRender(); }
+    else if (k === 'go') {
+      const est = _tpEst(_tpNm);
+      if (est.n > TILE_PREP_MAX) { uiAlert(`${est.n}장 — 한 번에 ${TILE_PREP_MAX}장까지입니다. 반경을 줄이십시오.`); return; }
+      _tpRender();
+      const r = await tilesPrefetch(est.list, () => _tpProg());
+      uiToast(r.stopped ? `멈춤 — ${r.done}/${r.total}장` : r.ok ? `작전 구역 지도 준비 — ${r.total}장(이미 있던 ${r.have} · 못 받은 ${r.fail})` : r.why, r.fail ? 'warn' : '', 4000);
+      if (r.ok && _tpSrc.startsWith('area:')) { const a = tileAreas(), A = a[+_tpSrc.slice(5)]; if (A) { A.at = new Date().toISOString().slice(0, 10); tileAreasSave(a); } }
+      _tpRender();
+    }
+  },
+  onOpen: () => _tpRender(),
+});
+function toggleTilePrep() { _tpWin.toggle(); }
 let _tpNm = 20;
 function _tpProg() {
   const el = document.getElementById('tp-prog'), P = tilePrep; if (!el) return;

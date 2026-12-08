@@ -342,14 +342,14 @@ function paTone(id, on) {
 
 // 하부 콘솔이 보일 때만 — 얼음 측정기 바늘 · 날개 방빙 등(시험 차례) · SAR DF 화면(4 번/초)
 let _lconT = 0;
-setInterval(() => {
+frameOn('lconDraw', () => {
   const w = document.getElementById('lcon-wrap');
   if (!w || !w.getClientRects().length || w.classList.contains('page-hidden') || !document.getElementById('iceRate')) return;
   const now = performance.now(), dt = _lconT ? Math.min(1, (now - _lconT) / 1000) : 0.25; _lconT = now;
   try { iceRender(dt); } catch (e) { _swallow(e); }
   try { _ovhdLampsPaint(); } catch (e) { _swallow(e); }
   try { sdfBuild(); sdfTick(now); sdfRender(); } catch (e) { _swallow(e); }
-}, 250);
+}, 4); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 
 const LCON_TOP_PLATES = [
   // ICE RATE METER — LWC(액체 수분량 g/m³) 바늘 0 ~ 2.0 · T/L/M/H 띠 · FAIL 깃발 · PRESS TO TEST(한 번 누르면 시험 신호)

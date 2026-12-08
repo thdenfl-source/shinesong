@@ -16,12 +16,11 @@ const HELP_CARDS = {
   touch: ['📱 휴대폰 · 태블릿', ['계기판을 두 손가락으로 벌리면 크게(최대 4배) · 한 손가락으로 옮긴다', '두 번 톡 — 원래대로', '좁은 세로 화면은 처음 2분할로 열린다']],
   layout: ['🪟 기종별 창 배치', ['분할 · 창마다 고른 화면 · 비율을 기종마다 기억한다', '⚙ 설정 → 화면 → 이 기종 창 배치 처음으로']],
 };
+const _hcWin = appModal('hc-wrap', { attr: 'hcx', onClick: () => _hcWin.close() });   // ✕ 는 data-hcx(값 없음)
 function helpCard(k) {
   const c = HELP_CARDS[k]; if (!c) return false;
-  let w = document.getElementById('hc-wrap');
-  if (!w) { w = document.createElement('div'); w.id = 'hc-wrap'; document.body.appendChild(w); w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-hcx]')) w.style.display = 'none'; }); }
-  w.innerHTML = `<div class="hc-card" role="dialog"><div class="hc-h"><b>${c[0]}</b><button class="sim-btn" data-hcx>✕</button></div><ol>${c[1].map(t => `<li>${t}</li>`).join('')}</ol></div>`;
-  w.style.display = 'flex';
+  _hcWin.el().innerHTML = `<div class="hc-card" role="dialog"><div class="hc-h"><b>${c[0]}</b><button class="sim-btn" data-hcx>✕</button></div><ol>${c[1].map(t => `<li>${t}</li>`).join('')}</ol></div>`;
+  _hcWin.open();
   lsSet('hc:' + k, '1');
   return true;
 }
@@ -93,23 +92,21 @@ async function sqrFeed(line) {
   return { ok: true, have, n: +n, done: true, keys: Object.keys(JSON.parse(json)).length };
 }
 let _sqrPage = 0, _sqrParts = [];
+const _sqrWin = appModal('sqr-wrap', {
+  attr: 'sqr',
+  async onClick(k, b, e, w) {
+    if (k === 'prev' || k === 'next') { _sqrPage = clamp(_sqrPage + (k === 'next' ? 1 : -1), 0, _sqrParts.length - 1); _sqrDraw(); }
+    else if (k === 'copy') { try { await navigator.clipboard.writeText(_sqrParts.join('\n')); uiToast('설정 코드를 복사했습니다 — 다른 기기의 붙여 넣기 칸에', 'ok', 2500); } catch (er) { _swallow(er); } }
+    else if (k === 'scan') sqrScan();
+    else if (k === 'backup') { try { settingsExport(); } catch (er) { _swallow(er); uiToast('전체 백업은 ⚙ 설정 → 전체 백업 내보내기에서', 'warn', 3000); } }   // 빠지는 것까지 한 파일로(33-train4.js · 61-admin 이 백업 시각을 적는다)
+    else if (k === 'paste') { const t = w.querySelector('textarea').value; let last = null; for (const l of t.split(/\s*\n\s*/)) if (l) last = await sqrFeed(l); _sqrStatus(last); }
+  },
+  onClose: () => { try { qrScanStop(); } catch (er) { _swallow(er); } },
+});
 async function sqrShow() {
   const r = await sqrEncode(); _sqrParts = r.parts; _sqrPage = 0;
-  let w = document.getElementById('sqr-wrap');
-  if (!w) {
-    w = document.createElement('div'); w.id = 'sqr-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', async e => {
-      if (e.target === w || e.target.closest('[data-sqr="x"]')) { w.style.display = 'none'; try { qrScanStop(); } catch (er) { _swallow(er); } return; }
-      const b = e.target.closest('[data-sqr]'); if (!b) return;
-      const k = b.dataset.sqr;
-      if (k === 'prev' || k === 'next') { _sqrPage = clamp(_sqrPage + (k === 'next' ? 1 : -1), 0, _sqrParts.length - 1); _sqrDraw(); }
-      else if (k === 'copy') { try { await navigator.clipboard.writeText(_sqrParts.join('\n')); uiToast('설정 코드를 복사했습니다 — 다른 기기의 붙여 넣기 칸에', 'ok', 2500); } catch (er) { _swallow(er); } }
-      else if (k === 'scan') sqrScan();
-      else if (k === 'backup') { try { settingsExport(); } catch (er) { _swallow(er); uiToast('전체 백업은 ⚙ 설정 → 전체 백업 내보내기에서', 'warn', 3000); } }   // 빠지는 것까지 한 파일로(33-train4.js · 61-admin 이 백업 시각을 적는다)
-      else if (k === 'paste') { const t = w.querySelector('textarea').value; let last = null; for (const l of t.split(/\s*\n\s*/)) if (l) last = await sqrFeed(l); _sqrStatus(last); }
-    });
-  }
-  w.style.display = 'flex'; w.dataset.mode = 'out';
+  const w = _sqrWin.el();
+  _sqrWin.open(); w.dataset.mode = 'out';
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📲 설정을 다른 기기로</b><button class="sim-btn" data-sqr="x">✕</button></div>
     <div class="sqr-qr"></div><div class="sqr-pg"><button class="sim-btn" data-sqr="prev">◀</button><span></span><button class="sim-btn" data-sqr="next">▶</button></div>
     <div class="set-note">설정 ${r.keys}가지(${(r.bytes / 1024).toFixed(1)}KB) — 다른 기기에서 ⚙ 설정 → 연결 · 자료 → <b>QR 읽기</b>로 차례로 찍습니다. 카메라가 없으면 <button class="sim-btn" data-sqr="copy">코드 복사</button> 해 붙여 넣기 칸에.</div>
@@ -129,8 +126,8 @@ function _sqrStatus(r) {
   s.textContent = !r.ok ? r.why : r.done ? `✓ 다 받았습니다 — 설정 ${r.keys}가지를 들여왔습니다(다시 열면 반영)` : `${r.have} / ${r.n} 장 받음 — 다음 장을 찍으세요`;
 }
 function sqrRead() {
-  let w = document.getElementById('sqr-wrap'); if (!w) { sqrShow(); w = document.getElementById('sqr-wrap'); }
-  w.style.display = 'flex'; w.dataset.mode = 'in';
+  const w = _sqrWin.el();
+  _sqrWin.open(); w.dataset.mode = 'in';
   w.innerHTML = `<div class="spat-box"><div class="set-bar"><b>📲 다른 기기의 설정 받기</b><button class="sim-btn" data-sqr="x">✕</button></div>
     <div class="sqr-cam"></div><div class="set-row"><span></span><div><button class="sim-btn on" data-sqr="scan">📷 QR 읽기</button></div></div>
     <div class="set-row"><span>코드 붙여 넣기</span><div><textarea rows="3" placeholder="SSET|1|… 줄들"></textarea><button class="sim-btn" data-sqr="paste">들여오기</button></div></div>

@@ -293,7 +293,7 @@ function kgSrchInd() {
   const tx = `SRCH ${Math.abs(Math.round(kgLt.az))}°${kgLt.az >= 0 ? 'R' : 'L'} · ${Math.round(kgLt.el)}°↓ · ${Math.round(kgLt.br * 100)}%`;
   const sp = el.querySelector('.tx'); if (sp && sp.textContent !== tx) sp.textContent = tx;
 }
-setInterval(() => { try { kgSrchInd(); } catch (e) { _swallow(e); } }, 150);
+frameOn('kgSrchInd', kgSrchInd, 7); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 function kgPop(k) { kgPopK = (k === undefined || k === kgPopK) ? null : k; const p = document.getElementById('kg-pop'); if (p) p.dataset.k = ''; _kgPopSync(); }
 function _kgPopSync() {
   const ck = document.getElementById('sim-ckpit');
@@ -330,14 +330,14 @@ function _kgPopSync() {
 }
 // 다시 그림 · 자리 — 조종석은 켜고 끌 때마다 새로 만들어진다
 let _kgLastH = '';
-setInterval(() => {
+frameOn('kgMount', () => {
   if (!kgOn()) return;
   try { _kgMount(); _kgPopSync(); } catch (e) { _swallow(e); }
   // 바깥(ENV · GSPD)에서 바뀐 상태도 따라 그린다
   const sig = `${_kgLdg()}|${typeof gspdOn !== 'undefined' && gspdOn}`;
   if (sig !== _kgLastH) { _kgLastH = sig; kgRender(); }
-}, 100);
-setInterval(() => { if (_kgHold && /^srch|^ldg/.test(_kgHold.k)) kgRender(); }, 120);
+}, 10); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
+frameOn('kgHoldDraw', () => { if (_kgHold && /^srch|^ldg/.test(_kgHold.k)) kgRender(); }, 8); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 // 큰 창 바깥을 누르면 닫는다(✕ 를 찾지 않아도) — 조종석의 작은 그림을 누른 것은 빼고(그것은 열거나 바꾼다)
 document.addEventListener('pointerdown', e => {
   const t = e.target;
@@ -385,5 +385,5 @@ function gripPanelRender(force) {
   if (force && w._ds) w._ds.html = null;
   domSet(w, 'html', h);
 }
-setInterval(() => { try { gripPanelRender(false); } catch (e) { _swallow(e); } }, 150);
+frameOn('gripPanel', () => gripPanelRender(false), 7); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)
 try { appRegister({ kgPop }); } catch (e) { _swallow(e); }

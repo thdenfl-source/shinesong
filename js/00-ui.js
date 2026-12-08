@@ -451,6 +451,58 @@ document.addEventListener('keydown', e => _keyRun(_keyR.cap, e), true);
 document.addEventListener('keydown', e => _keyRun(_keyR.down, e));
 document.addEventListener('keyup', e => _keyRun(_keyR.up, e));
 
+// ── 모달 창(단순화 21 — 25파일 32개 창이 같은 틀을 따로 짰다: 그릇 만들기 · 배경 누르면 닫기 · ✕ · data- 단추 나눠 주기)
+//   const M = appModal('xx-wrap', { cls, attr: 'xx', onClick(k, 단추, ev, 그릇), init(그릇), onOpen(그릇), onClose(그릇) })
+//   M.open() · M.close() · M.toggle(force) → 열렸나 · M.isOpen() · M.el() — 그릇(처음 부를 때 만든다)
+//   · 열림 = 그릇 style.display 'flex'(검사 · 다른 파일이 그것을 본다) · 배경이나 [data-xx="x"] 를 누르면 닫는다
+//   · Esc 는 맨 나중에 연 창부터 닫는다(대화 상자 uiAlert · uiConfirm 이 떠 있으면 그것이 먼저 받는다)
+//   · backdrop: false — 배경을 눌러도 닫지 않는다(강평처럼 거의 온 화면이라 끌다 밖에서 떼면 닫혀 버리는 창)
+//   · keep() 이 참이면 닫지 않는다(지도 받는 중 등 — ✕ · 배경 · Esc · close 모두) · 그때 close · toggle 은 true(아직 열림)
+const _modals = [];
+function appModal(id, o = {}) {
+  const get = () => document.getElementById(id);
+  const isOpen = () => { const w = get(); return !!(w && w.style.display === 'flex'); };
+  const key = o.attr ? o.attr.replace(/-([a-z])/g, (_, c) => c.toUpperCase()) : null;
+  const M = { id, isOpen, el, open, close, toggle };
+  function el() {
+    let w = get(); if (w) return w;
+    w = document.createElement('div'); w.id = id; if (o.cls) w.className = o.cls; document.body.appendChild(w);
+    w.addEventListener('click', e => {
+      if (e.target === w) { if (o.backdrop !== false) M.close(); return; }
+      if (!key) return;
+      const b = e.target.closest(`[data-${o.attr}]`); if (!b || !w.contains(b)) return;
+      const k = b.dataset[key];
+      if (k === 'x') { M.close(); return; }
+      if (o.onClick) o.onClick(k, b, e, w);
+    });
+    if (o.init) o.init(w);
+    return w;
+  }
+  function open() {
+    const w = el(); w.style.display = 'flex';
+    const i = _modals.indexOf(M); if (i >= 0) _modals.splice(i, 1); _modals.push(M);
+    if (o.onOpen) o.onOpen(w);
+    return true;
+  }
+  function close() {
+    const w = get(), was = !!(w && w.style.display === 'flex');
+    if (was && o.keep && o.keep()) return true;
+    if (w) w.style.display = 'none';
+    const i = _modals.indexOf(M); if (i >= 0) _modals.splice(i, 1);
+    if (was && o.onClose) o.onClose(w);
+    return false;
+  }
+  function toggle(force) { return (force === undefined ? !isOpen() : !!force) ? open() : close(); }
+  return M;
+}
+appEscOn(e => {
+  for (let i = _modals.length - 1; i >= 0; i--) {
+    const M = _modals[i];
+    if (!M.isOpen()) { _modals.splice(i, 1); continue; }   // 다른 길로 닫힌 창(그릇을 직접 숨김)
+    M.close(); e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+});
+
 // ── 기능 찾기(65-find.js)에 줄을 넣는다 — 그 파일보다 먼저 읽히는 기종 파일(68-wb · 62-ka32 …)도 이것으로 넣는다.
 //   65-find 가 읽히면 모아 둔 줄을 합치고, 그 뒤로는 바로 FIND_ITEMS 에 들어간다(최적화 12 — 예전 window.FIND_ITEMS_AC)
 let _findSink = [];

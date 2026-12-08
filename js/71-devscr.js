@@ -719,29 +719,22 @@ function _rdUnpark(want) {
 appHook('panelHost', (h, k) => h || (rd.park.has(k) ? _rdSlot(k) : null));
 
 // ── 창(🪟 패널 → 📱 기기 분리 · 🧰 도구) ──
-function rdPanel() {
-  let w = document.getElementById('rd-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'rd-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', async e => {
-      if (e.target === w || e.target.closest('[data-rd="x"]')) { w.style.display = 'none'; if (rd.pair && !rd.pair.dc) { _rdPairStop(); _rdUi(); } return; }
-      const b = e.target.closest('[data-rd]'); if (!b) return;
-      const k = b.dataset.rd;
-      if (k === 'copy') { try { await navigator.clipboard.writeText(rdUrl()); uiToast('주소를 복사했습니다 — 메신저로 기기에 보내도 됩니다', 'ok', 2500); } catch (er) { _swallow(er); } }
-      else if (k === 'win') uiOpenExternal(rdUrl());   // 새 탭 — 두 번째 모니터로 끌어 두면 된다(설치한 앱에서도 앱 창을 덮지 않는다)
-      else if (k === 'rekey') rdRekey();
-      else if (k === 'stop') { rdStop(); w.style.display = 'none'; uiToast('📱 기기 분리를 끝냈습니다', 'ok', 2000); }
-      else if (k === 'ctl') { rd.ctl = !rd.ctl; _rdSave(); rd.kT = 0; _rdBeat(); _rdUi(); }
-      else if (k === 'scr') { rd.pick = b.dataset.s || ''; _rdSave(); if (rd.pair) _rdPairStop(); _rdUi(); }
-      else if (k === 'pair') rdPairStart();
-      else if (k === 'unpair') { _rdPairStop(); _rdUi(); }
-    });
-  }
-  w.style.display = 'flex';
-  rdStart();
-  _rdUi();
-}
+const _rdWin = appModal('rd-wrap', {
+  attr: 'rd',
+  async onClick(k, b) {
+    if (k === 'copy') { try { await navigator.clipboard.writeText(rdUrl()); uiToast('주소를 복사했습니다 — 메신저로 기기에 보내도 됩니다', 'ok', 2500); } catch (er) { _swallow(er); } }
+    else if (k === 'win') uiOpenExternal(rdUrl());   // 새 탭 — 두 번째 모니터로 끌어 두면 된다(설치한 앱에서도 앱 창을 덮지 않는다)
+    else if (k === 'rekey') rdRekey();
+    else if (k === 'stop') { rdStop(); _rdWin.close(); uiToast('📱 기기 분리를 끝냈습니다', 'ok', 2000); }
+    else if (k === 'ctl') { rd.ctl = !rd.ctl; _rdSave(); rd.kT = 0; _rdBeat(); _rdUi(); }
+    else if (k === 'scr') { rd.pick = b.dataset.s || ''; _rdSave(); if (rd.pair) _rdPairStop(); _rdUi(); }
+    else if (k === 'pair') rdPairStart();
+    else if (k === 'unpair') { _rdPairStop(); _rdUi(); }
+  },
+  onOpen() { rdStart(); _rdUi(); },
+  onClose() { if (rd.pair && !rd.pair.dc) { _rdPairStop(); _rdUi(); } },   // 잇는 중이던 QR 짝짓기(카메라)를 그친다
+});
+function rdPanel() { _rdWin.toggle(); }
 function _rdUi() {
   const btn = document.getElementById('rd-btn'); if (btn) btn.classList.toggle('on', !!rd.bus);
   const w = document.getElementById('rd-wrap'); if (!w || w.style.display !== 'flex') { _rdUiList(); return; }

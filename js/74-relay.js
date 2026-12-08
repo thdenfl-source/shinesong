@@ -63,22 +63,16 @@ function _relayRender() {
       서로 들으려면 <b>같은 방의 모든 기기에 같은 예비 중계</b>를 넣어야 합니다(📱 기기 분리 QR 은 이 PC 의 예비 중계를 함께 싣습니다).
       https 로 연 앱에서는 wss:// 만 됩니다(ws:// 는 이 기기 안 localhost 만).${cur && !saved ? ' 지금은 QR 로 받은 예비 중계를 씁니다.' : ''}</div></div>`;
 }
-function relayOpen(force) {
-  let w = document.getElementById('relay-wrap');
-  const open = !!(w && w.style.display === 'flex');
-  if (force === false || (force === undefined && open)) { if (w) w.style.display = 'none'; return false; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'relay-wrap'; w.className = 'diag-like crew-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => { if (e.target === w) { relayOpen(false); return; } const b = e.target.closest('[data-rl]'); if (b) _relayClick(b.dataset.rl, w); });
-    w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('[data-rlv="url"]')) { e.preventDefault(); _relayClick('save', w); } });
-  }
-  relay.msg = ''; w.style.display = 'flex'; _relayRender();
-  return true;
-}
+const _relayWin = appModal('relay-wrap', {
+  cls: 'diag-like crew-wrap', attr: 'rl',
+  onClick: (k, b, e, w) => _relayClick(k, w),
+  init(w) { w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('[data-rlv="url"]')) { e.preventDefault(); _relayClick('save', w); } }); },
+  onOpen() { relay.msg = ''; _relayRender(); },
+});
+function relayOpen(force) { return _relayWin.toggle(force); }
 function _relayMsg(w, t) { relay.msg = t; const m = w.querySelector('[data-rlv="msg"]'); if (m) m.textContent = t; }
 async function _relayClick(k, w) {
   const inp = w.querySelector('[data-rlv="url"]'), v = inp ? inp.value.trim() : '';
-  if (k === 'x') { relayOpen(false); return; }
   if (k === 'probe') { await relayProbeAll(); return; }
   if (k === 'clear') { lsDel(RTC_RELAY_KEY); rtcRelayMem(''); relay.msg = '예비 중계를 지웠습니다 — 공개 중계만 씁니다(지금 이어진 것은 다음에 다시 이을 때부터).'; _relayRender(); return; }
   if (!v) { _relayMsg(w, '주소를 넣으십시오(예: wss://relay.example.org:8884/mqtt)'); return; }

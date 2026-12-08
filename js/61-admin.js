@@ -88,15 +88,8 @@ function _admRender() {
     <div class="set-note">자료를 AIP 와 맞춰 보면 js/data/aip-meta.js 의 개정판 · 확인일을 고칩니다. 확인일이 지난 주기 것이면 AIRAC 이 바뀔 때마다 한 번 알립니다.</div>
     <div class="adm-h">고지</div><ul class="adm-n">${ADMIN_NOTICE.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
 }
-function toggleAdminInfo() {
-  let w = document.getElementById('adm-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'adm-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-adm="x"]')) w.style.display = 'none'; });
-  }
-  _admRender(); w.style.display = 'flex';
-}
+const _admWin = appModal('adm-wrap', { attr: 'adm', onOpen: () => _admRender() });
+function toggleAdminInfo() { _admWin.toggle(); }
 
 // ── ⑲ 훈련 · 평가 기록부 — localStorage 'trainLog'(요약만 · 최대 500건) ──
 const TLOG_KEY = 'trainLog', TLOG_MAX = 500;
@@ -195,30 +188,26 @@ function _tlogForm(w) {
   const r = w.querySelector('input[name="tl-res"]:checked');
   return { trainee: v('trainee'), instructor: v('instructor'), subject: v('subject'), remarks: v('remarks'), result: r ? r.value : '' };
 }
-function toggleTrainLog() {
-  let w = document.getElementById('tlog-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'tlog-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-tl]'); if (!b) return;
-      const [k, id] = b.dataset.tl.split(':');
-      if (k === 'x') { w.style.display = 'none'; return; }
-      if (k === 'add') { if (tlogAdd(_tlogForm(w))) _tlogRender(); }
-      else if (k === 'csv') tlogExportCsv(_tlog.q);
-      else if (k === 'pdf') tlogReport(_tlog.q);
-      else if (k === 'del') Promise.resolve(uiConfirm('이 기록을 지울까요?')).then(ok => { if (ok) { tlogDelete(id); _tlogRender(); } });
-    });
+const _tlogWin = appModal('tlog-wrap', {
+  attr: 'tl',
+  onClick(v, b, e, w) {
+    const [k, id] = v.split(':');
+    if (k === 'add') { if (tlogAdd(_tlogForm(w))) _tlogRender(); }
+    else if (k === 'csv') tlogExportCsv(_tlog.q);
+    else if (k === 'pdf') tlogReport(_tlog.q);
+    else if (k === 'del') Promise.resolve(uiConfirm('이 기록을 지울까요?')).then(ok => { if (ok) { tlogDelete(id); _tlogRender(); } });
+  },
+  init(w) {
     w.addEventListener('input', e => {
       if (e.target.dataset.tlv !== 'q') return;
       _tlog.q = e.target.value;
       const pos = e.target.selectionStart; _tlogRender();
       const s = w.querySelector('[data-tlv="q"]'); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (er) { _swallow(er); } }
     });
-  }
-  _tlogRender(); w.style.display = 'flex';
-}
+  },
+  onOpen: () => _tlogRender(),
+});
+function toggleTrainLog() { _tlogWin.toggle(); }
 
 // ── ⑳ 전체 백업 · 저장 보존 · 홈 화면 안내 ──
 const BACKUP_KEY = 'backupLastAt', BACKUP_REMIND_DAYS = 14;

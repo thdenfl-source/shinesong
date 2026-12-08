@@ -52,9 +52,9 @@ function schedStats() {
 //   frameOn(이름, fn, hz) — 매 프레임(hz 0) 또는 초당 hz 번. 같은 이름이면 바꿔 낀다 · frameOff(이름)
 //   한 작업이 예외를 내도 다른 작업은 돈다. 창이 숨겨지면 브라우저가 rAF 를 멈추므로 함께 쉰다.
 // ══════════════════════════════════════════════════════
-const _frame = { list: new Map(), raf: 0, n: 0 };
+const _frame = { list: new Map(), raf: 0, n: 0, at: 0 };
 function _frameTick(now) {
-  _frame.raf = 0; _frame.n++;
+  _frame.raf = 0; _frame.n++; _frame.at = now;
   for (const t of _frame.list.values()) {
     if (t.gap && now - t.last < t.gap - 2) continue;
     t.last = now;
@@ -69,6 +69,13 @@ function frameOn(name, fn, hz = 0) {
   if (!_frame.raf) _frame.raf = requestAnimationFrame(_frameTick);
 }
 function frameOff(name) { _frame.list.delete(name); }
+// 본 창의 rAF 가 멈췄을 때 다른 창(00-popout 새 창)의 박자로 한 번 돌린다(단순화 23) — 새 창을 전체화면으로 키우면 그 아래 깔린
+//   본 창의 그리기 주기를 브라우저가 세운다. 그때도 새 창에 옮긴 계기 · 콘솔이 frameOn 으로 그려지게. 걸어 둔 본 창 rAF 는 거둔다(쌓이지 않게)
+function frameKick(now) {
+  if (!_frame.list.size || now - _frame.at < 120) return false;
+  if (_frame.raf) { cancelAnimationFrame(_frame.raf); _frame.raf = 0; }
+  _frameTick(now); return true;
+}
 function frameStats() {
   return { frames: _frame.n, list: [..._frame.list.entries()].map(([k, t]) => ({ name: k, hz: t.gap ? Math.round(1000 / t.gap) : 0, n: t.n, avgMs: t.n ? +(t.cost / t.n).toFixed(3) : 0, err: t.err })) };
 }

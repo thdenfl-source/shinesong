@@ -77,23 +77,19 @@ function _acwbRender() {
     <div class="set-row"><span>총중량</span><div><b class="${gwCol}">${kg(R.gw)}</b> / 최대 ${kg(R.mtow)}${R.over ? ' — <b class="warn">초과</b>' : ''}</div></div>
     <div class="set-row"><span>무게중심</span><div><b class="${cgCol}">${R.cg.toFixed(2)} m</b> (허용 ${W.cgFwd.toFixed(2)} ~ ${W.cgAft.toFixed(2)})${R.cgOk ? '' : ' — <b class="warn">벗어남</b>'}</div></div></div>`);   // 같은 글이면 다시 쓰지 않는다(최적화 24)
 }
+// 창 안 단추는 이 창이 받는다(기종 전용 파일이라 data-act 로 두지 않는다 — 흰수리 화면에는 이 이름이 없다)
+const _acwbWin = appModal('acwb-wrap', {
+  attr: 'wb',
+  onClick(v) { try { const [k, d] = JSON.parse(v); acwbSet(k, d); } catch (er) { _swallow(er); } },
+  onOpen() {
+    _acwbRender();
+    frameOn('acwb', _acwbRender, 1);   // 연료가 타면 창 숫자도 — 열려 있는 동안만 초당 한 번(최적화 23 · 예전에는 늘 1초마다)
+  },
+  onClose: () => frameOff('acwb'),
+});
 function toggleAcWb(force) {
-  let w = document.getElementById('acwb-wrap');
   if (!acwbKey()) return false;
-  if (w && w.style.display === 'flex' && force !== true) { w.style.display = 'none'; return false; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'acwb-wrap'; document.body.appendChild(w);
-    // 창 안 단추는 이 창이 받는다(기종 전용 파일이라 data-act 로 두지 않는다 — 흰수리 화면에는 이 이름이 없다)
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-wb]'); if (!b) return;
-      if (b.dataset.wb === 'x') { w.style.display = 'none'; return; }
-      try { const [k, d] = JSON.parse(b.dataset.wb); acwbSet(k, d); } catch (er) { _swallow(er); }
-    });
-  }
-  w.style.display = 'flex'; _acwbRender();
-  frameOn('acwb', _acwbRender, 1);   // 연료가 타면 창 숫자도 — 열려 있는 동안만 초당 한 번(최적화 23 · 예전에는 늘 1초마다)
-  return true;
+  return force === true ? _acwbWin.open() : _acwbWin.toggle();   // true 말고는 열고 닫기를 바꾼다(예전처럼)
 }
 // ── 성능 — SIM 의 무게 보정(perfWeightLb) · 호버 토크(perfHoverTq)를 총중량으로(09a perfModAdd · 팬더와 같다) ──
 const _acwbRatio = () => { const R = acWb(); return R ? R.gw / R.spec.ref : 1; };   // 되돌이 중에는 바로 전 값(처음이면 1)

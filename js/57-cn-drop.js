@@ -113,23 +113,18 @@ function dropRender() {
     <div class="set-note">바람을 안고(맞바람으로) 낮게 · 천천히 지나가며 CARP 에서 놓는다 — 뗏목은 요구조자 바람 위쪽에 떨어지면 떠내려와 닿는다.</div></div>`;
   appHookRun('dropRender');   // 58-help-qr — 도움말 카드
 }
-function toggleDrop() {
-  let w = document.getElementById('drop-wrap');
-  if (w && w.style.display !== 'none') { w.style.display = 'none'; dropMapSync(); return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'drop-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      if (e.target === w) { w.style.display = 'none'; dropMapSync(); return; }
-      const b = e.target.closest('[data-dropb]'); if (!b) return;
-      const [k, v] = b.dataset.dropb.split(':');
-      if (k === 'x') { w.style.display = 'none'; dropMapSync(); }
-      else if (k === 'rel') dropRelease();
-      else if (k === 'reload') dropSet('reload');
-      else dropSet(k, v);
-    });
-  }
-  w.style.display = 'flex'; dropRender(); dropMapSync();
-}
+const _dropWin = appModal('drop-wrap', {
+  attr: 'dropb',
+  onClick(val) {
+    const [k, v] = val.split(':');
+    if (k === 'rel') dropRelease();
+    else if (k === 'reload') dropSet('reload');
+    else dropSet(k, v);
+  },
+  onOpen: () => { dropRender(); dropMapSync(); },
+  onClose: () => dropMapSync(),
+});
+function toggleDrop() { _dropWin.toggle(); }
 try { appRegister({ toggleDrop, dropRelease }); } catch (e) { _swallow(e); }
 // 도구 메뉴 — 고정익에서만
 try { if (DROP_ON() && typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleDrop')) TOOLS.splice(Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleSarPattern') + 1), 0, ['🪂 투하(CARP)', 'toggleDrop']); } catch (e) { _swallow(e); }

@@ -287,66 +287,68 @@ function envPanelRender() {
   const ic = w.querySelector('[data-envv="ice"]');
   if (ic) { const o = oatNowC(); ic.textContent = `외기 ${o.toFixed(0)}°C · ${envIce.cond ? '결빙 조건(습기 · 5°C 이하)' : '결빙 조건 아님'} · 착빙 ${Math.round(envIce.acc * 100)}% · 엔진 ${Math.round(envIce.eng[1] * 100)} / ${Math.round(envIce.eng[2] * 100)}% · 앞유리 ${Math.round(envIce.ws.L * 100)} / ${Math.round(envIce.ws.R * 100)}%${envIce.shedN ? ` · 로터 얼음 떨어짐 ${envIce.shedN}번` : ''}${acIs('aw189') ? ' · ' + bdiStatusText() : ''}`; }
 }
-function toggleEnvPanel() {
-  let w = document.getElementById('env-wrap');
-  if (w && w.style.display === 'flex') { w.style.display = 'none'; return; }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'env-wrap';
-    const grp = (t, k, opts) => `<div class="env-row"><span>${t}</span><div>${opts.map(([v, l]) => `<button class="sim-btn" data-env="${k}:${v}">${l}</button>`).join('')}</div></div>`;
-    const note = k => `<div class="env-note" data-envv="${k}"></div>`;
-    const xrow = (t, x, l) => `<div class="env-row"><span>${t}</span><div><button class="sim-btn" data-envx="${x}">${l}</button></div></div>`;
-    // 주제별 묶음(ENV_CATS) — 작은 화면에서도 한 화면에 들도록 탭으로 나눈다(⚙ 설정 창과 같은 모양)
-    const secs = {
-      wx: grp('시간대', 'tod', [['DAY', '주간'], ['DUSK', '황혼'], ['NIGHT', '야간']]) +
-        grp('시정', 'vis', ENV_VIS.map(v => [v, v === 0 ? '무제한' : v >= 1 ? v + 'km' : Math.round(v * 1000) + 'm'])) +
-        grp('비', 'rain', [[0, '없음'], [1, '약'], [2, '강']]) +
-        grp('눈', 'snow', [[0, '없음'], [1, '약'], [2, '강']]) +
-        grp('돌풍', 'gust', [0, 5, 10, 15, 20].map(v => [v, v ? '+' + v + 'kt' : '없음'])) +
-        grp('뇌우(번개)', 'ts', [[0, '없음'], [1, '고립 셀'], [2, '산재 셀']]) +
-        note('ts') +
-        xrow('METAR', 'metar', '가까운 공항 METAR 로 맞추기'),
-      cloud: grp('구름 밑면', 'ceil', [0, 500, 1000, 1500, 2500, 4000].map(v => [v, v ? v + 'ft' : '없음'])) +
-        grp('구름 윗면', 'ctop', [[0, '자동(+1,500)'], ...[1500, 2500, 4000, 6000, 9000, 12000].map(v => [v, v.toLocaleString() + 'ft'])]) +
-        note('cloud') +
-        grp('해무(바다 안개)', 'seaFog', [[0, '없음'], [300, '윗면 300ft'], [600, '600ft'], [1000, '1,000ft']]) +
-        grp('해무 속 시정', 'seaFogVis', [[0.1, '100m'], [0.2, '200m'], [0.5, '500m']]) +
-        grp('해무 IIMC 판정', 'seaFogIimc', [['false', '끔'], ['true', '켬(들어가면 회복 판정)']]) +
-        note('seafog') +
-        xrow('IIMC 연습', 'iimc', '⚠ 지금 구름 속으로(IIMC) — 회복 판정'),
-      night: grp('달', 'moon', [[0, '없음'], [1, '반달'], [2, '보름']]) +
-        note('moon') +
-        grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
-        grp('착륙등(흰수리)', 'ldg', [['false', '끔'], ['true', '켬']]),
-      sea: grp('바다 상태', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) +
-        note('sea') +
-        grp('지면', 'surface', [['normal', '보통'], ['sand', '모래(브라운아웃)'], ['snow', '눈(화이트아웃)']]),
-      ice: grp('착빙 세기', 'iceSev', [[1, '약'], [2, '보통'], [3, '심함']]) +
-        grp('착빙 탐지기(흰수리)', 'iceDetFail', [['false', '정상'], ['true', '고장(FAIL · AUTO FAIL)']]) +
-        grp('지면 기온(결빙)', 'oat', [['auto', 'METAR'], [15, '15°C'], [5, '5°C'], [0, '0°C'], [-5, '−5°C'], [-15, '−15°C']]) +
-        note('ice'),
-      tfc: grp('교통량(TCAS)', 'traffic', [0, 1, 3, 5].map(v => [v, v ? v + '대' : '없음'])) +
-        grp('교통 기종', 'tfcType', [['mix', '섞어서'], ['kuh', '흰수리'], ['b206', 'Bell 206']]) +
-        grp('교통 장주비행', 'tfcPat', [[0, '없음'], [1, '셋에 하나'], [2, '반'], [3, '모두']]) +
-        grp('공항 주기 기체', 'parked', [['false', '없음'], ['true', '있음']]) +
-        grp('RA 콜아웃', 'raCall', [['false', '끔'], ['true', '켬']]),
-    };
-    w.innerHTML = `<div class="env-box"><div class="env-bar"><b>🌙 환경 (ENV)</b><button class="sim-btn" data-envx="close">✕</button></div>` +
-      `<div class="env-tabs" role="tablist">${ENV_CATS.map(([k, t]) => `<button type="button" class="sim-btn" role="tab" data-envtab="${k}">${t}</button>`).join('')}</div>` +
-      `<div class="env-body">${ENV_CATS.map(([k]) => `<div class="env-sec" data-cat="${k}">${secs[k]}</div>`).join('')}</div></div>`;
-    document.body.appendChild(w);
-    w.addEventListener('click', e => {
-      const tb = e.target.closest('[data-envtab]'); if (tb) { envTab(tb.dataset.envtab); return; }
-      if (e.target.closest('[data-envx="metar"]')) { if (typeof envMetarNearest === 'function') envMetarNearest().then(() => envPanelRender()); return; }
-      if (e.target.closest('[data-envx="iimc"]')) { w.style.display = 'none'; if (typeof iimcStart === 'function') iimcStart(); return; }
-      if (e.target === w || e.target.closest('[data-envx]')) { w.style.display = 'none'; return; }
-      const b = e.target.closest('[data-env]'); if (!b) return;
-      const [k, v] = b.dataset.env.split(':');
-      envSet({ [k]: (k === 'tod' || k === 'surface' || k === 'tfcType' || (k === 'oat' && v === 'auto')) ? v : (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc' || k === 'iceDetFail') ? v === 'true' : +v });
-      // 교통 기종 · 장주 몫을 바꾸면 지금 떠 있는 교통을 새로 띄운다
-      if ((k === 'tfcType' || k === 'tfcPat') && typeof traffic !== 'undefined') { const n = env.traffic; traffic.length = 0; env.traffic = n; }
-    });
-  }
-  w.style.display = 'flex'; envPanelRender();
+const _envWin = appModal('env-wrap', {
+  attr: 'envx',
+  onClick(k) {
+    if (k === 'metar') { if (typeof envMetarNearest === 'function') envMetarNearest().then(() => envPanelRender()); return; }
+    _envWin.close();   // ✕ · IIMC 연습
+    if (k === 'iimc' && typeof iimcStart === 'function') iimcStart();
+  },
+  init: w => _envBuild(w),
+  onOpen: () => envPanelRender(),
+});
+function toggleEnvPanel() { _envWin.toggle(); }
+function _envBuild(w) {
+  const grp = (t, k, opts) => `<div class="env-row"><span>${t}</span><div>${opts.map(([v, l]) => `<button class="sim-btn" data-env="${k}:${v}">${l}</button>`).join('')}</div></div>`;
+  const note = k => `<div class="env-note" data-envv="${k}"></div>`;
+  const xrow = (t, x, l) => `<div class="env-row"><span>${t}</span><div><button class="sim-btn" data-envx="${x}">${l}</button></div></div>`;
+  // 주제별 묶음(ENV_CATS) — 작은 화면에서도 한 화면에 들도록 탭으로 나눈다(⚙ 설정 창과 같은 모양)
+  const secs = {
+    wx: grp('시간대', 'tod', [['DAY', '주간'], ['DUSK', '황혼'], ['NIGHT', '야간']]) +
+      grp('시정', 'vis', ENV_VIS.map(v => [v, v === 0 ? '무제한' : v >= 1 ? v + 'km' : Math.round(v * 1000) + 'm'])) +
+      grp('비', 'rain', [[0, '없음'], [1, '약'], [2, '강']]) +
+      grp('눈', 'snow', [[0, '없음'], [1, '약'], [2, '강']]) +
+      grp('돌풍', 'gust', [0, 5, 10, 15, 20].map(v => [v, v ? '+' + v + 'kt' : '없음'])) +
+      grp('뇌우(번개)', 'ts', [[0, '없음'], [1, '고립 셀'], [2, '산재 셀']]) +
+      note('ts') +
+      xrow('METAR', 'metar', '가까운 공항 METAR 로 맞추기'),
+    cloud: grp('구름 밑면', 'ceil', [0, 500, 1000, 1500, 2500, 4000].map(v => [v, v ? v + 'ft' : '없음'])) +
+      grp('구름 윗면', 'ctop', [[0, '자동(+1,500)'], ...[1500, 2500, 4000, 6000, 9000, 12000].map(v => [v, v.toLocaleString() + 'ft'])]) +
+      note('cloud') +
+      grp('해무(바다 안개)', 'seaFog', [[0, '없음'], [300, '윗면 300ft'], [600, '600ft'], [1000, '1,000ft']]) +
+      grp('해무 속 시정', 'seaFogVis', [[0.1, '100m'], [0.2, '200m'], [0.5, '500m']]) +
+      grp('해무 IIMC 판정', 'seaFogIimc', [['false', '끔'], ['true', '켬(들어가면 회복 판정)']]) +
+      note('seafog') +
+      xrow('IIMC 연습', 'iimc', '⚠ 지금 구름 속으로(IIMC) — 회복 판정'),
+    night: grp('달', 'moon', [[0, '없음'], [1, '반달'], [2, '보름']]) +
+      note('moon') +
+      grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
+      grp('착륙등(흰수리)', 'ldg', [['false', '끔'], ['true', '켬']]),
+    sea: grp('바다 상태', 'sea', [0, 1, 2, 3, 4, 5, 6].map(v => [v, String(v)])) +
+      note('sea') +
+      grp('지면', 'surface', [['normal', '보통'], ['sand', '모래(브라운아웃)'], ['snow', '눈(화이트아웃)']]),
+    ice: grp('착빙 세기', 'iceSev', [[1, '약'], [2, '보통'], [3, '심함']]) +
+      grp('착빙 탐지기(흰수리)', 'iceDetFail', [['false', '정상'], ['true', '고장(FAIL · AUTO FAIL)']]) +
+      grp('지면 기온(결빙)', 'oat', [['auto', 'METAR'], [15, '15°C'], [5, '5°C'], [0, '0°C'], [-5, '−5°C'], [-15, '−15°C']]) +
+      note('ice'),
+    tfc: grp('교통량(TCAS)', 'traffic', [0, 1, 3, 5].map(v => [v, v ? v + '대' : '없음'])) +
+      grp('교통 기종', 'tfcType', [['mix', '섞어서'], ['kuh', '흰수리'], ['b206', 'Bell 206']]) +
+      grp('교통 장주비행', 'tfcPat', [[0, '없음'], [1, '셋에 하나'], [2, '반'], [3, '모두']]) +
+      grp('공항 주기 기체', 'parked', [['false', '없음'], ['true', '있음']]) +
+      grp('RA 콜아웃', 'raCall', [['false', '끔'], ['true', '켬']]),
+  };
+  w.innerHTML = `<div class="env-box"><div class="env-bar"><b>🌙 환경 (ENV)</b><button class="sim-btn" data-envx="close">✕</button></div>` +
+    `<div class="env-tabs" role="tablist">${ENV_CATS.map(([k, t]) => `<button type="button" class="sim-btn" role="tab" data-envtab="${k}">${t}</button>`).join('')}</div>` +
+    `<div class="env-body">${ENV_CATS.map(([k]) => `<div class="env-sec" data-cat="${k}">${secs[k]}</div>`).join('')}</div></div>`;
+  // 탭 · 환경 단추(✕ · METAR · IIMC 는 위 onClick)
+  w.addEventListener('click', e => {
+    const tb = e.target.closest('[data-envtab]'); if (tb) { envTab(tb.dataset.envtab); return; }
+    const b = e.target.closest('[data-env]'); if (!b) return;
+    const [k, v] = b.dataset.env.split(':');
+    envSet({ [k]: (k === 'tod' || k === 'surface' || k === 'tfcType' || (k === 'oat' && v === 'auto')) ? v : (k === 'nvg' || k === 'ldg' || k === 'raCall' || k === 'parked' || k === 'seaFogIimc' || k === 'iceDetFail') ? v === 'true' : +v });
+    // 교통 기종 · 장주 몫을 바꾸면 지금 떠 있는 교통을 새로 띄운다
+    if ((k === 'tfcType' || k === 'tfcPat') && typeof traffic !== 'undefined') { const n = env.traffic; traffic.length = 0; env.traffic = n; }
+  });
 }
 // 3D 지도가 늦게 뜨거나 바탕을 다시 그리면(화질 바꾸기 등) 하늘이 04-map.js 기본으로 돌아간다 — 2초마다 맞춘다
 // 18 블랙홀에 들고 나기 — 하늘을 다시 걸고(수평선 빛) · 처음 들 때 비행 기록 · 조종석이면 알림

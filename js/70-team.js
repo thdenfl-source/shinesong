@@ -63,48 +63,9 @@ function teamCkCam() { return !!team.room && team.role === 'mon' && team.view ==
 
 // ── 인터넷 중계(MQTT 3.1.1 · QoS 0) — 33-train4.js 의 _mq 를 쓰되 방 목록(+ 무늬 · 남겨 두는 글)까지 듣는다 ──
 //   검사는 window._teamLinkFactory(onMsg) 로 바꿔 낀다 — { ready, pub(topic, text, retain, keep), sub(t), unsub(t), close() }
-let _tmPid = 1;
-const _tmPkt = (type, id, body) => _mq.pkt(type, [id >> 8, id & 255, ...body]);
 function teamLinkOpen(onMsg) {
   if (typeof window._teamLinkFactory === 'function') return window._teamLinkFactory(onMsg);
-  const nid = () => (_tmPid = (_tmPid % 65000) + 1);
-  const L = { ready: false, closed: false, ws: null, ping: null, subs: new Set(), q: [],
-    pub(t, text, retain, keep) {
-      const p = _mq.pkt(retain ? 0x31 : 0x30, [..._mq.str(t), ...new TextEncoder().encode(text)]);
-      if (L.ready) { try { L.ws.send(p); } catch (e) { _swallow(e); } } else if (retain || keep) { L.q.push(p); if (L.q.length > 40) L.q.shift(); }
-    },
-    sub(t) { if (L.subs.has(t)) return; L.subs.add(t); if (L.ready) try { L.ws.send(_tmPkt(0x82, nid(), [..._mq.str(t), 0])); } catch (e) { _swallow(e); } },
-    unsub(t) { if (!L.subs.delete(t)) return; if (L.ready) try { L.ws.send(_tmPkt(0xa2, nid(), _mq.str(t))); } catch (e) { _swallow(e); } },
-    close() { L.closed = true; L.ready = false; rtcLinkUntrack(L); clearInterval(L.ping); try { if (L.ws) L.ws.close(); } catch (e) { _swallow(e); } } };
-  let k = 0;
-  rtcLinkTrack(L, 'team');   // 중계 상태(28 · 74-relay.js)
-  const go = () => {
-    if (L.closed) return;
-    const U = rtcMqttUrls();   // 예비 중계가 있으면 맨 앞(28)
-    if (k >= U.length) { k = 0; setTimeout(go, 5000); return; }
-    const url = U[k++];
-    let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { _swallow(e); go(); return; }
-    L.ws = ws; ws.binaryType = 'arraybuffer'; _rtcWsStart(L, ws, url);
-    const st = { buf: new Uint8Array(0) };
-    ws.onopen = () => ws.send(_mq.connect('sst' + Math.random().toString(36).slice(2, 12)));
-    ws.onmessage = e => {
-      const nb = new Uint8Array(e.data), m = new Uint8Array(st.buf.length + nb.length); m.set(st.buf); m.set(nb, st.buf.length); st.buf = m;
-      for (const p of _mq.parse(st)) {
-        if (p.type === 0x20) {
-          L.ready = true; k = 0;
-          L.subs.forEach(t => { try { ws.send(_tmPkt(0x82, nid(), [..._mq.str(t), 0])); } catch (er) { _swallow(er); } });
-          const q = L.q.splice(0); q.forEach(x => { try { ws.send(x); } catch (er) { _swallow(er); } });
-          _rtcWsAck(L, ws);
-          clearInterval(L.ping); L.ping = setInterval(() => _rtcPing(L, ws), 30000);
-        } else if (p.type === 0xd0) _rtcPong(L);
-        else if (p.type === 0x30) { try { onMsg(p.topic, p.text, !!p.ret); } catch (er) { _swallow(er); } }
-      }
-    };
-    ws.onclose = () => { const was = L.ready; L.ready = false; clearInterval(L.ping); if (!L.closed) setTimeout(go, was ? 1000 : 0); };
-    ws.onerror = () => { try { ws.close(); } catch (e) { _swallow(e); } };
-  };
-  go();
-  return L;
+  return mqLink({ kind: 'team', cid: 'sst', onMsg });   // 공용 MQTT 통로(00-link · 단순화 22 — 받을 방 sub · 보낼 pub · 끊기면 다시 잇기)
 }
 function _tmLinkEnsure() {
   if (!team.link) team.link = teamLinkOpen((t, text, ret) => _tmOnMsg(t, text, ret));
@@ -134,9 +95,7 @@ function _tmLobbyBc(d) {
 // ── 열쇠 — 열린 방은 목록에 열쇠를 함께 두고, 비밀번호 방은 비밀번호에서 만든다(PBKDF2-SHA256 · 방마다 다른 소금) ──
 async function _tmDerive(pw, saltB64) {
   let s = String(pw == null ? '' : pw); try { s = s.normalize('NFC'); } catch (e) { _swallow(e); }
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(s), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: _b64u8(saltB64), iterations: TEAM_KDF_N }, base, 256);
-  return _u8b64(new Uint8Array(bits));
+  return _u8b64(await pbkdf2Bits(s, _b64u8(saltB64), TEAM_KDF_N));   // 00-link(단순화 22)
 }
 async function _tmChk(keyB64) {   // 열쇠의 확인 값 — 목록에 두고 들어갈 때 비밀번호가 맞는지 본다(열쇠도 비밀번호도 드러나지 않는다)
   const k = _b64u8(keyB64), t = new TextEncoder().encode('|teamwork-chk'), u = new Uint8Array(k.length + t.length); u.set(k); u.set(t, k.length);
@@ -239,7 +198,7 @@ function teamLeave(quiet) {
   try { for (let i = traffic.length - 1; i >= 0; i--) if (traffic[i].mode === 'tmw') traffic.splice(i, 1); } catch (e) { _swallow(e); }
   team.room = null; team.key = null; team.bc = null; team.byeTxt = null; team.mem = {}; team.buf = []; team.vMaster = null; team.coordRx = null; team.iceQ = {};
   _tmSkySync();
-  if (team.raf) { cancelAnimationFrame(team.raf); team.raf = 0; }
+  if (team.raf) { frameOff('tmFol'); team.raf = 0; }
   if (team.mic) { try { team.mic.getTracks().forEach(t => t.stop()); } catch (e) { _swallow(e); } team.mic = null; team.micOn = false; }
   try { sessionStorage.removeItem('teamAuto'); } catch (e) { _swallow(e); }
   if (!quiet) {
@@ -374,7 +333,7 @@ function _tmSt(m) {
     team.buf.push({ rx: performance.now(), lat: +m.lat, lon: +m.lon, alt: +m.alt || 0, hdg: +m.hdg || 0, pit: +m.pit || 0, bnk: +m.bnk || 0, spd: +m.spd || 0, vs: +m.vs || 0, tq: +m.tq });
     if (team.buf.length > 60) team.buf.splice(0, team.buf.length - 60);
     _tmTfcDrop(m.id);
-    if (!team.raf) team.raf = requestAnimationFrame(_tmFolFrame);
+    if (!team.raf) { team.raf = 1; frameOn('tmFol', _tmFolFrame); }   // 한 그림 박자(00-sched · 단순화 23)
     return;
   }
   // 다른 조종사(협동) — 교통으로(TCAS · 3D · 레이더 · ATC 표적)
@@ -403,10 +362,8 @@ function _tmFolApply() {
   if (now - team.folMapT > 33) { team.folMapT = now; try { updateAcOnMap(); } catch (e) { _swallow(e); } }
 }
 function _tmFolFrame() {
-  team.raf = 0;
-  if (!team.room || !_tmFollower() || !team.buf.length) return;
+  if (!team.room || !_tmFollower() || !team.buf.length) { frameOff('tmFol'); team.raf = 0; return; }
   _tmFolApply();
-  team.raf = requestAnimationFrame(_tmFolFrame);
 }
 // 주변 — 조종사 쪽 교통 · 선박 · 함정 · 요구조자를 그대로(전탐사 레이더 · EO/IR 가 같은 표적을 본다)
 function _tmWd(m) {
@@ -1040,27 +997,19 @@ function _tmBar() {
 }
 
 // ── 👥 창 — 방 목록 · 만들기 · 들어가기 / 방 안: 참가자 · 임무 · 인터콤 · 나가기 ──
-function toggleTeam(force) {
-  let w = document.getElementById('team-wrap');
-  const open = !!(w && w.style.display === 'flex');
-  if (force === false || (force === undefined && open)) {
-    if (w) w.style.display = 'none'; _tmLobbyOpen(false);
-    return false;
-  }
-  if (!w) {
-    w = document.createElement('div'); w.id = 'team-wrap'; w.className = 'diag-like crew-wrap tm-wrap'; document.body.appendChild(w);
-    w.addEventListener('click', e => { if (e.target === w) { toggleTeam(false); return; } const b = e.target.closest('[data-tm]'); if (b) _tmClick(b, w).catch(er => { team.err = (er && er.message) || '들어가지 못했습니다'; _tmRender(true); }); });
+const _teamWin = appModal('team-wrap', {
+  cls: 'diag-like crew-wrap tm-wrap', attr: 'tm',
+  onClick: (k, b, e, w) => _tmClick(b, w).catch(er => { team.err = (er && er.message) || '들어가지 못했습니다'; _tmRender(true); }),
+  init(w) {
     w.addEventListener('input', e => { const i = e.target.closest('[data-tmv="nm"]'); if (i) { team.nm = i.value.slice(0, 24); lsSet('teamName', team.nm); } });
     w.addEventListener('keydown', e => { if (e.key !== 'Enter') return; const i = e.target.closest('input'); if (!i) return; const b = i.closest('.set-row, .tm-room-row'); const go = b && b.querySelector('[data-tm="create"], [data-tm^="go:"], [data-tm="skysend"]'); if (go) { e.preventDefault(); go.click(); } });
-  }
-  w.style.display = 'flex'; team.err = '';
-  _tmLobbyOpen(true);
-  _tmRender(true);
-  return true;
-}
+  },
+  onOpen() { team.err = ''; _tmLobbyOpen(true); _tmRender(true); },
+  onClose: () => _tmLobbyOpen(false),   // 방 목록 듣기를 그친다(✕ · 배경 · Esc · 단추)
+});
+function toggleTeam(force) { return _teamWin.toggle(force); }
 async function _tmClick(b, w) {
   const k = b.dataset.tm; team.err = '';
-  if (k === 'x') { toggleTeam(false); return; }
   if (k.startsWith('role:')) {
     const r = k.slice(5); if (!TEAM_ROLES[r]) return;
     const changed = r !== team.role; team.role = r; lsSet('teamRole', r);

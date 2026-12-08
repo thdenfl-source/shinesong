@@ -932,7 +932,7 @@ function _fmtTime(sec) {
            : `${m}:${String(s).padStart(2,'0')}`;
 }
 
-// rAF-based playback loop: advances to the track point whose timeMs matches
+// 재생 박자(frameOn 'fdrPlay'): advances to the track point whose timeMs matches
 // current elapsed wall-clock time × speed multiplier.
 function _fdrRafLoop(wallNow) {
   if (!_fdrPlaying) return;
@@ -958,8 +958,6 @@ function _fdrRafLoop(wallNow) {
     // Index unchanged but 3D camera (follow/track-up) must update every frame
     if (_ml3d && _ml3dReady && followMode && _map3dShown()) _applyFollow();
   }
-
-  _fdrRafId = requestAnimationFrame(_fdrRafLoop);
 }
 
 function fdrPlay() {
@@ -969,13 +967,12 @@ function fdrPlay() {
   _fdrWallStart  = performance.now();
   _fdrTrackStart = _fdrTrack[_fdrIdx].timeMs;
   document.getElementById('fdr-play-btn').classList.add('active');
-  if (_fdrRafId) cancelAnimationFrame(_fdrRafId);
-  _fdrRafId = requestAnimationFrame(_fdrRafLoop);
+  frameOn('fdrPlay', _fdrRafLoop);   // 한 그림 박자(00-sched · 단순화 23)
 }
 
 function fdrPause() {
   _fdrPlaying = false;
-  if (_fdrRafId) { cancelAnimationFrame(_fdrRafId); _fdrRafId = null; }
+  frameOff('fdrPlay');
   document.getElementById('fdr-play-btn').classList.remove('active');
 }
 
@@ -992,7 +989,7 @@ function fdrSeek(val) {
   if (wasPlaying) {
     // cancel current loop, move index, restart from new position
     _fdrPlaying = false;
-    if (_fdrRafId) { cancelAnimationFrame(_fdrRafId); _fdrRafId = null; }
+    frameOff('fdrPlay');
   }
   _fdrRenderFrame(idx);
   if (wasPlaying) fdrPlay();
