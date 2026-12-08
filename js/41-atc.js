@@ -4,7 +4,7 @@
 //
 // 창 위 탭 'ATC' 로 어느 창에나 띄운다(07a-panels.js applyPanels → atcPanelSync).
 //   ① 공항(ICAO) · 착륙 활주로를 고르면 그 공항 기준점(ARP)에 ASR, 고른 활주로 접지점에 PAR 을 둔다
-//   ② ASR — 북쪽 위 · 거리 고리 · 활주로 · 연장선(1NM 눈금) · 표적(내 기체 · 협동 비행 기체 · 교통)과 자료 꼬리표
+//   ② ASR — 북쪽 위 · 거리 고리 · 활주로 · 연장선(1NM 눈금) · 표적(내 기체 · TEAM WORK 기체 · 교통)과 자료 꼬리표
 //      (콜사인 / 고도 百ft · 승강 화살표 / 지상속도 · 기수) · 지난 자리 점 · 누르면 고른다
 //   ③ PAR — 위: 고도(활공각 3° · 결심고도 200ft) · 아래: 방위(활주로 중심선 · 커버리지 ±20°) · 10NM 까지
 //      활공로는 활주로 표고 · 시단에서 3° · 접근은 화면 오른쪽에서 왼쪽으로(접지점이 왼쪽)
@@ -12,9 +12,9 @@
 //      고른 표적의 활공로 · 중심선 벗어남을 재어 표준 GCA 문구(…miles from touchdown, slightly left of course, turn right heading …, on glidepath)를 만든다
 //      '자동 유도'를 켜면 15초마다 그 문구를 불러 준다(혼자 연습 — 관제사 없이 PAR 접근)
 //   ④ 관제 지시 — 레이더 포착 · 선회(기수) · 고도 · 속도 · PAR 접근 허가 · 착륙 허가 · 복행 · 관제탑 연락 · 직접 적기
-//      고른 표적이 내 기체면 이 기기에서 읽어 주고(음성 · 알림 · 강평), 협동 비행 기체면 그 기기로 보낸다
-//   ⑤ 멀티 관제 — 협동 비행 방(40-crew.js · SS4)에 '관제사로 참가'하면 이 기기는 제 기체를 보내지 않고
-//      관제 시설(예: RKPK APP)을 3초마다 알린다. 조종사 기기는 지시를 받으면 읽어 주고 WILCO · UNABLE · SAY AGAIN 으로 답한다
+//      고른 표적이 내 기체면 이 기기에서 읽어 주고(음성 · 알림 · 강평), 다른 기기의 기체면 TEAM WORK 로 그 기기에 보낸다
+//   ⑤ 멀티 관제 — 👥 TEAM WORK(70-team.js)에 관제사로 들면 제 기체는 빼고 방의 조종사 · 🌐 같은 하늘의 다른 팀 기체를 관제한다.
+//      조종사 기기는 지시를 받으면 읽어 주고 WILCO · UNABLE · SAY AGAIN 으로 답한다
 // ══════════════════════════════════════════════════════
 const ATC_GP = 3, ATC_DH = 200, ATC_PAR_NM = 10, ATC_TD_NM = 0;   // 활공각(°) · 결심고도(ft, 활주로 표고 위) · PAR 거리 · 활공로 기준점(시단 — 활주로 표고에서 3°)
 const ATC_AUTO_S = 15;   // 자동 PAR 유도 — 몇 초마다 부르는가
@@ -22,7 +22,7 @@ const ATC_INT_MAX = 45, ATC_INT_PER_NM = 90;   // 좌우 유도 — 45° NAV 원
 const ATC_UNITS = { APP: 'approach', TWR: 'tower', GCA: 'precision' };
 const atc = Object.assign({ apt: 'RKPK', rwy: '', view: 'both', rng: 20, own: true, auto: false, unit: 'APP' },
   (() => { try { return lsJson('atcCfg', null) || {}; } catch (e) { return {}; } })(),
-  { sel: null, hist: {}, histT: 0, ctlT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
+  { sel: null, hist: {}, histT: 0, log: [], shown: false, el: null, autoT: 0, sweep: 0, reply: null });
 function _atcSave() { lsSetJson('atcCfg', { apt: atc.apt, rwy: atc.rwy, view: atc.view, rng: atc.rng, own: atc.own, auto: atc.auto, unit: atc.unit }); }
 const _aNE = (la0, lo0, la, lo) => ({ n: (la - la0) * 60, e: (lo - lo0) * 60 * Math.cos(la0 * D2R) });   // NM
 const _aMag = h => { try { return typeof toMag === 'function' ? toMag(h) : h; } catch (e) { return h; } };
@@ -52,18 +52,20 @@ function atcRwy() { const E = atcRwyEnds(); return E.find(e => e.id === atc.rwy)
 function atcFac() { return `${atc.apt} ${atc.unit}`; }
 function atcFacSay() { return `${atc.apt} ${ATC_UNITS[atc.unit] || 'approach'}`; }
 
-// ── 표적 — 내 기체 · 협동 비행 기체(교통 remote) · 교통 ──
+// ── 표적 — 내 기체 · 다른 기기의 기체(교통 remote — TEAM WORK 하나에서) · 교통 ──
 function atcTargets() {
   const out = [];
   try {
-    // (관제사로 참가한 기기는 제 기체를 표적으로 두지 않는다 — 협동 비행 · TEAM WORK(70-team.js) · 모니터는 따라 보는 조종사 기체의 콜사인으로)
-    if (atc.own && !(typeof wing !== 'undefined' && wing.role === 'atc') && !(typeof teamRole === 'function' && teamRole() === 'atc'))
-      out.push({ id: 'OWN', kind: 'own', cs: (typeof teamOwnCs === 'function' && teamOwnCs()) || atcCs(), lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
+    // (관제사로 든 기기는 제 기체를 표적으로 두지 않는다 — TEAM WORK(70-team.js) 모니터는 따라 보는 조종사 기체의 콜사인으로)
+    //  70-team.js 는 이 파일보다 뒤에 읽힌다 — 0.5초 박자(atcTick)가 읽는 사이에 부를 수 있어 '있으면 부른다'(검사 23b 느린 망)
+    const tm = typeof teamRole === 'function';
+    if (atc.own && !(tm && teamRole() === 'atc'))
+      out.push({ id: 'OWN', kind: 'own', cs: (tm && teamOwnCs()) || atcCs(), lat: S.lat, lon: S.lon, alt: S.alt || 0, hdg: S.hdg || 0, spd: S.spd || 0, vs: S.vs || 0 });
   } catch (e) { _swallow(e); }
   try {
     for (const t of (typeof traffic !== 'undefined' ? traffic : [])) {
       const remote = !!t.remote;
-      out.push({ id: remote ? 'W:' + t.remote : 'T' + t.id, kind: remote ? 'wing' : 'ai', peer: remote ? t.remote : null, sky: t.mode === 'sky',   // sky — 다른 방(같은 하늘 · 70-team.js)
+      out.push({ id: remote ? 'W:' + t.remote : 'T' + t.id, kind: remote ? 'team' : 'ai', peer: remote ? t.remote : null, sky: t.mode === 'sky',   // team — TEAM WORK 의 기체 · sky — 다른 방(같은 하늘)
         cs: t.cs || (t.ac === 'b206' ? `HL${9200 + (+t.id || 0)}` : `KCG5${String(+t.id || 0).padStart(2, '0')}`), lat: t.lat, lon: t.lon, alt: t.alt || 0, hdg: t.hdg || 0, spd: t.spd || 0, vs: t.vs || 0 });
     }
   } catch (e) { _swallow(e); }
@@ -106,8 +108,7 @@ function atcSend(t, text, opt = {}) {
   atcLog('▶', text);
   try { fdrNote(`ATC ${atcFac()} → ${t.cs}: ${text}`); } catch (e) { _swallow(e); }
   if (t.kind === 'own') { _atcHear({ from: atcFac(), text, id: 'local' }); return true; }
-  if (t.kind === 'wing' && typeof teamAtcSend === 'function' && teamAtcSend(t, text, opt)) return true;   // TEAM WORK 방의 조종사(70-team.js)
-  if (t.kind === 'wing' && wing.room) { _wingPub({ type: 'atc', id: wing.id, to: t.peer, from: atcFac(), text, q: opt.q || '' }); return true; }
+  if (t.kind === 'team' && teamAtcSend(t, text, opt)) return true;   // TEAM WORK 방의 조종사 · 같은 하늘의 다른 팀(70-team.js)
   try { if (!opt.quiet) uiToast(`📡 ${t.cs} — 교통(AI)은 지시를 따르지 않습니다(연습 기록만)`, 'warn', 3000); } catch (e) { _swallow(e); }
   return true;
 }
@@ -150,37 +151,13 @@ function _atcReplyCard() {
 function atcPilotReply(word) {
   const r = atc.reply; atc.reply = null; _atcReplyCard();
   if (!r || word === 'x') return false;
-  const cs = atcCs();
-  try { if ((r.via === 'team' || r.via === 'sky') && typeof teamAtcReply === 'function') teamAtcReply(r, word); else _wingPub({ type: 'atcr', id: wing.id, to: r.to, cs, text: word }); } catch (e) { _swallow(e); }
+  try { teamAtcReply(r, word); } catch (e) { _swallow(e); }   // 지시는 TEAM WORK 로만 온다(via team · sky)
   try { fdrNote(`→ ATC: ${word}`); } catch (e) { _swallow(e); }
   return true;
 }
-// 협동 비행 방의 관제 소식(40-crew.js _wingIn 이 먼저 묻는다) — 다룬 것이면 true
-function atcOnWing(m) {
-  if (!m || !m.type) return false;
-  if (m.type === 'ctl') {
-    const fresh = !wing.ctl[m.id];
-    wing.ctl[m.id] = { name: m.name, apt: m.apt, rwy: m.rwy, t: Date.now() };
-    if (fresh) { uiToast(`📡 관제 ${m.name} 이(가) 방에 들어왔습니다 — 지시를 따르십시오`, 'ok', 5000); try { _wingRender(true); } catch (e) { _swallow(e); } }
-    return true;
-  }
-  if (m.type === 'atc') { if (m.to === wing.id || m.to === '*') _atcHear({ from: m.from, text: m.text, id: m.id }); return true; }
-  if (m.type === 'atcr') {
-    if (m.to === wing.id) { atcLog('◀', `${m.cs}: ${m.text}`); uiToast(`📡 ${m.cs}: ${m.text}`, m.text === 'WILCO' ? 'ok' : 'warn', 3500); }
-    return true;
-  }
-  return false;
-}
-// 관제사 기기 — 3초마다(협동 비행 1초 박자 중 셋에 하나) 관제 시설을 알린다
-let _atcBeatN = 0;
-function atcWingBeat() { if ((_atcBeatN++ % 3) !== 0) return; try { const E = atcRwy(); _wingPub({ type: 'ctl', id: wing.id, name: atcFac(), apt: atc.apt, rwy: E ? E.id : '' }); } catch (e) { _swallow(e); } }
-// 관제 시설 알림이 10초 넘게 없으면 지운다(조종사 쪽)
-function _atcCtlSweep(now) { if (typeof wing === 'undefined' || !wing.ctl) return; let ch = false; for (const k of Object.keys(wing.ctl)) if (now - wing.ctl[k].t > 10000) { delete wing.ctl[k]; ch = true; } if (ch) _wingRender(true); }
-
-// ── 관제 박자 하나(0.5초 · 단순화 8) — 2초마다 시설 알림 지우기 · 4초마다 지난 자리 · 자동 유도(그리기는 atcDrawTick) ──
+// ── 관제 박자 하나(0.5초 · 단순화 8) — 4초마다 지난 자리 · 자동 유도(그리기는 atcDrawTick) ──
 function atcTick() {
   const now = Date.now();
-  if (now - atc.ctlT >= 2000) { atc.ctlT = now; try { _atcCtlSweep(now); } catch (e) { _swallow(e); } }
   if (now - atc.histT >= 4000) {
     atc.histT = now; const seen = new Set();
     for (const t of atcTargets()) { seen.add(t.id); const H = atc.hist[t.id] || (atc.hist[t.id] = []); H.push([t.lat, t.lon, t.alt]); if (H.length > 8) H.shift(); }
@@ -228,7 +205,7 @@ function _atcBuild() {
       if ((v === 'hdg' && val.hdg === '') || (v === 'alt' && val.alt === '') || (v === 'spd' && val.spd === '')) { uiToast('값을 먼저 넣으십시오', 'warn'); return; }
       const txt = atcPhrase(v, t, val); if (txt) atcSend(t, txt); else uiToast('PAR 범위 밖입니다(10NM · ±20° 안의 접근 쪽)', 'warn'); }
     else if (k === 'free' && t) { const i = R.querySelector('[data-atcv="ifree"]'); const txt = i.value.trim(); if (txt) { atcSend(t, `${t.cs}, ${txt}`); i.value = ''; } }
-    else if (k === 'wing') { toggleWing(); return; }
+    else if (k === 'team') { teamSkyOpen('atc'); return; }
     _atcSave(); _atcRenderTop(); _atcRenderSide(); _atcDraw();
   });
   R.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => e.stopPropagation()));
@@ -236,7 +213,7 @@ function _atcBuild() {
 }
 function _atcRenderTop() {
   const el = atc.el && atc.el.querySelector('[data-av="top"]'); if (!el) return;
-  const A = atcAirports(), E = atcRwyEnds(), cur = atcRwy();
+  const A = atcAirports(), E = atcRwyEnds(), cur = atcRwy(), tr = teamRole();
   const btn = (k, v, l, on) => `<button class="atc-b${on ? ' on' : ''}" data-at="${k}:${v}">${l}</button>`;
   el.innerHTML = `<b>📡 ATC</b>
     <select data-atcv="apt">${A.map(a => `<option value="${a.ident}" ${a.ident === atc.apt ? 'selected' : ''}>${a.ident} ${escHtml(a.name)}</option>`).join('')}</select>
@@ -245,7 +222,7 @@ function _atcRenderTop() {
     ${btn('view', 'asr', 'ASR', atc.view === 'asr')}${btn('view', 'par', 'PAR', atc.view === 'par')}${btn('view', 'both', 'ASR+PAR', atc.view === 'both')}
     <span class="atc-sp"></span>${[5, 10, 20, 40, 60].map(r => btn('rng', r, r + 'NM', atc.rng === r)).join('')}
     ${btn('own', 1, '내 기체', atc.own)}${btn('auto', 1, atc.auto ? '자동 유도 ON' : '자동 유도 OFF', atc.auto)}
-    <button class="atc-b" data-at="wing:1" title="협동 비행 방 — 관제사로 참가하면 다른 기기의 기체를 관제합니다">${typeof wing !== 'undefined' && wing.room ? (wing.role === 'atc' ? '🎧 관제 중(방)' : '✈ 방') : '✈ 방 · 관제사 참가'}</button>`;
+    <button class="atc-b" data-at="team:1" title="👥 TEAM WORK — 관제사로 들면 방의 조종사 · 🌐 같은 하늘의 다른 팀 기체를 관제합니다">${tr === 'atc' ? '🎧 관제 중(TEAM)' : tr ? '👥 TEAM' : '👥 TEAM · 관제사 참가'}</button>`;
 }
 function _atcRenderSide() {
   const el = atc.el && atc.el.querySelector('[data-av="side"]'); if (!el || !atc.shown) return;
@@ -253,9 +230,9 @@ function _atcRenderSide() {
   if (!atc.sel && T.length) atc.sel = T[0].id;
   const t = atcTarget(), P = t ? atcPar(t) : null, apt = atcApt();
   const list = T.length ? T.map(x => { const d = apt ? _aNE(apt.lat, apt.lon, x.lat, x.lon) : { n: 0, e: 0 };
-    return `<button class="atc-t${x.id === atc.sel ? ' on' : ''}" data-at="sel:${x.id}"><b>${escHtml(x.cs)}</b> ${x.kind === 'own' ? '내 기체' : x.kind === 'wing' ? (x.sky ? '🌐 다른 팀' : '방') : 'AI'} · ${Math.hypot(d.n, d.e).toFixed(1)}NM · ${Math.round(x.alt)}ft</button>`; }).join('') : '<i>표적 없음</i>';
+    return `<button class="atc-t${x.id === atc.sel ? ' on' : ''}" data-at="sel:${x.id}"><b>${escHtml(x.cs)}</b> ${x.kind === 'own' ? '내 기체' : x.kind === 'team' ? (x.sky ? '🌐 다른 팀' : '방') : 'AI'} · ${Math.hypot(d.n, d.e).toFixed(1)}NM · ${Math.round(x.alt)}ft</button>`; }).join('') : '<i>표적 없음</i>';
   const par = P ? `<div class="atc-par-rd">${P.inCov ? `R ${P.R.toFixed(2)}NM · 활공로 ${P.devFt >= 0 ? '+' : ''}${Math.round(P.devFt)}ft(${P.dE >= 0 ? '+' : ''}${P.dE.toFixed(2)}°) · 중심선 ${P.devAzFt >= 0 ? 'R' : 'L'} ${Math.abs(Math.round(P.devAzFt))}ft(${P.azDeg.toFixed(2)}°)<br><b>${escHtml(P.azTxt)} · ${escHtml(P.elevTxt)}</b>` : 'PAR 범위 밖 — 활주로 10NM · ±20° 안 접근 쪽'}</div>` : '';
-  const who = (typeof teamAtcWho === 'function' && teamAtcWho()) || (typeof wing !== 'undefined' && wing.room ? (wing.role === 'atc' ? `🎧 관제사로 방에 · 조종사 ${Object.keys(wing.peers || {}).length}명` : '✈ 조종사로 방에') : '방 없음 — 이 기기의 기체만(혼자 연습)');
+  const who = teamAtcWho() || '방 없음 — 이 기기의 기체만(혼자 연습)';
   const autoBtn = `<button class="atc-b atc-auto${atc.auto ? ' on' : ''}" data-at="auto:1" title="${ATC_AUTO_S}초마다 PAR 유도 문구를 불러 준다">${atc.auto ? '■ 자동 유도 끄기' : '▶ 자동 유도 켜기'}</button>`;
   el.innerHTML = `<div class="atc-h">${escHtml(atcFac())} · ${who}</div>
     <div class="atc-autorow">${autoBtn}<span>${atc.auto ? `자동 유도 중 — ${t ? escHtml(t.cs) : '표적 없음'}${P && !P.inCov ? ' (PAR 범위 밖 — 들어오면 시작)' : ''}` : '자동 유도 꺼짐'}</span></div>
@@ -317,7 +294,7 @@ function atcDrawAsr(cv) {
   }
   // 표적
   for (const t of atcTargets()) {
-    const [x, y] = P(t.lat, t.lon), sel = t.id === atc.sel, col = sel ? '#ffd23a' : t.kind === 'own' ? '#7ff' : t.kind === 'wing' ? '#ff9f43' : G;
+    const [x, y] = P(t.lat, t.lon), sel = t.id === atc.sel, col = sel ? '#ffd23a' : t.kind === 'own' ? '#7ff' : t.kind === 'team' ? '#ff9f43' : G;
     g.fillStyle = 'rgba(47,220,106,0.45)';
     for (const [la, lo] of (atc.hist[t.id] || [])) { const [hx, hy] = P(la, lo); g.beginPath(); g.arc(hx, hy, 1.8 * k, 0, 2 * Math.PI); g.fill(); }
     g.strokeStyle = col; g.lineWidth = 1.5 * k; g.strokeRect(x - 4 * k, y - 4 * k, 8 * k, 8 * k);

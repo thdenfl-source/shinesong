@@ -139,10 +139,10 @@ const SLIP_ROOM     = 15;   // 볼 관이 차지하는 높이(롤 눈금을 이�
 const SLIP_BALL_FS  = 12;   // 볼이 관 끝에 닿는 옆 힘의 각(°)
 function drawSlipBall(cx, top, half) {
   const th = SLIP_ROOM - 4, r = th / 2, cy = top + r;
-  const sb = (gpsMode || _fdrPlaying) ? 0 : slipBall;
+  const sb = gpsMode ? 0 : slipBall;
   const k = clamp(Math.atan(sb) / D2R / SLIP_BALL_FS, -1, 1);
   // 회전익 특성의 선회 외활 — 볼을 반 볼(반지름)만큼 바깥쪽으로(14-simmode.js simSkidHalf)
-  const skid = (typeof simSkidHalf !== 'undefined' && simModeOn && !gpsMode && !_fdrPlaying) ? simSkidHalf : 0;
+  const skid = (typeof simSkidHalf !== 'undefined' && simModeOn && !gpsMode) ? simSkidHalf : 0;
   const bx = clamp(cx + k * (half - r) + skid * r, cx - half + r, cx + half - r);
   ctx.save();
   // 관(가로로 누운 캡슐)

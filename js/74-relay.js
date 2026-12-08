@@ -1,14 +1,14 @@
 'use strict';
 // ══════════════════════════════════════════════════════
 // 74-relay.js — 🛰 인터넷 중계 상태 · 중계 점검 · 예비 중계(28)
-//   TEAM WORK · 📻 무전 · 📱 기기 분리 · 편대 비행 · 💡 건의사항은 공개 MQTT 중계(00-link.js RTC_MQTT_URLS)로 다른 기기와 이어진다.
+//   TEAM WORK(🌐 같은 하늘) · 📻 무전 · 📱 기기 분리 · 💡 건의사항은 공개 MQTT 중계(00-link.js RTC_MQTT_URLS)로 다른 기기와 이어진다.
 //   · 상태 표시 — [data-rtcst] 자리(TEAM WORK · 기기 분리 창 위 막대)에 '🛰 hivemq.com · 45ms'(초록) · '잇는 중'(노랑) · '안 됨'(빨강)
 //     — 1초마다 고친다(frameOn) · 누르면 이 창
 //   · 중계 점검 — 중계마다 이어 보고(CONNECT → CONNACK) 걸린 시간을 잰다(00-link.js rtcRelayProbe) — 어느 중계가 막혔는지 한눈에
 //   · 예비 중계 — 직접 띄운 MQTT 웹소켓 중계(wss://…)를 넣으면 공개 중계보다 먼저 잇는다(같은 방의 모든 기기에 같은 것을 ·
 //     기기 분리 QR 은 함께 싣는다) · 띄우는 법은 docs/OPERATIONS.md '6-2'
 // ══════════════════════════════════════════════════════
-const RELAY_KIND = { team: 'TEAM WORK · 📻 무전', devscr: '📱 기기 분리', wing: '편대 비행', fb: '💡 건의사항', link: '중계' };
+const RELAY_KIND = { team: 'TEAM WORK · 📻 무전', devscr: '📱 기기 분리', fb: '💡 건의사항', link: '중계' };
 const relay = { probe: [], busy: false, msg: '' };
 
 // 지금 상태 한 줄 — 건의사항(중계 셋 모두에 잇는다)은 다른 것이 없을 때만 본다
@@ -40,7 +40,7 @@ frameOn('relaySt', _relayTick, 1);
 // ── 창 ──
 function _relayNowHtml() {
   const S = rtcRelayStat();
-  if (!S.length) return '<div class="tp-none">지금 인터넷 중계를 쓰는 기능이 없습니다(TEAM WORK · 기기 분리 · 편대 비행을 켜면 여기 보입니다).</div>';
+  if (!S.length) return '<div class="tp-none">지금 인터넷 중계를 쓰는 기능이 없습니다(TEAM WORK · 기기 분리를 켜면 여기 보입니다).</div>';
   return S.map(s => `<div class="rl-row ${s.ready ? 'ok' : 'wait'}"><b>${escHtml(RELAY_KIND[s.kind] || s.kind)}</b> ${s.ready ? '●' : '○'} ${escHtml(s.host || '—')}${s.custom ? ' <i>예비</i>' : ''}` +
     `<span>${s.ready ? `잇기 ${s.conMs != null ? s.conMs + 'ms' : '—'} · 왕복 ${s.rtt != null ? s.rtt + 'ms' : '재는 중'} · ${Math.max(0, Math.round((Date.now() - s.since) / 1000))}초째` : '잇는 중…'}</span></div>`).join('');
 }

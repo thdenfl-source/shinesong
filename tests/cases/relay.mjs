@@ -54,7 +54,7 @@ export async function run(page, t) {
     t.ok(B2.saved === 'wss://my.relay.test:8884/mqtt' && B2.first === B2.saved && B2.n === 4 && /다른 기기/.test(B2.msg), `저장하면 공개 중계 셋보다 먼저 잇는다 ${JSON.stringify(B2)}`);
 
     // ── 3 링크가 예비 중계에 잇고 · 잇는 시간 · 왕복 시간을 잰다 · 창 위 막대 상태 알약 ──
-    await page.evaluate(() => { window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'wing'); });
+    await page.evaluate(() => { window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'team'); });
     const linked = await until(page, () => window.__L.ready && Number.isFinite(window.__L.rtt));
     const C = await page.evaluate(() => ({ url: window.__L.url, con: window.__L.conMs, rtt: window.__L.rtt, st: rtcStSum() }));
     t.ok(linked && C.url === 'wss://my.relay.test:8884/mqtt' && C.con >= 0 && C.rtt >= 0, `링크가 예비 중계에 이어졌다 — 잇기 ${C.con}ms · 왕복 ${C.rtt}ms`);
@@ -64,7 +64,7 @@ export async function run(page, t) {
     t.ok(pill, '📱 기기 분리 창 위 막대에 🛰 중계 상태(초록)');
     await page.click('[data-rtcst]');
     const D = await page.evaluate(() => { const w = document.getElementById('relay-wrap'); return { open: w.style.display === 'flex', now: w.querySelector('[data-rlv="now"]').textContent, z: +getComputedStyle(w).zIndex }; });
-    t.ok(D.open && /편대 비행/.test(D.now) && /예비/.test(D.now) && /왕복 \d+ms/.test(D.now), `알약을 누르면 중계 창 — 지금 이어진 것(${D.now.replace(/\s+/g, ' ').slice(0, 80)})`);
+    t.ok(D.open && /TEAM WORK/.test(D.now) && /예비/.test(D.now) && /왕복 \d+ms/.test(D.now), `알약을 누르면 중계 창 — 지금 이어진 것(${D.now.replace(/\s+/g, ' ').slice(0, 80)})`);
 
     // ── 4 중계 점검 — 넷(예비 + 공개 셋)을 한꺼번에 · 막힌 곳은 ✗ ──
     await page.click('#relay-wrap [data-rl="probe"]');
@@ -74,7 +74,7 @@ export async function run(page, t) {
       `중계 점검 — ${E.r.map(x => `${x[0]} ${x[1] ? '✓' : '✗'}`).join(' · ')}`);
 
     // ── 5 예비 중계가 막히면 공개 중계로 넘어간다 ──
-    await page.evaluate(() => { window.__L.close(); lsSet(RTC_RELAY_KEY, 'wss://bad.relay.test/mqtt'); window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'wing'); });
+    await page.evaluate(() => { window.__L.close(); lsSet(RTC_RELAY_KEY, 'wss://bad.relay.test/mqtt'); window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'team'); });
     const fell = await until(page, () => window.__L.ready);
     const F = await page.evaluate(() => ({ url: window.__L.url, tried: window.__wsLog.slice(-2) }));
     t.ok(fell && /hivemq/.test(F.url) && /bad\.relay/.test(F.tried[0]), `예비 중계가 막히면 다음 중계로(${F.tried.map(u => u.replace(/^wss:\/\//, '')).join(' → ')})`);
@@ -91,7 +91,7 @@ export async function run(page, t) {
     });
     await until(page, () => !rtcRelayStat().some(s => s.kind === 'devscr'));
     G.bad = await page.evaluate(() => {
-      window.__wsAllBad = true; window.__L.close(); window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'wing');
+      window.__wsAllBad = true; window.__L.close(); window.__L = rtcLinkOpen('shinesong/test/relay', 'shinesong/test/relay', () => {}, 'team');
       window.__L.t0 = Date.now() - 20000;
       return rtcStSum();
     });

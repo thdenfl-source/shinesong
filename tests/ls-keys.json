@@ -128,7 +128,7 @@
  "triSplit": "07a-panels.js",
  "tripleMode2": "07a-panels.js",
  "trkColor": "09d-cdu-track.js",
- "trkRecBackup": "10-tools.js",
+ "trkRecBackup": "28-debrief.js",
  "unitAlt": "02-math.js",
  "unitDist": "02-math.js",
  "unitSpd": "02-math.js",
@@ -137,6 +137,5 @@
  "vfrHandoff": "00-gate.js",
  "vfrStartAptLast": "09a-start.js",
  "videoCfg": "18b-sys-cdu.js",
- "wingRoom": "40-crew.js",
  "wireOn": "69-wire.js"
 }

@@ -1,108 +1,11 @@
 // ─────────────────────────────────────────────────────────────
-// 10-tools.js — 항적 기록 · 공역 경보 · 로그북 · FDR 재생
+// 10-tools.js — 화면 꺼짐 방지 · 공역 경보 · ENR · 접근절차 픽스 · 공역 오버레이
+//   (단순화 3 — 지도 REC 항적 · 로그북 · FDR 파일 재생은 강평(28-debrief.js) 하나로 모았다)
 // index.html 에서 분리한 조각. 클래식 스크립트라 전역 스코프를 공유하므로
 // 로드 순서가 곧 실행 순서다. 순서를 바꾸면 동작이 달라진다.
 // ─────────────────────────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════
-//  TRACK RECORDER — 비행 항적 기록 → GPX/KML 저장
-// ═══════════════════════════════════════════════════════════════
-let _trkRec = false;
-let _trkPts = [];        // {lat, lon, altM, t(ms)}
-let _trkTimer = null;
-const TRK_BAK_KEY = 'trkRecBackup';   // 새로고침/크래시 대비 진행분 백업
-
-// 진행 중 항적을 localStorage에 백업(간이 배열 포맷으로 용량 절약)
-function _trkSaveBackup() {
-  lsSetJson(TRK_BAK_KEY, _trkPts.map(p => [ +p.lat.toFixed(6), +p.lon.toFixed(6), Math.round(p.altM), p.t ]));
-}
-function _trkClearBackup() { lsDel(TRK_BAK_KEY); }
-function _trkStartTimer() {
-  if (_trkTimer) { clearInterval(_trkTimer); _trkTimer = null; }   // 이중 기동 방지
-  document.getElementById('rec-btn').classList.add('active');
-  document.getElementById('rec-btn').textContent = '● REC';
-  _trkCapture();
-  _trkTimer = setInterval(_trkCapture, 2000);   // 2초 간격 기록
-}
-
-function toggleTrackRec() {
-  if (_trkRec) { _trkStop(); return; }
-  _trkRec = true;
-  _trkPts = [];
-  _trkStartTimer();
-}
-function _trkCapture() {
-  if (typeof S === 'undefined' || S.lat == null) return;
-  const last = _trkPts[_trkPts.length - 1];
-  // 정지 상태 중복 기록 방지(약 5m 미만 이동 시 60초에 1점만)
-  if (last && distance(last.lat, last.lon, S.lat, S.lon) < 0.0027 && Date.now() - last.t < 60000) return;
-  _trkPts.push({ lat: S.lat, lon: S.lon, altM: (S.alt || 0) * FT2M, t: Date.now() });
-  // 10초(5점)마다 백업 → 새로고침·크래시에도 진행분 보존
-  if (_trkPts.length % 5 === 0) _trkSaveBackup();
-}
-// 화면 이탈/새로고침 직전 마지막 상태 백업
-window.addEventListener('pagehide', () => { if (_trkRec) _trkSaveBackup(); });
-appOnHide(() => { if (_trkRec) _trkSaveBackup(); });
-async function _trkStop() {
-  _trkRec = false;
-  if (_trkTimer) { clearInterval(_trkTimer); _trkTimer = null; }
-  const btn = document.getElementById('rec-btn');
-  btn.classList.remove('active'); btn.textContent = 'REC';
-  _trkClearBackup();   // 정상 종료 → 백업 불필요
-  if (_trkPts.length < 2) { uiAlert('기록된 항적이 없습니다 (2점 미만).'); return; }
-  // 로그북(IndexedDB)에 자동 저장 → 나중에 FDR 패널에서 내보내기/삭제 가능
-  const rec = {
-    id: Date.now(), t0: _trkPts[0].t, t1: _trkPts[_trkPts.length-1].t,
-    n: _trkPts.length, distNM: _logTrackDist(_trkPts), pts: _trkPts
-  };
-  _logPut(rec).catch(e => console.warn('로그북 저장 실패:', e.message));
-  const asGpx = await uiConfirm(
-    `항적 ${_trkPts.length}점 · 로그북 저장 완료.\n\n` +
-    `나중에 FDR 패널 → 로그북에서 GPX/KML로 다시 내보낼 수 있습니다.`,
-    { okText: '지금 GPX 저장', cancelText: '나중에' });
-  if (asGpx) {
-    const d = new Date(_trkPts[0].t);
-    const p2 = n => String(n).padStart(2, '0');
-    const fname = `track_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
-    appDownload(fname + '.gpx', _trkToGpx(_trkPts), 'application/gpx+xml', 2000);
-  }
-}
-function _trkToGpx(trkPts = _trkPts) {
-  const pts = trkPts.map(p =>
-    `<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.altM.toFixed(1)}</ele><time>${new Date(p.t).toISOString()}</time></trkpt>`
-  ).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>Flight Track</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>`;
-}
-function _trkToKml(trkPts = _trkPts) {
-  // gx:Track(시간 포함) — 앱 FDR로 그대로 리플레이 가능
-  const whens  = trkPts.map(p => `<when>${new Date(p.t).toISOString()}</when>`).join('\n');
-  const coords = trkPts.map(p => `<gx:coord>${p.lon.toFixed(6)} ${p.lat.toFixed(6)} ${p.altM.toFixed(1)}</gx:coord>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">\n<Document><Placemark><name>Flight Track</name>\n<gx:Track>\n${whens}\n${coords}\n</gx:Track>\n</Placemark></Document>\n</kml>`;
-}
-// 시작 시 미종료 백업이 있으면 복구 제안(새로고침·크래시로 끊긴 녹화)
-setTimeout(async () => {
-  let bak = null;
-  bak = lsJson(TRK_BAK_KEY, null);
-  if (!Array.isArray(bak) || bak.length < 2) return;
-  const pts = bak.map(a => ({ lat: a[0], lon: a[1], altM: a[2], t: a[3] }));
-  const from = new Date(pts[0].t), p2 = n => String(n).padStart(2, '0');
-  const resume = await uiConfirm(
-    `이전 세션에서 녹화 중이던 항적 ${pts.length}점이 복구되었습니다.\n` +
-    `(시작: ${p2(from.getHours())}:${p2(from.getMinutes())})`,
-    { okText: '이어서 녹화', cancelText: '저장하고 종료' }
-  );
-  _trkPts = pts;
-  if (resume) {
-    _trkRec = true;
-    _trkStartTimer();
-  } else {
-    _trkRec = false;
-    _trkStop();   // 저장 다이얼로그(GPX/KML) → 백업 정리
-  }
-}, 1500);
-
-
-// ═══════════════════════════════════════════════════════════════
-//  화면 꺼짐 방지 (Wake Lock) — GPS/비행/녹화 중 자동 유지
+//  화면 꺼짐 방지 (Wake Lock) — GPS/비행 중 자동 유지
 // ═══════════════════════════════════════════════════════════════
 let _wakeLock = null;
 async function _wakeAcquire() {
@@ -116,7 +19,7 @@ async function _wakeAcquire() {
 function _wakeRelease() {
   try { if (_wakeLock) { _wakeLock.release(); _wakeLock = null; } } catch(e) { _swallow(e); }
 }
-function _wakeWanted() { return gpsMode || S.running || _trkRec; }
+function _wakeWanted() { return gpsMode || S.running; }   // 비행 기록(28-debrief.js)도 이때 적는다
 setInterval(() => { _wakeWanted() ? _wakeAcquire() : _wakeRelease(); }, 5000);
 // 백그라운드 복귀 시 OS가 해제한 락 재획득
 appOnShow(() => { if (_wakeWanted()) _wakeAcquire(); });
@@ -225,104 +128,6 @@ function _aspcAlertCheck() {
 }
 setInterval(() => { try { _aspcAlertCheck(); } catch(e) { _swallow(e); } }, 5000);
 
-// ═══════════════════════════════════════════════════════════════
-//  항적 로그북 — REC 종료 시 IndexedDB 자동 저장, FDR 패널에서 관리
-// ═══════════════════════════════════════════════════════════════
-function _logDB() {
-  return new Promise((res, rej) => {
-    const q = indexedDB.open('TrackLog', 1);
-    q.onupgradeneeded = e => e.target.result.createObjectStore('tracks', { keyPath: 'id' });
-    q.onsuccess = e => res(e.target.result);
-    q.onerror = e => rej(e.target.error);
-  });
-}
-async function _logPut(rec) {
-  const db = await _logDB();
-  return new Promise((res, rej) => {
-    const tx = db.transaction('tracks', 'readwrite');
-    tx.objectStore('tracks').put(rec);
-    tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
-  });
-}
-async function _logAll() {
-  const db = await _logDB();
-  return new Promise((res, rej) => {
-    const q = db.transaction('tracks', 'readonly').objectStore('tracks').getAll();
-    q.onsuccess = e => res(e.target.result || []);
-    q.onerror = e => rej(e.target.error);
-  });
-}
-async function _logDel(id) {
-  const db = await _logDB();
-  return new Promise((res, rej) => {
-    const tx = db.transaction('tracks', 'readwrite');
-    tx.objectStore('tracks').delete(id);
-    tx.oncomplete = res; tx.onerror = e => rej(e.target.error);
-  });
-}
-function _logTrackDist(pts) {
-  let d = 0;
-  for (let i = 1; i < pts.length; i++) d += distance(pts[i-1].lat, pts[i-1].lon, pts[i].lat, pts[i].lon);
-  return d;
-}
-async function renderLogbook() {
-  const box = document.getElementById('logbook-list');
-  if (!box) return;
-  let recs = [];
-  try { recs = await _logAll(); } catch(e) { _swallow(e); }
-  recs.sort((a, b) => b.id - a.id);
-  if (!recs.length) { box.innerHTML = '<div style="color:#556;font-size:9px;padding:3px 0;">저장된 항적 없음</div>'; return; }
-  const p2 = n => String(n).padStart(2, '0');
-  box.innerHTML = recs.map(r => {
-    const d = new Date(r.id);
-    const mins = Math.round((r.t1 - r.t0) / 60000);
-    return `<div style="display:flex;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid #1a2436;font-size:9px;color:#aab;">
-      <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-        ${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())} · ${mins}분 · ${r.distNM.toFixed(1)}NM</div>
-      <span onclick="logExport(${r.id},'gpx')" style="cursor:pointer;color:#7ab8f5;border:1px solid #2a4a6a;border-radius:3px;padding:1px 5px;">GPX</span>
-      <span onclick="logExport(${r.id},'kml')" style="cursor:pointer;color:#8bc34a;border:1px solid #3a5a2a;border-radius:3px;padding:1px 5px;">KML</span>
-      <span onclick="logDelete(${r.id})" style="cursor:pointer;color:#f44336;border:1px solid #5a2222;border-radius:3px;padding:1px 5px;">✕</span>
-    </div>`;
-  }).join('');
-}
-async function logExport(id, fmt) {
-  const recs = await _logAll();
-  const r = recs.find(x => x.id === id);
-  if (!r) return;
-  const d = new Date(r.t0), p2 = n => String(n).padStart(2, '0');
-  const fname = `track_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
-  if (fmt === 'gpx') appDownload(fname + '.gpx', _trkToGpx(r.pts), 'application/gpx+xml', 2000);
-  else               appDownload(fname + '.kml', _trkToKml(r.pts), 'application/vnd.google-earth.kml+xml', 2000);
-}
-async function logDelete(id) {
-  if (!await uiConfirm('이 항적을 로그북에서 삭제할까요?',
-        { okText: '삭제', cancelText: '취소' })) return;
-  await _logDel(id);
-  renderLogbook();
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  FDR (GPX REPLAY)
-// ═══════════════════════════════════════════════════════════════
-let _fdrTrack      = [];     // interpolated track for playback
-let _fdrRawTrack   = [];     // original GPX points — used for route preview line only
-let _fdrIdx        = 0;      // current playback index
-let _fdrSpeed      = 1;      // playback speed multiplier
-let _fdrWallStart  = 0;      // wall-clock ms when play/resume began
-let _fdrTrackStart = 0;      // track timeMs at start of current play segment
-let _fdrLayer2d    = null;   // Leaflet polyline
-let _fdrMarker2d   = null;   // Leaflet marker for current position
-let _fdrLayer3d    = null;   // maplibre source id flag
-
-function toggleFdrPanel() {
-  const panel = document.getElementById('fdr-panel');
-  const btn   = document.getElementById('fdr-btn');
-  const open  = panel.classList.toggle('open');
-  btn.classList.toggle('active', open);
-  if (open) { try { renderLogbook(); } catch(e) { _swallow(e); } }
-}
-
-// ── NOTAM / KML / GPX overlay ──────────────────────────
 // ── ENR 항로 픽스 오버레이 (AIP ENR 픽스 좌표표에서 전사) ──
 // 형식: 이름 위도(DDMMSS) 경도(DDDMMSS). 교차검증: SAKTI/BIGOB/ATASO/NONOS = ENR 3.6과 일치
 const ENR_FIX_RAW =

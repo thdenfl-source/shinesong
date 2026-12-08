@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════
 // 33-train4.js — 훈련 보강 4
 //   계기 고장(속도계 · 고도계 · 승강계 고착 · AHRS · 나침반 오차) · 브라운아웃/화이트아웃 · 교통(TCAS 연습) ·
-//   METAR 로 환경 맞추기 · 설정 한곳(⚙) · 도구 메뉴(🧰) · 인터넷 중계 · QR(편대 방 · 설정 옮기기)
+//   METAR 로 환경 맞추기 · 설정 한곳(⚙) · 도구 메뉴(🧰) · 인터넷 중계 · QR(설정 옮기기 · 기기 분리)
 // ══════════════════════════════════════════════════════
 
 // ── ① 계기 고장(교관 · IOS) — 그리는 동안만 값을 바꿔 보인다(비행 모델은 그대로) ──
@@ -209,7 +209,7 @@ function _tfcPatStep(t, dt) {
 }
 function trafficStep(dtSim) {
   const want = (typeof env !== 'undefined') ? (env.traffic || 0) : 0;
-  // 함께 나는 다른 기기의 기체(40-crew.js 편대 · t.remote)는 교통량에 세지 않고 지우지도 않는다 — 받은 자리에서 침로 · 속도로 이어 간다
+  // 함께 나는 다른 기기의 기체(70-team.js TEAM WORK · 같은 하늘 · t.remote)는 교통량에 세지 않고 지우지도 않는다 — 받은 자리에서 침로 · 속도로 이어 간다
   const own = () => traffic.reduce((n, t) => n + (t.remote ? 0 : 1), 0);
   while (own() > want) { let i = traffic.length - 1; while (i >= 0 && traffic[i].remote) i--; if (i < 0) break; traffic.splice(i, 1); }
   while (own() < want) traffic.push(_tfcSpawn(own() % 3 === 0, own()));
@@ -386,16 +386,19 @@ function tcasDrawTest(g, cx, cy, r) {
 const _tfcMk = new Map();
 function trafficMapSync() {
   if (typeof L === 'undefined' || typeof leafMap === 'undefined') return;
-  const shown = traffic.filter(tcasShow);                       // XPDR/TCAS 모드 · 고도 범위(CDU TCAS)를 따른다
+  // XPDR/TCAS 모드 · 고도 범위(CDU TCAS)를 따른다 — 사람이 나는 다른 기기의 기체(TEAM WORK 방 · 🌐 같은 하늘)는 늘
+  const shown = traffic.filter(t => t.mode === 'sky' || t.mode === 'team' || tcasShow(t));
   const live = new Set(shown.map(t => t.id));
-  for (const [id, m] of _tfcMk) if (!live.has(id)) { leafMap.removeLayer(m); _tfcMk.delete(id); }
+  for (const [id, m] of _tfcMk) if (!live.has(id)) { leafMap.removeLayer(m); if (m._rt) leafMap.removeLayer(m._rt); _tfcMk.delete(id); }
   for (const t of shown) {
     const col = t.st === 'RA' ? '#ff3030' : t.st === 'TA' ? '#ffb000' : '#ffffff';
-    const cs = t.remote && t.cs ? escHtml(String(t.cs).slice(0, 24)) + ' ' : '';   // 함께 나는 다른 기기의 기체(협동 비행 · TEAM WORK · 같은 하늘)는 콜사인도
+    const cs = t.remote && t.cs ? escHtml(String(t.cs).slice(0, 24)) + ' ' : '';   // 함께 나는 다른 기기의 기체(TEAM WORK · 같은 하늘)는 콜사인도
     const html = `<div style="color:${col};font:bold 11px Arial;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 2px #000">◆ ${cs}${tcasAltTag(t)}</div>`;
     let m = _tfcMk.get(t.id);
     if (!m) { m = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: 'tfc-mk', html, iconSize: [0, 0] }), interactive: false }).addTo(leafMap); _tfcMk.set(t.id, m); m._h = html; }
     else { m.setLatLng([t.lat, t.lon]); if (m._h !== html) { m.setIcon(L.divIcon({ className: 'tfc-mk', html, iconSize: [0, 0] })); m._h = html; } }
+    const w = t.wps && t.wps.length > 1 ? t.wps : null;   // 그 기체의 수색 항로(같은 하늘이 10초마다 · 받을 때만 새 배열) — 점선
+    if (m._rtW !== w) { if (m._rt) leafMap.removeLayer(m._rt); m._rt = w ? L.polyline(w, { color: t.col || '#ff9f43', weight: 2, dashArray: '6 5', opacity: 0.85, interactive: false }).addTo(leafMap) : null; m._rtW = w; }
   }
 }
 setInterval(() => {
@@ -614,7 +617,7 @@ function settingsReset() {
 }
 
 // ── ⑥ 도구 메뉴(🧰) — 작은 화면(폭 900 · 높이 700 아래)에서는 낱 단추 대신 이 메뉴 하나로 ──
-const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['📱 기기 분리(휴대폰 · 태블릿)', 'rdPanel'], ['🛰 인터넷 중계(상태 · 점검 · 예비)', 'relayOpen'], ['🛫 첫 비행 5분(시동 → 이륙)', 'ffOpen'], ['⌨ 단축키 바꾸기', 'keysOpen'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행', 'toggleWing'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['💡 건의사항', 'toggleFeedback'], ['❓ 도움말', 'toggleHelp']];
+const TOOLS = [['🔍 기능 찾기', 'toggleFind'], ['📱 기기 분리(휴대폰 · 태블릿)', 'rdPanel'], ['🛰 인터넷 중계(상태 · 점검 · 예비)', 'relayOpen'], ['🛫 첫 비행 5분(시동 → 이륙)', 'ffOpen'], ['⌨ 단축키 바꾸기', 'keysOpen'], ['🎬 시나리오', 'toggleScenario'], ['🌙 환경', 'toggleEnvPanel'], ['📋 강평', 'toggleDebrief'], ['⚙ 설정', 'toggleSettings'], ['📲 설정 QR 옮기기', 'sqrShow'], ['🗺 지도 미리 받기', 'toggleTilePrep'], ['⛽ 연료 · BINGO', 'toggleBingo'], ['🔥 화재 · 소화', 'toggleFirePanel'], ['📻 교신 연습', 'toggleRadioPractice'], ['📻 NPX 채널표', 'toggleNpxTable'], ['🛳 AIS 찾기', 'toggleAisFind'], ['👨‍✈️ 부조종사(PM)', 'toggleCrewPm'], ['🚤 협동 자산', 'toggleAssets'], ['✈ 협동 비행(🌐 같은 하늘)', 'teamSkyOpen'], ['👥 TEAM WORK', 'toggleTeam'], ['📡 ATC 관제석', 'openAtc'], ['🩺 진단 기록', 'toggleDiag'], ['📘 교관 교범', 'openManual'], ['💡 건의사항', 'toggleFeedback'], ['❓ 도움말', 'toggleHelp']];
 // 맨 위 세 줄 — 3D 화질 · FPV(종전 3D 버튼 줄의 단추) · 큰 단추 모드(77-glove) · 누르면 바뀌고 메뉴는 열린 채(지금 값을 보인다)
 const TOOLS_LIVE = [
   ['cycleMap3dQuality', () => { try { const b = document.getElementById('q3d-btn'); return '🖼 ' + (b ? b.textContent : '화질'); } catch (e) { return '🖼 화질'; } }],
@@ -676,7 +679,7 @@ async function qrDecode(imgData) {
 }
 let _qrScan = null;
 // 카메라로 want 에 맞는 QR 을 찾을 때까지 본다 — host 안에 화면을 띄운다
-async function qrScan(host, want = /^SS/) {   // want — 받을 QR 글머리(편대 방 SS4 · 설정 옮기기 SSET)
+async function qrScan(host, want = /^SS/) {   // want — 받을 QR 글머리(설정 옮기기 SSET)
   qrScanStop();
   const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.className = 'rtc-cam';
   host.innerHTML = ''; host.appendChild(v);
@@ -704,5 +707,5 @@ function qrScanStop() { const st = _qrScan; _qrScan = null; if (!st) return; st.
 
 try { appRegister({ toggleSettings, toggleTools, envMetarNearest, setRowDo, setRowTab }); } catch (e) { _swallow(e); }
 
-// 예전 교관 연결 · 보조 계기판이 남긴 것을 지운다
-try { ['rtcPair', 'iosPanelPage'].forEach(k => lsDel(k)); } catch (e) { _swallow(e); }
+// 예전 교관 연결 · 보조 계기판 · ✈ 협동 비행 방(wingRoom — TEAM WORK 같은 하늘로 모음)이 남긴 것을 지운다
+try { ['rtcPair', 'iosPanelPage', 'wingRoom'].forEach(k => lsDel(k)); } catch (e) { _swallow(e); }

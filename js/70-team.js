@@ -1,7 +1,7 @@
 'use strict';
 // ══════════════════════════════════════════════════════
 // 70-team.js — 👥 TEAM WORK: 이 앱을 쓰는 사람들(조종사 · 전탐사 · 관제사 · 모니터)이 한 방에서 위치 · 화면 · 음성을 나눈다
-//   (예전 QR 로 잇던 '두 대 협동 비행'(40-crew.js)과 따로 — 그것은 그대로 둔다)
+//   (예전 '✈ 두 대 협동 비행'(40-crew.js ③ · QR 코드 방)은 ⑥ 🌐 같은 하늘로 모았다 — 단순화 4 · 그 입구는 teamSkyOpen)
 //   ① 방 — 🧰 도구 메뉴 → 👥 TEAM WORK 에서 연다(시작 화면에서는 고르지 않는다 — 창은 📱 기기 분리로 기기마다 나눠 본다).
 //      방 목록은 이 앱을 연 누구에게나 보이고,
 //      방을 만들 때 비밀번호는 걸어도 · 안 걸어도 된다. 비밀번호 방은 비밀번호가 있어야 들어간다.
@@ -18,7 +18,7 @@
 //   ⑤ 📍 좌표 전송 — 전탐사가 비행계획 좌표 넣기(06-nav.js LATITUDE · LONGITUDE ENTRY)와 같은 방법으로 넣어 보내면
 //      조종사 화면에 '좌표가 전송되었습니다.'와 [비행계획에 추가] 단추가 뜬다 — 누르면 비행계획 맨 끝에 RDR1 · RDR2 … 로 들어간다
 //   ⑥ 🌐 같은 하늘 — 방 하나 = 한 팀(항공기 한 대). 방을 만들 때 항공기 콜사인을 정하고 '같은 하늘'을 켜면
-//      같은 하늘을 켠 여러 방(팀)의 기체가 서로 교통으로 보인다(3D 모형 · 지도 · TCAS · ATC 표적) · 📻 공용 글 · 방을 넘는 관제 지시
+//      같은 하늘을 켠 여러 방(팀)의 기체가 서로 교통으로 보인다(3D 모형 · 지도(콜사인 · 수색 항로 점선) · TCAS · ATC 표적) · 📻 공용 글 · 방을 넘는 관제 지시
 //   ⑦ 📻 무전 음성 — 같은 하늘 방들끼리 무전기 주파수로 PTT 교신(72-radio.js — 같은 주파수 = 같은 통로)
 // ══════════════════════════════════════════════════════
 const TEAM_T = 'shinesong/teamwork/v1';
@@ -53,7 +53,7 @@ function _tmCs() { try { return teamCallsign() || (appSet && appSet.callsign) ||
 function teamCallsign() { return team.room && team.room.cs && team.role === 'pilot' && _tmFirstPilot() ? team.room.cs : null; }
 const _tmCsClean = v => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
 function _tmAcName(k) { try { return (AC_TYPES[k] && AC_TYPES[k].name) || k || ''; } catch (e) { return k || ''; } }
-function _tmAcKey(k) { return k === 'aw189' ? 'kuh' : (['r22', 'b206', 'as565', 'cn235', 's92', 'ka32'].includes(k) ? k : 'kuh'); }   // 교통 3D 모양(40-crew.js WING_ACS)
+function _tmAcKey(k) { return k === 'aw189' ? 'kuh' : (['r22', 'b206', 'as565', 'cn235', 's92', 'ka32'].includes(k) ? k : 'kuh'); }   // 교통 3D 모양(15-heli3d.js H3_SPECS · 모르는 것은 흰수리)
 function _tmHasScr(k) { try { return typeof SIMPLE_SCREENS !== 'undefined' && SIMPLE_SCREENS.some(s => s[0] === k); } catch (e) { return false; } }
 function _tmMsn() { return typeof MSN_ON !== 'undefined' && !!MSN_ON; }
 // 지금 임무 — 41-atc.js · 15a-heli3d-draw.js 가 '있으면 부른다'
@@ -513,17 +513,20 @@ function _tmAtcv(m) {   // 모니터 — 관제사가 보는 그대로(공항 ·
 }
 
 // ── ⑥ 🌐 같은 하늘 — 방 하나 = 한 팀(항공기 한 대 · 콜사인). 같은 하늘을 켠 방들은 서로의 기체를 교통으로 본다 ──
-//   · 공용 통로(중계 TEAM_SKY_T · 같은 브라우저 창끼리는 BroadcastChannel) — 방 열쇠 없이 평문: 자리 · 콜사인 · 기종 · 방 이름 · 📻 공용 글만
+//   · 공용 통로(중계 TEAM_SKY_T · 같은 브라우저 창끼리는 BroadcastChannel) — 방 열쇠 없이 평문: 자리 · 비행계획(수색 항로) · 콜사인 · 기종 · 방 이름 · 📻 공용 글만
 //     (방 안의 화면 · 좌표 · 음성은 그대로 방 열쇠로 암호화한다) — 받은 글자는 모두 길이를 자르고 화면에는 escHtml 로만 넣는다
 //   · 조종사(그 방 기체)가 0.5초마다(멈춰 있으면 2초마다) 자리를 알리고, 같은 하늘을 켠 방의 모든 사람(임무 가리지 않고)이 받는다
 //   · 받은 기체는 교통(mode 'sky' · remote)으로 — 침로 · 속도로 이어 그린다(33-train4 trafficStep): 3D 모형 · 지도(콜사인) · TCAS · ATC 표적 · VENDOR
 //   · 관제사는 다른 방 기체에도 지시를 보내고(teamAtcSend) 그 조종사가 WILCO · UNABLE 로 답한다(teamAtcReply via 'sky')
-const TEAM_SKY_T = `${TEAM_T}/sky`, TEAM_SKY_MS = 500, TEAM_SKY_IDLE = 2000, TEAM_SKY_GONE = 15000, TEAM_SKY_MAX = 30;
-const tmSky = { on: false, bc: null, peers: {}, msgs: [], t: 0, sig: '' };
+//   · 10초마다 자리 글에 비행계획(수색 항로 · 40점)을 싣는다 — 받는 쪽 2D 지도에 점선(33-train4 trafficMapSync)
+const TEAM_SKY_T = `${TEAM_T}/sky`, TEAM_SKY_MS = 500, TEAM_SKY_IDLE = 2000, TEAM_SKY_GONE = 15000, TEAM_SKY_MAX = 30, TEAM_SKY_WPS = 10000;
+const TEAM_COLORS = ['#ff9f43', '#e056fd', '#7bed9f', '#70a1ff'];
+const TEAM_QUICK = ['구역 북쪽 맡음', '구역 남쪽 맡음', '요구조자 발견', '현장으로 갑니다', '연료 BINGO — 귀환', '고도 바꿈 — 500ft 차이 유지'];   // 📻 공용 빠른 글
+const tmSky = { on: false, bc: null, peers: {}, msgs: [], t: 0, sig: '', wpT: 0 };
 function _tmSkySync() {   // 방에 들고 날 때 — 같은 하늘 통로를 열고 닫는다
   const want = !!(team.room && team.room.sky);
   if (want && !tmSky.on) {
-    tmSky.on = true; tmSky.t = 0; tmSky.sig = '';
+    tmSky.on = true; tmSky.t = 0; tmSky.sig = ''; tmSky.wpT = -TEAM_SKY_WPS;   // 첫 자리 글에 항로도
     _tmLinkEnsure().sub(TEAM_SKY_T);
     try { tmSky.bc = new BroadcastChannel('shinesong-team-sky'); tmSky.bc.onmessage = e => _tmSkyRx(e.data); } catch (e) { tmSky.bc = null; }
   } else if (!want && tmSky.on) {
@@ -550,7 +553,11 @@ function _tmSkyTick(now) {
     const m = { k: 'pos', rid: team.room.id, rn: team.room.name, cs: _tmCs(), ac: AC_TYPE, lat: +(+S.lat).toFixed(5), lon: +(+S.lon).toFixed(5), alt: Math.round(+S.alt || 0),
       hdg: n(S.hdg), spd: n(S.spd), vs: Math.round(+S.vs || 0), bnk: n(S.bnk), pit: n(S.pit), run: !!S.running };
     const sig = [m.lat, m.lon, m.alt, m.hdg, m.spd, m.bnk, m.run, m.cs, m.ac].join(',');
-    if (now - tmSky.t >= (sig === tmSky.sig ? TEAM_SKY_IDLE : TEAM_SKY_MS)) { tmSky.t = now; tmSky.sig = sig; _tmSkyPub(m); }
+    if (now - tmSky.t >= (sig === tmSky.sig ? TEAM_SKY_IDLE : TEAM_SKY_MS)) {
+      tmSky.t = now; tmSky.sig = sig;
+      if (now - tmSky.wpT >= TEAM_SKY_WPS) { tmSky.wpT = now; m.wps = (S.wps || []).filter(w => w && Number.isFinite(w.lat)).slice(0, 40).map(w => [+w.lat.toFixed(5), +w.lon.toFixed(5)]); }
+      _tmSkyPub(m);
+    }
   }
   const wall = Date.now();
   for (const id of Object.keys(tmSky.peers)) {
@@ -592,12 +599,13 @@ function _tmSkyPos(m, cs, rn) {
   const fresh = !tmSky.peers[m.id];
   if (fresh && Object.keys(tmSky.peers).length >= TEAM_SKY_MAX) return;
   const f = v => (Number.isFinite(+v) ? +v : 0);
-  const P = tmSky.peers[m.id] = Object.assign(tmSky.peers[m.id] || { id: m.id, col: WING_COLORS[Object.keys(tmSky.peers).length % WING_COLORS.length] }, {
+  const P = tmSky.peers[m.id] = Object.assign(tmSky.peers[m.id] || { id: m.id, col: TEAM_COLORS[Object.keys(tmSky.peers).length % TEAM_COLORS.length], wps: null }, {
     rid: String(m.rid || '').slice(0, 20), rn, cs, ac: String(m.ac || '').slice(0, 12), lat, lon, alt: f(m.alt), hdg: f(m.hdg), spd: f(m.spd), vs: f(m.vs), run: !!m.run, rx: Date.now() });
+  if (Array.isArray(m.wps)) P.wps = m.wps.slice(0, 40).filter(p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number' && Math.abs(p[0]) <= 85 && Math.abs(p[1]) <= 180).map(p => [p[0], p[1]]);   // 수색 항로(NaN 은 비교에서 빠진다)
   try {
     let t = traffic.find(x => x.remote === m.id && x.mode === 'sky');
     if (!t) { t = { id: 'SK' + m.id, remote: m.id, mode: 'sky', st: 'OT' }; traffic.push(t); }
-    Object.assign(t, { cs, rn, ac: _tmAcKey(P.ac), lat, lon, alt: P.alt, hdg: P.hdg, spd: P.spd, vs: P.vs, bnk: f(m.bnk), pit: f(m.pit) });
+    Object.assign(t, { cs, rn, ac: _tmAcKey(P.ac), lat, lon, alt: P.alt, hdg: P.hdg, spd: P.spd, vs: P.vs, bnk: f(m.bnk), pit: f(m.pit), wps: P.wps, col: P.col });
   } catch (e) { _swallow(e); }
   if (fresh) {
     _tmToast(`🌐 ${cs}(${rn || '다른 팀'} · ${_tmAcName(P.ac)}) — 같은 하늘에 들어왔습니다`, 'ok', 3500);
@@ -1008,6 +1016,17 @@ const _teamWin = appModal('team-wrap', {
   onClose: () => _tmLobbyOpen(false),   // 방 목록 듣기를 그친다(✕ · 배경 · Esc · 단추)
 });
 function toggleTeam(force) { return _teamWin.toggle(force); }
+// ✈ 협동 비행(🧰 도구 · 기능 찾기 · ATC 단추) — 이 창의 🌐 같은 하늘 칸(방 밖이면 방 만들기의 🌐 · 켠 채로) · role — 방 밖이면 그 임무로
+function teamSkyOpen(role) {
+  if (!team.room && TEAM_ROLES[role]) team.role = role;
+  toggleTeam(true);   // (열려 있어도 다시 그린다)
+  const w = document.getElementById('team-wrap'), el = w && w.querySelector(team.room ? '[data-tmv="sky"], [data-tmv="nosky"]' : '.tm-sky-chk');
+  const row = el && el.closest('.set-row'); if (!row) return false;
+  if (!team.room) row.querySelector('[data-tmv="rsky"]').checked = true;
+  row.classList.remove('tm-focus'); void row.offsetWidth; row.classList.add('tm-focus');   // 3초 동안 옅어지는 테두리(CSS — 박자 없이)
+  try { row.scrollIntoView({ block: 'center' }); } catch (e) { _swallow(e); }
+  return true;
+}
 async function _tmClick(b, w) {
   const k = b.dataset.tm; team.err = '';
   if (k.startsWith('role:')) {
@@ -1036,7 +1055,7 @@ async function _tmClick(b, w) {
   if (k === 'spk') { teamSpk(); _tmRender(true); return; }
   if (k === 'coord') { toggleTeam(false); teamCoordOpen(); return; }
   if (k === 'relayout') { _tmLayout(); return; }
-  if (k.startsWith('skyq:')) { teamSkyMsg(WING_QUICK[+k.slice(5)]); return; }
+  if (k.startsWith('skyq:')) { teamSkyMsg(TEAM_QUICK[+k.slice(5)]); return; }
   if (k === 'skysend') { const i = w.querySelector('[data-tmv="skymsg"]'); if (i && teamSkyMsg(i.value)) i.value = ''; return; }
 }
 function _tmRender(full) {
@@ -1068,10 +1087,10 @@ function _tmRender(full) {
       <div class="set-note">방 하나가 한 팀(항공기 한 대)입니다 — 만들 때 정한 콜사인이 그 방 기체(먼저 들어온 조종사)의 콜사인이 되고, 🌐 같은 하늘을 켠 방끼리는 서로의 기체가 3D · 지도 · TCAS · ATC 에 보이며 📻 공용 글과 관제 지시를 주고받습니다. 방 목록은 이 앱을 연 누구에게나 보이고, 🔒 방은 비밀번호가 있어야 들어갑니다. 방 안의 자리 · 화면 · 좌표 · 음성 신호는 방 열쇠로 암호화해 공개 인터넷 중계로 주고받습니다(비밀번호 방의 열쇠는 비밀번호로 만들고, 비밀번호는 어디에도 저장하지 않습니다). 인터콤 음성은 기기끼리 바로 잇습니다(WebRTC) — 일부 회사 · 기관 · 휴대폰망에서는 막힐 수 있습니다. 헤드셋을 쓰면 소리가 되울리지 않습니다.</div>`;
   } else {
     const R = team.room, myCs = team.role === 'pilot' ? _tmCs() : '';
-    const quick = WING_QUICK.map((q, i) => `<button type="button" class="sim-btn" data-tm="skyq:${i}">${escHtml(q)}</button>`).join('');
+    const quick = TEAM_QUICK.map((q, i) => `<button type="button" class="sim-btn" data-tm="skyq:${i}">${escHtml(q)}</button>`).join('');
     const skyRows = R.sky ? `<div class="set-row"><span>🌐 같은 하늘</span><div data-tmv="sky" class="as-list">${_tmSkyHtml()}</div></div>
       <div class="set-row"><span>📻 공용</span><div><div class="tm-sky-q">${quick}</div><div class="tm-sky-in"><input type="text" data-tmv="skymsg" maxlength="80" placeholder="다른 팀에 보낼 말"><button type="button" class="sim-btn" data-tm="skysend">보내기</button></div><div data-tmv="skymsgs" class="as-list">${_tmSkyMsgsHtml()}</div></div></div>`
-      : `<div class="set-row"><span>🌐 같은 하늘</span><div class="tp-none">이 방은 다른 방과 하늘을 함께 쓰지 않습니다(방을 만들 때 고릅니다)</div></div>`;
+      : `<div class="set-row"><span>🌐 같은 하늘</span><div class="tp-none" data-tmv="nosky">이 방은 다른 방과 하늘을 함께 쓰지 않습니다(방을 만들 때 고릅니다)</div></div>`;
     body = `<div class="set-row"><span>나</span><div><b>${escHtml(_tmNm())}</b> · ${TEAM_ROLES[team.role][1]} ${TEAM_ROLES[team.role][0]} · ${escHtml(_tmAcName(AC_TYPE))}${myCs ? ` · ✈ <b>${escHtml(myCs)}</b>` : ''}${R.cs ? ` <span class="tp-none">(방 콜사인 ${escHtml(R.cs)})</span>` : ''}</div></div>
       <div class="set-row"><span>임무 바꾸기</span><div>${roles}</div></div>
       ${err}
@@ -1079,7 +1098,7 @@ function _tmRender(full) {
       ${skyRows}${appHookPipe('teamRoomHtml', '', R)}
       <div class="set-row"><span>인터콤</span><div><button type="button" class="sim-btn${team.micOn ? ' on' : ''}" data-tm="mic">🎙 마이크 ${team.micOn ? '끄기' : '켜기'}</button><button type="button" class="sim-btn" data-tm="spk">${team.spk ? '🔊 듣는 중' : '🔇 듣기 꺼짐'}</button></div></div>
       <div class="set-row"><span>화면</span><div>${team.role === 'radar' ? '<button type="button" class="sim-btn" data-tm="coord">📍 좌표 전송</button>' : ''}<button type="button" class="sim-btn" data-tm="relayout">↺ 임무 화면으로 다시</button><button type="button" class="sim-btn tm-leave" data-tm="leave">🚪 방 나가기</button></div></div>
-      <div class="set-note">${TEAM_ROLES[team.role][1]} ${TEAM_ROLE_TIP[team.role]}. 전탐사와 조종사(기체)의 VENDOR 는 같이 움직입니다 — 마지막에 만진 쪽이 이끕니다.${R.sky ? ' 🌐 같은 하늘에는 기체 자리 · 콜사인 · 기종 · 방 이름과 📻 공용 글만 나갑니다(암호화하지 않으니 비밀은 적지 마십시오 — 방 안의 화면 · 좌표 · 음성은 그대로 방 열쇠로 암호화).' : ''}</div>`;
+      <div class="set-note">${TEAM_ROLES[team.role][1]} ${TEAM_ROLE_TIP[team.role]}. 전탐사와 조종사(기체)의 VENDOR 는 같이 움직입니다 — 마지막에 만진 쪽이 이끕니다.${R.sky ? ' 🌐 같은 하늘에는 기체 자리 · 비행계획(수색 항로) · 콜사인 · 기종 · 방 이름과 📻 공용 글만 나갑니다(암호화하지 않으니 비밀은 적지 마십시오 — 방 안의 화면 · 좌표 · 음성은 그대로 방 열쇠로 암호화).' : ''}</div>`;
   }
   w.innerHTML = `<div class="set-box diag-box tm-box">${head}${body}</div>`;
   const L = w.querySelector('[data-tmv="list"]'), P = w.querySelector('[data-tmv="ppl"]');
@@ -1124,4 +1143,4 @@ setInterval(() => { if (team.lobby) _tmRender(false); }, 1000);
   }, 200);
 })();
 try { if (typeof HELP_ITEMS !== 'undefined') HELP_ITEMS.push(['👥 TEAM WORK', '🧰 도구 → 👥 TEAM WORK 에서 방을 만들거나 목록에서 골라 들어간다. 임무 — 조종사 · 전탐사(VENDOR 만) · 관제사(ATC 만) · 모니터(칵핏 · VENDOR · ATC). 🎙 로 서로 말하고(양방향), 전탐사는 📍 좌표 전송으로 조종사 비행계획에 좌표를 보낸다.']); } catch (e) { _swallow(e); }
-try { appRegister({ toggleTeam }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleTeam, teamSkyOpen }); } catch (e) { _swallow(e); }

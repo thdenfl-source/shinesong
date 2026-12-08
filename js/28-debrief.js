@@ -8,11 +8,15 @@
 // 강평 창(지도 창 · 3D 창의 📋 DEBRIEF 단추):
 //   왼쪽 항적(고도 색) · 오른쪽 고도 · 속도 · 토크 · 승강률 그래프 · 아래 시간 막대(끌면 그 순간의 값) · ▶ 다시 보기(1 · 2 · 4 · 8 · 10배)
 //   요약(비행시간 · 최고 고도 · 최고 속도 · 최고 토크 · 한계 넘은 시간 · 착륙 수 · 모드 풀림) · 사건 목록(누르면 그 순간으로)
-//   지도에 항적 겹치기 · CSV 저장 · 기록 끄기/켜기 · 지우기
-// 기록은 이 창(탭)이 열려 있는 동안만 남는다 — 남기려면 CSV 로 저장한다.
+//   지도에 항적 겹치기 · CSV · GPX · KML 저장 · 기록 끄기/켜기 · 지우기
+// 기록은 이 창(탭)이 열려 있는 동안만 남는다 — 남기려면 비행 저장 · CSV · GPX · KML 로 저장한다.
+// 단순화 3 — 비행 기록 · 재생은 이것 하나다(예전 지도 REC 항적 · FDR 파일 재생 · 로그북을 걷었다):
+//   GPS 모드(실제 비행)에서도 실제 시간으로 적는다 · 지도의 REC 단추는 이 창을 연다(빨강이면 적는 중) ·
+//   FDR 단추는 GPX · KML 파일을 이 창에 연다 · 예전 REC 로그북 · 끊긴 녹화는 처음 한 번 저장 비행으로 옮긴다.
+//   GPX · KML 읽기 · 쓰기도 여기 한 곳이다(CDU Track & Point · 지도 파일 겹치기가 함께 쓴다).
 // ══════════════════════════════════════════════════════
 const FDR_MAX = 3 * 3600;                 // 최대 표본 수(1초마다 — 3시간)
-const fdr = { on: true, t: 0, nextT: 0, rows: [], ev: [], prev: null, drop0: 0 };
+const fdr = { on: true, t: 0, nextT: 0, rows: [], ev: [], prev: null, drop0: 0, t0: 0 };   // t0 — t = 0 인 때의 벽시계(ms · GPX/KML 시간)
 const _fdrNum = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function _fdrModes() {
   const m = [];
@@ -42,6 +46,7 @@ function _fdrEvent(r, txt, kind = '') { fdr.ev.push({ t: r.t, i: fdr.rows.length
 // 한 표본 — 앞 표본과 견주어 사건을 적는다
 function fdrRecord() {
   const r = _fdrSample(), p = fdr.prev;
+  if (!fdr.rows.length) fdr.t0 = Date.now() - fdr.t * 1000;
   fdr.rows.push(r);
   if (fdr.rows.length > FDR_MAX) { fdr.rows.shift(); fdr.ev.forEach(e => e.i--); fdr.ev = fdr.ev.filter(e => e.i >= 0); }
   if (p) {
@@ -75,8 +80,9 @@ function fdrClear() { fdr.t = 0; fdr.nextT = 0; fdr.rows = []; fdr.ev = []; fdr.
 let _fdrT = 0;
 setInterval(() => {
   const now = performance.now(), dt = _fdrT ? Math.min(2, (now - _fdrT) / 1000) : 0; _fdrT = now;
-  const k = simRate();
+  const k = _rp.on ? 0 : gpsMode ? 1 : simRate();   // GPS 모드(실제 비행)는 실제 시간으로 — 3D 다시 보기 동안은 적지 않는다
   fdrStep(dt * k);
+  const rb = document.getElementById('rec-btn'); if (rb) rb.classList.toggle('active', fdr.on && k > 0);   // 지도 REC 단추 — 빨강이면 적는 중
   if (_dbf.open && _dbf.live) dbfRender();
 }, 250);
 
@@ -107,11 +113,110 @@ function fdrCsv() {
   fdr.ev.forEach(e => L.push(`${e.t.toFixed(0)},"${e.txt.replace(/"/g, "'")}"`));
   return L.join('\n');
 }
+const _fdrStamp = (t = Date.now()) => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `flight-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
 function fdrSaveCsv() {
   if (!fdr.rows.length) { uiToast('기록이 없습니다'); return; }
-  const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = `flight-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.csv`;
-  appDownload(name, '﻿' + fdrCsv(), 'text/csv');
+  appDownload(_fdrStamp() + '.csv', '﻿' + fdrCsv(), 'text/csv');
+}
+// ── GPX · KML 저장 — 자리 · 고도 · 시간(t0 + t) ──
+function fdrGpxKml(fmt) {
+  const rows = fdr.rows; if (rows.length < 2) { uiToast('기록이 없습니다'); return null; }
+  const t0 = fdr.t0 || Date.now() - rows[rows.length - 1].t * 1000;
+  const o = { name: _dbf.loaded || 'Flight Track', track: rows.map(r => ({ lat: r.lat, lon: r.lon, altM: r.alt * FT2M, t: t0 + r.t * 1000 })) };
+  gpxKmlSave(_fdrStamp(t0), fmt, o); return o;
+}
+// ── 파일 열기(지도 FDR 단추 · 강평 '📂 열기') — GPX · KML 항적을 강평에 올린다 ──
+//   기록은 멈추고(● REC 로 다시 켠다) 지도에 항적을 그린다 — ▶ · 3D 다시 보기 · 비행 저장 · 보고서는 그대로 쓴다
+function dbfImport() { dbfOpen(); gpxKmlPick(dbfImportText); }
+function dbfImportText(text, fname = 'file') {
+  const pts = gpxKmlTrack(gpxKmlParse(text)), rows = _fdrFromPts(pts), nm = String(fname).replace(/[<>&"]/g, '');
+  if (!rows) { uiAlert('파일에서 항적을 찾지 못했습니다.\n(GPX trk · rte · wpt / KML gx:Track · LineString)'); return false; }
+  _fdrShow(rows, [{ t: 0, i: 0, txt: `파일 — ${nm} (${pts.length}점)`, kind: '' }], nm, null, Number.isFinite(pts[0].t) ? pts[0].t : Date.now());
+  uiToast(`"${nm}" ${_hms(rows[rows.length - 1].t)} — 기록은 멈췄습니다(● REC 로 다시 켭니다)`);
+  if (!_dbf.open) dbfOpen();
+  _dbfMap(true); return true;
+}
+// 항적 점(lat · lon · altM · t ms) → 강평 줄 — 1초에 한 줄(점 사이를 이어 채운다 · 시간이 2분 넘게 빈 곳은 그대로) · 3시간이 넘으면 솎는다
+//   시간이 없으면(경로 · LineString) 90kt 로 날았다고 친다. 속도 · 기수 · 승강률은 점 사이로 셈한다(토크 · NR · 자세는 없다)
+function _fdrFromPts(pts) {
+  pts = (pts || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  if (pts.length < 2) return null;
+  const hasT = pts.every(p => Number.isFinite(p.t)) && pts[pts.length - 1].t > pts[0].t, T = [0];
+  for (let i = 1; i < pts.length; i++) T.push(hasT ? Math.max(T[i - 1], (pts[i].t - pts[0].t) / 1000) : T[i - 1] + Math.max(1, distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 90 * 3600));
+  const ft = p => Number.isFinite(p.altM) ? p.altM / FT2M : 0, rows = [];
+  let ias = 0, hdg = 0, vs = 0;
+  const row = (t, lat, lon, alt) => rows.push({ t, lat, lon, alt, ias, hdg, vs, tq: 0, nr: 0, bnk: 0, pit: 0, gnd: false, modes: '', eng: '', tqOver: false, vneOver: false, nrLow: false });
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], g = b ? T[i + 1] - T[i] : 0;
+    if (g > 0) { const d = distance(a.lat, a.lon, b.lat, b.lon); ias = d * 3600 / g; vs = (ft(b) - ft(a)) * 60 / g; if (d > 1e-4) hdg = toMag(bearing(a.lat, a.lon, b.lat, b.lon)); }
+    row(T[i], a.lat, a.lon, ft(a));
+    for (let k = 1, n = !hasT || g <= 120 ? Math.round(g) : 1; k < n; k++) { const f = k / n; row(T[i] + g * f, a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, ft(a) + (ft(b) - ft(a)) * f); }
+  }
+  if (rows.length <= FDR_MAX) return rows;
+  const k = Math.ceil(rows.length / FDR_MAX);
+  return rows.filter((r, i) => i % k === 0 || i === rows.length - 1);
+}
+
+// ══ GPX · KML 한 곳(단순화 3) — 읽기 · 쓰기 · 파일 고르기 ══
+// 강평(항적 내보내기 · 들여오기) · CDU Track & Point(포인트 · 트랙) · 지도 파일 겹치기(NOTAM KML/GPX)가 함께 쓴다
+// (예전에는 09d · 10-tools · 10b 에 읽기 세 벌 · 쓰기 두 벌이 따로 있었다)
+// 읽기 → { wpts: [{ name, desc, lat, lon }], lines: [{ kind: 'trk'|'rte'|'gx'|'ls', name, desc, pts: [{ lat, lon, altM?, t?, name? }] }],
+//          polys: [{ name, desc, coords: [[lat, lon]] }] }
+//   네임스페이스 접두사(gpx: · gx:)와 무관하게 로컬 이름으로 찾는다(기기 · 도구마다 내보내는 꼴이 다르다)
+function gpxKmlParse(text) {
+  const doc = new DOMParser().parseFromString(String(text || ''), 'application/xml');
+  const all = (p, tag) => Array.from(p.getElementsByTagNameNS('*', tag));
+  const kid = (p, tag) => { for (const c of p.children) if (c.localName === tag) return c.textContent.trim(); return ''; };
+  const ok = p => Number.isFinite(p.lat) && Number.isFinite(p.lon), g = { wpts: [], lines: [], polys: [] };
+  const pt = (lat, lon, alt, t, name) => { const p = { lat, lon }; if (Number.isFinite(alt)) p.altM = alt; if (Number.isFinite(t)) p.t = t; if (name) p.name = name; return p; };
+  const line = (kind, pts, name, desc) => { pts = pts.filter(ok); if (pts.length) g.lines.push({ kind, name, desc, pts }); };
+  // GPX — <wpt|trkpt|rtept lat lon><ele><time><name>
+  const gpt = el => pt(parseFloat(el.getAttribute('lat')), parseFloat(el.getAttribute('lon')), parseFloat(kid(el, 'ele')), Date.parse(kid(el, 'time')), kid(el, 'name'));
+  all(doc, 'wpt').forEach(w => { const p = gpt(w); if (ok(p)) g.wpts.push({ name: p.name || '', desc: kid(w, 'desc'), lat: p.lat, lon: p.lon }); });
+  all(doc, 'trk').forEach(el => all(el, 'trkseg').forEach(seg => line('trk', all(seg, 'trkpt').map(gpt), kid(el, 'name'), kid(el, 'desc'))));
+  all(doc, 'rte').forEach(el => line('rte', all(el, 'rtept').map(gpt), kid(el, 'name'), kid(el, 'desc')));
+  // KML — Placemark 마다 이름 · 설명(+ ExtendedData) · 도형(Point · LineString · LinearRing(Polygon) · gx:Track — MultiGeometry 안도)
+  const cs = el => { const c = all(el, 'coordinates')[0]; return c ? c.textContent.trim().split(/\s+/).map(v => { const [lon, lat, alt] = v.split(',').map(Number); return pt(lat, lon, alt); }).filter(ok) : []; };
+  all(doc, 'Placemark').forEach(pm => {
+    const name = kid(pm, 'name'), desc = [kid(pm, 'description'), ...all(pm, 'Data').map(d => `${d.getAttribute('name')}: ${kid(d, 'value')}`)].filter(Boolean).join('\n');
+    all(pm, 'Point').forEach(el => { const p = cs(el)[0]; if (p) g.wpts.push({ name, desc, lat: p.lat, lon: p.lon }); });
+    all(pm, 'LineString').forEach(el => line('ls', cs(el), name, desc));
+    all(pm, 'LinearRing').forEach(el => { const c = cs(el); if (c.length > 2) g.polys.push({ name, desc, coords: c.map(p => [p.lat, p.lon]) }); });
+    all(pm, 'Track').forEach(el => { const W = all(el, 'when');
+      line('gx', all(el, 'coord').map((c, i) => { const [lon, lat, alt] = c.textContent.trim().split(/\s+/).map(Number); return pt(lat, lon, alt, W[i] ? Date.parse(W[i].textContent) : NaN); }), name, desc); });
+  });
+  return g;
+}
+// 항적 하나 — GPX trk(조각을 잇는다) → rte → KML gx:Track → LineString(첫째) → 점(2개 이상)
+function gpxKmlTrack(g) {
+  for (const k of ['trk', 'rte', 'gx', 'ls']) { const L = g.lines.filter(l => l.kind === k && l.pts.length > 1); if (L.length) return k === 'ls' ? L[0].pts : [].concat(...L.map(l => l.pts)); }
+  return g.wpts.length > 1 ? g.wpts : [];
+}
+// 쓰기 — o: { name, wpts: [{ name, lat, lon }], route: [{ ident, lat, lon }], track: [{ lat, lon, altM, t }] }
+//   GPX: wpt · rte/rtept(이름) · trk/trkseg/trkpt(ele · time) / KML: Point · LineString · gx:Track(when · gx:coord — 앱에서 그대로 다시 연다)
+function gpxKmlWrite(fmt, o) {
+  const e = escHtml, nm = e(o.name || 'Track'), f6 = v => (+v).toFixed(6), W = o.wpts || [], R = o.route || [], T = o.track || [];
+  const iso = t => Number.isFinite(t) ? new Date(t).toISOString() : '', al = p => Number.isFinite(p.altM) ? p.altM.toFixed(2) : '0', X = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  if (fmt === 'kml') return X + `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">\n<Document><name>${nm}</name>\n` +
+    W.map(p => `<Placemark><name>${e(p.name)}</name><Point><coordinates>${f6(p.lon)},${f6(p.lat)},0</coordinates></Point></Placemark>\n`).join('') +
+    (R.length ? `<Placemark><name>${nm}</name><LineString><coordinates>\n${R.map(p => `${f6(p.lon)},${f6(p.lat)},0`).join(' ')}\n</coordinates></LineString></Placemark>\n` : '') +
+    (T.length ? `<Placemark><name>${nm}</name>\n<gx:Track>\n${T.map(p => `<when>${iso(p.t)}</when>`).join('\n')}\n${T.map(p => `<gx:coord>${f6(p.lon)} ${f6(p.lat)} ${al(p)}</gx:coord>`).join('\n')}\n</gx:Track>\n</Placemark>\n` : '') +
+    '</Document></kml>';
+  return X + '<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+    W.map(p => `<wpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><name>${e(p.name)}</name></wpt>\n`).join('') +
+    (R.length ? `<rte><name>${nm}</name>\n${R.map(p => `<rtept lat="${f6(p.lat)}" lon="${f6(p.lon)}"><name>${e(p.ident || p.name || '')}</name></rtept>`).join('\n')}\n</rte>\n` : '') +
+    (T.length ? `<trk><name>${nm}</name><trkseg>\n${T.map(p => `<trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><ele>${al(p)}</ele><time>${iso(p.t)}</time></trkpt>`).join('\n')}\n</trkseg></trk>\n` : '') + '</gpx>';
+}
+function gpxKmlSave(base, fmt, o) {
+  const kml = fmt === 'kml';
+  appDownload(base + (kml ? '.kml' : '.gpx'), gpxKmlWrite(fmt, o), kml ? 'application/vnd.google-earth.kml+xml' : 'application/gpx+xml', 2000);
+}
+// 파일 고르기 — iOS 파일 앱은 accept 의 UTI 가 안 맞으면 GPX/KML 을 고를 수 없게(회색) 한다 → 거르지 않고, 읽은 뒤 가린다
+function gpxKmlPick(cb) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = () => { const f = inp.files[0]; if (f) { const r = new FileReader(); r.onload = e => cb(e.target.result, f.name); r.readAsText(f); } inp.remove(); };
+  inp.addEventListener('cancel', () => inp.remove());
+  inp.click();
 }
 
 // ══ 강평 창 ══
@@ -129,6 +234,8 @@ const _dbfWin = appModal('dbf-wrap', {
     if (k === 'close') dbfClose();
     else if (k === 'rec') { fdr.on = !fdr.on; dbfRender(); }
     else if (k === 'csv') fdrSaveCsv();
+    else if (k === 'gpx' || k === 'kml') fdrGpxKml(k);
+    else if (k === 'imp') gpxKmlPick(dbfImportText);
     else if (k === 'clr') Promise.resolve(uiConfirm('비행 기록을 모두 지울까요?')).then(ok => { if (ok) { fdrClear(); _dbf.cur = -1; _dbf.live = true; _dbfMap(false); dbfRender(); } });
     else if (k === 'map') _dbfMap(!_dbf.track);
     else if (k === 'play') _dbfPlay(!_dbf.playT);
@@ -147,7 +254,8 @@ function _dbfBuild(w) {
   w.innerHTML = `<div class="dbf-box">
     <div class="dbf-bar"><b>📋 비행 강평 (DEBRIEF)</b>
       <button class="sim-btn" data-dbf="rec"></button><button class="sim-btn" data-dbf="map">지도에 항적</button>
-      <button class="sim-btn" data-dbf="csv">CSV 저장</button><button class="sim-btn" data-dbf="save" title="이 기기에 비행을 저장(최대 8개)">비행 저장</button>
+      <button class="sim-btn" data-dbf="csv">CSV 저장</button><button class="sim-btn" data-dbf="gpx" title="항적을 GPX 로 저장(자리 · 고도 · 시간)">GPX</button><button class="sim-btn" data-dbf="kml" title="항적을 KML 로 저장(Google Earth — gx:Track)">KML</button>
+      <button class="sim-btn" data-dbf="imp" title="GPX · KML 파일을 열어 강평 · 다시 보기">📂 열기</button><button class="sim-btn" data-dbf="save" title="이 기기에 비행을 저장(최대 30개)">비행 저장</button>
       <button class="sim-btn" data-dbf="list" title="저장한 비행 열기">저장 목록</button><button class="sim-btn" data-dbf="report" title="한 장짜리 강평 보고서(인쇄 · PDF)">보고서</button>
       <button class="sim-btn" data-dbf="clr">지우기</button>
       <button class="sim-btn dbf-x" data-dbf="close" title="닫기">✕</button></div>
@@ -408,6 +516,40 @@ const fdrStoreReady = (async () => {
   _fdrStore = all;
   if (ls.length || mem.length) { await _fdrPersist(); try { if (ls.length) lsDel(FDR_SAVE_KEY); } catch (e) { _swallow(e); } }
 })();
+fdrStoreReady.then(() => fdrMigrateRec()).catch(_swallow);
+// 예전 지도 REC 항적(단순화 3) — 로그북(IndexedDB 'TrackLog')과 끊긴 녹화(localStorage 'trkRecBackup')를 저장 비행으로 옮기고 지운다.
+//   다 담기지 않으면(30개 넘침 · 저장 실패) 옛 자료를 남겨 두고 다음에 다시 본다. 옮긴 수를 돌려준다.
+async function fdrMigrateRec() {
+  if (!_fdrIdb) return 0;
+  const out = [], add = (pts, at) => {
+    const rows = _fdrFromPts(pts); if (!rows) return;
+    const d = new Date(pts[0].t), p = n => String(n).padStart(2, '0');
+    out.push(_fdrPack(`REC 항적 ${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`, rows, { at, ac: 'rec', t0: pts[0].t, ev: [{ t: 0, i: 0, txt: `지도 REC 항적 (${pts.length}점)`, kind: '' }] }));
+  };
+  const bak = lsJson('trkRecBackup', null);
+  if (Array.isArray(bak) && bak.length > 1) { const pts = bak.map(a => ({ lat: a[0], lon: a[1], altM: a[2], t: a[3] })); add(pts, pts[pts.length - 1].t); }
+  const db = await new Promise(ok => {
+    try {
+      const q = indexedDB.open('TrackLog');
+      q.onupgradeneeded = () => q.transaction.abort();           // 없던 것 — 만들지 않는다
+      q.onerror = q.onblocked = () => ok(false);
+      q.onsuccess = () => {
+        const done = recs => { q.result.close(); (recs || []).forEach(r => add(r.pts || [], r.id)); ok(!!recs); };
+        try { const r = q.result.transaction('tracks').objectStore('tracks').getAll(); r.onsuccess = () => done(r.result); r.onerror = () => done(null); } catch (e) { done(null); }
+      };
+    } catch (e) { ok(false); }
+  });
+  if (!bak && !db) return 0;
+  if (out.length) {
+    const key = r => r.at + '|' + r.name, have = new Set(_fdrStore.map(key));
+    _fdrStore = _fdrStore.concat(out.filter(r => !have.has(key(r)))).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, FDR_SAVE_MAX);
+    const kept = new Set(_fdrStore.map(key));
+    if (!(await _fdrPersist()) || !out.every(r => kept.has(key(r)))) return 0;
+  }
+  lsDel('trkRecBackup');
+  if (db) await new Promise(ok => { try { const d = indexedDB.deleteDatabase('TrackLog'); d.onsuccess = d.onerror = d.onblocked = () => ok(); } catch (e) { _swallow(e); ok(); } });
+  return out.length;
+}
 function _fdrPersist() {
   const a = _fdrStore || [];
   if (_fdrIdb) return new Promise(ok => {
@@ -425,22 +567,30 @@ function _fdrPersist() {
   return fdrStoreReady.then(() => _fdrPersist());               // 아직 여는 중이면 열린 뒤에
 }
 function fdrSavedList() { return (_fdrStore || []).slice(); }
+// 저장 비행 한 개 — 표본은 칸 배열로 줄인다(o: at · ac · ev · grade · t0)
+function _fdrPack(name, rows, o) {
+  return Object.assign({ name: String(name).slice(0, 60), at: Date.now(), ac: (typeof AC_TYPE !== 'undefined') ? AC_TYPE : '',
+    f: _FDR_F, rows: rows.map(r => _FDR_F.map(k => typeof r[k] === 'number' ? +r[k].toFixed(k === 'lat' || k === 'lon' ? 6 : 1) : r[k])), ev: [], grade: { a: -1, b: -1 } }, o);
+}
 function fdrSaveFlight(name) {
   if (!fdr.rows.length) { uiToast('저장할 기록이 없습니다'); return false; }
-  const rec = { name: String(name).slice(0, 60), at: Date.now(), ac: (typeof AC_TYPE !== 'undefined') ? AC_TYPE : '',
-    f: _FDR_F, rows: fdr.rows.map(r => _FDR_F.map(k => typeof r[k] === 'number' ? +r[k].toFixed(k === 'lat' || k === 'lon' ? 6 : 1) : r[k])), ev: fdr.ev, grade: { a: _grade.a, b: _grade.b } };
+  const rec = _fdrPack(name, fdr.rows, { ev: fdr.ev, grade: { a: _grade.a, b: _grade.b }, t0: fdr.t0 });
   _fdrStore = _fdrStore || [];
   _fdrStore.unshift(rec); while (_fdrStore.length > FDR_SAVE_MAX) _fdrStore.pop();
   _fdrPersist();
   uiToast(`비행 "${rec.name}" 저장 (${fdr.rows.length}초)`);
   return true;
 }
+// 강평에 올린다(저장 비행 · 파일) — 기록은 멈춘다
+function _fdrShow(rows, ev, name, grade, t0) {
+  fdr.on = false; fdr.rows = rows; fdr.ev = ev || []; fdr.prev = rows[rows.length - 1] || null; fdr.t = fdr.prev ? fdr.prev.t : 0; fdr.nextT = fdr.t + 1; fdr.t0 = t0;
+  _grade.a = grade ? grade.a : -1; _grade.b = grade ? grade.b : -1;
+  _dbf.live = false; _dbf.cur = 0; _dbf.frac = 0; _dbf.loaded = name;
+}
 function fdrLoadFlight(i) {
   const r = fdrSavedList()[i]; if (!r) return false;
-  fdr.on = false; fdr.rows = r.rows.map(v => { const o = {}; r.f.forEach((k, j) => { o[k] = v[j]; }); return o; });
-  fdr.ev = r.ev || []; fdr.prev = fdr.rows[fdr.rows.length - 1] || null; fdr.t = fdr.prev ? fdr.prev.t : 0; fdr.nextT = fdr.t + 1;
-  _grade.a = r.grade ? r.grade.a : -1; _grade.b = r.grade ? r.grade.b : -1;
-  _dbf.live = false; _dbf.cur = 0; _dbf.frac = 0; _dbf.loaded = r.name;
+  const rows = r.rows.map(v => { const o = {}; r.f.forEach((k, j) => { o[k] = v[j]; }); return o; });
+  _fdrShow(rows, r.ev, r.name, r.grade, r.t0 || (r.at || Date.now()) - (rows.length ? rows[rows.length - 1].t : 0) * 1000);
   uiToast(`저장한 비행 "${r.name}" — 기록은 멈췄습니다(● REC 로 다시 켭니다)`);
   dbfRender(); return true;
 }
@@ -460,7 +610,7 @@ function _dbfListOpen() {
   const w = _dbfListWin.el();
   const fmt = t => new Date(t).toLocaleString();
   w.innerHTML = `<div class="dbf-lbox"><div class="dbf-bar"><b>저장한 비행</b><button class="sim-btn" data-fl="x">✕</button></div>` +
-    (a.length ? a.map((r, i) => `<div class="dbf-litem"><div><b>${String(r.name).replace(/</g, '&lt;')}</b><small>${r.ac === 'b206' ? 'Bell 206' : r.ac === 'r22' ? 'R22' : 'KUH-1CG'} · ${_hms(r.rows.length ? r.rows[r.rows.length - 1][0] - r.rows[0][0] : 0)} · ${fmt(r.at)}</small></div>` +
+    (a.length ? a.map((r, i) => `<div class="dbf-litem"><div><b>${String(r.name).replace(/</g, '&lt;')}</b><small>${{ b206: 'Bell 206', r22: 'R22', rec: '지도 REC' }[r.ac] || 'KUH-1CG'} · ${_hms(r.rows.length ? r.rows[r.rows.length - 1][0] - r.rows[0][0] : 0)} · ${fmt(r.at)}</small></div>` +
       `<button class="sim-btn" data-fl="open:${i}">열기</button><button class="sim-btn" data-fl="del:${i}">✕</button></div>`).join('') : '<div class="dbf-litem">저장한 비행이 없습니다.</div>') + '</div>';
   _dbfListWin.open();
 }
@@ -600,4 +750,4 @@ function _rpMini() {
   const ev = m.querySelector('[data-rp="ev"]'), show = _rp.evTxt && performance.now() - _rp.evT < 3500;
   ev.textContent = show ? _rp.evTxt : ''; ev.className = 'rp-ev ' + (show ? 'show ' + (_rp.evKind || '') : '');
 }
-try { appRegister({ toggleDebrief, dbfOpen, dbfClose, fdrSaveCsv, dbfReplay }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleDebrief, dbfOpen, dbfClose, fdrSaveCsv, dbfReplay, dbfImport }); } catch (e) { _swallow(e); }

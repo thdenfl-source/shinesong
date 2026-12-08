@@ -592,6 +592,8 @@ html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S
 #team-wrap .tm-leave { color: #ffb4a8; }
 #team-wrap .tm-cs { color: #8dffb9; }
 #team-wrap .tm-sky-chk { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #bfe3ff; cursor: pointer; }
+#team-wrap .tm-focus { outline: 2px solid transparent; outline-offset: 2px; border-radius: 4px; animation: tmFocus 3s ease-out; }
+@keyframes tmFocus { 0%, 60% { outline-color: #ffd23a; } }
 #team-wrap .tm-sky-q { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
 #team-wrap .tm-sky-q .sim-btn { width: auto; flex: none; margin: 0; padding: 3px 7px; font-size: 12px; }
 #team-wrap .tm-sky-in { display: flex; gap: 4px; width: 100%; }

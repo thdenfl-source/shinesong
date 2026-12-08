@@ -1,6 +1,7 @@
 // 👥🌐 TEAM WORK · 같은 하늘(70-team.js ⑥) — 방 하나 = 한 팀(항공기 한 대 · 콜사인)
 //   두 창이 서로 다른 방(팀)을 만들고 '같은 하늘'로 만난다:
-//   방 만들기 콜사인 · 목록(✈ 콜사인 · 🌐) · 서로의 기체가 교통(3D · 지도 콜사인 · TCAS · ATC 표적) · 📻 공용 글 ·
+//   방 만들기 콜사인 · 목록(✈ 콜사인 · 🌐) · 서로의 기체가 교통(3D · 지도 콜사인 · 수색 항로 · TCAS · ATC 표적) · 📻 공용 글 ·
+//   (예전 ✈ 두 대 협동 비행(40-crew.js)을 이리로 모았다 — 단순화 4)
 //   다른 방 기체에 관제 지시 → WILCO · 같은 하늘을 끈 방은 안 보임 · 나가면 사라짐
 //   인터넷 중계(MQTT)는 team.mjs 의 가짜 중계(window._teamLinkFactory)로 바꿔 낀다
 import { netGuard } from '../lib/env.mjs';
@@ -43,7 +44,7 @@ export async function run(page, t) {
   t.ok(A.my === 'Coastguard 501' && A.atc === 'Coastguard 501' && A.rp === 'Coastguard 501', `그 방 기체(조종사)는 방 콜사인으로 불린다 — 관제 · 교신 연습(⚙ 설정 'Shine one' 대신 ${A.atc})`);
 
   // ── 2 둘째 창 — 목록에서 ✈ 콜사인 · 🌐 를 보고, 제 방(팀)을 따로 만든다 ──
-  await p2.evaluate(() => { appSet.callsign = 'Shine two'; S.lat = 35.12; S.lon = 129.13; S.alt = 1500; S.hdg = 270; S.spd = 0; S.vs = 0; toggleTeam(true); });
+  await p2.evaluate(() => { appSet.callsign = 'Shine two'; S.lat = 35.12; S.lon = 129.13; S.alt = 1500; S.hdg = 270; S.spd = 0; S.vs = 0; S.wps = [{ lat: 35.12, lon: 129.13 }, { lat: 35.2, lon: 129.25 }]; toggleTeam(true); });
   await p2.waitForFunction(() => teamRooms().some(r => r.cs === 'Coastguard 501'), null, { timeout: 10000 }).catch(() => {});
   const L = await p2.evaluate(() => { const r = [...document.querySelectorAll('#team-wrap .tm-room-row')].find(x => /부산 순찰 1팀/.test(x.textContent)); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
   t.ok(/Coastguard 501/.test(L) && /🌐/.test(L), `방 목록 — ${L}`);
@@ -69,15 +70,21 @@ export async function run(page, t) {
     return { x: { ac: x.ac, lat: x.lat, lon: x.lon, alt: x.alt, rn: x.rn, remote: !!x.remote }, tg: { kind: tg.kind, sky: tg.sky }, mk: !!mk, mem: Object.keys(team.mem).length,
       own: traffic.some(q => q.mode === 'sky' && q.cs === 'Coastguard 502'), who: teamAtcWho() };
   });
-  const B1 = await p1.evaluate(() => ({ n: Object.keys(tmSky.peers).length, x: traffic.find(q => q.mode === 'sky' && q.cs === 'Coastguard 502') || null, mem: Object.keys(team.mem).length }));
+  const B1 = await p1.evaluate(() => {
+    const x = traffic.find(q => q.mode === 'sky' && q.cs === 'Coastguard 502') || null;
+    try { trafficMapSync(); } catch (e) { /* 지도 없음 */ }
+    const mk = [..._tfcMk.values()].find(m => /Coastguard 502/.test(m._h || ''));
+    return { n: Object.keys(tmSky.peers).length, x, mem: Object.keys(team.mem).length, wps: x && x.wps ? x.wps.length : 0, rt: !!(mk && mk._rt && mk._rt.getLatLngs().length === 2) };
+  });
   t.ok(B2.x.remote && Math.abs(B2.x.lat - 35.10) < 0.002 && Math.abs(B2.x.lon - 129.10) < 0.002 && B2.x.alt === 1000 && B2.x.ac && B2.x.rn === '부산 순찰 1팀',
     `둘째 팀에서 첫째 팀 기체가 교통으로 보인다(${B2.x.ac} · ${B2.x.lat},${B2.x.lon} · ${B2.x.alt}ft · ${B2.x.rn})`);
   t.ok(B1.n === 1 && B1.x && Math.abs(B1.x.alt - 1500) < 1, `첫째 팀에서도 둘째 팀 기체(Coastguard 502 · ${B1.x && B1.x.alt}ft)`);
   t.ok(B2.mem === 0 && B1.mem === 0 && !B2.own, `서로 다른 방 — 방 사람(참가자)으로 섞이지 않고(${B2.mem} · ${B1.mem}) 제 기체는 교통에 없다`);
   const drops = await p1.evaluate(() => window.__skyDrops);
   t.eq(drops, 0, '상대 팀이 그대로면 떠남 · 들어옴이 오가지 않는다(새 창의 지난 방 다시 들기가 제 방을 건드리지 않는다)');
-  t.ok(B2.tg.kind === 'wing' && B2.tg.sky && /🌐 다른 팀 1대/.test(B2.who), `ATC 표적에 다른 팀 기체(${B2.tg.kind}) · 머리글 '${B2.who.replace(/<[^>]+>/g, '')}'`);
+  t.ok(B2.tg.kind === 'team' && B2.tg.sky && /🌐 다른 팀 1대/.test(B2.who), `ATC 표적에 다른 팀 기체(${B2.tg.kind}) · 머리글 '${B2.who.replace(/<[^>]+>/g, '')}'`);
   t.ok(B2.mk, '지도 교통 표식에 콜사인이 붙는다');
+  t.ok(B1.wps === 2 && B1.rt, `상대 팀의 수색 항로(비행계획 ${B1.wps}점)가 2D 지도에 점선으로(예전 ✈ 협동 비행에서)`);
   // 같은 하늘 목록 · 떠 있는 막대
   const V = await p2.evaluate(() => { toggleTeam(true); const s = document.querySelector('#team-wrap [data-tmv="sky"]'); const b = document.querySelector('#team-bar .tm-sky'); return { list: s ? s.textContent.replace(/\s+/g, ' ').trim() : '', bar: b ? b.textContent.trim() : '' }; });
   t.ok(/Coastguard 501/.test(V.list) && /부산 순찰 1팀/.test(V.list) && /NM/.test(V.list) && V.bar === '🌐 1', `🌐 같은 하늘 목록 — ${V.list.slice(0, 80)} · 막대 ${V.bar}`);
@@ -94,7 +101,7 @@ export async function run(page, t) {
   await p2.fill('#team-wrap [data-tmv="skymsg"]', '구역 A 수색 끝');
   await p2.press('#team-wrap [data-tmv="skymsg"]', 'Enter');
   await p1.waitForFunction(() => tmSky.msgs.some(m => m.text === '구역 A 수색 끝'), null, { timeout: 8000 }).catch(() => {});
-  const M = await p1.evaluate(() => ({ m: tmSky.msgs.slice(0, 2).map(m => `${m.cs}(${m.rn}): ${m.text}`), q: WING_QUICK[3] }));
+  const M = await p1.evaluate(() => ({ m: tmSky.msgs.slice(0, 2).map(m => `${m.cs}(${m.rn}): ${m.text}`), q: TEAM_QUICK[3] }));
   const M2 = await p2.evaluate(() => ({ mine: tmSky.msgs.filter(m => m.cs === '나').length, inp: document.querySelector('#team-wrap [data-tmv="skymsg"]').value }));
   t.ok(M.m.length === 2 && /Coastguard 502\(목포 순찰 2팀\): 구역 A 수색 끝/.test(M.m[0]) && M.m[1].endsWith(M.q) && M2.mine === 2 && M2.inp === '',
     `📻 공용 글 — 다른 팀에 닿는다(${M.m.join(' / ')})`);

@@ -1,4 +1,8 @@
-// 함께 나는 사람들(40-crew.js) — 가상 부조종사(콜아웃 · 편차 · 체크리스트) · 협동 구조 자산(경비함 · 고속단정) · 두 대 협동 비행
+// 함께 나는 사람들(40-crew.js) — 가상 부조종사(콜아웃 · 편차 · 체크리스트) · 협동 구조 자산(경비함 · 고속단정) ·
+//   ✈ 협동 비행 입구(이제 👥 TEAM WORK 🌐 같은 하늘 — 70-team.js)
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../lib/env.mjs';
 export const name = '부조종사 · 협동 자산 · 협동 비행';
 
 export async function run(page, t) {
@@ -57,36 +61,33 @@ export async function run(page, t) {
   t.ok(A.onscene === 'onscene' && A.calls >= 2 && A.rescued, `요구조자 쪽으로 가며 무전(${A.calls}번) · 현장 도착 · '단정이 구조' 60초 뒤 구조`);
   t.ok(A.far && A.hand && A.map && A.panel, `경비함 — 멀면 인계 거절 · 0.3NM · 20kt 안에서 인계 · 2D 지도 표시 · 창 (${A.far} ${A.hand} ${A.map} ${A.panel})`);
 
-  // ── 두 대 협동 비행 — 같은 브라우저의 다른 창(BroadcastChannel) ──
-  const noNet = () => { window._rtcLinkFactory = () => ({ ready: false, pub() {}, close() {} }); };
-  await page.evaluate(noNet);
-  const code = await page.evaluate(() => { appSet.callsign = 'Shine one'; return wingCreate(); });
-  const [p2] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open(location.href, '_blank'); })]);
-  await p2.waitForFunction(() => typeof wingJoin === 'function' && typeof S === 'object', null, { timeout: 30000 });
-  await p2.evaluate(noNet);
-  await p2.evaluate(c => { appSet.callsign = 'Shine two'; S.lat += 0.02; S.alt = 1500; S.wps = [{ lat: S.lat, lon: S.lon }, { lat: S.lat + 0.1, lon: S.lon + 0.1 }]; wingJoin(c); wingSend(true); }, code);
-  await page.waitForFunction(() => Object.values(wing.peers).some(p => p.cs === 'Shine two'), null, { timeout: 10000 }).catch(() => {});
-  await p2.waitForFunction(() => Object.values(wing.peers).some(p => p.cs === 'Shine one'), null, { timeout: 10000 }).catch(() => {});
-  const W = await page.evaluate(() => {
-    const o = {}, p = Object.values(wing.peers).find(x => x.cs === 'Shine two');
-    o.peer = !!p; o.wps = !!(p && p.wps && p.wps.length === 2);
-    const tr = traffic.find(x => x.remote && x.cs === 'Shine two'); o.tfc = !!tr;
-    const e0 = env.traffic; env.traffic = 0; trafficStep(1); o.kept = traffic.some(x => x.remote); env.traffic = e0;
-    o.tcas = tr && Number.isFinite(tr.r);
-    o.radar = msnContacts().some(c => c.kind === 'air' && c.name === 'Shine two');
-    o.map = !!wing.layer && wing.layer.getLayers().length >= 2;
+  // ── ✈ 협동 비행 → 👥 TEAM WORK 🌐 같은 하늘(단순화 4) — 따로 된 편대 방 · 연결 · 박자 · 관제 분기는 없고 예전 입구는 같은 하늘 칸을 연다 ──
+  //   (다른 기기의 기체가 교통 · ATC · 지도(콜사인 · 수색 항로)에 보이는 것은 'TEAM WORK · 같은 하늘' · 'ATC 관제석' 묶음이 본다)
+  const src = f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  const crewJs = src('40-crew.js'), atcJs = src('41-atc.js');
+  const G = {
+    crewTimers: (crewJs.match(/setInterval\(/g) || []).length,                       // PM · 협동 자산 둘만(편대 1초 박자는 없다)
+    crewLink: /rtcLinkOpen|mqLink|BroadcastChannel|wingRoom/.test(crewJs),           // 편대 연결 · 방 다시 들기(2초 뒤 박자)
+    atcWing: /\bwing\b|_wingPub|atcOnWing|atcWingBeat|_atcCtlSweep/.test(atcJs),
+  };
+  Object.assign(G, await page.evaluate(() => ({
+    rt: ['wing', 'wingJoin', 'wingSend', 'toggleWing', 'WING_QUICK', 'atcOnWing', 'atcWingBeat'].filter(n => { try { return typeof window.eval(n) !== 'undefined'; } catch (e) { return false; } }),
+    wrap: !!document.getElementById('wing-wrap'), ls: localStorage.getItem('wingRoom'),
+  })));
+  t.ok(G.crewTimers === 2 && !G.crewLink && !G.atcWing && !G.rt.length && !G.wrap && G.ls === null,
+    `예전 협동 비행 — 편대 연결 · 박자 · 방 저장 · 관제 분기가 없다 (${JSON.stringify(G)})`);
+  await page.evaluate(() => { window._teamLinkFactory = () => ({ ready: false, pub() {}, sub() {}, unsub() {}, close() {} }); toggleTools(); });
+  const T = await page.evaluate(() => {
+    document.querySelector('#tools-menu [data-tool="teamSkyOpen"]').click();   // 🧰 도구 → ✈ 협동 비행
+    const w = document.getElementById('team-wrap'), f = w && w.querySelector('.set-row.tm-focus');
+    const o = { open: !!w && w.style.display === 'flex', sky: !!(f && f.querySelector('[data-tmv="rsky"]:checked')), tool: (TOOLS.find(x => x[1] === 'teamSkyOpen') || [''])[0],
+      find: FIND_ITEMS.some(x => x[1] === 'teamSkyOpen' && /협동 비행/.test(x[0])), help: HELP_ITEMS.some(x => /협동 비행/.test(x[0]) && /같은 하늘/.test(x[1])),
+      off: OFFN_NEED_NET.some(x => /TEAM WORK/.test(x[0]) && /같은 하늘/.test(x[0])) };
+    toggleTeam(false); delete window._teamLinkFactory;
     return o;
   });
-  await p2.evaluate(() => wingMsg('구역 북쪽 맡음'));
-  await page.waitForFunction(() => wing.msgs.some(m => m.text === '구역 북쪽 맡음'), null, { timeout: 8000 }).catch(() => {});
-  const M = await page.evaluate(() => wing.msgs.some(m => m.cs === 'Shine two' && m.text === '구역 북쪽 맡음'));
-  await p2.evaluate(() => wingLeave());
-  await page.waitForFunction(() => !Object.keys(wing.peers).length, null, { timeout: 8000 }).catch(() => {});
-  const gone = await page.evaluate(() => ({ peers: Object.keys(wing.peers).length, tfc: traffic.some(x => x.remote) }));
-  await p2.close();
-  await page.evaluate(() => { toggleWing(); const ok = /두 대 협동 비행/.test(document.getElementById('wing-wrap').textContent); toggleWing(); wingLeave(); delete window._rtcLinkFactory; appSet.callsign = 'Coastguard zero one'; return ok; }).then(ok => { W.panel = ok; });
-  t.ok(W.peer && W.wps && W.tfc && W.kept && W.tcas && W.radar && W.map, `협동 비행 — 다른 창의 기체가 교통(TCAS · 레이더)으로 · 교통량 0 에도 남고 · 2D 지도에 콜사인 · 항로 (${JSON.stringify(W)})`);
-  t.ok(M && gone.peers === 0 && !gone.tfc && W.panel, `메시지가 오고 · 나가면 교통에서도 지운다 · 창 (${M} ${JSON.stringify(gone)} ${W.panel})`);
+  t.ok(T.open && T.sky && /협동 비행/.test(T.tool) && T.find && T.help && T.off,
+    `🧰 도구 '${T.tool}' → 👥 TEAM WORK 창의 🌐 같은 하늘(켠 채로 · 표시) · 기능 찾기 · 도움말 · 오프라인 안내도 TEAM 으로 (${JSON.stringify(T)})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.eq(errs.length, 0, `페이지 오류 없음${errs.length ? ' — ' + errs[0] : ''}`);
 }

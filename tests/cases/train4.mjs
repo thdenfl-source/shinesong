@@ -223,16 +223,16 @@ export async function run(page, t) {
   t.ok(E.chipLamp && E.chipOut, 'ENG CHIP — 주의등 · 10분 넘게 출력을 쓰면 엔진이 멎는다');
   t.ok(E.stuck === 'FULL', '스로틀 고착 — 돌려도 움직이지 않는다');
 
-  // ── QR · 암호 — 편대 방(40-crew.js) · 설정 옮기기(58-help-qr.js)가 쓴다 ──
+  // ── QR · 암호 — 설정 옮기기(58-help-qr.js) · 기기 분리(71-devscr.js)가 쓴다 ──
   const QR = await page.evaluate(async () => {
-    const code = 'SS4|shinesong-wing-abc123|AAAAAAAAAAAAAAAAAAAAAA';
+    const code = 'SSET|shinesong-abc123|AAAAAAAAAAAAAAAAAAAAAA';
     const svg = await qrSvg(code), img = new Image();
     await new Promise(r => { img.onload = r; img.src = 'data:image/svg+xml;base64,' + btoa(svg); });
     const c = document.createElement('canvas'); c.width = img.width * 2; c.height = img.height * 2; const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, c.width, c.height);
     return await qrDecode(g.getImageData(0, 0, c.width, c.height)) === code;
   });
-  t.ok(QR, '편대 방 QR — 그렸다 다시 읽어도 같은 코드');
+  t.ok(QR, 'QR — 그렸다 다시 읽어도 같은 코드');
   const enc = await page.evaluate(async () => { const k = 'AAAAAAAAAAAAAAAAAAAAAA'; const c = await rtcEnc(k, 'SS1|a|x'); let bad = false; try { await rtcDec('BBBBBBBBBBBBBBBBBBBBBB', c); } catch (e) { bad = true; } return !/SS1/.test(c) && (await rtcDec(k, c)) === 'SS1|a|x' && bad; });
   t.ok(enc, '중계로 가는 글은 방의 열쇠로 암호화(다른 열쇠로는 못 푼다)');
 

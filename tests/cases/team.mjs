@@ -204,7 +204,7 @@ export async function run(page, t) {
   await p2.evaluate(() => toggleTeam(false));
   await p2.waitForFunction(() => traffic.some(x => x.mode === 'team'), null, { timeout: 8000 }).catch(() => {});
   const AT = await p2.evaluate(() => {
-    const T = atcTargets(), w = T.find(x => x.kind === 'wing' && team.mem[x.peer] && team.mem[x.peer].role === 'pilot');
+    const T = atcTargets(), w = T.find(x => x.kind === 'team' && team.mem[x.peer] && team.mem[x.peer].role === 'pilot');
     const P = w && team.mem[w.peer], a = atcApt(), dist = x => distance(P.lat, P.lon, x.lat, x.lon);
     const near = P ? Math.min(...atcAirports().filter(x => Number.isFinite(x.lat)).map(dist)) : 0;
     return { only: document.body.classList.contains('team-only'), scr: window._simpleScr, own: T.some(x => x.kind === 'own'), w: w ? w.cs : null, wid: w && w.id,
