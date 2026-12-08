@@ -2,8 +2,8 @@
 // ══════════════════════════════════════════════════════
 // 40-crew.js — 함께 나는 사람들
 //   ① 가상 부조종사(PM · Pilot Monitoring) — 표준 콜아웃 · 편차 경고 · 체크리스트 읽기와 응답(CRM)
-//   ② 협동 구조 자산 — 해경 함정 · 고속단정(AI)이 현장으로 오고, 교신하고, 구조 · 인계를 돕는다
-//   (③ 두 대 협동 비행 — 다른 기기와 같은 하늘을 나는 일은 👥 TEAM WORK 🌐 같은 하늘(70-team.js ⑥) 하나로 모았다)
+//   (예전 ② 협동 구조 자산(함정 · 고속단정 AI)은 없앴다 · ③ 두 대 협동 비행 — 다른 기기와 같은 하늘을 나는 일은
+//    👥 TEAM WORK 🌐 같은 하늘(70-team.js ⑥) 하나로 모았다)
 // ══════════════════════════════════════════════════════
 const _cN = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function _cNote(txt, kind = '') { try { fdrNote(txt, kind); } catch (e) { _swallow(e); } }
@@ -159,108 +159,4 @@ function _pmRender() {
     <div class="set-note">콜아웃: Positive climb · Airspeed alive · V Y / 편차: Bank angle(30°) · Sink rate(1,000ft 아래 −1,000fpm) · Torque · Rotor low/high · Speed(VNE). 5초 안에 고치지 않으면 다시 부르고 강평에 '반응 없음'으로 남습니다.</div></div>`;
 }
 
-// ── ② 협동 구조 자산 — 해경 함정 · 고속단정 ──
-//   교관(또는 조종사)이 '출동'시키면 요구조자(없으면 기체) 쪽 바다 먼 곳에서 나타나 그리로 간다 — 함정 18kt · 고속단정 30kt
-//   레이더 · AIS(이름) · CH4 항법지도 · 2D 지도에 같은 표적으로 보이고(37-mission.js msnContacts), 거리마다 무전으로 알린다
-//   현장 도착 뒤: 고속단정 — '단정이 구조'를 고르면 60초 뒤 요구조자를 건져 올린다 / 함정 — 헬기가 구조했으면 함정 둘레 0.3NM ·
-//   20kt 아래로 오면 '인계'(요구조자를 함정으로 내림)를 할 수 있다
-const ASSET_T = {
-  ship: { name: '경비함', cs: 'KCG 3015', say: 'Coast guard three zero one five', v: 18, len: 90, rcs: 30, nm: [8, 12], mmsi: '440301500' },
-  rib: { name: '고속단정', cs: 'RESCUE 1', say: 'Rescue boat one', v: 30, len: 9, rcs: 5, nm: [3, 5], mmsi: '440301501' },
-};
-const crewAssets = [];
-let _assetSeq = 0, _assetLayer = null;
-function _assetGoal() { try { if (typeof sar !== 'undefined' && sar.on && sar.lat !== null && sar.state !== 'aboard') return { lat: sar.lat, lon: sar.lon, surv: true }; } catch (e) { _swallow(e); } return { lat: S.lat, lon: S.lon, surv: false }; }
-function assetDispatch(kind, opt = {}) {
-  const T = ASSET_T[kind]; if (!T) return null;
-  const g = _assetGoal(); let la = null, lo = null;
-  for (let i = 0; i < 40 && la === null; i++) {
-    const brg = opt.brg != null ? opt.brg : Math.random() * 360, nm = opt.nm != null ? opt.nm : T.nm[0] + Math.random() * (T.nm[1] - T.nm[0]);
-    const [a, b] = destPoint(g.lat, g.lon, brg, nm);
-    if (opt.anywhere || _mWater(a, b)) { la = a; lo = b; }
-  }
-  if (la === null) return null;
-  const a = { id: 'K' + (++_assetSeq), kind, name: T.name, cs: T.cs, say: T.say, mmsi: T.mmsi, len: T.len, rcs: T.rcs, vMax: T.v, v: 0, lat: la, lon: lo, hdg: bearing(la, lo, g.lat, g.lon),
-    st: 'enroute', said: {}, recT: 0, rescue: !!opt.rescue, handed: false };
-  crewAssets.push(a);
-  const nm = distance(la, lo, g.lat, g.lon), eta = Math.round(nm / T.v * 60);
-  _cSay(`${a.say}, proceeding to ${g.surv ? 'the survivor' : 'your position'}, ${Math.round(nm)} miles, E T A ${eta} minutes.`);
-  _cToast(`🚤 ${a.name}(${a.cs}) 출동 — ${nm.toFixed(1)}NM · 도착 약 ${eta}분`);
-  _cNote(`협동 자산 출동 — ${a.name} ${a.cs} · ${nm.toFixed(1)}NM`);
-  _assetMap(); _assetRender(); return a;
-}
-function assetClear() { crewAssets.length = 0; _assetMap(); _assetRender(); }
-function assetStep(dt) {
-  if (!(dt > 0) || !crewAssets.length) return;
-  for (const a of crewAssets) {
-    const g = _assetGoal(), nm = distance(a.lat, a.lon, g.lat, g.lon);
-    if (a.st === 'enroute') {
-      const want = nm < 0.3 ? Math.max(3, a.vMax * nm / 0.3) : a.vMax;
-      a.v += clamp(want - a.v, -2 * dt, 1 * dt);
-      a.hdg = bearing(a.lat, a.lon, g.lat, g.lon);
-      const step = Math.min(nm, a.v * dt / 3600);
-      [a.lat, a.lon] = destPoint(a.lat, a.lon, a.hdg, step);
-      for (const m of [5, 2, 1]) if (nm < m && !a.said[m]) { a.said[m] = true; _cSay(`${a.say}, ${m} mile${m > 1 ? 's' : ''} to ${g.surv ? 'the survivor' : 'you'}.`); _cNote(`${a.name} — ${m}NM 남음`); }
-      if (nm < 0.05) { a.st = 'onscene'; a.v = 0; _cSay(`${a.say}, on scene.`); _cToast(`🚤 ${a.name} 현장 도착`, 'ok'); _cNote(`${a.name} 현장 도착`); }
-    } else if (a.st === 'onscene') {
-      a.v = 0;
-      if (g.surv && nm > 0.1) { a.st = 'enroute'; continue; }             // 요구조자가 떠밀려 갔다 — 다시 따라간다
-      if (a.kind === 'rib' && a.rescue && g.surv && typeof sar !== 'undefined' && sar.state === 'wait') {
-        a.recT += dt;
-        if (a.recT >= 60) { sar.state = 'aboard'; a.st = 'done'; try { _sarMarker(); sarPanelRender(); } catch (e) { _swallow(e); }
-          _cSay(`${a.say}, survivor recovered, returning.`); _cToast(`🚤 ${a.name}이 요구조자를 구조했습니다`, 'ok', 5000); _cNote(`요구조자 구조 — ${a.name}`, 'ok'); }
-      }
-    }
-  }
-  _assetMap();
-}
-// 함정에 인계 — 헬기가 구조한 뒤 함정 0.3NM · 20kt 안
-function assetHandover() {
-  const sh = crewAssets.find(a => a.kind === 'ship' && !a.handed);
-  if (!sh) { _cToast('인계할 함정이 없습니다 — 먼저 경비함을 출동시키십시오', 'warn'); return false; }
-  if (typeof sar === 'undefined' || sar.state !== 'aboard') { _cToast('헬기가 요구조자를 구조한 뒤 인계합니다', 'warn'); return false; }
-  const nm = distance(S.lat, S.lon, sh.lat, sh.lon);
-  if (nm > 0.3 || (S.spd || 0) > 20) { _cToast(`함정 가까이(0.3NM · 20kt 안)로 — 지금 ${nm.toFixed(2)}NM · ${Math.round(S.spd || 0)}kt`, 'warn'); return false; }
-  sh.handed = true; _cSay(`${sh.say}, survivor received, thank you.`); _cToast(`🚢 ${sh.name}(${sh.cs})에 요구조자 인계`, 'ok', 5000); _cNote(`요구조자 함정 인계 — ${sh.cs}`, 'ok');
-  _assetRender(); return true;
-}
-function _assetMap() {
-  try {
-    if (typeof L === 'undefined' || typeof leafMap === 'undefined') return;
-    if (!crewAssets.length) { if (_assetLayer) { leafMap.removeLayer(_assetLayer); _assetLayer = null; } return; }
-    if (!_assetLayer) _assetLayer = L.layerGroup().addTo(leafMap);
-    _assetLayer.clearLayers();
-    for (const a of crewAssets) {
-      const col = a.kind === 'ship' ? '#4fc3f7' : '#ffd54f';
-      L.circleMarker([a.lat, a.lon], { radius: a.kind === 'ship' ? 8 : 5, color: col, weight: 2, fillColor: col, fillOpacity: 0.5 })
-        .bindTooltip(`${a.kind === 'ship' ? '🚢' : '🚤'} ${a.cs}<br>${a.st === 'enroute' ? `${Math.round(a.v)}kt` : a.st === 'onscene' ? '현장' : '완료'}`, { permanent: true, direction: 'right', className: 'asset-tip' }).addTo(_assetLayer);
-    }
-  } catch (e) { _swallow(e); }
-}
-let _assetLastT = 0;
-setInterval(() => { const now = performance.now(), dt = Math.min(2, (now - (_assetLastT || now)) / 1000); _assetLastT = now; if (S.running) try { assetStep(dt * (simSpeed || 1)); } catch (e) { _swallow(e); } }, 1000);
-const _assetWin = appModal('asset-wrap', {
-  cls: 'diag-like crew-wrap', attr: 'as',
-  onClick(val, b, e, w) {
-    const [k, v] = val.split(':');
-    if (k === 'go') { if (!assetDispatch(v, { rescue: v === 'rib' && !!w.querySelector('[data-asv="rescue"]:checked') })) _cToast('둘레에 바다가 없어 띄우지 못했습니다(지형을 아직 모르면 잠시 뒤에)', 'warn'); }
-    else if (k === 'hand') assetHandover();
-    else if (k === 'clear') assetClear();
-    _assetRender();
-  },
-  onOpen: () => _assetRender(),
-});
-function toggleAssets() { _assetWin.toggle(); }
-function _assetRender() {
-  const w = document.getElementById('asset-wrap'); if (!w || w.style.display !== 'flex') return;
-  const g = _assetGoal();
-  const list = crewAssets.length ? crewAssets.map(a => { const nm = distance(a.lat, a.lon, g.lat, g.lon); return `<div class="as-row">${a.kind === 'ship' ? '🚢' : '🚤'} <b>${escHtml(a.cs)}</b> ${escHtml(a.name)} · ${a.st === 'enroute' ? `이동 ${Math.round(a.v)}kt · ${nm.toFixed(1)}NM · 약 ${Math.max(1, Math.round(nm / Math.max(3, a.v || a.vMax) * 60))}분` : a.st === 'onscene' ? (a.rescue && a.kind === 'rib' ? `현장 — 구조 중 ${Math.round(a.recT)}/60초` : '현장 대기') : '임무 완료'}${a.handed ? ' · 인계 받음' : ''}</div>`; }).join('') : '<span class="tp-none">출동한 자산 없음</span>';
-  w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🚤 협동 구조 자산</b><button class="sim-btn" data-as="x">✕</button></div>
-    <div class="set-row"><span>출동</span><div><button class="sim-btn" data-as="go:ship">🚢 경비함(18kt)</button><button class="sim-btn" data-as="go:rib">🚤 고속단정(30kt)</button><label class="as-chk"><input type="checkbox" data-asv="rescue"> 단정이 구조</label></div></div>
-    <div class="set-row"><span>가는 곳</span><div>${g.surv ? '요구조자 자리' : '헬기 자리(요구조자가 없으면)'}</div></div>
-    <div class="set-row"><span>지금</span><div class="as-list">${list}</div></div>
-    <div class="set-row"><span></span><div><button class="sim-btn" data-as="hand">요구조자 함정에 인계</button><button class="sim-btn" data-as="clear">모두 철수</button></div></div>
-    <div class="set-note">레이더 · AIS(이름) · CH4 항법지도 · 2D 지도에 보입니다. 5 · 2 · 1NM 과 현장 도착을 무전으로 알립니다. 인계는 헬기가 구조한 뒤 함정 0.3NM · 20kt 안에서.</div></div>`;
-}
-
-try { appRegister({ toggleCrewPm, toggleAssets }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleCrewPm }); } catch (e) { _swallow(e); }

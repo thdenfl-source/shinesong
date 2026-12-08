@@ -1047,8 +1047,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 /* 훈련 단추(시나리오 · 환경 · 강평 · 교관 화면 · 설정 · 도움말)는 🧰 도구 하나로 모은다 —
    지도 창 아래 단추 줄에 늘어놓으니 칸이 모자라 손톱만 하게 찌그러져 보이지 않았다. 낱 단추는 남겨 두되(검사 · 바로가기) 감춘다 */
 .tools-btn { display: inline-block; }
-/* 3D 버튼 줄 정리 — 화질 · FPV 는 🧰 도구 메뉴 안으로(33-train4.js TOOLS_LIVE) · 회전익 특성의 효과 하나하나는 단추로 두지 않는다(기능은 그대로 · 로터 회전방향 CW · CCW 는 남긴다) */
-#ctl3d #q3d-btn, #ctl3d #fpv-btn, #rotor-3d .rc-opts { display: none; }
+/* 3D 버튼 줄 정리 — 화질은 🧰 도구 메뉴 안으로(33-train4.js TOOLS_LIVE) · 회전익 특성의 효과 하나하나는 단추로 두지 않는다(기능은 그대로 · 로터 회전방향 CW · CCW 는 남긴다) */
+#ctl3d #q3d-btn, #rotor-3d .rc-opts { display: none; }
 /* 🪟 패널 — 누르면 펼쳐 PFD(계기) · LowerC · UpperC · CDU · MAP · FCP(15-heli3d.js togglePanelGroup) */
 #panel-grp-body { display: none; padding-left: 6px; border-left: 2px solid #3a6ea5; margin: 2px 0 4px; }
 #panel-grp.open #panel-grp-body { display: block; }
@@ -1058,8 +1058,8 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #tools-menu { display: none; position: fixed; z-index: 30003; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5);
   max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 #tools-menu .sim-btn { display: block; width: 100%; margin: 3px 0; text-align: left; padding: 8px 12px; font-size: 14px; }
-#set-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #asset-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #rd-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#sqr-wrap .spat-box, #rd-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box, #asset-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
+#set-wrap, #diag-wrap, #tileprep-wrap, #iimc-wrap, #bingo-wrap, #radio-wrap, #pm-wrap, #spat-wrap, #drop-wrap, #sqr-wrap, #rd-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#sqr-wrap .spat-box, #rd-wrap .spat-box, #drop-wrap .spat-box, #spat-wrap .spat-box, #set-wrap .set-box, #diag-wrap .set-box, #tileprep-wrap .set-box, #iimc-wrap .set-box, #bingo-wrap .set-box, #radio-wrap .set-box, #pm-wrap .set-box { width: min(520px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding-bottom: 10px; }
 .set-box .set-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1b2731; margin-bottom: 4px; }
 .set-box .set-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; } .set-box .set-row > span { width: 150px; flex: none; color: var(--c-muted); }
 .set-box .set-row > div { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; align-items: center; } .set-box .set-sum { color: var(--c-muted); font-size: 12px; margin-left: 6px; } .set-box .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; }

@@ -483,6 +483,6 @@ function _aisFindRender() {
   const q = w.querySelector('[data-afq]').value, L = aisFind(q);
   w.querySelector('[data-afv="list"]').innerHTML = L.length ? L.map(c => `<div class="set-row"><span>${escHtml(aisLabel(c))}<br><small>MMSI ${escHtml(c.ais.mmsi)} · ${escHtml(c.name)}</small></span>` +
     `<div>${Math.round(c.brg)}° ${c.nm.toFixed(1)}NM${c.spd > 0.5 ? ` · ${Math.round(c.spd)}kt` : ''} <button class="sim-btn ${typeof rdr !== 'undefined' && rdr.tgt === c.id ? 'on' : ''}" data-af="${escHtml(c.id)}">보기 · 추적</button></div></div>`).join('')
-    : `<div class="set-note">${q ? `'${escHtml(q)}' — 찾지 못했습니다` : '받는 AIS 가 없습니다(🎯 Vendor 에서 선박을 띄우거나 협동 자산 · 함정을 부르십시오)'}</div>`;
+    : `<div class="set-note">${q ? `'${escHtml(q)}' — 찾지 못했습니다` : '받는 AIS 가 없습니다(🎯 Vendor 에서 선박을 띄우거나 함정을 부르십시오)'}</div>`;
 }
 try { appRegister({ toggleAisFind }); } catch (e) { _swallow(e); }

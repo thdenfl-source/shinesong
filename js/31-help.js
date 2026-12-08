@@ -56,7 +56,6 @@ const HELP_ITEMS = [
   ['교신 연습', '🧰 도구 → 📻 교신 연습 — 관제 · 해경 임무 · 비상(MAYDAY · PAN-PAN) 표준 문구를 지금 자리 · 고도 · 콜사인을 넣어 읽어 준다. ● 녹음으로 내 교신을 남겨 다시 듣고, 받아쓰기(또는 직접 적기)로 비상 호출 8가지 형식을 점검한다.'],
   ['AIS', '전탐석 — 선박 AIS(이름 · MMSI)가 CH4 항법지도 · 레이더 꼬리표 · 지정 표적 정보 · EO/IR 에 같은 표적으로 보인다. AIS 가 없는 배는 NO AIS(단속 의심) · 요구조자는 AIS-SART. 위 막대 [AIS 지도]로 2D 지도에도 겹친다.'],
   ['가상 부조종사', '🧰 도구 → 👨‍✈️ 부조종사(PM) — 함께 태우면 이륙 콜아웃(Positive climb · Airspeed alive · V Y)과 편차 경고(Bank angle · Sink rate · Torque · Rotor · Speed)를 부르고, 5초 안에 고치지 않으면 다시 부르며 강평에 남긴다. CDU 체크리스트를 한 항목씩 읽어 주고 ✓ 확인(또는 음성)으로 답한다.'],
-  ['협동 구조 자산', '🧰 도구 → 🚤 협동 자산 — 경비함(18kt) · 고속단정(30kt)이 요구조자 쪽으로 오며 5 · 2 · 1NM · 현장 도착을 무전한다. 레이더 · AIS · 지도에 보인다. 단정이 구조하게 하거나, 헬기가 구조한 뒤 함정 가까이에서 인계한다.'],
   ['✈ 협동 비행 → 👥 TEAM WORK 🌐 같은 하늘', '🧰 도구 → ✈ 협동 비행(또는 👥 TEAM WORK) — 다른 기기와 함께 나는 일은 TEAM WORK 의 🌐 같은 하늘 하나로 모았다. 방을 만들 때 콜사인을 정하고 🌐 같은 하늘을 켜 두면(처음부터 켜짐) 같은 하늘을 켠 다른 방(팀)의 기체가 TCAS · 3D · 레이더 · ATC 에 교통으로, 2D 지도에 콜사인 · 수색 항로(점선)로 보이고 📻 공용 글(빠른 문구 · 직접 적기)을 주고받는다. 코드 · QR 없이 방 목록에서 골라 들어간다.'],
   ['ATC 관제석', '창 위 탭 ATC — 공항(ICAO) · 착륙 활주로를 고르면 ASR(공항 감시 레이더 · 표적 꼬리표: 콜사인 · 고도 · 속도 · 기수)과 PAR(고도 · 방위 정밀 접근 레이더)이 뜬다. 표적을 골라 레이더 포착 · 선회 · 고도 · 속도 · PAR 접근 · 착륙 허가 · 복행을 지시하고, 자동 PAR 유도로 15초마다 GCA 문구를 불러 준다. 👥 TEAM WORK 에 관제사로 들면(ATC 창 위 👥 TEAM 단추) 방의 조종사 · 🌐 같은 하늘의 다른 팀 기체를 관제하고 조종사는 WILCO · UNABLE 로 답한다.'],
   ['진단 기록 — 기능별', '🩺 진단 기록에 삼킨 예외를 기능(파일)별 누적으로 보인다. 10초에 100번 넘게 되풀이되면 "반복 고장 의심" 으로 화면 오류 목록에 남긴다(숨은 고장 찾기).'],
@@ -75,7 +74,6 @@ const HELP_TOUR_COMMON = [
   ['창 고르기', '창 위의 탭(PFD · CDU · MAP · 3D …)을 누르면 그 창에 띄울 화면을 바꿉니다. 고른 배치는 이 기종에 맞춰 기억합니다.'],
   ['분할', '지도 창의 분할 단추로 2 · 3 · 4 분할을 바꿉니다. 창 사이 경계를 끌면 비율이 바뀝니다.'],
   ['SIM · 3D', 'SIM 모드를 켜면 조이스틱(또는 화면 막대)으로 직접 조종합니다. 3D 창의 조종석 ON 으로 1인칭 조종석을 봅니다.'],
-  ['🛫 첫 비행 5분', '아래 단추 · 도구 메뉴의 \'🛫 첫 비행 5분\' — 시동부터 이륙(지면 위 500 ft)까지 한 걸음씩 따라 해 봅니다. 할 일을 하면 저절로 넘어갑니다.'],
 ];
 const HELP_TOUR_AC = {
   aw189: [['흰수리 KUH-1CG', 'GLASS Cockpit — PFD · CDU · SYSTEM(MFD 계통) · UPPER(상부 콘솔) · LOWER(하부 콘솔) 탭이 있습니다. 시동은 UPPER 의 엔진 스위치부터.']],
@@ -148,8 +146,7 @@ function _helpTab(tab, card) {
   } else if (tab === 'items') {
     body.innerHTML = `<div class="help-list">${HELP_ITEMS.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
   } else if (tab === 'tour') {
-    body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>` +
-      '<div class="help-acts"><button type="button" class="sim-btn on" data-act="ffOpen">🛫 첫 비행 5분 — 시동부터 이륙까지 따라 하기</button></div>';
+    body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
     lsSet(`tour:${AC_TYPE}`, '1');
   } else {
     body.innerHTML = Object.entries(HELP_CARDS).map(([k, [t, L]]) =>

@@ -272,33 +272,6 @@ function drawAI(x, y, w, h) {
   ctx.beginPath(); ctx.arc(0,0,3,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill();
   ctx.restore();
 
-
-  // ── Flight Path Vector (FPV) ── — 3D 창의 FPV 버튼으로 켜고 끈다(07-sim.js toggleFpv)
-  if (typeof fpvOn === 'undefined' || fpvOn) {
-    const driftDeg = normAS(computeTrack() - S.hdg);
-    // 비행경로각(오르면 +) — 수평선(cy + 피치)에서 그만큼 위. 예전에는 부호가 뒤집혀 오를 때 아래로 갔고 피치를 빼지 않아
-    // 저속 · 호버에서 크게 오르내리면 자세계 밖으로 나가 보이지 않았다
-    const fpaDeg = Math.atan2(S.vs / 60, Math.max(5, S.spd) * 1.6878) / D2R;
-    const fpvX = cx + driftDeg * ppd;
-    const fpvY = cy + (S.pit - fpaDeg) * ppd;
-    const fr = Math.max(7, wS * 0.038);
-    // 자세계 밖으로 나가면(저속 · 호버에서 오르내릴 때, 바람에 크게 밀릴 때) 가장자리에 붙여 점선으로 그린다
-    // — 예전에는 아예 그리지 않아 FPV ON 인데도 안 보이는 때가 있었다
-    const x0 = x + fr * 2.4 + 2, x1 = x + w - fr * 2.4 - 2, y0 = aiY + fr * 1.8 + 2, y1 = aiY + aiH - fr - 10;
-    const fx = clamp(fpvX, x0, x1), fy = clamp(fpvY, y0, y1);
-    const clamped = Math.abs(fx - fpvX) > 0.5 || Math.abs(fy - fpvY) > 0.5;
-    if (x1 > x0 && y1 > y0) {
-      const fpvX = fx, fpvY = fy;
-      ctx.save();
-      ctx.strokeStyle = '#00ff88'; ctx.lineWidth = 2;
-      if (clamped) { ctx.setLineDash([4, 3]); ctx.globalAlpha = 0.85; }
-      ctx.beginPath(); ctx.arc(fpvX, fpvY, fr, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(fpvX - fr * 2.3, fpvY); ctx.lineTo(fpvX - fr, fpvY); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(fpvX + fr, fpvY); ctx.lineTo(fpvX + fr * 2.3, fpvY); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(fpvX, fpvY - fr); ctx.lineTo(fpvX, fpvY - fr * 1.7); ctx.stroke();
-      ctx.restore();
-    }
-  }
   // LIGHT ON WHEELS — 땅에 붙은 채 바퀴가 떨어지기 직전(SIM · 14-simmode.js simLightOnWheels)
   if (typeof simLightOnWheels === 'function' && simLightOnWheels()) {
     const txt = 'LIGHT ON WHEELS';

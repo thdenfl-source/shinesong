@@ -61,8 +61,6 @@ export async function run(page, t) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); o.esc = w.style.display === 'none';
     toggleHelp(); w.click(); o.backdrop = w.style.display === 'none';
     document.getElementById('map-help-btn').click(); o.mapBtn = w.style.display === 'flex' && _help.tab === 'items'; toggleHelp(); o.toggle = w.style.display === 'none';
-    // 처음 안내의 🛫 첫 비행 5분 — 도움말을 닫고 카드를 띄운다
-    tourStart(); body().querySelector('[data-act="ffOpen"]').click(); o.ff = w.style.display === 'none' && !!document.getElementById('ff-card'); ffStop();
     // 기능 찾기 — 탭마다 바로
     const hit = q => findSearch(q).find(it => it.act === 'helpOpen' || it.act === 'tourStart');
     for (const [q, tab] of [['사용 안내', 'guide'], ['새 기능', 'new'], ['처음 안내', 'tour']]) { const it = hit(q); o['find_' + tab] = !!it && findRun(it) && _help.tab === tab && w.style.display === 'flex'; closeHelp(); }
@@ -81,7 +79,6 @@ export async function run(page, t) {
   t.ok(T.cards === T.cardsN && T.card, `🆕 새 기능 — 카드 ${T.cards}/${T.cardsN}장 · helpCard 는 그 카드를 짚고 hc:<키> 에 적는다`);
   t.ok(T.one, '창은 하나 — 예전의 #help-wrap · #hc-wrap · #acui-tour 는 없다');
   t.ok(T.tabBtn && T.esc && T.backdrop && T.mapBtn && T.toggle, '탭 단추 · Esc · 배경 누름 · 지도 ❓ HELP(두 번 누르면 닫힘)');
-  t.ok(T.ff, '처음 안내의 🛫 첫 비행 5분 — 도움말을 닫고 첫 비행 카드');
   t.ok(T.find_guide && T.find_new && T.find_tour, '기능 찾기 — 사용 안내 · 새 기능 · 처음 안내 탭으로 바로');
   t.ok(T.cdu, "CDU 설정의 '사용 안내 다시 보기' — 사용 안내 탭");
 

@@ -334,8 +334,6 @@
           <button class="sim-btn" id="snd-btn" data-act="toggleSound" title="소리 — 땅에서는 이륙 전, 바퀴가 떨어지면 이륙 후 소리(뜨고 내릴 때 겹쳐 바뀝니다)">🔇 SOUND</button>
           <!-- 소리 크기 — 0~100%(10% 씩 · 16-sound.js sndVolStep) · 로터 · APU · 엔진 소리 모두 -->
           <div class="fcp-btn-row snd-vol-row" id="snd-vol"><button class="sim-btn" data-act="sndVolStep" data-arg='[-10]' title="소리 작게(10%)">−</button><span id="snd-vol-v" title="소리 크기">100%</span><button class="sim-btn" data-act="sndVolStep" data-arg='[10]' title="소리 크게(10%)">+</button></div>
-          <!-- 계기 ON/OFF — 3D 화면 왼쪽 위에 겹친 계기(PFD 일부)를 보이고 감춘다(07-sim.js) -->
-          <button class="sim-btn on" id="fpv-btn" data-act="toggleFpv" title="ADI 의 예상 항적(초록 원 · FPV) 보이기/감추기">FPV ON</button>
           <!-- Control(종전 STICK) — 3D 단독(Cockpit Mode)에서 오른쪽 아래에 화면 조종간 셋(컬렉티브 · 페달 · 16방향 사이클릭) · 14-simmode.js -->
           <button class="sim-btn" id="vstick-btn" data-act="toggleVStick" title="화면 조종간 — 3D 단독(Cockpit Mode)에서 컬렉티브(위아래) · 페달(좌우) · 사이클릭(16방향 원형)을 띄운다. 절차 훈련판에서도 종합판과 똑같이 SIM 비행 모델로 조종한다(켜는 동안만)">STICK OFF</button>
           <!-- GYRO — 태블릿·휴대폰 기울기로 16방향 사이클릭(3D 단독 · SIM). ALIGN 을 누른 그때를 가운데로 · 14-simmode.js -->
@@ -786,9 +784,7 @@
   <script src="js/72-radio.js?v=924"></script>
   <script src="js/73-feedback.js?v=924"></script>
   <script src="js/74-relay.js?v=924"></script>
-  <script src="js/75-firstflt.js?v=924"></script>
   <script src="js/76-keys.js?v=924"></script>
-  <script src="js/77-glove.js?v=924"></script>
 
 <input type="file" id="zipFileInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" style="display:none" onchange="handleZipFile(this.files[0]); this.value='';"></body>
 </html>

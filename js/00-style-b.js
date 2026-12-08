@@ -607,17 +607,6 @@ body.gate-open #gate-overlay { display: none; }
 .gate-ac-ico { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; font-style: normal; }
 .gate-ac-ico svg { width: 26px; height: 26px; }
 .gate-ac-btn:has(.gate-ac-ico) { position: relative; padding-left: 36px; }
-.acui-tour { position: fixed; right: 16px; bottom: 16px; z-index: 29000; width: min(340px, calc(100vw - 32px)); background: rgba(14,22,32,0.96); color: #e6edf3; border: 1px solid #ffd23a; border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.5 sans-serif; }
-.acui-tour-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.acui-tour-h span { color: #8fa6b6; font-size: 11px; }
-.acui-tour p { margin: 8px 0 10px; }
-.acui-tour-b { display: flex; gap: 6px; justify-content: flex-end; }
-.ff-card .ff-dots { display: flex; gap: 4px; margin-top: 8px; }
-.ff-card .ff-dots i { flex: 1; height: 5px; border-radius: 3px; background: #34414e; }
-.ff-card .ff-dots i.ok { background: #22c55e; }
-.ff-card .ff-dots i.now { background: #ffd23a; }
-.ff-card .ff-note { color: #8fa6b6; }
-.ff-card .acui-tour-b { flex-wrap: wrap; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: var(--c-accent); background: rgba(0,229,255,0.18); outline: none; }
 #gate-box.shake { animation: gate-shake 0.35s; }
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -668,8 +657,6 @@ body.gate-open #gate-overlay { display: none; }
 #help-body .help-list b, #help-body .help-tour b, #help-body .hc-card > b { display: block; color: var(--c-accent); margin-bottom: 2px; }
 #help-body .help-tour { margin: 4px 0 8px; padding-left: 22px; }
 #help-body .help-tour li { margin-bottom: 8px; }
-#help-body .help-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-#help-body .help-acts .sim-btn { width: auto; flex: none; padding: 6px 12px; margin: 0; }
 #help-body .hc-card { border: 1px solid #22313d; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
 #help-body .hc-card.on { border-color: var(--c-accent); }
 #help-body .hc-card ol { margin: 0; padding-left: 20px; line-height: 1.6; }

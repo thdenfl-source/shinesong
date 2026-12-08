@@ -44,13 +44,13 @@ export async function run(page, t) {
     await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {});
     await ctx.setOffline(true);
     await p.reload();
-    await p.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof gloveToggle === 'function', null, { timeout: 30000 }).catch(() => {});
+    await p.waitForFunction(() => typeof S === 'object' && typeof leafMap === 'object' && typeof keysOpen === 'function', null, { timeout: 30000 }).catch(() => {});
     await appStarted(p);
     await p.waitForTimeout(800);
     const off = await p.evaluate(async () => {
       const o = { online: navigator.onLine, ctrl: !!navigator.serviceWorker.controller };
-      // index.html 의 스크립트가 모두 읽혔나 — 마지막 파일(77-glove.js)의 함수가 있으면 그 앞도 다 돌았다
-      o.scripts = [...document.scripts].filter(s => s.src).length; o.last = typeof gloveToggle === 'function' && typeof arcFreq === 'function' && typeof panSysTick === 'undefined';   // 팬더 파일은 흰수리에서 읽지 않는다(00-acload.js)
+      // index.html 의 스크립트가 모두 읽혔나 — 마지막 파일(76-keys.js)의 함수가 있으면 그 앞도 다 돌았다
+      o.scripts = [...document.scripts].filter(s => s.src).length; o.last = typeof keysOpen === 'function' && typeof arcFreq === 'function' && typeof panSysTick === 'undefined';   // 팬더 파일은 흰수리에서 읽지 않는다(00-acload.js)
       // ❓ 도움말의 사용 안내 글(31b — 처음에는 받지 않고 열 때 읽는다)도 캐시에서
       try { o.guide = /화면 구성/.test(await helpGuideLoad()); } catch (e) { o.guideErr = e.message; }
       // PFD 를 그린다
