@@ -286,6 +286,8 @@ function updateSimModeBtn() {
 // (비행계획의 출발지로 옮기면 지면에 세워 두므로 거기서 켜면 땅에서 시작한다)
 const SIM_GND_START_FT = 50;
 function simNearGround() { simTerrainFt(); return S.alt - simFloorFt() < SIM_GND_START_FT; }
+// Cockpit Mode 에서는 SIM 이 늘 켜져 있다 — 들어갈 때 저절로 켜고(07a-panels cockpitStart) 단추로 끄지 않는다(사용자 요청)
 function simModeBtnPress() {
+  if (window._cockpitOn && simModeOn) { try { uiToast('Cockpit Mode — SIM 은 늘 켜져 있습니다(끄려면 ✥ 분할로 나온 뒤)', '', 2500); } catch (e) { _swallow(e); } return; }
   toggleSimMode(!simModeOn);
 }

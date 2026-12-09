@@ -3,10 +3,11 @@
 //   · 회색 계기판 앞면 · 위 차양 테 · 가운데 솟은 혹(ISI · EGPWS) — SVG(반투명 틀 · kuhPanelFace)
 //   · MWP 둘(PFD 위 — WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV) · ISI(통합 예비 계기 — 자세 · 속도 · 고도 · 방위) ·
 //     EGPWS(지형 경고 화면 — 기수 위 지형 색 · 거리 · TERRAIN/PULL UP) · FCP 둘(PFD 아래 — IAS HDG VS ALT.A [ALT] CR.HT │ BARO UPLIM /
-//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · PIP 판(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC — 어두운 회색 판 · 레몬 필라멘트 글자) ·
+//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · PIP(감지데이터 시현장치 — 36d-kuhpip.js) ·
 //     점화(IGNITION) 스위치 — 캔버스(또렷하게 · kuhPanelDraw 가 1초에 열 번)
 //   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
-//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · EGPWS = 거리 2/5/10/20 NM · 점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼)
+//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · EGPWS = 거리 2/5/10/20 NM · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
+//         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼)
 // ── 자리(그림 좌표 1600×900 — 15b CKPIT_SCR 의 흰수리 화면 넷이 y 528 에 있다) ──
 const KP_ITEMS = {
   mwpL:  { x: 250, y: 481, w: 200, h: 30 },
@@ -17,12 +18,12 @@ const KP_ITEMS = {
   fcpR:  { x: 1122, y: 710, w: 256, h: 72 },
   clkL:  { x: 497, y: 712, w: 66, h: 66 },
   clkR:  { x: 1037, y: 712, w: 66, h: 66 },
-  pip:   { x: 588, y: 714, w: 170, h: 62 },
+  pip:   { x: 590, y: 712, w: 165, h: 66 },
   ign:   { x: 908, y: 714, w: 44, h: 62 },
 };
 const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI — 통합 예비 계기(자세 · 속도 · 고도 · 방위)',
-  egpws: 'EGPWS — 지형 경고 화면 · 눌러 거리 2/5/10/20 NM', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
-  clkL: '시계', pip: 'PIP — USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
+  egpws: 'EGPWS — 기체 중심 지형 경고(TAWS — 내 고도 100ft 안 빨강 · 1,000ft 안 노랑 · 전방 10NM TERRAIN / PULL UP) · 눌러 거리 2/5/10/20 NM', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
+  clkL: '시계', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
 const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4(작은 칸도 글자가 또렷하게)
 const kp = { egRng: 5, ign: false };              // EGPWS 거리(NM) · 점화 스위치
@@ -54,6 +55,7 @@ function kuhPanelDraw(el) {
     if (!r || !(c.clientWidth > 2)) return;
     const W = r.w * KP_K, H = r.h * KP_K;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    if (k === 'pip') { const sig = kpPipSig(); if (c._kpSig === sig && c._kpW === W) return; c._kpSig = sig; c._kpW = W; }   // PIP 화면 글이 그대로면 두기
     const g = c.getContext('2d');
     g.setTransform(KP_K, 0, 0, KP_K, 0, 0); g.clearRect(0, 0, r.w, r.h);
     try {
@@ -130,54 +132,123 @@ function _kpIsi(g, r) {
   g.fillStyle = '#5a5e63'; g.beginPath(); g.arc(r.w / 2 + 6, 77, 4.6, 0, 7); g.fill(); g.strokeStyle = '#202225'; g.lineWidth = 0.8; g.stroke();
 }
 // ── EGPWS(지형 경고 화면 — 사진: 모서리 깎은 베젤 · 양옆 키 · 아래 노브 · 지형 지도) ──
+//   map 저장소 TAWS 를 흰수리 조종석에 옮겼다(23-terrain tawsColor · 05-gps tawsCheck · 13-turn lookaheadPath).
+//   화면 — 기체를 가운데(기수 위)에 두고 둘레 kp.egRng NM 을 칠한다: 지형이 내 고도보다 높거나 100ft 안이면 빨강,
+//     1,000ft 안이면 노랑(TAWS_RED_FT · TAWS_YEL_FT), 그 아래 땅은 녹색 두 단 · 바다는 짙은 남색 · 자료를 아직 못 받은 곳은 회색
+//   경고 — 날고 있으면(땅 위 · 30kt 아래 제자리 비행 · TERR INHB 면 쉰다) 갈 길(선회 중이면 휘어 간다) 10NM 을 25칸으로 나눠
+//     여유 100ft 아래 지형을 찾는다. 있으면 TERRAIN(황) · 닿기까지 30초 안이면 PULL UP(적) — 화면 글 · 소리(처음 · PULL UP 은 8초마다)
+//   (T-CUT 패널을 접어 두면 경보가 안 울리던 것 — map 처럼 그림과 떼어 1초마다 늘 돈다)
+const KP_TAWS = { red: 100, yel: 1000, aheadNm: 10, n: 25, clr: 100, pullS: 30, minGs: 30, maxTurn: 180, grid: 28 };
 let _kpEgTer = { t: 0, key: '', cells: [] };
+const kpTaws = { lvl: '', nm: null, path: [], h: null, ht: 0, rate: 0, said: '', sayT: 0 };
+function _kpTawsGs() { return Math.max(0, Number.isFinite(S.gs) ? S.gs : (Number(S.spd) || 0)); }
+function _kpTawsTrk() { return Number.isFinite(S.trk) ? S.trk : (Number(S.hdg) || 0); }
+// 지형 높이(ft) 한 점 — 받아 둔 Terrarium 조각에서(05-gps terrainFtAt) · 없으면 -2(못 받음) · 바다 -1
+function _kpEgClass(t, alt) {
+  if (t == null) return -2;
+  if (t < 30) return -1;
+  return t >= alt - KP_TAWS.red ? 3 : t >= alt - KP_TAWS.yel ? 2 : t >= alt - 2000 ? 1 : 0;
+}
+// 화면 칸 — 기체 가운데 · 기수 위 · 한 변 2 × rng NM
 function _kpEgCells(rng) {
   const lat0 = Number(S.lat), lon0 = Number(S.lon), hdg = Number(S.hdg) || 0, alt = Number(S.alt) || 0;
   if (!Number.isFinite(lat0) || !Number.isFinite(lon0)) return [];
   const now = performance.now(), key = `${rng}|${Math.round(hdg / 4)}|${lat0.toFixed(3)}|${lon0.toFixed(3)}|${Math.round(alt / 100)}`;
   if (now - _kpEgTer.t < (key === _kpEgTer.key ? 1500 : 500)) return _kpEgTer.cells;
-  const N = 26, cells = [], cosL = Math.cos(lat0 * D2R), h = hdg * D2R, ch = Math.cos(h), sh = Math.sin(h);
+  const N = KP_TAWS.grid, cells = [], cosL = Math.cos(lat0 * D2R), h = hdg * D2R, ch = Math.cos(h), sh = Math.sin(h);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const ux = (i + 0.5) / N * 2 - 1, uy = (j + 0.5) / N;                    // 가로 −1 ~ 1 · 세로 0(위 끝) ~ 1(기체 자리 아래)
-    const ex = ux * rng, ny = (1 - uy) * rng * 1.15 - rng * 0.15;             // 기수 축 NM(기체는 아래쪽 1/7 자리)
+    const ex = ((i + 0.5) / N * 2 - 1) * rng, ny = (1 - (j + 0.5) / N * 2) * rng;   // 오른쪽 · 앞(NM)
     const eN = ny * ch - ex * sh, eE = ny * sh + ex * ch;
     let t = null; try { t = terrainFtAt(lat0 + eN / 60, lon0 + eE / (60 * cosL)); } catch (e) { t = null; }
-    if (t == null) { cells.push(-2); continue; }
-    if (t < 30) { cells.push(-1); continue; }                                   // 바다
-    cells.push(t > alt + 1000 ? 3 : t > alt - 250 ? 2 : t > alt - 2000 ? 1 : 0); // 적 · 황 · 진녹 · 옅은 녹(TAWS 색)
+    cells.push(_kpEgClass(t, alt));
   }
   _kpEgTer = { t: now, key, cells };
   return cells;
 }
-function kpEgpwsAlert() {
-  let inh = false; try { inh = inhibTaws; } catch (e) { _swallow(e); }
-  if (inh) return 'INHB';
-  const ta = document.getElementById('terrain-alert');
-  if (!ta || !ta.classList.contains('on')) return '';
-  return (Number(S.vs) || 0) < -500 ? 'PULL UP' : 'TERRAIN';
+// 갈 길 — 지금 선회율로 휘어 간다(최대 180°) · 거의 멈춰 있으면 직선(map lookaheadPath)
+function _kpTawsPath(dist, n) {
+  const gs = Math.max(_kpTawsGs(), 20), step = dist / n, dtS = step / gs * 3600, pts = [[S.lat, S.lon]];
+  let lat = S.lat, lon = S.lon, h = _kpTawsTrk(), turned = 0;
+  for (let k = 0; k < n; k++) {
+    const dh = kpTaws.rate * dtS, room = KP_TAWS.maxTurn - Math.abs(turned), tn = Math.abs(dh) <= room ? dh : Math.sign(dh) * Math.max(0, room);
+    const p = destPoint(lat, lon, normA(h + tn / 2), step);
+    lat = p[0]; lon = p[1]; h = normA(h + tn); turned += tn;
+    pts.push([lat, lon]);
+  }
+  return pts;
 }
+function _kpTawsFlying() {
+  let gnd = false; try { gnd = !!_simOnGnd; } catch (e) { gnd = false; }
+  return !!S.running && !gnd && radarAltFt() > 20 && _kpTawsGs() >= KP_TAWS.minGs;
+}
+// 1초마다 — 선회율 · 갈 길 · 경고 단계(map tawsCheck)
+function kpTawsTick() {
+  if (!CKPIT_KUH) return;
+  const now = performance.now(), hd = _kpTawsTrk();
+  const dh = kpTaws.h == null ? 0 : normAS(hd - kpTaws.h), dt = (now - kpTaws.ht) / 1000;
+  kpTaws.rate = dt > 0 && dt < 5 && Math.abs(dh) <= 30 ? clamp(dh / dt, -6, 6) : 0;   // 한 박자에 30° 넘게 바뀌면(자리 옮김) 직선으로
+  kpTaws.h = hd; kpTaws.ht = now;
+  let inh = false; try { inh = inhibTaws; } catch (e) { _swallow(e); }
+  let lvl = '', at = null;
+  const path = Number.isFinite(Number(S.lat)) && Number.isFinite(Number(S.lon)) ? _kpTawsPath(KP_TAWS.aheadNm, KP_TAWS.n) : [];
+  kpTaws.path = path;
+  if (inh) lvl = 'INHB';
+  else if (path.length && _kpTawsFlying()) {
+    const alt = Number(S.alt) || 0, ft = path.map(p => { let t = null; try { t = terrainFtAt(p[0], p[1]); } catch (e) { t = null; } return t == null ? 0 : Math.max(0, t); });
+    for (let i = 0; i < ft.length - 1; i++) {
+      const eMax = Math.max(ft[i], ft[i + 1]);
+      if (eMax > 0 && alt - eMax < KP_TAWS.clr) { at = KP_TAWS.aheadNm * i / KP_TAWS.n; break; }
+    }
+    if (at != null) lvl = at / Math.max(_kpTawsGs(), 1) * 3600 <= KP_TAWS.pullS ? 'PULL UP' : 'TERRAIN';
+  }
+  kpTaws.nm = at;
+  // 소리 — 처음 들어설 때 · PULL UP 은 8초마다 다시
+  if (lvl === 'PULL UP' || lvl === 'TERRAIN') {
+    if (lvl !== kpTaws.said || (lvl === 'PULL UP' && now - kpTaws.sayT > 8000)) {
+      kpTaws.said = lvl; kpTaws.sayT = now;
+      try { _say(lvl === 'PULL UP' ? 'Terrain, terrain, pull up' : 'Caution terrain'); } catch (e) { _swallow(e); }
+    }
+  } else kpTaws.said = '';
+  kpTaws.lvl = lvl;
+}
+frameOn('kuhTaws', kpTawsTick, 1);
+function kpEgpwsAlert() { return kpTaws.lvl; }
 function _kpEgpws(g, r) {
   const c = 9;                                                                     // 깎은 모서리
   g.fillStyle = '#1a1c1e'; g.beginPath(); g.moveTo(c, 0); g.lineTo(r.w - c, 0); g.lineTo(r.w, c); g.lineTo(r.w, r.h - c); g.lineTo(r.w - c, r.h); g.lineTo(c, r.h); g.lineTo(0, r.h - c); g.lineTo(0, c); g.closePath(); g.fill();
   g.strokeStyle = '#3a3d41'; g.lineWidth = 1.2; g.stroke();
   for (let i = 0; i < 4; i++) { g.fillStyle = '#4a4e53'; g.fillRect(2.5, 16 + i * 13, 5, 9); g.fillRect(r.w - 7.5, 16 + i * 13, 5, 9); }
-  const sx = 10, sy = 8, sw = r.w - 20, sh = 64;
+  const sx = 10, sy = 8, sw = r.w - 20, sh = 64, rng = kp.egRng;
   g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
   g.fillStyle = '#04101e'; g.fillRect(sx, sy, sw, sh);
-  const N = 26, cells = _kpEgCells(kp.egRng), cw = sw / N, chh = sh / N;
-  const COL = { 0: '#1f6b2c', 1: '#2fb84a', 2: '#e8d23a', 3: '#e83a3a', '-1': '#0b2340', '-2': '#101214' };
+  const N = KP_TAWS.grid, cells = _kpEgCells(rng), cw = sw / N, chh = sh / N;
+  const COL = { 0: '#164d20', 1: '#2a8a3c', 2: '#e8c82a', 3: '#e83a3a', '-1': '#061a33', '-2': '#2a2d31' };
   cells.forEach((v, n) => { g.fillStyle = COL[v]; g.fillRect(sx + (n % N) * cw, sy + Math.floor(n / N) * chh, cw + 0.3, chh + 0.3); });
-  // 기체(아래쪽) · 거리 고리(점선) · 위 띠
-  const ox = sx + sw / 2, oy = sy + sh * (1 - 0.15 / 1.15);
-  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.5; g.setLineDash([1.5, 1.5]);
-  g.beginPath(); g.arc(ox, oy, (sh / 1.15) * 0.5, Math.PI, 0); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(ox, oy - 4); g.lineTo(ox - 2.6, oy + 2.4); g.lineTo(ox + 2.6, oy + 2.4); g.closePath(); g.fill();
+  // 기체(가운데) · 거리 고리(절반 · 끝) · 갈 길(시안 점선) · 닿는 곳(×)
+  const ox = sx + sw / 2, oy = sy + sh / 2, px = sw / 2 / rng, py = sh / 2 / rng;
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.5; g.setLineDash([1.5, 1.5]);
+  g.beginPath(); g.ellipse(ox, oy, sw / 4, sh / 4, 0, 0, 7); g.stroke(); g.setLineDash([]);
+  _kpT(g, String(rng / 2), ox + sw / 4 * 0.72 + 1, oy - sh / 4 * 0.72 - 1, 3.4, '#fff', 'left', 'normal');
+  const lat0 = Number(S.lat), cosL = Math.cos(lat0 * D2R), h = (Number(S.hdg) || 0) * D2R;
+  const xy = p => { const dN = (p[0] - lat0) * 60, dE = (p[1] - S.lon) * 60 * cosL; return [ox + (dE * Math.cos(h) - dN * Math.sin(h)) * px, oy - (dN * Math.cos(h) + dE * Math.sin(h)) * py]; };
+  if (kpTaws.path.length > 1) {
+    g.strokeStyle = 'rgba(56,224,255,.85)'; g.lineWidth = 0.6; g.setLineDash([2, 1.5]); g.beginPath();
+    kpTaws.path.forEach((p, i) => { const [x, y] = xy(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+    if (kpTaws.nm != null) {
+      const k = Math.min(kpTaws.path.length - 1, Math.round(kpTaws.nm / KP_TAWS.aheadNm * KP_TAWS.n)), [x, y] = xy(kpTaws.path[k]);
+      g.strokeStyle = kpTaws.lvl === 'PULL UP' ? '#ff2a20' : '#ffb000'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x + 2, y + 2); g.moveTo(x + 2, y - 2); g.lineTo(x - 2, y + 2); g.stroke();
+    }
+  }
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(ox, oy - 4); g.lineTo(ox - 2.6, oy + 2.4); g.lineTo(ox, oy + 1.2); g.lineTo(ox + 2.6, oy + 2.4); g.closePath(); g.fill(); g.stroke();
+  // 위 띠 — TERR · 기수 방위 · 거리
+  let hdg = Number(S.hdg) || 0; try { hdg = toMag(hdg); } catch (e) { _swallow(e); }
   g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx, sy, sw, 7);
-  _kpT(g, 'TERR', sx + 2, sy + 3.6, 3.8, '#fff', 'left'); _kpT(g, kp.egRng + ' NM', sx + sw - 2, sy + 3.6, 3.8, '#fff', 'right');
+  _kpT(g, 'TERR', sx + 2, sy + 3.6, 3.8, '#fff', 'left'); _kpT(g, String(((Math.round(hdg) % 360) + 360) % 360).padStart(3, '0'), ox, sy + 3.6, 3.8, '#38e0ff');
+  _kpT(g, rng + ' NM', sx + sw - 2, sy + 3.6, 3.8, '#fff', 'right');
   const a = kpEgpwsAlert();
   if (a) {
-    const red = a === 'PULL UP', col = a === 'INHB' ? '#ffb000' : red ? '#ff2a20' : '#ffb000';
-    if (a === 'INHB' || lampBlink(700)) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(sx + 4, sy + sh / 2 - 6, sw - 8, 11); _kpT(g, a === 'INHB' ? 'TERR INHB' : a, ox, sy + sh / 2, 5.6, col); }
+    const col = a === 'PULL UP' ? '#ff2a20' : '#ffb000';
+    if (a === 'INHB' || lampBlink(700)) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(sx + 4, sy + sh - 15, sw - 8, 11); _kpT(g, a === 'INHB' ? 'TERR INHB' : a, ox, sy + sh - 9.5, 5.6, col); }
   }
   g.restore();
   g.fillStyle = '#3c4045'; g.fillRect(28, 75, 11, 5); g.fillRect(48, 75, 11, 5);
@@ -244,31 +315,7 @@ function _kpClock(g, r) {
   [[5, 5], [r.w - 5, 5], [5, r.h - 5], [r.w - 5, r.h - 5]].forEach(([x, y]) => _kpScrew(g, x, y, 2.2));
   b206Clock(g, r.w / 2, r.h / 2, r.w * 0.43);
 }
-// ── PIP 판(사진 — 왼쪽 키 · 오른쪽 글자 창 USAGE ALERTS / MAINT STATUS / MAN VIB EPAC) ──
-//   판 · 키는 다른 계기처럼 어두운 회색 · 창 안 글자는 밝은 레몬색 필라멘트(빛 번짐 + 흰 심지)
-const KP_PIP_COL = '#fff36b';                       // 글자 — 밝은 레몬(검사가 읽는다)
-function _kpPip(g, r) {
-  g.fillStyle = '#2a2d30'; _kpRR(g, 0, 0, r.w, r.h, 3); g.fill(); g.strokeStyle = '#46494d'; g.lineWidth = 1; g.stroke();
-  _kpScrew(g, 5, 10, 2.4); _kpScrew(g, 5, r.h - 10, 2.4); _kpScrew(g, r.w - 5, 10, 2.4); _kpScrew(g, r.w - 5, r.h - 10, 2.4);
-  const key = (x, y, t) => { g.fillStyle = '#3c4044'; g.fillRect(x, y, 9, 8); g.strokeStyle = '#17191b'; g.lineWidth = 0.6; g.strokeRect(x, y, 9, 8); if (t) _kpT(g, t, x + 4.5, y + 4.2, 4.4, '#d4d7da'); };
-  key(14, 6); key(26, 6); key(38, 6); key(14, 18); key(38, 18);
-  key(14, 34); key(26, 34, '▲'); key(38, 34); key(14, 46, '◀'); key(26, 46, '▼'); key(38, 46, '▶');
-  g.fillStyle = '#08090a'; g.fillRect(54, 5, r.w - 64, r.h - 10);
-  const rows = [['USAGE', 'ALERTS'], ['MAINT', 'STATUS'], ['MAN VIB', 'EPAC'], ['', '']];
-  const rh = (r.h - 14) / 4, cw = (r.w - 70) / 2, px = g.getTransform().a || 1;
-  g.fillStyle = '#121314';
-  rows.forEach((_, i) => { const y = 7 + i * rh; g.fillRect(56, y, cw, rh - 2); g.fillRect(58 + cw, y, cw, rh - 2); });
-  const lit = (t, x, y) => {                          // 필라멘트 — 레몬 빛 번짐 위에 엷은 흰 심지
-    g.save(); g.shadowColor = 'rgba(255,236,80,0.9)'; g.shadowBlur = 2.4 * px;
-    _kpT(g, t, x, y, 6, KP_PIP_COL); g.shadowBlur = 0.8 * px; _kpT(g, t, x, y, 6, KP_PIP_COL); g.restore();
-    g.save(); g.globalAlpha = 0.35; _kpT(g, t, x, y, 6, '#fffde8'); g.restore();
-  };
-  rows.forEach(([a, b], i) => {
-    const y = 7 + i * rh + rh / 2 - 1.5;
-    if (a) lit(a, 56 + cw / 2, y);
-    if (b) lit(b, 58 + cw * 1.5, y);
-  });
-}
+// ── PIP(감지데이터 시현장치) — 판 · 키 · 화면 · 메뉴는 36d-kuhpip.js(_kpPip · kpPipHit · kpPipKey · kpPipSig) ──
 // ── 점화(IGNITION) 스위치 — 상부 패널 토글과 같은 꼴(둥근 베젤 · 위아래로 젖히는 레버 · 위 ON / 아래 OFF) · 진한 회색 ──
 const KP_IGN_C = { x: 22, y: 31, r: 8.5 };            // 베젤 가운데(칸 좌표) — 위쪽을 누르면 ON · 아래쪽은 OFF
 function _kpIgn(g, r) {
@@ -317,7 +364,7 @@ function kpHit(ev) {
   }
   if (k === 'egpws') return { a: 'egrng' };
   if (k === 'ign') return { a: 'ign', on: y < KP_IGN_C.y };
-  if (k === 'pip') return { a: 'pip' };
+  if (k === 'pip') { const key = kpPipHit(x, y); return key ? { a: 'pipk', k: key } : { a: 'pip' }; }
   return { a: 'none' };
 }
 function kpAct(h) {
@@ -329,7 +376,8 @@ function kpAct(h) {
     case 'pfd': toggleConsolePop('pfd'); break;
     case 'egrng': kp.egRng = KP_EG_RNG[(KP_EG_RNG.indexOf(kp.egRng) + 1) % KP_EG_RNG.length]; _kpEgTer.t = 0; break;
     case 'ign': kpIgnSet(h.on); break;
-    case 'pip': uiToast('PIP — 지상 정비용(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC)', '', 2200); break;
+    case 'pipk': kpPipKey(h.k); break;
+    case 'pip': uiToast('PIP — 감지데이터 시현장치(HUMS) · 왼쪽 키로 조작(ENT 고름 · CLR 뒤로 · ▲▼◀▶ 커서 · EVN 이벤트 저장)', '', 2400); break;
     default: break;
   }
   try { ckpitDraw(); } catch (e) { _swallow(e); }

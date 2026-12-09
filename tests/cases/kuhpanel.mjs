@@ -28,7 +28,7 @@ export async function run(page, t) {
   const L = await page.evaluate(() => {
     casAct.forEach(m => { m.ack = true; });
     const off = kpMwpState(); lampTestOn = true; const on = kpMwpState(); lampTestOn = false;
-    const seen = []; { const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { if (this.canvas.classList.contains('ck-scr')) seen.push(String(x)); return f.call(this, x, ...a); }; try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } }
+    const seen = []; { const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { if (this.canvas.classList.contains('ck-scr') || this.canvas._ckPfdOff) seen.push(String(x)); return f.call(this, x, ...a); }; try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } }
     return { off: !off.warn && !off.caut, on: on.warn && on.caut && on.rev, pfdMwp: seen.includes('CAUT') || seen.includes('WARN') };
   });
   t.ok(L.off && L.on && !L.pfdMwp, 'MWP — 승인하면 꺼지고 Lamp Test 면 WARN · CAUT · REV 가 모두 켜진다 · 조종석 PFD 화면에는 MWP 를 겹쳐 그리지 않는다');
@@ -65,6 +65,26 @@ export async function run(page, t) {
   await click('egpws', 42, 40);
   const e1 = await page.evaluate(() => kp.egRng);
   t.ok(e0 === 5 && e1 === 10, `EGPWS 를 누르면 거리 ${e0} → ${e1} NM`);
+  // EGPWS TAWS(map 저장소 로직) — 지형 자료를 잠시 바꿔(북쪽 언덕 2,000ft · 동쪽 땅 1,000ft · 나머지 바다) 기체 중심 색 · 전방 경고 · 소리
+  const T = await page.evaluate(() => {
+    const f0 = terrainFtAt, keep = { lat: S.lat, lon: S.lon, hdg: S.hdg, trk: S.trk, gs: S.gs, alt: S.alt }, cos = Math.cos(keep.lat * D2R), o = {};
+    const hill = n0 => (lat, lon) => { const n = (lat - keep.lat) * 60, e = (lon - keep.lon) * 60 * cos; return n > n0 && n < n0 + 1 && Math.abs(e) < 1 ? 2000 : e > 1.2 && e < 3 ? 1000 : 0; };
+    const run = (n0, gs = 100) => { window.terrainFtAt = hill(n0); Object.assign(S, { lat: keep.lat, lon: keep.lon, hdg: 0, trk: 0, gs, alt: 1500 }); kpTaws.h = null; _kpEgTer.t = 0; kpTawsTick(); return kpTaws.lvl; };
+    try {
+      try { _simOnGnd = false; } catch (e) { /* SIM 파일 없음 */ }
+      o.far = run(4); o.farNm = kpTaws.nm;                       // 4NM 앞(100kt 로 144초) — TERRAIN
+      o.near = run(0.5);                                          // 0.4NM 앞(14초) — PULL UP
+      o.say = speakLog.slice(-2).join(' | ');
+      const c = _kpEgCells(5), N = KP_TAWS.grid;                  // 기체 가운데 · 기수 위 — 앞 1NM 빨강 · 오른쪽 2NM 노랑 · 뒤 바다
+      o.red = c[11 * N + 14]; o.yel = c[13 * N + 19]; o.sea = c[24 * N + 14];
+      inhibTaws = true; kpTawsTick(); o.inh = kpTaws.lvl; inhibTaws = false;
+      o.slow = run(0.5, 10);                                      // 제자리 비행(30kt 아래)은 경고하지 않는다
+    } finally { window.terrainFtAt = f0; Object.assign(S, keep); kpTaws.h = null; kpTawsTick(); }
+    return o;
+  });
+  t.ok(T.far === 'TERRAIN' && T.farNm === 4 && T.near === 'PULL UP' && T.say === 'Caution terrain | Terrain, terrain, pull up' && T.inh === 'INHB' && T.slow === '',
+    `EGPWS 전방 경고 — 4NM 앞 언덕 ${T.far} · 0.4NM 앞 ${T.near} · 소리 '${T.say}' · INHB ${T.inh} · 제자리 비행 '${T.slow}'`);
+  t.ok(T.red === 3 && T.yel === 2 && T.sea === -1, `EGPWS 기체 중심 지형 색 — 앞 언덕 빨강(${T.red}) · 오른쪽 1,000ft 땅 노랑(${T.yel}) · 뒤 바다(${T.sea})`);
   // 점화 스위치 — 상부 패널 토글처럼 위쪽을 누르면 ON · 아래쪽을 누르면 OFF(같은 쪽을 또 누르면 그대로)
   await click('ign', 22, 24);
   const ig1 = await page.evaluate(() => kp.ign);
@@ -75,14 +95,26 @@ export async function run(page, t) {
   t.ok(ig1 === true && ig2 === true && ig3 === false, `점화 스위치 — 위쪽 누름 ON · 또 눌러도 ON · 아래쪽 누름 OFF (${ig1} · ${ig2} · ${ig3})`);
   // PIP — 판은 어두운 회색 · 창 안 글자는 밝은 레몬색(필라멘트)
   const P = await page.evaluate(() => {
-    ckpitDraw();
-    const c = document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="pip"]'), g = c.getContext('2d'), K = c.width / KP_ITEMS.pip.w;
-    const face = g.getImageData(Math.round(50 * K), Math.round(30 * K), 1, 1).data;      // 키와 창 사이 판
-    const win = g.getImageData(Math.round(56 * K), Math.round(7 * K), Math.round((KP_ITEMS.pip.w - 70) * K), Math.round(36 * K)).data;
+    pipTick(); pip.sbitT = -1e9; ckpitDraw();                                              // 전원 → SBIT 끝 → HUMS SYSTEM VALID
+    const c = document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="pip"]'), g = c.getContext('2d'), K = c.width / KP_ITEMS.pip.w, Q = KP_PIP_SCR;
+    const face = g.getImageData(Math.round(8 * K), Math.round(33 * K), 1, 1).data;       // 양옆 체결구 사이 판
+    const win = g.getImageData(Math.round(Q.x * K), Math.round(Q.y * K), Math.round(Q.w * K), Math.round(Q.h * K)).data;
     let lemon = 0; for (let i = 0; i < win.length; i += 4) if (win[i] > 220 && win[i + 1] > 200 && win[i + 2] < 160) lemon++;
     return { face: [face[0], face[1], face[2]], lemon };
   });
   t.ok(Math.max(...P.face) < 70 && P.lemon > 50, `PIP — 판 어두운 회색 rgb(${P.face}) · 레몬 필라멘트 글자 화소 ${P.lemon}`);
+  // PFD 소프트키 — 화면 아래 띠에 PC PFD 와 같은 12칸 · 띠를 누르면 그 키(PFD Settings → 하위 메뉴) · 띠 위는 PFD 팝아웃
+  const SK = await page.evaluate(() => {
+    skMenu = 'TOP'; _skStack.length = 0;
+    const seen = []; { const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { if (this.canvas.classList.contains('ck-scr')) seen.push(String(x)); return f.call(this, x, ...a); }; try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } }
+    const c = document.querySelector('#sim-ckpit canvas.ck-scr[data-i="3"]'), r = c.getBoundingClientRect();
+    return { lbl: ['Range −', 'Sensors', 'Position', 'SIM'].every(x => seen.includes(x)), key: [r.left + r.width * (4.5 / 12), r.bottom - r.height * CK_SK_H / 2], top: [r.left + r.width / 2, r.top + r.height * 0.4] };
+  });
+  await page.mouse.click(...SK.key);
+  const sk1 = await page.evaluate(() => skMenu);
+  await page.mouse.click(...SK.top);
+  const sk2 = await page.evaluate(() => { const p = ckConPop; toggleConsolePop(null); skMenu = 'TOP'; _skStack.length = 0; return { p, m: skMenu }; });
+  t.ok(SK.lbl && sk1 === 'PFDSET' && sk2.p === 'pfd', `PFD 소프트키 — 띠에 12칸(Map Range · Sensors · Hover Position · SIM) · 'PFD Settings' 를 누르면 ${sk1} · 위쪽은 PFD 팝아웃(${sk2.p})`);
   // FCP 빈 자리 — PFD 팝아웃(FCP SIMPLE)
   await click('fcpR', 100, 40);
   const pop = await page.evaluate(() => { const p = ckConPop; toggleConsolePop(null); return p; });

@@ -16,7 +16,8 @@ export async function run(page, t) {
                 ovhd: (document.getElementById('ovhd-wrap').parentElement || {}).id, lcon: (document.getElementById('lcon-wrap').parentElement || {}).id,
                 cdu: ((document.getElementById('cdu-ov') || {}).parentElement || {}).id, scale: document.getElementById('map3d').classList.contains('sim3d'),
                 btns: ['ckpit-btn', 'lconc-btn', 'upperc-btn'].every(vis),
-                fly: ['gyro-btn', 'rotor-3d', 'sim3d-btn'].map(id => vis(id)), stick: vis('vstick-btn') };
+                fly: ['gyro-btn', 'rotor-3d'].map(id => vis(id)), stick: vis('vstick-btn'), simBtn: vis('sim3d-btn') };
+    simModeBtnPress(); o.simLock = simModeOn;                      // Cockpit Mode — SIM 단추로도 끄지 않는다
     // 화면을 누르면 크게(팝아웃)
     document.querySelector('#sim-ckpit canvas.ck-scr[data-i="0"]').click(); await w(300);
     o.pop = ckConPop; toggleConsolePop(null); await w(200);
@@ -30,13 +31,13 @@ export async function run(page, t) {
   t.ok(A.solo === 'm3d' && A.cam && A.pitch > 80 && !A.model && A.scale,
     `Cockpit Mode — 3D 를 화면 가득 · 1인칭 조종석 시야(카메라 피치 ${Math.round(A.pitch)}°) · 제 헬기 모형 · 축척은 감춘다`);
   t.ok(A.hdgUp && A.follow, 'Cockpit Mode 의 지도는 HDG↑ · 1인칭(헬기 따라가기)이 기본');
-  t.ok(A.sim, '종합판 — SIM 을 켠 채로 시작한다');
+  t.ok(A.sim && !A.simBtn && A.simLock, 'Cockpit Mode — SIM 을 저절로 켜고 SIM ON/OFF 단추는 없다(눌러도 꺼지지 않는다)');
   t.ok(A.panel && A.mfd === 4 && A.ovhd === 'ck-mini-ovhd' && A.lcon === 'ck-mini-lcon' && A.cdu === 'ck-mini-cdu' && A.btns,
     `조종석 패널 — MFD 넷 · 위아래 콘솔 · CDU 가 제자리에, 조종석 · LowerC · UpperC 버튼 (${A.ovhd} · ${A.lcon} · ${A.cdu})`);
   {
     const lockEd = await page.evaluate(() => typeof CYCLIC_LOCK !== 'undefined' && CYCLIC_LOCK);
-    if (lockEd) t.ok(!A.fly[0] && A.fly[1] && A.fly[2] && A.stick, '절차 훈련판 — 스틱 · 회전익 특성 · SIM 버튼은 종합판과 같고, 자이로(사이클릭)만 없다');
-    else t.ok(A.fly.every(v => v) && A.stick, '종합판 — 스틱 · 자이로 · 회전익 특성 · SIM 버튼을 모두 쓸 수 있다');
+    if (lockEd) t.ok(!A.fly[0] && A.fly[1] && A.stick, '절차 훈련판 — 스틱 · 회전익 특성은 종합판과 같고, 자이로(사이클릭)만 없다');
+    else t.ok(A.fly.every(v => v) && A.stick, '종합판 — 스틱 · 자이로 · 회전익 특성을 모두 쓸 수 있다');
   }
   t.ok(A.pop === 'pfd', '화면(MFD)을 누르면 가운데에 크게 뜬다');
   // (종합판은 SIM 이 켜진 채로 나온다 — 분할 화면의 3D 창에서 SIM 1인칭이면 조종석 패널이 계속 보일 수 있다)

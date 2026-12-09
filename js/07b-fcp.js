@@ -267,5 +267,39 @@ function pfdSkRender() {
     Object.entries(flags).forEach(([c, v]) => { if (el.classList.contains(c) !== v) el.classList.toggle(c, v); });
   });
 }
+// 캔버스에 소프트키 12칸 — Cockpit Mode 흰수리 PFD 화면 아래 띠(15b _ckKuhPfd) · 모양 · 색은 #pfd-sk(00-style)와 같다
+function pfdSkDrawTo(g, x, y, w, h) {
+  const M = SK_MENUS[skMenu] || SK_MENUS.TOP, n = 12, gap = Math.max(1, w * 0.004), kw = (w - gap * (n + 1)) / n, kh = h - gap * 2;
+  const blink = performance.now() % 1000 < 500;
+  g.save();
+  g.fillStyle = '#111418'; g.fillRect(x, y, w, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) {
+    const it = M[i] || {}, kx = x + gap + i * (kw + gap), ky = y + gap;
+    const lbl = String((typeof it.lbl === 'function' ? it.lbl() : it.lbl) || ''), ck = it.cls ? it.cls() : '';
+    let fg = it.dim && it.dim() ? '#7d848b' : '#fff';
+    if (ck === 'ackw' || ck === 'ackc') {   // 승인 안 한 경고 · 주의 — 1초 점멸(skAckW · skAckC)
+      g.fillStyle = blink ? (ck === 'ackw' ? '#c01010' : '#ffb000') : '#222';
+      fg = blink ? (ck === 'ackw' ? '#fff' : '#000') : (ck === 'ackw' ? '#ff5050' : '#ffb000');
+    } else {
+      const gr = g.createLinearGradient(0, ky, 0, ky + kh);
+      gr.addColorStop(0, '#5b6168'); gr.addColorStop(0.55, '#33383e'); gr.addColorStop(1, '#262a2f'); g.fillStyle = gr;
+    }
+    g.fillRect(kx, ky, kw, kh);
+    g.strokeStyle = '#0b0c0e'; g.lineWidth = Math.max(1, w * 0.002); g.strokeRect(kx, ky, kw, kh);
+    if (!lbl) continue;
+    const lines = lbl.split(/<br\s*\/?>/i).map(t => t.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim());
+    const sub = it.sub ? String(it.sub() || '') : '';
+    let fs = Math.min(kh * 0.3, kw * 0.22);
+    g.font = `bold ${fs}px Arial, Helvetica, sans-serif`;
+    const wide = Math.max(...lines.map(t => g.measureText(t).width), sub ? g.measureText(sub).width : 0);
+    if (wide > kw * 0.92) { fs *= kw * 0.92 / wide; g.font = `bold ${fs}px Arial, Helvetica, sans-serif`; }
+    const rows = lines.length + (sub ? 1 : 0), lh = fs * 1.08, top = ky + kh * 0.45 - (rows - 1) * lh / 2;
+    g.fillStyle = fg; lines.forEach((t, j) => g.fillText(t, kx + kw / 2, top + j * lh));
+    if (sub) { g.fillStyle = '#00e5ff'; g.fillText(sub, kx + kw / 2, top + lines.length * lh); }
+    if (!ck && it.on && it.on()) { g.fillStyle = '#22e022'; g.fillRect(kx + kw * 0.22, ky + kh * 0.86, kw * 0.56, Math.max(1.5, kh * 0.08)); }   // 켜진 칸 — 아래 녹색 바
+  }
+  g.restore();
+}
 try { _pfdSkBuild(); } catch (e) { _swallow(e); }
 frameOn('pfdSoftkeys', pfdSkRender, 4); // 그림만(단순화 23 — 한 그림 박자 · 창이 숨으면 쉰다)

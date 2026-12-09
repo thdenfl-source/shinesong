@@ -46,10 +46,11 @@ const CKPIT_SCR = acIs('cn235') ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
   // 흰수리 — 실기 계기판(사진) 배치: 화면 넷 위에 MWP · 가운데 혹에 ISI · EGPWS, 아래 줄에 FCP · 시계 · PIP · 점화 스위치(36c-kuhpanel.js)
-  { k: 'pfd', x: 229, y: 528, w: 242, h: 146 },    // PFD
-  { k: 'sysL', x: 527, y: 528, w: 242, h: 146 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
-  { k: 'sys', x: 831, y: 528, w: 242, h: 146 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
-  { k: 'pfd', x: 1129, y: 528, w: 242, h: 146 },   // 부조종사 PFD
+  //   베젤은 얇게(화면 둘레 6) — 화면을 베젤 자리(215~485 · 515~703)까지 키우고 PFD 아래에는 소프트키 12칸(07b pfdSkDrawTo)
+  { k: 'pfd', x: 221, y: 521, w: 258, h: 176 },    // PFD
+  { k: 'sysL', x: 519, y: 521, w: 258, h: 176 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
+  { k: 'sys', x: 825, y: 521, w: 258, h: 176 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
+  { k: 'pfd', x: 1123, y: 521, w: 258, h: 176 },   // 부조종사 PFD
 ];
 const CKPIT_KUH = CKPIT_SCR.some(s => s.k === 'sysL');   // 흰수리 계기판(36c-kuhpanel.js 가 앞면 · 계기를 얹는다)
 // 조종석 안의 작은 콘솔 자리(그림 좌표) — 상부(위 가운데 · 앞유리 기둥 위) · 하부(아래 가운데 · 화면 아래로 넘친다)
@@ -355,6 +356,7 @@ function _ckpitSvg() {
   const bez = CKPIT_SCR.map(s => {
     if (s.k === 's92G') return '';
     if (S92) return s.du === CKPIT_S92RDR ? _ckpitS92RBez(s.x - 15, s.y - 15) : _ckpitS92Bez(s.x - 29, s.y - 29);
+    if (CKPIT_KUH) return `<rect x="${s.x - 6}" y="${s.y - 6}" width="${s.w + 12}" height="${s.h + 12}" rx="5" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${s.x - 1}" y="${s.y - 1}" width="${s.w + 2}" height="${s.h + 2}" fill="#050607"/>`;   // 흰수리 — 얇은 베젤(가짜 키 없음)
     const x = s.x - 14, y = s.y - 12, w = s.w + 28, h = s.h + (PAN ? 24 : 40);   // 팬더 — 아래 소프트키 띠가 없다(계기판 한 장)
     let keys = '';
     if (PAN) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="url(#ck-bez)" stroke="#0c0d0f" stroke-width="2"/><rect x="${s.x - 2}" y="${s.y - 2}" width="${s.w + 4}" height="${s.h + 4}" fill="#050607"/>`;
@@ -512,7 +514,7 @@ function _ckpitEl() {
     ? `<canvas class="ck-scr" data-i="${i}" data-du="${s.du}" data-no-fcp="1" data-act="ckS92Du" data-arg='["${s.du}"]' title="${s.du === CKPIT_S92RDR ? 'RADAR' : 'DU ' + s.du.slice(2)} — 눌러 크게(${s.du === 'du5' ? 'PFD' : 'SYSTEM'} 팝아웃 · 베젤 키째)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
     : CKPIT_DUAL && (s.k === 'sys' || s.k === 'sysL')
     ? `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="ckSideTap" data-arg='["${s.k === 'sysL' ? 'L' : 'R'}","sysp"]' title="${s.k === 'sysL' ? 'MFD1 — 왼쪽 CDU 가 고른 화면' : 'MFD2 — 오른쪽(기장석) CDU 가 고른 화면'} · 눌러 그쪽 CDU 로 · 크게(SYSTEM 팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
-    : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
+    : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)${CKPIT_KUH && s.k === 'pfd' ? ' · 아래 띠는 소프트키(누르면 그 키)' : ''}" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
     _ckpitS92Keys(pct) +
     (CKPIT_KUH && typeof kuhPanelHtml === 'function' ? kuhPanelHtml(pct) : '') +
     Object.entries(CKPIT_CON).map(([k, c]) =>
@@ -588,7 +590,7 @@ function ckpitDraw() {
       else if (s.k === 'pan') { if (typeof pantherDrawWide === 'function') pantherDrawWide(c); else if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }   // 칸에 가득(좌 · 가운데 · 우 묶음을 펼친다)
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
       else if (s.du) { if (typeof s92DuPaint === 'function') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); s92DuPaint(g, c, 0, 0, W, H, s.du, false); } }   // S-92 DU 다섯 — 저마다 제 화면(63d-s92du.js)
-      else if (s.k === 'pfd') { drawPfdTo(c); }
+      else if (s.k === 'pfd') { if (CKPIT_KUH) _ckKuhPfd(c, W, H); else drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }
       else if (s.k === 'sys' || s.k === 'sysL') {   // MFD1 · MFD2 — 그쪽 CDU 가 고른 화면(18-system.js sysSideUse)
         const draw = () => _ckSysMfd(c, W, H);
@@ -600,6 +602,26 @@ function ckpitDraw() {
   if (CKPIT_KUH && typeof kuhPanelDraw === 'function') kuhPanelDraw(el);   // 흰수리 계기판 계기(MWP · ISI · EGPWS · FCP · 시계 · PIP · 점화)
 }
 // MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
+// 흰수리 PFD — 위는 PFD(제 캔버스에 그려 옮긴다) · 아래 띠는 소프트키 12칸(07b pfdSkDrawTo · PC PFD 와 같은 SK_MENUS)
+const CK_SK_H = 0.13;   // 화면 높이에 대한 소프트키 띠 비율
+function _ckKuhPfd(c, W, H) {
+  const sh = Math.round(H * CK_SK_H), off = c._pfdOff || (c._pfdOff = Object.assign(document.createElement('canvas'), { _ckPfdOff: true }));
+  if (off.width !== W || off.height !== H - sh) { off.width = W; off.height = H - sh; }
+  drawPfdTo(off);
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(off, 0, 0);
+  pfdSkDrawTo(g, 0, H - sh, W, sh);
+}
+// 소프트키 누름 — 띠 안이면 그 칸(pfdSkPress) · 띠 위는 그대로 PFD 팝아웃(data-act toggleConsolePop)
+function _ckSkHit(ev) {
+  const c = ev.target;
+  if (!CKPIT_KUH || !c || !c.classList || !c.classList.contains('ck-scr')) return null;
+  const s = CKPIT_SCR[+c.dataset.i], r = c.getBoundingClientRect();
+  if (!s || s.k !== 'pfd' || !(r.width > 0 && r.height > 0)) return null;
+  const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+  return fy >= 1 - CK_SK_H && fy <= 1 && fx >= 0 && fx <= 1 ? { i: Math.min(11, Math.floor(fx * 12)) } : null;
+}
+panelHitReg(_ckSkHit, h => { pfdSkPress(h.i); ckpitDraw(); });
 function _ckSysMfd(c, W, H) {
   const pg = typeof sysPage !== 'undefined' ? sysPage : 'asys_fuel';
   if (typeof sysDrawTo === 'function') sysDrawTo(c, pg);
