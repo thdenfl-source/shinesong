@@ -122,6 +122,17 @@ export async function run(page, t) {
   t.ok(C.oeiSkip || (C.oei2 === 'HI' && C.oeiLo === 'LOW' && C.limLo === 600 && C.oeiHi === 'HI' && C.limHi === 150), 'OEI 스위치 — 한 엔진일 때 누를 때마다 HI(2.5분) ↔ LOW(10분) · 두 엔진이면 바뀌지 않는다');
   t.ok(C.cycL, '사이클릭 — 왼쪽 좌석도 오른쪽과 같은 방향 · 4-WAY BEEP 화살표는 왼쪽으로 30° 틀어짐');
   t.ok(C.cycPop && C.closed, '사이클릭을 크게 띄우고 ✕ 로 닫는다');
+  // 좌우 뒤집은 그립(flip) — 그립 모양만 거울 · 글자는 바로 읽힌다 · PTT 이름은 단추의 거울 쪽(왼쪽)
+  const FL = await page.evaluate(() => {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:380px';
+    d.innerHTML = kgCyclicSvg('fl', true); document.body.appendChild(d);
+    const tx = [...d.querySelectorAll('text')], m = tx.map(e => e.getScreenCTM().a);
+    const ptt = tx.find(e => e.textContent === 'PTT').getBoundingClientRect(), btn = d.querySelector('[data-kg="ptt"]').getBoundingClientRect();
+    const n0 = (kgCyclicSvg('nf').match(/<text /g) || []).length;
+    const r = { n: tx.length, n0, readable: m.every(a => a > 0), side: ptt.right <= btn.left + 1, after: !/matrix\(-1/.test(kgCyclicSvg('nf')) };
+    d.remove(); return r;
+  });
+  t.ok(FL.n > 0 && FL.n === FL.n0 && FL.readable && FL.side && FL.after, `좌우 뒤집은 사이클릭 — 글자 ${FL.n}개 모두 바로 읽힘 · PTT 이름은 단추 왼쪽 · 뒤집지 않은 그림엔 영향 없음`);
 
   // ── 일반 화면(창 탭 CYC·COLL) — 컬렉티브 · 사이클릭 · 누르면 그대로 조작 ──
   const G = await page.evaluate(async () => {
