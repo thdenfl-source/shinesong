@@ -42,16 +42,20 @@ try {
 function _kpStbySave() { const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]])); consoleSave('kuhStby', () => ({ eg: pick(kpEg, KP_EG_KEEP), isi: pick(kpIsi, KP_ISI_KEEP), rng: kp.egRng })); }
 function kpPressed(it, k) { const p = kp.press; return !!p && p.it === it && p.k === k && performance.now() - p.t < 180; }
 // ── 계기판 앞면(SVG — 15b _ckpitSvg 가 화면 베젤보다 먼저 그린다) ──
-//   회색 앞면(PFD · MFD 자리도 아래 띠 — FCP · 시계 · PIP 줄과 같은 색 · 사용자 요청) · 위 테(차양 끝) · 가운데 혹(ISI · EGPWS 자리) · 아래 둥근 끝 · 나사
+//   앞면은 하부 콘솔(페디스털 · #lcon-wrap .ov-plate)과 같은 조금 밝은 검은 판(위 왼쪽 빛 반사까지 · 사용자 요청 — PFD · MFD 자리도 아래 띠와 같은 색) ·
+//   위 테(차양 끝) · 가운데 혹(ISI · EGPWS 자리) · 아래 둥근 끝 · 나사
 function kuhPanelFace() {
   const top = 'M150 522 C150 494 172 476 210 476 L640 476 C664 476 674 468 686 448 C698 428 708 414 736 414 L864 414 C892 414 902 428 914 448 C926 468 936 476 960 476 L1390 476 C1428 476 1450 494 1450 522';
   const sc = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#6f7377" stroke="#3a3d40" stroke-width="1"/><path d="M${x - 2} ${y}H${x + 2}" stroke="#2a2c2f" stroke-width="1"/>`;
-  return `<!-- 흰수리 계기판 앞면(사진 — 회색 판 · 차양 테 · 가운데 혹) -->
-  <linearGradient id="kp-face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#83878b"/><stop offset="1" stop-color="#7e8286"/></linearGradient>
-  <path d="${top} L1450 762 Q1450 798 1412 798 L188 798 Q150 798 150 762 Z" fill="url(#kp-face)" stroke="#2a2c2f" stroke-width="2"/>
-  <path d="${top}" fill="none" stroke="#1d1f22" stroke-width="13" stroke-linecap="round"/>
-  <path d="${top}" fill="none" stroke="#4c5054" stroke-width="2" transform="translate(0 -5)"/>
-  <path d="M150 704 H1450" stroke="#6b6f73" stroke-width="1.2" opacity=".7"/>
+  const face = `${top} L1450 762 Q1450 798 1412 798 L188 798 Q150 798 150 762 Z`;
+  return `<!-- 흰수리 계기판 앞면(사진 배치 — 하부 콘솔과 같은 검은 판 · 차양 테 · 가운데 혹) -->
+  <linearGradient id="kp-face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#303034"/><stop offset=".5" stop-color="#2a2a2e"/><stop offset="1" stop-color="#252528"/></linearGradient>
+  <linearGradient id="kp-face-gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset=".38" stop-color="#fff" stop-opacity=".014"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <path d="${face}" fill="url(#kp-face)" stroke="#111" stroke-width="2"/>
+  <path d="${face}" fill="url(#kp-face-gl)"/>
+  <path d="${top}" fill="none" stroke="#141517" stroke-width="13" stroke-linecap="round"/>
+  <path d="${top}" fill="none" stroke="#45474b" stroke-width="2" transform="translate(0 -5)"/>
+  <path d="M150 704 H1450" stroke="#3e3f44" stroke-width="1.2" opacity=".8"/>
   ${[[170, 500], [1430, 500], [170, 780], [1430, 780], [800, 790], [690, 500], [910, 500]].map(([x, y]) => sc(x, y)).join('')}`;
 }
 // 캔버스 칸(15b _ckpitEl 이 화면 칸 뒤에 넣는다)
