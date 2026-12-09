@@ -228,10 +228,11 @@ function sysSndState() {
   try {
     const on = typeof ovhdGet === 'function' && ovhdGet('apuContr') === 'ON';
     const t = on && typeof _apuOnT !== 'undefined' && _apuOnT !== null ? (performance.now() - _apuOnT) / 1000 : 0;
-    o.apu.on = on;
-    o.apu.phase = !on ? 'OFF' : t < 17 ? 'START' : 'RUN';
+    const cut = on && typeof apuCutFrac === 'function' ? apuCutFrac() : 0;   // APU T 핸들 연료 차단 — 0~1 동안 잦아들어 멎는다(18b-sys-cdu.js)
+    o.apu.on = on && cut < 1;
+    o.apu.phase = !o.apu.on ? 'OFF' : t < 17 ? 'START' : 'RUN';
     // 시동 — 처음 4초는 시동기만(0 → 0.3), 점화 뒤 17초까지 1 로 차오름
-    o.apu.spool = !on ? 0 : t < 4 ? 0.3 * t / 4 : Math.min(1, 0.3 + 0.7 * (t - 4) / 13);
+    o.apu.spool = !o.apu.on ? 0 : (t < 4 ? 0.3 * t / 4 : Math.min(1, 0.3 + 0.7 * (t - 4) / 13)) * (1 - cut);
   } catch (e) { _swallow(e); }
   [1, 2].forEach(n => {
     let ph = 'RUN', ng = 0;

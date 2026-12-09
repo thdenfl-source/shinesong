@@ -62,7 +62,8 @@ const HELP_GUIDE_HTML = String.raw`
       노브는 <b>위치 글자를 누르면 그 위치로 바로</b>, 노브 몸통의 <b>왼쪽 절반 반시계 · 오른쪽 절반 시계</b>(휠도 됨) ·
       오른쪽 아래 <b>ZONES</b> 를 누르면 터치 영역이 테두리로 보입니다 ·
       덮개 스위치(TRAINING · FIRE EXTGH RESERVE)는 <b>덮개를 먼저 열고</b>(닫으면 제자리로) · CHIP DETECTOR TEST 와 EMB RST 는 누르는 동안만 ·
-      APU FIRE EXTGH T-핸들은 눌러 당기고 다시 눌러 넣습니다. 위치는 저장되고, 오른쪽 아래 <b>RESET</b> 으로 처음 위치로 돌립니다.
+      APU FIRE EXTGH T-핸들은 눌러 당기고 다시 눌러 넣습니다 — 당기면 <b>APU 연료 차단 · 소화기 ARM</b> 이 함께 걸려 APU 가 <b>5초 안에 저절로 멎고</b>(소화기는 FIRE EXTGH 를 MAIN · RESERVE 로 옮겨야 나갑니다),
+      다시 돌리려면 핸들을 넣고 APU CONTR 를 OFF → ON 합니다. 위치는 저장되고, 오른쪽 아래 <b>RESET</b> 으로 처음 위치로 돌립니다.
       <b>연동</b>: <b>TRAINING NO1/NO2 ENG TRNG</b> → SIM 의 <b>OEI 훈련</b> — 한쪽을 TRNG 로 올리면 그 엔진이 IDLE 로 줄고 남은 엔진이
       2.5분 정격(MTA 의 73%) → 연속 정격(64%)까지 냅니다(PFD 에 OEI 2.5MIN 타이머와 <b>ENG n TRNG</b>, 3D 의 ENG 버튼도 ENGn TRNG).
       둘 다 올리면 훈련이 걸리지 않고(AEO), 다 내리면 AEO 로 돌아옵니다.<br>

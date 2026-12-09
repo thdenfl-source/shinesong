@@ -1,7 +1,7 @@
 // ═══ 36a-fire.js — 화재 · 소화(흰수리 KUH-1CG · S-92 공통 — 같은 오버헤드 id 를 쓴다) ═══
 // 교범 비상절차 '엔진 화재' 순서 그대로:
 //   ① 해당 ENG FIRE T 핸들(TQS · S-92 글레어 T-HANDLE)을 당긴다 = ARM → 그 엔진 연료가 끊긴다(14-simmode.js simEngApply)
-//      APU 는 APU FIRE T 핸들(PULLED)
+//      APU 는 APU FIRE EXTGH T 핸들(PULLED) — APU 연료 차단 + 소화 ARM → APU 가 3초 안에 저절로 멎는다(18b-sys-cdu.js APU_CUT_MS · 교범 5초 이내)
 //   ② 오버헤드 FIRE EXTGH 덮개를 열고 MAIN(1번 병) 또는 RESERVE(2번 병) → ARM 된 곳으로 방출
 //   ③ 꺼지지 않으면 남은 병으로 한 번 더
 // 병은 둘 — 한 번 쓰면 빈다(FIRE EXTG M · FIRE EXTG R 조언). ARM 된 곳이 없으면 방출되지 않고 병도 남는다.
@@ -96,7 +96,7 @@ function firePanelRender() {
   w.innerHTML = `<div class="set-box diag-box"><div class="set-bar"><b>🔥 화재 · 소화</b><button class="sim-btn" data-fr="x">✕</button></div>
     ${Object.keys(FIRE_ZONES).map(z => row(FIRE_ZONES[z].name, `${st(z)}${arm(z)} ` + btn(`start:${z}:1`, '불 넣기', false) + btn(`start:${z}:2`, '잘 안 꺼지는 불(2병)', false))).join('')}
     ${row('소화기 병', `MAIN <b class="${fireSys.btl.MAIN ? 'ok' : 'bad'}">${fireSys.btl.MAIN ? '참' : '빔'}</b> · RESERVE <b class="${fireSys.btl.RESERVE ? 'ok' : 'bad'}">${fireSys.btl.RESERVE ? '참' : '빔'}</b> ` + btn('reset', '모두 끄고 병 채우기', false))}
-    <div class="set-note">조작: ① 해당 ENG FIRE T 핸들 당김(ARM — 그 엔진 연료 차단) ② 오버헤드 FIRE EXTGH 덮개 열고 MAIN 또는 RESERVE → ARM 된 곳으로 방출 ③ 꺼지지 않으면 남은 병.
+    <div class="set-note">조작: ① 해당 ENG FIRE T 핸들 당김(ARM — 그 엔진 연료 차단) · APU 는 APU FIRE EXTGH T 핸들 당김(APU 연료 차단 · ARM — 5초 안에 APU 자동 정지) ② 오버헤드 FIRE EXTGH 덮개 열고 MAIN 또는 RESERVE → ARM 된 곳으로 방출 ③ 꺼지지 않으면 남은 병.
     ARM 된 곳이 없으면 방출되지 않습니다.</div></div>`;
 }
 try { appRegister({ toggleFirePanel, fireStart, fireReset, fireDischarge }); } catch (e) { _swallow(e); }
