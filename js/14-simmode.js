@@ -601,7 +601,7 @@ function simOeiToggle() {
 let simEngFail = 2, simEngTrng = false;
 // ── 엔진마다의 상태 ── 'FLY'(출력을 낸다) · 'IDLE' · 'TRNG'(훈련으로 줄임 — IDLE 로 보인다) · 'OFF'(멎음)
 // 상부 콘솔(17-upper.js)의 조작으로 정한다:
-//   TQS PCD — OFF · IDLE · FLY        · FUEL CLOSE · T HANDLE ARM → 그 엔진 OFF
+//   TQS PCD — OFF · IDLE · FLY        · FUEL CLOSE → 그 엔진 OFF · T HANDLE ARM → 3초 뒤 OFF(남은 연료)
 //   TRAINING NO1/NO2 ENG TRNG — 한쪽만 올리면 그 엔진을 줄인 OEI 훈련(둘 다면 걸리지 않는다)
 //   3D 의 ENG 버튼 — AEO · OEI(2번 고장) · IDLE(두 엔진)
 // 출력을 내는 엔진 수가 simEng(2 AEO · 1 OEI · 0 동력 없음)다 — 남은 엔진은 2.5분 → 연속 정격까지.
@@ -614,7 +614,8 @@ function simEngApply(quiet) {
   [1, 2].forEach(n => {
     const pcd = g('pcd' + n), fire = g('fire' + n);
     let v = pcd === 'OFF' ? 'OFF' : pcd === 'IDLE' ? 'IDLE' : 'FLY';
-    if (g('fuel' + n) === 'CLOSE' || fire === 'ARM') v = 'OFF';            // FUEL CLOSE · T HANDLE ARM → 연료가 끊긴다
+    // FUEL CLOSE → 곧바로 · T HANDLE ARM → 연료 차단 밸브가 닫혀 3초 뒤(36-kuhsys.js engTCut — 넣어도 PCD OFF 까지 멎은 채)
+    if (g('fuel' + n) === 'CLOSE' || (typeof engTCut === 'function' ? engTCut(n) : fire === 'ARM')) v = 'OFF';
     if (typeof fadecRun === 'function' && !fadecRun(n)) v = 'OFF';        // T700 FADEC — 시동 중 · 실패 · 멈춤이면 돌지 않는다(36-kuhsys.js)
     st[n] = v;
   });

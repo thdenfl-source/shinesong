@@ -69,7 +69,7 @@ const HELP_GUIDE_HTML = String.raw`
       둘 다 올리면 훈련이 걸리지 않고(AEO), 다 내리면 AEO 로 돌아옵니다.<br>
       <b>TQS</b>(UPPER 창 아래 — 엔진 출력 조절장치): <b>PCD 레버</b> 둘(OFF · IDLE · FLY — 위치 글자 쪽을 누른다. FLY 에서 내리면 IDLE 에서 한 번 멈추고(누름쇠)
       한 번 더 눌러야 OFF), <b>MTRING</b> 버튼, 엔진마다 <b>FUEL</b>(OPEN · CLOSE)과 <b>T HANDLE</b>(UNARMED · ARM).
-      SIM 에서 엔진마다: PCD FLY → 출력 · IDLE → IDLE · OFF 또는 FUEL CLOSE 또는 T HANDLE ARM → 멎음. 한 엔진만 출력이면 OEI(2.5분 → 연속 정격),
+      SIM 에서 엔진마다: PCD FLY → 출력 · IDLE → IDLE · OFF 또는 FUEL CLOSE → 멎음 · T HANDLE ARM → 연료 차단 · 소화 ARM 뒤 5초 안에(3초) 멎음(핸들을 넣어도 PCD OFF → IDLE/FLY 로 다시 시동해야 돈다). 한 엔진만 출력이면 OEI(2.5분 → 연속 정격),
       둘 다 없으면 동력 없는 오토로테이션입니다(PFD 경고 ENG IDLE / ENG OFF). 3D 의 ENG 버튼(AEO · OEI · IDLE)도 그대로 씁니다.
       그림 7 대로 SRCH LT · NAV LTS 는 NORM/IR, DISPLAY 는 DAY/NIGHT/NVG, APU/GPU 는 GPU/OFF/APU GEN(GPU 는 땅 위에서만 전원), TRAINING 은 NORM/TRNG 입니다.<br>
       <b>3D 화면의 계기</b> — 3D 지도가 떠 있으면(3D 단독 · 3D 탭 창 · 2D 지도 위 3D) 그 <b>왼쪽 위</b>에

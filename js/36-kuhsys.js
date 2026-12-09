@@ -166,15 +166,53 @@ const _fe = n => ({ n, ph: null, ng: 0, tgt: 15, np: 0, eop: 0, eopT: 99, t: 0, 
                     stCool: 0, consec: 0, lastTry: 0, motor: 0, motorN: 0, motorCool: 0, ign: 0, ignN: 0, ignCool: 0,
                     cool90: 0, post5: 0, lock: 0, idle1: 0, fault: null, faultAlt: 0, why: '', pfl: [], adv: '' });
 const fadec = { e: { 1: _fe(1), 2: _fe(2) }, on: true };
+// ENG FIRE T 핸들(TQS fire1 · fire2 / S-92 글레어 #1 · #2 T-HANDLE) — 당기면(ARM) 그 엔진 연료 차단 밸브가 닫히고 소화기가 무장된다(36a-fire.js).
+//   관에 남은 연료로 ENG_CUT_MS 더 돌다가 저절로 멎는다(교범 5초 이내 — APU T 핸들과 같다 · 18b-sys-cdu.js APU_CUT_MS).
+//   소화기는 당기기만 해서는 나가지 않고 오버헤드 FIRE EXTGH 를 MAIN · RESERVE 로 옮겨야 나간다.
+//   핸들을 다시 넣어도 저절로 다시 돌지 않는다 — PCD 를 OFF 로 내렸다가 IDLE/FLY 로 올려 시동한다(FUEL CLOSE 는 곧바로 끊긴다).
+const ENG_CUT_MS = 3000;
+const _engCut = { 1: { t: null, live: false, said: false }, 2: { t: null, live: false, said: false } };
+[1, 2].forEach(n => { if (_ksOv('fire' + n, 'UNARMED') === 'ARM') Object.assign(_engCut[n], { t: performance.now() - ENG_CUT_MS, said: true }); });   // 저장된 위치 — 당겨 있으면 이미 끊김
+function _engCutSync(n) {
+  const c = _engCut[n], arm = _ksOv('fire' + n, 'UNARMED') === 'ARM', pcd = _ksOv('pcd' + n, 'FLY');
+  if (!arm && pcd === 'OFF') { c.t = null; c.live = false; c.said = false; }            // 핸들을 넣고 PCD OFF — 풀린다(다음은 평소 시동)
+  else if (arm && c.t === null) {
+    c.live = pcd !== 'OFF' && _ksOv('fuel' + n, 'OPEN') !== 'CLOSE' && !['OFF', 'ABORT', 'MOTOR'].includes(fadec.e[n].ph);
+    c.t = performance.now() - (c.live ? 0 : ENG_CUT_MS); c.said = !c.live;                 // 이미 멎어 있으면 곧바로 · 알림 없이
+  }
+  return c;
+}
+// T 핸들로 이 엔진 연료가 끊겼나 — 당긴 뒤 ENG_CUT_MS 가 지났다(핸들을 넣어도 PCD OFF 까지 그대로)
+function engTCut(n) { const c = _engCutSync(n); return c.t !== null && performance.now() - c.t >= ENG_CUT_MS; }
+// 0.1초마다 — 연료가 다 끊긴 그때 엔진을 멈추고 알린다(FADEC 이 꺼져 있어도 · 14-simmode.js simEngApply)
+function engCutStep() {
+  [1, 2].forEach(n => {
+    const c = _engCut[n];
+    if (c.said || !engTCut(n)) return;
+    c.said = true;
+    try { if (typeof simEngApply === 'function') simEngApply(true); } catch (e) { _swallow(e); }
+    _fSay(`ENG${n} 정지 — 연료 차단(T 핸들) · 다시 돌리려면 핸들을 넣고 PCD OFF → IDLE/FLY`);
+  });
+}
+try {
+  ovhdOn((id, v) => {
+    const n = id === 'fire1' ? 1 : id === 'fire2' ? 2 : 0;
+    if (!n || v !== 'ARM') return;
+    const c = _engCutSync(n), fresh = c.live && performance.now() - c.t < 200;
+    _fSay(`ENG${n} T 핸들 당김 — 연료 차단 · 소화 ARM` + (fresh ? ` · ${ENG_CUT_MS / 1000}초 안에 ENG${n} 정지` : ''));
+  });
+} catch (e) { _swallow(e); }
 function _fLever(n) {
   const p = _ksOv('pcd' + n, 'FLY');
-  if (_ksOv('fuel' + n, 'OPEN') === 'CLOSE' || _ksOv('fire' + n, 'UNARMED') === 'ARM') return 'OFF';
+  if (_ksOv('fuel' + n, 'OPEN') === 'CLOSE' || engTCut(n)) return 'OFF';
   return p === 'OFF' ? 'OFF' : p;
 }
 // 시뮬레이터가 이 엔진을 돌릴까(14-simmode.js simEngApply) — RUN 일 때만. Bell 206 은 제 엔진 모형(27-b206coll.js)
 function fadecRun(n) { if (_ksB206() || !fadec.on) return true; const e = fadec.e[n]; return e.ph === null || e.ph === 'RUN'; }
 // 레버대로 곧바로(시작 상태 · 시나리오 · 검사)
 function fadecSync() {
+  [1, 2].forEach(n => { const c = _engCut[n], arm = _ksOv('fire' + n, 'UNARMED') === 'ARM';   // T 핸들도 지금 위치대로(당겨 있으면 이미 끊김)
+    Object.assign(c, { t: arm ? performance.now() - ENG_CUT_MS : null, live: false, said: arm }); });
   [1, 2].forEach(n => { const e = fadec.e[n]; e.ph = _fLever(n) === 'OFF' ? 'OFF' : 'RUN'; e.why = ''; e.t = 0; e.eopT = 99; if (e.ph === 'OFF') { e.ng = 0; e.np = 0; e.eop = 0; } });
   try { if (typeof simEngApply === 'function') simEngApply(true); } catch (e) { _swallow(e); }
 }
@@ -469,6 +507,7 @@ setInterval(() => {
   try { raStStep(dt); } catch (e) { _swallow(e); }
   try { sysTestStep(dt); } catch (e) { _swallow(e); }
   try { fadecStep(dt); } catch (e) { _swallow(e); }
+  try { engCutStep(); } catch (e) { _swallow(e); }
   try { mflStep(); } catch (e) { _swallow(e); }
   try { litApply(); } catch (e) { _swallow(e); }
   try { _ksRefresh(); } catch (e) { _swallow(e); }
