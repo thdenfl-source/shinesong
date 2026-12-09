@@ -59,7 +59,7 @@ function kuhPanelDraw(el) {
     const g = c.getContext('2d');
     g.setTransform(KP_K, 0, 0, KP_K, 0, 0); g.clearRect(0, 0, r.w, r.h);
     try {
-      if (k.startsWith('mwp')) _kpMwp(g, r);
+      if (k.startsWith('mwp')) _kpMwp(g, r, k);
       else if (k === 'isi') _kpIsi(g, r);
       else if (k === 'egpws') _kpEgpws(g, r);
       else if (k.startsWith('fcp')) _kpFcp(g, r);
@@ -73,29 +73,32 @@ const _kpT = (g, t, x, y, fs, col, a = 'center', b = 'bold') => { g.fillStyle = 
 const _kpRR = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
 const _kpScrew = (g, x, y, r = 3) => { g.fillStyle = '#8a8e92'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#3a3d40'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x - r * 0.6, y); g.lineTo(x + r * 0.6, y); g.stroke(); };
 function _kpNight() { try { return (ovhdGet('display') || 'DAY') !== 'DAY'; } catch (e) { return false; } }
-// ── MWP(주 경고 패널 — 사진: WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV) ──
+// ── MWP(주 경고 패널) — 부조종사석(왼쪽 · 사진): WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV
+//   기장석(오른쪽)은 거울처럼 반대로: PRESS TO REV REV │ CAUT ◂PRESS TO RESET▸ WARN(교범 · 사용자 확인) ──
 function kpMwpState() {
   const lt = lampTestOn, act = [...casAct.values()];
   let rev = false; try { rev = mfdRevPending() || pfdRevMode(); } catch (e) { _swallow(e); }
   return { warn: lt || casAckPending() === 'W' || act.some(m => m.lvl === 1 && !m.ack), caut: lt || act.some(m => m.lvl === 2 && !m.ack), rev: lt || rev };
 }
-const KP_MWP_LAMP = { WARN: [38, '#e01818', '#3a0000'], CAUT: [96, '#2a2a24', '#ffb000'], REV: [140, '#2a2a24', '#ffb000'] };
-function _kpMwp(g, r) {
-  const st = kpMwpState(), leg = _kpNight() ? '#38e038' : '#d4d7da';
+const KP_MWP_LAMP = { WARN: [38, '#e01818', '#3a0000'], CAUT: [96, '#2a2a24', '#ffb000'], REV: [140, '#2a2a24', '#ffb000'] };   // 왼쪽 판의 램프 왼쪽 끝(너비 22)
+// 그 판의 x — 기장석(mwpR)은 좌우를 뒤집는다(w: 그릴 것의 너비)
+function kpMwpX(k, x, w = 0) { return k === 'mwpR' ? KP_ITEMS.mwpR.w - x - w : x; }
+function _kpMwp(g, r, k) {
+  const st = kpMwpState(), leg = _kpNight() ? '#38e038' : '#d4d7da', X = (x, w) => kpMwpX(k, x, w), m = k === 'mwpR' ? -1 : 1;
   g.fillStyle = '#0c0d0e'; _kpRR(g, 0, 0, r.w, r.h, 2.5); g.fill();
   _kpScrew(g, 7, r.h / 2, 3.4); _kpScrew(g, r.w - 7, r.h / 2, 3.4);
-  for (const [t, [x, bg, fg]] of Object.entries(KP_MWP_LAMP)) {
-    const on = t === 'WARN' ? st.warn : t === 'CAUT' ? st.caut : st.rev;
+  for (const [t, [x0, bg, fg]] of Object.entries(KP_MWP_LAMP)) {
+    const on = t === 'WARN' ? st.warn : t === 'CAUT' ? st.caut : st.rev, x = X(x0, 22);
     g.fillStyle = '#7c8084'; g.fillRect(x - 1.5, 3.5, 25, 23);                       // 회색 테(사진)
     g.fillStyle = on ? bg : '#3b3e41'; g.fillRect(x, 5, 22, 20);
     if (on && t === 'WARN') { g.shadowColor = '#ff3020'; g.shadowBlur = 6; g.fillRect(x, 5, 22, 20); g.shadowBlur = 0; }
     _kpT(g, t, x + 11, 15.5, 5.6, on ? fg : '#55584f');                             // 꺼지면 희미한 새김 글자
   }
   // ◂ PRESS TO RESET ▸ — WARN 과 CAUT 사이 · │ 가름 · PRESS TO REV
-  [['PRESS', 10.5], ['TO', 15], ['RESET', 19.5]].forEach(([t, y]) => _kpT(g, t, 77, y, 3.6, leg));
-  g.fillStyle = leg; [[64, 1], [90, -1]].forEach(([x, s]) => { g.beginPath(); g.moveTo(x - s * 1.6, 15); g.lineTo(x + s * 1.4, 13); g.lineTo(x + s * 1.4, 17); g.closePath(); g.fill(); });
-  g.strokeStyle = leg; g.lineWidth = 1; g.beginPath(); g.moveTo(128, 4); g.lineTo(128, 26); g.stroke();
-  [['PRESS', 10.5], ['TO', 15], ['REV', 19.5]].forEach(([t, y]) => _kpT(g, t, 178, y, 3.6, leg));
+  [['PRESS', 10.5], ['TO', 15], ['RESET', 19.5]].forEach(([t, y]) => _kpT(g, t, X(77), y, 3.6, leg));
+  g.fillStyle = leg; [[64, 1], [90, -1]].forEach(([x0, s0]) => { const x = X(x0), s = s0 * m; g.beginPath(); g.moveTo(x - s * 1.6, 15); g.lineTo(x + s * 1.4, 13); g.lineTo(x + s * 1.4, 17); g.closePath(); g.fill(); });   // 화살은 WARN · CAUT 쪽
+  g.strokeStyle = leg; g.lineWidth = 1; g.beginPath(); g.moveTo(X(128), 4); g.lineTo(X(128), 26); g.stroke();
+  [['PRESS', 10.5], ['TO', 15], ['REV', 19.5]].forEach(([t, y]) => _kpT(g, t, X(178), y, 3.6, leg));
 }
 // ── ISI(통합 예비 계기 — 사진: 네모 베젤 · 양옆 키 · 아래 노브 · 자세 화면) ──
 function _kpIsi(g, r) {
@@ -350,7 +353,7 @@ function kpHit(ev) {
   const p = _kpXY(ev); if (!p) return null;
   const { k, x, y } = p;
   if (k.startsWith('mwp')) {
-    for (const [t, [lx]] of Object.entries(KP_MWP_LAMP)) if (x >= lx - 3 && x <= lx + 25 && y >= 2 && y <= 28) return { a: t === 'REV' ? 'rev' : 'ack' };
+    for (const [t, [l0]] of Object.entries(KP_MWP_LAMP)) { const lx = kpMwpX(k, l0, 22); if (x >= lx - 3 && x <= lx + 25 && y >= 2 && y <= 28) return { a: t === 'REV' ? 'rev' : 'ack' }; }
     return { a: 'none' };
   }
   if (k.startsWith('fcp')) {
