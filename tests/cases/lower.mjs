@@ -22,6 +22,17 @@ export async function run(page, t) {
   t.eq(info.plates, 17, '판 열일곱 장(맨 위 ICE RATE · BLADE DE-ICE · SAR DF · 왼쪽 ⑰ ~ ⑪ · 빈 판 · 오른쪽 ⑥ ~ ⑩ · NOSE WHEEL LOCK/PARKING BRAKE)');
   t.ok(info.ctrls === info.defs && info.ctrls >= 60 && info.lamps === 14, `스위치·버튼이 다 그려진다 (${info.ctrls}/${info.defs}개 · 표시등 ${info.lamps})`);   // ⑮ VCCP 9개는 전탐석과 같은 면판(html)으로
   t.eq(info.panels.length, 0, `그림의 패널 글자가 다 있다${info.panels.length ? ' (없음: ' + info.panels.join(', ') + ')' : ''}`);
+  // 판 색 — 하부 콘솔(페디스털)은 조금 밝은 검은 판 · 상부 콘솔은 회색 그대로(같은 .ov-plate)
+  const plc = await page.evaluate(() => {
+    const rgb = el => (getComputedStyle(el).backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/g) || []).map(c => c.match(/\d+/g).map(Number));
+    const lo = rgb(document.querySelector('#lcon-wrap .ov-plate'));
+    const up = document.createElement('div'); up.className = 'ov-plate'; document.getElementById('ovhd-wrap').appendChild(up);
+    const u = rgb(up); up.remove();
+    const br = document.querySelector('#lcon-wrap .ov-br span');
+    return { lo, u, br: br ? getComputedStyle(br).backgroundColor : '' };
+  });
+  t.ok(plc.lo.length === 3 && plc.lo.every(c => Math.max(...c) <= 56 && Math.min(...c) >= 30) && plc.u.length === 3 && plc.u.every(c => Math.min(...c) >= 60) && plc.br === 'rgb(42, 42, 46)',
+    `하부 콘솔(페디스털) 판 — 조금 밝은 검은색 ${JSON.stringify(plc.lo)} · 묶음 글자 바탕 ${plc.br} · 상부 콘솔은 회색 그대로 ${JSON.stringify(plc.u)}`);
 
   const press = async (sel, hold = 0) => {
     const b = await page.locator(sel).first().boundingBox();

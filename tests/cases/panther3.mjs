@@ -98,8 +98,9 @@ export async function run(page, t) {
     return o; });
   t.ok(/2,450/.test(ap.cr) && ap.cr2 === '' && ap.ax2 === 'coll' && !ap.ct && ap.ct2 && ap.fly, `AFCS APM 2010 — FLY-UP(H.HT 70 → 40ft 자동 상승) · CR.HT 10~2,450ft(${ap.cr}) · ALT 60kt 아래 컬렉티브 축 · 선회 조화 40kt 위`);
   await click('lane1'); await click('lane2'); await get(() => { S.spd = 90; }); await click('cdv:alt'); const lane0 = await get(() => altHoldOn);
-  await click('cdv:ck'); await ticks(page, 400); const ckTxt = await get(() => [document.querySelector('#panrad [data-ld="cdv"]').textContent, document.querySelector('#panrad [data-ll="cdvfail"]').classList.contains('on')]);
-  await click('lane1'); await click('lane2'); await click('cdv:ck'); await ticks(page, 400); const ckOk = await get(() => document.querySelector('#panrad [data-ld="cdv"]').textContent);
+  // CHECK 글은 누른 뒤 4초만 뜬다 — 바쁠 때 박자를 기다리면 그 4초가 지나 빈 글을 읽는다(tests/flaky.md) · 누른 바로 뒤 그려서 읽는다
+  await click('cdv:ck'); const ckTxt = await get(() => { plcRender(); return [document.querySelector('#panrad [data-ld="cdv"]').textContent, document.querySelector('#panrad [data-ll="cdvfail"]').classList.contains('on')]; });
+  await click('lane1'); await click('lane2'); await click('cdv:ck'); const ckOk = await get(() => { plcRender(); return document.querySelector('#panrad [data-ld="cdv"]').textContent; });
   await click('fdC'); const fd1 = await get(() => [pans.fd.on, plc.fdx.coll]); await click('fdC'); const fd2 = await get(() => pans.fd.on);
   await page.evaluate(v => { S.spd = v; }, spd0);
   t.ok(!vor && !lane0 && ckTxt[0] === 'FAIL LANE' && ckTxt[1] && ckOk === 'CHECK OK' && fd1.join() === 'true,true' && !fd2,
