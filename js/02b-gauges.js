@@ -234,6 +234,15 @@ function b206Clock(g, cx, cy, R) {
   _b206Needle(g, cx, cy, R * 0.86, s * 6, R * 0.02, '#ff5a3a', 0.2);
   _b206Hub(g, cx, cy, R * 0.07);
 }
+// 크로노(초시계) 상태 하나 — 시계마다 { st: 'reset' | 'run' | 'stop', t0, acc }(팬더 태엽시계 · 흰수리 조종석 시계가 함께 쓴다)
+function chronoNew() { return { st: 'reset', t0: 0, acc: 0 }; }
+function chronoSec(c) { return (c.acc + (c.st === 'run' ? performance.now() - c.t0 : 0)) / 1000; }
+function chronoToggle(c) {                 // 서 있으면 가고 · 가면 선다(멈춘 뒤 다시 가면 이어 센다)
+  const now = performance.now();
+  if (c.st === 'run') { c.acc += now - c.t0; c.st = 'stop'; } else { c.st = 'run'; c.t0 = now; }
+  return c.st;
+}
+function chronoReset(c) { c.st = 'reset'; c.acc = 0; c.t0 = 0; return c.st; }
 // 9) 승강계 — 0 이 9시, 위로 오르면 시계 방향(+2,000 ft/min 까지), 내리면 반대
 function b206Vsi(g, cx, cy, R, vs) {
   _b206Case(g, cx, cy, R);
