@@ -31,6 +31,8 @@ export async function run(page, t) {
   t.ok(on1 === true, 'SRCH LT 를 누르면 서치라이트가 켜진다');
   const C = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
+    // 착륙등 모터가 목표에 닿을 때까지(벽시계 10초 안) — 박자 dt 가 0.3초로 잘려 바쁘면 펼치고 접는 데 4초가 넘는다(tests/flaky.md)
+    const ldgDone = async () => { const t0 = performance.now(); while (kgLt.ldgTgt !== null && performance.now() - t0 < 10000) await w(50); };
     const ra = window.radarAltFt; window.radarAltFt = () => 300;
     // LDG LT — ON/OFF · EXT 누르는 동안 펼친다 · RET 로 접는다
     envSet({ ldg: false }); kgLt.ldgE = 0; kgLt.ldgTgt = null;
@@ -39,7 +41,7 @@ export async function run(page, t) {
     kgPress('ldgOn'); o.ldgOn = env.ldg === true;
     { const sr = kgLt.srch; kgSrchSet(false); o.msgL = msg(); kgSrchSet(sr); }
     // 접혀 있다가 켜면 저절로 전방 30°(아래로 30°)까지 펼친다
-    for (let i = 0; i < 60 && kgLt.ldgTgt !== null; i++) await w(50);
+    await ldgDone();
     o.auto = kgLdgDown();
     // 착륙등은 서치라이트보다 밝고 더 멀리 닿는다
     { const L = kgBeams().find(b => b.az === 0 && b.k > 1); o.ldgBeam = L ? { k: L.k, reach: L.reach } : null; }
@@ -54,14 +56,14 @@ export async function run(page, t) {
     { const d = _ovhdDefs.stowSel; o.stowDef = d.t + '|' + d.pos.join(',') + '|' + ovhdGet('stowSel'); }
     kgSrchSet(true); kgLt.az = 40; kgLt.el = 50;
     ovhdSet('stowSel', 'LDG'); ovhdSet('stowSel', 'CTR');
-    for (let i = 0; i < 80 && kgLt.ldgTgt !== null; i++) await w(50);
+    await ldgDone();
     o.stowL = { off: env.ldg === false, e: kgLt.ldgE, srch: kgLt.srch };
     ovhdSet('stowSel', 'SRCH'); ovhdSet('stowSel', 'CTR');
     o.stowS = { off: !kgLt.srch, stow: !!(hsl.mv && hsl.mv.to === 'STOW') || hsl.stowed, sw: ovhdGet('stowSel') };   // 흰수리 — 외장형 탐조등을 끄고 접는다(STOW 25초)
     // SRCH LT — 접혀 있으면 INIT(8초) 뒤 저절로 켜진다(외장형 탐조등 HSL-1600)
     hsl.mv = null; hsl.stowed = true; hsl.lamp = false; hsl.lit = false; hsl.autoLamp = false; kgSrchSet(true); o.init = !!(hsl.mv && hsl.mv.to === 'INIT') && kgLt.srch;
     hslStep(9); hslStep(6); o.initLit = !hsl.stowed && hsl.lamp && hsl.lit;
-    kgPress('ldgOn'); for (let i = 0; i < 60 && kgLt.ldgTgt !== null; i++) await w(50); o.reOn = kgLdgDown(); kgSrchSet(true);
+    kgPress('ldgOn'); await ldgDone(); o.reOn = kgLdgDown(); kgSrchSet(true);
     // SRCH CTR — 오른쪽으로 돌리고 아래로
     hsl.az = 0; hsl.el = -45; srch.mode = 'EO'; kgPress('srchR'); _kgHold.tl -= 300; _kgHold.step(); _kgHoldStop(); kgPress('srchD'); _kgHold.tl -= 300; _kgHold.step(); _kgHoldStop();
     o.az = kgLt.az; o.el = kgLt.el; o.man = srch.mode === 'MAN' && hsl.az === kgLt.az;
