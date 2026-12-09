@@ -555,8 +555,8 @@ html.env-night #map3d .env-seafog { background: #0d1116; } html.env-dusk #map3d 
 html.ac-s92 .ctrl-bar, html.ac-s92 #fcp-btn { display: none !important; }   /* S-92 — 흰수리 FCP · 소프트키 대신 DU 베젤 라인 셀렉트 키(63d-s92du.js) */
 /* KA-32 센터 콘솔(62b-ka32con.js) — SVG 한 장 · 녹색 글자 밝기는 CONSOLE LT 노브(--kc-lit) · LT TEST 면 다 밝다 */
 /* ── 🔍 기능 찾기(65-find.js) · 🔥 화재 · 소화(36a-fire.js) — 다른 도구 창과 같은 겹창 ── */
-#find-wrap, #fire-wrap, #npxtab-wrap, #aisf-wrap, #gnss-wrap, #offn-wrap, #acwb-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
-#find-wrap .set-box, #fire-wrap .set-box, #npxtab-wrap .set-box, #aisf-wrap .set-box, #gnss-wrap .set-box, #offn-wrap .set-box, #acwb-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
+#find-wrap, #fire-wrap, #npxtab-wrap, #aisf-wrap, #gnss-wrap, #offn-wrap, #acwb-wrap, #kcas-wrap { display: none; position: fixed; inset: 0; z-index: 30002; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; }
+#find-wrap .set-box, #fire-wrap .set-box, #npxtab-wrap .set-box, #aisf-wrap .set-box, #gnss-wrap .set-box, #offn-wrap .set-box, #acwb-wrap .set-box, #kcas-wrap .set-box { width: min(560px, 96vw); max-height: 88vh; overflow-y: auto; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-text); font-size: 14px; padding: 0 10px 10px; box-sizing: border-box; }
 #npxtab-wrap .set-box { width: min(720px, 98vw); }
 #offn-wrap .ok { color: #7dff3a; } #offn-wrap .warn { color: var(--c-warn); } #offn-wrap .offn-need i { color: var(--c-muted); font-style: normal; font-size: 12px; }
 #find-wrap .find-box { align-self: flex-start; margin-top: 10vh; max-height: 80vh; }

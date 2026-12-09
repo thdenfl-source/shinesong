@@ -763,7 +763,7 @@ function altaStep() {
 setInterval(() => { try { altaStep(); } catch (e) { _swallow(e); } }, 100);
 // ══ UPLIM · DH — 고도 경고(상한 · 하한) ══
 //   노브로 경계 고도를 고르고(0 아래로 돌리면 OFF) · 누르면 기준을 RA(전파고도) ⇄ BARO(기압고도)로 바꾼다.
-//   UPLIM: 그 고도 위로 올라서면 알림음 두 번 + PFD 메시지 UPLIM(황) · DH: 그 아래로 내려가면 알림음 + MINIMUMS(황)
+//   UPLIM: 그 고도 위로 올라서면 알림음 두 번 + PFD 메시지 UPLIM(황) · DH: 그 아래로 내려가면 알림음 + LOW ALTITUDE(적 · 음성 MINIMUMS)
 //   (경계에서 30ft 돌아와야 다시 울린다)
 const altLim = { up: { v: 0, src: 'BARO', over: false }, dh: { v: 0, src: 'RA', over: false } };
 const ALTLIM_HYS = 30;
@@ -794,7 +794,7 @@ setInterval(() => { try { altLimTick(); } catch (e) { _swallow(e); } }, 200);
 function altLimMsgs() {
   const out = [];
   if (altLim.up.over) out.push({ t: 'UPLIM', c: (typeof PFD_MSG_AMBER !== 'undefined' ? PFD_MSG_AMBER : '#ffb000') });
-  if (altLim.dh.over) out.push({ t: 'MINIMUMS', c: (typeof PFD_MSG_AMBER !== 'undefined' ? PFD_MSG_AMBER : '#ffb000') });
+  if (altLim.dh.over) out.push({ t: 'LOW ALTITUDE', c: '#ff3030' });   // 교범 CAS — 경고(적) · 음성 "MINIMUMS"(한 번 · 03-pfd.js CAS_VOICE)
   return out;
 }
 function toggleAltHold() {

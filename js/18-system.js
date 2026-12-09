@@ -279,7 +279,7 @@ function pwrDcNess() { try { return elecState().dcNess; } catch (e) { return tru
 // 왼쪽 무리 = FT1(집합) + AFT + F5 · 오른쪽 무리 = FT2(집합) + FWD   (Aircraft Status 의 'AFT (LH) · FWD (RH) Fuel High')
 // 엔진은 제 쪽 집합 탱크에서 먹고(교차공급이면 건너편에서), 집합 탱크는 제 쪽 주 탱크(FT1 ← AFT · FT2 ← FWD)에서 저절로 채워진다.
 // 하부 콘솔 FUEL 패널(19-lower.js)과 TQS 연료차단 레버(17-upper.js fuel1 · fuel2 = MSOV):
-//   BP1 · BP2   — 집합 탱크 승압 펌프. 켜면 그 쪽 엔진 연료 라인 17 · 18 psi, 끄면 9 psi 아래 → 'n F/L PRES'(황)
+//   BP1 · BP2   — 집합 탱크 승압 펌프. 켜면 그 쪽 엔진 연료 라인 17 · 18 psi, 끄면 엔진이 빨아들이는 4 psi — 5 psi 아래 → 'n F/L PRES'(황 · 교범)
 //   X-FEED      — ENG1: 오른쪽 펌프(BP2) 압력을 1번 라인에 · ENG2: 왼쪽 펌프(BP1)를 2번 라인에(약 5초 뒤 압력이 선다)
 //                 Fuel 화면에 교차공급 점선(---) · 'FUEL XFEED'(녹)
 //   XFER        — 주 탱크 사이 이송 펌프 1000 lbs/h. LH: FWD → AFT(AFT 98% 에서 멈춤, TP ◀) · RH: AFT → FWD(FWD 98%, TP ▶)
@@ -296,8 +296,9 @@ const FUEL_MAX = 2500;                              // 채울 수 있는 끝(lbs
 const FUEL_FEED_PPH = 1000;                         // 주 탱크 → 집합 탱크(저절로)
 const FUEL_XFER_PPH = 1000, FUEL_F5_PPH = 840, FUEL_HI = 0.98;   // 이송 펌프 · F5 이송 · 고수준 감지(가득의 98%)
 const FUEL_F5_AUTO = 0.90;                                         // F5 AUTO 이송을 시작하는 AFT 수위(가득의 90%)
-const FUEL_LOW_LBS = 165;                           // FUEL n LOW — 집합 탱크가 이 아래
-const FUEL_BP_PSI = { 1: 19, 2: 19 }, FUEL_PRES_LOW = 9, FUEL_XFEED_SEC = 5, FUEL_SUCTION_PSI = 4;
+const FUEL_LOW_LBS = { 1: 156, 2: 163 };            // n FUEL LOW — 교범: 좌측(1) 156 ± 10 lb · 우측(2) 163 ± 10 lb 미만
+const FUEL_BP_PSI = { 1: 19, 2: 19 }, FUEL_PRES_LOW = 5,   // n F/L PRES — 교범: 연료 공급 라인 압력 5 ± 0.5 psi 미만
+      FUEL_XFEED_SEC = 5, FUEL_SUCTION_PSI = 4;
 // AUX 탱크(EXT AUX1 왼쪽 · EXT AUX2 오른쪽) — 처음 525 lbs 씩. 하부 콘솔 AUX1/AUX2 XFER 로 주 탱크에 보낸다:
 //   AUTO — 그쪽 주 탱크가 100 lbs 넘게 비면 이송 펌프가 저절로 돌고 거의 차면 멈춘다
 //   ON   — AUX 에 연료가 있는 한 주 탱크가 찰 때까지 늘 보낸다   · OFF — 보내지 않는다
@@ -459,7 +460,7 @@ function fuelCas() {
   const out = [];
   [1, 2].forEach(n => { if (fuelPresLow(n)) out.push({ t: `${n} F/L PRES`, amber: true }); });
   if (fuelSys.imb) out.push({ t: 'FUEL IMBALANCE', amber: true });
-  [1, 2].forEach(n => { if (fuel['ft' + n] < FUEL_LOW_LBS) out.push({ t: `${n} FUEL LOW`, amber: true }); });
+  [1, 2].forEach(n => { if (fuel['ft' + n] < FUEL_LOW_LBS[n]) out.push({ t: `${n} FUEL LOW`, amber: true }); });
   if (fuelXfeedOn()) out.push({ t: 'FUEL XFEED', amber: false });
   return out;
 }
@@ -999,8 +1000,8 @@ function _sysFuelPage(g, F) {
   _sysAnn(g, 435, 278, 56, 38, 'FLTR 1', 'CLOG', false);
   _sysAnn(g, 713, 277, 57, 38, 'FLTR 2', 'CLOG', false);
   _sysAnn(g, 787, 277, 58, 38, 'PRESS 2', 'LOW', fuelPumpLow(2));
-  _sysAnn(g, 517, 330, 52, 33, 'FUEL 1', 'LOW', fuel.ft1 < FUEL_LOW_LBS);
-  _sysAnn(g, 637, 330, 52, 33, 'FUEL 2', 'LOW', fuel.ft2 < FUEL_LOW_LBS);
+  _sysAnn(g, 517, 330, 52, 33, 'FUEL 1', 'LOW', fuel.ft1 < FUEL_LOW_LBS[1]);
+  _sysAnn(g, 637, 330, 52, 33, 'FUEL 2', 'LOW', fuel.ft2 < FUEL_LOW_LBS[2]);
   _sysAnn(g, 263, 562, 116, 19, 'FUEL IMBALANCE', '', fuelSys.imb);
   // 엔진 · APU · 급유구
   _sysEngine(g, 312, 132, 1, F.f1);

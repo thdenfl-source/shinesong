@@ -99,7 +99,7 @@ function _apuSync() {
   else if (!on) _apuOnT = null;
 }
 try { ovhdOn(id => { if (id === 'apuContr') _apuSync(); }); } catch (e) { _swallow(e); }
-function apuRunning() { _apuSync(); return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS; }
+function apuRunning() { _apuSync(); if (typeof kuhCasFltOn === 'function' && kuhCasFltOn('APU FAIL')) return false; return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS; }   // APU FAIL(교관 CAS 고장) — 자동 정지
 function apuGenOn() {
   let g = false;
   try { g = ovhdGet('apuGen') === 'APU GEN'; } catch (e) { _swallow(e); }
@@ -153,9 +153,37 @@ function elecState() {
   const dcTie = nTru === 1, battOnly = batt && nTru === 0;   // TRU 하나 → DC BTC 닫힘 · 둘 다 없으면 배터리 단독
   const dcLoad = ELEC_DC_LOAD - (dc && !dcNess ? ELEC_DC_NESS : 0);
   const genA = nGen ? ELEC_AC_LOAD / nGen : 0, truA = nTru ? dcLoad / nTru : 0;
-  const bat = !batt ? { a: 0, v: 25 } : nTru ? { a: 5, v: 28 } : { a: -45, v: 24 };
+  // 배터리 — 충전 28V · 단독 방전이면 남은 몫(soc)으로 24V → 20.5V(BATT LOW 22V 미만 ≈ 43% · 약 27분 남음) · 온도 25°C(교관 BATT TEMP 고장이면 75°C)
+  const soc = typeof elecBatt !== 'undefined' ? elecBatt.soc : 100;
+  const bt = typeof kuhCasFltOn === 'function' && kuhCasFltOn('BATT TEMP') ? 75 : 25;
+  const bat = !batt ? { a: 0, v: 25, t: bt } : nTru ? { a: 5, v: 28, t: bt } : { a: -45, v: Math.round((20.5 + 3.5 * soc / 100) * 10) / 10, t: bt };
   return { gen1, gen2, apu, gpu, apuConn, gpuConn, mainGen, ac, tru1, tru2, dc, dcNess, batt, battBus: batt || dc, nGen, genA, truA, bat,
            tie, dropL, dropR, acNess, dcTie, battOnly };
+}
+// 전기 계기 한계(교범 'Electrical 화면 구성(3/3)' — 시현범위 · Green · Yellow · Red · ACEMB/DCEMB → RDC → GDU)
+//   bands [아래, 위, 'G'|'Y'|'R'] — 경계는 표의 부등호대로(elecLimLvl)
+const ELEC_LIM = {
+  genA: { lo: 0, hi: 800, bands: [[0, 350, 'G'], [350, 520, 'Y'], [520, 800, 'R']] },
+  genV: { lo: 0, hi: 200, bands: [[0, 100, 'R'], [100, 108, 'Y'], [108, 118, 'G'], [118, 125, 'Y'], [125, 200, 'R']] },
+  truA: { lo: 0, hi: 800, bands: [[0, 350, 'G'], [350, 750, 'Y'], [750, 800, 'R']] },
+  truV: { lo: 0, hi: 60, bands: [[0, 20, 'R'], [20, 22, 'Y'], [22, 29, 'G'], [29, 32, 'Y'], [32, 60, 'R']] },
+  batA: { lo: -800, hi: 800, bands: [[-800, -100, 'R'], [-100, -80, 'Y'], [-80, 80, 'G'], [80, 100, 'Y'], [100, 800, 'R']] },
+  batV: { lo: 0, hi: 60, bands: [[0, 21, 'R'], [21, 22, 'Y'], [22, 33, 'G'], [33, 36, 'Y'], [36, 60, 'R']] },
+  batT: { lo: -50, hi: 80, bands: [[-50, -40, 'R'], [-40, -32, 'Y'], [-32, 71, 'G'], [71, 76, 'Y'], [76, 80, 'R']] },
+};
+const ELEC_COL = { G: '#2ec82e', Y: '#e8d000', R: '#e02020' };
+// 값의 등급 'G' · 'Y' · 'R' — 표의 부등호(GEN V 108 ≤ x ≤ 118 · BATT V 22 < x ≤ 33 · x ≤ 21 적 …)
+function elecLimLvl(k, x) {
+  switch (k) {
+    case 'genA': return x <= 350 ? 'G' : x <= 520 ? 'Y' : 'R';
+    case 'genV': return x >= 108 && x <= 118 ? 'G' : (x >= 100 && x < 108) || (x > 118 && x <= 125) ? 'Y' : 'R';
+    case 'truA': return x <= 350 ? 'G' : x <= 750 ? 'Y' : 'R';
+    case 'truV': return x >= 22 && x <= 29 ? 'G' : (x >= 20 && x < 22) || (x > 29 && x <= 32) ? 'Y' : 'R';
+    case 'batA': return x >= -80 && x <= 80 ? 'G' : (x >= -100 && x < -80) || (x > 80 && x <= 100) ? 'Y' : 'R';
+    case 'batV': return x > 22 && x <= 33 ? 'G' : (x > 21 && x <= 22) || (x > 33 && x <= 36) ? 'Y' : 'R';
+    case 'batT': return x >= -32 && x <= 71 ? 'G' : (x >= -40 && x < -32) || (x > 71 && x <= 76) ? 'Y' : 'R';
+  }
+  return 'G';
 }
 // 둥근 계기(270° 호) — 값(0~1) → 바늘, 색 띠 · 그리기는 02b-gauges.js glassDial
 function _sysGauge(g, cx, cy, r, frac, bands) {
@@ -218,22 +246,25 @@ function _sysElecPage(g) {
     txt(x, y + 9, s, 26, on ? '#e8e8e8' : '#888');
   };
   src(828, 442, 'APU GEN', E.apu); src(1248, 442, 'AC GPU', E.gpu);
-  // 계기 — 발전기(0~300A: 녹 ~230 · 황 ~260 · 적) · TRU(0~400A: 녹 ~300 · 황 ~350 · 적) · 배터리(−100~+100A: 양 끝 적·황)
-  const genB = [[0, 0.77, ON], [0.77, 0.87, '#e8d000'], [0.87, 1, '#e02020']];
-  const truB = [[0, 0.75, ON], [0.75, 0.87, '#e8d000'], [0.87, 1, '#e02020']];
-  const batB = [[0, 0.12, '#e02020'], [0.12, 0.25, '#e8d000'], [0.25, 0.75, ON], [0.75, 0.88, '#e8d000'], [0.88, 1, '#e02020']];
-  const gauge = (x, y, title, frac, bands, lines) => {
+  // 계기 — 교범 'Electrical 화면 구성(3/3)' Limitation(ELEC_LIM): 바늘 띠는 시현범위에 녹 · 황 · 적, 숫자는 그 값의 색(꺼진 원천은 회색)
+  const band = k => { const L = ELEC_LIM[k], sp = L.hi - L.lo, f = x => (x - L.lo) / sp; return L.bands.map(([a, b, c]) => [f(a), f(b), ELEC_COL[c]]); };
+  const gauge = (x, y, title, k, val, lines) => {
+    const L = ELEC_LIM[k];
     txt(x, y - 74, title, 26);
-    _sysGauge(g, x, y, 60, frac, bands);
-    lines.forEach((s, i) => txt(x - 6, y + 82 + i * 27, s, 30));
+    _sysGauge(g, x, y, 60, clamp((val - L.lo) / (L.hi - L.lo), 0, 1), band(k));
+    lines.forEach(([s, c], i) => txt(x - 6, y + 82 + i * 27, s, 30, c));
   };
-  const genA = on => on ? E.genA : 0;
-  gauge(438, 442, 'GEN 1', genA(E.gen1) / 300, genB, [`${Math.round(genA(E.gen1))}A`, `${E.gen1 ? 115 : 0}V`]);
-  gauge(1638, 442, 'GEN 2', genA(E.gen2) / 300, genB, [`${Math.round(genA(E.gen2))}A`, `${E.gen2 ? 115 : 0}V`]);
-  const tA = on => on ? E.truA : 0;
-  gauge(828, 920, 'TRU 1', tA(E.tru1) / 400, truB, [`${Math.round(tA(E.tru1))}A`, `${E.tru1 ? 28 : 0}V`]);
-  gauge(1248, 920, 'TRU 2', tA(E.tru2) / 400, truB, [`${Math.round(tA(E.tru2))}A`, `${E.tru2 ? 28 : 0}V`]);
-  gauge(438, 920, 'BATT', (E.bat.a + 100) / 200, batB, [`${E.bat.a}A`, `${E.bat.v}V`, '25.0°C']);
+  const genA = on => on ? E.genA : 0, tA = on => on ? E.truA : 0;
+  const vc = (k, x, on) => on ? ELEC_COL[elecLimLvl(k, x)] : '#888';
+  [[438, 'GEN 1', E.gen1], [1638, 'GEN 2', E.gen2]].forEach(([x, t, on]) => {
+    const a = genA(on), v = on ? 115 : 0;
+    gauge(x, 442, t, 'genA', a, [[`${Math.round(a)}A`, vc('genA', a, on)], [`${v}V`, vc('genV', v, on)]]);
+  });
+  [[828, 'TRU 1', E.tru1], [1248, 'TRU 2', E.tru2]].forEach(([x, t, on]) => {
+    const a = tA(on), v = on ? 28 : 0;
+    gauge(x, 920, t, 'truA', a, [[`${Math.round(a)}A`, vc('truA', a, on)], [`${v}V`, vc('truV', v, on)]]);
+  });
+  gauge(438, 920, 'BATT', 'batA', E.bat.a, [[`${E.bat.a}A`, vc('batA', E.bat.a, true)], [`${E.bat.v}V`, vc('batV', E.bat.v, true)], [`${E.bat.t.toFixed(1)}°C`, vc('batT', E.bat.t, true)]]);
   g.restore();
   try { if (typeof elecSysNote === 'function') elecSysNote(g); } catch (e) { _swallow(e); }   // 버스 타이 · 부하 차단 · 배터리(36-kuhsys.js)
 }
@@ -252,6 +283,8 @@ function hydEmerPump() {
 function hydPsi() {
   const rot = _sysRotor(), emer = hydEmerPump();
   const h = { 1: emer ? Math.max(rot ? 2960 : 0, HYD_EMER_PSI) : (rot ? 2960 : 0), 2: rot ? 3060 : 0 };
+  // 교관 CAS 고장 n HYD PUMP(36b-kuhcas.js) — 그 주 펌프 압력이 2,200psi 아래(1,500) · 1번은 비상 펌프가 받치면 그 압력
+  [1, 2].forEach(n => { if (rot && typeof kuhCasFltOn === 'function' && kuhCasFltOn(n + ' HYD PUMP')) h[n] = n === 1 && emer ? HYD_EMER_PSI : 1500; });
   return typeof s92HydAdj === 'function' ? s92HydAdj(h) : h;   // S-92 유압 고장(63-s92.js · 그 기종일 때만 있다)
 }
 function hydNormal() { const h = hydPsi(); return [1, 2].every(n => h[n] >= HYD_NORM[0] && h[n] <= HYD_NORM[1]); }
@@ -447,7 +480,7 @@ function _sysStatusPage(g, F) {
   panel(347, 30, 610, 334, 'Fuel');
   g.textAlign = 'left'; g.font = _f(12, false); g.fillStyle = '#fff'; g.fillText('Signal Name', 357, 60);
   g.textAlign = 'center'; g.fillText('FQMS1', 496, 56); g.fillText('(lb)', 496, 70); g.fillText('FQMS2', 545, 56); g.fillText('(lb)', 545, 70); g.fillText('Delta', 592, 60);
-  const lowFt = n => (n === 1 ? fuel.ft1 : fuel.ft2) < FUEL_LOW_LBS;
+  const lowFt = n => (n === 1 ? fuel.ft1 : fuel.ft2) < FUEL_LOW_LBS[n];
   const frow = (y, name, v, red) => {
     const s = String(Math.round(v));
     g.textAlign = 'left'; g.font = _f(12, false); g.fillStyle = '#fff'; g.fillText(name, 357, y);
@@ -461,7 +494,7 @@ function _sysStatusPage(g, F) {
   [['FWD Fuel', M.fwd], ['FT1 Fuel', fuel.ft1, lowFt(1)], ['FT2 Fuel', fuel.ft2, lowFt(2)], ['AFT Fuel', M.aft], ['FT5 Fuel', M.f5],
    ['I-AUX Fuel', 0], ['E-AUX1 Fuel', fuel.auxL], ['E-AUX2 Fuel', fuel.auxR]].forEach((r, i) => frow(92 + i * 15.2, r[0], r[1], r[2]));
   frow(248, 'R-Fuel', fuelRight(), lowFt(2)); frow(263, 'L-Fuel', fuelLeft(), lowFt(1)); frow(279, 'AUX Fuel', fuelAux());
-  frow(316, 'Total Fuel', fuelTotal(), fuelTotal() < 2 * FUEL_LOW_LBS);
+  frow(316, 'Total Fuel', fuelTotal(), fuelTotal() < FUEL_LOW_LBS[1] + FUEL_LOW_LBS[2]);
   panel(347, 341, 610, 465, '');
   g.textAlign = 'center'; g.font = _f(12, false); g.fillStyle = '#fff'; g.fillText('Left', 520, 356); g.fillText('Right', 585, 356);
   const lr = (y, name, a, b) => {
@@ -634,7 +667,7 @@ function _engCduRefresh() {
 function statusCduRows() {
   const H = hydPsi(), fire = (typeof fireSys === 'object' && fireSys) ? Object.keys(fireSys.on).filter(k => fireSys.on[k]) : [];
   return { hyd1: H[1], hyd2: H[2], emer: hydEmerPump(), tot: Math.round(fuelTotal()), left: Math.round(fuelLeft()), right: Math.round(fuelRight()), aux: Math.round(fuelAux()),
-    fp1: fuelPress(1), fp2: fuelPress(2), fpLow1: fuelPresLow(1), fpLow2: fuelPresLow(2), xfeed: fuelXfeedOn(), fire, low: fuelTotal() < 2 * FUEL_LOW_LBS };
+    fp1: fuelPress(1), fp2: fuelPress(2), fpLow1: fuelPresLow(1), fpLow2: fuelPresLow(2), xfeed: fuelXfeedOn(), fire, low: fuelTotal() < FUEL_LOW_LBS[1] + FUEL_LOW_LBS[2] };
 }
 function _statCduRefresh() {
   const el = document.getElementById('statc');

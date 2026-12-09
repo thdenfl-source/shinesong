@@ -31,7 +31,7 @@ export async function run(page, t) {
     sysTestRun('CVFDR'); sysTestStep(2.1); o.cvfdr = sysTst.st.CVFDR;
     click('sysTestRun', ['Lamp Test']); await w(150); drawPFD();
     const seen = []; { const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { seen.push([String(x), String(this.fillStyle)]); return f.call(this, x, ...a); }; try { drawPFD(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } }
-    o.lamp = lampTestOn && document.documentElement.classList.contains('lamptest') && (seen.find(x => x[0] === 'CAUT') || [])[1] === '#000000' && seen.some(x => x[0] === 'MSG');
+    o.lamp = lampTestOn && document.documentElement.classList.contains('lamptest') && (seen.find(x => x[0] === 'CAUT') || [])[1] === '#ffb000' && seen.some(x => x[0] === 'MSG');
     sysTestRun('Lamp Test'); o.lampOff = !lampTestOn && !document.documentElement.classList.contains('lamptest');
     // ── Lighting Config ──
     open('asys_light'); await w(30);

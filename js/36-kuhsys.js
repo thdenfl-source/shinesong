@@ -688,8 +688,11 @@ function elecCas() {
   if (_ksB206()) return [];
   let E = null; try { E = elecState(); } catch (e) { return []; }
   const out = [], A = '#ffb000';
-  [1, 2].forEach(n => { if (_ksOv('tru' + n, 'ON') === 'ON' && E.ac && !E['tru' + n]) out.push({ t: `${n} TRU`, c: A }); });
-  if (E.battOnly && elecBatt.soc < 25) out.push({ t: 'BATT LOW', c: A });
+  // n TRU — 교범: S/W OFF · TRU 고장 · EMB 보호 동작(AC 가 있는데 그 TRU 가 버스에 없음)
+  [1, 2].forEach(n => { if (_ksOv('tru' + n, 'ON') !== 'ON' || (E.ac && !E['tru' + n])) out.push({ t: `${n} TRU`, c: A }); });
+  // BATT LOW — 배터리 전압 22 V DC 미만 · BATT TEMP — 배터리 온도 71 °C 초과(18b-sys-cdu.js elecState bat)
+  if (E.batt && E.bat.v < 22) out.push({ t: 'BATT LOW', c: A });
+  if (E.batt && E.bat.t > 71) out.push({ t: 'BATT TEMP', c: A });
   return out;
 }
 function elecSysNote(g) {

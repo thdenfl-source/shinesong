@@ -609,7 +609,7 @@ function pfdMsgs() {
   });
   // AFCS CAS(23-afcs.js afcsCas) — AFCS FAIL(적) · 1 · 2 APM OFF · AFCS DEGRADED · BOTH ON AHRS/ADC(황)
   try { if (typeof afcsCas === 'function') out.unshift(...afcsCas()); } catch (e) { _swallow(e); }
-  // UPLIM · DH 고도 경고(01-state.js altLimMsgs) — UPLIM · MINIMUMS(황)
+  // UPLIM · DH 고도 경고(01-state.js altLimMsgs) — UPLIM(황) · LOW ALTITUDE(적 · 음성 MINIMUMS)
   try { out.unshift(...altLimMsgs()); } catch (e) { _swallow(e); }
   // 연료 계통 CAS(18-system.js fuelCas) — 1 · 2 F/L PRES · FUEL IMBALANCE · FUEL 1 · 2 LOW(황) · FUEL XFEED(녹)
   try { if (typeof fuelCas === 'function') fuelCas().forEach(m => out.push({ t: m.t, c: m.amber ? PFD_MSG_AMBER : PFD_MSG_GREEN })); } catch (e) { _swallow(e); }
@@ -652,6 +652,13 @@ function pfdMsgs() {
   try { if (typeof gnssCas === 'function') out.push(...gnssCas()); } catch (e) { _swallow(e); }   // GPS 끊김 · RAIM(66-gnss.js)
   // 화재 · 소화(36a-fire.js) — n ENGINE FIRE · APU FIRE(경고) · FIRE EXTG M/R(조언)
   try { if (typeof fireCas === 'function') out.push(...fireCas()); } catch (e) { _swallow(e); }
+  // EXT PWR(AC GPU 연결) · E-PUMP ON(비상 유압 펌프) — 조언(KUH CAS 3/4)
+  if (E && E.gpuConn) out.push({ t: 'EXT PWR', c: PFD_MSG_GREEN });
+  try { if (typeof hydEmerPump === 'function' && hydEmerPump()) out.push({ t: 'E-PUMP ON', c: PFD_MSG_GREEN }); } catch (e) { _swallow(e); }
+  // R-FUEL — 귀환 연료(BINGO) 도달(39-train5.js bingoSt) · 흰수리 갈래
+  try { if (acIs('aw189') && typeof bingoSt !== 'undefined' && bingoSt.lvl >= 2) out.push({ t: 'R-FUEL', c: PFD_MSG_AMBER }); } catch (e) { _swallow(e); }
+  // 교관이 넣은 CAS 고장(36b-kuhcas.js — 교범 시현 조건 목록)
+  try { if (typeof kuhCasMsgs === 'function') out.push(...kuhCasMsgs()); } catch (e) { _swallow(e); }
   // SIM 경고 · 주의(KUH-1CG SDS 31-50-04) — n ENG OUT · LOW ROTOR RPM(적) · IAS(황 · VNE 넘김)
   try {
     if (simModeOn && typeof simEngSt !== 'undefined') {
@@ -735,15 +742,18 @@ const CAS_MAX_LINES = 20;
 const CAS_W = new Set(['1 ENGINE FIRE', '2 ENGINE FIRE', 'APU FIRE', 'MGB FIRE', '1 ENG OUT', '2 ENG OUT', 'LOW ROTOR RPM', 'LOW ALTITUDE', 'MGB TOT P', 'AFCS FAIL']);
 const CAS_A = new Set(['APU GEN', 'APU ON', 'EXT PWR', '1 ENG STRT', '2 ENG STRT', 'E-PUMP ON', 'PRK ON', 'NLG LOCK', 'SRCH LT ON', 'LDG LT ON',
   'FIRE EXTG M', 'FIRE EXTG R', '1 ENG A/I ON', '2 ENG A/I ON', 'FUEL XFEED', 'EMER FLOATS ARMED']);
-// 음성(ICS) — [말, 되풀이]. 여기에 없는 주의는 "CAUTION, CAUTION"(되풀이) · 없는 경고 · 조언은 음성 없음
+// 음성(ICS · 교범 '주의경고정보(Aural) 목록' 15개) — [말, 되풀이, 우선순위(작을수록 먼저)].
+//   여기에 없는 주의는 14 "CAUTION, CAUTION"(되풀이 — IAS · STALL · R-FUEL 은 제 음성) · 없는 경고 · 조언은 음성 없음
 const CAS_VOICE = {
-  '1 ENGINE FIRE': ['ENGINE 1 FIRE, ENGINE 1 FIRE', true], '2 ENGINE FIRE': ['ENGINE 2 FIRE, ENGINE 2 FIRE', true],
-  'APU FIRE': ['APU FIRE, APU FIRE', true], 'MGB FIRE': ['MGB FIRE, MGB FIRE', true],
-  '1 ENG OUT': ['ENGINE 1 OUT, ENGINE 1 OUT', true], '2 ENG OUT': ['ENGINE 2 OUT, ENGINE 2 OUT', true],
-  'LOW ROTOR RPM': ['ROTOR LOW, ROTOR LOW', true], 'LOW ALTITUDE': ['ALTITUDE, ALTITUDE', false],
-  'AFCS FAIL': ['AFCS FAIL, AFCS FAIL', true], 'MGB TOT P': ['MGB PRESSURE, MGB PRESSURE', true],
-  'IAS': ['AIRSPEED, AIRSPEED', true], 'STALL': ['STALL, STALL', true], 'R-FUEL': ['BINGO, BINGO', true], 'BLADE': ['BLADE, BLADE', true],
+  'LOW ALTITUDE': ['MINIMUMS', false, 1],
+  '1 ENGINE FIRE': ['ENGINE 1 FIRE, ENGINE 1 FIRE', true, 2], '2 ENGINE FIRE': ['ENGINE 2 FIRE, ENGINE 2 FIRE', true, 3],
+  'APU FIRE': ['APU FIRE, APU FIRE', true, 4], 'MGB FIRE': ['MGB FIRE, MGB FIRE', true, 5],
+  '1 ENG OUT': ['ENGINE 1 OUT, ENGINE 1 OUT', true, 6], '2 ENG OUT': ['ENGINE 2 OUT, ENGINE 2 OUT', true, 7],
+  'LOW ROTOR RPM': ['ROTOR LOW', true, 8], 'IAS': ['AIRSPEED, AIRSPEED', true, 9], 'STALL': ['STALL, STALL', true, 10],
+  'AFCS FAIL': ['AFCS FAIL, AFCS FAIL', true, 11], 'MGB TOT P': ['MGB PRESSURE, MGB PRESSURE', true, 12],
+  'BLADE': ['BLADE, BLADE', true, 13], 'R-FUEL': ['BINGO, BINGO', true, 15],
 };
+const CAS_VOICE_CAUT = ['CAUTION, CAUTION', true, 14];
 // 제 음성을 따로 내는 것(TCAS · VRS — 33-train4.js · 14-simmode.js) — CAS 음성에서 뺀다
 const CAS_NOVOICE = /^(TRAFFIC|TCAS RA|VORTEX RING)/;
 const CAS_REPEAT_MS = 3500;
@@ -808,11 +818,12 @@ function casAckAll(src) {
   try { if (typeof pfdSkRender === 'function') pfdSkRender(); } catch (e) { _swallow(e); }
   try { if (typeof cduMode === 'function' && cduMode() === 'CAS_LIST' && typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); }
 }
-// 음성 — 승인하지 않은 것 중 가장 높은 것 하나를 3.5 초마다(되풀이), 한 번만인 것(LOW ALTITUDE)은 처음 한 번
+// 음성 — 승인하지 않은 것 중 우선순위(CAS_VOICE 셋째 값)가 가장 앞인 것 하나를 3.5 초마다(되풀이),
+//   한 번만인 것(LOW ALTITUDE "MINIMUMS")은 처음 한 번 · 같은 순위는 최근 것
 function casVoiceStep(now) {
   if (!casVoiceOn) return;
-  const c = casSorted().filter(m => !m.ack && m.lvl < 3 && !CAS_NOVOICE.test(m.t)).map(m => ({ m, v: CAS_VOICE[m.t] || (m.lvl === 2 ? ['CAUTION, CAUTION', true] : null) }))
-    .filter(x => x.v && (x.v[1] || !x.m.spoken));
+  const c = casSorted().filter(m => !m.ack && m.lvl < 3 && !CAS_NOVOICE.test(m.t)).map(m => ({ m, v: CAS_VOICE[m.t] || (m.lvl === 2 ? CAS_VOICE_CAUT : null) }))
+    .filter(x => x.v && (x.v[1] || !x.m.spoken)).sort((a, b) => a.v[2] - b.v[2]);
   if (!c.length) return;
   const top = c[0];
   if (!top.m.spoken || (top.v[1] && now - casVoiceT >= CAS_REPEAT_MS)) {
@@ -828,30 +839,41 @@ function pfdSysMsgs() {
   return out;
 }
 let _mwpR = null;
-// MWP(주 경고 패널) — FMA 오른쪽에 WARN · CAUT · REV 램프, 그 옆에 MSG(시스템 메시지). 램프를 누르면 승인
+// MWP(주 경고 패널 · 교범 '주경고패널(MWP)') — FMA 오른쪽에 기장석(Pilot) 꼴: REV │ CAUT ◂PRESS TO RESET▸ WARN, 그 옆에 MSG(시스템 메시지).
+//   WARN · CAUT 를 누르면 승인(경고 해제) · REV 를 누르면 Reversionary Mode 강제 진입
+//   소등: 빈 어두운 칸(글자 없음) · 점등 Day: WARN 적색 바탕 · CAUT · REV 어두운 칸에 황색 글자
+//   Night · NVG(UPPER DISPLAY 스위치): 칸 사이 'PRESS TO RESET' 화살표 · 가르는 줄이 녹색으로 빛난다(계기 조명 INST LTS)
 function drawMwp(L) {
-  const fc = fmaCells(L.ai.x, L.ai.w), y = L.ai.y + FMA_MARGIN, h = FMA_BOX_H, bw = 34, gap = 3;
+  const fc = fmaCells(L.ai.x, L.ai.w), y = L.ai.y + FMA_MARGIN, h = FMA_BOX_H, bw = 32, gap = 3, sep = 5, rs = 6;   // sep — REV │ CAUT · rs — CAUT ◂▸ WARN 사이
+  const offs = [0, bw + gap + sep, 2 * bw + gap + sep + rs], wAll = 3 * bw + gap + sep + rs;
   const pend = casAckPending(), x0 = fc.x0 + fc.total + 8, lt = typeof lampTestOn !== 'undefined' && lampTestOn;   // Lamp Test — 램프 모두
-  if (x0 + bw * 3 + gap * 2 > L.ai.x + L.ai.w - 2) return;
-  const msgFits = x0 + bw * 4 + gap * 3 <= L.ai.x + L.ai.w - 2;
-  const lamps = [['WARN', pend === 'W' || [...casAct.values()].some(m => m.lvl === 1 && !m.ack), '#e01818', '#fff'],
-                 ['CAUT', [...casAct.values()].some(m => m.lvl === 2 && !m.ack), '#ffb000', '#000'],
-                 ['REV', !!L.revOn || (typeof mfdRevPending === 'function' && mfdRevPending()), '#ffb000', '#000']];
+  if (x0 + wAll > L.ai.x + L.ai.w - 2) return;
+  const msgFits = x0 + wAll + gap + bw <= L.ai.x + L.ai.w - 2;
+  let disp = 'DAY'; try { if (typeof ovhdGet === 'function') disp = ovhdGet('display') || 'DAY'; } catch (e) { _swallow(e); }
+  const night = disp !== 'DAY', leg = night ? '#38e038' : '#c8ccd0';
+  const lamps = [['REV', !!L.revOn || (typeof mfdRevPending === 'function' && mfdRevPending()), '#2a2a24', '#ffb000'],
+                 ['CAUT', [...casAct.values()].some(m => m.lvl === 2 && !m.ack), '#2a2a24', '#ffb000'],
+                 ['WARN', pend === 'W' || [...casAct.values()].some(m => m.lvl === 1 && !m.ack), '#e01818', '#3a0000']];
   ctx.save();
   ctx.font = `bold ${Math.max(8, h * 0.45)}px Helvetica Neue, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const R = {};
   lamps.forEach(([t, on0, bg, fg], i) => {
     const on = on0 || lt;
-    const x = x0 + i * (bw + gap);
+    const x = x0 + offs[i];
     ctx.fillStyle = on ? bg : '#1a1d20'; ctx.fillRect(x, y, bw, h);
-    ctx.strokeStyle = on ? bg : '#3a4048'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, h - 1);
-    ctx.fillStyle = on ? fg : '#555c64'; ctx.fillText(t, x + bw / 2, y + h / 2 + 1);
+    ctx.strokeStyle = on && t === 'WARN' ? bg : '#3a4048'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, h - 1);
+    if (on) { ctx.fillStyle = fg; ctx.fillText(t, x + bw / 2, y + h / 2 + 1); }
     R[t] = { x, y, w: bw, h };
   });
+  // REV │ CAUT 를 가르는 줄 · CAUT ◂ ▸ WARN(PRESS TO RESET) 화살표 — 낮엔 흰 · 밤 · NVG 는 녹색
+  { const xs = R.REV.x + bw + (gap + sep) / 2; ctx.strokeStyle = leg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xs, y + 1); ctx.lineTo(xs, y + h - 1); ctx.stroke();
+    const xa = R.CAUT.x + bw, xb = R.WARN.x, ym = y + h / 2; ctx.fillStyle = leg;
+    ctx.beginPath(); ctx.moveTo(xa + 0.5, ym); ctx.lineTo(xa + 3.3, ym - 2.8); ctx.lineTo(xa + 3.3, ym + 2.8); ctx.closePath();
+    ctx.moveTo(xb - 0.5, ym); ctx.lineTo(xb - 3.3, ym - 2.8); ctx.lineTo(xb - 3.3, ym + 2.8); ctx.closePath(); ctx.fill(); }
   // MSG — 시스템 메시지가 있으면 점멸
   const sm = pfdSysMsgs();
-  if ((sm.length || lt) && msgFits) {                    // REV 오른쪽(왼쪽 EIS 칸과 겹치지 않게)
-    const x = x0 + 3 * (bw + gap), bl = lampBlink(1000);
+  if ((sm.length || lt) && msgFits) {                    // WARN 오른쪽(왼쪽 EIS 칸과 겹치지 않게)
+    const x = x0 + wAll + gap, bl = lampBlink(1000);
     ctx.fillStyle = bl ? '#ffffff' : '#000'; ctx.fillRect(x, y, bw, h);
     ctx.strokeStyle = '#fff'; ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, h - 1);
     ctx.fillStyle = bl ? '#000' : '#fff'; ctx.fillText('MSG', x + bw / 2, y + h / 2 + 1);
