@@ -31,8 +31,8 @@ export async function run(page, t) {
   t.ok(on1 === true, 'SRCH LT 를 누르면 서치라이트가 켜진다');
   const C = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms)), o = {};
-    // 착륙등 모터가 목표에 닿을 때까지(벽시계 10초 안) — 박자 dt 가 0.3초로 잘려 바쁘면 펼치고 접는 데 4초가 넘는다(tests/flaky.md)
-    const ldgDone = async () => { const t0 = performance.now(); while (kgLt.ldgTgt !== null && performance.now() - t0 < 10000) await w(50); };
+    // 착륙등 모터를 목표까지 한 걸음(0.3초)씩 직접 돌린다 — 머리 없는 3D 는 화면 박자가 드물어 기다리면 바쁠 때 덜 움직인다(tests/flaky.md)
+    const ldgDone = async () => { for (let i = 0; i < 100 && kgLt.ldgTgt !== null; i++) { _kgLdgT = performance.now() - 300; kgLdgTick(); } };
     const ra = window.radarAltFt; window.radarAltFt = () => 300;
     // LDG LT — ON/OFF · EXT 누르는 동안 펼친다 · RET 로 접는다
     envSet({ ldg: false }); kgLt.ldgE = 0; kgLt.ldgTgt = null;
