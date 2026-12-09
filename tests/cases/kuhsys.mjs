@@ -137,4 +137,31 @@ export async function run(page, t) {
   t.ok(r.post5 && r.lock && r.locked === 'ABORT:true', '2분 식히지 않고 끄면 5분 · 넘기면 4시간 시동 금지');
   t.ok(r.fix && r.fixStall === 'OFF:OFF', `FAIL FIX — 1 FADEC · ENG1 FAIL FIX · 4,000ft 내려오면 실속 (${r.fixStall})`);
   t.ok(r.lim[0] === false && r.lim[1] === true, 'OEI TGT 한계 — 건너편이 멎으면 974℃ 로 넓어진다');
+  // ── ENG FIRE T 핸들 — 당기면 그 엔진 연료 차단 · 소화 ARM → 5초 안에 저절로 멎는다(APU T 핸들과 같다) ·
+  //    당기기만 해서는 병이 나가지 않고 FIRE EXTGH 를 MAIN 으로 옮겨야 방출 · 핸들을 넣어도 PCD OFF 까지 멎은 채 ──
+  const ec0 = await page.evaluate(() => {
+    const toasts = window.__ecToasts = [], ut = uiToast; window.__ecUt = ut;
+    uiToast = (m, ...a) => { toasts.push(String(m)); return ut(m, ...a); };
+    fireReset(); ['fire1', 'fire2'].forEach(id => ovhdSet(id, 'UNARMED')); ['pcd1', 'pcd2'].forEach(id => ovhdSet(id, 'FLY')); fadecSync();
+    const o = { run: fadec.e[2].ph === 'RUN' && simEngSt[2] !== 'OFF' };
+    ovhdSet('fire2', 'ARM'); window.__ecT0 = performance.now();
+    Object.assign(o, { arm: fireArmed().includes('e2'), btl: fireSys.btl.MAIN && fireSys.btl.RESERVE, still: !engTCut(2) && simEngSt[2] !== 'OFF',
+      note: toasts.some(m => /ENG2 T 핸들 당김 — 연료 차단 · 소화 ARM · 3초 안에 ENG2 정지/.test(m)) });
+    return o;
+  });
+  await page.waitForFunction(() => fadec.e[2].ph === 'OFF' && simEngSt[2] === 'OFF', null, { timeout: 8000 }).catch(() => {});
+  const ec = await page.evaluate(() => {
+    const o = { ms: performance.now() - window.__ecT0, st: simEngSt[2], ph: fadec.e[2].ph, e1: fadec.e[1].ph, said: window.__ecToasts.some(m => /ENG2 정지 — 연료 차단\(T 핸들\)/.test(m)) };
+    ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', 'MAIN'); o.dis = fireSys.btl.MAIN === false && fireSys.btl.RESERVE === true; ovhdSet('fireExtRes', 'OFF'); ovhdGuardSet('fireExtRes', false);
+    ovhdSet('fire2', 'UNARMED'); fadecStep(0.1); o.stay = fadec.e[2].ph === 'OFF' && simEngSt[2] === 'OFF';      // 넣어도 시동이 걸리지 않는다
+    ovhdSet('pcd2', 'OFF'); fadecStep(0.1); ovhdSet('pcd2', 'IDLE'); o.free = !engTCut(2) && _fLever(2) === 'IDLE';   // PCD OFF → IDLE 이면 평소 시동
+    ovhdSet('pcd2', 'OFF'); ovhdSet('fire2', 'ARM'); ovhdSet('pcd2', 'IDLE'); o.noStart = engTCut(2) && _fLever(2) === 'OFF';   // 당긴 채로는 시동 안 됨
+    uiToast = window.__ecUt; ovhdSet('fire2', 'UNARMED'); ovhdSet('pcd2', 'FLY'); fadecSync(); fireReset();
+    o.back = fadec.e[2].ph === 'RUN' && simEngSt[2] !== 'OFF';
+    return o;
+  });
+  t.ok(ec0.run && ec0.arm && ec0.btl && ec0.still && ec0.note, `ENG2 T 핸들 당김 — 소화 ARM(${ec0.arm}) · 병은 그대로(${ec0.btl}) · 당긴 순간은 아직 돈다(${ec0.still}) · 알림(${ec0.note})`);
+  t.ok(ec.ms > 1000 && ec.ms < 5000 && ec.st === 'OFF' && ec.ph === 'OFF' && ec.e1 === 'RUN' && ec.said,
+    `ENG2 T 핸들 — ${(ec.ms / 1000).toFixed(1)}초 뒤 2번 자동 정지(5초 이내 · ${ec.st}/${ec.ph}) · 1번은 그대로(${ec.e1}) · 정지 알림(${ec.said})`);
+  t.ok(ec.dis && ec.stay && ec.free && ec.noStart && ec.back, `ENG2 T 핸들 — MAIN 으로 옮겨야 방출(${ec.dis}) · 넣어도 멎은 채(${ec.stay}) · PCD OFF → IDLE 로 풀림(${ec.free}) · 당긴 채로는 시동 안 됨(${ec.noStart}) · 되돌림(${ec.back})`);
 }

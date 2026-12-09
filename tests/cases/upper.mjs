@@ -195,7 +195,10 @@ export async function run(page, t) {
     ovhdSet('pcd2', 'OFF');  o.offBoth = st();
     ovhdSet('pcd1', 'FLY'); ovhdSet('pcd2', 'FLY'); o.back = st();
     ovhdSet('fuel2', 'CLOSE'); o.fuel = st(); ovhdSet('fuel2', 'OPEN');
-    ovhdSet('fire1', 'ARM'); o.fire = st(); ovhdSet('fire1', 'UNARMED');
+    ovhdSet('fire1', 'ARM'); o.fire0 = st();                                    // 당긴 순간은 남은 연료로 아직 돈다
+    _engCut[1].t -= ENG_CUT_MS; simEngApply(true); o.fire = st();               // 3초가 지나면 멎는다(36-kuhsys.js engTCut)
+    ovhdSet('fire1', 'UNARMED'); o.fireIn = st();                               // 핸들을 넣어도 멎은 채
+    ovhdSet('pcd1', 'OFF'); ovhdSet('pcd1', 'FLY'); o.fireRe = st();            // PCD OFF → FLY 로 다시
     ovhdSet('pcd2', 'IDLE'); ovhdSet('trng1', 'TRNG'); o.trngBlocked = st(); ovhdSet('trng1', 'NORM'); ovhdSet('pcd2', 'FLY');
     o.end = st();
     toggleSimMode(false);
@@ -207,7 +210,8 @@ export async function run(page, t) {
   t.ok(tq.offBoth.eng === 0 && tq.offBoth.btn === 'ENG OFF', `두 PCD OFF — 동력 없음(${tq.offBoth.btn})`);
   t.ok(tq.back.eng === 2, 'PCD 를 FLY 로 올리면 AEO 로 돌아온다');
   t.ok(tq.fuel.eng === 1 && tq.fuel.s === 'FLY/OFF', 'ENG2 FUEL CLOSE — 2번 멎음');
-  t.ok(tq.fire.eng === 1 && tq.fire.s === 'OFF/FLY', 'ENG1 T HANDLE ARM — 연료가 끊겨 1번 멎음');
+  t.ok(tq.fire0.eng === 2 && tq.fire.eng === 1 && tq.fire.s === 'OFF/FLY' && tq.fireIn.s === 'OFF/FLY' && tq.fireRe.eng === 2,
+    `ENG1 T HANDLE ARM — 당긴 순간은 돌고(${tq.fire0.s}) 3초 뒤 연료가 끊겨 1번 멎음(${tq.fire.s}) · 넣어도 멎은 채(${tq.fireIn.s}) · PCD OFF → FLY 로 다시(${tq.fireRe.s})`);
   t.ok(tq.trngBlocked.eng === 1 && tq.trngBlocked.s === 'FLY/IDLE', '한쪽이 이미 IDLE 이면 TRAINING 은 걸리지 않는다');
   t.ok(tq.end.eng === 2, '모두 되돌리면 AEO');
   await page.evaluate(() => { selectPanel('right', 'map', true); localStorage.removeItem('ovhdState'); });

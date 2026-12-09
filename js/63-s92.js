@@ -136,7 +136,7 @@ function s92GlareAct(a) {
   if (a === 'ack') { try { casAckAll('MEP'); } catch (e) { _swallow(e); } return; }
   try {
     if (a === 'apuFire') { const v = ovhdGet('apuFire') === 'PULLED' ? 'IN' : 'PULLED'; ovhdSet('apuFire', v); _s92Toast(`APU FIRE T-HANDLE ${v}`); }
-    else { const v = ovhdGet(a) === 'ARM' ? 'UNARMED' : 'ARM'; ovhdSet(a, v); _s92Toast(`${a === 'fire1' ? '#1' : '#2'} ENG FIRE T-HANDLE ${v === 'ARM' ? 'PULLED(ARM — 엔진 연료 차단 · 소화기 무장)' : 'IN'}`, v === 'ARM' ? 'warn' : ''); }
+    else { const v = ovhdGet(a) === 'ARM' ? 'UNARMED' : 'ARM'; ovhdSet(a, v); _s92Toast(`${a === 'fire1' ? '#1' : '#2'} ENG FIRE T-HANDLE ${v === 'ARM' ? 'PULLED' : 'IN'}`); }   // 당기면 연료 차단 · 3초 뒤 정지 알림은 36-kuhsys.js
   } catch (e) { _swallow(e); }
 }
 // 차양 캔버스를 누름 — 그 칸의 일만 하고 팝아웃(15b data-act)으로는 보내지 않는다
