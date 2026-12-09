@@ -844,6 +844,7 @@ let _mwpR = null;
 //   소등: 빈 어두운 칸(글자 없음) · 점등 Day: WARN 적색 바탕 · CAUT · REV 어두운 칸에 황색 글자
 //   Night · NVG(UPPER DISPLAY 스위치): 칸 사이 'PRESS TO RESET' 화살표 · 가르는 줄이 녹색으로 빛난다(계기 조명 INST LTS)
 function drawMwp(L) {
+  if (cvs.dataset.noFcp && typeof CKPIT_KUH !== 'undefined' && CKPIT_KUH) return;   // 흰수리 조종석 — 계기판에 실물 MWP 가 따로 있다(36c-kuhpanel.js)
   const fc = fmaCells(L.ai.x, L.ai.w), y = L.ai.y + FMA_MARGIN, h = FMA_BOX_H, bw = 32, gap = 3, sep = 5, rs = 6;   // sep — REV │ CAUT · rs — CAUT ◂▸ WARN 사이
   const offs = [0, bw + gap + sep, 2 * bw + gap + sep + rs], wAll = 3 * bw + gap + sep + rs;
   const pend = casAckPending(), x0 = fc.x0 + fc.total + 8, lt = typeof lampTestOn !== 'undefined' && lampTestOn;   // Lamp Test — 램프 모두

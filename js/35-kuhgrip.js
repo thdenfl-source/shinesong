@@ -258,6 +258,7 @@ function _kgCyclicSvg(id, flip) {
 // ── 조종석 자리(1600×900 그림 좌표) — 컬렉티브는 CDU 오른쪽(Bell 컬렉티브와 같은 크기) · 사이클릭은 좌 · 우 사이클릭 자리 ──
 // 컬렉티브 — 기장석(오른쪽) 은 CDU 오른쪽 · 부조종사석(왼쪽)은 왼쪽 사이클릭에서 같은 거리만큼 왼쪽(기능은 같다)
 const KG_MINI = { coll: { x: 986, y: 808, w: 80, h: 165 }, collL: { x: 198, y: 808, w: 80, h: 165 }, cycR: { x: 1146, y: 742, w: 96, h: 182 }, cycL: { x: 358, y: 742, w: 96, h: 182 } };
+if (acExact('aw189')) { KG_MINI.cycR.y = KG_MINI.cycL.y = 786; }   // 흰수리 — 계기판 아래 줄(FCP · 시계 — 36c-kuhpanel.js)을 가리지 않게 조금 아래로
 const KG_AR = { coll: 175 / 380, cyc: 200 / 380 };
 let kgPopK = null;               // 'coll' | 'cyc' | null
 function kgRender() {

@@ -45,11 +45,13 @@ const CKPIT_SCR = acIs('cn235') ? [
 ] : acIs('as565') ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
-  { k: 'pfd', x: 229, y: 580, w: 242, h: 146 },    // PFD
-  { k: 'sysL', x: 527, y: 580, w: 242, h: 146 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
-  { k: 'sys', x: 831, y: 580, w: 242, h: 146 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
-  { k: 'pfd', x: 1129, y: 580, w: 242, h: 146 },   // 부조종사 PFD
+  // 흰수리 — 실기 계기판(사진) 배치: 화면 넷 위에 MWP · 가운데 혹에 ISI · EGPWS, 아래 줄에 FCP · 시계 · PIP · 점화 스위치(36c-kuhpanel.js)
+  { k: 'pfd', x: 229, y: 528, w: 242, h: 146 },    // PFD
+  { k: 'sysL', x: 527, y: 528, w: 242, h: 146 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
+  { k: 'sys', x: 831, y: 528, w: 242, h: 146 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
+  { k: 'pfd', x: 1129, y: 528, w: 242, h: 146 },   // 부조종사 PFD
 ];
+const CKPIT_KUH = CKPIT_SCR.some(s => s.k === 'sysL');   // 흰수리 계기판(36c-kuhpanel.js 가 앞면 · 계기를 얹는다)
 // 조종석 안의 작은 콘솔 자리(그림 좌표) — 상부(위 가운데 · 앞유리 기둥 위) · 하부(아래 가운데 · 화면 아래로 넘친다)
 const CKPIT_CON = {
   ovhd: { x: 700, y: 10, w: 200, h: 250, name: 'UPPER CONSOLE' },
@@ -362,7 +364,7 @@ function _ckpitSvg() {
       <rect x="${s.x - 2}" y="${s.y - 2}" width="${s.w + 4}" height="${s.h + 4}" fill="#050607"/>${keys}`;
   }).join('');
   let knobs = '';
-  if (!PAN && !S92) for (const x0 of [222, 1124]) for (let i = 0; i < 8; i++) {
+  if (!PAN && !S92 && !CKPIT_KUH) for (const x0 of [222, 1124]) for (let i = 0; i < 8; i++) {
     const cx = x0 + 18 + i * 33;
     knobs += `<circle cx="${cx}" cy="772" r="9" fill="#2c3035" stroke="#0e0f11" stroke-width="2"/><circle cx="${cx}" cy="772" r="3.5" fill="#55595e"/>`;
   }
@@ -383,7 +385,7 @@ function _ckpitSvg() {
   <!-- 와이퍼 — 선(stroke)이 아니라 채운 도형(팔 + 블레이드)으로 그린다. 반투명 SVG 위의 가는 사선은 일부 브라우저(iPad Safari)에서
        가운데가 끊겨 보였다. 상부 콘솔 WINDSLD WIPER 스위치(LOW · HI · WASH)를 따라 밑동을 축으로 쓸어 움직인다(index.html ckWipe*).
        WASH 는 와이퍼 전체(팔 · 블레이드)에서 물이 나온다(.ck-water) -->
-  ${S92 ? `<g transform="translate(0 ${S92_DY - 50})">` : ''}<g id="ck-wipe-l" class="ck-wipe">
+  ${S92 ? `<g transform="translate(0 ${S92_DY - 50})">` : CKPIT_KUH ? '<g transform="translate(0 -100)">' : ''}<g id="ck-wipe-l" class="ck-wipe">
     <g class="ck-water"><path class="ck-jet" d="M742 512 L700 300"/><circle class="ck-drop" cx="731.8" cy="490.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="727.6" cy="469.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="723.4" cy="448.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="719.2" cy="427.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="715.0" cy="406.0" r="3.2" style="animation-delay:0.00s"/><circle class="ck-drop" cx="710.8" cy="384.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="706.6" cy="363.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="702.4" cy="342.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="698.2" cy="321.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="743.8" cy="490.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="739.6" cy="469.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="735.4" cy="448.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="731.2" cy="427.2" r="3.2" style="animation-delay:0.48s"/><circle class="ck-drop" cx="727.0" cy="406.0" r="3.2" style="animation-delay:0.00s"/><circle class="ck-drop" cx="722.8" cy="384.8" r="3.2" style="animation-delay:0.12s"/><circle class="ck-drop" cx="718.6" cy="363.6" r="3.2" style="animation-delay:0.24s"/><circle class="ck-drop" cx="714.4" cy="342.4" r="3.2" style="animation-delay:0.36s"/><circle class="ck-drop" cx="710.2" cy="321.2" r="3.2" style="animation-delay:0.48s"/></g>
     <path d="M745.4 511.3 L703.4 299.3 L696.6 300.7 L738.6 512.7 Z" fill="#16181a"/>
     <path d="M732.2 436.8 L704.9 299.0 L695.1 301.0 L722.4 438.8 Z" fill="#0d0e10"/>
@@ -394,12 +396,12 @@ function _ckpitSvg() {
     <path d="M861.4 512.7 L903.4 300.7 L896.6 299.3 L854.6 511.3 Z" fill="#16181a"/>
     <path d="M877.6 438.8 L904.9 301.0 L895.1 299.0 L867.8 436.8 Z" fill="#0d0e10"/>
     <circle cx="858" cy="512" r="7" fill="#16181a"/>
-  </g>${S92 ? '</g>' : ''}
-  ${PAN ? '' : S92 ? _ckpitS92Ped() + `<g transform="translate(0 ${S92_DY})">${_ckpitS92Face()}</g>` : `<!-- 계기판 앞면 -->
+  </g>${S92 || CKPIT_KUH ? '</g>' : ''}
+  ${PAN ? '' : CKPIT_KUH ? (typeof kuhPanelFace === 'function' ? kuhPanelFace() : '') : S92 ? _ckpitS92Ped() + `<g transform="translate(0 ${S92_DY})">${_ckpitS92Face()}</g>` : `<!-- 계기판 앞면 -->
   <path d="M168 556 H1432 L1446 792 Q800 812 154 792 Z" fill="url(#ck-face)" stroke="#0b0c0e" stroke-width="2"/>`}
   ${bez}
   ${knobs}
-  ${PAN || S92 ? '</svg>' : ''}${PAN || S92 ? '' : `
+  ${PAN || S92 || CKPIT_KUH ? '</svg>' : ''}${PAN || S92 || CKPIT_KUH ? '' : `
   <!-- 차양(glareshield) — 가운데가 조금 솟은 덮개 -->
   <path d="M140 618 C150 548 214 520 300 516 L690 512 C736 492 864 492 910 512 L1300 516 C1386 520 1450 548 1460 618 L1432 566 C1400 560 1340 562 1300 562 L300 562 C260 562 200 560 168 566 Z" fill="url(#ck-hood)" stroke="#0a0b0c" stroke-width="2"/>
   <path d="M300 516 L690 512 C736 492 864 492 910 512 L1300 516" fill="none" stroke="#4a4e54" stroke-width="1.5" opacity="0.7"/>
@@ -512,6 +514,7 @@ function _ckpitEl() {
     ? `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="ckSideTap" data-arg='["${s.k === 'sysL' ? 'L' : 'R'}","sysp"]' title="${s.k === 'sysL' ? 'MFD1 — 왼쪽 CDU 가 고른 화면' : 'MFD2 — 오른쪽(기장석) CDU 가 고른 화면'} · 눌러 그쪽 CDU 로 · 크게(SYSTEM 팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
     : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
     _ckpitS92Keys(pct) +
+    (CKPIT_KUH && typeof kuhPanelHtml === 'function' ? kuhPanelHtml(pct) : '') +
     Object.entries(CKPIT_CON).map(([k, c]) =>
       `<div class="ck-con" id="ck-mini-${k}" data-act="toggleConsolePop" data-arg='["${k}"]' title="${c.name} — 눌러 크게(팝아웃)" style="${pct(c.x, c.y, c.w, c.h)}"></div>`).join('') +
     (!acScrOk('cdu') ? '' : CKPIT_DUAL
@@ -594,6 +597,7 @@ function ckpitDraw() {
       else if (typeof sysDrawTo === 'function') sysDrawTo(c, s.k);
     } catch (e) { _swallow(e); }
   });
+  if (CKPIT_KUH && typeof kuhPanelDraw === 'function') kuhPanelDraw(el);   // 흰수리 계기판 계기(MWP · ISI · EGPWS · FCP · 시계 · PIP · 점화)
 }
 // MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
 function _ckSysMfd(c, W, H) {
