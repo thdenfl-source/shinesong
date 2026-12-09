@@ -99,7 +99,8 @@ const HELP_CARDS = {
   cdu715: ['📻 CDU 무전(교범 7.15)', ['CNS 막대 — MIC 를 누르면 송신 COM1 ⇄ COM2 · MON 은 다른 COM 듣기 · 대기 주파수를 누르면 COM STBY 창',
     '활성 초록 · 노브로 맞추는 대기 연청록 · 스켈치를 끄면 흰 RX · 송신 중 TX(PFD 오른쪽 위 COM 칸도 같다)',
     'COM STBY 창 🔍 Find — Recent · Nearest · Flight Plan · Favorite / Airport INFO 주파수 → Load Frequency(Active · Standby · Add to Favorites)',
-    '버튼 막대 ✉ MSG — 알림(Notifications) · ▲▼ 화면 넘기기 · XPDR 코드는 넷째 숫자 1.5 초 뒤 저절로 입력 · Utilities → Setup → Avionics Settings']],
+    '버튼 막대 ✉ MSG — 알림(Notifications) · ▲▼ 화면 넘기기 · XPDR 코드는 넷째 숫자 1.5 초 뒤 저절로 입력 · Utilities → Setup → Avionics Settings',
+    '조종석 ON — 하부 콘솔 왼쪽 CDU 는 MFD1, 오른쪽(기장석) CDU 는 MFD2 화면을 고른다 · 칸이나 MFD 를 누르면 그쪽 CDU · 창 모드(PC)는 기장석 것']],
 };
 // 카드가 있는 창 — { 카드: [창 그릇, 그 창을 그리는 함수의 걸이] } · 제목 줄(.set-bar)에 ❓ · 처음 열면 한 번 저절로
 const HELP_CARD_WINS = { spat: ['spat-wrap', 'spatRender'], drop: ['drop-wrap', 'dropRender'] };

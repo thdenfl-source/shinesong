@@ -299,6 +299,8 @@ function panelWrapIds() {
 }
 function applyPanels() {
   try { tabsUnify(); } catch (e) { _swallow(e); }
+  // 조종석 패널이 사라진 창 배치는 기장석 — 오른쪽 CDU · MFD2(3D 를 떠나면 heli3dNoseSync 가 돌지 않는다)
+  try { if (typeof ckCduSide === 'function' && ckCduCur !== 'R' && !ckpitWanted()) ckCduSide('R'); } catch (e) { _swallow(e); }
   fixPanelDupes();
   const L = document.getElementById('left-panel');
   const M = document.getElementById('mid-panel');
@@ -377,7 +379,8 @@ function applyPanels() {
         want.push({ host: P, k, src });
       });
       if (typeof ckpitWanted === 'function' && ckpitWanted()) ['ovhd', 'lcon', 'sysp', 'cdu'].forEach(k => {
-        const slot = document.getElementById('ck-mini-' + k), src = srcOf(k);
+        // CDU 둘(흰수리) — 거울은 지금 쓰는 쪽 칸에(다른 쪽 칸은 떠날 때의 그림 · 15b-ckpit.js ckCduMiniId)
+        const slot = document.getElementById(k === 'cdu' && typeof ckCduMiniId === 'function' ? ckCduMiniId() : 'ck-mini-' + k), src = srcOf(k);
         if (!slot || !src || slot.contains(src) || (!acScrOk(k))) return;
         if (k === 'cdu' && slot.querySelector('#cdu-ov')) return;
         want.push({ host: slot, k, src, passive: true });   // 누르면 그 칸이 크게(팝아웃 — 진짜 화면이 그리 온다)

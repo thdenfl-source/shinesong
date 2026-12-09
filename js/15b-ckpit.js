@@ -3,8 +3,9 @@
 // 앞유리 틀)을 겹쳐 그린다. 3D 창의 '조종석' 버튼으로 켜고 끈다(이 기기에 적어 둔다). 외부 시점(EXT)·시점이
 // 바뀌는 동안은 숨기고, 시야를 둘러보면(B0 + 햇) 기수처럼 함께 움직인다(heli3dNoseSync).
 // 바닥 쪽은 비워 두어 땅이 보이고, CHIN 창은 패널 아래(발밑) 좌·우로 줄여 내린다. MFD 넷은 살아 있는 화면이다 —
-// 왼쪽부터 PFD(03-pfd.js drawPfdTo) · CDU Aircraft Systems 에서 고른 SYSTEM 화면(18-system.js sysDrawTo ·
-// sysPage — Map 이면 그 큰 칸에 지도) · 움직이는 지도(기수 위 · ckMapDraw) · 부조종사 PFD.
+// 왼쪽부터 PFD(03-pfd.js drawPfdTo) · MFD1(하부 콘솔 왼쪽 CDU 가 고른 SYSTEM 화면) · MFD2(오른쪽 = 기장석 CDU 가 고른 화면)
+// · PFD. MFD 는 18-system.js sysDrawTo — Map 이면 그 큰 칸에 움직이는 지도(기수 위 · ckMapDraw).
+// 창 모드(PC)로 나가면 SYSTEM 창 · CDU 는 기장석(오른쪽 CDU · MFD2) 것을 보인다(ckCduSide · 18-system.js sysSideSet).
 // 스크린을 뺀 틀·구조는 반투명이라 그 너머 바깥이 비쳐 보인다(index.html #sim-ckpit svg).
 // 그림 좌표는 1600×900(화면을 가득 채워 늘린다).
 const CKPIT_PREF = 'ckpitOv';
@@ -45,8 +46,8 @@ const CKPIT_SCR = acIs('cn235') ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
   { k: 'pfd', x: 229, y: 580, w: 242, h: 146 },    // PFD
-  { k: 'sys', x: 527, y: 580, w: 242, h: 146 },    // CDU 가 고른 SYSTEM 화면
-  { k: 'map', x: 831, y: 580, w: 242, h: 146 },    // 지도
+  { k: 'sysL', x: 527, y: 580, w: 242, h: 146 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
+  { k: 'sys', x: 831, y: 580, w: 242, h: 146 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
   { k: 'pfd', x: 1129, y: 580, w: 242, h: 146 },   // 부조종사 PFD
 ];
 // 조종석 안의 작은 콘솔 자리(그림 좌표) — 상부(위 가운데 · 앞유리 기둥 위) · 하부(아래 가운데 · 화면 아래로 넘친다)
@@ -69,10 +70,80 @@ if (acIs('s92')) { delete CKPIT_CON.ovhd; delete CKPIT_CON.lcon; }
 // CDU — 하부 콘솔 오른쪽 칸(3D 단독 화면에서 07-sim.js syncCduOverlay 가 CDU 를 넣는다).
 // 다른 화면처럼 누르면 크게 띄워(팝아웃 — 오른쪽 버튼 줄 바로 옆) 조작한다.
 const CKPIT_CDU = acIs('cn235') ? { x: 1254, y: 8, w: 48, h: 80 } : acIs('s92') ? { x: 1004, y: 790, w: 90, h: 146 } : { x: 888, y: 798, w: 90, h: 146 };
+// 흰수리 — CDU 둘(하부 콘솔 왼쪽 · 오른쪽 · 실기 배치). 왼쪽 CDU 는 MFD1, 오른쪽(기장석) CDU 는 MFD2 화면을 고른다
+const CKPIT_DUAL = CKPIT_SCR.some(s => s.k === 'sysL') && !!CKPIT_CON.lcon;
+const CKPIT_CDU_L = CKPIT_DUAL ? { x: 1600 - CKPIT_CDU.x - CKPIT_CDU.w, y: CKPIT_CDU.y, w: CKPIT_CDU.w, h: CKPIT_CDU.h } : null;
+const CKPIT_SIDE = { L: '왼쪽 CDU · MFD1', R: '오른쪽(기장석) CDU · MFD2' };
 function ckpitCduSlot() {
   if (!acScrOk('cdu')) return null;            // Bell 206 — CDU 가 없다
   if (ckConPop === 'cdu' && _ck3dVisible()) return _ckPopEl('cdu');
-  return ckpitWanted() ? (_ckpitEl(), document.getElementById('ck-mini-cdu')) : null;
+  return ckpitWanted() ? (_ckpitEl(), document.getElementById(ckCduMiniId())) : null;
+}
+// ── CDU 둘 — 화면 그림(CDU DOM)은 하나라 지금 쓰는 쪽 칸에 둔다. 다른 쪽 칸은 떠날 때의 화면을 그대로 남긴 그림(ck-cdu-snap ·
+//   위 CNS 막대는 살아 있는 것을 베껴 주파수 등이 따라간다). 칸 · MFD 를 누르면 그쪽 CDU 로 바꿔 쓴다(쪽마다 제 CDU 화면 ·
+//   제 MFD 화면 — 18-system.js sysSideSet). 조종석을 떠나면(창 모드) 오른쪽(기장석)으로 돌아온다.
+let ckCduCur = 'R';
+const _ckCduMode = { L: 'HOME', R: 'HOME' };
+const CK_CDU_INPUT = ['COM_INPUT', 'PERF_INPUT', 'XPDR_CODE', 'SELCAL_INPUT'];   // 입력 중이던 화면은 되돌릴 때 홈으로(입력값은 한 벌)
+function _ckCduSnapEl(side) { return document.getElementById(side === 'L' ? 'ck-mini-cduL' : 'ck-mini-cdu'); }
+function ckCduMiniId() { return ckCduCur === 'L' ? 'ck-mini-cduL' : 'ck-mini-cdu'; }   // 지금 쓰는 쪽 칸(07a-panels.js 거울)
+// 떠나는 쪽 칸에 지금 CDU 화면을 그림으로 남긴다(누름 · id 를 걷어 낸 복제)
+function _ckCduSnap(side) {
+  const slot = _ckCduSnapEl(side), live = document.getElementById('cdu-scaler');
+  if (!slot || !live) return;
+  const c = live.cloneNode(true);
+  c.removeAttribute('id'); c.style.transform = 'none';
+  c.querySelectorAll('[id],[data-act],[data-arg]').forEach(e => { e.removeAttribute('id'); e.removeAttribute('data-act'); e.removeAttribute('data-arg'); });
+  let snap = slot.querySelector(':scope > .ck-cdu-snap');
+  if (!snap) { snap = document.createElement('div'); snap.className = 'ck-cdu-snap'; slot.appendChild(snap); }
+  snap.replaceChildren(c);
+}
+// 남긴 그림의 CNS 막대(위 주파수 · MIC · XPDR)를 살아 있는 것으로 — 무전은 양쪽이 같다
+let _ckSnapHdr = '';
+function _ckCduSnapHdr() {
+  if (!CKPIT_DUAL) return;
+  const live = document.querySelector('#cdu-scaler .header-grid'), snap = document.querySelector('#sim-ckpit .ck-cdu-snap .header-grid');
+  if (!live || !snap) return;
+  const h = live.innerHTML;
+  if (h === _ckSnapHdr && snap.dataset.v === '1') return;
+  _ckSnapHdr = h;
+  const t = document.createElement('div'); t.innerHTML = h;
+  t.querySelectorAll('[id],[data-act],[data-arg]').forEach(e => { e.removeAttribute('id'); e.removeAttribute('data-act'); e.removeAttribute('data-arg'); });
+  snap.replaceChildren(...t.childNodes); snap.dataset.v = '1';
+}
+function ckCduSide(side) {
+  side = side === 'L' && CKPIT_DUAL ? 'L' : 'R';
+  if (side === ckCduCur) return;
+  if (side === 'L' && !ckpitWanted()) return;   // 왼쪽 CDU 는 조종석 안에서만
+  let m = 'HOME';
+  try { m = cduMode(); } catch (e) { _swallow(e); }
+  _ckCduMode[ckCduCur] = CK_CDU_INPUT.includes(m) ? 'HOME' : m;
+  _ckCduSnap(ckCduCur);
+  ckCduCur = side;
+  const s = _ckCduSnapEl(side), old = s && s.querySelector(':scope > .ck-cdu-snap');
+  if (old) old.remove();
+  try { if (typeof sysSideSet === 'function') sysSideSet(side); } catch (e) { _swallow(e); }
+  try { switchMode(_ckCduMode[side] || 'HOME'); } catch (e) { _swallow(e); }
+  try { syncCduOverlay(); } catch (e) { _swallow(e); }
+  _ckPopTitle();
+  const ck = document.getElementById('sim-ckpit');
+  if (ck) ck.dataset.side = side;
+  try { ckpitDraw(); } catch (e) { _swallow(e); }
+}
+// 왼쪽 CDU 칸의 처음 그림 — 홈 화면(아직 쓴 적이 없다)
+function _ckCduSnapInit() {
+  if (!CKPIT_DUAL || ckCduCur !== 'R') return;
+  const slot = _ckCduSnapEl('L');
+  if (!slot || slot.querySelector(':scope > .ck-cdu-snap')) return;
+  let m = 'HOME';
+  try { m = cduMode(); } catch (e) { _swallow(e); }
+  if (m === 'HOME' || CK_CDU_INPUT.includes(m)) { _ckCduSnap('L'); return; }
+  try { switchMode('HOME'); _ckCduSnap('L'); } finally { try { switchMode(m); } catch (e) { _swallow(e); } }
+}
+// CDU 칸 · MFD 를 누름 — 다른 쪽이면 그쪽으로 바꾸고 크게(팝아웃) · 같은 쪽이면 팝아웃을 켜고 끈다
+function ckSideTap(side, k) {
+  if (side !== ckCduCur) { ckCduSide(side); if (ckConPop !== k) toggleConsolePop(k); return; }
+  toggleConsolePop(k);
 }
 // 팝아웃 층 — 3D 지도(#map3d) 안이 아니라 그 바로 뒤에 3D 지도 칸에 꼭 맞춘 층(#ck-layer)에 둔다.
 // 3D 지도 안에서는 브라우저가 누른 자리를 엉뚱한 요소로 잡는 일이 있다(작게 줄인 화면의 버튼이 바뀌어 눌림).
@@ -151,10 +222,16 @@ function _ckPopEl(k) {
     const m = document.createElement('div'); m.id = 'ck-pop-mapslot';
     document.getElementById('ck-pop-host').appendChild(m);
   }
-  const t = document.getElementById('ck-pop-title');
-  if (t && t.textContent !== CKPIT_POP[k]) t.textContent = CKPIT_POP[k];
   p.dataset.k = k;
+  _ckPopTitle();
   return document.getElementById('ck-pop-host');
+}
+// 팝아웃 제목 — CDU · SYSTEM 은 어느 쪽 것인지(CDU 둘인 조종석)
+function _ckPopTitle() {
+  const p = document.getElementById('ck-pop'), t = document.getElementById('ck-pop-title');
+  if (!p || !t) return;
+  const k = p.dataset.k, v = (CKPIT_POP[k] || '') + (CKPIT_DUAL && (k === 'cdu' || k === 'sysp') ? ' — ' + CKPIT_SIDE[ckCduCur] : '');
+  if (t.textContent !== v) t.textContent = v;
 }
 function _ckPopSync() {
   const p = document.getElementById('ck-pop');
@@ -186,7 +263,7 @@ function toggleConsolePop(k) {
   setTimeout(() => { try { leafMap.invalidateSize(); } catch (e) { _swallow(e); } }, 60);
 }
 // MFD 를 누르면 띄울 화면
-const CKPIT_SCR_POP = { pfd: 'pfd', sys: 'sysp', map: 'map', b206: 'pfd', ka32: 'pfd', s92G: 'pfd', cnG: 'cnglr', cnL: 'pfd', cnRH: 'pfd', cnC: 'cnctr', cnO: 'cnovhd',
+const CKPIT_SCR_POP = { pfd: 'pfd', sys: 'sysp', sysL: 'sysp', map: 'map', b206: 'pfd', ka32: 'pfd', s92G: 'pfd', cnG: 'cnglr', cnL: 'pfd', cnRH: 'pfd', cnC: 'cnctr', cnO: 'cnovhd',
   cnF: 'cnfms', cnR: 'cnrtu', cnP: 'cnped', cnSL: 'cncons', cnSR: 'cncons', cnB: 'cncb', cnW: 'cnwb' };
 // S-92 — 조종석 칸마다 제 DU(CKPIT_SCR 의 du · 63d-s92du.js s92du.du1 ~ du5) · 가운데 레이더 DU 는 라인 셀렉트 키가 없다
 const CKPIT_S92RDR = 'du3';
@@ -431,12 +508,16 @@ function _ckpitEl() {
   const pct = (x, y, w, h) => `left:${(x / 16).toFixed(3)}%;top:${(y / 9).toFixed(3)}%;width:${(w / 16).toFixed(3)}%;height:${(h / 9).toFixed(3)}%`;
   el.innerHTML = _ckpitSvg() + _ckHeelsSvg() + CKPIT_SCR.map((s, i) => s.du
     ? `<canvas class="ck-scr" data-i="${i}" data-du="${s.du}" data-no-fcp="1" data-act="ckS92Du" data-arg='["${s.du}"]' title="${s.du === CKPIT_S92RDR ? 'RADAR' : 'DU ' + s.du.slice(2)} — 눌러 크게(${s.du === 'du5' ? 'PFD' : 'SYSTEM'} 팝아웃 · 베젤 키째)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
+    : CKPIT_DUAL && (s.k === 'sys' || s.k === 'sysL')
+    ? `<canvas class="ck-scr" data-i="${i}" data-no-fcp="1" data-act="ckSideTap" data-arg='["${s.k === 'sysL' ? 'L' : 'R'}","sysp"]' title="${s.k === 'sysL' ? 'MFD1 — 왼쪽 CDU 가 고른 화면' : 'MFD2 — 오른쪽(기장석) CDU 가 고른 화면'} · 눌러 그쪽 CDU 로 · 크게(SYSTEM 팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`
     : `<canvas class="ck-scr${s.k === 's92G' ? ' ck-tr' : ''}" data-i="${i}" data-no-fcp="1" data-act="toggleConsolePop" data-arg='["${CKPIT_SCR_POP[s.k]}"]' title="${CKPIT_POP[CKPIT_SCR_POP[s.k]]} — 눌러 크게(팝아웃)" style="${pct(s.x, s.y, s.w, s.h)}"></canvas>`).join('') +
     _ckpitS92Keys(pct) +
     Object.entries(CKPIT_CON).map(([k, c]) =>
       `<div class="ck-con" id="ck-mini-${k}" data-act="toggleConsolePop" data-arg='["${k}"]' title="${c.name} — 눌러 크게(팝아웃)" style="${pct(c.x, c.y, c.w, c.h)}"></div>`).join('') +
-    (!acScrOk('cdu') ? '' :
-    `<div class="ck-con" id="ck-mini-cdu" data-act="toggleConsolePop" data-arg='["cdu"]' title="CDU — 눌러 크게(팝아웃)" style="${pct(CKPIT_CDU.x, CKPIT_CDU.y, CKPIT_CDU.w, CKPIT_CDU.h)}"></div>`) +
+    (!acScrOk('cdu') ? '' : CKPIT_DUAL
+    ? `<div class="ck-con ck-cdu" id="ck-mini-cdu" data-act="ckSideTap" data-arg='["R","cdu"]' title="오른쪽(기장석) CDU — MFD2 화면을 고른다 · 눌러 크게(팝아웃)" style="${pct(CKPIT_CDU.x, CKPIT_CDU.y, CKPIT_CDU.w, CKPIT_CDU.h)}"></div>` +
+      `<div class="ck-con ck-cdu" id="ck-mini-cduL" data-act="ckSideTap" data-arg='["L","cdu"]' title="왼쪽 CDU — MFD1 화면을 고른다 · 눌러 그쪽 CDU 로 · 크게(팝아웃)" style="${pct(CKPIT_CDU_L.x, CKPIT_CDU_L.y, CKPIT_CDU_L.w, CKPIT_CDU_L.h)}"></div>`
+    : `<div class="ck-con" id="ck-mini-cdu" data-act="toggleConsolePop" data-arg='["cdu"]' title="CDU — 눌러 크게(팝아웃)" style="${pct(CKPIT_CDU.x, CKPIT_CDU.y, CKPIT_CDU.w, CKPIT_CDU.h)}"></div>`) +
     ((CKPIT_SCR[0].k === 'cnG' && typeof cnYokeSvgCk === 'function') ? cnYokeSvgCk() : '') +
     (acIs('s92') && typeof s92CkViewHtml === 'function' ? Object.entries(CKPIT_S92V).map(([k, c]) => s92CkViewHtml(k, pct(c.x, c.y, c.w, c.h))).join('') : '');
   d3.appendChild(el);
@@ -449,6 +530,7 @@ function ckpitWanted() {
 // 보이기·감추기와 시야 둘러보기 이동(heli3dNoseSync 가 매 프레임 부른다)
 function ckpitSync(tf) {
   const want = ckpitWanted();
+  if (!want && ckCduCur !== 'R') ckCduSide('R');   // 창 모드 — 기장석(오른쪽 CDU · MFD2)
   if (ckConPop && !_ck3dVisible()) { ckConPop = null; _ckPopSync(); try { applyPanels(); syncCduOverlay(); } catch (e) { _swallow(e); } }
   _ckPopSync();
   const el = want ? _ckpitEl() : document.getElementById('sim-ckpit');
@@ -467,7 +549,7 @@ function ckpitSync(tf) {
   if (!el) return;
   if (el.classList.contains('show') !== want) {
     el.classList.toggle('show', want);
-    if (want) { ckpitDraw(); _ckOpApply(); }
+    if (want) { ckpitDraw(); _ckOpApply(); _ckCduSnapInit(); }
     try { applyPanels(); } catch (e) { _swallow(e); }    // 작은 콘솔을 조종석에 들이고 내보낸다(07-sim.js hostOf)
     try { syncCduOverlay(); } catch (e) { _swallow(e); } // CDU 도 하부 콘솔 오른쪽으로(3D 단독에서)
   }
@@ -475,8 +557,10 @@ function ckpitSync(tf) {
   if (want) { _ckWipeSync(); _ckHeelsSync(); }
   // 작은 CDU 를 줄이는 배율(index.html .ck-con > #cdu-ov.ck-in) — 칸 너비 / CDU 제 너비(354)
   if (want) {
-    const m = document.getElementById('ck-mini-cdu');
-    if (m && m.clientWidth > 0) { const k = (m.clientWidth / 354).toFixed(4); if (m.style.getPropertyValue('--ckk') !== k) { m.style.setProperty('--ckk', k); try { scaleCdu(); } catch (e) { _swallow(e); } } }
+    for (const id of ['ck-mini-cdu', 'ck-mini-cduL']) {
+      const m = document.getElementById(id);
+      if (m && m.clientWidth > 0) { const k = (m.clientWidth / 354).toFixed(4); if (m.style.getPropertyValue('--ckk') !== k) { m.style.setProperty('--ckk', k); try { scaleCdu(); } catch (e) { _swallow(e); } } }
+    }
   }
   if (ckConPop) { _ckLayer(); _ckPopFit(); }               // 창 크기가 바뀌어도 팝아웃을 3D 화면에 맞춘다
 }
@@ -485,6 +569,7 @@ function ckpitDraw() {
   const el = document.getElementById('sim-ckpit');
   if (!el || !el.classList.contains('show')) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
+  _ckCduSnapHdr();   // 남긴 CDU 그림의 CNS 막대
   el.querySelectorAll('canvas.ck-scr').forEach(c => {
     const s = CKPIT_SCR[+c.dataset.i];
     const cw = c.clientWidth, ch = c.clientHeight;
@@ -502,27 +587,32 @@ function ckpitDraw() {
       else if (s.du) { if (typeof s92DuPaint === 'function') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); s92DuPaint(g, c, 0, 0, W, H, s.du, false); } }   // S-92 DU 다섯 — 저마다 제 화면(63d-s92du.js)
       else if (s.k === 'pfd') { drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }
-      else if (s.k === 'sys') {
-        const pg = typeof sysPage !== 'undefined' ? sysPage : 'asys_fuel';
-        if (typeof sysDrawTo === 'function') sysDrawTo(c, pg);
-        const full = typeof sysLayout === 'undefined' || sysLayout !== 'HALF';   // HALF(반쪽 둘)에는 큰 칸 지도 · 영상을 얹지 않는다
-        if (pg === 'map' && full) {                         // SYSTEM 창과 같은 자리(큰 칸 안쪽 227,49 · 766×574)
-          const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
-          const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          ckMapDraw(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
-        }
-        // HOIST CAM(24-sar.js) — Video 의 Channel HOIST 면 같은 큰 칸에 호이스트 붐 아래 영상
-        if (full && pg === 'asys_video' && typeof videoCfg !== 'undefined' && videoCfg.ch === 'HOIST' && typeof sarHoistCamDrawTo === 'function') {
-          const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
-          const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          sarHoistCamDrawTo(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
-        }
+      else if (s.k === 'sys' || s.k === 'sysL') {   // MFD1 · MFD2 — 그쪽 CDU 가 고른 화면(18-system.js sysSideUse)
+        const draw = () => _ckSysMfd(c, W, H);
+        if (CKPIT_DUAL && typeof sysSideUse === 'function') sysSideUse(s.k === 'sysL' ? 'L' : 'R', draw); else draw();
       }
       else if (typeof sysDrawTo === 'function') sysDrawTo(c, s.k);
     } catch (e) { _swallow(e); }
   });
+}
+// MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
+function _ckSysMfd(c, W, H) {
+  const pg = typeof sysPage !== 'undefined' ? sysPage : 'asys_fuel';
+  if (typeof sysDrawTo === 'function') sysDrawTo(c, pg);
+  const full = typeof sysLayout === 'undefined' || sysLayout !== 'HALF';   // HALF(반쪽 둘)에는 큰 칸 지도 · 영상을 얹지 않는다
+  if (pg === 'map' && full) {                         // SYSTEM 창과 같은 자리(큰 칸 안쪽 227,49 · 766×574)
+    const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
+    const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    ckMapDraw(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
+  }
+  // HOIST CAM(24-sar.js) — Video 의 Channel HOIST 면 같은 큰 칸에 호이스트 붐 아래 영상
+  if (full && pg === 'asys_video' && typeof videoCfg !== 'undefined' && videoCfg.ch === 'HOIST' && typeof sarHoistCamDrawTo === 'function') {
+    const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
+    const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    sarHoistCamDrawTo(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
+  }
 }
 // ── MFD 움직이는 지도(기수 위) ── 2D 지도에서 쓰는 바탕(위성 · OSM)을 그대로 받아(같은 타일 주소) 캔버스에 돌려 그린다.
 // 축척은 2D 지도 확대 단계보다 한 단계 넓게(7~14). 비행계획(마젠타 · 활성 구간 굵게) · 거리 고리 · 내 헬기.
@@ -809,7 +899,7 @@ function ckS92Open(k) { if (typeof s92CkOpen === 'function') s92CkOpen(k); }
 function ckS92Key(du, k) { if (typeof s92DuKey === 'function') s92DuKey(du, k); }
 //   기장 PFD(du5)는 PFD 창(그 창이 du5 를 베젤째 보인다) · 나머지는 SYSTEM 팝아웃에 그 DU
 function ckS92Du(du) { if (du === 'du5') toggleConsolePop('pfd'); else if (typeof s92DuPop === 'function') s92DuPop(du); else toggleConsolePop('sysp'); }
-try { appRegister({ toggleCockpitView, toggleConsolePop, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup, ckS92Open, ckS92Key, ckS92Du }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleCockpitView, toggleConsolePop, ckSideTap, ckpitOpacity, ckPopScale, ckAtcOpen, togglePanelGroup, ckS92Open, ckS92Key, ckS92Du }); } catch (e) { _swallow(e); }
 
 // 화면 버튼(data-act) 연결 — 11-charts.js 보다 나중에 로드되므로 여기서 직접 등록한다
 try { appRegister({ toggleExtView, extCamHold, extCamDefault }); } catch (e) { _swallow(e); }

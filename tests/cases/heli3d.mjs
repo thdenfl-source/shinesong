@@ -332,7 +332,7 @@ export async function run(page, t) {
   t.ok(!ck.offBtn && ck.simBtn && !ck.offPanel, '조종석 버튼은 SIM 에서만 보이고, 처음에는 꺼져 있다');
   t.ok(ck.on.panel && !ck.on.nose && ck.on.label === '조종석 ON' && ck.on.lit.length === 4 && ck.on.lit.every(n => n > 20),
     `켜면 패널이 겹치고 기수는 감춘다 — MFD 넷이 그려진다 (${ck.on.lit.join('/')})`);
-  t.ok(ck.kinds === 'pfd,sys,map,pfd' && ck.pgKeep, `MFD(왼쪽부터) — PFD · CDU 가 고른 SYSTEM 화면 · 지도 · PFD (${ck.kinds})`);
+  t.ok(ck.kinds === 'pfd,sysL,sys,pfd' && ck.pgKeep, `MFD(왼쪽부터) — PFD · MFD1(왼쪽 CDU) · MFD2(오른쪽 CDU) · PFD (${ck.kinds})`);
   t.ok(ck.op > 0.2 && ck.op < 0.7, `스크린을 뺀 틀·구조는 반투명이다 (불투명도 ${ck.op})`);
   t.ok(!ck.ext && ck.back, '외부 시점에서는 숨기고, 조종석으로 돌아오면 다시 보인다');
   t.ok(ck.heelsOn && ck.heelsOff && ck.heelsN === 2, `HEELS 등 — 켜지면 좌우 문 기둥 두 곳에만 녹색 띠(${ck.heelsN}줄), 꺼지면 사라진다`);
@@ -387,10 +387,10 @@ export async function run(page, t) {
     S.alt = 1000; S.spd = 80; toggleSimMode(true); S.alt = 1000; await w(300);
     if (!ckpitOn) toggleCockpitView();
     await w(300);
-    for (const [i, k, id] of [[0, 'pfd', 'pfd-wrap'], [1, 'sysp', 'sysp-wrap'], [2, 'map', 'map-wrap']]) {
+    for (const [i, k, id] of [[0, 'pfd', 'pfd-wrap'], [1, 'sysp', 'sysp-wrap'], [2, 'sysR', 'sysp-wrap']]) {
       document.querySelector(`#sim-ckpit canvas.ck-scr[data-i="${i}"]`).click(); await w(400);
       const el = document.getElementById(id);
-      out[k] = { pop: ckConPop, par: par(id), h: el.clientHeight, title: document.getElementById('ck-pop-title').textContent };
+      out[k] = { pop: ckConPop, par: par(id), h: el.clientHeight, title: document.getElementById('ck-pop-title').textContent, side: ckCduCur };
     }
     out.pfdH = document.getElementById('pfd-wrap').clientHeight;
     toggleConsolePop(null); await w(300);
@@ -401,9 +401,9 @@ export async function run(page, t) {
     await w(200);
     return out;
   });
-  for (const [k, title] of [['pfd', 'PFD'], ['sysp', 'SYSTEM'], ['map', 'MAP']])
-    t.ok(mfd[k].pop === k && mfd[k].par === 'ck-pop-host' && mfd[k].h > 200 && mfd[k].title === title,
-      `MFD 를 누르면 ${title} 창을 크게 띄운다 (높이 ${mfd[k].h}px)`);
+  for (const [k, pop, title, side] of [['pfd', 'pfd', /^PFD$/, 'R'], ['sysp', 'sysp', /^SYSTEM — 왼쪽/, 'L'], ['sysR', 'sysp', /^SYSTEM — 오른쪽/, 'R']])
+    t.ok(mfd[k].pop === pop && mfd[k].par === 'ck-pop-host' && mfd[k].h > 200 && title.test(mfd[k].title) && mfd[k].side === side,
+      `MFD 를 누르면 ${mfd[k].title} 창을 크게 띄운다 (높이 ${mfd[k].h}px · ${mfd[k].side})`);
   t.ok(mfd.pfdH === 0 && !mfd.close.show && mfd.close.pop === null, '다른 화면으로 바꾸면 앞 화면은 감추고, ✕ 로 닫는다');
 
   // ── CDU — 3D 단독 화면에서 하부 콘솔 오른쪽에 작게 두고, 누르면 다른 화면처럼 가운데에 크게 띄워 조작한다 ──
@@ -437,7 +437,7 @@ export async function run(page, t) {
     const p = document.getElementById('ck-pop').getBoundingClientRect(), c = document.getElementById('ctl3d'), cr = c && c.offsetWidth > 0 ? c.getBoundingClientRect() : null;
     return { pop: ckConPop, par: document.getElementById('cdu-ov').parentElement.id, title: document.getElementById('ck-pop-title').textContent, gap: cr ? cr.left - p.right : null };
   });
-  t.ok(popc.pop === 'cdu' && popc.par === 'ck-pop-host' && popc.title === 'CDU', `작은 CDU 를 누르면 크게 띄운다 (${popc.par})`);
+  t.ok(popc.pop === 'cdu' && popc.par === 'ck-pop-host' && /^CDU — 오른쪽/.test(popc.title), `작은 CDU 를 누르면 크게 띄운다 (${popc.par})`);
   t.ok(popc.gap === null || (popc.gap >= 0 && popc.gap <= 8), `팝아웃은 오른쪽 버튼 줄 바로 왼쪽에 바짝 붙는다 (틈 ${popc.gap === null ? '-' : Math.round(popc.gap)}px)`);
   const perf = page.locator('#ck-pop [data-act="switchMode"][data-arg=\'["PERF"]\']').first();
   const html0 = await page.evaluate(() => document.getElementById('cdu-wrap').innerHTML.length);

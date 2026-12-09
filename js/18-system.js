@@ -22,7 +22,42 @@ let sysLayout = 'HALF',   // 지상 전원 인가 시 MFD3 · 4 는 HALF 로 시
     sysHalf = { L: 'asys_hocas', R: 'tcas' }, sysSel = 'L';
 try { const v = lsJson('sysLayout', null); if (v) { if (v.layout === 'FULL' || v.layout === 'HALF') sysLayout = v.layout; if (v.half && SYS_PAGES[v.half.L] && SYS_PAGES[v.half.R]) sysHalf = v.half; if (v.sel === 'R') sysSel = 'R'; } } catch (e) { _swallow(e); }
 if (sysLayout === 'HALF') sysPage = sysHalf[sysSel];
-function _sysLayoutSave() { lsSetJson('sysLayout', { layout: sysLayout, half: sysHalf, sel: sysSel }); }
+function _sysLayoutSave() {
+  if (sysSide === 'L') { lsSetJson('mfdL', sysStateGet()); return; }   // 왼쪽 MFD(부조종사 CDU) 것은 따로
+  lsSetJson('sysLayout', { layout: sysLayout, half: sysHalf, sel: sysSel });
+}
+// ── 좌 · 우 MFD — 조종석(15b-ckpit.js) 하부 콘솔 좌 · 우 CDU 가 저마다 제 MFD(MFD1 · MFD2) 화면을 고른다 ──
+//   위 상태(sysPage · sysLayout · sysHalf · sysSel)는 '지금 CDU 를 쓰는 쪽'(sysSide) 것이다. 창 모드(PC)는 늘 오른쪽
+//   (기장석 · MFD2) — SYSTEM 창 · CDU 가 그쪽을 보인다. 다른 쪽 것은 sysSideSt 에 두었다가 바꿀 때 맞바꾼다.
+//   왼쪽(MFD1)은 처음에 Map(FULL) — 예전 조종석의 '계통 하나 · 지도 하나' 모습 · 'mfdL' 에 적어 둔다
+let sysSide = 'R';
+function _sysStOk(v) {
+  if (!v || !SYS_PAGES[v.page] || (v.layout !== 'FULL' && v.layout !== 'HALF')) return null;
+  const half = v.half && SYS_PAGES[v.half.L] && SYS_PAGES[v.half.R] ? { L: v.half.L, R: v.half.R } : { L: 'asys_hocas', R: 'tcas' };
+  return { page: v.page, layout: v.layout, half, sel: v.sel === 'R' ? 'R' : 'L' };
+}
+const sysSideSt = { L: _sysStOk(lsJson('mfdL', null)) || { page: 'map', layout: 'FULL', half: { L: 'asys_hocas', R: 'tcas' }, sel: 'L' }, R: null };
+function sysStateGet() { return { page: sysPage, layout: sysLayout, half: { ...sysHalf }, sel: sysSel }; }
+function _sysStPut(s) { sysPage = s.page; sysLayout = s.layout; sysHalf = { ...s.half }; sysSel = s.sel; }
+// 쓰는 쪽을 바꾼다 — 그쪽 MFD 상태를 SYSTEM 창 · CDU(Aircraft Systems) · 노브가 쓰게
+function sysSideSet(side) {
+  side = side === 'L' ? 'L' : 'R';
+  if (side === sysSide) return;
+  const mapOn = () => sysPage === 'map' && sysLayout !== 'HALF', m0 = mapOn();
+  sysSideSt[sysSide] = sysStateGet();
+  sysSide = side;
+  _sysStPut(sysSideSt[side]); sysSideSt[side] = null;
+  if (m0 !== mapOn()) { try { applyPanels(); } catch (e) { _swallow(e); } }   // Map 화면 — 2D 지도를 SYSTEM 창에 들이고 내보낸다
+  try { sysDraw(); } catch (e) { _swallow(e); }
+  try { cduKnobSync(); } catch (e) { _swallow(e); }
+}
+// 한쪽 MFD 상태로 잠깐 바꿔 fn(조종석 MFD 그리기) — 지금 쓰는 쪽이면 그대로
+function sysSideUse(side, fn) {
+  if (side === sysSide || !sysSideSt[side]) return fn();
+  const s0 = sysStateGet();
+  _sysStPut(sysSideSt[side]);
+  try { return fn(); } finally { _sysStPut(s0); }
+}
 function sysLayoutToggle() {
   sysLayout = sysLayout === 'FULL' ? 'HALF' : 'FULL';
   if (sysLayout === 'HALF' && sysHalf[sysSel] !== sysPage) sysHalf[sysSel] = sysPage;
@@ -207,6 +242,7 @@ function sysPageSet(id) {
   }
   const wasMap = sysPage === 'map';
   sysPage = id;
+  if (sysSide === 'L') _sysLayoutSave();   // 왼쪽 MFD 는 FULL 의 화면도 적어 둔다
   // Map 화면 — 큰 칸에 2D 지도(#map-wrap)를 옮겨 넣는다(07-sim.js applyPanels 가 #sysp-map 을 그릇으로 쓴다)
   if (wasMap !== (id === 'map')) { try { applyPanels(); } catch (e) { _swallow(e); } }
   try { sysDraw(); } catch (e) { _swallow(e); }

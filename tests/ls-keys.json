@@ -73,6 +73,7 @@
  "maintPw": "36-kuhsys.js",
  "map3dQuality": "04-map.js",
  "mapOverlay": "07a-panels.js",
+ "mfdL": "18-system.js",
  "navStby": "36-kuhsys.js",
  "nightMode": "09-cdu.js",
  "notamRelayCache": "10b-notam.js",
