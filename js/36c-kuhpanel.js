@@ -3,10 +3,10 @@
 //   · 회색 계기판 앞면 · 위 차양 테 · 가운데 솟은 혹(ISI · EGPWS) — SVG(반투명 틀 · kuhPanelFace)
 //   · MWP 둘(PFD 위 — WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV) · ISI(통합 예비 계기 — 자세 · 속도 · 고도 · 방위) ·
 //     EGPWS(지형 경고 화면 — 기수 위 지형 색 · 거리 · TERRAIN/PULL UP) · FCP 둘(PFD 아래 — IAS HDG VS ALT.A [ALT] CR.HT │ BARO UPLIM /
-//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · HUMS 판(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC) ·
+//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · PIP 판(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC — 어두운 회색 판 · 레몬 필라멘트 글자) ·
 //     점화(IGNITION) 스위치 — 캔버스(또렷하게 · kuhPanelDraw 가 1초에 열 번)
 //   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
-//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · EGPWS = 거리 2/5/10/20 NM · 점화 스위치 = OFF ⇄ ON
+//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · EGPWS = 거리 2/5/10/20 NM · 점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼)
 // ── 자리(그림 좌표 1600×900 — 15b CKPIT_SCR 의 흰수리 화면 넷이 y 528 에 있다) ──
 const KP_ITEMS = {
   mwpL:  { x: 250, y: 481, w: 200, h: 30 },
@@ -17,12 +17,12 @@ const KP_ITEMS = {
   fcpR:  { x: 1122, y: 710, w: 256, h: 72 },
   clkL:  { x: 497, y: 712, w: 66, h: 66 },
   clkR:  { x: 1037, y: 712, w: 66, h: 66 },
-  hums:  { x: 588, y: 714, w: 170, h: 62 },
-  ign:   { x: 906, y: 722, w: 48, h: 48 },
+  pip:   { x: 588, y: 714, w: 170, h: 62 },
+  ign:   { x: 908, y: 714, w: 44, h: 62 },
 };
 const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI — 통합 예비 계기(자세 · 속도 · 고도 · 방위)',
   egpws: 'EGPWS — 지형 경고 화면 · 눌러 거리 2/5/10/20 NM', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
-  clkL: '시계', hums: 'HUMS — USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC', ign: 'IGNITION — 눌러 OFF ⇄ ON' };
+  clkL: '시계', pip: 'PIP — USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
 const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4(작은 칸도 글자가 또렷하게)
 const kp = { egRng: 5, ign: false };              // EGPWS 거리(NM) · 점화 스위치
@@ -62,7 +62,7 @@ function kuhPanelDraw(el) {
       else if (k === 'egpws') _kpEgpws(g, r);
       else if (k.startsWith('fcp')) _kpFcp(g, r);
       else if (k.startsWith('clk')) _kpClock(g, r);
-      else if (k === 'hums') _kpHums(g, r);
+      else if (k === 'pip') _kpPip(g, r);
       else if (k === 'ign') _kpIgn(g, r);
     } catch (e) { _swallow(e); }
   });
@@ -244,39 +244,54 @@ function _kpClock(g, r) {
   [[5, 5], [r.w - 5, 5], [5, r.h - 5], [r.w - 5, r.h - 5]].forEach(([x, y]) => _kpScrew(g, x, y, 2.2));
   b206Clock(g, r.w / 2, r.h / 2, r.w * 0.43);
 }
-// ── HUMS 판(사진 — 왼쪽 키 · 오른쪽 글자 창 USAGE ALERTS / MAINT STATUS / MAN VIB EPAC) ──
-function _kpHums(g, r) {
-  g.fillStyle = '#aeb2b6'; _kpRR(g, 0, 0, r.w, r.h, 3); g.fill(); g.strokeStyle = '#6d7175'; g.lineWidth = 1; g.stroke();
+// ── PIP 판(사진 — 왼쪽 키 · 오른쪽 글자 창 USAGE ALERTS / MAINT STATUS / MAN VIB EPAC) ──
+//   판 · 키는 다른 계기처럼 어두운 회색 · 창 안 글자는 밝은 레몬색 필라멘트(빛 번짐 + 흰 심지)
+const KP_PIP_COL = '#fff36b';                       // 글자 — 밝은 레몬(검사가 읽는다)
+function _kpPip(g, r) {
+  g.fillStyle = '#2a2d30'; _kpRR(g, 0, 0, r.w, r.h, 3); g.fill(); g.strokeStyle = '#46494d'; g.lineWidth = 1; g.stroke();
   _kpScrew(g, 5, 10, 2.4); _kpScrew(g, 5, r.h - 10, 2.4); _kpScrew(g, r.w - 5, 10, 2.4); _kpScrew(g, r.w - 5, r.h - 10, 2.4);
-  const key = (x, y, t) => { g.fillStyle = '#8d9195'; g.fillRect(x, y, 9, 8); g.strokeStyle = '#5d6165'; g.lineWidth = 0.6; g.strokeRect(x, y, 9, 8); if (t) _kpT(g, t, x + 4.5, y + 4.2, 4.4, '#3a3d40'); };
+  const key = (x, y, t) => { g.fillStyle = '#3c4044'; g.fillRect(x, y, 9, 8); g.strokeStyle = '#17191b'; g.lineWidth = 0.6; g.strokeRect(x, y, 9, 8); if (t) _kpT(g, t, x + 4.5, y + 4.2, 4.4, '#d4d7da'); };
   key(14, 6); key(26, 6); key(38, 6); key(14, 18); key(38, 18);
   key(14, 34); key(26, 34, '▲'); key(38, 34); key(14, 46, '◀'); key(26, 46, '▼'); key(38, 46, '▶');
-  g.fillStyle = '#141516'; g.fillRect(54, 5, r.w - 64, r.h - 10);
+  g.fillStyle = '#08090a'; g.fillRect(54, 5, r.w - 64, r.h - 10);
   const rows = [['USAGE', 'ALERTS'], ['MAINT', 'STATUS'], ['MAN VIB', 'EPAC'], ['', '']];
-  const rh = (r.h - 14) / 4;
+  const rh = (r.h - 14) / 4, cw = (r.w - 70) / 2, px = g.getTransform().a || 1;
+  g.fillStyle = '#121314';
+  rows.forEach((_, i) => { const y = 7 + i * rh; g.fillRect(56, y, cw, rh - 2); g.fillRect(58 + cw, y, cw, rh - 2); });
+  const lit = (t, x, y) => {                          // 필라멘트 — 레몬 빛 번짐 위에 엷은 흰 심지
+    g.save(); g.shadowColor = 'rgba(255,236,80,0.9)'; g.shadowBlur = 2.4 * px;
+    _kpT(g, t, x, y, 6, KP_PIP_COL); g.shadowBlur = 0.8 * px; _kpT(g, t, x, y, 6, KP_PIP_COL); g.restore();
+    g.save(); g.globalAlpha = 0.35; _kpT(g, t, x, y, 6, '#fffde8'); g.restore();
+  };
   rows.forEach(([a, b], i) => {
-    const y = 7 + i * rh;
-    g.fillStyle = '#1f2123'; g.fillRect(56, y, (r.w - 70) / 2, rh - 2); g.fillRect(57 + (r.w - 70) / 2 + 1, y, (r.w - 70) / 2, rh - 2);
-    if (a) _kpT(g, a, 56 + (r.w - 70) / 4, y + rh / 2 - 0.5, 6, '#7d8277');
-    if (b) _kpT(g, b, 58 + (r.w - 70) * 0.75, y + rh / 2 - 0.5, 6, '#7d8277');
+    const y = 7 + i * rh + rh / 2 - 1.5;
+    if (a) lit(a, 56 + cw / 2, y);
+    if (b) lit(b, 58 + cw * 1.5, y);
   });
 }
-// ── 점화(IGNITION) 스위치(사진 — 계기판 가운데 아래 파란 둥근 노브 · 흰 표시 막대) ──
+// ── 점화(IGNITION) 스위치 — 상부 패널 토글과 같은 꼴(둥근 베젤 · 위아래로 젖히는 레버 · 위 ON / 아래 OFF) · 진한 회색 ──
+const KP_IGN_C = { x: 22, y: 31, r: 8.5 };            // 베젤 가운데(칸 좌표) — 위쪽을 누르면 ON · 아래쪽은 OFF
 function _kpIgn(g, r) {
-  const cx = r.w / 2, cy = r.h / 2 + 4, rr = 12;
-  _kpT(g, 'IGNITION', cx, 4.5, 4.6, '#e8ebee');
-  _kpT(g, 'OFF', cx - 16, cy - 12, 4.4, kp.ign ? '#e8ebee' : '#ffd23a'); _kpT(g, 'ON', cx + 16, cy - 12, 4.4, kp.ign ? '#38ff5a' : '#e8ebee');
-  g.fillStyle = '#16181a'; g.beginPath(); g.arc(cx, cy, rr + 2.5, 0, 7); g.fill();
-  const gr = g.createRadialGradient(cx - 4, cy - 4, 1, cx, cy, rr);
-  gr.addColorStop(0, '#6fb2ea'); gr.addColorStop(1, '#1c5a92');
-  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.fill();
-  g.save(); g.translate(cx, cy); g.rotate(kp.ign ? 0.75 : -0.75);
-  g.fillStyle = '#f2f4f6'; g.fillRect(-1.6, -rr + 1.5, 3.2, rr * 2 - 3); g.restore();
+  const { x: cx, y: cy, r: br } = KP_IGN_C;
+  g.fillStyle = '#2a2d30'; _kpRR(g, 1, 1, r.w - 2, r.h - 2, 3); g.fill(); g.strokeStyle = '#46494d'; g.lineWidth = 1; g.stroke();
+  _kpT(g, 'IGNITION', cx, 6, 4.8, '#e8ebee');
+  _kpT(g, 'ON', cx, 14, 4.8, '#e8ebee'); _kpT(g, 'OFF', cx, r.h - 7, 4.8, '#e8ebee');
+  const bz = g.createRadialGradient(cx, cy, 0, cx, cy, br);
+  bz.addColorStop(0.3, '#6a6d70'); bz.addColorStop(0.7, '#2a2c2e');
+  g.fillStyle = '#0e0f10'; g.beginPath(); g.arc(cx, cy, br + 1.2, 0, 7); g.fill();
+  g.fillStyle = bz; g.beginPath(); g.arc(cx, cy, br, 0, 7); g.fill();
+  const lw = 6.4, ll = 13.5, y0 = kp.ign ? cy + 1.4 - ll : cy - 1.4;   // 레버 — 위(ON)로 · 아래(OFF)로 젖힌다
+  const lg = g.createLinearGradient(cx - lw / 2, 0, cx + lw / 2, 0);
+  lg.addColorStop(0, '#2b2e31'); lg.addColorStop(0.45, '#6c7075'); lg.addColorStop(1, '#303336');
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 1.5 * (g.getTransform().a || 1); g.shadowOffsetY = kp.ign ? 0.8 : 1.2;
+  g.fillStyle = lg; _kpRR(g, cx - lw / 2, y0, lw, ll, lw / 2); g.fill(); g.restore();
+  g.strokeStyle = '#17191b'; g.lineWidth = 0.5; _kpRR(g, cx - lw / 2, y0, lw, ll, lw / 2); g.stroke();
 }
-function kpIgnToggle() {
-  kp.ign = !kp.ign;
-  try { uiToast(`IGNITION ${kp.ign ? 'ON — 연속 점화(엔진 재점화 대비)' : 'OFF'}`, kp.ign ? 'ok' : '', 1800); } catch (e) { _swallow(e); }
-  try { fdrNote('IGNITION ' + (kp.ign ? 'ON' : 'OFF')); } catch (e) { _swallow(e); }
+function kpIgnSet(on) {                            // 위로 젖히면 ON · 아래로 젖히면 OFF(같은 쪽이면 그대로)
+  on = !!on; if (kp.ign === on) return;
+  kp.ign = on;
+  try { uiToast(`IGNITION ${on ? 'ON — 연속 점화(엔진 재점화 대비)' : 'OFF'}`, on ? 'ok' : '', 1800); } catch (e) { _swallow(e); }
+  try { fdrNote('IGNITION ' + (on ? 'ON' : 'OFF')); } catch (e) { _swallow(e); }
 }
 // ── 누름 · 휠 ──
 function _kpXY(ev) {
@@ -301,8 +316,8 @@ function kpHit(ev) {
     return { a: 'pfd' };
   }
   if (k === 'egpws') return { a: 'egrng' };
-  if (k === 'ign') return { a: 'ign' };
-  if (k === 'hums') return { a: 'hums' };
+  if (k === 'ign') return { a: 'ign', on: y < KP_IGN_C.y };
+  if (k === 'pip') return { a: 'pip' };
   return { a: 'none' };
 }
 function kpAct(h) {
@@ -313,8 +328,8 @@ function kpAct(h) {
     case 'knob': kpFcpKnob(h.k, h.part); break;
     case 'pfd': toggleConsolePop('pfd'); break;
     case 'egrng': kp.egRng = KP_EG_RNG[(KP_EG_RNG.indexOf(kp.egRng) + 1) % KP_EG_RNG.length]; _kpEgTer.t = 0; break;
-    case 'ign': kpIgnToggle(); break;
-    case 'hums': uiToast('HUMS — 지상 정비용(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC)', '', 2200); break;
+    case 'ign': kpIgnSet(h.on); break;
+    case 'pip': uiToast('PIP — 지상 정비용(USAGE · ALERTS · MAINT · STATUS · MAN VIB · EPAC)', '', 2200); break;
     default: break;
   }
   try { ckpitDraw(); } catch (e) { _swallow(e); }

@@ -1,5 +1,5 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
-//   MWP 둘(WARN ◂PRESS TO RESET▸ CAUT │ REV) · ISI · EGPWS · FCP 둘 · 시계 둘 · HUMS · 점화 스위치 — 자리 · 램프 · 실제 누름
+//   MWP 둘(WARN ◂PRESS TO RESET▸ CAUT │ REV) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -10,7 +10,7 @@ export async function run(page, t) {
     const cv = [...document.querySelectorAll('#sim-ckpit canvas.kp-cv')], scr = [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')];
     const rc = k => document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${k}"]`).getBoundingClientRect();
     const pfdL = scr[0].getBoundingClientRect(), pfdR = scr[3].getBoundingClientRect(), mfd1 = scr[1].getBoundingClientRect(), mfd2 = scr[2].getBoundingClientRect();
-    const isi = rc('isi'), eg = rc('egpws'), fl = rc('fcpL'), fr = rc('fcpR'), ml = rc('mwpL'), mr = rc('mwpR'), cl = rc('clkL'), hu = rc('hums'), ig = rc('ign');
+    const isi = rc('isi'), eg = rc('egpws'), fl = rc('fcpL'), fr = rc('fcpR'), ml = rc('mwpL'), mr = rc('mwpR'), cl = rc('clkL'), hu = rc('pip'), ig = rc('ign');
     return {
       n: cv.length, want: Object.keys(KP_ITEMS).length, scr: scr.length,
       mwpAbove: ml.bottom <= pfdL.top + 2 && mr.bottom <= pfdR.top + 2 && ml.left < pfdL.right && mr.right > pfdR.left,
@@ -20,9 +20,9 @@ export async function run(page, t) {
       cyc: (() => { const c = document.getElementById('kg-mini-cycR'); return !c || c.getBoundingClientRect().top >= fr.bottom - 4; })(),
     };
   });
-  t.ok(A.n === A.want && A.scr === 4, `계기 칸 ${A.n}개(MWP 둘 · ISI · EGPWS · FCP 둘 · 시계 둘 · HUMS · 점화) · 화면 넷은 그대로`);
+  t.ok(A.n === A.want && A.scr === 4, `계기 칸 ${A.n}개(MWP 둘 · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화) · 화면 넷은 그대로`);
   t.ok(A.mwpAbove && A.hump, 'MWP 는 양쪽 PFD 위 · ISI · EGPWS 는 가운데 혹(MFD 위)에 나란히');
-  t.ok(A.fcpBelow && A.row && A.cyc, 'FCP 는 양쪽 PFD 아래 · 시계 · HUMS · 점화 스위치는 가운데 아래 줄 · 사이클릭이 FCP 를 가리지 않는다');
+  t.ok(A.fcpBelow && A.row && A.cyc, 'FCP 는 양쪽 PFD 아래 · 시계 · PIP · 점화 스위치는 가운데 아래 줄 · 사이클릭이 FCP 를 가리지 않는다');
 
   // MWP 램프 — Lamp Test 면 모두 켜지고 끄면 꺼진다 · PFD 화면(조종석)에는 MWP 를 따로 그리지 않는다
   const L = await page.evaluate(() => {
@@ -64,9 +64,25 @@ export async function run(page, t) {
   const e0 = await page.evaluate(() => kp.egRng);
   await click('egpws', 42, 40);
   const e1 = await page.evaluate(() => kp.egRng);
-  await click('ign', 24, 30);
-  const ig = await page.evaluate(() => { const v = kp.ign; kp.ign = false; return v; });
-  t.ok(e0 === 5 && e1 === 10 && ig, `EGPWS 를 누르면 거리 ${e0} → ${e1} NM · 점화 스위치를 누르면 ON`);
+  t.ok(e0 === 5 && e1 === 10, `EGPWS 를 누르면 거리 ${e0} → ${e1} NM`);
+  // 점화 스위치 — 상부 패널 토글처럼 위쪽을 누르면 ON · 아래쪽을 누르면 OFF(같은 쪽을 또 누르면 그대로)
+  await click('ign', 22, 24);
+  const ig1 = await page.evaluate(() => kp.ign);
+  await click('ign', 22, 24);
+  const ig2 = await page.evaluate(() => kp.ign);
+  await click('ign', 22, 38);
+  const ig3 = await page.evaluate(() => kp.ign);
+  t.ok(ig1 === true && ig2 === true && ig3 === false, `점화 스위치 — 위쪽 누름 ON · 또 눌러도 ON · 아래쪽 누름 OFF (${ig1} · ${ig2} · ${ig3})`);
+  // PIP — 판은 어두운 회색 · 창 안 글자는 밝은 레몬색(필라멘트)
+  const P = await page.evaluate(() => {
+    ckpitDraw();
+    const c = document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="pip"]'), g = c.getContext('2d'), K = c.width / KP_ITEMS.pip.w;
+    const face = g.getImageData(Math.round(50 * K), Math.round(30 * K), 1, 1).data;      // 키와 창 사이 판
+    const win = g.getImageData(Math.round(56 * K), Math.round(7 * K), Math.round((KP_ITEMS.pip.w - 70) * K), Math.round(36 * K)).data;
+    let lemon = 0; for (let i = 0; i < win.length; i += 4) if (win[i] > 220 && win[i + 1] > 200 && win[i + 2] < 160) lemon++;
+    return { face: [face[0], face[1], face[2]], lemon };
+  });
+  t.ok(Math.max(...P.face) < 70 && P.lemon > 50, `PIP — 판 어두운 회색 rgb(${P.face}) · 레몬 필라멘트 글자 화소 ${P.lemon}`);
   // FCP 빈 자리 — PFD 팝아웃(FCP SIMPLE)
   await click('fcpR', 100, 40);
   const pop = await page.evaluate(() => { const p = ckConPop; toggleConsolePop(null); return p; });

@@ -45,7 +45,7 @@ const CKPIT_SCR = acIs('cn235') ? [
 ] : acIs('as565') ? [
   { k: 'pan', x: 420, y: 480, w: 760, h: 312 },     // 팬더 — 아날로그 계기판 한 장(48-panther.js · 1200×640 비율)
 ] : [
-  // 흰수리 — 실기 계기판(사진) 배치: 화면 넷 위에 MWP · 가운데 혹에 ISI · EGPWS, 아래 줄에 FCP · 시계 · HUMS · 점화 스위치(36c-kuhpanel.js)
+  // 흰수리 — 실기 계기판(사진) 배치: 화면 넷 위에 MWP · 가운데 혹에 ISI · EGPWS, 아래 줄에 FCP · 시계 · PIP · 점화 스위치(36c-kuhpanel.js)
   { k: 'pfd', x: 229, y: 528, w: 242, h: 146 },    // PFD
   { k: 'sysL', x: 527, y: 528, w: 242, h: 146 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
   { k: 'sys', x: 831, y: 528, w: 242, h: 146 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
@@ -597,7 +597,7 @@ function ckpitDraw() {
       else if (typeof sysDrawTo === 'function') sysDrawTo(c, s.k);
     } catch (e) { _swallow(e); }
   });
-  if (CKPIT_KUH && typeof kuhPanelDraw === 'function') kuhPanelDraw(el);   // 흰수리 계기판 계기(MWP · ISI · EGPWS · FCP · 시계 · HUMS · 점화)
+  if (CKPIT_KUH && typeof kuhPanelDraw === 'function') kuhPanelDraw(el);   // 흰수리 계기판 계기(MWP · ISI · EGPWS · FCP · 시계 · PIP · 점화)
 }
 // MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
 function _ckSysMfd(c, W, H) {
