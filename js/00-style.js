@@ -709,6 +709,10 @@ html, body {
    줄이는 배율 --ckk 는 15-heli3d.js 가 칸 너비로 정한다. 작은 칸은 누르면 팝아웃이라 그대로 조작하지는 않는다 */
 .ck-con > #cdu-ov.ck-in { right: auto; bottom: auto; width: 354px; height: 567px; min-width: 0;
                           transform: scale(var(--ckk, 0.25)); transform-origin: 0 0; }
+/* CDU 둘(흰수리 하부 콘솔 좌 · 우 · 15b-ckpit.js) — 쓰지 않는 쪽 칸은 떠날 때의 화면 그림(같은 배율) · 쓰는 쪽 칸은 녹색 테 */
+.ck-con > .ck-cdu-snap { position: absolute; left: 0; top: 0; width: 354px; height: 567px; background: #000;
+                         transform: scale(var(--ckk, 0.25)); transform-origin: 0 0; }
+#sim-ckpit:not([data-side="L"]) #ck-mini-cdu.ck-cdu, #sim-ckpit[data-side="L"] #ck-mini-cduL { border-color: #3ddc84; }
 /* 팝아웃 층 — 3D 지도 바로 뒤, 3D 지도 칸에 꼭 맞춘다(15-heli3d.js _ckLayer) */
 /* 조종석 와이퍼(15-heli3d.js) — 밑동을 축으로 쓸어 움직인다. LOW 1.6초 · HI 0.9초 한 번 왕복 · WASH 는 LOW 로 쓸며 물이 나온다 */
 #sim-ckpit .ck-wipe { transform-box: view-box; }
