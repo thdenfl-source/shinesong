@@ -6,8 +6,9 @@
 //     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · PIP(감지데이터 시현장치 — 36d-kuhpip.js) ·
 //     점화(IGNITION) 스위치 — 캔버스(또렷하게 · kuhPanelDraw 가 1초에 열 번)
 //   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
-//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · EGPWS = 거리 2/5/10/20 NM · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
-//         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼)
+//         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
+//         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼) ·
+//         PIP 화면 · 시계 · ISI · EGPWS = 조종석 팝아웃(크게 — 팝아웃 안에서도 PIP 키 · EGPWS 거리 2/5/10/20 NM · 휠로도)
 // ── 자리(그림 좌표 1600×900 — 15b CKPIT_SCR 의 흰수리 화면 넷이 y 528 에 있다) ──
 const KP_ITEMS = {
   mwpL:  { x: 250, y: 481, w: 200, h: 30 },
@@ -21,20 +22,20 @@ const KP_ITEMS = {
   pip:   { x: 590, y: 712, w: 165, h: 66 },
   ign:   { x: 908, y: 714, w: 44, h: 62 },
 };
-const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI — 통합 예비 계기(자세 · 속도 · 고도 · 방위)',
-  egpws: 'EGPWS — 기체 중심 지형 경고(TAWS — 내 고도 100ft 안 빨강 · 1,000ft 안 노랑 · 전방 10NM TERRAIN / PULL UP) · 눌러 거리 2/5/10/20 NM', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
-  clkL: '시계', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
+const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI — 통합 예비 계기(자세 · 속도 · 고도 · 방위) · 눌러 크게(팝아웃)',
+  egpws: 'EGPWS — 기체 중심 지형 경고(TAWS — 내 고도 100ft 안 빨강 · 1,000ft 안 노랑 · 전방 10NM TERRAIN / PULL UP) · 눌러 크게(팝아웃 — 누르면 거리 2/5/10/20 NM) · 휠로 거리', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
+  clkL: '시계 — 눌러 크게(팝아웃)', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장 · 화면을 누르면 크게(팝아웃)', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
-const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4(작은 칸도 글자가 또렷하게)
+const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4 이상(작은 칸도 글자가 또렷하게 · 팝아웃은 보이는 크기 × 화면 배율)
 const kp = { egRng: 5, ign: false };              // EGPWS 거리(NM) · 점화 스위치
 const KP_EG_RNG = [2, 5, 10, 20];
 // ── 계기판 앞면(SVG — 15b _ckpitSvg 가 화면 베젤보다 먼저 그린다) ──
-//   회색 앞면 · 위 테(차양 끝) · 가운데 혹(ISI · EGPWS 자리) · 아래 둥근 끝 · 나사
+//   회색 앞면(PFD · MFD 자리도 아래 띠 — FCP · 시계 · PIP 줄과 같은 색 · 사용자 요청) · 위 테(차양 끝) · 가운데 혹(ISI · EGPWS 자리) · 아래 둥근 끝 · 나사
 function kuhPanelFace() {
   const top = 'M150 522 C150 494 172 476 210 476 L640 476 C664 476 674 468 686 448 C698 428 708 414 736 414 L864 414 C892 414 902 428 914 448 C926 468 936 476 960 476 L1390 476 C1428 476 1450 494 1450 522';
   const sc = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#6f7377" stroke="#3a3d40" stroke-width="1"/><path d="M${x - 2} ${y}H${x + 2}" stroke="#2a2c2f" stroke-width="1"/>`;
   return `<!-- 흰수리 계기판 앞면(사진 — 회색 판 · 차양 테 · 가운데 혹) -->
-  <linearGradient id="kp-face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a3a7ab"/><stop offset=".5" stop-color="#8f9397"/><stop offset="1" stop-color="#7e8286"/></linearGradient>
+  <linearGradient id="kp-face" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#83878b"/><stop offset="1" stop-color="#7e8286"/></linearGradient>
   <path d="${top} L1450 762 Q1450 798 1412 798 L188 798 Q150 798 150 762 Z" fill="url(#kp-face)" stroke="#2a2c2f" stroke-width="2"/>
   <path d="${top}" fill="none" stroke="#1d1f22" stroke-width="13" stroke-linecap="round"/>
   <path d="${top}" fill="none" stroke="#4c5054" stroke-width="2" transform="translate(0 -5)"/>
@@ -50,24 +51,53 @@ function kuhPanelHtml(pct) {
 function kuhPanelDraw(el) {
   if (!el) return;
   if (!el._kpWheel) { el._kpWheel = true; el.addEventListener('wheel', _kpWheel, { passive: false }); }
-  el.querySelectorAll('canvas.kp-cv').forEach(c => {
-    const k = c.dataset.kp, r = KP_ITEMS[k];
-    if (!r || !(c.clientWidth > 2)) return;
-    const W = r.w * KP_K, H = r.h * KP_K;
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    if (k === 'pip') { const sig = kpPipSig(); if (c._kpSig === sig && c._kpW === W) return; c._kpSig = sig; c._kpW = W; }   // PIP 화면 글이 그대로면 두기
-    const g = c.getContext('2d');
-    g.setTransform(KP_K, 0, 0, KP_K, 0, 0); g.clearRect(0, 0, r.w, r.h);
-    try {
-      if (k.startsWith('mwp')) _kpMwp(g, r, k);
-      else if (k === 'isi') _kpIsi(g, r);
-      else if (k === 'egpws') _kpEgpws(g, r);
-      else if (k.startsWith('fcp')) _kpFcp(g, r);
-      else if (k.startsWith('clk')) _kpClock(g, r);
-      else if (k === 'pip') _kpPip(g, r);
-      else if (k === 'ign') _kpIgn(g, r);
-    } catch (e) { _swallow(e); }
-  });
+  el.querySelectorAll('canvas.kp-cv').forEach(_kpDrawCv);
+  const pc = document.getElementById('kp-pop-cv');                // 조종석 팝아웃(3D 화면 위 층 — #sim-ckpit 밖)
+  if (pc && !el.contains(pc)) _kpDrawCv(pc);
+}
+function _kpDrawCv(c) {
+  const k = c.dataset.kp, r = KP_ITEMS[k];
+  if (!r || !(c.clientWidth > 2)) return;
+  const K = clamp(Math.ceil(c.clientWidth * (window.devicePixelRatio || 1) / r.w), KP_K, 16);
+  const W = r.w * K, H = r.h * K;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  if (k === 'pip') { const sig = kpPipSig(); if (c._kpSig === sig && c._kpW === W) return; c._kpSig = sig; c._kpW = W; }   // PIP 화면 글이 그대로면 두기
+  const g = c.getContext('2d');
+  g.setTransform(K, 0, 0, K, 0, 0); g.clearRect(0, 0, r.w, r.h);
+  try {
+    if (k.startsWith('mwp')) _kpMwp(g, r, k);
+    else if (k === 'isi') _kpIsi(g, r);
+    else if (k === 'egpws') _kpEgpws(g, r);
+    else if (k.startsWith('fcp')) _kpFcp(g, r);
+    else if (k.startsWith('clk')) _kpClock(g, r);
+    else if (k === 'pip') _kpPip(g, r);
+    else if (k === 'ign') _kpIgn(g, r);
+  } catch (e) { _swallow(e); }
+}
+// ── 조종석 팝아웃(Cockpit Mode 에서만 — 15b CKPIT_POP · PC · 창 모드에는 창을 따로 두지 않는다) ──
+//   PIP 화면 · 시계 · ISI · EGPWS 를 누르면 3D 화면에 크게 — 팝아웃 칸도 canvas.kp-cv[data-kp] 하나(#kp-pop-cv)라
+//   그림(_kpDrawCv) · 누름(kpHit) · 휠(_kpWheel)을 작은 칸과 함께 쓴다. 팝아웃 안: PIP 키 · EGPWS 누름 = 거리 바꿈.
+const KP_POP = { pip: 'PIP', clkL: 'CLOCK — 부조종사석', clkR: 'CLOCK — 기장석', isi: 'ISI', egpws: 'EGPWS' };
+const KP_POP_TIP = { pip: KP_TITLE.pip.replace(/ · 화면을 누르면.*$/, ''), egpws: 'EGPWS — 누르면 거리 2/5/10/20 NM · 휠로도' };
+try { for (const k in KP_POP) { CKPIT_POP['kp_' + k] = KP_POP[k]; CKPIT_POP_AR['kp_' + k] = KP_ITEMS[k].w / KP_ITEMS[k].h; } } catch (e) { _swallow(e); }
+// 15b _ckPopSync 가 팝아웃을 켜고 끌 때(pop: 띄운 화면 · 꺼지면 null) — 우리 것이면 칸을 두고 아니면 치운다
+function _kpPopSync(pop, host) {
+  const k = typeof pop === 'string' && pop.startsWith('kp_') ? pop.slice(3) : null;
+  let c = document.getElementById('kp-pop-cv');
+  if (!k || !KP_ITEMS[k] || !host) { if (c) c.remove(); return; }
+  if (!c) {
+    c = document.createElement('canvas'); c.id = 'kp-pop-cv'; c.className = 'kp-cv';
+    c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer';
+    c.addEventListener('wheel', _kpWheel, { passive: false });
+  }
+  if (c.dataset.kp !== k) { c.dataset.kp = k; c.title = KP_POP_TIP[k] || KP_POP[k]; c._kpSig = null; }
+  if (c.parentElement !== host) host.appendChild(c);
+  _kpDrawCv(c);
+}
+appHook('ckPop', _kpPopSync);
+function kpEgRngStep(d, wrap = false) {            // EGPWS 거리 한 칸(d +1 넓게 · −1 좁게 · 누름은 끝에서 처음으로 · 휠은 끝에서 멈춤)
+  const i = KP_EG_RNG.indexOf(kp.egRng), n = KP_EG_RNG.length;
+  kp.egRng = KP_EG_RNG[d > 0 ? (wrap ? (i + 1) % n : Math.min(n - 1, i + 1)) : Math.max(0, i - 1)]; _kpEgTer.t = 0;
 }
 const _kpT = (g, t, x, y, fs, col, a = 'center', b = 'bold') => { g.fillStyle = col; g.font = `${b} ${fs}px Arial, Helvetica, sans-serif`; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
 const _kpRR = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
@@ -347,11 +377,11 @@ function kpIgnSet(on) {                            // 위로 젖히면 ON · 아
 function _kpXY(ev) {
   const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c.classList.contains('kp-cv')) return null;
   const k = c.dataset.kp, r = KP_ITEMS[k], b = c.getBoundingClientRect(); if (!r || !(b.width > 0)) return null;
-  return { k, r, x: (ev.clientX - b.left) * r.w / b.width, y: (ev.clientY - b.top) * r.h / b.height };
+  return { k, r, x: (ev.clientX - b.left) * r.w / b.width, y: (ev.clientY - b.top) * r.h / b.height, pop: c.id === 'kp-pop-cv' };
 }
 function kpHit(ev) {
   const p = _kpXY(ev); if (!p) return null;
-  const { k, x, y } = p;
+  const { k, x, y, pop } = p;
   if (k.startsWith('mwp')) {
     for (const [t, [l0]] of Object.entries(KP_MWP_LAMP)) { const lx = kpMwpX(k, l0, 22); if (x >= lx - 3 && x <= lx + 25 && y >= 2 && y <= 28) return { a: t === 'REV' ? 'rev' : 'ack' }; }
     return { a: 'none' };
@@ -365,9 +395,10 @@ function kpHit(ev) {
     }
     return { a: 'pfd' };
   }
-  if (k === 'egpws') return { a: 'egrng' };
   if (k === 'ign') return { a: 'ign', on: y < KP_IGN_C.y };
-  if (k === 'pip') { const key = kpPipHit(x, y); return key ? { a: 'pipk', k: key } : { a: 'pip' }; }
+  if (k === 'pip') { const key = kpPipHit(x, y); if (key) return { a: 'pipk', k: key }; }
+  if (k === 'egpws' && pop) return { a: 'egrng' };
+  if (KP_POP[k]) return pop ? { a: 'none' } : { a: 'pop', k };    // 작은 칸 = 크게(팝아웃) · 팝아웃 안 빈 곳은 그대로
   return { a: 'none' };
 }
 function kpAct(h) {
@@ -377,17 +408,19 @@ function kpAct(h) {
     case 'btn': kpFcpBtn(h.k); break;
     case 'knob': kpFcpKnob(h.k, h.part); break;
     case 'pfd': toggleConsolePop('pfd'); break;
-    case 'egrng': kp.egRng = KP_EG_RNG[(KP_EG_RNG.indexOf(kp.egRng) + 1) % KP_EG_RNG.length]; _kpEgTer.t = 0; break;
+    case 'egrng': kpEgRngStep(1, true); break;
+    case 'pop': toggleConsolePop('kp_' + h.k); break;
     case 'ign': kpIgnSet(h.on); break;
     case 'pipk': kpPipKey(h.k); break;
-    case 'pip': uiToast('PIP — 감지데이터 시현장치(HUMS) · 왼쪽 키로 조작(ENT 고름 · CLR 뒤로 · ▲▼◀▶ 커서 · EVN 이벤트 저장)', '', 2400); break;
     default: break;
   }
   try { ckpitDraw(); } catch (e) { _swallow(e); }
 }
 panelHitReg(kpHit, kpAct);
 function _kpWheel(ev) {
-  const p = _kpXY(ev); if (!p || !p.k.startsWith('fcp')) return;
+  const p = _kpXY(ev); if (!p) return;
+  if (p.k === 'egpws') { ev.preventDefault(); ev.stopPropagation(); kpEgRngStep(ev.deltaY < 0 ? -1 : 1); try { ckpitDraw(); } catch (e) { _swallow(e); } return; }   // 휠 위 = 좁게(확대)
+  if (!p.k.startsWith('fcp')) return;
   const it = KP_FCP.find(o => FCPS_KNOBS[o.k] && Math.abs(p.x - o.x) <= 13 && Math.abs(p.y - o.y) <= 11);
   if (!it) return;
   ev.preventDefault(); ev.stopPropagation();
