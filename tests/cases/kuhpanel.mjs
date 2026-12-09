@@ -1,5 +1,5 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
-//   MWP 둘(WARN ◂PRESS TO RESET▸ CAUT │ REV) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래
+//   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -32,6 +32,18 @@ export async function run(page, t) {
     return { off: !off.warn && !off.caut, on: on.warn && on.caut && on.rev, pfdMwp: seen.includes('CAUT') || seen.includes('WARN') };
   });
   t.ok(L.off && L.on && !L.pfdMwp, 'MWP — 승인하면 꺼지고 Lamp Test 면 WARN · CAUT · REV 가 모두 켜진다 · 조종석 PFD 화면에는 MWP 를 겹쳐 그리지 않는다');
+  // MWP 순서 — 부조종사석(왼쪽) WARN · CAUT │ REV(사진) · 기장석(오른쪽)은 반대로 REV │ CAUT · WARN
+  const O = await page.evaluate(() => {
+    const xs = { mwpL: {}, mwpR: {} }, f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, x, ...a) { const k = this.canvas.dataset && this.canvas.dataset.kp; if (xs[k] && xs[k][t] == null) xs[k][t] = x; return f.call(this, t, x, ...a); };
+    try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; }
+    const ord = k => ['WARN', 'CAUT', 'REV'].sort((a, b) => xs[k][a] - xs[k][b]).join(' ');
+    const hit = (k, t) => { const c = document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${k}"]`), r = c.getBoundingClientRect(), x = kpMwpX(k, KP_MWP_LAMP[t][0], 22) + 11;
+      return kpHit({ target: c, clientX: r.left + x * r.width / KP_ITEMS[k].w, clientY: r.top + 15 * r.height / KP_ITEMS[k].h }).a; };
+    return { L: ord('mwpL'), R: ord('mwpR'), revR: hit('mwpR', 'REV'), ackR: hit('mwpR', 'WARN'), revL: hit('mwpL', 'REV') };
+  });
+  t.ok(O.L === 'WARN CAUT REV' && O.R === 'REV CAUT WARN' && O.revR === 'rev' && O.ackR === 'ack' && O.revL === 'rev',
+    `MWP 순서 — 부조종사석 ${O.L} · 기장석 ${O.R}(반대) · 누름 자리도 함께(기장석 REV ${O.revR} · WARN ${O.ackR})`);
 
   // 실제 누름 — 그림 좌표(칸 안)를 화면 좌표로
   const at = async (k, x, y) => page.evaluate(([k, x, y]) => {
@@ -57,7 +69,7 @@ export async function run(page, t) {
   await page.evaluate(() => { casAckAll('MWP'); kuhCasFltSet('BATT TEMP', true); casUpdate(); });
   await page.waitForFunction(() => kpMwpState().caut, null, { timeout: 5000 }).catch(() => {});
   const ack = await page.evaluate(() => kpMwpState().caut);
-  await click('mwpR', 107, 15);
+  await click('mwpR', await page.evaluate(() => kpMwpX('mwpR', KP_MWP_LAMP.CAUT[0], 22) + 11), 15);   // 기장석 CAUT(가운데 · 좌우 뒤집힘)
   const ack2 = await page.evaluate(() => { const r = kpMwpState().caut; kuhCasFltClear(); casUpdate(); return r; });
   t.ok(ack && !ack2, 'MWP CAUT 을 누르면 주의를 승인해 램프가 꺼진다');
   // EGPWS 거리 · 점화 스위치
