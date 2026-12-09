@@ -604,14 +604,14 @@ function _ckSysMfd(c, W, H) {
     const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
     const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    ckMapDraw(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
+    ckMapDraw(g, ox + sysBigX(227) * kk, oy + 49 * kk, 766 * kk, 574 * kk);
   }
   // HOIST CAM(24-sar.js) — Video 의 Channel HOIST 면 같은 큰 칸에 호이스트 붐 아래 영상
   if (full && pg === 'asys_video' && typeof videoCfg !== 'undefined' && videoCfg.ch === 'HOIST' && typeof sarHoistCamDrawTo === 'function') {
     const g = c.getContext('2d'), kk = Math.min(W / SYS_W, H / SYS_H);
     const ox = (W - SYS_W * kk) / 2, oy = (H - SYS_H * kk) / 2;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    sarHoistCamDrawTo(g, ox + 227 * kk, oy + 49 * kk, 766 * kk, 574 * kk);
+    sarHoistCamDrawTo(g, ox + sysBigX(227) * kk, oy + 49 * kk, 766 * kk, 574 * kk);
   }
 }
 // ── MFD 움직이는 지도(기수 위) ── 2D 지도에서 쓰는 바탕(위성 · OSM)을 그대로 받아(같은 타일 주소) 캔버스에 돌려 그린다.
@@ -696,9 +696,9 @@ function ckMapDraw(g, x, y, w, h, opt = {}) {
   g.beginPath(); g.rect(x, y, w, h); g.clip();   // (겹그림도 창 안에만 — 처음 자른 것을 잃는 브라우저가 있어 한 번 더)
   g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.2; g.setLineDash([5, 5]);
   g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-  const fs = Math.max(10, h * 0.045);
+  const fs = Math.max(10, Math.min(h, w * 1.1) * 0.045);   // 좁은 창(SYSTEM 반쪽)에서 글이 너무 크지 않게
   g.font = `bold ${fs}px Arial`; g.fillStyle = '#fff'; g.textAlign = 'left';
-  g.fillText(`${nm} NM`, cx + rr * 0.72 + 4, cy - rr * 0.72);
+  g.fillText(`${nm} NM`, x + 6, y + h - 6);   // 고리 거리는 왼쪽 아래 구석에(고리 위에 두면 돌아가는 방위 숫자와 겹쳤다)
   // 고리 위 방위 눈금(30° 마다 · N 은 노랑)
   for (let b = 0; b < 360; b += 30) {
     const a = (b * D2R) - hdg, ex = cx + Math.sin(a) * rr, ey = cy - Math.cos(a) * rr;

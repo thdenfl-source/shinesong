@@ -50,6 +50,21 @@ export async function run(page, t) {
     // 조종석을 끄면(창 모드) 기장석 — 오른쪽 CDU · MFD2 상태
     toggleConsolePop(null); toggleCockpitView(); await until(() => ckCduCur === 'R', 3000);
     o.exit = { cur: ckCduCur, side: sysSide, mode: cduMode(), same: JSON.stringify(sysStateGet()) === JSON.stringify(r0) };
+    // MFD2(오른쪽)는 엔진 띠가 오른쪽 · MFD1 은 왼쪽 · 지도는 반쪽(HALF)에도 · 조종석 SYSTEM 창 FULL 지도도 캔버스에
+    o.mir = [sysSideUse('L', () => sysMirrored()), sysSideUse('R', () => sysMirrored())];
+    const maps = fn => { const n = [], f = ckMapDraw; ckMapDraw = (g, x, y, w, h, op) => { n.push(Math.round(w)); return f(g, x, y, w, h, op); }; try { fn(); } finally { ckMapDraw = f; } return n; };
+    const st0 = sysStateGet();
+    sysLayout = 'HALF'; sysSel = 'L'; sysPageSet('map');
+    o.halfMap = maps(() => sysDrawTo(document.createElement('canvas'), sysPage));
+    sysLayout = 'FULL'; sysPageSet('map'); toggleConsolePop('sysp'); await w(200);
+    o.fullPop = maps(() => sysDraw());
+    toggleConsolePop(null); _sysStPut(st0); sysDraw();
+    // CDU 홈의 MAP — 그 CDU 의 MFD 에 Map(조종석 패널 MAP 겹창을 띄우지 않는다)
+    toggleCockpitView(); await until(() => ckpitWanted(), 3000);
+    sysPageSet('asys_fuel'); const ov0 = typeof mapOvOn !== 'undefined' && mapOvOn;
+    switchMode('HOME'); await w(50); (document.querySelector('[data-act="cduOpenMap"]') || { click: cduOpenMap }).click(); await w(100);
+    o.cduMap = { ckw: ckpitWanted(), page: sysPage, side: sysSide, ov: typeof mapOvOn !== 'undefined' && mapOvOn, ov0 };
+    _sysStPut(st0); sysDraw(); toggleConsolePop(null); toggleCockpitView(); await until(() => !ckpitOn, 3000);
     // 3D 화면을 떠나 창 배치로 돌아가도(exitSolo — 조종석 패널이 사라진다) 기장석으로 돌아간다
     toggleCockpitView(); await until(() => ckpitOn && !!$('ck-mini-cduL'), 3000);
     $('ck-mini-cduL').click(); await until(() => ckCduCur === 'L', 3000);
@@ -78,4 +93,8 @@ export async function run(page, t) {
   t.ok(r.exit.cur === 'R' && r.exit.side === 'R' && r.exit.mode === 'AUDIO' && r.exit.same,
     `조종석을 끄면(창 모드) SYSTEM 창 · CDU 는 기장석 — 오른쪽 CDU · MFD2 (${JSON.stringify(r.exit)})`);
   t.ok(r.exit2.from === 'L' && r.exit2.cur === 'R' && r.exit2.side === 'R', `3D 화면을 떠나 창 배치로 가도(조종석 패널이 사라지면) 기장석 CDU · MFD2 로 (${JSON.stringify(r.exit2)})`);
+  t.ok(r.mir[0] === false && r.mir[1] === true, `엔진 띠 — MFD1(왼쪽 CDU)은 왼쪽 · MFD2(오른쪽 · 기장석)는 오른쪽 (${r.mir})`);
+  t.ok(r.halfMap.length === 1 && r.halfMap[0] > 300 && r.halfMap[0] < 400, `Map 을 반쪽(HALF)에 고르면 그 반쪽에 움직이는 지도 (${r.halfMap})`);
+  t.ok(r.fullPop.length === 1 && r.fullPop[0] > 700, `조종석에서 SYSTEM 창 FULL Map — 큰 칸에 지도가 보인다 (${r.fullPop})`);
+  t.ok(r.cduMap.page === 'map' && r.cduMap.ov === r.cduMap.ov0, `조종석에서 CDU 홈의 MAP — 그 CDU 의 MFD 에 Map · 조종석 패널 MAP 겹창은 뜨지 않는다 (${JSON.stringify(r.cduMap)})`);
 }

@@ -552,6 +552,9 @@ function applyPoRatio() {
 // 전체화면(solo)에서는 map-wrap이 숨겨진 좌측 패널에 있을 수 있어 setPage(0)로는
 // 검은 화면이 되므로, solo 모드일 때는 solo MAP 화면으로 전환한다.
 function cduOpenMap() {
+  // 조종석(Cockpit Mode 1인칭) — CDU 의 MAP 은 그 CDU 의 MFD(왼쪽 CDU → MFD1 · 오른쪽 → MFD2)에 Map 화면을 고른다
+  //   (예전에는 SYSTEM 창이 떠 있지 않으면 조종석 패널의 MAP 겹창이 떴다 — 실기처럼 MFD 에)
+  try { if (typeof ckpitWanted === 'function' && ckpitWanted() && typeof sysPageSet === 'function') { sysPageSet('map'); return; } } catch (e) { _swallow(e); }
   // 지도가 어느 창에도 안 보이고 SYSTEM 창이 보이면(예: Cockpit Mode) — SYSTEM 창의 큰 칸에 지도(Map 화면)
   try {
     const mw = document.getElementById('map-wrap'), sw = document.getElementById('sysp-wrap');

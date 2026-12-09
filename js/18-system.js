@@ -53,11 +53,20 @@ function sysSideSet(side) {
 }
 // 한쪽 MFD 상태로 잠깐 바꿔 fn(조종석 MFD 그리기) — 지금 쓰는 쪽이면 그대로
 function sysSideUse(side, fn) {
-  if (side === sysSide || !sysSideSt[side]) return fn();
-  const s0 = sysStateGet();
-  _sysStPut(sysSideSt[side]);
-  try { return fn(); } finally { _sysStPut(s0); }
+  const p0 = _sysPaintSide; _sysPaintSide = side === 'L' ? 'L' : 'R';
+  try {
+    if (side === sysSide || !sysSideSt[side]) return fn();
+    const s0 = sysStateGet();
+    _sysStPut(sysSideSt[side]);
+    try { return fn(); } finally { _sysStPut(s0); }
+  } finally { _sysPaintSide = p0; }
 }
+// MFD2(오른쪽 · 기장석 — 창 모드의 SYSTEM 창도)는 엔진 띠를 오른쪽에 둔다 — 위 띠 · 큰 칸은 왼쪽으로 220 옮긴다.
+// MFD1(왼쪽 CDU)은 예전처럼 엔진 띠가 왼쪽
+let _sysPaintSide = null;   // sysSideUse 로 그리는 동안 그 쪽
+const SYS_MIR_DX = -220;
+function sysMirrored() { return (_sysPaintSide || sysSide) === 'R'; }
+function sysBigX(x) { return x + (sysMirrored() ? SYS_MIR_DX : 0); }
 function sysLayoutToggle() {
   sysLayout = sysLayout === 'FULL' ? 'HALF' : 'FULL';
   if (sysLayout === 'HALF' && sysHalf[sysSel] !== sysPage) sysHalf[sysSel] = sysPage;
@@ -534,7 +543,10 @@ function _sysPaint(g, c, W, H, dpr, own, half) {
   const k = Math.min(W / SYS_W, H / SYS_H);
   g.setTransform(k * dpr, 0, 0, k * dpr, (W - SYS_W * k) / 2 * dpr, (H - SYS_H * k) / 2 * dpr);
   const F = fuelFlow();
+  const mir = sysMirrored();
+  if (mir) { g.save(); g.translate(SYS_W - 224, 0); }   // 엔진 띠(0~222)를 오른쪽 끝으로
   _sysLeftStrip(g, F);
+  if (mir) { g.restore(); g.translate(SYS_MIR_DX, 0); }   // 위 띠 · 큰 칸(224~996)은 왼쪽으로
   _sysTopBar(g, F);
   if ((own || half) && sysLayout === 'HALF') { _sysPaintHalf(g, F, own); return; }   // 조종석 MFD(sysDrawTo)도 반쪽 둘
   // 큰 칸 — 청록 테두리와 위 가운데 화면 이름
@@ -553,7 +565,7 @@ function _sysPaint(g, c, W, H, dpr, own, half) {
     slot.style.display = on ? 'block' : 'none';
     if (on) {
       const ox = (W - SYS_W * k) / 2, oy = (H - SYS_H * k) / 2;
-      const st = { left: ox + 227 * k, top: oy + 49 * k, width: 766 * k, height: 574 * k };
+      const st = { left: ox + sysBigX(227) * k, top: oy + 49 * k, width: 766 * k, height: 574 * k };
       const css = Object.entries(st).map(([a, v]) => `${a}:${v.toFixed(1)}px`).join(';');
       if (slot.dataset.css !== css) {
         slot.dataset.css = css; Object.entries(st).forEach(([a, v]) => { slot.style[a] = v.toFixed(1) + 'px'; });
@@ -565,9 +577,13 @@ function _sysPaint(g, c, W, H, dpr, own, half) {
   if (own) {
     const camOn = sysPage === 'asys_video' && videoCfg.ch === 'HOIST';
     const ox = (W - SYS_W * k) / 2, oy = (H - SYS_H * k) / 2;
-    try { if (typeof sarHoistCamSlot === 'function') sarHoistCamSlot(camOn, { left: ox + 227 * k, top: oy + 49 * k, width: 766 * k, height: 574 * k }); } catch (e) { _swallow(e); }
+    try { if (typeof sarHoistCamSlot === 'function') sarHoistCamSlot(camOn, { left: ox + sysBigX(227) * k, top: oy + 49 * k, width: 766 * k, height: 574 * k }); } catch (e) { _swallow(e); }
   }
-  if (sysPage === 'map') { /* 지도는 #sysp-map 이 그린다 */ }
+  if (sysPage === 'map') {
+    // 지도는 #sysp-map(2D 지도)이 그린다 — 2D 지도가 들어와 있지 않으면(조종석: 지도가 제 창에 남는다) 움직이는 지도를 캔버스에(15b-ckpit.js)
+    const mw = document.getElementById('map-wrap');
+    if (own && !(slot && mw && slot.contains(mw) && slot.style.display !== 'none')) ckMapDraw(g, 227, 49, 766, 574);
+  }
   else if (sysPage === 'asys_hocas') _sysHocasPage(g, 404, 32, 412, 594);   // 반쪽 크기 화면 — FULL 에서는 가운데에
   else if (sysPage === 'tcas') _sysTcasPage(g, 224, 32, 772, 594);
   else if (sysPage === 'asys_fuel') _sysFuelPage(g, F);
@@ -632,7 +648,8 @@ function _sysPaintHalf(g, F, own = true) {
     else if (id === 'tcas') _sysTcasPage(g, x, y, w, h);
     else if (id === 'asys_video' && videoCfg.ch === 'EO/IR' && typeof eoirVideoDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) eoirVideoDrawTo(g, x + 2, y + 17, w - 4, h - 19);   // EO/IR 영상은 반쪽에도
     else if (id === 'asys_video' && videoCfg.ch === 'RADAR' && typeof rdrDrawTo === 'function' && typeof EO_ON !== 'undefined' && EO_ON) rdrDrawTo(g, x + 2, y + 17, w - 4, h - 19);   // 탐색레이더도 반쪽에
-    else if (id === 'map' || id === 'asys_video') {
+    else if (id === 'map') ckMapDraw(g, x + 2, y + 17, w - 4, h - 19);   // 반쪽에도 움직이는 지도(기수 위 · 15b-ckpit.js — 2D 지도는 FULL 큰 칸에만)
+    else if (id === 'asys_video') {
       g.fillStyle = '#4a6a7a'; g.textAlign = 'center'; g.font = 'bold 20px Helvetica Neue, Arial, sans-serif';
       g.fillText((SYS_PAGES[id] || '').toUpperCase(), x + w / 2, y + h / 2 - 8);
       g.font = '12px Helvetica Neue, Arial, sans-serif'; g.fillStyle = '#789'; g.fillText('FULL 에서 보입니다', x + w / 2, y + h / 2 + 16);

@@ -262,7 +262,7 @@ export async function run(page, t) {
     { const seen = [], f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { seen.push(String(x)); return f.call(this, x, ...a); };
       const ch0 = videoCfg.ch, pg0 = sysPage, lay0 = sysLayout;
       try { videoCfg.ch = 'RADAR'; sysLayout = 'FULL'; sysPageSet('asys_video'); const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 630; sysDrawTo(cv);
-        const px = cv.getContext('2d').getImageData(227, 49, 766, 574).data; let gn = 0; for (let i = 0; i < px.length; i += 16) if (px[i + 1] > 150 && px[i] < 120) gn++; o.sysGreen = gn;
+        const px = cv.getContext('2d').getImageData(sysBigX(227), 49, 766, 574).data; let gn = 0; for (let i = 0; i < px.length; i += 16) if (px[i + 1] > 150 && px[i] < 120) gn++; o.sysGreen = gn;
       } finally { CanvasRenderingContext2D.prototype.fillText = f; videoCfg.ch = ch0; sysLayout = lay0; try { sysPageSet(pg0); } catch (e) { /* */ } }
       o.sysRdr = seen.some(x => /SRV RDR CMD/.test(x)) && seen.some(x => /RDR (TX|STBY)/.test(x)); }
     // ── 녹화기(DVR · FLM 5.19) — 녹화 · 재생 · 메뉴 · 검색 · USB(AVI) ──
