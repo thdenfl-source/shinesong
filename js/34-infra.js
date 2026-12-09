@@ -95,7 +95,7 @@ const DIAG_FILE_LABEL = {
   '45-cn235fms': 'CN-235 FMS', '47-gns430': 'GNS 430', '48-panther': '팬더 계기판', '48a-panther-con': '팬더 하부 콘솔', '48b-panther-ovhd': '팬더 오버헤드',
   '48c-panther-sys': '팬더 계통', '48d-panther-lowcon': '팬더 하부 콘솔(실기 배치)', '48e-panther-ovsvg': '팬더 오버헤드 그림', '48f-panther-lowcon-op': '팬더 하부 콘솔 조작',
   '49-arc210': 'ARC-210', '50-acui': '기종별 화면', '51-touch': '휴대폰 · 태블릿', '52-design': '디자인 A', '53-design-b': '디자인 B', '54-design-c': '디자인 C',
-  '55-sar-pattern': '수색 패턴', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
+  '55-sar-pattern': '수색 패턴', '55b-fplx': 'FPL 포인터 · SAR 패턴', '55c-vsd': 'VSD 수직 단면', '56-mission': '호이스트 · LSO', '57-cn-drop': 'CN-235 투하', '58-help-qr': '도움말 · 설정 QR', '59-tapzoom': '판 확대',
   '61-admin': '관리', '62-ka32': 'KA-32 계기', '62b-ka32con': 'KA-32 콘솔', '63-s92': 'S-92 계통', '63b-s92con': 'S-92 콘솔',
   '63c-s92pfd': 'S-92 PFD', '63d-s92du': 'S-92 DU', '63e-s92mfd': 'S-92 MFD', '63f-s92con-ped': 'S-92 페디스털', '64-gl3d': '3D 지도 관리', '65-find': '기능 찾기',
   '66-gnss': 'GPS 끊김 · RAIM', '67-offline': '오프라인 안내', '68-wb': '무게 · 무게중심', '69-wire': '송전선 · 케이블', '70-team': 'TEAM WORK', '71-devscr': '기기 분리(휴대 기기 화면)', '72-radio': '무전 음성(TEAM WORK)', '73-feedback': '건의사항', '74-relay': '인터넷 중계 상태', '76-keys': '단축키 바꾸기', 'remote-view': '휴대 기기 화면 보기',

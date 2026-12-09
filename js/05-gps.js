@@ -470,8 +470,13 @@ function vnavCalc() {
   } catch(e) { _swallow(e); }
   // 웨이포인트에 VNAV 고도를 넣어 뒀으면 그것이 타깃이다(UTIL 의 전역값보다 우선).
   // 오프셋은 "지점보다 몇 NM 앞에서 그 고도에 닿는가" 이므로 남은 거리에서 뺀다.
-  const tgtAlt = Number.isFinite(wp.vnavAlt) ? wp.vnavAlt : vnavTgtAlt;
+  // 고도 제약(CDU VNAV · FLM 7.16.15) — AT(기본) · ABOVE · BELOW · NONE. NONE 이면 지점 고도를 쓰지 않는다.
+  //   ABOVE 인데 이미 그 위 · BELOW 인데 이미 그 아래면 제약을 채운 것 — 강하선을 내지 않고 지금 고도를 경로로 본다
+  const con = wp.vnavCon || 'AT', useWp = Number.isFinite(wp.vnavAlt) && con !== 'NONE';
+  const tgtAlt = useWp ? wp.vnavAlt : vnavTgtAlt;
   const ofs = Number.isFinite(wp.vnavOfs) ? Math.max(0, wp.vnavOfs) : 0;
+  if (useWp && ((con === 'BELOW' && S.alt <= tgtAlt) || (con === 'ABOVE' && S.alt >= tgtAlt)))
+    return { wp: wp.ident, d: Math.max(0, d - ofs), reqAlt: S.alt, dev: 0, vs: 0, todDist: NaN, tgtAlt, ang: vnavAngle, ofs, con, sat: true };
   d = Math.max(0, d - ofs);
   const slope = Math.tan(Math.abs(vnavAngle) * D2R);
   const sign = vnavAngle < 0 ? 1 : -1;                        // 강하각이면 타깃보다 높은 곳이 경로
@@ -482,7 +487,7 @@ function vnavCalc() {
   const vs = -sign * gs * FT_PER_NM / 60 * slope;             // 유지 수직속도(ft/min)
   const todFromTgt = (S.alt - tgtAlt) / (FT_PER_NM * slope);   // 타깃에서 강하시작점까지 거리
   const todDist = d - todFromTgt;                             // 현재→강하시작(TOD)까지 남은 거리
-  return { wp: wp.ident, d, reqAlt, dev, vs, todDist, tgtAlt, ang: vnavAngle, ofs };
+  return { wp: wp.ident, d, reqAlt, dev, vs, todDist, tgtAlt, ang: vnavAngle, ofs, con: useWp ? con : '' };
 }
 
 // VNAV 강하 알림: TOD 10초 전 예고 + Begin Descent
@@ -525,12 +530,13 @@ function _vnavReadoutHtml() {
   const devC = Math.abs(vn.dev) < 100 ? '#4ade80' : (vn.dev > 0 ? '#ffd54f' : '#ff8a65');
   const devTxt = (vn.dev>=0?'+':'') + Math.round(vn.dev) + ' ft ' + (vn.dev>0?'(경로 위)':(vn.dev<0?'(경로 아래)':''));
   return `<div style="border:1px solid #223a4a;border-radius:6px;background:#08131c;padding:2px 6px;">` +
-    R('타깃 WP', vn.wp, '#00e5ff') +
+    R('타깃 WP', vn.wp + (vn.con ? ` · ${vn.con} ${uAlt(vn.tgtAlt)}` : ''), '#00e5ff') +
+    (vn.sat ? R('고도 제약', '제약 충족 — 강하 불필요', '#4ade80') : '') +
     R('타깃까지 거리', uDist(vn.d)) +
     R('경로상 요구고도(현재)', uAlt(vn.reqAlt), '#9fd0ff') +
     R('편차', devTxt, devC) +
     R('요구 수직속도', Math.round(vn.vs)+' fpm', '#ffb0ea') +
-    R('TOD까지', (vn.todDist>0? uDist(vn.todDist)+' 후 강하' : '지금 강하'), '#facc15') +
+    (vn.sat ? '' : R('TOD까지', (vn.todDist>0? uDist(vn.todDist)+' 후 강하' : '지금 강하'), '#facc15')) +
     `</div>`;
 }
 // UTIL VNAV 화면이 열려 있으면 리드아웃을 1초마다 실시간 갱신(입력 포커스는 유지)
@@ -559,78 +565,8 @@ function updateTerrainCut() {
     elevs.push(ft); if (ft > maxFt) maxFt = ft;
   }
   const acFt = S.alt || 0;
-  // ── 항공기 고도 중심 표시: 현재고도를 화면 중앙(H/2)에 고정, 반경 VR(ft) 내 상대 표시 ──
-  let _vn = null; try { _vn = vnavCalc(); } catch(e) { _swallow(e); }
-  let maxDelta = 1000;
-  for (let i = 0; i <= N; i++) { const dd = Math.abs(elevs[i] - acFt); if (dd > maxDelta) maxDelta = dd; }
-  if (_vn && !_vn.err) maxDelta = clamp(6000, maxDelta, Math.abs(_vn.tgtAlt - acFt));
-  const VR = Math.min(maxDelta * 1.2, 9000);           // 화면 상/하 반경(ft)
-  const Y = a => H / 2 - (a - acFt) / VR * (H / 2);    // 고도→y (acFt=중앙)
-  g.fillStyle = '#06090d'; g.fillRect(0, 0, W, H);
-  // 지형 세그먼트: 여유고도별 색(적: <100ft, 황: <500ft, 녹: 그 이상)
-  for (let i = 0; i < N; i++) {
-    const eMax = Math.max(elevs[i], elevs[i + 1]);
-    const clr = acFt - eMax < 100 ? '#c62828' : (acFt - eMax < 500 ? '#c9a227' : '#4e6b3a');
-    const x0 = W * i / N, x1 = W * (i + 1) / N;
-    const y0 = clamp(Y(elevs[i]), 0, H);
-    const y1 = clamp(Y(elevs[i + 1]), 0, H);
-    g.fillStyle = clr;
-    g.beginPath();
-    g.moveTo(x0, H); g.lineTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x1, H);
-    g.closePath(); g.fill();
-  }
-  // 항공기 고도선(중앙) + 심볼(좌측)
-  const ay = H / 2;
-  g.strokeStyle = '#00e5ff'; g.lineWidth = 1.5; g.setLineDash([6, 4]);
-  g.beginPath(); g.moveTo(0, ay); g.lineTo(W, ay); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#00e5ff';
-  g.beginPath(); g.moveTo(14, ay); g.lineTo(3, ay - 5); g.lineTo(3, ay + 5); g.closePath(); g.fill();
-  // 거리 눈금·라벨
-  g.font = 'bold 10px -apple-system, Segoe UI, Roboto, sans-serif';
-  g.fillStyle = '#7fa8c9'; g.strokeStyle = '#22303d'; g.lineWidth = 1;
-  [0.25, 0.5, 0.75].forEach(f => { g.beginPath(); g.moveTo(W * f, H); g.lineTo(W * f, H - 6); g.stroke(); });
-  g.textAlign = 'center';
-  g.fillText('5', W * 0.25, H - 3); g.fillText('10NM', W * 0.5, H - 3); g.fillText('15', W * 0.75, H - 3);
-  g.textAlign = 'right'; g.fillText('20NM', W - 3, H - 3);
-  // 고도 라벨: 중앙(현재고도) + 상/하단(±VR)
-  g.textAlign = 'left';
-  g.fillStyle = '#00e5ff'; g.fillText(uAlt(acFt), 18, ay - 5);
-  g.fillStyle = '#4a6274';
-  g.fillText('+' + uAlt(VR), 4, 11);
-  g.fillText('-' + uAlt(VR), 4, H - 16);
-  g.textAlign = 'right'; g.fillStyle = '#e0c097'; g.fillText('MAX ' + uAlt(maxFt), W - 4, 11); g.textAlign = 'left';
-  if (miss > N / 2) {
-    g.fillStyle = '#889'; g.textAlign = 'center';
-    g.fillText('지형 데이터 로딩 중…', W / 2, H / 2 + 16); g.textAlign = 'left';
-  }
-  // ── VNAV 강하/상승선(마젠타) : 현재→타깃 거리 기준 경로 ──
-  try {
-    const vn = _vn;
-    if (vn && !vn.err) {
-      const xt = W * Math.min(vn.d, DIST) / DIST;
-      const yNow = Y(vn.reqAlt);
-      const yTgt = Y(vn.tgtAlt);
-      g.save();
-      g.beginPath(); g.rect(0, 0, W, H); g.clip();
-      g.strokeStyle = '#ff4dd2'; g.lineWidth = 2; g.setLineDash([]);
-      g.beginPath(); g.moveTo(0, yNow); g.lineTo(xt, yTgt); g.stroke();
-      g.restore();
-      g.fillStyle = '#ff4dd2';
-      g.beginPath(); g.arc(xt, clamp(yTgt, 0, H), 3.5, 0, Math.PI * 2); g.fill();
-      if (vn.todDist > 0 && vn.todDist <= DIST) {
-        const xi = W * vn.todDist / DIST, yi = ay;
-        g.strokeStyle = '#ff4dd2'; g.lineWidth = 1; g.setLineDash([3, 3]);
-        g.beginPath(); g.moveTo(xi, yi); g.lineTo(xi, H); g.stroke(); g.setLineDash([]);
-        g.fillStyle = '#ff4dd2'; g.beginPath(); g.arc(xi, yi, 4, 0, Math.PI * 2); g.fill();
-        g.font = 'bold 9px -apple-system, Segoe UI, Roboto, sans-serif';
-        g.textAlign = 'center'; g.fillStyle = '#ff9de8'; g.fillText('TOD', xi, yi - 6); g.textAlign = 'left';
-      }
-      g.font = 'bold 10px -apple-system, Segoe UI, Roboto, sans-serif';
-      g.textAlign = 'left'; g.fillStyle = '#ff9de8';
-      const devTxt = (vn.dev >= 0 ? '+' : '') + Math.round(vn.dev);
-      g.fillText(`VNAV ${vn.ang.toFixed(1)}°  Δ${devTxt}ft`, 4, H / 2 + 16);
-    }
-  } catch(e) { _swallow(e); }
+  // 그림은 VSD(55c-vsd.js — AUTO · FPL · TRK · 고도 제약 기호 · VNAV 경로 · TOD) · 아래 TAWS 는 늘 기수 방향 단면으로 본다
+  if (!appHookPipe('tcutDraw', false, g, W, H, { elevs, N, DIST, maxFt, miss })) { g.fillStyle = '#06090d'; g.fillRect(0, 0, W, H); }
   // 간이 TAWS: 전방 10NM 이내(샘플 절반)에 여유고도 100ft 미만 지형이 있으면 경고
   {
     let danger = false;
@@ -1300,10 +1236,11 @@ function updateWpMarkers(){
   const coords=[];
   S.wps.forEach((wp,i)=>{
     const isA=i===S.awp;
-    const bg=isA?'#ffaa00':'#3377dd';
+    // 사용자 지점(USRnn · 지도 포인터)은 호박색 네모 · SAR 패턴으로 만든 지점은 초록(CDU 목록과 같은 색 · 55b-fplx.js)
+    const bg=isA?'#ffaa00':wp.sarGen?'#2fbf5a':wp.usr?'#ffb000':'#3377dd', rad=wp.usr?'1px':'50%';
     const icon=L.divIcon({
       html:`<div style="position:relative;">
-        <div style="width:10px;height:10px;border-radius:50%;background:${bg};border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,0.6);"></div>
+        <div style="width:10px;height:10px;border-radius:${rad};background:${bg};border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,0.6);"></div>
         <div style="position:absolute;left:12px;top:-2px;color:#fff;font-size:8px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;white-space:nowrap;text-shadow:1px 1px 2px #000;">${wp.ident}</div>
       </div>`,
       iconSize:[10,10],iconAnchor:[5,5],className:'',
@@ -1332,6 +1269,7 @@ function updateWpMarkers(){
     }
   });
   routeLine.setLatLngs(coords);
+  appHookRun('wpMarkers');   // 비행계획 밖 사용자 지점 · 평행 항로(55b-fplx.js)
 }
 
 

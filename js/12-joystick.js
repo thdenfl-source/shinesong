@@ -107,6 +107,19 @@ const JOY_ACTIONS = [
   { id: 'orient',  grp: '지도',  label: 'HDG↑ / N↑',  kind: 'press', run: () => toggleMapOrient() },
   { id: 'zoomIn',  grp: '지도',  label: '확대',       kind: 'repeat', run: () => joyZoom(1) },
   { id: 'zoomOut', grp: '지도',  label: '축소',       kind: 'repeat', run: () => joyZoom(-1) },
+
+  // 지도 포인터 · 비행계획(KUH-1CG FLM 7.16 — HOTAS 커서 · CDU 왼쪽 노브와 같은 포인터 · 55b-fplx.js) — 기본 배정 없음(🎮 · ⌨ 에서 고른다)
+  { id: 'ptr',     grp: '지도 포인터 · FPL', label: '포인터 켜기/끄기',           kind: 'press',  run: () => knobPtrToggle() },
+  { id: 'ptrU',    grp: '지도 포인터 · FPL', label: '포인터 ▲',                 kind: 'repeat', run: () => fpxPtrSlew(0, -1) },
+  { id: 'ptrD',    grp: '지도 포인터 · FPL', label: '포인터 ▼',                 kind: 'repeat', run: () => fpxPtrSlew(0, 1) },
+  { id: 'ptrL',    grp: '지도 포인터 · FPL', label: '포인터 ◀',                 kind: 'repeat', run: () => fpxPtrSlew(-1, 0) },
+  { id: 'ptrR',    grp: '지도 포인터 · FPL', label: '포인터 ▶',                 kind: 'repeat', run: () => fpxPtrSlew(1, 0) },
+  { id: 'ptrMk',   grp: '지도 포인터 · FPL', label: '포인터 자리에 사용자 지점(Create WPT)', kind: 'press', run: () => fpxUsrCreate() },
+  { id: 'ptrIns',  grp: '지도 포인터 · FPL', label: '포인터 지점을 비행계획에(Insert in FPL)', kind: 'press', run: () => fpxUsrInsert(false) },
+  { id: 'ptrSar',  grp: '지도 포인터 · FPL', label: '포인터 지점을 SAR 기준점으로(Set SAR Ref)', kind: 'press', run: () => fpxUsrInsert(true) },
+  { id: 'ptrDto',  grp: '지도 포인터 · FPL', label: '포인터 지점으로 D→',         kind: 'press',  run: () => fpxPtrDirect() },
+  { id: 'vsd',     grp: '지도 포인터 · FPL', label: 'VSD 켜기/끄기',              kind: 'press',  run: () => toggleTcut() },
+  { id: 'vsdMode', grp: '지도 포인터 · FPL', label: 'VSD 모드(AUTO · FPL · TRK)', kind: 'press',  run: () => vsdModeCycle() },
 ];
 const JOY_ACT_BY_ID = {};
 JOY_ACTIONS.forEach(a => { JOY_ACT_BY_ID[a.id] = a; });

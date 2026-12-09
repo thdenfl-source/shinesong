@@ -19,7 +19,10 @@ function updateNav(){
       // 때문이다. 그쪽은 코스를 정해 두고 인터셉트하는 것이라 굳어 있어야 한다.
       if (S.dtoLive && !obsOn && !holdOn && S.fwp < 0 && !Number.isFinite(wp.inCrs))
         S.crs = S.brg;
-      S.xtk = courseXtk(activeCourseLine());   // CDI·지도·AP와 같은 기준선
+      const _L = activeCourseLine();
+      // 평행 항로면 옮긴 끝점이 목표다 — 방위 · 거리 · 시퀀싱(S.dtw)이 그 점을 본다
+      if (_L && _L.ptk) { S.brg = bearing(S.lat, S.lon, _L.to[0], _L.to[1]); S.dtw = distance(S.lat, S.lon, _L.to[0], _L.to[1]); }
+      S.xtk = courseXtk(_L);   // CDI·지도·AP와 같은 기준선
     } else { S.brg=0; S.dtw=0; S.xtk=0; }
   } else {
     // VOR / LOC — BRG1 points to the selected navaid station
@@ -82,6 +85,7 @@ function fpRender() {
     case 'RB':    fpRenderRadial(area, title, footer); break;
     case 'RR':    fpRenderRadial(area, title, footer); break;
     case 'REFPICK': fpRenderRefPick(area, title, footer); break;
+    default: appHookRun('fpMode', fpMode, area, title, footer);   // 지도 포인터 · OPTIONS · SAR · VNAV 화면(55b-fplx.js)
   }
 }
 
@@ -574,7 +578,7 @@ function fpRenderList(area, title, footer) {
       html+=`<div class="${cls}" data-act="fpWptOpen" data-arg='[${i}]' data-i="${i}">
         <span class="fp-wp-grip" title="끌어서 순서 변경">≡</span>
         <span class="fp-wp-seq">${i+1}</span>
-        <span class="fp-wp-ident">${badge}${wp.ident}</span>
+        <span class="fp-wp-ident">${badge}${appHookPipe('fpRowId', wp.ident, wp)}</span>
         <span class="fp-wp-hdg">${fmtA(toMag(b))}°</span>
         <span class="fp-wp-dist">${d.toFixed(0)}NM</span>
         <button class="fp-wp-hold${wp.hold?' active':''}" onclick="event.stopPropagation();fpHoldOpen(${i})" title="홀딩 패턴">HOLD</button>
@@ -592,6 +596,7 @@ function fpRenderList(area, title, footer) {
     <div class="fp-nav-btn" data-act="fpGoCduHome"><span>🏠</span>Home</div>
     ${fullBtn}
     <div class="fp-nav-btn" data-act="fpGo" data-arg='["ADD"]'><span>＋</span>Add WPT</div>
+    <div class="fp-nav-btn" data-act="fpGo" data-arg='["OPT"]'><span>⚙</span>Opt</div>
     <div class="fp-nav-btn" data-act="clearFP"><span>✕</span>Clr</div>
     <div class="fp-nav-btn" data-act="resetSim"><span>⟳</span>Rst</div>
     <div class="fp-nav-btn" data-act="fpBackToCdu"><span>↩</span>Back</div>`;
@@ -672,6 +677,7 @@ function fpRenderWpt(area, title, footer) {
         CARD('VNAV 오프셋', vOfs, 'fpWptNum', '["VOFS"]', fpNumFld === 'VOFS' || !!wp.vnavOfs) +
         CARD(legLbl, legCrs + '°M', 'fpWptNoop') +
         CARD('HOLD', holdTxt, 'fpHoldOpen', `[${i}]`, !!hold) +
+        appHookPipe('fpWptCards', '', i, CARD) +   // VNAV 제약 · SAR 기준점(55b-fplx.js)
       `</div>` +
 
       // ── 동작: 왼쪽 진입 코스 · 오른쪽 Direct To ──
