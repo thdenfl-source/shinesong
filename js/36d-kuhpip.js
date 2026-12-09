@@ -78,11 +78,14 @@ function _pipParm(list) {
 const _pipF = (v, d = 0) => (Number(v) || 0).toFixed(d);
 const _pipTF = b => b ? 'TRUE' : 'FALSE';
 const _pipChip = b => b ? 'DETECTION' : 'NON DETECTION';           // 칩 — 28V 감지 · Open 없음
-function _pipSnsr() {                                             // 조종간 위치(%) — 컬렉티브 맨 아래 0 · 사이클릭 · 페달 가운데 50(오른쪽 · 당김 +)
-  let c = 50, lat = 50 + clamp((S.bnk || 0) / 45, -1, 1) * 50, lon = 50 + clamp((S.pit || 0) / 20, -1, 1) * 50, ped = 50;
-  try { if (typeof rcCollDefl === 'function') c = (rcCollDefl() + 1) * 50; } catch (e) { _swallow(e); }
-  try { if (typeof vStick !== 'undefined' && typeof vStickOn !== 'undefined' && vStickOn) { lat = 50 + vStick.roll * 50; lon = 50 - vStick.pitch * 50; ped = 50 + vStick.yaw * 50; } } catch (e) { _swallow(e); }
-  return [['COLL_STK_POS', _pipF(c)], ['CYC_LAT_POS', _pipF(lat)], ['CYC_LONG_POS', _pipF(lon)], ['PEDAL_POS', _pipF(ped)]];
+// 조종간 위치(%) — HOCAS(조이스틱 · 화면 STICK) 자리 그대로(03-pfd.js hocasAxes — CDU HOCAS 쪽 · PFD HOCAS 창과 같은 값)
+//   컬렉티브 맨 아래 0 … 맨 위 100 · 사이클릭 좌우(오른쪽 +) · 전후(당김 +) · 페달(오른쪽 +)은 가운데 50
+//   (예전에는 자세 · 회전익 특성 값으로 어림해 조이스틱을 움직여도 0 · 50 · 50 · 50 에 머물렀다)
+function _pipSnsr() {
+  let ax = null; try { ax = hocasAxes(); } catch (e) { _swallow(e); }
+  const p = v => clamp(50 + (Number(v) || 0) * 50, 0, 100);
+  const c = ax && ax.coll && Number.isFinite(ax.coll.frac) ? clamp(ax.coll.frac * 100, 0, 100) : 0;
+  return [['COLL_STK_POS', _pipF(c)], ['CYC_LAT_POS', _pipF(p(ax && ax.roll))], ['CYC_LONG_POS', _pipF(p(-((ax && ax.pitch) || 0)))], ['PEDAL_POS', _pipF(p(ax && ax.yaw))]];
 }
 function _pipEngParm() {
   const P = _pipEng(), D = _pipEis(), u = pip.use; let oat = 15; try { oat = _sysOatC(); } catch (e) { _swallow(e); }

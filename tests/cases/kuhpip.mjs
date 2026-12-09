@@ -116,6 +116,12 @@ export async function run(page, t) {
   // DPD(DIR PARM) — ACFT SNSRS 1-1 조종간 넷 · XMSN 칩 · ACFT PARM WOW
   await goto('dpd'); await key('ent');
   const sn = await L();
+  // ACFT SNSRS — HOCAS 자리(hocasAxes)를 % 로: 오른쪽 반 · 당김 40% · 왼 페달 끝 · 컬렉티브 62% → 75 · 70 · 0 · 62
+  const snH = await page.evaluate(() => { const o = window.hocasAxes;
+    window.hocasAxes = () => ({ roll: 0.5, pitch: -0.4, yaw: -1, coll: { frac: 0.62 } });
+    try { return pipLines(); } finally { window.hocasAxes = o; } });
+  t.ok(/^COLL_STK_POS\s+62$/.test(snH[1]) && /^CYC_LAT_POS\s+75$/.test(snH[2]) && /^CYC_LONG_POS\s+70$/.test(snH[3]) && /^PEDAL_POS\s+0$/.test(snH[4]),
+    `ACFT SNSRS — HOCAS 자리 % (${J(snH)})`);
   await page.evaluate(() => { kuhCasFltSet('CHIP DETECT IGB B', true); pip.cur = { id: 'dpdX', sel: 0, pg: 0, arg: null }; });
   const xm = await L();
   await page.evaluate(() => kuhCasFltSet('CHIP DETECT IGB B', false));
