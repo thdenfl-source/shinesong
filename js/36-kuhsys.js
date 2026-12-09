@@ -846,7 +846,10 @@ function perfMfdDraw(g, x, y, w, h) {
 //     SYSTEM(MFD3/4) 고장 → 같은 쪽 PFD 가 PFD/EIS(대체 모드 EIS) · PFD(MFD1/2) 고장 → SYSTEM 창이 PFD 백업
 //     고장이 풀리면 약 17.5초 뒤 정상으로 돌아온다
 //   배터리 단독: MFD3 · CDU2 꺼짐(MFD1 · MFD2 · MFD4 · CDU1 은 돈다) — 기장 자리면 CDU 가, 부기장 자리면 SYSTEM 창이 꺼진다
-const mfdSys = { seat: 'PLT', fail: { pfd: false, sys: false }, rev: false, revT: 0, revDue: 0, recT: 0 };
+//   MWP REV 수동(고장 없을 때): 그 자리 MWP 의 REV 를 누르면 그 쪽 PFD · MFD 가 통합모드(PFD + 대체 모드 EIS) · REV 황색등 —
+//     다시 누르면 정상(부조종사석 mwpL → 왼쪽 PFD · MFD1 · 기장석 mwpR → 오른쪽 PFD · MFD2 · PFD 창 · SYSTEM 창은 SYSTEM 창 쪽) ·
+//     통합모드 MFD 는 한 화면뿐 — HALF 가 없다(18-system.js sysLayoutToggle 이 막는다 · 정상으로 돌아오면 원래 배치)
+const mfdSys = { seat: 'PLT', fail: { pfd: false, sys: false }, rev: false, revT: 0, revDue: 0, recT: 0, man: { L: false, R: false } };
 try { if (lsGet('kuhSeat', null) === 'CPLT') mfdSys.seat = 'CPLT'; } catch (e) { _swallow(e); }
 function mfdIds() { return mfdSys.seat === 'PLT' ? { pfd: 'MFD2', sys: 'MFD4', cdu: 'CDU2' } : { pfd: 'MFD1', sys: 'MFD3', cdu: 'CDU1' }; }
 function mfdSeatSet(s) { mfdSys.seat = s === 'CPLT' ? 'CPLT' : 'PLT'; lsSet('kuhSeat', mfdSys.seat); try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); } }
@@ -855,7 +858,23 @@ function mfdSysDead() { return mfdSys.fail.sys || (_battOnly() && mfdIds().sys =
 function mfdPfdDead() { return mfdSys.fail.pfd; }
 function cduDead() { return _battOnly() && mfdIds().cdu === 'CDU2'; }
 function mfdRevPending() { return (mfdSys.fail.pfd || mfdSys.fail.sys) && !mfdSys.rev; }
-function mfdRevPress() { if (mfdRevPending()) mfdSys.revDue = Math.min(mfdSys.revDue, mfdSys.revT + 2); }
+function mfdSeatSide() { return mfdSys.seat === 'PLT' ? 'R' : 'L'; }
+// 지금 그리는 쪽 — 조종석 PFD · MFD 는 그 쪽(03-pfd.js pfdRevAs · 18-system.js sysSideUse) · 그 밖(PFD 창 · SYSTEM 창)은 SYSTEM 창이 맡은 쪽(sysSide · 기본 기장석 R)
+function mfdDrawSide() { return _pfdRevSide || _sysPaintSide || sysSide; }
+function _mfdSide(side) { return side === 'L' || side === 'R' ? side : mfdDrawSide(); }
+// REV 누름 — 고장으로 대체 모드를 기다리면 2초 안에 · 아니면 그 쪽 수동 통합모드를 켜고 끈다
+function mfdRevPress(side) {
+  if (mfdRevPending()) { mfdSys.revDue = Math.min(mfdSys.revDue, mfdSys.revT + 2); return; }
+  const s = _mfdSide(side), on = mfdSys.man[s] = !mfdSys.man[s];
+  _fSay(`${s === 'R' ? '기장석' : '부조종사석'} ${on ? 'REV — PFD · MFD 통합모드' : 'REV 해제 — PFD · MFD 정상 화면'}`, '');
+}
+function mfdRevManual(side) { return !!mfdSys.man[_mfdSide(side)]; }
+// REV 황색등 — 그 쪽 수동 통합모드 · 내 자리 쪽은 고장 대체 모드(기다림 · 넘어감)도
+function mfdRevLamp(side) {
+  const auto = mfdRevPending() || mfdSys.rev || mfdPfdRev();
+  if (side !== 'L' && side !== 'R') return auto || mfdSys.man.L || mfdSys.man.R;
+  return mfdSys.man[side] || (side === mfdSeatSide() && auto);
+}
 function mfdStep(dt) {
   if (mfdSys.fail.pfd || mfdSys.fail.sys) {
     mfdSys.recT = 0;
@@ -878,7 +897,8 @@ function mfdSysOverride(E) {
     g.fillText(mfdSys.fail.sys ? `${mfdIds().sys} FAIL` : `${mfdIds().sys} — 전원 없음(배터리 단독)`, c.width / 2, c.height / 2);
     return true;
   }
-  if (mfdPfdDead() && mfdSys.rev) {
+  if ((mfdPfdDead() && mfdSys.rev) || mfdRevManual()) {   // PFD 백업 · REV 수동 통합모드
+    g.setTransform(1, 0, 0, 1, 0, 0);   // 계통 화면이 남긴 축척을 지우고
     c.dataset.noFcp = '1'; try { drawPfdTo(c); } finally { delete c.dataset.noFcp; }
     return true;
   }

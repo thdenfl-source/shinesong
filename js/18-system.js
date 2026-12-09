@@ -68,6 +68,8 @@ const SYS_MIR_DX = -220;
 function sysMirrored() { return (_sysPaintSide || sysSide) === 'R'; }
 function sysBigX(x) { return x + (sysMirrored() ? SYS_MIR_DX : 0); }
 function sysLayoutToggle() {
+  // REV 통합모드(36-kuhsys.js) — MFD 가 PFD + EIS 한 화면이라 HALF 가 없다(정상으로 돌아오면 원래 배치)
+  if (typeof mfdRevManual === 'function' && mfdRevManual(sysSide)) { uiToast('REV 통합모드 — HALF 없음(REV 를 다시 눌러 정상으로)', 'warn', 2500); return; }
   sysLayout = sysLayout === 'FULL' ? 'HALF' : 'FULL';
   if (sysLayout === 'HALF' && sysHalf[sysSel] !== sysPage) sysHalf[sysSel] = sysPage;
   if (sysLayout === 'HALF' && sysHalf.L === sysHalf.R) sysHalf[sysSel === 'L' ? 'R' : 'L'] = sysHalf[sysSel] === 'tcas' ? 'asys_hocas' : 'tcas';

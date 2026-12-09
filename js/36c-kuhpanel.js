@@ -5,7 +5,7 @@
 //     EGPWS(지형 경고 화면 — 기수 위 지형 색 · 거리 · TERRAIN/PULL UP) · FCP 둘(PFD 아래 — IAS HDG VS ALT.A [ALT] CR.HT │ BARO UPLIM /
 //     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘(태엽식 아날로그 — 돌리는 베젤 · 크로노 보조 초침 · 보조 분침) · PIP(감지데이터 시현장치 — 36d-kuhpip.js) ·
 //     점화(IGNITION) 스위치 — 캔버스(또렷하게 · kuhPanelDraw 가 1초에 열 번)
-//   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
+//   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 그 자리 PFD · MFD 통합모드 켬 · 끔(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
 //         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
 //         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼) ·
 //         시계 손잡이 셋(판에 수직 · 둥근 꼴) = 오른쪽 위 다기능(누름 = 초시계 시작 · 멈춤 · 시계 방향 딸깍 = 원위치) · 오른쪽 아래 베젤 · 왼쪽 아래 시각 맞춤 ·
@@ -24,7 +24,7 @@ const KP_ITEMS = {
   pip:   { x: 590, y: 712, w: 165, h: 66 },
   ign:   { x: 908, y: 714, w: 44, h: 62 },
 };
-const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI(MA400S 통합형 예비계기) — HP/IN(MODE) 기압 단위 hPa ↔ inHg · ALN(RST) 자세 정렬 · SET 노브 왼쪽 − · 오른쪽 + · 가운데 누름 BARO ↔ BRT(휠로도) · 화면을 누르면 크게(팝아웃)',
+const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 이 자리 PFD · MFD 통합모드(REV 황색등) · 다시 누르면 정상', isi: 'ISI(MA400S 통합형 예비계기) — HP/IN(MODE) 기압 단위 hPa ↔ inHg · ALN(RST) 자세 정렬 · SET 노브 왼쪽 − · 오른쪽 + · 가운데 누름 BARO ↔ BRT(휠로도) · 화면을 누르면 크게(팝아웃)',
   egpws: 'EGPWS(SANDEL ST3453H HeliTAWS) — TER 지형보기(TERR ↔ TOPO) · OVL 중첩(항로 · 송전선) · TFC 교통정보 · VUE 보기전환(360° ↔ ARC) · ↑↓ 범위 확대/축소 · MINS/밝기 노브(왼쪽 − · 오른쪽 + · 누름 MINS ↔ BRT) · M 메뉴 · SENS 감도(NORM ↔ LOW) · MUTE 경보 음소거 · 화면을 누르면 크게(팝아웃 — 화면 누름 = 범위 2/5/10/20 NM) · 휠로 범위', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
   clkL: '시계 — 오른쪽 위 손잡이(다기능): 누르면 초시계 시작 · 다시 누르면 멈춤 · 시계 방향 딸깍(손잡이 오른쪽 · 휠 위로) = 원위치 · 오른쪽 아래 손잡이: 베젤 돌리기(왼쪽 ‹ · 오른쪽 › · 휠 — 1분씩) · 왼쪽 아래 손잡이: 시각 맞춤(‹ › 1시간씩 — 현지 ↔ UTC · 가운데 누름 = 처음대로) · 판을 누르면 크게(팝아웃)', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장 · 화면을 누르면 크게(팝아웃)', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
@@ -146,16 +146,17 @@ function _kpKnob(g, x, y, r, t, on) {
 function _kpNight() { try { return (ovhdGet('display') || 'DAY') !== 'DAY'; } catch (e) { return false; } }
 // ── MWP(주 경고 패널) — 부조종사석(왼쪽 · 사진): WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV
 //   기장석(오른쪽)은 거울처럼 반대로: PRESS TO REV REV │ CAUT ◂PRESS TO RESET▸ WARN(교범 · 사용자 확인) ──
-function kpMwpState() {
+// k: 'mwpL'(부조종사석 · 왼쪽 PFD · MFD1) · 'mwpR'(기장석 · 오른쪽) — REV 는 그 쪽 통합모드일 때(빼면 어느 쪽이든)
+function kpMwpState(k) {
   const lt = lampTestOn, act = [...casAct.values()];
-  let rev = false; try { rev = mfdRevPending() || pfdRevMode(); } catch (e) { _swallow(e); }
+  let rev = false; try { rev = mfdRevLamp(k === 'mwpL' ? 'L' : k === 'mwpR' ? 'R' : null); } catch (e) { _swallow(e); }
   return { warn: lt || casAckPending() === 'W' || act.some(m => m.lvl === 1 && !m.ack), caut: lt || act.some(m => m.lvl === 2 && !m.ack), rev: lt || rev };
 }
 const KP_MWP_LAMP = { WARN: [38, '#e01818', '#3a0000'], CAUT: [96, '#2a2a24', '#ffb000'], REV: [140, '#2a2a24', '#ffb000'] };   // 왼쪽 판의 램프 왼쪽 끝(너비 22)
 // 그 판의 x — 기장석(mwpR)은 좌우를 뒤집는다(w: 그릴 것의 너비)
 function kpMwpX(k, x, w = 0) { return k === 'mwpR' ? KP_ITEMS.mwpR.w - x - w : x; }
 function _kpMwp(g, r, k) {
-  const st = kpMwpState(), leg = _kpNight() ? '#38e038' : '#d4d7da', X = (x, w) => kpMwpX(k, x, w), m = k === 'mwpR' ? -1 : 1;
+  const st = kpMwpState(k), leg = _kpNight() ? '#38e038' : '#d4d7da', X = (x, w) => kpMwpX(k, x, w), m = k === 'mwpR' ? -1 : 1;
   g.fillStyle = '#0c0d0e'; _kpRR(g, 0, 0, r.w, r.h, 2.5); g.fill();
   _kpScrew(g, 7, r.h / 2, 3.4); _kpScrew(g, r.w - 7, r.h / 2, 3.4);
   for (const [t, [x0, bg, fg]] of Object.entries(KP_MWP_LAMP)) {
@@ -754,7 +755,7 @@ function kpHit(ev) {
   const p = _kpXY(ev); if (!p) return null;
   const { k, x, y, pop } = p;
   if (k.startsWith('mwp')) {
-    for (const [t, [l0]] of Object.entries(KP_MWP_LAMP)) { const lx = kpMwpX(k, l0, 22); if (x >= lx - 3 && x <= lx + 25 && y >= 2 && y <= 28) return { a: t === 'REV' ? 'rev' : 'ack' }; }
+    for (const [t, [l0]] of Object.entries(KP_MWP_LAMP)) { const lx = kpMwpX(k, l0, 22); if (x >= lx - 3 && x <= lx + 25 && y >= 2 && y <= 28) return t === 'REV' ? { a: 'rev', side: k === 'mwpL' ? 'L' : 'R' } : { a: 'ack' }; }
     return { a: 'none' };
   }
   if (k.startsWith('fcp')) {
@@ -784,7 +785,7 @@ function kpHit(ev) {
 function kpAct(h) {
   switch (h.a) {
     case 'ack': casAckAll('MWP'); break;
-    case 'rev': mfdRevPress(); break;
+    case 'rev': mfdRevPress(h.side); break;
     case 'btn': kpFcpBtn(h.k); break;
     case 'knob': kpFcpKnob(h.k, h.part); break;
     case 'pfd': toggleConsolePop('pfd'); break;

@@ -47,10 +47,11 @@ const CKPIT_SCR = acIs('cn235') ? [
 ] : [
   // 흰수리 — 실기 계기판(사진) 배치: 화면 넷 위에 MWP · 가운데 혹에 ISI · EGPWS, 아래 줄에 FCP · 시계 · PIP · 점화 스위치(36c-kuhpanel.js)
   //   베젤은 얇게(화면 둘레 6) — 화면을 베젤 자리(215~485 · 515~703)까지 키우고 PFD 아래에는 소프트키 12칸(07b pfdSkDrawTo)
-  { k: 'pfd', x: 221, y: 521, w: 258, h: 176 },    // PFD
-  { k: 'sysL', x: 519, y: 521, w: 258, h: 176 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
-  { k: 'sys', x: 825, y: 521, w: 258, h: 176 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
-  { k: 'pfd', x: 1123, y: 521, w: 258, h: 176 },   // 부조종사 PFD
+  //   side — 그 자리(MWP REV 통합모드 · 36-kuhsys.js mfdRevManual): L 부조종사석 · R 기장석
+  { k: 'pfd', side: 'L', x: 221, y: 521, w: 258, h: 176 },    // 부조종사 PFD(MFD1 쪽)
+  { k: 'sysL', side: 'L', x: 519, y: 521, w: 258, h: 176 },   // MFD1 — 왼쪽 CDU 가 고른 SYSTEM 화면
+  { k: 'sys', side: 'R', x: 825, y: 521, w: 258, h: 176 },    // MFD2 — 오른쪽(기장석) CDU 가 고른 SYSTEM 화면
+  { k: 'pfd', side: 'R', x: 1123, y: 521, w: 258, h: 176 },   // 기장 PFD
 ];
 const CKPIT_KUH = CKPIT_SCR.some(s => s.k === 'sysL');   // 흰수리 계기판(36c-kuhpanel.js 가 앞면 · 계기를 얹는다)
 // 조종석 안의 작은 콘솔 자리(그림 좌표) — 상부(위 가운데 · 앞유리 기둥 위) · 하부(아래 가운데 · 화면 아래로 넘친다)
@@ -580,8 +581,8 @@ function ckpitDraw() {
     const s = CKPIT_SCR[+c.dataset.i];
     const cw = c.clientWidth, ch = c.clientHeight;
     if (!(cw > 4 && ch > 4)) return;
-    // 칸이 작으면 큰 크기로 그려 줄여 보인다(글자가 겹치지 않게 · 07-sim.js PFD_OV_MINW 와 같은 생각)
-    const k = Math.max(dpr, (s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'pan' ? 1200 : s.k === 'ka32' ? 1400 : s.k === 's92G' ? 1800 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
+    // 칸이 작으면 큰 크기로 그려 줄여 보인다(글자가 겹치지 않게 · 07-sim.js PFD_OV_MINW 와 같은 생각) · REV 통합모드 PFD · MFD 는 EIS 칸이 들어가게 더 크게(같은 크기)
+    const k = Math.max(dpr, (_ckRevMan(s.side) ? 600 : s.k === 'pfd' ? 420 : s.k === 'b206' ? 1000 : s.k === 'pan' ? 1200 : s.k === 'ka32' ? 1400 : s.k === 's92G' ? 1800 : s.k === 'cnG' ? 1600 : CKPIT_CN_PAGE[s.k] ? (s.w < 100 ? 400 : 1000) : 520) / cw);
     const W = Math.round(cw * k), H = Math.round(ch * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try {
@@ -591,10 +592,10 @@ function ckpitDraw() {
       else if (s.k === 'pan') { if (typeof pantherDrawWide === 'function') pantherDrawWide(c); else if (typeof pantherDrawTo === 'function') pantherDrawTo(c); }   // 칸에 가득(좌 · 가운데 · 우 묶음을 펼친다)
       else if (CKPIT_CN_PAGE[s.k]) { if (typeof cnDrawTo === 'function') cnDrawTo(c, CKPIT_CN_PAGE[s.k], s.k !== 'cnP' && s.w >= 100); }   // 판 칸은 칸에 꽉 차게(늘여) · 페데스탈 · 작은 칸은 비율대로
       else if (s.du) { if (typeof s92DuPaint === 'function') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); s92DuPaint(g, c, 0, 0, W, H, s.du, false); } }   // S-92 DU 다섯 — 저마다 제 화면(63d-s92du.js)
-      else if (s.k === 'pfd') { if (CKPIT_KUH) _ckKuhPfd(c, W, H); else drawPfdTo(c); }
+      else if (s.k === 'pfd') { if (CKPIT_KUH) _ckKuhPfd(c, W, H, s.side); else drawPfdTo(c); }
       else if (s.k === 'map') { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); ckMapDraw(g, 0, 0, W, H); }
       else if (s.k === 'sys' || s.k === 'sysL') {   // MFD1 · MFD2 — 그쪽 CDU 가 고른 화면(18-system.js sysSideUse)
-        const draw = () => _ckSysMfd(c, W, H);
+        const draw = () => _ckSysMfd(c, W, H, s.side);
         if (CKPIT_DUAL && typeof sysSideUse === 'function') sysSideUse(s.k === 'sysL' ? 'L' : 'R', draw); else draw();
       }
       else if (typeof sysDrawTo === 'function') sysDrawTo(c, s.k);
@@ -605,10 +606,12 @@ function ckpitDraw() {
 // MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
 // 흰수리 PFD — 위는 PFD(제 캔버스에 그려 옮긴다) · 아래 띠는 소프트키 12칸(07b pfdSkDrawTo · PC PFD 와 같은 SK_MENUS)
 const CK_SK_H = 0.13;   // 화면 높이에 대한 소프트키 띠 비율
-function _ckKuhPfd(c, W, H) {
+// 그 쪽 MWP REV 통합모드 — PFD · MFD 가 같은 통합화면(PFD + 대체 모드 EIS)
+function _ckRevMan(side) { try { return !!side && typeof mfdRevManual === 'function' && mfdRevManual(side); } catch (e) { return false; } }
+function _ckKuhPfd(c, W, H, side) {
   const sh = Math.round(H * CK_SK_H), off = c._pfdOff || (c._pfdOff = Object.assign(document.createElement('canvas'), { _ckPfdOff: true }));
   if (off.width !== W || off.height !== H - sh) { off.width = W; off.height = H - sh; }
-  drawPfdTo(off);
+  pfdRevAs(side || null, () => drawPfdTo(off));
   const g = c.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(off, 0, 0);
   pfdSkDrawTo(g, 0, H - sh, W, sh);
@@ -623,7 +626,12 @@ function _ckSkHit(ev) {
   return fy >= 1 - CK_SK_H && fy <= 1 && fx >= 0 && fx <= 1 ? { i: Math.min(11, Math.floor(fx * 12)) } : null;
 }
 panelHitReg(_ckSkHit, h => { pfdSkPress(h.i); ckpitDraw(); });
-function _ckSysMfd(c, W, H) {
+function _ckSysMfd(c, W, H, side) {
+  if (_ckRevMan(side)) {   // 지난 박자 계통 화면의 축척(setTransform)을 지우고 그린다
+    c.getContext('2d').setTransform(1, 0, 0, 1, 0, 0);
+    c.dataset.noFcp = '1'; try { pfdRevAs(side, () => drawPfdTo(c)); } finally { delete c.dataset.noFcp; }
+    return;
+  }
   const pg = typeof sysPage !== 'undefined' ? sysPage : 'asys_fuel';
   if (typeof sysDrawTo === 'function') sysDrawTo(c, pg);
   const full = typeof sysLayout === 'undefined' || sysLayout !== 'HALF';   // HALF(반쪽 둘)에는 큰 칸 지도 · 영상을 얹지 않는다
