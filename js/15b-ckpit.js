@@ -606,7 +606,7 @@ function ckpitDraw() {
 // MFD 한 칸 — 지금 SYSTEM 상태(그쪽 MFD 것으로 바꿔 둔 채 부른다)대로 · Map 이면 큰 칸에 움직이는 지도 · HOIST CAM
 // 흰수리 PFD — 위는 PFD(제 캔버스에 그려 옮긴다) · 아래 띠는 소프트키 12칸(07b pfdSkDrawTo · PC PFD 와 같은 SK_MENUS)
 const CK_SK_H = 0.13;   // 화면 높이에 대한 소프트키 띠 비율
-// 그 쪽 MWP REV 통합모드 — PFD · MFD 가 같은 통합화면(PFD + 대체 모드 EIS)
+// 그 쪽 MWP REV 통합모드 — PFD · MFD 가 같은 통합화면(PFD + 대체 모드 EIS · 아래 소프트키 띠까지 · 누름도 같다)
 function _ckRevMan(side) { try { return !!side && typeof mfdRevManual === 'function' && mfdRevManual(side); } catch (e) { return false; } }
 function _ckKuhPfd(c, W, H, side) {
   const sh = Math.round(H * CK_SK_H), off = c._pfdOff || (c._pfdOff = Object.assign(document.createElement('canvas'), { _ckPfdOff: true }));
@@ -617,21 +617,18 @@ function _ckKuhPfd(c, W, H, side) {
   pfdSkDrawTo(g, 0, H - sh, W, sh);
 }
 // 소프트키 누름 — 띠 안이면 그 칸(pfdSkPress) · 띠 위는 그대로 PFD 팝아웃(data-act toggleConsolePop)
+//   REV 통합모드 MFD 도 PFD 와 같은 띠(띠 위는 그대로 ckSideTap)
 function _ckSkHit(ev) {
   const c = ev.target;
   if (!CKPIT_KUH || !c || !c.classList || !c.classList.contains('ck-scr')) return null;
   const s = CKPIT_SCR[+c.dataset.i], r = c.getBoundingClientRect();
-  if (!s || s.k !== 'pfd' || !(r.width > 0 && r.height > 0)) return null;
+  if (!s || !(s.k === 'pfd' || ((s.k === 'sys' || s.k === 'sysL') && _ckRevMan(s.side))) || !(r.width > 0 && r.height > 0)) return null;
   const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
   return fy >= 1 - CK_SK_H && fy <= 1 && fx >= 0 && fx <= 1 ? { i: Math.min(11, Math.floor(fx * 12)) } : null;
 }
 panelHitReg(_ckSkHit, h => { pfdSkPress(h.i); ckpitDraw(); });
 function _ckSysMfd(c, W, H, side) {
-  if (_ckRevMan(side)) {   // 지난 박자 계통 화면의 축척(setTransform)을 지우고 그린다
-    c.getContext('2d').setTransform(1, 0, 0, 1, 0, 0);
-    c.dataset.noFcp = '1'; try { pfdRevAs(side, () => drawPfdTo(c)); } finally { delete c.dataset.noFcp; }
-    return;
-  }
+  if (_ckRevMan(side)) { _ckKuhPfd(c, W, H, side); return; }   // REV 통합모드 — PFD 와 똑같이(소프트키 띠까지)
   const pg = typeof sysPage !== 'undefined' ? sysPage : 'asys_fuel';
   if (typeof sysDrawTo === 'function') sysDrawTo(c, pg);
   const full = typeof sysLayout === 'undefined' || sysLayout !== 'HALF';   // HALF(반쪽 둘)에는 큰 칸 지도 · 영상을 얹지 않는다
