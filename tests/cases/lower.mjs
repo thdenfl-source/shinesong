@@ -189,7 +189,7 @@ export async function run(page, t) {
     sdfKey('pwr'); SDF.test = 0;
     Object.assign(sar, { on: true, lat: S.lat + 0.05, lon: S.lon, state: 'wait' }); S.alt = 1000; S.hdg = 90;
     sdfKey('p0'); const txt = () => document.querySelector('#sardf .sdf-scr').textContent;
-    o.df = txt(); sdfKey('p3'); o.df16 = txt(); sdfKey('ent'); sdfKey('p0'); o.dfMag = txt(); sdfKey('ent');
+    o.df = txt(); { const h = document.querySelector('#sardf .sdf-scr').innerHTML.toLowerCase(); o.dfCol = { same: SDF_COL === KP_PIP_COL, lemon: h.includes(KP_PIP_COL), green: /#8fffa0|#5fdc70|#2f7f3c|#1f4a27/.test(h) }; } sdfKey('p3'); o.df16 = txt(); sdfKey('ent'); sdfKey('p0'); o.dfMag = txt(); sdfKey('ent');
     sdfKey('pwr'); o.dfOff = txt();
     Object.assign(sar, sv); Object.assign(S, s0);
     // PA — VOL OFF 면 조용 · 올리면 SIREN 을 누르는 동안 소리
@@ -217,6 +217,7 @@ export async function run(page, t) {
   t.ok(!top.pwr2, 'BLADE DEICE POWER OFF — 등이 꺼진다');
   t.eq(top.modes, 'TEST,AUTO,T,L,M', 'BLADE DE-ICE MODE — TEST · AUTO · MANUAL T · L · M');
   t.ok(top.keys === '8/5', `SAR DF — 소프트키 8 · 화살표 패드 5 (${top.keys})`);
+  t.ok(top.dfCol.same && top.dfCol.lemon && !top.dfCol.green, `SAR DF 화면 색 — PIP 글자색(레몬)과 같다 · 예전 초록 없음(${JSON.stringify(top.dfCol)})`);
   t.ok(/121\.500/.test(top.df) && /REL 270°/.test(top.df) && /NO SIGNAL/.test(top.df16) && /BRG 000°/.test(top.dfMag) && top.dfOff === '',
     `SAR DF — 121.5 에서 요구조자 방위(기수 090 → REL 270 · MAG 000) · CH16 신호 없음 · 끄면 화면이 꺼진다`);
   t.ok(top.pa.mic === 'RADIO,PA,REC' && top.pa.vol === 0 && top.pa.quiet && top.pa.snd && top.pa.stop, 'PA(A790) — MIC RADIO/PA/REC · VOL OFF 면 조용 · 올리면 SIREN 을 누르는 동안 소리');

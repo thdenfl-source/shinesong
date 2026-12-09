@@ -8,7 +8,8 @@
 //   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
 //         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
 //         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼) ·
-//         PIP 화면 · 시계 · ISI · EGPWS = 조종석 팝아웃(크게 — 팝아웃 안에서도 PIP 키 · EGPWS 거리 2/5/10/20 NM · 휠로도)
+//         EGPWS 키(TER OVL TFC VUE ↑ ↓ M SENS MUTE · MINS/밝기 노브) · ISI 키(HP/IN · ALN · SET 노브) — 작은 칸 · 팝아웃 모두 ·
+//         PIP 화면 · 시계 · ISI · EGPWS 화면 = 조종석 팝아웃(크게 — 팝아웃 안 EGPWS 화면 누름 = 거리 2/5/10/20 NM · 휠로도)
 // ── 자리(그림 좌표 1600×900 — 15b CKPIT_SCR 의 흰수리 화면 넷이 y 528 에 있다) ──
 const KP_ITEMS = {
   mwpL:  { x: 250, y: 481, w: 200, h: 30 },
@@ -22,13 +23,24 @@ const KP_ITEMS = {
   pip:   { x: 590, y: 712, w: 165, h: 66 },
   ign:   { x: 908, y: 714, w: 44, h: 62 },
 };
-const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI — 통합 예비 계기(자세 · 속도 · 고도 · 방위) · 눌러 크게(팝아웃)',
-  egpws: 'EGPWS — 기체 중심 지형 경고(TAWS — 내 고도 100ft 안 빨강 · 1,000ft 안 노랑 · 전방 10NM TERRAIN / PULL UP) · 눌러 크게(팝아웃 — 누르면 거리 2/5/10/20 NM) · 휠로 거리', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
+const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI(MA400S 통합형 예비계기) — HP/IN(MODE) 기압 단위 hPa ↔ inHg · ALN(RST) 자세 정렬 · SET 노브 왼쪽 − · 오른쪽 + · 가운데 누름 BARO ↔ BRT(휠로도) · 화면을 누르면 크게(팝아웃)',
+  egpws: 'EGPWS(SANDEL ST3453H HeliTAWS) — TER 지형보기(TERR ↔ TOPO) · OVL 중첩(항로 · 송전선) · TFC 교통정보 · VUE 보기전환(360° ↔ ARC) · ↑↓ 범위 확대/축소 · MINS/밝기 노브(왼쪽 − · 오른쪽 + · 누름 MINS ↔ BRT) · M 메뉴 · SENS 감도(NORM ↔ LOW) · MUTE 경보 음소거 · 화면을 누르면 크게(팝아웃 — 화면 누름 = 범위 2/5/10/20 NM) · 휠로 범위', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
   clkL: '시계 — 눌러 크게(팝아웃)', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장 · 화면을 누르면 크게(팝아웃)', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
 const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4 이상(작은 칸도 글자가 또렷하게 · 팝아웃은 보이는 크기 × 화면 배율)
-const kp = { egRng: 5, ign: false };              // EGPWS 거리(NM) · 점화 스위치
+const kp = { egRng: 5, ign: false, press: null };   // EGPWS 거리(NM) · 점화 스위치 · 방금 누른 키(눌린 그림 0.18초)
 const KP_EG_RNG = [2, 5, 10, 20];
+// EGPWS · ISI 설정 — 이 기기에 남긴다(kuhStby)
+const kpEg = { mode: 'TERR', ovl: true, tfc: true, vue: '360', sens: 'NORM', knob: 'MINS', mins: 200, brt: 100, rings: true, menu: false, mi: 0, test: 0, mute: '', minsArm: false };
+const kpIsi = { q: null, unit: 'HPA', knob: 'BARO', brt: 100, alnT: 0 };       // q: ISI 자체 기압(null 이면 PFD 기압을 따른다)
+const KP_EG_KEEP = ['mode', 'ovl', 'tfc', 'vue', 'sens', 'knob', 'mins', 'brt', 'rings'], KP_ISI_KEEP = ['q', 'unit', 'knob', 'brt'];
+try {
+  const v = lsJson('kuhStby', null);
+  const keep = (dst, src, ks) => ks.forEach(k => { const x = src && src[k]; if (k === 'q') dst.q = Number.isFinite(x) ? clamp(x, 940, 1060) : null; else if (x !== undefined && typeof x === typeof dst[k]) dst[k] = x; });   // 같은 꼴만(망가진 값은 기본)
+  if (v) { keep(kpEg, v.eg, KP_EG_KEEP); keep(kpIsi, v.isi, KP_ISI_KEEP); if (KP_EG_RNG.includes(v.rng)) kp.egRng = v.rng; }
+} catch (e) { _swallow(e); }
+function _kpStbySave() { const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]])); consoleSave('kuhStby', () => ({ eg: pick(kpEg, KP_EG_KEEP), isi: pick(kpIsi, KP_ISI_KEEP), rng: kp.egRng })); }
+function kpPressed(it, k) { const p = kp.press; return !!p && p.it === it && p.k === k && performance.now() - p.t < 180; }
 // ── 계기판 앞면(SVG — 15b _ckpitSvg 가 화면 베젤보다 먼저 그린다) ──
 //   회색 앞면(PFD · MFD 자리도 아래 띠 — FCP · 시계 · PIP 줄과 같은 색 · 사용자 요청) · 위 테(차양 끝) · 가운데 혹(ISI · EGPWS 자리) · 아래 둥근 끝 · 나사
 function kuhPanelFace() {
@@ -76,9 +88,10 @@ function _kpDrawCv(c) {
 }
 // ── 조종석 팝아웃(Cockpit Mode 에서만 — 15b CKPIT_POP · PC · 창 모드에는 창을 따로 두지 않는다) ──
 //   PIP 화면 · 시계 · ISI · EGPWS 를 누르면 3D 화면에 크게 — 팝아웃 칸도 canvas.kp-cv[data-kp] 하나(#kp-pop-cv)라
-//   그림(_kpDrawCv) · 누름(kpHit) · 휠(_kpWheel)을 작은 칸과 함께 쓴다. 팝아웃 안: PIP 키 · EGPWS 누름 = 거리 바꿈.
+//   그림(_kpDrawCv) · 누름(kpHit) · 휠(_kpWheel)을 작은 칸과 함께 쓴다. 팝아웃 안: PIP 키 · EGPWS · ISI 키와 노브 · EGPWS 화면 누름 = 거리 바꿈.
 const KP_POP = { pip: 'PIP', clkL: 'CLOCK — 부조종사석', clkR: 'CLOCK — 기장석', isi: 'ISI', egpws: 'EGPWS' };
-const KP_POP_TIP = { pip: KP_TITLE.pip.replace(/ · 화면을 누르면.*$/, ''), egpws: 'EGPWS — 누르면 거리 2/5/10/20 NM · 휠로도' };
+const KP_POP_TIP = { pip: KP_TITLE.pip.replace(/ · 화면을 누르면.*$/, ''), isi: KP_TITLE.isi.replace(/ · 화면을 누르면.*$/, ''),
+  egpws: KP_TITLE.egpws.replace(/ · 화면을 누르면.*$/, '') + ' · 화면 누름 = 범위 2/5/10/20 NM · 휠로도' };
 try { for (const k in KP_POP) { CKPIT_POP['kp_' + k] = KP_POP[k]; CKPIT_POP_AR['kp_' + k] = KP_ITEMS[k].w / KP_ITEMS[k].h; } } catch (e) { _swallow(e); }
 // 15b _ckPopSync 가 팝아웃을 켜고 끌 때(pop: 띄운 화면 · 꺼지면 null) — 우리 것이면 칸을 두고 아니면 치운다
 function _kpPopSync(pop, host) {
@@ -97,11 +110,29 @@ function _kpPopSync(pop, host) {
 appHook('ckPop', _kpPopSync);
 function kpEgRngStep(d, wrap = false) {            // EGPWS 거리 한 칸(d +1 넓게 · −1 좁게 · 누름은 끝에서 처음으로 · 휠은 끝에서 멈춤)
   const i = KP_EG_RNG.indexOf(kp.egRng), n = KP_EG_RNG.length;
-  kp.egRng = KP_EG_RNG[d > 0 ? (wrap ? (i + 1) % n : Math.min(n - 1, i + 1)) : Math.max(0, i - 1)]; _kpEgTer.t = 0;
+  kp.egRng = KP_EG_RNG[d > 0 ? (wrap ? (i + 1) % n : Math.min(n - 1, i + 1)) : Math.max(0, i - 1)]; _kpEgTer.t = 0; _kpStbySave();
 }
 const _kpT = (g, t, x, y, fs, col, a = 'center', b = 'bold') => { g.fillStyle = col; g.font = `${b} ${fs}px Arial, Helvetica, sans-serif`; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(t, x, y); };
 const _kpRR = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
 const _kpScrew = (g, x, y, r = 3) => { g.fillStyle = '#8a8e92'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#3a3d40'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x - r * 0.6, y); g.lineTo(x + r * 0.6, y); g.stroke(); };
+// 베젤 키(사각 · 글 한 줄 또는 두 줄) · 노브(톱니 · 가운데 글 또는 지시선) — EGPWS · ISI 가 함께 쓴다
+function _kpKey(g, x, y, w, h, t1, t2, on) {
+  g.fillStyle = '#0e0f11'; _kpRR(g, x - 0.5, y - 0.5, w + 1, h + 1, 1.8); g.fill();
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, on ? '#70747a' : '#4c5056'); gr.addColorStop(1, on ? '#4c5056' : '#2c2f33');
+  g.fillStyle = gr; _kpRR(g, x, y + (on ? 0.3 : 0), w, h, 1.5); g.fill(); g.strokeStyle = '#17181a'; g.lineWidth = 0.4; g.stroke();
+  const fs = Math.min(h * 0.36, w / Math.max(2.6, t1.length * 0.62));
+  if (t2) { _kpT(g, t1, x + w / 2, y + h * 0.4, fs, '#f2f4f6'); _kpT(g, t2, x + w / 2, y + h * 0.73, fs * 0.62, '#cfd3d7', 'center', 'normal'); }
+  else _kpT(g, t1, x + w / 2, y + h / 2 + 0.2, t1.length <= 1 ? h * 0.55 : fs, '#f2f4f6');
+}
+function _kpKnob(g, x, y, r, t, on) {
+  g.fillStyle = '#0c0d0e'; g.beginPath(); g.arc(x, y, r + 0.8, 0, 7); g.fill();
+  const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r); gr.addColorStop(0, on ? '#7c8086' : '#5f6369'); gr.addColorStop(1, '#202224');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 0.35;
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+  if (t) _kpT(g, t, x, y + 0.2, r * 0.5, '#f2f4f6');
+  else { g.strokeStyle = '#e6e8ea'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x, y - r * 0.2); g.lineTo(x, y - r * 0.78); g.stroke(); }
+}
 function _kpNight() { try { return (ovhdGet('display') || 'DAY') !== 'DAY'; } catch (e) { return false; } }
 // ── MWP(주 경고 패널) — 부조종사석(왼쪽 · 사진): WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV
 //   기장석(오른쪽)은 거울처럼 반대로: PRESS TO REV REV │ CAUT ◂PRESS TO RESET▸ WARN(교범 · 사용자 확인) ──
@@ -130,41 +161,121 @@ function _kpMwp(g, r, k) {
   g.strokeStyle = leg; g.lineWidth = 1; g.beginPath(); g.moveTo(X(128), 4); g.lineTo(X(128), 26); g.stroke();
   [['PRESS', 10.5], ['TO', 15], ['REV', 19.5]].forEach(([t, y]) => _kpT(g, t, X(178), y, 3.6, leg));
 }
-// ── ISI(통합 예비 계기 — 사진: 네모 베젤 · 양옆 키 · 아래 노브 · 자세 화면) ──
+// ── ISI(통합형 예비계기 MA400S — 사진: 둥근 네모 베젤 · 왼쪽 위 광도 감지기 · 아래 HP/IN(MODE) · ALN(RST) 단추 · SET 노브) ──
+//   화면: 자세(롤 눈금 10 20 30 45 60 · 피치 사다리) · 왼쪽 IAS 띠 · 오른쪽 ALT 띠(시안 = 6초 승강 추세) · 아래 경사각 볼 ·
+//         왼쪽 아래 기압(hPa ↔ inHg) · 오른쪽 아래 노브 상태(BARO ↔ BRT) · 오른쪽 위 헤딩
+//   HP/IN = 기압 단위 hPa ↔ IN · ALN(RST) = 자세 정렬(3초 — 'ALIGNING' · 그동안 수평) ·
+//   SET 노브 = 왼쪽 − · 오른쪽 + · 가운데 누름 BARO ↔ BRT(휠로도) — 기압은 ISI 자체 값(처음에는 PFD 기압을 따라간다)
+const KP_ISI_SCR = { x: 12, y: 9, w: 60, h: 58 };
+const KP_ISI_BTN = [['hpin', 21.5, 72, 11.5, 10, 'HP/IN', '(MODE)'], ['aln', 40.5, 72, 11.5, 10, 'ALN', '(RST)']];
+const KP_ISI_KNOB = { x: 69, y: 77.5, r: 6.4 };
+function _kpIsiQ() { const q = Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD; return kpIsi.q == null ? q : kpIsi.q; }
+function _kpIsiAlt(v) { const q = Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD; return v.alt + (_kpIsiQ() - q) * 27.3; }   // 1 hPa ≈ 27 ft
 function _kpIsi(g, r) {
-  g.fillStyle = '#121315'; _kpRR(g, 0, 0, r.w, r.h, 5); g.fill();
-  g.strokeStyle = '#2c2f33'; g.lineWidth = 1.2; _kpRR(g, 1, 1, r.w - 2, r.h - 2, 4.5); g.stroke();
-  [[5, 5], [r.w - 5, 5], [5, r.h - 5], [r.w - 5, r.h - 5]].forEach(([x, y]) => _kpScrew(g, x, y, 2.4));
-  for (let i = 0; i < 5; i++) { g.fillStyle = '#4d5156'; g.fillRect(4.5, 12 + i * 11, 6, 8); g.fillRect(r.w - 10.5, 12 + i * 11, 6, 8); }
-  const sx = 13, sy = 8, sw = r.w - 26, sh = 62;
-  g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
-  const pit = Number(S.pit) || 0, bnk = Number(S.bnk) || 0, cx = sx + sw / 2, cy = sy + sh / 2 + 3, pp = 1.1;
-  g.save(); g.translate(cx, cy); g.rotate(-bnk * D2R); g.translate(0, pit * pp);
-  g.fillStyle = '#2f86d8'; g.fillRect(-90, -120, 180, 120); g.fillStyle = '#8a5a2e'; g.fillRect(-90, 0, 180, 120);
-  g.strokeStyle = '#fff'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-90, 0); g.lineTo(90, 0); g.stroke();
-  g.lineWidth = 0.5; for (let p = -20; p <= 20; p += 10) { if (!p) continue; const y = -p * pp, w = 6; g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke(); }
-  g.restore();
-  // 롤 눈금(위) · 기준 날개
-  g.strokeStyle = '#fff'; g.lineWidth = 0.6; g.beginPath(); g.arc(cx, cy, 22, -Math.PI * 0.78, -Math.PI * 0.22); g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx - 2, cy - 25.5); g.lineTo(cx + 2, cy - 25.5); g.closePath(); g.fill();
-  g.strokeStyle = '#ffd23a'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - 13, cy); g.lineTo(cx - 5, cy); g.lineTo(cx - 3, cy + 2.5); g.moveTo(cx + 13, cy); g.lineTo(cx + 5, cy); g.lineTo(cx + 3, cy + 2.5); g.stroke();
-  g.fillStyle = '#ffd23a'; g.fillRect(cx - 1, cy - 1, 2, 2);
-  // 위 띠(기압) · 속도(왼쪽) · 고도(오른쪽) · 방위(아래)
-  g.fillStyle = '#000'; g.fillRect(sx, sy, sw, 7);
-  let q = 1013; try { q = Math.round(Number.isFinite(window._qnhHpa) ? window._qnhHpa : 1013); } catch (e) { _swallow(e); }
-  _kpT(g, 'STBY', sx + 2, sy + 3.6, 3.6, '#9aa0a6', 'left'); _kpT(g, q + ' hPa', sx + sw - 2, sy + 3.6, 3.6, '#38e0ff', 'right');
-  const box = (x, t, a) => { g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(x, cy - 4.5, 15, 9); g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.strokeRect(x, cy - 4.5, 15, 9); _kpT(g, t, a === 'left' ? x + 1 : x + 14, cy + 0.3, 4.6, '#fff', a); };
-  box(sx, String(Math.max(0, Math.round(Number(S.spd) || 0))), 'left');
-  box(sx + sw - 15, String(Math.round((Number(S.alt) || 0) / 10) * 10), 'right');
-  let hdg = Number(S.hdg) || 0; try { hdg = toMag(hdg); } catch (e) { _swallow(e); }
-  g.fillStyle = '#000'; g.fillRect(cx - 9, sy + sh - 8, 18, 8);
-  _kpT(g, String(((Math.round(hdg) % 360) + 360) % 360).padStart(3, '0'), cx, sy + sh - 3.8, 4.6, '#fff');
-  g.restore();
-  // 아래 단추 · 노브
-  g.fillStyle = '#3c4045'; g.fillRect(14, 74, 10, 6); g.fillRect(28, 74, 10, 6); g.fillRect(r.w - 24, 74, 10, 6);
-  g.fillStyle = '#5a5e63'; g.beginPath(); g.arc(r.w / 2 + 6, 77, 4.6, 0, 7); g.fill(); g.strokeStyle = '#202225'; g.lineWidth = 0.8; g.stroke();
+  const W = r.w, H = r.h, bz = g.createLinearGradient(0, 0, 0, H);
+  bz.addColorStop(0, '#3a3c40'); bz.addColorStop(1, '#232528');
+  g.fillStyle = bz; _kpRR(g, 0, 0, W, H, 7); g.fill(); g.strokeStyle = '#55585d'; g.lineWidth = 0.9; g.stroke();
+  g.fillStyle = '#161719'; _kpRR(g, 8, 5, W - 16, 65, 3.5); g.fill(); g.strokeStyle = '#0a0a0b'; g.lineWidth = 0.8; g.stroke();   // 화면 둘레(한 단 들어간 판)
+  // 광도 감지기(왼쪽 위) · 아래 작은 표시등
+  g.fillStyle = '#0d0e10'; g.beginPath(); g.arc(4.6, 4.8, 2, 0, 7); g.fill(); g.fillStyle = '#4b5057'; g.beginPath(); g.arc(4.2, 4.3, 0.7, 0, 7); g.fill();
+  g.fillStyle = '#5c6066'; g.beginPath(); g.arc(13.5, 76, 1.1, 0, 7); g.fill();
+  _kpIsiScreen(g, KP_ISI_SCR);
+  KP_ISI_BTN.forEach(([k, x, y, w, h, t1, t2]) => _kpKey(g, x, y, w, h, t1, t2, kpPressed('isi', k)));
+  _kpKnob(g, KP_ISI_KNOB.x, KP_ISI_KNOB.y, KP_ISI_KNOB.r, 'SET', kpPressed('isi', 'set'));
 }
-// ── EGPWS(지형 경고 화면 — 사진: 모서리 깎은 베젤 · 양옆 키 · 아래 노브 · 지형 지도) ──
+function _kpIsiScreen(g, Sc) {
+  const v = gaugeVals(), now = performance.now(), aln = now - kpIsi.alnT < 3000;
+  const { x: sx, y: sy, w: sw, h: sh } = Sc, cx = sx + sw / 2, cy = sy + sh * 0.46, pp = 1.15;
+  const pit = aln ? 0 : v.pit, bnk = aln ? 0 : v.bnk;
+  g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
+  // 하늘 · 땅 · 피치 사다리(5° 짧게 · 10° 길게 + 숫자)
+  const R = sh * 0.3, cyR = cy;                                                         // 롤 눈금 반지름 — 사다리는 그 안 · 볼 위로만
+  g.save(); g.translate(cx, cy); g.rotate(-bnk * D2R); g.translate(0, pit * pp);
+  g.fillStyle = '#2f7fd6'; g.fillRect(-90, -140, 180, 140); g.fillStyle = '#8a5a2c'; g.fillRect(-90, 0, 180, 140);
+  g.strokeStyle = '#fff'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-90, 0); g.lineTo(90, 0); g.stroke();
+  g.restore();
+  g.save(); g.beginPath(); g.rect(cx - 17, cy - R + 3, 34, sy + sh - 19 - (cy - R + 3)); g.clip();
+  g.translate(cx, cy); g.rotate(-bnk * D2R); g.translate(0, pit * pp);
+  g.strokeStyle = '#fff'; g.lineWidth = 0.45;
+  for (let p = -30; p <= 30; p += 5) {
+    if (!p) continue; const y = -p * pp, w = p % 10 ? 3 : 7;
+    g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke();
+    if (!(p % 10)) { _kpT(g, String(Math.abs(p)), -w - 3, y, 2.4, '#fff', 'center', 'normal'); _kpT(g, String(Math.abs(p)), w + 3, y, 2.4, '#fff', 'center', 'normal'); }
+  }
+  g.restore();
+  // 롤 눈금(위 · 10 20 30 45 60) · 고정 지시 ▼ · 롤 지시 ▲(기울기만큼 돈다)
+  // 롤 눈금 — 10 20 30 45 60(숫자는 10 20 30 · 두 띠 사이에만)
+  g.save(); g.beginPath(); g.rect(sx + 12, sy, sw - 26, sh); g.clip();
+  g.strokeStyle = '#fff'; g.lineWidth = 0.55; g.beginPath(); g.arc(cx, cyR, R, (-90 - 60) * D2R, (-90 + 60) * D2R); g.stroke();
+  [10, 20, 30, 45, 60].forEach(a => [-a, a].forEach(s => {
+    const t = (-90 + s) * D2R, l = a === 30 || a === 60 ? 2.4 : 1.5;
+    g.beginPath(); g.moveTo(cx + Math.cos(t) * R, cyR + Math.sin(t) * R); g.lineTo(cx + Math.cos(t) * (R + l), cyR + Math.sin(t) * (R + l)); g.stroke();
+    if (a <= 30) _kpT(g, a + '°', cx + Math.cos(t) * (R + 4.2), cyR + Math.sin(t) * (R + 4.2), 1.8, '#fff', 'center', 'normal');
+  }));
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx, cyR - R); g.lineTo(cx - 1.8, cyR - R - 3); g.lineTo(cx + 1.8, cyR - R - 3); g.closePath(); g.fill();
+  g.save(); g.translate(cx, cyR); g.rotate(-bnk * D2R);
+  g.fillStyle = '#ffd23a'; g.beginPath(); g.moveTo(0, -R + 0.4); g.lineTo(-1.7, -R + 3.2); g.lineTo(1.7, -R + 3.2); g.closePath(); g.fill();
+  g.restore(); g.restore();
+  // 기준 날개(검정 · 흰 테)
+  g.lineJoin = 'round';
+  [['#fff', 2.4], ['#111', 1.3]].forEach(([c, lw]) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(cx - 15, cy); g.lineTo(cx - 6, cy); g.lineTo(cx - 3.5, cy + 2.6); g.moveTo(cx + 15, cy); g.lineTo(cx + 6, cy); g.lineTo(cx + 3.5, cy + 2.6); g.stroke(); });
+  g.fillStyle = '#111'; g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.fillRect(cx - 1, cy - 1, 2, 2); g.strokeRect(cx - 1, cy - 1, 2, 2);
+  // IAS 띠(왼쪽) — 머리 'IAS knots' · 10kt 눈금 · 20kt 숫자 · 오른쪽 녹색 띠 · 지금 값 상자
+  const tw = 12, kIas = 0.6, ias = Math.max(0, v.ias), ty0 = sy + 7;
+  g.fillStyle = 'rgba(20,28,40,.45)'; g.fillRect(sx, ty0, tw, sh - 7);
+  g.save(); g.beginPath(); g.rect(sx, ty0, tw + 1.5, sh - 7); g.clip();
+  for (let s = Math.floor((ias - 50) / 10) * 10; s <= ias + 50; s += 10) {
+    if (s < 0) continue; const y = cy - (s - ias) * kIas;
+    g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(sx + tw - 2, y); g.lineTo(sx + tw, y); g.stroke();
+    if (!(s % 20)) _kpT(g, String(s), sx + tw - 2.6, y, 2.7, '#fff', 'right', 'bold');
+  }
+  g.fillStyle = '#2fd34a'; const gy = s => cy - (s - ias) * kIas; g.fillRect(sx + tw, gy(120), 1.2, gy(40) - gy(120));
+  g.restore();
+  g.fillStyle = 'rgba(40,46,56,.9)'; g.fillRect(sx, sy, tw, 7); _kpT(g, 'IAS', sx + 1, sy + 2.6, 2.6, '#fff', 'left'); _kpT(g, 'knots', sx + 1, sy + 5.4, 1.7, '#cfd6de', 'left', 'normal');
+  const vbox = (x, w, t, right) => {
+    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.beginPath();
+    if (right) { g.moveTo(x - 2.2, cy); g.lineTo(x, cy - 3.6); g.lineTo(x + w, cy - 3.6); g.lineTo(x + w, cy + 3.6); g.lineTo(x, cy + 3.6); }
+    else { g.moveTo(x, cy - 3.6); g.lineTo(x + w, cy - 3.6); g.lineTo(x + w + 2.2, cy); g.lineTo(x + w, cy + 3.6); g.lineTo(x, cy + 3.6); }
+    g.closePath(); g.fill(); g.stroke();
+    _kpT(g, t, right ? x + w - 0.8 : x + w - 0.6, cy + 0.2, 3.6, '#fff', 'right');
+  };
+  vbox(sx, tw, String(Math.round(ias)), false);
+  // ALT 띠(오른쪽) — 100ft 눈금 · 500ft 숫자 · 시안 승강 추세(6초) · 지금 값 상자
+  const ax = sx + sw - 14, aw = 14, kAlt = 0.022, alt = _kpIsiAlt(v);
+  g.fillStyle = 'rgba(20,28,40,.45)'; g.fillRect(ax, ty0, aw, sh - 7);
+  g.save(); g.beginPath(); g.rect(ax - 1.5, ty0, aw + 1.5, sh - 7); g.clip();
+  for (let a = Math.floor((alt - 1300) / 100) * 100; a <= alt + 1300; a += 100) {
+    const y = cy - (a - alt) * kAlt;
+    g.strokeStyle = '#fff'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(ax, y); g.lineTo(ax + (a % 500 ? 1.2 : 2), y); g.stroke();
+    if (!(a % 500)) _kpT(g, String(a), ax + aw - 0.6, y, 2.5, '#fff', 'right', 'bold');
+  }
+  const tr = clamp(v.vs / 10 * kAlt, -sh / 2, sh / 2);                                 // 6초 뒤 고도(ft/min × 0.1)
+  if (Math.abs(tr) > 0.3) { g.fillStyle = '#38e0ff'; g.fillRect(ax - 1.4, Math.min(cy, cy - tr), 1.2, Math.abs(tr)); }
+  g.restore();
+  vbox(ax + 1.4, aw - 1.4, String(Math.round(alt / 10) * 10), true);
+  // ALT 띠 머리 = 헤딩(사진 — 오른쪽 위 파란 칸)
+  g.fillStyle = '#0d2a6e'; g.fillRect(ax, sy, aw, 7); g.strokeStyle = '#6aa0ff'; g.lineWidth = 0.35; g.strokeRect(ax + 0.2, sy + 0.2, aw - 0.4, 6.6);
+  _kpT(g, 'HDG', ax + 1, sy + 1.9, 1.6, '#cfe0ff', 'left', 'normal');
+  _kpT(g, String(((Math.round(v.hdg) % 360) + 360) % 360).padStart(3, '0') + '°', ax + aw / 2 + 0.6, sy + 4.6, 2.9, '#fff');
+  // 경사각 볼(아래 가운데) — 볼은 옆미끄럼만큼
+  const bx = cx, by = sy + sh - 10.5, br = 7.2;
+  g.fillStyle = 'rgba(18,20,24,.82)'; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill(); g.strokeStyle = '#d8dde2'; g.lineWidth = 0.6; g.stroke();
+  g.strokeStyle = '#8c939b'; g.lineWidth = 2.6; g.beginPath(); g.arc(bx, by - 9, 12, (90 - 28) * D2R, (90 + 28) * D2R); g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 0.4; [-2.2, 2.2].forEach(d => { g.beginPath(); g.moveTo(bx + d, by + 0.6); g.lineTo(bx + d, by + 4.4); g.stroke(); });
+  const sa = (90 - clamp(v.slip, -1, 1) * 24) * D2R, gb = g.createRadialGradient(0, 0, 0, 0, 0, 1.4);
+  g.save(); g.translate(bx + Math.cos(sa) * 12, by - 9 + Math.sin(sa) * 12); gb.addColorStop(0, '#ffffff'); gb.addColorStop(1, '#9aa1a8');
+  g.fillStyle = gb; g.beginPath(); g.arc(0, 0, 1.25, 0, 7); g.fill(); g.restore();
+  g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(bx - 4.5, by - 3.2); g.lineTo(bx + 4.5, by - 3.2); g.moveTo(bx, by - 3.2); g.lineTo(bx, by - 6); g.stroke();   // 기체 표지
+  // 기압(왼쪽 아래) · 노브 상태(오른쪽 아래)
+  const q = _kpIsiQ(), qt = kpIsi.unit === 'IN' ? (q / HPA_PER_IN).toFixed(2) + ' IN' : Math.round(q) + ' hPa';
+  g.fillStyle = 'rgba(0,0,0,.82)'; g.fillRect(sx + 0.5, sy + sh - 5.6, 15.5, 5); _kpT(g, qt, sx + 1.4, sy + sh - 3, 2.7, '#fff', 'left');
+  g.fillStyle = 'rgba(0,0,0,.82)'; g.fillRect(sx + sw - 12, sy + sh - 5.6, 11.4, 5); g.strokeStyle = '#38e0ff'; g.lineWidth = 0.4; g.strokeRect(sx + sw - 12, sy + sh - 5.6, 11.4, 5);
+  _kpT(g, kpIsi.knob === 'BRT' ? 'BRT ' + kpIsi.brt : 'BARO', sx + sw - 6.3, sy + sh - 3, 2.6, '#38e0ff');
+  if (aln) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(cx - 12, cy + 4.5, 24, 5.6); _kpT(g, lampBlink(600) ? 'ALIGNING' : '', cx, cy + 7.4, 3, '#ffb000'); }
+  if (kpIsi.brt < 100) { g.fillStyle = `rgba(0,0,0,${((100 - kpIsi.brt) / 100 * 0.85).toFixed(3)})`; g.fillRect(sx, sy, sw, sh); }
+  g.restore();
+}
+// ── EGPWS 지형 경고 셈(TAWS) — 그림은 아래 _kpEgpws ──
 //   map 저장소 TAWS 를 흰수리 조종석에 옮겼다(23-terrain tawsColor · 05-gps tawsCheck · 13-turn lookaheadPath).
 //   화면 — 기체를 가운데(기수 위)에 두고 둘레 kp.egRng NM 을 칠한다: 지형이 내 고도보다 높거나 100ft 안이면 빨강,
 //     1,000ft 안이면 노랑(TAWS_RED_FT · TAWS_YEL_FT), 그 아래 땅은 녹색 두 단 · 바다는 짙은 남색 · 자료를 아직 못 받은 곳은 회색
@@ -173,7 +284,7 @@ function _kpIsi(g, r) {
 //   (T-CUT 패널을 접어 두면 경보가 안 울리던 것 — map 처럼 그림과 떼어 1초마다 늘 돈다)
 const KP_TAWS = { red: 100, yel: 1000, aheadNm: 10, n: 25, clr: 100, pullS: 30, minGs: 30, maxTurn: 180, grid: 28 };
 let _kpEgTer = { t: 0, key: '', cells: [] };
-const kpTaws = { lvl: '', nm: null, path: [], h: null, ht: 0, rate: 0, said: '', sayT: 0 };
+const kpTaws = { lvl: '', nm: null, path: [], h: null, ht: 0, rate: 0, said: '', sayT: 0, ahead: KP_TAWS.aheadNm };
 function _kpTawsGs() { return Math.max(0, Number.isFinite(S.gs) ? S.gs : (Number(S.spd) || 0)); }
 function _kpTawsTrk() { return Number.isFinite(S.trk) ? S.trk : (Number(S.hdg) || 0); }
 // 지형 높이(ft) 한 점 — 받아 둔 Terrarium 조각에서(05-gps terrainFtAt) · 없으면 -2(못 받음) · 바다 -1
@@ -182,20 +293,22 @@ function _kpEgClass(t, alt) {
   if (t < 30) return -1;
   return t >= alt - KP_TAWS.red ? 3 : t >= alt - KP_TAWS.yel ? 2 : t >= alt - 2000 ? 1 : 0;
 }
-// 화면 칸 — 기체 가운데 · 기수 위 · 한 변 2 × rng NM
-function _kpEgCells(rng) {
-  const lat0 = Number(S.lat), lon0 = Number(S.lon), hdg = Number(S.hdg) || 0, alt = Number(S.alt) || 0;
+// 화면 칸 — 보기(360 · ARC)대로 · 진로 위 — 칸마다 등급(위 KP_EG_COL)과 높이(TOPO) · 못 받은 칸 비율(MSG)
+function _kpEgCells(rng, vue = '360') {
+  const lat0 = Number(S.lat), lon0 = Number(S.lon), dir = _kpEgDir(), alt = Number(S.alt) || 0;
   if (!Number.isFinite(lat0) || !Number.isFinite(lon0)) return [];
-  const now = performance.now(), key = `${rng}|${Math.round(hdg / 4)}|${lat0.toFixed(3)}|${lon0.toFixed(3)}|${Math.round(alt / 100)}`;
+  const now = performance.now(), key = `${rng}|${vue}|${Math.round(dir / 4)}|${lat0.toFixed(3)}|${lon0.toFixed(3)}|${Math.round(alt / 100)}`;
   if (now - _kpEgTer.t < (key === _kpEgTer.key ? 1500 : 500)) return _kpEgTer.cells;
-  const N = KP_TAWS.grid, cells = [], cosL = Math.cos(lat0 * D2R), h = hdg * D2R, ch = Math.cos(h), sh = Math.sin(h);
+  const N = KP_TAWS.grid, G = _kpEgGeo(rng, vue), cells = [], elev = [], cosL = Math.cos(lat0 * D2R), h = dir * D2R, ch = Math.cos(h), sh = Math.sin(h);
+  let miss = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const ex = ((i + 0.5) / N * 2 - 1) * rng, ny = (1 - (j + 0.5) / N * 2) * rng;   // 오른쪽 · 앞(NM)
+    const ex = ((i + 0.5) / N * 2 - 1) * G.half, ny = G.top - (j + 0.5) / N * (G.top + G.bot);   // 오른쪽 · 앞(NM)
     const eN = ny * ch - ex * sh, eE = ny * sh + ex * ch;
     let t = null; try { t = terrainFtAt(lat0 + eN / 60, lon0 + eE / (60 * cosL)); } catch (e) { t = null; }
-    cells.push(_kpEgClass(t, alt));
+    const c = _kpEgClass(t, alt); if (c === -2) miss++;
+    cells.push(c); elev.push(t);
   }
-  _kpEgTer = { t: now, key, cells };
+  _kpEgTer = { t: now, key, cells, elev, miss: miss / (N * N) };
   return cells;
 }
 // 갈 길 — 지금 선회율로 휘어 간다(최대 180°) · 거의 멈춰 있으면 직선(map lookaheadPath)
@@ -223,70 +336,187 @@ function kpTawsTick() {
   kpTaws.h = hd; kpTaws.ht = now;
   let inh = false; try { inh = inhibTaws; } catch (e) { _swallow(e); }
   let lvl = '', at = null;
-  const path = Number.isFinite(Number(S.lat)) && Number.isFinite(Number(S.lon)) ? _kpTawsPath(KP_TAWS.aheadNm, KP_TAWS.n) : [];
+  // SENS — LOW-SENS(저고도 운용): 앞 5NM · 여유 50ft · PULL UP 20초
+  const P = kpEg.sens === 'LOW' ? { ahead: 5, clr: 50, pullS: 20 } : { ahead: KP_TAWS.aheadNm, clr: KP_TAWS.clr, pullS: KP_TAWS.pullS };
+  kpTaws.ahead = P.ahead;
+  const path = Number.isFinite(Number(S.lat)) && Number.isFinite(Number(S.lon)) ? _kpTawsPath(P.ahead, KP_TAWS.n) : [];
   kpTaws.path = path;
   if (inh) lvl = 'INHB';
   else if (path.length && _kpTawsFlying()) {
     const alt = Number(S.alt) || 0, ft = path.map(p => { let t = null; try { t = terrainFtAt(p[0], p[1]); } catch (e) { t = null; } return t == null ? 0 : Math.max(0, t); });
     for (let i = 0; i < ft.length - 1; i++) {
       const eMax = Math.max(ft[i], ft[i + 1]);
-      if (eMax > 0 && alt - eMax < KP_TAWS.clr) { at = KP_TAWS.aheadNm * i / KP_TAWS.n; break; }
+      if (eMax > 0 && alt - eMax < P.clr) { at = P.ahead * i / KP_TAWS.n; break; }
     }
-    if (at != null) lvl = at / Math.max(_kpTawsGs(), 1) * 3600 <= KP_TAWS.pullS ? 'PULL UP' : 'TERRAIN';
+    if (at != null) lvl = at / Math.max(_kpTawsGs(), 1) * 3600 <= P.pullS ? 'PULL UP' : 'TERRAIN';
   }
   kpTaws.nm = at;
-  // 소리 — 처음 들어설 때 · PULL UP 은 8초마다 다시
-  if (lvl === 'PULL UP' || lvl === 'TERRAIN') {
-    if (lvl !== kpTaws.said || (lvl === 'PULL UP' && now - kpTaws.sayT > 8000)) {
-      kpTaws.said = lvl; kpTaws.sayT = now;
-      try { _say(lvl === 'PULL UP' ? 'Terrain, terrain, pull up' : 'Caution terrain'); } catch (e) { _swallow(e); }
-    }
-  } else kpTaws.said = '';
+  // 소리 — 처음 들어설 때 · PULL UP 은 8초마다 다시 · MUTE 로 끈 그 경고는 조용히(경고가 풀리면 MUTE 도 풀린다)
+  if (lvl !== 'PULL UP' && lvl !== 'TERRAIN') { kpTaws.said = ''; kpEg.mute = ''; }
+  else if (lvl !== kpEg.mute && (lvl !== kpTaws.said || (lvl === 'PULL UP' && now - kpTaws.sayT > 8000))) {
+    kpTaws.said = lvl; kpTaws.sayT = now;
+    try { _say(lvl === 'PULL UP' ? 'Terrain, terrain, pull up' : 'Caution terrain'); } catch (e) { _swallow(e); }
+  }
   kpTaws.lvl = lvl;
+  // MINS — 전파고도가 MINS 를 지나 내려가면 'Minimums' 한 번(MINS + 50ft 위로 오르면 다시 준비)
+  let gnd = false; try { gnd = !!_simOnGnd; } catch (e) { gnd = false; }
+  const ra = radarAltFt();
+  if (ra > kpEg.mins + 50) kpEg.minsArm = true;
+  else if (kpEg.minsArm && kpEg.mins > 0 && ra < kpEg.mins && S.running && !gnd) { kpEg.minsArm = false; try { _say('Minimums'); } catch (e) { _swallow(e); } }
 }
 frameOn('kuhTaws', kpTawsTick, 1);
 function kpEgpwsAlert() { return kpTaws.lvl; }
+// ── EGPWS(SANDEL ST3453H HeliTAWS — 사진: 모서리 깎은 베젤 · 위 이름판 · 왼쪽 TER OVL TFC · MINS/밝기 노브 · 오른쪽 VUE ↑ ↓ ·
+//    아래 M · SENS · MUTE · USB) ──
+//   화면 위 띠: 보기(TERR · TOPO) · 진로(TRK — 30kt 아래면 HDG) · 범위 / LOW-SENS 꼬리표 / 왼쪽 아래 노브 값(MINS · BRT) · MSG /
+//   오른쪽 아래 RADALT(MINS 아래면 주황) · 가운데 경고(TERRAIN · PULL UP · TERR INHB)
+const KP_EG_SCR = { x: 14, y: 13, w: 56, h: 56 };
+const KP_EG_BTN = [['ter', 2, 21, 9, 9, 'TER'], ['ovl', 2, 33.5, 9, 9, 'OVL'], ['tfc', 2, 46, 9, 9, 'TFC'],
+  ['vue', 73, 21, 9, 9, 'VUE'], ['rup', 73, 33.5, 9, 9, '↑'], ['rdn', 73, 46, 9, 9, '↓'],
+  ['sens', 29, 75.5, 10, 8.5, 'SENS'], ['mute', 45, 75.5, 10, 8.5, 'MUTE']];
+const KP_EG_KNOB = { x: 7.5, y: 64, r: 4.8 }, KP_EG_M = { x: 17.5, y: 79.2, r: 3.9 }, KP_EG_USB = { x: 67, y: 79.5, r: 4.2 };
+const KP_EG_TOPO = [[30, '#0b2d5c'], [500, '#2f7d3b'], [1000, '#6aa84f'], [2000, '#b8a15a'], [3000, '#9c7448'], [5000, '#7a5a44'], [1e9, '#d8d8d8']];
+const KP_EG_COL = { 0: '#164d20', 1: '#2a8a3c', 2: '#e8c82a', 3: '#e83a3a', '-1': '#061a33', '-2': '#2a2d31' };
+// 메뉴(M) — ↑↓ 고르고 노브 누름(또는 화면의 그 줄)으로 실행 · M 은 닫기
+const KP_EG_MENU = [
+  ['TERR INHIBIT', () => inhibTaws ? 'ON' : 'OFF', () => toggleInhib('taws')],
+  ['RANGE RINGS', () => kpEg.rings ? 'ON' : 'OFF', () => { kpEg.rings = !kpEg.rings; }],
+  ['SELF TEST', () => '', () => kpEgTest()],
+  ['EXIT', () => '', () => { kpEg.menu = false; }],
+];
+function kpEgTest() { kpEg.test = performance.now(); kpEg.menu = false; try { _say('Terrain awareness test'); } catch (e) { _swallow(e); } }
+// 보기 — 360(기체 가운데) · ARC(기체 아래 · 앞이 넓게): 위 · 아래 · 옆(NM)
+function _kpEgGeo(rng, vue) { return vue === 'ARC' ? { top: rng, bot: rng * 0.15 / 0.85, half: rng * 0.5 / 0.85 } : { top: rng, bot: rng, half: rng }; }
+function _kpEgDir() { return _kpTawsGs() >= 30 ? _kpTawsTrk() : (Number(S.hdg) || 0); }
 function _kpEgpws(g, r) {
-  const c = 9;                                                                     // 깎은 모서리
-  g.fillStyle = '#1a1c1e'; g.beginPath(); g.moveTo(c, 0); g.lineTo(r.w - c, 0); g.lineTo(r.w, c); g.lineTo(r.w, r.h - c); g.lineTo(r.w - c, r.h); g.lineTo(c, r.h); g.lineTo(0, r.h - c); g.lineTo(0, c); g.closePath(); g.fill();
-  g.strokeStyle = '#3a3d41'; g.lineWidth = 1.2; g.stroke();
-  for (let i = 0; i < 4; i++) { g.fillStyle = '#4a4e53'; g.fillRect(2.5, 16 + i * 13, 5, 9); g.fillRect(r.w - 7.5, 16 + i * 13, 5, 9); }
-  const sx = 10, sy = 8, sw = r.w - 20, sh = 64, rng = kp.egRng;
+  const c = 8, W = r.w, H = r.h, path = () => { g.beginPath(); g.moveTo(c, 0); g.lineTo(W - c, 0); g.lineTo(W, c); g.lineTo(W, H - c); g.lineTo(W - c, H); g.lineTo(c, H); g.lineTo(0, H - c); g.lineTo(0, c); g.closePath(); };
+  const bz = g.createLinearGradient(0, 0, 0, H); bz.addColorStop(0, '#3b3e42'); bz.addColorStop(1, '#232528');
+  g.fillStyle = bz; path(); g.fill(); g.strokeStyle = '#55595e'; g.lineWidth = 0.9; g.stroke();
+  // 이름판(위 가운데)
+  g.fillStyle = '#2b2e32'; _kpRR(g, 27, 2.4, 30, 8, 1.6); g.fill(); g.strokeStyle = '#62666b'; g.lineWidth = 0.4; g.stroke();
+  _kpT(g, 'SANDEL', 42, 5, 3.1, '#e2e5e8'); _kpT(g, 'ST3453H HeliTAWS', 42, 8.4, 1.75, '#b9bdc1', 'center', 'normal');
+  g.fillStyle = '#0c0d0e'; _kpRR(g, KP_EG_SCR.x - 1.6, KP_EG_SCR.y - 1.6, KP_EG_SCR.w + 3.2, KP_EG_SCR.h + 3.2, 2); g.fill();
+  _kpEgScreen(g, KP_EG_SCR);
+  KP_EG_BTN.forEach(([k, x, y, w, h, t]) => _kpKey(g, x, y, w, h, t, '', kpPressed('egpws', k)));
+  _kpKnob(g, KP_EG_KNOB.x, KP_EG_KNOB.y, KP_EG_KNOB.r, '', kpPressed('egpws', 'mins'));
+  _kpT(g, 'MINS', KP_EG_KNOB.x, 71.3, 2.3, '#d6d9dc');
+  g.strokeStyle = '#d6d9dc'; g.lineWidth = 0.45; g.beginPath(); g.arc(KP_EG_KNOB.x, KP_EG_KNOB.y, KP_EG_KNOB.r + 1.3, -2.3, -0.9); g.stroke();   // 밝기 호(사진 — 노브 위 화살)
+  const m = KP_EG_M, pm = kpPressed('egpws', 'm');
+  g.fillStyle = '#111214'; g.beginPath(); g.arc(m.x, m.y, m.r + 0.7, 0, 7); g.fill();
+  g.fillStyle = pm ? '#5a5e63' : '#3b3e42'; g.beginPath(); g.arc(m.x, m.y + (pm ? 0.3 : 0), m.r, 0, 7); g.fill(); g.strokeStyle = '#1a1b1d'; g.lineWidth = 0.5; g.stroke();
+  _kpT(g, 'M', m.x, m.y + 0.2, 3.4, '#f2f4f6');
+  // USB 포트(고무 덮개)
+  const u = KP_EG_USB;
+  g.fillStyle = '#121315'; g.beginPath(); g.arc(u.x, u.y, u.r, 0, 7); g.fill(); g.strokeStyle = '#3c4044'; g.lineWidth = 0.6; g.stroke();
+  g.fillStyle = '#121315'; g.fillRect(u.x - 1.6, u.y + u.r - 0.6, 3.2, 2.4);
+  g.strokeStyle = '#c9cdd1'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(u.x - 2, u.y); g.lineTo(u.x + 2, u.y); g.moveTo(u.x - 0.6, u.y); g.lineTo(u.x + 0.4, u.y - 1.2); g.lineTo(u.x + 1.2, u.y - 1.2);
+  g.moveTo(u.x - 0.2, u.y); g.lineTo(u.x + 0.6, u.y + 1.1); g.lineTo(u.x + 1.3, u.y + 1.1); g.stroke();
+  g.fillStyle = '#c9cdd1'; g.beginPath(); g.moveTo(u.x + 2.6, u.y); g.lineTo(u.x + 1.8, u.y - 0.5); g.lineTo(u.x + 1.8, u.y + 0.5); g.closePath(); g.fill();
+}
+function _kpEgScreen(g, Sc) {
+  const { x: sx, y: sy, w: sw, h: sh } = Sc, rng = kp.egRng, now = performance.now();
   g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
   g.fillStyle = '#04101e'; g.fillRect(sx, sy, sw, sh);
-  const N = KP_TAWS.grid, cells = _kpEgCells(rng), cw = sw / N, chh = sh / N;
-  const COL = { 0: '#164d20', 1: '#2a8a3c', 2: '#e8c82a', 3: '#e83a3a', '-1': '#061a33', '-2': '#2a2d31' };
-  cells.forEach((v, n) => { g.fillStyle = COL[v]; g.fillRect(sx + (n % N) * cw, sy + Math.floor(n / N) * chh, cw + 0.3, chh + 0.3); });
-  // 기체(가운데) · 거리 고리(절반 · 끝) · 갈 길(시안 점선) · 닿는 곳(×)
-  const ox = sx + sw / 2, oy = sy + sh / 2, px = sw / 2 / rng, py = sh / 2 / rng;
-  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.5; g.setLineDash([1.5, 1.5]);
-  g.beginPath(); g.ellipse(ox, oy, sw / 4, sh / 4, 0, 0, 7); g.stroke(); g.setLineDash([]);
-  _kpT(g, String(rng / 2), ox + sw / 4 * 0.72 + 1, oy - sh / 4 * 0.72 - 1, 3.4, '#fff', 'left', 'normal');
-  const lat0 = Number(S.lat), cosL = Math.cos(lat0 * D2R), h = (Number(S.hdg) || 0) * D2R;
-  const xy = p => { const dN = (p[0] - lat0) * 60, dE = (p[1] - S.lon) * 60 * cosL; return [ox + (dE * Math.cos(h) - dN * Math.sin(h)) * px, oy - (dN * Math.cos(h) + dE * Math.sin(h)) * py]; };
-  if (kpTaws.path.length > 1) {
-    g.strokeStyle = 'rgba(56,224,255,.85)'; g.lineWidth = 0.6; g.setLineDash([2, 1.5]); g.beginPath();
-    kpTaws.path.forEach((p, i) => { const [x, y] = xy(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
-    if (kpTaws.nm != null) {
-      const k = Math.min(kpTaws.path.length - 1, Math.round(kpTaws.nm / KP_TAWS.aheadNm * KP_TAWS.n)), [x, y] = xy(kpTaws.path[k]);
-      g.strokeStyle = kpTaws.lvl === 'PULL UP' ? '#ff2a20' : '#ffb000'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x + 2, y + 2); g.moveTo(x + 2, y - 2); g.lineTo(x - 2, y + 2); g.stroke();
+  if (now - kpEg.test < 3000) {                                                     // 자체 시험 — 색 띠 · 경고 글
+    const cols = ['#e83a3a', '#e8c82a', '#2a8a3c', '#164d20', '#061a33'];
+    cols.forEach((c, i) => { g.fillStyle = c; g.fillRect(sx, sy + 8 + i * (sh - 16) / cols.length, sw, (sh - 16) / cols.length + 0.3); });
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx + 6, sy + sh / 2 - 7, sw - 12, 14);
+    _kpT(g, 'SELF TEST', sx + sw / 2, sy + sh / 2 - 3, 4, '#fff'); _kpT(g, now - kpEg.test < 2000 ? 'IN PROGRESS' : 'PASS', sx + sw / 2, sy + sh / 2 + 3, 3.2, '#5fe06a');
+  } else {
+    const G = _kpEgGeo(rng, kpEg.vue), kx = sw / (2 * G.half), ky = sh / (G.top + G.bot), ox = sx + sw / 2, oy = sy + G.top * ky;
+    const N = KP_TAWS.grid, cells = _kpEgCells(rng, kpEg.vue), el = _kpEgTer.elev || [], cw = sw / N, chh = sh / N;
+    cells.forEach((v, n) => {
+      let col = KP_EG_COL[v];
+      if (kpEg.mode === 'TOPO' && v !== 3 && v !== -2) { const t = el[n]; col = KP_EG_TOPO.find(e => (t == null ? 0 : t) < e[0])[1]; }
+      g.fillStyle = col; g.fillRect(sx + (n % N) * cw, sy + Math.floor(n / N) * chh, cw + 0.3, chh + 0.3);
+    });
+    const lat0 = Number(S.lat), lon0 = Number(S.lon), cosL = Math.cos(lat0 * D2R), h = _kpEgDir() * D2R;
+    const xy = p => { const dN = (p[0] - lat0) * 60, dE = (p[1] - lon0) * 60 * cosL; return [ox + (dE * Math.cos(h) - dN * Math.sin(h)) * kx, oy - (dN * Math.cos(h) + dE * Math.sin(h)) * ky]; };
+    // 거리 고리(반 · 끝 — 점선)
+    if (kpEg.rings) {
+      g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.5; g.setLineDash([1.5, 1.5]);
+      [0.5, 1].forEach(f => { if (kpEg.vue !== 'ARC' && f === 1) return; g.beginPath(); g.ellipse(ox, oy, rng * f * kx, rng * f * ky, 0, 0, 7); g.stroke(); });
+      g.setLineDash([]);
+      _kpT(g, String(rng / 2), ox + rng / 2 * kx * 0.72 + 1, oy - rng / 2 * ky * 0.72 - 1, 3.2, '#fff', 'left', 'normal');
     }
+    // OVL — 비행계획 항로(자홍) · 송전선 · 케이블(주황 — ⚡ 송전선을 켰을 때)
+    if (kpEg.ovl) {
+      try {
+        const wps = S.wps || [], a = Math.max(0, (S.awp | 0) - 1);
+        if (wps.length > 1 && S.awp >= 0) {
+          g.strokeStyle = '#ff40ff'; g.lineWidth = 0.9; g.beginPath();
+          wps.slice(a).forEach((w, i) => { const [x, y] = xy([w.lat, w.lon]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+          wps.slice(a).forEach(w => { const [x, y] = xy([w.lat, w.lon]); g.fillStyle = '#ff40ff'; g.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); });
+        }
+        if (typeof wire !== 'undefined' && wire.on) {
+          g.strokeStyle = '#ff9a2a'; g.lineWidth = 0.6;
+          wire.lines.forEach(l => { g.beginPath(); l.pts.forEach((p, i) => { const [x, y] = xy(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); });
+        }
+      } catch (e) { _swallow(e); }
+    }
+    // 갈 길(시안 점선) · 닿는 곳(×)
+    if (kpTaws.path.length > 1) {
+      g.strokeStyle = 'rgba(56,224,255,.85)'; g.lineWidth = 0.6; g.setLineDash([2, 1.5]); g.beginPath();
+      kpTaws.path.forEach((p, i) => { const [x, y] = xy(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+      if (kpTaws.nm != null) {
+        const k = Math.min(kpTaws.path.length - 1, Math.round(kpTaws.nm / kpTaws.ahead * KP_TAWS.n)), [x, y] = xy(kpTaws.path[k]);
+        g.strokeStyle = kpTaws.lvl === 'PULL UP' ? '#ff2a20' : '#ffb000'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 2, y - 2); g.lineTo(x + 2, y + 2); g.moveTo(x + 2, y - 2); g.lineTo(x - 2, y + 2); g.stroke();
+      }
+    }
+    // TFC — 교통(TCAS 와 같은 대상 · ◇ 다른 · ◆ 근접 · ● TA · ■ RA · 상대 고도 백 ft)
+    if (kpEg.tfc) {
+      try {
+        tcasTargets().filter(t => tcasShow(t)).forEach(t => {
+          const [x, y] = xy([t.lat, t.lon]); if (x < sx || x > sx + sw || y < sy || y > sy + sh) return;
+          const col = t.st === 'RA' ? '#ff2a20' : t.st === 'TA' ? '#ffb000' : '#e8f4ff';
+          g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 0.5; g.beginPath();
+          if (t.st === 'RA') g.rect(x - 1.5, y - 1.5, 3, 3); else if (t.st === 'TA') g.arc(x, y, 1.6, 0, 7);
+          else { g.moveTo(x, y - 1.8); g.lineTo(x + 1.8, y); g.lineTo(x, y + 1.8); g.lineTo(x - 1.8, y); g.closePath(); }
+          if (t.st === 'OT') g.stroke(); else g.fill();
+          _kpT(g, tcasAltTag(t), x, y + ((t.alt || 0) >= S.alt ? -3.4 : 3.4), 2.4, col, 'center', 'normal');
+        });
+      } catch (e) { _swallow(e); }
+    }
+    // 기체(흰 화살)
+    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(ox, oy - 4); g.lineTo(ox - 2.6, oy + 2.4); g.lineTo(ox, oy + 1.2); g.lineTo(ox + 2.6, oy + 2.4); g.closePath(); g.fill(); g.stroke();
   }
-  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(ox, oy - 4); g.lineTo(ox - 2.6, oy + 2.4); g.lineTo(ox, oy + 1.2); g.lineTo(ox + 2.6, oy + 2.4); g.closePath(); g.fill(); g.stroke();
-  // 위 띠 — TERR · 기수 방위 · 거리
-  let hdg = Number(S.hdg) || 0; try { hdg = toMag(hdg); } catch (e) { _swallow(e); }
-  g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx, sy, sw, 7);
-  _kpT(g, 'TERR', sx + 2, sy + 3.6, 3.8, '#fff', 'left'); _kpT(g, String(((Math.round(hdg) % 360) + 360) % 360).padStart(3, '0'), ox, sy + 3.6, 3.8, '#38e0ff');
-  _kpT(g, rng + ' NM', sx + sw - 2, sy + 3.6, 3.8, '#fff', 'right');
-  const a = kpEgpwsAlert();
+  // 위 띠 — 보기 · 진로 · 범위 / LOW-SENS
+  let dir = _kpEgDir(); try { dir = toMag(dir); } catch (e) { _swallow(e); }
+  g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(sx, sy, sw, 6.4);
+  _kpT(g, kpEg.mode, sx + 1.6, sy + 3.3, 3.2, '#5fe06a', 'left');
+  _kpT(g, String(((Math.round(dir) % 360) + 360) % 360).padStart(3, '0') + '° ' + (_kpTawsGs() >= 30 ? 'TRK' : 'HDG'), sx + sw / 2, sy + 3.3, 3.2, '#fff');
+  _kpT(g, rng + ' nm', sx + sw - 1.6, sy + 3.3, 3.2, '#fff', 'right');
+  if (kpEg.sens === 'LOW') { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx + 1, sy + 7.4, 15.5, 4.6); g.strokeStyle = '#5fe06a'; g.lineWidth = 0.4; g.strokeRect(sx + 1, sy + 7.4, 15.5, 4.6); _kpT(g, 'LOW-SENS', sx + 8.75, sy + 9.8, 2.6, '#5fe06a'); }
+  // 경고(가운데 아래)
+  const a = kpEgpwsAlert(), ra = radarAltFt(), below = _kpTawsFlying() && ra < kpEg.mins;
   if (a) {
-    const col = a === 'PULL UP' ? '#ff2a20' : '#ffb000';
-    if (a === 'INHB' || lampBlink(700)) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(sx + 4, sy + sh - 15, sw - 8, 11); _kpT(g, a === 'INHB' ? 'TERR INHB' : a, ox, sy + sh - 9.5, 5.6, col); }
+    const col = a === 'PULL UP' ? '#ff2a20' : a === 'INHB' ? '#ffb000' : '#ffb000';
+    if (a === 'INHB' || lampBlink(700)) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(sx + 6, sy + sh * 0.64, sw - 12, 8); _kpT(g, a === 'INHB' ? 'TERR INHB' : a, sx + sw / 2, sy + sh * 0.64 + 4.2, 4.6, col); }
   }
+  // 왼쪽 아래 — 노브 값 · MSG / 오른쪽 아래 — RADALT
+  g.fillStyle = 'rgba(0,0,0,.85)'; g.fillRect(sx + 0.6, sy + sh - 6, 15, 5.4);
+  _kpT(g, kpEg.knob === 'BRT' ? kpEg.brt + ' BRT' : kpEg.mins + ' MINS', sx + 1.4, sy + sh - 3.2, 2.7, '#fff', 'left');
+  if (kpEgMsg()) { g.fillStyle = '#ffd400'; g.fillRect(sx + 16, sy + sh - 6, 8.4, 5.4); _kpT(g, 'MSG', sx + 20.2, sy + sh - 3.2, 2.7, '#000'); }
+  g.fillStyle = 'rgba(0,0,0,.9)'; g.fillRect(sx + sw - 16.4, sy + sh - 10.6, 15.8, 10); g.strokeStyle = '#fff'; g.lineWidth = 0.45; g.strokeRect(sx + sw - 16.4, sy + sh - 10.6, 15.8, 10);
+  _kpT(g, 'RADALT', sx + sw - 8.5, sy + sh - 8.4, 2.3, '#fff');
+  _kpT(g, String(Math.round(Math.min(ra, 2500) / (ra < 200 ? 5 : 10)) * (ra < 200 ? 5 : 10)), sx + sw - 8.5, sy + sh - 3.6, 4.4, below ? '#ffb000' : '#fff');
+  // 메뉴
+  if (kpEg.menu) {
+    const M = _kpEgMenuBox(Sc);
+    g.fillStyle = 'rgba(4,10,20,.92)'; g.fillRect(M.x, M.y, M.w, M.h); g.strokeStyle = '#5fe06a'; g.lineWidth = 0.5; g.strokeRect(M.x, M.y, M.w, M.h);
+    _kpT(g, 'MENU', M.x + M.w / 2, M.y + 3.6, 3, '#5fe06a');
+    KP_EG_MENU.forEach(([t, st], i) => {
+      const y = M.y + 7.4 + i * M.row, on = i === kpEg.mi;
+      if (on) { g.fillStyle = '#5fe06a'; g.fillRect(M.x + 1, y, M.w - 2, M.row - 0.6); }
+      _kpT(g, t, M.x + 2.4, y + M.row / 2, 2.8, on ? '#000' : '#fff', 'left'); const s = st(); if (s) _kpT(g, s, M.x + M.w - 2.4, y + M.row / 2, 2.8, on ? '#000' : '#38e0ff', 'right');
+    });
+    _kpT(g, '↑↓ SEL · PUSH ENT · M EXIT', M.x + M.w / 2, M.y + M.h - 2.4, 1.9, '#9aa0a6', 'center', 'normal');
+  }
+  if (kpEg.brt < 100) { g.fillStyle = `rgba(0,0,0,${((100 - kpEg.brt) / 100 * 0.85).toFixed(3)})`; g.fillRect(sx, sy, sw, sh); }
   g.restore();
-  g.fillStyle = '#3c4045'; g.fillRect(28, 75, 11, 5); g.fillRect(48, 75, 11, 5);
-  g.fillStyle = '#26282b'; g.beginPath(); g.arc(15, 76, 5.5, 0, 7); g.fill(); g.strokeStyle = '#55595e'; g.lineWidth = 0.8; g.stroke();
 }
+function _kpEgMenuBox(Sc) { const row = 6.6; return { x: Sc.x + 5, y: Sc.y + 9, w: Sc.w - 10, h: 11 + KP_EG_MENU.length * row, row }; }
+function kpEgMsg() { return kpEgpwsAlert() === 'INHB' || !!kpEg.mute || (_kpEgTer.miss || 0) > 0.5; }
 // ── FCP(AFCS 조작 패널 — 07b FCP SIMPLE 과 같은 노브 · 버튼 · 같은 함수) ──
 const KP_FCP_COL = [18, 48, 78, 108, 138, 168], KP_FCP_DIV = 189, KP_FCP_R = [210, 238];
 const KP_FCP = [
@@ -373,6 +603,70 @@ function kpIgnSet(on) {                            // 위로 젖히면 ON · 아
   try { uiToast(`IGNITION ${on ? 'ON — 연속 점화(엔진 재점화 대비)' : 'OFF'}`, on ? 'ok' : '', 1800); } catch (e) { _swallow(e); }
   try { fdrNote('IGNITION ' + (on ? 'ON' : 'OFF')); } catch (e) { _swallow(e); }
 }
+// ── EGPWS · ISI 키 — 누르면 그 기능 · 알림 줄에 이름(사진의 한글 이름) ──
+const KP_EG_NAME = { ter: 'TER 지형보기', ovl: 'OVL 중첩(항로 · 송전선)', tfc: 'TFC 교통정보', vue: 'VUE 보기전환', sens: 'SENS 감도', mute: 'MUTE 음소거', m: 'M 메뉴', mins: 'MINS/밝기 노브', usb: 'USB 포트' };
+const KP_ISI_NAME = { hpin: 'HP/IN 고도단위/모드', aln: 'ALN 자세정렬/리셋', set: 'SET 조절 노브' };
+function _kpTip(t) { try { uiToast(t, '', 1400); } catch (e) { _swallow(e); } }
+function kpEgKey(k, part) {
+  kp.press = { it: 'egpws', k, t: performance.now() };
+  const N = KP_EG_NAME[k] || '', oo = v => v ? 'ON' : 'OFF';
+  switch (k) {
+    case 'ter': kpEg.mode = kpEg.mode === 'TERR' ? 'TOPO' : 'TERR'; _kpTip(`${N} — ${kpEg.mode === 'TOPO' ? 'TOPO(높이 색)' : 'TERR(내 고도 기준 색)'}`); break;
+    case 'ovl': kpEg.ovl = !kpEg.ovl; _kpTip(`${N} — ${oo(kpEg.ovl)}`); break;
+    case 'tfc': kpEg.tfc = !kpEg.tfc; _kpTip(`${N} — ${oo(kpEg.tfc)}`); break;
+    case 'vue': kpEg.vue = kpEg.vue === 'ARC' ? '360' : 'ARC'; _kpEgTer.t = 0; _kpTip(`${N} — ${kpEg.vue === 'ARC' ? 'ARC(앞쪽 넓게)' : '360°(기체 가운데)'}`); break;
+    case 'rup': case 'rdn':
+      if (kpEg.menu) kpEg.mi = (kpEg.mi + (k === 'rup' ? -1 : 1) + KP_EG_MENU.length) % KP_EG_MENU.length;
+      else kpEgRngStep(k === 'rup' ? 1 : -1);
+      break;
+    case 'sens': kpEg.sens = kpEg.sens === 'LOW' ? 'NORM' : 'LOW'; _kpTip(`${N} — ${kpEg.sens === 'LOW' ? 'LOW-SENS(저고도 운용 — 앞 5NM · 여유 50ft)' : 'NORMAL'}`); break;
+    case 'mute':
+      if (kpTaws.lvl === 'TERRAIN' || kpTaws.lvl === 'PULL UP') { kpEg.mute = kpTaws.lvl; try { speechSynthesis.cancel(); } catch (e) { _swallow(e); } _kpTip(`${N} — ${kpTaws.lvl} 소리 끔`); }
+      else _kpTip(`${N} — 울리는 경보 없음`);
+      break;
+    case 'm': kpEg.menu = !kpEg.menu; kpEg.mi = 0; break;
+    case 'mins':
+      if (part === 'push') {
+        if (kpEg.menu) { KP_EG_MENU[kpEg.mi][2](); break; }
+        kpEg.knob = kpEg.knob === 'MINS' ? 'BRT' : 'MINS'; _kpTip(`${N} — ${kpEg.knob === 'BRT' ? '밝기(BRT)' : 'MINS(전파고도 최저)'} 조절`); break;
+      }
+      { const s = part === 'up' ? 1 : -1;
+        if (kpEg.knob === 'BRT') kpEg.brt = clamp(kpEg.brt + s * 10, 10, 100);
+        else { kpEg.mins = clamp(kpEg.mins + s * ((s > 0 ? kpEg.mins : kpEg.mins - 1) < 500 ? 10 : 50), 0, 2500); kpEg.minsArm = false; } }
+      break;
+    case 'usb': _kpTip(`${N} — 지형 · 장애물 자료 갱신용(시뮬레이터에서는 쓰지 않음)`); break;
+    default: break;
+  }
+  _kpStbySave();
+}
+function kpIsiKey(k, part) {
+  kp.press = { it: 'isi', k, t: performance.now() };
+  const N = KP_ISI_NAME[k] || '';
+  if (k === 'hpin') { kpIsi.unit = kpIsi.unit === 'IN' ? 'HPA' : 'IN'; _kpTip(`${N} — 기압 ${kpIsi.unit === 'IN' ? 'inHg' : 'hPa'}`); }
+  else if (k === 'aln') { kpIsi.alnT = performance.now(); _kpTip(`${N} — 자세 정렬(3초)`); }
+  else if (k === 'set' && part === 'push') { kpIsi.knob = kpIsi.knob === 'BARO' ? 'BRT' : 'BARO'; _kpTip(`${N} — ${kpIsi.knob === 'BRT' ? '밝기(BRT)' : '기압(BARO)'} 조절`); }
+  else if (k === 'set') {
+    const s = part === 'up' ? 1 : -1, q = _kpIsiQ();
+    if (kpIsi.knob === 'BRT') kpIsi.brt = clamp(kpIsi.brt + s * 10, 10, 100);
+    else kpIsi.q = clamp(kpIsi.unit === 'IN' ? (Math.round(q / HPA_PER_IN * 100) + s) / 100 * HPA_PER_IN : Math.round(q) + s, 940, 1060);
+  }
+  _kpStbySave();
+}
+const _kpInBox = (x, y, bx, by, w, h) => x >= bx - 0.8 && x <= bx + w + 0.8 && y >= by - 0.8 && y <= by + h + 0.8;
+const _kpInCirc = (x, y, o) => Math.hypot(x - o.x, y - o.y) <= o.r + 1;
+const _kpKnobPart = (x, o) => { const dx = x - o.x; return dx < -o.r * 0.3 ? 'dn' : dx > o.r * 0.3 ? 'up' : 'push'; };
+function kpEgHit(x, y) {
+  for (const [k, bx, by, w, h] of KP_EG_BTN) if (_kpInBox(x, y, bx, by, w, h)) return { k };
+  if (_kpInCirc(x, y, KP_EG_KNOB)) return { k: 'mins', part: _kpKnobPart(x, KP_EG_KNOB) };
+  if (_kpInCirc(x, y, KP_EG_M)) return { k: 'm' };
+  if (_kpInCirc(x, y, KP_EG_USB)) return { k: 'usb' };
+  return null;
+}
+function kpIsiHit(x, y) {
+  for (const [k, bx, by, w, h] of KP_ISI_BTN) if (_kpInBox(x, y, bx, by, w, h)) return { k };
+  if (_kpInCirc(x, y, KP_ISI_KNOB)) return { k: 'set', part: _kpKnobPart(x, KP_ISI_KNOB) };
+  return null;
+}
 // ── 누름 · 휠 ──
 function _kpXY(ev) {
   const c = ev.target; if (!c || c.tagName !== 'CANVAS' || !c.classList.contains('kp-cv')) return null;
@@ -397,7 +691,15 @@ function kpHit(ev) {
   }
   if (k === 'ign') return { a: 'ign', on: y < KP_IGN_C.y };
   if (k === 'pip') { const key = kpPipHit(x, y); if (key) return { a: 'pipk', k: key }; }
-  if (k === 'egpws' && pop) return { a: 'egrng' };
+  if (k === 'egpws') {
+    const b = kpEgHit(x, y); if (b) return { a: 'egk', ...b };
+    if (pop && kpEg.menu) {                                          // 메뉴 — 그 줄을 누르면 실행 · 다른 곳은 그대로
+      const M = _kpEgMenuBox(KP_EG_SCR), i = Math.floor((y - M.y - 7.4) / M.row);
+      return x >= M.x && x <= M.x + M.w && i >= 0 && i < KP_EG_MENU.length ? { a: 'egmenu', i } : { a: 'none' };
+    }
+    if (pop) return { a: 'egrng' };
+  }
+  if (k === 'isi') { const b = kpIsiHit(x, y); if (b) return { a: 'isik', ...b }; }
   if (KP_POP[k]) return pop ? { a: 'none' } : { a: 'pop', k };    // 작은 칸 = 크게(팝아웃) · 팝아웃 안 빈 곳은 그대로
   return { a: 'none' };
 }
@@ -409,6 +711,9 @@ function kpAct(h) {
     case 'knob': kpFcpKnob(h.k, h.part); break;
     case 'pfd': toggleConsolePop('pfd'); break;
     case 'egrng': kpEgRngStep(1, true); break;
+    case 'egk': kpEgKey(h.k, h.part); break;
+    case 'egmenu': kpEg.mi = h.i; KP_EG_MENU[h.i][2](); _kpStbySave(); break;
+    case 'isik': kpIsiKey(h.k, h.part); break;
     case 'pop': toggleConsolePop('kp_' + h.k); break;
     case 'ign': kpIgnSet(h.on); break;
     case 'pipk': kpPipKey(h.k); break;
@@ -419,7 +724,14 @@ function kpAct(h) {
 panelHitReg(kpHit, kpAct);
 function _kpWheel(ev) {
   const p = _kpXY(ev); if (!p) return;
-  if (p.k === 'egpws') { ev.preventDefault(); ev.stopPropagation(); kpEgRngStep(ev.deltaY < 0 ? -1 : 1); try { ckpitDraw(); } catch (e) { _swallow(e); } return; }   // 휠 위 = 좁게(확대)
+  if (p.k === 'egpws') {                                             // 휠 위 = 좁게(확대) · MINS 노브 위에서는 노브를 돌린다
+    ev.preventDefault(); ev.stopPropagation();
+    if (_kpInCirc(p.x, p.y, KP_EG_KNOB)) kpEgKey('mins', ev.deltaY < 0 ? 'up' : 'dn'); else kpEgRngStep(ev.deltaY < 0 ? -1 : 1);
+    try { ckpitDraw(); } catch (e) { _swallow(e); } return;
+  }
+  if (p.k === 'isi' && (p.pop || _kpInCirc(p.x, p.y, KP_ISI_KNOB))) {   // ISI — SET 노브(팝아웃은 어디서나)
+    ev.preventDefault(); ev.stopPropagation(); kpIsiKey('set', ev.deltaY < 0 ? 'up' : 'dn'); try { ckpitDraw(); } catch (e) { _swallow(e); } return;
+  }
   if (!p.k.startsWith('fcp')) return;
   const it = KP_FCP.find(o => FCPS_KNOBS[o.k] && Math.abs(p.x - o.x) <= 13 && Math.abs(p.y - o.y) <= 11);
   if (!it) return;

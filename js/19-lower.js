@@ -218,6 +218,8 @@ ovhdOn((id, v) => {
 //   왼쪽 소프트키: FREQ(차례로) · SCAN · HOLD(방위 멈춤) · TEST — 오른쪽: 121.5 · 243.0 · 406.0 · CH16
 //   화살표 ▲▼ 25kHz · ◀▶ 화면 밝기 · ENT 상대(REL) ↔ 자방위(MAG) · 노브 ON/OFF
 const SDF_PRE = [121500, 243000, 406025, 156800];
+// 화면 색 — PIP(36d KP_PIP_COL) 글자색과 같은 밝은 레몬 한 색(사용자 요청) · 흐린 것은 같은 색을 어둡게
+const SDF_COL = '#fff36b', SDF_DIM = '#a89f3c', SDF_OFF = '#3d3a16';
 const SDF = { on: false, f: 121500, scan: false, hold: false, mag: false, brt: 4, test: 0, brg: null, sig: 0, dist: null, scanT: 0 };
 try { Object.assign(SDF, lsJson('sardf', {})); SDF.test = 0; SDF.brg = null; } catch (e) { _swallow(e); }
 function _sdfSave() { consoleSave('sardf', () => ({ on: SDF.on, f: SDF.f, scan: SDF.scan, mag: SDF.mag, brt: SDF.brt })); }
@@ -275,11 +277,11 @@ function sdfRender() {
   if (!on) { svg.innerHTML = ''; return; }
   const now = performance.now(), testing = SDF.test && now - SDF.test < 2500;
   const fmt = f => (f / 1000).toFixed(3);
-  const lbl = (t, x, y, a = 'start', c = '#8fffa0', fs = 10) => `<text x="${x}" y="${y}" fill="${c}" font-size="${fs}" text-anchor="${a}" font-family="monospace">${t}</text>`;
+  const lbl = (t, x, y, a = 'start', c = SDF_COL, fs = 10) => `<text x="${x}" y="${y}" fill="${c}" font-size="${fs}" text-anchor="${a}" font-family="monospace">${t}</text>`;
   let o = lbl('FREQ', 4, 18) + lbl(SDF.scan ? 'SCAN*' : 'SCAN', 4, 52) + lbl(SDF.hold ? 'HOLD*' : 'HOLD', 4, 86) + lbl('TEST', 4, 120) +
     ['121.5', '243.0', '406.0', 'CH16'].map((t, i) => lbl(SDF.f === SDF_PRE[i] ? t + '*' : t, 216, 18 + i * 34, 'end')).join('');
   if (testing) {
-    o += lbl('SELF TEST', 110, 70, 'middle', '#ffd84a', 14) + lbl(now - SDF.test < 1800 ? 'IN PROGRESS' : 'PASS', 110, 92, 'middle', '#8fffa0', 12);
+    o += lbl('SELF TEST', 110, 70, 'middle', SDF_COL, 14) + lbl(now - SDF.test < 1800 ? 'IN PROGRESS' : 'PASS', 110, 92, 'middle', SDF_COL, 12);
     svg.innerHTML = o; return;
   }
   const sg = sdfSignal();
@@ -290,25 +292,25 @@ function sdfRender() {
   const hdg = (typeof S !== 'undefined' && Number.isFinite(S.hdg)) ? S.hdg : 0;
   // 방위 원 — 위가 기수(REL) 또는 북(MAG)
   const cx = 110, cy = 76, r = 44;
-  o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2f7f3c" stroke-width="1.5"/>`;
+  o += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${SDF_DIM}" stroke-width="1.5"/>`;
   for (let a = 0; a < 360; a += 30) {
     const ra = (a - (SDF.mag ? 0 : 0)) * D2R, x1 = cx + Math.sin(ra) * r, y1 = cy - Math.cos(ra) * r, x2 = cx + Math.sin(ra) * (r - 6), y2 = cy - Math.cos(ra) * (r - 6);
-    o += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#5fdc70" stroke-width="1.3"/>`;
+    o += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${SDF_COL}" stroke-width="1.3"/>`;
   }
-  o += lbl(SDF.mag ? 'N' : '▲', cx, cy - r + 15, 'middle', '#8fffa0', 9);
+  o += lbl(SDF.mag ? 'N' : '▲', cx, cy - r + 15, 'middle', SDF_COL, 9);
   if (SDF.brg != null) {
     const rel = SDF.mag ? SDF.brg : SDF.brg - hdg, ra = rel * D2R;
     const tip = [cx + Math.sin(ra) * (r - 8), cy - Math.cos(ra) * (r - 8)], tail = [cx - Math.sin(ra) * (r - 14), cy + Math.cos(ra) * (r - 14)];
     const w = [Math.cos(ra) * 5, Math.sin(ra) * 5];
-    o += `<line class="sdf-ptr" x1="${tail[0].toFixed(1)}" y1="${tail[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="#ffd84a" stroke-width="3"/>` +
-      `<path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 + w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 + w[1]).toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 - w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 - w[1]).toFixed(1)} Z" fill="#ffd84a"/>`;
+    o += `<line class="sdf-ptr" x1="${tail[0].toFixed(1)}" y1="${tail[1].toFixed(1)}" x2="${tip[0].toFixed(1)}" y2="${tip[1].toFixed(1)}" stroke="${SDF_COL}" stroke-width="3"/>` +
+      `<path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 + w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 + w[1]).toFixed(1)} L${(tip[0] - Math.sin(ra) * 11 - w[0]).toFixed(1)} ${(tip[1] + Math.cos(ra) * 11 - w[1]).toFixed(1)} Z" fill="${SDF_COL}"/>`;
     const b = normA(Math.round(SDF.mag ? SDF.brg : rel));
-    o += lbl(`${SDF.mag ? 'BRG' : 'REL'} ${String(b).padStart(3, '0')}°`, cx, 138, 'middle', '#ffd84a', 12);
-  } else o += lbl(SDF.scan ? 'SCANNING' : 'NO SIGNAL', cx, 138, 'middle', '#5fdc70', 11);
+    o += lbl(`${SDF.mag ? 'BRG' : 'REL'} ${String(b).padStart(3, '0')}°`, cx, 138, 'middle', SDF_COL, 12);
+  } else o += lbl(SDF.scan ? 'SCANNING' : 'NO SIGNAL', cx, 138, 'middle', SDF_DIM, 11);
   // 신호 세기 막대
   const bars = Math.round((SDF.sig || 0) * 5);
-  for (let i = 0; i < 5; i++) o += `<rect x="${170 + i * 7}" y="${132 - i * 3}" width="5" height="${6 + i * 3}" fill="${i < bars ? '#8fffa0' : '#1f4a27'}"/>`;
-  o += lbl(fmt(SDF.f), cx, 12, 'middle', '#e8fff0', 12);
+  for (let i = 0; i < 5; i++) o += `<rect x="${170 + i * 7}" y="${132 - i * 3}" width="5" height="${6 + i * 3}" fill="${i < bars ? SDF_COL : SDF_OFF}"/>`;
+  o += lbl(fmt(SDF.f), cx, 12, 'middle', SDF_COL, 12);
   svg.innerHTML = o;
 }
 // SCAN — 신호가 없으면 비콘 주파수를 2초마다 차례로 · 신호를 잡으면 멈춘다
