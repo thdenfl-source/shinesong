@@ -1,5 +1,6 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
-//   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래
+//   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래 ·
+//   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · 앞면 색(위 · 아래 같은 회색)
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -72,11 +73,46 @@ export async function run(page, t) {
   await click('mwpR', await page.evaluate(() => kpMwpX('mwpR', KP_MWP_LAMP.CAUT[0], 22) + 11), 15);   // 기장석 CAUT(가운데 · 좌우 뒤집힘)
   const ack2 = await page.evaluate(() => { const r = kpMwpState().caut; kuhCasFltClear(); casUpdate(); return r; });
   t.ok(ack && !ack2, 'MWP CAUT 을 누르면 주의를 승인해 램프가 꺼진다');
-  // EGPWS 거리 · 점화 스위치
-  const e0 = await page.evaluate(() => kp.egRng);
-  await click('egpws', 42, 40);
+  // 조종석 팝아웃 — PIP 화면 · 시계 · ISI · EGPWS 를 누르면 3D 화면에 크게(같은 그림 · 팝아웃 안 PIP 키 · EGPWS 누름/휠 = 거리)
+  const popAt = (x, y) => page.evaluate(([x, y]) => {
+    const c = document.getElementById('kp-pop-cv'), r = c.getBoundingClientRect(), it = KP_ITEMS[c.dataset.kp];
+    return [r.left + x * r.width / it.w, r.top + y * r.height / it.h];
+  }, [x, y]);
+  const popSt = () => page.evaluate(() => { const c = document.getElementById('kp-pop-cv'), m = document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${c ? c.dataset.kp : ''}"]`);
+    return { pop: ckConPop, kp: c ? c.dataset.kp : '', inHost: !!c && c.parentElement && c.parentElement.id === 'ck-pop-host', shown: document.getElementById('ck-pop').classList.contains('show'),
+      big: !!c && !!m && c.clientWidth > m.clientWidth * 3 && c.width > m.width, title: document.getElementById('ck-pop-title').textContent }; });
+  const POP = {};
+  for (const [k, x, y] of [['isi', 42, 43], ['clkR', 33, 33], ['pip', 100, 33], ['egpws', 42, 40]]) {
+    await click(k, x, y);
+    await page.waitForFunction(k => ckConPop === 'kp_' + k && !!document.getElementById('kp-pop-cv') && document.getElementById('kp-pop-cv').width > 0, k, { timeout: 5000 }).catch(() => {});
+    POP[k] = await popSt();
+    if (k === 'pip') {                                                    // 팝아웃 안 ENT 키 = PIP 키(작은 칸과 같은 누름)
+      await page.evaluate(() => { window.__pipK = []; window.__pipKey0 = kpPipKey; kpPipKey = key => window.__pipK.push(key); });
+      const q = await page.evaluate(() => { const o = KP_PIP_KEYS.find(e => e[0] === 'ent'); const p = _kpPipKeyAt(o[1], o[2]); return [p.x + KP_PIP_KEY.w / 2, p.y + KP_PIP_KEY.h / 2]; });
+      await page.mouse.click(...await popAt(...q));
+      await page.mouse.click(...await popAt(100, 33));                   // 팝아웃 안 화면 — 닫히지 않는다
+      POP.pipKeys = await page.evaluate(() => { kpPipKey = window.__pipKey0; return window.__pipK.join(); });
+      POP.pipStay = await page.evaluate(() => ckConPop);
+    }
+    if (k !== 'egpws') await page.evaluate(() => toggleConsolePop(null));   // 팝아웃은 3D 화면을 덮는다 — 닫고 다음 것을 누른다
+  }
+  t.ok(['isi', 'clkR', 'pip', 'egpws'].every(k => POP[k].pop === 'kp_' + k && POP[k].kp === k && POP[k].inHost && POP[k].shown && POP[k].big),
+    `PIP · 시계 · ISI · EGPWS 를 누르면 조종석 팝아웃(크게 · 또렷하게) — ${['isi', 'clkR', 'pip', 'egpws'].map(k => `${k}:${POP[k].pop}/${POP[k].title}/${POP[k].big}`).join(' · ')}`);
+  t.ok(POP.pipKeys === 'ent' && POP.pipStay === 'kp_pip', `PIP 팝아웃 — 키를 누르면 그 키(${POP.pipKeys}) · 화면을 눌러도 그대로(${POP.pipStay})`);
+  // EGPWS 팝아웃 — 누르면 거리 5 → 10 · 휠 위로 좁게(10 → 5) · 작은 칸을 또 누르면 닫힌다(칸도 치운다)
+  const e0 = await page.evaluate(() => { kp.egRng = 5; return kp.egRng; });
+  await page.mouse.click(...await popAt(42, 40));
   const e1 = await page.evaluate(() => kp.egRng);
-  t.ok(e0 === 5 && e1 === 10, `EGPWS 를 누르면 거리 ${e0} → ${e1} NM`);
+  { const [x, y] = await popAt(42, 40); await page.mouse.move(x, y); await page.mouse.wheel(0, -100); }
+  await page.waitForFunction(() => kp.egRng === 5, null, { timeout: 3000 }).catch(() => {});
+  const e2 = await page.evaluate(() => kp.egRng);
+  await page.evaluate(() => toggleConsolePop('kp_egpws'));
+  const e3 = await page.evaluate(() => ({ pop: ckConPop, cv: !!document.getElementById('kp-pop-cv') }));
+  t.ok(e0 === 5 && e1 === 10 && e2 === 5 && e3.pop === null && !e3.cv, `EGPWS 팝아웃 — 누르면 거리 ${e0} → ${e1} NM · 휠 위로 ${e2} NM · 다시 누르면 닫힘(${e3.pop} · 칸 ${e3.cv})`);
+  // 계기판 앞면 — PFD · MFD 자리도 아래 띠(FCP · 시계 · PIP 줄)와 같은 회색(사용자 요청)
+  const F = await page.evaluate(() => [...document.querySelectorAll('#kp-face stop')].map(s => s.getAttribute('stop-color')));
+  const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  t.ok(F.length >= 2 && hx(F[0]).every((v, i) => Math.abs(v - hx(F[F.length - 1])[i]) <= 8), `계기판 앞면 — 위(PFD · MFD)와 아래 띠가 같은 회색(${F.join(' → ')})`);
   // EGPWS TAWS(map 저장소 로직) — 지형 자료를 잠시 바꿔(북쪽 언덕 2,000ft · 동쪽 땅 1,000ft · 나머지 바다) 기체 중심 색 · 전방 경고 · 소리
   const T = await page.evaluate(() => {
     const f0 = terrainFtAt, keep = { lat: S.lat, lon: S.lon, hdg: S.hdg, trk: S.trk, gs: S.gs, alt: S.alt }, cos = Math.cos(keep.lat * D2R), o = {};

@@ -243,6 +243,7 @@ function _ckPopSync() {
   const pw = document.getElementById('pfd-wrap'), side = false;
   if (pw && pw.classList.contains('fcp-side') !== side) { pw.classList.toggle('fcp-side', side); try { resizePFD(); } catch (e) { _swallow(e); } }
   if (p) { p.classList.toggle('show', on); if (on) { _ckLayer(); _ckPopFit(); } }
+  appHookRun('ckPop', on ? ckConPop : null, on ? document.getElementById('ck-pop-host') : null);   // 기종 계기 팝아웃(36c 흰수리 PIP · 시계 · ISI · EGPWS)
   const sim = ((typeof simModeOn !== 'undefined') && simModeOn) || ckCamOn();
   for (const [k, id] of [['lcon', 'lconc-btn'], [CKPIT_CON.povhd ? 'povhd' : 'ovhd', 'upperc-btn']]) {
     const b = document.getElementById(id);
