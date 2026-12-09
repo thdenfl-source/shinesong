@@ -99,4 +99,31 @@ export async function run(page, t) {
   t.ok(!apu.t0.on && !apu.t0.gen && !apu.t16 && apu.t17, `APU CONTR ON 뒤 17초에 APU ON (0초 ${apu.t0.on} · 16초 ${apu.t16} · 17초 ${apu.t17})`);
   t.ok(!apu.genOff && apu.gen, 'APU 가 돈 뒤 APU GEN 스위치를 켜면 APU GEN');
   t.ok(!apu.offGen.on && !apu.offGen.gen && !apu.offGen.elec && !apu.restart, 'CONTR OFF 면 APU GEN 이 켜져 있어도 발전 · 메시지 없음(다시 켜면 17초부터)');
+
+  // ── APU FIRE EXTGH T 핸들 — 당기면 APU 연료 차단 · 소화 ARM → 5초 안에 APU 가 저절로 멎는다(APU ON · APU GEN 사라짐 · 소리 잦아듦) ·
+  //    당기기만 해서는 병이 나가지 않고 FIRE EXTGH 를 MAIN · RESERVE 로 옮겨야 방출 · 핸들을 넣어도 저절로 다시 돌지 않는다(CONTR OFF → ON) ──
+  const cut0 = await page.evaluate(() => {
+    const has = t => pfdMsgs().some(m => m.t === t && m.c === PFD_MSG_GREEN);
+    fireReset(); ovhdSet('apuFire', 'IN'); ovhdSet('apuContr', 'OFF'); ovhdSet('apuGen', 'APU GEN');
+    ovhdSet('apuContr', 'ON'); _apuOnT = performance.now() - APU_START_MS - 3000;
+    const o = { run: has('APU ON') && has('APU GEN') && apuGenOn(), snd: sysSndState().apu.spool };
+    ovhdSet('apuFire', 'PULLED'); window.__apuCut0 = performance.now();
+    Object.assign(o, { arm: fireArmed().includes('apu'), btl: fireSys.btl.MAIN && fireSys.btl.RESERVE, still: apuRunning() });
+    return o;
+  });
+  await page.waitForFunction(() => !apuRunning(), null, { timeout: 8000 }).catch(() => {});
+  const cut = await page.evaluate(() => {
+    const has = t => pfdMsgs().some(m => m.t === t && m.c === PFD_MSG_GREEN);
+    const o = { ms: performance.now() - window.__apuCut0, on: has('APU ON'), gen: has('APU GEN'), elec: apuGenOn(), ph: sysSndState().apu.phase };
+    ovhdGuardSet('fireExtRes', true); ovhdSet('fireExtRes', 'MAIN'); o.dis = fireSys.btl.MAIN === false && fireSys.btl.RESERVE === true; ovhdSet('fireExtRes', 'OFF'); ovhdGuardSet('fireExtRes', false);
+    ovhdSet('apuFire', 'IN'); o.stay = apuRunning();                                                   // 핸들을 넣어도 그대로 멎어 있다
+    ovhdSet('apuContr', 'OFF'); ovhdSet('apuContr', 'ON'); _apuOnT = performance.now() - APU_START_MS - 1; o.restart = apuRunning();   // CONTR OFF → ON 이면 다시 돈다
+    ovhdSet('apuContr', 'OFF'); ovhdSet('apuFire', 'PULLED'); ovhdSet('apuContr', 'ON'); { const L = _apuCutT !== null; _apuOnT = _apuCutT = performance.now() - APU_START_MS - 1; o.latch = L && !apuRunning(); }   // 당긴 채 시동 — 연료 없어 17초가 지나도 돌지 않는다
+    ovhdSet('apuContr', 'OFF'); ovhdSet('apuFire', 'IN'); ovhdSet('apuGen', 'OFF'); fireReset();
+    return o;
+  });
+  t.ok(cut0.run && cut0.snd > 0.9 && cut0.arm && cut0.btl && cut0.still, `APU T 핸들 당김 — 소화 ARM(${cut0.arm}) · 병은 그대로(${cut0.btl}) · 당긴 순간은 아직 돈다(${cut0.still})`);
+  t.ok(cut.ms < 5000 && cut.ms > 1000 && !cut.on && !cut.gen && !cut.elec && cut.ph === 'OFF',
+    `APU T 핸들 — ${(cut.ms / 1000).toFixed(1)}초 뒤 APU 자동 정지(5초 이내) · APU ON ${cut.on} · APU GEN ${cut.gen} · 발전 ${cut.elec} · 소리 ${cut.ph}`);
+  t.ok(cut.dis && !cut.stay && cut.restart && cut.latch, `APU T 핸들 — FIRE EXTGH MAIN 으로 옮겨야 방출(${cut.dis}) · 핸들을 넣어도 멎은 채(${!cut.stay}) · CONTR OFF → ON 으로 다시(${cut.restart}) · 당긴 채로는 시동 안 됨(${cut.latch})`);
 }

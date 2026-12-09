@@ -90,16 +90,35 @@ const ELEC_AC_LOAD = 230, ELEC_DC_LOAD = 120, ELEC_DC_NESS = 20;   // DC N-ESS �
 // ── APU ── 상부 콘솔 APU CONTR 를 ON 하면 약 17초 걸려 돈다(그동안은 APU GEN 이 전기를 내지 못한다).
 // 돌고 나면 PFD 메시지 'APU ON'(녹), 그 상태에서 APU/GPU 스위치가 'APU GEN' 이면 'APU GEN'(녹) — 03-pfd.js pfdMsgs.
 // CONTR 가 OFF 면 APU GEN 스위치가 켜져 있어도 발전하지 않고 메시지도 없다.
-const APU_START_MS = 17000;
-let _apuOnT = null;
+// APU FIRE EXTGH T 핸들(상부 콘솔 · S-92 글레어) — 당기면 APU 연료 차단 + 소화 ARM(36a-fire.js) → APU 가 APU_CUT_MS 안에 저절로 멎는다
+//   (교범: 5초 이내). 멎은 APU 는 CONTR 를 OFF 했다 다시 ON 해야 다시 돈다 · 핸들을 당긴 채로는 연료가 없어 시동되지 않는다.
+//   소화기 방출은 따로 — 상부 콘솔 FIRE EXTGH 를 MAIN · RESERVE 로 옮길 때만(36a-fire.js fireDischarge)
+const APU_START_MS = 17000, APU_CUT_MS = 3000;
+let _apuOnT = null, _apuCutT = null, _apuCutSaid = false;
 function _apuSync() {
-  let on = false;
-  try { on = ovhdGet('apuContr') === 'ON'; } catch (e) { _swallow(e); }
+  let on = false, pulled = false;
+  try { on = ovhdGet('apuContr') === 'ON'; pulled = ovhdGet('apuFire') === 'PULLED'; } catch (e) { _swallow(e); }
   if (on && _apuOnT === null) _apuOnT = performance.now();
-  else if (!on) _apuOnT = null;
+  else if (!on) { _apuOnT = null; _apuCutT = null; _apuCutSaid = false; }
+  if (on && pulled && _apuCutT === null) _apuCutT = performance.now();
 }
-try { ovhdOn(id => { if (id === 'apuContr') _apuSync(); }); } catch (e) { _swallow(e); }
-function apuRunning() { _apuSync(); if (typeof kuhCasFltOn === 'function' && kuhCasFltOn('APU FAIL')) return false; return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS; }   // APU FAIL(교관 CAS 고장) — 자동 정지
+// 연료 차단 진행(0 없음 · 0~1 멎는 중 · 1 멎음) — 소리(16-sound.js)가 따라 잦아든다
+function apuCutFrac() { _apuSync(); return _apuCutT === null ? 0 : clamp((performance.now() - _apuCutT) / APU_CUT_MS, 0, 1); }
+function _apuNote(msg, kind) { try { uiToast(msg, kind || 'warn', 3500); } catch (e) { _swallow(e); } try { fdrNote(msg, 'warn'); } catch (e) { _swallow(e); } }
+try {
+  ovhdOn((id, v) => {
+    if (id !== 'apuContr' && id !== 'apuFire') return;
+    const was = _apuCutT; _apuSync();
+    if (id === 'apuFire' && v === 'PULLED' && was === null && _apuCutT !== null) _apuNote(`APU T 핸들 당김 — APU 연료 차단 · 소화 ARM · ${APU_CUT_MS / 1000}초 안에 APU 정지`);
+  });
+} catch (e) { _swallow(e); }
+function apuRunning() {   // APU FAIL(교관 CAS 고장) · T 핸들 연료 차단 — 자동 정지
+  _apuSync();
+  if (typeof kuhCasFltOn === 'function' && kuhCasFltOn('APU FAIL')) return false;
+  if (_apuCutT !== null && performance.now() - _apuCutT >= APU_CUT_MS) return false;
+  return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS;
+}
+frameOn('apuCut', () => { if (_apuCutT !== null && !_apuCutSaid && apuCutFrac() >= 1) { _apuCutSaid = true; _apuNote('APU 정지 — 연료 차단(APU T 핸들) · 다시 돌리려면 핸들을 넣고 CONTR OFF → ON'); } }, 2);
 function apuGenOn() {
   let g = false;
   try { g = ovhdGet('apuGen') === 'APU GEN'; } catch (e) { _swallow(e); }
