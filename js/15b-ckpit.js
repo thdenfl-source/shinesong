@@ -748,6 +748,8 @@ function ckMapDraw(g, x, y, w, h, opt = {}) {
       if (id) g.fillText(String(id).slice(0, 7), px + 7, py - 6);
     });
   }
+  // 지도 포인터 · 사용자 지점 · SAR 패턴 · 평행 항로 · VSD 인셋(55b-fplx.js · 55c-vsd.js)
+  appHookRun('ckMap', g, { x, y, w, h, P, pxNm, cx, cy, hdg, fs, z });
   // 내 기체(가운데 · 기수 위) — 고정익(CN-235)은 비행기 모양 · 헬기는 화살촉 + 로터 원
   g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1;
   if (acFixedWing()) {

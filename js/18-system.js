@@ -86,7 +86,7 @@ function sysLayoutToggle() {
 //   누른 채 10 초가 넘으면 키 고착(KEY STUCK) — PFD 메시지에 보인다(SDS 31-42-01)
 //   화면 조작: 바깥 고리 = 돌리기(끌기 · 휠 · 왼쪽/오른쪽 반을 톡), 가운데 = 누름(1.5 초 누르고 있으면 길게) · 조이스틱 가운데를 끌면 8방향
 let cduKeyStuck = false;
-const knobPtr = { on: false, x: 0, y: 0, follow: false };
+const knobPtr = { on: false, x: 0, y: 0, follow: false, ll: null };   // ll — 지도가 숨어 있을 때(칵핏 MFD 지도) 포인터 자리
 function cduKnobOp(k, op, a) {
   // 레이더 제어(Push:Radar) · 정비 Config Mode 는 36-kuhsys.js 가 먼저 받는다
   try { if (typeof kuhKnob === 'function' && kuhKnob(k, op, a)) { cduKnobSync(); return; } } catch (e) { _swallow(e); }
@@ -107,11 +107,20 @@ function cduKnobOp(k, op, a) {
   cduKnobSync();
 }
 // 지도 포인터 — 지도 창 가운데에서 시작, 8방향 한 번에 12px · 가장자리 30px 안이면 지도를 민다
+//   지도가 숨어 있으면(칵핏 — MFD 지도는 15b-ckpit.js 가 그린다) 기체 자리에서 시작해 MFD 지도 축척으로 움직인다(화면 위 = 기수)
 function _knobMapWrap() { return document.getElementById('map-wrap'); }
+// 지도(#map)의 보이는 칸 — 가운데가 포인터 기준이다. T-CUT(VSD)이 켜지면 지도가 위 80% 라 감싸개 가운데보다 위에 있고(예전에는 감싸개
+//   가운데에 그려 포인터 그림과 가리키는 자리가 어긋났다), HDG↑ 면 돌린 큰 정사각형 대신 보이는 칸(_hdgBox)이다
+function _knobMapBox() {
+  const m = document.getElementById('map');
+  if (!m || !m.clientWidth || !m.clientHeight) return null;
+  return mapHdgUp && _hdgBox ? _hdgBox : { w: m.clientWidth, h: m.clientHeight };
+}
 function knobPtrToggle() {
   knobPtr.on = !knobPtr.on;
   if (knobPtr.on) {
     knobPtr.x = 0; knobPtr.y = 0;
+    knobPtr.ll = _knobMapBox() ? null : { lat: S.lat, lon: S.lon };
     knobPtr.follow = typeof followMode !== 'undefined' && followMode;
     if (knobPtr.follow) followMode = false;          // 포인터를 쓰는 동안은 지도가 기체를 따라가지 않는다
   } else {
@@ -121,6 +130,7 @@ function knobPtrToggle() {
   knobPtrDraw();
 }
 function _knobPtrLatLng() {
+  if (knobPtr.ll) return L.latLng(knobPtr.ll.lat, knobPtr.ll.lon);
   const z = leafMap.getZoom(), c = leafMap.project(leafMap.getCenter(), z);
   let dx = knobPtr.x, dy = knobPtr.y;
   if (typeof mapHdgUp !== 'undefined' && mapHdgUp) {       // HDG↑ — 화면 위가 기수 방향
@@ -129,9 +139,27 @@ function _knobPtrLatLng() {
   }
   return leafMap.unproject(c.add([dx, dy]), z);
 }
+// 포인터를 한 자리로(지도 누름 · CDU 사용자 지점) — 보이는 칸 밖이면 지도를 그 자리로 옮긴다
+function knobPtrSetLL(lat, lon) {
+  const b = _knobMapBox();
+  if (!b) { knobPtr.ll = { lat, lon }; knobPtrDraw(); return; }
+  knobPtr.ll = null;
+  const z = leafMap.getZoom(), c = leafMap.project(leafMap.getCenter(), z), p = leafMap.project([lat, lon], z);
+  let dx = p.x - c.x, dy = p.y - c.y;
+  if (mapHdgUp) { const h = (S.hdg || 0) * D2R; [dx, dy] = [dx * Math.cos(h) + dy * Math.sin(h), -dx * Math.sin(h) + dy * Math.cos(h)]; }   // _knobPtrLatLng 의 거꾸로
+  if (Math.abs(dx) > b.w / 2 - 30 || Math.abs(dy) > b.h / 2 - 30) { try { leafMap.setView([lat, lon], z, { animate: false }); } catch (e) { _swallow(e); } dx = dy = 0; }
+  knobPtr.x = dx; knobPtr.y = dy; knobPtrDraw();
+}
 function knobPtrMove(sx, sy) {
-  const w = _knobMapWrap(); if (!w) return;
-  const W = w.clientWidth / 2 - 30, H = w.clientHeight / 2 - 30, st = 12;
+  const b = _knobMapBox();
+  if (!b) {   // 지도가 숨어 있다 — 칵핏 MFD 지도 축척(15b-ckpit.js ckMapDraw 와 같은 단계)으로 한 번에 12px
+    const p = _knobPtrLatLng(), z = clamp(Math.round(leafMap.getZoom()) - 1, 7, 14), h = (S.hdg || 0) * D2R;
+    const m = 12 * 156543.03 * Math.cos(p.lat * D2R) / Math.pow(2, z);
+    const [la, lo] = llOffM(p.lat, p.lng, (-sx * Math.sin(h) - sy * Math.cos(h)) * m, (sx * Math.cos(h) - sy * Math.sin(h)) * m);
+    knobPtr.ll = { lat: la, lon: lo }; knobPtrDraw(); return;
+  }
+  if (knobPtr.ll) { const q = knobPtr.ll; knobPtrSetLL(q.lat, q.lon); }   // 칵핏에서 옮긴 자리를 지도 화면으로
+  const W = b.w / 2 - 30, H = b.h / 2 - 30, st = 12;
   let nx = knobPtr.x + sx * st, ny = knobPtr.y + sy * st, px = 0, py = 0;
   if (Math.abs(nx) > W) { px = nx - Math.sign(nx) * W; nx = Math.sign(nx) * W; }
   if (Math.abs(ny) > H) { py = ny - Math.sign(ny) * H; ny = Math.sign(ny) * H; }
@@ -167,8 +195,11 @@ function knobPtrDraw() {
     el.innerHTML = '<div class="kp-x"></div><div class="kp-info"></div>';
     w.appendChild(el);
   }
+  const b = _knobMapBox();
+  if (!b) { el.style.display = 'none'; return; }   // 지도가 숨어 있다 — 칵핏 MFD 지도가 그린다
+  if (knobPtr.ll) { const q = knobPtr.ll; knobPtrSetLL(q.lat, q.lon); return; }
   el.style.display = 'block';
-  el.style.left = (w.clientWidth / 2 + knobPtr.x) + 'px'; el.style.top = (w.clientHeight / 2 + knobPtr.y) + 'px';
+  el.style.left = (b.w / 2 + knobPtr.x) + 'px'; el.style.top = (b.h / 2 + knobPtr.y) + 'px';
   const i = knobPtrInfo(), dms = (v, p, n) => `${v >= 0 ? p : n}${Math.abs(v).toFixed(4)}°`;
   const dist = i ? (i.dis < 10 ? i.dis.toFixed(1) : Math.round(i.dis)) : '';
   el.querySelector('.kp-info').innerHTML = i ? `${i.id ? `<b>${i.id}</b> <span>${i.cat}</span><br>` : ''}${String(i.brg).padStart(3, '0')}° ${dist}NM<br>${dms(i.lat, 'N', 'S')} ${dms(i.lon, 'E', 'W')}` : '';

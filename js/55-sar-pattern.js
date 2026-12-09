@@ -31,11 +31,12 @@ function spatDatum(k = spat.datum) {
 // 첫 침로(참) — 따로 정하지 않으면 지금 기수(자북 입력이면 참으로 바꾼다)
 function _spatTrk() { if (Number.isFinite(spat.trk)) { try { return typeof toTrue === 'function' ? toTrue(spat.trk) : spat.trk; } catch (e) { return spat.trk; } } return S.hdg || 0; }
 // 패턴 꼭짓점(기준점 포함 · 단순화 10) — 이 창과 CN-235 FMS(45-cn235fms.js — EXP SQUARE = ES · RISING LADDER = PS 에서 기준점 뺌)가 함께 쓴다
-//   T 첫 침로(참) · o: S 간격 · L 다리(PS) · R 반지름(VS) · n 다리 수 · at(점, 방위, NM) 한 걸음(기본 대권 · CN FMS 는 제 평면 근사)
+//   T 첫 침로(참) · o: S 간격 · L 다리(PS) · R 반지름(VS · SEC) · A 호 각도(SEC) · n 다리 수 · CDU SAR 패턴(55b-fplx.js)도 이것으로 · at(점, 방위, NM) 한 걸음(기본 대권 · CN FMS 는 제 평면 근사)
 function sarPatVerts(type, d0, T, o, at = _spatAt) {
   let p = { lat: d0.lat, lon: d0.lon }; const pts = [p];
   if (type === 'ES') for (let i = 0; i < o.n; i++) pts.push(p = at(p, T + 90 * i, o.S * (Math.floor(i / 2) + 1)));
   else if (type === 'PS') for (let i = 0; i < o.n; i++) { pts.push(p = at(p, i % 2 ? T + 180 : T, o.L)); if (i < o.n - 1) pts.push(p = at(p, T + 90, o.S)); }
+  else if (type === 'SEC') for (let s = 0; s < 3; s++) pts.push(at(d0, T + 120 * s, o.R), at(d0, T + 120 * s + o.A, o.R), { lat: d0.lat, lon: d0.lon });   // CDU SECTOR(FLM 7.16) — 120° 마다 R 나가 A° 호를 따라 돌고 가운데로 · 세 번
   else [1, 1, 2, 1, 2, 1, 1].forEach((k, i) => pts.push(p = at(p, T + 120 * i, o.R * k)));   // VS — 120° 오른쪽으로 R · R · 2R …
   return pts;
 }

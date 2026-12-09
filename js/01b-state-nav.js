@@ -664,6 +664,16 @@ window._oatSurfaceC = window._oatSurfaceC ?? 15;
 // CDI 편차·지도 코스선·NAV 오토파일럿이 서로 다른 기준선을 쓰면
 // "ON COURSE인데 지도에서는 어긋나 보이는" 현상이 생긴다. 아래 한 곳에서만 정의한다.
 //   returns { from:[lat,lon], to:[lat,lon], crs } — from→to 대권이 코스선
+// 평행 항로(PARALLEL TRACK · KUH-1CG FLM 7.16) — 활성 레그를 왼쪽 · 오른쪽으로 nm 만큼 옮겨 난다(CDU FPL OPTIONS · 55b-fplx.js 가 켠다).
+//   옮긴 선이 곧 코스선이라 CDI · 지도 코스선 · NAV 오토파일럿 · 시퀀싱(옮긴 끝점까지 거리)이 모두 그 선을 쓴다
+const navPtk = { on: false, dir: 'R', nm: 3 };
+function _navPtkLine(L) {
+  if (!navPtk.on) return L;
+  const side = navPtk.dir === 'L' ? -90 : 90, nm = clamp(+navPtk.nm || 1, 1, 50);
+  const cTo = normA(bearing(L.to[0], L.to[1], L.from[0], L.from[1]) + 180);   // 끝점에서의 코스(대권은 자리마다 방위가 다르다)
+  return { from: destPoint(L.from[0], L.from[1], normA(L.crs + side), nm),
+           to: destPoint(L.to[0], L.to[1], normA(cTo + side), nm), crs: L.crs, ptk: true };
+}
 function activeCourseLine() {
   if (navSrc !== 'FMS') {
     if (navLat === null || navLon === null) return null;
@@ -703,8 +713,8 @@ function activeCourseLine() {
                  arc: { clat: c.clat, clon: c.clon, r, dir: c.dir === 'L' ? 'L' : 'R' } };
       }
     }
-    return { from: [f.lat, f.lon], to: [wp.lat, wp.lon],
-             crs: bearing(f.lat, f.lon, wp.lat, wp.lon) };
+    return _navPtkLine({ from: [f.lat, f.lon], to: [wp.lat, wp.lon],
+             crs: bearing(f.lat, f.lon, wp.lat, wp.lon) });
   }
   // 그 외(OBS·Direct-To)는 선택 코스(S.crs)가 활성 경유점을 지나는 선
   const from = destPoint(wp.lat, wp.lon, normA(S.crs + 180), 100);
