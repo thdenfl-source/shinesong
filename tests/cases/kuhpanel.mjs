@@ -1,0 +1,75 @@
+// 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
+//   MWP 둘(WARN ◂PRESS TO RESET▸ CAUT │ REV) · ISI · EGPWS · FCP 둘 · 시계 둘 · HUMS · 점화 스위치 — 자리 · 램프 · 실제 누름
+export const name = '흰수리 조종석 계기판';
+
+export async function run(page, t) {
+  await page.evaluate(() => { S.spd = 100; S.alt = 1500; cockpitStart(); });
+  await page.waitForFunction(() => document.getElementById('sim-ckpit').classList.contains('show') && document.querySelectorAll('#sim-ckpit canvas.kp-cv').length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#sim-ckpit canvas.kp-cv')].every(c => c.width > 0), null, { timeout: 10000 });
+  const A = await page.evaluate(() => {
+    const cv = [...document.querySelectorAll('#sim-ckpit canvas.kp-cv')], scr = [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')];
+    const rc = k => document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${k}"]`).getBoundingClientRect();
+    const pfdL = scr[0].getBoundingClientRect(), pfdR = scr[3].getBoundingClientRect(), mfd1 = scr[1].getBoundingClientRect(), mfd2 = scr[2].getBoundingClientRect();
+    const isi = rc('isi'), eg = rc('egpws'), fl = rc('fcpL'), fr = rc('fcpR'), ml = rc('mwpL'), mr = rc('mwpR'), cl = rc('clkL'), hu = rc('hums'), ig = rc('ign');
+    return {
+      n: cv.length, want: Object.keys(KP_ITEMS).length, scr: scr.length,
+      mwpAbove: ml.bottom <= pfdL.top + 2 && mr.bottom <= pfdR.top + 2 && ml.left < pfdL.right && mr.right > pfdR.left,
+      hump: isi.bottom <= mfd1.top + 2 && eg.bottom <= mfd2.top + 2 && isi.right <= eg.left,
+      fcpBelow: fl.top >= pfdL.bottom - 2 && fr.top >= pfdR.bottom - 2 && fl.left < pfdL.right && fr.right > pfdR.left,
+      row: cl.top >= mfd1.bottom - 2 && hu.top >= mfd1.bottom - 2 && ig.top >= mfd2.bottom - 2 && cl.right <= hu.left && hu.right <= ig.left,
+      cyc: (() => { const c = document.getElementById('kg-mini-cycR'); return !c || c.getBoundingClientRect().top >= fr.bottom - 4; })(),
+    };
+  });
+  t.ok(A.n === A.want && A.scr === 4, `계기 칸 ${A.n}개(MWP 둘 · ISI · EGPWS · FCP 둘 · 시계 둘 · HUMS · 점화) · 화면 넷은 그대로`);
+  t.ok(A.mwpAbove && A.hump, 'MWP 는 양쪽 PFD 위 · ISI · EGPWS 는 가운데 혹(MFD 위)에 나란히');
+  t.ok(A.fcpBelow && A.row && A.cyc, 'FCP 는 양쪽 PFD 아래 · 시계 · HUMS · 점화 스위치는 가운데 아래 줄 · 사이클릭이 FCP 를 가리지 않는다');
+
+  // MWP 램프 — Lamp Test 면 모두 켜지고 끄면 꺼진다 · PFD 화면(조종석)에는 MWP 를 따로 그리지 않는다
+  const L = await page.evaluate(() => {
+    casAct.forEach(m => { m.ack = true; });
+    const off = kpMwpState(); lampTestOn = true; const on = kpMwpState(); lampTestOn = false;
+    const seen = []; { const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { if (this.canvas.classList.contains('ck-scr')) seen.push(String(x)); return f.call(this, x, ...a); }; try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } }
+    return { off: !off.warn && !off.caut, on: on.warn && on.caut && on.rev, pfdMwp: seen.includes('CAUT') || seen.includes('WARN') };
+  });
+  t.ok(L.off && L.on && !L.pfdMwp, 'MWP — 승인하면 꺼지고 Lamp Test 면 WARN · CAUT · REV 가 모두 켜진다 · 조종석 PFD 화면에는 MWP 를 겹쳐 그리지 않는다');
+
+  // 실제 누름 — 그림 좌표(칸 안)를 화면 좌표로
+  const at = async (k, x, y) => page.evaluate(([k, x, y]) => {
+    const c = document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${k}"]`), r = c.getBoundingClientRect(), it = KP_ITEMS[k];
+    return [r.left + x * r.width / it.w, r.top + y * r.height / it.h];
+  }, [k, x, y]);
+  const click = async (k, x, y) => { const [px, py] = await at(k, x, y); await page.mouse.click(px, py); };
+  const fcp = k => page.evaluate(k => { const o = KP_FCP.find(i => i.k === k); return [o.x, o.y]; }, k);
+  // FCP — HDG 노브 오른쪽(›) 누름 · 휠 · ALT 버튼
+  const h0 = await page.evaluate(() => selHdg);
+  { const [x, y] = await fcp('hdg'); await click('fcpR', x + 6, y); }
+  const h1 = await page.evaluate(() => selHdg);
+  { const [x, y] = await fcp('hdg'); const [px, py] = await at('fcpR', x, y); await page.mouse.move(px, py); await page.mouse.wheel(0, 100); }
+  await page.waitForFunction(h => selHdg !== h, h1, { timeout: 3000 }).catch(() => {});
+  const h2 = await page.evaluate(() => selHdg);
+  t.ok(((h1 - h0 + 360) % 360) === 1 && ((h1 - h2 + 360) % 360) === 1, `FCP HDG 노브 — 오른쪽을 누르면 +1° · 휠을 내리면 −1° (${h0}→${h1}→${h2})`);
+  const a0 = await page.evaluate(() => altHoldOn);
+  { const [x, y] = await fcp('alt'); await click('fcpR', x, y); }
+  const a1 = await page.evaluate(() => altHoldOn);
+  { const [x, y] = await fcp('alt'); await click('fcpR', x, y); }
+  t.ok(a1 !== a0, `FCP ALT 버튼 — 누르면 고도 유지가 바뀐다(${a0} → ${a1})`);
+  // MWP CAUT 누름 = 승인 — 승인 안 한 주의를 하나 넣고 누른다
+  await page.evaluate(() => { casAckAll('MWP'); kuhCasFltSet('BATT TEMP', true); casUpdate(); });
+  await page.waitForFunction(() => kpMwpState().caut, null, { timeout: 5000 }).catch(() => {});
+  const ack = await page.evaluate(() => kpMwpState().caut);
+  await click('mwpR', 107, 15);
+  const ack2 = await page.evaluate(() => { const r = kpMwpState().caut; kuhCasFltClear(); casUpdate(); return r; });
+  t.ok(ack && !ack2, 'MWP CAUT 을 누르면 주의를 승인해 램프가 꺼진다');
+  // EGPWS 거리 · 점화 스위치
+  const e0 = await page.evaluate(() => kp.egRng);
+  await click('egpws', 42, 40);
+  const e1 = await page.evaluate(() => kp.egRng);
+  await click('ign', 24, 30);
+  const ig = await page.evaluate(() => { const v = kp.ign; kp.ign = false; return v; });
+  t.ok(e0 === 5 && e1 === 10 && ig, `EGPWS 를 누르면 거리 ${e0} → ${e1} NM · 점화 스위치를 누르면 ON`);
+  // FCP 빈 자리 — PFD 팝아웃(FCP SIMPLE)
+  await click('fcpR', 100, 40);
+  const pop = await page.evaluate(() => { const p = ckConPop; toggleConsolePop(null); return p; });
+  t.ok(pop === 'pfd', `FCP 빈 자리를 누르면 PFD 팝아웃(FCP SIMPLE) — ${pop}`);
+  await page.evaluate(() => { try { exitSolo(); } catch (e) { /* 그만 */ } S.alt = 0; S.spd = 0; });
+}
