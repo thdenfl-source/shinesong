@@ -4,9 +4,13 @@ export const name = '흰수리 PIP';
 
 export async function run(page, t) {
   await page.evaluate(() => { S.spd = 100; S.alt = 1500; cockpitStart(); });
-  await page.waitForFunction(() => document.getElementById('sim-ckpit').classList.contains('show') && document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="pip"]'), null, { timeout: 15000 });
-  await page.waitForFunction(() => pip.on, null, { timeout: 10000 });
+  // 앱 박자(pipTick · 2Hz · 조종석 열기)를 기다리는 조건 — 기본 rAF 폴링은 그림이 무거우면(CI · 3D 조종석) 몇 초씩 돌지 않아 조건이 이미 맞아도 시간을 넘긴다 → 100ms 폴링 · 넉넉한 시간
+  const until = (f, ms = 15000) => page.waitForFunction(f, null, { timeout: ms, polling: 100 });
+  await until(() => document.getElementById('sim-ckpit').classList.contains('show') && document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="pip"]'), 30000);
+  await until(() => pip.on);
   const L = () => page.evaluate(() => pipLines());
+  // 알림 줄(INVALID ENTRY 1.8초 · EVENT MARKED 2초)은 벽시계로 사라진다 — CI 가 바쁘면 읽기 전에 지나가므로, 떠 있는 알림(pip.msg — 다음 키까지 남는다)을 읽을 동안 붙잡는다
+  const Lm = () => page.evaluate(() => { if (pip.msg) pip.msgT = Math.max(pip.msgT, performance.now() + 1000); return pipLines(); });
   const J = a => a.map(x => x.trim()).filter(Boolean).join(' / ');
   const goto = (id, sel = 0, arg = null) => page.evaluate(([id, sel, arg]) => { pip.msg = null; pip.edit = null; pip.stack = [{ id: 'main', sel: 0, pg: 0, arg: null }]; pip.cur = { id, sel, pg: 0, arg }; }, [id, sel, arg]);
   const sbit = await page.evaluate(() => { pip.sbitT = performance.now(); return pipLines(); });
@@ -45,10 +49,10 @@ export async function run(page, t) {
   const tail = await page.evaluate(() => ({ tail: pip.tail, edit: !!pip.edit }));
   const docL = await L();
   await key('ent'); await key('dn'); await key('ent');              // 첫째 자리 0 — 가운데 빈칸이 남으면 거절
-  const bad = await page.evaluate(() => ({ lines: pipLines(), edit: !!pip.edit, tail: pip.tail }));
+  const badL = await Lm(), bad = await page.evaluate(() => ({ edit: !!pip.edit, tail: pip.tail }));
   await key('clr');
   t.ok(mt[0] === _hd('MAINT', '1-2') && mt[1].startsWith('>DOC DATA') && doc[0] === _hd('DOC DATA', '1-2') && tail.tail === '______1A' && !tail.edit
-    && docL[1].startsWith('>TAIL#') && docL[1].endsWith('______1A') && bad.lines.join('|').includes('INVALID') && bad.edit && bad.tail === '______1A',
+    && docL[1].startsWith('>TAIL#') && docL[1].endsWith('______1A') && badL.join('|').includes('INVALID') && bad.edit && bad.tail === '______1A',
     `DOC DATA — TAIL# ${tail.tail}(오른쪽 맞춤) · 0_____1A 는 INVALID ENTRY`);
 
   // TIME hh:mm:ss · MONTH · DAY · YEAR — 둘째 쪽(PAGE DN)
@@ -101,7 +105,7 @@ export async function run(page, t) {
   t.ok(st[1].includes('HUMS') && st[2].includes('DAPU FAIL') && st[4].startsWith('>MAIN MENU') && st2[1].endsWith('STATUS<'), `STATUS — ${J(st)} → ENT 주메뉴(${st2[1]})`);
 
   // USAGE — ENGINE 1-2 · 2-2(OEI) · AIRCRAFT 1-3(비행 전) → 이 · 착륙 뒤 1-5 · LAST TAKEOFF
-  await page.waitForFunction(() => pip.use.op[0] > 0, null, { timeout: 8000 }).catch(() => {});
+  await until(() => pip.use.op[0] > 0, 8000).catch(() => {});
   await goto('usage'); await key('ent');
   const ue1 = await L(); await key('pgdn'); const ue2 = await L();
   await key('clr'); await key('dn'); await page.evaluate(() => { pip.use.lastTo = null; pip.use.lastLdg = null; }); await key('ent');
@@ -116,6 +120,12 @@ export async function run(page, t) {
   // DPD(DIR PARM) — ACFT SNSRS 1-1 조종간 넷 · XMSN 칩 · ACFT PARM WOW
   await goto('dpd'); await key('ent');
   const sn = await L();
+  // ACFT SNSRS — HOCAS 자리(hocasAxes)를 % 로: 오른쪽 반 · 당김 40% · 왼 페달 끝 · 컬렉티브 62% → 75 · 70 · 0 · 62
+  const snH = await page.evaluate(() => { const o = window.hocasAxes;
+    window.hocasAxes = () => ({ roll: 0.5, pitch: -0.4, yaw: -1, coll: { frac: 0.62 } });
+    try { return pipLines(); } finally { window.hocasAxes = o; } });
+  t.ok(/^COLL_STK_POS\s+62$/.test(snH[1]) && /^CYC_LAT_POS\s+75$/.test(snH[2]) && /^CYC_LONG_POS\s+70$/.test(snH[3]) && /^PEDAL_POS\s+0$/.test(snH[4]),
+    `ACFT SNSRS — HOCAS 자리 % (${J(snH)})`);
   await page.evaluate(() => { kuhCasFltSet('CHIP DETECT IGB B', true); pip.cur = { id: 'dpdX', sel: 0, pg: 0, arg: null }; });
   const xm = await L();
   await page.evaluate(() => kuhCasFltSet('CHIP DETECT IGB B', false));
@@ -134,10 +144,10 @@ export async function run(page, t) {
   await key('dn'); await key('ent');                                // SURVEY
   const aq = await L();
   await key('ent');                                                 // START ACQ
-  await page.waitForFunction(() => pip.run && pip.run.kind === 'acq', null, { timeout: 3000 });
+  await until(() => pip.run && pip.run.kind === 'acq');
   const on = await page.evaluate(() => ({ ok: _pipAcqOk('SHAFT SURVEY'), nr: engParams().nr, lines: pipLines() }));
   await page.evaluate(() => { pip.run.acc = 40; });
-  await page.waitForFunction(() => pip.run && pip.run.done, null, { timeout: 5000 });
+  await until(() => pip.run && pip.run.done);
   const done = await L();
   await key('clr');
   const sh1 = await L();
@@ -157,7 +167,7 @@ export async function run(page, t) {
 
   // ALERTS — 초과사항(CAS 1 ENG CHIP) → EXCEEDANCE xx · 쪽 x-XX · 이름 두 줄 · 시각
   await page.evaluate(() => { pip.exc = []; pip._x = {}; pip._xt = {}; kuhCasFltSet('1 ENG CHIP', true); });
-  await page.waitForFunction(() => pip.exc.some(e => e.n === 'ENGINE 1 OIL CHIP DETECTED'), null, { timeout: 5000 });
+  await until(() => pip.exc.some(e => e.n === 'ENGINE 1 OIL CHIP DETECTED'));
   await page.evaluate(() => kuhCasFltSet('1 ENG CHIP', false));
   await goto('main', 3); await key('ent');
   const al = await L();
@@ -171,14 +181,14 @@ export async function run(page, t) {
   await goto('epac'); await key('ent');
   const ep0 = await L();
   await page.evaluate(() => { sysTst.st['Engine 1'] = 'Done'; });
-  await page.waitForFunction(() => !!pip.epac[1], null, { timeout: 5000 });
+  await until(() => !!pip.epac[1]);
   const ep1 = await L();
   t.ok(ep0[0] === 'ENG1 EPAC' && ep0[1] === 'ETF = ---.-' && /^ETF = \d{2,3}\.\d$/.test(ep1[1]) && /^DATE\s+\d\d\/\d\d\/\d{4}$/.test(ep1[2]) && /^TIME\s+\d\d:\d\d:\d\d$/.test(ep1[3]),
     `EPAC — ${J(ep0)} → ${J(ep1)}`);
 
   // EVN — EVENT MARKED
   await key('evn');
-  const ev = await L();
+  const ev = await Lm();
   t.ok(J(ev) === 'EVENT / MARKED', `EVN → ${J(ev)}`);
   await page.evaluate(() => { pip.msg = null; pip.stack = []; pip.cur = { id: 'home', sel: 0, pg: 0, arg: null }; pip.bri = 1; pip.tail = '________'; pip.epac = { 1: null, 2: null }; pip.acq = {};
     sysTst.st['Engine 1'] = '----'; try { exitSolo(); } catch (e) { /* 그만 */ } S.alt = 0; S.spd = 0; });
