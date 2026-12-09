@@ -136,8 +136,14 @@ function kgPress(k) {
 }
 
 // ── 그림 ──
-const _kgLab = (x, y, t, s = 7, a = 'middle', c = '#e9ecef', rot = 0) =>
-  `<text x="${x}" y="${y}" font-size="${s}" fill="${c}" text-anchor="${a}" font-family="Arial" font-weight="bold"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ''}>${t}</text>`;
+// 좌우 뒤집은 그림(kgCyclicSvg flip) 안에서는 _kgFlipTxt — 글자만 제자리에서 다시 뒤집어 바로 읽히게(정렬 · 기울기도 거울 쪽으로)
+let _kgFlipTxt = false;
+const _kgLab = (x, y, t, s = 7, a = 'middle', c = '#e9ecef', rot = 0) => {
+  const f = _kgFlipTxt, r = f ? -rot : rot;
+  const tf = (f ? `matrix(-1 0 0 1 ${2 * x} 0)` : '') + (r ? `${f ? ' ' : ''}rotate(${r} ${x} ${y})` : '');
+  const an = f ? ({ start: 'end', end: 'start' }[a] || a) : a;
+  return `<text x="${x}" y="${y}" font-size="${s}" fill="${c}" text-anchor="${an}" font-family="Arial" font-weight="bold"${tf ? ` transform="${tf}"` : ''}>${t}</text>`;
+};
 const _kgOnK = k => _kgHold && _kgHold.k === k;
 function _kgScrew(x, y) { return `<circle cx="${x}" cy="${y}" r="3.2" fill="#9aa0a6" stroke="#444"/><line x1="${x - 2}" y1="${y}" x2="${x + 2}" y2="${y}" stroke="#444"/>`; }
 function _kgRibbed(x, y, r, id) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#kg-knob${id})" stroke="#000" stroke-width="1.2"/>` + [0.75, 0.5, 0.25].map(f => `<circle cx="${x}" cy="${y}" r="${r * f}" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="1"/>`).join(''); }
@@ -205,8 +211,12 @@ function kgCollSvg(id = '') {
   ${_kgLab(88, 198, `SRCH ${srch ? 'ON' : 'OFF'} ${Math.round(kgLt.br * 100)}% · ${Math.abs(Math.round(kgLt.az))}°${kgLt.az >= 0 ? 'R' : 'L'} · ${Math.round(kgLt.el)}°↓`, 7.5, 'middle', srch ? '#ffd23a' : '#9aa0a6')}
 </svg>`;
 }
-// 사이클릭 그립(둘째 사진) — 200×380 · flip 이면 좌우 뒤집어(왼쪽 좌석)
+// 사이클릭 그립(둘째 사진) — 200×380 · flip 이면 좌우 뒤집어(왼쪽 좌석) · 글자는 뒤집지 않는다(_kgFlipTxt)
 function kgCyclicSvg(id = '', flip = false) {
+  _kgFlipTxt = !!flip;
+  try { return _kgCyclicSvg(id, flip); } finally { _kgFlipTxt = false; }
+}
+function _kgCyclicSvg(id, flip) {
   const hot = (k, c0) => _kgOnK(k) ? '#7dff3a' : c0;
   const gs = typeof gspdOn !== 'undefined' && gspdOn;
   const beep = (k, pts) => `<polygon data-kg="${k}" points="${pts}" fill="${hot(k, '#cfd4d9')}" style="cursor:pointer"/>`;
