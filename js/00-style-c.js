@@ -440,6 +440,9 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .ov-screw { background: radial-gradient(circle at 40% 32%, #c9c5c2, #827e7c 60%, #484543); box-shadow: inset 0 0 0 1px #2a2827, 0 1px 1px rgba(0,0,0,.6); }
 .ov-screw::after { background: #2a2827; }
 .ov-br span { background: #4c4b4f; }
+/* 하부 콘솔(LOWER · 센터 페디스털) — 회색 대신 조금 밝은 검은 판(빛 · 나사 · 받침은 그대로) */
+#lcon-wrap .ov-plate { background: linear-gradient(135deg, rgba(255,255,255,.07), rgba(255,255,255,.014) 38%, rgba(255,255,255,0) 60%), linear-gradient(#303034, #2a2a2e 50%, #252528); }
+#lcon-wrap .ov-br span { background: #2a2a2e; }
 #b206rad { background: #09090a; }
 .b2r-unit { background: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 45%), linear-gradient(#26262a, #1c1c1f 50%, #151517); border-color: #0b0b0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 3px #0d0d0e; }
 #arc-wrap { background: #09090a; }
