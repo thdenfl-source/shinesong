@@ -47,7 +47,7 @@ export async function run(page, t) {
     windSpd = 0;
     const run0 = S.running; S.running = true; bingoSt.lvl = 0;
     window.fuelTotal = () => A.bingo + 100; bingoStep(); o.lv1 = bingoSt.lvl;
-    window.fuelTotal = () => A.bingo - 10; bingoStep(); o.lv2 = bingoSt.lvl; o.spoke = spoke; o.toasts = toasts.map(x => x[0]).join(' | ');
+    window.fuelTotal = () => A.bingo - 10; bingoStep(); o.lv2 = bingoSt.lvl; o.spoke = spoke; o.rfuel = acIs('aw189') && pfdMsgs().some(m => m.t === 'R-FUEL'); o.toasts = toasts.map(x => x[0]).join(' | ');
     S.running = run0;
     toggleBingo(); o.panel = /BINGO/.test(document.getElementById('bingo-wrap').textContent); toggleBingo();
     o.tool = TOOLS.some(([, f]) => f === 'toggleBingo') && TOOLS.some(([, f]) => f === 'toggleRadioPractice');
@@ -58,7 +58,7 @@ export async function run(page, t) {
   t.ok(Math.abs(B.A.dist - 30) < 0.5 && Math.abs(B.A.ret - 30 / 120 * 990) < 5 && Math.abs(B.A.res - 330) < 1 && Math.abs(B.A.bingo - B.A.ret - B.A.res) < 1e-6,
     `BINGO — 30NM · 120kt · 990pph → 귀환 ${B.A.ret.toFixed(0)} + 예비 20분 ${B.A.res.toFixed(0)} = ${B.A.bingo.toFixed(0)}lb`);
   t.ok(B.head > 29 && B.retHead > B.A.ret, `맞바람 30kt 면 귀환 연료가 는다 (${B.A.ret.toFixed(0)} → ${B.retHead.toFixed(0)}lb)`);
-  t.ok(B.lv1 === 1 && B.lv2 === 2 && /bingo/i.test(B.spoke) && /BINGO 가까움/.test(B.toasts) && /BINGO FUEL/.test(B.toasts), `여유 150lb 아래 — 가까움 · 0 아래 — BINGO FUEL(음성) (${B.lv1} → ${B.lv2})`);
+  t.ok(B.lv1 === 1 && B.lv2 === 2 && (/bingo/i.test(B.spoke) || B.rfuel) && /BINGO 가까움/.test(B.toasts) && /BINGO FUEL/.test(B.toasts), `여유 150lb 아래 — 가까움 · 0 아래 — BINGO FUEL(음성 · 흰수리는 CAS R-FUEL "BINGO, BINGO") (${B.lv1} → ${B.lv2})`);
   t.ok(B.panel && B.tool, '🧰 도구에 ⛽ 연료 · BINGO · 📻 교신 연습');
 
   // ── 무선 교신 연습 ──

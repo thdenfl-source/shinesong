@@ -22,13 +22,13 @@ export async function run(page, t) {
     if (crhtOn) toggleCrht(); fcpPre.crht = false;
     for (let i = 0; i < 5; i++) applyDelta('crht', 10);
     o.crht = { on: crhtOn, sel: selCrht }; push('crht'); o.crht2 = { on: crhtOn, sel: selCrht }; push('crht'); o.crhtOff = !crhtOn;
-    // ④ UPLIM · DH — 경계 고도 · 누르면 RA ⇄ BARO · 넘으면 경고(UPLIM · MINIMUMS)
+    // ④ UPLIM · DH — 경계 고도 · 누르면 RA ⇄ BARO · 넘으면 경고(UPLIM · LOW ALTITUDE)
     altLim.up.v = 0; altLim.dh.v = 0; altLim.up.src = 'BARO'; altLim.dh.src = 'RA';
     S.alt = 1000; applyDelta('uplim', 1); o.up0 = altLim.up.v; for (let i = 0; i < 4; i++) applyDelta('uplim', 1); o.up1 = altLim.up.v;
     push('uplim'); o.upSrc = altLim.up.src; push('uplim'); o.upSrc2 = altLim.up.src;
     const n0 = altLimAlertCount; S.alt = altLim.up.v + 50; altLimTick(); altLimTick(); o.upAlert = altLimAlertCount - n0; o.upMsg = pfdMsgs().some(m => m.t === 'UPLIM');
     S.alt = altLim.up.v - 100; altLimTick(); o.upClr = !altLim.up.over;
-    altLim.dh.v = 0; altLim.dh.src = 'BARO'; altLim.dh.v = 500; S.alt = 400; altLimTick(); o.dhMsg = pfdMsgs().some(m => m.t === 'MINIMUMS'); S.alt = 1000; altLimTick();
+    altLim.dh.v = 0; altLim.dh.src = 'BARO'; altLim.dh.v = 500; S.alt = 400; altLimTick(); o.dhMsg = pfdMsgs().some(m => m.t === 'LOW ALTITUDE' && m.c === '#ff3030'); S.alt = 1000; altLimTick();
     altLim.up.v = 0; altLim.dh.v = 0; fcpsSync(); o.offTxt = document.getElementById('fks-uplim').textContent;
     // ⑤ BARO — 누르면 STD, 다시 누르면 앞의 QNH
     window._qnhHpa = 1005; fcpsBaroStd(); o.baro1 = window._qnhHpa; fcpsBaroStd(); o.baro2 = window._qnhHpa;
@@ -77,7 +77,7 @@ export async function run(page, t) {
   t.ok(r.ias.sel === 120 && r.ias.spd === 100 && !r.ias.on && r.ias2.on && r.ias2.spd === 120 && r.iasOff, `IAS — 돌리면 기준만(120kt, 속도 그대로) · 누르면 건다 · 다시 누르면 푼다 (${JSON.stringify(r.ias)})`);
   t.ok(!r.crht.on && r.crht2.on && r.crht2.sel === r.crht.sel && r.crhtOff, `CR.HT — 돌리면 기준만(${r.crht.sel}ft) · 누르면 그 높이로 걸고 · 다시 누르면 푼다`);
   t.ok(r.up0 === 1000 && r.up1 === 1400 && r.upSrc === 'RA' && r.upSrc2 === 'BARO', `UPLIM — 처음 돌리면 지금 고도 언저리(${r.up0}) · 100ft 씩(${r.up1}) · 누르면 RA ⇄ BARO`);
-  t.ok(r.upAlert === 1 && r.upMsg && r.upClr && r.dhMsg, 'UPLIM 위로 올라서면 한 번 경고 + PFD UPLIM · 돌아오면 풀림 · DH 아래면 MINIMUMS');
+  t.ok(r.upAlert === 1 && r.upMsg && r.upClr && r.dhMsg, 'UPLIM 위로 올라서면 한 번 경고 + PFD UPLIM · 돌아오면 풀림 · DH 아래면 CAS LOW ALTITUDE(적)');
   t.ok(/^OFF/.test(r.offTxt), `0 까지 돌리면 OFF (${r.offTxt})`);
   t.ok(r.baro1 === 1013.25 && r.baro2 === 1005, `BARO 누름 — STD(${r.baro1}) ⇄ 앞의 QNH(${r.baro2})`);
   t.ok(r.arm && r.vsOnly, 'ALT.A 가는 중 VS 를 누르면 ALT 무장만 거두고 VS 로(승강률 그대로)');

@@ -304,7 +304,7 @@ const HELP_GUIDE_HTML = String.raw`
       목표 <b>1,000ft 전</b>에 '삐'(1초) · <b>300ft 전</b>에 VS 가 사라지고 ALT 가 걸려 목표에 수렴합니다.
       가는 동안은 VS 노브 · 컬렉티브 <b>COLL TRIM</b> 으로 승강률을 고치고, ALT 가 걸린 뒤 COLL TRIM 은 <b>ALT 기준 고도</b>를 10ft 씩 옮깁니다.</li>
   <li><b>IAS · HDG · CR.HT</b> 노브도 돌리면 기준(속도 · 버그 · 높이)만 바뀌고 <b>누르면 켜고 끕니다</b>(돌려 고른 값이 있으면 그 값으로, 없으면 지금 값으로 걸림).
-      <b>UPLIM · DH</b> — 고도 경고 상한 · 하한(돌려 고르고 0 이면 OFF · 누르면 기준 RA ⇄ BARO). 넘으면 알림음 + PFD <b>UPLIM</b> · <b>MINIMUMS</b>.
+      <b>UPLIM · DH</b> — 고도 경고 상한 · 하한(돌려 고르고 0 이면 OFF · 누르면 기준 RA ⇄ BARO). 넘으면 알림음 + PFD <b>UPLIM</b>(황) · DH 아래면 CAS 경고 <b>LOW ALTITUDE</b>(적 · 음성 "MINIMUMS" 한 번).
       <b>NAVD CPL</b> — 코스와 기수 각 50° 안 · 코스선에서 RNP 안이면 결합(녹색), 아니면 무장(흰 NAV — 들어오면 저절로 결합).
       <b>BARO</b> 누름 — STD ⇄ 앞의 QNH · <b>CRS</b> 누름 — NAV(VOR · LOC)는 지금 자리를 지나는 코스, FMS 는 OBS 가 켜져 있을 때만.
       <b>T.D.HOV</b> 가 다 내려오면 GSPD 0 + <b>HHT</b>(H.HT 노브 값으로 호버 높이 유지 — CR.HT 와 따로).</li>
@@ -562,8 +562,9 @@ const HELP_GUIDE_HTML = String.raw`
     <span style="color:#22e022">NLG LOCK</span>(NOSE WHEEL LOCK) · <span style="color:#22e022">EMER FLOATS ARMED</span>(FLOATS 스위치 ARMED). UPPER · LOWER 창 스위치를 따라 곧바로 바뀝니다.</li>
   <li><b>CAS(승무원 경고 · KUH-1CG CWS)</b>: 메시지는 <span style="color:#ff3030">경고(적)</span> &gt; <span style="color:#ffb000">주의(황)</span> &gt; <span style="color:#22e022">조언(녹)</span> 차례로, 같은 등급은 최근 것이 위에 섭니다.
       창에는 한 번에 최대 20줄 — 넘치면 맨 아래에 남은 수(<b>n↑ m↓</b>)가 보이고 소프트키 <b>CAS</b> → <b>CAS UP · DN</b> 으로 한 줄씩 넘깁니다. 경고는 넘기지 않고 늘 맨 위에 고정됩니다.
-      새 경고 · 주의는 <b>점멸</b>하고, FMA 오른쪽 <b>MWP</b>(WARN · CAUT · REV) 램프가 켜지며, 소프트키 12 가 <b>WARN ACK · CAUT ACK</b> 로 깜박이고 음성이 나옵니다
-      (전용: ENGINE FIRE · ENGINE OUT · ROTOR LOW · AFCS FAIL · MGB PRESSURE · AIRSPEED · STALL · BINGO · BLADE — 3.5 초마다 되풀이, ALTITUDE 는 한 번, 그 밖의 주의는 "CAUTION, CAUTION").
+      새 경고 · 주의는 <b>점멸</b>하고, FMA 오른쪽 <b>MWP</b>(기장석 꼴 REV │ CAUT ◂▸ WARN — 소등 땐 빈 칸 · DISPLAY NIGHT/NVG 면 가르는 줄 · 화살표가 녹색) 램프가 켜지며, 소프트키 12 가 <b>WARN ACK · CAUT ACK</b> 로 깜박이고 음성이 나옵니다
+      (교범 Aural 15개 · 우선순위 차례: MINIMUMS(LOW ALTITUDE · 한 번) · ENGINE 1 · 2 FIRE · APU FIRE · MGB FIRE · ENGINE 1 · 2 OUT · ROTOR LOW · AIRSPEED · STALL · AFCS FAIL · MGB PRESSURE · BLADE · CAUTION(그 밖의 주의) · BINGO — 3.5 초마다 되풀이).
+      메시지 목록(교범 Visual — 경고 10 · 주의 68 · 조언 18)과 시현 조건은 🎬 시나리오 → 🚨 비상절차 → <b>⚠ CAS 고장</b>에서 보고, 계통 고장(MGB · 유압 · 엔진 오일 · 칩 · 카울링 · 도어 …)을 넣어 연습합니다.
       <b>승인</b> — MWP 램프 · 소프트키 12 · 조이스틱에 배정한 <b>MEP/RST</b> · CDU Checklist &gt; CAS 의 ACK: 점멸 · 램프 · 음성이 멈추고, 메시지는 원인이 풀릴 때까지 남습니다. 조언은 점멸 · 음성이 없습니다.
       CDU <b>Checklist &gt; CAS</b> 에는 켜진 메시지가 모두(승인 전은 청색 테두리) 보입니다. 항전장비 자체 결함(CDU KEY STUCK 등)은 CAS 가 아니라 REV 옆 <b>MSG</b> 가 점멸합니다(누르면 내용).
       SIM 에서는 <span style="color:#ff3030">1 · 2 ENG OUT</span> · <span style="color:#ff3030">LOW ROTOR RPM</span> · <span style="color:#ffb000">IAS</span>(VNE 넘김)도 뜹니다.</li>

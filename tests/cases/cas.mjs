@@ -69,14 +69,14 @@ export async function run(page, t) {
   t.eq(r.lvls, '1223', '등급 — 적(경고) · 황(주의) · 녹(조언)');
   t.ok(r.pend === 'W' && /WARN\s*ACK/.test(r.k12) && r.k12cls, `승인 전 경고 — 소프트키 12 WARN ACK 점멸 (${r.k12})`);
   t.ok(r.blinkW, '승인 전 경고는 점멸 · 조언은 점멸하지 않는다');
-  t.ok(r.lampW === '#ffffff' && r.lampC === '#000000' && !!r.lampRev, `MWP — WARN · CAUT 램프 켜짐 (${r.lampW} · ${r.lampC} · REV ${r.lampRev})`);
+  t.ok(r.lampW === '#3a0000' && r.lampC === '#ffb000', `MWP — WARN(적 바탕) · CAUT(황 글자) 램프 켜짐 (${r.lampW} · ${r.lampC} · REV ${r.lampRev || '꺼짐'})`);
   t.ok(r.voice.length === 2 && r.voice.every(v => v === 'AFCS FAIL, AFCS FAIL'), `음성 — 가장 높은 경고부터 3.5 초마다 되풀이 (${r.voice.join(' / ')})`);
   t.ok(r.after.pend === '' && r.after.n === 4 && !/ACK/.test(r.after.k12), `소프트키 12 로 승인 — 점멸 · ACK 끝, 메시지는 남는다 (${r.after.n})`);
-  t.ok(r.lampOff !== '#000000' && r.voiceAfter === 0, '승인하면 램프가 꺼지고 음성이 멈춘다');
+  t.ok(!r.lampOff && r.voiceAfter === 0, '승인하면 램프가 꺼지고(빈 칸) 음성이 멈춘다');
   t.ok(r.pend2 === 'C' && r.voice2.includes('CAUTION, CAUTION'), `새 주의 — CAUT ACK · "CAUTION, CAUTION" (${r.voice2.join(' / ')})`);
   t.ok(r.mwpHit && r.pend3 === '', 'MWP 램프를 누르면 승인');
   t.ok(r.gone, '원인이 풀리면 CAS 창에서 바로 지운다');
-  t.ok(r.lowAlt.length === 1 && r.lowAlt[0] === 'ALTITUDE, ALTITUDE', `LOW ALTITUDE — "ALTITUDE, ALTITUDE" 한 번만 (${r.lowAlt.join(' / ')})`);
+  t.ok(r.lowAlt.length === 1 && r.lowAlt[0] === 'MINIMUMS', `LOW ALTITUDE — "MINIMUMS" 한 번만(교범 Aural 1) (${r.lowAlt.join(' / ')})`);
   t.ok(r.mep, '사이클릭 MEP/RST 로 승인');
   t.ok(r.ias[0] === 'AIRSPEED, AIRSPEED', `IAS — 전용 음성 "AIRSPEED, AIRSPEED" (${r.ias[0]})`);
   t.ok(r.pin.slice(0, 4).every(Boolean) && r.pin[4] === '5↑  27↓', `경고는 넘기지 않고 맨 위 고정 · 주의만 넘어간다 (${r.pin[4]})`);

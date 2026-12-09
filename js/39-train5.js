@@ -146,7 +146,8 @@ function bingoStep() {
     const txt = lvl === 2 ? `BINGO FUEL — ${B.home.name} 귀환 ${Math.round(B.bingo)}lb · 남은 ${Math.round(B.fuel)}lb` : `BINGO 가까움 — 여유 ${Math.round(B.margin)}lb(약 ${Math.max(0, B.toBingoMin || 0).toFixed(0)}분)`;
     uiToast('⛽ ' + txt, lvl === 2 ? 'err' : 'warn', 7000);
     try { fdrNote(txt, lvl === 2 ? 'err' : 'warn'); } catch (e) { _swallow(e); }
-    if (lvl === 2) try { speak('Bingo fuel, bingo fuel'); } catch (e) { _swallow(e); }
+    // 흰수리 갈래는 CAS R-FUEL(주의) 음성 "BINGO, BINGO" 가 맡는다(03-pfd.js CAS_VOICE) — 다른 기종만 여기서 말한다
+    if (lvl === 2 && !acIs('aw189')) try { speak('Bingo fuel, bingo fuel'); } catch (e) { _swallow(e); }
   }
   bingoSt.lvl = lvl;
   _bingoRender(B);
