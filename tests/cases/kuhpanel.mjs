@@ -1,6 +1,7 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
 //   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래 ·
-//   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · EGPWS(ST3453H) · ISI(MA400S) 키 · 앞면 색(위 · 아래 같은 회색)
+//   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · EGPWS(ST3453H) · ISI(MA400S) 키 · 앞면 색(하부 콘솔과 같은 검은 판) ·
+//   시계 손잡이(다기능 — 초시계 시작 · 멈춤 · 시계 방향 딸깍 원위치 · 베젤 · 시각 맞춤)
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -169,6 +170,27 @@ export async function run(page, t) {
   const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   t.ok(F.face.length >= 2 && hx(F.face[0]).every((v, i) => Math.abs(v - hx(F.face[F.face.length - 1])[i]) <= 16) && F.face.every(c => Math.max(...hx(c)) <= 56 && Math.min(...hx(c)) >= 30)
     && F.lo.length === 3 && F.lo.join() === F.face.join(), `계기판 앞면 — 하부 콘솔 판과 같은 조금 밝은 검은색(앞면 ${F.face.join(' → ')} · 하부 콘솔 ${F.lo.join(' → ')})`);
+  // 시계 — 손잡이 셋(판에 수직 · 둥근 꼴): 오른쪽 위 다기능 누름 = 초시계 시작 · 다시 누름 = 멈춤(경과 그대로) · 시계 방향 딸깍(오른쪽) = 원위치 ·
+  //        오른쪽 아래 베젤 ‹ › 1분 · 왼쪽 아래 시각 맞춤 › 1시간 · 가운데 누름 처음대로 · 판 가운데는 팝아웃 · 다른 시계는 따로
+  const K = await page.evaluate(() => {
+    const c = document.querySelector('#sim-ckpit canvas.kp-cv[data-kp="clkL"]'), r = c.getBoundingClientRect(), it = KP_ITEMS.clkL;
+    const press = (n, dx = 0) => { const o = KP_CLK.knobs[n], h = kpHit({ target: c, clientX: r.left + (o.x + dx) * r.width / it.w, clientY: r.top + o.y * r.height / it.h });
+      if (h && h.a === 'clk') kpAct(h); return h ? `${h.a}:${h.knob || ''}:${h.part || ''}` : ''; };
+    const st = kpClk.clkL, o = { st0: st.ch.st };
+    o.h1 = press('fn'); o.st1 = st.ch.st;
+    st.ch.t0 -= 65000;                                                   // 1분 5초 지난 셈
+    o.h2 = press('fn'); o.st2 = st.ch.st; o.e2 = chronoSec(st.ch); o.e2b = chronoSec(st.ch);
+    o.h3 = press('fn', KP_CLK.kr * 0.8); o.st3 = st.ch.st; o.e3 = chronoSec(st.ch);
+    const b0 = st.bez; o.hb = press('bez', KP_CLK.kr * 0.8); o.bez = (st.bez - b0 + 60) % 60; press('bez', -KP_CLK.kr * 0.8); o.bez2 = st.bez - b0;
+    o.hs = press('set', KP_CLK.kr * 0.8); o.hr = st.hr; press('set'); o.hr0 = st.hr;
+    o.mid = kpHit({ target: c, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }).a;
+    o.other = kpClk.clkR.ch.st;
+    return o;
+  });
+  t.ok(K.st0 === 'reset' && K.h1 === 'clk:fn:push' && K.st1 === 'run' && K.st2 === 'stop' && K.e2 >= 65 && K.e2 < 75 && K.e2b === K.e2 && K.h3 === 'clk:fn:up' && K.st3 === 'reset' && K.e3 === 0,
+    `시계 다기능 손잡이 — 누름 ${K.st0} → ${K.st1} · 다시 누름 ${K.st2}(경과 ${K.e2.toFixed(1)}초 그대로) · 시계 방향 딸깍(${K.h3}) ${K.st3} · 경과 ${K.e3}`);
+  t.ok(K.hb === 'clk:bez:up' && K.bez === 1 && K.bez2 === 0 && K.hs === 'clk:set:up' && K.hr === 1 && K.hr0 === 0 && K.mid === 'pop' && K.other === 'reset',
+    `시계 베젤 손잡이 › +${K.bez}분 · ‹ 되돌림 · 시각 맞춤 › +${K.hr}시간 · 가운데 누름 ${K.hr0} · 판 가운데 ${K.mid} · 기장석 시계는 따로(${K.other})`);
   // EGPWS TAWS(map 저장소 로직) — 지형 자료를 잠시 바꿔(북쪽 언덕 2,000ft · 동쪽 땅 1,000ft · 나머지 바다) 기체 중심 색 · 전방 경고 · 소리
   const T = await page.evaluate(() => {
     const f0 = terrainFtAt, keep = { lat: S.lat, lon: S.lon, hdg: S.hdg, trk: S.trk, gs: S.gs, alt: S.alt }, cos = Math.cos(keep.lat * D2R), o = {};

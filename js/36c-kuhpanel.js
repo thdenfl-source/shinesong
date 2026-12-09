@@ -3,11 +3,12 @@
 //   · 회색 계기판 앞면 · 위 차양 테 · 가운데 솟은 혹(ISI · EGPWS) — SVG(반투명 틀 · kuhPanelFace)
 //   · MWP 둘(PFD 위 — WARN ◂PRESS TO RESET▸ CAUT │ REV PRESS TO REV) · ISI(통합 예비 계기 — 자세 · 속도 · 고도 · 방위) ·
 //     EGPWS(지형 경고 화면 — 기수 위 지형 색 · 거리 · TERRAIN/PULL UP) · FCP 둘(PFD 아래 — IAS HDG VS ALT.A [ALT] CR.HT │ BARO UPLIM /
-//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘 · PIP(감지데이터 시현장치 — 36d-kuhpip.js) ·
+//     [ ] [NAVD CPL] [ ] [T-DOWN] [T.D.HOV] H.HT │ CRS DH) · 시계 둘(태엽식 아날로그 — 돌리는 베젤 · 크로노 보조 초침 · 보조 분침) · PIP(감지데이터 시현장치 — 36d-kuhpip.js) ·
 //     점화(IGNITION) 스위치 — 캔버스(또렷하게 · kuhPanelDraw 가 1초에 열 번)
 //   누름: MWP WARN · CAUT = 승인(casAckAll) · REV = 대체 모드(mfdRevPress) · FCP 노브 = 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로도 돌린다) ·
 //         FCP 버튼 = 그 모드 · FCP 빈 자리 = PFD 팝아웃(FCP SIMPLE) · PIP 키 11개(36d-kuhpip.js kpPipKey) ·
 //         점화 스위치 = 위쪽 ON · 아래쪽 OFF(상부 패널 토글처럼) ·
+//         시계 손잡이 셋(판에 수직 · 둥근 꼴) = 오른쪽 위 다기능(누름 = 초시계 시작 · 멈춤 · 시계 방향 딸깍 = 원위치) · 오른쪽 아래 베젤 · 왼쪽 아래 시각 맞춤 ·
 //         EGPWS 키(TER OVL TFC VUE ↑ ↓ M SENS MUTE · MINS/밝기 노브) · ISI 키(HP/IN · ALN · SET 노브) — 작은 칸 · 팝아웃 모두 ·
 //         PIP 화면 · 시계 · ISI · EGPWS 화면 = 조종석 팝아웃(크게 — 팝아웃 안 EGPWS 화면 누름 = 거리 2/5/10/20 NM · 휠로도)
 // ── 자리(그림 좌표 1600×900 — 15b CKPIT_SCR 의 흰수리 화면 넷이 y 528 에 있다) ──
@@ -25,7 +26,7 @@ const KP_ITEMS = {
 };
 const KP_TITLE = { mwpL: 'MWP — WARN · CAUT 누르면 승인 · REV 누르면 대체 모드', isi: 'ISI(MA400S 통합형 예비계기) — HP/IN(MODE) 기압 단위 hPa ↔ inHg · ALN(RST) 자세 정렬 · SET 노브 왼쪽 − · 오른쪽 + · 가운데 누름 BARO ↔ BRT(휠로도) · 화면을 누르면 크게(팝아웃)',
   egpws: 'EGPWS(SANDEL ST3453H HeliTAWS) — TER 지형보기(TERR ↔ TOPO) · OVL 중첩(항로 · 송전선) · TFC 교통정보 · VUE 보기전환(360° ↔ ARC) · ↑↓ 범위 확대/축소 · MINS/밝기 노브(왼쪽 − · 오른쪽 + · 누름 MINS ↔ BRT) · M 메뉴 · SENS 감도(NORM ↔ LOW) · MUTE 경보 음소거 · 화면을 누르면 크게(팝아웃 — 화면 누름 = 범위 2/5/10/20 NM) · 휠로 범위', fcpL: 'FCP — 노브 왼쪽 ‹ · 오른쪽 › · 가운데 누름(휠로 돌린다) · 빈 곳은 PFD 팝아웃',
-  clkL: '시계 — 눌러 크게(팝아웃)', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장 · 화면을 누르면 크게(팝아웃)', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
+  clkL: '시계 — 오른쪽 위 손잡이(다기능): 누르면 초시계 시작 · 다시 누르면 멈춤 · 시계 방향 딸깍(손잡이 오른쪽 · 휠 위로) = 원위치 · 오른쪽 아래 손잡이: 베젤 돌리기(왼쪽 ‹ · 오른쪽 › · 휠 — 1분씩) · 왼쪽 아래 손잡이: 시각 맞춤(‹ › 1시간씩 — 현지 ↔ UTC · 가운데 누름 = 처음대로) · 판을 누르면 크게(팝아웃)', pip: 'PIP(감지데이터 시현장치) — ▲▼◀▶ 커서 · ENT 고름 · CLR 뒤로 · PAGE UP/DN 쪽 · BRT/DIM 밝기 · EVN 이벤트 저장 · 화면을 누르면 크게(팝아웃)', ign: 'IGNITION — 위쪽을 누르면 ON · 아래쪽을 누르면 OFF' };
 KP_TITLE.mwpR = KP_TITLE.mwpL; KP_TITLE.fcpR = KP_TITLE.fcpL; KP_TITLE.clkR = KP_TITLE.clkL;
 const KP_K = 4;                                   // 캔버스 화소 = 그림 좌표 × 4 이상(작은 칸도 글자가 또렷하게 · 팝아웃은 보이는 크기 × 화면 배율)
 const kp = { egRng: 5, ign: false, press: null };   // EGPWS 거리(NM) · 점화 스위치 · 방금 누른 키(눌린 그림 0.18초)
@@ -34,12 +35,16 @@ const KP_EG_RNG = [2, 5, 10, 20];
 const kpEg = { mode: 'TERR', ovl: true, tfc: true, vue: '360', sens: 'NORM', knob: 'MINS', mins: 200, brt: 100, rings: true, menu: false, mi: 0, test: 0, mute: '', minsArm: false };
 const kpIsi = { q: null, unit: 'HPA', knob: 'BARO', brt: 100, alnT: 0 };       // q: ISI 자체 기압(null 이면 PFD 기압을 따른다)
 const KP_EG_KEEP = ['mode', 'ovl', 'tfc', 'vue', 'sens', 'knob', 'mins', 'brt', 'rings'], KP_ISI_KEEP = ['q', 'unit', 'knob', 'brt'];
+// 시계 — 시계마다(부조종사석 clkL · 기장석 clkR): 크로노(02b chronoNew — 남기지 않는다) · 베젤 눈금(분 0~59) · 시각 맞춤(시간 0~23 — 현지 ↔ UTC)
+const kpClk = { clkL: { ch: chronoNew(), bez: 0, hr: 0 }, clkR: { ch: chronoNew(), bez: 0, hr: 0 } };
 try {
   const v = lsJson('kuhStby', null);
   const keep = (dst, src, ks) => ks.forEach(k => { const x = src && src[k]; if (k === 'q') dst.q = Number.isFinite(x) ? clamp(x, 940, 1060) : null; else if (x !== undefined && typeof x === typeof dst[k]) dst[k] = x; });   // 같은 꼴만(망가진 값은 기본)
   if (v) { keep(kpEg, v.eg, KP_EG_KEEP); keep(kpIsi, v.isi, KP_ISI_KEEP); if (KP_EG_RNG.includes(v.rng)) kp.egRng = v.rng; }
+  if (v && v.clk) for (const k in kpClk) { const o = v.clk[k] || {}; if (Number.isInteger(o.bez)) kpClk[k].bez = ((o.bez % 60) + 60) % 60; if (Number.isInteger(o.hr)) kpClk[k].hr = ((o.hr % 24) + 24) % 24; }
 } catch (e) { _swallow(e); }
-function _kpStbySave() { const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]])); consoleSave('kuhStby', () => ({ eg: pick(kpEg, KP_EG_KEEP), isi: pick(kpIsi, KP_ISI_KEEP), rng: kp.egRng })); }
+function _kpStbySave() { const pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]])); consoleSave('kuhStby', () => ({ eg: pick(kpEg, KP_EG_KEEP), isi: pick(kpIsi, KP_ISI_KEEP), rng: kp.egRng,
+  clk: Object.fromEntries(Object.entries(kpClk).map(([k, o]) => [k, { bez: o.bez, hr: o.hr }])) })); }
 function kpPressed(it, k) { const p = kp.press; return !!p && p.it === it && p.k === k && performance.now() - p.t < 180; }
 // ── 계기판 앞면(SVG — 15b _ckpitSvg 가 화면 베젤보다 먼저 그린다) ──
 //   앞면은 하부 콘솔(페디스털 · #lcon-wrap .ov-plate)과 같은 조금 밝은 검은 판(위 왼쪽 빛 반사까지 · 사용자 요청 — PFD · MFD 자리도 아래 띠와 같은 색) ·
@@ -85,7 +90,7 @@ function _kpDrawCv(c) {
     else if (k === 'isi') _kpIsi(g, r);
     else if (k === 'egpws') _kpEgpws(g, r);
     else if (k.startsWith('fcp')) _kpFcp(g, r);
-    else if (k.startsWith('clk')) _kpClock(g, r);
+    else if (k.startsWith('clk')) _kpClock(g, r, k);
     else if (k === 'pip') _kpPip(g, r);
     else if (k === 'ign') _kpIgn(g, r);
   } catch (e) { _swallow(e); }
@@ -96,6 +101,7 @@ function _kpDrawCv(c) {
 const KP_POP = { pip: 'PIP', clkL: 'CLOCK — 부조종사석', clkR: 'CLOCK — 기장석', isi: 'ISI', egpws: 'EGPWS' };
 const KP_POP_TIP = { pip: KP_TITLE.pip.replace(/ · 화면을 누르면.*$/, ''), isi: KP_TITLE.isi.replace(/ · 화면을 누르면.*$/, ''),
   egpws: KP_TITLE.egpws.replace(/ · 화면을 누르면.*$/, '') + ' · 화면 누름 = 범위 2/5/10/20 NM · 휠로도' };
+KP_POP_TIP.clkL = KP_POP_TIP.clkR = KP_TITLE.clkL.replace(/ · 판을 누르면.*$/, '') + ' · 손잡이 밖에서 휠 = 베젤';
 try { for (const k in KP_POP) { CKPIT_POP['kp_' + k] = KP_POP[k]; CKPIT_POP_AR['kp_' + k] = KP_ITEMS[k].w / KP_ITEMS[k].h; } } catch (e) { _swallow(e); }
 // 15b _ckPopSync 가 팝아웃을 켜고 끌 때(pop: 띄운 화면 · 꺼지면 null) — 우리 것이면 칸을 두고 아니면 치운다
 function _kpPopSync(pop, host) {
@@ -576,11 +582,78 @@ function kpFcpKnob(k, part) {
   try { fcpsSync(); } catch (e) { _swallow(e); }
 }
 function kpFcpBtn(k) { const b = FCPS_BTNS[k]; if (!b || !b.act) return; const f = window[b.act]; if (typeof f === 'function') f(); try { fcpsSync(); } catch (e) { _swallow(e); } }
-// ── 시계(사진 — 네모 베젤 · 둥근 판) ──
-function _kpClock(g, r) {
-  g.fillStyle = '#141517'; _kpRR(g, 0, 0, r.w, r.h, 6); g.fill();
-  [[5, 5], [r.w - 5, 5], [5, r.h - 5], [r.w - 5, r.h - 5]].forEach(([x, y]) => _kpScrew(g, x, y, 2.2));
-  b206Clock(g, r.w / 2, r.h / 2, r.w * 0.43);
+// ── 시계(사진 — 계기판 좌 · 우 아래 · 태엽식 아날로그) ──
+//   네모 케이스 · 돌리는 베젤(분 05~55 · 12시 야광 삼각) · 12시간 판 · 야광 시침 · 분침(지금 시각) ·
+//   크로노 — 보조 분침(화살 끝 · 한 바퀴 60분 경과) · 보조 초침(가는 바늘 · 한 바퀴 60초) — 원위치면 둘 다 12시.
+//   손잡이 셋은 판에 수직으로 박힌 둥근 손잡이 — 사진 7시 꼴로 통일(사용자 확인) · 왼쪽 위 귀퉁이는 나사
+//     오른쪽 위(fn · 다기능): 누름 = 시작 · 다시 누름 = 멈춤(이어 센다) · 시계 방향 딸깍(오른쪽 · 휠 위) = 원위치
+//     오른쪽 아래(bez): 베젤 돌리기 ‹ › 1분씩 · 왼쪽 아래(set): 시침 1시간씩(현지 ↔ UTC) · 가운데 누름 = 처음대로
+const KP_CLK = { c: 33, bez: 30.4, dial: 24.2, kr: 4.9, knobs: { fn: { x: 58.6, y: 7.4 }, bez: { x: 58.6, y: 58.6 }, set: { x: 7.4, y: 58.6 } } };
+function _kpClkKnob(g, x, y, r, on) {                 // 정면에서 본 둥근 손잡이(톱니 테 · 검은 면)
+  g.fillStyle = '#050506'; g.beginPath(); g.arc(x, y, r + 0.7, 0, 7); g.fill();
+  g.fillStyle = on ? '#3a3c40' : '#2a2c2f'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.strokeStyle = '#0a0a0b'; g.lineWidth = 0.4;
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+  const fg = g.createRadialGradient(x - r * 0.25, y - r * 0.3, 0, x, y, r * 0.72); fg.addColorStop(0, on ? '#4a4d52' : '#3a3d41'); fg.addColorStop(1, '#141517');
+  g.fillStyle = fg; g.beginPath(); g.arc(x, y + (on ? 0.25 : 0), r * 0.7, 0, 7); g.fill();
+}
+function _kpClkHand(g, c, a, len, w, col, tail = 0) {   // 야광 칼 꼴(시침 · 분침) — 검은 테두리
+  g.save(); g.translate(c, c); g.rotate(a * D2R);
+  g.beginPath(); g.moveTo(-w * 0.32, tail); g.lineTo(-w / 2, -len * 0.28); g.lineTo(-w * 0.46, -len * 0.86); g.lineTo(0, -len); g.lineTo(w * 0.46, -len * 0.86); g.lineTo(w / 2, -len * 0.28); g.lineTo(w * 0.32, tail); g.closePath();
+  g.fillStyle = col; g.fill(); g.strokeStyle = '#1a1b1d'; g.lineWidth = 0.45; g.stroke(); g.restore();
+}
+function _kpClock(g, r, k) {
+  const C = KP_CLK, c = C.c, st = kpClk[k] || kpClk.clkR, night = _kpNight();
+  const lum = night ? '#9af59a' : '#ecead8', ink = night ? '#7ee07c' : '#f0f0ea';
+  // 네모 케이스 · 왼쪽 위 나사(+)
+  const cg = g.createLinearGradient(0, 0, 0, r.h); cg.addColorStop(0, '#1f2023'); cg.addColorStop(1, '#101113');
+  g.fillStyle = cg; _kpRR(g, 0.5, 0.5, r.w - 1, r.h - 1, 6); g.fill(); g.strokeStyle = '#3a3c40'; g.lineWidth = 0.7; g.stroke();
+  { const x = 7.2, y = 7.2; g.fillStyle = '#2c2e31'; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); g.strokeStyle = '#0b0c0d'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - 1.6, y); g.lineTo(x + 1.6, y); g.moveTo(x, y - 1.6); g.lineTo(x, y + 1.6); g.stroke(); }
+  // 돌리는 베젤 — 분 눈금 · 05~55 · 12시 야광 삼각(st.bez 분만큼 돌아 있다)
+  g.fillStyle = '#060607'; g.beginPath(); g.arc(c, c, C.bez + 0.9, 0, 7); g.fill();
+  g.fillStyle = '#1b1c1f'; g.beginPath(); g.arc(c, c, C.bez, 0, 7); g.fill();
+  g.save(); g.translate(c, c); g.rotate(st.bez * 6 * D2R);
+  for (let i = 0; i < 60; i++) {
+    g.save(); g.rotate(i * 6 * D2R);
+    if (i === 0) { g.fillStyle = lum; g.beginPath(); g.moveTo(-2.3, -C.bez + 0.9); g.lineTo(2.3, -C.bez + 0.9); g.lineTo(0, -C.dial - 1.1); g.closePath(); g.fill(); }
+    else if (i % 5 === 0) _kpT(g, String(i).padStart(2, '0'), 0, -(C.bez + C.dial) / 2, 3.5, ink);
+    else { g.fillStyle = ink; g.fillRect(-0.18, -C.bez + 0.8, 0.36, 1.3); }
+    g.restore();
+  }
+  g.restore();
+  // 판 — 분 눈금 · 1~12
+  g.fillStyle = '#0a0a0b'; g.beginPath(); g.arc(c, c, C.dial, 0, 7); g.fill();
+  g.strokeStyle = '#2e3033'; g.lineWidth = 0.5; g.stroke();
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0, [x0, y0] = _pt(c, c, C.dial - (big ? 3.2 : 1.6), i * 6), [x1, y1] = _pt(c, c, C.dial - 0.5, i * 6);
+    g.strokeStyle = ink; g.lineWidth = big ? 0.9 : 0.35; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  for (let h = 1; h <= 12; h++) { const [x, y] = _pt(c, c, 17.4, h * 30); _kpT(g, String(h), x, y + 0.15, h > 9 ? 4.6 : 5.2, ink); }
+  // 바늘 — 시침 · 분침(지금 시각 + 시각 맞춤) · 크로노 보조 분침(화살) · 보조 초침
+  const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, hh = ((d.getHours() + st.hr) % 12) + m / 60;
+  const el = chronoSec(st.ch), es = el % 60, em = (el / 60) % 60;
+  _kpClkHand(g, c, hh * 30, 12.6, 2.9, lum, 2.4);
+  _kpClkHand(g, c, m * 6, 20.6, 2.3, lum, 2.8);
+  g.save(); g.translate(c, c); g.rotate(em * 6 * D2R); g.fillStyle = g.strokeStyle = ink;
+  g.lineWidth = 0.75; g.beginPath(); g.moveTo(0, 3.4); g.lineTo(0, -15.6); g.stroke();
+  g.beginPath(); g.moveTo(0, -19.4); g.lineTo(-1.5, -15.2); g.lineTo(1.5, -15.2); g.closePath(); g.fill(); g.restore();
+  g.save(); g.translate(c, c); g.rotate(es * 6 * D2R); g.strokeStyle = ink; g.fillStyle = ink;
+  g.lineWidth = 0.42; g.beginPath(); g.moveTo(0, 5.6); g.lineTo(0, -C.dial + 0.9); g.stroke();
+  g.beginPath(); g.arc(0, 4.6, 0.85, 0, 7); g.fill(); g.restore();
+  g.fillStyle = '#18191b'; g.beginPath(); g.arc(c, c, 1.7, 0, 7); g.fill(); g.strokeStyle = ink; g.lineWidth = 0.4; g.stroke();
+  // 손잡이 셋(판에 수직 · 둥근 꼴)
+  for (const [n, o] of Object.entries(C.knobs)) _kpClkKnob(g, o.x, o.y, C.kr, kpPressed(k, n));
+}
+function kpClkHit(x, y) {
+  for (const [n, o] of Object.entries(KP_CLK.knobs)) { const kn = { x: o.x, y: o.y, r: KP_CLK.kr + 0.6 }; if (_kpInCirc(x, y, kn)) return { knob: n, part: _kpKnobPart(x, kn) }; }
+  return null;
+}
+function kpClkKnob(k, n, part) {
+  const st = kpClk[k]; if (!st) return;
+  kp.press = { it: k, k: n, t: performance.now() };
+  if (n === 'fn') { if (part === 'up') chronoReset(st.ch); else chronoToggle(st.ch); }      // 누름 = 시작 · 멈춤 · 시계 방향 딸깍 = 원위치
+  else if (n === 'bez') { if (part === 'push') return; st.bez = (st.bez + (part === 'up' ? 1 : 59)) % 60; _kpStbySave(); }
+  else if (n === 'set') { st.hr = part === 'push' ? 0 : (st.hr + (part === 'up' ? 1 : 23)) % 24; _kpStbySave(); }
 }
 // ── PIP(감지데이터 시현장치) — 판 · 키 · 화면 · 메뉴는 36d-kuhpip.js(_kpPip · kpPipHit · kpPipKey · kpPipSig) ──
 // ── 점화(IGNITION) 스위치 — 상부 패널 토글과 같은 꼴(둥근 베젤 · 위아래로 젖히는 레버 · 위 ON / 아래 OFF) · 진한 회색 ──
@@ -704,6 +777,7 @@ function kpHit(ev) {
     if (pop) return { a: 'egrng' };
   }
   if (k === 'isi') { const b = kpIsiHit(x, y); if (b) return { a: 'isik', ...b }; }
+  if (k.startsWith('clk')) { const b = kpClkHit(x, y); if (b) return { a: 'clk', k, ...b }; }
   if (KP_POP[k]) return pop ? { a: 'none' } : { a: 'pop', k };    // 작은 칸 = 크게(팝아웃) · 팝아웃 안 빈 곳은 그대로
   return { a: 'none' };
 }
@@ -718,6 +792,7 @@ function kpAct(h) {
     case 'egk': kpEgKey(h.k, h.part); break;
     case 'egmenu': kpEg.mi = h.i; KP_EG_MENU[h.i][2](); _kpStbySave(); break;
     case 'isik': kpIsiKey(h.k, h.part); break;
+    case 'clk': kpClkKnob(h.k, h.knob, h.part); break;
     case 'pop': toggleConsolePop('kp_' + h.k); break;
     case 'ign': kpIgnSet(h.on); break;
     case 'pipk': kpPipKey(h.k); break;
@@ -735,6 +810,13 @@ function _kpWheel(ev) {
   }
   if (p.k === 'isi' && (p.pop || _kpInCirc(p.x, p.y, KP_ISI_KNOB))) {   // ISI — SET 노브(팝아웃은 어디서나)
     ev.preventDefault(); ev.stopPropagation(); kpIsiKey('set', ev.deltaY < 0 ? 'up' : 'dn'); try { ckpitDraw(); } catch (e) { _swallow(e); } return;
+  }
+  if (p.k.startsWith('clk')) {                                       // 시계 — 손잡이 위에서 돌린다(다기능은 시계 방향 = 휠 위만 · 원위치) · 팝아웃은 어디서나 베젤
+    const b = kpClkHit(p.x, p.y), n = b ? b.knob : p.pop ? 'bez' : null, part = ev.deltaY < 0 ? 'up' : 'dn';
+    if (!n) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (n !== 'fn' || part === 'up') kpClkKnob(p.k, n, part);
+    try { ckpitDraw(); } catch (e) { _swallow(e); } return;
   }
   if (!p.k.startsWith('fcp')) return;
   const it = KP_FCP.find(o => FCPS_KNOBS[o.k] && Math.abs(p.x - o.x) <= 13 && Math.abs(p.y - o.y) <= 11);

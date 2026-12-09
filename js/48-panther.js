@@ -747,15 +747,12 @@ function pantherPanelHit(ev) {
 function _panRedraw() { try { drawPFD(); } catch (e) { _swallow(e); } }
 // ── 태엽시계 · 크로노(초시계) — 5시 노브를 누를 때마다 시작 → 멈춤 → 처음으로(초침 · 경과 분침이 12시로) ──
 //   시침 · 분침은 지금 시각. 빨간 초침과 주황 경과 분침(한 바퀴 60분)은 크로노 — 함께 돈다. 시계마다 따로(L · R · C)
-function _panClkSt(id) { return panClk[id] || (panClk[id] = { st: 'reset', t0: 0, acc: 0 }); }
-function panClockElapsed(id) { const c = _panClkSt(id); return (c.acc + (c.st === 'run' ? performance.now() - c.t0 : 0)) / 1000; }
+function _panClkSt(id) { return panClk[id] || (panClk[id] = chronoNew()); }   // 02b-gauges.js 크로노
+function panClockElapsed(id) { return chronoSec(_panClkSt(id)); }
 function panClockPress(id) {
-  const c = _panClkSt(id), now = performance.now();
-  if (c.st === 'reset') { c.st = 'run'; c.t0 = now; c.acc = 0; }
-  else if (c.st === 'run') { c.acc += now - c.t0; c.st = 'stop'; }
-  else { c.st = 'reset'; c.acc = 0; }
+  const c = _panClkSt(id), st = c.st === 'stop' ? chronoReset(c) : chronoToggle(c);
   _panRedraw();
-  return c.st;
+  return st;
 }
 function _panClock(g, cx, cy, R, id) {
   _b206Case(g, cx, cy, R);
