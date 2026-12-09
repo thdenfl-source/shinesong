@@ -1,6 +1,6 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
 //   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래 ·
-//   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · 앞면 색(위 · 아래 같은 회색)
+//   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · EGPWS(ST3453H) · ISI(MA400S) 키 · 앞면 색(위 · 아래 같은 회색)
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -109,6 +109,56 @@ export async function run(page, t) {
   await page.evaluate(() => toggleConsolePop('kp_egpws'));
   const e3 = await page.evaluate(() => ({ pop: ckConPop, cv: !!document.getElementById('kp-pop-cv') }));
   t.ok(e0 === 5 && e1 === 10 && e2 === 5 && e3.pop === null && !e3.cv, `EGPWS 팝아웃 — 누르면 거리 ${e0} → ${e1} NM · 휠 위로 ${e2} NM · 다시 누르면 닫힘(${e3.pop} · 칸 ${e3.cv})`);
+  // EGPWS 키(SANDEL ST3453H 사진) — 팝아웃에서 실제 누름: TER → TOPO · VUE → ARC · ↑↓ 거리 · SENS → LOW · M 메뉴(↓ · 노브 누름 = RANGE RINGS 끔) ·
+  //   MINS 노브(오른쪽 +10ft · 가운데 누름 → BRT · 왼쪽 −10%) · 바꾼 값은 저장(kuhStby)
+  const EG0 = { mode: 'TERR', ovl: true, tfc: true, vue: '360', sens: 'NORM', knob: 'MINS', mins: 200, brt: 100, rings: true, menu: false, mi: 0, mute: '' };
+  await page.evaluate(EG0 => { Object.assign(kpEg, EG0); kp.egRng = 5; toggleConsolePop('kp_egpws'); }, EG0);
+  await page.waitForFunction(() => ckConPop === 'kp_egpws' && !!document.getElementById('kp-pop-cv') && document.getElementById('kp-pop-cv').width > 0, null, { timeout: 5000 }).catch(() => {});
+  const egAt = k => page.evaluate(k => { const o = { m: KP_EG_M, usb: KP_EG_USB }[k]; if (o) return [o.x, o.y]; const b = KP_EG_BTN.find(e => e[0] === k); return [b[1] + b[3] / 2, b[2] + b[4] / 2]; }, k);
+  const egKey = async k => { const [x, y] = await egAt(k); await page.mouse.click(...await popAt(x, y)); };
+  const egKnob = async part => { const o = await page.evaluate(() => KP_EG_KNOB); await page.mouse.click(...await popAt(o.x + { up: 0.7, dn: -0.7, push: 0 }[part] * o.r, o.y)); };
+  const EG = {};
+  await egKey('ter'); await egKey('vue'); await egKey('rup'); EG.up = await page.evaluate(() => kp.egRng); await egKey('rdn'); await egKey('sens');
+  Object.assign(EG, await page.evaluate(() => ({ mode: kpEg.mode, vue: kpEg.vue, rng: kp.egRng, sens: kpEg.sens })));
+  await egKey('m'); EG.menu = await page.evaluate(() => kpEg.menu); await egKey('rdn'); EG.mi = await page.evaluate(() => kpEg.mi); await egKnob('push');
+  EG.rings = await page.evaluate(() => kpEg.rings); await egKey('m'); EG.menu2 = await page.evaluate(() => kpEg.menu);
+  await egKnob('up'); EG.mins = await page.evaluate(() => kpEg.mins); await egKnob('push'); await egKnob('dn');
+  Object.assign(EG, await page.evaluate(() => { consoleSaveFlush(); const sv = lsJson('kuhStby') || {}; return { knob: kpEg.knob, brt: kpEg.brt, sv: sv.eg ? `${sv.eg.mode}/${sv.eg.vue}/${sv.eg.sens}/${sv.eg.mins}` : '' }; }));
+  { const o = await page.evaluate(() => KP_EG_KNOB); const [x, y] = await popAt(o.x, o.y); await page.mouse.move(x, y); await page.mouse.wheel(0, -100); }   // 노브 위 휠 = 노브(지금은 BRT)
+  await page.waitForFunction(b => kpEg.brt !== b, EG.brt, { timeout: 3000 }).catch(() => {});
+  EG.brtW = await page.evaluate(() => kpEg.brt); EG.rngW = await page.evaluate(() => kp.egRng);
+  await page.evaluate(EG0 => { Object.assign(kpEg, EG0); kp.egRng = 5; _kpStbySave(); consoleSaveFlush(); toggleConsolePop(null); }, EG0);
+  t.ok(EG.mode === 'TOPO' && EG.vue === 'ARC' && EG.up === 10 && EG.rng === 5 && EG.sens === 'LOW',
+    `EGPWS 키 — TER ${EG.mode} · VUE ${EG.vue} · ↑ ${EG.up} NM · ↓ ${EG.rng} NM · SENS ${EG.sens}`);
+  t.ok(EG.menu === true && EG.mi === 1 && EG.rings === false && EG.menu2 === false,
+    `EGPWS M 메뉴 — 열림(${EG.menu}) · ↓ 로 RANGE RINGS(${EG.mi}) · 노브 누름 = 실행(고리 ${EG.rings}) · M 으로 닫힘(${EG.menu2})`);
+  t.ok(EG.mins === 210 && EG.knob === 'BRT' && EG.brt === 90 && EG.brtW === 100 && EG.rngW === 5 && EG.sv === 'TOPO/ARC/LOW/210',
+    `EGPWS MINS 노브 — 오른쪽 +10ft(${EG.mins}) · 누름 ${EG.knob} · 왼쪽 밝기 ${EG.brt}% · 노브 위 휠 ${EG.brtW}%(거리 그대로 ${EG.rngW}) · 저장 ${EG.sv}`);
+  // ISI 키(MA400S 사진) — HP/IN 기압 단위 · SET 노브 오른쪽 +1 hPa(고도 +27ft) · inHg 에선 0.01 · ALN 정렬 · 노브 누름 BRT · 휠
+  await page.evaluate(() => { Object.assign(kpIsi, { q: null, unit: 'HPA', knob: 'BARO', brt: 100, alnT: 0 }); toggleConsolePop('kp_isi'); });
+  await page.waitForFunction(() => ckConPop === 'kp_isi' && !!document.getElementById('kp-pop-cv') && document.getElementById('kp-pop-cv').width > 0, null, { timeout: 5000 }).catch(() => {});
+  const isiKey = async k => { const [x, y] = await page.evaluate(k => { if (k === 'set') return [KP_ISI_KNOB.x, KP_ISI_KNOB.y]; const b = KP_ISI_BTN.find(e => e[0] === k); return [b[1] + b[3] / 2, b[2] + b[4] / 2]; }, k); await page.mouse.click(...await popAt(x, y)); };
+  const isiSet = async part => { const o = await page.evaluate(() => KP_ISI_KNOB); await page.mouse.click(...await popAt(o.x + { up: 0.7, dn: -0.7, push: 0 }[part] * o.r, o.y)); };
+  const I = await page.evaluate(() => ({ q0: _kpIsiQ(), d0: _kpIsiAlt({ alt: 1000 }) - 1000, hpi: HPA_PER_IN }));
+  await isiSet('up');
+  Object.assign(I, await page.evaluate(() => ({ q1: kpIsi.q, d1: _kpIsiAlt({ alt: 1000 }) - 1000 })));
+  await isiKey('hpin'); I.unit = await page.evaluate(() => kpIsi.unit);
+  await isiSet('dn');
+  Object.assign(I, await page.evaluate(() => ({ in2: kpIsi.q / HPA_PER_IN, txt: (() => { const seen = []; const f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (x, ...a) { if (this.canvas.dataset && this.canvas.dataset.kp === 'isi') seen.push(String(x)); return f.call(this, x, ...a); };
+    try { ckpitDraw(); } finally { CanvasRenderingContext2D.prototype.fillText = f; } return seen.find(x => / IN$/.test(x)) || ''; })() })));
+  await isiKey('aln'); I.aln = await page.evaluate(() => kpIsi.alnT > 0);
+  await isiSet('push'); I.knob = await page.evaluate(() => kpIsi.knob);
+  { const [x, y] = await popAt(42, 30); await page.mouse.move(x, y); await page.mouse.wheel(0, 100); }   // 팝아웃은 어디서나 휠 = SET 노브
+  await page.waitForFunction(() => kpIsi.brt !== 100, null, { timeout: 3000 }).catch(() => {});
+  I.brt = await page.evaluate(() => kpIsi.brt);
+  await page.evaluate(() => { Object.assign(kpIsi, { q: null, unit: 'HPA', knob: 'BARO', brt: 100, alnT: 0 }); _kpStbySave(); consoleSaveFlush(); toggleConsolePop(null); });
+  const inW = (Math.round(I.q1 / I.hpi * 100) - 1) / 100;            // inHg 둘째 자리에서 한 칸 아래
+  t.ok(I.q1 === Math.round(I.q0) + 1 && Math.abs(I.d1 - I.d0 - 27.3 * (I.q1 - I.q0)) < 0.5,
+    `ISI SET 노브 오른쪽 — 기압 ${I.q0.toFixed(1)} → ${I.q1} hPa · 고도 ${I.d0.toFixed(0)} → ${I.d1.toFixed(0)} ft 보정`);
+  t.ok(I.unit === 'IN' && Math.abs(I.in2 - inW) < 0.002 && /\d\d\.\d\d IN/.test(I.txt),
+    `ISI HP/IN — ${I.unit} · 왼쪽 누름 −0.01 inHg(${I.in2.toFixed(3)} · 기대 ${inW.toFixed(2)}) · 화면 '${I.txt}'`);
+  t.ok(I.aln && I.knob === 'BRT' && I.brt === 90, `ISI ALN 정렬(${I.aln}) · SET 누름 ${I.knob} · 휠 아래로 밝기 ${I.brt}%`);
   // 계기판 앞면 — PFD · MFD 자리도 아래 띠(FCP · 시계 · PIP 줄)와 같은 회색(사용자 요청)
   const F = await page.evaluate(() => [...document.querySelectorAll('#kp-face stop')].map(s => s.getAttribute('stop-color')));
   const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));

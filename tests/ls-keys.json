@@ -70,6 +70,7 @@
  "kbdShortcuts": "07-sim.js",
  "keyRemap": "00-ui.js 12-joystick.js 76-keys.js",
  "kuhSeat": "36-kuhsys.js",
+ "kuhStby": "36c-kuhpanel.js",
  "litCfg": "36-kuhsys.js",
  "maintPw": "36-kuhsys.js",
  "map3dQuality": "04-map.js",

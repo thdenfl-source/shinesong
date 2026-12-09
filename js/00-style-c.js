@@ -404,8 +404,8 @@ html.ac-as565 #sim-ckpit #ck-mini-povhd .oc-bg { display: none; } html.ac-as565 
 .sdf-sk { position: absolute; width: 38px; height: 24px; border-radius: 3px; background: linear-gradient(#5d6065, #2e3034); box-shadow: 0 2px 0 #111, 0 3px 4px #000; cursor: pointer; }
 .sdf-sk.pressed, .sdf-ar.pressed, .sdf-knob.pressed { filter: brightness(1.3); }
 .sdf-sk.pressed, .sdf-ar.pressed { transform: translateY(2px); box-shadow: none; }
-.sdf-scr { position: absolute; left: 68px; top: 28px; width: 224px; height: 150px; background: #020a04; border: 2px solid #000; border-radius: 4px; box-shadow: inset 0 0 10px #000, 0 0 0 3px #3a3d42; overflow: hidden; }
-.sdf-scr svg { display: block; margin: 2px; filter: brightness(var(--sdf-b, 1)); }
+.sdf-scr { position: absolute; left: 68px; top: 28px; width: 224px; height: 150px; background: #050606; border: 2px solid #000; border-radius: 4px; box-shadow: inset 0 0 10px #000, 0 0 0 3px #3a3d42; overflow: hidden; }
+.sdf-scr svg { display: block; margin: 2px; filter: brightness(var(--sdf-b, 1)) drop-shadow(0 0 1.5px rgba(255, 236, 80, 0.75)); }
 #sardf.dark .sdf-scr { background: #060706; }
 .sdf-pad { position: absolute; left: 130px; top: 186px; width: 100px; height: 58px; }
 .sdf-ar { position: absolute; width: 30px; height: 18px; line-height: 18px; text-align: center; font: bold 10px Arial; color: #e4e4e4; border-radius: 3px; background: linear-gradient(#5d6065, #2e3034); box-shadow: 0 2px 0 #111, 0 3px 4px #000; cursor: pointer; }
