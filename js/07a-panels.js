@@ -737,6 +737,7 @@ function updateSoloBtn() {
   });  const ob = document.getElementById('m3d-only-btn');
   // Cockpit Mode 탭(오른쪽 창 · 가운데 · 아래 창 — 3D 탭 자리)
   { const on = _soloActive && _soloCurrent === 'm3d' && !!window._cockpitOn;   // Cockpit Mode 일 때만(3D 단독은 아니다)
+    if (document.documentElement.classList.contains('ck-mode') !== on) document.documentElement.classList.toggle('ck-mode', on);   // SIM ON/OFF 단추를 감춘다(00-style)
     document.querySelectorAll('.ck-mode-tab').forEach(b => { const t = on ? '✥ 분할' : '⛶ Cockpit'; if (b.textContent !== t) { b.textContent = t; b.dataset.short = on ? '✥' : '⛶'; } b.classList.toggle('active', on); }); }
   try { syncFcp3d(); } catch (e) { _swallow(e); }   // 3D 단독에서만 FCP L·R
   try { syncCduOverlay(); } catch (e) { _swallow(e); }   // 3D 단독에서만 CDU 겹치기

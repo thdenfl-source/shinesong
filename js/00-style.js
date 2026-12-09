@@ -608,6 +608,8 @@ html, body {
 #ase-3d .ase-hf.on { color: var(--c-ok2); border-color: var(--c-ok2); }
 #simmap-btn { position: absolute; right: 8px; top: 140px; width: 86px; z-index: 900; padding: 5px 4px; }
 #map-wrap.map3d-on #simmap-btn { display: none; }
+/* Cockpit Mode — SIM 은 늘 켜져 있다(07a-panels cockpitStart) · SIM ON/OFF 단추를 감춘다 */
+html.ck-mode #sim3d-btn { display: none; }
 .sim-side-btn.on { color: var(--c-ok2) !important; border-color: var(--c-ok2) !important; }
 #ctl3d #solo-half-btn { position: static; transform: none; width: 100%; display: block; margin-top: 3px; padding: 5px 4px; font-size: 11px; }
 /* 시작 자리 고르기(09a-start.js openStartPosPicker) — 활주로 그림 위 아홉 칸 */
