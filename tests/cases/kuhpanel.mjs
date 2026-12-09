@@ -159,10 +159,16 @@ export async function run(page, t) {
   t.ok(I.unit === 'IN' && Math.abs(I.in2 - inW) < 0.002 && /\d\d\.\d\d IN/.test(I.txt),
     `ISI HP/IN — ${I.unit} · 왼쪽 누름 −0.01 inHg(${I.in2.toFixed(3)} · 기대 ${inW.toFixed(2)}) · 화면 '${I.txt}'`);
   t.ok(I.aln && I.knob === 'BRT' && I.brt === 90, `ISI ALN 정렬(${I.aln}) · SET 누름 ${I.knob} · 휠 아래로 밝기 ${I.brt}%`);
-  // 계기판 앞면 — PFD · MFD 자리도 아래 띠(FCP · 시계 · PIP 줄)와 같은 회색(사용자 요청)
-  const F = await page.evaluate(() => [...document.querySelectorAll('#kp-face stop')].map(s => s.getAttribute('stop-color')));
+  // 계기판 앞면 — PFD · MFD 자리도 아래 띠(FCP · 시계 · PIP 줄)와 같은 색 · 하부 콘솔(페디스털) 판과 같은 조금 밝은 검은색(사용자 요청)
+  const F = await page.evaluate(() => {
+    const face = [...document.querySelectorAll('#kp-face stop')].map(s => s.getAttribute('stop-color'));
+    const w = document.getElementById('lcon-wrap'), d = document.createElement('div'); d.className = 'ov-plate'; w.appendChild(d);
+    const lo = (getComputedStyle(d).backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/g) || []).map(c => '#' + c.match(/\d+/g).map(v => (+v).toString(16).padStart(2, '0')).join(''));
+    d.remove(); return { face, lo };
+  });
   const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  t.ok(F.length >= 2 && hx(F[0]).every((v, i) => Math.abs(v - hx(F[F.length - 1])[i]) <= 8), `계기판 앞면 — 위(PFD · MFD)와 아래 띠가 같은 회색(${F.join(' → ')})`);
+  t.ok(F.face.length >= 2 && hx(F.face[0]).every((v, i) => Math.abs(v - hx(F.face[F.face.length - 1])[i]) <= 16) && F.face.every(c => Math.max(...hx(c)) <= 56 && Math.min(...hx(c)) >= 30)
+    && F.lo.length === 3 && F.lo.join() === F.face.join(), `계기판 앞면 — 하부 콘솔 판과 같은 조금 밝은 검은색(앞면 ${F.face.join(' → ')} · 하부 콘솔 ${F.lo.join(' → ')})`);
   // EGPWS TAWS(map 저장소 로직) — 지형 자료를 잠시 바꿔(북쪽 언덕 2,000ft · 동쪽 땅 1,000ft · 나머지 바다) 기체 중심 색 · 전방 경고 · 소리
   const T = await page.evaluate(() => {
     const f0 = terrainFtAt, keep = { lat: S.lat, lon: S.lon, hdg: S.hdg, trk: S.trk, gs: S.gs, alt: S.alt }, cos = Math.cos(keep.lat * D2R), o = {};
