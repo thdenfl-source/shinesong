@@ -6,7 +6,7 @@
 //     SRCH CTR(4방향 — 서치라이트 방향) · COLL TRIM(DN · UP — 누르는 동안 VS ±100fpm 씩) · SRCH LT(누르면 ON/OFF · 위아래로 광도)
 //   사이클릭: 좌 · 우 사이클릭 자리에 실기 모양으로(두 좌석 같은 방향) 그리고, 누르면 크게 띄워 조작한다.
 //     DISENGAG(AP 상위모드 해제) · 빨간 단추(AP FAST CUT OFF — AP1 · AP2 끊음) · 4-WAY BEEP(4방향 트림 · 실기처럼 왼쪽 30° 틀어짐) ·
-//     손잡이 앞 위부터 PTT(실기는 뒤편) · FORCE TRIM RELEASE(누르는 동안) · G/SPEED · DMS · BEEP CTL · 검은 단추(표시만)
+//     손잡이 앞(검지 쪽) 가장자리 위부터 PTT · FORCE TRIM RELEASE(누르는 동안) · G/SPEED · DMS · BEEP CTL · 검은 단추(표시만)
 //   빛: 착륙등은 ENV 의 착륙등(env.ldg)과 같은 것 — 접혀 있다가 켜면 저절로 펼쳐 전방 30°(아래로 30°)를 비춘다.
 //       EXT 는 더 앞(수평 쪽)으로 · RET 는 접는 쪽으로. 켜고 끄기(LDG LT ON/OFF)는 그 자리를 그대로 둔다.
 //       서치라이트는 SRCH CTR 로 돌린 쪽을 비춘다(29-env.js envBeams). 착륙등이 더 밝고 두 배 멀리 닿는다.
@@ -215,13 +215,13 @@ function kgCyclicSvg(id = '', flip = false) {
   <!-- 손잡이(앞으로 굽은 몸통) -->
   <path d="M70 120 C64 170 70 205 92 232 C112 258 116 300 108 380 H150 C156 300 150 250 140 222 C130 192 136 150 150 108 Z" fill="url(#kg-tube${id})" stroke="#000" stroke-width="1.5"/>
   <path d="M86 140 C84 175 92 205 108 228" fill="none" stroke="#5a6067" stroke-width="1" opacity="0.6"/>
-  <!-- 손잡이 앞 — 위에서부터 PTT(실기는 뒤편 · 쓰기 좋게 앞으로) · FORCE TRIM RELEASE · G/SPEED -->
-  <g data-kg="ptt" style="cursor:pointer"><circle cx="124" cy="158" r="12" fill="#0b0c0d" stroke="${hot('ptt', '#444')}" stroke-width="${_kgOnK('ptt') ? 3 : 1.5}"/><circle cx="124" cy="158" r="8" fill="url(#kg-knob${id})"/></g>
-  ${_kgLab(106, 161, 'PTT', 6.5, 'end', '#cfd4d9')}
-  <g data-kg="ftr" style="cursor:pointer"><circle cx="128" cy="198" r="12" fill="#0b0c0d" stroke="${hot('ftr', '#444')}" stroke-width="${_kgOnK('ftr') ? 3 : 1.5}"/><circle cx="128" cy="198" r="8" fill="url(#kg-knob${id})"/></g>
-  ${_kgLab(110, 197, 'FTR', 6.5, 'end', '#cfd4d9')}${_kgLab(110, 204, 'REL', 6.5, 'end', '#cfd4d9')}
-  <g data-kg="gspd" style="cursor:pointer"><circle cx="138" cy="240" r="13" fill="#0b0c0d" stroke="${gs ? '#00e5ff' : '#444'}" stroke-width="${gs ? 3 : 1.5}"/><circle cx="138" cy="240" r="8.5" fill="url(#kg-knob${id})"/></g>
-  ${_kgLab(140, 268, 'G/SPEED', 6.5, 'middle', gs ? '#00e5ff' : '#cfd4d9', -70)}
+  <!-- 손잡이 앞(검지 쪽 가장자리) — 위에서부터 PTT · FORCE TRIM RELEASE · G/SPEED(사진에 붉게 표시한 자리) · 이름은 손잡이 안쪽에 -->
+  <g data-kg="ptt" style="cursor:pointer"><circle cx="80" cy="168" r="11" fill="#0b0c0d" stroke="${hot('ptt', '#444')}" stroke-width="${_kgOnK('ptt') ? 3 : 1.5}"/><circle cx="80" cy="168" r="7.5" fill="url(#kg-knob${id})"/></g>
+  ${_kgLab(95, 171, 'PTT', 6.5, 'start', '#cfd4d9')}
+  <g data-kg="ftr" style="cursor:pointer"><circle cx="89" cy="205" r="11" fill="#0b0c0d" stroke="${hot('ftr', '#444')}" stroke-width="${_kgOnK('ftr') ? 3 : 1.5}"/><circle cx="89" cy="205" r="7.5" fill="url(#kg-knob${id})"/></g>
+  ${_kgLab(104, 204, 'FTR', 6.5, 'start', '#cfd4d9')}${_kgLab(104, 211, 'REL', 6.5, 'start', '#cfd4d9')}
+  <g data-kg="gspd" style="cursor:pointer"><circle cx="106" cy="238" r="12" fill="#0b0c0d" stroke="${gs ? '#00e5ff' : '#444'}" stroke-width="${gs ? 3 : 1.5}"/><circle cx="106" cy="238" r="8" fill="url(#kg-knob${id})"/></g>
+  ${_kgLab(124, 262, 'G/SPEED', 6.5, 'middle', gs ? '#00e5ff' : '#cfd4d9', -70)}
   <!-- 머리판 -->
   <path d="M12 128 C6 82 30 50 82 40 C120 32 160 26 184 44 C196 56 196 80 182 90 C158 104 122 106 92 120 C66 132 46 156 28 156 C17 155 13 142 12 128 Z" fill="url(#kg-plate${id})" stroke="#000" stroke-width="2"/>
   <path d="M18 127 C14 86 36 57 84 47 C120 39 156 34 178 50 C188 59 188 77 177 84" fill="none" stroke="#5a6067" stroke-width="1"/>
