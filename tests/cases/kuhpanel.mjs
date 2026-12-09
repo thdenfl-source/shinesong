@@ -1,7 +1,7 @@
 // 흰수리 Cockpit Mode 계기판(36c-kuhpanel.js — 실기 Instrument Panel 사진 배치)
 //   MWP 둘(부조종사석 WARN ◂PRESS TO RESET▸ CAUT │ REV · 기장석은 반대로) · ISI · EGPWS · FCP 둘 · 시계 둘 · PIP · 점화 스위치 — 자리 · 램프 · 실제 누름 · PIP 색 · 점화 토글 위아래 ·
 //   PIP · 시계 · ISI · EGPWS 조종석 팝아웃(크게 · 팝아웃 안 PIP 키 · EGPWS 거리) · EGPWS(ST3453H) · ISI(MA400S) 키 · 앞면 색(하부 콘솔과 같은 검은 판) ·
-//   시계 손잡이(다기능 — 초시계 시작 · 멈춤 · 시계 방향 딸깍 원위치 · 베젤 · 시각 맞춤)
+//   시계 손잡이(다기능 — 초시계 시작 · 멈춤 · 시계 방향 딸깍 원위치 · 베젤 · 시각 맞춤) · MWP REV(그 자리 PFD · MFD 통합모드 · 다시 누르면 정상)
 export const name = '흰수리 조종석 계기판';
 
 export async function run(page, t) {
@@ -46,6 +46,25 @@ export async function run(page, t) {
   });
   t.ok(O.L === 'WARN CAUT REV' && O.R === 'REV CAUT WARN' && O.revR === 'rev' && O.ackR === 'ack' && O.revL === 'rev',
     `MWP 순서 — 부조종사석 ${O.L} · 기장석 ${O.R}(반대) · 누름 자리도 함께(기장석 REV ${O.revR} · WARN ${O.ackR})`);
+  // MWP REV — 기장석 REV 를 실제로 누르면 그 MWP 의 REV 황색등 · 오른쪽 PFD · MFD2 만 통합모드(PFD + 대체 모드 EIS) · 다시 누르면 정상
+  const revPress = async k => { const [px, py] = await page.evaluate(k => { const c = document.querySelector(`#sim-ckpit canvas.kp-cv[data-kp="${k}"]`), r = c.getBoundingClientRect(), x = kpMwpX(k, KP_MWP_LAMP.REV[0], 22) + 11;
+    return [r.left + x * r.width / KP_ITEMS[k].w, r.top + 15 * r.height / KP_ITEMS[k].h]; }, k); await page.mouse.click(px, py); };
+  const revSt = () => page.evaluate(() => {
+    const seen = new Set(), f0 = window.drawEisRev;   // 대체 모드 EIS 를 그린 캔버스
+    window.drawEisRev = function (...a) { seen.add(cvs); return f0.apply(this, a); };
+    try { ckpitDraw(); } finally { window.drawEisRev = f0; }
+    const scr = [...document.querySelectorAll('#sim-ckpit canvas.ck-scr')].map(c => { const s = CKPIT_SCR[+c.dataset.i]; return `${s.k}${s.side}:${seen.has(s.k === 'pfd' ? c._pfdOff : c) ? 1 : 0}`; }).join(' ');
+    return { scr, L: kpMwpState('mwpL').rev, R: kpMwpState('mwpR').rev };
+  });
+  const V0 = await revSt();
+  await revPress('mwpR'); const V1 = await revSt();
+  // REV 통합모드에는 HALF 가 없다 — 그 쪽 MFD 의 FULL ↔ HALF 를 바꾸지 못한다(정상으로 돌아오면 원래 배치)
+  const H = await page.evaluate(() => { const s0 = sysSide, l0 = sysLayout; sysSide = 'R'; try { sysLayoutToggle(); return { keep: sysLayout === l0, l0 }; } finally { sysSide = s0; } });
+  await revPress('mwpL'); const V2 = await revSt();
+  await revPress('mwpR'); await revPress('mwpL'); const V3 = await revSt();
+  t.ok(V0.scr === 'pfdL:0 sysLL:0 sysR:0 pfdR:0' && !V0.L && !V0.R && V1.scr === 'pfdL:0 sysLL:0 sysR:1 pfdR:1' && !V1.L && V1.R
+    && V2.scr === 'pfdL:1 sysLL:1 sysR:1 pfdR:1' && V2.L && V2.R && V3.scr === V0.scr && !V3.L && !V3.R && H.keep,
+    `MWP REV — 기장석 누름 ${V1.scr}(REV 등 ${V1.R}) · HALF 막음 ${H.keep}(${H.l0}) · 부조종사석도 ${V2.scr} · 다시 누르면 정상 ${V3.scr}`);
 
   // 실제 누름 — 그림 좌표(칸 안)를 화면 좌표로
   const at = async (k, x, y) => page.evaluate(([k, x, y]) => {

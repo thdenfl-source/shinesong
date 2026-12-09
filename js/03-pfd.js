@@ -47,7 +47,13 @@ function pfdCanvasW() {
 // 그 아래 엔진 칸(TGT · NG · TQ · NP/NR)과 이어져 왼쪽 한 줄이 실기 대체 모드 EIS 가 된다.
 // 실기 PFD 처럼 속도계 · 고도계는 가운데 쪽으로 모아(왼쪽 EIS 칸 폭만큼 안쪽 · 좌우 대칭) 자세계는 늘 화면 전체 폭이다 —
 // 자세계 가운데와 HSI 가운데가 한 세로줄(화면 가운데)에 선다. 대체 모드 EIS 는 자세계 왼쪽 위 하늘에 얹힌다.
+// MWP REV 수동 통합모드(36-kuhsys.js mfdRevManual) — 그 쪽 PFD · MFD 는 화면이 작아도 대체 모드 EIS 를 얹는다.
+// 조종석 화면은 그리는 동안 pfdRevAs('L'|'R', fn) 로 쪽을 알린다(PFD 창은 SYSTEM 창이 맡은 쪽 — sysSide).
+let _pfdRevSide = null;
+function pfdRevAs(side, fn) { const p0 = _pfdRevSide; _pfdRevSide = side; try { return fn(); } finally { _pfdRevSide = p0; } }
+function pfdRevMan() { try { return typeof mfdRevManual === 'function' && mfdRevManual(); } catch (e) { return false; } }
 function pfdRevMode() {
+  if (pfdRevMan()) return true;
   try { if (typeof mfdPfdRev === 'function' && mfdPfdRev()) return true; } catch (e) { _swallow(e); }   // SYSTEM(MFD3/4) 꺼짐 → REV 대체 모드(36-kuhsys.js)
   try { return typeof sysScreenShown === 'function' && !sysScreenShown(); } catch (e) { return false; }
 }
@@ -80,7 +86,8 @@ function pfdLayout(W, H, ctrlH) {
   const crX2 = fitsInset ? crX0 : W - pad - raW;
   const insetX = crX2 + raW + 4, insetOn = fitsInset;
   // 대체 모드 — 왼쪽 엔진 칸 폭만큼 위쪽(자세계 왼쪽 위 하늘)에도 EIS 를 얹는다(좁은 화면에서는 하지 않는다)
-  const rev = inward && aiH >= 200 && pfdRevMode();
+  const man = pfdRevMan();
+  const rev = inward && (man ? aiH > 124 : aiH >= 200) && (man || pfdRevMode());
   return {
     usableH, tapW, vsiW, aiH, hsiH, pad, revOn: rev, sideOn, insetOn,
     side:  { x: sideX, y: FMA_H + 4, w: W - pad - sideX, h: aiH - FMA_H - 8 },
@@ -840,11 +847,11 @@ function pfdSysMsgs() {
 }
 let _mwpR = null;
 // MWP(주 경고 패널 · 교범 '주경고패널(MWP)') — FMA 오른쪽에 기장석(Pilot) 꼴: REV │ CAUT ◂PRESS TO RESET▸ WARN, 그 옆에 MSG(시스템 메시지).
-//   WARN · CAUT 를 누르면 승인(경고 해제) · REV 를 누르면 Reversionary Mode 강제 진입
+//   WARN · CAUT 를 누르면 승인(경고 해제) · REV 를 누르면 Reversionary Mode(PFD · MFD 통합모드) 켬 · 다시 누르면 정상
 //   소등: 빈 어두운 칸(글자 없음) · 점등 Day: WARN 적색 바탕 · CAUT · REV 어두운 칸에 황색 글자
 //   Night · NVG(UPPER DISPLAY 스위치): 칸 사이 'PRESS TO RESET' 화살표 · 가르는 줄이 녹색으로 빛난다(계기 조명 INST LTS)
 function drawMwp(L) {
-  if (cvs.dataset.noFcp && typeof CKPIT_KUH !== 'undefined' && CKPIT_KUH) return;   // 흰수리 조종석 — 계기판에 실물 MWP 가 따로 있다(36c-kuhpanel.js)
+  if ((cvs.dataset.noFcp || cvs._ckPfdOff) && typeof CKPIT_KUH !== 'undefined' && CKPIT_KUH) return;   // 흰수리 조종석(PFD · MFD) — 계기판에 실물 MWP 가 따로 있다(36c-kuhpanel.js)
   const fc = fmaCells(L.ai.x, L.ai.w), y = L.ai.y + FMA_MARGIN, h = FMA_BOX_H, bw = 32, gap = 3, sep = 5, rs = 6;   // sep — REV │ CAUT · rs — CAUT ◂▸ WARN 사이
   const offs = [0, bw + gap + sep, 2 * bw + gap + sep + rs], wAll = 3 * bw + gap + sep + rs;
   const pend = casAckPending(), x0 = fc.x0 + fc.total + 8, lt = typeof lampTestOn !== 'undefined' && lampTestOn;   // Lamp Test — 램프 모두
@@ -901,7 +908,7 @@ function pfdMwpHit(px, py) {
   const R = _mwpR; if (!R) return false;
   const inR = r => r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
   if (inR(R.WARN) || inR(R.CAUT)) { casAckAll('MWP'); return true; }
-  if (inR(R.REV)) { try { if (typeof mfdRevPress === 'function') mfdRevPress(); } catch (e) { _swallow(e); } return true; }   // REV — 2초 안에 대체 모드
+  if (inR(R.REV)) { try { if (typeof mfdRevPress === 'function') mfdRevPress(); } catch (e) { _swallow(e); } return true; }   // REV — 고장 대기면 2초 안에 대체 모드 · 아니면 내 자리 PFD · MFD 통합모드 켬 · 끔
   if (inR(R.MSG)) { uiToast('SYSTEM MESSAGE — ' + pfdSysMsgs().join(' · '), 'warn', 3000); return true; }
   return false;
 }
