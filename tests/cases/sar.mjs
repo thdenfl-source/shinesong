@@ -137,7 +137,7 @@ export async function run(page, t) {
       o.mode = _sarCam.mode; o.on = sarHoistCamOn();   // 큰 칸 가운데의 십자(흰색) — HUD 가 옮겨 그려졌는지
       const g = c.getContext('2d'), kk = Math.min(c.width / SYS_W, c.height / SYS_H);
       const ox = (c.width - SYS_W * kk) / 2, oy = (c.height - SYS_H * kk) / 2;
-      const cx = Math.round(ox + (227 + 383) * kk), cy = Math.round(oy + (49 + 287) * kk);
+      const cx = Math.round(ox + (sysBigX(227) + 383) * kk), cy = Math.round(oy + (49 + 287) * kk);
       const d = g.getImageData(cx - 40, cy - 3, 80, 7).data; let white = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i] > 110 && d[i + 1] > 110 && d[i + 2] > 110) white++;
       o.white = white;
