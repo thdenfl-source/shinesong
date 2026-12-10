@@ -128,7 +128,7 @@ function fdrGpxKml(fmt) {
 }
 // ── 파일 열기(지도 FDR 단추 · 강평 '📂 열기') — GPX · KML 항적을 강평에 올린다 ──
 //   기록은 멈추고(● REC 로 다시 켠다) 지도에 항적을 그린다 — ▶ · 3D 다시 보기 · 비행 저장 · 보고서는 그대로 쓴다
-function dbfImport() { dbfOpen(); gpxKmlPick(dbfImportText); }
+function dbfImport() { dbfOpen(); dbfPickAny(); }   // GPX · KML · HUMS(zip · HSD — 28b-hums.js)
 function dbfImportText(text, fname = 'file') {
   const pts = gpxKmlTrack(gpxKmlParse(text)), rows = _fdrFromPts(pts), nm = String(fname).replace(/[<>&"]/g, '');
   if (!rows) { uiAlert('파일에서 항적을 찾지 못했습니다.\n(GPX trk · rte · wpt / KML gx:Track · LineString)'); return false; }
@@ -177,7 +177,7 @@ function _fdrFromPts(pts) {
 // GPX 점 확장(있으면 p.x) — 로컬 이름 → 강평 칸. fdr:(urn:shinesong:fdr:1 — 이 앱 · HUMS 변환) ias kt · vs fpm · pitch · roll(오른쪽 +) ·
 //   heading(진북) · tq % · nr % / Garmin gpxtpx: · GPX 1.0 의 course(진북) · speed(m/s)
 const GPX_X = { __proto__: null, ias: 'ias', vs: 'vs', pitch: 'pit', roll: 'bnk', heading: 'hdg', course: 'crs', speed: 'gsMs', tq: 'tq', nr: 'nr' };
-const GPX_X_OUT = [['ias', 'ias', 1], ['vs', 'vs', 0], ['pit', 'pitch', 1], ['bnk', 'roll', 1], ['hdg', 'heading', 1], ['tq', 'tq', 1], ['nr', 'nr', 1]];
+const GPX_X_OUT = [['ias', 'ias', 1], ['vs', 'vs', 0], ['pit', 'pitch', 1], ['bnk', 'roll', 1], ['hdg', 'heading', 1], ['crs', 'course', 1], ['gsMs', 'speed', 2], ['tq', 'tq', 1], ['nr', 'nr', 1]];
 function gpxKmlParse(text) {
   const doc = new DOMParser().parseFromString(String(text || ''), 'application/xml');
   const all = (p, tag) => Array.from(p.getElementsByTagNameNS('*', tag));
@@ -252,7 +252,8 @@ const _dbfWin = appModal('dbf-wrap', {
     else if (k === 'rec') { fdr.on = !fdr.on; dbfRender(); }
     else if (k === 'csv') fdrSaveCsv();
     else if (k === 'gpx' || k === 'kml') fdrGpxKml(k);
-    else if (k === 'imp') gpxKmlPick(dbfImportText);
+    else if (k === 'imp') dbfPickAny();
+    else if (k === 'hums') humsPick();
     else if (k === 'clr') Promise.resolve(uiConfirm('비행 기록을 모두 지울까요?')).then(ok => { if (ok) { fdrClear(); _dbf.cur = -1; _dbf.live = true; _dbfMap(false); dbfRender(); } });
     else if (k === 'map') _dbfMap(!_dbf.track);
     else if (k === 'play') _dbfPlay(!_dbf.playT);
@@ -272,7 +273,7 @@ function _dbfBuild(w) {
     <div class="dbf-bar"><b>📋 비행 강평 (DEBRIEF)</b>
       <button class="sim-btn" data-dbf="rec"></button><button class="sim-btn" data-dbf="map">지도에 항적</button>
       <button class="sim-btn" data-dbf="csv">CSV 저장</button><button class="sim-btn" data-dbf="gpx" title="항적을 GPX 로 저장(자리 · 고도 · 시간)">GPX</button><button class="sim-btn" data-dbf="kml" title="항적을 KML 로 저장(Google Earth — gx:Track)">KML</button>
-      <button class="sim-btn" data-dbf="imp" title="GPX · KML 파일을 열어 강평 · 다시 보기">📂 열기</button><button class="sim-btn" data-dbf="save" title="이 기기에 비행을 저장(최대 30개)">비행 저장</button>
+      <button class="sim-btn" data-dbf="imp" title="GPX · KML · HUMS 파일을 열어 강평 · 다시 보기">📂 열기</button><button class="sim-btn" data-dbf="hums" title="흰수리 HUMS(zip · MFLIT.HSD)를 GPX · KML 로 바꾸고 강평에 올린다">🛩 HUMS</button><button class="sim-btn" data-dbf="save" title="이 기기에 비행을 저장(최대 30개)">비행 저장</button>
       <button class="sim-btn" data-dbf="list" title="저장한 비행 열기">저장 목록</button><button class="sim-btn" data-dbf="report" title="한 장짜리 강평 보고서(인쇄 · PDF)">보고서</button>
       <button class="sim-btn" data-dbf="clr">지우기</button>
       <button class="sim-btn dbf-x" data-dbf="close" title="닫기">✕</button></div>
