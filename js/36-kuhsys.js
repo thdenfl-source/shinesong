@@ -811,7 +811,7 @@ function perfMfdDraw(g, x, y, w, h) {
   g.fillText('Active Helicopter Performance', x + w / 2, y + 30);
   if (P) {
     const col1 = x + 20, col2 = x + w * 0.5 - 10;
-    const rows = [['Gross WT', `${Math.round(P.wt)} lb`, P.gwWarn ? '#ffb000' : '#fff'], ['PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`, '#fff'],
+    const rows = [['Gross WT', `${Math.round(P.wt)} lb` + (P.burn >= 1 ? ` (−${Math.round(P.burn)})` : ''), P.gwWarn ? '#ffb000' : '#fff'], ['PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`, '#fff'],
       [`MTA (${P.cfg.tql})`, `${P.mta.toFixed(1)}%`, '#2fe0e0'], ['Hover TQ IGE / OGE', `${P.ige.toFixed(1)} / ${P.oge.toFixed(1)}%`, P.ogeRed || P.igeRed ? '#ff3030' : '#3ad13a'],
       ['MAX GW AEO IGE/OGE', `${P.aeoIge} / ${P.aeoOge}`, P.aeoOge <= P.wt ? '#ffb000' : '#fff'], ['MAX GW OEI IGE/OGE', `${P.oeiIge} / ${P.oeiOge}`, P.oeiOge <= P.wt ? '#ffb000' : '#fff'],
       ['VNE', `${Math.round(P.vne)} kt`, '#fff'], ['MAX END', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`, '#fff'], ['MAX Range', `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt`, '#fff'],

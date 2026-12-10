@@ -174,7 +174,8 @@ function perfUseDefaults() {
     perfCfg.ai = (typeof ovhdGet === 'function') && (ovhdGet('engAi1') === 'ON' || ovhdGet('engAi2') === 'ON');
     cduRerender();
 }
-function _perfHoverAt(wt) { const { perfData, perfResults, calculatePerformance } = CDU_PERF; const w0 = perfData.weight; perfData.weight = String(wt); calculatePerformance(); const r = { ige: +perfResults.ige, oge: +perfResults.oge }; perfData.weight = w0; calculatePerformance(); return r; }
+// 그 무게의 호버 토크(PERF 고도 · 온도) — PERF 무게(perfData.weight)를 바꿔 끼우지 않는다(흰수리 총중량의 기준이 흔들린다 — 18-system.js)
+function _perfHoverAt(wt) { const r = CDU_PERF.perfHovAt(wt); return { ige: Math.round(r.ige * 10) / 10, oge: Math.round(r.oge * 10) / 10 }; }
 function _perfMaxGw(kind, avail) {
     let lo = 8000, hi = 22000;
     if (_perfHoverAt(lo)[kind] > avail) return lo;
@@ -182,9 +183,10 @@ function _perfMaxGw(kind, avail) {
     return Math.min(PERF_GW.max, Math.round(lo / 10) * 10);
 }
 function perfExt() {
-    const { perfData, perfResults, calculatePerformance, perfMtaAt, perfVsForTq } = CDU_PERF;
+    const { perfData, perfResults, calculatePerformance, perfMtaAt, perfVsForTq, perfGwNow, PERF_WT0 } = CDU_PERF;
     calculatePerformance();
-    const wt = parseFloat(perfData.weight) || 16000, alt = parseFloat(perfData.alt) || 0, temp = parseFloat(perfData.temp);
+    // wt — 지금 총중량(흰수리는 이륙중량에서 탄 연료를 뺀 값) · tow — PERF 에 넣은 무게
+    const wt = perfGwNow(), tow = parseFloat(perfData.weight) || PERF_WT0, alt = parseFloat(perfData.alt) || 0, temp = parseFloat(perfData.temp);
     const base = { D30M: +perfResults.mta30, S10M: +perfResults.mta10, 'S2.5M': +perfResults.mta25 }[perfCfg.tql];
     const pen = perfCfg.ai && perfCfg.ecs ? -18 : 0;
     const mta = (Number.isFinite(base) ? base : 0) + pen;
@@ -196,14 +198,16 @@ function perfExt() {
     // 순항
     const vne = typeof simVne === 'function' ? simVne(alt) : 160 - 2 * alt / 1000;
     const vy = +perfResults.vy || 70;
-    let fuel = 0, ff = 0;
-    try { fuel = fuelTotal(); const F = fuelFlow(); ff = (F.e1 || 0) + (F.e2 || 0) || F.total || 0; } catch (e) { _swallow(e); }
-    if (!(ff > 200)) ff = 1100;
-    const usable = Math.max(0, fuel - PERF_GW.reserve), drag = (perfCfg.eaux ? 0.25 : 0) + (perfCfg.srch ? 0.08 : 0) + (perfCfg.efs ? 0.12 : 0) + (perfCfg.hoist ? 0.07 : 0);
-    const endHr = usable / (ff * 0.85), rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3))), rngNm = usable / ff * rngSpd;
+    const usable = Math.max(0, fuelTotal() - PERF_GW.reserve), drag = (perfCfg.eaux ? 0.25 : 0) + (perfCfg.srch ? 0.08 : 0) + (perfCfg.efs ? 0.12 : 0) + (perfCfg.hoist ? 0.07 : 0);
+    const rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3)));
+    // 연료 흐름(두 엔진 pph) — 흰수리는 그 속도의 수평 비행 토크(지금 무게 · OGE 호버 기준)에서 HUMS 식(18-system.js fuelFlowAtTq) ·
+    //   다른 기종은 종전 어림(순항 1,100 · 체공 그 85%)
+    const ffAt = (v, k) => { const f = fuelFlowAtTq(tqRequiredAt(v, 0, oge)); return f ? 2 * f : 1100 * k; };
+    const ffEnd = ffAt(vy, 0.85), ffRng = ffAt(rngSpd, 1);
+    const endHr = usable / ffEnd, rngNm = usable / ffRng * rngSpd;
     const oeiMax = Math.min(120, vne), oeiMin = oei >= oge ? 0 : Math.min(vy, Math.round(20 + 3 * (oge - oei)));
     const roc = typeof perfVsForTq === 'function' ? Math.max(0, Math.round(perfVsForTq(mta - 0.62 * oge) / 10) * 10) : 0;
-    return { wt, alt, temp, mta, base, pen, ige, oge, oei, aeoIge, aeoOge, oeiIge, oeiOge, vne, vy, endHr, endSpd: Math.round(vy), rngNm, rngSpd, oeiMax, oeiMin, roc,
+    return { wt, tow, burn: tow - wt, ffEnd, ffRng, alt, temp, mta, base, pen, ige, oge, oei, aeoIge, aeoOge, oeiIge, oeiOge, vne, vy, endHr, endSpd: Math.round(vy), rngNm, rngSpd, oeiMax, oeiMin, roc,
              gwWarn: wt >= PERF_GW.max || wt <= PERF_GW.min, igeRed: ige > mta, ogeRed: oge > mta, cfg: Object.assign({}, perfCfg), usable, drag };
 }
 window.perfSnap = perfExt;
@@ -226,7 +230,8 @@ function renderPerfScreen(container, footer, title) {
         const P = perfExt(), row = (k, v, c) => `<div style="display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #1d252c;font-size:12px"><span style="color:#9ab">${k}</span><b style="color:${c || '#fff'}">${v}</b></div>`;
         const tog = (k, l) => `<div class="item-btn ${perfCfg[k] ? 'on' : ''}" data-act="perfCfgSet" data-arg='["${k}"]' style="flex:1;height:32px;font-size:10px">${l}<div class="status-line"></div></div>`;
         if (perfTab === 'Config') container.innerHTML = _perfTabs() +
-            row('Gross WT', `${Math.round(P.wt)} lb`, P.gwWarn ? '#ffb000' : '#fff') + row('PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`) +
+            row('Gross WT', `${Math.round(P.wt)} lb`, P.gwWarn ? '#ffb000' : '#fff') + (Math.abs(P.burn) >= 1 ? row('T/O WT · Fuel', `${Math.round(P.tow)} ${P.burn > 0 ? '−' : '+'} ${Math.round(Math.abs(P.burn))} lb`, '#9ab') : '') +
+            row('PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`) +
             `<div style="color:#567;font-size:9px;margin:8px 0 4px">Anti-Ice · ECS-H(둘 다면 가용 토크 −18%)</div><div style="display:flex;gap:5px">${tog('ai', 'ENG ANTI ICE')}${tog('ecs', 'ECS-H')}</div>` +
             `<div style="color:#567;font-size:9px;margin:8px 0 4px">TQ-L</div><div style="display:flex;gap:5px">${['D30M', 'S10M', 'S2.5M'].map(m => `<div class="item-btn ${perfCfg.tql === m ? 'on' : ''}" data-act="perfCfgSet" data-arg='["tql","${m}"]' style="flex:1;height:30px;font-size:10px">${m}<div class="status-line"></div></div>`).join('')}</div>` +
             `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag Factor ${P.drag.toFixed(2)}</div><div style="display:flex;gap:5px">${tog('eaux', 'E-AUX')}${tog('srch', 'SRCH LT')}${tog('efs', 'EFS')}${tog('hoist', 'E.HOIST')}</div>` +
@@ -268,6 +273,7 @@ function renderPerfScreen(container, footer, title) {
                 <div>
                     <div class="perf-label">GROSS WT (LBS)</div>
                     <div class="perf-val-box" data-act="switchMode" data-arg='["PERF_INPUT","weight"]' style="${PX.gwWarn ? 'color:#ffb000' : ''}">${perfData.weight}</div>
+                    ${Math.abs(PX.burn) >= 1 ? `<div class="perf-label" id="perf-gw-now" style="margin-top:2px;color:var(--text-cyan)">NOW ${Math.round(PX.wt)} (FUEL ${PX.burn > 0 ? '−' : '+'}${Math.round(Math.abs(PX.burn))})</div>` : ''}
                 </div>
                 <div>
                     <div class="perf-label">V/S (FPM)</div>

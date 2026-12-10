@@ -349,8 +349,9 @@ function tqRequired() { if (acFixedWing()) return cnTqRequired(); return tqRequi
 // 운동량 이론의 유도속도 비(vi/vi0) — 전진 속도 V(kt), 호버 유도속도 vi0(kt)
 function pwViRatio(V, vi0) { const v = V / vi0; return Math.sqrt(Math.sqrt(v ** 4 / 4 + 1) - v * v / 2); }
 // 그 '대기속도'·뱅크로 수평 비행할 때 필요한 토크(%) — 계기의 Vy 선도 이것으로 긋는다
-function tqRequiredAt(spd, bnk) {
-  const H = hoverTqRef(), V = Math.abs(spd);
+//   H — 호버 토크(기본은 지금 높이의 것 · PERF 순항 셈은 그 무게의 OGE 를 넘긴다)
+function tqRequiredAt(spd, bnk, H = hoverTqRef()) {
+  const V = Math.abs(spd);
   const n = 1 / Math.cos(Math.min(60, Math.abs(bnk)) * D2R);
   const b2 = acB206();
   const K = KUH_HUMS, ind = K ? K.ind : PW_IND;

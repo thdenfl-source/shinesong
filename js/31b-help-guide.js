@@ -153,6 +153,7 @@ const HELP_GUIDE_HTML = String.raw`
       <b>상승률 = 남는 토크 × 44fpm</b>(레버 토크 − 그 속도의 필요 토크). 그래서 100% 토크면 제자리는 약 <b>1,000fpm</b>,
       Vy 는 약 <b>2,300fpm</b>, 고속에서는 다시 줄어듭니다. 모자라면 <b>1% 당 38fpm</b> 으로 내려갑니다(한계 상승 3,000 · 강하 4,000fpm).
       이 값은 PERF 중량 <b>16,000lb</b> 기준이고 <b>무게에 반비례</b>합니다(남는 동력 ÷ 무게 — 20,000lb 면 80%).
+      흰수리는 PERF 무게가 <b>통상 이륙중량 18,300lb</b> 에서 시작해 <b>탄 연료만큼 가벼워집니다</b> — 호버 토크 · 상승률 · Vy · 자동회전이 그 무게를 따릅니다.
       필요 토크가 이미 무게·밀도고도를 담고 있어, 무겁고 덥고 높을수록 오토로테이션 강하율도 커집니다.<br>
       <b>토크는 레버를 약 0.25초 늦게</b> 따라갑니다(엔진·거버너). 레버를 급히 올리면 그동안 로터 회전이 모자란 몫을 내줘
       <b>NR 이 잠깐 처지고</b>, 급히 내리면 잠깐 넘쳤다가 돌아옵니다.<br>
@@ -615,9 +616,9 @@ const HELP_GUIDE_HTML = String.raw`
       AFCS FAIL 이면 130 KIAS 넘으면 IAS 주의.</li>
   <li><b>PERF(Helicopter PERF — FLM 4.9)</b>: CDU PERF 위쪽 <b>Config · Hover · Cruise</b> 탭 · <b>MFD 보기</b>(SYSTEM 창 Helicopter Performance).
       <ul>
-      <li><b>Config</b>: Gross WT(12,240 ~ 19,200 lb 밖이면 황색) · ENG ANTI ICE · ECS-H(둘 다면 가용 토크 −18%) · TQ-L(D30M · S10M · S2.5M) · Exterior(E-AUX · SRCH LT · EFS · E.HOIST — Drag Factor) · <b>Use Defaults</b>(지금 고도 · 외기).</li>
+      <li><b>Config</b>: Gross WT(지금 총중량 — 넣은 무게(흰수리 기본 이륙중량 18,300 lb · 그때 실은 연료 기준)에서 탄 연료를 뺀 값 · Hover 의 GROSS WT 아래 NOW · 연료 RESET 이면 넣은 무게로 · 12,240 ~ 19,200 lb 밖이면 황색) · ENG ANTI ICE · ECS-H(둘 다면 가용 토크 −18%) · TQ-L(D30M · S10M · S2.5M) · Exterior(E-AUX · SRCH LT · EFS · E.HOIST — Drag Factor) · <b>Use Defaults</b>(지금 고도 · 외기).</li>
       <li><b>Hover</b>: 가용 토크(MTA) · IGE/OGE 요구 토크(MTA 를 넘으면 적색) · Go/No-Go · MAX Gross WT IGE/OGE(AEO · OEI — 지금 무게 이하면 황색).</li>
-      <li><b>Cruise</b>: VNE · MAX END(최소동력 속도) · MAX Range(예비 340 lb 제외) · OEI MAX(120kt 까지) · OEI MIN · MAX ROC. (OEI · 순항은 교범 도표가 그림이라 근사)</li>
+      <li><b>Cruise</b>: VNE · MAX END(최소동력 속도) · MAX Range(예비 340 lb 제외 — 흰수리는 그 속도의 수평 토크에서 HUMS 연료 흐름으로) · OEI MAX(120kt 까지) · OEI MIN · MAX ROC. (OEI · 순항은 교범 도표가 그림이라 근사)</li>
       <li><b>H-V 선도</b>(MFD — 한 엔진 고장 · OEI 2.5분, 19,200 lb): 해면 ISA 0kt 25~210ft → 22kt 25~45ft, 4,000ft ISA+20 은 465ft · 37.5kt 까지(밀도고도로 잇는다). 지금 IAS · 바퀴 높이 점이 회피영역 안이면 적색.</li>
       </ul></li>
   <li><b>자리 · CDU1/CDU2 · MFD1~4</b>(CDU Setting 의 '자리'): 기장 — CDU2 · MFD2(PFD) · MFD4(SYSTEM) / 부기장 — CDU1 · MFD1 · MFD3. SYSTEM 창은 지상 전원을 넣으면 <b>HALF</b> 로 시작합니다(EIS 는 늘 왼쪽).
@@ -682,7 +683,8 @@ const HELP_GUIDE_HTML = String.raw`
   <li><b>SYSTEM 창</b>(창 탭 — CDU · MAP · 3D · UPPER 옆, 제일 왼쪽 PFD 창의 탭에도 있어 PFD 자리에 띄울 수 있습니다 — PFD 탭으로 돌아옵니다): 실기 MFD 계통 화면. 왼쪽 띠에 TGT · NG · EOT · EOP · MGB · Fuel F · Fuel P · HYD P ·
       Fuel QTY · Battery · ACCP, 위 줄에 END(남은 연료 ÷ 연료 흐름) · FLT(비행 시간) · DNALT. 지금 갖춘 화면은 <b>Fuel</b> —
       Left · Total · Right · AUX, 탱크(FWD · FT1 · FT2 · AFT · F5)의 양과 채움, 엔진마다 PPH · 연료 압력, 경고 칸(PRESS LOW · FUEL LOW ·
-      FUEL IMBALANCE 는 걸리면 호박색). 연료는 시뮬 시계가 돌 때 엔진 토크를 따라 줄고(배속 반영), 집합 탱크(FT1 · FT2)는 주 탱크에서
+      FUEL IMBALANCE 는 걸리면 호박색). 연료는 시뮬 시계가 돌 때 엔진 토크를 따라 줄고(배속 반영 · 흰수리는 실기 HUMS FF1 · FF2 에 맞춘
+      엔진마다 <b>192 + 4.76 × 토크 pph</b> · IDLE 135 — 토크 75% 면 두 엔진 약 1,100pph · 강평 HUMS 다시 보기는 기록한 값), 집합 탱크(FT1 · FT2)는 주 탱크에서
       채워 둡니다. <b>AUX 탱크</b>(EXT AUX1 왼쪽 · EXT AUX2 오른쪽)에는 처음 <b>525 lbs 씩</b>(합 1050) 들어 있고, LOWER 창 FUEL 패널의 <b>AUX1/AUX2 XFER</b> 로
       주 탱크에 보냅니다 — <b>AUTO</b>: 그쪽 주 탱크가 100 lbs 넘게 비면 이송 펌프가 저절로 돌고 거의 차면 멈춤 · <b>ON</b>: 주 탱크가 찰 때까지 늘 · <b>OFF</b>: 안 보냄.
       펌프가 돌 때만 Fuel 화면에 <b>TP</b> 심벌(AUX1 칸 · AUX2 의 TP1/TP2)이 나오고 이송 배관이 녹색이 됩니다.
