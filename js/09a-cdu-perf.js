@@ -191,8 +191,10 @@ const CDU_PERF = (function () {
         const mta30 = mta30At(cAlt, cTemp, true);
         if (mta30 != null) {
             perfResults.mta30 = mta30.toFixed(1);
-            perfResults.mta10 = (mta30 + 7).toFixed(1); 
-            perfResults.mta25 = (mta30 + 11).toFixed(1); 
+            // 한 엔진 10분 · 2.5분 — 걸이 'perfMtaK'(흰수리 — 교범 표의 30분 대비 비 · 36e-kuhflm.js) · 없으면 +7 · +11
+            const k = appHookPipe('perfMtaK', null, cAlt, cTemp);
+            perfResults.mta10 = (k ? mta30 * k.k10 : mta30 + 7).toFixed(1);
+            perfResults.mta25 = (k ? mta30 * k.k25 : mta30 + 11).toFixed(1);
         } else {
             perfResults.mta30 = "N/A"; perfResults.mta10 = "N/A"; perfResults.mta25 = "N/A";
         }

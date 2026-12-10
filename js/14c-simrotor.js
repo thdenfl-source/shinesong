@@ -85,7 +85,7 @@ function vrsK() {
 }
 let simVrs = 0;
 function simVrsOn() { return simModeOn && simVrs > 0.3; }
-// ── VNE · 후퇴익 실속 ── VNE 는 해면 160kt, 고도 1,000ft 마다 2kt 준다. 넘기면 후퇴익 쪽(CW 로터 → 오른쪽)
+// ── VNE · 후퇴익 실속 ── VNE 는 해면 160kt, 고도 1,000ft 마다 2kt 준다(흰수리는 교범 식 — 밀도고도 · 총중량). 넘기면 후퇴익 쪽(CW 로터 → 오른쪽)
 // 으로 구르고 기수가 든다 — 넘긴 1kt 당 초당 0.8°·0.5° 씩 쌓여 조종간 자세에 더해진다(VNE 아래로 줄이면 풀린다).
 const VNE_SL = 160, VNE_PER_KFT = 2, RBS_ROLL = 0.8, RBS_PITCH = 0.5, RBS_MAX_ROLL = 30, RBS_MAX_PITCH = 15;
 let simRbs = { r: 0, p: 0 };
@@ -101,6 +101,11 @@ function simVne(altFt = S.alt) {
   }
   if (acIs('s92')) { const P = TUNE.s92Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // S-92 — 165kt
   if (acIs('ka32')) { const P = TUNE.ka32Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // KA-32 — 140kt(260km/h)
+  if (KUH_HUMS && typeof kuhVne === 'function') {   // 흰수리 — 교범 동력 VNE(밀도고도 · 총중량 — 36e-kuhflm.js · E-AUX 130 은 simVneLim)
+    let oat = 15 - 1.98 * altFt / 1000, w = 16000;
+    try { oat = oatNowC() + 1.98 * ((S.alt || 0) - altFt) / 1000; if (typeof perfWeightLb === 'function') w = perfWeightLb(); } catch (e) { _swallow(e); }
+    return kuhVne(densityAltFt(altFt, oat), w, false).on;
+  }
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)

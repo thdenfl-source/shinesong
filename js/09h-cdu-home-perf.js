@@ -166,9 +166,13 @@ function openUbikais() {
 //   Cruise: VNE(E-AUX 130) · MAX END(최소동력 속도 ≈ Vy) · MAX Range(예비 340 lb 빼고) · OEI MAX(120kt 까지) · OEI MIN · MAX ROC ·
 //     흰수리: 자동회전 최소 강하율(75kt) · 최대 활공(100kt — 교범 3.2) · 블레이드 실속 시작 속도(경사 30 · 45 · 60°)
 //   W/B(흰수리): 종횡 무게중심 · 한계 도표 · PERF 총중량에 넣기(36e-kuhflm.js kuhWbTab)
-//   (OEI · 순항 값은 교범 도표가 그림이라 PERF 표 · SIM 모형에서 근사 — 바꾸기 쉬운 셈)
+//   흰수리 PERF 보완(36e-kuhflm.js ⑥ — 올린 교범 도표 정리 자료): MTA 10 · 2.5분 표 비 · S10M · S2.5M 은 한 엔진 정격(호버 요구 ×2) ·
+//     바퀴 높이 IGE · 최대 호버 높이 · ICING(호버 +4% · 순항 ×1.16) · 외부 장착물 항력 ΔF · 맞바람 · 외부 하중 MAX GW 19,700 ·
+//     순항 훑기(MAX END · RANGE · Vh(MCP 100%) · OEI 속도 구간 — ETF 0.85) · VNE 동력/무동력 · ROC AEO/OEI · 순항 · 호버 토크 도표
+//   (다른 기종의 OEI · 순항 값은 PERF 표 · SIM 모형에서 근사 — 바꾸기 쉬운 셈)
 let perfTab = 'Hover';
-const perfCfg = { ai: false, ecs: false, tql: 'D30M', eaux: false, srch: false, efs: false, hoist: false };
+// wh — 바퀴 높이(ft · IGE) · hw — 맞바람(kt · 항속) · ice — 착빙(호버 +4% · 순항 ×1.16) · efsX · flirX · cmdsX — 떼어 낸 장비(항력 ΔF −)
+const perfCfg = { ai: false, ecs: false, tql: 'D30M', eaux: false, srch: false, efs: false, hoist: false, ice: false, efsX: false, flirX: false, cmdsX: false, wh: 10, hw: 0 };
 const PERF_GW = { min: 12240, max: 19200, reserve: 340 };
 function perfSetTab(t) { perfTab = t; cduRerender(); }
 function perfCfgSet(k, v) {
@@ -183,49 +187,82 @@ function perfUseDefaults() {
     cduRerender();
 }
 // 그 무게의 호버 토크(PERF 고도 · 온도) — PERF 무게(perfData.weight)를 바꿔 끼우지 않는다(흰수리 총중량의 기준이 흔들린다 — 18-system.js)
-function _perfHoverAt(wt) { const r = CDU_PERF.perfHovAt(wt); return { ige: Math.round(r.ige * 10) / 10, oge: Math.round(r.oge * 10) / 10 }; }
+//   흰수리는 착빙 뒤 +4% · 바퀴 높이(Config)의 IGE(36e kuhHovAdj)
+function _perfHoverAt(wt) {
+    let r = CDU_PERF.perfHovAt(wt);
+    if (KUH_HUMS) r = kuhHovAdj(r.ige, r.oge);
+    return { ige: Math.round(r.ige * 10) / 10, oge: Math.round(r.oge * 10) / 10 };
+}
+function _perfGwCap() { return KUH_HUMS ? kuhGwMax() : PERF_GW.max; }   // 흰수리 외부 하중 · 호이스트 하중이면 19,700(W/B)
 function _perfMaxGw(kind, avail) {
     let lo = 8000, hi = 22000;
     if (_perfHoverAt(lo)[kind] > avail) return lo;
     for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (_perfHoverAt(m)[kind] <= avail) lo = m; else hi = m; }
-    return Math.min(PERF_GW.max, Math.round(lo / 10) * 10);
+    return Math.min(_perfGwCap(), Math.round(lo / 10) * 10);
 }
 function perfExt() {
     const { perfData, perfResults, calculatePerformance, perfMtaAt, perfVsForTq, perfGwNow, PERF_WT0 } = CDU_PERF;
     calculatePerformance();
     // wt — 지금 총중량(흰수리는 이륙중량에서 탄 연료를 뺀 값) · tow — PERF 에 넣은 무게
     const wt = perfGwNow(), tow = parseFloat(perfData.weight) || PERF_WT0, alt = parseFloat(perfData.alt) || 0, temp = parseFloat(perfData.temp);
-    if (KUH_HUMS) perfCfg.eaux = kuhEaftOn();
+    const oat = Number.isFinite(temp) ? temp : 15, K = KUH_HUMS, MG = TUNE.kuhFlm.mgb;
+    if (K) perfCfg.eaux = kuhEaftOn();
     const base = { D30M: +perfResults.mta30, S10M: +perfResults.mta10, 'S2.5M': +perfResults.mta25 }[perfCfg.tql];
     const pen = -((perfCfg.ai ? 14 : 0) + (perfCfg.ecs ? 4 : 0));   // 방빙 −14 · 히터 −4(둘 다 −18 — 교범 4.2)
-    const tr = KUH_HUMS ? kuhTqRatio(Number.isFinite(temp) ? temp : 15) : 1;   // ATF/ETF 토크 계수
+    const tr = K ? kuhTqRatio(oat) : 1;   // ATF/ETF 토크 계수
     const eng = (Number.isFinite(base) ? base : 0) * tr + pen;
-    const mgb = KUH_HUMS ? TUNE.kuhFlm.mgb[{ D30M: 'aeo5', S10M: 'oeiCont', 'S2.5M': 'oei25' }[perfCfg.tql]] : Infinity;
+    const mgb = K ? MG[{ D30M: 'aeo5', S10M: 'oeiCont', 'S2.5M': 'oei25' }[perfCfg.tql]] : Infinity;
     const mta = Math.min(eng, mgb), mgbCap = eng > mgb;   // 엔진이 더 낼 수 있어도 주 기어박스 한계까지(교범 4.9 MFD 예 — 엔진 117% · MTA 114%)
-    const ige = +perfResults.ige, oge = +perfResults.oge;
-    // OEI — 한 엔진 2.5분 165% 를 두 엔진 몫(82.5%)으로, 그날 대기에 비례해 줄인다(근사)
-    const m25sl = (typeof perfMtaAt === 'function' ? perfMtaAt(0, 15) : 120) + 11;
-    const oei = Math.max(0, 82.5 * Math.min(1, (+perfResults.mta25 || 0) * tr / m25sl) + pen / 2);
-    const aeoIge = _perfMaxGw('ige', mta), aeoOge = _perfMaxGw('oge', mta), oeiIge = _perfMaxGw('ige', oei), oeiOge = _perfMaxGw('oge', oei);
+    // 흰수리 S10M · S2.5M — 한 엔진 정격(남은 엔진 하나의 토크 %) · 호버 요구 토크는 두 배(oeiX)로 견준다
+    const oeiX = K && perfCfg.tql !== 'D30M' ? 2 : 1;
+    const ige10 = +perfResults.ige, oge10 = +perfResults.oge;
+    const KH = K ? kuhHovAdj(ige10, oge10) : null;   // 흰수리 — 착빙 뒤 +4% · 바퀴 높이의 IGE
+    const ige = (KH ? KH.ige : ige10) * oeiX, oge = (KH ? KH.oge : oge10) * oeiX;
+    const single = r => Math.max(0, Math.min(MG[r === 'mta10' ? 'oeiCont' : 'oei25'], (+perfResults[r] || 0) * tr + pen));   // 흰수리 한 엔진 가용
+    // OEI MAX GW — 두 엔진 몫으로 견준다: 흰수리는 한 엔진 정격(S10M 고르면 10분 · 아니면 2.5분)의 반 · 다른 기종은 165% 의 반(82.5%)을 그날 대기 비로 줄인 근사
+    let oei;
+    if (K) oei = single(perfCfg.tql === 'S10M' ? 'mta10' : 'mta25') / 2;
+    else { const m25sl = (typeof perfMtaAt === 'function' ? perfMtaAt(0, 15) : 120) + 11; oei = Math.max(0, 82.5 * Math.min(1, (+perfResults.mta25 || 0) * tr / m25sl) + pen / 2); }
+    const mtaAeo = K ? Math.max(0, Math.min((+perfResults.mta30 || 0) * tr + pen, MG.aeo5)) : mta;   // 흰수리 AEO MAX GW 는 언제나 D30M
+    const aeoIge = _perfMaxGw('ige', mtaAeo), aeoOge = _perfMaxGw('oge', mtaAeo), oeiIge = _perfMaxGw('ige', oei), oeiOge = _perfMaxGw('oge', oei);
+    const gwCap = _perfGwCap(), da = densityAltFt(alt, oat);
+    const maxHovHt = KH ? kuhMaxHovHt(mta / oeiX, KH.ige10, KH.oge) : null;   // 최대 호버 높이(ft · 999 = OGE)
     // 순항
-    const vne = Math.min(typeof simVne === 'function' ? simVne(alt) : 160 - 2 * alt / 1000, kuhEaftOn() ? TUNE.kuhFlm.eaft.vne : Infinity);
     const vy = +perfResults.vy || 70;
-    const usable = Math.max(0, fuelTotal() - PERF_GW.reserve), drag = (perfCfg.eaux ? 0.25 : 0) + (perfCfg.srch ? 0.08 : 0) + (perfCfg.efs ? 0.12 : 0) + (perfCfg.hoist ? 0.07 : 0);
-    const rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3)));
-    // 연료 흐름(두 엔진 pph) — 흰수리는 그 속도의 수평 비행 토크(지금 무게 · 실기 OGE 호버 기준 — 01-state.js hovOgeReal)에서
-    //   HUMS 식(18-system.js fuelFlowAtTq) · 다른 기종은 종전 어림(순항 1,100 · 체공 그 85%)
-    const ffAt = (v, k) => { const f = fuelFlowAtTq(tqRequiredAt(v, 0, hovOgeReal(oge))); return f ? 2 * f : 1100 * k; };
-    const ffEnd = ffAt(vy, 0.85), ffRng = ffAt(rngSpd, 1);
-    const endHr = usable / ffEnd, rngNm = usable / ffRng * rngSpd;
-    const oeiMax = Math.min(120, vne), oeiMin = oei >= oge ? 0 : Math.min(vy, Math.round(20 + 3 * (oge - oei)));
-    const roc = typeof perfVsForTq === 'function' ? Math.max(0, Math.round(perfVsForTq(mta - 0.62 * oge) / 10) * 10) : 0;
+    const usable = Math.max(0, fuelTotal() - PERF_GW.reserve);
+    const drag = K ? kuhDragDf() : (perfCfg.eaux ? 0.25 : 0) + (perfCfg.srch ? 0.08 : 0) + (perfCfg.efs ? 0.12 : 0) + (perfCfg.hoist ? 0.07 : 0);
+    const H = hovOgeReal(oge10);   // 실기 OGE 호버(HUMS 비) — SIM 수평 비행 토크의 기준
+    let vne, vneOff = null, endHr, endSpd, rngNm, rngSpd, ffEnd, ffRng, oeiMax, oeiMin, roc, rocOei = null, vh = null, mcp = null, oei1 = null, C = null;
+    if (K) {
+        // 흰수리 — 교범 VNE · 20kt ~ VNE 순항 훑기(36e kuhCruise)
+        const V = kuhVne(da, wt); vne = V.on; vneOff = V.off;
+        mcp = Math.max(0, Math.min((+perfResults.mta30 || 0) * tr + pen, MG.aeoCont));   // 두 엔진 연속(70kt 위 MGB 100%)
+        oei1 = Math.max(0, Math.min((+perfResults.mta25 || 0) * kuhTqRatio(oat, Math.min(kuhFlm.atf, 0.85)) + pen, MG.oei25));   // OEI 순항 — ETF 0.85 엔진(교범 보수)
+        C = kuhCruise({ pa: alt, oat, H, df: drag, ice: perfCfg.ice, hw: perfCfg.hw, ai: perfCfg.ai, ecs: perfCfg.ecs, vne, mcp, oei1 });
+        const R = C.rng || Object.assign({ gs: Math.max(10, kuhTas(C.end.v, alt, oat) - perfCfg.hw) }, C.end);
+        ffEnd = C.end.ff; ffRng = R.ff; endSpd = C.end.v; rngSpd = R.v; vh = C.vh;
+        endHr = usable / Math.max(1, ffEnd); rngNm = usable / Math.max(1, ffRng) * R.gs;
+        oeiMax = C.oeiMax || 0; oeiMin = C.oeiMin;
+        const rqVy = C.rq(Math.round(vy));
+        roc = Math.round(perfVsForTq(mcp - rqVy) / 10) * 10;                                  // AEO — 두 엔진 연속 − Vy 수평 토크
+        rocOei = Math.round(perfVsForTq((single('mta10') - 2 * rqVy) / 2) / 10) * 10;          // OEI — 한 엔진 10분 − 두 배 Vy 토크(두 엔진 몫으로)
+    } else {
+        vne = Math.min(typeof simVne === 'function' ? simVne(alt) : 160 - 2 * alt / 1000, kuhEaftOn() ? TUNE.kuhFlm.eaft.vne : Infinity);
+        rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3)));
+        // 연료 흐름(두 엔진 pph) — 종전 어림(순항 1,100 · 체공 그 85%)
+        const ffAt = (v, k) => { const f = fuelFlowAtTq(tqRequiredAt(v, 0, H)); return f ? 2 * f : 1100 * k; };
+        ffEnd = ffAt(vy, 0.85); ffRng = ffAt(rngSpd, 1); endSpd = Math.round(vy);
+        endHr = usable / ffEnd; rngNm = usable / ffRng * rngSpd;
+        oeiMax = Math.min(120, vne); oeiMin = oei >= oge ? 0 : Math.min(vy, Math.round(20 + 3 * (oge - oei)));
+        roc = typeof perfVsForTq === 'function' ? Math.max(0, Math.round(perfVsForTq(mta - 0.62 * oge) / 10) * 10) : 0;
+    }
     // 흰수리 — 자동회전(교범 3.2 · 그 무게 · 대기로 옮김 — 01-state.js kuhAutoRod) · 블레이드 실속 시작 속도(36e kuhStallIas)
-    const H = hovOgeReal(oge), a75 = kuhAutoRod(75, tqRequiredAt(75, 0, H), wt), a100 = kuhAutoRod(100, tqRequiredAt(100, 0, H), wt);
-    const da = densityAltFt(alt, Number.isFinite(temp) ? temp : 15);
-    const stall = KUH_HUMS ? [30, 45, 60].map(b => Math.round(kuhStallIas(b, wt, da, vne))) : null;
-    return { wt, tow, burn: tow - wt, ffEnd, ffRng, alt, temp, mta, base, pen, tr, eng, mgb, mgbCap, ige, oge, oei, aeoIge, aeoOge, oeiIge, oeiOge, vne, vy, endHr, endSpd: Math.round(vy), rngNm, rngSpd, oeiMax, oeiMin, roc,
+    const a75 = kuhAutoRod(75, tqRequiredAt(75, 0, H), wt), a100 = kuhAutoRod(100, tqRequiredAt(100, 0, H), wt);
+    const stall = K ? [30, 45, 60].map(b => Math.round(kuhStallIas(b, wt, da, vne))) : null;
+    return { wt, tow, burn: tow - wt, ffEnd, ffRng, alt, temp, da, mta, base, pen, tr, eng, mgb, mgbCap, oeiX, ige, oge, oei, mtaAeo, aeoIge, aeoOge, oeiIge, oeiOge, gwCap, maxHovHt,
+             vne, vneOff, vy, endHr, endSpd, rngNm, rngSpd, oeiMax, oeiMin, roc, rocOei, vh, mcp, oei1, curve: C ? C.curve : null, H,
              autoRod: a75 ? Math.round(a75.rod / 10) * 10 : null, glide: a100 && a100.glide ? Math.round(a100.glide * 100) / 100 : null, stall, eaft: kuhEaftOn(),
-             gwWarn: wt >= PERF_GW.max || wt <= PERF_GW.min, igeRed: ige > mta, ogeRed: oge > mta, cfg: Object.assign({}, perfCfg), usable, drag };
+             gwWarn: wt >= gwCap || wt <= PERF_GW.min, igeRed: ige > mta, ogeRed: oge > mta, cfg: Object.assign({}, perfCfg), usable, drag };
 }
 window.perfSnap = perfExt;
 function _perfTabs() {
@@ -251,23 +288,44 @@ function renderPerfScreen(container, footer, title) {
     if (perfTab !== 'Hover') {
         const P = perfExt(), row = (k, v, c) => `<div style="display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #1d252c;font-size:12px"><span style="color:#9ab">${k}</span><b style="color:${c || '#fff'}">${v}</b></div>`;
         const tog = (k, l) => `<div class="item-btn ${perfCfg[k] ? 'on' : ''}" data-act="perfCfgSet" data-arg='["${k}"]' style="flex:1;height:32px;font-size:10px">${l}<div class="status-line"></div></div>`;
+        const K = KUH_HUMS, sq = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+        // 흰수리 — 외부 장착물 항력 ΔF(sq ft · 36e KUH_PF.dF) 단추 · 바퀴 높이 · 맞바람
+        const togF = (k, l) => `<div class="item-btn ${perfCfg[k] ? 'on' : ''}" data-act="perfCfgSet" data-arg='["${k}"]' style="flex:1;height:32px;font-size:9px;line-height:1.15">${l}<br><span style="color:#9ab;font-size:8px">${sq(KUH_PF.dF[k])}</span><div class="status-line"></div></div>`;
+        const stp = (k, l, u, d) => `<div style="flex:1;display:flex;align-items:center;gap:3px;font-size:10px;white-space:nowrap"><span style="flex:1;color:#9ab">${l}</span>` +
+            `<div class="item-btn" data-act="perfStep" data-arg='["${k}",${-d}]' style="width:26px;height:24px">−</div><b id="perf-${k}" style="min-width:38px;text-align:center">${perfCfg[k]} ${u}</b>` +
+            `<div class="item-btn" data-act="perfStep" data-arg='["${k}",${d}]' style="width:26px;height:24px">+</div></div>`;
         if (perfTab === 'Config') container.innerHTML = _perfTabs() +
-            row('Gross WT', `${Math.round(P.wt)} lb`, P.gwWarn ? '#ffb000' : '#fff') + (Math.abs(P.burn) >= 1 ? row('T/O WT · Fuel', `${Math.round(P.tow)} ${P.burn > 0 ? '−' : '+'} ${Math.round(Math.abs(P.burn))} lb`, '#9ab') : '') +
-            row('PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`) +
-            `<div style="color:#567;font-size:9px;margin:8px 0 4px">Anti-Ice · ECS-H(가용 토크 −14% · −4% · 둘 다 −18%)</div><div style="display:flex;gap:5px">${tog('ai', 'ENG ANTI ICE')}${tog('ecs', 'ECS-H')}</div>` +
-            (KUH_HUMS ? `<div style="display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10px"><span style="flex:1;color:#9ab">ATF/ETF ${kuhFlm.atf.toFixed(2)} → TQ RATIO <b style="color:var(--text-cyan)">${P.tr.toFixed(3)}</b></span>` +
+            row('Gross WT', `${Math.round(P.wt)} lb${K ? ` (MAX ${P.gwCap.toLocaleString()})` : ''}`, P.gwWarn ? '#ffb000' : '#fff') + (Math.abs(P.burn) >= 1 ? row('T/O WT · Fuel', `${Math.round(P.tow)} ${P.burn > 0 ? '−' : '+'} ${Math.round(Math.abs(P.burn))} lb`, '#9ab') : '') +
+            row('PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C${K ? ` · DA ${Math.round(P.da)}` : ''}`) +
+            `<div style="color:#567;font-size:9px;margin:8px 0 4px">Anti-Ice · ECS-H(가용 토크 −14% · −4% · 둘 다 −18%)${K ? ' · ICING(호버 +4% · 순항 ×1.16)' : ''}</div><div style="display:flex;gap:5px">${tog('ai', 'ENG ANTI ICE')}${tog('ecs', 'ECS-H')}${K ? tog('ice', 'ICING') : ''}</div>` +
+            (K ? `<div style="display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10px"><span style="flex:1;color:#9ab">ATF/ETF ${kuhFlm.atf.toFixed(2)} → TQ RATIO <b style="color:var(--text-cyan)">${P.tr.toFixed(3)}</b></span>` +
                 `<div class="item-btn" data-act="kuhAtfStep" data-arg='[-0.01]' style="width:30px;height:26px">−</div><div class="item-btn" data-act="kuhAtfStep" data-arg='[0.01]' style="width:30px;height:26px">+</div>` +
                 `<div class="item-btn ${kuhFlm.ias ? 'on' : ''}" data-act="kuhIasToggle" style="width:74px;height:26px;font-size:9px">IAS CORR 7-18<div class="status-line"></div></div></div>` : '') +
-            `<div style="color:#567;font-size:9px;margin:8px 0 4px">TQ-L</div><div style="display:flex;gap:5px">${['D30M', 'S10M', 'S2.5M'].map(m => `<div class="item-btn ${perfCfg.tql === m ? 'on' : ''}" data-act="perfCfgSet" data-arg='["tql","${m}"]' style="flex:1;height:30px;font-size:10px">${m}<div class="status-line"></div></div>`).join('')}</div>` +
-            `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag Factor ${P.drag.toFixed(2)}</div><div style="display:flex;gap:5px">${tog('eaux', 'E-AUX')}${tog('srch', 'SRCH LT')}${tog('efs', 'EFS')}${tog('hoist', 'E.HOIST')}</div>` +
-            (P.eaft ? `<div style="color:#ffb000;font-size:9px;margin-top:4px">E-AUX(EAFT) 장착 — HW ${TUNE.kuhFlm.eaft.hw} lb · 연료 최대 ${TUNE.kuhFlm.eaft.fuel.toLocaleString()} lb · VNE ${TUNE.kuhFlm.eaft.vne} KIAS · 착빙 조건 비행 금지</div>` : '') +
+            `<div style="color:#567;font-size:9px;margin:8px 0 4px">TQ-L${K ? '(S10M · S2.5M — 한 엔진 정격 · 호버 요구 ×2)' : ''}</div><div style="display:flex;gap:5px">${['D30M', 'S10M', 'S2.5M'].map(m => `<div class="item-btn ${perfCfg.tql === m ? 'on' : ''}" data-act="perfCfgSet" data-arg='["tql","${m}"]' style="flex:1;height:30px;font-size:10px">${m}<div class="status-line"></div></div>`).join('')}</div>` +
+            (K ? `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag ΔF <b id="perf-df" style="color:var(--text-cyan)">${sq(P.drag)}</b> sq ft</div>` +
+                `<div style="display:flex;gap:5px">${togF('eaux', 'E-AUX')}${togF('srch', 'SRCH LT')}${togF('hoist', 'E.HOIST')}</div>` +
+                `<div style="display:flex;gap:5px;margin-top:4px">${togF('efsX', 'EFS OFF')}${togF('flirX', 'FLIR OFF')}${togF('cmdsX', 'CMDS OFF')}</div>` +
+                `<div style="display:flex;gap:8px;margin-top:6px">${stp('wh', 'WHEEL HT', 'ft', 2)}${stp('hw', 'HEADWIND', 'kt', 5)}</div>`
+              : `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag Factor ${P.drag.toFixed(2)}</div><div style="display:flex;gap:5px">${tog('eaux', 'E-AUX')}${tog('srch', 'SRCH LT')}${tog('efs', 'EFS')}${tog('hoist', 'E.HOIST')}</div>`) +
+            (P.eaft ? `<div style="color:#ffb000;font-size:9px;margin-top:4px">E-AUX(EAFT) 장착 — HW ${TUNE.kuhFlm.eaft.hw} lb · 연료 최대 ${TUNE.kuhFlm.eaft.fuel.toLocaleString()} lb · VNE ${TUNE.kuhFlm.eaft.vne} KIAS · 착빙 조건 비행 금지${perfCfg.ice ? ' — <b style="color:#ff3030">ICING</b>' : ''}</div>` : '') +
             `<div style="display:flex;gap:5px;margin-top:10px"><div class="item-btn" data-act="perfUseDefaults" style="flex:1;height:32px;font-size:11px">Use Defaults(지금 고도 · 외기)</div></div>`;
+        else if (K) {   // 흰수리 Cruise — 순항 토크 도표 · 교범 셈(36e kuhCruise)
+            const vhTq = (P.curve.find(c => c[0] === P.vh) || [0, 0])[1];
+            container.innerHTML = _perfTabs() + `<div style="flex-shrink:0">${kuhCrzSvg(P)}</div>` +
+                row('VNE ON / OFF', `${Math.round(P.vne)} / ${Math.round(P.vneOff)} KIAS${P.eaft ? ' (E-AUX)' : ''}`, P.eaft ? '#ffb000' : '#fff') +
+                row('MAX END Time / SPD', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt · ${Math.round(P.ffEnd)} pph`) +
+                row(`MAX Range / SPD${perfCfg.hw ? ` (HW ${perfCfg.hw})` : ''}`, `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt · ${Math.round(P.ffRng)} pph`) +
+                row('Vh / REQ TQ', `${P.vh} kt / ${vhTq.toFixed(1)}% (MCP ${P.mcp.toFixed(0)})`) +
+                row('OEI SPD MIN – MAX', P.oeiMin == null ? 'NO OEI LEVEL FLT' : `${P.oeiMin} – ${P.oeiMax} kt`, P.oeiMin == null ? '#ff3030' : P.oeiMin > 0 ? '#ffb000' : '#fff') +
+                row('MAX ROC AEO / OEI', `${P.roc} / ${P.rocOei} fpm`, P.rocOei < 0 ? '#ffb000' : '#fff') +
+                (P.autoRod ? row('AUTO MIN ROD / SPD', `${P.autoRod.toLocaleString()} fpm / 75 kt`) + row('AUTO MAX GLIDE / SPD', `${P.glide} NM/1,000ft / 100 kt`) : '') +
+                (P.stall ? row('BLADE STALL 30° · 45° · 60°', `${P.stall.join(' · ')} kt`) : '') +
+                `<div style="color:#567;font-size:9px;margin-top:8px">연료 ${Math.round(P.usable + PERF_GW.reserve)} lb — 예비 ${PERF_GW.reserve} lb 를 빼고 셈합니다 · ΔF ${sq(P.drag)} sq ft${perfCfg.ice ? ' · 착빙 ×1.16' : ''} · OEI 는 ETF 0.85 엔진(교범 보수)</div>`;
+        }
         else container.innerHTML = _perfTabs() +
             row('VNE', `${Math.round(P.vne)} KIAS${P.eaft ? ' (E-AUX)' : ''}`, P.eaft ? '#ffb000' : '#fff') + row('MAX END Time / SPD', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`) +
             row('MAX Range / SPD', `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt`) + row('OEI MAX SPD', `${Math.round(P.oeiMax)} kt`) +
             row('OEI MIN SPD', `${P.oeiMin} kt`, P.oeiMin > 0 ? '#ffb000' : '#fff') + row('MAX ROC', `${P.roc} fpm`) +
-            (P.autoRod ? row('AUTO MIN ROD / SPD', `${P.autoRod.toLocaleString()} fpm / 75 kt`) + row('AUTO MAX GLIDE / SPD', `${P.glide} NM/1,000ft / 100 kt`) : '') +
-            (P.stall ? row('BLADE STALL 30° · 45° · 60°', `${P.stall.join(' · ')} kt`) : '') +
             `<div style="color:#567;font-size:9px;margin-top:8px">연료 ${Math.round(P.usable + PERF_GW.reserve)} lb — 예비 ${PERF_GW.reserve} lb 를 빼고 셈합니다(순항 · OEI 는 근사)</div>`;
         footer.innerHTML = cduFooter("switchMode('HOME')");
         return;
@@ -288,7 +346,7 @@ function renderPerfScreen(container, footer, title) {
             <span style="color:white; font-size:10px; font-weight:bold;">RESULTS</span>
         </div>
         
-        <div style="display:flex; gap:8px; height:100%;">
+        <div style="display:flex; gap:8px; flex-shrink:0;">
             <div style="flex:1; display:flex; flex-direction:column; gap:8px; justify-content:flex-start;">
                 <div>
                     <div class="perf-label">ALTITUDE (FT)</div>
@@ -314,12 +372,12 @@ function renderPerfScreen(container, footer, title) {
             <div style="flex:1.4; display:flex; flex-direction:column; justify-content:flex-start; gap: 6px;">
                 <div style="display:flex; gap:5px;">
                     <div style="flex:1;">
-                        <div class="perf-result-title">IGE TQ</div>
-                        <div class="perf-result-box" style="color:${PX.igeRed ? '#ff3030' : '#0f0'};">${perfResults.ige}%</div>
+                        <div class="perf-result-title">IGE TQ${KUH_HUMS ? ` ${perfCfg.wh}FT` : ''}${PX.oeiX > 1 ? ' ×2' : ''}</div>
+                        <div class="perf-result-box" id="perf-ige" style="color:${PX.igeRed ? '#ff3030' : '#0f0'};">${PX.ige.toFixed(1)}%</div>
                     </div>
                     <div style="flex:1;">
-                        <div class="perf-result-title">OGE TQ</div>
-                        <div class="perf-result-box" style="color:${PX.ogeRed ? '#ff3030' : '#0f0'};">${perfResults.oge}%</div>
+                        <div class="perf-result-title">OGE TQ${PX.oeiX > 1 ? ' ×2' : ''}</div>
+                        <div class="perf-result-box" id="perf-oge" style="color:${PX.ogeRed ? '#ff3030' : '#0f0'};">${PX.oge.toFixed(1)}%</div>
                     </div>
                 </div>
                 <div style="display:flex; gap:5px;">
@@ -358,6 +416,7 @@ function renderPerfScreen(container, footer, title) {
                 </div>
             </div>
         </div>
+        ${KUH_HUMS ? kuhHovPanel(PX) : ''}
     `;
     footer.innerHTML = cduFooter("switchMode('HOME')");
 }

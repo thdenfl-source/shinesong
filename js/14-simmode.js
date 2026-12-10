@@ -586,15 +586,16 @@ function simRpmLow() { return simModeOn && simNr < SIM_NR_LOW; }
 const OEI_25_FRAC = 0.73, OEI_CONT_FRAC = 0.64, OEI_25_SEC = 150;
 // 컬렉티브 OEI 스위치(35-kuhgrip.js) — 누를 때마다 HI(2.5분 정격) ↔ LOW(10분 정격). 바꾸면 그 정격의 시간을 새로 센다.
 // 정격 토크는 CDU PERF 의 표(09-cdu.js) — 남은 엔진 하나의 토크: HI = MTA(2.5) · LOW = MTA(10) · 시간이 지나면 MTA(30).
-//   PERF 화면이 MTA(10) = MTA(30) + 7 · MTA(2.5) = MTA(30) + 11 로 셈한다(같은 고도 · 기온).
+//   PERF 화면이 MTA(10) = MTA(30) + 7 · MTA(2.5) = MTA(30) + 11 로 셈한다(같은 고도 · 기온 — 흰수리는 교범 표의 30분 대비 비 · 36e kuhMtaK).
 //   SIM 의 토크(S.tq)는 두 엔진이 나눠 내는 몫(엔진 하나의 토크)이라, 엔진 하나가 다 내는 OEI 의 출력은 그 절반이다.
 //   계기(TQ)는 남은 엔진의 토크를 보인다(01-state.js tqShown — OEI 면 S.tq × 2).
 const OEI_LO_FRAC = 0.68, OEI_LO_SEC = 600, OEI_HI_ADD = 11, OEI_LO_ADD = 7;
 // 남은 엔진 하나가 지금 낼 수 있는 토크(%) — PERF 의 MTA(2.5) · MTA(10) · MTA(30)
 function simOeiTqLim() {
-  const m = mtaNow(), k = simOeiAcK();
+  const m = mtaNow(), k = simOeiAcK(), lo = simOeiMode === 'LOW';
   if (simOeiT >= simOeiLim()) return m * k;
-  return (m + (simOeiMode === 'LOW' ? OEI_LO_ADD : OEI_HI_ADD)) * k;
+  if (KUH_HUMS && typeof kuhMtaKNow === 'function') { const r = kuhMtaKNow(); return m * (lo ? r.k10 : r.k25) * k; }   // 흰수리 — 교범 표의 30분 대비 비(PERF 와 같다)
+  return (m + (lo ? OEI_LO_ADD : OEI_HI_ADD)) * k;
 }
 // 20 기종 — 남은 엔진 하나가 낼 수 있는 몫(흰수리 1 기준 · 엔진 비상 정격 ÷ 같은 무게 호버에 드는 동력):
 //    S-92(CT7-8A) 1.12 · KA-32(TV3-117 비상 정격) 1.1 · 흰수리 1 · 팬더(Arriel 2C) 0.88
