@@ -1,0 +1,197 @@
+// ══ 흰수리(KUH) HUMS → 강평 · GPX/KML 변환 ══
+// HUMS 자료(zip 통째 · MFLIT.HSD · INDEX.INX)를 올리면 브라우저 안에서 읽어 비행 항적으로 바꾼다 — 서버로 보내지 않는다.
+//   강평에 바로 올리고(3D 다시 보기 · 그래프 · 사건) GPX(점마다 IAS · 승강률 · 자세 · 토크 · NR) · KML 로 저장한다.
+// 형식(ICD 없이 실제 자료에서 맞춘 것 — 2026-12 · KUH HUMS MFLIT):
+//   기록 = [표지 u32(아래 16비트가 종류)][세션 u32][t u32 · 1/16 s][길이 u32] + 내용 + CRC 4바이트 · 0xff 로 채움
+//     0x1fe1 = 세션 시작(내용 앞 8바이트: 시계 u32 · 1/100 s · DOS 날짜 u32) · 0x1122 = 비행 자료
+//   0x1122 안 = 작은 틀의 줄 [종류 u8][시각 u24 · 1/32 s] + 자료 — 종류마다 길이가 정해져 있다(HUMS_FR) · 0xff 면 끝
+//     시각은 가끔 128 씩 헛되이 뛴다(실제 시간은 흐르지 않음 — 그 자리에서 비행기는 한 걸음만 움직였다) → 빼고 쓴다
+//   0x06(1 Hz) 위도 · 경도 · 고도 · 승강률 · 동/북 속도 / 0x66(8 Hz) IAS · 피치 · 롤 · NR / 0x46(4 Hz) 엔진 토크(두 엔진 지시)
+//   비트 자리는 HUMS_F — 비트 번호는 틀 자료(머리 4바이트 뒤) 맨 앞에서 센다(큰 자리부터) · IAS 는 16비트의 맨 윗 비트(표지)를 뺀 15비트
+const HUMS_FR = { 0x06: 180, 0x26: 68, 0x46: 104, 0x66: 164, 0x86: 68, 0xa6: 68 };   // 머리 4바이트를 넣은 길이
+const HUMS_F = {   // [틀, 비트, 폭, 부호, 배율]
+  lat: [0x06, 936, 32, 1, 2 ** -18], lon: [0x06, 968, 32, 1, 2 ** -18], alt: [0x06, 1000, 24, 1, 0.5], vs: [0x06, 1044, 16, 1, 1],
+  vE: [0x06, 1060, 16, 1, 1 / 8], vN: [0x06, 1076, 16, 1, 1 / 8],
+  ias: [0x66, 1033, 15, 0, 1 / 16], pit: [0x66, 1124, 16, 1, 180 / 2 ** 15], bnk: [0x66, 1140, 16, 1, 180 / 2 ** 15], nr: [0x66, 1080, 16, 0, 1 / 256],
+  tq: [0x46, 388, 16, 0, 1 / 256],
+};
+// 비트 읽기 — o: 바이트 자리(틀 자료 시작) · b: 비트 번호 · w: 폭(≤ 40)
+function _humsBits(u8, o, b, w, signed) {
+  const s = o * 8 + b, i0 = s >> 3, i1 = (s + w - 1) >> 3; let v = 0;
+  for (let i = i0; i <= i1; i++) v = v * 256 + u8[i];
+  v = Math.floor(v / 2 ** ((i1 - i0 + 1) * 8 - (s & 7) - w)) % 2 ** w;
+  return signed && v >= 2 ** (w - 1) ? v - 2 ** w : v;
+}
+// MFLIT.HSD → { session, clk, date, pts: [{ t(ms) · lat · lon · altM · x }], air[] } — 못 읽으면 null
+//   index(INDEX.INX — 있으면)는 시작 기록이 없을 때 시계 · 날짜를 거기서 · tz: HUMS 시계의 시간대(시 — 기본 한국 시간 +9)
+function humsParse(buf, { index = null, tz = 9, fileTime = Date.now() } = {}) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const fr = { 0x06: [], 0x46: [], 0x66: [] }, all = [], recs = []; let start = null, session = null;
+  for (let off = 0; off + 16 <= u8.length;) {
+    const tag = dv.getUint32(off), ses = dv.getUint32(off + 4), t = dv.getUint32(off + 8), len = dv.getUint32(off + 12);
+    if (tag === 0xffffffff || len > 100000 || off + 16 + len > u8.length) break;
+    const kind = tag & 0xffff, p0 = off + 16;
+    if (kind === 0x1fe1 && !start && len >= 8) start = { clk: dv.getUint32(p0), date: dv.getUint32(p0 + 4), t };
+    if (kind === 0x1122) {
+      if (session === null) session = ses;
+      let last = -1;
+      for (let p = p0; p < p0 + len && u8[p] !== 0xff;) {
+        const ty = u8[p], L = HUMS_FR[ty]; if (!L) break;
+        const ts = (u8[p + 1] << 16) | (u8[p + 2] << 8) | u8[p + 3];
+        all.push(ts); last = ts; if (fr[ty]) fr[ty].push([ts, p + 4]);
+        p += L;
+      }
+      if (last >= 0) recs.push([t, last]);
+    }
+    off += 20 + len;
+  }
+  if (fr[0x06].length < 2) return null;
+  // 헛 증가(틈 > 100 · 128 씩) 빼기
+  const U = Array.from(new Set(all)).sort((a, b) => a - b), J = [];
+  for (let i = 1; i < U.length; i++) if (U[i] - U[i - 1] > 100) J.push(U[i]);
+  const tsc = ts => { let lo = 0, hi = J.length; while (lo < hi) { const m = (lo + hi) >> 1; if (J[m] <= ts) lo = m + 1; else hi = m; } return ts - 128 * lo; };
+  // 기록 시각(1/16 s) = 틀 시각/2 + k — k 는 기록마다 마지막 틀로 맞춘 가운데값
+  const ks = recs.map(([t, z]) => t - tsc(z) / 2).sort((a, b) => a - b), k = ks.length ? ks[ks.length >> 1] : 0;
+  if (!start && index) start = _humsIndex(index, session);
+  let day0;
+  if (start) { const d = start.date; day0 = Date.UTC(1980 + (d >>> 9), ((d >>> 5) & 15) - 1, d & 31) - tz * 3600e3; }
+  else { const d = new Date(fileTime); day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - tz * 3600e3; }
+  const clk = start ? start.clk / 100 : 0, t0 = start ? start.t : 0;
+  const near = (ty, ts) => { const A = fr[ty]; if (!A.length) return -1; let lo = 0, hi = A.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m][0] < ts) lo = m + 1; else hi = m; } return A[lo][1]; };
+  const get = (o, f) => { const [, b, w, sg, sc] = f; return _humsBits(u8, o, b, w, sg) * sc; };
+  const F = HUMS_F, pts = [];
+  for (const [ts, o6] of fr[0x06]) {
+    const c = tsc(ts), o66 = near(0x66, ts), o46 = near(0x46, ts);
+    const lat = get(o6, F.lat), lon = get(o6, F.lon); if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat === 0 && lon === 0)) continue;
+    const vE = get(o6, F.vE), vN = get(o6, F.vN), x = { vs: get(o6, F.vs), gsMs: Math.hypot(vE, vN) * NM2M / 3600, crs: (Math.atan2(vE, vN) * 180 / Math.PI + 360) % 360 };
+    if (o66 >= 0) { x.ias = get(o66, F.ias); x.pit = get(o66, F.pit); x.bnk = get(o66, F.bnk); x.nr = get(o66, F.nr); }
+    if (o46 >= 0) x.tq = get(o46, F.tq);
+    pts.push({ t: day0 + (clk + (c / 2 + k - t0) / 16) * 1000, lat, lon, altM: get(o6, F.alt) * FT2M, x });
+  }
+  if (pts.length < 2) return null;
+  return { session, date: start ? start.date : null, tz, hasClock: !!start, pts, ...humsPhases(pts) };
+}
+// INDEX.INX — 256바이트마다 [세션 · 번호 · DOS 날짜 · 시계(1/100 s) · t] — 세션이 같은 첫 줄
+function _humsIndex(buf, session) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  for (let o = 0; o + 20 <= u8.length; o += 256) {
+    const s = dv.getUint32(o); if (s === 0xffffffff) break;
+    if (session === null || s === session) return { date: dv.getUint32(o + 8), clk: dv.getUint32(o + 12), t: dv.getUint32(o + 16) };
+  }
+  return null;
+}
+// 공중 · 이륙 · 착륙 · 제자리 — 대지속도 20kt 넘거나 토크 40% 넘으면 공중(땅에서는 지상 운전 · 지상 활주도 30% 아래)
+//   GPS 고도는 땅에서도 수십 ft 씩 떠돌아(켠 뒤 몇 분) 고도로는 가리지 않는다 — 토크가 없는 자료만 처음 1분 아래 10% + 60ft 로
+//   5초보다 짧은 끊김 · 튐은 앞뒤에 맞춘다(토크는 4 Hz 표본이라 땅에서도 한 번씩 튄다)
+function humsPhases(pts) {
+  const ft = p => p.altM / FT2M, kt = p => p.x.gsMs * 3600 / NM2M, hasTq = pts.some(p => Number.isFinite(p.x.tq));
+  const g0 = pts.slice(0, 60).map(ft).sort((a, b) => a - b), gnd = g0[Math.floor(g0.length / 10)];
+  const air = pts.map(p => kt(p) > 20 || (hasTq ? p.x.tq > 40 : ft(p) > gnd + 60));
+  const fix = v => { for (let i = 0; i < air.length;) { if (air[i] !== v) { i++; continue; } let j = i; while (j < air.length && air[j] === v) j++; if (j - i < 5 && i > 0 && j < air.length) air.fill(!v, i, j); i = j; } };
+  fix(false); fix(true);
+  const to = air.indexOf(true), ld = air.lastIndexOf(true), hov = [], legs = [];   // legs: 공중 구간마다 [이륙, 착륙]
+  for (let i = 0; i < air.length;) { if (!air[i]) { i++; continue; } let j = i; while (j + 1 < air.length && air[j + 1]) j++; legs.push([i, j]); i = j + 1; }
+  for (let i = Math.max(0, to); to >= 0 && i < ld;) {
+    if (air[i] && kt(pts[i]) < 10) { let j = i; while (j < ld && air[j] && kt(pts[j]) < 10) j++; if (j - i >= 30) hov.push([i, j]); i = j; } else i++;
+  }
+  return { air, to, ld, hov, legs, gnd };
+}
+// 강평 사건 — 이륙 · 착륙(공중 구간마다) · 제자리(몇 초 · 고도 · 토크) · 가장 먼 곳
+function _humsEvents(H) {
+  const P = H.pts, T = i => (P[i].t - P[0].t) / 1000, ev = [], ft = p => p.altM / FT2M;
+  const e = (i, txt, kind = '') => ev.push({ t: T(i), i, txt, kind });
+  e(0, `HUMS 세션 ${H.session ?? '?'} — ${P.length}점${H.hasClock ? '' : ' (시작 시각 없음 — 날짜는 파일 날짜)'}`);
+  H.legs.forEach(([a, b], n) => { const k = H.legs.length > 1 ? ` ${n + 1}` : ''; e(a, '이륙' + k); if (b < P.length - 1) e(b, '착륙' + k); });
+  H.hov.forEach(([a, b], n) => { const s = P.slice(a, b), m = k => s.reduce((v, p) => v + (p.x[k] || 0), 0) / s.length;
+    e(a, `제자리 ${n + 1} — ${b - a}초 · ${Math.round(s.reduce((v, p) => v + ft(p), 0) / s.length)}ft · 토크 ${m('tq').toFixed(0)}%`); });
+  let far = 0, fd = 0; P.forEach((p, i) => { const d = distance(P[0].lat, P[0].lon, p.lat, p.lon); if (d > fd) { fd = d; far = i; } });
+  if (fd > 1) e(far, `가장 먼 곳 ${fd.toFixed(1)}NM`);
+  return ev.sort((a, b) => a.t - b.t);
+}
+// 강평에 올린다 — 1초 점이라 강평 줄과 하나씩 맞는다(지상 · 공중도 넣는다)
+function humsShow(H, name) {
+  const rows = _fdrFromPts(H.pts); if (!rows) return false;
+  if (rows.length === H.pts.length) rows.forEach((r, i) => { r.gnd = !H.air[i]; });
+  _fdrShow(rows, _humsEvents(H), name, null, H.pts[0].t);
+  if (!_dbf.open) dbfOpen(); else dbfRender();
+  _dbfMap(true); return true;
+}
+
+// ── 파일 받기 — zip(HUMS 폴더 통째) · MFLIT.HSD(+ INDEX.INX) ──
+const _hums = { H: null, name: '', src: null };
+async function humsFromFiles(files) {
+  files = Array.from(files || []); if (!files.length) return false;
+  const pick = {}, put = (n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (/^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/.test(k) && !pick[k]) pick[k] = data; };
+  let fileTime = files[0].lastModified || Date.now();
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      try { await libNeed('zip'); } catch (e) { _swallow(e); uiAlert('zip 을 여는 도구를 읽지 못했습니다(인터넷 연결을 확인하세요).'); return false; }
+      const z = await JSZip.loadAsync(f);
+      for (const [n, ent] of Object.entries(z.files)) if (!ent.dir && /(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/i.test(n)) { put(n, await ent.async('uint8array')); if (ent.date) fileTime = +ent.date; }
+    } else put(f.name, new Uint8Array(await f.arrayBuffer()));
+  }
+  if (!pick['MFLIT.HSD']) { uiAlert('HUMS 비행 자료(MFLIT.HSD)를 찾지 못했습니다.\nHUMS 폴더를 묶은 zip 이나 MFLIT.HSD 를 고르세요.'); return false; }
+  _hums.src = { mflit: pick['MFLIT.HSD'], index: pick['INDEX.INX'] || null, ident: pick['IDENT.HSD'] || null, fileTime };
+  return humsConvert();
+}
+// 변환 → 강평 · 결과 창(GPX · KML 저장 · 시간대)
+function humsConvert(tz = _hums.tz ?? 9) {
+  const s = _hums.src; if (!s) return false;
+  _hums.tz = tz;
+  const H = humsParse(s.mflit, { index: s.index, tz, fileTime: s.fileTime });
+  if (!H) { uiAlert('HUMS 자료에서 위치를 읽지 못했습니다(흰수리 MFLIT 형식이 아닐 수 있습니다).'); return false; }
+  const tail = s.ident ? (String.fromCharCode(...s.ident.slice(0, 4096)).match(/KUH[_ -]?\d{3,}/) || [''])[0] : '';
+  const d = new Date(H.pts[0].t + tz * 3600e3), p2 = n => String(n).padStart(2, '0');
+  _hums.H = H; _hums.name = `${tail || 'KUH'} HUMS ${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} #${H.session ?? ''}`.trim();
+  humsShow(H, _hums.name);
+  _humsWin.open(); return true;
+}
+function humsSave(fmt) {
+  const H = _hums.H; if (!H) return;
+  const W = [];
+  const at = (name, i) => W.push({ name, lat: H.pts[i].lat, lon: H.pts[i].lon }), k = n => H.legs.length > 1 ? ` ${n + 1}` : '';
+  H.legs.forEach(([a, b], n) => { at('이륙' + k(n), a); if (b < H.pts.length - 1) at('착륙' + k(n), b); });
+  H.hov.forEach(([a], n) => at(`제자리 ${n + 1}`, a));
+  gpxKmlSave(_hums.name.replace(/[^\w가-힣 #-]/g, '').replace(/[ #]+/g, '_'), fmt, { name: _hums.name, wpts: W, track: H.pts });
+}
+// 요약 · 시간대 · 저장
+const _humsWin = appModal('hums-wrap', {
+  attr: 'hm',
+  onClick(k) { if (k === 'gpx' || k === 'kml') humsSave(k); else if (k.startsWith('tz:')) humsConvert(+k.slice(3)); else if (k === 'pick') humsPick(); },
+  onOpen: w => _humsRender(w),
+});
+function _humsRender(w) {
+  const H = _hums.H, P = H ? H.pts : [], ft = p => p.altM / FT2M, mx = (f, a = P) => a.reduce((v, p) => Math.max(v, f(p)), -1e9);
+  const hms = t => new Date(t + _hums.tz * 3600e3).toISOString().slice(11, 19), A = H && H.to >= 0 ? P.slice(H.to, H.ld + 1) : P;
+  const row = (a, b) => `<div class="set-row"><span>${a}</span><div>${b}</div></div>`;
+  const tzb = (v, l) => `<button class="sim-btn ${_hums.tz === v ? 'on' : ''}" data-hm="tz:${v}">${l}</button>`;
+  w.innerHTML = `<div class="set-box"><div class="set-bar"><b>🛩 HUMS 변환 — ${escHtml(_hums.name)}</b><button class="sim-btn" data-hm="x">✕</button></div>
+    ${H ? row('기록', `${hms(P[0].t)} ~ ${hms(P[P.length - 1].t)} · ${P.length}점(1초)`) +
+      (H.to >= 0 ? row('이륙 → 착륙', `${hms(P[H.to].t)} → ${hms(P[H.ld].t)} · ${Math.round((P[H.ld].t - P[H.to].t) / 60000)}분 · 이착륙 ${H.legs.length}번 · 제자리 ${H.hov.length}번`) : '') +
+      row('최대', `고도 ${Math.round(mx(ft, A))}ft · IAS ${Math.round(mx(p => p.x.ias || 0, A))}kt · 토크 ${Math.round(mx(p => p.x.tq || 0, A))}% · 경사 ${Math.round(mx(p => Math.abs(p.x.bnk || 0), A))}°`) +
+      row('HUMS 시계', tzb(9, '한국 시간(KST)') + tzb(0, 'UTC')) +
+      row('저장', '<button class="sim-btn" data-hm="gpx">GPX 저장</button><button class="sim-btn" data-hm="kml">KML 저장</button><button class="sim-btn" data-hm="pick">다른 HUMS 열기</button>') : ''}
+    <div class="set-note">강평에 올렸습니다 — '3D 다시 보기'로 실제 자세(피치 · 롤) · IAS · 승강률 · 토크가 그대로 나옵니다.
+      GPX 는 점마다 IAS · 승강률 · 피치 · 롤 · 토크 · NR 을 담고(다시 열면 그대로), KML 은 자리 · 고도 · 시간만 담습니다.
+      자료는 이 기기 안에서만 읽습니다(어디로도 보내지 않습니다). 기수(HDG)는 HUMS 에 없어 진로로 대신합니다.</div></div>`;
+}
+// 파일 고르기 — zip · HSD · INX(여러 개 함께) · iOS 는 accept 가 낯선 확장자(.hsd)를 회색으로 막으므로 거르지 않는다(gpxKmlPick 과 같다)
+function humsPick() {
+  dbfOpen();
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (f.length) humsFromFiles(f).catch(e => { _swallow(e); uiAlert('HUMS 를 읽지 못했습니다 — ' + e.message); }); };
+  inp.addEventListener('cancel', () => inp.remove());
+  inp.click();
+}
+// 📂 열기 · 지도 FDR 단추 — GPX · KML 은 글로, HUMS(zip · HSD)는 위 변환으로
+function dbfPickAny() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = () => {
+    const f = Array.from(inp.files); inp.remove(); if (!f.length) return;
+    if (f.some(x => /\.(zip|hsd|inx)$/i.test(x.name))) { humsFromFiles(f).catch(e => { _swallow(e); uiAlert('HUMS 를 읽지 못했습니다 — ' + e.message); }); return; }
+    const r = new FileReader(); r.onload = e => dbfImportText(e.target.result, f[0].name); r.readAsText(f[0]);
+  };
+  inp.addEventListener('cancel', () => inp.remove());
+  inp.click();
+}
+try { appRegister({ humsPick }); } catch (e) { _swallow(e); }
