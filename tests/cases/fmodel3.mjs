@@ -32,7 +32,8 @@ export async function run(page, t) {
     const stop = d => { S.alt = 1000; S.spd = 80; S.vs = 0; S.pit = 0; S.bnk = 0; bankTarget = 0; simAcc = 0; simVsAcc = 0; _ax(0, 0); _ax(1, 0); _ax(2, 0);
       const tq = tqRequired(); S.tq = tq; lever(tq); run(3, 0); const a0 = S.alt; lever(tqRequiredAt(0, 0) + d); const v = run(20, -0.6);
       return { gain: S.alt - a0, peak: Math.max(...v), bud: _flareBudFt, used: _flareUsedFt }; };
-    o.q10 = stop(-10); o.q20 = stop(-20);
+    // (종전 식의 플레어 예산 — 흰수리 HUMS 응답은 그동안 끈다. 흰수리는 감속의 운동에너지를 모두 고도로 · kuh-hums.mjs)
+    kuhDynOff(); o.q10 = stop(-10); o.q20 = stop(-20); kuhDynOff(false);
     _ax(1, 0);
     // ── LTE — 흰수리(로터 CW · 기수는 왼쪽으로 돈다) · 상대풍 060° · 20kt ──
     (${SIM_SETUP_SRC})(); S.spd = 5; S.pit = pitchFromSpd(5); simTrimHoldSpeed(); S.alt = 500;

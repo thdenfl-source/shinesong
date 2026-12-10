@@ -429,9 +429,9 @@ function simFly(dt) {
     // 놓으면 그 자세로 천천히 돌아온다.
     let pTgt = -pitch * SIM_PITCH_MAX, pRate = SIM_PITCH_RATE * simHand('pitch');   // S-92 · KA-32 — 무거워 더디다
     if (simAfcsPitch()) {
-      pTgt = clamp((simAltPitch() ? simAltPitchTgt() : simIasPitch()) - a.pitch * SIM_PITCH_MAX, -SIM_PITCH_MAX, SIM_PITCH_MAX);
+      pTgt = clamp((simAltPitch() ? simAltPitchTgt(!!a.pitch) : simIasPitch(!!a.pitch)) - a.pitch * SIM_PITCH_MAX, -SIM_PITCH_MAX, SIM_PITCH_MAX);
       if (!a.pitch) pRate = SIM_IAS_RATE;
-    }
+    } else simKuhPitHeld = null;   // 흰수리 fly-through 기준 자세(14c-simrotor.js simKuhFlyBase)
     // 회전익 특성 — 컬렉티브·페달이 피치로 옮겨 간다. IAS·G/A·T/D 처럼 AFCS 가 자세를 잡고 있으면 AFCS 가 메운다
     if (!simAfcsPitch()) pTgt += rcPitchOff(rcAxes(a));
     // 블로우 백(flapback) — 전진하며 8~10kt 를 지나면 원판이 뒤로 젖혀져 기수가 2.5° 들린다. 후진 비행에는 없다.
@@ -490,7 +490,7 @@ function simFly(dt) {
       simAcc = acc;
     } else {
       // 가감속은 점점 커진다 — 기수를 들면 감속이, 숙이면 가속이 갈수록 세진다
-      const ds = sTgt - S.spd;
+      const ds = sTgt - S.spd, acc0 = simAcc;
       const lim = simAccLimit(ds, pitRef);
       if (manual && S.tq < tqRequired() - DESC_TQ && ds < 0) {
         // 강하 파워에서 기수를 들면 — 감속이 점점 세지지 않고 남은 속도에 정비례해 곧바로 준다
@@ -498,6 +498,9 @@ function simFly(dt) {
       } else {
         simAcc = simJerkStep(ds, simAcc, dt, lim.max, lim.jerk, 1, lim.jerk * JERK_RELEASE);
       }
+      // 흰수리 — HUMS 실측 가감속(14c simKuhAcc): 자세가 정한 속도로 곧장 가지 않고, 숙인(든) 각만큼 초당 몇 kt 씩 붙는다
+      const wK = simKuhDynW(false);
+      if (wK > 0) simAcc += (simKuhAcc(acc0, pitRef, dt) - simAcc) * wK;
     }
     S.spd = clamp(S.spd + simAcc * dt, SIM_SPD_BACK, SIM_SPD_MAX);
     // 자세가 정한 속도와의 차이 → 오르내림(simKeVs)
@@ -693,6 +696,9 @@ function simFly(dt) {
   // 이어 받는 '변화 빠르기' 는 평소 한계(VS_ACC_MAX) 안에 둔다 — 땅 가까이의 빠른 몫까지
   // 그대로 넘기면, 20ft 위로 올라선 뒤 평소 셈이 그 큰 값을 몇십 초 동안 풀지 못해
   // 상승률이 수천 fpm 으로 치솟는다(플레어 뒤 레버를 올려 받칠 때 드러났다)
+  // 흰수리 — HUMS 실측 승강 응답: 출력 몫은 tauV 초 늦게 따라간다(지면효과 밖 · 오토로테이션 쿠션이 아닐 때)
+  const wKv = simKuhDynW(onGnd) * wG * (cushion ? 0 : 1);
+  if (wKv > 0) vsP += (vsPow + (vTgt - vsPow) * Math.min(1, dt / KUH_HUMS.dyn.tauV) - vsP) * wKv;
   simVsAcc = clamp((vsP - vsPow) / dt, -VS_ACC_MAX * SIM_RATE_K, VS_ACC_MAX * SIM_RATE_K);
   // 오토로테이션 플레어 — 로터 추력이 곧(FLARE_TAU) 따라온다
   simFlareVs = onGnd ? 0 : simFlareVs + (simFlareTgt(onGnd) - simFlareVs) * Math.min(1, dt / FLARE_TAU);

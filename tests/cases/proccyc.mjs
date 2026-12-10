@@ -31,6 +31,9 @@ export async function run(page, t) {
     for (let i = 0; i < 12; i++) simTrimNudge('A'); fly(10); o.slow = S.spd - v0;
     for (let i = 0; i < 24; i++) simTrimNudge('F'); fly(12); o.fast = S.spd - v0;
     // ④ 컬렉티브 — 올리면 오르고 · ALT 를 걸면 그 고도를 지킨다
+    // 트림을 처음 자세로 되돌려 둔다 — 흰수리(HUMS 가감속)는 자세가 정한 속도로 수십 초에 걸쳐 가므로, 숙인 채면 아직 붙는 중인
+    //   가속이 운동에너지로 고도를 가져가 레버를 올려도 오르지 않는다(실기와 같다)
+    for (let i = 0; i < 12; i++) simTrimNudge('A');
     lever(tqRequired()); fly(6); lever(tqRequired()); fly(4);   // 지금 속도의 수평 비행 토크로 자리 잡고
     const a0 = S.alt; lever(tqRequired() + 15); fly(10); o.climb = S.alt - a0;
     lever(tqRequired()); if (!altHoldOn) toggleAltHold(); fly(10); const a1 = S.alt; fly(10); o.alt = { on: altHoldOn, drift: Math.abs(S.alt - a1) };
@@ -43,7 +46,8 @@ export async function run(page, t) {
   t.ok(r.cycFull.dp < 0.5 && r.cycFull.db < 0.5 && r.cycFull2.dp < 0.5 && r.cycFull2.db < 0.5,
     `사이클릭을 끝까지 밀고 당겨도 자세 그대로 (피치 ${r.cycFull.dp.toFixed(2)}° · 롤 ${r.cycFull.db.toFixed(2)}°)`);
   t.ok(r.turn.bnk > 8 && r.turn.dh > 5 && Math.abs(r.level) < 2, `비퍼 트림 좌우 — 뱅크 ${r.turn.bnk.toFixed(1)}° 로 선회(${r.turn.dh.toFixed(0)}°) · 되돌리면 수평(${r.level.toFixed(1)}°)`);
-  t.ok(r.slow < -5 && r.fast > r.slow + 10, `비퍼 트림 전후 — 기수를 들면 느려지고(${r.slow.toFixed(0)}kt) 숙이면 빨라진다(${r.fast.toFixed(0)}kt)`);
+  // (흰수리 HUMS 가감속 — 6° 들면 초당 1kt 남짓 · 종전 식처럼 몇 초 만에 새 속도로 가지 않는다)
+  t.ok(r.slow < -3 && r.fast > r.slow + 5, `비퍼 트림 전후 — 기수를 들면 느려지고(${r.slow.toFixed(0)}kt) 숙이면 빨라진다(${r.fast.toFixed(0)}kt)`);
   t.ok(r.climb > 50 && r.alt.on && r.alt.drift < 30, `컬렉티브로 오르고(+${r.climb.toFixed(0)}ft) ALT 를 걸면 고도를 지킨다(10초 ${r.alt.drift.toFixed(0)}ft)`);
   t.ok(r.yaw > 3, `페달은 듣는다(${r.yaw.toFixed(1)}°)`);
 }

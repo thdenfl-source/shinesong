@@ -1,6 +1,6 @@
 // 비행 물리 보정 — TAS 로 움직이고 돌기 · 토크 지연과 NR 처짐 · 운동에너지 ↔ 고도(같은 η) ·
 // 무게에 따른 상승률 · 횡류 효과. 기준값은 물리식으로 이 파일에서 따로 낸다.
-import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
+import { SIM_SETUP_SRC, SIM_FLY_SRC, oldLaw } from './simmode.mjs';
 export const name = '비행 물리 보정';
 
 // ISA 밀도비(지면 15°C · 2°C/1000ft) — 앱 코드를 베끼지 않은 독립 구현
@@ -82,7 +82,8 @@ export async function run(page, t) {
       simEng = 2; lev(tqRequired()); fly(2);
       o.auto = A; joyAxes = { roll: { i: 0, inv: false }, pitch: { i: 1, inv: false }, yaw: { i: 2, inv: false }, coll: { i: 3, inv: false } }; _ax(3, 0); simTrimReset(); }
     // Vy 플레어 — Vy 에서 −500fpm 으로 내려가다 기수를 20° 들면(레버 그대로) 20kt 까지 줄며 강하율이 1,700fpm 남짓 준다
-    { joyAxes = { coll: { i: 3, inv: false, abs: true } };
+    // (종전 식의 Vy 플레어 — 흰수리 HUMS 응답은 그동안 끈다 · 흰수리는 45kt 위에서 감속의 운동에너지를 모두 고도로 · kuh-hums.mjs)
+    { kuhDynOff(); joyAxes = { coll: { i: 3, inv: false, abs: true } };
       const vy = simVyKt();
       S.alt = 3000; S.spd = vy; S.bnk = 0; S.pit = pitchFromSpd(vy); simTrimReset(); simTrim.pitch = -pitchFromSpd(vy); simTrimAct.pitch = simTrim.pitch; simAcc = 0;
       simEng = 2; S.vs = -500; simVsAcc = 0; simNr = 100; simFlareVs = 0; simFlareVyVs = 0; _flareV0 = null;
@@ -93,7 +94,7 @@ export async function run(page, t) {
         if (pts.length < 3 && S.spd < [55, 45, 25][pts.length]) pts.push({ spd: S.spd, dvs: S.vs - vs0 });
         if (t20 === null && S.spd < 21) t20 = i / 20; }
       S.running = false;
-      o.flare = { vy, vs0, pts, t20, dec: SIM_DEC_TIME };
+      o.flare = { vy, vs0, pts, t20, dec: SIM_DEC_TIME }; kuhDynOff(false);
       simTrimReset(); joyAxes = { roll: { i: 0, inv: false }, pitch: { i: 1, inv: false }, yaw: { i: 2, inv: false }, coll: { i: 3, inv: false } }; _ax(3, 0); }
     // 롤 반응 — 조종간을 오른쪽 끝까지 밀면 1초에 24° · 피치는 12°/s
     S.alt = 2000; S.spd = 100; S.bnk = 0; S.pit = pitchFromSpd(100); simTrimReset(); simTrim.pitch = -pitchFromSpd(100); simTrimAct.pitch = simTrim.pitch;
@@ -167,7 +168,8 @@ export async function run(page, t) {
   t.ok(pk.gnd && pk.set < 0.01 && pk.rate === 0 && pk.rel > 5, `PARKING BRAKE SET · 땅 위 — 페달을 밟아도 기수가 돌지 않는다(${pk.set.toFixed(2)}°) · RELEASE 면 돈다(${pk.rel.toFixed(0)}°)`);
 
   // ── 감속 플레어는 출력 상승에 겹쳐 쌓지 않는다 · 오르던 것이 출력 부족으로 줄 때는 빨리 ──
-  const fz = await page.evaluate(`(() => {
+  // (종전 식의 플레어 예산 · 상승률 낙하 — 흰수리 HUMS 응답은 그동안 끈다(oldLaw). 흰수리는 kuh-hums.mjs)
+  const fz = await page.evaluate(oldLaw(`(() => {
     (${SIM_SETUP_SRC})();
     joyAxes.coll = { i: 3, inv: false, abs: true };
     const lever = t => _ax(3, 2 * t / SIM_LEVER_TOP - 1);
@@ -183,7 +185,7 @@ export async function run(page, t) {
     S.alt = 1000; S.spd = 60; S.vs = 0; simVsAcc = 0; _ax(1, 0); t = tqRequiredAt(60, 0); S.tq = t; lever(t + 15); run(10, 0, 60);
     o.climb = S.vs; lever(t - 10); const v2 = run(3, 0, 60); o.after1 = v2[19]; o.after2 = v2[39];
     return o;
-  })()`);
+  })()`));
   t.ok(fz.peak < 1700 && fz.gain < 170, `감속 플레어는 운동에너지 예산 안에서 — 80kt 감속(레버 호버 −10%) 최대 ${Math.round(fz.peak)}fpm · ${Math.round(fz.gain)}ft (종전 1,750fpm · 230ft · 처음 2,400fpm · 300ft)`);
   t.ok(fz.climb > 600 && fz.after1 < fz.climb * 0.5 && fz.after2 < 0, `오르다 레버를 내리면 곧 준다 — ${Math.round(fz.climb)} → 1초 ${Math.round(fz.after1)} → 2초 ${Math.round(fz.after2)}fpm`);
 }

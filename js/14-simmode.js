@@ -248,13 +248,19 @@ function simAltPitch() {
 }
 // 피치 축 ALT — 지금 속도의 수평 자세에 원하는 상승률과의 차이만큼 기수를 들고 숙인다(1,000fpm 에 2.5° · ±4°)
 const ALT_PITCH_K = TUNE.afcs.altPitchK, ALT_PITCH_MAX = TUNE.afcs.altPitchMax;
-function simAltPitchTgt() {
+function simAltPitchTgt(fly) {
   const err = simAfcsVsCmd() - (S.vs || 0);
   // 속도 지킴 — Vy 에 가까워질수록(Vy+guard kt 안) 기수를 덜 든다. 그 이상 오르려면 조종사가 컬렉티브를 올린다
   //   (속도가 그래도 Vy−hys 아래로 떨어지면 ALT 는 컬렉티브 축으로 넘어가 출력으로 오른다)
   const guard = clamp((S.spd - simVyKt()) / Math.max(1, TUNE.afcs.altPitchGuard), 0, 1);
-  const up = ALT_PITCH_MAX * guard;
-  return pitchFromSpd(Math.max(0, S.spd)) + clamp(err * ALT_PITCH_K, -ALT_PITCH_MAX, up);
+  const up = ALT_PITCH_MAX * guard, ref = pitchFromSpd(Math.max(0, S.spd));
+  const p0 = ref + clamp(err * ALT_PITCH_K, -ALT_PITCH_MAX, up), w = simKuhDynW(false);
+  if (!w) { simKuhPitHeld = null; return p0; }
+  // 흰수리(HUMS 가감속) — 모자란 상승률을 운동에너지로 메우는 가감속(η · 5.31 · V · a = 상승률)을 고르고 그 자세를 HUMS 식을 거꾸로 풀어 잡는다
+  //   (자세가 정한 속도로 수십 초에 걸쳐 가므로 종전 식의 '자세 차 × 이득' 으로는 고도가 늦게 돌아온다) · 조종간을 잡고 있으면 잡기 전 자세를 둔다
+  const D = KUH_HUMS.dyn, aDes = clamp(-err / (D.eta * SIM_KE_FPM * Math.max(40, S.spd)), -D.iasAcc, D.iasAcc);
+  const pK = ref + clamp(simKuhPitForAcc(aDes) - ref, -ALT_PITCH_MAX, up);
+  return simKuhFlyBase(fly, p0 + (pK - p0) * w);
 }
 // ALT 가 지금 피치 축에 물려 있나 — SIM 은 simAltPitch, SIM 밖(AFCS 비행 · 절차 훈련판)도 같은 규칙(Vy 이상 · Vy−5kt 아래로 내려와야 풀림)
 //   FMA 가 이것을 보고 ALT 를 피치 칸(오른쪽)에 적는다
