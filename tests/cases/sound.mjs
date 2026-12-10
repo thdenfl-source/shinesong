@@ -39,6 +39,17 @@ export async function run(page, t) {
       `${want} 소리는 끝과 처음이 이어진다 — 되풀이해도 크기가 튀지 않는다 (끝·처음 ${d.toFixed(1)}dB 차)`);
   }
 
+  // PA(A790) SIREN · TRILL — 사용자가 준 녹음을 되풀이 WAV 로(sounds/pa-loop.py) · 높은 소리라 이음매는 '보통 한 걸음' 안이면 된다
+  for (const [f, want, lo, hi] of [['pa-siren.wav', 'PA SIREN', 4, 5], ['pa-trill.wav', 'PA TRILL', 3, 4]]) {
+    const w = readWav(path.join(ROOT, 'sounds', f));
+    const sr = w.fmt ? w.fmt.sr : 0, dur = w.x.length / (sr || 1), n = w.x.length;
+    const steps = Array.from({ length: n - 1 }, (_, i) => Math.abs(w.x[i + 1] - w.x[i])).sort((a, b) => a - b);
+    const p995 = steps[Math.floor(steps.length * 0.995)], seam = Math.abs(w.x[0] - w.x[n - 1]);
+    const d = Math.abs(rmsDb(w.x.subarray(0, sr / 4)) - rmsDb(w.x.subarray(n - sr / 4)));
+    t.ok(w.riff === 'RIFF' && w.fmt && w.fmt.ch === 1 && w.fmt.bits === 16 && sr === 22050 && dur > lo && dur < hi && seam <= p995 && d < 3,
+      `${want}(${f}) — 16비트 모노 22.05kHz · 한 바퀴 ${dur.toFixed(2)}초 · 이음매 ${seam.toFixed(3)}(보통 ${p995.toFixed(3)} 안) · 끝·처음 ${d.toFixed(1)}dB 차`);
+  }
+
   // ── 버튼 — 3D 창의 FLY 아래 ──
   const btn = await page.evaluate(() => {
     const b = document.getElementById('snd-btn'), f = document.getElementById('fly3d-btn');
