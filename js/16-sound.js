@@ -190,9 +190,12 @@ const SND_RESTORE = false;
 try { appRegister({ toggleSound, sndVolStep }); } catch (e) { _swallow(e); }
 try { updateSoundBtn(); } catch (e) { _swallow(e); }
 
-// ══════════ 계통 소리 — APU 시동 · 작동 · 엔진 시동(16-sound.js · 실시간 합성, 파일 없음) ══════════
+// ══════════ 계통 소리 — APU 시동 · 작동 · 엔진 시동(16-sound.js · APU 는 녹음 파일 · 나머지는 실시간 합성) ══════════
 //   SOUND 가 켜져 있으면(비행 PAUSE 와 상관없이 — 시동은 땅에서 멈춰 있을 때 한다)
-//   APU: 상부 콘솔 APU CONTR ON → 17초 동안 시동(시동기 윙 · 점화 뒤 터빈이 차오르는 소리) → 작동(고른 터빈 휘파람) · OFF → 곧바로 꺼짐
+//   APU: 상부 콘솔 APU CONTR ON → 17초 동안 시동(시동기 윙 · 점화 뒤 터빈이 차오르는 소리) → 작동(고른 터빈 소리) · OFF → 곧바로 꺼짐
+//        작동 소리는 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞 4초(사람 목소리 · 엔진 소리 없음 — sounds/apu-run.wav · apu-loop.py)를
+//        되풀이로 걸어 두고 크기 · 빠르기만 바꾼다 — 시동 동안 APU_RATE0 배 → 1배(터빈이 차오르며 음이 올라간다) · 끄거나 연료 차단이면
+//        함께 내려가며 잦아든다. 녹음에는 APU 시동이 없어 시동기 윙(톱니파)은 합성으로 겹친다. 파일을 못 읽으면 예전 합성 소리가 대신한다
 //   엔진: TQS PCD OFF → IDLE/FLY(36-kuhsys.js 시동 약 25초) → 시동기 윙 · 점화 딸깍 · 연소 울림 · 터빈이 NG 따라 오름 →
 //         시동이 끝나면(RUN) 8초에 걸쳐 잦아들고 그동안 로터 소리가 NR 따라 차오른다 · PCD OFF(또는 시동 실패) → 잦아듦
 //   크기는 로터 소리와 따로 — 계통 소리 버스(sysBus)
@@ -215,12 +218,33 @@ function _ssVoice(ctx, bus, noiseBuf) {
 }
 function _ssEnsure() {
   if (!_snd || _ss) return _ss;
-  const ctx = _snd.ctx, bus = ctx.createGain(); bus.gain.value = SYS_SND_VOL;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4500; bus.connect(lp); lp.connect(ctx.destination);
+  const ctx = _snd.ctx, bus = ctx.createGain(); bus.gain.value = SYS_SND_VOL; bus.connect(ctx.destination);
+  // 합성 소리만 4.5kHz 위를 덜어 낸다(녹음 파일은 그대로 — APU 의 8.3kHz 휘파람이 살게)
+  const syn = ctx.createBiquadFilter(); syn.type = 'lowpass'; syn.frequency.value = 4500; syn.connect(bus);
   const noise = _ssNoise(ctx);
-  _ss = { bus, noise, apu: _ssVoice(ctx, bus, noise), e: { 1: _ssVoice(ctx, bus, noise), 2: _ssVoice(ctx, bus, noise) }, apuSpool: 0, eSpool: { 1: 0, 2: 0 }, post: { 1: 0, 2: 0 }, clickT: { 1: 0, 2: 0 } };
+  _ss = { bus, syn, noise, apu: _ssVoice(ctx, syn, noise), apuF: _ssApuFile(ctx, bus), e: { 1: _ssVoice(ctx, syn, noise), 2: _ssVoice(ctx, syn, noise) }, apuSpool: 0, eSpool: { 1: 0, 2: 0 }, post: { 1: 0, 2: 0 }, clickT: { 1: 0, 2: 0 } };
   return _ss;
 }
+// APU 작동 소리 파일 — 받으면 되풀이로 걸어 둔다(크기 0 · sysSndTick 이 크기 · 빠르기를 건다). 못 받으면 ok 가 false 라 합성 소리가 난다
+const APU_FILE = 'sounds/apu-run.wav', APU_FILE_VOL = 0.8, APU_RATE0 = 0.35;
+function _ssApuFile(ctx, bus) {
+  const F = { g: ctx.createGain(), src: null, ok: false, lv: 0, rt: APU_RATE0 };
+  F.g.gain.value = 0; F.g.connect(bus);
+  fetch(APU_FILE).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    // 옛 사파리는 decodeAudioData 가 약속(Promise)을 돌려주지 않는다 — 콜백으로 받는다
+    .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)))
+    .then(b => _ssApuPlay(F, b))
+    .catch(e => _swallow(e));
+  return F;
+}
+function _ssApuPlay(F, buf) {
+  if (F.src) return;
+  const src = F.g.context.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = F.rt;
+  src.connect(F.g); src.start(); F.src = src; F.ok = true;
+}
+// 차오름(0~1) → 크기 · 빠르기 — 점화(0.3) 때 약 0.2 · 다 차면 1 / 빠르기 APU_RATE0 → 1
+function apuFileGain(a) { return a > 0.01 ? APU_FILE_VOL * Math.pow(clamp(a, 0, 1), 1.3) : 0; }
+function apuFileRate(a) { return APU_RATE0 + (1 - APU_RATE0) * clamp(a, 0, 1); }
 // 지금 낼 소리 — 검사도 이것을 본다(소리 장치 없이)
 let _ssApu = 0;
 function sysSndState() {
@@ -272,12 +296,16 @@ function sysSndTick(dt) {
   try { ss.bus.gain.setTargetAtTime(SYS_SND_VOL * sndVolGain(), t, 0.2); } catch (e) { _swallow(e); }
   // APU — 끄면 곧바로 꺼진다
   const L = sysSndLevels(st, ss, dt);
-  const a = L.apu, A = ss.apu;
+  const a = L.apu, A = ss.apu, F = ss.apuF, file = !!(F && F.ok);   // file — 녹음을 받았으면 휘파람 · 공기 울림은 녹음이 낸다
   try {
     A.out.gain.setTargetAtTime(a > 0.01 ? 1 : 0, t, 0.3);
-    A.whine.frequency.setTargetAtTime(500 + 2300 * a, t, 0.2); A.gW.gain.setTargetAtTime(0.05 + 0.10 * a * (a > 0.01 ? 1 : 0), t, 0.2);
+    A.whine.frequency.setTargetAtTime(500 + 2300 * a, t, 0.2); A.gW.gain.setTargetAtTime(file ? 0 : 0.05 + 0.10 * a * (a > 0.01 ? 1 : 0), t, 0.2);
     A.st.frequency.setTargetAtTime(90 + 260 * Math.min(1, a / 0.3), t, 0.2); A.gS.gain.setTargetAtTime(st.apu.phase === 'START' && a < 0.45 ? 0.10 : 0, t, 0.4);
-    A.bp.frequency.setTargetAtTime(600 + 1400 * a, t, 0.3); A.gN.gain.setTargetAtTime(0.22 * Math.max(0, a - 0.25), t, 0.3);
+    A.bp.frequency.setTargetAtTime(600 + 1400 * a, t, 0.3); A.gN.gain.setTargetAtTime(file ? 0 : 0.22 * Math.max(0, a - 0.25), t, 0.3);
+    if (file) {
+      F.lv = apuFileGain(a); F.rt = apuFileRate(a);
+      F.g.gain.setTargetAtTime(F.lv, t, 0.2); F.src.playbackRate.setTargetAtTime(F.rt, t, 0.2);
+    }
   } catch (e) { _swallow(e); }
   // 엔진 — 시동 중 소리 · 시동이 끝나면 8초에 걸쳐 잦아들고 로터 소리(NR)가 차오른다 · 멎으면 잦아듦
   [1, 2].forEach(n => {
@@ -297,7 +325,7 @@ function sysSndTick(dt) {
         try {
           const src = ctx.createBufferSource(), g = ctx.createGain(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
           src.buffer = ss.noise; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-          src.connect(hp); hp.connect(g); g.connect(ss.bus); src.start(t, Math.random()); src.stop(t + 0.04);
+          src.connect(hp); hp.connect(g); g.connect(ss.syn); src.start(t, Math.random()); src.stop(t + 0.04);
         } catch (e) { _swallow(e); }
       }
     } else ss.clickT[n] = 0;

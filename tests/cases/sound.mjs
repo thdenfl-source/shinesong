@@ -40,7 +40,8 @@ export async function run(page, t) {
   }
 
   // PA(A790) SIREN · TRILL — 사용자가 준 녹음을 되풀이 WAV 로(sounds/pa-loop.py) · 높은 소리라 이음매는 '보통 한 걸음' 안이면 된다
-  for (const [f, want, lo, hi] of [['pa-siren.wav', 'PA SIREN', 4, 5], ['pa-trill.wav', 'PA TRILL', 3, 4]]) {
+  // APU 작동 — 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞부분(사람 목소리 · 엔진 소리 없음 — sounds/apu-loop.py)
+  for (const [f, want, lo, hi] of [['pa-siren.wav', 'PA SIREN', 4, 5], ['pa-trill.wav', 'PA TRILL', 3, 4], ['apu-run.wav', 'APU 작동', 3, 4.5]]) {
     const w = readWav(path.join(ROOT, 'sounds', f));
     const sr = w.fmt ? w.fmt.sr : 0, dur = w.x.length / (sr || 1), n = w.x.length;
     const steps = Array.from({ length: n - 1 }, (_, i) => Math.abs(w.x[i + 1] - w.x[i])).sort((a, b) => a - b);
@@ -157,6 +158,34 @@ export async function run(page, t) {
   t.ok(xf.start > 0.5 && xf.run0 > 0.5 && xf.run4 < xf.run0 * 0.6 && xf.run4 > 0 && xf.run9 === 0 && xf.cold2 === 0 && xf.nrUp,
     `엔진 시동이 끝나면 8초에 걸쳐 시동 소리가 잦아들고 로터 소리가 NR 따라 차오른다 (${xf.start.toFixed(2)} → ${xf.run0.toFixed(2)} → 4초 ${xf.run4.toFixed(2)} → 9초 ${xf.run9})`);
   t.ok(xf.apuOn === 1 && xf.apu03 > 0 && xf.apu06 === 0, `APU 는 OFF 하면 곧바로(0.5초) 꺼진다 (${xf.apu03.toFixed(2)} → ${xf.apu06})`);
+  // ── APU 녹음 소리 — 검사 브라우저는 file:// 을 받지 못해 합성 소리로 돈다 → 파일 내용을 넣어 되풀이를 걸어 본다 ──
+  const apuB64 = fs.readFileSync(path.join(ROOT, 'sounds', 'apu-run.wav')).toString('base64');
+  const ap = await page.evaluate(async b64 => {
+    const o = {}, was = sndOn;
+    if (!sndOn) toggleSound();
+    sysSndTick(0.1);
+    await new Promise(r => setTimeout(r, 300));   // 받기(file:// 이라 실패)가 끝나기를
+    o.fallback = !!_ss && !!_ss.apuF && !_ss.apuF.ok;
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const buf = await new Promise((ok, no) => _snd.ctx.decodeAudioData(bin.buffer, ok, no));
+    _ssApuPlay(_ss.apuF, buf);
+    const F = _ss.apuF;
+    o.play = F.ok && F.src.loop && F.src.buffer.numberOfChannels === 1 && F.src.buffer.duration > 3;
+    const at = ms => { _apuOnT = performance.now() - ms; for (let i = 0; i < 5; i++) sysSndTick(0.1); return [F.lv, F.rt]; };
+    ovhdSet('apuContr', 'ON');
+    o.s1 = at(1000); o.s8 = at(8000); o.run = at(20000);
+    ovhdSet('apuContr', 'OFF'); _apuOnT = null; sysSndTick(0.1); o.off1 = [F.lv, F.rt];
+    for (let i = 0; i < 8; i++) sysSndTick(0.1); o.off = [F.lv, F.rt];
+    o.fn = apuFileGain(0) === 0 && apuFileRate(1) === 1 && apuFileGain(0.3) < apuFileGain(1) * 0.3;
+    if (sndOn !== was) toggleSound();
+    return o;
+  }, apuB64);
+  t.ok(ap.fallback, 'APU 녹음 파일을 받지 못하면(file://) 예전 합성 소리로 돈다');
+  t.ok(ap.play && ap.fn, 'APU 녹음(apu-run.wav)을 받으면 모노 되풀이로 건다');
+  t.ok(ap.s1[1] < 0.6 && ap.s8[1] > ap.s1[1] && ap.s8[1] < 1 && ap.run[1] === 1 && ap.s1[0] < ap.s8[0] && ap.s8[0] < ap.run[0] && ap.run[0] > 0.5,
+    `APU 시동 — 녹음 소리가 느리게(${ap.s1[1].toFixed(2)}배) → 제 속도(1배)로 차오르고 크기도 커진다 (1초 ${ap.s1[0].toFixed(2)} · 8초 ${ap.s8[0].toFixed(2)} · 작동 ${ap.run[0].toFixed(2)})`);
+  t.ok(ap.off1[0] < ap.run[0] && ap.off1[1] < 1 && ap.off[0] === 0,
+    `APU OFF — 녹음 소리도 음이 내려가며 0.5초 안에 꺼진다 (${ap.off1[0].toFixed(2)} → ${ap.off[0]})`);
 
   // ── 버튼을 누르면 켜지고, 이 기기에 적어 둔다 ──
   const tog = await page.evaluate(() => {
