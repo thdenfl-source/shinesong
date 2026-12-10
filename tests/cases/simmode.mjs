@@ -2780,7 +2780,8 @@ async function part5(page, t) {
     lever(0); fly(8); o.high = { nr: simNr, warn: simRotorHigh(), chart: autoNrChart() };
     simEng = 2; lever(tqRequired()); fly(4);
     // OEI 정격
-    simEng = 1; simOeiT = 0; simOeiMode = 'HI'; o.want25 = (KUH_HUMS ? mtaNow() * kuhMtaKNow().k25 : mtaNow() + 11) / 2 / mtaNow();   // 흰수리 — 교범 표의 2.5분 ÷ 30분 비(36e kuhMtaK) o.oei25 = simEngAvail() / mtaNow(); simOeiT = 200; o.oeiCont = simEngAvail() / mtaNow(); simEng = 2; simOeiT = 0;
+    // 흰수리 — 교범 표의 2.5분 ÷ 30분 비(36e kuhMtaK)
+    simEng = 1; simOeiT = 0; simOeiMode = 'HI'; o.want25 = (KUH_HUMS ? mtaNow() * kuhMtaKNow().k25 : mtaNow() + 11) / 2 / mtaNow(); o.oei25 = simEngAvail() / mtaNow(); simOeiT = 200; o.oeiCont = simEngAvail() / mtaNow(); simEng = 2; simOeiT = 0;
     // OEI 시간은 그 범위의 출력(연속 정격 위)을 쓸 때만 줄어든다 · SYSTEM 창 NG 옆 표시
     { const tq0 = window.tqShown; simEng = 1; simOeiT = 0; simOeiMode = 'HI'; simEngFail = 2;
       window.tqShown = () => mtaNow() - 10; fly(3); o.oeiLow = simOeiT; o.infoLow = simOeiInfo();
