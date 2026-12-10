@@ -16,6 +16,9 @@
 //   GPX · KML 읽기 · 쓰기도 여기 한 곳이다(CDU Track & Point · 지도 파일 겹치기가 함께 쓴다).
 // ══════════════════════════════════════════════════════
 const FDR_MAX = 3 * 3600;                 // 최대 표본 수(1초마다 — 3시간)
+// 엔진 칸(엔진마다) — 비행 기록 · HUMS · GPX(fdr: 같은 이름) · CSV · 3D 다시 보기가 함께 쓴다
+//   tq · ng · np(%) · tgt(°C) · ff(연료 흐름 pph — HUMS 만) · coll(컬렉티브 위치 % — HUMS 만) · [이름, 소수 자리]
+const FDR_ENG = [['tq1', 1], ['tq2', 1], ['ng1', 1], ['ng2', 1], ['np1', 1], ['np2', 1], ['tgt1', 0], ['tgt2', 0], ['ff1', 0], ['ff2', 0], ['coll', 1]];
 const fdr = { on: true, t: 0, nextT: 0, rows: [], ev: [], prev: null, drop0: 0, t0: 0 };   // t0 — t = 0 인 때의 벽시계(ms · GPX/KML 시간)
 const _fdrNum = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function _fdrModes() {
@@ -34,7 +37,9 @@ function _fdrGround() { try { return typeof sndOnGround === 'function' ? sndOnGr
 function _fdrVne() { try { return (typeof simVne === 'function') ? simVne() : 160; } catch (e) { return 160; } }
 function _fdrSample() {
   const tq = _fdrNum(() => tqShown()), nr = _fdrNum(() => engParams().nr, 100);
-  return {
+  let en = {};   // 엔진마다(3D 다시 보기에서 계기 바늘이 기록대로 — OEI · 시동 · 한계 넘음도 그대로 다시 본다)
+  try { const { e1, e2 } = engParams(); en = { tq1: e1.tq, tq2: e2.tq, ng1: e1.ng, ng2: e2.ng, np1: e1.np, np2: e2.np, tgt1: e1.tgt, tgt2: e2.tgt }; } catch (e) { _swallow(e); }
+  return { ...en,
     t: fdr.t, lat: S.lat, lon: S.lon, alt: _fdrNum(() => S.alt), ias: _fdrNum(() => (simModeOn && typeof simAirspeed === 'function') ? simAirspeed() : S.spd),
     hdg: _fdrNum(() => (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg)), vs: _fdrNum(() => S.vs), tq, nr,
     bnk: _fdrNum(() => S.bnk), pit: _fdrNum(() => S.pit), gnd: _fdrGround(), modes: _fdrModes(),
@@ -88,12 +93,13 @@ setInterval(() => {
 
 // ── 요약 ──
 function fdrSummary(rows = fdr.rows) {
-  const s = { dur: 0, maxAlt: 0, maxIas: 0, maxTq: 0, tqOverS: 0, tqContS: 0, vneS: 0, nrLowS: 0, landings: 0, hardLdg: 0, airS: 0, drops: 0, exceed: 0, rbOk: 0, rbBad: 0 };
+  const s = { dur: 0, maxAlt: 0, maxIas: 0, maxTq: 0, maxTot: 0, tqOverS: 0, tqContS: 0, vneS: 0, nrLowS: 0, landings: 0, hardLdg: 0, airS: 0, drops: 0, exceed: 0, rbOk: 0, rbBad: 0 };
   if (!rows.length) return s;
   s.dur = rows[rows.length - 1].t - rows[0].t;
   let cont = 100; try { cont = tqLimitCont(); } catch (e) { _swallow(e); }
   rows.forEach((r, i) => {
-    s.maxAlt = Math.max(s.maxAlt, r.alt); s.maxIas = Math.max(s.maxIas, r.ias); s.maxTq = Math.max(s.maxTq, r.tq);
+    s.maxAlt = Math.max(s.maxAlt, r.alt); s.maxIas = Math.max(s.maxIas, r.ias); s.maxTq = Math.max(s.maxTq, r.tq, r.tq1 || 0, r.tq2 || 0);
+    s.maxTot = Math.max(s.maxTot, r.tgt1 || 0, r.tgt2 || 0);
     if (r.tqOver) s.tqOverS++; else if (r.tq > cont) s.tqContS++;
     if (r.vneOver) s.vneS++; if (r.nrLow) s.nrLowS++; if (!r.gnd) s.airS++;
     if (i && !rows[i - 1].gnd && r.gnd) { s.landings++; if (rows[i - 1].vs < -300) s.hardLdg++; }
@@ -105,10 +111,11 @@ function fdrSummary(rows = fdr.rows) {
 }
 // ── CSV ──
 function fdrCsv() {
-  const H = ['t_s', 'lat', 'lon', 'alt_ft', 'ias_kt', 'hdg_mag', 'vs_fpm', 'tq_pct', 'nr_pct', 'bank_deg', 'pitch_deg', 'ground', 'afcs', 'engine'];
+  const H = ['t_s', 'lat', 'lon', 'alt_ft', 'ias_kt', 'hdg_mag', 'vs_fpm', 'tq_pct', 'nr_pct', 'bank_deg', 'pitch_deg', 'ground', 'afcs', 'engine', ...FDR_ENG.map(([k]) => k)];
   const L = [H.join(',')];
   fdr.rows.forEach(r => L.push([r.t.toFixed(0), r.lat.toFixed(6), r.lon.toFixed(6), r.alt.toFixed(0), r.ias.toFixed(1), r.hdg.toFixed(0), r.vs.toFixed(0),
-    r.tq.toFixed(1), r.nr.toFixed(1), r.bnk.toFixed(1), r.pit.toFixed(1), r.gnd ? 1 : 0, `"${r.modes}"`, `"${r.eng}"`].join(',')));
+    r.tq.toFixed(1), r.nr.toFixed(1), r.bnk.toFixed(1), r.pit.toFixed(1), r.gnd ? 1 : 0, `"${r.modes}"`, `"${r.eng}"`,
+    ...FDR_ENG.map(([k, d]) => Number.isFinite(r[k]) ? r[k].toFixed(d) : '')].join(',')));
   L.push(''); L.push('t_s,event');
   fdr.ev.forEach(e => L.push(`${e.t.toFixed(0)},"${e.txt.replace(/"/g, "'")}"`));
   return L.join('\n');
@@ -123,7 +130,7 @@ function fdrGpxKml(fmt) {
   const rows = fdr.rows; if (rows.length < 2) { uiToast('기록이 없습니다'); return null; }
   const t0 = fdr.t0 || Date.now() - rows[rows.length - 1].t * 1000;
   const o = { name: _dbf.loaded || 'Flight Track', track: rows.map(r => ({ lat: r.lat, lon: r.lon, altM: r.alt * FT2M, t: t0 + r.t * 1000,
-    x: { ias: r.ias, vs: r.vs, pit: r.pit, bnk: r.bnk, hdg: toTrue(r.hdg), tq: r.tq, nr: r.nr } })) };
+    x: { ias: r.ias, vs: r.vs, pit: r.pit, bnk: r.bnk, hdg: toTrue(r.hdg), tq: r.tq, nr: r.nr, ...Object.fromEntries(FDR_ENG.filter(([k]) => Number.isFinite(r[k])).map(([k]) => [k, r[k]])) } })) };
   gpxKmlSave(_fdrStamp(t0), fmt, o); return o;
 }
 // ── 파일 열기(지도 FDR 단추 · 강평 '📂 열기') — GPX · KML 항적을 강평에 올린다 ──
@@ -139,7 +146,7 @@ function dbfImportText(text, fname = 'file') {
 }
 // 항적 점(lat · lon · altM · t ms) → 강평 줄 — 1초에 한 줄(점 사이를 이어 채운다 · 시간이 2분 넘게 빈 곳은 그대로) · 3시간이 넘으면 솎는다
 //   시간이 없으면(경로 · LineString) 90kt 로 날았다고 친다. 속도 · 기수 · 승강률은 점 사이로 셈한다
-//   점에 확장 값(p.x — gpxKmlParse: IAS · 승강률 · 피치 · 롤 · 기수 · 진로 · 대지속도 · 토크 · NR)이 있으면 그 값을 쓴다
+//   점에 확장 값(p.x — gpxKmlParse: IAS · 승강률 · 피치 · 롤 · 기수 · 진로 · 대지속도 · 토크 · NR · 엔진 칸 FDR_ENG)이 있으면 그 값을 쓴다
 //   (HUMS 를 바꾼 GPX · 이 앱이 저장한 GPX — 3D 다시 보기 · PFD 에 실제 자세가 나온다). 기수는 5kt 아래(제자리)면 앞 값을 둔다
 function _fdrFromPts(pts) {
   pts = (pts || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
@@ -147,8 +154,8 @@ function _fdrFromPts(pts) {
   const hasT = pts.every(p => Number.isFinite(p.t)) && pts[pts.length - 1].t > pts[0].t, T = [0];
   for (let i = 1; i < pts.length; i++) T.push(hasT ? Math.max(T[i - 1], (pts[i].t - pts[0].t) / 1000) : T[i - 1] + Math.max(1, distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 90 * 3600));
   const ft = p => Number.isFinite(p.altM) ? p.altM / FT2M : 0, rows = [], num = Number.isFinite;
-  let ias = 0, hdg = 0, vs = 0, bnk = 0, pit = 0, tq = 0, nr = 0;
-  const row = (t, lat, lon, alt) => rows.push({ t, lat, lon, alt, ias, hdg, vs, tq, nr, bnk, pit, gnd: false, modes: '', eng: '', tqOver: false, vneOver: false, nrLow: false });
+  let ias = 0, hdg = 0, vs = 0, bnk = 0, pit = 0, tq = 0, nr = 0, en = {};
+  const row = (t, lat, lon, alt) => rows.push({ ...en, t, lat, lon, alt, ias, hdg, vs, tq, nr, bnk, pit, gnd: false, modes: '', eng: '', tqOver: false, vneOver: false, nrLow: false });
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[i + 1], g = b ? T[i + 1] - T[i] : 0, x = a.x || {}, bx = (b && b.x) || {};
     const d = g > 0 ? distance(a.lat, a.lon, b.lat, b.lon) : 0;
@@ -158,6 +165,7 @@ function _fdrFromPts(pts) {
     else if (gs >= 5) { if (num(x.crs)) hdg = toMag(x.crs); else if (d > 1e-4) hdg = toMag(bearing(a.lat, a.lon, b.lat, b.lon)); }
     ias = num(x.ias) ? x.ias : gs; if (num(x.vs)) vs = x.vs;
     pit = num(x.pit) ? x.pit : 0; bnk = num(x.bnk) ? x.bnk : 0; tq = num(x.tq) ? x.tq : 0; nr = num(x.nr) ? x.nr : 0;
+    en = {}; for (const [k] of FDR_ENG) if (num(x[k])) en[k] = x[k];
     row(T[i], a.lat, a.lon, ft(a));
     const p0 = pit, b0 = bnk, lerp = (k, v, f) => num(bx[k]) && num(x[k]) ? v + (bx[k] - v) * f : v;
     for (let k = 1, n = !hasT || g <= 120 ? Math.round(g) : 1; k < n; k++) { const f = k / n; pit = lerp('pit', p0, f); bnk = lerp('bnk', b0, f); row(T[i] + g * f, a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, ft(a) + (ft(b) - ft(a)) * f); }
@@ -175,9 +183,11 @@ function _fdrFromPts(pts) {
 //          polys: [{ name, desc, coords: [[lat, lon]] }] }
 //   네임스페이스 접두사(gpx: · gx:)와 무관하게 로컬 이름으로 찾는다(기기 · 도구마다 내보내는 꼴이 다르다)
 // GPX 점 확장(있으면 p.x) — 로컬 이름 → 강평 칸. fdr:(urn:shinesong:fdr:1 — 이 앱 · HUMS 변환) ias kt · vs fpm · pitch · roll(오른쪽 +) ·
-//   heading(진북) · tq % · nr % / Garmin gpxtpx: · GPX 1.0 의 course(진북) · speed(m/s)
-const GPX_X = { __proto__: null, ias: 'ias', vs: 'vs', pitch: 'pit', roll: 'bnk', heading: 'hdg', course: 'crs', speed: 'gsMs', tq: 'tq', nr: 'nr' };
-const GPX_X_OUT = [['ias', 'ias', 1], ['vs', 'vs', 0], ['pit', 'pitch', 1], ['bnk', 'roll', 1], ['hdg', 'heading', 1], ['crs', 'course', 1], ['gsMs', 'speed', 2], ['tq', 'tq', 1], ['nr', 'nr', 1]];
+//   heading(진북) · tq % · nr % · 엔진 칸(FDR_ENG — tq1 · ng2 · tgt1 …) / Garmin gpxtpx: · GPX 1.0 의 course(진북) · speed(m/s)
+const GPX_X = { __proto__: null, ias: 'ias', vs: 'vs', pitch: 'pit', roll: 'bnk', heading: 'hdg', course: 'crs', speed: 'gsMs', tq: 'tq', nr: 'nr',
+  ...Object.fromEntries(FDR_ENG.map(([k]) => [k, k])) };
+const GPX_X_OUT = [['ias', 'ias', 1], ['vs', 'vs', 0], ['pit', 'pitch', 1], ['bnk', 'roll', 1], ['hdg', 'heading', 1], ['crs', 'course', 1], ['gsMs', 'speed', 2], ['tq', 'tq', 1], ['nr', 'nr', 1],
+  ...FDR_ENG.map(([k, d]) => [k, k, d])];
 function gpxKmlParse(text) {
   const doc = new DOMParser().parseFromString(String(text || ''), 'application/xml');
   const all = (p, tag) => Array.from(p.getElementsByTagNameNS('*', tag));
@@ -405,11 +415,12 @@ function dbfRender() {
   // 요약
   const s = fdrSummary(), kv = (k, v, warn) => `<span class="${warn ? 'warn' : ''}"><em>${k}</em>${v}</span>`;
   q('sum').innerHTML = n ? kv('기록', _hms(s.dur)) + kv('비행', _hms(s.airS)) + kv('최고 고도', s.maxAlt.toFixed(0) + ' ft') + kv('최고 속도', s.maxIas.toFixed(0) + ' kt') +
-    kv('최고 TQ', s.maxTq.toFixed(0) + '%', s.tqOverS > 0) + kv('TQ 연속한계↑', _hms(s.tqContS), s.tqContS > 0) + kv('TQ 최대한계↑', _hms(s.tqOverS), s.tqOverS > 0) +
+    kv('최고 TQ', s.maxTq.toFixed(0) + '%', s.tqOverS > 0) + (s.maxTot > 0 ? kv('최고 TOT', s.maxTot.toFixed(0) + '°C') : '') + kv('TQ 연속한계↑', _hms(s.tqContS), s.tqContS > 0) + kv('TQ 최대한계↑', _hms(s.tqOverS), s.tqOverS > 0) +
     kv('VNE↑', _hms(s.vneS), s.vneS > 0) + kv('낮은 NR', _hms(s.nrLowS), s.nrLowS > 0) + kv('착륙', `${s.landings}${s.hardLdg ? ` (거친 ${s.hardLdg})` : ''}`, s.hardLdg > 0) + kv('AFCS 풀림', String(s.drops), s.drops > 0) + (s.rbOk + s.rbBad ? kv('리드백', `정확 ${s.rbOk} · 틀림 ${s.rbBad}`, s.rbBad > 0) : '') + (s.exceed ? kv('점검 필요', s.exceed + '건', true) : '')
     : '<span>아직 기록이 없습니다 — 비행(▶)을 시작하면 1초마다 적습니다.</span>';
   // 읽기
   q('read').innerHTML = cur ? `<b>${_hms(cur.t)}</b> · ALT ${cur.alt.toFixed(0)} ft · IAS ${cur.ias.toFixed(0)} kt · HDG ${String(Math.round(cur.hdg) % 360).padStart(3, '0')}° · VS ${cur.vs.toFixed(0)} fpm · TQ ${cur.tq.toFixed(0)}% · NR ${cur.nr.toFixed(0)}% · BANK ${cur.bnk.toFixed(0)}° · PITCH ${cur.pit.toFixed(1)}°<br>` +
+    (_fdrEngTxt(cur) ? `<span class="dbf-m">${_fdrEngTxt(cur)}</span><br>` : '') +
     `<span class="dbf-m">AFCS ${cur.modes || '—'} · ${cur.eng || ''} · ${cur.gnd ? '지상' : '공중'}</span>` : '';
   // 사건
   const evh = fdr.ev.slice(-200).map(e => `<div data-ev="${e.i}" class="${e.kind} ${e.i <= ci && (!fdr.ev[fdr.ev.indexOf(e) + 1] || fdr.ev[fdr.ev.indexOf(e) + 1].i > ci) ? 'cur' : ''}"><b>${_hms(e.t)}</b> ${e.txt}</div>`).join('');
@@ -417,6 +428,13 @@ function dbfRender() {
   if (_dbf.tab === 'gr') { const gEl = q('gr'), gh = _dbfGradeHtml(); if (gEl.dataset.h !== gh && !gEl.contains(document.activeElement)) { gEl.dataset.h = gh; gEl.innerHTML = gh; } }
   _dbfTrack(w.querySelector('[data-dbf-c="trk"]'), rows, ci);
   _dbfChart(w.querySelector('[data-dbf-c="chart"]'), rows, ci);
+}
+// 엔진 한 줄 — 엔진마다 TQ · NG · TOT(· NP · 연료 흐름 · 컬렉티브) — 엔진 칸이 없는 기록이면 ''
+function _fdrEngTxt(r) {
+  if (!r || !Number.isFinite(r.tq1)) return '';
+  const p = (k, d = 0) => Number.isFinite(r[k]) ? r[k].toFixed(d) : '—', two = (k, d) => `${p(k + 1, d)}/${p(k + 2, d)}`;
+  return `ENG 1/2 · TQ ${two('tq', 0)}% · NG ${two('ng', 1)}% · NP ${two('np', 0)}% · TOT ${two('tgt', 0)}°C` +
+    (Number.isFinite(r.ff1) ? ` · FF ${two('ff', 0)} pph` : '') + (Number.isFinite(r.coll) ? ` · COLL ${p('coll')}%` : '');
 }
 function _dbfTrack(c, rows, ci) {
   const { g, w, h } = _cvs(c);
@@ -452,25 +470,32 @@ function _dbfTrack(c, rows, ci) {
 function _dbfChart(c, rows, ci) {
   const { g, w, h } = _cvs(c);
   g.fillStyle = '#0b1218'; g.fillRect(0, 0, w, h);
-  const S4 = [['ALT ft', r => r.alt, '#4fc3f7'], ['IAS kt', r => r.ias, '#81c784'], ['TQ %', r => r.tq, '#ffb74d'], ['VS fpm', r => r.vs, '#ce93d8']];
+  // 칸마다 [이름, 값, 색(, 둘째 값, 색)] — 엔진 칸이 있는 기록(HUMS · 비행 기록)이면 TQ 는 엔진마다 두 줄 · TOT 칸을 더한다
+  const eng = rows.some(r => Number.isFinite(r.tq1)), tg = eng && rows.some(r => r.tgt1 > 0);
+  const S4 = [['ALT ft', r => r.alt, '#4fc3f7'], ['IAS kt', r => r.ias, '#81c784'],
+    eng ? ['TQ1 · TQ2 %', r => r.tq1, '#ffb74d', r => r.tq2, '#fff176'] : ['TQ %', r => r.tq, '#ffb74d'],
+    ...(tg ? [['TOT1 · TOT2 °C', r => r.tgt1, '#ff8a65', r => r.tgt2, '#f48fb1']] : []), ['VS fpm', r => r.vs, '#ce93d8']];
   const AF = 42;                                              // 맨 아래 AFCS 축 띠(컬렉티브 · 피치 · 롤)
   const L0 = 46, R0 = 8, n = rows.length, bh = (h - AF) / S4.length;
   let cont = 100, red = 113; try { cont = tqLimitCont(); red = tqLimitRed(); } catch (e) { _swallow(e); }
-  S4.forEach(([name, f, col], k) => {
-    const y0 = k * bh + 4, y1 = (k + 1) * bh - 6;
+  S4.forEach(([name, f, col, f2, col2], k) => {
+    const y0 = k * bh + 4, y1 = (k + 1) * bh - 6, FS = f2 ? [[f, col], [f2, col2]] : [[f, col]];
     g.strokeStyle = '#1e2b36'; g.strokeRect(L0, y0, w - L0 - R0, y1 - y0);
     g.fillStyle = col; g.font = 'bold 11px Arial'; g.textAlign = 'left'; g.fillText(name, L0 + 6, y0 + 13);
     if (n < 2) return;
-    let lo = Infinity, hi = -Infinity; rows.forEach(r => { const v = f(r); lo = Math.min(lo, v); hi = Math.max(hi, v); });
+    let lo = Infinity, hi = -Infinity; rows.forEach(r => FS.forEach(([ff]) => { const v = ff(r); if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+    if (!Number.isFinite(lo)) { lo = 0; hi = 10; }
     if (name.startsWith('TQ')) { lo = 0; hi = Math.max(hi, red + 5); } else if (name.startsWith('VS')) { const m = Math.max(500, Math.abs(lo), Math.abs(hi)); lo = -m; hi = m; } else { lo = Math.min(0, lo); hi = Math.max(hi, lo + 10); }
     const Y = v => y1 - (v - lo) / (hi - lo) * (y1 - y0), X = i => L0 + i / (n - 1) * (w - L0 - R0);
     g.fillStyle = '#7d8a96'; g.font = '10px Arial'; g.textAlign = 'right'; g.fillText(hi.toFixed(0), L0 - 3, y0 + 9); g.fillText(lo.toFixed(0), L0 - 3, y1);
     if (name.startsWith('TQ')) [[cont, '#ffcc00'], [red, '#ff4444']].forEach(([v, cc]) => { g.strokeStyle = cc; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(L0, Y(v)); g.lineTo(w - R0, Y(v)); g.stroke(); g.setLineDash([]); });
     if (name.startsWith('VS')) { g.strokeStyle = '#33424f'; g.beginPath(); g.moveTo(L0, Y(0)); g.lineTo(w - R0, Y(0)); g.stroke(); }
-    g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath();
     const step = Math.max(1, Math.floor(n / (w - L0)));
-    for (let i = 0; i < n; i += step) { const x = X(i), y = Y(f(rows[i])); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.stroke(); g.lineWidth = 1;
+    FS.forEach(([ff, cc]) => {
+      g.strokeStyle = cc; g.lineWidth = 1.5; g.beginPath(); let pen = false;
+      for (let i = 0; i < n; i += step) { const v = ff(rows[i]); if (!Number.isFinite(v)) { pen = false; continue; } const x = X(i), y = Y(v); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; }
+      g.stroke(); g.lineWidth = 1;
+    });
   });
   // AFCS 축 띠 — 그 순간 각 축을 잡은 모드(COLL: ALT · CRHT · G/S · PITCH: IAS · ALT(P) · GSPD · ROLL: HDG · NAV · GSPD)
   {
@@ -693,22 +718,41 @@ function _rpApply() {
   const hdg = r1 && f ? (r0.hdg + ((((r1.hdg - r0.hdg) % 360) + 540) % 360 - 180) * f + 360) % 360 : r0.hdg;
   S.lat = L('lat'); S.lon = L('lon'); S.alt = L('alt'); S.hdg = (typeof toTrue === 'function') ? toTrue(hdg) : hdg;
   S.pit = L('pit'); S.bnk = L('bnk'); S.spd = L('ias'); S.vs = L('vs'); bankTarget = S.bnk;
+  _rpEngSet(r0, r1, f);
   try { updateAcOnMap(); } catch (e) { _swallow(e); }
   try { drawPFD(); } catch (e) { _swallow(e); }
   _rpMini();
 }
+// 엔진 값도 기록대로 — 엔진마다 TQ · NG · NP · TOT(· 연료 흐름) · NR 을 engParams() · tqShown() 이 내놓게 한다(아래 걸이)
+//   PFD 엔진 칸 · SYSTEM · FADEC 화면 · 3D 로터 회전 · 엔진 소리가 모두 이 둘을 읽는다. 기록에 없는 값(그냥 GPX 의 NR 등)은 건드리지 않는다
+function _rpEngSet(r0, r1, f) {
+  const has = _rp.has || {}, V = k => { const a = r0[k], b = r1 && r1[k]; return Number.isFinite(a) ? (f && Number.isFinite(b) ? a + (b - a) * f : a) : null; };
+  _rp.tq = has.tq ? V('tq') : null; _rp.nr = has.nr ? V('nr') : null;
+  const e = n => ({ tq: V(`tq${n}`) ?? 0, ng: V(`ng${n}`) ?? 0, tgt: Math.round(V(`tgt${n}`) ?? 0), np: V(`np${n}`) ?? (_rp.nr ?? 0), ...(Number.isFinite(V(`ff${n}`)) ? { ff: V(`ff${n}`) } : {}) });
+  _rp.eng = has.eng ? { e1: e(1), e2: e(2) } : null;
+}
+appHook('engParams', v => {
+  if (!_rp.on) return v;
+  const o = { ...v };
+  if (_rp.eng) { o.e1 = _rp.eng.e1; o.e2 = _rp.eng.e2; }
+  if (Number.isFinite(_rp.nr)) o.nr = _rp.nr;
+  return o;
+});
+appHook('tqShown', v => (_rp.on && Number.isFinite(_rp.tq) ? _rp.tq : v));
 function dbfReplay(on) {
   if (on && fdr.rows.length < 2) { uiToast('다시 볼 기록이 없습니다'); return; }
   if (on && !_rp.on) {
     _rp.snap = { lat: S.lat, lon: S.lon, alt: S.alt, hdg: S.hdg, pit: S.pit, bnk: S.bnk, spd: S.spd, vs: S.vs, running: S.running, trail: S.trail.slice() };
     S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); }
+    const R = fdr.rows;   // 이 기록에 든 값 — 없는 값(0 으로 채운 칸)은 다시 보기에서 덮지 않는다
+    _rp.has = { tq: R.some(r => r.tq > 0), nr: R.some(r => r.nr > 0), eng: R.some(r => Number.isFinite(r.tq1) || Number.isFinite(r.ng1)) };
     _rp.on = true; _dbf.live = false; if (_dbf.cur < 0) _dbf.cur = 0;
     _dbfWin.close(); _dbf.open = false;
     _rp.solo = false;
     try { if (typeof _soloActive !== 'undefined' && !_soloActive) { enterSolo('m3d'); _rp.solo = true; } } catch (e) { _swallow(e); }
     _rpApply(); _dbfPlay(true);
   } else if (!on && _rp.on) {
-    _dbfPlay(false); _rp.on = false; _rp.loop = false; _rp.evTxt = '';
+    _dbfPlay(false); _rp.on = false; _rp.loop = false; _rp.evTxt = ''; _rp.eng = null; _rp.tq = _rp.nr = null;
     const sn = _rp.snap; if (sn) { Object.assign(S, { lat: sn.lat, lon: sn.lon, alt: sn.alt, hdg: sn.hdg, pit: sn.pit, bnk: sn.bnk, spd: sn.spd, vs: sn.vs }); S.trail = sn.trail; bankTarget = sn.bnk; S.lastT = null; }
     try { updateAcOnMap(); drawPFD(); } catch (e) { _swallow(e); }
     const m = document.getElementById('dbf-mini'); if (m) m.style.display = 'none';
@@ -755,7 +799,8 @@ function _rpMini() {
   const rng = m.querySelector('[data-rp="rng"]'); rng.max = String(Math.max(0, n - 1)); rng.value = String(ci);
   m.querySelector('[data-rp="play"]').textContent = _dbf.playT ? '❚❚' : '▶';
   m.querySelector('[data-rp="spd"]').textContent = '×' + _dbfSpd();
-  m.querySelector('[data-rp="t"]').textContent = r ? `${_hms(r.t)} · ${r.alt.toFixed(0)}ft · ${r.ias.toFixed(0)}kt · TQ ${(+r.tq || 0).toFixed(0)}%` : '';
+  m.querySelector('[data-rp="t"]').textContent = r ? `${_hms(r.t)} · ${r.alt.toFixed(0)}ft · ${r.ias.toFixed(0)}kt · TQ ${Number.isFinite(r.tq1) ? `${r.tq1.toFixed(0)}/${r.tq2.toFixed(0)}` : (+r.tq || 0).toFixed(0)}%` +
+    (Number.isFinite(r.tgt1) ? ` · TOT ${Math.round(r.tgt1)}/${Math.round(r.tgt2)}°` : '') : '';
   const lp = m.querySelector('[data-rp="loop"]'); lp.classList.toggle('on', !!_rp.loop);
   lp.textContent = _rp.loop ? `⟲ ${_hms(fdr.rows[_grade.a].t)}~${_hms(fdr.rows[_grade.b].t)}` : (_grade.a >= 0 && _grade.b < 0 ? '⟲ B?' : '⟲ A~B');
   // 사건 눈금(막대 위) · 구간 · 지나간 사건 글

@@ -433,6 +433,7 @@ function fuelFlow() {
   let P = null;
   try { P = engParams(); } catch (e) { P = null; }
   const one = (e, n) => {
+    if (e && Number.isFinite(e.ff)) return e.ff;   // 기록한 연료 흐름(강평 다시 보기 — HUMS)
     if (!e || !(e.ng > 0)) return 0;
     if ((fuelSrc(n) === 1 ? fuelLeft() : fuelRight()) <= 0) return 0;
     return e.tq > 0 ? 180 + 4.5 * e.tq : 130;

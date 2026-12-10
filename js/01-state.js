@@ -391,7 +391,9 @@ function tqAtVy() {
 }
 // 계기에 보일 토크. SIM 모드에서는 실제 레버 값, 평소에는 지금 비행 상태에서
 // 들 법한 값을 거꾸로 셈해 보여 준다(계기가 비어 보이지 않게).
-function tqShown() {
+// 걸이 'tqShown' — 강평 3D 다시 보기는 기록한 토크를 내놓는다(28-debrief.js)
+function tqShown() { return appHookPipe('tqShown', _tqNow()); }
+function _tqNow() {
   if (simModeOn) return (typeof simEng !== 'undefined' && simEng === 1) ? S.tq * 2 : S.tq;   // OEI — 남은 엔진 하나의 토크
   let add = (S.vs || 0) / TQ_PER_FPM;
   try { if (typeof perfTqForVs === 'function') add = perfTqForVs(S.vs || 0); } catch (e) { _swallow(e); }
