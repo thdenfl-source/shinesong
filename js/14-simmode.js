@@ -529,14 +529,14 @@ const NR_GOV_DROOP = 0.2, NR_GOV_RISE = 0.1;   // 토크 지연 1% 당 NR(%)
 // ── 남는 토크 → 상승률 ──
 // 상승률 = 남는 동력 ÷ 무게 — 남는 토크(레버 토크 − 그 속도의 필요 토크, tqRequired)에 곧게 비례한다.
 // 속도에 따른 차이는 필요 동력 곡선(U 자 · 01-state.js)이 이미 담는다: 100% 에서 제자리(77%)는 약
-// 1,000fpm, Vy(약 48%)는 약 2,300fpm. 강하 쪽은 조금 덜 가파르다 — 레버를 다 내린 오토로테이션
-// 강하율이 Vy 언저리에서 가장 작고(≈1,800fpm) 제자리·고속에서 커진다.
+// 1,000fpm, Vy(약 48%)는 약 2,300fpm. 레버를 다 내린 오토로테이션 강하율은 Vy 언저리에서 가장 작고
+// (흰수리 ≈2,800fpm — HUMS 오토 RPM 점검 · 다른 기종 ≈1,800fpm) 제자리·고속에서 커진다.
 const CLIMB_REF_TQ    = 100;   // 상승 성능을 견주는 토크(%)
 const CLIMB_FPM_UP = 44;       // 남는 토크 1% 당 상승률(fpm)
 const CLIMB_FPM_DN = 38;       // 모자란 토크 1% 당 강하율(fpm)
-function climbFpmUp() { return acB206() ? B206P.fpmUp : KUH_HUMS ? KUH_HUMS.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm · 흰수리 63(HUMS)
-// 모자란 토크 d(%) → 강하율(fpm · 무게 보정 전). 흰수리(HUMS)는 dnKnee 까지 fpmDn(정상 강하 — 상승과 같은 기울기),
-//   그보다 더 모자라면 fpmDnAuto 로 눕는다(레버를 다 내린 오토로테이션 강하율은 종전대로). 다른 기종은 곧게 CLIMB_FPM_DN
+function climbFpmUp() { return acB206() ? B206P.fpmUp : KUH_HUMS ? KUH_HUMS.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm · 흰수리 43(HUMS 엔진 토크)
+// 모자란 토크 d(%) → 강하율(fpm · 무게 보정 전). 흰수리(HUMS)는 dnKnee 까지 fpmDn(정상 강하 — 1,000fpm 남짓까지),
+//   그보다 더 모자라면 fpmDnAuto 로 가팔라진다(레버를 다 내린 오토로테이션 약 2,800fpm — HUMS 오토 RPM 점검). 다른 기종은 곧게 CLIMB_FPM_DN
 function simFpmDn(d) {
   const K = KUH_HUMS; if (!K) return CLIMB_FPM_DN * d;
   return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + K.fpmDnAuto * (d - K.dnKnee);

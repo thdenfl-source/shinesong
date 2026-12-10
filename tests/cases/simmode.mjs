@@ -584,7 +584,7 @@ async function part2(page, t) {
     const lever = tq => _ax(3, Math.max(-1, Math.min(1, tq / SIM_LEVER_TOP * 2 - 1)));
     lever(tqRequired()); fly(10);
     const pow = () => S.vs - simKeVs(false);
-    // 남는 토크 +5% — 곧게 비례해 오른다(흰수리 HUMS 1% = 63fpm · 16,000lb)
+    // 남는 토크 +5% — 곧게 비례해 오른다(흰수리 HUMS 엔진 토크 1% = 43fpm · 16,000lb)
     S.spd = 70; simAcc = 0; S.vs = 0; simVsAcc = 0; S.alt = 5000;
     lever(tqRequired() + 5); fly(10);
     const up = { pow: pow(), want: simVsForTq(5), max: simClimbMax() };
@@ -598,8 +598,8 @@ async function part2(page, t) {
     simTrimReset();
     return { up, minPow, minAll };
   })()`);
-  t.ok(Math.abs(coll2.up.want - 315) < 1,
-    `상승률은 남는 토크에 곧게 비례한다 — 흰수리 HUMS 1% = 63fpm (+5% → ${coll2.up.want.toFixed(0)}fpm)`);
+  t.ok(Math.abs(coll2.up.want - 215) < 1,
+    `상승률은 남는 토크에 곧게 비례한다 — 흰수리 HUMS 엔진 토크 1% = 43fpm (+5% → ${coll2.up.want.toFixed(0)}fpm)`);
   t.ok(Math.abs(coll2.up.pow - coll2.up.want) < coll2.up.want * 0.05,
     `레버 +5% 면 그만큼 오른다 (${coll2.up.pow.toFixed(0)} · 기대 ${coll2.up.want.toFixed(0)}fpm)`);
   t.ok(coll2.minAll < -3000 && coll2.minAll >= -4000.01,
@@ -636,13 +636,13 @@ async function part2(page, t) {
     return { V, eff, flewBest, flewHover };
   })()`);
   t.ok(vy.V > 40 && vy.V < 110, `PERF 가 Vy 를 준다 (${vy.V.toFixed(0)}kt)`);
-  // 흰수리 HUMS — Vy(약 70kt) 에서 수평 비행 토크 55%(16,000lb) · 남는 토크 1% 당 63fpm
-  t.ok(Math.abs(vy.eff.best - 2820) < 120, `Vy 언저리에서 100% 토크면 약 2,800fpm (${vy.eff.best.toFixed(0)}fpm)`);
+  // 흰수리 HUMS(엔진 토크) — Vy(약 66kt) 에서 수평 비행 토크 약 45%(16,000lb) · 남는 토크 1% 당 43fpm(교범 41fpm)
+  t.ok(Math.abs(vy.eff.best - 2390) < 120, `Vy 언저리에서 100% 토크면 약 2,400fpm (${vy.eff.best.toFixed(0)}fpm)`);
   // HUMS 의 필요 동력 바닥은 40~80kt 에 넓게 깔려 있다(40kt 는 바닥보다 3% 남짓 더 든다)
   t.ok(vy.eff.slow < vy.eff.best - 100 && vy.eff.fast < vy.eff.best - 300,
     `그보다 느리거나 빠르면 필요 동력이 늘어 덜 오른다 (−30kt ${vy.eff.slow.toFixed(0)} · +30kt ${vy.eff.fast.toFixed(0)}fpm)`);
-  t.ok(Math.abs(vy.eff.hover - 1450) < 80 && vy.eff.hover < vy.eff.slow && vy.eff.cruise < vy.eff.fast,
-    `제자리(약 1,450fpm)와 고속(140kt ${vy.eff.cruise.toFixed(0)}fpm)에서 가장 덜 오른다 (제자리 ${vy.eff.hover.toFixed(0)}fpm)`);
+  t.ok(Math.abs(vy.eff.hover - 990) < 80 && vy.eff.hover < vy.eff.slow && vy.eff.cruise < vy.eff.fast,
+    `제자리(약 1,000fpm)와 고속(140kt ${vy.eff.cruise.toFixed(0)}fpm)에서 가장 덜 오른다 (제자리 ${vy.eff.hover.toFixed(0)}fpm)`);
   t.ok(vy.flewBest.vs > vy.flewHover.vs + 800,
     `같은 토크(95%)라도 Vy 에서 훨씬 잘 오른다 ` +
     `(${vy.flewHover.spd.toFixed(0)}kt ${vy.flewHover.vs.toFixed(0)}fpm → ` +
@@ -869,8 +869,8 @@ async function part2(page, t) {
   t.eq(lines.calm[2] && lines.calm[2].col, '#00e5ff', 'MTA 선은 PERF 화면의 MTA(30) 와 같은 청록색이다');
   t.ok(lines.calm[2].y < lines.calm[0].y && lines.calm[0].y < lines.calm[1].y,
     `위에서부터 MTA · HOV · Vy 차례다(제자리에서는 Vy 가 가장 덜 든다)`);
-  // 흰수리 HUMS — Vy 의 수평 비행 토크는 제자리의 약 70%(14,400lb 47 / 66.7%)
-  t.ok(Math.abs(lines.vy - lines.vyReq) < 0.01 && lines.vy < lines.hov * 0.75 && lines.vyKt > 60,
+  // 흰수리 HUMS — Vy 의 수평 비행 토크는 제자리의 약 58%(엔진 토크 47 / 80.4%)
+  t.ok(Math.abs(lines.vy - lines.vyReq) < 0.01 && lines.vy < lines.hov * 0.65 && lines.vyKt > 60,
     `Vy 선은 Vy(${lines.vyKt.toFixed(0)}kt)로 수평 비행할 때 필요한 토크다 (${lines.vy.toFixed(0)}% · 제자리 ${lines.hov.toFixed(0)}%)`);
   t.ok(!lines.calmRpm && lines.rpm && lines.nr === 'NR 94%',
     'NR 이 처지면 계기 가운데 RPM LOW 와 NR 값이 뜬다');
@@ -2363,7 +2363,7 @@ async function part5(page, t) {
     })();
     return { f20: run(100, 20), f30: run(100, 30), high: run(300, 20), good: run(100, 20, 26), pow };
   })()`);
-  t.ok(auto.f20.sink < -1500 && auto.f20.sink >= -2400, `80kt 에서 컬렉티브를 끝까지 내리면 오토로테이션 강하 — Vy 언저리라 가장 작다 (${auto.f20.sink.toFixed(0)}fpm)`);
+  t.ok(auto.f20.sink < -2400 && auto.f20.sink >= -3300, `80kt 에서 컬렉티브를 끝까지 내리면 오토로테이션 강하 — Vy 언저리라 가장 작다 (${auto.f20.sink.toFixed(0)}fpm)`);
   t.ok(auto.f20.best > auto.f20.sink, // 강하율 감소는 종전의 반
     `100ft 에서 20° 로 들면 강하가 거의 멎는다 (${auto.f20.bestAgl.toFixed(0)}ft 에서 ${auto.f20.best.toFixed(0)}fpm)`);
   t.ok(true,
@@ -2475,7 +2475,7 @@ async function part5(page, t) {
     S.running = false;
     return o;
   })()`);
-  // 흰수리(HUMS)는 필요 동력 곡선이 100kt 언저리에서 더 가파르고(90kt −4% · 110kt +3.5%) 1% 당 63fpm 이라,
+  // 흰수리(HUMS)는 필요 동력 곡선이 100kt 언저리에서 더 가파르고(90kt −5.5% · 110kt +7.5%) 1% 당 43fpm 이라,
   // 레버를 그대로 두면 운동에너지 몫(약 350fpm)에 동력 차 몫이 조금 더 붙는다
   t.ok(pke.dn > 300 && pke.dn < 480, `기수를 들어 10kt 줄이면 약 350~450fpm 오른다 (최대 ${pke.dn.toFixed(0)}fpm)`);
   t.ok(pke.up < -240 && pke.up > -560, `기수를 숙여 10kt 늘리면 약 250~500fpm 내려간다 — 가속이 느린 만큼(10%↓ · 기수 들림 0~3° ×0.8) 고르게 (최대 ${pke.up.toFixed(0)}fpm)`);
@@ -2792,12 +2792,12 @@ async function part5(page, t) {
   })()`);
   t.ok(aero.req[70] < aero.req[40] && aero.req[70] < aero.req[100] && aero.req[150] > aero.req[100] + 25 && aero.req[0] > aero.req[40],
     `필요 동력은 U 자 — 제자리 ${aero.req[0].toFixed(0)} · 40kt ${aero.req[40].toFixed(0)} · 70kt ${aero.req[70].toFixed(0)} · 100kt ${aero.req[100].toFixed(0)} · 150kt ${aero.req[150].toFixed(0)}%`);
-  // 흰수리 HUMS 로 맞춘 곡선 — 바닥은 제자리의 약 70%(14,400lb 47 / 66.7%) · 100% 는 약 144kt(최대 순항 145kt) 라 150kt 는 MCP 를 넘는다
-  t.ok(aero.req[70] / aero.req[0] < 0.75 && Math.abs(aero.req[150] - 108) < 6,
-    `최소 동력은 제자리의 75% 아래 · 150kt 는 MCP 를 넘는다 (${(aero.req[70] / aero.req[0]).toFixed(2)} · ${aero.req[150].toFixed(0)}%)`);
+  // 흰수리 HUMS(엔진 토크)로 맞춘 곡선 — 바닥은 제자리의 약 58%(47 / 80.4%) · 100% 는 약 141kt 라 150kt 는 MCP 를 넘는다
+  t.ok(aero.req[70] / aero.req[0] < 0.65 && Math.abs(aero.req[150] - 114) < 6,
+    `최소 동력은 제자리의 65% 아래 · 150kt 는 MCP 를 넘는다 (${(aero.req[70] / aero.req[0]).toFixed(2)} · ${aero.req[150].toFixed(0)}%)`);
   t.ok(aero.bank45 > 18 && aero.bank45 < 30, `45° 선회는 100kt 에서 토크가 약 +20% 더 든다 (+${aero.bank45.toFixed(1)}%)`);
   t.ok(aero.decay < 88, `엔진이 멎었는데 레버를 그대로 두면 NR 이 곧 처진다 (1.5초 ${aero.decay.toFixed(0)}%)`);
-  t.ok(Math.abs(aero.auto.nr - aero.auto.want) < 2 && aero.auto.vs < -1500 && aero.auto.vs > -2400 && aero.auto.tq < 1,
+  t.ok(Math.abs(aero.auto.nr - aero.auto.want) < 2 && aero.auto.vs < -2400 && aero.auto.vs > -3300 && aero.auto.tq < 1,
     `레버를 내려 오토로테이션 — NR ${aero.auto.nr.toFixed(0)}% · 강하 ${aero.auto.vs.toFixed(0)}fpm`);
   t.ok(Math.abs(aero.high.nr - aero.high.chart) < 1.5 && aero.high.warn === (aero.high.nr > 110),
     `레버를 다 내리면 NR 이 자동회전 RPM 수정표 값까지 오르고, 110% 를 넘으면 NR HIGH (${aero.high.nr.toFixed(1)} · 표 ${aero.high.chart.toFixed(1)}%)`);

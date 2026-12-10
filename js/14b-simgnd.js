@@ -699,10 +699,12 @@ function simFly(dt) {
   // Vy 플레어는 출력이 만든 상승(vsP)에 겹쳐 쌓지 않는다 — 둘을 더해 FLARE_VY_GAIN 을 넘지 않게(남는 몫만 메운다).
   // 종전에는 레버를 호버 토크 아래로 둔 채 80kt 에서 감속하면 출력 상승(전이양력) · 운동에너지 · 플레어가 모두 붙어
   // 2,400fpm · 300ft 남짓 떴다(80kt 운동에너지를 고도로 다 바꾼 것보다 많다)
+  // 출력 몫이 내려가는 중(vsP < 0)이면 그만큼 더 메울 수 있다 — 플레어 몫에는 느려지며 늘어난 필요 동력을 메우는
+  // 몫(simFlareVy 의 comp)이 들어 있어, 상한을 FLARE_VY_GAIN 에 묶으면 그 몫이 잘려 강하가 덜 멎는다(흰수리 HUMS 강하 기울기)
   // (출력을 걸고 나는 비행만 — 오토로테이션의 플레어는 그대로)
   const powered = !(simEngAvail() < AUTO_ENG_TQ);
   if (_flareVyTgt > 0 && powered) {
-    _flareVyTgt = Math.min(_flareVyTgt, Math.max(0, FLARE_VY_GAIN - Math.max(0, vsP)));
+    _flareVyTgt = Math.min(_flareVyTgt, Math.max(0, FLARE_VY_GAIN - vsP));
     // 운동에너지 예산 — 쓴 만큼 줄어 다 쓰면 0(남은 몫의 제곱근으로 — 끝에 가서 부드럽게 사라진다)
     // 이미 붙은 몫이 사라지는 동안(FLARE_VY_TAU_OFF) 더 오를 높이까지 미리 셈한다 — 예산을 넘지 않게
     const tail = Math.min(Math.max(0, simFlareVyVs), Math.max(0, S.vs || 0)) * FLARE_VY_TAU_OFF / 60;
