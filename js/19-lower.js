@@ -321,24 +321,50 @@ function sdfTick(now) {
 }
 
 // ── PA(Technisonic A790) — SIREN · TRILL · PLAY 를 누르는 동안 소리(VOL 이 OFF 면 조용) ──
+//   SIREN · TRILL 은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 WAV(sounds/pa-siren · pa-trill — 22.05kHz 모노 ·
+//   sounds/pa-loop.py)를 처음 누를 때 받아 되풀이한다. 받지 못하면(오프라인 첫 실행 등) 예전 합성음으로 낸다.
+const PA_FILES = { paSiren: 'sounds/pa-siren.wav', paTrill: 'sounds/pa-trill.wav' };
 let _paCtx = null, _paSnd = null;
+const _paBuf = {};
+function _paBufGet(ctx, id) {
+  if (!_paBuf[id]) {
+    _paBuf[id] = fetch(PA_FILES[id])
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      // 옛 사파리는 decodeAudioData 가 약속(Promise)을 돌려주지 않는다 — 콜백으로 받는다(16-sound 와 같게)
+      .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)));
+    _paBuf[id].catch(() => { _paBuf[id] = null; });           // 못 받았으면 다음에 다시 받아 본다
+  }
+  return _paBuf[id];
+}
+function _paSynth(s, id) {                                    // 합성음(파일이 없을 때)
+  const ctx = s.ctx, o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain();
+  // SIREN — 600 ↔ 1400Hz 를 2초에 한 번(WAIL) · TRILL — 900Hz 둘레를 1초에 9번 떤다(YELP)
+  o.type = 'sawtooth'; o.frequency.value = id === 'paSiren' ? 1000 : 950;
+  l.type = id === 'paSiren' ? 'triangle' : 'square'; l.frequency.value = id === 'paSiren' ? 0.5 : 9; lg.gain.value = id === 'paSiren' ? 400 : 200;
+  l.connect(lg); lg.connect(o.frequency); o.connect(s.g); o.start(); l.start();
+  s.o = o; s.l = l;
+}
 function paTone(id, on) {
   try {
-    if (_paSnd) { const s = _paSnd; _paSnd = null; try { s.g.gain.setTargetAtTime(0, s.ctx.currentTime, 0.03); s.o.stop(s.ctx.currentTime + 0.2); if (s.l) s.l.stop(s.ctx.currentTime + 0.2); } catch (e) { _swallow(e); } }
+    if (_paSnd) {
+      const s = _paSnd; _paSnd = null;
+      try { const t = s.ctx.currentTime; s.g.gain.setTargetAtTime(0, t, 0.03); [s.src, s.o, s.l].forEach(n => { if (n) n.stop(t + 0.2); }); } catch (e) { _swallow(e); }
+    }
     if (!on || !(ovhdGet('paVol') > 0)) return;
     if (id === 'paPlay') {                               // 녹음해 둔 경고 방송(정선 명령)
       appSpeak('여기는 해양경찰 헬기입니다. 즉시 정선하십시오.', { lang: 'ko-KR', volume: Math.min(1, ovhdGet('paVol') / 10), cancel: true }); return;
     }
     _paCtx = _paCtx || appAudioCtx(); if (!_paCtx) return;
-    const ctx = _paCtx, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
-    // SIREN — 600 ↔ 1400Hz 를 2초에 한 번(WAIL) · TRILL — 900Hz 둘레를 1초에 9번 떤다(YELP)
-    o.type = 'sawtooth'; o.frequency.value = id === 'paSiren' ? 1000 : 950;
-    l.type = id === 'paSiren' ? 'triangle' : 'square'; l.frequency.value = id === 'paSiren' ? 0.5 : 9; lg.gain.value = id === 'paSiren' ? 400 : 200;
-    l.connect(lg); lg.connect(o.frequency);
+    const ctx = appAudioResume(_paCtx), g = ctx.createGain();
     const vk = (typeof sndVolGain === 'function' ? sndVolGain() : 1) * ovhdGet('paVol') / 10;
-    g.gain.value = 0; g.gain.setTargetAtTime(0.12 * vk, ctx.currentTime, 0.02);
-    o.connect(g); g.connect(ctx.destination); o.start(); l.start();
-    _paSnd = { ctx, o, g, l };
+    g.gain.value = 0; g.connect(ctx.destination);
+    const s = _paSnd = { ctx, g, id };
+    const up = k => g.gain.setTargetAtTime(k * vk, ctx.currentTime, 0.02);
+    _paBufGet(ctx, id).then(b => {
+      if (_paSnd !== s) return;                          // 받는 사이에 손을 뗐다
+      const src = ctx.createBufferSource();
+      src.buffer = b; src.loop = true; src.connect(g); src.start(); s.src = src; up(0.4);
+    }).catch(e => { _swallow(e); if (_paSnd === s) { _paSynth(s, id); up(0.12); } });
   } catch (e) { _swallow(e); }
 }
 

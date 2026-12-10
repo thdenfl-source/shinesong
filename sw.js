@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v955';
+const CACHE = 'vfr-flight-v956';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -179,7 +179,7 @@ const CORE  = [
   './js/remote-view.js',
 ];
 
-// 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.4MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
+// 나중에 담는 큰 파일(효율 3) — 소리 WAV(2.7MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
 //   (처음 열 때 소리 · PDF 일꾼이 앱 스크립트와 회선을 다투지 않게). 설치(install) 안에서 끝까지 담으므로 오프라인에서도 그대로 있다.
 //   소리는 소리를 켤 때 그 기종 것 둘만 받는다(16-sound.js) — 여기서는 오프라인을 위해 미리 담아 둘 뿐이다.
 const LATER = [
@@ -196,6 +196,8 @@ const LATER = [
   './sounds/s92-flight.wav',
   './sounds/ka32-ground.wav',
   './sounds/ka32-flight.wav',
+  './sounds/pa-siren.wav',
+  './sounds/pa-trill.wav',
 ];
 
 // 설치 시 핵심 파일 캐시 (HTTP 캐시 우회로 항상 최신본 저장)
