@@ -104,9 +104,9 @@ export async function run(page, t) {
     toggleSimMode(false);
     return out;
   });
-  // 16,000lb 기준 1% 당 43fpm — 무게에 반비례(흰수리 기본 이륙중량 18,300lb 면 약 376fpm)
-  const want10 = 430 * 16000 / climb.wt;
-  t.ok(Math.abs(climb.lin10 - want10) < 1 && climb.at100 > 1500, `남는 토크 10% = ${want10.toFixed(0)}fpm 으로 오른다 — 흰수리 HUMS 엔진 토크 1% 당 43fpm(16,000lb) · 지금 ${Math.round(climb.wt)}lb (Vy · 100% 토크면 ${climb.at100.toFixed(0)}fpm)`);
+  // 16,000lb 기준 1% 당 45fpm — 무게에 반비례(흰수리 기본 이륙중량 18,300lb 면 약 393fpm)
+  const want10 = 450 * 16000 / climb.wt;
+  t.ok(Math.abs(climb.lin10 - want10) < 1 && climb.at100 > 1500, `남는 토크 10% = ${want10.toFixed(0)}fpm 으로 오른다 — 흰수리 HUMS 엔진 토크 1% 당 45fpm(16,000lb) · 지금 ${Math.round(climb.wt)}lb (Vy · 100% 토크면 ${climb.at100.toFixed(0)}fpm)`);
   t.ok(climb.cap === 3000 && Math.abs(climb.max - 3000) < 1, `더 당기면 3,000fpm 까지 오른다 (${climb.max.toFixed(0)}fpm)`);
   t.ok(climb.hover > 0 && climb.hover < climb.at100, `제자리에서는 필요 동력이 커서 같은 토크로 덜 오른다 (100% 토크 ${climb.hover.toFixed(0)}fpm)`);
 }

@@ -506,7 +506,7 @@ async function part2(page, t) {
   // 뽑아 주므로, 계기의 기준선(HOV)과 비행 모델이 같은 값을 써야 한다.
   const perf = await page.evaluate(`(() => {
     (${SETUP.toString()})();
-    const read = () => { const p = perfHoverTq(); return { oge: p.oge, ige: p.ige, wt: p.wt }; };
+    const read = () => { const p = perfHoverTq(); return { oge: p.oge, ige: p.ige, wt: p.wt, real: hovOgeReal(p.oge) }; };
     S.bnk = 0; S.spd = 0; S.alt = 5000; _simGndFt = 0;     // 지면효과 밖(OGE)
     const light = { perf: read(), need: tqRequired(), hov: hoverTqRef() }, w0 = CDU_PERF.perfData.weight;
     // 무겁게 하면 더 든다 — CDU 화면에서 실제로 쳐 넣는다
@@ -536,8 +536,9 @@ async function part2(page, t) {
     `PERF 가 호버 토크를 준다 (OGE ${perf.light.perf.oge}%)`);
   t.ok(perf.light.perf.ige < perf.light.perf.oge,
     `지면효과 안이 밖보다 덜 든다 (IGE ${perf.light.perf.ige}% < OGE ${perf.light.perf.oge}%)`);
-  t.ok(Math.abs(perf.light.need - perf.light.perf.oge) < 1,
-    `제자리·수평에서 필요 토크 = PERF 의 OGE (${perf.light.need.toFixed(1)}%)`);
+  // 흰수리는 실기 호버가 교범 표보다 덜 든다(HUMS — OGE × 0.923 · 00-params.js kuhHums.hovOge) · 다른 기종은 표 그대로
+  t.ok(Math.abs(perf.light.need - perf.light.perf.real) < 1,
+    `제자리·수평에서 필요 토크 = PERF 의 OGE(흰수리는 HUMS 실측 비율) (${perf.light.need.toFixed(1)}% · 표 ${perf.light.perf.oge}%)`);
   t.ok(perf.heavy.perf.wt === 19000 && perf.heavy.need > perf.light.need + 2,
     `무거우면 더 든다 (${Math.round(perf.light.perf.wt)}lb ${perf.light.need.toFixed(1)}% → 19,000lb ${perf.heavy.need.toFixed(1)}%)`);
   t.ok(perf.ige.hov < perf.oge.hov - 1,
@@ -591,7 +592,7 @@ async function part2(page, t) {
     const lever = tq => _ax(3, Math.max(-1, Math.min(1, tq / SIM_LEVER_TOP * 2 - 1)));
     lever(tqRequired()); fly(10);
     const pow = () => S.vs - simKeVs(false);
-    // 남는 토크 +5% — 곧게 비례해 오른다(흰수리 HUMS 엔진 토크 1% = 43fpm · 16,000lb)
+    // 남는 토크 +5% — 곧게 비례해 오른다(흰수리 HUMS 엔진 토크 1% = 45fpm · 16,000lb)
     S.spd = 70; simAcc = 0; S.vs = 0; simVsAcc = 0; S.alt = 5000;
     lever(tqRequired() + 5); fly(10);
     const up = { pow: pow(), want: simVsForTq(5), max: simClimbMax() };
@@ -605,8 +606,8 @@ async function part2(page, t) {
     simTrimReset();
     return { up, minPow, minAll };
   })()`);
-  t.ok(Math.abs(coll2.up.want - 215) < 1,
-    `상승률은 남는 토크에 곧게 비례한다 — 흰수리 HUMS 엔진 토크 1% = 43fpm (+5% → ${coll2.up.want.toFixed(0)}fpm)`);
+  t.ok(Math.abs(coll2.up.want - 225) < 1,
+    `상승률은 남는 토크에 곧게 비례한다 — 흰수리 HUMS 엔진 토크 1% = 45fpm (+5% → ${coll2.up.want.toFixed(0)}fpm)`);
   t.ok(Math.abs(coll2.up.pow - coll2.up.want) < coll2.up.want * 0.05,
     `레버 +5% 면 그만큼 오른다 (${coll2.up.pow.toFixed(0)} · 기대 ${coll2.up.want.toFixed(0)}fpm)`);
   t.ok(coll2.minAll < -3000 && coll2.minAll >= -4000.01,
@@ -643,13 +644,14 @@ async function part2(page, t) {
     return { V, eff, flewBest, flewHover };
   })()`);
   t.ok(vy.V > 40 && vy.V < 110, `PERF 가 Vy 를 준다 (${vy.V.toFixed(0)}kt)`);
-  // 흰수리 HUMS(엔진 토크) — Vy(약 66kt) 에서 수평 비행 토크 약 45%(16,000lb) · 남는 토크 1% 당 43fpm(교범 41fpm)
-  t.ok(Math.abs(vy.eff.best - 2390) < 120, `Vy 언저리에서 100% 토크면 약 2,400fpm (${vy.eff.best.toFixed(0)}fpm)`);
+  // 흰수리 HUMS(엔진 토크) — Vy(약 66kt) 에서 수평 비행 토크 약 41%(16,000lb · 해면 · 20°C) · 남는 토크 1% 당 45fpm(교범 41fpm)
+  t.ok(Math.abs(vy.eff.best - 2660) < 120, `Vy 언저리에서 100% 토크면 약 2,650fpm (${vy.eff.best.toFixed(0)}fpm)`);
   // HUMS 의 필요 동력 바닥은 40~80kt 에 넓게 깔려 있다(40kt 는 바닥보다 3% 남짓 더 든다)
   t.ok(vy.eff.slow < vy.eff.best - 100 && vy.eff.fast < vy.eff.best - 300,
     `그보다 느리거나 빠르면 필요 동력이 늘어 덜 오른다 (−30kt ${vy.eff.slow.toFixed(0)} · +30kt ${vy.eff.fast.toFixed(0)}fpm)`);
-  t.ok(Math.abs(vy.eff.hover - 990) < 80 && vy.eff.hover < vy.eff.slow && vy.eff.cruise < vy.eff.fast,
-    `제자리(약 1,000fpm)와 고속(140kt ${vy.eff.cruise.toFixed(0)}fpm)에서 가장 덜 오른다 (제자리 ${vy.eff.hover.toFixed(0)}fpm)`);
+  // 제자리 OGE 는 16,000lb 에서 약 71%(HUMS 실측 비율) — 남는 29% × 45fpm ≈ 1,300fpm
+  t.ok(Math.abs(vy.eff.hover - 1300) < 80 && vy.eff.hover < vy.eff.slow && vy.eff.cruise < vy.eff.fast,
+    `제자리(약 1,300fpm)와 고속(140kt ${vy.eff.cruise.toFixed(0)}fpm)에서 가장 덜 오른다 (제자리 ${vy.eff.hover.toFixed(0)}fpm)`);
   t.ok(vy.flewBest.vs > vy.flewHover.vs + 800,
     `같은 토크(95%)라도 Vy 에서 훨씬 잘 오른다 ` +
     `(${vy.flewHover.spd.toFixed(0)}kt ${vy.flewHover.vs.toFixed(0)}fpm → ` +
@@ -2487,7 +2489,7 @@ async function part5(page, t) {
     S.running = false;
     return o;
   })()`));
-  // 흰수리(HUMS)는 필요 동력 곡선이 100kt 언저리에서 더 가파르고(90kt −5.5% · 110kt +7.5%) 1% 당 43fpm 이라,
+  // 흰수리(HUMS)는 필요 동력 곡선이 100kt 언저리에서 더 가파르고(90kt −5.5% · 110kt +7.5%) 1% 당 45fpm 이라,
   // 레버를 그대로 두면 운동에너지 몫(약 350fpm)에 동력 차 몫이 조금 더 붙는다
   t.ok(pke.dn > 300 && pke.dn < 480, `기수를 들어 10kt 줄이면 약 350~450fpm 오른다 (최대 ${pke.dn.toFixed(0)}fpm)`);
   t.ok(pke.up < -240 && pke.up > -560, `기수를 숙여 10kt 늘리면 약 250~500fpm 내려간다 — 가속이 느린 만큼(10%↓ · 기수 들림 0~3° ×0.8) 고르게 (최대 ${pke.up.toFixed(0)}fpm)`);
@@ -2808,7 +2810,8 @@ async function part5(page, t) {
   t.ok(aero.req[70] / aero.req[0] < 0.65 && Math.abs(aero.req[150] - 114) < 6,
     `최소 동력은 제자리의 65% 아래 · 150kt 는 MCP 를 넘는다 (${(aero.req[70] / aero.req[0]).toFixed(2)} · ${aero.req[150].toFixed(0)}%)`);
   t.ok(aero.bank45 > 18 && aero.bank45 < 30, `45° 선회는 100kt 에서 토크가 약 +20% 더 든다 (+${aero.bank45.toFixed(1)}%)`);
-  t.ok(aero.decay < 88, `엔진이 멎었는데 레버를 그대로 두면 NR 이 곧 처진다 (1.5초 ${aero.decay.toFixed(0)}%)`);
+  // 80kt 수평 토크(16,000lb)만큼 레버를 두고 엔진이 멎으면 — 흰수리는 HUMS 호버 보정으로 수평 토크가 조금 낮아(약 42%) 덜 처진다
+  t.ok(aero.decay < 90, `엔진이 멎었는데 레버를 그대로 두면 NR 이 곧 처진다 (1.5초 ${aero.decay.toFixed(1)}%)`);
   t.ok(Math.abs(aero.auto.nr - aero.auto.want) < 2 && aero.auto.vs < -2400 && aero.auto.vs > -3300 && aero.auto.tq < 1,
     `레버를 내려 오토로테이션 — NR ${aero.auto.nr.toFixed(0)}% · 강하 ${aero.auto.vs.toFixed(0)}fpm`);
   t.ok(Math.abs(aero.high.nr - aero.high.chart) < 1.5 && aero.high.warn === (aero.high.nr > 110),

@@ -252,7 +252,12 @@ const PW_PAR  = 1.874e-5;      // 유해 동력(% / kt³)
 // 흰수리(KUH-1CG)만 — 실제 HUMS 기록에서 맞춘 값(00-params.js TUNE.kuhHums): 위 셋 대신 쓰고, 상승 · 강하 기울기(14-simmode.js)와
 //   자세 ↔ 속도 표(01b-state-nav.js PITCH_SPD)도 이것을 쓴다. S-92(흰수리 갈래) · 다른 기종은 종전 값 그대로
 //   엔진 토크(TQ1 · TQ2 평균)로 맞췄다. 기준(H 77% · 16,000lb)에서 호버 77% → 66kt 최소 약 44%(호버의 0.58) → 120kt 약 72% → 140kt 약 98% → 150kt 약 114%
+//   호버는 교범 PERF 표 × hovOge · hovIge(실기가 표보다 덜 든다 — 00-params.js) — 18,300lb · 해면 · 10°C 에서 OGE 90.5 → 83.5% · IGE 81.5 → 78.2%
 const KUH_HUMS = acExact('aw189') ? TUNE.kuhHums : null;
+// 실기의 호버 토크(%) — 교범 PERF 표 값에서(흰수리만 HUMS 로 맞춘 비 · 다른 기종은 그대로)
+//   SIM(hoverTqRef · hoverPowerTq) · PERF 체공/항속 연료(09h perfExt)가 쓴다 — PERF 화면의 IGE · OGE · MAX GW 는 교범값 그대로
+function hovOgeReal(oge) { return KUH_HUMS && Number.isFinite(oge) ? oge * KUH_HUMS.hovOge : oge; }
+function hovIgeReal(ige) { return KUH_HUMS && Number.isFinite(ige) ? ige * KUH_HUMS.hovIge : ige; }
 // ── Bell 206B-3 성능(단발 · 토크 눈금 100% = 변속기 이륙 한계 · 85% = 연속 한계) ──
 // 총중량 3,000lb 표준대기 해면 기준. 호버 IGE 72% · OGE 82% · Vy 52kt · 85% 로 약 115kt · 130kt(VNE) 에 약 100%.
 // 남는 토크 1% 당 상승률 24fpm(Vy 에서 100% 로 약 1,300fpm) · 오토로테이션 강하는 흰수리와 같은 셈(38fpm/%).
@@ -283,17 +288,22 @@ const LOW_BAND  = [-20, -10];                      // LIGHT ON WHEELS 구간(HOV
 // 호버 토크 둘 —
 //   hoverPowerTq() : 바퀴 높이의 호버 토크(PERF HIGE) — 땅 위 판정(LIGHT ON WHEELS · 이륙 · 바퀴 붙음)에만 쓴다
 //   hoverTqRef()   : 지금 높이의 호버 토크(지면효과가 높이에 따라 빠지며 OGE 로) — TQ 계기의 호버 선 · 공중 판정 · 레버 기준
-function hoverPowerTq() {
+// PERF 호버 토크 { oge, ige } — 실기 값(hovOgeReal · hovIgeReal · IGE 는 그 OGE 를 넘지 않게) · 못 읽으면 null
+function hoverTqPair() {
   let p = null;
   try { p = (typeof perfHoverTq === 'function') ? perfHoverTq() : null; } catch (e) { _swallow(e); }
-  if (!p || !Number.isFinite(p.oge)) return TQ_HOVER;
-  return Number.isFinite(p.ige) ? p.ige : p.oge;
+  if (!p || !Number.isFinite(p.oge)) return null;
+  const oge = hovOgeReal(p.oge);
+  return { oge, ige: Math.min(oge, Number.isFinite(p.ige) ? hovIgeReal(p.ige) : oge) };
+}
+function hoverPowerTq() {
+  const p = hoverTqPair();
+  return p ? p.ige : TQ_HOVER;
 }
 function hoverTqRef() {
-  let p = null;
-  try { p = (typeof perfHoverTq === 'function') ? perfHoverTq() : null; } catch (e) { _swallow(e); }
-  if (!p || !Number.isFinite(p.oge)) return TQ_HOVER;          // PERF 를 못 읽으면 종전 값
-  const ige = Number.isFinite(p.ige) ? p.ige : p.oge;
+  const p = hoverTqPair();
+  if (!p) return TQ_HOVER;          // PERF 를 못 읽으면 종전 값
+  const ige = p.ige;
   let agl = 1000;
   // 지면효과는 발밑 바닥에서 잰다(함정 위에서는 갑판 — simDeckFt)
   try {
