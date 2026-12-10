@@ -811,15 +811,27 @@ function perfMfdDraw(g, x, y, w, h) {
   g.fillText('Active Helicopter Performance', x + w / 2, y + 30);
   if (P) {
     const col1 = x + 20, col2 = x + w * 0.5 - 10;
-    const rows = [['Gross WT', `${Math.round(P.wt)} lb` + (P.burn >= 1 ? ` (−${Math.round(P.burn)})` : ''), P.gwWarn ? '#ffb000' : '#fff'], ['PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C`, '#fff'],
-      [`MTA (${P.cfg.tql})`, `${P.mta.toFixed(1)}%`, '#2fe0e0'], ['Hover TQ IGE / OGE', `${P.ige.toFixed(1)} / ${P.oge.toFixed(1)}%`, P.ogeRed || P.igeRed ? '#ff3030' : '#3ad13a'],
-      ['MAX GW AEO IGE/OGE', `${P.aeoIge} / ${P.aeoOge}`, P.aeoOge <= P.wt ? '#ffb000' : '#fff'], ['MAX GW OEI IGE/OGE', `${P.oeiIge} / ${P.oeiOge}`, P.oeiOge <= P.wt ? '#ffb000' : '#fff'],
-      ['VNE', `${Math.round(P.vne)} kt`, '#fff'], ['MAX END', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`, '#fff'], ['MAX Range', `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt`, '#fff'],
-      ['OEI MAX / MIN SPD', `${Math.round(P.oeiMax)} / ${P.oeiMin} kt`, '#fff'], ['MAX ROC', `${P.roc} fpm`, '#fff']];
+    const K = !!P.curve, x2 = P.oeiX > 1 ? ' ×2' : '';   // 흰수리 — 교범 셈(36e-kuhflm.js ⑥ · 순항 훑기 · VNE 동력/무동력 · 최대 호버 높이)
+    const ht = P.maxHovHt, htS = ht >= 999 ? 'OGE' : ht > 0 ? `${ht} ft` : 'NO HOVER';
+    const rows = [['Gross WT', `${Math.round(P.wt)} lb` + (P.burn >= 1 ? ` (−${Math.round(P.burn)})` : ''), P.gwWarn ? '#ffb000' : '#fff'], ['PRESS ALT · OAT', `${Math.round(P.alt)} ft · ${P.temp}°C` + (K ? ` · DA ${Math.round(P.da)}` : ''), '#fff'],
+      [`MTA (${P.cfg.tql})`, `${P.mta.toFixed(1)}%`, '#2fe0e0'], [`Hover TQ IGE / OGE${x2}`, `${P.ige.toFixed(1)} / ${P.oge.toFixed(1)}%`, P.ogeRed || P.igeRed ? '#ff3030' : '#3ad13a']];
+    if (K) rows.push([`MAX HOVER HT (IGE ${P.cfg.wh} ft)`, htS, ht >= 999 ? '#3ad13a' : ht > 0 ? '#ffb000' : '#ff3030']);
+    rows.push(['MAX GW AEO IGE/OGE', `${P.aeoIge} / ${P.aeoOge}`, P.aeoOge <= P.wt ? '#ffb000' : '#fff'], ['MAX GW OEI IGE/OGE', `${P.oeiIge} / ${P.oeiOge}`, P.oeiOge <= P.wt ? '#ffb000' : '#fff']);
+    if (K) rows.push(['VNE ON / OFF', `${Math.round(P.vne)} / ${Math.round(P.vneOff)} kt`, P.eaft ? '#ffb000' : '#fff']); else rows.push(['VNE', `${Math.round(P.vne)} kt`, '#fff']);
+    rows.push(['MAX END', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`, '#fff'], ['MAX Range', `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt`, '#fff']);
+    if (K) rows.push(['Vh · MCP', `${P.vh} kt · ${P.mcp.toFixed(0)}%`, '#fff'], ['OEI SPD MIN – MAX', P.oeiMin == null ? 'NO OEI LEVEL FLT' : `${P.oeiMin} – ${P.oeiMax} kt`, P.oeiMin == null ? '#ff3030' : '#fff'],
+      ['MAX ROC AEO / OEI', `${P.roc} / ${P.rocOei} fpm`, P.rocOei < 0 ? '#ffb000' : '#fff'], ['FUEL FLOW END / RNG', `${Math.round(P.ffEnd)} / ${Math.round(P.ffRng)} pph`, '#fff'],
+      ['DRAG ΔF · ICING', `${P.drag > 0 ? '+' : ''}${P.drag.toFixed(2)} sq ft${P.cfg.ice ? ' · ICE' : ''}`, P.cfg.ice ? '#ffb000' : '#fff']);
+    else rows.push(['OEI MAX / MIN SPD', `${Math.round(P.oeiMax)} / ${P.oeiMin} kt`, '#fff'], ['MAX ROC', `${P.roc} fpm`, '#fff']);
+    // 교범 도표 몫(36e-kuhflm.js) — 자동회전 · 블레이드 실속 · 무게중심
+    if (P.autoRod) rows.push(['AUTO ROD 75 kt · GLIDE', `${P.autoRod} fpm · ${P.glide} NM/kft`, '#fff']);
+    if (P.stall) rows.push(['BLADE STALL 30/45/60°', `${P.stall.join(' / ')} kt`, '#fff']);
+    try { if (KUH_HUMS) { const R = kuhWbCalc(); rows.push(['CG LONG · LAT', `${R.long.toFixed(1)} · ${R.lat >= 0 ? '+' : ''}${R.lat.toFixed(2)} in`, R.ok ? (R.latSt === 'CAUTION' ? '#ffb000' : '#3ad13a') : '#ff3030']); } } catch (e) { _swallow(e); }
+    const dy = Math.min(25, (h - 92) / rows.length), fs = Math.round(clamp(dy - 3, 9, 13));   // 줄이 많으면 글자도 줄인다
     rows.forEach(([k, v, c], i) => {
-      const yy = y + 62 + i * 25;
-      g.textAlign = 'left'; g.font = '13px Helvetica Neue, Arial, sans-serif'; g.fillStyle = '#9ab'; g.fillText(k, col1, yy);
-      g.textAlign = 'right'; g.font = 'bold 13px Helvetica Neue, Arial, sans-serif'; g.fillStyle = c; g.fillText(v, col2, yy);
+      const yy = y + 62 + i * dy;
+      g.textAlign = 'left'; g.font = `${fs}px Helvetica Neue, Arial, sans-serif`; g.fillStyle = '#9ab'; g.fillText(k, col1, yy);
+      g.textAlign = 'right'; g.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`; g.fillStyle = c; g.fillText(v, col2, yy);
     });
   }
   // H-V 선도 — 오른쪽 절반(가로 IAS 0~60kt · 세로 바퀴 높이 0~500ft)

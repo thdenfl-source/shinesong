@@ -536,21 +536,29 @@ const NR_GOV_DROOP = 0.2, NR_GOV_RISE = 0.1;   // 토크 지연 1% 당 NR(%)
 // 상승률 = 남는 동력 ÷ 무게 — 남는 토크(레버 토크 − 그 속도의 필요 토크, tqRequired)에 곧게 비례한다.
 // 속도에 따른 차이는 필요 동력 곡선(U 자 · 01-state.js)이 이미 담는다: 100% 에서 제자리(77%)는 약
 // 1,000fpm, Vy(약 48%)는 약 2,300fpm. 레버를 다 내린 오토로테이션 강하율은 Vy 언저리에서 가장 작고
-// (흰수리 ≈2,800fpm — HUMS 오토 RPM 점검 · 다른 기종 ≈1,800fpm) 제자리·고속에서 커진다.
+// (흰수리 — 교범 3.2 표 75kt 2,250fpm · 다른 기종 ≈1,800fpm) 제자리·고속에서 커진다.
 const CLIMB_REF_TQ    = 100;   // 상승 성능을 견주는 토크(%)
 const CLIMB_FPM_UP = 44;       // 남는 토크 1% 당 상승률(fpm)
 const CLIMB_FPM_DN = 38;       // 모자란 토크 1% 당 강하율(fpm)
 function climbFpmUp() { return acB206() ? B206P.fpmUp : KUH_HUMS ? KUH_HUMS.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm · 흰수리 43(HUMS 엔진 토크)
 // 모자란 토크 d(%) → 강하율(fpm · 무게 보정 전). 흰수리(HUMS)는 dnKnee 까지 fpmDn(정상 강하 — 1,000fpm 남짓까지),
-//   그보다 더 모자라면 fpmDnAuto 로 가팔라진다(레버를 다 내린 오토로테이션 약 2,800fpm — HUMS 오토 RPM 점검). 다른 기종은 곧게 CLIMB_FPM_DN
+//   그보다 더 모자라면 기울기가 바뀐다 — 레버를 다 내렸을 때(모자란 토크 = 지금 수평 비행 토크) 교범 3.2 자동회전 강하율
+//   (01-state.js kuhAutoRod — 75kt 2,250fpm 이 가장 덜 · 105kt 3,228fpm)이 나오는 기울기(simDnAutoSlope). 다른 기종은 곧게 CLIMB_FPM_DN
+function simDnAutoSlope() {
+  const K = KUH_HUMS, D = tqRequired();
+  if (!(D > K.dnKnee + 5)) return K.fpmDnAuto;           // 수평 토크가 dnKnee 에 가까우면(호버 가까이 IGE 등) 기본 기울기
+  const a = kuhAutoRod(simModeOn ? simAirspeed() : S.spd, D, typeof perfWeightLb === 'function' ? perfWeightLb() : 0);
+  if (!a) return K.fpmDnAuto;
+  return clamp((a.rod / simWtK() - K.fpmDn * K.dnKnee) / (D - K.dnKnee), 20, 160);   // simVsForTq 가 무게비(simWtK)를 곱한다
+}
 function simFpmDn(d) {
   const K = KUH_HUMS; if (!K) return CLIMB_FPM_DN * d;
-  return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + K.fpmDnAuto * (d - K.dnKnee);
+  return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + simDnAutoSlope() * (d - K.dnKnee);
 }
 function simTqDn(f) {   // 위의 역 — 강하율(fpm) → 모자란 토크(%)
   const K = KUH_HUMS; if (!K) return f / CLIMB_FPM_DN;
   const f0 = K.fpmDn * K.dnKnee;
-  return f <= f0 ? f / K.fpmDn : K.dnKnee + (f - f0) / K.fpmDnAuto;
+  return f <= f0 ? f / K.fpmDn : K.dnKnee + (f - f0) / simDnAutoSlope();
 }
 // 상승·강하율의 한계(fpm). 기수를 숙인 채 레버를 끝까지 내리면 4,000fpm 까지 떨어지고,
 // 토크를 100% 넘게(MTA 까지) 당기면 3,000fpm 까지 오른다(100% 에서는 위의 Vy 2,300fpm).
@@ -578,15 +586,16 @@ function simRpmLow() { return simModeOn && simNr < SIM_NR_LOW; }
 const OEI_25_FRAC = 0.73, OEI_CONT_FRAC = 0.64, OEI_25_SEC = 150;
 // 컬렉티브 OEI 스위치(35-kuhgrip.js) — 누를 때마다 HI(2.5분 정격) ↔ LOW(10분 정격). 바꾸면 그 정격의 시간을 새로 센다.
 // 정격 토크는 CDU PERF 의 표(09-cdu.js) — 남은 엔진 하나의 토크: HI = MTA(2.5) · LOW = MTA(10) · 시간이 지나면 MTA(30).
-//   PERF 화면이 MTA(10) = MTA(30) + 7 · MTA(2.5) = MTA(30) + 11 로 셈한다(같은 고도 · 기온).
+//   PERF 화면이 MTA(10) = MTA(30) + 7 · MTA(2.5) = MTA(30) + 11 로 셈한다(같은 고도 · 기온 — 흰수리는 교범 표의 30분 대비 비 · 36e kuhMtaK).
 //   SIM 의 토크(S.tq)는 두 엔진이 나눠 내는 몫(엔진 하나의 토크)이라, 엔진 하나가 다 내는 OEI 의 출력은 그 절반이다.
 //   계기(TQ)는 남은 엔진의 토크를 보인다(01-state.js tqShown — OEI 면 S.tq × 2).
 const OEI_LO_FRAC = 0.68, OEI_LO_SEC = 600, OEI_HI_ADD = 11, OEI_LO_ADD = 7;
 // 남은 엔진 하나가 지금 낼 수 있는 토크(%) — PERF 의 MTA(2.5) · MTA(10) · MTA(30)
 function simOeiTqLim() {
-  const m = mtaNow(), k = simOeiAcK();
+  const m = mtaNow(), k = simOeiAcK(), lo = simOeiMode === 'LOW';
   if (simOeiT >= simOeiLim()) return m * k;
-  return (m + (simOeiMode === 'LOW' ? OEI_LO_ADD : OEI_HI_ADD)) * k;
+  if (KUH_HUMS && typeof kuhMtaKNow === 'function') { const r = kuhMtaKNow(); return m * (lo ? r.k10 : r.k25) * k; }   // 흰수리 — 교범 표의 30분 대비 비(PERF 와 같다)
+  return (m + (lo ? OEI_LO_ADD : OEI_HI_ADD)) * k;
 }
 // 20 기종 — 남은 엔진 하나가 낼 수 있는 몫(흰수리 1 기준 · 엔진 비상 정격 ÷ 같은 무게 호버에 드는 동력):
 //    S-92(CT7-8A) 1.12 · KA-32(TV3-117 비상 정격) 1.1 · 흰수리 1 · 팬더(Arriel 2C) 0.88

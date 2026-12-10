@@ -403,9 +403,9 @@ function simFly(dt) {
     // 3점 접지 — 땅에서 토크가 LIGHT ON WHEELS 아래면 바퀴 셋이 받치고 있다. 트림·회전익 특성은
     // 자세를 바꾸지 못하고, 조종간으로 기수를 들거나 숙일 때만 움직인다(뱅크는 0).
     const gnd3 = onGnd && S.tq < hoverPowerTq() + LOW_BAND[0];
-    // 후퇴익 실속 — VNE 를 넘긴 만큼 후퇴익 쪽으로 구르고 기수가 드는 몫이 쌓인다(넘지 않으면 풀린다)
+    // 후퇴익 실속 — VNE(흰수리는 경사를 주면 더 낮은 블레이드 실속 속도 — 14c simRbsIas)를 넘긴 만큼 후퇴익 쪽으로 구르고 기수가 드는 몫이 쌓인다(넘지 않으면 풀린다)
     {
-      const ov = onGnd ? -10 : Math.min(20, simAirspeed() - simVne());
+      const ov = onGnd ? -10 : Math.min(20, simAirspeed() - simRbsIas());
       if (ov > 0) {
         simRbs.r = Math.min(RBS_MAX_ROLL, simRbs.r + RBS_ROLL * ov * dt);
         simRbs.p = Math.min(RBS_MAX_PITCH, simRbs.p + RBS_PITCH * ov * dt);

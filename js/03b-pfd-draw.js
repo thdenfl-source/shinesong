@@ -451,6 +451,8 @@ function drawTqGauge(x, y, w, h, vals) {
 }
 
 function drawSpeedTape(x, y, w, h) {
+  // 흰수리 SIM — 속도계는 7-18 속도 수정만큼 다르게 읽는다(IAS = CAS − 수정 · 36e-kuhflm.js kuhIasShown · PERF Config 'IAS CORR')
+  const spd = typeof kuhIasShown === 'function' ? kuhIasShown(S.spd) : S.spd;
   ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
   ctx.fillStyle='rgba(18,30,48,0.55)'; ctx.fillRect(x,y,w,h);   // 자세계 위에 반투명으로 얹는다
   const cy=y+h/2, ppk=h/80;
@@ -458,7 +460,7 @@ function drawSpeedTape(x, y, w, h) {
   const bands=[[0,65,'rgba(255,255,255,0.1)'],[65,125,'rgba(0,180,0,0.18)'],
     [125,165,'rgba(0,180,0,0.12)'],[165,200,'rgba(255,210,0,0.17)'],[200,250,'rgba(255,50,50,0.22)']];
   for(const[f,t,c]of bands){
-    const y1=cy-(t-S.spd)*ppk,y2=cy-(f-S.spd)*ppk;
+    const y1=cy-(t-spd)*ppk,y2=cy-(f-spd)*ppk;
     ctx.fillStyle=c; ctx.fillRect(x+w-6,Math.max(y,y1),5,Math.min(h,y2-y1));
   }
   // ASE/wind reference bands (left edge) — show where motion is ASE-protected
@@ -469,8 +471,8 @@ function drawSpeedTape(x, y, w, h) {
     [WIND_LO,  WIND_HI,  'rgba(255,200,0,0.25)' ],  // transition: wind ramps in
   ];
   for (const [f, t, c] of aseBands) {
-    const y1 = cy - (t - S.spd) * ppk;
-    const y2 = cy - (f - S.spd) * ppk;
+    const y1 = cy - (t - spd) * ppk;
+    const y2 = cy - (f - spd) * ppk;
     ctx.fillStyle = c;
     ctx.fillRect(x + 1, Math.max(y, y1), 5, Math.min(h, y2 - y1));
   }
@@ -478,17 +480,17 @@ function drawSpeedTape(x, y, w, h) {
   ctx.strokeStyle = 'rgba(200,200,200,0.6)';
   ctx.lineWidth = 1;
   for (const sBound of [WIND_LO, WIND_HI]) {
-    const ty = cy - (sBound - S.spd) * ppk;
+    const ty = cy - (sBound - spd) * ppk;
     if (ty < y + 1 || ty > y + h - 1) continue;
     ctx.beginPath(); ctx.moveTo(x + 1, ty); ctx.lineTo(x + 8, ty); ctx.stroke();
   }
   // 눈금은 표시 단위(kt 또는 km/h) 기준의 라운드 값으로 그린다
   const scv = S_CV(), sMin = unitSpd === 'kmh' ? 10 : 5, sMaj = unitSpd === 'kmh' ? 20 : 10;
-  const dSpd = S.spd * scv;                       // 현재 속도(표시 단위)
+  const dSpd = spd * scv;                       // 현재 속도(표시 단위)
   const d0 = Math.floor((dSpd - 44 * scv) / sMin) * sMin;
   for (let d = d0; d <= dSpd + 52 * scv; d += sMin) {
     if (d < 0) continue;
-    const ty = cy - (d / scv - S.spd) * ppk;      // 위치는 내부(kt) 기준 유지
+    const ty = cy - (d / scv - spd) * ppk;      // 위치는 내부(kt) 기준 유지
     if (ty < y || ty > y + h) continue;
     const maj = Math.abs(d % sMaj) < 1e-6;
     ctx.strokeStyle = maj ? '#fff' : '#555'; ctx.lineWidth = maj ? 1.5 : 0.8;
@@ -502,12 +504,12 @@ function drawSpeedTape(x, y, w, h) {
   ctx.fillStyle='#000'; ctx.fillRect(x,cy-bh/2,w,bh);
   ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.strokeRect(x,cy-bh/2,w,bh);
   ctx.fillStyle='#fff'; ctx.font=`bold ${Math.max(13,w*0.2)}px Helvetica Neue, Arial, sans-serif`;
-  ctx.textAlign='center'; ctx.fillText(Math.round(S.spd*scv),x+w/2,cy+6);
+  ctx.textAlign='center'; ctx.fillText(Math.round(spd*scv),x+w/2,cy+6);
   ctx.fillStyle='#aaa'; ctx.font='bold 8px Helvetica Neue, Arial, sans-serif';
   ctx.fillText(S_LBL(),x+w/2,y+11);
   // SIM 모드 IAS 상위모드 — 선택 속도 벅(청록, 오른쪽 가장자리)과 그 값(맨 위)
   if (simModeOn && simIasOn && !gspdOn) {
-    const by = clamp(cy - (selSpd - S.spd) * ppk, y + 4, y + h - 4);
+    const by = clamp(cy - (selSpd - spd) * ppk, y + 4, y + h - 4);
     ctx.fillStyle = '#00e5ff';
     ctx.beginPath();
     ctx.moveTo(x + w, by - 6); ctx.lineTo(x + w - 7, by - 6); ctx.lineTo(x + w - 7, by - 2);

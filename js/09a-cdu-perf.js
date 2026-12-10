@@ -19,7 +19,7 @@ const CDU_PERF = (function () {
     // (perfData·perfResults는 화면 렌더에서 읽고 쓰므로 바깥에 남긴다)
     let calculatePerformance;
     // SIM 모드(14-simmode.js)가 쓰는 성능 접근자 — 아래 IIFE 안에서 채운다
-    let perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfGwNow;
+    let perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfHovAtCond, perfGwNow;
     (function () {
     // Vy Tables
     const vyTemps = [-32, -20, -10, 0, 10, 20, 30, 40];
@@ -40,7 +40,7 @@ const CDU_PERF = (function () {
     ];
     const descentData = [
         [0, 11.0, 22.0, 33.0, 43.8, 54.9, 65.8],
-        [0, 12.2, 22.4, 37.0, 49.2, 61.6, 74.0],
+        [0, 12.2, 24.0, 37.0, 49.2, 61.6, 74.0],   // 18,000lb · 1,000fpm 강하 24%(교범 4.4 예제 — 예전 22.4 는 옮겨 적다 틀린 값)
         [0, 13.8, 27.2, 41.0, 54.8, 68.5, 82.2]
     ];
 
@@ -191,8 +191,10 @@ const CDU_PERF = (function () {
         const mta30 = mta30At(cAlt, cTemp, true);
         if (mta30 != null) {
             perfResults.mta30 = mta30.toFixed(1);
-            perfResults.mta10 = (mta30 + 7).toFixed(1); 
-            perfResults.mta25 = (mta30 + 11).toFixed(1); 
+            // 한 엔진 10분 · 2.5분 — 걸이 'perfMtaK'(흰수리 — 교범 표의 30분 대비 비 · 36e-kuhflm.js) · 없으면 +7 · +11
+            const k = appHookPipe('perfMtaK', null, cAlt, cTemp);
+            perfResults.mta10 = (k ? mta30 * k.k10 : mta30 + 7).toFixed(1);
+            perfResults.mta25 = (k ? mta30 * k.k25 : mta30 + 11).toFixed(1);
         } else {
             perfResults.mta30 = "N/A"; perfResults.mta10 = "N/A"; perfResults.mta25 = "N/A";
         }
@@ -289,6 +291,7 @@ const CDU_PERF = (function () {
     };
     // 아무 무게의 호버 토크(지금 PERF 고도 · 온도) — PERF MAX GW 되짚기(09h)
     perfHovAt = wt => _hovAt(parseFloat(perfData.alt) || 0, parseFloat(perfData.temp) || 0, wt);
+    perfHovAtCond = (alt, temp, wt) => _hovAt(alt, temp, wt);   // 아무 고도 · 온도 · 무게(교범 3.2 오토 강하율의 기준 조건 — 01-state.js kuhAutoRod)
     perfGwNow = _gw;
     // ── Bell 206B-3 — 흰수리 성능표 대신 01-state.js B206P 의 단발 성능 ──
     // 기온은 PERF 의 기온(그 고도 기준)에서 표준 감률로 지금 고도까지 옮긴다. 무게는 3,000lb.
@@ -322,7 +325,7 @@ const CDU_PERF = (function () {
     // SIM 의 무게 보정 · 자동회전 NR 표는 흰수리 무게(lb) 눈금이라, 같은 비율의 흰수리 무게로 넘긴다
     perfWeightLb = function () { return _b2() ? 16000 * _b2Wt() / 3000 : _awWt(); };
     })();
-    return { perfData, perfResults, calculatePerformance, perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfGwNow, PERF_WT0 };
+    return { perfData, perfResults, calculatePerformance, perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfHovAtCond, perfGwNow, PERF_WT0 };
 })();
 // ── 성능 보정 등록(최적화 2) — 기종 · 임무 파일은 perfHoverTq · perfWeightLb 를 덮어쓰지 않고 보정만 넣는다(등록한 차례대로).
 //   perfModAdd(이름, { wt: w => 새 무게(lb), hov: (p, w) => 새 호버 토크 { oge, ige, wt } })

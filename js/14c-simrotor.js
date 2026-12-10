@@ -85,7 +85,7 @@ function vrsK() {
 }
 let simVrs = 0;
 function simVrsOn() { return simModeOn && simVrs > 0.3; }
-// ── VNE · 후퇴익 실속 ── VNE 는 해면 160kt, 고도 1,000ft 마다 2kt 준다. 넘기면 후퇴익 쪽(CW 로터 → 오른쪽)
+// ── VNE · 후퇴익 실속 ── VNE 는 해면 160kt, 고도 1,000ft 마다 2kt 준다(흰수리는 교범 식 — 밀도고도 · 총중량). 넘기면 후퇴익 쪽(CW 로터 → 오른쪽)
 // 으로 구르고 기수가 든다 — 넘긴 1kt 당 초당 0.8°·0.5° 씩 쌓여 조종간 자세에 더해진다(VNE 아래로 줄이면 풀린다).
 const VNE_SL = 160, VNE_PER_KFT = 2, RBS_ROLL = 0.8, RBS_PITCH = 0.5, RBS_MAX_ROLL = 30, RBS_MAX_PITCH = 15;
 let simRbs = { r: 0, p: 0 };
@@ -101,10 +101,31 @@ function simVne(altFt = S.alt) {
   }
   if (acIs('s92')) { const P = TUNE.s92Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // S-92 — 165kt
   if (acIs('ka32')) { const P = TUNE.ka32Perf; return P.vne - P.vnePerKft * Math.max(0, altFt - P.vneAlt) / 1000; }   // KA-32 — 140kt(260km/h)
+  if (KUH_HUMS && typeof kuhVne === 'function') {   // 흰수리 — 교범 동력 VNE(밀도고도 · 총중량 — 36e-kuhflm.js · E-AUX 130 은 simVneLim)
+    let oat = 15 - 1.98 * altFt / 1000, w = 16000;
+    try { oat = oatNowC() + 1.98 * ((S.alt || 0) - altFt) / 1000; if (typeof perfWeightLb === 'function') w = perfWeightLb(); } catch (e) { _swallow(e); }
+    return kuhVne(densityAltFt(altFt, oat), w, false).on;
+  }
   return VNE_SL - VNE_PER_KFT * Math.max(0, altFt) / 1000;
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)
-function simVneLim() { let v = simVne(); try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().fail) v = Math.min(v, 130); } catch (e) { _swallow(e); } return v; }
+// 흰수리 E-AUX(EAFT)를 달면 130 KIAS(교범 운용 제한 — 36e-kuhflm.js) — 구조 한계라 후퇴익 실속(simRbsIas)은 그대로 둔다
+function simVneLim() {
+  let v = simVne();
+  try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().fail) v = Math.min(v, 130); } catch (e) { _swallow(e); }
+  try { if (typeof kuhEaftOn === 'function' && kuhEaftOn()) v = Math.min(v, TUNE.kuhFlm.eaft.vne); } catch (e) { _swallow(e); }
+  return v;
+}
+// 후퇴익 실속이 시작되는 속도 — VNE. 흰수리는 경사를 주면 더 낮아진다(교범 블레이드 실속 — 36e kuhStallIas · 무게 · 밀도고도)
+//   경사 10° 까지는 VNE 그대로, 30° 에서 그 식 값 — 사이는 이어 붙인다
+function simRbsIas() {
+  const v = simVne();
+  if (!KUH_HUMS || typeof kuhStallIas !== 'function') return v;
+  const b = Math.abs((S.bnk || 0) - rotorSign() * simRbs.r), w = clamp((b - 10) / 20, 0, 1);   // 실속이 굴린 몫은 빼고(조종사가 준 경사) — 구를수록 더 실속하는 되먹임을 막는다
+  if (!(w > 0)) return v;
+  let da = S.alt; try { da = densityAltFt(S.alt, oatNowC()); } catch (e) { _swallow(e); }
+  return v - (v - kuhStallIas(b, typeof perfWeightLb === 'function' ? perfWeightLb() : 16000, da, v)) * w;
+}
 function simOverVne() { return simModeOn && !_simOnGnd && simAirspeed() > simVneLim(); }
 // 남은 차이(d)를 향해 '바뀌는 빠르기(acc)' 를 한 구간 옮긴다. acc 는 jerk 의 빠르기로
 // 커진다(그래서 점점 빨라진다). 목표가 가까워지면 풀 수 있는 만큼(√(jb·|d|) — jb 는
