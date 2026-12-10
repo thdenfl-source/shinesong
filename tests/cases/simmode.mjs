@@ -13,6 +13,9 @@ const SETUP = () => {
   try { if (typeof ovhdSet === 'function' && ovhdGet('parkBrake') !== 'RELEASE') ovhdSet('parkBrake', 'RELEASE'); } catch (e) { /* 콘솔이 없으면 그만 */ }
   // 엔진은 지금 PCD 레버대로 곧바로(36-kuhsys.js — 앞 검사가 레버를 내렸다 올려 시동 절차가 걸려 있을 수 있다)
   try { if (typeof fadecSync === 'function') fadecSync(); } catch (e) { /* 없으면 그만 */ }
+  // 비행 물리 검사는 PERF 무게 16,000lb(검사의 기준)에서 잰다 — 흰수리 기본 이륙중량 18,300lb 와 연료를 태운 만큼 줄어드는 무게는
+  //   kuh-hums.mjs 가 따로 본다(무게 기준을 지워 앞 검사에서 탄 연료가 끼지 않게)
+  try { CDU_PERF.perfData.weight = '16000'; _gwRef = null; } catch (e) { /* 없으면 그만 */ }
   window._pad = {
     index: 0, id: 'SIM STICK', mapping: '',
     buttons: Array.from({ length: 8 }, () => ({ pressed: false, value: 0 })),
@@ -505,7 +508,7 @@ async function part2(page, t) {
     (${SETUP.toString()})();
     const read = () => { const p = perfHoverTq(); return { oge: p.oge, ige: p.ige, wt: p.wt }; };
     S.bnk = 0; S.spd = 0; S.alt = 5000; _simGndFt = 0;     // 지면효과 밖(OGE)
-    const light = { perf: read(), need: tqRequired(), hov: hoverTqRef() };
+    const light = { perf: read(), need: tqRequired(), hov: hoverTqRef() }, w0 = CDU_PERF.perfData.weight;
     // 무겁게 하면 더 든다 — CDU 화면에서 실제로 쳐 넣는다
     const typeWeight = (txt) => {
       selectPanel('right', 'cdu', true);
@@ -525,7 +528,7 @@ async function part2(page, t) {
     const ige = { hov: hoverTqRef() };
     S.alt = 5000;
     const oge = { hov: hoverTqRef() };
-    typeWeight('16000');          // 되돌려 놓는다
+    typeWeight(w0);               // 되돌려 놓는다
     switchMode('HOME');
     return { light, heavy, ige, oge };
   })()`);
@@ -536,7 +539,7 @@ async function part2(page, t) {
   t.ok(Math.abs(perf.light.need - perf.light.perf.oge) < 1,
     `제자리·수평에서 필요 토크 = PERF 의 OGE (${perf.light.need.toFixed(1)}%)`);
   t.ok(perf.heavy.perf.wt === 19000 && perf.heavy.need > perf.light.need + 2,
-    `무거우면 더 든다 (16,000lb ${perf.light.need.toFixed(1)}% → 19,000lb ${perf.heavy.need.toFixed(1)}%)`);
+    `무거우면 더 든다 (${Math.round(perf.light.perf.wt)}lb ${perf.light.need.toFixed(1)}% → 19,000lb ${perf.heavy.need.toFixed(1)}%)`);
   t.ok(perf.ige.hov < perf.oge.hov - 1,
     `땅 가까이에서는 기준 토크가 내려간다 (${perf.ige.hov.toFixed(1)}% · 공중 ${perf.oge.hov.toFixed(1)}%)`);
 

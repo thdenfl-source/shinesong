@@ -6,7 +6,11 @@
 // ─────────────────────────────────────────────────────────────
 const CDU_PERF = (function () {
     // --- EXACT EXCEL PERF DATA ENGINE ---
-    let perfData = { alt: "0", temp: "20", weight: "16000", vs: "0" };
+    // 무게 — 흰수리(KUH-1CG)는 통상 최초 이륙중량 18,300lb(운용 · 사용자). 넣은 무게는 그때 실은 연료의 무게이고
+    //   지금 총중량은 그 뒤 탄 연료만큼 준다(걸이 'perfGw' — 18-system.js). S-92 · KA-32 · 팬더는 이 무게를 16,000lb 기준 눈금으로만 쓴다
+    //   (제 W&B 의 총중량 비율을 그 위에 얹는다 — 09a perfModAdd)
+    const PERF_WT0 = acExact('aw189') ? 18300 : 16000;
+    let perfData = { alt: "0", temp: "20", weight: String(PERF_WT0), vs: "0" };
     let perfResults = { oge: "0.0", ige: "0.0", oge_gonogo: "0.0", ige_gonogo: "0.0", mta30: "0.0", mta10: "0.0", mta25: "0.0", vy: "0.0", vsTq: "0.0", outOfLimits: false };
 
     // ── AS-565 성능 데이터·보간 (내부 전용) ─────────────────────────────
@@ -15,7 +19,7 @@ const CDU_PERF = (function () {
     // (perfData·perfResults는 화면 렌더에서 읽고 쓰므로 바깥에 남긴다)
     let calculatePerformance;
     // SIM 모드(14-simmode.js)가 쓰는 성능 접근자 — 아래 IIFE 안에서 채운다
-    let perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt;
+    let perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfGwNow;
     (function () {
     // Vy Tables
     const vyTemps = [-32, -20, -10, 0, 10, 20, 30, 40];
@@ -145,10 +149,36 @@ const CDU_PERF = (function () {
         return interpolate1D(altIdx - a0, 0, 1, r0, r1);
     }
 
+    // 지금 총중량(lb) — PERF 에 넣은 무게에서 걸이 'perfGw'(18-system.js — 흰수리만 탄 연료를 뺀다)
+    const _gw = () => appHookPipe('perfGw', parseFloat(perfData.weight) || PERF_WT0);
+    // IGE 호버 토크 — OGE 에서 표로(표 밖은 1:1 로 늘인다)
+    function getIGEfromOGE(targetOGE) {
+        let ige = 0;
+        for (let i = 0; i < igeOgeMap.length - 1; i++) {
+            if (targetOGE >= igeOgeMap[i][0] && targetOGE <= igeOgeMap[i+1][0]) {
+                ige = interpolate1D(targetOGE, igeOgeMap[i][0], igeOgeMap[i+1][0], igeOgeMap[i][1], igeOgeMap[i+1][1]);
+                break;
+            }
+        }
+        if (targetOGE < igeOgeMap[0][0]) ige = igeOgeMap[0][1] - (igeOgeMap[0][0] - targetOGE);
+        if (targetOGE > igeOgeMap[igeOgeMap.length-1][0]) ige = igeOgeMap[igeOgeMap.length-1][1] + (targetOGE - igeOgeMap[igeOgeMap.length-1][0]);
+        return ige;
+    }
+    // 호버 토크(%) — 고도 · 온도 · 무게(PERF 화면 · SIM · MAX GW 되짚기가 같은 셈을 쓴다 · perfData 를 건드리지 않는다)
+    //   oge · ige — 그 무게 · ogeGo · igeGo — 19,200lb(Go/No-Go)
+    function _hovAt(alt, temp, wt) {
+        const cAlt = clamp(alt, 0, 14000), cTemp = clamp(temp, -34, 40);
+        const oAltIdx = clamp(cAlt / 1000, 0, 6), oTempIdx = clamp((cTemp - (-10)) / 5, 0, 9);
+        const oge16k = getOgeVal(oge16000_data, oAltIdx, oTempIdx), oge19k = getOgeVal(oge19200_data, oAltIdx, oTempIdx);
+        const oge = interpolate1D((wt - 16000) / (19200 - 16000), 0, 1, oge16k, oge19k);
+        return { oge, ige: getIGEfromOGE(oge), ogeGo: oge19k, igeGo: getIGEfromOGE(oge19k) };
+    }
+    const _vyAt = (temp, wt) => interpolate2D(vyTemps, vyWeights, vyData, clamp(temp, -34, 40), wt);
+
     calculatePerformance = function() {
         let alt = parseFloat(perfData.alt) || 0;
         let temp = parseFloat(perfData.temp) || 0;
-        let wt = parseFloat(perfData.weight) || 16000;
+        let wt = _gw();
         let vs = parseFloat(perfData.vs) || 0;
 
         // 경고 검증 로직 추가
@@ -167,39 +197,15 @@ const CDU_PERF = (function () {
             perfResults.mta30 = "N/A"; perfResults.mta10 = "N/A"; perfResults.mta25 = "N/A";
         }
 
-        // 2. OGE 
-        let oAltIdx = clamp(cAlt / 1000, 0, 6);
-        let oTempIdx = clamp((cTemp - (-10)) / 5, 0, 9);
-
-        let oge16k = getOgeVal(oge16000_data, oAltIdx, oTempIdx);
-        let oge19k = getOgeVal(oge19200_data, oAltIdx, oTempIdx);
-
-        let w_factor = (wt - 16000) / (19200 - 16000);
-        let finalOGE = interpolate1D(w_factor, 0, 1, oge16k, oge19k);
-
-        perfResults.oge = finalOGE.toFixed(1);
-        perfResults.oge_gonogo = oge19k.toFixed(1); 
-
-        // 3. IGE 
-        function getIGEfromOGE(targetOGE) {
-            let ige = 0;
-            for (let i = 0; i < igeOgeMap.length - 1; i++) {
-                if (targetOGE >= igeOgeMap[i][0] && targetOGE <= igeOgeMap[i+1][0]) {
-                    ige = interpolate1D(targetOGE, igeOgeMap[i][0], igeOgeMap[i+1][0], igeOgeMap[i][1], igeOgeMap[i+1][1]);
-                    break;
-                }
-            }
-            if (targetOGE < igeOgeMap[0][0]) ige = igeOgeMap[0][1] - (igeOgeMap[0][0] - targetOGE); 
-            if (targetOGE > igeOgeMap[igeOgeMap.length-1][0]) ige = igeOgeMap[igeOgeMap.length-1][1] + (targetOGE - igeOgeMap[igeOgeMap.length-1][0]);
-            return ige;
-        }
-
-        perfResults.ige = getIGEfromOGE(finalOGE).toFixed(1);
-        perfResults.ige_gonogo = getIGEfromOGE(oge19k).toFixed(1);
+        // 2. OGE · 3. IGE(지금 총중량) · Go/No-Go(19,200lb)
+        const H = _hovAt(cAlt, cTemp, wt);
+        perfResults.oge = H.oge.toFixed(1);
+        perfResults.oge_gonogo = H.ogeGo.toFixed(1);
+        perfResults.ige = H.ige.toFixed(1);
+        perfResults.ige_gonogo = H.igeGo.toFixed(1);
 
         // 4. Vy
-        let vyCalc = interpolate2D(vyTemps, vyWeights, vyData, cTemp, wt);
-        perfResults.vy = vyCalc.toFixed(1);
+        perfResults.vy = _vyAt(cTemp, wt).toFixed(1);
 
         // 5. VS Torque Margin
         let absVs = Math.abs(vs);
@@ -218,8 +224,7 @@ const CDU_PERF = (function () {
     // ── SIM 모드용: 성능표를 그대로 쓰는 토크 ↔ 상승률 변환 ──
     // PERF 화면이 보여 주는 바로 그 표(상승·강하 토크 증분)를 비행 모델이 쓴다.
     // 그래야 계기에 뜨는 기준 토크와 실제 오르내림이 어긋나지 않는다.
-    const _awTqVs = function (vsFpm) {
-        const wt = parseFloat(perfData.weight) || 16000;
+    const _awTqVs = function (vsFpm, wt = _gw()) {
         const a = Math.abs(vsFpm);
         if (!(a > 0)) return 0;
         const d = interpolate2D(vsRates, vsWeights, vsFpm > 0 ? climbData : descentData, a, wt);
@@ -229,9 +234,10 @@ const CDU_PERF = (function () {
     const _awVsTq = function (dTq) {
         if (!(Math.abs(dTq) > 0.01)) return 0;
         let lo = 0, hi = Math.sign(dTq) * 3000;
+        const wt = _gw();
         for (let i = 0; i < 40; i++) {
             const mid = (lo + hi) / 2;
-            if (Math.abs(_awTqVs(mid)) < Math.abs(dTq)) lo = mid; else hi = mid;
+            if (Math.abs(_awTqVs(mid, wt)) < Math.abs(dTq)) lo = mid; else hi = mid;
         }
         return (lo + hi) / 2;
     };
@@ -239,12 +245,11 @@ const CDU_PERF = (function () {
     // (계기·비행 모델이 매 프레임 부르므로 입력이 그대로면 다시 셈하지 않는다)
     let _vyKey = '', _vyVal = null;
     const _awVy = function () {
-        const key = perfData.temp + '/' + perfData.weight;
+        const wt = _gw(), key = perfData.temp + '/' + Math.round(wt);
         if (key === _vyKey) return _vyVal;
-        calculatePerformance();
-        const v = parseFloat(perfResults.vy);
+        const v = _vyAt(parseFloat(perfData.temp) || 0, wt);
         _vyKey = key;
-        _vyVal = Number.isFinite(v) ? v : null;
+        _vyVal = Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
         return _vyVal;
     };
     // 그날의 MTA(%) — PERF 의 MTA(30) 표. PERF 에 넣은 고도·온도가 그날의 기준이고,
@@ -264,23 +269,27 @@ const CDU_PERF = (function () {
         _mtaVal = mta30At(alt, tRef - MTA_LAPSE * (alt - a0) / 1000, false);
         return _mtaVal;
     };
-    // PERF 의 총중량(lb) — SIM 의 상승·강하율이 무게에 반비례한다(남는 동력 ÷ 무게)
-    const _awWt = function () { return parseFloat(perfData.weight) || 16000; };
+    // 지금 총중량(lb) — SIM 의 상승·강하율이 무게에 반비례한다(남는 동력 ÷ 무게)
+    const _awWt = _gw;
     perfMtaAt = (a, t) => mta30At(a, t, false);   // 아무 고도 · 온도의 MTA(30) — PERF OEI 근사(perfExt)
     // 제자리 호버에 필요한 토크(%) — 지면효과 안(IGE)·밖(OGE)
     // 매 프레임 불리므로(계기·비행 모델) 입력이 그대로면 셈을 다시 하지 않는다.
     let _hovCache = null, _hovKey = '';
+    //   (무게는 1lb 단위로 다시 셈한다 — 연료가 타며 천천히 준다)
     const _awHov = function () {
-        const key = perfData.alt + '/' + perfData.temp + '/' + perfData.weight;
+        const wt = Math.round(_gw()), key = perfData.alt + '/' + perfData.temp + '/' + wt;
         if (_hovCache && key === _hovKey) return _hovCache;
-        calculatePerformance();
-        const oge = parseFloat(perfResults.oge), ige = parseFloat(perfResults.ige);
+        const H = _hovAt(parseFloat(perfData.alt) || 0, parseFloat(perfData.temp) || 0, wt);
+        const r1 = v => Math.round(v * 10) / 10;   // PERF 화면(소수 한 자리)과 같은 값
         _hovKey = key;
-        _hovCache = { oge: Number.isFinite(oge) ? oge : null,
-                      ige: Number.isFinite(ige) ? ige : null,
-                      wt: parseFloat(perfData.weight) || 16000 };
+        _hovCache = { oge: Number.isFinite(H.oge) ? r1(H.oge) : null,
+                      ige: Number.isFinite(H.ige) ? r1(H.ige) : null,
+                      wt };
         return _hovCache;
     };
+    // 아무 무게의 호버 토크(지금 PERF 고도 · 온도) — PERF MAX GW 되짚기(09h)
+    perfHovAt = wt => _hovAt(parseFloat(perfData.alt) || 0, parseFloat(perfData.temp) || 0, wt);
+    perfGwNow = _gw;
     // ── Bell 206B-3 — 흰수리 성능표 대신 01-state.js B206P 의 단발 성능 ──
     // 기온은 PERF 의 기온(그 고도 기준)에서 표준 감률로 지금 고도까지 옮긴다. 무게는 3,000lb.
     // (CDU 가 없는 기체라 PERF 화면 없이 지금 고도에서 바로 셈한다)
@@ -313,7 +322,7 @@ const CDU_PERF = (function () {
     // SIM 의 무게 보정 · 자동회전 NR 표는 흰수리 무게(lb) 눈금이라, 같은 비율의 흰수리 무게로 넘긴다
     perfWeightLb = function () { return _b2() ? 16000 * _b2Wt() / 3000 : _awWt(); };
     })();
-    return { perfData, perfResults, calculatePerformance, perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt };
+    return { perfData, perfResults, calculatePerformance, perfTqForVs, perfVsForTq, perfHoverTq, perfVy, perfMta, perfWeightLb, perfMtaAt, perfHovAt, perfGwNow, PERF_WT0 };
 })();
 // ── 성능 보정 등록(최적화 2) — 기종 · 임무 파일은 perfHoverTq · perfWeightLb 를 덮어쓰지 않고 보정만 넣는다(등록한 차례대로).
 //   perfModAdd(이름, { wt: w => 새 무게(lb), hov: (p, w) => 새 호버 토크 { oge, ige, wt } })

@@ -10,6 +10,7 @@ export const name = '흰수리 HUMS 비행 모델';
 
 export async function run(page, t) {
   const r = await page.evaluate(() => {
+    const wt0 = CDU_PERF.perfData.weight;      // 앱을 연 그대로의 PERF 무게(아래 SIM 검사 준비가 16,000lb 로 바꾸기 전)
     if (!simModeOn) toggleSimMode(true);
     const keepH = hoverTqRef, keepW = window.perfWeightLb, keepAlt = S.alt;
     S.alt = 4000; _simGndFt = 0;                // 지면효과 밖(제자리 토크 기준이 OGE)
@@ -23,13 +24,15 @@ export async function run(page, t) {
     const autoH = { def: tqRequiredAt(70, 0) }; autoH.vs = simVsForTq(-autoH.def);
     hoverTqRef = keepH;
     // 강하 — 16,000lb 기준: 모자란 토크 25% 까지 1% 당 42fpm · 그보다 더 모자라면 86fpm 으로 가팔라진다
+    //   (PERF 무게도 16,000lb 로 — 호버 토크 · Vy 가 그 무게에서. 흰수리 기본은 이륙중량 18,300lb)
+    const keepWt = CDU_PERF.perfData.weight; CDU_PERF.perfData.weight = '16000';
     window.perfWeightLb = () => 16000;
     const auto = { def: tqRequiredAt(perfVy(), 0) };
     auto.vs = simVsForTq(-auto.def); auto.lin = simVsForTq(-5); auto.inv = simTqForVs(simVsForTq(-30));
-    window.perfWeightLb = keepW; S.alt = keepAlt;
+    window.perfWeightLb = keepW; S.alt = keepAlt; CDU_PERF.perfData.weight = keepWt;
     const pit = [0, 72, 82, 92, 102, 112, 120].map(v => +pitchFromSpd(v).toFixed(3));
     toggleSimMode(false);
-    return { kuh: !!KUH_HUMS, lvl, minV, minT, up100, auto, autoH, pit, fpm: climbFpmUp() };
+    return { kuh: !!KUH_HUMS, lvl, minV, minT, up100, auto, autoH, pit, fpm: climbFpmUp(), wt0 };
   });
   t.ok(r.kuh, '흰수리(aw189)는 HUMS 로 맞춘 비행 모델을 쓴다');
   const near = (a, b, d) => Math.abs(a - b) <= d;
@@ -121,14 +124,58 @@ export async function run(page, t) {
   t.ok(d.ias10 > 7 && d.ias10 < 16 && d.aMax < 1.9 && Math.abs(d.ias40 - 112) < 2.5,
     `IAS 92 → 112kt: 10초 +${d.ias10.toFixed(1)}kt · 가속 많아야 ${d.aMax.toFixed(2)}kt/s · 40초 ${d.ias40.toFixed(1)}kt (ALT 고도 차 ${d.altDev.toFixed(0)}ft)`);
 
+  // ── 연료 흐름(SYSTEM 창 Fuel F) — HUMS FF1 · FF2 에 맞춘 직선 · 이륙중량 18,300lb 에서 탄 연료만큼 가벼워진다 ──
+  //   HUMS(엔진마다 · 안정 구간 평균): 토크 75% 약 549pph · 토크 0(FLY) 약 192 · 지상 IDLE 약 135pph
+  const f = await page.evaluate(() => {
+    if (!simModeOn) toggleSimMode(true);
+    const o = {}, keepTq = S.tq, keepSt = { ...simEngSt };
+    CDU_PERF.perfData.weight = String(CDU_PERF.PERF_WT0); fuelReset();   // 앞 SIM 검사 준비가 16,000lb 로 바꿔 두었다
+    const ff = (tq, s1 = 'FLY', s2 = 'FLY') => { simEngSt[1] = s1; simEngSt[2] = s2; S.tq = tq; const F = fuelFlow(); return [F.f1, F.f2].map(v => Math.round(v * 10) / 10); };
+    o.ff75 = ff(75); o.ff40 = ff(40); o.ff0 = ff(0); o.idle = ff(0, 'IDLE', 'IDLE'); o.off = ff(60, 'OFF', 'FLY');
+    simEngSt[1] = keepSt[1]; simEngSt[2] = keepSt[2]; S.tq = keepTq;
+    sysPageSet('asys_fuel'); sysDraw();
+    // 무게 — 기본(PERF GROSS WT) 18,300lb · 연료를 덜면 그만큼 가볍고 호버 토크가 준다
+    const P = CDU_PERF, gw = () => window.perfWeightLb(), hov = () => window.perfHoverTq().oge;
+    o.wt0 = P.perfData.weight; o.gw0 = gw(); o.hov0 = hov(); o.vy0 = perfVy();
+    fuelSetTotal(fuelLeft() + fuelRight() - 500);
+    o.gw1 = gw(); o.hov1 = hov(); o.vy1 = perfVy(); o.wtK = simWtK();
+    const S1 = perfSnap(); o.snap = { wt: S1.wt, tow: S1.tow, burn: S1.burn, ffEnd: S1.ffEnd, ffRng: S1.ffRng, endHr: S1.endHr };
+    o.gw1b = gw();                                     // PERF 의 MAX GW 되짚기가 무게 기준을 흔들지 않는다
+    CDU_ACT.switchMode('PERF'); o.now = (document.getElementById('perf-gw-now') || {}).textContent || '';
+    CDU_ACT.switchMode('HOME');
+    P.perfData.weight = '17000'; o.gw2 = gw();           // 새 무게를 넣으면 그때의 연료를 실은 무게
+    P.perfData.weight = String(P.PERF_WT0); fuelReset(); o.gw3 = gw();
+    toggleSimMode(false);
+    return o;
+  });
+  const ffe = (tq) => 192 + 4.76 * tq;
+  t.ok(f.ff75.every(v => Math.abs(v - ffe(75)) < 0.5) && f.ff40.every(v => Math.abs(v - ffe(40)) < 0.5) && f.ff0.every(v => Math.abs(v - 192) < 0.5),
+    `FLY 연료 흐름 = 192 + 4.76 × 토크 (75% ${f.ff75[0]} · 40% ${f.ff40[0]} · 0% ${f.ff0[0]} pph — HUMS 549 · 382 · 187)`);
+  t.ok(f.idle.every(v => Math.abs(v - 135) < 0.5) && f.off[0] === 0 && Math.abs(f.off[1] - ffe(60)) < 0.5,
+    `IDLE ${f.idle[0]}pph(HUMS 132 ~ 141) · 멎은 엔진 ${f.off[0]} · 남은 엔진 ${f.off[1]}pph`);
+  t.ok(r.wt0 === '18300' && f.wt0 === '18300' && Math.abs(f.gw0 - 18300) < 0.5,
+    `흰수리 PERF 무게는 통상 이륙중량 18,300lb 에서 시작한다 (앱을 열면 ${r.wt0} · 연료 RESET 뒤 ${f.gw0.toFixed(0)}lb)`);
+  t.ok(Math.abs(f.gw1 - 17800) < 0.5 && f.hov1 < f.hov0 - 1 && f.vy1 <= f.vy0 && f.wtK > 16000 / 18300,
+    `연료 500lb 를 태우면 17,800lb — 호버 OGE ${f.hov0} → ${f.hov1}% · Vy ${f.vy0} → ${f.vy1}kt · 상승 무게 배율 ${f.wtK.toFixed(3)}`);
+  t.ok(f.snap.wt === f.gw1 && f.snap.tow === 18300 && Math.abs(f.snap.burn - 500) < 0.5 && Math.abs(f.gw1b - f.gw1) < 0.01 && /NOW 17800 \(FUEL −500\)/.test(f.now),
+    `PERF 는 지금 총중량으로 — 이륙 ${f.snap.tow} − 연료 ${f.snap.burn.toFixed(0)} = ${f.snap.wt.toFixed(0)}lb · 화면 "${f.now}"`);
+  t.ok(f.snap.ffEnd > 700 && f.snap.ffEnd < 1050 && f.snap.ffRng > f.snap.ffEnd && f.snap.ffRng < 1250 && f.snap.endHr > 1.5 && f.snap.endHr < 4,
+    `PERF 체공 · 항속도 HUMS 연료 흐름으로 (Vy ${f.snap.ffEnd.toFixed(0)}pph · 항속 속도 ${f.snap.ffRng.toFixed(0)}pph · 체공 ${f.snap.endHr.toFixed(1)}h)`);
+  t.ok(Math.abs(f.gw2 - 17000) < 0.5 && Math.abs(f.gw3 - 18300) < 0.5,
+    `새 무게를 넣으면 그 값에서(${f.gw2.toFixed(0)}) · 연료 RESET 이면 이륙중량으로(${f.gw3.toFixed(0)}lb)`);
+
   // ── 다른 기종은 그대로 ──
   page = await reopenApp(page, { ac: 's92' });
   const o = await page.evaluate(() => {
     if (!simModeOn) toggleSimMode(true);
-    const v = { kuh: KUH_HUMS, p120: pitchFromSpd(120), p0: pitchFromSpd(0), fpm: climbFpmUp() };
+    const v = { kuh: KUH_HUMS, p120: pitchFromSpd(120), p0: pitchFromSpd(0), fpm: climbFpmUp(), wt: CDU_PERF.perfData.weight };
+    const keep = S.tq; S.tq = 50; v.ff = fuelFlow().f1; S.tq = keep;
+    v.g0 = CDU_PERF.perfGwNow(); fuelSetTotal(fuelLeft() + fuelRight() - 300); v.g1 = CDU_PERF.perfGwNow(); fuelReset();
     toggleSimMode(false);
     return v;
   });
   t.ok(o.kuh === null && Math.abs(o.p120) < 0.01 && Math.abs(o.p0 - 6) < 0.01 && o.fpm === 44,
     `S-92 는 종전 모델 그대로 (120kt ${o.p120.toFixed(1)}° · 호버 ${o.p0.toFixed(1)}° · 1% 당 ${o.fpm}fpm)`);
+  t.ok(o.wt === '16000' && o.g0 === 16000 && o.g1 === 16000 && Math.abs(o.ff - (180 + 4.5 * 50)) < 0.5,
+    `S-92 는 PERF 무게 16,000lb 기준 눈금 · 연료 흐름도 종전 식 그대로(W&B 가 따로 셈한다 · ${o.ff}pph)`);
 }

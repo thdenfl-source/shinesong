@@ -356,6 +356,7 @@ try { const v = lsJson('fuelCfg', null); if (v) fuelCfg = Object.assign(fuelCfg,
 function _fuelCfgSave() { lsSetJson('fuelCfg', fuelCfg); }
 const _auxFull = () => (fuelCfg.eaux ? FUEL_AUX_FULL : 0);
 let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));   // L 956 · R 958 · AUX 1050(E-AUX 장착 시)
+let _gwRef = null;   // 흰수리 총중량의 기준 — { w: PERF 무게(글자), fuel: 그때 연료(lb) } (kuhFuelBurnLb)
 const auxPump = { 1: false, 2: false };             // 이송 펌프가 돌고 있나(Fuel 화면의 TP 심벌)
 // 연료 계통 상태 — 라인 압력(psi) · 교차공급이 선 시간 · 이송 방향(−1 왼쪽으로 · +1 오른쪽으로) · F5 이송 · 불균형 시간
 const fuelSys = { p: { 1: 0, 2: 0 }, xfT: { 1: 0, 2: 0 }, xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, init: false };
@@ -377,7 +378,7 @@ function fuelSetTotal(lbs) {
 function fuelAdjust(d) { fuelSetTotal(fuelLeft() + fuelRight() + Number(d || 0)); }
 function fuelReset() {
   fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));
-  auxPump[1] = auxPump[2] = false; sysFltSec = 0;
+  auxPump[1] = auxPump[2] = false; sysFltSec = 0; _gwRef = null;   // 다시 채우면 총중량도 PERF 무게(이륙중량)로
   Object.assign(fuelSys, { xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, init: false });
   _fuelCduRefresh();
 }
@@ -429,6 +430,17 @@ function fuelSrc(n) { const L = fuelLine(n); return L.xfOn ? (n === 1 ? 2 : 1) :
 // X-FEED 를 ENG n 으로 돌린 지 5초가 지나 그 펌프가 끊기고 건너편 펌프가 ENG n 을 먹일 때
 function fuelPumpLow(n) { return !fuelLine(n).own || fuelSys.xsT[n] >= FUEL_XFEED_SEC; }
 // 엔진마다 연료 흐름(pph) — 토크를 따라 오른다. IDLE 은 130 · 멎은 엔진 · 먹는 쪽 연료가 다 떨어지면 0
+//   흰수리(KUH-1CG)는 실기 HUMS 의 FF1 · FF2 에 맞춘 직선(00-params.js TUNE.kuhHums.ff) — FLY 는 192 + 4.76 × 토크,
+//   IDLE 은 135(시동 중에는 NG 가 IDLE 에 닿을 때까지 그만큼까지). S-92 · 다른 기종은 종전 식
+const FUEL_IDLE_NG = 62;                            // 03-pfd.js engParams 의 IDLE NG
+const KUH_FF = acExact('aw189') ? TUNE.kuhHums.ff : null;
+// 흰수리 한 엔진이 FLY 로 그 토크(%)를 낼 때의 연료 흐름(pph) — PERF 의 체공 · 항속(09h perfExt) · 다른 기종은 null
+function fuelFlowAtTq(tq) { return KUH_FF ? KUH_FF.a + KUH_FF.b * Math.max(0, tq) : null; }
+function _fuelFlowKuh(e, n) {
+  let fly = e.tq > 0;
+  try { if (!fly && typeof simEngSt !== 'undefined') fly = simEngSt[n] === 'FLY' && e.ng >= FUEL_IDLE_NG; } catch (er) { _swallow(er); }
+  return fly ? KUH_FF.a + KUH_FF.b * e.tq : KUH_FF.idle * Math.min(1, e.ng / FUEL_IDLE_NG);
+}
 function fuelFlow() {
   let P = null;
   try { P = engParams(); } catch (e) { P = null; }
@@ -436,10 +448,19 @@ function fuelFlow() {
     if (e && Number.isFinite(e.ff)) return e.ff;   // 기록한 연료 흐름(강평 다시 보기 — HUMS)
     if (!e || !(e.ng > 0)) return 0;
     if ((fuelSrc(n) === 1 ? fuelLeft() : fuelRight()) <= 0) return 0;
+    if (KUH_FF) return _fuelFlowKuh(e, n);
     return e.tq > 0 ? 180 + 4.5 * e.tq : 130;
   };
   return P ? { f1: one(P.e1, 1), f2: one(P.e2, 2), P } : { f1: 0, f2: 0, P: null };
 }
+// 흰수리 총중량 — CDU PERF 에 넣은 무게(기본 이륙중량 18,300lb)는 넣은 그때(앱을 연 때 · 연료 RESET)의 연료를 실은 무게다.
+//   그 뒤 탄 연료만큼 가벼워진다(넣으면 무거워진다) — 09a-cdu-perf.js 가 걸이 'perfGw' 로 묻는다(호버 토크 · 상승률 · Vy · 자동회전)
+function kuhFuelBurnLb() {
+  const w = CDU_PERF.perfData.weight, f = fuelTotal();
+  if (!_gwRef || _gwRef.w !== w) _gwRef = { w, fuel: f };
+  return _gwRef.fuel - f;
+}
+if (KUH_FF) appHook('perfGw', w => w - kuhFuelBurnLb());
 // 라인 압력 · 이송 펌프 · F5 이송 · 불균형 — dtReal(실제 초, 압력이 서는 데) · dt(시뮬 초, 연료가 옮겨 가는 데)
 function fuelSysTick(dtReal, dt) {
   let P = null;

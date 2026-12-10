@@ -37,6 +37,7 @@ function fuelTypeCycle() {
 function fuelEauxToggle() {
   fuelCfg.eaux = !fuelCfg.eaux;
   fuel.auxL = fuel.auxR = _auxFull(); auxPump[1] = auxPump[2] = false;
+  _gwRef = null;   // 장착을 바꾸면 흰수리 총중량도 PERF 무게(이륙중량)에서 다시 — 연료를 태운 것이 아니다(18-system.js kuhFuelBurnLb)
   _fuelCfgSave(); _fuelCduRefresh();
   try { sysDraw(); } catch (e) { _swallow(e); }
 }
