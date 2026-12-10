@@ -249,6 +249,10 @@ const TQ_PER_FPM = 55;         // 남는 토크 1% 당 상승률(fpm)
 const PW_IND  = 0.70;          // 호버 동력 가운데 유도 동력 몫
 const PW_VI0  = 25;            // 호버 유도속도(kt, H 77% 기준 — 무게가 늘면 √ 로 는다)
 const PW_PAR  = 1.874e-5;      // 유해 동력(% / kt³)
+// 흰수리(KUH-1CG)만 — 실제 HUMS 기록에서 맞춘 값(00-params.js TUNE.kuhHums): 위 셋 대신 쓰고, 상승 · 강하 기울기(14-simmode.js)와
+//   자세 ↔ 속도 표(01b-state-nav.js PITCH_SPD)도 이것을 쓴다. S-92(흰수리 갈래) · 다른 기종은 종전 값 그대로
+//   기준(H 77% · 16,000lb)에서 호버 77% → 60kt 최소 약 55%(호버의 0.71) → 120kt 약 77% → 140kt 약 96% → 150kt 약 108%
+const KUH_HUMS = acExact('aw189') ? TUNE.kuhHums : null;
 // ── Bell 206B-3 성능(단발 · 토크 눈금 100% = 변속기 이륙 한계 · 85% = 연속 한계) ──
 // 총중량 3,000lb 표준대기 해면 기준. 호버 IGE 72% · OGE 82% · Vy 52kt · 85% 로 약 115kt · 130kt(VNE) 에 약 100%.
 // 남는 토크 1% 당 상승률 24fpm(Vy 에서 100% 로 약 1,300fpm) · 오토로테이션 강하는 흰수리와 같은 셈(38fpm/%).
@@ -349,12 +353,13 @@ function tqRequiredAt(spd, bnk) {
   const H = hoverTqRef(), V = Math.abs(spd);
   const n = 1 / Math.cos(Math.min(60, Math.abs(bnk)) * D2R);
   const b2 = acB206();
+  const K = KUH_HUMS, ind = K ? K.ind : PW_IND;
   let r = b2 ? pwViRatio(V, B206P.vi0 * Math.sqrt(Math.max(0.3, H / B206P.hovOge)))
-             : pwViRatio(V, PW_VI0 * Math.sqrt(Math.max(0.3, H / 77)));
+             : pwViRatio(V, (K ? K.vi0 : PW_VI0) * Math.sqrt(Math.max(0.3, H / 77)));
   // 회전익 특성 '속도·TQ 효율' — 전이양력(ETL)은 12~24kt 에서 한꺼번에 나타난다(그 아래는 호버와 같다)
   if ((typeof rcOn === 'function') && simModeOn && rcOn('spdTq'))
     r = 1 + (r - 1) * clamp((V - PW_ETL0) / (PW_ETL1 - PW_ETL0), 0, 1);
-  return H * (PW_IND * r * n * n + (1 - PW_IND) * n) + (b2 ? B206P.par : PW_PAR) * V * V * V;
+  return H * (ind * r * n * n + (1 - ind) * n) + (b2 ? B206P.par : K ? K.par : PW_PAR) * V * V * V;
 }
 // 그날의 MTA(최대 가용 토크, %) — CDU PERF 의 MTA(30)(09-cdu.js perfMta).
 // PERF 의 고도·온도를 기준으로 지금 고도에서 셈한다. PERF 를 못 읽으면 계기 끝.

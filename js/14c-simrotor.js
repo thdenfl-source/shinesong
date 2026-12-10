@@ -245,7 +245,7 @@ function simFlareVy(onGnd, ex) {
   if (S.spd > _flareV0 + 2) { _flareV0 = Math.min(vy, S.spd); _flarePreq0 = tqRequired(); _flareBudFt = _flareBudget(S.spd); _flareUsedFt = 0; }
   const L = clamp((Math.min(vy, _flareV0) - S.spd) / Math.max(10, vy - FLARE_V_END), 0, 1);
   if (S.spd > vy) _flarePreq0 = tqRequired();                    // Vy 위에서는 아직 시작하지 않았다
-  const comp = Math.max(0, tqRequired() - _flarePreq0) * CLIMB_FPM_DN * simWtK();   // 늘어난 필요 동력 몫을 메운다
+  const comp = Math.max(0, simFpmDn(tqRequired()) - simFpmDn(_flarePreq0)) * simWtK();   // 늘어난 필요 동력 몫을 메운다(흰수리는 강하 기울기가 꺾인다 — simFpmDn)
   // 플레어는 운동에너지를 쓰는 동안만 받쳐 준다 — 속도가 실제로 줄고 있을 때(감속 FLARE_VY_DEC kt/s 이면 다) ·
   // 호버 가까이(FLARE_VY_LO0 → LO1 kt)에서는 사라진다. 종전에는 기수를 든 채로만 있으면 0kt 에서도 1,700fpm 이
   // 끝없이 붙어, 레버가 호버 토크보다 낮은데도 계속 올라갔다

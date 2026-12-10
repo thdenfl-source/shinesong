@@ -259,13 +259,13 @@ function simWtK() {
 function simVsForTq(dTq) {
   const k = simWtK();
   if (dTq > 0) return Math.min(SIM_VS_UP_MAX, climbFpmUp() * k * dTq);
-  return Math.max(-SIM_VS_DN_MAX, CLIMB_FPM_DN * k * dTq);
+  return Math.max(-SIM_VS_DN_MAX, -k * simFpmDn(-dTq));
 }
 // 위의 역 — 그 상승·강하율에 드는 남는 토크(%)
 function simTqForVs(vs) {
   const k = simWtK();
   if (vs > 0) return Math.min(vs, SIM_VS_UP_MAX) / (climbFpmUp() * k);
-  return vs / (CLIMB_FPM_DN * k);
+  return -simTqDn(-vs / k);
 }
 // ── 바람 ── SIM 의 S.spd(앞) · simLat(오른쪽)은 대기속도다. 땅에 대한 속도 = 대기속도 + 바람.
 // 땅에 대한 속도가 0(제자리)일 때의 대기속도 — 맞바람이면 앞(+), 오른쪽에서 불면 오른쪽(+).
@@ -452,7 +452,7 @@ function simFly(dt) {
 
     // ── 피치 → 속도 ──
     // 고도를 지키며 나는 헬기는 '자세 하나가 곧 속도' 다 — 수평 120kt,
-    // 기수 2° 100kt, 6° 호버(01-state.js PITCH_SPD). 그 속도로 천천히 수렴한다.
+    // 기수 2° 100kt, 6° 호버(01b-state-nav.js PITCH_SPD · 흰수리는 HUMS 실측 — 수평 112kt · 1.8° 92kt · 5.1° 호버). 그 속도로 천천히 수렴한다.
     // 기수를 더 들면 뒤로도 간다(7.6° ≈ −40kt). 감속 강하(레버를 내린 채)면 7.5° 35kt 에서 멎는다.
     // 오르내리는 동안에도 같은 자세면 같은 속도로 수렴한다(상승·강하로 어긋나지 않는다).
     // 상승 파워에서는 기수 5° 가 80kt(수평 비행에서는 4°) — 남는 토크만큼(10% 에서 다) 1° 를 덜 들어 본다
@@ -612,7 +612,7 @@ function simFly(dt) {
   tTgt = Math.min(demand, avail);                               // 엔진 토크(계기)
   // NR — 오토로테이션 강하가 자리 잡은 정도(wA)만큼 바람이 로터를 돌린다
   const preq = tqRequired();
-  const wA = clamp(-(S.vs || 0) / (CLIMB_FPM_DN * Math.max(10, preq)), 0, 1);
+  const wA = clamp(-(S.vs || 0) / simFpmDn(Math.max(10, preq)), 0, 1);
   const flareNr = (!onGnd && (U > 0 || wA > 0.3)) ? NR_FLARE_K * Math.max(0, -simAcc) : 0;
   // 자동회전으로 자리 잡은 정도(wA)만큼 NR 은 수정표의 값(컬렉티브 최하단)으로 가고, 레버를 올린 만큼(1% 당 NR_AUTO_K) 낮아진다.
   // 엔진이 돌면(거버너) NR 은 100% 아래로 내려가지 않고, 그 위로만 넘친다(바늘 갈라짐 — NP 는 100% 그대로)
