@@ -184,7 +184,36 @@ let _simKePowered = false;     // 지금 가감속이 남는 출력의 속도차
 const KE_PWR_FREE = 5;   // 남는 토크가 이만큼(%)이면 가속을 고도로 치르지 않는다
 const KE_FPM_PER_KT = 45, KE_FPM_PER_KT_ACC = 40, KE_DEV_MAX = 40, KE_FULL_KT = 60, KE_TAU = 0.3;
 let _simKeVsF = 0;             // 그 몫(fpm) — simFly 가 매 구간 채운다
+// ── 흰수리 — HUMS 실측 가감속 · 승강 응답(00-params.js TUNE.kuhHums.dyn) ──
+// 그 속도의 수평 자세보다 숙인(든) 각 · 남는 토크 · 오르내림이 가감속을 정하고(작은 자세 차에는 둔하고 크게 숙이거나 들면 세다),
+// 줄어든 운동에너지는 모두 고도로 간다(eta 1). HUMS 가 잰 범위에서만 — 대기속도 v1 kt 위에서 다 쓰고 v0 kt 아래 ·
+// 땅 위 · GSPD · 엔진 고장 자동회전(HUMS 에 없다)은 종전 식. 그 사이는 섞는다. 다른 기종은 0.
+function simKuhDynW(onGnd) {
+  const D = KUH_HUMS && KUH_HUMS.dyn;
+  if (!D || onGnd || gspdOn || simEngAvail() < AUTO_ENG_TQ) return 0;
+  return clamp((Math.abs(S.spd) - D.v0) / (D.v1 - D.v0), 0, 1);
+}
+// 그 식의 가감속(kt/s) — 지난 가감속(acc0)에서 tauA 초 늦게 붙는다 · pit 는 속도 기준 자세(°, 기수 올림 +)
+function simKuhAcc(acc0, pit, dt) {
+  const D = KUH_HUMS.dyn, cmd = simKuhPitAcc(pitchFromSpd(S.spd) - pit) + D.kq * simKuhDq() - D.kg * (S.vs || 0) / 1000;
+  return acc0 + (cmd - acc0) * Math.min(1, dt / D.tauA);
+}
+// 자세 몫(kt/s) — 숙인 각 dth(°, 숙임 +) · d0° 넘는 몫은 kDn2(kUp2) 를 더 얹는다 · simKuhPitFor 는 그 거꾸로(그 가감속을 내는 dth)
+function simKuhPitAcc(dth) {
+  const D = KUH_HUMS.dyn, x = Math.abs(dth), k = dth > 0 ? D.kDn : D.kUp, k2 = dth > 0 ? D.kDn2 : D.kUp2;
+  return Math.sign(dth) * (k * x + k2 * Math.max(0, x - D.d0));
+}
+function simKuhPitFor(acc) {
+  const D = KUH_HUMS.dyn, x = Math.abs(acc), k = acc > 0 ? D.kDn : D.kUp, k2 = acc > 0 ? D.kDn2 : D.kUp2;
+  return Math.sign(acc) * (x <= k * D.d0 ? x / k : D.d0 + (x - k * D.d0) / (k + k2));
+}
+// 남는 토크(%) — 상승 · 강하를 셈하는 것과 같다(꼬리로터 몫은 빼고 · 로터가 내주는 몫은 더해)
+function simKuhDq() { return S.tq - _simTrTqF + simNrRel - tqRequired(); }
 function simKeVs(onGnd, spd = S.spd, acc = simAcc) {
+  const k0 = _simKeVs0(onGnd, spd, acc), w = simKuhDynW(onGnd);
+  return w ? k0 + w * (-KUH_HUMS.dyn.eta * SIM_KE_FPM * spd * acc - k0) : k0;
+}
+function _simKeVs0(onGnd, spd, acc) {
   if (onGnd) return 0;
   if (!gspdOn) return _simKeVsF;
   // GSPD(상위모드)가 가감속을 몰 때는 가감속 그대로의 운동에너지 교환
@@ -255,7 +284,7 @@ function simFlareVy(onGnd, ex) {
 }
 function simFlareTgt(onGnd) {
   const ex = S.pit - pitchFromSpd(Math.max(0, S.spd));   // 그 속도의 자세보다 더 든 각(°)
-  _flareVyTgt = simFlareVy(onGnd, ex);
+  _flareVyTgt = simFlareVy(onGnd, ex) * (1 - simKuhDynW(onGnd));   // 흰수리 HUMS 식은 감속의 운동에너지를 모두 고도로 돌려준다(겹쳐 셈하지 않는다)
   if (onGnd || !(S.spd > 0)) return 0;
   if (!(ex > 0)) return 0;
   const auto = clamp((tqRequired() - S.tq - FLARE_DEF0) / (FLARE_DEF1 - FLARE_DEF0), 0, 1);
@@ -375,8 +404,23 @@ function simIasStep(d) {
 }
 // 선택 속도에 서는 자세 — 아래 simFly 의 '피치 → 속도' 식을 거꾸로 푼다
 // (오르내리는 동안에도 같은 자세 — 상승·강하로 어긋나지 않는다).
-function simIasPitch() {
-  return pitchFromSpd(clamp(selSpd, 0, SIM_SPD_MAX));
+function simIasPitch(fly) {
+  const tgt = clamp(selSpd, 0, SIM_SPD_MAX), p0 = pitchFromSpd(tgt), w = simKuhDynW(false);
+  if (!w) { simKuhPitHeld = null; return p0; }
+  // 흰수리(HUMS 가감속) — 선택 속도의 자세만 잡으면 수십 초가 걸린다. 남은 속도차를 iasTau 초에(많아야 초당 iasAcc kt)
+  // 메우는 가감속을 고르고, 그 가감속을 내는 자세를 HUMS 식을 거꾸로 풀어 잡는다(남는 토크 · 오르내림 몫까지).
+  const D = KUH_HUMS.dyn, aDes = clamp((tgt - S.spd) / D.iasTau, -D.iasAcc, D.iasAcc);
+  return simKuhFlyBase(fly, p0 + (simKuhPitForAcc(aDes) - p0) * w);
+}
+// 흰수리 — 조종간을 잡고 있는 동안(fly-through)은 잡기 직전의 기준 자세를 그대로 둔다
+//   (거꾸로 푼 자세는 남는 토크 · 오르내림을 따라 움직인다 — 그대로 두면 CRHT 가 올린 토크만큼 기수를 들어 조종간 몫을 지운다)
+//   놓으면 다시 풀어 초당 SIM_IAS_RATE 로 돌아간다 · AFCS 가 피치 축을 놓으면 지운다(14b-simgnd.js)
+let simKuhPitHeld = null;
+function simKuhFlyBase(fly, p) { if (!fly || simKuhPitHeld == null) simKuhPitHeld = p; return simKuhPitHeld; }
+// 흰수리 — 가감속 aDes(kt/s)를 내는 자세(°) · HUMS 식(simKuhAcc)을 거꾸로(남는 토크 · 오르내림 몫을 메운다)
+function simKuhPitForAcc(aDes) {
+  const D = KUH_HUMS.dyn;
+  return pitchFromSpd(S.spd) - simKuhPitFor(aDes - D.kq * simKuhDq() + D.kg * (S.vs || 0) / 1000);
 }
 // 지금 속도를 지키는 트림으로 맞춘다 — GSPD 를 풀었을 때 자세가 튀지 않게
 // (조종간을 가운데 두면 그 속도로 계속 난다).

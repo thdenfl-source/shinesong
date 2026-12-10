@@ -56,6 +56,10 @@ const FLY = `(sec) => {
 
 // 다른 검사(G/A)도 같은 준비·비행 도우미를 쓴다
 export const SIM_SETUP_SRC = SETUP.toString();
+// 종전 식(다른 기종 · 흰수리 30kt 아래 · GSPD · 엔진 고장 자동회전이 쓰는 식)의 모양을 보는 검사 — 그동안 흰수리 HUMS
+//   가감속 · 승강 응답(TUNE.kuhHums.dyn)을 끈다. 흰수리 HUMS 응답은 자세가 정한 속도로 수십 초에 걸쳐 가고 줄인 운동에너지가
+//   모두 고도로 가므로(η 1) 몇 초 만에 서는 종전 식의 모양과 다르다 — 그 응답은 kuh-hums.mjs 가 따로 본다
+export const oldLaw = (src) => `(() => { kuhDynOff(); try { return ${src}; } finally { kuhDynOff(false); } })()`;
 export const SIM_FLY_SRC = FLY;
 
 // 자세 값을 그대로 쓰기 위한 작은 도우미(읽기 쉬우라고 둔다)
@@ -196,7 +200,7 @@ async function part1(page, t) {
   // 수평 112kt · 기수 1.8° 92kt · 5.1° 호버 · 숙임 10° 140kt.
   // 감속 강하(레버를 내린 채)면 기수 6.6° 에서 35kt 까지만 준다.
   // 실제 기재의 자세-속도 관계다. 조종간을 잡아 자세를 만들고 멎는 속도를 잰다.
-  const trimSpd = await page.evaluate(`(() => {
+  const trimSpd = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     S.alt = 3000; _simGndFt = 0;
@@ -232,7 +236,7 @@ async function part1(page, t) {
     return { level, four, seven, down, max, desc, lvl75,
              law: [spdFromPitch(0), spdFromPitch(1.8), spdFromPitch(5.1), spdFromPitch(-10), spdFromPitchDesc(6.6)].map(v => +v.toFixed(6)),
              inv: [pitchFromSpd(120), pitchFromSpd(92), pitchFromSpd(0), pitchFromSpd(140)] };
-  })()`);
+  })()`));
   t.eq(trimSpd.law.join('/'), '112/92/0/140/35',
     `자세-속도 식 — 흰수리 HUMS (0°→${trimSpd.law[0]} · 1.8°→${trimSpd.law[1]} · 5.1°→${trimSpd.law[2]}(호버) · −10°→${trimSpd.law[3]}kt · 감속 강하 6.6°→${trimSpd.law[4]}kt)`);
   t.ok(Math.abs(trimSpd.inv[0] + 0.45) < 0.01 && Math.abs(trimSpd.inv[1] - 1.8) < 0.01
@@ -257,7 +261,7 @@ async function part1(page, t) {
   // ── 오르내려도 자세 하나가 곧 속도다 ──
   // 기수를 숙인 채 컬렉티브를 내리면 고도가 빠지고, 올리면 고도를 얻는다 — 속도는 그대로
   // 그 자세의 속도다(종전에는 내리면 조금 붙고 올리면 조금 내주었다). 같은 자세에서 재 본다.
-  const energy = await page.evaluate(`(() => {
+  const energy = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     S.alt = 4000; _simGndFt = 0;
@@ -279,7 +283,7 @@ async function part1(page, t) {
     fly(25);
     const climb = { pit: S.pit, spd: S.spd, vs: S.vs };
     return { trim, sink, climb };
-  })()`);
+  })()`));
   t.ok(Math.abs(trimSpdPit(energy.trim.pit) + 10) < 1.5,
     `기수를 10° 숙인 채로 잡아 둔다 (${energy.trim.pit.toFixed(1)}°)`);
   t.ok(Math.abs(energy.trim.spd - 140) < 10 && Math.abs(energy.trim.vs) < 200,
@@ -294,7 +298,7 @@ async function part1(page, t) {
   // ── 감속하면 고도를 얻는다(운동에너지 → 위치에너지) ──
   // 컬렉티브는 그대로 둔 채 기수를 들어 감속하면, 줄어든 운동에너지만큼 떠오른다.
   // 다시 기수를 내려 가속하면 그만큼 고도로 치른다 — 되풀이해도 고도가 쌓이지 않는다.
-  const ke = await page.evaluate(`(() => {
+  const ke = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     joyAxes = { pitch: { i: 1, inv: false }, coll: { i: 3, inv: false, abs: true } };
@@ -326,7 +330,7 @@ async function part1(page, t) {
     S.alt = 0; _simGndFt = 0; S.spd = 30; S.vs = 0; simVsAcc = 0; simAcc = 0; S.tq = 0;
     const gnd = run(3);
     return { lvl, flare, accel, gnd, eff: SIM_KE_EFF };
-  })()`);
+  })()`));
   const keFt = (a, b) => ke.eff * ((a * 0.514444) ** 2 - (b * 0.514444) ** 2) / (2 * 9.80665) / 0.3048;
   const keUp = keFt(ke.lvl.spd, ke.flare.spd);
   const gain = ke.flare.alt - ke.lvl.alt;
@@ -538,7 +542,7 @@ async function part2(page, t) {
 
   // ── 기준보다 높으면 상승, 낮으면 강하 ──
   // 상승률은 PERF 의 상승·강하 토크표를 그대로 되짚어 정한다.
-  const law = await page.evaluate(`(() => {
+  const law = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     S.bnk = 0; S.spd = 120; S.alt = 3000; _simGndFt = 0;
@@ -562,7 +566,7 @@ async function part2(page, t) {
     return { need, same, up, dn, big,
              tbl: [perfTqForVs(500), perfTqForVs(1000), perfTqForVs(-500)],
              inv: [perfVsForTq(12.2), perfVsForTq(-11.0)] };
-  })()`);
+  })()`));
   t.ok(Math.abs(law.same) < 60, `기준과 같으면 고도를 지킨다 (${law.same.toFixed(0)}fpm)`);
   // 120kt 는 Vy 에서 멀어 상승 효율이 절반쯤이다(강하는 효율과 무관하다)
   t.ok(law.up > 150, `기준보다 높으면 상승한다 (+12.2% → ${law.up.toFixed(0)}fpm · Vy 효율 반영)`);
@@ -774,7 +778,7 @@ async function part2(page, t) {
   // 레버 맨 위는 140% 지만 엔진이 내는 토크는 그날의 MTA(CDU PERF 의 MTA(30))까지다.
   // PERF 의 고도·온도가 그날의 기준이고, 다른 고도에서는 표준 기온감률(2°C/1000ft)로
   // 셈한다. 넘겨 당기면 토크는 MTA 에 멈추고 로터 회전(NR)이 처져 가라앉는다(RPM LOW).
-  const mta = await page.evaluate(`(() => {
+  const mta = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     joyAxes.coll = { i: 3, inv: false, abs: true };
     const lever = tq => _ax(3, Math.max(-1, Math.min(1, tq / SIM_LEVER_TOP * 2 - 1)));
@@ -815,7 +819,7 @@ async function part2(page, t) {
     out.back = { nr: simNr, low: simRpmLow() };
     simTrimReset();
     return out;
-  })()`);
+  })()`));
   t.ok(Math.abs(mta.at0 - mta.page0) < 0.06,
     `PERF 고도에서는 PERF 화면의 MTA(30) 와 같다 (${mta.at0.toFixed(1)} · 화면 ${mta.page0}%)`);
   t.ok(mta.at2k < mta.at0 - 3 && mta.at8k < mta.at2k - 10,
@@ -1497,7 +1501,7 @@ async function part3(page, t) {
   // ── 속도·고도는 점진적으로 바뀐다 ──
   // 자세나 출력을 바꿔도 속도·상승률이 그 자리에서 튀지 않는다. 가감속이 먼저
   // 점점 커지며 붙고(S 자 모양), 그 한계(가속 5kt/s)를 넘지 않으며, 넘쳐 지나치지 않는다.
-  const grad = await page.evaluate(`(() => {
+  const grad = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     joyAxes = { coll: { i: 3, inv: false, abs: true } };
@@ -1541,7 +1545,7 @@ async function part3(page, t) {
     S.running = false;
     simTrimReset();
     return { spd, sec, maxAcc, accMax: SPD_ACC_UP * simAccPitchK(false, -10) * SIM_RATE_K, vs, all, tq, lever, peak, maxRate, rateMax: VS_ACC_MAX * SIM_RATE_K };   // 10° 숙임 ×1.4
-  })()`);
+  })()`));
   t.ok(grad.spd[0] - 120 < 2,
     `기수를 숙인 0.5초 뒤에는 조금만 붙는다 (${grad.spd[0].toFixed(1)}kt — 종전에는 곧바로 빨라졌다)`);
   t.ok(grad.spd[1] > grad.spd[0],
@@ -1611,7 +1615,7 @@ async function part3(page, t) {
   // ── 기수를 들며 레버를 내리면 — 고도는 크게 변하지 않고 속도가 점점 빠르게, 크게 준다 ──
   // 감속이 정해진 빠르기로 커진다(1초에 3kt/s 씩 · 최대 12kt/s). 레버를 내려 고도를 눌러도 속도를
   // 돌려받지 않는다 — 줄어든 속도가 고도로 돌아와 고도를 실제로 잃지 않았으므로.
-  const flare = await page.evaluate(`(() => {
+  const flare = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     joyAxes = { coll: { i: 3, inv: false, abs: true } };
     const lever = tq => _ax(3, Math.max(-1, Math.min(1, tq / SIM_LEVER_TOP * 2 - 1)));
@@ -1633,7 +1637,7 @@ async function part3(page, t) {
     const down = run(-40), same = run(0);  // 퀵스톱 — 기수를 들며 컬렉티브를 크게(40%) 내린다
     simTrimReset();
     return { down, same, decMax: SPD_DEC_MAX * simAccPitchK(true, 12) * SIM_RATE_K / SIM_DEC_TIME };   // 감속 시간 ×2(최대 감속 ½)   // 12° 로 들면 감속 ×2
-  })()`);
+  })()`));
   const fd = flare.down;
   t.ok(fd.dec[0] > 2,
     `감속이 점점 세진다 (1·2·3·4초 ${fd.dec.slice(0, 4).map(v => v.toFixed(1)).join(' · ')}kt/s)`);
@@ -1650,7 +1654,7 @@ async function part3(page, t) {
 
   // ── 기수를 숙이며 레버를 호버 이상으로 — 속도가 점점 빠르게 붙는다 ──
   // 가속도 정해진 빠르기로 커지고, 속도가 붙을수록(전이양력) 더 세진다(최대 6.5kt/s).
-  const accel = await page.evaluate(`(() => {
+  const accel = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     joyAxes = { coll: { i: 3, inv: false, abs: true } };
     const lever = tq => _ax(3, Math.max(-1, Math.min(1, tq / SIM_LEVER_TOP * 2 - 1)));
@@ -1666,7 +1670,7 @@ async function part3(page, t) {
     }
     S.running = false; simTrimReset();
     return { acc, spd };
-  })()`);
+  })()`));
   const ac = accel.acc;
   t.ok(ac[1] < ac[3] && ac[3] <= ac[6] && ac[6] <= ac[10],
     `가속이 점점 세진다 (1·3·6·10초 ${[1, 3, 6, 10].map(k => ac[k].toFixed(1)).join(' · ')}kt/s)`);
@@ -1879,7 +1883,8 @@ async function part4(page, t) {
   })()`);
   t.ok(hold.lvl.tq < 90 && Math.abs(hold.lvl.dAlt) < 1,
     `CRHT 는 레버(맨 위)를 무시하고 고도를 지킨다 (토크 ${hold.lvl.tq.toFixed(0)}% · ${hold.lvl.dAlt.toFixed(1)}ft)`);
-  t.ok(hold.acc.spd > 115, `CRHT 중에도 기수를 숙이면 속도가 붙는다 (80 → ${hold.acc.spd.toFixed(0)}kt)`);
+  // (흰수리 HUMS 가감속 — 120kt 자세와의 차가 1.5° 아래로 줄면 1° 에 초당 0.12kt 로 굼떠진다: 45초에 105kt 남짓 · 끝까지는 1분 넘게)
+  t.ok(hold.acc.spd > 100, `CRHT 중에도 기수를 숙이면 속도가 붙는다 (80 → ${hold.acc.spd.toFixed(0)}kt)`);
   t.ok(hold.acc.minA < 0, `운동에너지로 바뀐 만큼 고도가 조금 빠진다(CRHT 가 곧 메운다) (최저 ${hold.acc.minA.toFixed(0)}ft)`);
   t.ok(hold.acc.maxTq > hold.lvl.tq + 10,
     `CRHT 가 토크를 더 써서 (${hold.lvl.tq.toFixed(0)} → 최대 ${hold.acc.maxTq.toFixed(0)}%)`);
@@ -1895,13 +1900,17 @@ async function part4(page, t) {
     (${SETUP.toString()})();
     const step = sec => { S.running = true; let ts = 1000; S.lastT = ts; for (let i = 1; i <= sec * 20; i++) { ts += 50; simStep(ts); } S.running = false; };
     const vy = simVyKt(), o = { vy };
+    // 조종사의 레버는 그 속도의 수평 비행 토크에 둔다(피치 축 ALT 는 컬렉티브를 조종사에게 맡긴다 — 레버를 제자리 토크에 두면
+    //   흰수리 HUMS 응답(남는 출력이 모두 고도로 · η 1)에서는 110kt 에서 14% 남는 출력만큼 실제로 떠오른다)
+    joyAxes = { ...joyAxes, coll: { i: 3, inv: false, abs: true } };
     const at = spd => { S.alt = 3000; S.spd = spd; S.pit = pitchFromSpd(spd); simTrimHoldSpeed(); simAcc = 0; S.vs = 0; simVsAcc = 0; S.tq = tqRequired();
+      _ax(3, S.tq / SIM_LEVER_TOP * 2 - 1);
       selAlt = 3000; altHoldOn = true; crhtOn = false; simIasOn = false; step(10);   // ALT 단독
       return { pitch: simAltPitch(), vert: simAfcsVert(), afcsP: simAfcsPitch(), dAlt: S.alt - 3000 }; };
     o.lo = at(Math.round(vy - 20)); o.hi = at(Math.round(vy + 40));
     { S.spd = Math.round(vy + 40); simIasEngage(); altHoldOn = true; crhtOn = false; o.ias = { pitch: simAltPitch(), vert: simAfcsVert() }; simIasOn = false; }
     altHoldOn = false; crhtOn = true; selCrht = 1000; o.crht = { pitch: simAltPitch(), vert: simAfcsVert() };
-    crhtOn = false; simTrimReset();
+    crhtOn = false; simTrimReset(); _ax(3, 0);
     return o;
   })()`);
   t.ok(!axis.lo.pitch && axis.lo.vert, `ALT — Vy(${axis.vy.toFixed(0)}kt) 아래에서는 컬렉티브 축에 물린다`);
@@ -2275,7 +2284,7 @@ async function part4(page, t) {
   t.ok([hov.d10, hov.d5, hov.d0].every(r => r.spd < 0.5), '호버 자세면 제자리에 선다');
 
   // ── 오르내려도 자세 하나가 곧 속도다 — 수평 120kt 는 오르는 중에도 수평 ──
-  const climbSpd = await page.evaluate(`(() => {
+  const climbSpd = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     joyAxes = { coll: { i: 3, inv: false, abs: true } };
@@ -2286,7 +2295,7 @@ async function part4(page, t) {
     selSpd = 120; out.iasPit = simIasPitch(); out.pit120 = pitchFromSpd(120);
     _ax(3, -1); joyPoll(3000);
     return out;
-  })()`);
+  })()`));
   t.ok(climbSpd.vs > 1000 && climbSpd.spd <= 140.1 && Math.abs(climbSpd.pit) < 0.1, // 상승 파워면 수평 자세가 120kt 보다 조금 느리다
     `수평 자세로 ${climbSpd.vs.toFixed(0)}fpm 오르는 중 — 120kt 에 남는 토크만큼(최대 +20kt) (${climbSpd.spd.toFixed(1)}kt · 피치 ${climbSpd.pit.toFixed(1)}°)`);
   t.ok(Math.abs(climbSpd.iasPit - climbSpd.pit120) < 0.01,
@@ -2451,7 +2460,7 @@ async function part5(page, t) {
     `페달 요율은 곧바로 붙지 않는다 (0.3초 ${skid.yaw03.toFixed(1)} · 3초 ${skid.yaw3.toFixed(1)} · 놓고 3초 ${skid.yawOff.toFixed(1)}°/s)`);
 
   // 자세(피치)로 10kt 바꾸면 약 350fpm 오르내린다 · 상위모드가 걸리면 볼은 가운데
-  const pke = await page.evaluate(`(() => {
+  const pke = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     joyAxes = { roll: { i: 0, inv: false }, coll: { i: 3, inv: false, abs: true } };
     let ts = 1000; S.running = true; S.lastT = ts;
@@ -2474,7 +2483,7 @@ async function part5(page, t) {
     hdgSelOn = false; rollApOn = false; rotorChar = false; simTrimReset();
     S.running = false;
     return o;
-  })()`);
+  })()`));
   // 흰수리(HUMS)는 필요 동력 곡선이 100kt 언저리에서 더 가파르고(90kt −5.5% · 110kt +7.5%) 1% 당 43fpm 이라,
   // 레버를 그대로 두면 운동에너지 몫(약 350fpm)에 동력 차 몫이 조금 더 붙는다
   t.ok(pke.dn > 300 && pke.dn < 480, `기수를 들어 10kt 줄이면 약 350~450fpm 오른다 (최대 ${pke.dn.toFixed(0)}fpm)`);
@@ -2522,7 +2531,7 @@ async function part5(page, t) {
     `AUTO TRIM OFF 면 HOVER FOLLOW 가 없다 — 놓으면 트림 자세로 (${ase.noAt.rel.toFixed(1)}°)`);
 
   // 블로우 백 — 20kt 언저리에서 기수가 들린다(회전익 특성)
-  const bb = await page.evaluate(`(() => {
+  const bb = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
     S.alt = 1000; rotorChar = true;
@@ -2555,7 +2564,7 @@ async function part5(page, t) {
     aseOn = false; o.nHeld = held(); aseOn = true;
     rotorChar = false; aseOn = false; simTrimReset();
     return o;
-  })()`);
+  })()`));
   t.ok(bb.n12 > 2.3 && bb.n40 > 2.3 && Math.abs(bb.nBack) < 0.05,
     `ASE 꺼짐 — 블로우 백으로 들린 기수가 그대로 남는다(조종사가 한 번 더 밀어 준다) (12kt +${bb.n12.toFixed(1)} · 40kt +${bb.n40.toFixed(1)}° · 후진 ${bb.nBack.toFixed(1)}°)`);
   t.ok(Math.abs(bb.nHeld.pit - 4.5) < 0.2 && bb.nHeld.spd[24] < bb.held.spd[24] - 10,
@@ -2582,7 +2591,7 @@ async function part5(page, t) {
   t.ok(rcb.n === 7 && rcb.p0 === 5 && rcb.p1 === 0 && rcb.btnOff && rcb.y === 0, `회전익 특성 아래 7개 항목을 하나씩 끄고 켠다 (${rcb.n}개)`);
 
   // 같은 토크로 이륙 가속 — Vy 까지 상승률이 오르고, Vy 를 넘으면 준다(가속을 고도로 치르지 않는다)
-  const tko = await page.evaluate(`(() => {
+  const tko = await page.evaluate(oldLaw(`(() => {
     (${SETUP.toString()})();
     joyAxes = { coll: { i: 3, inv: false, abs: true } };
     let ts = 1000; S.running = true; S.lastT = ts;
@@ -2598,7 +2607,7 @@ async function part5(page, t) {
     const near = L.reduce((a, b) => (Math.abs(b[0] - vy) < Math.abs(a[0] - vy) ? b : a));
     const at20 = L.find(q => q[0] >= 20), fast = L[L.length - 1];
     return { vy, near, at20, fast, minVs };
-  })()`);
+  })()`));
   t.ok(tko.minVs > 0 && tko.near[1] > tko.at20[1] + 300 && tko.near[1] > tko.fast[1] + 200,
     `같은 토크로 가속하면 Vy 까지 상승률이 오르고 넘으면 준다 (20kt ${tko.at20[1].toFixed(0)} · Vy ${tko.near[1].toFixed(0)} · ${tko.fast[0].toFixed(0)}kt ${tko.fast[1].toFixed(0)}fpm)`);
 

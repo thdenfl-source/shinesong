@@ -49,6 +49,16 @@ function joyStop() { frameOff('joy'); _joyOn = false; joyReleaseAll(); }
 // 기종별 최대 상승률
 function simClimbMax() { return simVsForTq(CLIMB_REF_TQ - tqRequired()); }
 
+// ── js/14c-simrotor.js ──
+// 흰수리 HUMS 가감속 · 승강 응답(TUNE.kuhHums.dyn)을 잠시 끈다(off=false 면 되돌린다) — 종전 식(다른 기종 · 흰수리 30kt 아래 ·
+//   GSPD · 엔진 고장 자동회전이 쓰는 식)의 모양을 보는 검사용. 흰수리 HUMS 응답 자체는 kuh-hums.mjs 가 본다
+function kuhDynOff(off = true) {
+  if (!KUH_HUMS) return false;
+  if (off && KUH_HUMS.dyn) { window.__kuhDyn = KUH_HUMS.dyn; KUH_HUMS.dyn = null; }
+  else if (!off && window.__kuhDyn) { KUH_HUMS.dyn = window.__kuhDyn; window.__kuhDyn = null; }
+  return !KUH_HUMS.dyn;
+}
+
 // ── js/16-sound.js ──
 // 소리 자동 켜짐 여부
 function sndAutoOn() {
