@@ -77,8 +77,10 @@ export async function run(page, t) {
     const raG = window.radarAltFt; window.radarAltFt = () => 0;   // 지상
     fadecSync(); const _apuOnT0 = _apuOnT;
     ovhdSet('pcd1', 'OFF'); fadecStep(0.1); o.off = fadec.e[1].ph;
-    // 공압원 없음 — 시동 실패
-    _apuOnT = null; ovhdSet('apuContr', 'OFF'); ovhdSet('pcd1', 'IDLE'); fadecStep(0.1); o.noBleed = fadec.e[1].ph + ':' + /공압원/.test(fadec.e[1].why);
+    // 공압원 없음 — APU 꺼짐 · 건너편 엔진도 IDLE(교차 블리드는 그 엔진이 FLY · TQ 60% · NR 99.5% 일 때만) → 시동 실패
+    // (앞 TCAS 검사가 남긴 100kt 에서는 2번 엔진 토크가 60% 를 넘어 — 흰수리 HUMS 64.6% — 교차 블리드가 된다)
+    _apuOnT = null; ovhdSet('apuContr', 'OFF'); ovhdSet('pcd2', 'IDLE'); ovhdSet('pcd1', 'IDLE'); fadecStep(0.1); o.noBleed = fadec.e[1].ph + ':' + /공압원/.test(fadec.e[1].why);
+    ovhdSet('pcd2', 'FLY');
     ovhdSet('pcd1', 'OFF'); fadecStep(0.1); fadec.e[1].stCool = 0; fadec.e[1].consec = 0;
     // APU 로 — NG 12% 점화 · 54% 시동기 분리 · ENG STRT 조언
     ovhdSet('apuContr', 'ON'); _apuOnT = performance.now() - APU_START_MS - 1;
