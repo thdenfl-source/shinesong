@@ -89,7 +89,8 @@ export async function run(page, t) {
   await page.evaluate(() => { pip.faults = ['CQAR']; });
   const resF = await L();
   await key('clr'); await key('dn'); await key('ent');              // CLEAR SYS BIT
-  const clr = await page.evaluate(() => ({ lines: pipLines(), n: pip.faults.length }));
+  // CLEAR BIT / COMPLETE 도 1.8초 알림 줄 — 떠 있는 알림을 붙잡고 읽는다(Lm 과 같게 · 바쁘면 읽기 전에 지나갔다 — tests/flaky.md)
+  const clr = await page.evaluate(() => { if (pip.msg) pip.msgT = Math.max(pip.msgT, performance.now() + 1000); return { lines: pipLines(), n: pip.faults.length }; });
   t.ok(J(ib0) === 'IBIT / SYSTEM VALID / BIT IN PROGRESS' && J(ib1) === 'IBIT / SYSTEM VALID' && res[0] === _hd('SYS BIT', '1-1') && res[2].includes('SYSTEM VALID')
     && resF.join('|').includes('CQAR FAIL') && clr.n === 0 && J(clr.lines) === 'CLEAR BIT / COMPLETE',
     `INIT IBIT(${J(ib1)}) · SYS BIT 1-1 · 결함 CQAR FAIL → CLEAR SYS BIT → ${J(clr.lines)}`);
