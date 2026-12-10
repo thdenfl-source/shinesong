@@ -118,11 +118,12 @@ function fdrSaveCsv() {
   if (!fdr.rows.length) { uiToast('기록이 없습니다'); return; }
   appDownload(_fdrStamp() + '.csv', '﻿' + fdrCsv(), 'text/csv');
 }
-// ── GPX · KML 저장 — 자리 · 고도 · 시간(t0 + t) ──
+// ── GPX · KML 저장 — 자리 · 고도 · 시간(t0 + t) · GPX 는 점마다 IAS · 승강률 · 자세 · 기수도(fdr: 확장 — 다시 열면 그대로) ──
 function fdrGpxKml(fmt) {
   const rows = fdr.rows; if (rows.length < 2) { uiToast('기록이 없습니다'); return null; }
   const t0 = fdr.t0 || Date.now() - rows[rows.length - 1].t * 1000;
-  const o = { name: _dbf.loaded || 'Flight Track', track: rows.map(r => ({ lat: r.lat, lon: r.lon, altM: r.alt * FT2M, t: t0 + r.t * 1000 })) };
+  const o = { name: _dbf.loaded || 'Flight Track', track: rows.map(r => ({ lat: r.lat, lon: r.lon, altM: r.alt * FT2M, t: t0 + r.t * 1000,
+    x: { ias: r.ias, vs: r.vs, pit: r.pit, bnk: r.bnk, hdg: toTrue(r.hdg), tq: r.tq, nr: r.nr } })) };
   gpxKmlSave(_fdrStamp(t0), fmt, o); return o;
 }
 // ── 파일 열기(지도 FDR 단추 · 강평 '📂 열기') — GPX · KML 항적을 강평에 올린다 ──
@@ -137,20 +138,30 @@ function dbfImportText(text, fname = 'file') {
   _dbfMap(true); return true;
 }
 // 항적 점(lat · lon · altM · t ms) → 강평 줄 — 1초에 한 줄(점 사이를 이어 채운다 · 시간이 2분 넘게 빈 곳은 그대로) · 3시간이 넘으면 솎는다
-//   시간이 없으면(경로 · LineString) 90kt 로 날았다고 친다. 속도 · 기수 · 승강률은 점 사이로 셈한다(토크 · NR · 자세는 없다)
+//   시간이 없으면(경로 · LineString) 90kt 로 날았다고 친다. 속도 · 기수 · 승강률은 점 사이로 셈한다
+//   점에 확장 값(p.x — gpxKmlParse: IAS · 승강률 · 피치 · 롤 · 기수 · 진로 · 대지속도 · 토크 · NR)이 있으면 그 값을 쓴다
+//   (HUMS 를 바꾼 GPX · 이 앱이 저장한 GPX — 3D 다시 보기 · PFD 에 실제 자세가 나온다). 기수는 5kt 아래(제자리)면 앞 값을 둔다
 function _fdrFromPts(pts) {
   pts = (pts || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
   if (pts.length < 2) return null;
   const hasT = pts.every(p => Number.isFinite(p.t)) && pts[pts.length - 1].t > pts[0].t, T = [0];
   for (let i = 1; i < pts.length; i++) T.push(hasT ? Math.max(T[i - 1], (pts[i].t - pts[0].t) / 1000) : T[i - 1] + Math.max(1, distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon) / 90 * 3600));
-  const ft = p => Number.isFinite(p.altM) ? p.altM / FT2M : 0, rows = [];
-  let ias = 0, hdg = 0, vs = 0;
-  const row = (t, lat, lon, alt) => rows.push({ t, lat, lon, alt, ias, hdg, vs, tq: 0, nr: 0, bnk: 0, pit: 0, gnd: false, modes: '', eng: '', tqOver: false, vneOver: false, nrLow: false });
+  const ft = p => Number.isFinite(p.altM) ? p.altM / FT2M : 0, rows = [], num = Number.isFinite;
+  let ias = 0, hdg = 0, vs = 0, bnk = 0, pit = 0, tq = 0, nr = 0;
+  const row = (t, lat, lon, alt) => rows.push({ t, lat, lon, alt, ias, hdg, vs, tq, nr, bnk, pit, gnd: false, modes: '', eng: '', tqOver: false, vneOver: false, nrLow: false });
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1], g = b ? T[i + 1] - T[i] : 0;
-    if (g > 0) { const d = distance(a.lat, a.lon, b.lat, b.lon); ias = d * 3600 / g; vs = (ft(b) - ft(a)) * 60 / g; if (d > 1e-4) hdg = toMag(bearing(a.lat, a.lon, b.lat, b.lon)); }
+    const a = pts[i], b = pts[i + 1], g = b ? T[i + 1] - T[i] : 0, x = a.x || {}, bx = (b && b.x) || {};
+    const d = g > 0 ? distance(a.lat, a.lon, b.lat, b.lon) : 0;
+    if (g > 0) { ias = d * 3600 / g; vs = (ft(b) - ft(a)) * 60 / g; }
+    const gs = num(x.gsMs) ? x.gsMs * 3600 / NM2M : ias;
+    if (num(x.hdg)) hdg = toMag(x.hdg);
+    else if (gs >= 5) { if (num(x.crs)) hdg = toMag(x.crs); else if (d > 1e-4) hdg = toMag(bearing(a.lat, a.lon, b.lat, b.lon)); }
+    ias = num(x.ias) ? x.ias : gs; if (num(x.vs)) vs = x.vs;
+    pit = num(x.pit) ? x.pit : 0; bnk = num(x.bnk) ? x.bnk : 0; tq = num(x.tq) ? x.tq : 0; nr = num(x.nr) ? x.nr : 0;
     row(T[i], a.lat, a.lon, ft(a));
-    for (let k = 1, n = !hasT || g <= 120 ? Math.round(g) : 1; k < n; k++) { const f = k / n; row(T[i] + g * f, a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, ft(a) + (ft(b) - ft(a)) * f); }
+    const p0 = pit, b0 = bnk, lerp = (k, v, f) => num(bx[k]) && num(x[k]) ? v + (bx[k] - v) * f : v;
+    for (let k = 1, n = !hasT || g <= 120 ? Math.round(g) : 1; k < n; k++) { const f = k / n; pit = lerp('pit', p0, f); bnk = lerp('bnk', b0, f); row(T[i] + g * f, a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, ft(a) + (ft(b) - ft(a)) * f); }
+    pit = p0; bnk = b0;
   }
   if (rows.length <= FDR_MAX) return rows;
   const k = Math.ceil(rows.length / FDR_MAX);
@@ -160,9 +171,13 @@ function _fdrFromPts(pts) {
 // ══ GPX · KML 한 곳(단순화 3) — 읽기 · 쓰기 · 파일 고르기 ══
 // 강평(항적 내보내기 · 들여오기) · CDU Track & Point(포인트 · 트랙) · 지도 파일 겹치기(NOTAM KML/GPX)가 함께 쓴다
 // (예전에는 09d · 10-tools · 10b 에 읽기 세 벌 · 쓰기 두 벌이 따로 있었다)
-// 읽기 → { wpts: [{ name, desc, lat, lon }], lines: [{ kind: 'trk'|'rte'|'gx'|'ls', name, desc, pts: [{ lat, lon, altM?, t?, name? }] }],
+// 읽기 → { wpts: [{ name, desc, lat, lon }], lines: [{ kind: 'trk'|'rte'|'gx'|'ls', name, desc, pts: [{ lat, lon, altM?, t?, name?, x? }] }],
 //          polys: [{ name, desc, coords: [[lat, lon]] }] }
 //   네임스페이스 접두사(gpx: · gx:)와 무관하게 로컬 이름으로 찾는다(기기 · 도구마다 내보내는 꼴이 다르다)
+// GPX 점 확장(있으면 p.x) — 로컬 이름 → 강평 칸. fdr:(urn:shinesong:fdr:1 — 이 앱 · HUMS 변환) ias kt · vs fpm · pitch · roll(오른쪽 +) ·
+//   heading(진북) · tq % · nr % / Garmin gpxtpx: · GPX 1.0 의 course(진북) · speed(m/s)
+const GPX_X = { __proto__: null, ias: 'ias', vs: 'vs', pitch: 'pit', roll: 'bnk', heading: 'hdg', course: 'crs', speed: 'gsMs', tq: 'tq', nr: 'nr' };
+const GPX_X_OUT = [['ias', 'ias', 1], ['vs', 'vs', 0], ['pit', 'pitch', 1], ['bnk', 'roll', 1], ['hdg', 'heading', 1], ['tq', 'tq', 1], ['nr', 'nr', 1]];
 function gpxKmlParse(text) {
   const doc = new DOMParser().parseFromString(String(text || ''), 'application/xml');
   const all = (p, tag) => Array.from(p.getElementsByTagNameNS('*', tag));
@@ -170,8 +185,9 @@ function gpxKmlParse(text) {
   const ok = p => Number.isFinite(p.lat) && Number.isFinite(p.lon), g = { wpts: [], lines: [], polys: [] };
   const pt = (lat, lon, alt, t, name) => { const p = { lat, lon }; if (Number.isFinite(alt)) p.altM = alt; if (Number.isFinite(t)) p.t = t; if (name) p.name = name; return p; };
   const line = (kind, pts, name, desc) => { pts = pts.filter(ok); if (pts.length) g.lines.push({ kind, name, desc, pts }); };
-  // GPX — <wpt|trkpt|rtept lat lon><ele><time><name>
-  const gpt = el => pt(parseFloat(el.getAttribute('lat')), parseFloat(el.getAttribute('lon')), parseFloat(kid(el, 'ele')), Date.parse(kid(el, 'time')), kid(el, 'name'));
+  // GPX — <wpt|trkpt|rtept lat lon><ele><time><name> (+ 점 확장 → p.x — 아래 GPX_X)
+  const gx = (el, p) => { for (const c of el.getElementsByTagName('*')) { const k = GPX_X[c.localName], v = k && parseFloat(c.textContent); if (k && Number.isFinite(v)) (p.x || (p.x = {}))[k] = v; } return p; };
+  const gpt = el => gx(el, pt(parseFloat(el.getAttribute('lat')), parseFloat(el.getAttribute('lon')), parseFloat(kid(el, 'ele')), Date.parse(kid(el, 'time')), kid(el, 'name')));
   all(doc, 'wpt').forEach(w => { const p = gpt(w); if (ok(p)) g.wpts.push({ name: p.name || '', desc: kid(w, 'desc'), lat: p.lat, lon: p.lon }); });
   all(doc, 'trk').forEach(el => all(el, 'trkseg').forEach(seg => line('trk', all(seg, 'trkpt').map(gpt), kid(el, 'name'), kid(el, 'desc'))));
   all(doc, 'rte').forEach(el => line('rte', all(el, 'rtept').map(gpt), kid(el, 'name'), kid(el, 'desc')));
@@ -192,20 +208,21 @@ function gpxKmlTrack(g) {
   for (const k of ['trk', 'rte', 'gx', 'ls']) { const L = g.lines.filter(l => l.kind === k && l.pts.length > 1); if (L.length) return k === 'ls' ? L[0].pts : [].concat(...L.map(l => l.pts)); }
   return g.wpts.length > 1 ? g.wpts : [];
 }
-// 쓰기 — o: { name, wpts: [{ name, lat, lon }], route: [{ ident, lat, lon }], track: [{ lat, lon, altM, t }] }
-//   GPX: wpt · rte/rtept(이름) · trk/trkseg/trkpt(ele · time) / KML: Point · LineString · gx:Track(when · gx:coord — 앱에서 그대로 다시 연다)
+// 쓰기 — o: { name, wpts: [{ name, lat, lon }], route: [{ ident, lat, lon }], track: [{ lat, lon, altM, t, x? }] }
+//   GPX: wpt · rte/rtept(이름) · trk/trkseg/trkpt(ele · time · x 가 있으면 fdr: 확장) / KML: Point · LineString · gx:Track(when · gx:coord — 앱에서 그대로 다시 연다)
 function gpxKmlWrite(fmt, o) {
   const e = escHtml, nm = e(o.name || 'Track'), f6 = v => (+v).toFixed(6), W = o.wpts || [], R = o.route || [], T = o.track || [];
+  const ext = p => { const v = p.x ? GPX_X_OUT.filter(([k]) => Number.isFinite(p.x[k])).map(([k, n, d]) => `<fdr:${n}>${p.x[k].toFixed(d)}</fdr:${n}>`).join('') : ''; return v ? `<extensions>${v}</extensions>` : ''; };
   const iso = t => Number.isFinite(t) ? new Date(t).toISOString() : '', al = p => Number.isFinite(p.altM) ? p.altM.toFixed(2) : '0', X = '<?xml version="1.0" encoding="UTF-8"?>\n';
   if (fmt === 'kml') return X + `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">\n<Document><name>${nm}</name>\n` +
     W.map(p => `<Placemark><name>${e(p.name)}</name><Point><coordinates>${f6(p.lon)},${f6(p.lat)},0</coordinates></Point></Placemark>\n`).join('') +
     (R.length ? `<Placemark><name>${nm}</name><LineString><coordinates>\n${R.map(p => `${f6(p.lon)},${f6(p.lat)},0`).join(' ')}\n</coordinates></LineString></Placemark>\n` : '') +
     (T.length ? `<Placemark><name>${nm}</name>\n<gx:Track>\n${T.map(p => `<when>${iso(p.t)}</when>`).join('\n')}\n${T.map(p => `<gx:coord>${f6(p.lon)} ${f6(p.lat)} ${al(p)}</gx:coord>`).join('\n')}\n</gx:Track>\n</Placemark>\n` : '') +
     '</Document></kml>';
-  return X + '<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+  return X + '<gpx version="1.1" creator="FlightSimulator" xmlns="http://www.topografix.com/GPX/1/1" xmlns:fdr="urn:shinesong:fdr:1">\n' +
     W.map(p => `<wpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><name>${e(p.name)}</name></wpt>\n`).join('') +
     (R.length ? `<rte><name>${nm}</name>\n${R.map(p => `<rtept lat="${f6(p.lat)}" lon="${f6(p.lon)}"><name>${e(p.ident || p.name || '')}</name></rtept>`).join('\n')}\n</rte>\n` : '') +
-    (T.length ? `<trk><name>${nm}</name><trkseg>\n${T.map(p => `<trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><ele>${al(p)}</ele><time>${iso(p.t)}</time></trkpt>`).join('\n')}\n</trkseg></trk>\n` : '') + '</gpx>';
+    (T.length ? `<trk><name>${nm}</name><trkseg>\n${T.map(p => `<trkpt lat="${f6(p.lat)}" lon="${f6(p.lon)}"><ele>${al(p)}</ele><time>${iso(p.t)}</time>${ext(p)}</trkpt>`).join('\n')}\n</trkseg></trk>\n` : '') + '</gpx>';
 }
 function gpxKmlSave(base, fmt, o) {
   const kml = fmt === 'kml';

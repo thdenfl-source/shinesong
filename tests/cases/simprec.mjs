@@ -33,19 +33,25 @@ export async function run(page, t) {
   // ── GPX · KML 내보내기 → 들여오기 — 같은 점(자리 · 고도 · 시간) ──
   const RT = await page.evaluate(() => {
     fdrClear(); fdr.on = true; S.lat = 37.5; S.lon = 127.0; S.alt = 500; S.hdg = 90; S.spd = 80;
-    for (let i = 0; i < 30; i++) { S.lat += 0.0004; S.lon += 0.0003 * Math.sin(i / 5); S.alt = 500 + i * 13.7; fdrStep(1); }
-    const src = fdr.rows.map(r => ({ t: r.t, lat: r.lat, lon: r.lon, alt: r.alt }));
+    for (let i = 0; i < 30; i++) {
+      S.lat += 0.0004; S.lon += 0.0003 * Math.sin(i / 5); S.alt = 500 + i * 13.7;
+      S.pit = 5 * Math.sin(i / 4); S.bnk = 20 * Math.cos(i / 6); S.vs = i * 37 - 400; S.spd = 60 + i; S.hdg = (i * 13 + 350) % 360; fdrStep(1);
+    }
+    const src = fdr.rows.map(r => ({ t: r.t, lat: r.lat, lon: r.lon, alt: r.alt, ias: r.ias, vs: r.vs, pit: r.pit, bnk: r.bnk, hdg: r.hdg }));
     const got = {}, dl = window.appDownload;
     window.appDownload = (n, d, type) => { got[n.split('.').pop()] = { n, d, type }; };
     try { fdrGpxKml('gpx'); fdrGpxKml('kml'); } finally { window.appDownload = dl; }
     const back = fmt => {
       dbfImportText(got[fmt].d, 'rt.' + fmt);
-      const r = fdr.rows; let dPos = 0, dAlt = 0, dT = 0;
-      r.forEach((x, i) => { const s = src[i] || src[0]; dPos = Math.max(dPos, Math.abs(x.lat - s.lat), Math.abs(x.lon - s.lon)); dAlt = Math.max(dAlt, Math.abs(x.alt - s.alt)); dT = Math.max(dT, Math.abs((x.t - r[0].t) - (s.t - src[0].t))); });
-      return { n: r.length, dPos, dAlt, dT, on: fdr.on, loaded: _dbf.loaded, map: !!_dbf.track, open: _dbf.open };
+      const r = fdr.rows; let dPos = 0, dAlt = 0, dT = 0, dAtt = 0, dIas = 0, dVs = 0, dHdg = 0, att = 0;
+      r.forEach((x, i) => { const s = src[i] || src[0]; dPos = Math.max(dPos, Math.abs(x.lat - s.lat), Math.abs(x.lon - s.lon)); dAlt = Math.max(dAlt, Math.abs(x.alt - s.alt)); dT = Math.max(dT, Math.abs((x.t - r[0].t) - (s.t - src[0].t)));
+        dAtt = Math.max(dAtt, Math.abs(x.pit - s.pit), Math.abs(x.bnk - s.bnk)); dIas = Math.max(dIas, Math.abs(x.ias - s.ias)); dVs = Math.max(dVs, Math.abs(x.vs - s.vs));
+        dHdg = Math.max(dHdg, Math.abs(((x.hdg - s.hdg) % 360 + 540) % 360 - 180)); att = Math.max(att, Math.abs(x.pit) + Math.abs(x.bnk)); });
+      return { n: r.length, dPos, dAlt, dT, dAtt, dIas, dVs, dHdg, att, on: fdr.on, loaded: _dbf.loaded, map: !!_dbf.track, open: _dbf.open };
     };
     const o = { n: src.length, gpx: back('gpx'), kml: back('kml'), names: [got.gpx.n, got.kml.n], types: [got.gpx.type, got.kml.type],
-      trk: /<trkpt [^>]*><ele>[\d.]+<\/ele><time>\d{4}-/.test(got.gpx.d), gx: /<gx:Track>/.test(got.kml.d) && /<when>\d{4}-/.test(got.kml.d) };
+      trk: /<trkpt [^>]*><ele>[\d.]+<\/ele><time>\d{4}-/.test(got.gpx.d), gx: /<gx:Track>/.test(got.kml.d) && /<when>\d{4}-/.test(got.kml.d),
+      ext: /xmlns:fdr="urn:shinesong:fdr:1"/.test(got.gpx.d) && /<\/time><extensions><fdr:ias>[\d.]+<\/fdr:ias><fdr:vs>-?\d+<\/fdr:vs><fdr:pitch>/.test(got.gpx.d) && !/fdr:/.test(got.kml.d) };
     _dbfMap(false); dbfClose(); fdrClear(); fdr.on = true;
     return o;
   });
@@ -54,6 +60,30 @@ export async function run(page, t) {
     `강평 GPX(trk · ele · time) · KML(gx:Track) 저장 — ${RT.names.join(' · ')}`);
   t.ok(rtOk(RT.gpx) && rtOk(RT.kml),
     `GPX/KML 저장 → 열기 — 같은 점 ${RT.n}개(자리 ±${Math.max(RT.gpx.dPos, RT.kml.dPos).toExponential(1)}° · 고도 ±${Math.max(RT.gpx.dAlt, RT.kml.dAlt).toFixed(3)}ft · 시간 ±${Math.max(RT.gpx.dT, RT.kml.dT).toFixed(3)}s) · 기록은 멈추고 지도에 항적`);
+  t.ok(RT.ext && RT.gpx.dAtt < 0.06 && RT.gpx.dIas < 0.06 && RT.gpx.dVs <= 0.5 && RT.gpx.dHdg < 0.06 && RT.kml.att === 0,
+    `GPX 는 점마다 fdr: 확장(IAS · 승강률 · 피치 · 롤 · 기수)도 — 다시 열면 그대로(자세 ±${RT.gpx.dAtt.toFixed(3)}° · IAS ±${RT.gpx.dIas.toFixed(3)}kt · 승강률 ±${RT.gpx.dVs.toFixed(1)}fpm · 기수 ±${RT.gpx.dHdg.toFixed(3)}°) · KML 은 자리 · 고도 · 시간만`);
+
+  // ── 바깥 GPX 의 점 확장(HUMS 변환 · Garmin gpxtpx) — 자세 · IAS · 승강률을 그대로 · 제자리(5kt 아래)면 기수를 둔다 ──
+  //   (가짜 자리 · 값 — 실제 비행 자료는 검사에 넣지 않는다)
+  const XG = await page.evaluate(() => {
+    const T0 = Date.parse('2026-05-01T03:00:00Z'), iso = s => new Date(T0 + s * 1000).toISOString();
+    const P = [[0, 35.0, 125.0, 0, 200, 0, 0, 0, 2, -5], [2, 35.0, 125.0, 0, 200, 0, 0, 0, 4, -1], [4, 35.0, 125.0005, 30, 90, 58.3, 120, 300, -3, 15], [6, 35.0, 125.0012, 31, 92, 60.1, 140, 250, -1, 21]];
+    const gpx = '<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2" xmlns:fdr="urn:shinesong:fdr:1"><trk><trkseg>' +
+      P.map(([s, la, lo, sp, crs, ias, alt, vs, pit, roll]) => `<trkpt lat="${la}" lon="${lo}"><ele>${alt * 0.3048}</ele><time>${iso(s)}</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:speed>${sp}</gpxtpx:speed><gpxtpx:course>${crs}</gpxtpx:course></gpxtpx:TrackPointExtension>` +
+        `<fdr:ias>${ias}</fdr:ias><fdr:vs>${vs}</fdr:vs><fdr:pitch>${pit}</fdr:pitch><fdr:roll>${roll}</fdr:roll></extensions></trkpt>`).join('') + '</trkseg></trk></gpx>';
+    const p0 = gpxKmlTrack(gpxKmlParse(gpx))[0];
+    dbfImportText(gpx, 'xHums.gpx');
+    const r = fdr.rows, o = { x: p0.x, n: r.length, pit: r.map(x => x.pit), bnk: r.map(x => x.bnk), ias: r.map(x => x.ias), vs: r.map(x => x.vs), hdg: r.map(x => x.hdg), m90: toMag(90), m92: toMag(92) };
+    _dbfMap(false); dbfClose(); fdrClear(); fdr.on = true;
+    return o;
+  });
+  const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+  t.ok(XG.x && XG.x.ias === 0 && XG.x.gsMs === 0 && XG.x.crs === 200 && XG.x.pit === 2 && XG.x.bnk === -5 && XG.x.vs === 0,
+    `GPX 점 확장 읽기 — fdr:ias · vs · pitch · roll · gpxtpx:speed · course (${JSON.stringify(XG.x)})`);
+  t.ok(XG.n === 7 && near(XG.pit[0], 2) && near(XG.pit[1], 3) && near(XG.bnk[1], -3) && near(XG.pit[4], -3) && near(XG.bnk[5], 18) && near(XG.ias[4], 58.3) && near(XG.vs[4], 300),
+    `강평 줄 — 피치 · 롤은 점 사이를 이어 채우고 IAS · 승강률은 확장 값 그대로 (피치 ${XG.pit.join(',')} · 롤 ${XG.bnk.join(',')})`);
+  t.ok(XG.hdg[0] === 0 && XG.hdg[3] === 0 && near(XG.hdg[4], XG.m90) && near(XG.hdg[6], XG.m92),
+    `기수 — 제자리(대지속도 0)의 진로 200° 는 버리고 앞 값을 둔다 · 움직이면 진로(자북 ${XG.hdg.map(h => h.toFixed(1)).join(',')})`);
 
   // ── 읽기 · 쓰기 하나를 CDU Track & Point · NOTAM 파일 겹치기도 쓴다 ──
   const G = await page.evaluate(async () => {
