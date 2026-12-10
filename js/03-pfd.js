@@ -375,7 +375,8 @@ function engParams() {
   let e1 = one(run[0], idleOf(0)), e2 = one(run[1], idleOf(1));
   // T700 FADEC(36-kuhsys.js) — 시동 · 멈춤 중에는 그 엔진의 NG · TGT · NP 를, 도는 동안은 TGT 한계 · PWR LIMIT 를
   if (typeof fadecOverride === 'function') { try { e1 = fadecOverride(1, e1); e2 = fadecOverride(2, e2); } catch (e) { _swallow(e); } }
-  return { e1, e2, nr };
+  // 걸이 'engParams' — 강평 3D 다시 보기는 기록한 엔진 값(HUMS · 비행 기록)으로 바꿔 내놓는다(28-debrief.js)
+  return appHookPipe('engParams', { e1, e2, nr });
 }
 function _engBox(x, y, w, h, title) {
   ctx.strokeStyle = '#5a6672'; ctx.lineWidth = 1;
