@@ -2,7 +2,8 @@
 // 실제 HUMS 자료(정부 항공기 운항 기록)는 저장소에 넣지 않는다 — 여기서는 그 기록에서 뽑은 평균 숫자만 맞춰 본다.
 //   토크는 엔진 토크 TQ1 · TQ2 평균(예전에 토크로 읽은 0x46 388 번 비트는 컬렉티브 위치였다)
 //   수평 비행 토크: 제자리 80.4% · 60~80kt 바닥 47% · 92kt 50.0% · 112kt 68.3% · 125kt 80.3%
-//   상승: 남는 토크 1% 당 41.5fpm(100fpm 에 2.41% · 그 구간 평균 약 17,600lb) · 오토 RPM 점검(70kt · TQ 1% · 약 18,000lb) 강하 2,670 ~ 3,070fpm · 자세 ↔ 속도: 호버 5.1° · 72kt 3.55° · 82kt 2.9° · 92kt 1.8° · 102kt 0.9° · 112kt 0° · 120kt −0.45°
+//   상승: 남는 토크 1% 당 41.5fpm(100fpm 에 2.41% · 그 구간 평균 약 17,600lb) · 자세 ↔ 속도: 호버 5.1° · 72kt 3.55° · 82kt 2.9° · 92kt 1.8° · 102kt 0.9° · 112kt 0° · 120kt −0.45°
+//   자동회전 강하율은 교범 3.2 표(18,300lb · 75kt 2,250fpm 이 가장 덜 · 105kt 3,228fpm — 사용자가 HUMS 오토 RPM 점검 대신 골랐다)
 //   가감속: 수평 자세보다 1° 숙이면 초당 약 0.12kt · 1.5° 넘게 숙이거나 들면 더 세다(HUMS 재생으로 맞춤) — 자세가 정한 속도로 몇 초 만에 가지 않는다
 import { reopenApp } from '../lib/env.mjs';
 import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
@@ -20,19 +21,19 @@ export async function run(page, t) {
     let minV = 0, minT = 999;
     for (let v = 30; v <= 110; v++) { const q = tqRequiredAt(v, 0); if (q < minT) { minT = q; minV = v; } }
     const up100 = simTqForVs(100);            // 100fpm 오르는 데 드는 남는 토크
-    // HUMS 오토 RPM 점검 — 70kt 언저리에서 레버를 다 내려 토크 1%: 5초 남짓 강하율 2,670 ~ 3,070fpm
-    const autoH = { def: tqRequiredAt(70, 0) }; autoH.vs = simVsForTq(-autoH.def);
     hoverTqRef = keepH;
-    // 강하 — 16,000lb 기준: 모자란 토크 25% 까지 1% 당 44fpm · 그보다 더 모자라면 89fpm 으로 가팔라진다
+    // 교범 3.2 자동회전 — 표의 무게(18,300lb) · 지면효과 밖에서 레버를 다 내리면(모자란 토크 = 그 속도의 수평 토크) 표의 강하율
+    const keepWt = CDU_PERF.perfData.weight, keepSpd = S.spd; CDU_PERF.perfData.weight = '18300'; window.perfWeightLb = () => 18300;
+    const autoF = {}; for (const v of [45, 60, 75, 90, 105]) { S.spd = v; autoF[v] = simVsForTq(-tqRequired()); }
+    // 강하 — 16,000lb 기준: 모자란 토크 25% 까지 1% 당 44fpm · 그보다 더 모자라면 그 속도 · 무게에서 표의 강하율이 나오게 가팔라진다
     //   (PERF 무게도 16,000lb 로 — 호버 토크 · Vy 가 그 무게에서. 흰수리 기본은 이륙중량 18,300lb)
-    const keepWt = CDU_PERF.perfData.weight; CDU_PERF.perfData.weight = '16000';
-    window.perfWeightLb = () => 16000;
-    const auto = { def: tqRequiredAt(perfVy(), 0) };
+    CDU_PERF.perfData.weight = '16000'; window.perfWeightLb = () => 16000;
+    S.spd = 75; const auto = { def: tqRequired() };
     auto.vs = simVsForTq(-auto.def); auto.lin = simVsForTq(-5); auto.inv = simTqForVs(simVsForTq(-30));
-    window.perfWeightLb = keepW; S.alt = keepAlt; CDU_PERF.perfData.weight = keepWt;
+    window.perfWeightLb = keepW; S.alt = keepAlt; S.spd = keepSpd; CDU_PERF.perfData.weight = keepWt;
     const pit = [0, 72, 82, 92, 102, 112, 120].map(v => +pitchFromSpd(v).toFixed(3));
     toggleSimMode(false);
-    return { kuh: !!KUH_HUMS, lvl, minV, minT, up100, auto, autoH, pit, fpm: climbFpmUp(), wt0 };
+    return { kuh: !!KUH_HUMS, lvl, minV, minT, up100, auto, autoF, pit, fpm: climbFpmUp(), wt0 };
   });
   t.ok(r.kuh, '흰수리(aw189)는 HUMS 로 맞춘 비행 모델을 쓴다');
   const near = (a, b, d) => Math.abs(a - b) <= d;
@@ -44,10 +45,12 @@ export async function run(page, t) {
     `17,600lb 에서 100fpm 오르는 데 토크 ${r.up100.toFixed(2)}% 가 든다(HUMS 2.41% — 1% 당 41.5fpm · 16,000lb 기준 ${r.fpm}fpm · 교범 41fpm)`);
   t.ok(near(r.auto.lin, -220, 1) && near(r.auto.inv, -30, 0.01),
     `정상 강하는 모자란 토크 1% 당 44fpm (−5% → ${r.auto.lin.toFixed(0)}fpm · −30% 되짚기 ${r.auto.inv.toFixed(1)}%)`);
-  t.ok(r.autoH.vs <= -2670 && r.autoH.vs >= -3070,
-    `레버를 다 내리면(70kt 수평 토크 ${r.autoH.def.toFixed(0)}% 모자람) HUMS 오토 RPM 점검(2,670 ~ 3,070fpm)처럼 ${r.autoH.vs.toFixed(0)}fpm`);
-  t.ok(r.auto.vs < -2400 && r.auto.vs > -3000,
-    `16,000lb 에서도 오토로테이션은 2,400~3,000fpm(가벼우면 조금 덜) (Vy 수평 토크 ${r.auto.def.toFixed(0)}% 모자람 → ${r.auto.vs.toFixed(0)}fpm)`);
+  const F = r.autoF, fl = Object.entries(F).map(([v, x]) => `${v}kt ${x.toFixed(0)}`).join(' · ');
+  t.ok(near(-F[75], 2250, 120) && near(-F[105], 3228, 160) && near(-F[60], 2400, 130) && near(-F[45], 2800, 150) && near(-F[90], 2600, 140),
+    `레버를 다 내리면 교범 3.2 자동회전 강하율(18,300lb — 45kt 2,800 · 60kt 2,400 · 75kt 2,250 · 90kt 2,600 · 105kt 3,228fpm) — ${fl}`);
+  t.ok(-F[75] < -F[60] && -F[75] < -F[90], `자동회전 강하율은 75kt 언저리에서 가장 작다 (${fl})`);
+  t.ok(r.auto.vs > F[75] && r.auto.vs < -1900,
+    `16,000lb 는 조금 덜 내려간다 (75kt 수평 토크 ${r.auto.def.toFixed(0)}% 모자람 → ${r.auto.vs.toFixed(0)}fpm · 18,300lb ${F[75].toFixed(0)})`);
   t.eq(r.pit.join(' / '), '5.1 / 3.55 / 2.9 / 1.8 / 0.9 / 0 / -0.45',
     '자세 ↔ 속도는 HUMS 안정 자세 그대로 (0 · 72 · 82 · 92 · 102 · 112 · 120kt)');
 

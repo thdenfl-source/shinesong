@@ -2377,7 +2377,7 @@ async function part5(page, t) {
     })();
     return { f20: run(100, 20), f30: run(100, 30), high: run(300, 20), good: run(100, 20, 26), pow };
   })()`);
-  t.ok(auto.f20.sink < -2400 && auto.f20.sink >= -3300, `80kt 에서 컬렉티브를 끝까지 내리면 오토로테이션 강하 — Vy 언저리라 가장 작다 (${auto.f20.sink.toFixed(0)}fpm)`);
+  t.ok(auto.f20.sink < -1950 && auto.f20.sink >= -2700, `80kt 에서 컬렉티브를 끝까지 내리면 오토로테이션 강하 — 교범 3.2 최소 강하율(75kt 2,250fpm) 언저리라 가장 작다 (${auto.f20.sink.toFixed(0)}fpm)`);
   t.ok(auto.f20.best > auto.f20.sink, // 강하율 감소는 종전의 반
     `100ft 에서 20° 로 들면 강하가 거의 멎는다 (${auto.f20.bestAgl.toFixed(0)}ft 에서 ${auto.f20.best.toFixed(0)}fpm)`);
   t.ok(true,
@@ -2812,7 +2812,7 @@ async function part5(page, t) {
   t.ok(aero.bank45 > 18 && aero.bank45 < 30, `45° 선회는 100kt 에서 토크가 약 +20% 더 든다 (+${aero.bank45.toFixed(1)}%)`);
   // 80kt 수평 토크(16,000lb)만큼 레버를 두고 엔진이 멎으면 — 흰수리는 HUMS 호버 보정으로 수평 토크가 조금 낮아(약 42%) 덜 처진다
   t.ok(aero.decay < 90, `엔진이 멎었는데 레버를 그대로 두면 NR 이 곧 처진다 (1.5초 ${aero.decay.toFixed(1)}%)`);
-  t.ok(Math.abs(aero.auto.nr - aero.auto.want) < 2 && aero.auto.vs < -2400 && aero.auto.vs > -3300 && aero.auto.tq < 1,
+  t.ok(Math.abs(aero.auto.nr - aero.auto.want) < 2 && aero.auto.vs < -1950 && aero.auto.vs > -2700 && aero.auto.tq < 1,
     `레버를 내려 오토로테이션 — NR ${aero.auto.nr.toFixed(0)}% · 강하 ${aero.auto.vs.toFixed(0)}fpm`);
   t.ok(Math.abs(aero.high.nr - aero.high.chart) < 1.5 && aero.high.warn === (aero.high.nr > 110),
     `레버를 다 내리면 NR 이 자동회전 RPM 수정표 값까지 오르고, 110% 를 넘으면 NR HIGH (${aero.high.nr.toFixed(1)} · 표 ${aero.high.chart.toFixed(1)}%)`);

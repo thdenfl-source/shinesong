@@ -77,6 +77,12 @@ function setUnit(kind, val) {
 function normA(a)  { return ((a % 360) + 360) % 360; }
 // lo ~ hi 사이로 — Math.max(lo, Math.min(hi, v)) 와 똑같다(최적화 17 · 앱 곳곳에 400번 넘게 풀어 쓰던 것)
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// 점 표 [[x, y], …](x 오름차순)에서 x 의 y — 사이는 곧게 · 끝 밖은 끝 값(교범 도표 한 줄을 읽을 때)
+function tblLerp(T, x) {
+  if (!(x > T[0][0])) return T[0][1];
+  for (let i = 1; i < T.length; i++) if (x <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (x - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
+  return T[T.length - 1][1];
+}
 function normAS(a) { a = normA(a); return a > 180 ? a - 360 : a; }
 function fmtA(a)   { return normA(Math.round(a)).toString().padStart(3,'0'); }
 

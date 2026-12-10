@@ -536,21 +536,29 @@ const NR_GOV_DROOP = 0.2, NR_GOV_RISE = 0.1;   // 토크 지연 1% 당 NR(%)
 // 상승률 = 남는 동력 ÷ 무게 — 남는 토크(레버 토크 − 그 속도의 필요 토크, tqRequired)에 곧게 비례한다.
 // 속도에 따른 차이는 필요 동력 곡선(U 자 · 01-state.js)이 이미 담는다: 100% 에서 제자리(77%)는 약
 // 1,000fpm, Vy(약 48%)는 약 2,300fpm. 레버를 다 내린 오토로테이션 강하율은 Vy 언저리에서 가장 작고
-// (흰수리 ≈2,800fpm — HUMS 오토 RPM 점검 · 다른 기종 ≈1,800fpm) 제자리·고속에서 커진다.
+// (흰수리 — 교범 3.2 표 75kt 2,250fpm · 다른 기종 ≈1,800fpm) 제자리·고속에서 커진다.
 const CLIMB_REF_TQ    = 100;   // 상승 성능을 견주는 토크(%)
 const CLIMB_FPM_UP = 44;       // 남는 토크 1% 당 상승률(fpm)
 const CLIMB_FPM_DN = 38;       // 모자란 토크 1% 당 강하율(fpm)
 function climbFpmUp() { return acB206() ? B206P.fpmUp : KUH_HUMS ? KUH_HUMS.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm · 흰수리 43(HUMS 엔진 토크)
 // 모자란 토크 d(%) → 강하율(fpm · 무게 보정 전). 흰수리(HUMS)는 dnKnee 까지 fpmDn(정상 강하 — 1,000fpm 남짓까지),
-//   그보다 더 모자라면 fpmDnAuto 로 가팔라진다(레버를 다 내린 오토로테이션 약 2,800fpm — HUMS 오토 RPM 점검). 다른 기종은 곧게 CLIMB_FPM_DN
+//   그보다 더 모자라면 기울기가 바뀐다 — 레버를 다 내렸을 때(모자란 토크 = 지금 수평 비행 토크) 교범 3.2 자동회전 강하율
+//   (01-state.js kuhAutoRod — 75kt 2,250fpm 이 가장 덜 · 105kt 3,228fpm)이 나오는 기울기(simDnAutoSlope). 다른 기종은 곧게 CLIMB_FPM_DN
+function simDnAutoSlope() {
+  const K = KUH_HUMS, D = tqRequired();
+  if (!(D > K.dnKnee + 5)) return K.fpmDnAuto;           // 수평 토크가 dnKnee 에 가까우면(호버 가까이 IGE 등) 기본 기울기
+  const a = kuhAutoRod(simModeOn ? simAirspeed() : S.spd, D, typeof perfWeightLb === 'function' ? perfWeightLb() : 0);
+  if (!a) return K.fpmDnAuto;
+  return clamp((a.rod / simWtK() - K.fpmDn * K.dnKnee) / (D - K.dnKnee), 20, 160);   // simVsForTq 가 무게비(simWtK)를 곱한다
+}
 function simFpmDn(d) {
   const K = KUH_HUMS; if (!K) return CLIMB_FPM_DN * d;
-  return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + K.fpmDnAuto * (d - K.dnKnee);
+  return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + simDnAutoSlope() * (d - K.dnKnee);
 }
 function simTqDn(f) {   // 위의 역 — 강하율(fpm) → 모자란 토크(%)
   const K = KUH_HUMS; if (!K) return f / CLIMB_FPM_DN;
   const f0 = K.fpmDn * K.dnKnee;
-  return f <= f0 ? f / K.fpmDn : K.dnKnee + (f - f0) / K.fpmDnAuto;
+  return f <= f0 ? f / K.fpmDn : K.dnKnee + (f - f0) / simDnAutoSlope();
 }
 // 상승·강하율의 한계(fpm). 기수를 숙인 채 레버를 끝까지 내리면 4,000fpm 까지 떨어지고,
 // 토크를 100% 넘게(MTA 까지) 당기면 3,000fpm 까지 오른다(100% 에서는 위의 Vy 2,300fpm).

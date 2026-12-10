@@ -258,6 +258,18 @@ const KUH_HUMS = acExact('aw189') ? TUNE.kuhHums : null;
 //   SIM(hoverTqRef · hoverPowerTq) · PERF 체공/항속 연료(09h perfExt)가 쓴다 — PERF 화면의 IGE · OGE · MAX GW 는 교범값 그대로
 function hovOgeReal(oge) { return KUH_HUMS && Number.isFinite(oge) ? oge * KUH_HUMS.hovOge : oge; }
 function hovIgeReal(ige) { return KUH_HUMS && Number.isFinite(ige) ? ige * KUH_HUMS.hovIge : ige; }
+// 흰수리 교범 3.2 자동회전 — 레버를 다 내렸을 때의 강하율(fpm)과 활공거리(NM / 1,000ft)
+//   V — 대기속도(kt) · tNow — 그 속도에서 지금 수평 비행에 드는 토크(%) — 무게 · 밀도고도 · 경사 · 착빙이 담겨 있다 · wt — 지금 총중량(lb)
+//   표(00-params.js TUNE.kuhFlm.auto · glide)는 autoWt lb · 해면 · 15°C 값 — 그 조건의 '수평 비행 토크 ÷ 무게' 대비 지금 값의 비로 옮긴다
+//   (표 밖 속도는 끝 값에서 같은 비로 · 흰수리가 아니거나 PERF 를 못 읽으면 null)
+let _kuhAutoH = null;
+function kuhAutoRod(V, tNow, wt) {
+  if (!KUH_HUMS || !(tNow > 0)) return null;
+  const F = TUNE.kuhFlm, T = F.auto, vC = clamp(Math.abs(V), T[0][0], T[T.length - 1][0]);
+  if (_kuhAutoH === null) { try { _kuhAutoH = hovOgeReal(CDU_PERF.perfHovAtCond(0, 15, F.autoWt).oge); } catch (e) { _swallow(e); return null; } }
+  const k = (tNow / Math.max(1000, wt || F.autoWt)) / (tqRequiredAt(vC, 0, _kuhAutoH) / F.autoWt);
+  return { rod: tblLerp(T, vC) * k, glide: Math.abs(V) >= F.glide[0][0] ? tblLerp(F.glide, vC) / k : null };
+}
 // ── Bell 206B-3 성능(단발 · 토크 눈금 100% = 변속기 이륙 한계 · 85% = 연속 한계) ──
 // 총중량 3,000lb 표준대기 해면 기준. 호버 IGE 72% · OGE 82% · Vy 52kt · 85% 로 약 115kt · 130kt(VNE) 에 약 100%.
 // 남는 토크 1% 당 상승률 24fpm(Vy 에서 100% 로 약 1,300fpm) · 오토로테이션 강하는 흰수리와 같은 셈(38fpm/%).
@@ -391,7 +403,9 @@ function mtaBleedPenalty() {
 function mtaNow(altFt = S.alt) {
   let v = null;
   try { v = (typeof perfMta === 'function') ? perfMta(altFt) : null; } catch (e) { _swallow(e); }
-  const base = Number.isFinite(v) ? Math.min(TQ_MAX, v) : TQ_MAX;
+  // 흰수리 ATF/ETF 토크 계수(CDU PERF Config — 36e-kuhflm.js) — 엔진이 낡아 낼 수 있는 토크가 준 비
+  let tr = 1; try { if (typeof kuhTqRatioNow === 'function') tr = kuhTqRatioNow(); } catch (e) { _swallow(e); }
+  const base = Number.isFinite(v) ? Math.min(TQ_MAX, v * tr) : TQ_MAX;
   return Math.max(0, base - mtaBleedPenalty());
 }
 // Vy 로 수평 비행할 때 필요한 토크(%) — 이 선과 MTA 선 사이가 그날 오를 수 있는 여유다

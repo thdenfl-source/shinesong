@@ -123,7 +123,7 @@ export async function run(page, t) {
     t.ok(p25.dvs > 1200 && p25.dvs < 2100, `20kt 언저리면 약 1,700fpm 줄어 강하가 멎고 오른다 (+${p25.dvs.toFixed(0)}fpm)`);
     t.ok(f.dec === 2.4 && f.t20 > 5.5, `감속 시간은 종전의 120% (Vy → 20kt ${f.t20}초)`); }
   { const A = r.auto;
-    t.ok(A.l12.vs < -2500 && A.l12.vs > -3200, `오토로테이션 80kt — 흰수리 HUMS 오토 RPM 점검처럼 약 2,850fpm (${A.l12.vs.toFixed(0)}fpm)`);
+    t.ok(A.l12.vs < -2050 && A.l12.vs > -2700, `오토로테이션 80kt — 흰수리 교범 3.2 표(75kt 2,250 · 90kt 2,600fpm) 언저리 (${A.l12.vs.toFixed(0)}fpm)`);
     t.ok(Math.abs(A.l0.nr - A.l0.chart) < 1.5, `컬렉티브 최하단이면 NR 이 자동회전 RPM 수정표 값으로 간다 (${A.l0.nr.toFixed(1)} · 표 ${A.l0.chart.toFixed(1)}%)`);
     t.ok(A.l12.nr < A.l0.nr - 5 && A.l25.nr < A.l12.nr - 5, `레버를 올리면 NR 이 내려간다 — 과속 견제 (0% ${A.l0.nr.toFixed(1)} · 12% ${A.l12.nr.toFixed(1)} · 25% ${A.l25.nr.toFixed(1)}%)`);
     t.ok(Math.abs(A.l25.vs - A.l12.vs) < 250 && A.l0.vs > -3200, `NR 이 90% 위면 레버를 조금 써도 강하율이 크게 늘지 않는다 (12% ${A.l12.vs.toFixed(0)} · 0% ${A.l0.vs.toFixed(0)} · 25% ${A.l25.vs.toFixed(0)}fpm — 종전 −4,000)`);

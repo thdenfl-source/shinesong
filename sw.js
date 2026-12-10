@@ -119,6 +119,7 @@ const CORE  = [
   './js/36b-kuhcas.js',
   './js/36c-kuhpanel.js',
   './js/36d-kuhpip.js',
+  './js/36e-kuhflm.js',
   './js/37-mission.js',
   './js/37c-msn-light.js',
   './js/37a-dvr.js',

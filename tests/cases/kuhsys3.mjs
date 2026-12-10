@@ -15,8 +15,10 @@ export async function run(page, t) {
     const P0 = perfSnap();
     CDU_ACT.perfSetTab('Config'); await w(20);
     CDU_ACT.perfCfgSet('ai'); CDU_ACT.perfCfgSet('ecs'); await w(20);
-    const P1 = perfSnap(); o.pen = Math.round((P0.mta - P1.mta) * 10) / 10;
-    CDU_ACT.perfCfgSet('ai'); CDU_ACT.perfCfgSet('ecs');
+    const P1 = perfSnap(); o.pen = Math.round((P0.eng - P1.eng) * 10) / 10;
+    CDU_ACT.perfCfgSet('ecs'); o.penAi = Math.round((P0.eng - perfSnap().eng) * 10) / 10;   // 방빙만 −14
+    CDU_ACT.perfCfgSet('ai');
+    o.mgb = { mta: P0.mta, eng: P0.eng, cap: P0.mgbCap };   // 해면 · 20°C — 엔진은 114% 넘게 낼 수 있어도 MTA 는 MGB 114%
     CDU_ACT.perfCfgSet('tql', 'S2.5M'); o.tql = perfSnap().mta > P0.mta; CDU_ACT.perfCfgSet('tql', 'D30M');
     // 무거운 · 높은 · 더운 날 — OGE 가 MTA 를 넘으면 적 · MAX GW 가 지금 무게 이하면 황
     const pd = { alt: CDU_ACT.perfData ? null : null };
@@ -72,7 +74,8 @@ export async function run(page, t) {
     return o;
   });
   t.ok(r.half0, 'MFD(SYSTEM 창)는 처음 HALF 로 시작한다(지상 전원 인가)');
-  t.ok(r.tabs && r.pen === 18 && r.tql, `PERF — Config · Hover · Cruise · 방빙+ECS-H 면 가용 토크 −18% (${r.pen}) · TQ-L S2.5M 이면 더 크다`);
+  t.ok(r.tabs && r.pen === 18 && r.penAi === 14 && r.tql, `PERF — Config · Hover · Cruise · 방빙 −14% · 방빙+ECS-H −18% (${r.penAi} · ${r.pen}) · TQ-L S2.5M 이면 더 크다`);
+  t.ok(r.mgb.cap && r.mgb.mta === 114 && r.mgb.eng > 114, `PERF MTA(D30M)는 MGB 5분 한계 114% 를 넘지 않는다 (엔진 ${r.mgb.eng.toFixed(1)}% → MTA ${r.mgb.mta}%)`);
   t.ok(r.mfdAuto, 'PERF 를 열면 SYSTEM 창(MFD Aircraft Systems)에 Helicopter Performance 가 저절로 뜬다 · MFD 보기 탭은 없다');
   t.ok(r.hot.alt === 9000 && r.hot.temp === 35 && r.hot.ogeRed && r.redShown, `Use Defaults(지금 고도 · 외기) · 높고 더우면 OGE 요구 토크가 MTA 를 넘어 적색 (${JSON.stringify(r.hot)})`);
   t.ok(r.maxGwYel, 'MAX Gross WT 가 지금 무게 이하면 황색');

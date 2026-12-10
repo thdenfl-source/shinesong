@@ -169,7 +169,7 @@ const HELP_GUIDE_HTML = String.raw`
       <b>오토로테이션</b>(두 엔진 IDLE · 고장): 레버는 <b>NR</b> 을 다룹니다 — <b>컬렉티브 최하단이면 자동회전 비행 RPM 수정표</b>
       (총중량 12~20,000lb · 밀도고도 −6,000~16,000ft · 75KIAS)의 NR 로 자리 잡고, 레버 1% 당 0.6% 씩 낮아집니다.
       110% 를 넘으면 NR HIGH 입니다. 조금 올려 견제합니다.
-      NR 이 90% 위에 있는 동안은 레버를 조금 써도 강하율이 크게 늘지 않습니다(흰수리 70kt 약 2,750fpm — 실제 HUMS 오토 RPM 점검 2,670 ~ 3,070fpm).
+      NR 이 90% 위에 있는 동안은 레버를 조금 써도 강하율이 크게 늘지 않습니다(흰수리는 교범 3.2 표 — 18,300lb 75kt 최소 약 2,250fpm · 105kt 3,228fpm · 가벼우면 조금 덜).
       마지막에 플레어로 강하율을 2,000fpm 가까이 줄이고, 땅 가까이에서 <b>레버를 당기면(쿠션)</b> 로터 회전(NR)을 강하율과 맞바꿔
       1초 남짓 강하가 크게 줄어듭니다 — 너무 일찍 당기면 NR 만 쓰고 다시 가라앉습니다.<br>
       <b>레버를 그대로 둬도</b> 선회를 걸면 하중배수만큼 필요 토크가 올라 가라앉고(100kt 에서 뱅크 30° ≈ +8% · 45° ≈ +23%),
@@ -617,11 +617,12 @@ const HELP_GUIDE_HTML = String.raw`
   <li><b>AFCS P FLT TEST</b>: 땅 위 · 유압 · DC 와 함께 <b>AP1 · AP2 OFF</b>(조이스틱이 있으면 사이클릭 · 페달 가운데)여야 시작합니다. 시험 중 다시 누르면 중단.
       결과 — OK · 사소한 결함(한쪽 APM · SEMA2 — 기능 저하 운용) · 중요 결함(두 APM · 한 축 SEMA 둘 — 운용 불가). 결함이 5회면 AFCS 사용 불가(AFCS FAIL).
       AFCS FAIL 이면 130 KIAS 넘으면 IAS 주의.</li>
-  <li><b>PERF(Helicopter PERF — FLM 4.9)</b>: CDU PERF 위쪽 <b>Config · Hover · Cruise</b> 탭 · <b>MFD 보기</b>(SYSTEM 창 Helicopter Performance).
+  <li><b>PERF(Helicopter PERF — FLM 4.9)</b>: CDU PERF 위쪽 <b>Config · Hover · Cruise · W/B</b> 탭 · <b>MFD 보기</b>(SYSTEM 창 Helicopter Performance).
       <ul>
-      <li><b>Config</b>: Gross WT(지금 총중량 — 넣은 무게(흰수리 기본 이륙중량 18,300 lb · 그때 실은 연료 기준)에서 탄 연료를 뺀 값 · Hover 의 GROSS WT 아래 NOW · 연료 RESET 이면 넣은 무게로 · 12,240 ~ 19,200 lb 밖이면 황색) · ENG ANTI ICE · ECS-H(둘 다면 가용 토크 −18%) · TQ-L(D30M · S10M · S2.5M) · Exterior(E-AUX · SRCH LT · EFS · E.HOIST — Drag Factor) · <b>Use Defaults</b>(지금 고도 · 외기).</li>
+      <li><b>Config</b>: Gross WT(지금 총중량 — 넣은 무게(흰수리 기본 이륙중량 18,300 lb · 그때 실은 연료 기준)에서 탄 연료를 뺀 값 · Hover 의 GROSS WT 아래 NOW · 연료 RESET 이면 넣은 무게로 · 12,240 ~ 19,200 lb 밖이면 황색) · ENG ANTI ICE(−14%) · ECS-H(−4% · 둘 다 −18%) · TQ-L(D30M · S10M · S2.5M — AEO 는 <b>MGB 114%</b>(5분)에서 묶인다) · <b>ATF/ETF</b>(엔진 점검 계수 → TQ RATIO · 35°C 아래 · SIM 가용 토크도 준다) · <b>IAS CORR 7-18</b>(켜면 SIM PFD 속도계가 교범 속도 수정 — 상승은 낮게 · 자동회전은 높게 읽는다) · Exterior(<b>E-AUX</b> = EAFT 외부 보조연료탱크 — CDU 연료 장착과 하나 · 806lb · 연료 최대 1,158lb · <b>VNE 130 KIAS</b> · 착빙 비행 금지 알림 · SRCH LT · EFS · E.HOIST — Drag Factor) · <b>Use Defaults</b>(지금 고도 · 외기).</li>
       <li><b>Hover</b>: 가용 토크(MTA) · IGE/OGE 요구 토크(MTA 를 넘으면 적색) · Go/No-Go · MAX Gross WT IGE/OGE(AEO · OEI — 지금 무게 이하면 황색).</li>
-      <li><b>Cruise</b>: VNE · MAX END(최소동력 속도) · MAX Range(예비 340 lb 제외 — 흰수리는 그 속도의 수평 토크에서 HUMS 연료 흐름으로) · OEI MAX(120kt 까지) · OEI MIN · MAX ROC. (OEI · 순항은 교범 도표가 그림이라 근사)</li>
+      <li><b>Cruise</b>: VNE · MAX END(최소동력 속도) · MAX Range(예비 340 lb 제외 — 흰수리는 그 속도의 수평 토크에서 HUMS 연료 흐름으로) · OEI MAX(120kt 까지) · OEI MIN · MAX ROC · <b>AUTO MIN ROD</b>(교범 3.2 — 75kt) · <b>AUTO MAX GLIDE</b>(100kt · NM/1,000ft) · <b>BLADE STALL 30° · 45° · 60°</b>(블레이드 실속 시작 속도 — 무게 · 밀도고도 · 경사로 · SIM 은 경사 10° 넘으면 이 속도부터 후퇴익 실속). (OEI · 순항 · 실속은 교범 도표가 그림이라 근사)</li>
+      <li><b>W/B</b>(흰수리): 기본 중량 · 팔 · 조종사 · 승무원 · 2~5열 · 화물 D/E/F · 호이스트 하중을 −/+ 로 넣으면 연료(지금 탱크 · E-AUX)와 함께 <b>종 · 횡 무게중심</b>과 한계 도표(12,240 ~ 19,200lb · 외부 하중 19,700lb · 횡 ±3.15in 넘으면 CAUTION)를 그립니다 — <b>PERF GW ←</b> 로 그 총중량을 PERF 에 넣습니다(MFD 에도 CG 줄).</li>
       <li><b>H-V 선도</b>(MFD — 한 엔진 고장 · OEI 2.5분, 19,200 lb): 해면 ISA 0kt 25~210ft → 22kt 25~45ft, 4,000ft ISA+20 은 465ft · 37.5kt 까지(밀도고도로 잇는다). 지금 IAS · 바퀴 높이 점이 회피영역 안이면 적색.</li>
       </ul></li>
   <li><b>자리 · CDU1/CDU2 · MFD1~4</b>(CDU Setting 의 '자리'): 기장 — CDU2 · MFD2(PFD) · MFD4(SYSTEM) / 부기장 — CDU1 · MFD1 · MFD3. SYSTEM 창은 지상 전원을 넣으면 <b>HALF</b> 로 시작합니다(EIS 는 늘 왼쪽).

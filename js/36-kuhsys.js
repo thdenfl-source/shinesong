@@ -816,8 +816,13 @@ function perfMfdDraw(g, x, y, w, h) {
       ['MAX GW AEO IGE/OGE', `${P.aeoIge} / ${P.aeoOge}`, P.aeoOge <= P.wt ? '#ffb000' : '#fff'], ['MAX GW OEI IGE/OGE', `${P.oeiIge} / ${P.oeiOge}`, P.oeiOge <= P.wt ? '#ffb000' : '#fff'],
       ['VNE', `${Math.round(P.vne)} kt`, '#fff'], ['MAX END', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`, '#fff'], ['MAX Range', `${Math.round(P.rngNm)} NM / ${P.rngSpd} kt`, '#fff'],
       ['OEI MAX / MIN SPD', `${Math.round(P.oeiMax)} / ${P.oeiMin} kt`, '#fff'], ['MAX ROC', `${P.roc} fpm`, '#fff']];
+    // 교범 도표 몫(36e-kuhflm.js) — 자동회전 · 블레이드 실속 · 무게중심
+    if (P.autoRod) rows.push(['AUTO ROD 75 kt · GLIDE', `${P.autoRod} fpm · ${P.glide} NM/kft`, '#fff']);
+    if (P.stall) rows.push(['BLADE STALL 30/45/60°', `${P.stall.join(' / ')} kt`, '#fff']);
+    try { if (KUH_HUMS) { const R = kuhWbCalc(); rows.push(['CG LONG · LAT', `${R.long.toFixed(1)} · ${R.lat >= 0 ? '+' : ''}${R.lat.toFixed(2)} in`, R.ok ? (R.latSt === 'CAUTION' ? '#ffb000' : '#3ad13a') : '#ff3030']); } } catch (e) { _swallow(e); }
+    const dy = Math.min(25, (h - 92) / rows.length);
     rows.forEach(([k, v, c], i) => {
-      const yy = y + 62 + i * 25;
+      const yy = y + 62 + i * dy;
       g.textAlign = 'left'; g.font = '13px Helvetica Neue, Arial, sans-serif'; g.fillStyle = '#9ab'; g.fillText(k, col1, yy);
       g.textAlign = 'right'; g.font = 'bold 13px Helvetica Neue, Arial, sans-serif'; g.fillStyle = c; g.fillText(v, col2, yy);
     });
