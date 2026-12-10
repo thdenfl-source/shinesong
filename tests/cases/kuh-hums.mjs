@@ -1,8 +1,8 @@
-// 흰수리 비행 모델 — 실제 HUMS 기록(한 비행 · 약 16,600lb · 800ft 언저리)에서 역설계한 관계(00-params.js TUNE.kuhHums)
+// 흰수리 비행 모델 — 실제 HUMS 기록(한 비행 · 이륙 18,300lb · 외기 약 10°C · 800ft 언저리)에서 역설계한 관계(00-params.js TUNE.kuhHums)
 // 실제 HUMS 자료(정부 항공기 운항 기록)는 저장소에 넣지 않는다 — 여기서는 그 기록에서 뽑은 평균 숫자만 맞춰 본다.
 //   토크는 엔진 토크 TQ1 · TQ2 평균(예전에 토크로 읽은 0x46 388 번 비트는 컬렉티브 위치였다)
 //   수평 비행 토크: 제자리 80.4% · 60~80kt 바닥 47% · 92kt 50.0% · 112kt 68.3% · 125kt 80.3%
-//   상승: 남는 토크 1% 당 41.5fpm(100fpm 에 2.41%) · 오토 RPM 점검(70kt · TQ 1%) 강하 2,850fpm 남짓 · 자세 ↔ 속도: 호버 5.1° · 72kt 3.55° · 82kt 2.9° · 92kt 1.8° · 102kt 0.9° · 112kt 0° · 120kt −0.45°
+//   상승: 남는 토크 1% 당 41.5fpm(100fpm 에 2.41% · 그 구간 평균 약 17,600lb) · 오토 RPM 점검(70kt · TQ 1% · 약 18,000lb) 강하 2,670 ~ 3,070fpm · 자세 ↔ 속도: 호버 5.1° · 72kt 3.55° · 82kt 2.9° · 92kt 1.8° · 102kt 0.9° · 112kt 0° · 120kt −0.45°
 //   가감속: 수평 자세보다 1° 숙이면 초당 약 0.12kt · 1.5° 넘게 숙이거나 들면 더 세다(HUMS 재생으로 맞춤) — 자세가 정한 속도로 몇 초 만에 가지 않는다
 import { reopenApp } from '../lib/env.mjs';
 import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
@@ -14,16 +14,16 @@ export async function run(page, t) {
     if (!simModeOn) toggleSimMode(true);
     const keepH = hoverTqRef, keepW = window.perfWeightLb, keepAlt = S.alt;
     S.alt = 4000; _simGndFt = 0;                // 지면효과 밖(제자리 토크 기준이 OGE)
-    // HUMS 비행 그대로 — 제자리 토크 80.4%(PERF 호버표로 약 16,600lb)
-    hoverTqRef = () => 80.4; window.perfWeightLb = () => 16600;
+    // HUMS 비행 그대로 — 제자리 토크 80.4% · 그 비행의 평균 무게 약 17,600lb(이륙 18,300lb − 탄 연료)
+    hoverTqRef = () => 80.4; window.perfWeightLb = () => 17600;
     const lvl = {}; for (const v of [0, 65, 92, 112, 125]) lvl[v] = tqRequiredAt(v, 0);
     let minV = 0, minT = 999;
     for (let v = 30; v <= 110; v++) { const q = tqRequiredAt(v, 0); if (q < minT) { minT = q; minV = v; } }
     const up100 = simTqForVs(100);            // 100fpm 오르는 데 드는 남는 토크
-    // HUMS 오토 RPM 점검 — 70kt 언저리에서 레버를 다 내려 토크 1%: 강하율 2,850fpm 남짓에 자리 잡았다
+    // HUMS 오토 RPM 점검 — 70kt 언저리에서 레버를 다 내려 토크 1%: 5초 남짓 강하율 2,670 ~ 3,070fpm
     const autoH = { def: tqRequiredAt(70, 0) }; autoH.vs = simVsForTq(-autoH.def);
     hoverTqRef = keepH;
-    // 강하 — 16,000lb 기준: 모자란 토크 25% 까지 1% 당 42fpm · 그보다 더 모자라면 86fpm 으로 가팔라진다
+    // 강하 — 16,000lb 기준: 모자란 토크 25% 까지 1% 당 44fpm · 그보다 더 모자라면 89fpm 으로 가팔라진다
     //   (PERF 무게도 16,000lb 로 — 호버 토크 · Vy 가 그 무게에서. 흰수리 기본은 이륙중량 18,300lb)
     const keepWt = CDU_PERF.perfData.weight; CDU_PERF.perfData.weight = '16000';
     window.perfWeightLb = () => 16000;
@@ -40,14 +40,14 @@ export async function run(page, t) {
     `수평 비행 토크가 HUMS 와 맞는다 (제자리 ${r.lvl[0].toFixed(1)} · 92kt ${r.lvl[92].toFixed(1)} · 112kt ${r.lvl[112].toFixed(1)} · 125kt ${r.lvl[125].toFixed(1)}% — HUMS 80.4 · 50.0 · 68.3 · 80.3)`);
   t.ok(near(r.minT, 47, 1.5) && r.minV >= 55 && r.minV <= 80 && near(r.lvl[65], 47, 1.5),
     `필요 동력 바닥은 HUMS 처럼 60~80kt 47% (${r.minV}kt ${r.minT.toFixed(1)}% · 65kt ${r.lvl[65].toFixed(1)}%)`);
-  t.ok(r.fpm === 43 && near(r.up100, 2.41, 0.05),
-    `100fpm 오르는 데 토크 ${r.up100.toFixed(2)}% 가 든다(HUMS 2.41% — 1% 당 41.5fpm · 16,000lb 기준 ${r.fpm}fpm · 교범 41fpm)`);
-  t.ok(near(r.auto.lin, -210, 1) && near(r.auto.inv, -30, 0.01),
-    `정상 강하는 모자란 토크 1% 당 42fpm (−5% → ${r.auto.lin.toFixed(0)}fpm · −30% 되짚기 ${r.auto.inv.toFixed(1)}%)`);
-  t.ok(near(r.autoH.vs, -2800, 100),
-    `레버를 다 내리면(70kt 수평 토크 ${r.autoH.def.toFixed(0)}% 모자람) HUMS 오토 RPM 점검처럼 약 2,800fpm (${r.autoH.vs.toFixed(0)}fpm)`);
-  t.ok(r.auto.vs < -2500 && r.auto.vs > -3000,
-    `16,000lb 에서도 오토로테이션은 2,500~3,000fpm (Vy 수평 토크 ${r.auto.def.toFixed(0)}% 모자람 → ${r.auto.vs.toFixed(0)}fpm)`);
+  t.ok(r.fpm === 45 && near(r.up100, 2.41, 0.05),
+    `17,600lb 에서 100fpm 오르는 데 토크 ${r.up100.toFixed(2)}% 가 든다(HUMS 2.41% — 1% 당 41.5fpm · 16,000lb 기준 ${r.fpm}fpm · 교범 41fpm)`);
+  t.ok(near(r.auto.lin, -220, 1) && near(r.auto.inv, -30, 0.01),
+    `정상 강하는 모자란 토크 1% 당 44fpm (−5% → ${r.auto.lin.toFixed(0)}fpm · −30% 되짚기 ${r.auto.inv.toFixed(1)}%)`);
+  t.ok(r.autoH.vs <= -2670 && r.autoH.vs >= -3070,
+    `레버를 다 내리면(70kt 수평 토크 ${r.autoH.def.toFixed(0)}% 모자람) HUMS 오토 RPM 점검(2,670 ~ 3,070fpm)처럼 ${r.autoH.vs.toFixed(0)}fpm`);
+  t.ok(r.auto.vs < -2400 && r.auto.vs > -3000,
+    `16,000lb 에서도 오토로테이션은 2,400~3,000fpm(가벼우면 조금 덜) (Vy 수평 토크 ${r.auto.def.toFixed(0)}% 모자람 → ${r.auto.vs.toFixed(0)}fpm)`);
   t.eq(r.pit.join(' / '), '5.1 / 3.55 / 2.9 / 1.8 / 0.9 / 0 / -0.45',
     '자세 ↔ 속도는 HUMS 안정 자세 그대로 (0 · 72 · 82 · 92 · 102 · 112 · 120kt)');
 
@@ -135,7 +135,7 @@ export async function run(page, t) {
     simEngSt[1] = keepSt[1]; simEngSt[2] = keepSt[2]; S.tq = keepTq;
     sysPageSet('asys_fuel'); sysDraw();
     // 무게 — 기본(PERF GROSS WT) 18,300lb · 연료를 덜면 그만큼 가볍고 호버 토크가 준다
-    const P = CDU_PERF, gw = () => window.perfWeightLb(), hov = () => window.perfHoverTq().oge;
+    const P = CDU_PERF, gw = () => window.perfWeightLb(), hov = () => +hoverTqPair().oge.toFixed(1);   // SIM 의 OGE 호버(실기 비)
     o.wt0 = P.perfData.weight; o.gw0 = gw(); o.hov0 = hov(); o.vy0 = perfVy();
     fuelSetTotal(fuelLeft() + fuelRight() - 500);
     o.gw1 = gw(); o.hov1 = hov(); o.vy1 = perfVy(); o.wtK = simWtK();
@@ -164,18 +164,43 @@ export async function run(page, t) {
   t.ok(Math.abs(f.gw2 - 17000) < 0.5 && Math.abs(f.gw3 - 18300) < 0.5,
     `새 무게를 넣으면 그 값에서(${f.gw2.toFixed(0)}) · 연료 RESET 이면 이륙중량으로(${f.gw3.toFixed(0)}lb)`);
 
+  // ── 호버 토크 — 실기는 교범 PERF 호버표보다 덜 든다(TUNE.kuhHums.hovOge · hovIge) ──
+  //   HUMS 바다 위 호버 여섯 번: 무게 17,440 ~ 17,750lb(이륙 18,300 − 탄 연료) · 400 ~ 1,070ft · 외기 약 10°C · TQ 평균 80.3% — 같은 조건 PERF OGE 86.9%
+  //   (바람 삼각형으로 본 바람 5 ~ 6kt — SIM 은 12kt 아래 바람에 호버 토크를 덜어 주지 않으니 실측을 그대로 무풍 호버로)
+  //   이륙(18,300lb · 241ft): 땅에서 뜨는 토크 약 70% · 바퀴 8ft 남짓 호버 76 ~ 78% — PERF IGE(바퀴 10ft) 81.8% 의 0.96
+  const h = await page.evaluate(() => {
+    if (!simModeOn) toggleSimMode(true);
+    const P = CDU_PERF, D = P.perfData, keep = { ...D }, keepAlt = S.alt;
+    fuelReset(); D.alt = '550'; D.temp = '10'; D.weight = '17620';
+    S.alt = 4000; _simGndFt = 0;                       // 지면효과 밖
+    const o = { k: KUH_HUMS.hovOge, ki: KUH_HUMS.hovIge, oge: hoverTqRef(), tbl: P.perfHovAt(17620).oge };
+    P.calculatePerformance(); o.page = +P.perfResults.oge;
+    D.alt = '241'; D.weight = '18300';
+    const p = hoverTqPair();
+    o.oge18 = p.oge; o.tbl18 = P.perfHovAt(18300).oge; o.ige18 = hoverPowerTq(); o.tblIge18 = P.perfHovAt(18300).ige;
+    o.lift = igeTqAt(3, p.ige, p.oge); o.h8 = igeTqAt(8, p.ige, p.oge);
+    Object.assign(D, keep); fuelReset(); S.alt = keepAlt; P.calculatePerformance();
+    toggleSimMode(false);
+    return o;
+  });
+  t.ok(Math.abs(h.oge - 80.3) < 0.3 && Math.abs(h.tbl - 86.9) < 0.1 && Math.abs(h.page - h.tbl) < 0.1,
+    `HUMS 호버 조건(17,620lb · 550ft · 10°C)에서 SIM 호버 OGE ${h.oge.toFixed(1)}%(실측 80.3) · PERF 화면은 교범값 ${h.page.toFixed(1)}% 그대로 (× ${h.k})`);
+  t.ok(Math.abs(h.oge18 - h.tbl18 * h.k) < 0.1 && Math.abs(h.ige18 - h.tblIge18 * h.ki) < 0.1 && h.ige18 < h.oge18 - 3
+       && h.lift > 66 && h.lift < 73 && h.h8 > 75 && h.h8 < 79,
+    `18,300lb 이륙(241ft · 10°C) — OGE ${h.tbl18.toFixed(1)} → ${h.oge18.toFixed(1)}% · IGE ${h.tblIge18.toFixed(1)} → ${h.ige18.toFixed(1)}% · 바퀴 3ft ${h.lift.toFixed(1)}% · 8ft ${h.h8.toFixed(1)}%(HUMS 약 70 · 76 ~ 78%)`);
+
   // ── 다른 기종은 그대로 ──
   page = await reopenApp(page, { ac: 's92' });
   const o = await page.evaluate(() => {
     if (!simModeOn) toggleSimMode(true);
-    const v = { kuh: KUH_HUMS, p120: pitchFromSpd(120), p0: pitchFromSpd(0), fpm: climbFpmUp(), wt: CDU_PERF.perfData.weight };
+    const v = { kuh: KUH_HUMS, p120: pitchFromSpd(120), p0: pitchFromSpd(0), fpm: climbFpmUp(), wt: CDU_PERF.perfData.weight, hov: hovOgeReal(80) };
     const keep = S.tq; S.tq = 50; v.ff = fuelFlow().f1; S.tq = keep;
     v.g0 = CDU_PERF.perfGwNow(); fuelSetTotal(fuelLeft() + fuelRight() - 300); v.g1 = CDU_PERF.perfGwNow(); fuelReset();
     toggleSimMode(false);
     return v;
   });
-  t.ok(o.kuh === null && Math.abs(o.p120) < 0.01 && Math.abs(o.p0 - 6) < 0.01 && o.fpm === 44,
-    `S-92 는 종전 모델 그대로 (120kt ${o.p120.toFixed(1)}° · 호버 ${o.p0.toFixed(1)}° · 1% 당 ${o.fpm}fpm)`);
+  t.ok(o.kuh === null && Math.abs(o.p120) < 0.01 && Math.abs(o.p0 - 6) < 0.01 && o.fpm === 44 && o.hov === 80,
+    `S-92 는 종전 모델 그대로 (120kt ${o.p120.toFixed(1)}° · 호버 ${o.p0.toFixed(1)}° · 1% 당 ${o.fpm}fpm · 호버 토크 교범표 그대로)`);
   t.ok(o.wt === '16000' && o.g0 === 16000 && o.g1 === 16000 && Math.abs(o.ff - (180 + 4.5 * 50)) < 0.5,
     `S-92 는 PERF 무게 16,000lb 기준 눈금 · 연료 흐름도 종전 식 그대로(W&B 가 따로 셈한다 · ${o.ff}pph)`);
 }

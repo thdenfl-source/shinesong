@@ -200,9 +200,9 @@ function perfExt() {
     const vy = +perfResults.vy || 70;
     const usable = Math.max(0, fuelTotal() - PERF_GW.reserve), drag = (perfCfg.eaux ? 0.25 : 0) + (perfCfg.srch ? 0.08 : 0) + (perfCfg.efs ? 0.12 : 0) + (perfCfg.hoist ? 0.07 : 0);
     const rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3)));
-    // 연료 흐름(두 엔진 pph) — 흰수리는 그 속도의 수평 비행 토크(지금 무게 · OGE 호버 기준)에서 HUMS 식(18-system.js fuelFlowAtTq) ·
-    //   다른 기종은 종전 어림(순항 1,100 · 체공 그 85%)
-    const ffAt = (v, k) => { const f = fuelFlowAtTq(tqRequiredAt(v, 0, oge)); return f ? 2 * f : 1100 * k; };
+    // 연료 흐름(두 엔진 pph) — 흰수리는 그 속도의 수평 비행 토크(지금 무게 · 실기 OGE 호버 기준 — 01-state.js hovOgeReal)에서
+    //   HUMS 식(18-system.js fuelFlowAtTq) · 다른 기종은 종전 어림(순항 1,100 · 체공 그 85%)
+    const ffAt = (v, k) => { const f = fuelFlowAtTq(tqRequiredAt(v, 0, hovOgeReal(oge))); return f ? 2 * f : 1100 * k; };
     const ffEnd = ffAt(vy, 0.85), ffRng = ffAt(rngSpd, 1);
     const endHr = usable / ffEnd, rngNm = usable / ffRng * rngSpd;
     const oeiMax = Math.min(120, vne), oeiMin = oei >= oge ? 0 : Math.min(vy, Math.round(20 + 3 * (oge - oei)));
