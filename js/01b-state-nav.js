@@ -761,8 +761,9 @@ let rnp     = 1.0;     // RNP value for FMS CDI scale
 // 감속 강하(수평 비행 파워보다 레버를 내린 채 기수를 든다 — 접근 절차) 때는 PITCH_SPD_DESC:
 //   기수 7.5° 면 35kt 까지만 준다. 수평 파워로 받쳐야 그 아래로(호버까지) 준다(14-simmode.js).
 // SIM 모드의 조종(14-simmode.js)과 AFCS 의 자동 자세가 같은 식을 쓴다.
-const PITCH_SPD = [[-10, 140], [0, 120], [2, 100], [6, 0]];                 // 수평 비행 기준 · 호버 6°
-const PITCH_SPD_DESC = [[-10, 140], [0, 120], [2, 100], [4, 50], [7.5, 35], [9, 0]];   // 감속 강하 — 4° 까지는 수평과 같고, 4~7.5° 는 50 → 35kt(접근 감속)
+// 흰수리(KUH-1CG)는 실제 HUMS 기록의 안정 자세(00-params.js TUNE.kuhHums — 호버 5.1° · 72kt 3.55° · 112kt 0° · 120kt −0.45°)
+const PITCH_SPD = KUH_HUMS ? KUH_HUMS.pitch : [[-10, 140], [0, 120], [2, 100], [6, 0]];                 // 수평 비행 기준 · 호버 6°
+const PITCH_SPD_DESC = KUH_HUMS ? KUH_HUMS.pitchDesc : [[-10, 140], [0, 120], [2, 100], [4, 50], [7.5, 35], [9, 0]];   // 감속 강하 — 4° 까지는 수평과 같고, 4~7.5° 는 50 → 35kt(접근 감속 · 흰수리 4 → 6.6°)
 //   // [자세°(기수 올림 +), 속도 kt]
 function _pitchSeg(i, T = PITCH_SPD) {
   const a = T[i], b = T[i + 1];

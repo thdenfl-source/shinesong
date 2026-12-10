@@ -534,7 +534,18 @@ const NR_GOV_DROOP = 0.2, NR_GOV_RISE = 0.1;   // 토크 지연 1% 당 NR(%)
 const CLIMB_REF_TQ    = 100;   // 상승 성능을 견주는 토크(%)
 const CLIMB_FPM_UP = 44;       // 남는 토크 1% 당 상승률(fpm)
 const CLIMB_FPM_DN = 38;       // 모자란 토크 1% 당 강하율(fpm)
-function climbFpmUp() { return acB206() ? B206P.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm
+function climbFpmUp() { return acB206() ? B206P.fpmUp : KUH_HUMS ? KUH_HUMS.fpmUp : CLIMB_FPM_UP; }   // Bell 206 — 남는 토크 1% 당 24fpm · 흰수리 63(HUMS)
+// 모자란 토크 d(%) → 강하율(fpm · 무게 보정 전). 흰수리(HUMS)는 dnKnee 까지 fpmDn(정상 강하 — 상승과 같은 기울기),
+//   그보다 더 모자라면 fpmDnAuto 로 눕는다(레버를 다 내린 오토로테이션 강하율은 종전대로). 다른 기종은 곧게 CLIMB_FPM_DN
+function simFpmDn(d) {
+  const K = KUH_HUMS; if (!K) return CLIMB_FPM_DN * d;
+  return d <= K.dnKnee ? K.fpmDn * d : K.fpmDn * K.dnKnee + K.fpmDnAuto * (d - K.dnKnee);
+}
+function simTqDn(f) {   // 위의 역 — 강하율(fpm) → 모자란 토크(%)
+  const K = KUH_HUMS; if (!K) return f / CLIMB_FPM_DN;
+  const f0 = K.fpmDn * K.dnKnee;
+  return f <= f0 ? f / K.fpmDn : K.dnKnee + (f - f0) / K.fpmDnAuto;
+}
 // 상승·강하율의 한계(fpm). 기수를 숙인 채 레버를 끝까지 내리면 4,000fpm 까지 떨어지고,
 // 토크를 100% 넘게(MTA 까지) 당기면 3,000fpm 까지 오른다(100% 에서는 위의 Vy 2,300fpm).
 const SIM_VS_UP_MAX = 3000, SIM_VS_DN_MAX = 4000;
