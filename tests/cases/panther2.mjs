@@ -121,8 +121,8 @@ export async function run(page, t) {
   t.ok(r.cbN === 14 && r.gpsOff && r.gpsOn && r.arcOff && r.arcOn, `BREAKER PANEL 5α — ${r.cbN}개 · GPS · ARC 210 을 당기면 꺼지고 밀면 켜진다`);
   t.ok(r.hfF === 2.182 && r.hfTune === false && r.hfOk === true, `HF 9100 — CH ${r.hfF}MHz · 정합(TUNE) 중 송신 안 됨 → 끝나면 송신`);
   t.ok(r.fdHdg && r.fdBars >= 1, 'FDC 155 — HDG 단추로 HDG 모드 · 비행지시 막대');
-  r.sndOk = ['as565-ground', 'as565-flight'].every(n => { try { return fs.statSync(path.join(ROOT, 'sounds', n + '.wav')).size > 100000; } catch (e) { return false; } });
-  t.ok(/as565-ground\.wav sounds\/as565-flight\.wav/.test(r.snd) && r.sndOk === true, `소리 — 팬더 녹음(${r.snd} · ${r.sndOk})`);
+  r.sndOk = ['as565-ground', 'as565-flight'].every(n => { try { return fs.statSync(path.join(ROOT, 'sounds', n + '.mp3')).size > 30000; } catch (e) { return false; } });
+  t.ok(/as565-ground\.mp3 sounds\/as565-flight\.mp3/.test(r.snd) && r.sndOk === true, `소리 — 팬더 녹음(${r.snd} · ${r.sndOk})`);
   t.ok(r.harpArm === 'ARMED' && r.harpLock === 'LOCKED' && r.harpFn && r.harpOff === 'OFF', 'HARPOON — ARMED → 갑판에 닿으면 LOCKED(뜨지 않음) → 떠나면 풀림');
   t.ok(r.zoom === '9a' && r.zoomOff && r.zoomDark < r.plain, '9α 를 누르면 크게(나머지는 어둡게) · 누르면 닫힘');
   t.ok(r.light[1] < r.light[0] * 0.6, `조명 노브 — 밤에 PNL PLT 0 이면 기장 쪽 판이 어둡다(${r.light.join(' → ')})`);

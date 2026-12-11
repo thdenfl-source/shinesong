@@ -234,20 +234,20 @@ export async function run(page, t) {
   t.ok(/121\.500/.test(top.df) && /REL 270°/.test(top.df) && /NO SIGNAL/.test(top.df16) && /BRG 000°/.test(top.dfMag) && top.dfOff === '',
     `SAR DF — 121.5 에서 요구조자 방위(기수 090 → REL 270 · MAG 000) · CH16 신호 없음 · 끄면 화면이 꺼진다`);
   t.ok(top.pa.mic === 'RADIO,PA,REC' && top.pa.vol === 0 && top.pa.quiet && top.pa.snd && top.pa.stop, 'PA(A790) — MIC RADIO/PA/REC · VOL OFF 면 조용 · 올리면 SIREN 을 누르는 동안 소리');
-  // PA 소리 — SIREN · TRILL 은 녹음을 끊김 없이 되풀이되게 다듬은 WAV(sounds/pa-*.wav)를 받아 되풀이한다
-  //   검사는 file:// 로 열려 fetch 가 막힌다 → 처음에는 합성음(못 받을 때)이 나는지 보고, 그다음 WAV 를 브라우저에 직접 건네 되풀이를 본다
+  // PA 소리 — SIREN · TRILL 은 녹음을 끊김 없이 되풀이되게 다듬은 소리(sounds/pa-*.mp3 — 두 바퀴 담아 가운데 한 바퀴)를 받아 되풀이한다
+  //   검사는 file:// 로 열려 fetch 가 막힌다 → 처음에는 합성음(못 받을 때)이 나는지 보고, 그다음 MP3 를 브라우저에 직접 건네 되풀이를 본다
   const paPress = async id => {
     await page.evaluate(k => { ovhdSet('paVol', 5); ovhdSet(k, 1); }, id);
     await page.waitForFunction(() => _paSnd && (_paSnd.src || _paSnd.o), null, { timeout: 10000 });
     return page.evaluate(k => {
-      const s = _paSnd, b = s.src && s.src.buffer, r = { file: !!s.src, synth: !!s.o, loop: !!(s.src && s.src.loop), dur: b ? b.duration : 0, ch: b ? b.numberOfChannels : 0 };
+      const s = _paSnd, b = s.src && s.src.buffer, r = { file: !!s.src, synth: !!s.o, loop: !!(s.src && s.src.loop), dur: b ? s.src.loopEnd - s.src.loopStart : 0, ch: b ? b.numberOfChannels : 0 };
       ovhdSet(k, 0); r.stop = !_paSnd; ovhdSet('paVol', 0); return r;
     }, id);
   };
   const paSyn = await paPress('paSiren');
   t.ok(paSyn.synth && !paSyn.file && paSyn.stop, 'PA SIREN — 소리 파일을 못 받으면 합성음으로 낸다 · 손을 떼면 그친다');
   const paf = {};
-  for (const [id, f] of [['paSiren', 'pa-siren.wav'], ['paTrill', 'pa-trill.wav']]) {
+  for (const [id, f] of [['paSiren', 'pa-siren.mp3'], ['paTrill', 'pa-trill.mp3']]) {
     const b64 = fs.readFileSync(path.join(ROOT, 'sounds', f)).toString('base64');
     await page.evaluate(async ([k, b]) => {
       const ab = Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
@@ -259,9 +259,9 @@ export async function run(page, t) {
   }
   { const a = paf.paSiren, b = paf.paTrill;
     t.ok(a.file && !a.synth && a.loop && a.ch === 1 && a.dur > 4 && a.dur < 5 && a.stop && b.file && !b.synth && b.loop && b.ch === 1 && b.dur > 3 && b.dur < 4 && b.stop,
-      `PA SIREN · TRILL — 녹음 WAV 를 되풀이(SIREN 오르내림 한 번 ${a.dur.toFixed(2)}초 · TRILL 떨림 10번 ${b.dur.toFixed(2)}초) · 손을 떼면 그친다`); }
+      `PA SIREN · TRILL — 녹음(MP3)의 가운데 한 바퀴를 되풀이(SIREN 오르내림 한 번 ${a.dur.toFixed(2)}초 · TRILL 떨림 10번 ${b.dur.toFixed(2)}초) · 손을 떼면 그친다`); }
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  t.ok(['pa-siren', 'pa-trill'].every(n => sw.includes(`'./sounds/${n}.wav'`)), 'PA 소리 파일은 오프라인에도 담긴다(sw.js LATER)');
+  t.ok(['pa-siren', 'pa-trill'].every(n => sw.includes(`'./sounds/${n}.mp3'`)), 'PA 소리 파일은 오프라인에도 담긴다(sw.js LATER)');
 
   // ── 판 확대 — 마우스로 판의 빈 곳 · 손가락은 어디든 처음 누름은 확대 · 확대 중에 조작 · Esc 로 돌아온다 ──
   const box = async sel => page.locator(sel).first().boundingBox();

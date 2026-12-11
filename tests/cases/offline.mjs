@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { appStarted } from '../lib/env.mjs';
 export const name = '오프라인(서비스 워커)';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.wav': 'audio/wav', '.svg': 'image/svg+xml', '.pdf': 'application/pdf' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.pdf': 'application/pdf' };
 
 export async function run(page, t) {
   // 저장소 그대로를 내준다(바깥 지도 타일 등은 이 서버가 아니라 — 끊긴 것과 같다)

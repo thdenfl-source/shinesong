@@ -321,17 +321,14 @@ function sdfTick(now) {
 }
 
 // ── PA(Technisonic A790) — SIREN · TRILL · PLAY 를 누르는 동안 소리(VOL 이 OFF 면 조용) ──
-//   SIREN · TRILL 은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 WAV(sounds/pa-siren · pa-trill — 22.05kHz 모노 ·
-//   sounds/pa-loop.py)를 처음 누를 때 받아 되풀이한다. 받지 못하면(오프라인 첫 실행 등) 예전 합성음으로 낸다.
-const PA_FILES = { paSiren: 'sounds/pa-siren.wav', paTrill: 'sounds/pa-trill.wav' };
+//   SIREN · TRILL 은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 소리(sounds/pa-siren · pa-trill.mp3 — 원본 22.05kHz 모노 WAV ·
+//   tools/sounds/pa-loop.py)를 처음 누를 때 받아 되풀이한다. 받지 못하면(오프라인 첫 실행 등) 예전 합성음으로 낸다.
+const PA_FILES = { paSiren: 'sounds/pa-siren.mp3', paTrill: 'sounds/pa-trill.mp3' };
 let _paCtx = null, _paSnd = null;
 const _paBuf = {};
 function _paBufGet(ctx, id) {
   if (!_paBuf[id]) {
-    _paBuf[id] = fetch(PA_FILES[id])
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      // 옛 사파리는 decodeAudioData 가 약속(Promise)을 돌려주지 않는다 — 콜백으로 받는다(16-sound 와 같게)
-      .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)));
+    _paBuf[id] = sndLoadBuf(ctx, PA_FILES[id]);
     _paBuf[id].catch(() => { _paBuf[id] = null; });           // 못 받았으면 다음에 다시 받아 본다
   }
   return _paBuf[id];
@@ -362,8 +359,8 @@ function paTone(id, on) {
     const up = k => g.gain.setTargetAtTime(k * vk, ctx.currentTime, 0.02);
     _paBufGet(ctx, id).then(b => {
       if (_paSnd !== s) return;                          // 받는 사이에 손을 뗐다
-      const src = ctx.createBufferSource();
-      src.buffer = b; src.loop = true; src.connect(g); src.start(); s.src = src; up(0.4);
+      const { src, at } = sndLoopSrc(ctx, b, PA_FILES[id]);
+      src.connect(g); src.start(0, at); s.src = src; up(0.4);
     }).catch(e => { _swallow(e); if (_paSnd === s) { _paSynth(s, id); up(0.12); } });
   } catch (e) { _swallow(e); }
 }

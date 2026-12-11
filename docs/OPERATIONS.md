@@ -31,7 +31,8 @@
 
 ## 4. 캐시 번호
 - Actions 배포면 손으로 올리지 않아도 된다(CI 가 저절로 알아채고 '올렸는지' 검사를 건너뛴다).
-- 'Deploy from a branch' 면 앱 파일을 고칠 때마다 `node tools/bump-cache.mjs` 로 올린다(CI 가 확인한다).
+- 'Deploy from a branch' 면 앱 파일을 고칠 때마다 `node tools/bump-cache.mjs` 로 올린다(CI 가 확인한다) — 번호와 함께 파일마다 내용 지문
+  (sw.js `HASH` · 스크립트 꼬리표 `?v=<지문>` · `<meta name="app-ver">`)도 다시 적어, 사용자 기기는 바뀐 파일만 받는다(관리 1 · `tools/content-hash.mjs`).
 
 ## 5. 항공 자료 갱신 (AIRAC)
 1. AIP 개정(AIRAC 28일 주기)에 맞춰 `js/data/*.js` 를 고친다.
@@ -75,6 +76,6 @@
 | `node tests/check-lskeys.mjs` | 앱이 쓰는 저장(localStorage) 키 목록(tests/ls-keys.json)과 코드가 같은지 |
 | `node tools/find-dead.mjs` | 어디서도 부르지 않는 함수 후보 — 지우기 전에 사람이 확인한다 |
 | `node tools/find-dead-css.mjs` | 어디서도 쓰지 않는 CSS 규칙 후보 · !important 상한 |
-| `node tools/gen-core.mjs` | sw.js CORE(오프라인 캐시 목록)를 index.html 에서 다시 쓴다(`--check` — 다르거나 진단 이름표가 빠지면 실패) |
+| `node tools/gen-core.mjs` | sw.js CORE(오프라인 캐시 목록) · LAZY · LATER 를 index.html 에서 다시 쓰고 파일 지문(HASH · `?v=`)을 다시 적는다(`--check` — 다르거나 진단 이름표가 빠지면 실패) |
 | `tests/flaky.md` | 부하가 걸리면 가끔 실패하는 검사 목록 · 원인 · 고친 내역 |
 | `node tools/sync-fs.mjs ../flightsimulator --verify` | 두 저장소 앱 파일이 같은지(자동 복사가 캐시 꼬리만 다르게 둔다) |

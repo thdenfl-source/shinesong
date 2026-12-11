@@ -82,7 +82,7 @@
 
 ### 공통 도우미 — 새 코드는 같은 일을 다시 짜지 않고 이것을 쓴다
 - `00-sched.js` — `frameOn` · `frameOff`(한 박자 그리기 · setInterval 대신 · 몇 Hz 로 다시 그리는 화면 · rAF 고리도 이것 하나에) · `domSet`(값이 바뀔 때만 DOM 을 고친다) · `appOnHide` · `appOnShow`(탭 숨김) · `lsSet` · `lsSetJson` · `lsDel` · `lsGet` · `lsJson`(localStorage — try/catch 없이 · 새 키는 `node tests/check-lskeys.mjs --write` 로 tests/ls-keys.json 에) · `consoleSave(키, () => 값)` · `consoleSaveFlush()`(콘솔 스위치 저장 — 0.8초 모아 한 번 · 탭 숨김 · pagehide 에 바로 씀)
-- `00-ui.js` — `libNeed('pdf'|'zip'|'qr'|'qrread'|'velocity'|'snap')`(쓸 때 읽는 라이브러리 · LIB_SRC · LIB_CSS) · `appHook` · `appHookRun` · `appHookPipe`(파일끼리 '있으면 부른다' 대신 걸이) · `appAudioCtx` · `appKeyOn` · `appEscOn` · `appKeyTyping`(키 묶음 · Esc) · `escHtml` · `appDownload` · `canvasPx` · `canvasFit`(캔버스 화소를 보이는 크기 × 배율에) · `holdRepeat`(누르고 있기) · `appReady` · `fetchT` · `sigT`(시간 넘으면 끊는 fetch) · `appModal('xx-wrap', { attr, onClick, onOpen, onClose, backdrop, keep })`(모달 창 — 그릇 · 배경 닫기 · ✕ · Esc · data- 단추를 짜지 않는다)
+- `00-ui.js` — `libNeed('pdf'|'zip'|'qr'|'qrread'|'velocity'|'snap')`(쓸 때 읽는 라이브러리 · LIB_SRC · LIB_CSS) · `appHook` · `appHookRun` · `appHookPipe`(파일끼리 '있으면 부른다' 대신 걸이) · `appAudioCtx` · `appKeyOn` · `appEscOn` · `appKeyTyping`(키 묶음 · Esc) · `escHtml` · `appDownload` · `canvasPx` · `canvasFit`(캔버스 화소를 보이는 크기 × 배율에) · `holdRepeat`(누르고 있기) · `appReady` · `fetchT` · `sigT`(시간 넘으면 끊는 fetch) · `appModal('xx-wrap', { attr, onClick, onOpen, onClose, backdrop, keep })`(모달 창 — 그릇 · 배경 닫기 · ✕ · Esc · data- 단추를 짜지 않는다) · `sndLoadBuf(ctx, url)` · `sndLoopSrc(ctx, buf, url)` → `{ src, at }`(되풀이 소리 파일 — MP3 는 두 바퀴 담아 가운데 한 바퀴만 되풀이 · `src.start(0, at)`)
 - `00-console.js` — `zoomView({ full, cls, host, svg, back, draw, local })`(콘솔 판 확대 하나 — 움직임 · Esc · 되돌아가기 단추 · `go` · `clear`) · `zoomFit` · `zoomTapGo`(판 상자 → 확대 상자 · 눌러 확대) · `zoomXf` · `zoomPinch(요소, { X, … })`(두 손가락 · 휠 확대 하나) · `lampDraw(g, x, y, w, h, 글, 켬, 색, 꼴)` · `lampAck()` · `lampBlink(ms, 켜짐 비율)`(경고등 그리기 · 승인 · 깜빡임 — 기종마다 꼴 객체만 둔다)
 - `00-link.js` — `mqLink({ kind, cid, url, subs, onMsg })`(MQTT 중계 한 줄 — 잇기 · 다시 잇기 · 살아 있나) · `pbkdf2Bits(비밀, salt, 횟수)`(PBKDF2 — 새 암호 키도 이것으로) · `rtcLinkOpen`(기기 분리 · 협동 비행)
 - `02-math.js` — `clamp` · `FT2M` · `NM2M` · `M_PER_DEG` · `mPerDegLon` · `llOffM` · `llNEm`(짧은 거리 위경도 ↔ 북 · 동 m — 111320 · 110540 을 다시 쓰지 않는다) · `01-state.js` — `simRate` · `_swallow(e)`(삼킨 예외를 진단 기록에 — 빈 catch 대신)
@@ -96,11 +96,16 @@
 - 사이트를 Actions 로 배포하게 바꾼 뒤(Settings → Pages → Source: GitHub Actions · docs/OPERATIONS.md)에는
   `deploy.yml` 이 배포마다 번호에 꼬리를 붙이고 CI 도 '올렸는지' 검사를 건너뛴다 — 그때부터는 올리지 않아도 된다.
   그 전('Deploy from a branch')에는 아래처럼 꼭 올린다.
-- 앱 파일을 고치면 `sw.js` 의 `CACHE`(vfr-flight-vNNN)와 `index.html` 스크립트 꼬리표(`js/…js?v=NNN`)를
-  **같은 번호로 함께** 올린다 — `tests/check-swver.mjs` 가 둘이 다르면 실패시킨다.
-  (배포 직후 새 index.html 이 브라우저 캐시의 옛 JS 와 섞여 버튼이 듣지 않는 일을 막는다)
-  예: `sed -i "s/vfr-flight-v500/vfr-flight-v501/" sw.js && sed -i 's/\.js?v=500"/.js?v=501"/g' index.html`
-  또는 `node tools/bump-cache.mjs`(하나 올림 · 둘을 함께).
+- 앱 파일을 고치면 `node tools/bump-cache.mjs` 로 `sw.js` 의 `CACHE`(vfr-flight-vNNN)를 올리고 지문을 다시 적는다(손으로 sed 하지 않는다) —
+  `tests/check-swver.mjs` 가 번호를 안 올렸거나 꼬리표(`?v=`)가 그 파일 지문과 다르면 실패시킨다
+  (배포 직후 새 index.html 이 브라우저 캐시의 옛 JS 와 섞여 버튼이 듣지 않는 일을 막는다).
+- 바뀐 파일만 받기(관리 1 · 3 · 4): 파일마다 내용 지문(SHA-256 앞 12자)을 sw.js `HASH` · 스크립트 꼬리표 `?v=<지문>` 에 적고 판 번호는
+  `<meta name="app-ver">`(🩺 진단 `_diagVer()`)에 둔다 — `tools/content-hash.mjs` 한 곳 · 저장소는 `bump-cache`(번호 + 지문) · `gen-core`(지문만)가 적고
+  check-swver · `gen-core --check` 가 어긋나면 실패시킨다(앱 파일을 고친 뒤 `node tools/bump-cache.mjs`) · 배포본은 stamp-cache 가 줄인 파일로 다시 적는다.
+  서비스 워커는 바뀐 파일만 받고 나머지는 옛 캐시에서 옮긴다. 쓸 때 읽는 라이브러리(LIB_SRC · LIB_CSS)는 sw.js `LAZY`(gen-core 가 만든다 ·
+  설치 때 받지 않음 · 🩺 '오프라인 준비'가 받는다) · 사이트에 쓰지 않는 저장소 파일은 `tools/build-dist.mjs` SKIP · DROP 에 더한다.
+- 소리(관리 2): 원본 WAV(22.05kHz 모노 · 끊김 없이 되풀이)는 `tools/sounds/` 에 두고 `node tools/sounds/encode.mjs`(ffmpeg)로
+  `sounds/*.mp3`(두 바퀴 · 64kbps) · `js/00-ui.js SND_LOOP_N`(표본 수)을 만든다 — `--check` 가 npm run check 에 있다.
 - Flightsimulator 로 손으로 복사(자동 복사가 안 돌 때만): `node tools/sync-fs.mjs ../flightsimulator`(미리보기 `--dry` · 같은지 `--verify`) — 그 저장소의 .git · .github · CLAUDE.md 등은 그대로 둔다.
 
 ### 관리 도구 (docs/OPERATIONS.md)

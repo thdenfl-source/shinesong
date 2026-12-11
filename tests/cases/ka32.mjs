@@ -162,7 +162,7 @@ export async function run(page, t) {
   // 사람이 볼 그림(KA_SHOT=경로 — 검사에서는 쓰지 않는다)
   t.eq(await page.evaluate(() => [!!document.querySelector('#sim-ckpit #ck-frm-ka32'), !document.querySelector('#sim-ckpit #ck-frm-s92'), simEyeM()].join()), 'true,true,3.3',
     '조종석 창틀 — KA-32 평면 유리(눈썹 창 가로대 · 곧은 문 기둥 · 발밑 창 틀) · 눈높이 3.3m');
-  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/ka32-ground.wav sounds/ka32-flight.wav', '소리 — 동축 반전 합성 소리(sounds/ka32-synth.py)');
+  t.eq(await page.evaluate(() => sndFiles().gnd + ' ' + sndFiles().air), 'sounds/ka32-ground.mp3 sounds/ka32-flight.mp3', '소리 — 동축 반전 합성 소리(tools/sounds/ka32-synth.py)');
   // 동축 반전 특성(14-simmode.js simHand · simCoax) — 꼬리로터 현상이 없고 · 오토로테이션 저속에서 페달이 거꾸로 · 속도가 붙으면 방향타
   const CX = await page.evaluate(() => {
     const rc0 = rotorChar; rotorChar = true; rcOpt.collYaw = true;

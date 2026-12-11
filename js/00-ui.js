@@ -285,6 +285,25 @@ function appAudioResume(ac = _appAc) {
   return ac;
 }
 ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => appAudioResume(), { capture: true, passive: true }));
+// ── 되풀이 소리 파일(관리 2) — sounds/*.mp3 는 한 바퀴(tools/sounds/*.wav 원본)를 두 번 이어 담았다(tools/sounds/encode.mjs · WAV 의 ⅓).
+//   MP3 는 앞뒤에 빈 틈(인코더 지연 · 채움)이 붙을 수 있어 통째로 되풀이하면 '툭' 한다 → 가운데서 꼭 한 바퀴만 되풀이한다.
+//   sndLoadBuf(ctx, url) — 받아 풀기(옛 사파리는 decodeAudioData 가 약속을 돌려주지 않아 콜백으로) · sndLoopSrc(ctx, buf, url) →
+//   { src, at } 되풀이 소스(loopStart · loopEnd 를 건다 — src.start(0, at) 로 가운데서 시작) · 표에 없는 것은 통째로 되풀이한다
+const SND_LOOP_N = { 'apu-run': 79588, 'as565-flight': 132300, 'as565-ground': 132300, 'b206-flight': 132300, 'b206-ground': 132300, 'cn235-flight': 132300, 'cn235-ground': 132300, 'heli-flight': 252047, 'heli-ground': 166904, 'ka32-flight': 132300, 'ka32-ground': 132300, 'pa-siren': 100548, 'pa-trill': 73608, 's92-flight': 132300, 's92-ground': 132300 };
+function sndLoadBuf(ctx, url) {
+  return fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)));
+}
+function sndLoopPts(buf, url) {
+  const n = SND_LOOP_N[String(url || '').replace(/^.*\//, '').replace(/\.\w+$/, '')], D = buf.duration, L = n / 22050;
+  if (!n || D < L * 1.5) return [0, D];                                    // WAV · 한 바퀴만 든 것
+  const s = (D - L) / 2; return [s, s + L];
+}
+function sndLoopSrc(ctx, buf, url) {
+  const src = ctx.createBufferSource(), p = sndLoopPts(buf, url);
+  src.buffer = buf; src.loop = true; src.loopStart = p[0]; src.loopEnd = p[1];
+  return { src, at: p[0] };
+}
 //   appBeep([[Hz, 시작 s, 길이 s], …], { type, vol, ramp, decay, wake, ac }) — 짧은 경고음 · 신호음
 //     장치가 깨어 있지 않으면 울리지 않는다(밀린 소리가 한꺼번에 나지 않게 · wake: true 면 깨우고 울린다)
 //     decay: true — 끝을 지수로 줄인다(딩 소리) · 아니면 ramp 초 만에 켜고 끈다
