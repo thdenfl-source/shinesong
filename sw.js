@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v959';
+const CACHE = 'vfr-flight-v960';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 const CORE  = [
   './index.html',
@@ -18,6 +18,7 @@ const CORE  = [
   './vendor/qrcode.js',
   './vendor/jsQR.min.js',
   './vendor/leaflet-velocity.min.js',
+  './vendor/html2canvas.min.js',
   './vendor/leaflet-velocity.min.css',
   './docs/instructor-manual.html',
   // AIP 데이터 — 코드보다 먼저 로드된다
@@ -113,6 +114,7 @@ const CORE  = [
   './js/31b-help-guide.js',
   './js/80-maint.js',
   './js/80b-maint-ui.js',
+  './js/80c-maint-rec.js',
   './js/32-callout.js',
   './js/33-train4.js',
   './js/34-infra.js',

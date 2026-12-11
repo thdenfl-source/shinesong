@@ -33,6 +33,8 @@ const EXE = process.env.CHROMIUM_PATH;   // 시스템 크로미움을 쓸 때
 const browser = withAppHooks(await chromium.launch({
   ...(EXE ? { executablePath: EXE } : {}),
   args: ['--no-sandbox'],
+  // 내려받는 파일 이름에 한글이 들어간다(🔧 정비 그림 등) — 로캘이 비면(C) Chromium 이 이름을 'download' 로 바꾼다
+  env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' },
 }));   // 검사 손잡이(tests/lib/app-hooks.js)를 모든 검사 창에 먼저 넣는다(최적화 15)
 
 let total = 0, failed = 0;

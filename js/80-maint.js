@@ -281,7 +281,7 @@ async function mtReadFiles(files, tz = 9) {
   return { flights: out, err: err || (bad.length && !out.length ? bad.join('\n') : ''), bad };
 }
 
-// ── 엔진 추세 — 비행마다 요약 하나(이 기기 localStorage mtTrend · 위치 없음) ──
+// ── 엔진 추세 — 비행마다 요약 하나(💾 기록 저장을 누른 비행 · 이 기기 localStorage mtTrend 에 모아 두고 컴퓨터의 기록 파일과 맞춘다 — 80c-maint-rec.js · 위치 없음) ──
 //   같은 토크 띠(로터 토크 10% 폭 · 두 엔진 · 공중 · 3초 사이 토크 변화 3% 아래)에서 엔진마다 TOT · NG · 연료 흐름 가운데값과
 //   1번 − 2번 TOT 차 — 외기 온도(HUMS 자료에 없다)에 따른 오르내림은 두 엔진이 함께 겪으므로 차를 보면 한 엔진만의 변화가 드러난다
 function mtSummary(F, A) {
@@ -304,19 +304,28 @@ function mtSummary(F, A) {
     appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)) };
 }
 function mtTrendAll() { const a = lsJson(MT_KEY_TREND, []); return Array.isArray(a) ? a : []; }
-function mtTrendPut(sum) {
-  const a = mtTrendAll().filter(s => s.id !== sum.id); a.push(sum); a.sort((x, y) => x.t0 - y.t0);
+// 여럿을 한 번에(같은 비행 id 는 새 것으로) — 기록 폴더를 읽을 때 수백 개를 한 번만 적는다
+function mtTrendPutAll(list) {
+  const ids = new Set(list.map(s => s.id)), a = mtTrendAll().filter(s => !ids.has(s.id)).concat(list);
+  a.sort((x, y) => x.t0 - y.t0);
   if (a.length > MT_TREND_MAX) a.splice(0, a.length - MT_TREND_MAX);
   lsSetJson(MT_KEY_TREND, a); return a.length;
 }
 function mtTrendDel(id) { lsSetJson(MT_KEY_TREND, mtTrendAll().filter(s => s.id !== id)); }
 function mtTrendClear() { lsDel(MT_KEY_TREND); }
-// 들여오기 — 내보낸 JSON({ kind: 'mt-trend', list }) · 같은 비행(id)은 새 것으로
+// 기록 파일 읽기 — 비행 하나(💾 기록 저장 { kind: 'mt-flight', sum }) · 여럿({ kind: 'mt-flights', list }) · 예전 내보내기({ kind: 'mt-trend', list }) · 배열
+//   → 요약 배열(id · t0 가 있는 것만) · 기록 파일이 아니면 null
+function mtRecParse(txt) {
+  let o; try { o = JSON.parse(txt); } catch (e) { return null; }
+  const one = x => x && x.kind === 'mt-flight' ? x.sum : x;
+  const L = o && o.kind === 'mt-flight' ? [o.sum] : Array.isArray(o) ? o : o && Array.isArray(o.list) ? o.list.map(one) : null;
+  return L ? L.filter(s => s && typeof s.id === 'string' && Number.isFinite(s.t0)) : null;
+}
+// 들여오기 — 위 형식 · 같은 비행(id)은 새 것으로 · 기록 파일이 아니면 −1
 function mtTrendImport(txt) {
-  let o; try { o = JSON.parse(txt); } catch (e) { return -1; }
-  const list = Array.isArray(o) ? o : o && Array.isArray(o.list) ? o.list : null; if (!list) return -1;
-  let n = 0; list.forEach(s => { if (s && typeof s.id === 'string' && Number.isFinite(s.t0)) { mtTrendPut(s); n++; } });
-  return n;
+  const L = mtRecParse(txt); if (!L) return -1;
+  if (L.length) mtTrendPutAll(L);
+  return L.length;
 }
 // 한 줄(값 배열)에서 마지막 값이 앞 값들(4개 이상)의 평균 ± 2σ 밖인가 · 기울기(비행 10번마다)
 function mtTrendStat(v) {

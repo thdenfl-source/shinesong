@@ -12,7 +12,7 @@ export async function run(page, t) {
   const p = await page.context().browser().newPage({ viewport: { width: 1280, height: 860 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   try {
-    await p.addInitScript(() => { try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrChooseAgain', '1'); localStorage.removeItem('mtTrend'); localStorage.removeItem('mtCfg'); } catch (e) { /* 그만 */ } });
+    await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrChooseAgain', '1'); localStorage.removeItem('mtTrend'); localStorage.removeItem('mtCfg'); } catch (e) { /* 그만 */ } });
     await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await ready(p);
 
     // ── 1 입구 — 처음 화면 기종 아래 🔧 MAINTENANCE · 프로그램은 누를 때 읽는다 · 시작 잠금 덮개 위에 뜬다 ──
@@ -20,7 +20,7 @@ export async function run(page, t) {
       const b = document.getElementById('gate-maint'), f = document.getElementById('gate-box');
       return { locked: window.gateLocked === true, choose: f.classList.contains('choose'), vis: b.offsetParent !== null, inMode: !!b.closest('#gate-mode'),
         after: !!(document.getElementById('gate-ac').compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), notMode: !b.classList.contains('gate-mode-btn'),
-        lazy: typeof mtShow === 'undefined' && typeof mtAnalyze === 'undefined' && document.querySelectorAll('script[data-lazy="maint"][type="text/plain"]').length === 2 };
+        lazy: typeof mtShow === 'undefined' && typeof mtAnalyze === 'undefined' && [...document.querySelectorAll('script[data-lazy="maint"]')].filter(s => s.type === 'text/plain' && /\/80[a-z]?-maint/.test(s.getAttribute('src'))).length >= 2 };
     });
     t.ok(g.locked && g.choose && g.vis && g.inMode && g.after && g.notMode, `처음 화면 기종 고르기 아래 🔧 MAINTENANCE 단추 ${JSON.stringify(g)}`);
     t.ok(g.lazy, '정비 프로그램(80-maint · 80b-maint-ui)은 처음에 읽지 않는다 — 누를 때 읽는다');
@@ -52,11 +52,12 @@ export async function run(page, t) {
     // ── 3 한 비행 읽기 — 숫자(가짜 HUMS: 제자리 40초 66% · 순항 52% · 강하 −1500fpm 30kt 로 내려앉음 · 정지 전 식힘 10초) ──
     const A = await p.evaluate(async () => {
       const f = humsFakeMake(), n = await _mtLoad([new File([f.u8], 'MFLIT.HSD'), new File([f.ident], 'IDENT.HSD')]);
-      const F = _mtF(), a = F.A, fu = a.fuel;
+      const F = _mtF(), a = F.A, fu = a.fuel, msg = document.getElementById('mt-msg').textContent, pre = mtTrendAll().length;
+      _mtRec.dir = mtFakeDir(); _mtRec.perm = 'granted'; await mtRecSave([F]);   // 확인한 뒤 💾 기록 저장(가짜 기록 폴더 — 80c-maint-rec.js · 검사 '정비 기록 · 그림')
       return { n, name: F.name, ev: a.ev.map(e => `${e.lv}:${e.k}:${e.n}`), st: a.starts.map(s => [s.n, s.a, s.t60, Math.round(s.pk)]), sh: a.shuts.map(s => [s.n, s.cool]),
         mx: [a.mx[1].tq, Math.round(a.mx[1].tgt), Math.round(a.mx[2].ff)], ph: Object.fromEntries(Object.entries(fu.F).map(([k, v]) => [k, v.s])),
         hovFuel: fu.F.hov.f1 + fu.F.hov.f2, tot: fu.tot, legs: fu.legs.length, appr: a.appr.map(x => ({ kind: x.kind, s: x.s, e: x.e, score: x.score, maxRod: x.maxRod, tdKt: Math.round(x.tdKt) })),
-        hov: a.hov.map(h => ({ score: h.score, r95: h.r95, tq: h.tq, dur: h.dur })), split: [a.split.m, a.split.sd, a.split.idx.length], msg: document.getElementById('mt-msg').textContent,
+        hov: a.hov.map(h => ({ score: h.score, r95: h.r95, tq: h.tq, dur: h.dur })), split: [a.split.m, a.split.sd, a.split.idx.length], msg, pre,
         sum: mtTrendAll(), body: document.getElementById('mt-body').textContent };
     });
     t.ok(A.n === 1 && /^KUH 1001 2026-12-02 09:30 #7$/.test(A.name), `비행 하나 — "${A.name}"`);
@@ -71,12 +72,12 @@ export async function run(page, t) {
     t.ok(A.hov.length === 1 && A.hov[0].score === 100 && A.hov[0].r95 < 0.01 && Math.abs(A.hov[0].tq - 66) < 0.01, `제자리 — 흔들림 없음 100점 ${JSON.stringify(A.hov)}`);
     t.ok(A.split[0] === 0 && A.split[1] === 0 && A.split[2] === 160, `TQ 분할 — 공중 두 엔진 160초 · 차 0 ${JSON.stringify(A.split)}`);
     const s0 = A.sum[0] || { eng: [] };
-    t.ok(A.sum.length === 1 && s0.eng[0].b[60].tgt === 564 && s0.eng[0].b[50].tgt === 508 && s0.eng[1].b[40].tgt === 460 && s0.dTgt[50] === 0 &&
+    t.ok(A.pre === 0 && A.sum.length === 1 && s0.eng[0].b[60].tgt === 564 && s0.eng[0].b[50].tgt === 508 && s0.eng[1].b[40].tgt === 460 && s0.dTgt[50] === 0 &&
       s0.eng[0].st.pk === 360 && s0.eng[1].st.t60 === 0 && s0.appr === 35 && s0.hov === 100 && s0.cau === 2 && s0.exc === 0,
-      `엔진 추세 요약이 저절로 쌓인다 — 토크 띠 60/50/40% 의 TOT 564/508/460°C · 시동 · 점수`);
+      `엔진 추세 요약 — 읽기만 해서는 쌓이지 않고(${A.pre}) 💾 기록 저장하면 들어간다 · 토크 띠 60/50/40% 의 TOT 564/508/460°C · 시동 · 점수`);
     const js = JSON.stringify(A.sum);
     t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(js) && js.length < 4000, `엔진 추세 요약에는 위치 · 원자료가 없다(${js.length}자)`);
-    t.ok(/초과 0/.test(A.msg) && /주의 2/.test(A.msg) && /항적/.test(A.body) && /엔진 최대/.test(A.body), `읽은 뒤 알림 · 개요 — ${A.msg}`);
+    t.ok(/초과 0/.test(A.msg) && /주의 2/.test(A.msg) && /기록 저장/.test(A.msg) && /항적/.test(A.body) && /엔진 최대/.test(A.body), `읽은 뒤 알림 · 개요 — ${A.msg}`);
 
     // ── 4 탭마다 그림 · 표 ──
     const T = await p.evaluate(async () => {
@@ -145,6 +146,7 @@ export async function run(page, t) {
       const parts = [0, 1, 0, 1, 0, 15].map((o, k) => humsFakeMake({ ses: 20 + k, day: [2026, 11, 20 + k], tgtOff: [o, 0], end: k === 5 }).u8);
       const u8 = new Uint8Array(parts.reduce((s, x) => s + x.length, 0)); let at = 0; parts.forEach(x => { u8.set(x, at); at += x.length; });
       await _mtLoad([new File([u8], 'MFLIT.HSD'), new File([humsFakeMake().ident], 'IDENT.HSD')]);
+      await mtRecSave(_mt.F.filter(f => f.H.session >= 20));
       const all = mtTrendAll(), st = mtTrendStat(all.map(s => s.dTgt[50]));
       const w = document.getElementById('mt-wrap'); w.querySelector('[data-mt="tab:tr"]').click();
       const o = { n: all.length, st, flag: /2σ 밖/.test(document.getElementById('mt-body').textContent), cv: w.querySelectorAll('canvas[id^="mt-tr-"]').length, rows: w.querySelectorAll('[data-mt^="trdel:"]').length };
@@ -154,12 +156,13 @@ export async function run(page, t) {
       const c = w.querySelector('[data-mt="tr:clr"]'); c.click(); o.ask = mtTrendAll().length === 6 && /한 번 더/.test(c.textContent);
       w.querySelector('[data-mt="tr:clr"]').click(); o.cleared = mtTrendAll().length;
       o.imp = mtTrendImport(dl[0][1]); o.after = mtTrendAll().length; o.bad = mtTrendImport('{"x":1}');
-      w.querySelector('[data-mt="tab:tr"]').click(); w.querySelector('[data-mt^="trdel:"]').click(); o.del = mtTrendAll().length;
+      w.querySelector('[data-mt="tab:tr"]').click(); w.querySelector('[data-mt^="trdel:"]').click(); o.del1 = mtTrendAll().length;   // 한 번 더 눌러야 지운다
+      w.querySelector('[data-mt^="trdel:"]').click(); o.del = mtTrendAll().length;
       return o;
     });
     t.ok(Z.n === 6 && Z.st.flag && Z.st.last === 15 && Z.flag && Z.cv === 6 && Z.rows === 6, `엔진 추세 — 비행 6 · TOT 차 마지막 ${Z.st.last}°C(앞 ${Z.st.m.toFixed(1)} ± ${Z.st.sd.toFixed(2)}) ⚠ 2σ 밖 · 그래프 ${Z.cv}`);
-    t.ok(/\.json$/.test(Z.file) && Z.kind === 'mt-trend' && Z.list === 6 && Z.ask && Z.cleared === 0 && Z.imp === 6 && Z.after === 6 && Z.bad === -1 && Z.del === 5,
-      `내보내기(${Z.file}) · 모두 지우기(두 번 눌러) · 들여오기 · 하나 지우기 ${JSON.stringify(Z)}`);
+    t.ok(/\.json$/.test(Z.file) && Z.kind === 'mt-trend' && Z.list === 6 && Z.ask && Z.cleared === 0 && Z.imp === 6 && Z.after === 6 && Z.bad === -1 && Z.del1 === 6 && Z.del === 5,
+      `내보내기(${Z.file}) · 화면에서 지우기(두 번 눌러) · 들여오기 · 하나 지우기(두 번 눌러) ${JSON.stringify(Z)}`);
 
     // ── 8 기준 — 바꾸면 이 기기에 남고 다시 분석 · 기본값으로 ──
     const C = await p.evaluate(() => {

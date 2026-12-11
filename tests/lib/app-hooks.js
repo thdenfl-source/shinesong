@@ -160,6 +160,18 @@ function humsFakeMake(o = {}) {
   const tot = chunks.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(tot); let at = 0; chunks.forEach(c => { u8.set(c, at); at += c.length; });
   return { u8, prof, ident: new TextEncoder().encode(`ACFT KUH-1CG\nTAIL ${o.tail || 'KUH 1001'}\n`) };
 }
+// ── js/80c-maint-rec.js ──
+// 가짜 기록 폴더(File System Access 의 폴더 손잡이 모양) — 💾 기록 저장 · 다시 읽기 · 지우기를 디스크 없이 본다. files: 이름 → 글
+function mtFakeDir(name = 'HUMS 기록') {
+  const files = new Map();
+  const fh = n => ({ kind: 'file', name: n, getFile: async () => new File([files.get(n) || ''], n),
+    createWritable: async () => { let buf = ''; return { write: async d => { buf += typeof d === 'string' ? d : await new Response(d).text(); }, close: async () => { files.set(n, buf); } }; } });
+  return { kind: 'directory', name, files,
+    getFileHandle: async (n, o) => { if (!files.has(n)) { if (!(o && o.create)) throw new DOMException('없음', 'NotFoundError'); files.set(n, ''); } return fh(n); },
+    removeEntry: async n => { if (!files.delete(n)) throw new DOMException('없음', 'NotFoundError'); },
+    values: async function* () { for (const n of [...files.keys()]) yield fh(n); },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted' };
+}
 
 // ── js/33-train4.js ──
 // 바로 띄운 교통은 ENV 교통량에 더해진다 — 그만큼 교통량 칸을 넓혀 두어 지우지 않게

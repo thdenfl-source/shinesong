@@ -1,0 +1,123 @@
+// 🔧 MAINTENANCE — 💾 기록 저장(이 컴퓨터) · 📉 엔진 추세 · 🖼 그림 저장(js/80c-maint-rec.js)
+//   HUMS 를 읽기만 해서는 추세에 들어가지 않고, 확인한 뒤 💾 기록 저장을 누르면 기록 폴더(크롬 · 엣지 — 검사는 가짜 폴더 mtFakeDir)
+//   또는 내려받은 파일(폴더를 못 쓰는 브라우저)에 비행 요약이 남고 추세에 들어간다. 탭은 PNG 로 저장 · 공유한다.
+//   실제 HUMS 자료는 쓰지 않는다 — tests/lib/app-hooks.js humsFakeMake(가짜 MFLIT).
+export const name = '정비 기록 · 그림';
+import fs from 'node:fs';
+
+const ready = p => p.waitForFunction(() => typeof S === 'object' && S !== null && !!document.getElementById('gate-maint'), null, { timeout: 45000, polling: 100 });
+const until = (p, f, arg, ms = 15000) => p.waitForFunction(f, arg, { timeout: ms, polling: 50 }).then(() => true).catch(() => false);
+const load = (p, o) => p.evaluate(async o => { const f = humsFakeMake(o); return _mtLoad([new File([f.u8], 'MFLIT.HSD'), new File([f.ident], 'IDENT.HSD')]); }, o);
+// PNG 머리(IHDR)의 가로 · 세로
+const pngWH = b => b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null;
+
+export async function run(page, t) {
+  const url = page.url();
+  const p = await page.context().browser().newPage({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  try {
+    // 맨 위 창에서만 — html2canvas 가 그림을 만들 때 잠깐 여는 iframe 에서 돌면 모아 둔 추세를 지운다
+    await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrChooseAgain', '1'); localStorage.removeItem('mtTrend'); localStorage.removeItem('mtCfg'); } catch (e) { /* 그만 */ } });
+    await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await ready(p);
+    await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]'); await p.click('#gate-maint');
+    t.ok(await until(p, () => typeof mtRecSave === 'function' && document.getElementById('mt-wrap').style.display === 'flex'), '정비 프로그램이 뜬다(기록 · 그림 파일도 함께 읽음)');
+
+    // ── 1 읽기만 — 추세에 들어가지 않고 💾 기록 저장 단추가 기다린다 ──
+    await p.evaluate(() => { window.__fd = mtFakeDir('HUMS 기록'); window.showDirectoryPicker = async () => window.__fd; });
+    await load(p, {});
+    const a = await p.evaluate(() => { const b = document.querySelector('#mt-wrap [data-mt="save"]'); return { trend: mtTrendAll().length, save: b && b.textContent, hot: b && b.classList.contains('mt-hot'),
+      snap: !!document.querySelector('#mt-wrap [data-mt="snap"]'), msg: document.getElementById('mt-msg').textContent }; });
+    t.ok(a.trend === 0 && /기록 저장/.test(a.save) && a.hot && a.snap && /기록 저장/.test(a.msg), `읽기만 해서는 추세에 없다 · 💾 기록 저장 · 🖼 그림 저장 단추 ${JSON.stringify(a)}`);
+
+    // ── 2 💾 기록 저장 — 처음이면 기록 폴더를 고르고 비행마다 파일 하나(요약만 · 위치 없음) ──
+    await p.click('#mt-wrap [data-mt="save"]');
+    await until(p, () => mtTrendAll().length === 1);
+    const b = await p.evaluate(() => {
+      const names = [...window.__fd.files.keys()], J = names[0] ? JSON.parse(window.__fd.files.get(names[0])) : {}, F = _mtF();
+      return { names, kind: J.kind, ac: J.ac, id: J.sum && J.sum.id === F.id, tgt: J.sum && J.sum.eng[0].b[60].tgt, txt: window.__fd.files.get(names[0]) || '',
+        btn: document.querySelector('#mt-wrap [data-mt="save"]').textContent, opt: document.querySelector('#mt-wrap select[data-mtsel="f"] option:checked').textContent, msg: document.getElementById('mt-msg').textContent };
+    });
+    t.ok(b.names.length === 1 && /^HUMS_KUH-1001_20261202_\d{6}\.json$/.test(b.names[0]) && b.kind === 'mt-flight' && b.ac === 'aw189' && b.id && b.tgt === 564,
+      `기록 폴더에 파일 하나 — ${b.names[0]} · ${b.kind} · TOT ${b.tgt}°C`);
+    t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(b.txt) && b.txt.length < 5000, `기록 파일에는 위치 · 원자료가 없다(${b.txt.length}자)`);
+    t.ok(/기록됨/.test(b.btn) && /^✓ /.test(b.opt) && /HUMS 기록/.test(b.msg) && /엔진 추세/.test(b.msg), `저장하면 ✓ 기록됨 · 비행 고르기에 ✓ · 알림 "${b.msg}"`);
+
+    // ── 3 📉 엔진 추세 — 기록 폴더 줄 · 이 화면에서 지워도 폴더에서 다시 읽는다 ──
+    await p.click('#mt-wrap [data-mt="tab:tr"]');
+    const c = await p.evaluate(async () => {
+      const bar = () => (document.querySelector('#mt-wrap .mt-rec') || {}).textContent || '', o = { bar: bar() };
+      mtTrendClear(); _mtBody(); o.cleared = mtTrendAll().length;
+      document.querySelector('#mt-wrap [data-mt="rec:read"]').click();
+      const t0 = Date.now(); while (mtTrendAll().length < 1 && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
+      o.back = mtTrendAll().length; o.rows = document.querySelectorAll('#mt-wrap [data-mt^="trdel:"]').length;
+      return o;
+    });
+    t.ok(/HUMS 기록/.test(c.bar) && /기록 파일 1개/.test(c.bar) && c.cleared === 0 && c.back === 1 && c.rows === 1, `기록 폴더 줄 · 🔄 다시 읽기로 추세가 돌아온다 ${JSON.stringify(c)}`);
+
+    // ── 4 여러 비행 — 💾 모두 n · 하나 지우기(두 번 눌러 · 폴더의 파일도) ──
+    await load(p, { ses: 8, day: [2026, 12, 4] }); await load(p, { ses: 9, day: [2026, 12, 6] });
+    const all = await p.evaluate(() => (document.querySelector('#mt-wrap [data-mt="saveall"]') || {}).textContent || '');
+    await p.click('#mt-wrap [data-mt="saveall"]');
+    await until(p, () => mtTrendAll().length === 3);
+    await p.click('#mt-wrap [data-mt="tab:tr"]');
+    const d = await p.evaluate(async () => {
+      const o = { files: window.__fd.files.size, trend: mtTrendAll().length, gone: !document.querySelector('#mt-wrap [data-mt="saveall"]') };
+      const del = () => document.querySelector('#mt-wrap [data-mt^="trdel:"]');
+      del().click(); o.ask = mtTrendAll().length === 3 && /지울까요/.test(del().textContent);
+      del().click();
+      const t0 = Date.now(); while (window.__fd.files.size > 2 && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
+      o.files2 = window.__fd.files.size; o.trend2 = mtTrendAll().length;
+      return o;
+    });
+    t.ok(/모두 2/.test(all) && d.files === 3 && d.trend === 3 && d.gone, `💾 모두 2 → 파일 3 · 추세 3 ${JSON.stringify(d)}`);
+    t.ok(d.ask && d.files2 === 2 && d.trend2 === 2, '하나 지우기 — 한 번 더 눌러야 지우고, 기록 폴더의 파일도 지운다');
+
+    // ── 5 다시 연 브라우저 — 허용을 잊었으면 🔓 폴더 열기 · 누르면 읽는다 ──
+    const e = await p.evaluate(async () => {
+      let asked = 0; const fd = window.__fd;
+      fd.queryPermission = async () => 'prompt'; fd.requestPermission = async () => { asked++; fd.queryPermission = async () => 'granted'; return 'granted'; };
+      _mtRec.perm = 'prompt'; mtTrendClear(); _mtBody();
+      const o = { hot: !!document.querySelector('#mt-wrap [data-mt="rec:open"].mt-hot') };
+      document.querySelector('#mt-wrap [data-mt="rec:open"]').click();
+      const t0 = Date.now(); while (mtTrendAll().length < 2 && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
+      o.asked = asked; o.trend = mtTrendAll().length; o.perm = _mtRec.perm;
+      return o;
+    });
+    t.ok(e.hot && e.asked === 1 && e.trend === 2 && e.perm === 'granted', `🔓 폴더 열기 — 허용을 묻고 기록을 읽는다 ${JSON.stringify(e)}`);
+
+    // ── 6 폴더를 못 쓰는 브라우저 — 기록 파일을 내려받고, 📂 기록 파일 불러오기로 다시 읽는다 ──
+    await p.evaluate(() => { window.showDirectoryPicker = undefined; _mtRec.dir = null; _mtRec.perm = ''; });
+    await load(p, { ses: 10, day: [2026, 12, 8] });
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#mt-wrap [data-mt="save"]')]);
+    const rec = fs.readFileSync(await dl.path(), 'utf8'), R = JSON.parse(rec);
+    t.ok(/^HUMS_KUH-1001_20261208_\d{6}\.json$/.test(dl.suggestedFilename()) && R.kind === 'mt-flight' && R.sum && R.sum.ses === 10,
+      `폴더를 못 쓰면 기록 파일을 내려받는다 — ${dl.suggestedFilename()}`);
+    await p.click('#mt-wrap [data-mt="tab:tr"]');
+    const g = await p.evaluate(() => ({ bar: document.querySelector('#mt-wrap .mt-rec').textContent, n: mtTrendAll().length }));
+    await p.evaluate(() => { mtTrendClear(); _mtBody(); });
+    const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 10000 }), p.click('#mt-wrap [data-mt="rec:file"]')]);
+    t.ok(fc.isMultiple(), '📂 기록 파일 불러오기 — 여럿을 고른다');
+    await fc.setFiles([{ name: 'rec.json', mimeType: 'application/json', buffer: Buffer.from(rec) }, { name: 'memo.txt', mimeType: 'text/plain', buffer: Buffer.from('메모') }]);
+    await until(p, () => mtTrendAll().length === 1);
+    const h = await p.evaluate(() => ({ n: mtTrendAll().length, ses: (mtTrendAll()[0] || {}).ses, msg: document.getElementById('mt-msg').textContent }));
+    t.ok(/내려받습니다/.test(g.bar) && g.n === 3 && h.n === 1 && h.ses === 10 && /비행 1개/.test(h.msg) && /건넜습니다/.test(h.msg), `안내 · 불러오기(기록 아닌 파일은 건넘) ${JSON.stringify(h)}`);
+
+    // ── 7 🖼 그림 저장 — 지금 탭을 PNG 로 · 공유할 수 있는 곳이면 📤 공유 ──
+    await p.evaluate(() => { window.__shared = ''; navigator.canShare = () => true; navigator.share = async o => { window.__shared = o.files[0].name; }; });
+    await p.click('#mt-wrap [data-mt="tab:ex"]');
+    const [png] = await Promise.all([p.waitForEvent('download', { timeout: 45000 }), p.click('#mt-wrap [data-mt="snap"]')]);
+    const wh = pngWH(fs.readFileSync(await png.path()));
+    t.ok(/^HUMS_KUH-1001-2026-12-08-09-30-10_한계-초과\.png$/.test(png.suggestedFilename()) && wh && wh[0] >= 1000 && wh[1] >= 300,
+      `한계 · 초과 탭 → ${png.suggestedFilename()} (${wh && wh.join('×')})`);
+    await until(p, () => !!document.querySelector('#mt-msg [data-mt="share"]'), null, 5000);
+    await p.click('#mt-msg [data-mt="share"]');
+    t.ok(await until(p, n => window.__shared === n, png.suggestedFilename(), 5000), '📤 공유 — 저장한 그림 파일을 보낸다');
+    const full = await p.evaluate(() => { const b = document.getElementById('mt-body'); return { sh: b.scrollHeight, ch: b.clientHeight }; });
+    await p.click('#mt-wrap [data-mt="tab:tr"]');
+    const [png2] = await Promise.all([p.waitForEvent('download', { timeout: 45000 }), p.click('#mt-wrap [data-mt="snap"]')]);
+    const wh2 = pngWH(fs.readFileSync(await png2.path()));
+    t.ok(/^HUMS_기체-KUH-1001-저장한-비행_엔진-추세\.png$/.test(png2.suggestedFilename()) && wh2 && wh2[0] >= 1000 && wh2[1] >= 600, `엔진 추세 탭도 그림으로 — ${png2.suggestedFilename()} (${wh2 && wh2.join('×')})`);
+    t.ok(!wh || full.sh <= full.ch + 2 || wh[1] >= full.sh, `화면에서 넘치는 탭도 끝까지 담는다(내용 ${full.sh}px · 그림 ${wh && wh[1]}px)`);
+    t.eq(errs.join(' | '), '', '페이지 오류 없음');
+  } finally { await p.close(); }
+}

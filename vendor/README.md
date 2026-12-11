@@ -17,6 +17,7 @@
 | pdf.min.js · pdf.worker.min.js | 3.11.174 | 차트 PDF 뷰어 |
 | qrcode.js (qrcode-generator) | 1.4.4 | 교관 기기 연결 QR 만들기(필요할 때만 읽는다 · 33-train4.js) |
 | jsQR.min.js | 1.4.0 | 교관 기기 연결 QR 읽기(카메라 · 필요할 때만 읽는다) — 배포본 dist/jsQR.js 를 terser 로 줄인 것(아래) |
+| html2canvas.min.js | 1.4.1 | 🔧 MAINTENANCE 탭을 그림(PNG)으로(🖼 그림 저장을 누를 때 읽는다 · js/80c-maint-rec.js) — npm 배포본 dist/html2canvas.min.js 그대로 |
 
 각 라이선스는 `licenses/` 에 원본 그대로 두었다(전부 BSD-2/MIT/Apache-2.0 계열).
 
