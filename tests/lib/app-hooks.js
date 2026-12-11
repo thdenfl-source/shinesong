@@ -206,6 +206,54 @@ function humsVibFake(o = {}) {
   }
   return { rtb: R.bytes(), trn: T.bytes(), eng: N.bytes() };
 }
+// ── js/80h-maint-report.js ──
+// 가짜 HUMS 자체 기록(STATUS · ERROR · ALERT) — humsFakeMake 와 같은 세션 · 시계(사건 i = 비행 i 초). ev: [[i, 글, 'status'|'error'|'alert'], …]
+//   ALERT 는 형식을 몰라 o.alertRaw(바이트 배열)를 그대로 넣는다
+function humsLogFake(o = {}) {
+  const SES = o.ses ?? 7, [Y, M, D] = o.day || [2026, 12, 2], clk0 = Math.round((o.hour ?? 9.5) * 3600 * 100), dd = ((Y - 1980) << 9) | (M << 5) | D;
+  const ev = o.ev || [[20, 'Takeoff event', 'status'], [180, 'Landing event', 'status'], [3, 'MCR_Driver.Write Error, Try=1', 'error'], [9, 'MCR_Driver.Write Error, Try=1', 'error'], [120, 'Invalid FDR Buffer write request', 'error']];
+  const F = { status: [], error: [], alert: [] };
+  const rec = (arr, kind, body) => { const h = new Uint8Array(16 + body.length + 4), dv = new DataView(h.buffer); dv.setUint32(0, 0x00010000 | kind); dv.setUint32(4, SES); dv.setUint32(8, 0x0ba6); dv.setUint32(12, body.length); h.set(body, 16); arr.push(h); };
+  const start = () => { const b = new Uint8Array(8), v = new DataView(b.buffer); v.setUint32(0, clk0); v.setUint32(4, dd); return b; };
+  Object.values(F).forEach(a => rec(a, 0x1fe1, start()));
+  ev.forEach(([i, txt, src]) => { const b = new Uint8Array(40).fill(32), v = new DataView(b.buffer); v.setUint32(0, clk0 + i * 100); v.setUint32(4, dd); for (let k = 0; k < Math.min(32, txt.length); k++) b[8 + k] = txt.charCodeAt(k); rec(F[src], 0x1101, b); });
+  if (o.alertRaw) rec(F.alert, 0x1201, new Uint8Array(o.alertRaw));
+  const bytes = a => { a.push(new Uint8Array(16).fill(0xff)); const n = a.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(n); let k = 0; a.forEach(c => { u8.set(c, k); k += c.length; }); return u8; };
+  return { status: bytes(F.status), error: bytes(F.error), alert: bytes(F.alert) };
+}
+// 가짜 CONFIG.HSD — 지어낸 둥근 문턱: 주로터 1R(LAT · VERT · AV) 지상 L2 0.1 · L3 0.15 · 제자리 · 저속 · 순항 L2 0.08 · L3 0.12 ·
+//   꼬리로터 1T RAD L2 0.08 · L3 0.12 · 트랙 벌어짐 L2 2 · L3 3 · 엔진 BB L2 0.4(지상 · 순항) · 구동계 L INPUT GEAR(100) SO1 지상 0.5 · 순항 0.15 ·
+//   한계 초과 표 둘(NR >110% 씀 · NG LIMIT 2 안 씀). 진동 문턱은 TI TMS320C3x 부동소수(80h _mtTiF 의 반대)
+function humsCfgFake() {
+  const ti = v => { if (v == null) return 0x137423f0; if (v === 0) return 0x80000000; const e = Math.floor(Math.log2(v)), m = Math.round((v / 2 ** e - 1) * 2 ** 23); return (((e & 0xff) << 24) | m) >>> 0; };
+  const ch = [], rec = (kind, body) => { const h = new Uint8Array(16 + body.length + 4), dv = new DataView(h.buffer); dv.setUint32(0, 0x00010000 | kind); dv.setUint32(12, body.length); h.set(body, 16); ch.push(h); };
+  const u32 = a => { const b = new Uint8Array(a.length * 4), v = new DataView(b.buffer); a.forEach((x, j) => v.setUint32(j * 4, x >>> 0)); return b; };
+  const txt = (s, n = 32) => { const b = new Uint8Array(n).fill(32); for (let k = 0; k < Math.min(n, s.length); k++) b[k] = s.charCodeAt(k); return b; };
+  const names = [], nm = (id, s) => { names.push([id, s]); return id; };
+  let id = 200; const trio = base => { const a = id; id += 3; nm(a, base + ' L1'); nm(a + 1, base + ' L2'); nm(a + 2, base + ' L3'); return [a + 2, a + 1, a]; };   // [idL3 · idL2 · idL1]
+  const RG = [[1, 'GND'], [2, 'HOV'], [3, 'SLOW'], [4, 'NORM'], [201, 'VH']], rot = []; let row = 1;
+  for (const [base, g, a] of [['1R LAT', [0.1, 0.15], [0.08, 0.12]], ['1R VERT', [0.1, 0.15], [0.08, 0.12]], ['1R AV', [0.1, 0.15], [0.08, 0.12]], ['1T RAD', [0.08, 0.12], [0.08, 0.12]]])
+    for (const [r, rn] of RG) { const v = r === 201 ? [null, null] : r === 1 ? g : a; rot.push(row++, r, 1, ti(v[1]), ti(v[0]), ti(null), ...trio(`${base} ${rn}`), 0); }
+  for (const [r, rn] of RG) { const v = r === 201 ? [null, null] : [2, 3]; rot.push(row++, r, 1, 1, ti(v[1]), ti(v[0]), ti(null), ...trio(`TK SPD ${rn}`), 0); }
+  rec(0x3200, u32(rot));
+  const eng = [1, 4, 8, 1, 2];
+  for (const [sen, en] of [[18, 1], [19, 2]]) for (const r of [1, 5]) { eng.push(sen, r, 1, 1, 1, 0, 0, 3); const ids = trio(`BB ENG${en} ${r === 1 ? 'GND' : 'CR'}`); eng.push(ti(null), 0, ids[2], ti(0.4), 0, ids[1], ti(null), 0, ids[0]); }
+  rec(0x3100, u32(eng));
+  // 구동계 — 부품 100 하나 · 받기 하나 · 자리 1(함께 보는 값 코드 6) · 자리 2(SO1 코드 101) · 파생 10 = (1, 2)
+  const B = [1, 100, 1, 41, 1, 0, 0, 2, 2, 0xbf000000], regl = Array(40).fill(0); regl[0] = 1; regl[4] = 5;
+  B.push(...regl, 1, 10, 1, 10, 2, 1, 6, 1, 0, 2, 101, 1, 0);
+  const sl = B.length; B.push(...Array(42).fill(0));
+  const mo = B.length; B.push(1, 10, 1, nm(630, 'L INPUT GEAR FSA_SO1'), 1);
+  const t1 = B.length; B.push(2, 1, ti(1), 2, ti(0.5)); const t5 = B.length; B.push(2, 1, ti(1), 2, ti(0.15));
+  B[sl] = mo; B[sl + 2] = t1; B[sl + 6] = t5;
+  rec(0x3303, u32([1, 100, 3, ...B]));
+  const ex = []; [[1, 110, 1, 'NR >110%'], [8, 99, 4, 'ENGINE 1 NG LIMIT 2 (NO USE)']].forEach(([i, thr, use, n]) => { const b = new Uint8Array(44), v = new DataView(b.buffer); v.setUint32(0, i); v.setFloat32(4, thr); v.setUint32(8, use); b.set(txt(n), 12); ex.push(b); });
+  rec(0x1023, new Uint8Array(ex.flatMap(b => [...b])));
+  rec(0x1026, new Uint8Array(names.flatMap(([i, s]) => [...u32([i, 4]), ...txt(s)])));
+  ch.push(new Uint8Array(16).fill(0xff));
+  const n = ch.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(n); let k = 0; ch.forEach(c => { u8.set(c, k); k += c.length; });
+  return u8;
+}
 // ── js/80c-maint-rec.js ──
 // 가짜 기록 폴더(File System Access 의 폴더 손잡이 모양) — 💾 기록 저장 · 다시 읽기 · 지우기를 디스크 없이 본다. files: 이름 → 글
 function mtFakeDir(name = 'HUMS 기록') {

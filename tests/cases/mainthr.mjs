@@ -43,7 +43,7 @@ export async function run(page, t) {
     await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]');
     t.ok(await open(p), '🔧 HUMS 분석이 뜬다');
     const tb = await p.evaluate(() => [...document.querySelectorAll('#mt-wrap .mt-tabs [data-mt^="tab:"]')].map(b => b.textContent));
-    t.ok(tb.length === 9 && /비행시간 관리/.test(tb[1]), `탭 — 개요 다음 ⏱ 비행시간 관리 (${tb.join(' · ')})`);
+    t.ok(tb.length === 10 && /비행시간 관리/.test(tb[1]), `탭 — 개요 다음 ⏱ 비행시간 관리 (${tb.join(' · ')})`);
 
     // ── 2 ⏱ 비행시간 관리 — 이번 비행의 OH · FH · Landing(HUMS 기록으로) ──
     await load(p, { ses: 7, day: [2026, 12, 2] });
@@ -60,10 +60,11 @@ export async function run(page, t) {
       .every(([s, m]) => Object.is(mtHmParse(s), m)) && mtHm(74045) === '1234+05' && mtHm(-130) === '−02+10' && mtHm(0) === '00+00'), '시간 읽기 · 쓰기 — 1234+05 · 1234:05 · 1234.5 시간 · 분 60 은 틀림 · 음수 −02+10');
 
     // ── 3 이전 누계 · 다음 점검 적기 → 누계 · 잔여시간 저절로 ──
-    await put(p, 'oh', '1234+58'); await put(p, 'fh', '1000.5'); await put(p, 'ldg', '10'); await put(p, 'what', '100시간 점검'); await put(p, 'due', '1003+00');
+    await put(p, 'oh', '1234+58'); await put(p, 'fh', '1000.5'); await put(p, 'ldg', '10'); await put(p, 'i0|what', '100시간 점검'); await put(p, 'i0|due', '1003+00');
     const b = await look(p), E = b.ls[b.tail] || {};
     const ex = await p.evaluate(r => ({ oh: mtHm(74098 + r.min.oh), fh: mtHm(60030 + r.min.fh), rem: 60180 - 60030 - r.min.fh, remS: mtHm(60180 - 60030 - r.min.fh) }), r);
-    t.ok(E.oh === 74098 && E.fh === 60030 && E.ldg === 10 && E.due === 60180 && E.what === '100시간 점검' && E.basis === 'fh' && b.inp.fh === '1000+30' && b.inp.oh === '1234+58',
+    const I0 = (E.ins || [])[0] || {};
+    t.ok(E.oh === 74098 && E.fh === 60030 && E.ldg === 10 && I0.due === 60180 && I0.what === '100시간 점검' && I0.basis === 'fh' && b.inp.fh === '1000+30' && b.inp.oh === '1234+58' && b.inp['i0|due'] === '1003+00',
       `칸 → 기체 ${b.tail} 에 기억(분) · 1000.5 시간은 1000+30 으로 ${JSON.stringify(E)}`);
     t.ok(b.kv[0].v === ex.oh && b.kv[1].v === ex.fh && b.kv[2].v === '11회' && b.kv[3].v === ex.remS && b.tiles[3].v === ex.remS && ex.rem > 0 && ex.rem < 600 && /cau/.test(b.tiles[3].cls) && /mt-cau/.test(b.kv[3].cls),
       `누계 OH ${b.kv[0].v} · FH ${b.kv[1].v} · Landing ${b.kv[2].v} · 잔여(FH) ${b.kv[3].v} — 10시간 안이라 노랑`);
@@ -74,11 +75,11 @@ export async function run(page, t) {
     const c2 = await look(p);
     t.ok(c.ls[c.tail].oh === 74098 && c.inp.oh === '1234+58' && /시\+분/.test(c.msg) && c2.ls[c2.tail].ldg === 10 && /정수/.test(c2.msg), `틀린 값 — 알리고 앞 값 그대로 ("${c.msg}" · "${c2.msg}")`);
     // 기준을 OH 로 → 이미 넘었음(빨강)
-    await put(p, 'basis', 'oh');
+    await put(p, 'i0|basis', 'oh');
     const d = await look(p), exo = await p.evaluate(r => mtHm(60180 - 74098 - r.min.oh), r);
-    t.ok(d.inp.basis === 'oh' && d.tiles[3].v === exo && /exc/.test(d.tiles[3].cls) && /mt-exc/.test(d.kv[3].cls) && /넘었/.test(d.tiles[3].sub),
+    t.ok(d.inp['i0|basis'] === 'oh' && d.ls[d.tail].ins[0].due === 60180 && /100시간 점검/.test(d.tiles[3].lab) && d.tiles[3].v === exo && /exc/.test(d.tiles[3].cls) && /mt-exc/.test(d.kv[3].cls) && /넘었/.test(d.tiles[3].sub),
       `기준 OH — 잔여 ${d.tiles[3].v}(넘음 · 빨강)`);
-    await put(p, 'basis', 'fh');
+    await put(p, 'i0|basis', 'fh');
 
     // ── 4 ✓ 이 비행 반영 — 누계를 다음 비행의 이전 값으로 · 두 번 더하지 않음 · ↩ 반영 취소 ──
     await p.click('#mt-body [data-mt="hr:apply"]');

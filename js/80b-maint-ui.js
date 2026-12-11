@@ -77,7 +77,7 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
@@ -200,13 +200,14 @@ function _mtClick(k, b) {
   if (a === 'tab') { _mt.tab = v; _mtRender(); }
   else if (a === 'ac') { _mt.ac = v; _mtRender(); }
   else if (a === 'fs') mtFont(v === '+' ? 1 : v === '-' ? -1 : 0);
-  else if (a === 'hr') mtHrApply(v === 'undo');
+  else if (a === 'hr') mtHrClick(v);
   else if (a === 'ln') { if (_mt.lanes.has(v)) { if (_mt.lanes.size > 1) _mt.lanes.delete(v); } else _mt.lanes.add(v); _mtBody(); }
   else if (a === 'z') { if (v === 'all') { _mt.win = null; _mtDraw(); } else if (v === 'in') _mtZoom(0.5); else if (v === 'out') _mtZoom(2); else _mtPan(v === 'l' ? -0.25 : 0.25); }
   else if (a === 'ev' && F) { const e = F.A.ev[+v]; if (e) _mtGo(F, e.a, e.b, e.pkI); }
   else if (a === 'ap' && F) { const o = F.A.appr[+v]; if (o) _mtGo(F, o.s, o.e, o.s); }
   else if (a === 'hv' && F) { _mt.hv = +v; _mtBody(); }
   else if (a === 'hvgo' && F) { const o = F.A.hov[+v]; if (o) _mtGo(F, o.a, o.b, o.a); }
+  else if (a === 'hsgo' && F) mtHsGo(F, +v);
   else if (a === 'csv' && F) _mtCsv(F);
   else if (a === 'tr') {
     if (v === 'exp') _mtExport();
@@ -441,6 +442,7 @@ const MT_PAGE = {
   tr: { html: _mtTrHtml, draw: _mtTrDraw },
   vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
   hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
+  hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {
@@ -600,6 +602,8 @@ const MT_TR = [
   ['ff', '연료 흐름(같은 토크 띠)', 'pph', (r, b) => [r.eng[0]?.b[b]?.ff, r.eng[1]?.b[b]?.ff]],
   ['stpk', '시동 최고 TOT', '°C', r => [r.eng[0]?.st?.pk, r.eng[1]?.st?.pk]],
   ['st60', '시동 — NG 60% 까지', '초', r => [r.eng[0]?.st?.t60, r.eng[1]?.st?.t60]],
+  ['stlo', '시동 — 점화(TOT 100°C 오름)까지', '초', r => [r.eng[0]?.st?.lo, r.eng[1]?.st?.lo]],
+  ['cool', '정지 전 식힘', '초', r => [r.eng[0]?.cool, r.eng[1]?.cool]],
 ];
 function _mtTrHtml() {
   const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
@@ -612,6 +616,7 @@ function _mtTrHtml() {
       <button type="button" class="mt-btn" data-mt="tr:exp" title="저장한 비행 요약을 모두 파일 하나로(다른 기기로 옮길 때)">⬇ 모두 내보내기</button><button type="button" class="mt-btn" data-mt="tr:clr" title="이 화면의 추세만 지운다 — 컴퓨터의 기록 파일은 그대로">🗑 화면에서 지우기</button></div>
     ${rows.length ? `<div class="mt-grid">${MT_TR.map(([k, n, u, f]) => { const v = rows.map(r => f(r, b));
         return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u)}` : stat(v.map(x => x[0]), u)}</div></div>`; }).join('')}
+      ${mtStartQHtml(rows)}
       <div class="mt-card wide"><h3>저장된 비행 ${rows.length}개 — ${escHtml(_mt.trTail)}</h3><div class="mt-scroll"><table>
         <tr><th>날짜</th><th>세션</th><th class="n">공중</th><th class="n">초과 · 주의</th><th class="n">연료</th><th class="n">TOT 1 · 2(${b}%)</th><th class="n">TOT 차</th><th class="n">분할</th><th class="n">접근 · 제자리</th><th></th></tr>
         ${rows.slice().reverse().map(r => `<tr><td class="n">${day(r.t0)}</td><td>#${r.ses ?? ''}</td><td class="n">${_mtMs(r.airS)}</td><td class="n"><span class="${r.exc ? 'mt-exc' : ''}">${r.exc}</span> · <span class="${r.cau ? 'mt-cau' : ''}">${r.cau}</span></td>
