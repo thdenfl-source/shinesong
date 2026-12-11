@@ -29,11 +29,11 @@ export async function run(page, t) {
     t.ok(await until(p, () => { const w = document.getElementById('mt-wrap'); return w && w.style.display === 'flex'; }), '누르면 정비 프로그램이 뜬다');
     const o = await p.evaluate(() => {
       const w = document.getElementById('mt-wrap'), cs = getComputedStyle(w);
-      return { z: +cs.zIndex, gz: +getComputedStyle(document.getElementById('gate-overlay')).zIndex, tabs: w.querySelectorAll('.mt-tabs [data-mt^="tab:"]').length,
+      return { z: +cs.zIndex, gz: +getComputedStyle(document.getElementById('gate-overlay')).zIndex, tabs: w.querySelectorAll('.mt-tabs [data-mt^="tab:"]').length, ntab: MT_TABS.length,
         ac: (w.querySelector('.mt-ac .on') || {}).textContent, drop: !!w.querySelector('.mt-drop'), locked: window.gateLocked === true, sim: typeof simModeOn !== 'undefined' && !!simModeOn,
         full: w.getBoundingClientRect().width >= innerWidth - 1 && w.getBoundingClientRect().height >= innerHeight - 1 };
     });
-    t.ok(o.z > o.gz && o.full && o.tabs === 10 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
+    t.ok(o.z > o.gz && o.full && o.tabs === o.ntab && o.ntab >= 11 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
       `잠금 덮개 위 온 화면(z ${o.z} > ${o.gz}) · 탭 ${o.tabs} · 기종 ${o.ac} · 비행(시뮬)은 시작하지 않는다 ${JSON.stringify(o)}`);
 
     // ── 2 키 — 뒤의 앱에 닿지 않는다 · Esc 로 처음 화면으로 · 다시 열기 ──
@@ -84,20 +84,20 @@ export async function run(page, t) {
       const w = document.getElementById('mt-wrap'), out = {};
       const ink = id => { const c = document.getElementById(id); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n; };
       out.trk = ink('mt-trk');
-      for (const k of ['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'hs', 'cf']) {
+      for (const k of ['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'ep', 'tr', 'hs', 'cf']) {
         w.querySelector(`[data-mt="tab:${k}"]`).click();
         await new Promise(r => requestAnimationFrame(() => r()));
         out[k] = { txt: document.getElementById('mt-body').textContent.length, on: w.querySelector(`[data-mt="tab:${k}"]`).classList.contains('on') };
       }
       out.inkTs = 0; w.querySelector('[data-mt="tab:ts"]').click(); out.inkTs = ink('mt-ts');
-      out.lanes = w.querySelectorAll('[data-mt^="ln:"]').length;
+      out.lanes = w.querySelectorAll('[data-mt^="ln:"]').length; out.nlane = _mtTsLanes(_mtF()).length; out.allLane = MT_LANES.length;
       w.querySelector('[data-mt="tab:q"]').click(); out.inkHv = ink('mt-hv'); out.qT = document.getElementById('mt-body').textContent;
       w.querySelector('[data-mt="tab:fu"]').click(); out.fuT = document.getElementById('mt-body').textContent;
       w.querySelector('[data-mt="tab:ex"]').click(); out.exT = document.getElementById('mt-body').textContent; out.inkSp = ink('mt-sp');
       return out;
     });
-    t.ok(T.trk > 50 && T.inkTs > 200 && T.inkHv > 20 && T.inkSp > 50 && T.lanes === 12, `그림 — 항적 · 시계열(채널 ${T.lanes}) · 제자리 흩어짐 · TQ1·TQ2 분포 ${JSON.stringify([T.trk, T.inkTs, T.inkHv, T.inkSp])}`);
-    t.ok(['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'hs', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 아홉이 모두 열린다(🌀 진동 · 🩺 HUMS 상태는 파일이 없다는 안내)');
+    t.ok(T.trk > 50 && T.inkTs > 200 && T.inkHv > 20 && T.inkSp > 50 && T.lanes === T.nlane && T.nlane === T.allLane, `그림 — 항적 · 시계열(채널 ${T.lanes}/${T.allLane} — 가짜 자료에 T1 · 오일 · 연료량 · 전파 고도도 있다) · 제자리 흩어짐 · TQ1·TQ2 분포 ${JSON.stringify([T.trk, T.inkTs, T.inkHv, T.inkSp])}`);
+    t.ok(['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'ep', 'tr', 'hs', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 열이 모두 열린다(🌀 진동 · 🩺 HUMS 상태는 파일이 없다는 안내 · 🔥 엔진 성능)');
     t.ok(/착륙/.test(T.qT) && /35/.test(T.qT) && /제자리 1번/.test(T.qT) && /13\.2/.test(T.fuT) && /순항/.test(T.fuT) && /시동 · 정지/.test(T.exT) && /교범 FLM/.test(T.exT),
       '비행 품질 · 연료 · 한계 표에 값과 출처');
 

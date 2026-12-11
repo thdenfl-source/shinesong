@@ -81,6 +81,7 @@
  "mtCfg": "80-maint.js 80b-maint-ui.js",
  "mtFont": "80b-maint-ui.js",
  "mtHours": "80e-maint-hours.js",
+ "mtRtb": "80d-maint-vib.js",
  "mtTrend": "80-maint.js",
  "navStby": "36-kuhsys.js",
  "nightMode": "09-cdu.js",

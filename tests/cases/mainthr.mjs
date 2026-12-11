@@ -42,8 +42,8 @@ export async function run(page, t) {
 
     await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]');
     t.ok(await open(p), '🔧 HUMS 분석이 뜬다');
-    const tb = await p.evaluate(() => [...document.querySelectorAll('#mt-wrap .mt-tabs [data-mt^="tab:"]')].map(b => b.textContent));
-    t.ok(tb.length === 10 && /비행시간 관리/.test(tb[1]), `탭 — 개요 다음 ⏱ 비행시간 관리 (${tb.join(' · ')})`);
+    const tb = await p.evaluate(() => [...document.querySelectorAll('#mt-wrap .mt-tabs [data-mt^="tab:"]')].map(b => b.textContent)), ntab = await p.evaluate(() => MT_TABS.length);
+    t.ok(tb.length === ntab && /비행시간 관리/.test(tb[1]), `탭 — 개요 다음 ⏱ 비행시간 관리 (${tb.join(' · ')})`);
 
     // ── 2 ⏱ 비행시간 관리 — 이번 비행의 OH · FH · Landing(HUMS 기록으로) ──
     await load(p, { ses: 7, day: [2026, 12, 2] });
