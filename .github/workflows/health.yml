@@ -1,0 +1,62 @@
+name: 월간 건강검진
+
+# 관리 16 — 매달 1일 저장소 · CI · 자료 · 라이브러리 상태를 한 장으로 모아 이슈로 올린다(tools/health.mjs) — 지난달 이슈는 닫는다.
+# 관리 15 — 같은 때 다 머지된 브랜치 · 오래된 배포 태그를 정리한다(tools/prune-refs.mjs · 지운 것과 되살리는 줄을 이슈에 적는다).
+#   손으로: Actions → 월간 건강검진 → Run workflow(정리를 끄면 보고만 한다)
+#   PR 머지를 막지 않는다(필수 검사가 아니다).
+on:
+  schedule:
+    - cron: '23 0 1 * *'   # 매달 1일 09:23 (한국 시각)
+  workflow_dispatch:
+    inputs:
+      prune:
+        description: '다 머지된 브랜치 · 오래된 배포 태그 정리'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write   # 브랜치 · 태그 지우기
+  issues: write     # 보고 이슈
+  actions: read     # 최근 CI 결과 읽기
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: 건강검진
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: 의존성 설치
+        run: npm ci --no-audit --no-fund
+      - name: 저장소 정리
+        if: github.event_name == 'schedule' || github.event.inputs.prune == 'true'
+        run: |
+          node tools/prune-refs.mjs --apply > prune.txt 2>&1 || echo "정리 실패 — 위 줄을 본다" >> prune.txt
+          cat prune.txt
+      - name: 건강검진 보고서
+        run: |
+          node tools/health.mjs --md health.md
+          if [ -s prune.txt ]; then printf '\n## 이번에 정리한 것\n\n```\n' >> health.md; cat prune.txt >> health.md; printf '```\n' >> health.md; fi
+          printf '\n[실행 기록](%s/%s/actions/runs/%s)\n' "${{ github.server_url }}" "$REPO" "${{ github.run_id }}" >> health.md
+      - name: 이슈로 올리기 · 지난 이슈 닫기
+        run: |
+          TITLE="월간 건강검진 $(TZ=Asia/Seoul date +%Y-%m)"
+          OLD=$(gh api "repos/$REPO/issues?state=open&per_page=50" --jq '.[] | select(.pull_request == null) | select(.title | startswith("월간 건강검진 ")) | .number')
+          NEW=$(gh api "repos/$REPO/issues" -f title="$TITLE" -F body=@health.md --jq '.number')
+          for n in $OLD; do
+            gh api "repos/$REPO/issues/$n/comments" -f body="새 보고서 #$NEW 로 넘어간다." > /dev/null
+            gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed > /dev/null
+          done
+          echo "이슈 #$NEW 를 올렸다 · 닫은 이슈: ${OLD:-없음}"

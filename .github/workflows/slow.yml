@@ -4,6 +4,8 @@ name: 느린 환경 검사
 #   검사 창 CPU 를 네 배 늦춰(tests/lib/env.mjs CPU_SLOW · 크롬 CPU 늦춤) 전체 검사를 돈다 — 주 1회(월요일 새벽) · 손으로도(Actions → 이 일 → Run workflow).
 #   여기서 실패한 검사는 조건 대기가 모자란 것이다: tests/flaky.md 에 적고 원인을 고친다(검사를 끄거나 건너뛰지 않는다).
 #   PR 머지를 막지 않는다(필수 검사가 아니다).
+#   관리 14 — 'Safari 스모크': 같은 때 WebKit(Safari 엔진)으로 스모크 · 액션 위임 · 도움말을 돈다(아이패드 · 아이폰 사용자) —
+#   손으로 Safari 만 돌리려면 Run workflow 에서 'Safari 만' 을 고른다. 깨지면 Safari 에서 안 되는 코드다(검사를 끄지 않고 앱을 고친다).
 on:
   schedule:
     - cron: '17 18 * * 0'   # 월요일 03:17 (한국 시각)
@@ -17,6 +19,11 @@ on:
         description: 'CPU 늦춤 배수'
         required: false
         default: '4'
+      safari_only:
+        description: 'Safari 스모크만(느린 환경 검사는 건너뜀)'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: slow-${{ github.ref }}
@@ -25,6 +32,7 @@ concurrency:
 jobs:
   slow:
     name: 느린 환경 ${{ matrix.shard }}/8
+    if: github.event.inputs.safari_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -51,3 +59,29 @@ jobs:
           FILTER: ${{ github.event.inputs.filter }}
         run: |
           if [ -n "$FILTER" ]; then node tests/run.mjs "$FILTER"; else node tests/run.mjs; fi
+
+  safari:
+    name: Safari 스모크(WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 검사 지도 타일 캐시
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vfrsim-netcache
+          key: netcache-webkit-${{ github.run_id }}
+          restore-keys: |
+            netcache-webkit-
+            netcache-
+      - uses: ./.github/actions/setup-pw
+        with:
+          browser: webkit
+      - name: Safari(WebKit) 스모크
+        env:
+          BROWSER: webkit
+          TIMING: '1'
+          NET_CACHE: ${{ runner.temp }}/vfrsim-netcache
+          FILTER: ${{ github.event.inputs.filter }}
+        run: |
+          if [ -n "$FILTER" ]; then node tests/run.mjs "$FILTER"; else node tests/run.mjs '스모크' '액션 위임' '도움말 창'; fi

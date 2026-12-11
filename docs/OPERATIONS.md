@@ -10,6 +10,7 @@
 
 - `FS_SYNC_TOKEN`: Flightsimulator 저장소에 **Contents · Pull requests 쓰기** 권한이 있는 fine-grained 개인 토큰.
   토큰이 이미 있으면 따로 할 일은 없다(예전 자동 복사 때 넣어 둔 것).
+- (권장) Settings → General → Pull Requests → **Automatically delete head branches** 를 켠다 — 머지한 PR 브랜치가 곧바로 지워진다(남은 것은 월간 건강검진이 정리한다).
 - Actions 배포로 바꾸지 않아도 모든 것이 예전처럼 돈다 — 그때는 캐시 번호를 손으로 올린다(`node tools/bump-cache.mjs`).
 
 ## 2. 머지하면 저절로 도는 것 (`.github/workflows/`)
@@ -21,13 +22,15 @@
 | `ci.yml` CI | **필수 — 스모크 · 액션 위임**(두 판 · 2~3분 — 먼저 끝난다) · PR 에서는 바뀐 것과 관련된 검사, main 에서는 전체 검사(조각마다 3~4분 — '검사 고르기' 작업이 고른 검사의 예상 시간으로 조각 수를 정한다(`tools/plan-shards.mjs` · 200초에 한 조각 · 전부면 12) · 조각은 tests/timings.json 으로 고르게 나눈다 · 검사가 늘면 `node tools/update-timings.mjs --ci` — main 의 마지막 성공 5번의 가운데값). 캐시 번호만 바뀐 index.html · sw.js 는 '전부'로 치지 않는다. 검사 파일(tests/cases/*.mjs)은 run.mjs 가 저절로 찾는다(따로 등록하지 않는다). 준비 단계(node · 크로미움)는 `.github/actions/setup-pw` 하나를 ci · slow · live · deploy 가 함께 쓴다. |
 | `live.yml` 실제 사이트 점검 | 배포가 끝나면 실제 사이트를 연다(`tools/check-live.mjs`) — 새 판(sw.js CACHE)이 올라왔는지 · 스크립트 꼬리표 · 오프라인 파일이 다 받아지는지 · 잠금 화면 · 앱 · 오프라인 캐시 · 📱 기기 화면. 빨가면 Summary 에 틀린 것이 적힌다. 손으로: Actions → 실제 사이트 점검 → Run workflow. |
 | `slow.yml` 느린 환경 검사 | 매주(일요일 밤) 검사 창 CPU 를 네 배 늦춰 전체 검사를 돈다 — CI 에서만 가끔 실패하는 검사를 미리 찾는다. 손으로: `npm run test:slow` 또는 `CPU_SLOW=4 node tests/run.mjs '<이름>'`. |
+| `slow.yml` Safari 스모크 | 같은 때 WebKit(Safari 엔진)으로 스모크 · 액션 위임 · 도움말 창을 돈다(관리 14 — 아이패드 · 아이폰). 손으로: Run workflow → 'Safari 스모크만' · 여기서는 `BROWSER=webkit node tests/run.mjs '스모크'`(`npx playwright install webkit` 뒤). |
+| `health.yml` 월간 건강검진 | 매달 1일 저장소 · CI · 항공 자료 확인일 · 라이브러리 새 판/취약점 · 큰 파일 · 불안정 검사를 한 장으로 모아 이슈로 올린다(`tools/health.mjs` · 지난달 이슈는 닫는다). 같은 때 다 머지된 브랜치와 오래된 배포 태그를 정리한다(`tools/prune-refs.mjs` — 최근 14일 태그는 모두 · 90일까지 날마다 · 그 앞은 달마다 마지막 것만 남긴다 · 지운 것과 되살리는 줄을 이슈에 적는다). 손으로: Run workflow(정리를 끄면 보고만) · `node tools/health.mjs` · `node tools/prune-refs.mjs`(미리 보기). |
 
 ## 3. 되돌리기 (사이트가 고장 났을 때)
 
 - **Actions 배포일 때**: Actions → *배포 · 태그 · 되돌리기* → Run workflow → `ref` 에 멀쩡했던 태그(예: `deploy-20261203-r57`)를 넣는다.
   몇 분 뒤 사이트가 그 판으로 돌아간다. 저장소 코드는 그대로이므로, 원인을 고친 PR 을 머지하면 다시 최신으로 나간다.
 - **'Deploy from a branch' 일 때**: GitHub 에서 문제의 PR 을 열고 **Revert** 단추 → 만들어진 PR 을 머지한다.
-- 태그 목록: 저장소 → Tags. 태그는 머지마다 하나씩 생긴다.
+- 태그 목록: 저장소 → Tags. 태그는 머지마다 하나씩 생긴다. 오래된 태그는 월간 건강검진이 줄인다(위 표 — 지운 태그도 이슈의 줄로 되살린다).
 
 ## 4. 캐시 번호
 - Actions 배포면 손으로 올리지 않아도 된다(CI 가 저절로 알아채고 '올렸는지' 검사를 건너뛴다).
