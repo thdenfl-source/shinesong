@@ -52,6 +52,8 @@
  "fplSave": "06-nav.js",
  "fplX": "55b-fplx.js",
  "fuelCfg": "18-system.js",
+ "gateLastMode": "00-gate.js",
+ "gateRole": "00-gate.js",
  "gns430": "47-gns430.js",
  "hc:*": "31-help.js",
  "helpDismissed": "31-help.js",
@@ -87,6 +89,7 @@
  "mtRtb": "80d-maint-vib.js 80i-maint-data.js",
  "mtTrend": "61-admin.js 80-maint.js",
  "navStby": "36-kuhsys.js",
+ "newsSeen": "31-help.js",
  "nightMode": "09-cdu.js",
  "notamRelayCache": "10b-notam.js",
  "npx138": "22-npx138.js",
@@ -148,6 +151,7 @@
  "verifyFix_v1": "11-charts.js",
  "vfrHandoff": "00-gate.js",
  "vfrStartAptLast": "09a-start.js",
+ "vfrUse": "34-infra.js",
  "videoCfg": "18b-sys-cdu.js",
  "wireOn": "69-wire.js"
 }

@@ -111,7 +111,7 @@
     }
     const pw = el('gate-pw');
     if (pw && (e.target === pw || e.target === el('gate-ok'))) return;
-    if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn') || e.target.id === 'gate-maint')) return;   // 화면 고르기 · 🔧 MAINTENANCE 버튼(Enter·Tab)
+    if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn') || e.target.classList.contains('gate-role-btn') || e.target.id === 'gate-maint')) return;   // 화면 고르기 · 쓰는 사람 · 🔧 MAINTENANCE 버튼(Enter·Tab)
     if (e.target && e.target.classList && e.target.classList.contains('gate-card')) {   // 기종 카드 — Enter · 빈칸(고르기) · Tab 만 카드에 · 다른 글쇠는 비밀번호 칸으로(뒤의 앱에는 닿지 않게)
       e.stopImmediatePropagation();
       if (e.type === 'keydown' && !['Enter', ' ', 'Tab', 'Shift'].includes(e.key) && pw) pw.focus();
@@ -168,15 +168,31 @@
   acMark();
   // 비밀번호가 맞으면 화면을 고른다(PC 모드 · Cockpit Mode · Simple · SIM) — 고른 뒤에 연다.
   // 고른 화면은 그 탭에 적어 두고(vfrStartMode), 앱이 뜬 뒤 그 화면으로 바로 들어간다(14-simmode.js).
+  // 관리 20 — 쓰는 사람: 조종 훈련(기본) · 교관(들어가면 🎬 시나리오 창 — 30-scenario.js) · 정비(🔧 MAINTENANCE 를 맨 앞에) — 고른 것은 기억한다(gateRole)
+  //   지난번 고른 화면(gateLastMode)에는 '지난번' 표시 · Enter 가 그 단추로
+  const ROLE_HINT = { pilot: '기종과 화면을 고르면 바로 비행합니다', instr: '들어가면 🎬 시나리오 창(🚨 비상절차 · 세트로 시작)이 열립니다', maint: '🔧 MAINTENANCE — HUMS 자료 분석(비행과 따로) · 비행 화면은 아래에' };
+  let role = 'pilot';
+  const roleSet = r => {
+    role = ROLE_HINT[r] ? r : 'pilot';
+    const box = el('gate-mode'); if (!box) return;
+    Object.keys(ROLE_HINT).forEach(k => box.classList.toggle('role-' + k, k === role));
+    form.querySelectorAll('.gate-role-btn').forEach(b => { const on = b.dataset.role === role; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    const h = el('gate-role-hint'); if (h) h.textContent = ROLE_HINT[role];
+  };
   const chooseMode = () => {
     form.classList.add('choose');
+    roleSet(lsGet('gateRole', 'pilot'));
+    form.querySelectorAll('.gate-role-btn').forEach(b => b.addEventListener('click', () => { roleSet(b.dataset.role); lsSet('gateRole', role); }));
+    const last = lsGet('gateLastMode', null);
+    form.querySelectorAll('.gate-mode-btn').forEach(b => b.classList.toggle('last', b.dataset.mode === last));
     // 기종은 위(ac · acMark)에서 — 비밀번호 화면의 카드로 미리 고른 기종이 켜져 있다
     // (다른 기종을 고른 채 화면을 고르면 잠금은 풀린 채 · 고른 화면도 sessionStorage 에 있어 다시 묻지 않는다)
     acMark();
     const pick = mode => {
       // 화면을 새로 고르면 지난번 TEAM WORK 방(teamAuto — 70-team.js)으로 저절로 들어가지 않는다(방은 🧰 도구 → 👥 TEAM WORK 에서)
       try { sessionStorage.removeItem('teamAuto'); } catch (e) { /* 그만 */ }
-      try { sessionStorage.setItem('vfrStartMode', mode); sessionStorage.removeItem('vfrChooseAgain'); } catch (e) { /* 이번만 */ }
+      try { sessionStorage.setItem('vfrStartMode', mode); sessionStorage.removeItem('vfrChooseAgain'); sessionStorage.setItem('vfrRole', role); } catch (e) { /* 이번만 */ }
+      lsSet('gateLastMode', mode);
       // 주소의 처음 화면 표시(?choose=1)도 거둔다 — 그대로 두면 다음 새로고침에 또 처음 화면이 뜬다
       try { if (/[?&]choose=1(?:&|$)/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('choose'); history.replaceState(history.state, '', u.toString()); } } catch (e) { /* 그만 */ }
       window.vfrStartMode = mode;
@@ -190,7 +206,8 @@
       }
     };
     form.querySelectorAll('.gate-mode-btn').forEach(b => b.addEventListener('click', () => pick(b.dataset.mode)));
-    const first = el('gate-mode-cockpit') || el('gate-mode-pc'); try { if (first) first.focus(); } catch (e) { /* 누르면 된다 */ }   // 기본 — Cockpit Mode(맨 앞 · Enter)
+    const first = (role === 'maint' && el('gate-maint')) || form.querySelector('.gate-mode-btn.last') || el('gate-mode-cockpit') || el('gate-mode-pc');
+    try { if (first) first.focus(); } catch (e) { /* 누르면 된다 */ }   // 기본 — 정비면 🔧 MAINTENANCE · 아니면 지난번 화면 · 처음이면 Cockpit Mode(Enter)
   };
   // 처음 화면 단추로 다시 왔으면 비밀번호는 묻지 않는다(이미 넣었다) — 곧바로 화면 · 기종 고르기
   if (again) {

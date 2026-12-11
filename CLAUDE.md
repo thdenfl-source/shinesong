@@ -119,6 +119,10 @@
 - 이 파일에서만 쓰는 이름은 파일 안에 둔다(관리 10) — 정비 · HUMS(`28b` · `80*`)는 `(() => { … Object.assign(self, { 바깥에서 쓰는 이름 }); })();` 로 묶었다.
   새 화면도 이렇게 짠다: `node tools/scope-wrap.mjs js/<파일>.js` 가 묶고 내놓을 이름을 고른다(js · 검사 · 도구 · html 에서 쓰는 것) ·
   `--check`(npm run check)가 바깥에서 쓰는데 안 내놓은 이름 · 안에 없는 이름 · 안 쓰는 이름을 잡는다(묶인 파일은 여는 줄 표시로 찾는다 · 새 이름을 바깥에서 쓰게 되면 그 파일로 다시 돌린다).
+- 사용자에게 보이는 변화를 머지하면 `js/31-help.js` `HELP_NEWS` 맨 위에 [날짜, 제목, [바뀐 것 …]] 한 줄을 더한다(관리 17 — 켤 때 안 본 소식을 한 번 알리고 ❓ → 🆕 새 소식에 모은다 · 처음 쓰는 기기는 조용히).
+- 기능 사용 횟수(관리 18): 사람이 누른 data-act 단추 · appModal 창 열기는 걸이('act' · 'modal')로 `34-infra.js` `useCount` 가 이 기기에만 센다(🩺 '자주 쓰는 기능' · 보내지 않는다) —
+  data-act · appModal 을 쓰면 저절로 세지므로 따로 부르지 않는다. 💡 오류 보내기는 `diagReportSend()` → `73-feedback.js` `fbOpenWith(분류, 글)`(칸만 채우고 보내기는 사용자가 누른다 · 위치 · 이름 · 사용 횟수는 넣지 않는다).
+- 시작 화면 쓰는 사람(관리 20 · `00-gate.js` roleSet): 🧑‍✈️ 조종 훈련 · 🎓 교관(앱이 뜬 뒤 🎬 시나리오 창 — `30-scenario.js` · sessionStorage vfrRole) · 🔧 정비(MAINTENANCE 를 앞에) — localStorage gateRole · 지난번 화면 gateLastMode.
 - 새 기종(관리 12): `node tools/new-aircraft.mjs <id> --name "…" --full "…" [--engines 2] [--family aw189] --like <닮은 기종>`(미리 보기) → `--write` —
   기종 표 · 시작 단추 · 기종 전용 파일(data-ac) · 진단 이름표 · 검사 · sw.js 를 쓰고, 닮은 기종을 따로 가르는 자리를 목록으로 보인다.
 - 검사에서만 부르는 함수는 앱 파일이 아니라 `tests/lib/app-hooks.js` 에 둔다(검사 창마다 먼저 넣는다 · 맨 위에는 function 만).

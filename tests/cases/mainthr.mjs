@@ -35,7 +35,7 @@ export async function run(page, t) {
     const g = await p.evaluate(() => {
       const b = document.getElementById('gate-maint'), m = document.getElementById('gate-mode'), h = b.previousElementSibling, cs = getComputedStyle(b), r = b.getBoundingClientRect();
       const ac = document.getElementById('gate-ac').getBoundingClientRect();
-      return { head: h && h.className === 'gate-sub' ? h.textContent.trim() : '', old: /정비 · 데이터/.test(m.textContent), w: Math.round(r.width), acw: Math.round(ac.width), flex: cs.display, dir: cs.flexDirection, sub: /비행시간 관리/.test(b.textContent), h: Math.round(r.height) };
+      return { head: h && h.classList.contains('gate-sub') ? h.textContent.trim() : '', old: /정비 · 데이터/.test(m.textContent), w: Math.round(r.width), acw: Math.round(ac.width), flex: cs.display, dir: cs.flexDirection, sub: /비행시간 관리/.test(b.textContent), h: Math.round(r.height) };
     });
     t.ok(g.head === 'HUMS 분석' && !g.old && g.sub, `시작 화면 머리글 'HUMS 분석'(예전 '정비 · 데이터 분석' 없음) ${JSON.stringify(g)}`);
     t.ok(g.flex === 'flex' && g.dir === 'row' && g.w >= g.acw - 4 && g.w > 300 && g.h < 90, `🔧 MAINTENANCE 단추 — 기종 줄만큼 가로로 길게(${g.w} / ${g.acw}px · 높이 ${g.h}px)`);

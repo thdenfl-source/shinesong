@@ -503,7 +503,8 @@ function appModal(id, o = {}) {
     return w;
   }
   function open() {
-    const w = el(); w.style.display = 'flex';
+    const w = el(), was = w.style.display === 'flex'; w.style.display = 'flex';
+    if (!was) appHookRun('modal', id);   // 관리 18 — 창을 연 횟수(34-infra.js)
     const i = _modals.indexOf(M); if (i >= 0) _modals.splice(i, 1); _modals.push(M);
     if (o.onOpen) o.onOpen(w);
     return true;

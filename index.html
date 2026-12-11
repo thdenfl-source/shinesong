@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta name="app-ver" content="970">
+<meta name="app-ver" content="971">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,8 +29,8 @@
 <script src="vendor/maplibre-gl.js"></script>
 <script src="js/00-style.js?v=63bc57ec539a"></script>
 <script src="js/00-style-a.js?v=32fba644a4f0"></script>
-<script src="js/00-style-b.js?v=3d069062333c"></script>
-<script src="js/00-style-c.js?v=c74675a1f588"></script>
+<script src="js/00-style-b.js?v=497bdee433ee"></script>
+<script src="js/00-style-c.js?v=31e25c055970"></script>
 </head>
 <body>
 <!-- 시작 잠금 — 비밀번호를 넣어야 시뮬을 쓸 수 있다(js/00-gate.js). 다른 무엇보다 먼저 덮는다 -->
@@ -49,6 +49,13 @@
     <div id="gate-fleet" role="group" aria-label="지원 기종"></div>
     <!-- 비밀번호가 맞으면 화면 고르기 — PC 모드(지금처럼 분할) · Cockpit Mode(3D 조종석으로 바로) · Simple · SIM -->
     <div id="gate-mode">
+      <!-- 관리 20 — 쓰는 사람(조종 훈련 · 교관 · 정비) — 고르면 그에 맞는 단추가 앞에 선다 · 다음에도 기억(00-gate.js · localStorage gateRole) -->
+      <div id="gate-role" role="radiogroup" aria-label="쓰는 사람">
+        <button type="button" class="gate-role-btn" data-role="pilot" role="radio">🧑‍✈️ 조종 훈련</button>
+        <button type="button" class="gate-role-btn" data-role="instr" role="radio">🎓 교관</button>
+        <button type="button" class="gate-role-btn" data-role="maint" role="radio">🔧 정비</button>
+        <span id="gate-role-hint"></span>
+      </div>
       <!-- 기종 — KUH-1CG 흰수리(기본 · GLASS Cockpit · 내부 이름 aw189) · Bell 206B-3(아날로그 계기판). 00-aircraft.js · 00-gate.js -->
       <div class="gate-sub">기종을 고르세요</div>
       <div id="gate-ac">
@@ -66,14 +73,14 @@
       <button type="button" class="gate-mode-btn" id="gate-mode-simple" data-mode="simple"><b>Simple Mode</b><span>창 하나씩 화면 가득 — 위 막대에서 PFD · 3D · MAP · CDU · UPPER · LOWER · SYSTEM 을 고른다</span></button>
       <button type="button" class="gate-mode-btn" id="gate-mode-sim" data-mode="sim"><b>SIM Mode</b><span>SIM 조종 · 화면마다 새 창으로 따로 배치(다중 모니터)</span></button>
       <!-- 🔧 HUMS 분석(MAINTENANCE) — 비행과 따로 도는 HUMS 데이터 분석 프로그램 하나 · 한 줄 가득 가로로(위에서 고른 기종 · js/28b-hums.js maintOpen → 80-maint · 80b-maint-ui) -->
-      <div class="gate-sub">HUMS 분석</div>
+      <div class="gate-sub gate-sub-maint">HUMS 분석</div>
       <button type="button" class="gate-maint-btn" id="gate-maint"><b>🔧 MAINTENANCE</b><span>한계 초과 · TQ 분할 · 접근 · 제자리 점수 · 연료 · 진동 · 비행시간 관리 · 엔진 추세 (비행과 따로)</span></button>
       <!-- (TEAM WORK 는 시작 화면에서 고르지 않는다 — 📱 기기 분리로 창을 기기마다 나눠 볼 수 있어서. 방 · 인터콤 · 좌표 전송은 🧰 도구 → 👥 TEAM WORK) -->
     </div>
   </form>
 </div>
 <script src="js/00-gate-art.js?v=dfdc9d58f1b7"></script>
-<script src="js/00-gate.js?v=dc9bde7b590c"></script>
+<script src="js/00-gate.js?v=9991bd0c7cac"></script>
 <!-- ── 단일화면 선택 바 (기본 숨김) ── -->
 <!-- ── ❓ 도움말 창(js/31-help.js) — 📖 사용 안내 · ❓ 단추와 기능 · 🧭 처음 안내 · 🆕 새 기능 탭. 열 때 그린다
      (사용 안내 글은 js/31b-help-guide.js — 그 탭을 열 때 읽는다). 처음 켜면 한 번 사용 안내(다시 보지 않기 · HELP_VERSION) ── -->
@@ -668,7 +675,7 @@
   <script src="js/data/runways.js?v=ab989cd72b9c"></script>
   <script src="js/data/aip-meta.js?v=f3bd480aa389"></script>
   <!-- 앱 코드 -->
-  <script src="js/00-ui.js?v=9c7f7ee1d4cc"></script>
+  <script src="js/00-ui.js?v=3d191d07ce43"></script>
   <script src="js/00-console.js?v=2a039a26792e"></script>
   <script src="js/00-link.js?v=39c204066b70"></script>
   <script src="js/01-state.js?v=a1e46bbc3922"></script>
@@ -687,7 +694,7 @@
   <script src="js/07b-fcp.js?v=8918d495ad03"></script>
   <script src="js/08-ifrdb.js?v=be53abc2bb78"></script>
   <script src="js/09a-start.js?v=d8ea9d4c60af"></script>
-  <script src="js/09-cdu.js?v=940433735eff"></script>
+  <script src="js/09-cdu.js?v=5404d22af9bf"></script>
   <script src="js/09f-ship3d.js?v=082cd6f6be1c"></script>
   <script src="js/09a-cdu-perf.js?v=f67335b7ffc6"></script>
 <script src="js/09c-cdu-checklist.js?v=ce4313ed1af5"></script>
@@ -734,8 +741,8 @@
   <script src="js/28b-hums.js?v=00a242f7b671"></script>
   <script src="js/29-env.js?v=0a7f8a0a241f"></script>
   <script src="js/29b-storm.js?v=ea74bef09814"></script>
-  <script src="js/30-scenario.js?v=253ae6c0d465"></script>
-  <script src="js/31-help.js?v=63714aa4299e"></script>
+  <script src="js/30-scenario.js?v=60e09eb4bf3e"></script>
+  <script src="js/31-help.js?v=d2f0be93268f"></script>
   <script src="js/31b-help-guide.js?v=80d3e7538446" type="text/plain" data-lazy="help-guide"></script>
   <script src="js/31c-help-guide2.js?v=25dd97a25bcd" type="text/plain" data-lazy="help-guide"></script>
   <script src="js/80-maint.js?v=2e6a137b09c6" type="text/plain" data-lazy="maint"></script>
@@ -749,7 +756,7 @@
   <script src="js/80i-maint-data.js?v=b8cdab331dad" type="text/plain" data-lazy="maint"></script>
   <script src="js/32-callout.js?v=e018d46fa443"></script>
   <script src="js/33-train4.js?v=4be7ff823189"></script>
-  <script src="js/34-infra.js?v=90c32d9c8ce0"></script>
+  <script src="js/34-infra.js?v=3f487704b5c1"></script>
   <script src="js/35-kuhgrip.js?v=0da2119da8c8"></script>
   <script src="js/36-kuhsys.js?v=26b89d8ed915"></script>
   <script src="js/36a-fire.js?v=05faaa74194a"></script>
@@ -814,7 +821,7 @@
   <script src="js/70-team.js?v=f3a8f34029ff"></script>
   <script src="js/71-devscr.js?v=7bde1d75a4e6"></script>
   <script src="js/72-radio.js?v=b51b01255787"></script>
-  <script src="js/73-feedback.js?v=5fabac6e2c91"></script>
+  <script src="js/73-feedback.js?v=3cee9f6ad0d8"></script>
   <script src="js/74-relay.js?v=84b97cf7639f"></script>
   <script src="js/76-keys.js?v=ac07b8761b64"></script>
 

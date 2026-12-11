@@ -206,3 +206,11 @@ const _scnWin = appModal('scn-wrap', {
 });
 function toggleScenario() { _scnWin.toggle(); }
 try { appRegister({ toggleScenario, scnEmgOpen }); } catch (e) { _swallow(e); }
+// 관리 20 — 시작 화면에서 '🎓 교관'으로 들어오면 시나리오 창(🚨 비상절차)을 한 번 연다(00-gate.js 가 남긴 vfrRole · 읽으면 지운다)
+//   앱이 뜬 뒤에(잠금 풀림 · 고른 화면이 자리 잡음 — 14b-simgnd.js vfrStartDone) — 28b-hums.js 강평 넘겨주기와 같은 길
+frameOn('scnRole', () => {
+  if (window.gateLocked || !window.vfrStartDone) return;
+  frameOff('scnRole');
+  let r = null; try { r = sessionStorage.getItem('vfrRole'); sessionStorage.removeItem('vfrRole'); } catch (e) { _swallow(e); }
+  if (r === 'instr') scnEmgOpen();
+}, 4);

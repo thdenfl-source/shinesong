@@ -941,6 +941,7 @@ function _actLookup(name, mine, other) {
       catch (err) { console.warn('[APP] 인자 파싱 실패:', el.dataset.arg); return; }
     }
     args = args.map(a => a === '$event' ? e : (a === '$el' ? el : a));
+    if (e.isTrusted) appHookRun('act', el.dataset.act);   // 관리 18 — 기능 사용 횟수(34-infra.js · 사람이 누른 것만)
     fn(...args);
   };
   document.addEventListener('click', e => run(e, 'click'));

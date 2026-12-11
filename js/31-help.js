@@ -7,7 +7,7 @@
 //   ❓ 단추와 기능 — HELP_ITEMS(37d-msnwin · 70-team 도 더한다) · 지도 ❓ HELP · 🧰 도구 · 기능 찾기(toggleHelp)
 //   🧭 처음 안내   — 기종마다 몇 줄 + 공통(tourStart). 그 기종을 처음 열면 한 번 저절로(사용 안내를 띄울 때는 탭에 ● 만) ·
 //                    자동 검사(웹드라이버)에서는 저절로 뜨지 않는다 · 주소 ?tour=1 이면 늘 · 보면 'tour:<기종>' 에 적는다
-//   🆕 새 기능     — 수색 패턴 · 투하 · 호이스트 · LSO 같은 기능마다 짧은 카드(helpCard). 수색 패턴 · 투하 창 제목 줄에 ❓ 단추 ·
+//   🆕 새 소식 · 기능 — 위에 📰 새 소식(HELP_NEWS · 관리 17 — 판마다 바뀐 것) · 아래 수색 패턴 · 투하 · 호이스트 · LSO 같은 기능마다 짧은 카드(helpCard). 수색 패턴 · 투하 창 제목 줄에 ❓ 단추 ·
 //                    그 창을 처음 열면 한 번 저절로(그 창을 그리는 함수의 걸이 spatRender · dropRender · 자동 검사에서는 뜨지 않는다)
 //   (예전에는 시작 안내 오버레이(index.html 의 118KB) · ❓ 도움말 창 · 오른쪽 아래 처음 안내 카드(50-acui) · 새 기능 카드(58-help-qr)가
 //    따로 있었고, 도움말 창에 단추 · 목록을 붙이려고 1초 되풀이(50-acui)와 화면 전체 감시(58 MutationObserver)를 썼다 — 이제 창이 제 탭을 그린다)
@@ -16,7 +16,7 @@
 // ══════════════════════════════════════════════════════
 // 사용 안내가 크게 바뀌면 올린다 → '다시 보지 않기'를 했어도 한 번 더 띄운다
 const HELP_VERSION = '2';
-const HELP_TABS = [['guide', '📖 사용 안내'], ['items', '❓ 단추와 기능'], ['tour', '🧭 처음 안내'], ['new', '🆕 새 기능']];
+const HELP_TABS = [['guide', '📖 사용 안내'], ['items', '❓ 단추와 기능'], ['tour', '🧭 처음 안내'], ['new', '🆕 새 소식 · 기능']];
 // ── ❓ 단추와 기능 ──
 const HELP_ITEMS = [
   ['📱 기기 분리', '칵핏 모드 🪟 패널 → 📱 기기 분리 — QR 을 휴대폰 · 태블릿 카메라로 찍으면 CDU 가 그 기기에 열린다. 기기에서 누른 버튼 · 노브 · 슬라이더는 PC 의 CDU 에 그대로 간다(계산은 PC). PC 에서 CDU 를 닫아도 기기는 계속 본다. 같은 PC 의 새 창(두 번째 모니터) · 같은 Wi-Fi(직접) · 인터넷 중계 — 모두 암호화. 🔑 새 열쇠로 모두 끊는다.'],
@@ -103,6 +103,37 @@ const HELP_CARDS = {
     '조종석 ON — 하부 콘솔 왼쪽 CDU 는 MFD1, 오른쪽(기장석) CDU 는 MFD2 화면을 고른다 · 칸이나 MFD 를 누르면 그쪽 CDU · 창 모드(PC)는 기장석 것',
     'MFD2 · SYSTEM 창은 엔진 계기 띠가 오른쪽(MFD1 은 왼쪽) · Map 은 HALF 반쪽 · 조종석 SYSTEM 창에도 움직이는 지도 · 조종석에서 CDU 홈의 MAP 은 그 CDU 의 MFD 에 Map']],
 };
+// ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
+//   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
+const HELP_NEWS = [
+  ['2026-12-11', '시작 화면 — 쓰는 사람 고르기', ['화면 고르기 맨 위에서 🧑‍✈️ 조종 훈련 · 🎓 교관 · 🔧 정비 가운데 고르면 그에 맞는 단추가 앞에 섭니다(다음에도 기억)',
+    '교관으로 들어가면 🎬 시나리오 창(🚨 비상절차 · 세트로 시작)이 열립니다', '지난번 고른 화면에 "지난번" 표시']],
+  ['2026-12-11', '💡 오류 보내기 · 🆕 새 소식', ['🧰 → 🩺 진단 기록 → 💡 오류 보내기 — 판 · 기종 · 최근 오류를 💡 건의사항 칸에 채웁니다(보내기 전에 고치거나 지울 수 있습니다)',
+    '새 판에서 바뀐 것을 여기 🆕 새 소식에 모읍니다', '🩺 진단 기록에 이 기기에서 자주 쓴 기능(이 기기에만 남고 어디에도 보내지 않습니다)']],
+  ['2026-12-11', '업데이트가 가벼워졌습니다', ['새 판이 나오면 바뀐 파일만 받습니다', '소리 파일을 3.8MB → 1.4MB 로 줄였습니다',
+    'PDF 차트 · QR 같은 가끔 쓰는 기능은 쓸 때 받습니다 — 인터넷 없는 곳에 가기 전에는 🩺 진단 → 오프라인 준비 → 지금 모두 받아 두기']],
+  ['2026-12-11', '🔧 MAINTENANCE — HUMS 분석', ['시작 화면에서 기종을 고르고 🔧 MAINTENANCE — 비행과 따로 HUMS 자료를 분석합니다',
+    '한계 초과 · TQ 분할 · 접근 · 제자리 점수 · 연료 · 🌀 진동 · ⏱ 비행시간 관리 · 엔진 추세 · 평가 채점표 · 한 장 보고서 · CSV']],
+  ['2026-12-11', '보안 · 시작 화면', ['PDF 차트 라이브러리의 알려진 취약점을 막고 지도 라이브러리를 고친 판으로 올렸습니다', '비밀번호 칸 아래 지원 기종 카드 — 미리 누르면 그 기종이 골라져 있습니다']],
+  ['2026-12-10', '흰수리 비행 모델 · PERF', ['실제 비행 기록에 맞춘 토크 · 연료 흐름 · 가감속 · 승강 응답', 'PERF — MTA 표 · 한 엔진(OEI) · 최대 호버 높이 · 바퀴 높이 · W/B CALC · EAFT 보조연료탱크']],
+  ['2026-12-10', '강평 · 소리', ['강평 🛩 HUMS — 흰수리 HUMS 자료를 올리면 GPX · KML 로 바꾸고 강평에서 바로 다시 봅니다', 'APU 작동음 · PA SIREN · TRILL 을 녹음 소리로']],
+  ['2026-12-09', '흰수리 조종석', ['계기판을 실기 사진대로(MWP · ISI · EGPWS · PIP 메뉴 · 시계 크로노)', 'APU · 엔진 T 핸들 — 연료 차단 · 소화 ARM 뒤 자동 정지', 'FPL · SAR v2 — 지도 포인터 · USR 지점 · VNAV 제약 · VSD']],
+];
+const newsLatest = () => (HELP_NEWS[0] || [''])[0];
+function newsUnseen() { const s = lsGet('newsSeen', '') || ''; return HELP_NEWS.filter(n => n[0] > s); }
+// 앱을 켤 때 — 안 본 소식 수(알렸으면) · 처음 쓰는 기기(newsSeen 없음)는 알리지 않고 지금까지를 본 것으로
+function newsNotify() {
+  if (lsGet('newsSeen', null) === null) { lsSet('newsSeen', newsLatest()); return 0; }
+  const L = newsUnseen(); if (!L.length) return 0;
+  const tab = document.querySelector('#help-tabs [data-ht="new"]'); if (tab) tab.classList.add('dot');
+  uiToast(`🆕 새 소식 ${L.length} — ${L[0][1]} · ❓ 도움말 → 🆕 새 소식에서 봅니다`, '', 6000);
+  return L.length;
+}
+function _newsHtml() {
+  const seen = lsGet('newsSeen', '') || '';
+  return `<section class="hc-news"><b>📰 새 소식</b>${HELP_NEWS.map(([d, t, L]) =>
+    `<div class="hc-news-item${d > seen ? ' new' : ''}"><i>${d}</i> <b>${t}</b><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</section>`;
+}
 // 카드가 있는 창 — { 카드: [창 그릇, 그 창을 그리는 함수의 걸이] } · 제목 줄(.set-bar)에 ❓ · 처음 열면 한 번 저절로
 const HELP_CARD_WINS = { spat: ['spat-wrap', 'spatRender'], drop: ['drop-wrap', 'dropRender'] };
 
@@ -159,8 +190,10 @@ function _helpTab(tab, card) {
     body.innerHTML = `<ol class="help-tour">${(HELP_TOUR_AC[AC_TYPE] || []).concat(HELP_TOUR_COMMON).map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
     lsSet(`tour:${AC_TYPE}`, '1');
   } else {
-    body.innerHTML = Object.entries(HELP_CARDS).map(([k, [t, L]]) =>
+    body.innerHTML = _newsHtml() + Object.entries(HELP_CARDS).map(([k, [t, L]]) =>
       `<section class="hc-card" data-hc="${k}"><b>${t}</b><ol>${L.map(x => `<li>${x}</li>`).join('')}</ol></section>`).join('');
+    lsSet('newsSeen', newsLatest());
+    const nt = document.querySelector('#help-tabs [data-ht="new"]'); if (nt) nt.classList.remove('dot');
     const c = card && body.querySelector(`[data-hc="${card}"]`);
     if (c) { c.classList.add('on'); c.scrollIntoView({ block: 'nearest' }); }
   }
@@ -172,6 +205,7 @@ function helpOpen(tab, card, launch) {
   w.classList.toggle('launch', !!_help.launch);
   w.querySelector('#help-foot label').style.visibility = _help.launch === 'guide' ? '' : 'hidden';
   _helpM.open();
+  if (newsUnseen().length) w.querySelector('#help-tabs [data-ht="new"]').classList.add('dot');   // 안 본 새 소식
   _helpTab(tab || _help.tab, card);
   return true;
 }
@@ -213,3 +247,5 @@ function helpLaunch() {
 try { appRegister({ toggleHelp, helpOpen, closeHelp, tourStart, helpCard }); } catch (e) { _swallow(e); }
 for (const [k, [, hook]] of Object.entries(HELP_CARD_WINS)) appHook(hook, () => _helpCardWin(k));   // 55-sar-pattern · 57-cn-drop 이 그린 뒤 부른다
 try { helpLaunch(); } catch (e) { _swallow(e); }
+// 새 소식 알림은 앱이 뜬 뒤에(시작 화면 덮개 뒤에 가려지지 않게 — 14b-simgnd.js vfrStartDone)
+frameOn('newsNote', () => { if (window.gateLocked || !window.vfrStartDone) return; frameOff('newsNote'); try { newsNotify(); } catch (e) { _swallow(e); } }, 2);

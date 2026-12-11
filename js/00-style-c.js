@@ -298,6 +298,16 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #gate-box.choose #gate-ac { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 #gate-box.choose #gate-mode { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 #gate-box.choose #gate-mode > .gate-sub, #gate-box.choose #gate-mode > #gate-ac, #gate-box.choose #gate-mode > #gate-maint { grid-column: 1 / -1; }
+/* 관리 20 — 쓰는 사람(조종 훈련 · 교관 · 정비) · 정비면 🔧 MAINTENANCE 를 맨 앞에 · 지난번 화면 표시(00-gate.js) */
+#gate-box.choose #gate-mode > #gate-role { grid-column: 1 / -1; order: -3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.gate-role-btn { padding: 6px 14px; border-radius: 16px; border: 1px solid #3a4a5a; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 13px; }
+.gate-role-btn.on { border-color: var(--c-accent); background: rgba(0,229,255,0.14); }
+.gate-role-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+#gate-role-hint { flex-basis: 100%; text-align: center; font-size: 11px; color: #9fb3c3; }
+#gate-box.choose #gate-mode.role-maint > .gate-sub-maint, #gate-box.choose #gate-mode.role-maint > #gate-maint { order: -2; }
+#gate-box.choose #gate-mode.role-maint > .gate-mode-btn { opacity: 0.8; }
+#gate-box.choose .gate-mode-btn.last { box-shadow: inset 0 0 0 2px rgba(0,229,255,0.45); }
+#gate-box.choose .gate-mode-btn.last b::after { content: ' · 지난번'; font-weight: 400; font-size: 11px; color: #9fb3c3; }
 #gate-box.choose .gate-mode-btn { position: relative; align-items: flex-start; text-align: left; padding: 12px 12px 12px 52px; min-height: 64px; }
 #gate-box.choose .gate-mode-btn::before { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
 #gate-mode-pc::before { content: '🖥'; } #gate-mode-cockpit::before { content: '🚁'; } #gate-mode-simple::before { content: '▣'; color: var(--c-accent); }
