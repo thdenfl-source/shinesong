@@ -57,7 +57,7 @@ async function _getAptInfo(icao) {
     if (!blob) return null;
     await libNeed('pdf');   // 쓸 때 읽는다(00-ui.js) — 일꾼(worker)도 저장소 사본(오프라인)
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
-    const doc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+    const doc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
     const info = { elevM: null, arp: '', rwys: [], freqs: {} };
     let sec = '';
     for (let p = 1; p <= doc.numPages; p++) {

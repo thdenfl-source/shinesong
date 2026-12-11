@@ -219,21 +219,29 @@ function adminStandalone() {
   try { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches); } catch (e) { return false; }
 }
 function adminIsIos() { try { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
+// 관리 8 — 기록부 말고도 백업할 기록 — HUMS 저장 비행 · 평가 · 강평 저장 비행(백업할 때 개수를 적어 두고 늘어난 만큼 센다)
+const BACKUP_CNT_KEY = 'backupCnt';
+const BACKUP_KINDS = [['hums', 'HUMS 비행', () => (lsJson('mtTrend', []) || []).length], ['eval', '평가', () => Object.keys(lsJson('mtEval', {}) || {}).length], ['fdr', '저장 비행', () => fdrSavedList().length]];
+function _admCounts() { const c = {}; for (const [k, , f] of BACKUP_KINDS) { try { c[k] = +f() || 0; } catch (e) { c[k] = 0; } } return c; }
 async function backupStatus() {
   const last = +(lsJson(BACKUP_KEY, 0) || 0);
   let persisted = null; try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) { _swallow(e); }
-  const nLog = tlogList().length, newer = tlogList().filter(r => r.at > last).length;
-  return { last, days: last ? Math.floor((Date.now() - last) / _admDay) : null, persisted, standalone: adminStandalone(), ios: adminIsIos(), nLog, newer };
+  const nLog = tlogList().length, newLog = tlogList().filter(r => r.at > last).length;
+  const now = _admCounts(), then = last ? (lsJson(BACKUP_CNT_KEY, {}) || {}) : {};
+  const more = BACKUP_KINDS.map(([k, name]) => [name, Math.max(0, now[k] - (+then[k] || 0))]).filter(([, n]) => n > 0);
+  const newer = newLog + more.reduce((s, [, n]) => s + n, 0);
+  const what = [newLog ? `기록부 ${newLog}건` : '', ...more.map(([name, n]) => `${name} ${n}건`)].filter(Boolean).join(' · ');
+  return { last, days: last ? Math.floor((Date.now() - last) / _admDay) : null, persisted, standalone: adminStandalone(), ios: adminIsIos(), nLog, newLog, newer, what, now };
 }
-// 내보내기를 감싼다 — 백업 시각을 적는다(33-train4.js settingsExport)
-appHook('settingsExport', () => { lsSetJson(BACKUP_KEY, Date.now()); _admPersist(); });
-// 백업 알림 — 기록부에 새 기록이 있는데 백업한 지 14일이 넘었으면(하루 한 번)
+// 내보내기를 감싼다 — 백업 시각 · 그때의 기록 개수를 적는다(33-train4.js settingsExport)
+appHook('settingsExport', () => { lsSetJson(BACKUP_KEY, Date.now()); lsSetJson(BACKUP_CNT_KEY, _admCounts()); _admPersist(); });
+// 백업 알림 — 백업 뒤 새 기록(기록부 · HUMS 비행 · 평가 · 저장 비행)이 있는데 백업한 지 14일이 넘었으면(하루 한 번)
 async function adminBackupRemind(force) {
   const b = await backupStatus();
   if (!b.newer || (b.days != null && b.days < BACKUP_REMIND_DAYS && !force)) return { b, shown: false };
   if (!force && lsJson('backupNag', '') === _admYmd(Date.now())) return { b, shown: false };
   lsSetJson('backupNag', _admYmd(Date.now()));
-  uiToast(`${b.last ? `백업한 지 ${b.days}일` : '아직 백업한 적이 없습니다'} — 기록부 새 기록 ${b.newer}건 · ⚙ 설정 → 전체 백업 내보내기`, 'warn', 6000);
+  uiToast(`${b.last ? `백업한 지 ${b.days}일` : '아직 백업한 적이 없습니다'} — 백업 뒤 새 기록: ${b.what} · ⚙ 설정 → 전체 백업 내보내기`, 'warn', 6000);
   return { b, shown: true };
 }
 // 홈 화면 안내 — 아이폰/아이패드 Safari 에서 홈 화면 앱이 아니면 한 번(닫으면 다시 안 띄운다)
@@ -252,7 +260,7 @@ setRowAdd({ id: 'adm', t: '기록 · 자료', cat: 'data', b: [['tlog', '📒 �
 setRowAdd({ id: 'backupSt', note: 1, cat: 'data', t: () => { backupStatus().then(_admBackupSt, _swallow); return '백업 상태 확인 중…'; } }, 'dataNote');
 function _admBackupSt(b) {
   const st = document.querySelector('#set-wrap [data-sid="backupSt"]'); if (!st) return;
-  st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` (백업 뒤 ${b.newer}건)` : ''} · ` +
+  st.innerHTML = `전체 백업: ${b.last ? `${_admYmd(b.last)} (${b.days}일 전)` : '<b class="adm-warn">한 적 없음</b>'} · 기록부 ${b.nLog}건${b.newer ? ` · 백업 뒤 새 기록 ${escHtml(b.what)}` : ''} · ` +
     `저장 보존 ${b.persisted ? '<span class="adm-ok">보장됨</span>' : '<span class="adm-warn">보장 안 됨</span>'}` +
     (b.ios && !b.standalone ? ' · <b class="adm-warn">홈 화면에 추가하면 기록이 지워지지 않습니다</b>' : '');
 }

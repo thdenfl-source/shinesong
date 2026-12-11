@@ -587,7 +587,7 @@ function settingsSummary(o) {
 }
 function settingsExport() {
   const o = settingsCollect();
-  o._meta = JSON.stringify({ app: 'shinesong', ed: typeof APP_EDITION !== 'undefined' ? APP_EDITION : '', at: new Date().toISOString() });
+  o._meta = JSON.stringify({ app: 'shinesong', ed: typeof APP_EDITION !== 'undefined' ? APP_EDITION : '', at: new Date().toISOString(), schema: LS_SCHEMA });   // 관리 7 — 형식 번호(appSchema 키로도 들어간다)
   appDownload('shinesong-settings.json', JSON.stringify(o), 'application/json');
   uiToast(`설정을 내보냈습니다 — ${settingsSummary(settingsCollect())}`, '', 4000);
   appHookRun('settingsExport', o);   // 61-admin — 백업 시각
@@ -597,6 +597,9 @@ function settingsImport(text) {
   let n = 0;
   try {
     const o = JSON.parse(text);
+    // 관리 7 — 형식 번호: 옛 백업(번호 없음 = 1)은 들인 뒤 지금 모양으로 옮기고, 더 새 판에서 만든 백업은 들이지 않는다(옛 앱이 모르는 모양)
+    const sch = +o[LS_SCHEMA_KEY] || 1;
+    if (sch > LS_SCHEMA) { uiToast('새 판에서 만든 백업이라 들여오지 않았습니다 — 페이지를 새로 고쳐 앱을 최신으로 한 뒤 다시 들여오세요', 'warn', 7000); return 0; }
     for (const k of Object.keys(o)) {
       if (k === '_meta' || SET_SKIP.test(k) || typeof o[k] !== 'string') continue;
       if (k === 'fdrSaved') fdrSavedReplace(JSON.parse(o[k]));
@@ -604,6 +607,7 @@ function settingsImport(text) {
       else lsSet(k, o[k]);
       n++;
     }
+    if (n) { lsSet(LS_SCHEMA_KEY, String(sch)); lsMigrate(); }
     if (n) uiToast(`설정 ${n}가지를 들여왔습니다(${settingsSummary(o)}) — 다시 열면 모두 반영됩니다`, '', 5000);
   } catch (e) { _swallow(e); }
   if (!n) uiToast('설정 파일을 읽지 못했습니다', 'err');

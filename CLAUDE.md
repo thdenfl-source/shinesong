@@ -107,6 +107,8 @@
 - 배포 태그 `deploy-YYYYMMDD-rN` 은 머지마다 저절로 생긴다 — 되돌리기는 docs/OPERATIONS.md '되돌리기'.
 - 항공 자료(js/data)를 고치면 `js/data/aip-meta.js` 의 `amdt` · `checked` 도 고친다(새 파일이면 줄을 넣는다).
 - `node tests/check-globals.mjs` — 파일끼리 같은 전역 이름 · 검사 손잡이와 앱 이름 겹침 · 군더더기 typeof 가드(CI 가 돌린다) · `node tools/find-dead.mjs` — 안 쓰는 함수 후보 · `node tools/find-dead-css.mjs` — 안 쓰는 CSS 규칙 · !important 상한(78 — 늘리지 않는다).
+- 외부 라이브러리(vendor/)는 `vendor/vendor.json` 한 목록 — 판을 올리면 version · license 를 고치고 `node tools/check-vendor.mjs --write` · 새 판 · 취약점 조회는 `--online`(관리 6).
+- 저장 키의 이름 · 값 모양을 바꾸면 `js/00-sched.js` `LS_SCHEMA` 를 올리고 `LS_MIGRATE[새 번호]` 에 옮기는 함수를 더한다(옛 기기 · 옛 백업도 그 길로 옮겨진다 — 관리 7).
 - 검사에서만 부르는 함수는 앱 파일이 아니라 `tests/lib/app-hooks.js` 에 둔다(검사 창마다 먼저 넣는다 · 맨 위에는 function 만).
 - 검사는 고정 대기(`waitForTimeout`) 대신 조건 대기(`page.waitForFunction` · `__mapsIdle` · `appStarted(page)` — 도움말 닫기 · `ticks(page, ms)` — 앱 박자가 한 번 더 돈 뒤 · `frames(page, n)` — 창 크기를 바꾼 뒤 그림 n 박자 · tests/lib/env.mjs)를 쓴다 — `node tests/check-waits.mjs` 가 고정 대기 수를 상한(래칫)으로 막는다. '시작하기' 를 `page.getByText(…).click()` 으로 다시 누르지 않는다(닫혀 있으면 30초를 기다린다).
 - 부하가 걸리면 가끔 실패하는 검사는 `tests/flaky.md` 에 적고 원인을 고친다(검사를 끄거나 건너뛰지 않는다).
