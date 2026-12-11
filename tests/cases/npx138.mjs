@@ -3,7 +3,7 @@ export const name = 'NPX138 무전기';
 
 export async function run(page, t) {
   await page.evaluate(() => { localStorage.removeItem('npx138'); npx = _npxFresh(); selectPanel('right', 'lcon', true); });
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => document.querySelectorAll('#npx-lcd .npx-row').length > 0 && !!document.querySelector('[data-npx="sq"]'), null, { timeout: 5000 });
   const lcd = () => page.evaluate(() => [...document.querySelectorAll('#npx-lcd .npx-row')].map(r => r.textContent.replace(/ /g, ' ')));
   // 스위치 누르기 — fx/fy 는 그 조작 칸 안의 자리(0~1)
   const tap = async (id, fx = 0.5, fy = 0.5, hold = 0) => {

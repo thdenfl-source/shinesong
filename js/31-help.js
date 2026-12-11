@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════
 // 31-help.js — ❓ 도움말 창 하나 — 탭 넷(단순화 1)
 //   📖 사용 안내   — 처음 켜면 한 번(localStorage helpDismissed ≠ HELP_VERSION · 아래 '다시 보지 않기') · CDU 홈 → 설정 '사용 안내 다시 보기'.
-//                    글(약 110KB)은 이 탭을 열 때 js/31b-help-guide.js 를 읽는다 — index.html 에는 type="text/plain" 으로만 적혀 있어
+//                    글(약 120KB)은 이 탭을 열 때 js/31b-help-guide.js · 31c-help-guide2.js(두 조각)를 읽는다 — index.html 에는 type="text/plain" 으로만 적혀 있어
 //                    처음에는 받지 않는다(오프라인 캐시 sw.js CORE 에는 들어 있다 · helpGuideLoad)
 //   ❓ 단추와 기능 — HELP_ITEMS(37d-msnwin · 70-team 도 더한다) · 지도 ❓ HELP · 🧰 도구 · 기능 찾기(toggleHelp)
 //   🧭 처음 안내   — 기종마다 몇 줄 + 공통(tourStart). 그 기종을 처음 열면 한 번 저절로(사용 안내를 띄울 때는 탭에 ● 만) ·
@@ -126,16 +126,20 @@ function _helpShell() {
   w.addEventListener('click', e => { if (e.target === w) closeHelp(); });   // 그릇이 index.html 에 있어 appModal 이 배경 누름을 달지 않는다
   return w;
 }
-// 사용 안내 글 — 처음 한 번 읽는다(index.html 의 text/plain 꼬리표와 같은 주소 → 같은 캐시)
+// 사용 안내 글 — 처음 한 번 읽는다(index.html 의 text/plain data-lazy="help-guide" 꼬리표마다 같은 주소 → 같은 캐시 · 관리 9 — 조각 31b · 31c)
+const _helpGuideSrc = () => { const L = [...document.querySelectorAll('script[data-lazy="help-guide"]')].map(t => t.getAttribute('src')); return L.length ? L : ['js/31b-help-guide.js', 'js/31c-help-guide2.js']; };
+function helpGuideHtml() {   // 조각이 모두 읽혔으면 이은 글 · 아니면 null
+  const P = self.HELP_GUIDE_PARTS, n = _helpGuideSrc().length;
+  return P && P.length >= n && P.slice(0, n).every(x => typeof x === 'string') ? P.join('') : null;
+}
 function helpGuideLoad() {
-  if (typeof HELP_GUIDE_HTML === 'string') return Promise.resolve(HELP_GUIDE_HTML);
-  return _help.guide || (_help.guide = new Promise((ok, no) => {
-    const tag = document.querySelector('script[data-lazy="help-guide"]');
-    const s = document.createElement('script'); s.src = tag ? tag.getAttribute('src') : 'js/31b-help-guide.js';
-    s.onload = () => (typeof HELP_GUIDE_HTML === 'string' ? ok(HELP_GUIDE_HTML) : no(new Error('사용 안내 글이 없다')));
-    s.onerror = () => { _help.guide = null; s.remove(); no(new Error('불러오지 못함: ' + s.src)); };
+  const h = helpGuideHtml(); if (h) return Promise.resolve(h);
+  return _help.guide || (_help.guide = Promise.all(_helpGuideSrc().map(src => new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = src;
+    s.onload = ok; s.onerror = () => { s.remove(); no(new Error('불러오지 못함: ' + src)); };
     document.head.appendChild(s);
-  }));
+  }))).then(() => helpGuideHtml() || Promise.reject(new Error('사용 안내 글이 없다')))
+    .catch(e => { _help.guide = null; throw e; }));
 }
 function _helpTab(tab, card) {
   if (!HELP_TABS.some(([k]) => k === tab)) tab = 'items';
@@ -145,8 +149,8 @@ function _helpTab(tab, card) {
   });
   const body = document.getElementById('help-body'); body.scrollTop = 0;
   if (tab === 'guide') {
-    const has = typeof HELP_GUIDE_HTML === 'string';
-    body.innerHTML = has ? HELP_GUIDE_HTML : '<p class="help-note">사용 안내를 여는 중…</p>';
+    const has = helpGuideHtml();
+    body.innerHTML = has || '<p class="help-note">사용 안내를 여는 중…</p>';
     if (!has) helpGuideLoad().then(h => { if (_help.tab === 'guide') body.innerHTML = h; },
       e => { _swallow(e); if (_help.tab === 'guide') body.innerHTML = '<p>사용 안내를 불러오지 못했습니다 — 새로고침한 뒤 다시 여십시오.</p>'; });
   } else if (tab === 'items') {

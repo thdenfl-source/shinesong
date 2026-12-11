@@ -86,7 +86,7 @@ const DIAG_FILE_LABEL = {
   '12-joystick': '조이스틱', '13-joyhid': '조이스틱(HID)', '13b-fcpser': 'FCP 패널(USB)', '13c-fcpfw': 'FCP 패널 코드', '14-simmode': 'SIM 비행 모델', '15-heli3d': '3D 모형 · 조종석', '16-sound': '소리',
   '17-upper': '상부 콘솔', '18-system': 'SYSTEM · 전기', '19-lower': '하부 콘솔', '20-navaids': '항행시설', '21-c5000': 'C-5000 무전', '22-npx138': 'NPX138',
   '23-afcs': 'AFCS', '24-sar': 'SAR', '25-b206panel': 'Bell 계기판', '26-b206radio': 'Bell 무전', '27-b206coll': 'Bell 컬렉티브', '28-debrief': '강평 · FDR', '28b-hums': 'HUMS 변환', '80-maint': '🔧 정비 — HUMS 분석', '80b-maint-ui': '🔧 정비 — HUMS 분석 화면', '80c-maint-rec': '🔧 정비 — 기록 저장 · 그림', '80d-maint-vib': '🔧 정비 — 진동', '80e-maint-hours': '🔧 정비 — 비행시간 관리', '80f-maint-eng': '🔧 정비 — 엔진 성능', '80g-maint-train': '🔧 정비 — 훈련 · 평가 · 강평 연결', '80h-maint-report': '🔧 정비 — HUMS 상태 · 보고', '80i-maint-data': '🔧 정비 — 보고서 · CSV · 기간 요약 · 자료 점검 · 백업',
-  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '31b-help-guide': '도움말 — 사용 안내 글', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
+  '29-env': '환경 · 불빛', '30-scenario': '시나리오', '31-help': '도움말', '31b-help-guide': '도움말 — 사용 안내 글(앞)', '31c-help-guide2': '도움말 — 사용 안내 글(뒤)', '32-callout': '음성 호출', '33-train4': '교통 · 훈련', '34-infra': '진단 · 저장',
   '35-kuhgrip': '컬렉티브 · 사이클릭 그림', '36-kuhsys': 'KUH 계통', '37-mission': '전탐석 · 레이더', '37c-msn-light': '전탐석 탐조등 · 화면', '37a-dvr': '전탐석 녹화기', '37b-msnview': '전탐석 조작기 · EO/IR', '37d-msnwin': '전탐석 해도 · Vendor 창',
   '38-mirror': '교관 미러', '39-train5': 'IIMC · BINGO · 교신', '40-crew': '가상 부조종사(PM)', '41-atc': 'ATC 관제석',
   // 나눈 조각 · 42 번 뒤 파일(관리 2 — 이름표가 없으면 오류 기록에 파일 이름이 그대로 찍혔다 · 검사 '진단 · 코드 묶음'이 빠진 것을 찾는다)
