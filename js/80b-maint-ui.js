@@ -77,11 +77,12 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
 const MT_FLIGHTS_MAX = 12;
+const MT_NOF = new Set(['tr', 'cf', 'ev']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록)
 const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
   lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
 const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: _mtClick, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
@@ -148,7 +149,7 @@ function _mtRender() {
       ${ok && F ? (ids.has(F.id) ? '<button type="button" class="mt-btn mt-done" data-mt="save" title="이 비행은 기록했습니다 — 누르면 다시 저장(덮어쓰기)">✓ 기록됨</button>'
         : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
       ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
-      ${ok && (F || _mt.tab === 'tr' || _mt.tab === 'cf') ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
+      ${ok && (F || MT_NOF.has(_mt.tab)) ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
       ${ok ? '<button type="button" class="mt-btn" data-mt="open">📂 HUMS 열기</button>' : ''}
       <span class="mt-fs" role="group" aria-label="글씨 크기"><span class="mt-dim">글씨</span><span class="mt-fs-g"><button type="button" data-mt="fs:-" title="글씨 작게" aria-label="글씨 작게">−</button><button type="button" class="mt-fs-v" data-mt="fs:0" title="글씨 크기 — 누르면 100%">100%</button><button type="button" data-mt="fs:+" title="글씨 크게" aria-label="글씨 크게">＋</button></span></span>
       <button type="button" class="mt-btn mt-x" data-mt="x" title="닫고 시작 화면으로(Esc)">✕ 처음 화면</button></div>
@@ -167,7 +168,7 @@ function _mtBody() {
     return;
   }
   const F = _mtF();
-  if (!F && _mt.tab !== 'tr' && _mt.tab !== 'cf') { b.innerHTML = _mtDropHtml(); return; }
+  if (!F && !MT_NOF.has(_mt.tab)) { b.innerHTML = _mtDropHtml(); return; }
   b.innerHTML = MT_PAGE[_mt.tab].html(F);
   _mtDraw();
 }
@@ -208,6 +209,9 @@ function _mtClick(k, b) {
   else if (a === 'hv' && F) { _mt.hv = +v; _mtBody(); }
   else if (a === 'hvgo' && F) { const o = F.A.hov[+v]; if (o) _mtGo(F, o.a, o.b, o.a); }
   else if (a === 'hsgo' && F) mtHsGo(F, +v);
+  else if (a === 'dbf' && F) mtDbfGo(F, v === 'ct' ? _mtIdx(F.H.pts, _mt.ct ?? _mtWinT(F)[0]) : +v);   // 🎬 그 순간 강평에서 — 80g-maint-train.js
+  else if (a === 'tn' && F) mtTnClick(F, v);
+  else if (a === 'evp') mtEvClick(v, b);
   else if (a === 'csv' && F) _mtCsv(F);
   else if (a === 'tr') {
     if (v === 'exp') _mtExport();
@@ -231,6 +235,7 @@ function _mtInit(w) {
     else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
     else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
     else if (t.dataset.mtrtb) mtRtbSet(t.dataset.mtrtb, t.value);   // 🎯 트랙 · 밸런스 도우미 — 80d-maint-vib.js
+    else if (t.dataset.mtev) mtEvSet(t.dataset.mtev, t.value);      // 🎓 평가 채점표 · 조종사 — 80g-maint-train.js
     else if (t.dataset.mtcf) {
       const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
       mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
@@ -347,6 +352,7 @@ function _mtTsHtml(F) {
   return `<div class="mt-tools">${lanes.map(l => `<button type="button" class="mt-btn ${_mt.lanes.has(l.k) ? 'on' : ''}" data-mt="ln:${l.k}">${l.l}</button>`).join('')}</div>
     <div class="mt-tools"><button type="button" class="mt-btn" data-mt="z:in">＋ 확대</button><button type="button" class="mt-btn" data-mt="z:out">− 축소</button>
       <button type="button" class="mt-btn" data-mt="z:l">◀</button><button type="button" class="mt-btn" data-mt="z:r">▶</button><button type="button" class="mt-btn" data-mt="z:all">전체</button>
+      <button type="button" class="mt-btn" data-mt="dbf:ct" title="커서(없으면 보이는 구간 처음) 시각을 강평에서 — 3D · PFD 다시 보기">🎬 커서 시각 강평에서</button>
       <span class="mt-dim"><span class="mt-sw" style="background:${MT_C1}"></span>1번 엔진 <span class="mt-sw" style="background:${MT_C2}"></span>2번 엔진 ·
       <span class="mt-sw" style="background:rgba(255,58,42,.5)"></span>초과 <span class="mt-sw" style="background:rgba(255,210,58,.45)"></span>주의 · 점선 = 한계</span></div>
     <canvas id="mt-ts" style="height:${h}px" aria-label="HUMS 시계열"></canvas>
@@ -451,6 +457,8 @@ const MT_PAGE = {
   hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
   hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
   ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
+  tn: { html: F => mtTnHtml(F), draw: F => mtTnDraw(F) },       // 🛟 훈련 · 해상 — 80g-maint-train.js
+  ev: { html: F => mtEvHtml(F), draw: F => mtEvDraw(F) },       // 🎓 평가 · 조종사 — 80g-maint-train.js(비행 없이도 조종사별 기록)
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {
@@ -486,19 +494,19 @@ function _mtOvHtml(F) {
   </div>`;
 }
 function _mtEvTable(F, list) {
-  return `<div class="mt-scroll"><table><tr><th>수준</th><th>시각</th><th>내용</th><th class="n">지속</th><th class="n">최고</th><th>출처</th></tr>${list.map(e => {
+  return `<div class="mt-scroll"><table><tr><th>수준</th><th>시각</th><th>내용</th><th class="n">지속</th><th class="n">최고</th><th>출처</th><th></th></tr>${list.map(e => {
     const i = F.A.ev.indexOf(e);
     return `<tr data-mt="ev:${i}" title="시계열에서 보기"><td>${_mtLvHtml(e.lv)}</td><td class="n">${_mtHms(F, F.H.pts[e.a].t)}</td><td>${escHtml(e.name)}</td>
-      <td class="n">${_mtMs(e.dur)}</td><td class="n">${_mtR(e.pk, e.unit === '°C' ? 0 : 1)}${e.unit}</td><td class="mt-dim">${MT_SRC[e.src] || e.src}</td></tr>`;
+      <td class="n">${_mtMs(e.dur)}</td><td class="n">${_mtR(e.pk, e.unit === '°C' ? 0 : 1)}${e.unit}</td><td class="mt-dim">${MT_SRC[e.src] || e.src}</td><td>${mtDbfBtn(e.a)}</td></tr>`;
   }).join('')}</table></div>`;
 }
 function _mtExHtml(F) {
   const A = F.A, L = A.L, S = A.split;
-  const lim = mtLimRows().filter(r => r[0] !== 'h' && !['gate', 'rod', 'bank', 'iasUp', 'dTq', 'tdRod', 'tdKt', 'hovR', 'hovAlt', 'hovTq'].includes(r[0]));
+  const lim = mtLimRows().filter(r => r[0] !== 'h' && !MT_LIM_Q.has(r[0]));
   return `<div class="mt-grid">
     <div class="mt-card wide"><h3>사건 ${A.ev.length}건 <button type="button" class="mt-btn" data-mt="csv:1" style="float:right;padding:2px 8px;font-size:12px">⬇ CSV</button></h3>
       ${A.ev.length ? _mtEvTable(F, A.ev) : '<div class="mt-ok">한계를 넘은 구간이 없습니다.</div>'}
-      <div class="mt-note">줄을 누르면 📈 시계열에서 그 구간을 엽니다. 초과 = 한계를 넘음 · 주의 = 시간 제한 출력 사용 · 시동 · 식힘 · 분할처럼 살펴볼 것.</div></div>
+      <div class="mt-note">줄을 누르면 📈 시계열에서 그 구간을 엽니다 · 🎬 는 그 순간을 강평(3D · PFD 다시 보기)에서 엽니다. 초과 = 한계를 넘음 · 주의 = 시간 제한 출력 사용 · 시동 · 식힘 · 분할처럼 살펴볼 것.</div></div>
     ${A.eng ? `<div class="mt-card"><h3>TQ 분할(두 엔진 · 공중)</h3><div class="mt-kv">
       <span>평균 1번 − 2번</span><div>${_mtR(S.m, 1)}% <span class="mt-dim">σ ${_mtR(S.sd, 1)}</span></div>
       <span>가장 큰 차</span><div class="${Math.abs(S.max) > L.split ? 'mt-cau' : ''}">${_mtR(S.max, 1)}%</div>
@@ -542,11 +550,11 @@ function _mtQHtml(F) {
   const hv = A.hov[_mt.hv] || A.hov[0];
   return `<div class="mt-grid">
     <div class="mt-card wide"><h3>접근 ${A.appr.length}번</h3>${A.appr.length ? `<div class="mt-scroll"><table>
-      <tr><th>#</th><th>종류</th><th>시작</th><th class="n">시간</th><th class="n">시작 높이</th><th class="n">시작 IAS</th><th class="n">최대 강하율</th><th class="n">최대 경사</th><th class="n">속도 다시 늘어남</th><th class="n">급한 토크</th><th class="n">접지</th><th class="n">점수</th><th>감점</th></tr>
+      <tr><th>#</th><th>종류</th><th>시작</th><th class="n">시간</th><th class="n">시작 높이</th><th class="n">시작 IAS</th><th class="n">최대 강하율</th><th class="n">최대 경사</th><th class="n">속도 다시 늘어남</th><th class="n">급한 토크</th><th class="n">접지</th><th class="n">점수</th><th>감점</th><th></th></tr>
       ${A.appr.map((o, k) => `<tr data-mt="ap:${k}" title="시계열에서 보기"><td>${k + 1}</td><td>${kind[o.kind]}</td><td class="n">${_mtHms(F, F.H.pts[o.s].t)}</td><td class="n">${_mtMs(o.dur)}</td>
         <td class="n">${_mtR(o.gateFt)}ft</td><td class="n">${_mtR(o.ias0)}kt</td><td class="n ${o.maxRod > L.rod ? 'mt-cau' : ''}">${_mtR(o.maxRod)}fpm${o.rodBad ? ` (${o.rodBad}초)` : ''}</td>
         <td class="n ${o.maxBank > L.bank ? 'mt-cau' : ''}">${_mtR(o.maxBank)}°</td><td class="n ${o.iasUp > L.iasUp ? 'mt-cau' : ''}">${_mtR(o.iasUp)}kt</td><td class="n">${o.dTqBad}초</td>
-        <td class="n">${o.kind === 'ldg' ? `<span class="${o.tdRod > L.tdRod || o.tdKt > L.tdKt ? 'mt-cau' : ''}">${_mtR(o.tdRod)}fpm · ${_mtR(o.tdKt)}kt</span>` : '—'}</td><td class="n">${_mtScHtml(o.score)}</td><td>${pen(o)}</td></tr>`).join('')}</table></div>`
+        <td class="n">${o.kind === 'ldg' ? `<span class="${o.tdRod > L.tdRod || o.tdKt > L.tdKt ? 'mt-cau' : ''}">${_mtR(o.tdRod)}fpm · ${_mtR(o.tdKt)}kt</span>` : '—'}</td><td class="n">${_mtScHtml(o.score)}</td><td>${pen(o)}</td><td>${mtDbfBtn(o.s)}</td></tr>`).join('')}</table></div>`
       : '<div class="mt-dim">앞으로 날다가 내려앉거나 제자리에 들어간 접근이 없습니다.</div>'}
       <div class="mt-note">접근 = 도착 높이(착륙 · 제자리) 위 ${L.gate}ft 아래이고 70kt 아래로 들어온 때부터 도착까지. 100점에서 — 강하율 ${L.rod}fpm 넘은 시간 · 넘은 양, 경사 ${L.bank}° 넘음, 속도가 ${L.iasUp}kt 넘게 다시 늘어남,
         토크가 1초에 ${L.dTq}% 넘게 바뀜, 접지(마지막 3초) 강하율 ${L.tdRod}fpm · 대지속도 ${L.tdKt}kt 넘음을 뺍니다. 기준은 교범 값이 아닌 기본값입니다(⚙ 기준).</div></div>
@@ -555,7 +563,7 @@ function _mtQHtml(F) {
       ${A.hov.map((o, k) => `<tr data-mt="hv:${k}" class="${o === hv ? 'sel' : ''}" title="아래 그림에서 보기"><td>${k + 1}</td><td class="n">${_mtHms(F, F.H.pts[o.a].t)}</td><td class="n">${_mtMs(o.dur)}</td><td class="n">${_mtR(o.alt)}ft</td>
         <td class="n ${o.r95 > L.hovR ? 'mt-cau' : ''}">${_mtR(o.r95, 1)}m</td><td class="n">${_mtR(o.rMax, 1)}m</td><td class="n">${_mtR(o.drift, 1)}kt</td><td class="n ${o.altSd > L.hovAlt ? 'mt-cau' : ''}">${_mtR(o.altSd, 1)}ft</td>
         <td class="n ${o.tqSd > L.hovTq ? 'mt-cau' : ''}">${_mtR(o.tq)}% (${_mtR(o.tqSd, 1)})</td><td class="n">${_mtR(o.pitSd, 1)}° · ${_mtR(o.bnkSd, 1)}°</td><td class="n">${_mtScHtml(o.score)}</td><td>${pen(o)}</td>
-        <td><button type="button" class="mt-btn" data-mt="hvgo:${k}" style="padding:1px 6px;font-size:11px">📈</button></td></tr>`).join('')}</table></div>
+        <td class="mt-acts"><button type="button" class="mt-btn mt-mini" data-mt="hvgo:${k}" title="시계열에서 보기">📈</button>${mtDbfBtn(o.a)}</td></tr>`).join('')}</table></div>
       <canvas id="mt-hv" style="height:280px;margin-top:8px" aria-label="제자리 위치 흔들림"></canvas>` : '<div class="mt-dim">30초 넘는 제자리가 없습니다.</div>'}
       <div class="mt-note">제자리 = 공중 · 대지 10kt 아래 30초 넘게(앞 5초 · 뒤 3초는 뺀다). 위치는 GPS(땅 기준)라 움직이는 배 · 떠내려가는 사람 위나 천천히 옮겨 간 제자리는 앞뒤 10초 동안 옮겨 간 길에서 벗어난 만큼을 흔들림으로 봅니다 — 흐른 속도는 '흐름' 칸(점수에 넣지 않음).
         100점에서 위치 95% ${L.hovR}m · 고도 σ ${L.hovAlt}ft · 토크 σ ${L.hovTq}% · 경사 σ 2° 넘은 만큼 뺍니다.</div></div>

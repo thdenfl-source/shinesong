@@ -147,7 +147,7 @@ function humsFakeMake(o = {}) {
     [[f06, 0x06], [f66, 0x66], [f46, 0x46]].forEach(([f, ty]) => { f[0] = ty; f[1] = ts >> 16; f[2] = (ts >> 8) & 255; f[3] = ts & 255; });
     put(f06, 4, 936, 32, Math.round(p.lat * 2 ** 18)); put(f06, 4, 968, 32, Math.round(p.lon * 2 ** 18));
     put(f06, 4, 1000, 24, Math.round(p.alt * 2)); put(f06, 4, 1044, 16, p.vs);
-    put(f06, 4, 1060, 16, 0); put(f06, 4, 1076, 16, Math.round(p.gs * 8));
+    put(f06, 4, 1060, 16, Math.round((p.vE ?? 0) * 8)); put(f06, 4, 1076, 16, Math.round((p.vN ?? p.gs) * 8));   // 대지속도 동 · 북(kt) — mod 가 p.vE · p.vN 을 주면(선회 · 바람) 그대로
     put(f66, 4, 1032, 16, (i % 2 ? 0x8000 : 0) | Math.round(p.ias * 16));   // 맨 윗 비트는 표지(깜빡임) — 빼고 읽어야 한다
     put(f66, 4, 1124, 16, Math.round(p.pit * 2 ** 15 / 180)); put(f66, 4, 1140, 16, Math.round(p.bnk * 2 ** 15 / 180));
     put(f66, 4, 1080, 16, Math.round(p.nr * 256)); put(f46, 4, 388, 16, Math.round(p.coll * 256));
@@ -161,7 +161,7 @@ function humsFakeMake(o = {}) {
       put(f06, 4, [401, 610][k], 16, Math.round(e.op * 128)); put(f06, 4, [417, 626][k], 16, Math.round(e.ot * 64)); });
     const pl = new Uint8Array(180 + 164 + 104 + 1); pl.set(f06, 0); pl.set(f66, 180); pl.set(f46, 344); pl[448] = 0xff;
     rec(0x1122, T0 + 16 * i, pl);   // 기록 시각(1/16 s) = 틀 시각/2 + k
-    lat += gs / 3600 / 60;
+    lat += (p.vN ?? gs) / 3600 / 60; lon += (p.vE ?? 0) / 3600 / 60 / Math.cos(lat * Math.PI / 180);
   }
   if (o.end !== false) chunks.push(new Uint8Array(16).fill(0xff));
   const tot = chunks.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(tot); let at = 0; chunks.forEach(c => { u8.set(c, at); at += c.length; });
