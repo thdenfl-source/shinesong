@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<meta name="app-ver" content="968">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,19 +18,19 @@
      CDN 을 쓰면 한 번이라도 못 받는 순간 앱이 통째로 죽는다 — 비행 중에는
      그럴 여지를 두지 않는다. -->
 <!-- 패널 새 창(다중 모니터) — 라이브러리가 거는 이벤트까지 받아 적어야 하므로 맨 먼저 -->
-<script src="js/00-edition.js?v=967"></script>
-<script src="js/00-aircraft.js?v=967"></script>
-<script src="js/00-params.js?v=967"></script>
-<script src="js/00-sched.js?v=967"></script>
-<script src="js/00-popout.js?v=967"></script>
+<script src="js/00-edition.js?v=2fac7a9b2cdd"></script>
+<script src="js/00-aircraft.js?v=f6313356651a"></script>
+<script src="js/00-params.js?v=78638802b74a"></script>
+<script src="js/00-sched.js?v=f753ca819bbd"></script>
+<script src="js/00-popout.js?v=d7075d40b84b"></script>
 <link rel="stylesheet" href="vendor/leaflet.css"/>
 <script src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre-gl.css"/>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="js/00-style.js?v=967"></script>
-<script src="js/00-style-a.js?v=967"></script>
-<script src="js/00-style-b.js?v=967"></script>
-<script src="js/00-style-c.js?v=967"></script>
+<script src="js/00-style.js?v=63bc57ec539a"></script>
+<script src="js/00-style-a.js?v=32fba644a4f0"></script>
+<script src="js/00-style-b.js?v=3d069062333c"></script>
+<script src="js/00-style-c.js?v=c74675a1f588"></script>
 </head>
 <body>
 <!-- 시작 잠금 — 비밀번호를 넣어야 시뮬을 쓸 수 있다(js/00-gate.js). 다른 무엇보다 먼저 덮는다 -->
@@ -71,8 +72,8 @@
     </div>
   </form>
 </div>
-<script src="js/00-gate-art.js?v=967"></script>
-<script src="js/00-gate.js?v=967"></script>
+<script src="js/00-gate-art.js?v=dfdc9d58f1b7"></script>
+<script src="js/00-gate.js?v=dc9bde7b590c"></script>
 <!-- ── 단일화면 선택 바 (기본 숨김) ── -->
 <!-- ── ❓ 도움말 창(js/31-help.js) — 📖 사용 안내 · ❓ 단추와 기능 · 🧭 처음 안내 · 🆕 새 기능 탭. 열 때 그린다
      (사용 안내 글은 js/31b-help-guide.js — 그 탭을 열 때 읽는다). 처음 켜면 한 번 사용 안내(다시 보지 않기 · HELP_VERSION) ── -->
@@ -656,165 +657,165 @@
 <!-- 앱 코드 — 클래식 스크립트(모듈 아님)라 전역 스코프를 공유한다.
      순서가 곧 실행 순서이므로 임의로 바꾸지 말 것. -->
   <!-- AIP 데이터 — 코드보다 먼저 로드한다 -->
-  <script src="js/data/terminal-fixes.js?v=967"></script>
-  <script src="js/data/ifr-fixes.js?v=967"></script>
-  <script src="js/data/ifr-procedures.js?v=967"></script>
-  <script src="js/data/airfield-info.js?v=967"></script>
-  <script src="js/data/enr-vors.js?v=967"></script>
-  <script src="js/data/loc-stations.js?v=967"></script>
-  <script src="js/data/enr-routes.js?v=967"></script>
-  <script src="js/data/airspace.js?v=967"></script>
-  <script src="js/data/runways.js?v=967"></script>
-  <script src="js/data/aip-meta.js?v=967"></script>
+  <script src="js/data/terminal-fixes.js?v=a33ddaa06667"></script>
+  <script src="js/data/ifr-fixes.js?v=1c62794c23e6"></script>
+  <script src="js/data/ifr-procedures.js?v=9454c7cfa7bb"></script>
+  <script src="js/data/airfield-info.js?v=b7b421b8eabb"></script>
+  <script src="js/data/enr-vors.js?v=e40baa6ca647"></script>
+  <script src="js/data/loc-stations.js?v=e51c050c8bb3"></script>
+  <script src="js/data/enr-routes.js?v=1899b013aefe"></script>
+  <script src="js/data/airspace.js?v=b3cf95633cdf"></script>
+  <script src="js/data/runways.js?v=ab989cd72b9c"></script>
+  <script src="js/data/aip-meta.js?v=f3bd480aa389"></script>
   <!-- 앱 코드 -->
-  <script src="js/00-ui.js?v=967"></script>
-  <script src="js/00-console.js?v=967"></script>
-  <script src="js/00-link.js?v=967"></script>
-  <script src="js/01-state.js?v=967"></script>
-  <script src="js/01b-state-nav.js?v=967"></script>
-  <script src="js/02-math.js?v=967"></script>
-  <script src="js/02b-gauges.js?v=967"></script>
-  <script src="js/02b-radio.js?v=967"></script>
-  <script src="js/03-pfd.js?v=967"></script>
-  <script src="js/03b-pfd-draw.js?v=967"></script>
-  <script src="js/04-map.js?v=967"></script>
-  <script src="js/04b-map-ui.js?v=967"></script>
-  <script src="js/05-gps.js?v=967"></script>
-  <script src="js/06-nav.js?v=967"></script>
-  <script src="js/07-sim.js?v=967"></script>
-  <script src="js/07a-panels.js?v=967"></script>
-  <script src="js/07b-fcp.js?v=967"></script>
-  <script src="js/08-ifrdb.js?v=967"></script>
-  <script src="js/09a-start.js?v=967"></script>
-  <script src="js/09-cdu.js?v=967"></script>
-  <script src="js/09f-ship3d.js?v=967"></script>
-  <script src="js/09a-cdu-perf.js?v=967"></script>
-<script src="js/09c-cdu-checklist.js?v=967"></script>
-  <script src="js/09d-cdu-track.js?v=967"></script>
-  <script src="js/09e-cdu-util.js?v=967"></script>
-  <script src="js/09g-cdu-cl-ctl.js?v=967"></script>
-  <script src="js/09h-cdu-home-perf.js?v=967"></script>
-  <script src="js/09i-cdu-afld.js?v=967"></script>
-  <script src="js/09b-cdu-screens.js?v=967"></script>
-  <script src="js/10-tools.js?v=967"></script>
-  <script src="js/10b-notam.js?v=967"></script>
-  <script src="js/11-charts.js?v=967"></script>
-  <script src="js/11b-charts-pdf.js?v=967"></script>
-  <script src="js/11c-charts-relay.js?v=967"></script>
-  <script src="js/11d-chartgeo.js?v=967"></script>
-  <script src="js/12-joystick.js?v=967"></script>
-  <script src="js/13-joyhid.js?v=967"></script>
-  <script src="js/13b-fcpser.js?v=967"></script>
-  <script src="js/13c-fcpfw.js?v=967"></script>
-  <script src="js/14-simmode.js?v=967"></script>
-  <script src="js/14c-simrotor.js?v=967"></script>
-  <script src="js/14a-simview.js?v=967"></script>
-  <script src="js/14b-simgnd.js?v=967"></script>
-  <script src="js/15-heli3d.js?v=967"></script>
-  <script src="js/15c-heli3d-s92.js?v=967"></script>
-  <script src="js/15a-heli3d-draw.js?v=967"></script>
-  <script src="js/15b-ckpit.js?v=967"></script>
-  <script src="js/16-sound.js?v=967"></script>
-  <script src="js/17-upper.js?v=967"></script>
-  <script src="js/18-system.js?v=967"></script>
-  <script src="js/18b-sys-cdu.js?v=967"></script>
-  <script src="js/19-lower.js?v=967"></script>
-  <script src="js/20-navaids.js?v=967"></script>
-  <script src="js/21-c5000.js?v=967"></script>
-  <script src="js/22-npx138.js?v=967"></script>
-  <script src="js/23-afcs.js?v=967"></script>
-  <script src="js/24-sar.js?v=967"></script>
-  <script src="js/25-b206panel.js?v=967" type="text/plain" data-ac="b206"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/26-b206radio.js?v=967"></script>
-  <script src="js/27-b206coll.js?v=967" type="text/plain" data-ac="b206"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/28-debrief.js?v=967"></script>
-  <script src="js/28b-hums.js?v=967"></script>
-  <script src="js/29-env.js?v=967"></script>
-  <script src="js/29b-storm.js?v=967"></script>
-  <script src="js/30-scenario.js?v=967"></script>
-  <script src="js/31-help.js?v=967"></script>
-  <script src="js/31b-help-guide.js?v=967" type="text/plain" data-lazy="help-guide"></script>
-  <script src="js/80-maint.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80b-maint-ui.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80c-maint-rec.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80d-maint-vib.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80e-maint-hours.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80f-maint-eng.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80g-maint-train.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80h-maint-report.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/80i-maint-data.js?v=967" type="text/plain" data-lazy="maint"></script>
-  <script src="js/32-callout.js?v=967"></script>
-  <script src="js/33-train4.js?v=967"></script>
-  <script src="js/34-infra.js?v=967"></script>
-  <script src="js/35-kuhgrip.js?v=967"></script>
-  <script src="js/36-kuhsys.js?v=967"></script>
-  <script src="js/36a-fire.js?v=967"></script>
-  <script src="js/36b-kuhcas.js?v=967"></script>
-  <script src="js/36c-kuhpanel.js?v=967"></script>
-  <script src="js/36d-kuhpip.js?v=967"></script>
-  <script src="js/36e-kuhflm.js?v=967"></script>
-  <script src="js/37-mission.js?v=967"></script>
-  <script src="js/37c-msn-light.js?v=967"></script>
-  <script src="js/37a-dvr.js?v=967"></script>
-  <script src="js/37b-msnview.js?v=967"></script>
-  <script src="js/37d-msnwin.js?v=967"></script>
-  <script src="js/38-mirror.js?v=967"></script>
-  <script src="js/39-train5.js?v=967"></script>
-  <script src="js/40-crew.js?v=967"></script>
-  <script src="js/41-atc.js?v=967"></script>
-  <script src="js/42-cn235.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/43-cn235panel.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/43b-cn235ped.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/44-cn235sys.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/45-cn235fms.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/47-gns430.js?v=967"></script>
-  <script src="js/48-panther.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/48a-panther-con.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/48b-panther-ovhd.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/48c-panther-sys.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/49-arc210.js?v=967"></script>
-  <script src="js/48d-panther-lowcon.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/48f-panther-lowcon-op.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/48e-panther-ovsvg.js?v=967" type="text/plain" data-ac="as565"></script>
-  <script src="js/62-ka32.js?v=967" type="text/plain" data-ac="ka32"></script>
-  <script src="js/62b-ka32con.js?v=967" type="text/plain" data-ac="ka32"></script>
-  <script src="js/63-s92.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/63b-s92con.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/63f-s92con-ped.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/63c-s92pfd.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/63d-s92du.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/63e-s92mfd.js?v=967" type="text/plain" data-ac="s92"></script>
-  <script src="js/68-wb.js?v=967" type="text/plain" data-ac="s92 ka32"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/50-acui.js?v=967"></script>
-  <script src="js/51-touch.js?v=967"></script>
-  <script src="js/52-design.js?v=967"></script>
-  <script src="js/53-design-b.js?v=967"></script>
-  <script src="js/54-design-c.js?v=967"></script>
-  <script src="js/55-sar-pattern.js?v=967"></script>
-  <script src="js/55b-fplx.js?v=967"></script>
-  <script src="js/55c-vsd.js?v=967"></script>
-  <script src="js/56-mission.js?v=967"></script>
-  <script src="js/57-cn-drop.js?v=967" type="text/plain" data-ac="cn235"></script>
-  <script src="js/00-acload.js?v=967"></script>
-  <script src="js/58-help-qr.js?v=967"></script>
-  <script src="js/59-tapzoom.js?v=967"></script>
-  <script src="js/61-admin.js?v=967"></script>
-<script src="js/64-gl3d.js?v=967"></script>
-<script src="js/65-find.js?v=967"></script>
-  <script src="js/66-gnss.js?v=967"></script>
-  <script src="js/67-offline.js?v=967"></script>
-  <script src="js/69-wire.js?v=967"></script>
-  <script src="js/70-team.js?v=967"></script>
-  <script src="js/71-devscr.js?v=967"></script>
-  <script src="js/72-radio.js?v=967"></script>
-  <script src="js/73-feedback.js?v=967"></script>
-  <script src="js/74-relay.js?v=967"></script>
-  <script src="js/76-keys.js?v=967"></script>
+  <script src="js/00-ui.js?v=9c7f7ee1d4cc"></script>
+  <script src="js/00-console.js?v=2a039a26792e"></script>
+  <script src="js/00-link.js?v=39c204066b70"></script>
+  <script src="js/01-state.js?v=a1e46bbc3922"></script>
+  <script src="js/01b-state-nav.js?v=4537be7de675"></script>
+  <script src="js/02-math.js?v=02b3c74ed397"></script>
+  <script src="js/02b-gauges.js?v=82e202c6e37e"></script>
+  <script src="js/02b-radio.js?v=6d028101a516"></script>
+  <script src="js/03-pfd.js?v=4ccd236c47b3"></script>
+  <script src="js/03b-pfd-draw.js?v=36d6e42acdc0"></script>
+  <script src="js/04-map.js?v=bef181d44c40"></script>
+  <script src="js/04b-map-ui.js?v=2072bd6cdf8f"></script>
+  <script src="js/05-gps.js?v=863b99acc235"></script>
+  <script src="js/06-nav.js?v=7ab06c922b85"></script>
+  <script src="js/07-sim.js?v=ffd49f20dd11"></script>
+  <script src="js/07a-panels.js?v=758b2de4885e"></script>
+  <script src="js/07b-fcp.js?v=8918d495ad03"></script>
+  <script src="js/08-ifrdb.js?v=be53abc2bb78"></script>
+  <script src="js/09a-start.js?v=1327b1fc47d6"></script>
+  <script src="js/09-cdu.js?v=940433735eff"></script>
+  <script src="js/09f-ship3d.js?v=082cd6f6be1c"></script>
+  <script src="js/09a-cdu-perf.js?v=f67335b7ffc6"></script>
+<script src="js/09c-cdu-checklist.js?v=ce4313ed1af5"></script>
+  <script src="js/09d-cdu-track.js?v=334eaf887a2d"></script>
+  <script src="js/09e-cdu-util.js?v=c6abeb85659e"></script>
+  <script src="js/09g-cdu-cl-ctl.js?v=60da6c298e30"></script>
+  <script src="js/09h-cdu-home-perf.js?v=00fb95bfcaf7"></script>
+  <script src="js/09i-cdu-afld.js?v=faf0c65632a2"></script>
+  <script src="js/09b-cdu-screens.js?v=ad4e8834e1a9"></script>
+  <script src="js/10-tools.js?v=68cef110e3da"></script>
+  <script src="js/10b-notam.js?v=7e495eff1915"></script>
+  <script src="js/11-charts.js?v=ae92e58581c2"></script>
+  <script src="js/11b-charts-pdf.js?v=ed5eb973ef28"></script>
+  <script src="js/11c-charts-relay.js?v=da0686eaf505"></script>
+  <script src="js/11d-chartgeo.js?v=b9425213db04"></script>
+  <script src="js/12-joystick.js?v=ab793fc978cd"></script>
+  <script src="js/13-joyhid.js?v=58d7ef7040b3"></script>
+  <script src="js/13b-fcpser.js?v=d49707573923"></script>
+  <script src="js/13c-fcpfw.js?v=75fbe746edfa"></script>
+  <script src="js/14-simmode.js?v=5d8e2e5d7339"></script>
+  <script src="js/14c-simrotor.js?v=24558e0d5824"></script>
+  <script src="js/14a-simview.js?v=f05892142d83"></script>
+  <script src="js/14b-simgnd.js?v=77f672494814"></script>
+  <script src="js/15-heli3d.js?v=4ecb71d0a084"></script>
+  <script src="js/15c-heli3d-s92.js?v=243ca2f79be1"></script>
+  <script src="js/15a-heli3d-draw.js?v=59a596f44352"></script>
+  <script src="js/15b-ckpit.js?v=e1f5c7476797"></script>
+  <script src="js/16-sound.js?v=b6dd8aa1d9ff"></script>
+  <script src="js/17-upper.js?v=ceb8d881d9dc"></script>
+  <script src="js/18-system.js?v=32a63ac1fc1d"></script>
+  <script src="js/18b-sys-cdu.js?v=2d162ef8d115"></script>
+  <script src="js/19-lower.js?v=80b815710d8e"></script>
+  <script src="js/20-navaids.js?v=4517212d4327"></script>
+  <script src="js/21-c5000.js?v=78709e856399"></script>
+  <script src="js/22-npx138.js?v=ec449d3caf69"></script>
+  <script src="js/23-afcs.js?v=72b156d4e0ca"></script>
+  <script src="js/24-sar.js?v=41a0bc120254"></script>
+  <script src="js/25-b206panel.js?v=4e15722d3d11" type="text/plain" data-ac="b206"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/26-b206radio.js?v=03db9ea70325"></script>
+  <script src="js/27-b206coll.js?v=bc3540552e7b" type="text/plain" data-ac="b206"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/28-debrief.js?v=8a878ba8733d"></script>
+  <script src="js/28b-hums.js?v=b3b07316a51a"></script>
+  <script src="js/29-env.js?v=0a7f8a0a241f"></script>
+  <script src="js/29b-storm.js?v=ea74bef09814"></script>
+  <script src="js/30-scenario.js?v=253ae6c0d465"></script>
+  <script src="js/31-help.js?v=75bc7b41aac6"></script>
+  <script src="js/31b-help-guide.js?v=b2700bfe1021" type="text/plain" data-lazy="help-guide"></script>
+  <script src="js/80-maint.js?v=dab993e0a348" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80b-maint-ui.js?v=2742cdaf05b8" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80c-maint-rec.js?v=df00da3ecd6f" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80d-maint-vib.js?v=f1d800c2a8b4" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80e-maint-hours.js?v=348e82d52b14" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80f-maint-eng.js?v=731e6662464e" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80g-maint-train.js?v=87a3f41ba524" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80h-maint-report.js?v=6a97228d64c0" type="text/plain" data-lazy="maint"></script>
+  <script src="js/80i-maint-data.js?v=526dfcba7bbb" type="text/plain" data-lazy="maint"></script>
+  <script src="js/32-callout.js?v=e018d46fa443"></script>
+  <script src="js/33-train4.js?v=4be7ff823189"></script>
+  <script src="js/34-infra.js?v=72925ab3b6c2"></script>
+  <script src="js/35-kuhgrip.js?v=0da2119da8c8"></script>
+  <script src="js/36-kuhsys.js?v=26b89d8ed915"></script>
+  <script src="js/36a-fire.js?v=05faaa74194a"></script>
+  <script src="js/36b-kuhcas.js?v=53e1704cb112"></script>
+  <script src="js/36c-kuhpanel.js?v=3d5278f887fa"></script>
+  <script src="js/36d-kuhpip.js?v=08b8de748a2b"></script>
+  <script src="js/36e-kuhflm.js?v=f5bc5fe794d0"></script>
+  <script src="js/37-mission.js?v=d02df82759df"></script>
+  <script src="js/37c-msn-light.js?v=c71f9f27bd78"></script>
+  <script src="js/37a-dvr.js?v=f37ebde8139c"></script>
+  <script src="js/37b-msnview.js?v=40b72109e2c8"></script>
+  <script src="js/37d-msnwin.js?v=08442643fcbb"></script>
+  <script src="js/38-mirror.js?v=8288047abab2"></script>
+  <script src="js/39-train5.js?v=4548838c6ae6"></script>
+  <script src="js/40-crew.js?v=dd406b55006e"></script>
+  <script src="js/41-atc.js?v=42839a7eb602"></script>
+  <script src="js/42-cn235.js?v=f278ce11335b" type="text/plain" data-ac="cn235"></script>
+  <script src="js/43-cn235panel.js?v=600a4f795e07" type="text/plain" data-ac="cn235"></script>
+  <script src="js/43b-cn235ped.js?v=b82bd07584a7" type="text/plain" data-ac="cn235"></script>
+  <script src="js/44-cn235sys.js?v=3b24d4853a85" type="text/plain" data-ac="cn235"></script>
+  <script src="js/45-cn235fms.js?v=b0f4a5ad315a" type="text/plain" data-ac="cn235"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/47-gns430.js?v=f1fae580aeb5"></script>
+  <script src="js/48-panther.js?v=0a10f21e6e17" type="text/plain" data-ac="as565"></script>
+  <script src="js/48a-panther-con.js?v=acdb7b7e34c5" type="text/plain" data-ac="as565"></script>
+  <script src="js/48b-panther-ovhd.js?v=cfadc7e6a8da" type="text/plain" data-ac="as565"></script>
+  <script src="js/48c-panther-sys.js?v=0ad83c86d4da" type="text/plain" data-ac="as565"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/49-arc210.js?v=9e6e34047a72"></script>
+  <script src="js/48d-panther-lowcon.js?v=e98c4c0b087b" type="text/plain" data-ac="as565"></script>
+  <script src="js/48f-panther-lowcon-op.js?v=279816c36f5f" type="text/plain" data-ac="as565"></script>
+  <script src="js/48e-panther-ovsvg.js?v=bbbb19cdbc21" type="text/plain" data-ac="as565"></script>
+  <script src="js/62-ka32.js?v=44149c37e660" type="text/plain" data-ac="ka32"></script>
+  <script src="js/62b-ka32con.js?v=590cd17b03a6" type="text/plain" data-ac="ka32"></script>
+  <script src="js/63-s92.js?v=69f9e79fcbf9" type="text/plain" data-ac="s92"></script>
+  <script src="js/63b-s92con.js?v=ba62fe9df9f3" type="text/plain" data-ac="s92"></script>
+  <script src="js/63f-s92con-ped.js?v=19278a846043" type="text/plain" data-ac="s92"></script>
+  <script src="js/63c-s92pfd.js?v=4fbf89054b71" type="text/plain" data-ac="s92"></script>
+  <script src="js/63d-s92du.js?v=10de8a913aea" type="text/plain" data-ac="s92"></script>
+  <script src="js/63e-s92mfd.js?v=a20958bbd62b" type="text/plain" data-ac="s92"></script>
+  <script src="js/68-wb.js?v=5cdfa4ea887f" type="text/plain" data-ac="s92 ka32"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/50-acui.js?v=677eb0318440"></script>
+  <script src="js/51-touch.js?v=2b6238d459b2"></script>
+  <script src="js/52-design.js?v=2a63c3d03d24"></script>
+  <script src="js/53-design-b.js?v=88af3af8c37b"></script>
+  <script src="js/54-design-c.js?v=8a6fcd4ddd5b"></script>
+  <script src="js/55-sar-pattern.js?v=6a875dceeafd"></script>
+  <script src="js/55b-fplx.js?v=85aba4debb00"></script>
+  <script src="js/55c-vsd.js?v=f71494508f87"></script>
+  <script src="js/56-mission.js?v=ba138f013e0e"></script>
+  <script src="js/57-cn-drop.js?v=497f4fb5ca70" type="text/plain" data-ac="cn235"></script>
+  <script src="js/00-acload.js?v=700e03101ee0"></script>
+  <script src="js/58-help-qr.js?v=5c9096b35b98"></script>
+  <script src="js/59-tapzoom.js?v=3cef04e97dac"></script>
+  <script src="js/61-admin.js?v=272419424d6a"></script>
+<script src="js/64-gl3d.js?v=fb1077d2d530"></script>
+<script src="js/65-find.js?v=47ccf04058ed"></script>
+  <script src="js/66-gnss.js?v=132ba0f078f4"></script>
+  <script src="js/67-offline.js?v=12b90d98b06e"></script>
+  <script src="js/69-wire.js?v=cebce614f53f"></script>
+  <script src="js/70-team.js?v=f3a8f34029ff"></script>
+  <script src="js/71-devscr.js?v=7bde1d75a4e6"></script>
+  <script src="js/72-radio.js?v=b51b01255787"></script>
+  <script src="js/73-feedback.js?v=5fabac6e2c91"></script>
+  <script src="js/74-relay.js?v=84b97cf7639f"></script>
+  <script src="js/76-keys.js?v=ac07b8761b64"></script>
 
 <input type="file" id="zipFileInput" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" style="display:none" onchange="handleZipFile(this.files[0]); this.value='';"></body>
 </html>

@@ -51,7 +51,11 @@ const DIAG_LOG_KEY = 'diagErrLog', DIAG_LOG_MAX = 60, DIAG_TOAST_GAP = 60000;
 const _diagT0 = Date.now();
 const _diagPrev = (() => { try { const a = lsJson(DIAG_LOG_KEY, []); return Array.isArray(a) ? a.filter(e => e && e.t < _diagT0).slice(-DIAG_LOG_MAX) : []; } catch (e) { return []; } })();
 let _diagSaveT = 0, _diagToastAt = 0;
-function _diagVer() { const s = [...document.scripts].map(x => x.src).find(u => /\?v=\d+/.test(u)); return s ? 'v' + s.match(/\?v=(\d+)/)[1] : '?'; }
+// 지금 판 — <meta name="app-ver">(tools/content-hash.mjs · 스크립트 꼬리표는 파일마다 내용 지문이라 판 번호가 아니다) · 옛 판은 ?v= 번호
+function _diagVer() {
+  const m = document.querySelector('meta[name="app-ver"]'); if (m && m.content) return 'v' + m.content;
+  const s = [...document.scripts].map(x => x.src).find(u => /\?v=\d+/.test(u)); return s ? 'v' + s.match(/\?v=(\d+)/)[1] : '?';
+}
 function diagLogSave() {
   _diagSaveT = 0;
   try {
@@ -130,7 +134,7 @@ function maps3dLive() {
   return L;
 }
 function diagReport() {
-  const ver = (() => { const s = [...document.scripts].map(x => x.src).find(u => /\?v=\d+/.test(u)); return s ? 'v' + s.match(/\?v=(\d+)/)[1] : '?'; })();
+  const ver = _diagVer();
   return {
     ver, ac: typeof AC_TYPE !== 'undefined' ? AC_TYPE : '', edition: typeof EDITION !== 'undefined' ? EDITION : '',
     ua: navigator.userAgent, at: new Date().toISOString(),
@@ -197,7 +201,7 @@ function _diagRender() {
     <div class="set-row"><span></span><div><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="save">💾 파일로 저장</button>${navigator.share ? '<button class="sim-btn" data-diag="share">📤 보내기</button>' : ''}<button class="sim-btn" data-diag="clear">지우기</button></div></div>
     <textarea readonly style="display:none"></textarea></div>`;
   storageEstimate().then(q => { const el = document.getElementById('diag-quota'); if (el) el.textContent = storageText(q); });
-  offlineCheck().then(r => { const el = document.getElementById('diag-offline'); if (el) el.textContent = r.cache ? (r.missing.length ? `${r.total - r.missing.length}/${r.total} — ${r.missing.length}개 아직 없음` : `준비됨(${r.total}개)`) : '서비스 워커 캐시 없음(처음 열었거나 지원 안 함)'; });
+  offlineCheck().then(r => { const el = document.getElementById('diag-offline'); if (el) el.textContent = r.cache ? (r.missing.length ? `${r.total - r.missing.length}/${r.total} — ${r.missing.length}개 아직 없음${r.lazy.length ? `(쓸 때 받는 라이브러리 ${r.lazy.length} — PDF 차트 · QR 등)` : ''}` : `준비됨(${r.total}개)`) : '서비스 워커 캐시 없음(처음 열었거나 지원 안 함)'; });
 }
 
 // 진단 기록을 파일로 — 'shinesong-diag-날짜-시각.txt'(지난 실행 오류까지) · 보내기는 기기의 공유(메일 · 메신저)
@@ -253,28 +257,34 @@ function storageText(q) {
   return a.join(' · ');
 }
 
-// ── 오프라인 준비 — 서비스 워커의 앱 파일 목록(sw.js CORE)이 모두 캐시에 있는지 · 없으면 지금 받아 둔다 ──
-//   (QR 읽기 jsQR · QR 만들기 · 교관 교범까지. 관제 음성은 기기에 깔린 목소리라 인터넷이 없어도 된다)
+// ── 오프라인 준비 — 서비스 워커의 파일 목록(sw.js CORE · LAZY · LATER)이 모두 캐시에 있는지 · 없는 것만 지금 받아 둔다 ──
+//   (관리 3 — 쓸 때 읽는 라이브러리(LAZY: PDF 차트 · QR · 압축 · 바람 흐름 · 화면 찍기)는 설치 때 받지 않는다 — 비행 전에 여기서 받아 둔다.
+//    관제 음성은 기기에 깔린 목소리라 인터넷이 없어도 된다)
 async function _swCore() {
   const t = await (await fetch('sw.js', { cache: 'no-store' })).text();
   const name = (t.match(/const CACHE\s*=\s*'([^']+)'/) || [])[1];
-  const core = (t.match(/const CORE\s*=\s*\[([\s\S]*?)\]/) || [, ''])[1].match(/'\.\/[^']*'/g) || [];
-  return { name, core: core.map(x => x.slice(1, -1)) };
+  const list = k => ((t.match(new RegExp(`const ${k}\\s*=\\s*\\[([\\s\\S]*?)\\]`)) || [, ''])[1].match(/'\.\/[^']*'/g) || []).map(x => x.slice(1, -1));
+  const lazy = list('LAZY');
+  return { name, core: [...new Set([...list('CORE'), ...lazy, ...list('LATER')])], lazy };
 }
 async function offlineCheck() {
   try {
-    if (!('caches' in window)) return { cache: false, total: 0, missing: [] };
-    const { name, core } = await _swCore();
-    if (!name || !(await caches.has(name))) return { cache: false, total: core.length, missing: core };
+    if (!('caches' in window)) return { cache: false, total: 0, missing: [], lazy: [] };
+    const { name, core, lazy } = await _swCore();
+    if (!name || !(await caches.has(name))) return { cache: false, total: core.length, missing: core, lazy: [] };
     const c = await caches.open(name), missing = [];
     for (const u of core) if (!(await c.match(u))) missing.push(u);
-    return { cache: true, name, total: core.length, missing };
-  } catch (e) { _swallow(e); return { cache: false, total: 0, missing: [] }; }
+    return { cache: true, name, total: core.length, missing, lazy: missing.filter(u => lazy.includes(u)) };
+  } catch (e) { _swallow(e); return { cache: false, total: 0, missing: [], lazy: [] }; }
 }
 async function offlinePrepare() {
   try {
     const { name, core } = await _swCore(); const c = await caches.open(name), missing = [];
-    for (const u of core) { try { const r = await fetch(u, { cache: 'reload' }); if (r && r.ok) await c.put(u, r); else missing.push(u); } catch (e) { missing.push(u); } }
+    for (const u of core) {
+      if (await c.match(u)) continue;                     // 있는 것은 다시 받지 않는다
+      // 서비스 워커를 거쳐 받는다(지문을 맞춰 보고 담는다 — sw.js) · 그래도 안 담겼으면 여기서 담는다
+      try { const r = await fetch(u); if (!r || !r.ok) { missing.push(u); continue; } if (!(await c.match(u))) await c.put(u, r); } catch (e) { missing.push(u); }
+    }
     return { missing };
   } catch (e) { _swallow(e); return { missing: ['(캐시를 쓸 수 없음)'] }; }
 }
@@ -291,7 +301,7 @@ function swUpdateBanner() {
 }
 // 지금 새 판을 묻는다(🩺 진단 기록 '새 판 확인') — 받으면 '새 버전' 띠 · 없으면 지금 판 번호를 알린다
 function swCheckNow() {
-  const ver = (() => { const e = document.querySelector('script[src*="?v="]'); return e ? 'v' + (e.getAttribute('src').split('?v=')[1] || '') : ''; })();
+  const ver = _diagVer();
   if (!('serviceWorker' in navigator)) { uiToast(`이 브라우저는 오프라인 판을 쓰지 않습니다 — 새로고침하면 새 판입니다 ${ver}`); return Promise.resolve(false); }
   return navigator.serviceWorker.getRegistration().then(r => r ? r.update().then(() => r) : null).then(r => {
     const neu = !!(r && (r.installing || r.waiting));

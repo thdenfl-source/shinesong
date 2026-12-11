@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { HASH_RE } from './content-hash.mjs';
 const SRC = process.cwd(), DST = path.resolve(process.argv[2] || '../flightsimulator'), VERIFY = process.argv.includes('--verify'), DRY = VERIFY || process.argv.includes('--dry');
 const KEEP = new Set(['.git', '.github', '.nojekyll', '.gitignore', 'CLAUDE.md', 'node_modules', 'package-lock.json']);
 if (!fs.existsSync(path.join(DST, '.git'))) { console.error('대상이 git 저장소가 아닙니다: ' + DST); process.exit(1); }
@@ -17,8 +18,10 @@ const walk = (root, rel = '') => fs.readdirSync(path.join(root, rel), { withFile
   if (!rel && KEEP.has(d.name)) return [];
   return d.isDirectory() ? walk(root, r) : [r];
 });
-// sw.js · index.html 은 자동 복사(sync-fs.yml)가 캐시 번호에 꼬리(.sN)를 붙인다 — --verify 는 꼬리를 떼고 견준다
-const _unstamp = t => t.replace(/(vfr-flight-v\d+)\.[0-9A-Za-z-]+'/, "$1'").replace(/(\?v=\d+)\.[0-9A-Za-z-]+"/g, '$1"');
+// sw.js · index.html 은 자동 복사(sync-fs.yml)가 캐시 번호에 꼬리(.sN)를 붙이고 파일마다 지문을 적는다(tools/stamp-cache.mjs —
+//   sw.js HASH · 스크립트 꼬리표 ?v=<지문> · <meta name="app-ver">) — --verify 는 그것을 떼고 견준다
+const _unstamp = t => t.replace(/(vfr-flight-v\d+)\.[0-9A-Za-z-]+'/, "$1'").replace(HASH_RE, 'const HASH = #;')
+  .replace(/\?v=[0-9A-Za-z.-]+"/g, '?v=#"').replace(/<meta name="app-ver" content="[^"]*">\n?/, '');
 const same = (a, b) => {
   try {
     const x = fs.readFileSync(a), y = fs.readFileSync(b);

@@ -33,10 +33,11 @@ if (LOCAL) {
   try { changed = lines(sh(`git diff --name-only ${base}...HEAD`)); }
   catch (e) { try { changed = lines(sh(`git diff --name-only ${base} HEAD`)); } catch (e2) { changed = null; } }
 }
-// 단순화 28 — 캐시 번호(sw.js vfr-flight-vNNN · index.html/remote.html 의 ?v=NNN)만 바뀐 화면 파일은 바뀐 것으로 치지 않는다
-//   (번호를 올릴 때마다 index.html · sw.js 가 바뀌어 늘 전체 검사(ALL)가 돌았다 — 검사할 코드는 그대로다)
+// 단순화 28 — 캐시 번호(sw.js vfr-flight-vNNN · <meta name="app-ver">) · 파일 지문(sw.js HASH 줄 · index.html/remote.html 의 ?v=<지문> — 관리 1)만
+//   바뀐 화면 파일은 바뀐 것으로 치지 않는다(번호 · 지문은 고친 파일을 따라 바뀔 뿐 — 검사할 코드는 그대로다 · 고친 파일 자체로 고른다)
 const VER_ONLY = new Set(['index.html', 'sw.js', 'remote.html']);
-const verStrip = l => l.replace(/\?v=\d+(?:\.s\d+)?/g, '?v=#').replace(/vfr-flight-v\d+(?:\.s\d+)?/g, 'vfr-flight-v#');
+const verStrip = l => l.replace(/\?v=(?:[0-9a-f]{12}|\d+(?:\.[0-9A-Za-z-]+)?)/g, '?v=#').replace(/vfr-flight-v\d+(?:\.[0-9A-Za-z-]+)?/g, 'vfr-flight-v#')
+  .replace(/(<meta name="app-ver" content=")[^"]*"/, '$1#"').replace(/^(\s*"\.\/[^"]+": )"[0-9a-f]{12}"/, '$1"#"');
 function versionOnly(f) {
   if (!VER_ONLY.has(f)) return false;
   let d;

@@ -5,7 +5,10 @@
 // 여기(Node)에서 직접 읽어 보고, 섞는 셈은 가짜 소리 장치로 본다.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ROOT } from '../lib/env.mjs';
+// 원본 WAV(끊김 없이 되풀이되게 다듬은 것)는 tools/sounds — 앱은 그것을 두 바퀴 담은 MP3(sounds/ · tools/sounds/encode.mjs)를 쓴다(관리 2)
+const MASTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tools/sounds');
 
 export const name = '로터 소리';
 
@@ -27,9 +30,9 @@ function readWav(file) {
 const rmsDb = a => 20 * Math.log10(Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length));
 
 export async function run(page, t) {
-  // ── 소리 파일 — 끊김 없이 되풀이되게 다듬은 WAV ──
+  // ── 소리 원본 — 끊김 없이 되풀이되게 다듬은 WAV(tools/sounds) ──
   for (const [f, want] of [['heli-ground.wav', '이륙 전'], ['heli-flight.wav', '이륙 후'], ['b206-ground.wav', 'Bell 206(단발) 이륙 전'], ['b206-flight.wav', 'Bell 206(단발) 이륙 후']]) {
-    const w = readWav(path.join(ROOT, 'sounds', f));
+    const w = readWav(path.join(MASTER, f));
     const sr = w.fmt ? w.fmt.sr : 0, dur = w.x.length / (sr || 1);
     t.ok(w.riff === 'RIFF' && w.wave === 'WAVE' && w.fmt && w.fmt.ch === 1 && w.fmt.bits === 16 && sr === 22050,
       `${want} 소리(${f}) — 16비트 모노 22.05kHz WAV (${dur.toFixed(1)}초)`);
@@ -39,10 +42,10 @@ export async function run(page, t) {
       `${want} 소리는 끝과 처음이 이어진다 — 되풀이해도 크기가 튀지 않는다 (끝·처음 ${d.toFixed(1)}dB 차)`);
   }
 
-  // PA(A790) SIREN · TRILL — 사용자가 준 녹음을 되풀이 WAV 로(sounds/pa-loop.py) · 높은 소리라 이음매는 '보통 한 걸음' 안이면 된다
-  // APU 작동 — 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞부분(사람 목소리 · 엔진 소리 없음 — sounds/apu-loop.py)
+  // PA(A790) SIREN · TRILL — 사용자가 준 녹음을 되풀이 WAV 로(tools/sounds/pa-loop.py) · 높은 소리라 이음매는 '보통 한 걸음' 안이면 된다
+  // APU 작동 — 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞부분(사람 목소리 · 엔진 소리 없음 — tools/sounds/apu-loop.py)
   for (const [f, want, lo, hi] of [['pa-siren.wav', 'PA SIREN', 4, 5], ['pa-trill.wav', 'PA TRILL', 3, 4], ['apu-run.wav', 'APU 작동', 3, 4.5]]) {
-    const w = readWav(path.join(ROOT, 'sounds', f));
+    const w = readWav(path.join(MASTER, f));
     const sr = w.fmt ? w.fmt.sr : 0, dur = w.x.length / (sr || 1), n = w.x.length;
     const steps = Array.from({ length: n - 1 }, (_, i) => Math.abs(w.x[i + 1] - w.x[i])).sort((a, b) => a - b);
     const p995 = steps[Math.floor(steps.length * 0.995)], seam = Math.abs(w.x[0] - w.x[n - 1]);
@@ -50,6 +53,30 @@ export async function run(page, t) {
     t.ok(w.riff === 'RIFF' && w.fmt && w.fmt.ch === 1 && w.fmt.bits === 16 && sr === 22050 && dur > lo && dur < hi && seam <= p995 && d < 3,
       `${want}(${f}) — 16비트 모노 22.05kHz · 한 바퀴 ${dur.toFixed(2)}초 · 이음매 ${seam.toFixed(3)}(보통 ${p995.toFixed(3)} 안) · 끝·처음 ${d.toFixed(1)}dB 차`);
   }
+
+  // ── 관리 2 — 앱이 받는 소리는 MP3(두 바퀴) — 브라우저가 풀어 가운데 한 바퀴(원본 표본 수)만 되풀이한다 ──
+  const names = fs.readdirSync(MASTER).filter(f => f.endsWith('.wav')).map(f => f.slice(0, -4));
+  const wavB = names.reduce((a, n) => a + fs.statSync(path.join(MASTER, n + '.wav')).size, 0), mp3B = names.reduce((a, n) => a + fs.statSync(path.join(ROOT, 'sounds', n + '.mp3')).size, 0);
+  t.ok(names.length >= 15 && mp3B < wavB * 0.45 && fs.readdirSync(path.join(ROOT, 'sounds')).every(f => f.endsWith('.mp3')),
+    `소리 ${names.length}개 — WAV ${(wavB / 1048576).toFixed(1)}MB → MP3 ${(mp3B / 1048576).toFixed(1)}MB (sounds/ 에는 MP3 만)`);
+  const dec = [];
+  for (const n of names) {
+    const N = readWav(path.join(MASTER, n + '.wav')).x.length;
+    const b64 = fs.readFileSync(path.join(ROOT, 'sounds', n + '.mp3')).toString('base64');
+    dec.push(await page.evaluate(async ([nm, b, N]) => {
+      const ab = Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
+      const ctx = new OfflineAudioContext(1, 1, 22050), buf = await ctx.decodeAudioData(ab);
+      const [s0, e0] = sndLoopPts(buf, 'sounds/' + nm + '.mp3'), y = buf.getChannelData(0);
+      const s = Math.round(s0 * 22050), L = Math.round((e0 - s0) * 22050), M = Math.min(L, y.length - s - L) - 64;
+      // 한 바퀴 뒤가 같은 소리인가(주기) · 이음매(끝 → 처음) 한 걸음이 보통 걸음 안인가
+      let d2 = 0, p2 = 0; for (let k = 0; k < M; k++) { const a = y[s + k], c = y[s + L + k]; d2 += (a - c) * (a - c); p2 += a * a; }
+      const steps = []; for (let k = s; k < s + L - 1; k += 7) steps.push(Math.abs(y[k + 1] - y[k])); steps.sort((a, c) => a - c);
+      return { nm, L, N, rel: Math.sqrt(d2 / p2), seam: Math.abs(y[s] - y[s + L - 1]), p995: steps[Math.floor(steps.length * 0.995)], M };
+    }, [n, b64, N]));
+  }
+  const badL = dec.filter(d => d.L !== d.N), badP = dec.filter(d => !(d.rel < 0.35 && d.M > d.N / 4)), badS = dec.filter(d => !(d.seam <= d.p995));
+  t.ok(!badL.length, `MP3 를 풀면 되풀이 구간이 원본 한 바퀴와 같은 길이(표본 수 — js/00-ui.js SND_LOOP_N)${badL.length ? ' — 다름 ' + badL.map(d => `${d.nm} ${d.L}/${d.N}`).join(' · ') : ''}`);
+  t.ok(!badP.length && !badS.length, `되풀이 구간은 한 바퀴 뒤와 같은 소리(압축 잡음 ${Math.max(...dec.map(d => d.rel)).toFixed(2)} 이하) · 이음매가 보통 한 걸음 안${[...badP, ...badS].length ? ' — ' + [...badP, ...badS].map(d => `${d.nm} ${d.rel.toFixed(2)} ${d.seam.toFixed(3)}/${d.p995.toFixed(3)}`).join(' · ') : ''}`);
 
   // ── 버튼 — 3D 창의 FLY 아래 ──
   const btn = await page.evaluate(() => {
@@ -159,7 +186,7 @@ export async function run(page, t) {
     `엔진 시동이 끝나면 8초에 걸쳐 시동 소리가 잦아들고 로터 소리가 NR 따라 차오른다 (${xf.start.toFixed(2)} → ${xf.run0.toFixed(2)} → 4초 ${xf.run4.toFixed(2)} → 9초 ${xf.run9})`);
   t.ok(xf.apuOn === 1 && xf.apu03 > 0 && xf.apu06 === 0, `APU 는 OFF 하면 곧바로(0.5초) 꺼진다 (${xf.apu03.toFixed(2)} → ${xf.apu06})`);
   // ── APU 녹음 소리 — 검사 브라우저는 file:// 을 받지 못해 합성 소리로 돈다 → 파일 내용을 넣어 되풀이를 걸어 본다 ──
-  const apuB64 = fs.readFileSync(path.join(ROOT, 'sounds', 'apu-run.wav')).toString('base64');
+  const apuB64 = fs.readFileSync(path.join(ROOT, 'sounds', 'apu-run.mp3')).toString('base64');
   const ap = await page.evaluate(async b64 => {
     const o = {}, was = sndOn;
     if (!sndOn) toggleSound();
@@ -170,7 +197,7 @@ export async function run(page, t) {
     const buf = await new Promise((ok, no) => _snd.ctx.decodeAudioData(bin.buffer, ok, no));
     _ssApuPlay(_ss.apuF, buf);
     const F = _ss.apuF;
-    o.play = F.ok && F.src.loop && F.src.buffer.numberOfChannels === 1 && F.src.buffer.duration > 3;
+    o.play = F.ok && F.src.loop && F.src.buffer.numberOfChannels === 1 && Math.abs(F.src.loopEnd - F.src.loopStart - SND_LOOP_N['apu-run'] / 22050) < 0.001;
     const at = ms => { _apuOnT = performance.now() - ms; for (let i = 0; i < 5; i++) sysSndTick(0.1); return [F.lv, F.rt]; };
     ovhdSet('apuContr', 'ON');
     o.s1 = at(1000); o.s8 = at(8000); o.run = at(20000);
@@ -181,7 +208,7 @@ export async function run(page, t) {
     return o;
   }, apuB64);
   t.ok(ap.fallback, 'APU 녹음 파일을 받지 못하면(file://) 예전 합성 소리로 돈다');
-  t.ok(ap.play && ap.fn, 'APU 녹음(apu-run.wav)을 받으면 모노 되풀이로 건다');
+  t.ok(ap.play && ap.fn, 'APU 녹음(apu-run.mp3)을 받으면 가운데 한 바퀴를 모노 되풀이로 건다');
   t.ok(ap.s1[1] < 0.6 && ap.s8[1] > ap.s1[1] && ap.s8[1] < 1 && ap.run[1] === 1 && ap.s1[0] < ap.s8[0] && ap.s8[0] < ap.run[0] && ap.run[0] > 0.5,
     `APU 시동 — 녹음 소리가 느리게(${ap.s1[1].toFixed(2)}배) → 제 속도(1배)로 차오르고 크기도 커진다 (1초 ${ap.s1[0].toFixed(2)} · 8초 ${ap.s8[0].toFixed(2)} · 작동 ${ap.run[0].toFixed(2)})`);
   t.ok(ap.off1[0] < ap.run[0] && ap.off1[1] < 1 && ap.off[0] === 0,

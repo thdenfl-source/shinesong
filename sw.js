@@ -1,25 +1,221 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v967';
+const CACHE = 'vfr-flight-v968';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
+// 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
+//   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
+//   바뀐 것만 받는다 · 받은 것은 지문을 맞춰 본 뒤에야
+//   '확인됨'(HASH_KEY)에 적는다 — 확인된 파일은 캐시에서 바로 낸다(앱 스크립트 꼬리표 ?v= 가 그 지문이다) · 나머지는 예전처럼 네트워크 먼저
+const HASH = {
+  "./manifest.json": "03baaa4674b1",
+  "./icon.png": "4db6320b385b",
+  "./icon-512.png": "851026d590a4",
+  "./vendor/leaflet.css": "a78371028241",
+  "./vendor/leaflet.js": "db49d009c841",
+  "./vendor/maplibre-gl.css": "ab1e70d59ec4",
+  "./vendor/maplibre-gl.js": "a9c9e2aa36d4",
+  "./docs/instructor-manual.html": "76316e7b56a5",
+  "./js/data/terminal-fixes.js": "a33ddaa06667",
+  "./js/data/ifr-fixes.js": "1c62794c23e6",
+  "./js/data/ifr-procedures.js": "9454c7cfa7bb",
+  "./js/data/airfield-info.js": "b7b421b8eabb",
+  "./js/data/enr-vors.js": "e40baa6ca647",
+  "./js/data/loc-stations.js": "e51c050c8bb3",
+  "./js/data/enr-routes.js": "1899b013aefe",
+  "./js/data/airspace.js": "b3cf95633cdf",
+  "./js/data/runways.js": "ab989cd72b9c",
+  "./js/data/aip-meta.js": "f3bd480aa389",
+  "./js/00-edition.js": "2fac7a9b2cdd",
+  "./js/00-aircraft.js": "f6313356651a",
+  "./js/00-params.js": "78638802b74a",
+  "./js/00-sched.js": "f753ca819bbd",
+  "./js/00-popout.js": "d7075d40b84b",
+  "./js/00-style.js": "63bc57ec539a",
+  "./js/00-style-a.js": "32fba644a4f0",
+  "./js/00-style-b.js": "3d069062333c",
+  "./js/00-style-c.js": "c74675a1f588",
+  "./js/00-gate-art.js": "dfdc9d58f1b7",
+  "./js/00-gate.js": "dc9bde7b590c",
+  "./js/00-ui.js": "9c7f7ee1d4cc",
+  "./js/00-console.js": "2a039a26792e",
+  "./js/00-link.js": "39c204066b70",
+  "./js/01-state.js": "a1e46bbc3922",
+  "./js/01b-state-nav.js": "4537be7de675",
+  "./js/02-math.js": "02b3c74ed397",
+  "./js/02b-gauges.js": "82e202c6e37e",
+  "./js/02b-radio.js": "6d028101a516",
+  "./js/03-pfd.js": "4ccd236c47b3",
+  "./js/03b-pfd-draw.js": "36d6e42acdc0",
+  "./js/04-map.js": "bef181d44c40",
+  "./js/04b-map-ui.js": "2072bd6cdf8f",
+  "./js/05-gps.js": "863b99acc235",
+  "./js/06-nav.js": "7ab06c922b85",
+  "./js/07-sim.js": "ffd49f20dd11",
+  "./js/07a-panels.js": "758b2de4885e",
+  "./js/07b-fcp.js": "8918d495ad03",
+  "./js/08-ifrdb.js": "be53abc2bb78",
+  "./js/09a-start.js": "1327b1fc47d6",
+  "./js/09-cdu.js": "940433735eff",
+  "./js/09f-ship3d.js": "082cd6f6be1c",
+  "./js/09a-cdu-perf.js": "f67335b7ffc6",
+  "./js/09c-cdu-checklist.js": "ce4313ed1af5",
+  "./js/09d-cdu-track.js": "334eaf887a2d",
+  "./js/09e-cdu-util.js": "c6abeb85659e",
+  "./js/09g-cdu-cl-ctl.js": "60da6c298e30",
+  "./js/09h-cdu-home-perf.js": "00fb95bfcaf7",
+  "./js/09i-cdu-afld.js": "faf0c65632a2",
+  "./js/09b-cdu-screens.js": "ad4e8834e1a9",
+  "./js/10-tools.js": "68cef110e3da",
+  "./js/10b-notam.js": "7e495eff1915",
+  "./js/11-charts.js": "ae92e58581c2",
+  "./js/11b-charts-pdf.js": "ed5eb973ef28",
+  "./js/11c-charts-relay.js": "da0686eaf505",
+  "./js/11d-chartgeo.js": "b9425213db04",
+  "./js/12-joystick.js": "ab793fc978cd",
+  "./js/13-joyhid.js": "58d7ef7040b3",
+  "./js/13b-fcpser.js": "d49707573923",
+  "./js/13c-fcpfw.js": "75fbe746edfa",
+  "./js/14-simmode.js": "5d8e2e5d7339",
+  "./js/14c-simrotor.js": "24558e0d5824",
+  "./js/14a-simview.js": "f05892142d83",
+  "./js/14b-simgnd.js": "77f672494814",
+  "./js/15-heli3d.js": "4ecb71d0a084",
+  "./js/15c-heli3d-s92.js": "243ca2f79be1",
+  "./js/15a-heli3d-draw.js": "59a596f44352",
+  "./js/15b-ckpit.js": "e1f5c7476797",
+  "./js/16-sound.js": "b6dd8aa1d9ff",
+  "./js/17-upper.js": "ceb8d881d9dc",
+  "./js/18-system.js": "32a63ac1fc1d",
+  "./js/18b-sys-cdu.js": "2d162ef8d115",
+  "./js/19-lower.js": "80b815710d8e",
+  "./js/20-navaids.js": "4517212d4327",
+  "./js/21-c5000.js": "78709e856399",
+  "./js/22-npx138.js": "ec449d3caf69",
+  "./js/23-afcs.js": "72b156d4e0ca",
+  "./js/24-sar.js": "41a0bc120254",
+  "./js/25-b206panel.js": "4e15722d3d11",
+  "./js/00-acload.js": "700e03101ee0",
+  "./js/26-b206radio.js": "03db9ea70325",
+  "./js/27-b206coll.js": "bc3540552e7b",
+  "./js/28-debrief.js": "8a878ba8733d",
+  "./js/28b-hums.js": "b3b07316a51a",
+  "./js/29-env.js": "0a7f8a0a241f",
+  "./js/29b-storm.js": "ea74bef09814",
+  "./js/30-scenario.js": "253ae6c0d465",
+  "./js/31-help.js": "75bc7b41aac6",
+  "./js/31b-help-guide.js": "b2700bfe1021",
+  "./js/80-maint.js": "dab993e0a348",
+  "./js/80b-maint-ui.js": "2742cdaf05b8",
+  "./js/80c-maint-rec.js": "df00da3ecd6f",
+  "./js/80d-maint-vib.js": "f1d800c2a8b4",
+  "./js/80e-maint-hours.js": "348e82d52b14",
+  "./js/80f-maint-eng.js": "731e6662464e",
+  "./js/80g-maint-train.js": "87a3f41ba524",
+  "./js/80h-maint-report.js": "6a97228d64c0",
+  "./js/80i-maint-data.js": "526dfcba7bbb",
+  "./js/32-callout.js": "e018d46fa443",
+  "./js/33-train4.js": "4be7ff823189",
+  "./js/34-infra.js": "72925ab3b6c2",
+  "./js/35-kuhgrip.js": "0da2119da8c8",
+  "./js/36-kuhsys.js": "26b89d8ed915",
+  "./js/36a-fire.js": "05faaa74194a",
+  "./js/36b-kuhcas.js": "53e1704cb112",
+  "./js/36c-kuhpanel.js": "3d5278f887fa",
+  "./js/36d-kuhpip.js": "08b8de748a2b",
+  "./js/36e-kuhflm.js": "f5bc5fe794d0",
+  "./js/37-mission.js": "d02df82759df",
+  "./js/37c-msn-light.js": "c71f9f27bd78",
+  "./js/37a-dvr.js": "f37ebde8139c",
+  "./js/37b-msnview.js": "40b72109e2c8",
+  "./js/37d-msnwin.js": "08442643fcbb",
+  "./js/38-mirror.js": "8288047abab2",
+  "./js/39-train5.js": "4548838c6ae6",
+  "./js/40-crew.js": "dd406b55006e",
+  "./js/41-atc.js": "42839a7eb602",
+  "./js/42-cn235.js": "f278ce11335b",
+  "./js/43-cn235panel.js": "600a4f795e07",
+  "./js/43b-cn235ped.js": "b82bd07584a7",
+  "./js/44-cn235sys.js": "3b24d4853a85",
+  "./js/45-cn235fms.js": "b0f4a5ad315a",
+  "./js/47-gns430.js": "f1fae580aeb5",
+  "./js/48-panther.js": "0a10f21e6e17",
+  "./js/48a-panther-con.js": "acdb7b7e34c5",
+  "./js/48b-panther-ovhd.js": "cfadc7e6a8da",
+  "./js/48c-panther-sys.js": "0ad83c86d4da",
+  "./js/49-arc210.js": "9e6e34047a72",
+  "./js/48d-panther-lowcon.js": "e98c4c0b087b",
+  "./js/48f-panther-lowcon-op.js": "279816c36f5f",
+  "./js/48e-panther-ovsvg.js": "bbbb19cdbc21",
+  "./js/62-ka32.js": "44149c37e660",
+  "./js/62b-ka32con.js": "590cd17b03a6",
+  "./js/63-s92.js": "69f9e79fcbf9",
+  "./js/63b-s92con.js": "ba62fe9df9f3",
+  "./js/63f-s92con-ped.js": "19278a846043",
+  "./js/63c-s92pfd.js": "4fbf89054b71",
+  "./js/63d-s92du.js": "10de8a913aea",
+  "./js/63e-s92mfd.js": "a20958bbd62b",
+  "./js/68-wb.js": "5cdfa4ea887f",
+  "./js/50-acui.js": "677eb0318440",
+  "./js/51-touch.js": "2b6238d459b2",
+  "./js/52-design.js": "2a63c3d03d24",
+  "./js/53-design-b.js": "88af3af8c37b",
+  "./js/54-design-c.js": "8a6fcd4ddd5b",
+  "./js/55-sar-pattern.js": "6a875dceeafd",
+  "./js/55b-fplx.js": "85aba4debb00",
+  "./js/55c-vsd.js": "f71494508f87",
+  "./js/56-mission.js": "ba138f013e0e",
+  "./js/57-cn-drop.js": "497f4fb5ca70",
+  "./js/58-help-qr.js": "5c9096b35b98",
+  "./js/59-tapzoom.js": "3cef04e97dac",
+  "./js/61-admin.js": "272419424d6a",
+  "./js/64-gl3d.js": "fb1077d2d530",
+  "./js/65-find.js": "47ccf04058ed",
+  "./js/66-gnss.js": "132ba0f078f4",
+  "./js/67-offline.js": "12b90d98b06e",
+  "./js/69-wire.js": "cebce614f53f",
+  "./js/70-team.js": "f3a8f34029ff",
+  "./js/71-devscr.js": "7bde1d75a4e6",
+  "./js/72-radio.js": "b51b01255787",
+  "./js/73-feedback.js": "5fabac6e2c91",
+  "./js/74-relay.js": "84b97cf7639f",
+  "./js/76-keys.js": "ac07b8761b64",
+  "./js/remote-view.js": "a6c33903d2ed",
+  "./vendor/pdf.min.js": "5b5799e6f8c6",
+  "./vendor/jszip.min.js": "acc7e41455a8",
+  "./vendor/qrcode.js": "18ae399f8118",
+  "./vendor/jsQR.min.js": "41fdad3e08b3",
+  "./vendor/leaflet-velocity.min.js": "aaafe1dcf513",
+  "./vendor/html2canvas.min.js": "e87e55079432",
+  "./vendor/leaflet-velocity.min.css": "9e1f72f3f1a0",
+  "./vendor/pdf.worker.min.js": "feabdf309770",
+  "./sounds/apu-run.mp3": "ff68f6296bde",
+  "./sounds/as565-flight.mp3": "391880daddbb",
+  "./sounds/as565-ground.mp3": "76364ade6460",
+  "./sounds/b206-flight.mp3": "340dc52d1a5a",
+  "./sounds/b206-ground.mp3": "85bdeea029a9",
+  "./sounds/cn235-flight.mp3": "5617bab01931",
+  "./sounds/cn235-ground.mp3": "5c3caef7f315",
+  "./sounds/heli-flight.mp3": "8634677bfcaa",
+  "./sounds/heli-ground.mp3": "2383260c5487",
+  "./sounds/ka32-flight.mp3": "a0f54aad8261",
+  "./sounds/ka32-ground.mp3": "b9ae5a60b40d",
+  "./sounds/pa-siren.mp3": "9fd812d393a3",
+  "./sounds/pa-trill.mp3": "660c44bcc699",
+  "./sounds/s92-flight.mp3": "5564ad506207",
+  "./sounds/s92-ground.mp3": "f17a649ae078"
+};
+const HASH_KEY = './__hash.json';
 const CORE  = [
   './index.html',
   './remote.html',
   './manifest.json',
   './icon.png',
   './icon-512.png',
-  // 외부 라이브러리 사본 — CDN 이 안 받아지면 앱이 통째로 죽으므로 직접 들고 있다(쓸 때 읽는 것도 오프라인을 위해 담는다)
+  // 외부 라이브러리 사본 — CDN 이 안 받아지면 앱이 통째로 죽으므로 직접 들고 있다(쓸 때 읽는 것은 아래 LAZY)
   './vendor/leaflet.css',
   './vendor/leaflet.js',
   './vendor/maplibre-gl.css',
   './vendor/maplibre-gl.js',
-  './vendor/pdf.min.js',
-  './vendor/jszip.min.js',
-  './vendor/qrcode.js',
-  './vendor/jsQR.min.js',
-  './vendor/leaflet-velocity.min.js',
-  './vendor/html2canvas.min.js',
-  './vendor/leaflet-velocity.min.css',
   './docs/instructor-manual.html',
   // AIP 데이터 — 코드보다 먼저 로드된다
   './js/data/terminal-fixes.js',
@@ -190,39 +386,85 @@ const CORE  = [
   './js/remote-view.js',
 ];
 
-// 나중에 담는 큰 파일(효율 3) — 소리 WAV(4.0MB) · pdf.js 일꾼(1MB). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
-//   (처음 열 때 소리 · PDF 일꾼이 앱 스크립트와 회선을 다투지 않게). 설치(install) 안에서 끝까지 담으므로 오프라인에서도 그대로 있다.
-//   소리는 소리를 켤 때 그 기종 것 둘만 받는다(16-sound.js) — 여기서는 오프라인을 위해 미리 담아 둘 뿐이다.
-const LATER = [
+// 쓸 때 읽는 라이브러리(관리 3 — pdf.js · JSZip · QR · 바람 흐름 · 화면 찍기) — 설치 때 받지 않는다(처음 열 때 2MB 덜 받는다).
+//   처음 쓸 때 받아 캐시에 담기고, 새 판에서도 지문이 같으면 옛 캐시에서 옮긴다 · 🩺 진단 기록 '오프라인 준비'가 한꺼번에 받는다(swPrep)
+//   이 목록은 tools/gen-core.mjs 가 js/00-ui.js LIB_SRC · LIB_CSS 에서 만든다
+const LAZY = [
+  './vendor/pdf.min.js',
+  './vendor/jszip.min.js',
+  './vendor/qrcode.js',
+  './vendor/jsQR.min.js',
+  './vendor/leaflet-velocity.min.js',
+  './vendor/html2canvas.min.js',
+  './vendor/leaflet-velocity.min.css',
   './vendor/pdf.worker.min.js',
-  './sounds/heli-ground.wav',
-  './sounds/heli-flight.wav',
-  './sounds/b206-ground.wav',
-  './sounds/b206-flight.wav',
-  './sounds/cn235-ground.wav',
-  './sounds/cn235-flight.wav',
-  './sounds/as565-ground.wav',
-  './sounds/as565-flight.wav',
-  './sounds/s92-ground.wav',
-  './sounds/s92-flight.wav',
-  './sounds/ka32-ground.wav',
-  './sounds/ka32-flight.wav',
-  './sounds/pa-siren.wav',
-  './sounds/pa-trill.wav',
-  './sounds/apu-run.wav',
 ];
 
-// 설치 시 핵심 파일 캐시 (HTTP 캐시 우회로 항상 최신본 저장)
+// 나중에 담는 큰 파일(효율 3) — 소리(MP3 1.4MB · tools/sounds/encode.mjs). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
+//   (처음 열 때 소리가 앱 스크립트와 회선을 다투지 않게). 설치(install) 안에서 끝까지 담으므로 오프라인에서도 그대로 있다.
+//   소리는 소리를 켤 때 그 기종 것 둘만 받는다(16-sound.js) — 여기서는 오프라인을 위해 미리 담아 둘 뿐이다 · 목록은 tools/gen-core.mjs 가 만든다
+const LATER = [
+  './sounds/apu-run.mp3',
+  './sounds/as565-flight.mp3',
+  './sounds/as565-ground.mp3',
+  './sounds/b206-flight.mp3',
+  './sounds/b206-ground.mp3',
+  './sounds/cn235-flight.mp3',
+  './sounds/cn235-ground.mp3',
+  './sounds/heli-flight.mp3',
+  './sounds/heli-ground.mp3',
+  './sounds/ka32-flight.mp3',
+  './sounds/ka32-ground.mp3',
+  './sounds/pa-siren.mp3',
+  './sounds/pa-trill.mp3',
+  './sounds/s92-flight.mp3',
+  './sounds/s92-ground.mp3',
+];
+
+// 내용 지문 — stamp-cache.mjs 와 같은 셈(SHA-256 16진 앞 12자)
+const _hex12 = buf => crypto.subtle.digest('SHA-256', buf).then(d => [...new Uint8Array(d)].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join(''));
+// 확인된 파일(HASH_KEY) — 캐시마다 { 경로: 지문 }
+const _okRead = c => c.match(HASH_KEY).then(r => r ? r.json() : {}).catch(() => ({}));
+// 옛 캐시에서 지문이 같은 것 — { 경로: 캐시 이름 }
+async function _oldSame() {
+  const from = {};
+  if (!HASH) return from;
+  for (const k of await caches.keys()) {
+    if (k === CACHE || !k.startsWith('vfr-flight-')) continue;
+    const ok = await _okRead(await caches.open(k));
+    for (const u in ok) if (HASH[u] && ok[u] === HASH[u] && !from[u]) from[u] = k;
+  }
+  return from;
+}
+// 설치 — 바뀐 파일만 받는다(HTTP 캐시 우회로 항상 최신본) · 지문이 맞는 것만 '확인됨'에 적는다
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE)
-      .then(async c => {
-        const put = u => fetch(new Request(u, { cache: 'reload' })).then(res => res && res.ok ? c.put(u, res) : null).catch(() => null);
-        await Promise.all(CORE.map(put));
-        for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(put));   // 큰 파일은 뒤에 둘씩
-      })
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE), from = await _oldSame(), ok = {};
+    let moved = 0, got = 0;
+    const put = async (u, lazy) => {
+      try {
+        if (from[u]) {
+          const r = await (await caches.open(from[u])).match(u);
+          if (r) { await c.put(u, r); ok[u] = HASH[u]; moved++; return; }
+        }
+        if (lazy) return;                                  // 쓸 때 읽는 라이브러리 — 옛 캐시에 없으면 지금 받지 않는다
+        const res = await fetch(new Request(u, { cache: 'reload' }));
+        if (!res || !res.ok) return;
+        if (HASH && HASH[u] && await _hex12(await res.clone().arrayBuffer()) === HASH[u]) ok[u] = HASH[u];
+        await c.put(u, res); got++;
+      } catch (err) { /* 그만 — 쓸 때 네트워크로 받는다 */ }
+    };
+    await Promise.all(CORE.map(u => put(u)));
+    await Promise.all(LAZY.map(u => put(u, true)));
+    for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(u => put(u)));
+    if (HASH) await c.put(HASH_KEY, new Response(JSON.stringify(ok), { headers: { 'content-type': 'application/json' } }));
+    self.__got = { moved, got };                           // 검사가 본다(옮긴 것 · 받은 것)
+    await self.skipWaiting();
+  })());
+});
+// 검사 · 진단 — 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'swGot' && e.ports && e.ports[0]) e.ports[0].postMessage(self.__got || null);
 });
 
 // 오래된 캐시 정리
@@ -295,6 +537,29 @@ self.addEventListener('fetch', e => {
   //   · 실패하면 index.html 을 돌려줘, 차트 PDF 자리에 앱 HTML 이 들어갔다
   if (new URL(url).origin !== self.location.origin) return;
 
+  // 확인된 파일(지문이 맞은 것): 캐시에서 바로 — 꼬리표가 없거나 그 지문일 때만(다른 지문이면 새 판 파일이다 → 네트워크)
+  const u = new URL(url), rel = './' + decodeURIComponent(u.pathname.slice(new URL(self.registration.scope).pathname.length));
+  const v = u.searchParams.get('v');
+  if (HASH && HASH[rel] && (v === null || v === HASH[rel])) {
+    e.respondWith(caches.open(CACHE).then(async c => {
+      const ok = await (_okMem || (_okMem = _okRead(c)));
+      const hit = ok[rel] === HASH[rel] ? await c.match(rel) : null;
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      // 처음 쓰는 라이브러리 등 — 받아 지문이 맞으면 담고 '확인됨'에 적는다(다음 판에서도 옮겨진다)
+      if (res && res.ok) {
+        const ab = await res.clone().arrayBuffer();
+        if (await _hex12(ab) === HASH[rel]) {
+          await c.put(rel, res.clone());
+          ok[rel] = HASH[rel];
+          _okQ = _okQ.then(() => c.put(HASH_KEY, new Response(JSON.stringify(ok), { headers: { 'content-type': 'application/json' } }))).catch(() => {});
+        }
+      }
+      return res;
+    }).catch(() => caches.match(rel).then(r => r || fetch(e.request))));
+    return;
+  }
+
   // 앱 파일: 네트워크 우선 → 실패 시 캐시 (index.html 업데이트가 즉시 반영됨)
   e.respondWith(
     fetch(e.request)
@@ -306,3 +571,4 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
   );
 });
+let _okQ = Promise.resolve(), _okMem = null;   // '확인됨' 고쳐 쓰기를 하나씩 · 읽은 것은 일꾼이 살아 있는 동안 들고 있다

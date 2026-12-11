@@ -7,25 +7,25 @@
 // 멈춰(PAUSE) 있으면 소리도 잦아든다.
 // 크기는 토크를 따른다 — 토크 0% 에서 최대의 70%, 100% 이상이면 100%(그 사이는 곧게).
 //
-// 소리 파일(sounds/)은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 것이다 —
-// 음량을 고르게 하고 끝 2.5초를 처음에 겹쳐 섞었다. 압축(AAC·MP3) 파일은 앞에 짧은
-// 무음이 붙어 되풀이할 때마다 틱 소리가 나므로 WAV(22.05kHz 모노)로 둔다.
+// 소리 파일은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 것이다(원본 tools/sounds/*.wav · 22.05kHz 모노) —
+// 음량을 고르게 하고 끝 2.5초를 처음에 겹쳐 섞었다. 압축(MP3)은 앞에 짧은 무음이 붙어 통째로 되풀이하면 틱 소리가 나므로
+// 한 바퀴를 두 번 이어 MP3(sounds/*.mp3 — tools/sounds/encode.mjs · WAV 의 ⅓)로 담고 가운데 한 바퀴만 되풀이한다(00-ui.js sndLoopSrc).
 //
 // 브라우저는 사용자가 누르기 전에는 소리를 내지 못하게 한다. 그래서 버튼을 누를 때
 // 소리 장치(AudioContext)를 연다. 켜 둔 채 새로 열면 첫 터치·키 입력 때 이어서 켠다.
 // ─────────────────────────────────────────────────────────────
-const SND_FILES_AW = { gnd: 'sounds/heli-ground.wav', air: 'sounds/heli-flight.wav' };
+const SND_FILES_AW = { gnd: 'sounds/heli-ground.mp3', air: 'sounds/heli-flight.mp3' };
 // Bell 206 — 단발(Allison 250 한 대) · 두 날개 주로터의 낮은 'whop'(13Hz) · 꼬리로터 버즈를 합성한 소리
 // (같은 6초 되풀이 · 끝과 처음이 끊김 없이 이어진다)
-const SND_FILES_B206 = { gnd: 'sounds/b206-ground.wav', air: 'sounds/b206-flight.wav' };
-// CN-235 — 4날개 프로펠러 둘(68Hz 날개 지나감 · 맥놀이) · CT7 터빈을 합성한 소리(sounds/cn235-synth.py)
-const SND_FILES_CN = { gnd: 'sounds/cn235-ground.wav', air: 'sounds/cn235-flight.wav' };
-// AS565MB 팬더 — 4날개 주로터 23.3Hz 'whop' · 페네스트론(꼬리 덕트 팬) 780Hz 언저리 · 아리엘 2C 휘파람(sounds/as565-synth.py)
-const SND_FILES_AS = { gnd: 'sounds/as565-ground.wav', air: 'sounds/as565-flight.wav' };
-// S-92A — 4날개 주로터 17.2Hz 묵직한 'whop' · 꼬리로터 84.5Hz · MGB 기어 울림 1.1/1.65kHz · CT7-8A 휘파람(sounds/s92-synth.py)
-const SND_FILES_S92 = { gnd: 'sounds/s92-ground.wav', air: 'sounds/s92-flight.wav' };
-// Ka-32 — 동축 반전(위아래 3날개) 13.7Hz · 날개 엇갈림 27.3Hz '쿵쿵' · 꼬리로터 없음 · TV3-117 휘파람(sounds/ka32-synth.py)
-const SND_FILES_KA = { gnd: 'sounds/ka32-ground.wav', air: 'sounds/ka32-flight.wav' };
+const SND_FILES_B206 = { gnd: 'sounds/b206-ground.mp3', air: 'sounds/b206-flight.mp3' };
+// CN-235 — 4날개 프로펠러 둘(68Hz 날개 지나감 · 맥놀이) · CT7 터빈을 합성한 소리(tools/sounds/cn235-synth.py)
+const SND_FILES_CN = { gnd: 'sounds/cn235-ground.mp3', air: 'sounds/cn235-flight.mp3' };
+// AS565MB 팬더 — 4날개 주로터 23.3Hz 'whop' · 페네스트론(꼬리 덕트 팬) 780Hz 언저리 · 아리엘 2C 휘파람(tools/sounds/as565-synth.py)
+const SND_FILES_AS = { gnd: 'sounds/as565-ground.mp3', air: 'sounds/as565-flight.mp3' };
+// S-92A — 4날개 주로터 17.2Hz 묵직한 'whop' · 꼬리로터 84.5Hz · MGB 기어 울림 1.1/1.65kHz · CT7-8A 휘파람(tools/sounds/s92-synth.py)
+const SND_FILES_S92 = { gnd: 'sounds/s92-ground.mp3', air: 'sounds/s92-flight.mp3' };
+// Ka-32 — 동축 반전(위아래 3날개) 13.7Hz · 날개 엇갈림 27.3Hz '쿵쿵' · 꼬리로터 없음 · TV3-117 휘파람(tools/sounds/ka32-synth.py)
+const SND_FILES_KA = { gnd: 'sounds/ka32-ground.mp3', air: 'sounds/ka32-flight.mp3' };
 function sndFiles() { return acIs('s92') ? SND_FILES_S92 : acIs('ka32') ? SND_FILES_KA : acIs('as565') ? SND_FILES_AS : acIs('cn235') ? SND_FILES_CN : acIs('b206') ? SND_FILES_B206 : SND_FILES_AW; }
 const SND_XFADE = 2.5;    // 땅 ↔ 공중 소리가 겹쳐 바뀌는 시간(s)
 const SND_LIGHT = 0.3;    // LIGHT ON WHEELS — 바퀴가 떨어지기 직전 미리 섞는 이륙 후 소리의 몫
@@ -105,17 +105,12 @@ function sndStart() {
 }
 function _sndLoad() {
   const s = _snd;
-  const files = sndFiles(), get = k => fetch(files[k])
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    // 옛 사파리는 decodeAudioData 가 약속(Promise)을 돌려주지 않는다 — 콜백으로 받는다
-    .then(ab => new Promise((ok, no) => s.ctx.decodeAudioData(ab, ok, no)))
-    .then(b => { s.buf[k] = b; });
+  const files = sndFiles(), get = k => sndLoadBuf(s.ctx, files[k]).then(b => { s.buf[k] = b; });
   Promise.all([get('gnd'), get('air')]).then(() => {
     if (_snd !== s) return;
     [['gnd', s.gGnd], ['air', s.gAir]].forEach(([k, g]) => {
-      const src = s.ctx.createBufferSource();
-      src.buffer = s.buf[k]; src.loop = true;
-      src.connect(g); src.start();
+      const { src, at } = sndLoopSrc(s.ctx, s.buf[k], files[k]);   // 두 바퀴 담은 MP3 의 가운데 한 바퀴(00-ui.js)
+      src.connect(g); src.start(0, at);
       s.src.push(src);
     });
   }).catch(e => { _swallow(e); uiToast('소리 파일을 불러오지 못했습니다.', 'warn'); });
@@ -193,7 +188,7 @@ try { updateSoundBtn(); } catch (e) { _swallow(e); }
 // ══════════ 계통 소리 — APU 시동 · 작동 · 엔진 시동(16-sound.js · APU 는 녹음 파일 · 나머지는 실시간 합성) ══════════
 //   SOUND 가 켜져 있으면(비행 PAUSE 와 상관없이 — 시동은 땅에서 멈춰 있을 때 한다)
 //   APU: 상부 콘솔 APU CONTR ON → 17초 동안 시동(시동기 윙 · 점화 뒤 터빈이 차오르는 소리) → 작동(고른 터빈 소리) · OFF → 곧바로 꺼짐
-//        작동 소리는 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞 4초(사람 목소리 · 엔진 소리 없음 — sounds/apu-run.wav · apu-loop.py)를
+//        작동 소리는 사용자가 준 UH-60 녹음에서 APU 만 돌던 앞 4초(사람 목소리 · 엔진 소리 없음 — sounds/apu-run.mp3 · tools/sounds/apu-loop.py)를
 //        되풀이로 걸어 두고 크기 · 빠르기만 바꾼다 — 시동 동안 APU_RATE0 배 → 1배(터빈이 차오르며 음이 올라간다) · 끄거나 연료 차단이면
 //        함께 내려가며 잦아든다. 녹음에는 APU 시동이 없어 시동기 윙(톱니파)은 합성으로 겹친다. 파일을 못 읽으면 예전 합성 소리가 대신한다
 //   엔진: TQS PCD OFF → IDLE/FLY(36-kuhsys.js 시동 약 25초) → 시동기 윙 · 점화 딸깍 · 연소 울림 · 터빈이 NG 따라 오름 →
@@ -226,21 +221,18 @@ function _ssEnsure() {
   return _ss;
 }
 // APU 작동 소리 파일 — 받으면 되풀이로 걸어 둔다(크기 0 · sysSndTick 이 크기 · 빠르기를 건다). 못 받으면 ok 가 false 라 합성 소리가 난다
-const APU_FILE = 'sounds/apu-run.wav', APU_FILE_VOL = 0.8, APU_RATE0 = 0.35;
+const APU_FILE = 'sounds/apu-run.mp3', APU_FILE_VOL = 0.8, APU_RATE0 = 0.35;
 function _ssApuFile(ctx, bus) {
   const F = { g: ctx.createGain(), src: null, ok: false, lv: 0, rt: APU_RATE0 };
   F.g.gain.value = 0; F.g.connect(bus);
-  fetch(APU_FILE).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    // 옛 사파리는 decodeAudioData 가 약속(Promise)을 돌려주지 않는다 — 콜백으로 받는다
-    .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)))
-    .then(b => _ssApuPlay(F, b))
+  sndLoadBuf(ctx, APU_FILE).then(b => _ssApuPlay(F, b))
     .catch(e => _swallow(e));
   return F;
 }
 function _ssApuPlay(F, buf) {
   if (F.src) return;
-  const src = F.g.context.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = F.rt;
-  src.connect(F.g); src.start(); F.src = src; F.ok = true;
+  const { src, at } = sndLoopSrc(F.g.context, buf, APU_FILE); src.playbackRate.value = F.rt;
+  src.connect(F.g); src.start(0, at); F.src = src; F.ok = true;
 }
 // 차오름(0~1) → 크기 · 빠르기 — 점화(0.3) 때 약 0.2 · 다 차면 1 / 빠르기 APU_RATE0 → 1
 function apuFileGain(a) { return a > 0.01 ? APU_FILE_VOL * Math.pow(clamp(a, 0, 1), 1.3) : 0; }
