@@ -69,7 +69,7 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['tr', '📉 엔진 추세'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
@@ -118,8 +118,8 @@ async function _mtLoad(files) {
   _mt.cur = _mt.F.findIndex(x => x.id === R.flights[R.flights.length - 1].id); _mt.win = null; _mt.ct = null; _mt.hv = 0;
   if (_mt.tab === 'cf') _mt.tab = 'ov';
   _mtRender();
-  const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length;
-  _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
+  const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0);
+  _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
   return R.flights.length;
 }
 // 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
@@ -170,6 +170,7 @@ function _mtDropHtml() {
       <div class="mt-card"><h3>⚠ 한계 · 초과</h3>엔진마다 TQ(MGB 연속 · 5분 출력 · 70kt) · 한 엔진 출력 · 두 엔진 합 · TOT(T45) · NG · NP · NR 넘은 구간을 초과 · 주의로 표시합니다. TQ1 · TQ2 분할 그래프 · 시동 최고 TOT · 정지 전 식힘 · 고출력 사용 시간.</div>
       <div class="mt-card"><h3>🎯 비행 품질</h3>착륙 · 제자리 진입마다 접근 안정(강하율 · 경사 · 속도 · 토크 변화 · 접지) 점수, 제자리마다 위치 · 고도 · 토크 흔들림 점수 — 교관 평가용.</div>
       <div class="mt-card"><h3>⛽ 연료</h3>지상 · 제자리 · 상승 · 순항 · 체공(저속) · 강하 구간마다 시간 · 엔진별 연료 · 평균 pph · lb/NM.</div>
+      <div class="mt-card"><h3>🌀 진동</h3>주로터(1R · 4R · 블레이드 트랙) · 꼬리로터(1T) · 꼬리 구동축 행어 · IGB · TGB · MGB 기어 · 엔진 — 진동 센서 24개의 이 비행 값과 저장 비행 추세, 평소보다 튄 이상 진동(HUMS 폴더 zip 을 열면 함께 읽는다).</div>
       <div class="mt-card"><h3>📉 엔진 추세</h3>비행마다 같은 토크 띠의 TOT · NG · 연료 흐름 · 두 엔진 TOT 차 · 시동 값을 쌓아 여러 비행에 걸친 변화를 봅니다.</div>
     </div>
     <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 확인한 뒤 💾 기록 저장을 누르면 그 비행의 요약(날짜 · 기체 번호 · 엔진 값 — 원자료 · 위치 없음)이
@@ -203,6 +204,7 @@ function _mtClick(k, b) {
     }
   }
   else if (a === 'trdel') mtRecDel(v, b);
+  else if (a === 'vb') mtVibPick(v);
   else if (a === 'rec') mtRecClick(v);
   else if (a === 'cf' && v === 'reset') { lsDel(MT_KEY_CFG); _mtReanalyze(); _mtSay('기준을 기본값으로 되돌리고 다시 분석했습니다.'); _mtBody(); }
 }
@@ -213,6 +215,7 @@ function _mtInit(w) {
     if (t.dataset.mtsel === 'f') { _mt.cur = +t.value; _mt.win = null; _mt.ct = null; _mt.hv = 0; _mtBody(); }
     else if (t.dataset.mtsel === 'tail') { _mt.trTail = t.value; _mtBody(); }
     else if (t.dataset.mtsel === 'band') { _mt.trBand = +t.value; _mtBody(); }
+    else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
     else if (t.dataset.mtcf) {
       const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
       mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
@@ -402,6 +405,7 @@ const MT_PAGE = {
   q: { html: _mtQHtml, draw: _mtHvDraw },
   fu: { html: _mtFuHtml },
   tr: { html: _mtTrHtml, draw: _mtTrDraw },
+  vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {

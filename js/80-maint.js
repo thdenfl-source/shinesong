@@ -15,7 +15,8 @@ const MT_KEY_TREND = 'mtTrend', MT_KEY_CFG = 'mtCfg', MT_TREND_MAX = 400;
 function mtLimRows() {
   const M = TUNE.kuhFlm.mgb, X = PIP_EXC;
   const FL = '교범 FLM — MGB 토크 한계', PIP = 'PIP EXCEEDANCE 와 같은 문턱', SIM = 'PIP 문턱 — 교범 수치가 없어 시뮬레이터 값',
-    FD = 'FADEC(T700-701K)', BAND = 'PFD NR 띠(자동회전 RPM 띠)', MY = '기본값 — 교범 값이 아님(바꿀 수 있음)';
+    FD = 'FADEC(T700-701K)', BAND = 'PFD NR 띠(자동회전 RPM 띠)', MY = '기본값 — 교범 값이 아님(바꿀 수 있음)',
+    VB = 'HUMS 경보 문턱을 파일에서 읽지 못해 기본은 끔 — 단위는 ips 로 보임(확인 필요)';
   return [
     ['h', '엔진 · 동력 한계'],
     ['tqCont', '엔진 TQ 연속(두 엔진)', M.aeoCont, '%', FL],
@@ -48,6 +49,10 @@ function mtLimRows() {
     ['tdRod', '접지 강하율', 300, 'fpm', MY], ['tdKt', '접지 대지속도', 10, 'kt', MY],
     ['h', '비행 품질 — 제자리'],
     ['hovR', '위치 흔들림(95%)', 5, 'm', MY], ['hovAlt', '고도 흔들림(σ)', 3, 'ft', MY], ['hovTq', '토크 흔들림(σ)', 2, '%', MY],
+    ['h', '진동 한계 — 정비 교범 · HUMS 지상국 값을 넣으세요(0 = 끔 · 이 기체 기록과 견주는 판정은 늘 한다 · 🌀 진동)'],
+    ['vMr1', '주로터 1R(LAT · VERT · AVERT · 모든 체제)', 0, 'ips', VB], ['vMr4', '주로터 4R(블레이드 통과)', 0, 'ips', VB],
+    ['vTrk', '주로터 블레이드 트랙 벌어짐', 0, 'HUMS 값', VB], ['vTr1', '꼬리로터 1T(RAD · AXL)', 0, 'ips', VB],
+    ['vSo1', '꼬리 구동축 행어 SO1(축 불균형)', 0, 'HUMS 값', VB], ['vEng', '엔진 진동 BB', 0, 'ips', VB],
   ];
 }
 function mtCfg() { return lsJson(MT_KEY_CFG, {}) || {}; }
@@ -275,7 +280,7 @@ async function mtReadFiles(files, tz = 9) {
       const d = new Date(H.pts[0].t + tz * 3600e3), p2 = n => String(n).padStart(2, '0');
       const day = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
       out.push({ id: `${tail || 'KUH'}|${H.session ?? ''}|${H.pts[0].t}`, name: `${tail || 'KUH'} ${day} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} #${H.session ?? ''}`,
-        tail: tail || 'KUH', day, file: g.name, H });
+        tail: tail || 'KUH', day, file: g.name, H, V: g.vib ? mtVibParse(g.vib, H.session) : null });   // 진동(80d-maint-vib.js) — 진동 파일에는 마지막 세션만 든다
     }
   }
   return { flights: out, err: err || (bad.length && !out.length ? bad.join('\n') : ''), bad };
@@ -301,7 +306,7 @@ function mtSummary(F, A) {
     eng: A.eng ? [1, 2].map(n => ({ b: med(B[n]), st: st(n), mxTq: r1(A.mx[n].tq), mxTgt: Math.round(A.mx[n].tgt), mxNg: r1(A.mx[n].ng),
       use1: A.use[n].s1, use2: A.use[n].s2, run: A.use[n].run })) : [],
     dTgt: Object.fromEntries(Object.entries(D).map(([k, a]) => [k, r1(_mtMed(a))])), split: { m: r1(A.split.m || 0), sd: r1(A.split.sd || 0) },
-    appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)) };
+    appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)), vib: mtVibSum(F) };
 }
 function mtTrendAll() { const a = lsJson(MT_KEY_TREND, []); return Array.isArray(a) ? a : []; }
 // 여럿을 한 번에(같은 비행 id 는 새 것으로) — 기록 폴더를 읽을 때 수백 개를 한 번만 적는다
@@ -309,7 +314,9 @@ function mtTrendPutAll(list) {
   const ids = new Set(list.map(s => s.id)), a = mtTrendAll().filter(s => !ids.has(s.id)).concat(list);
   a.sort((x, y) => x.t0 - y.t0);
   if (a.length > MT_TREND_MAX) a.splice(0, a.length - MT_TREND_MAX);
-  lsSetJson(MT_KEY_TREND, a); return a.length;
+  let ok = lsSetJson(MT_KEY_TREND, a);
+  for (let i = 0; !ok && i < a.length; i += 20) { a.slice(i, i + 20).forEach(s => { delete s.vib; }); ok = lsSetJson(MT_KEY_TREND, a); }   // 자리가 모자라면 오래된 비행부터 진동 요약을 뺀다(기록 파일에는 남는다)
+  return a.length;
 }
 function mtTrendDel(id) { lsSetJson(MT_KEY_TREND, mtTrendAll().filter(s => s.id !== id)); }
 function mtTrendClear() { lsDel(MT_KEY_TREND); }

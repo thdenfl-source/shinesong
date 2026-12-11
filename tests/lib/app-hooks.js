@@ -160,6 +160,52 @@ function humsFakeMake(o = {}) {
   const tot = chunks.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(tot); let at = 0; chunks.forEach(c => { u8.set(c, at); at += c.length; });
   return { u8, prof, ident: new TextEncoder().encode(`ACFT KUH-1CG\nTAIL ${o.tail || 'KUH 1001'}\n`) };
 }
+// ── js/80d-maint-vib.js ──
+// 가짜 HUMS 진동 파일(RTBACI · TRNACI · ENGACI) — humsFakeMake 와 같은 세션 · 시계(받은 때 = 비행 i 초). 숫자는 모두 지어낸 둥근 값:
+//   주로터 1R 0.05 · 4R VERT 0.3(GND 지상 i=5 · SLOW 저속 i=110) · 트랙 높이 [1, 0.2, −1.5, −0.3] → 벌어짐 2.5 · 래그 [3, −6, 0, 4] → 10
+//   꼬리로터 1T 0.05 × o.tr · 4T 0.1 · 행어 1~6 SIG 1 · SO1 0.2(o.hang 번 행어만 × o.hangX) · SO2 0.05 · IGB · TGB · MGB 입력 기어 M6 15 · 엔진 BB 0.3 × o.eng
+function humsVibFake(o = {}) {
+  const SES = o.ses ?? 7, clk0 = Math.round((o.hour ?? 9.5) * 3600 * 100), at = i => clk0 + i * 100;
+  const file = () => { const ch = []; return { ch, rec(kind, words, tail) {   // words = [['u', 값] | ['f', 값]] · tail = 뒤에 붙일 바이트
+    const body = new Uint8Array(words.length * 4 + (tail ? tail.length : 0)), dv = new DataView(body.buffer);
+    words.forEach(([ty, v], j) => { if (ty === 'f') dv.setFloat32(j * 4, v); else dv.setUint32(j * 4, v >>> 0); });
+    if (tail) body.set(tail, words.length * 4);
+    const h = new Uint8Array(16 + body.length + 4), hv = new DataView(h.buffer);
+    hv.setUint32(0, 0x00010000 | kind); hv.setUint32(4, SES); hv.setUint32(8, 0x0ba6); hv.setUint32(12, body.length); h.set(body, 16); ch.push(h);
+  }, bytes() { ch.push(new Uint8Array(16).fill(0xff)); const n = ch.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(n); let k = 0; ch.forEach(c => { u8.set(c, k); k += c.length; }); return u8; } }; };
+  const U = v => ['u', v], Fl = v => ['f', v];
+  // 로터
+  const R = file(), trk = () => {
+    const w = [U(1), U(0x456), U(0), U(0), U(0), U(0x40), U(0x40), U(1), Fl(2000), Fl(300), Fl(2.5), Fl(10)], H = [1, 0.2, -1.5, -0.3], L = [3, -6, 0, 4];
+    H.forEach((h, b) => w.push(U(0x456), U(0x457 + b), Fl(h), Fl(0.8), Fl(L[b]), U(0), U(0)));
+    return w;
+  };
+  for (const [reg, i] of [[1, 5], [3, 110]]) {
+    const w = [U(1), U(reg), U(23938), U(at(i)), U(18), U(1), U(4)];
+    for (const ch of [22, 21, 20]) for (let k = 6; k >= 1; k--) w.push(U(ch), U(ch - 19), U(k), U(0), Fl(k === 1 ? 0.05 * (o.mr ?? 1) : k === 4 ? (ch === 21 ? 0.3 : 0.2) : 0.01), Fl(100 + ch));
+    R.rec(0x3203, w.concat(trk()));
+    const t = [U(1), U(reg), U(23938), U(at(i + 2)), U(12), U(0), U(0)];
+    for (const ch of [24, 23]) for (let k = 12; k >= 7; k--) t.push(U(ch), U(ch - 19), U(k), U(0), Fl(k === 7 ? 0.05 * (o.tr ?? 1) : k === 10 ? 0.1 : 0.01), Fl(40));
+    R.rec(0x3203, t);
+  }
+  // 구동계 — [부품, 센서, 지표 묶음]
+  const T = file(), gear = (c, so1 = 0.2) => [[3, 1], [4, 0], [101, so1], [102, 0.05], [15, 15], [16, 3]], shaft = () => [[5, 20], [301, 0.3], [30, 40]];
+  const parts = [[100, 1, gear(100)], [300, 1, shaft()], [133, 16, gear(133)], [134, 16, gear(134)], [135, 17, gear(135)], [136, 17, gear(136)], [320, 16, shaft()], [322, 17, shaft()]];
+  for (let h = 0; h < 6; h++) parts.push([137 + h, 10 + h, gear(137 + h, h + 1 === o.hang ? 0.2 * (o.hangX ?? 1) : 0.2).filter(([c]) => [3, 4, 101, 102].includes(c))], [324 + h, 10 + h, shaft()]);
+  for (const [reg, i] of [[1, 8], [5, 120]]) parts.forEach(([c, acc, ind]) => {
+    const w = [U(1), U(reg), U(acc), U(c), U(23938), U(at(i)), U(1), U(0x800 + c), U(1), U(1), U(1), U(0), U(0x800 + c), U(ind.length)];
+    ind.forEach(([code, v]) => w.push(U(code), Fl(v))); w.push(U(0));
+    T.rec(0x3302, w);
+  });
+  // 엔진
+  const N = file();
+  for (const [reg, i] of [[1, 6], [5, 125]]) for (const [en, ks] of [[1, [10, 5, 4, 3, 2, 1]], [2, [10, 9, 8, 7, 6, 1]]]) {
+    const w = [U(1), U(reg), U(5 + en), U(23938), U(at(i)), U(6)];
+    ks.forEach(k => w.push(U(17 + en), U(k), U(0), Fl(k === 1 ? 0.3 * (o.eng ?? 1) : 0.1)));
+    N.rec(0x3102, w);
+  }
+  return { rtb: R.bytes(), trn: T.bytes(), eng: N.bytes() };
+}
 // ── js/80c-maint-rec.js ──
 // 가짜 기록 폴더(File System Access 의 폴더 손잡이 모양) — 💾 기록 저장 · 다시 읽기 · 지우기를 디스크 없이 본다. files: 이름 → 글
 function mtFakeDir(name = 'HUMS 기록') {

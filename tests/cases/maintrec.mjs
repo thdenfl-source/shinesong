@@ -20,7 +20,8 @@ export async function run(page, t) {
     await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrChooseAgain', '1'); localStorage.removeItem('mtTrend'); localStorage.removeItem('mtCfg'); } catch (e) { /* 그만 */ } });
     await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await ready(p);
     await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]'); await p.click('#gate-maint');
-    t.ok(await until(p, () => typeof mtRecSave === 'function' && document.getElementById('mt-wrap').style.display === 'flex'), '정비 프로그램이 뜬다(기록 · 그림 파일도 함께 읽음)');
+    // 창(mt-wrap)은 mtShow 가 처음 열 때 만든다 — 파일 넷이 다 읽히기 전에는 없다(조건이 던지면 기다림이 곧바로 끝난다)
+    t.ok(await until(p, () => { const w = document.getElementById('mt-wrap'); return typeof mtRecSave === 'function' && !!w && w.style.display === 'flex'; }, null, 30000), '정비 프로그램이 뜬다(기록 · 그림 파일도 함께 읽음)');
 
     // ── 1 읽기만 — 추세에 들어가지 않고 💾 기록 저장 단추가 기다린다 ──
     await p.evaluate(() => { window.__fd = mtFakeDir('HUMS 기록'); window.showDirectoryPicker = async () => window.__fd; });
