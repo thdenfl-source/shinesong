@@ -158,20 +158,23 @@ function humsShow(H, name) {
 // ── 파일 받기 — zip(HUMS 폴더 통째) · MFLIT.HSD(+ INDEX.INX) ──
 const _hums = { H: null, name: '', src: null };
 // 파일 묶기 — zip 마다 한 묶음(그 안의 MFLIT · INDEX · IDENT) · 낱 파일은 모두 한 묶음
-//   → { groups: [{ name, mflit, index, ident, fileTime }], err } (MFLIT 이 없는 묶음은 뺀다 · 하나도 없으면 err)
+//   → { groups: [{ name, mflit, index, ident, vib, fileTime }], err } (MFLIT 이 없는 묶음은 뺀다 · 하나도 없으면 err · vib = 진동 파일들 또는 null)
+// HUMS 폴더에서 읽는 파일 — 비행 자료(MFLIT · INDEX · IDENT) + 진동(로터 RTB · 구동계 TRN · 엔진 ENG — 자동 ACI · 손 MCI · 🔧 정비 🌀 진동 80d-maint-vib.js)
+const HUMS_TAKE = /^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD|(RTB|TRN|ENG)[AM]CI\.HSD)$/;
 async function humsGather(files) {
   const G = [], loose = { name: '', P: {}, fileTime: 0 };
-  const take = (P, n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (/^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/.test(k) && !P[k]) P[k] = data; };
+  const take = (P, n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (HUMS_TAKE.test(k) && !P[k]) P[k] = data; };
   for (const f of Array.from(files || [])) {
     if (/\.zip$/i.test(f.name)) {
       try { await libNeed('zip'); } catch (e) { _swallow(e); return { groups: [], err: 'zip 을 여는 도구를 읽지 못했습니다(인터넷 연결을 확인하세요).' }; }
       const z = await JSZip.loadAsync(f), P = {}; let fileTime = f.lastModified || Date.now();
-      for (const [n, ent] of Object.entries(z.files)) if (!ent.dir && /(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/i.test(n)) { take(P, n, await ent.async('uint8array')); if (ent.date) fileTime = +ent.date; }
+      for (const [n, ent] of Object.entries(z.files)) if (!ent.dir && HUMS_TAKE.test(n.split('/').pop().toUpperCase())) { take(P, n, await ent.async('uint8array')); if (ent.date) fileTime = +ent.date; }
       G.push({ name: f.name, P, fileTime });
     } else { take(loose.P, f.name, new Uint8Array(await f.arrayBuffer())); if (!loose.name) { loose.name = f.name; loose.fileTime = f.lastModified || Date.now(); } }
   }
   if (loose.name) G.push(loose);
-  const groups = G.filter(g => g.P['MFLIT.HSD']).map(g => ({ name: g.name, mflit: g.P['MFLIT.HSD'], index: g.P['INDEX.INX'] || null, ident: g.P['IDENT.HSD'] || null, fileTime: g.fileTime }));
+  const vib = P => { const o = {}; for (const [k, f] of [['rtb', 'RTBACI'], ['trn', 'TRNACI'], ['eng', 'ENGACI'], ['rtbM', 'RTBMCI'], ['trnM', 'TRNMCI'], ['engM', 'ENGMCI']]) if (P[f + '.HSD']) o[k] = P[f + '.HSD']; return Object.keys(o).length ? o : null; };
+  const groups = G.filter(g => g.P['MFLIT.HSD']).map(g => ({ name: g.name, mflit: g.P['MFLIT.HSD'], index: g.P['INDEX.INX'] || null, ident: g.P['IDENT.HSD'] || null, vib: vib(g.P), fileTime: g.fileTime }));
   return { groups, err: groups.length ? '' : 'HUMS 비행 자료(MFLIT.HSD)를 찾지 못했습니다.\nHUMS 폴더를 묶은 zip 이나 MFLIT.HSD 를 고르세요.' };
 }
 // 기체 번호 — IDENT.HSD 글자에서(예: KUH 1001)
@@ -253,18 +256,21 @@ try { appRegister({ humsPick }); } catch (e) { _swallow(e); }
 //   프로그램(80-maint.js 계산 · 80b-maint-ui.js 화면)은 index.html 에 type="text/plain" data-lazy="maint" 로 적혀 있어 처음 열 때 읽는다
 let _maintLoad = null;
 function maintOpen(ac) {
-  if (typeof mtShow === 'function') return Promise.resolve(mtShow(ac));
-  _maintLoad = _maintLoad || [...document.querySelectorAll('script[data-lazy="maint"]')].reduce((p, tag) => p.then(() => new Promise((ok, no) => {
-    const s = document.createElement('script'); s.src = tag.getAttribute('src');
-    s.onload = ok; s.onerror = () => { s.remove(); no(new Error('불러오지 못함: ' + s.src)); };
+  // 파일 넷을 함께 받고(async=false — 적힌 차례대로 돈다) · 모두 끝난 뒤에 열거나 못 읽었다고 알린다.
+  //   다시 누르면 못 읽은 파일만 다시 받는다(읽힌 파일을 또 돌리면 맨 위 const 가 겹친다)
+  _maintLoad = _maintLoad || Promise.all([...document.querySelectorAll('script[data-lazy="maint"]:not([data-done])')].map(tag => new Promise(ok => {
+    const s = document.createElement('script'); s.src = tag.getAttribute('src'); s.async = false;
+    s.onload = () => { tag.dataset.done = '1'; ok(''); }; s.onerror = () => { s.remove(); ok(s.src); };
     document.head.appendChild(s);
-  })), Promise.resolve());
+  }))).then(bad => { bad = bad.filter(Boolean); if (bad.length) throw new Error('불러오지 못함: ' + bad.join(' · ')); });
   return _maintLoad.then(() => mtShow(ac), e => { _maintLoad = null; throw e; });
 }
 appReady(() => {
   const b = document.getElementById('gate-maint'); if (!b) return;
+  const sp = b.querySelector('span'), sub = sp ? sp.textContent : '';
   b.addEventListener('click', () => {
     const on = document.querySelector('#gate-ac .gate-ac-btn.on');
-    maintOpen(on ? on.dataset.ac : AC_TYPE).catch(e => { _swallow(e); const sp = b.querySelector('span'); if (sp) sp.textContent = '정비 프로그램을 읽지 못했습니다 — 인터넷 연결을 확인하세요'; });
+    maintOpen(on ? on.dataset.ac : AC_TYPE).then(() => { if (sp) sp.textContent = sub; },
+      e => { _swallow(e); if (sp) sp.textContent = '정비 프로그램을 읽지 못했습니다 — 인터넷 연결을 확인하고 다시 누르세요'; });
   });
 });
