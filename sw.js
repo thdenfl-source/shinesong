@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v970';
+const CACHE = 'vfr-flight-v971';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -32,11 +32,11 @@ const HASH = {
   "./js/00-popout.js": "d7075d40b84b",
   "./js/00-style.js": "63bc57ec539a",
   "./js/00-style-a.js": "32fba644a4f0",
-  "./js/00-style-b.js": "3d069062333c",
-  "./js/00-style-c.js": "c74675a1f588",
+  "./js/00-style-b.js": "497bdee433ee",
+  "./js/00-style-c.js": "31e25c055970",
   "./js/00-gate-art.js": "dfdc9d58f1b7",
-  "./js/00-gate.js": "dc9bde7b590c",
-  "./js/00-ui.js": "9c7f7ee1d4cc",
+  "./js/00-gate.js": "9991bd0c7cac",
+  "./js/00-ui.js": "3d191d07ce43",
   "./js/00-console.js": "2a039a26792e",
   "./js/00-link.js": "39c204066b70",
   "./js/01-state.js": "a1e46bbc3922",
@@ -55,7 +55,7 @@ const HASH = {
   "./js/07b-fcp.js": "8918d495ad03",
   "./js/08-ifrdb.js": "be53abc2bb78",
   "./js/09a-start.js": "d8ea9d4c60af",
-  "./js/09-cdu.js": "940433735eff",
+  "./js/09-cdu.js": "5404d22af9bf",
   "./js/09f-ship3d.js": "082cd6f6be1c",
   "./js/09a-cdu-perf.js": "f67335b7ffc6",
   "./js/09c-cdu-checklist.js": "ce4313ed1af5",
@@ -101,8 +101,8 @@ const HASH = {
   "./js/28b-hums.js": "00a242f7b671",
   "./js/29-env.js": "0a7f8a0a241f",
   "./js/29b-storm.js": "ea74bef09814",
-  "./js/30-scenario.js": "253ae6c0d465",
-  "./js/31-help.js": "63714aa4299e",
+  "./js/30-scenario.js": "60e09eb4bf3e",
+  "./js/31-help.js": "d2f0be93268f",
   "./js/31b-help-guide.js": "80d3e7538446",
   "./js/31c-help-guide2.js": "25dd97a25bcd",
   "./js/80-maint.js": "2e6a137b09c6",
@@ -116,7 +116,7 @@ const HASH = {
   "./js/80i-maint-data.js": "b8cdab331dad",
   "./js/32-callout.js": "e018d46fa443",
   "./js/33-train4.js": "4be7ff823189",
-  "./js/34-infra.js": "90c32d9c8ce0",
+  "./js/34-infra.js": "3f487704b5c1",
   "./js/35-kuhgrip.js": "0da2119da8c8",
   "./js/36-kuhsys.js": "26b89d8ed915",
   "./js/36a-fire.js": "05faaa74194a",
@@ -177,7 +177,7 @@ const HASH = {
   "./js/70-team.js": "f3a8f34029ff",
   "./js/71-devscr.js": "7bde1d75a4e6",
   "./js/72-radio.js": "b51b01255787",
-  "./js/73-feedback.js": "5fabac6e2c91",
+  "./js/73-feedback.js": "3cee9f6ad0d8",
   "./js/74-relay.js": "84b97cf7639f",
   "./js/76-keys.js": "ac07b8761b64",
   "./js/remote-view.js": "a6c33903d2ed",

@@ -682,6 +682,12 @@ body.gate-open #gate-overlay { display: none; }
 #help-body .help-tour { margin: 4px 0 8px; padding-left: 22px; }
 #help-body .help-tour li { margin-bottom: 8px; }
 #help-body .hc-card { border: 1px solid #22313d; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+#help-body .hc-news { font-size: 13px; border: 1px solid #22313d; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
+#help-body .hc-news > b { display: block; color: var(--c-accent); margin-bottom: 4px; }
+#help-body .hc-news-item { padding: 4px 0; border-top: 1px dashed #22313d; }
+#help-body .hc-news-item i { font-style: normal; color: #7f93a3; font-size: 11px; }
+#help-body .hc-news-item ul { margin: 2px 0 0; padding-left: 18px; }
+#help-body .hc-news-item.new > b::after { content: ' 새'; color: var(--c-ok); font-size: 11px; }
 #help-body .hc-card.on { border-color: var(--c-accent); }
 #help-body .hc-card ol { margin: 0; padding-left: 20px; line-height: 1.6; }
 #help-foot {

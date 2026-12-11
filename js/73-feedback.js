@@ -283,6 +283,15 @@ function fbOpen(view) {
   fbRefresh(false); if (fb.adm) _fbAdminListen();
   setTimeout(() => { const t = w.querySelector(fb.view === 'admin' ? '[data-fbv="apw"]' : '[data-fbv="text"]'); if (t) try { t.focus(); } catch (e) { _swallow(e); } }, 50);
 }
+// 🩺 진단 → 💡 오류 보내기(관리 19 · 34-infra.js diagBrief) — 분류와 글을 채워 쓰기 칸을 연다(보내지는 않는다 — 사용자가 고친 뒤 '보내기')
+function fbOpenWith(cat, text) {
+  fbOpen('write');
+  const w = _fbWrap(), c = w.querySelector('[data-fbv="cat"]'), ta = w.querySelector('[data-fbv="text"]');
+  if (c && FB_CATS.includes(cat)) c.value = cat;
+  if (ta) { ta.value = String(text || '').slice(0, FB_MAX); _fbCount(); }
+  _fbSay('진단 요약을 채웠습니다 — 무엇을 하다가 났는지 한 줄 더해 보내 주십시오(보내기 전에 고치거나 지울 수 있습니다)', '');
+  return true;
+}
 function fbClose() { if (_fbWin.isOpen()) _fbWin.close(); else _fbClosed(); }   // 닫혀 있어도 뒷정리는(예전처럼)
 function _fbClosed() {
   fb.open = false; fb.delAsk = '';

@@ -5,6 +5,7 @@
 //   ② 진단 기록(🩺) — 삼킨 예외 · 화면 오류 · 타이머 · 저장 공간 · 바꾼 조정값을 한 화면에 · 복사
 //   ③ 저장 공간 — 이 기기에서 쓰는 양(브라우저 할당 대비) · localStorage 항목별 크기
 //   ④ 새 버전 알림 — 서비스 워커가 새 판을 받으면 '새 버전 — 새로고침' 띠를 띄운다
+//   ⑥ 기능 사용 횟수(관리 18) — 이 기기에서만 센다(보내지 않는다) · 🩺 '자주 쓰는 기능' · ⑦ 💡 오류 보내기(관리 19) — 진단 요약을 건의사항 칸에 채운다
 // ══════════════════════════════════════════════════════
 
 // ── ① 지도 단추줄 ──
@@ -70,7 +71,7 @@ function diagErrAdd(o, kind) {
   if (!_diagSaveT) _diagSaveT = setTimeout(diagLogSave, 1000);
   if (kind === 'err' && !navigator.webdriver && Date.now() - _diagToastAt > DIAG_TOAST_GAP) {
     _diagToastAt = Date.now();
-    uiToast('오류를 기록했습니다 — 🧰 → 🩺 진단 기록에서 보고 파일로 보낼 수 있습니다', 'warn', 3500);
+    uiToast('오류를 기록했습니다 — 🧰 → 🩺 진단 기록 → 💡 오류 보내기로 알려 주십시오', 'warn', 3500);
   }
   return o;
 }
@@ -159,6 +160,7 @@ function diagText(r) {
   if (r.timers) { L.push(`[타이머 ${r.timers.tasks}개 · 박자 ${r.timers.ticks}]`); r.timers.list.forEach(t => L.push(`  ${t.ms}ms ${t.name} · ${t.n}회 · 평균 ${t.avgMs}ms${t.err ? ' · 오류 ' + t.err : ''}`)); }
   L.push(`[3D 지도 ${r.maps.length}]`); r.maps.forEach(m => L.push(`  ${m.name} ${m.shown ? '보임' : '숨김'} ${m.w}×${m.h}`));
   const td = Object.entries(r.tune); L.push(`[바꾼 조정값 ${td.length}]`); td.forEach(([k, v]) => L.push(`  ${k} = ${v}`));
+  const ut = useTop(15); L.push(`[자주 쓰는 기능 ${ut.length} — ${new Date(useCounts().since).toLocaleDateString()} 부터 · 이 기기]`); ut.forEach(([k, n]) => L.push(`  ${n}× ${k}`));
   L.push('[localStorage]'); r.storage.forEach(([k, n]) => L.push(`  ${k} ${_kb(n)}`));
   return L.join('\n');
 }
@@ -172,6 +174,8 @@ const _diagWin = appModal('diag-wrap', {
     else if (k === 'share') diagShare();
     else if (k === 'tune') { tuneReset(); uiToast('조정값을 기본으로 돌렸습니다 — 다시 열면 반영됩니다'); }
     else if (k === 'refresh') _diagRender();
+    else if (k === 'report') { _diagWin.close(); diagReportSend(); }
+    else if (k === 'useclr') { useClear(); _diagRender(); }
     else if (k === 'upd') swCheckNow();
     else if (k === 'offline') { b.disabled = true; b.textContent = '받는 중…'; offlinePrepare().then(r => { uiToast(r.missing.length ? `${r.missing.length}개를 받지 못했습니다(인터넷 확인)` : '오프라인 준비 완료 — 인터넷 없이도 앱이 열립니다'); _diagRender(); }); }
   },
@@ -189,6 +193,7 @@ function _diagRender() {
     ${row('저장 비행', `${fdrSavedList().length}개 · ${typeof _fdrIdb !== 'undefined' && _fdrIdb ? 'IndexedDB' : 'localStorage'}`)}
     ${row('3D 지도(WebGL)', r.maps.length ? r.maps.map(m => `${m.name} <i>${m.shown ? '보임' : '숨김'} · ${m.w}×${m.h}</i>`).join(' · ') + ' — 숨은 EO/IR · 전탐석 지도 · 호이스트 카메라는 몇 초 뒤 저절로 거둡니다' : '없음')}${typeof gl3dStatus === 'function' ? ' · <b>' + escHtml(gl3dStatus()) + '</b>' : ''}
     ${row('타이머', r.timers ? `${r.timers.tasks}개를 한 박자로 · 오류 ${r.timers.list.reduce((a, t) => a + t.err, 0)}` : '—')}
+    ${row('자주 쓰는 기능', (() => { const ut = useTop(8); return ut.length ? ut.map(([k, n]) => `${escHtml(k)} <i>${n}</i>`).join(' · ') + ` <small>(${new Date(useCounts().since).toLocaleDateString()} 부터 · 이 기기에만 — 저절로 보내지 않음)</small> <button class="sim-btn" data-diag="useclr">지우기</button>` : '아직 없음'; })())}
     ${row('바꾼 조정값', td.length ? td.map(([k, v]) => `${escHtml(k)}=${escHtml(v)}`).join(' · ') + ' <button class="sim-btn" data-diag="tune">기본으로</button>' : '없음(00-params.js 기본)')}
     <div class="diag-h">화면 오류 ${r.errors.length}</div>
     <div class="diag-list">${r.errors.slice().reverse().map(e => `<div>${new Date(e.t).toLocaleTimeString()} · ${escHtml(e.msg)} <i>${escHtml(e.at)}</i></div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
@@ -198,7 +203,7 @@ function _diagRender() {
     <div class="diag-list">${r.byFile.slice(0, 15).map(f => `<div><b>${f.n}×</b> ${escHtml(diagFileLabel(f.file))} <i>${escHtml(f.file.replace(/^js\//, ''))}</i>${f.top.length ? ` — ${f.top.map(x => `${escHtml(x.line)}줄 ${x.n}× ${escHtml(x.msg)}`).join(' · ')}` : ''}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
     <div class="diag-h">삼킨 예외(앱은 계속 돈다) — 종류별(최근 200건)</div>
     <div class="diag-list">${r.swallowed.map(([m, n]) => `<div><b>${n}×</b> ${escHtml(m)}</div>`).join('') || '<div class="diag-ok">없음</div>'}</div>
-    <div class="set-row"><span></span><div><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="save">💾 파일로 저장</button>${navigator.share ? '<button class="sim-btn" data-diag="share">📤 보내기</button>' : ''}<button class="sim-btn" data-diag="clear">지우기</button></div></div>
+    <div class="set-row"><span></span><div><button class="sim-btn on" data-diag="report" title="판 · 기종 · 최근 오류를 💡 건의사항 칸에 채웁니다 — 보내기 전에 고칠 수 있습니다">💡 오류 보내기</button><button class="sim-btn" data-diag="refresh">새로</button><button class="sim-btn" data-diag="copy">📋 복사</button><button class="sim-btn" data-diag="save">💾 파일로 저장</button>${navigator.share ? '<button class="sim-btn" data-diag="share">📤 보내기</button>' : ''}<button class="sim-btn" data-diag="clear">지우기</button></div></div>
     <textarea readonly style="display:none"></textarea></div>`;
   storageEstimate().then(q => { const el = document.getElementById('diag-quota'); if (el) el.textContent = storageText(q); });
   offlineCheck().then(r => { const el = document.getElementById('diag-offline'); if (el) el.textContent = r.cache ? (r.missing.length ? `${r.total - r.missing.length}/${r.total} — ${r.missing.length}개 아직 없음${r.lazy.length ? `(쓸 때 받는 라이브러리 ${r.lazy.length} — PDF 차트 · QR 등)` : ''}` : `준비됨(${r.total}개)`) : '서비스 워커 캐시 없음(처음 열었거나 지원 안 함)'; });
@@ -238,6 +243,41 @@ function instGuardCheck() {
   return bad.length;
 }
 setInterval(() => { try { instGuardCheck(); } catch (e) { _swallow(e); } }, 100);
+
+// ── ⑥ 기능 사용 횟수(관리 18) — 이 기기에서만 센다 · 어디에도 보내지 않는다(💡 오류 보내기에도 넣지 않는다) ──
+//   앱 단추(data-act — 09-cdu.js 위임이 'act' 걸이를 부른다) · 창 열기(appModal — 'modal' 걸이) · 시작 화면 · 기종을 센다.
+//   🩺 진단 '자주 쓰는 기능'에서 본다 — 어떤 기능을 먼저 다듬을지 고를 때(USE_MAX 개까지 · 적게 쓴 것부터 버린다 · 모아 쓰기 consoleSave)
+const USE_KEY = 'vfrUse', USE_MAX = 300;
+const _use = { c: null };
+function useCounts() {
+  if (!_use.c) { const o = lsJson(USE_KEY, null); _use.c = o && typeof o === 'object' && o.c && typeof o.c === 'object' ? o : { since: Date.now(), c: {} }; }
+  return _use.c;
+}
+function useCount(k) {
+  if (!k || typeof k !== 'string') return 0;
+  const u = useCounts(), n = u.c[k] = (u.c[k] || 0) + 1, keys = Object.keys(u.c);
+  if (keys.length > USE_MAX) keys.sort((a, b) => u.c[a] - u.c[b]).slice(0, keys.length - USE_MAX).forEach(x => { if (x !== k) delete u.c[x]; });
+  consoleSave(USE_KEY, () => _use.c);
+  return n;
+}
+function useTop(n = 15) { return Object.entries(useCounts().c).sort((a, b) => b[1] - a[1]).slice(0, n); }
+function useClear() { _use.c = { since: Date.now(), c: {} }; lsDel(USE_KEY); }
+appHook('act', useCount);
+appHook('modal', id => useCount('창 ' + id));
+try { useCount('기종 ' + AC_TYPE); useCount('화면 ' + (sessionStorage.getItem('vfrStartMode') || 'pc')); } catch (e) { _swallow(e); }
+
+// ── ⑦ 💡 오류 보내기(관리 19) — 판 · 기종 · 기기 · 최근 오류만 짧게(위치 · 이름 · 사용 횟수는 넣지 않는다) → 💡 건의사항 '오류 · 고장' 칸에 채운다 ──
+//   보내는 것은 사용자가 💡 창에서 '보내기'를 누를 때뿐이다(그 전에 고치거나 지울 수 있다)
+function diagBrief() {
+  const r = diagReport(), one = e => String(e.msg).replace(/\s+/g, ' ').slice(0, 160) + (e.at ? ` @${String(e.at).replace(/^.*\/(js\/)/, '$1').slice(0, 60)}` : '');
+  const L = [`[오류 보고] ${r.ver} · ${r.ac} · ${r.edition}`, navigator.userAgent.slice(0, 140)];
+  r.errors.slice(-5).forEach(e => L.push(`- ${new Date(e.t).toLocaleTimeString()} ${one(e)}`));
+  if (!r.errors.length) r.prev.slice(-3).forEach(e => L.push(`- (지난 실행 ${e.v || ''}) ${one(e)}`));
+  r.byFile.slice(0, 3).forEach(f => L.push(`- 삼킨 예외 ${f.n}× ${diagFileLabel(f.file)}${f.top[0] ? ` — ${String(f.top[0].msg).slice(0, 80)}` : ''}`));
+  L.push('', '무엇을 하다가 났는지 적어 주십시오: ');
+  return L.join('\n');
+}
+function diagReportSend() { return fbOpenWith('오류 · 고장', diagBrief()); }
 
 // ── ③ 저장 공간 ──
 function storageLocalSizes() {
@@ -325,7 +365,7 @@ function swCheckNow() {
 
 // ── ⑤ 교관 교범(docs/instructor-manual.html · 인쇄하면 PDF) ──
 function openManual() { try { uiOpenExternal('docs/instructor-manual.html'); } catch (e) { _swallow(e); } }
-try { appRegister({ toggleMapBarMore, toggleDiag, openManual, swCheckNow, diagSaveFile }); } catch (e) { _swallow(e); }
+try { appRegister({ toggleMapBarMore, toggleDiag, openManual, swCheckNow, diagSaveFile, diagReportSend }); } catch (e) { _swallow(e); }
 
 // ── 작전 구역 지도 미리 받기(오프라인) ──
 //   지금 자리(또는 고른 곳) 둘레 반경 R NM 의 위성 사진(8~14 단계)과 3D 지형(8~12 단계)을 받아 서비스 워커의
