@@ -33,7 +33,7 @@ export async function run(page, t) {
         ac: (w.querySelector('.mt-ac .on') || {}).textContent, drop: !!w.querySelector('.mt-drop'), locked: window.gateLocked === true, sim: typeof simModeOn !== 'undefined' && !!simModeOn,
         full: w.getBoundingClientRect().width >= innerWidth - 1 && w.getBoundingClientRect().height >= innerHeight - 1 };
     });
-    t.ok(o.z > o.gz && o.full && o.tabs === 8 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
+    t.ok(o.z > o.gz && o.full && o.tabs === 9 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
       `잠금 덮개 위 온 화면(z ${o.z} > ${o.gz}) · 탭 ${o.tabs} · 기종 ${o.ac} · 비행(시뮬)은 시작하지 않는다 ${JSON.stringify(o)}`);
 
     // ── 2 키 — 뒤의 앱에 닿지 않는다 · Esc 로 처음 화면으로 · 다시 열기 ──
@@ -84,7 +84,7 @@ export async function run(page, t) {
       const w = document.getElementById('mt-wrap'), out = {};
       const ink = id => { const c = document.getElementById(id); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n; };
       out.trk = ink('mt-trk');
-      for (const k of ['ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf']) {
+      for (const k of ['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf']) {
         w.querySelector(`[data-mt="tab:${k}"]`).click();
         await new Promise(r => requestAnimationFrame(() => r()));
         out[k] = { txt: document.getElementById('mt-body').textContent.length, on: w.querySelector(`[data-mt="tab:${k}"]`).classList.contains('on') };
@@ -97,7 +97,7 @@ export async function run(page, t) {
       return out;
     });
     t.ok(T.trk > 50 && T.inkTs > 200 && T.inkHv > 20 && T.inkSp > 50 && T.lanes === 12, `그림 — 항적 · 시계열(채널 ${T.lanes}) · 제자리 흩어짐 · TQ1·TQ2 분포 ${JSON.stringify([T.trk, T.inkTs, T.inkHv, T.inkSp])}`);
-    t.ok(['ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 일곱이 모두 열린다(🌀 진동은 진동 파일이 없다는 안내)');
+    t.ok(['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 여덟이 모두 열린다(🌀 진동은 진동 파일이 없다는 안내)');
     t.ok(/착륙/.test(T.qT) && /35/.test(T.qT) && /제자리 1번/.test(T.qT) && /13\.2/.test(T.fuT) && /순항/.test(T.fuT) && /시동 · 정지/.test(T.exT) && /교범 FLM/.test(T.exT),
       '비행 품질 · 연료 · 한계 표에 값과 출처');
 

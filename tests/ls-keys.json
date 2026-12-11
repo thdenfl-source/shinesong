@@ -79,6 +79,8 @@
  "mapOverlay": "07a-panels.js",
  "mfdL": "18-system.js",
  "mtCfg": "80-maint.js 80b-maint-ui.js",
+ "mtFont": "80b-maint-ui.js",
+ "mtHours": "80e-maint-hours.js",
  "mtTrend": "80-maint.js",
  "navStby": "36-kuhsys.js",
  "nightMode": "09-cdu.js",

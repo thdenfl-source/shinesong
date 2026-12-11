@@ -297,7 +297,7 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #gate-box.choose { width: min(620px, calc(100vw - 24px)); }
 #gate-box.choose #gate-ac { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 #gate-box.choose #gate-mode { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-#gate-box.choose #gate-mode > .gate-sub, #gate-box.choose #gate-mode > #gate-ac { grid-column: 1 / -1; }
+#gate-box.choose #gate-mode > .gate-sub, #gate-box.choose #gate-mode > #gate-ac, #gate-box.choose #gate-mode > #gate-maint { grid-column: 1 / -1; }
 #gate-box.choose .gate-mode-btn { position: relative; align-items: flex-start; text-align: left; padding: 12px 12px 12px 52px; min-height: 64px; }
 #gate-box.choose .gate-mode-btn::before { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; }
 #gate-mode-pc::before { content: '🖥'; } #gate-mode-cockpit::before { content: '🚁'; } #gate-mode-simple::before { content: '▣'; color: var(--c-accent); }
@@ -686,9 +686,11 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
   border: 1px dashed #5a6a3a; background: rgba(255,210,58,0.06); color: #ffe48a; font-size: 14px; }
 #gate-fb span { font-size: 11px; color: #a9b28a; }
 #gate-fb:hover, #gate-fb:focus { border-style: solid; border-color: #ffd23a; background: rgba(255,210,58,0.14); outline: none; }
-/* 🔧 MAINTENANCE(시작 화면 · 기종 아래 — 28b-hums.js maintOpen) — 비행 화면 고르기와 다른 색(정비 · 주황) · 프로그램 꾸밈은 80b-maint-ui.js */
-.gate-maint-btn { display: flex; flex-direction: column; gap: 3px; align-items: center; padding: 12px 10px; border-radius: 8px; cursor: pointer;
-  border: 1px solid #7a5a2a; background: rgba(255,150,40,0.08); color: #ffd9a8; font-size: 15px; }
+/* 🔧 HUMS 분석(시작 화면 · 기종 아래 — 28b-hums.js maintOpen) — 하나뿐이라 한 줄 가득 가로로(이름 왼쪽 · 설명 오른쪽 · 좁으면 아래로) ·
+   비행 화면 고르기와 다른 색(정비 · 주황) · 프로그램 꾸밈은 80b-maint-ui.js */
+.gate-maint-btn { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; justify-content: center; padding: 12px 18px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #7a5a2a; background: rgba(255,150,40,0.08); color: #ffd9a8; font-size: 15px; text-align: center; }
+.gate-maint-btn b { white-space: nowrap; }
 .gate-maint-btn span { font-size: 11px; color: #b89a78; }
 .gate-maint-btn:hover, .gate-maint-btn:focus-visible { border-color: #ffa040; background: rgba(255,150,40,0.18); outline: none; }
 #fb-wrap { display: none; position: fixed; inset: 0; z-index: 2147483100; align-items: center; justify-content: center; padding: 12px; background: rgba(0,0,0,0.6); overflow-y: auto; }

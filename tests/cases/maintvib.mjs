@@ -63,7 +63,7 @@ export async function run(page, t) {
         tail: /꼬리 쪽 — 수평 안정판/.test(T), kt: /\b92kt/.test(T), hang: w.querySelectorAll('[data-mt^="vb:cp|a|13"]').length, sel: (w.querySelector('select[data-mtsel="vb"]') || {}).value,
         hist: /저장 비행 0개/.test(T), tabs: document.querySelectorAll('#mt-wrap .mt-tabs [data-mt^="tab:"]').length };
     });
-    t.ok(b.tiles === 24 && b.ok === 16 && b.nd === 8 && b.none && b.tail && b.kt && b.hang >= 12 && b.hist && b.tabs === 8,
+    t.ok(b.tiles === 24 && b.ok === 16 && b.nd === 8 && b.none && b.tail && b.kt && b.hang >= 12 && b.hist && b.tabs === 9,
       `탭 — 센서 ${b.tiles}(자료 ${b.ok}) · 이상 없음 · 꼬리 쪽 표 · 받은 때 92kt · 추세 항목 ${b.sel} ${JSON.stringify(b)}`);
     t.ok(await ink(p, 'mt-vb-tr') > 10, '추세 그림 — 이 비행 하나도 점으로 그린다');
 

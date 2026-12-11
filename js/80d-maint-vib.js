@@ -395,7 +395,7 @@ function mtVibPick(k) {
 // 추세 그림 — 같은 기체의 저장 비행 + 이 비행 · 앞 비행 평균 ± 2σ 띠 · 한계 선
 function mtVibDraw(F) {
   const c = document.getElementById('mt-vb-tr'); if (!c || !F || !F.sum || !F.sum.vib) return;
-  const fit = canvasFit(c); if (!fit) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), k = _mt.vbM, E = _mvEval(F);
   const rows = mtTrendAll().filter(s => s.tail === F.tail && s.vib && s.id !== F.id).concat([F.sum]).sort((a, b) => a.t0 - b.t0)
     .map(s => ({ t0: s.t0, cur: s.id === F.id, v: _mvGet(s.vib, k) })).filter(r => Number.isFinite(r.v));
