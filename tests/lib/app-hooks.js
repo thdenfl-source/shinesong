@@ -160,7 +160,7 @@ function humsFakeMake(o = {}) {
       put(f66, 4, 646 + 368 * k, 16, Math.round(e.ff * 2));
       put(f06, 4, [401, 610][k], 16, Math.round(e.op * 128)); put(f06, 4, [417, 626][k], 16, Math.round(e.ot * 64)); });
     const pl = new Uint8Array(180 + 164 + 104 + 1); pl.set(f06, 0); pl.set(f66, 180); pl.set(f46, 344); pl[448] = 0xff;
-    rec(0x1122, T0 + 16 * i, pl);   // 기록 시각(1/16 s) = 틀 시각/2 + k
+    if (!(o.skip && o.skip(i))) rec(0x1122, T0 + 16 * i, pl);   // 기록 시각(1/16 s) = 틀 시각/2 + k · o.skip(i) — 그 초의 기록을 빼서 끊긴 곳을 만든다
     lat += (p.vN ?? gs) / 3600 / 60; lon += (p.vE ?? 0) / 3600 / 60 / Math.cos(lat * Math.PI / 180);
   }
   if (o.end !== false) chunks.push(new Uint8Array(16).fill(0xff));

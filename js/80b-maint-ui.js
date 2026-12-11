@@ -77,15 +77,15 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['rp', '🗂 보고 · 자료'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
 const MT_FLIGHTS_MAX = 12;
-const MT_NOF = new Set(['tr', 'cf', 'ev']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록)
+const MT_NOF = new Set(['tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
 const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
   lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
-const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: _mtClick, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
+const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
 // ── 열기 · 닫기 · 키 ──
 function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); mtRecInit(); return true; }
@@ -149,6 +149,7 @@ function _mtRender() {
       ${ok && F ? (ids.has(F.id) ? '<button type="button" class="mt-btn mt-done" data-mt="save" title="이 비행은 기록했습니다 — 누르면 다시 저장(덮어쓰기)">✓ 기록됨</button>'
         : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
       ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
+      ${ok && F ? '<button type="button" class="mt-btn" data-mt="rp:print" title="이 비행을 A4 한 장 보고서로(🖨 인쇄 / PDF 저장)">🖨 보고서</button>' : ''}
       ${ok && (F || MT_NOF.has(_mt.tab)) ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
       ${ok ? '<button type="button" class="mt-btn" data-mt="open">📂 HUMS 열기</button>' : ''}
       <span class="mt-fs" role="group" aria-label="글씨 크기"><span class="mt-dim">글씨</span><span class="mt-fs-g"><button type="button" data-mt="fs:-" title="글씨 작게" aria-label="글씨 작게">−</button><button type="button" class="mt-fs-v" data-mt="fs:0" title="글씨 크기 — 누르면 100%">100%</button><button type="button" data-mt="fs:+" title="글씨 크게" aria-label="글씨 크게">＋</button></span></span>
@@ -212,6 +213,7 @@ function _mtClick(k, b) {
   else if (a === 'dbf' && F) mtDbfGo(F, v === 'ct' ? _mtIdx(F.H.pts, _mt.ct ?? _mtWinT(F)[0]) : +v);   // 🎬 그 순간 강평에서 — 80g-maint-train.js
   else if (a === 'tn' && F) mtTnClick(F, v);
   else if (a === 'evp') mtEvClick(v, b);
+  else if (a === 'rp') mtRpClick(F, v);   // 🗂 보고 · 자료 — 80i-maint-data.js
   else if (a === 'csv' && F) _mtCsv(F);
   else if (a === 'tr') {
     if (v === 'exp') _mtExport();
@@ -236,11 +238,13 @@ function _mtInit(w) {
     else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
     else if (t.dataset.mtrtb) mtRtbSet(t.dataset.mtrtb, t.value);   // 🎯 트랙 · 밸런스 도우미 — 80d-maint-vib.js
     else if (t.dataset.mtev) mtEvSet(t.dataset.mtev, t.value);      // 🎓 평가 채점표 · 조종사 — 80g-maint-train.js
+    else if (t.dataset.mtrp) mtRpSet(t.dataset.mtrp, t.value);      // 🗂 기간 요약 기체 — 80i-maint-data.js
     else if (t.dataset.mtcf) {
       const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
       mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
       _mtReanalyze(); _mtSay(`기준을 바꿔 다시 분석했습니다 — ${def ? def[1] : t.dataset.mtcf} ${v === '' ? '기본값' : v}`); _mtBody();
     }
+    mtBkSoon();   // 설정(누계 · 기준 · 평가 · RTB)이 바뀌었으면 기록 폴더의 HUMS_설정.json 에도 — 80i-maint-data.js
   });
   w.addEventListener('dragover', e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); w.classList.add('mt-dragging'); } });
   w.addEventListener('dragleave', e => { if (e.target === w || !w.contains(e.relatedTarget)) w.classList.remove('mt-dragging'); });
@@ -459,6 +463,7 @@ const MT_PAGE = {
   ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
   tn: { html: F => mtTnHtml(F), draw: F => mtTnDraw(F) },       // 🛟 훈련 · 해상 — 80g-maint-train.js
   ev: { html: F => mtEvHtml(F), draw: F => mtEvDraw(F) },       // 🎓 평가 · 조종사 — 80g-maint-train.js(비행 없이도 조종사별 기록)
+  rp: { html: F => mtRpHtml(F), draw: () => mtRpDraw() },       // 🗂 보고 · 자료 — 80i-maint-data.js(비행 없이도 기간 요약 · 백업)
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {
@@ -474,7 +479,8 @@ function _mtOvHtml(F) {
       <span>기록</span><div>${_mtHms(F, P[0].t)} ~ ${_mtHms(F, P[P.length - 1].t)} (${_mtMs((P[P.length - 1].t - P[0].t) / 1000)})</div>
       <span>공중</span><div>${_mtMs(air)} · 이착륙 ${H.legs.length}번 · 제자리 ${H.hov.length}번</div>
       <span>최대</span><div>고도 ${Math.round(mx(_mtFt))}ft · IAS ${Math.round(mx(p => p.x.ias || 0))}kt · 경사 ${Math.round(mx(p => Math.abs(p.x.bnk || 0)))}°</div>
-      ${H.hasClock ? '' : '<span>시각</span><div class="mt-cau">시작 기록이 없어 날짜는 파일 날짜입니다</div>'}</div></div>
+      ${H.hasClock ? '' : '<span>시각</span><div class="mt-cau">시작 기록이 없어 날짜는 파일 날짜입니다</div>'}
+      <span>자료</span><div>${mtQualBadge(F)}</div></div></div>
     <div class="mt-card"><h3>판정</h3><div class="mt-kv">
       <span>초과</span><div class="mt-big ${nx ? 'mt-exc' : 'mt-ok'}">${nx}</div>
       <span>주의</span><div class="mt-big ${nc ? 'mt-cau' : 'mt-ok'}">${nc}</div>
@@ -685,9 +691,8 @@ function _mtExport() {
   _mtSay(`엔진 추세 ${list.length}개 비행 요약을 내보냈습니다(위치 · 원자료 없음).`);
 }
 function _mtCsv(F) {
-  const q = v => `"${String(v).replace(/"/g, '""')}"`, rows = [['수준', '시각', '내용', '엔진', '지속(초)', '최고', '단위', '출처']]
-    .concat(F.A.ev.map(e => [{ exc: '초과', cau: '주의' }[e.lv], _mtHms(F, F.H.pts[e.a].t), e.name, e.n || '', Math.round(e.dur), _mtR(e.pk, 1), e.unit, MT_SRC[e.src] || e.src]));
-  appDownload(`${F.name.replace(/[^\w가-힣-]+/g, '_')}_사건.csv`, '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  mtCsvDl(`${F.name.replace(/[^\w가-힣-]+/g, '_')}_사건.csv`, [['수준', '시각', '내용', '엔진', '지속(초)', '최고', '단위', '출처']]   // mtCsvDl — 80i-maint-data.js
+    .concat(F.A.ev.map(e => [{ exc: '초과', cau: '주의' }[e.lv], _mtHms(F, F.H.pts[e.a].t), e.name, e.n || '', Math.round(e.dur), _mtR(e.pk, 1), e.unit, MT_SRC[e.src] || e.src])));
   _mtSay(`사건 ${F.A.ev.length}건을 CSV 로 내보냈습니다.`);
 }
 function _mtCfHtml() {

@@ -349,12 +349,12 @@ function mtTrendPutAll(list) {
 }
 function mtTrendDel(id) { lsSetJson(MT_KEY_TREND, mtTrendAll().filter(s => s.id !== id)); }
 function mtTrendClear() { lsDel(MT_KEY_TREND); }
-// 기록 파일 읽기 — 비행 하나(💾 기록 저장 { kind: 'mt-flight', sum }) · 여럿({ kind: 'mt-flights', list }) · 예전 내보내기({ kind: 'mt-trend', list }) · 배열
+// 기록 파일 읽기 — 비행 하나(💾 기록 저장 { kind: 'mt-flight', sum }) · 여럿({ kind: 'mt-flights', list }) · 예전 내보내기({ kind: 'mt-trend', list }) · 백업({ kind: 'mt-backup', trend }) · 배열
 //   → 요약 배열(id · t0 가 있는 것만) · 기록 파일이 아니면 null
 function mtRecParse(txt) {
   let o; try { o = JSON.parse(txt); } catch (e) { return null; }
   const one = x => x && x.kind === 'mt-flight' ? x.sum : x;
-  const L = o && o.kind === 'mt-flight' ? [o.sum] : Array.isArray(o) ? o : o && Array.isArray(o.list) ? o.list.map(one) : null;
+  const L = o && o.kind === 'mt-flight' ? [o.sum] : Array.isArray(o) ? o : o && Array.isArray(o.list) ? o.list.map(one) : o && Array.isArray(o.trend) ? o.trend : null;   // trend — 💾 백업 하나로(80i)
   return L ? L.filter(s => s && typeof s.id === 'string' && Number.isFinite(s.t0)) : null;
 }
 // 들여오기 — 위 형식 · 같은 비행(id)은 새 것으로 · 기록 파일이 아니면 −1
