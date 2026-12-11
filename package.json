@@ -7,7 +7,7 @@
     "test:changed": "node tools/pick-tests.mjs --local --run",
     "test:slow": "CPU_SLOW=4 node tests/run.mjs",
     "test:why": "node tools/pick-tests.mjs --local --why",
-    "check": "node tests/check-syntax.mjs && node tests/check-globals.mjs && node tests/check-size.mjs && node tests/check-waits.mjs && node tests/check-lskeys.mjs && node tools/find-dead.mjs --strict && node tools/find-dead-css.mjs --strict && node tools/gen-core.mjs --check",
+    "check": "node tests/check-syntax.mjs && node tests/check-globals.mjs && node tests/check-size.mjs && node tests/check-waits.mjs && node tests/check-lskeys.mjs && node tools/check-vendor.mjs && node tools/find-dead.mjs --strict && node tools/find-dead-css.mjs --strict && node tools/gen-core.mjs --check",
     "bump": "node tools/bump-cache.mjs",
     "sync-fs": "node tools/sync-fs.mjs ../flightsimulator"
   },

@@ -118,7 +118,16 @@ try {
 //   lsJson(k, d) — JSON 으로 읽음(없음 · 빈 글 · 깨진 JSON · 못 읽음이면 d — d 는 부를 때마다 새로 만든 값을 넘긴다).
 //   어떤 키를 쓰는지는 tests/ls-keys.json(npm run check 가 코드와 맞춰 본다 — tests/check-lskeys.mjs).
 // ══════════════════════════════════════════════════════
-function _lsErr(e) { try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ } }
+function _lsErr(e) {
+  try { if (typeof _swallow === 'function') _swallow(e); } catch (_) { /* 무시 */ }
+  if (_lsFull(e) && !_lsFullSaid) { _lsFullSaid = true; setTimeout(_lsFullSay, 0); }   // 관리 8 — 저장 공간이 차면 한 번 알린다(진단 기록에만 남던 것)
+}
+// 저장 공간 가득 — 브라우저마다 이름 · 번호가 다르다(크롬 QuotaExceededError 22 · 파이어폭스 NS_ERROR_DOM_QUOTA_REACHED 1014)
+let _lsFullSaid = false;
+const _lsFull = e => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+function _lsFullSay() {
+  try { uiToast('저장 공간이 모자라 방금 것을 저장하지 못했습니다 — ⚙ 설정 → 전체 백업 내보내기로 먼저 백업한 뒤, 🩺 진단 기록에서 저장 공간을 확인하세요', 'err', 9000); } catch (e) { /* 알림을 못 띄워도 그만 */ }
+}
 const CONSOLE_SAVE_MS = 800;
 const _cs = { q: new Map(), t: 0, n: 0 };   // 미룬 콘솔 저장(아래 consoleSave) — 바로 쓰거나 지우면 미룬 것은 버린다(나중 것이 이긴다)
 function lsSet(k, v) { _cs.q.delete(k); try { localStorage.setItem(k, v); return true; } catch (e) { _lsErr(e); return false; } }
@@ -144,3 +153,23 @@ function consoleSaveFlush() {
 }
 appOnHide(consoleSaveFlush);
 try { window.addEventListener('pagehide', consoleSaveFlush); } catch (e) { /* 그만 */ }
+
+// ── 저장 형식 번호(관리 7) — 키 이름 · 값 모양을 바꿀 때 옛 기기 · 옛 백업이 조용히 깨지지 않게 한 곳에서 옮긴다.
+//   바꿀 때: LS_SCHEMA 를 하나 올리고 LS_MIGRATE[새 번호] = () => { 옛 키를 읽어 새 모양으로 쓴다 } 를 더한다(이 파일 — 맨 먼저 읽힌다).
+//   lsMigrate() — 시작할 때 한 번 · 기기에 적힌 번호(appSchema)부터 LS_SCHEMA 까지 차례로(한 단계가 실패하면 거기서 멈추고 다음에 다시).
+//   설정 들여오기(33-train4 settingsImport)는 백업에 적힌 번호로 되돌린 뒤 다시 부른다 — 옛 백업도 지금 모양으로 옮겨진다.
+//   기기 번호가 더 새것이면(새 판에서 쓰다 옛 배포로 되돌림) 건드리지 않는다.
+const LS_SCHEMA = 1, LS_SCHEMA_KEY = 'appSchema';
+const LS_MIGRATE = {
+  1: () => { /* 처음 — 지금 모양 그대로(번호만 적는다) */ },
+};
+function lsMigrate(table = LS_MIGRATE, to = LS_SCHEMA) {
+  const cur = +lsGet(LS_SCHEMA_KEY, '0') || 0, done = [];
+  if (cur > to) return { cur, to, done, newer: true };
+  for (let v = cur + 1; v <= to; v++) {
+    try { if (table[v]) table[v](); } catch (e) { _lsErr(e); break; }
+    lsSet(LS_SCHEMA_KEY, String(v)); done.push(v);
+  }
+  return { cur, to, done, newer: false };
+}
+lsMigrate();

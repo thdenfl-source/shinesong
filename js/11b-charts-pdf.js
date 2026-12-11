@@ -454,7 +454,7 @@ async function openChart(icao, chartNum, url) {
     try {
         await libNeed('pdf');
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
-        _pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
+        _pdfDoc = await pdfjsLib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;   // 관리 5 — 조작된 PDF 의 글꼴로 스크립트가 돌지 않게(CVE-2024-4367 · eval 끔 · tools/check-vendor.mjs 가 확인)
         _pdfCurPage = 1;
         await _pdfRender();
         _pdfUpdateAcMarker();

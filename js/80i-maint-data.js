@@ -288,8 +288,9 @@ function mtReportPrint(F) {
 
 // ── 💾 백업 하나로 ──
 // all — 저장한 비행까지(내려받는 백업) · 아니면 설정만(기록 폴더의 HUMS_설정.json)
+const MI_BK_V = 1;   // 관리 7 — 백업 형식 번호(모양을 바꾸면 올리고 mtBkApply 에서 옛 모양을 옮긴다)
 function mtBkMake(all) {
-  const o = { kind: all ? 'mt-backup' : 'mt-cfg', v: 1, made: new Date().toISOString(), hours: lsJson(MT_HR_KEY, {}) || {}, cfg: mtCfg(), eval: mtEvalAll(), rtb: lsJson(MV_RTB_KEY, null) };
+  const o = { kind: all ? 'mt-backup' : 'mt-cfg', v: MI_BK_V, made: new Date().toISOString(), hours: lsJson(MT_HR_KEY, {}) || {}, cfg: mtCfg(), eval: mtEvalAll(), rtb: lsJson(MV_RTB_KEY, null) };
   if (all) o.trend = mtTrendAll();
   return o;
 }
@@ -299,6 +300,7 @@ const _miBkEmpty = o => !Object.keys(o.hours).length && !Object.keys(o.cfg).leng
 //   → 들인 수 { hours, cfg, eval, rtb } · 백업이 아니면 null(저장한 비행은 mtTrendImport 가 읽는다)
 function mtBkApply(o, win) {
   if (!_miObj(o) || (o.kind !== 'mt-backup' && o.kind !== 'mt-cfg')) return null;
+  if ((+o.v || 1) > MI_BK_V) { uiToast('새 판에서 만든 HUMS 백업이라 설정은 들이지 않았습니다 — 페이지를 새로 고친 뒤 다시 불러오세요', 'warn', 7000); return null; }
   const n = { hours: 0, cfg: 0, eval: 0, rtb: 0 };
   if (_miObj(o.hours)) {
     const cur = lsJson(MT_HR_KEY, {}) || {};
