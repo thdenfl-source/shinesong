@@ -237,10 +237,11 @@ function uiToast(msg, kind, ms) {
 //   처음 화면에서는 받지 않고, 차트 PDF 를 열거나 ZIP 을 만들/읽을 때 한 번 받는다(오프라인 캐시 sw.js CORE 에는 들어 있다).
 //   await libNeed('pdf') · await libNeed('zip') — 이미 있으면 바로 끝난다. 실패하면 예외(부르는 쪽이 알린다)
 //   (최적화 25) jsQR 은 줄인 사본(jsQR.min.js · 257KB → 130KB) · 바람 입자(leaflet-velocity)도 WIND 를 켤 때 읽는다(CSS 함께)
-const LIB_SRC = { pdf: 'vendor/pdf.min.js', zip: 'vendor/jszip.min.js', qr: 'vendor/qrcode.js', qrread: 'vendor/jsQR.min.js', velocity: 'vendor/leaflet-velocity.min.js' };
+//   html2canvas(snap · 199KB)는 🔧 MAINTENANCE 🖼 그림 저장을 누를 때 읽는다(80c-maint-rec.js)
+const LIB_SRC = { pdf: 'vendor/pdf.min.js', zip: 'vendor/jszip.min.js', qr: 'vendor/qrcode.js', qrread: 'vendor/jsQR.min.js', velocity: 'vendor/leaflet-velocity.min.js', snap: 'vendor/html2canvas.min.js' };
 const LIB_CSS = { velocity: 'vendor/leaflet-velocity.min.css' };
 const LIB_HAS = { pdf: () => typeof pdfjsLib === 'object', zip: () => typeof JSZip === 'function', qr: () => typeof qrcode === 'function', qrread: () => typeof jsQR === 'function',
-  velocity: () => !!(window.L && typeof L.velocityLayer === 'function') };
+  velocity: () => !!(window.L && typeof L.velocityLayer === 'function'), snap: () => typeof window.html2canvas === 'function' };
 const _libP = {};
 function libNeed(k) {
   if (LIB_HAS[k] && LIB_HAS[k]()) return Promise.resolve(true);

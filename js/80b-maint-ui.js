@@ -2,7 +2,8 @@
 // ══ 🔧 MAINTENANCE — HUMS 정비 · 데이터 분석(화면) ══
 // 시작 화면에서 기종을 고르고 🔧 MAINTENANCE 를 누르면(28b-hums.js maintOpen → mtShow) 시작 화면 위에 온 화면으로 뜬다 — 비행과 따로 돈다.
 //   탭: 📋 개요 · 📈 시계열(채널 겹쳐 보기 · 끌어 확대 · 커서) · ⚠ 한계 · 초과(사건 · TQ 분할 · 시동 · 정지 · 고출력 시간) ·
-//       🎯 비행 품질(접근 · 제자리 점수) · ⛽ 연료(구간별) · 📉 엔진 추세(여러 비행 — 이 기기에 쌓인 요약) · ⚙ 기준(한계 · 점수 기준)
+//       🎯 비행 품질(접근 · 제자리 점수) · ⛽ 연료(구간별) · 📉 엔진 추세(💾 기록 저장한 비행들) · ⚙ 기준(한계 · 점수 기준)
+//   💾 기록 저장(이 컴퓨터의 기록 폴더 · 파일) · 🖼 그림 저장(탭을 PNG 로) — 80c-maint-rec.js
 //   계산은 80-maint.js. 시작 잠금 덮개(00-gate.js — 키를 붙잡는다)가 떠 있는 동안 키는 mtKey 만 받는다(Esc 닫기 · ←/→ · +/−).
 //   대화 상자(uiAlert 등)는 시작 화면 덮개 아래에 뜨므로 쓰지 않고 아래 알림 줄(mt-msg)에 적는다.
 appStyleAdd('maint', String.raw`
@@ -78,7 +79,7 @@ const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: 
 const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: _mtClick, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
 // ── 열기 · 닫기 · 키 ──
-function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); return true; }
+function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); mtRecInit(); return true; }
 function mtClose() { _mt.drag = null; _mtWin.close(); }
 function mtKey(e) {
   if (e.type !== 'keydown') return;
@@ -98,8 +99,8 @@ const _mtScHtml = s => s == null ? '—' : `<span class="mt-sc ${s >= 85 ? 'mt-o
 
 // ── 파일 ──
 function _mtPick(kind = 'hums') {
-  const w = _mtWin.el(), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = kind === 'hums'; inp.style.display = 'none'; w.appendChild(inp);
-  inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f); else _mtImport(f[0]); };
+  const w = _mtWin.el(), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (kind !== 'hums') inp.accept = '.json,application/json'; inp.style.display = 'none'; w.appendChild(inp);
+  inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f); else mtRecFiles(f); };
   inp.addEventListener('cancel', () => inp.remove());
   inp.click();
 }
@@ -109,7 +110,7 @@ async function _mtLoad(files) {
   let R; try { R = await mtReadFiles(files); } catch (e) { _swallow(e); _mtSay('HUMS 를 읽지 못했습니다 — ' + e.message, true); return 0; }
   if (!R.flights.length) { _mtSay(R.err || 'HUMS 에서 비행을 찾지 못했습니다.', true); return 0; }
   R.flights.forEach(F => {
-    F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A); mtTrendPut(F.sum);
+    F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A);
     const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F);
   });
   _mt.F.sort((a, b) => a.H.pts[0].t - b.H.pts[0].t);
@@ -118,19 +119,28 @@ async function _mtLoad(files) {
   if (_mt.tab === 'cf') _mt.tab = 'ov';
   _mtRender();
   const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length;
-  _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx} · 엔진 추세에 요약을 더했습니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
+  _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
   return R.flights.length;
 }
-function _mtReanalyze() { _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A); mtTrendPut(F.sum); }); }
+// 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
+function _mtReanalyze() {
+  const ids = new Set(mtTrendAll().map(s => s.id));
+  _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A); });
+  const up = _mt.F.filter(F => ids.has(F.id)).map(F => F.sum); if (up.length) mtTrendPutAll(up);
+}
 
 // ── 그리기 틀 ──
 function _mtRender() {
-  const w = _mtWin.el(), ok = !!MT_AC[_mt.ac];
+  const w = _mtWin.el(), ok = !!MT_AC[_mt.ac], F = _mtF(), ids = new Set(mtTrendAll().map(s => s.id)), un = _mt.F.filter(f => !ids.has(f.id)).length;
   const acs = [...document.querySelectorAll('#gate-ac .gate-ac-btn')].map(b => [b.dataset.ac, (b.querySelector('b') || b).textContent.trim()]);
   w.innerHTML = `<div class="mt-top"><b class="mt-logo">🔧 MAINTENANCE</b>
       <span class="mt-ac">${(acs.length ? acs : [['aw189', 'KUH-1CG']]).map(([k, n]) => `<button type="button" class="mt-btn ${k === _mt.ac ? 'on' : ''} ${MT_AC[k] ? '' : 'no'}" data-mt="ac:${k}" title="${MT_AC[k] ? escHtml(MT_AC[k]) : '이 기종의 HUMS 형식은 준비 중'}">${escHtml(n)}</button>`).join('')}</span>
       <span class="mt-sp"></span>
-      ${ok && _mt.F.length ? `<select data-mtsel="f" aria-label="비행 고르기">${_mt.F.map((f, i) => `<option value="${i}" ${i === _mt.cur ? 'selected' : ''}>${escHtml(f.name)}</option>`).join('')}</select>` : ''}
+      ${ok && _mt.F.length ? `<select data-mtsel="f" aria-label="비행 고르기">${_mt.F.map((f, i) => `<option value="${i}" ${i === _mt.cur ? 'selected' : ''}>${ids.has(f.id) ? '✓ ' : ''}${escHtml(f.name)}</option>`).join('')}</select>` : ''}
+      ${ok && F ? (ids.has(F.id) ? '<button type="button" class="mt-btn mt-done" data-mt="save" title="이 비행은 기록했습니다 — 누르면 다시 저장(덮어쓰기)">✓ 기록됨</button>'
+        : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
+      ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
+      ${ok && (F || _mt.tab === 'tr' || _mt.tab === 'cf') ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
       ${ok ? '<button type="button" class="mt-btn" data-mt="open">📂 HUMS 열기</button>' : ''}
       <button type="button" class="mt-btn mt-x" data-mt="x" title="닫고 시작 화면으로(Esc)">✕ 처음 화면</button></div>
     <div class="mt-tabs" role="tablist">${MT_TABS.map(([k, l]) => `<button type="button" role="tab" class="${k === _mt.tab ? 'on' : ''}" data-mt="tab:${k}" aria-selected="${k === _mt.tab}">${l}</button>`).join('')}</div>
@@ -162,13 +172,18 @@ function _mtDropHtml() {
       <div class="mt-card"><h3>⛽ 연료</h3>지상 · 제자리 · 상승 · 순항 · 체공(저속) · 강하 구간마다 시간 · 엔진별 연료 · 평균 pph · lb/NM.</div>
       <div class="mt-card"><h3>📉 엔진 추세</h3>비행마다 같은 토크 띠의 TOT · NG · 연료 흐름 · 두 엔진 TOT 차 · 시동 값을 쌓아 여러 비행에 걸친 변화를 봅니다.</div>
     </div>
-    <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 원자료 · 위치는 남기지 않고, 엔진 추세용 요약(날짜 · 기체 번호 · 엔진 값)만 이 기기에 쌓입니다(📉 엔진 추세에서 내보내기 · 지우기).
+    <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 확인한 뒤 💾 기록 저장을 누르면 그 비행의 요약(날짜 · 기체 번호 · 엔진 값 — 원자료 · 위치 없음)이
+      이 컴퓨터의 기록 폴더(또는 내려받은 파일)에 남고 📉 엔진 추세에 들어갑니다. 🖼 그림 저장은 지금 탭을 PNG 로 남깁니다(공유용).
       한계 숫자와 출처는 ⚙ 기준 탭에 있습니다 — 비행 품질 기준은 교범 값이 아닌 기본값이라 바꿀 수 있습니다.</div>`;
 }
 
 // ── 누름 ──
 function _mtClick(k, b) {
   if (k === 'open') { _mtPick('hums'); return; }
+  if (k === 'save') { mtRecSave([_mtF()]); return; }
+  if (k === 'saveall') { const ids = new Set(mtTrendAll().map(s => s.id)); mtRecSave(_mt.F.filter(f => !ids.has(f.id))); return; }
+  if (k === 'snap') { mtSnap(); return; }
+  if (k === 'share') { mtSnapShare(); return; }
   const [a, v] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
   const F = _mtF();
   if (a === 'tab') { _mt.tab = v; _mtRender(); }
@@ -182,13 +197,13 @@ function _mtClick(k, b) {
   else if (a === 'csv' && F) _mtCsv(F);
   else if (a === 'tr') {
     if (v === 'exp') _mtExport();
-    else if (v === 'imp') _mtPick('trend');
     else if (v === 'clr') {
       if (Date.now() - _mt.clr > 4000) { _mt.clr = Date.now(); b.textContent = '정말 지울까요? 한 번 더 누르면 지웁니다'; b.classList.add('mt-warn'); return; }
-      mtTrendClear(); _mt.clr = 0; _mtSay('엔진 추세 기록을 모두 지웠습니다.'); _mtBody();
+      mtTrendClear(); _mt.clr = 0; _mtSay('엔진 추세를 이 화면에서 모두 지웠습니다 — 컴퓨터의 기록 파일은 그대로입니다(🔄 다시 읽기 · 📂 불러오기로 되살린다).'); _mtBody();
     }
   }
-  else if (a === 'trdel') { mtTrendDel(v); _mtBody(); }
+  else if (a === 'trdel') mtRecDel(v, b);
+  else if (a === 'rec') mtRecClick(v);
   else if (a === 'cf' && v === 'reset') { lsDel(MT_KEY_CFG); _mtReanalyze(); _mtSay('기준을 기본값으로 되돌리고 다시 분석했습니다.'); _mtBody(); }
 }
 function _mtInit(w) {
@@ -551,19 +566,20 @@ function _mtTrHtml() {
   const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
   const stat = (v, u) => { const s = mtTrendStat(v); return s.n < 2 ? '<span class="mt-dim">비행 2번부터</span>' :
     `마지막 ${_mtR(s.last, 1)}${u} · 앞 평균 ${_mtR(s.m, 1)} ± ${_mtR(s.sd, 1)} · 비행 10번마다 ${s.slope >= 0 ? '+' : ''}${_mtR(s.slope, 1)}${u}${s.flag ? ' · <b class="mt-exc">⚠ 2σ 밖</b>' : ''}`; };
-  return `<div class="mt-tools">
+  return `${mtRecBar()}<div class="mt-tools">
       <label>기체 <select data-mtsel="tail">${tails.length ? tails.map(t => `<option ${t === _mt.trTail ? 'selected' : ''}>${escHtml(t)}</option>`).join('') : '<option>—</option>'}</select></label>
       <label>토크 띠 <select data-mtsel="band">${(bands.length ? bands : [b]).map(k => `<option value="${k}" ${k === b ? 'selected' : ''}>${k}~${k + 10}%</option>`).join('')}</select></label>
       <span class="mt-sp"></span>
-      <button type="button" class="mt-btn" data-mt="tr:exp">⬇ 내보내기</button><button type="button" class="mt-btn" data-mt="tr:imp">⬆ 들여오기</button><button type="button" class="mt-btn" data-mt="tr:clr">🗑 모두 지우기</button></div>
+      <button type="button" class="mt-btn" data-mt="tr:exp" title="저장한 비행 요약을 모두 파일 하나로(다른 기기로 옮길 때)">⬇ 모두 내보내기</button><button type="button" class="mt-btn" data-mt="tr:clr" title="이 화면의 추세만 지운다 — 컴퓨터의 기록 파일은 그대로">🗑 화면에서 지우기</button></div>
     ${rows.length ? `<div class="mt-grid">${MT_TR.map(([k, n, u, f]) => { const v = rows.map(r => f(r, b));
         return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u)}` : stat(v.map(x => x[0]), u)}</div></div>`; }).join('')}
       <div class="mt-card wide"><h3>저장된 비행 ${rows.length}개 — ${escHtml(_mt.trTail)}</h3><div class="mt-scroll"><table>
         <tr><th>날짜</th><th>세션</th><th class="n">공중</th><th class="n">초과 · 주의</th><th class="n">연료</th><th class="n">TOT 1 · 2(${b}%)</th><th class="n">TOT 차</th><th class="n">분할</th><th class="n">접근 · 제자리</th><th></th></tr>
         ${rows.slice().reverse().map(r => `<tr><td class="n">${day(r.t0)}</td><td>#${r.ses ?? ''}</td><td class="n">${_mtMs(r.airS)}</td><td class="n"><span class="${r.exc ? 'mt-exc' : ''}">${r.exc}</span> · <span class="${r.cau ? 'mt-cau' : ''}">${r.cau}</span></td>
           <td class="n">${_mtR(r.fuel)} lb</td><td class="n">${_mtR(r.eng[0]?.b[b]?.tgt)} · ${_mtR(r.eng[1]?.b[b]?.tgt)}</td><td class="n">${_mtR(r.dTgt?.[b])}</td><td class="n">${_mtR(r.split.m, 1)} ± ${_mtR(r.split.sd, 1)}</td>
-          <td class="n">${r.appr ?? '—'} · ${r.hov ?? '—'}</td><td><button type="button" class="mt-btn" data-mt="trdel:${escHtml(r.id)}" style="padding:1px 6px;font-size:11px" title="이 비행 요약 지우기">🗑</button></td></tr>`).join('')}
-      </table></div></div></div>` : `<div class="mt-card">아직 쌓인 비행이 없습니다 — HUMS 를 열면 비행마다 요약이 저절로 이 기기에 쌓입니다(위치 · 원자료는 남기지 않음). 다른 기기에서 내보낸 파일을 ⬆ 들여오기 할 수도 있습니다.</div>`}
+          <td class="n">${r.appr ?? '—'} · ${r.hov ?? '—'}</td><td><button type="button" class="mt-btn" data-mt="trdel:${escHtml(r.id)}" style="padding:1px 6px;font-size:11px" title="이 비행 기록 지우기(두 번 누름 · 기록 폴더가 열려 있으면 그 파일도)">🗑</button></td></tr>`).join('')}
+      </table></div></div></div>` : `<div class="mt-card">아직 기록한 비행이 없습니다 — HUMS 를 열어 확인한 뒤 위 💾 기록 저장을 누르면 그 비행이 이 컴퓨터에 남고 여기 추세에 들어갑니다(위치 · 원자료는 남기지 않음).
+      다른 기기에서 저장한 기록 파일은 📂 기록 파일 불러오기로 읽습니다.</div>`}
     <div class="mt-note">같은 토크 띠 = 두 엔진이 돌고 공중에서 로터 토크가 3초 동안 3% 안으로 고른 1초들의 가운데값. HUMS 자료에 외기 온도가 없어 TOT · NG 는 날씨에 따라 오르내립니다 —
       두 엔진이 함께 겪는 몫을 지운 'TOT 차(1번 − 2번)'가 한 엔진만의 변화(성능 저하 · 센서)를 가장 잘 보여 줍니다. ⚠ 2σ 밖 = 마지막 비행 값이 앞 비행들(4번 이상)의 평균 ± 2σ 밖.</div>`;
 }
@@ -596,11 +612,6 @@ function _mtExport() {
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
   appDownload(`HUMS-엔진추세-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.json`, JSON.stringify({ kind: 'mt-trend', v: 1, list }, null, 1), 'application/json');
   _mtSay(`엔진 추세 ${list.length}개 비행 요약을 내보냈습니다(위치 · 원자료 없음).`);
-}
-function _mtImport(f) {
-  const r = new FileReader();
-  r.onload = () => { const n = mtTrendImport(String(r.result)); if (n < 0) _mtSay('엔진 추세 파일이 아닙니다(내보내기로 만든 .json 을 고르세요).', true); else { _mtSay(`엔진 추세 ${n}개 비행 요약을 들여왔습니다.`); _mtBody(); } };
-  r.readAsText(f);
 }
 function _mtCsv(F) {
   const q = v => `"${String(v).replace(/"/g, '""')}"`, rows = [['수준', '시각', '내용', '엔진', '지속(초)', '최고', '단위', '출처']]
