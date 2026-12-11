@@ -17,6 +17,7 @@ appStyleAdd('maint-rec', String.raw`
 #mt-wrap .mt-msg .mt-btn { margin-left: 8px; padding: 1px 8px; font-size: 12px; }
 `);
 
+const MT_BK_FILE = 'HUMS_설정.json';   // 기록 폴더의 설정 백업(⏱ 누계 · ⚙ 기준 · 🎓 평가 · 🎯 RTB) — 80i-maint-data.js mtBkSync · mtBkRead
 const _mtRec = { dir: null, perm: '', names: new Set(), tried: false, busy: false, last: null, del: '', delT: 0 };
 const mtRecCanDir = () => typeof window.showDirectoryPicker === 'function';
 // 한국 시각(HUMS 기본 시간대 · 엔진 추세 표와 같게) 날짜_시각
@@ -73,6 +74,7 @@ async function mtRecRead() {
   try {
     for await (const h of d.values()) {
       if (h.kind !== 'file' || !/\.json$/i.test(h.name)) continue;
+      if (h.name === MT_BK_FILE) { try { mtBkRead(await (await h.getFile()).text()); } catch (e) { _swallow(e); } continue; }   // 설정 — 이 기기에 없는 것만 채운다
       let r = null; try { r = mtRecParse(await (await h.getFile()).text()); } catch (e) { _swallow(e); }
       if (r && r.length) { names.add(h.name); L.push(...r); }
     }
@@ -97,7 +99,7 @@ async function mtRecSave(Fs) {
     if (dir === null) { _mtSay('기록 폴더를 고르지 않아 저장하지 않았습니다 — 다시 💾 기록 저장을 누르세요.', true); return 0; }
     let where = '';
     if (dir) {
-      try { for (const r of recs) await _mtRecWrite(dir, mtRecName(r.sum), JSON.stringify(r, null, 1)); where = `이 컴퓨터의 기록 폴더 '${dir.name}'`; }
+      try { for (const r of recs) await _mtRecWrite(dir, mtRecName(r.sum), JSON.stringify(r, null, 1)); where = `이 컴퓨터의 기록 폴더 '${dir.name}'`; await mtBkSync(); }
       catch (e) { _swallow(e); _mtSay('기록 폴더에 쓰지 못했습니다 — 파일로 내려받습니다(' + e.message + ')', true); }
     }
     if (!where) {
@@ -114,10 +116,16 @@ async function mtRecSave(Fs) {
 }
 // 📂 기록 파일 불러오기(여럿) — 내려받아 모아 둔 기록 · 다른 기기에서 저장한 기록 · 예전 내보내기
 async function mtRecFiles(files) {
-  let n = 0, bad = 0;
-  for (const f of files) { let k = -1; try { k = mtTrendImport(await f.text()); } catch (e) { _swallow(e); } if (k < 0) bad++; else n += k; }
-  if (!n && bad) _mtSay('기록 파일이 아닙니다 — 💾 기록 저장 · ⬇ 내보내기로 만든 .json 을 고르세요.', true);
-  else _mtSay(`📂 기록 파일 ${files.length - bad}개에서 비행 ${n}개를 엔진 추세에 넣었습니다${bad ? ` · 기록이 아닌 파일 ${bad}개는 건넜습니다` : ''}.`);
+  let n = 0, bad = 0; const bk = { hours: 0, cfg: 0, eval: 0, rtb: 0 }; let anyBk = false;
+  for (const f of files) {
+    let k = -1, b = null;
+    try { const txt = await f.text(); k = mtTrendImport(txt); b = mtBkApplyTxt(txt, true); } catch (e) { _swallow(e); }   // 💾 백업 하나로(설정까지) — 80i-maint-data.js
+    if (b) { anyBk = true; for (const x in bk) bk[x] += b[x]; }
+    if (k < 0 && !b) bad++; else n += Math.max(0, k);
+  }
+  const bkT = anyBk ? ` · 설정도 되살렸습니다(비행시간 기체 ${bk.hours} · 기준 ${bk.cfg} · 평가 ${bk.eval}${bk.rtb ? ' · RTB' : ''})` : '';
+  if (!n && bad && !anyBk) _mtSay('기록 파일이 아닙니다 — 💾 기록 저장 · 💾 백업 · ⬇ 내보내기로 만든 .json 을 고르세요.', true);
+  else _mtSay(`📂 기록 파일 ${files.length - bad}개에서 비행 ${n}개를 엔진 추세에 넣었습니다${bkT}${bad ? ` · 기록이 아닌 파일 ${bad}개는 건넜습니다` : ''}.`);
   _mtBody();
   return n;
 }
@@ -178,7 +186,7 @@ async function mtSnap() {
         if (cw) { Object.assign(cw.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: W + 'px', height: 'auto' }); cw.style.setProperty('--mt-z', '1'); }
         Object.assign(el.style, { overflow: 'visible', flex: 'none', height: 'auto', padding: '14px 16px' });
         // 누르는 단추(내보내기 · 지우기 · 확대 · 기록 폴더 줄)는 그림에서 뺀다
-        el.querySelectorAll('[data-mt^="tr:"], [data-mt^="trdel:"], [data-mt^="z:"], [data-mt="csv"], [data-mt^="cf:"], [data-mt^="rec:"], [data-mt^="hr:"], .mt-rec').forEach(x => { x.style.display = 'none'; });
+        el.querySelectorAll('[data-mt^="tr:"], [data-mt^="trdel:"], [data-mt^="z:"], [data-mt="csv"], [data-mt^="cf:"], [data-mt^="rec:"], [data-mt^="hr:"], [data-mt^="rp:"], .mt-rec').forEach(x => { x.style.display = 'none'; });
         const hd = doc.createElement('div'), h1 = doc.createElement('b'), h2 = doc.createElement('span');
         hd.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid #263646';
         h1.style.cssText = 'color:#ffb15a;font-size:16px'; h1.textContent = '🔧 HUMS 정비 분석 — ' + tab[1];

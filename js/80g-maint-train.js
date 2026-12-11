@@ -379,7 +379,5 @@ function mtEvalPrint(F) {
     <h3>메모</h3><div class="memo">${esc(rec.note || '')}</div>
     <p style="color:#777;margin-top:10px">자동 판정은 HUMS 값을 기본 기준(교범 값이 아님)과 견준 것이며 평가관이 바꿀 수 있습니다.</p>
     <p style="margin-top:22px">서명(평가관) ______________________ &nbsp; 서명(피평가자) ______________________</p></body></html>`;
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  uiOpenExternal(url); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return html;
+  return mtPrintOpen(html);   // 새 창(80i-maint-data.js)
 }
