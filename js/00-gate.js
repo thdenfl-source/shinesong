@@ -104,9 +104,14 @@
   // 잠겨 있는 동안 키보드는 비밀번호 칸에만 — 뒤의 앱(단축키·트림 등)에 닿지 않게 붙잡는다
   const guard = e => {
     if (!window.gateLocked) return;
+    const mw = el('mt-wrap');
+    if (mw && mw.style.display === 'flex') {   // 🔧 MAINTENANCE(80b-maint-ui.js)가 떠 있으면 — 글쇠는 그 프로그램만 받는다(뒤의 시뮬 · 처음 화면 단추에는 닿지 않게)
+      if (typeof mtKey === 'function') mtKey(e);
+      e.stopImmediatePropagation(); return;
+    }
     const pw = el('gate-pw');
     if (pw && (e.target === pw || e.target === el('gate-ok'))) return;
-    if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn'))) return;   // 화면 고르기 버튼(Enter·Tab)
+    if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn') || e.target.id === 'gate-maint')) return;   // 화면 고르기 · 🔧 MAINTENANCE 버튼(Enter·Tab)
     const fw = el('fb-wrap');
     if (fw && fw.style.display === 'flex') {   // 💡 건의사항 창(73-feedback.js)이 떠 있으면 — 잠긴 채 그 창에 의견을 적는다(창 밖 글쇠는 막고 Esc 는 창을 닫는다)
       if (!fw.contains(e.target)) { e.stopImmediatePropagation(); if (e.type === 'keydown' && e.key === 'Escape' && typeof fbClose === 'function') fbClose(); }

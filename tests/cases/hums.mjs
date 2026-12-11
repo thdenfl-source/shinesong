@@ -7,54 +7,7 @@ export async function run(page, t) {
   //   엔진(0x46 엔진마다 NG · NP · TQ · TOT · 0x66 연료 흐름 · 0x46 388 컬렉티브):
   //   1번 시동(0~2초 NG 30 → 68) · 2번 시동(8초) · 5~14초 1번만 거는 지상 점검(TQ1 48 · TQ2 1 — 평균 25%, 그래도 땅) ·
   //   제자리 66% · 순항 52% · 내려앉아 15% · 190초부터 두 엔진 정지(NG 30)
-  await page.evaluate(() => {
-    const put = (u8, o, b, w, v) => {   // 큰 자리부터 비트 쓰기(_humsBits 의 반대)
-      v = ((v % 2 ** w) + 2 ** w) % 2 ** w;
-      for (let k = 0; k < w; k++) { const bit = Math.floor(v / 2 ** (w - 1 - k)) % 2, s = o * 8 + b + k; if (bit) u8[s >> 3] |= 0x80 >> (s & 7); else u8[s >> 3] &= ~(0x80 >> (s & 7)); }
-    };
-    const N = 200, T0 = 0x0ba6, SES = 7, chunks = [];
-    const rec = (kind, t, payload) => { const h = new Uint8Array(16 + payload.length + 4), dv = new DataView(h.buffer);
-      dv.setUint32(0, 0x00010000 | kind); dv.setUint32(4, SES); dv.setUint32(8, t); dv.setUint32(12, payload.length); h.set(payload, 16); chunks.push(h); };
-    // 세션 시작 — 시계 09:30:00(1/100 s) · DOS 날짜 2026-12-02
-    const st = new Uint8Array(8), sv = new DataView(st.buffer); sv.setUint32(0, 9.5 * 3600 * 100); sv.setUint32(4, ((2026 - 1980) << 9) | (12 << 5) | 2);
-    rec(0x1fe1, T0, st);
-    let lat = 34.2, lon = 128.6, alt = 0;   // 땅에서 GPS 고도가 떠돈다(0 → 95ft) · 지상 활주 토크 25% — 그래도 땅
-    const prof = [];
-    for (let i = 0; i < N; i++) {
-      let gs = 0, ias = 0, vs = 0, pit = 0, bnk = 0, tq = 15, nr = 100;
-      if (i < 20) alt = i * 5;
-      if (i >= 20 && i < 60) { alt = 100; ias = 4; pit = 5; tq = 66; }
-      else if (i >= 60 && i < 160) { gs = 90; ias = 92; pit = 2; tq = 52; alt = 100 + Math.min(400, (i - 60) * 10); vs = i < 100 ? 600 : 0; bnk = i >= 120 && i < 130 ? 20 : 0; }
-      else if (i >= 160 && i < 180) { gs = 30; ias = 30; pit = 6; tq = 40; alt = Math.max(0, 500 - (i - 160) * 25); vs = -1500; }
-      else if (i >= 180) { alt = 0; tq = 15; }
-      // 엔진마다 — 돌면 NG 68 + 0.35·TQ · TOT 300 + 4·TQ · 연료 130 + 7·TQ pph · NP 100(시동 전 · 정지 뒤 0)
-      const run = n => (n === 1 ? i >= 2 : i >= 8) && i < 190, chk = i >= 5 && i < 15;
-      const tqn = n => !run(n) ? 0 : chk ? (n === 1 ? 48 : 1) : tq;
-      const E = [1, 2].map(n => ({ tq: tqn(n), ng: run(n) ? 68 + 0.35 * tqn(n) : i >= 190 ? 30 : n === 1 ? 30 : 0,
-        np: run(n) ? 100 : 0, tgt: run(n) ? 300 + 4 * tqn(n) : n === 1 || i >= 190 ? 150 : 17, ff: run(n) ? 130 + 7 * tqn(n) : 0 }));
-      const coll = i >= 20 && i < 180 ? tq * 0.8 : chk ? 28 : 2.6;
-      prof.push({ lat, lon, alt, gs, ias, vs, pit, bnk, tq: Math.max(E[0].tq, E[1].tq), E, coll });
-      const ts = 32 * i + (i >= 100 ? 128 : 0);   // i = 100 에서 헛 증가(+128) — 실제 시간은 1초만 흐른다
-      const f06 = new Uint8Array(180), f66 = new Uint8Array(164), f46 = new Uint8Array(104);
-      [[f06, 0x06], [f66, 0x66], [f46, 0x46]].forEach(([f, ty]) => { f[0] = ty; f[1] = ts >> 16; f[2] = (ts >> 8) & 255; f[3] = ts & 255; });
-      put(f06, 4, 936, 32, Math.round(lat * 2 ** 18)); put(f06, 4, 968, 32, Math.round(lon * 2 ** 18));
-      put(f06, 4, 1000, 24, Math.round(alt * 2)); put(f06, 4, 1044, 16, vs);
-      put(f06, 4, 1060, 16, 0); put(f06, 4, 1076, 16, Math.round(gs * 8));
-      put(f66, 4, 1032, 16, (i % 2 ? 0x8000 : 0) | Math.round(ias * 16));   // 맨 윗 비트는 표지(깜빡임) — 빼고 읽어야 한다
-      put(f66, 4, 1124, 16, Math.round(pit * 2 ** 15 / 180)); put(f66, 4, 1140, 16, Math.round(bnk * 2 ** 15 / 180));
-      put(f66, 4, 1080, 16, Math.round(nr * 256)); put(f46, 4, 388, 16, Math.round(coll * 256));
-      E.forEach((e, k) => { const b = 260 + 321 * k;   // 엔진 한 벌 — 16비트 여덟 칸(1번 260 · 2번 581)
-        put(f46, 4, b + 16, 16, Math.round(e.ng * 128)); put(f46, 4, b + 32, 16, Math.round(e.np * 128));
-        put(f46, 4, b + 80, 16, Math.round(e.tq * 128)); put(f46, 4, b + 112, 16, Math.round(e.tgt * 32));
-        put(f66, 4, 646 + 368 * k, 16, Math.round(e.ff * 2)); });
-      const pl = new Uint8Array(180 + 164 + 104 + 1); pl.set(f06, 0); pl.set(f66, 180); pl.set(f46, 344); pl[448] = 0xff;
-      rec(0x1122, T0 + 16 * i, pl);   // 기록 시각(1/16 s) = 틀 시각/2 + k
-      lat += gs / 3600 / 60;
-    }
-    const end = new Uint8Array(16).fill(0xff); chunks.push(end);
-    const tot = chunks.reduce((s, c) => s + c.length, 0), u8 = new Uint8Array(tot); let o = 0; chunks.forEach(c => { u8.set(c, o); o += c.length; });
-    window.__humsFake = { u8, prof, ident: new TextEncoder().encode('ACFT KUH-1CG\nTAIL KUH 1001\n') };
-  });
+  await page.evaluate(() => { window.__humsFake = humsFakeMake(); });   // tests/lib/app-hooks.js
 
   // ── 읽기 — 시각 · 자리 · 값 ──
   const P = await page.evaluate(() => {

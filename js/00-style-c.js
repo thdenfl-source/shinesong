@@ -651,6 +651,11 @@ body.team-only.simple-mode #simple-view { top: env(safe-area-inset-top); bottom:
   border: 1px dashed #5a6a3a; background: rgba(255,210,58,0.06); color: #ffe48a; font-size: 14px; }
 #gate-fb span { font-size: 11px; color: #a9b28a; }
 #gate-fb:hover, #gate-fb:focus { border-style: solid; border-color: #ffd23a; background: rgba(255,210,58,0.14); outline: none; }
+/* 🔧 MAINTENANCE(시작 화면 · 기종 아래 — 28b-hums.js maintOpen) — 비행 화면 고르기와 다른 색(정비 · 주황) · 프로그램 꾸밈은 80b-maint-ui.js */
+.gate-maint-btn { display: flex; flex-direction: column; gap: 3px; align-items: center; padding: 12px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #7a5a2a; background: rgba(255,150,40,0.08); color: #ffd9a8; font-size: 15px; }
+.gate-maint-btn span { font-size: 11px; color: #b89a78; }
+.gate-maint-btn:hover, .gate-maint-btn:focus-visible { border-color: #ffa040; background: rgba(255,150,40,0.18); outline: none; }
 #fb-wrap { display: none; position: fixed; inset: 0; z-index: 2147483100; align-items: center; justify-content: center; padding: 12px; background: rgba(0,0,0,0.6); overflow-y: auto; }
 #fb-wrap .fb-box { display: flex; flex-direction: column; gap: 8px; width: min(640px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; margin: auto; padding: 14px 16px;
   background: #0d151d; border: 1px solid #ffd23a; border-radius: 10px; color: #e6edf3; font: 13px/1.5 sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
