@@ -42,6 +42,10 @@ function mtLimRows() {
     ['use1', '고출력 사용 시간 문턱 1', X.tqA, '%', PIP], ['use2', '고출력 사용 시간 문턱 2', X.tqB, '%', PIP],
     ['h', '엔진 사이클(⏱ 비행시간 관리) — 부분 사이클: 돌다가 NG 가 높음을 넘은 뒤 낮음 아래로 내려갔다가 다시 높음을 넘음'],
     ['cycHi', '부분 사이클 — NG 높음', 88, '%', MY], ['cycLo', '부분 사이클 — NG 낮음', 75, '%', MY],
+    ['h', '엔진 성능(🔥) — OAT 보정 마진 · 1번 · 2번 견줌'],
+    ['pmTq', 'OAT 보정 마진을 읽는 기준 토크(엔진마다 · 보정 토크)', 60, '%', MY],
+    ['eDTot', '1번 · 2번 TOT 차 주의(같은 토크)', 40, '°C', MY], ['eDNg', '1번 · 2번 NG 차 주의', 1.5, '%', MY],
+    ['eDFf', '연료 흐름 차 주의(1번 · 2번 · PERF 모델 · 연료량)', 10, '%', MY], ['eDOp', '1번 · 2번 오일 압력 차 주의', 15, 'psi', MY],
     ['h', '비행 품질 — 접근(착륙 · 제자리 진입)'],
     ['gate', '접근 시작 높이(도착 높이 위)', 500, 'ft', MY],
     ['rod', '접근 강하율', 1000, 'fpm', MY],
@@ -294,7 +298,7 @@ async function mtReadFiles(files, tz = 9) {
 
 // ── 엔진 추세 — 비행마다 요약 하나(💾 기록 저장을 누른 비행 · 이 기기 localStorage mtTrend 에 모아 두고 컴퓨터의 기록 파일과 맞춘다 — 80c-maint-rec.js · 위치 없음) ──
 //   같은 토크 띠(로터 토크 10% 폭 · 두 엔진 · 공중 · 3초 사이 토크 변화 3% 아래)에서 엔진마다 TOT · NG · 연료 흐름 가운데값과
-//   1번 − 2번 TOT 차 — 외기 온도(HUMS 자료에 없다)에 따른 오르내림은 두 엔진이 함께 겪으므로 차를 보면 한 엔진만의 변화가 드러난다
+//   1번 − 2번 TOT 차 — 외기 온도에 따른 오르내림은 두 엔진이 함께 겪으므로 차를 보면 한 엔진만의 변화가 드러난다(외기로 맞춘 마진 · PERF 대비 · 오일은 80f-maint-eng.js)
 function mtSummary(F, A) {
   const H = F.H, P = H.pts, N = P.length, B = { 1: {}, 2: {} }, D = {}, r1 = v => Math.round(v * 10) / 10;
   for (let i = 3; i < N; i++) {
@@ -316,7 +320,8 @@ function mtSummary(F, A) {
     eng: A.eng ? [1, 2].map(n => ({ b: med(B[n]), st: st(n), ...sq(n), cyc: hr.cyc[n - 1], mxTq: r1(A.mx[n].tq), mxTgt: Math.round(A.mx[n].tgt), mxNg: r1(A.mx[n].ng),
       use1: A.use[n].s1, use2: A.use[n].s2, run: A.use[n].run })) : [], hr: hr.min,
     dTgt: Object.fromEntries(Object.entries(D).map(([k, a]) => [k, r1(_mtMed(a))])), split: { m: r1(A.split.m || 0), sd: r1(A.split.sd || 0) },
-    appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)), vib: mtVibSum(F) };
+    appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)), vib: mtVibSum(F),
+    pm: A.eng ? mtPerfSum(F, A.L) : null, ffr: A.eng ? mtFfSum(F, A) : null, oil: A.eng ? mtOilSum(F) : null };   // 🔥 OAT 보정 · PERF 대비 · 오일(80f-maint-eng.js)
 }
 function mtTrendAll() { const a = lsJson(MT_KEY_TREND, []); return Array.isArray(a) ? a : []; }
 // 여럿을 한 번에(같은 비행 id 는 새 것으로) — 기록 폴더를 읽을 때 수백 개를 한 번만 적는다

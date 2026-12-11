@@ -6,7 +6,7 @@
 //     0x1fe1 = 세션 시작(내용 앞 8바이트: 시계 u32 · 1/100 s · DOS 날짜 u32) · 0x1122 = 비행 자료
 //   0x1122 안 = 작은 틀의 줄 [종류 u8][시각 u24 · 1/32 s] + 자료 — 종류마다 길이가 정해져 있다(HUMS_FR) · 0xff 면 끝
 //     시각은 가끔 128 씩 헛되이 뛴다(실제 시간은 흐르지 않음 — 그 자리에서 비행기는 한 걸음만 움직였다) → 빼고 쓴다
-//   0x06(1 Hz) 위도 · 경도 · 고도 · 승강률 · 동/북 속도 / 0x66(8 Hz) IAS · 피치 · 롤 · NR · 연료 흐름 / 0x46(4 Hz) 엔진 두 벌 · 컬렉티브
+//   0x06(1 Hz) 위도 · 경도 · 고도 · 승강률 · 동/북 속도 · 오일 · 연료량 / 0x66(8 Hz) IAS · 피치 · 롤 · NR · 연료 흐름 · T1 · P0 / 0x46(4 Hz) 엔진 두 벌 · 컬렉티브 · 전파 고도
 //   비트 자리는 HUMS_F — 비트 번호는 틀 자료(머리 4바이트 뒤) 맨 앞에서 센다(큰 자리부터) · IAS 는 16비트의 맨 윗 비트(표지)를 뺀 15비트
 //   0x46 엔진 칸은 16비트 여덟 개가 엔진마다 한 벌(1번 260 · 2번 581 — 321비트 사이): NG · NP · TQ(%, ÷128) · TOT(°C, 부호 ÷32)
 //     어느 쪽이 1번인지 — 시동 순서(먼저 도는 쪽)와 한 엔진씩 거는 지상 점검에서 맞췄다 · 연료 흐름(pph)은 0x66 의 두 칸(÷2)
@@ -20,6 +20,12 @@ const HUMS_F = {   // [틀, 비트, 폭, 부호, 배율]
   ng1: [0x46, 276, 16, 0, 1 / 128], np1: [0x46, 292, 16, 0, 1 / 128], tq1: [0x46, 340, 16, 0, 1 / 128], tgt1: [0x46, 372, 16, 1, 1 / 32],
   ng2: [0x46, 597, 16, 0, 1 / 128], np2: [0x46, 613, 16, 0, 1 / 128], tq2: [0x46, 661, 16, 0, 1 / 128], tgt2: [0x46, 693, 16, 1, 1 / 32],
   ff1: [0x66, 646, 16, 0, 1 / 2], ff2: [0x66, 1014, 16, 0, 1 / 2], coll: [0x46, 388, 16, 0, 1 / 256],
+  // 2026-12 실제 자료에서 더 맞춘 칸 — 엔진 입구 공기 온도 T1(°C · 앞으로 날 때만 외기에 가깝다 · 땅에서는 엔진 열에 데워진다) ·
+  //   정압 P0(psia — 해면 1013hPa 가까이 · 오르면 준다) · 전파 고도(ft · 땅에서 0 · 바다 위 GPS 고도와 몇 ft 안) ·
+  //   엔진 오일 압력(psi) · 온도(°C) · 연료량(lb — 연료 흐름을 쌓은 값과 5% 안에서 함께 준다)
+  t11: [0x66, 513, 16, 1, 1 / 128], t12: [0x66, 881, 16, 1, 1 / 128], p01: [0x66, 368, 16, 0, 1 / 1024], p02: [0x66, 736, 16, 0, 1 / 1024],
+  ralt: [0x46, 726, 14, 0, 1], op1: [0x06, 401, 16, 1, 1 / 128], op2: [0x06, 610, 16, 1, 1 / 128], ot1: [0x06, 417, 16, 0, 1 / 64], ot2: [0x06, 626, 16, 0, 1 / 64],
+  fq: [0x06, 847, 12, 0, 1],
 };
 const HUMS_ENG = ['ng1', 'np1', 'tq1', 'tgt1', 'ng2', 'np2', 'tq2', 'tgt2'];   // 0x46 에서 읽는 엔진 칸(ff 는 0x66)
 // 비트 읽기 — o: 바이트 자리(틀 자료 시작) · b: 비트 번호 · w: 폭(≤ 40)
@@ -73,9 +79,13 @@ function humsParse(buf, { index = null, tz = 9, fileTime = Date.now(), session: 
     const c = tsc(ts), o66 = near(0x66, ts), o46 = near(0x46, ts);
     const lat = get(o6, F.lat), lon = get(o6, F.lon); if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat === 0 && lon === 0)) continue;
     const vE = get(o6, F.vE), vN = get(o6, F.vN), x = { vs: get(o6, F.vs), gsMs: Math.hypot(vE, vN) * NM2M / 3600, crs: (Math.atan2(vE, vN) * 180 / Math.PI + 360) % 360 };
-    if (o66 >= 0) { x.ias = get(o66, F.ias); x.pit = get(o66, F.pit); x.bnk = get(o66, F.bnk); x.nr = get(o66, F.nr); x.ff1 = get(o66, F.ff1); x.ff2 = get(o66, F.ff2); }
+    if (o66 >= 0) { x.ias = get(o66, F.ias); x.pit = get(o66, F.pit); x.bnk = get(o66, F.bnk); x.nr = get(o66, F.nr); x.ff1 = get(o66, F.ff1); x.ff2 = get(o66, F.ff2);
+      const p0 = (get(o66, F.p01) + get(o66, F.p02)) / 2;   // 정압이 없는(0) 틀은 T1 도 없다 — 둘 다 빼 둔다
+      if (p0 > 5) { x.p0 = p0; x.t11 = get(o66, F.t11); x.t12 = get(o66, F.t12); } }
     // 토크(tq) — 두 엔진 가운데 높은 쪽(한계는 엔진마다 · 땅에서 한 엔진씩 거는 점검에서도 걸린 쪽이 보인다)
-    if (o46 >= 0) { for (const k of HUMS_ENG) x[k] = get(o46, F[k]); x.coll = get(o46, F.coll); x.tq = Math.max(x.tq1, x.tq2); }
+    if (o46 >= 0) { for (const k of HUMS_ENG) x[k] = get(o46, F[k]); x.coll = get(o46, F.coll); x.tq = Math.max(x.tq1, x.tq2); x.ralt = get(o46, F.ralt); }
+    for (const k of ['op1', 'op2', 'ot1', 'ot2']) x[k] = get(o6, F[k]);
+    const fq = get(o6, F.fq); if (fq > 0) x.fq = fq;
     pts.push({ t: day0 + (clk + (c / 2 + k - t0) / 16) * 1000, lat, lon, altM: get(o6, F.alt) * FT2M, x });
   }
   if (pts.length < 2) return null;

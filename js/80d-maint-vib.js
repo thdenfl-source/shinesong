@@ -9,8 +9,8 @@
 //   0x3302 구동계 — 머리 u32 ×8(1 · 체제 · 센서 · 부품 · · 시계 · · ) + u32 ×4 + 묶음마다 [출처 · 개수 (u32) · (지표 u32 · 값 f32) × 개수 · 상태 u32]
 //          기어 지표 3 SIG_STD · 101 SO1 · 102 SO2 · 15 M6 · 16 M4(건전한 기어는 가우스 — 15 · 3 가까이) · 축 5 · 301 · 30(엔벌로프 — 이름 추정)
 //   0x3102 엔진 — 머리 u32 ×6(1 · 체제 · 엔진 6|7 · · 시계 · 개수) + [센서 18|19 · 차수 · 0 (u32) · 값 f32] × 개수
-//   단위는 ips 로 보이나 확인하지 못했고, HUMS 경보 문턱(L1~L3)은 CONFIG 에 이름만 있고 수치를 읽지 못했다 —
-//   그래서 이상 진동은 이 기체 자신의 저장 비행(평균 ± σ · 앞 최고값의 배수)과 같은 비행 안 꼬리 구동축 행어 1~6 끼리 견줘 고른다
+//   단위는 ips 로 보인다(확인하지 못함). HUMS 경보 문턱(L1~L3)은 CONFIG.HSD 를 함께 열면 읽어 쓴다(80h-maint-report.js mtCfgLimOf) — 그와 함께
+//   이 기체 자신의 저장 비행(평균 ± σ · 앞 최고값의 배수)과 같은 비행 안 꼬리 구동축 행어 1~6 끼리 견줘 이상 진동을 고른다
 //   (⚙ 기준에 정비 교범 한계를 넣으면 그것도 본다 — 80-maint.js mtLimRows 'v…').
 //   저장 요약(mtVibSum — 💾 기록 저장 · 📉 추세): 원자료 · 위치 없이 체제마다 평균 값만.
 
@@ -267,7 +267,7 @@ function mtVibHtml(F) {
   const E = _mvEval(F);
   if (!E) return _mvNoneHtml();
   if (!(_mt.vbM in E.M)) _mt.vbM = (E.flags[0] && E.flags[0].k) || Object.keys(E.M).find(k => _mvGrp(k) === 'tail') || Object.keys(E.M)[0] || '';
-  return `<div class="mt-grid">${_mvFlagHtml(F, E)}${_mvTailHtml(F, E)}${_mvSensHtml(E)}${_mvTrendHtml(F, E)}${_mvMrHtml(F, E)}${_mvTrHtml(F, E)}${_mvEngHtml(E)}${_mvCpHtml(E)}</div>
+  return `<div class="mt-grid">${_mvFlagHtml(F, E)}${_mvTailHtml(F, E)}${_mvSensHtml(E)}${_mvTrendHtml(F, E)}${_mvMrHtml(F, E)}${_mvRtbHtml(F, E)}${_mvTrHtml(F, E)}${_mvEngHtml(E)}${_mvCpHtml(E)}</div>
     <div class="mt-note">🌀 진동 — HUMS 진동 파일(RTBACI 로터 · TRNACI 구동계 · ENGACI 엔진 · 손으로 받은 …MCI 도)을 읽습니다. 체제: GND 지상 · HOV 제자리 · SLOW 저속 · NORM 순항 · VH 고속(HUMS 가 고른 로터 체제) · 구동계 · 엔진은 지상 / 비행.
       지표: SIG = 기어 신호 세기 · SO1 = 축 1차(불균형) · SO2 = 축 2차(정렬 불량) · M6 = 국부 손상(이빨 깨짐 · 건전하면 15 가까이) · 축 M6e · EB = 베어링 엔벌로프 지표(이름 추정).
       형식은 설명서 없이 실제 자료로 맞춘 것이라 단위는 ips 로 보이나 확인하지 못했고, HUMS 경보 문턱(L1~L3) 수치는 파일에서 읽지 못해 이상 판정은 이 기체의 저장 비행과 견줘 합니다(⚙ 기준에 정비 교범 한계를 넣으면 그것도 봅니다).
@@ -346,9 +346,11 @@ function _mvTrendHtml(F, E) {
     `<option value="${x}" ${x === k ? 'selected' : ''}>${E.lv[x] ? (E.lv[x] === 'exc' ? '⛔ ' : '⚠ ') : ''}${escHtml(n)}</option>`).join('')}</optgroup>`).join('');
   const prev = E.hist.map(s => _mvGet(s.vib, k)).filter(Number.isFinite), v = E.M[k], lim = _mvLimOf(k, E.L);
   const st = prev.length >= 2 ? `이 비행 앞 ${prev.length}번 평균 ${_mvF(_mtMean(prev))} ± ${_mvF(_mtSd(prev))} · 이 비행 <b>${_mvF(v)}</b>` : `이 비행 <b>${_mvF(v)}</b> — 같은 기체의 저장 비행이 쌓이면 추세가 보입니다`;
+  const cl = mtCfgLimOf(F, k), pl = lim > 0 ? lim : cl && cl.c != null ? cl.c : null;   // 📈 예측 한계 — ⚙ 한계, 없으면 HUMS 설정 L2(경보)
+  const pred = pl != null ? mtPredTxt(E.hist.map(s => _mvGet(s.vib, k)).concat([v]), E.hist.map(s => s.t0).concat([F.sum.t0]), pl, 1, '') : '';
   return `<div class="mt-card wide" id="mv-trend"><h3>📈 추세 — <select data-mtsel="vb" aria-label="추세 항목">${opts}</select></h3>
     <canvas id="mt-vb-tr" style="height:200px"></canvas>
-    <div class="mt-note">${st}${lim > 0 ? ` · 한계 ${lim}(⚙ 기준)` : ''}${E.lv[k] ? ` · ${_mtLvHtml(E.lv[k])}` : ''} — 회색 띠 = 이 비행 앞 저장 비행의 평균 ± 2σ · 큰 점 = 지금 고른 비행 · 같은 기체(${escHtml(F.tail)})의 💾 저장 비행만 이어집니다.</div></div>`;
+    <div class="mt-note">${st}${lim > 0 ? ` · 한계 ${lim}(⚙ 기준)` : ''}${E.lv[k] ? ` · ${_mtLvHtml(E.lv[k])}` : ''}${pred} — 회색 띠 = 이 비행 앞 저장 비행의 평균 ± 2σ · 큰 점 = 지금 고른 비행 · 같은 기체(${escHtml(F.tail)})의 💾 저장 비행만 이어집니다.</div></div>`;
 }
 function _mvMrHtml(F, E) {
   const S = E.S, regs = Object.keys(S.mr || {}).map(Number).sort((a, b) => a - b);
@@ -397,6 +399,7 @@ function mtVibPick(k) {
 }
 // 추세 그림 — 같은 기체의 저장 비행 + 이 비행 · 앞 비행 평균 ± 2σ 띠 · 한계 선
 function mtVibDraw(F) {
+  if (F && F.sum && F.sum.vib) _mvRtbDraw(F);
   const c = document.getElementById('mt-vb-tr'); if (!c || !F || !F.sum || !F.sum.vib) return;
   const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), k = _mt.vbM, E = _mvEval(F);
@@ -423,5 +426,134 @@ function mtVibDraw(F) {
     g.fillStyle = r.cur ? { exc: '#ff3a2a', cau: '#ffb000' }[E.lv[k]] || '#3ecf6e' : '#4fc3f7';
     g.beginPath(); g.arc(X(i), Y(r.v), (r.cur ? 5 : 2.5) * d, 0, 7); g.fill();
     if (r.cur) { g.strokeStyle = '#ffffff'; g.lineWidth = 1.5 * d; g.stroke(); }
+  });
+}
+
+// ── 🎯 트랙 · 밸런스 조정 도우미 ──
+//   HUMS 주로터 1R 벡터(체제마다 벡터 평균 — mtVibSum)와 사용자가 넣은 영향 계수(조정 1 단위를 1번 블레이드에 했을 때 1R 벡터가 옮겨 가는
+//   진폭 · 위상 — 정비 교범 · HUMS 지상국 값)로, 체제들의 1R 을 함께 가장 작게 하는 조정을 복소수 최소제곱으로 푼다.
+//   블레이드 k 의 조정은 위상을 dir · (k − 1) · 360 / 블레이드 수 만큼 돌린다 — 푼 벡터를 이웃한 두 블레이드의 양(+)으로 나눠 적는다.
+//   계산 도우미일 뿐 — 실제 조정은 정비 교범의 RTB 절차대로 하고 다시 재어 확인한다. 계수 · 설정은 이 기기 localStorage mtRtb 에.
+const MV_RTB_KEY = 'mtRtb', MV_RTB_ADJ = [['w', '무게', 'g', 5], ['pl', '피치 링크', '플랫', 1], ['tab', '탭', '°', 0.5]];   // [열쇠, 이름, 단위, 반올림 기본]
+function _mvRtbCfg() {
+  const o = lsJson(MV_RTB_KEY, {}) || {};
+  return { s: ['L', 'V', 'A'].includes(o.s) ? o.s : 'V', nb: clamp(Math.round(+o.nb || 4), 3, 8), dir: o.dir === -1 ? -1 : 1,
+    c: o.c && typeof o.c === 'object' ? o.c : {}, st: o.st && typeof o.st === 'object' ? o.st : {} };
+}
+function mtRtbSet(k, v) {
+  const o = _mvRtbCfg(), p = k.split('|'), t = String(v).trim(), num = t === '' ? null : +t;
+  if (num !== null && !Number.isFinite(num)) { _mtSay('숫자를 적습니다.', true); return; }
+  if (p[0] === 's') o.s = t;
+  else if (p[0] === 'nb') o.nb = num;
+  else if (p[0] === 'dir') o.dir = +t;
+  else if (p[0] === 'st') { if (num > 0) o.st[p[1]] = num; else delete o.st[p[1]]; }
+  else if (p[0] === 'ic') {   // ic|조정|체제|a(진폭) · p(위상)
+    const key = `${p[1]}|${p[2]}`, cur = o.c[key] || [null, null]; cur[p[3] === 'a' ? 0 : 1] = num;
+    if (cur[0] == null && cur[1] == null) delete o.c[key]; else o.c[key] = cur;
+  }
+  lsSetJson(MV_RTB_KEY, o); _mtBody();
+}
+// 복소수 [실, 허]
+const _cx = (a, ph) => [a * Math.cos(ph * Math.PI / 180), a * Math.sin(ph * Math.PI / 180)];
+const _cAdd = (x, y) => [x[0] + y[0], x[1] + y[1]], _cMul = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+const _cConj = x => [x[0], -x[1]], _cAbs = x => Math.hypot(x[0], x[1]), _cAng = x => (Math.atan2(x[1], x[0]) * 180 / Math.PI + 360) % 360;
+const _cDiv = (x, y) => { const q = y[0] * y[0] + y[1] * y[1]; return [(x[0] * y[0] + x[1] * y[1]) / q, (x[1] * y[0] - x[0] * y[1]) / q]; };
+// min Σ_r |V_r + Σ_j C_rj · w_j|² → (CᴴC + λI) w = −CᴴV · λ 는 아주 작게(체제가 조정 수보다 적을 때 가장 작은 조정 쪽으로)
+function _mvLsq(C, V) {
+  const R = C.length, J = C[0].length, A = [], b = [];
+  for (let i = 0; i < J; i++) {
+    let s = [0, 0]; for (let r = 0; r < R; r++) s = _cAdd(s, _cMul(_cConj(C[r][i]), V[r]));
+    b.push([-s[0], -s[1]]); A.push([]);
+    for (let j = 0; j < J; j++) { let t = [0, 0]; for (let r = 0; r < R; r++) t = _cAdd(t, _cMul(_cConj(C[r][i]), C[r][j])); A[i].push(t); }
+  }
+  const lam = 1e-6 * A.reduce((s, row, i) => s + row[i][0], 0);
+  for (let i = 0; i < J; i++) A[i][i] = [A[i][i][0] + lam, A[i][i][1]];
+  for (let i = 0; i < J; i++) {
+    let pv = i; for (let r = i + 1; r < J; r++) if (_cAbs(A[r][i]) > _cAbs(A[pv][i])) pv = r;
+    [A[i], A[pv]] = [A[pv], A[i]]; [b[i], b[pv]] = [b[pv], b[i]];
+    if (_cAbs(A[i][i]) < 1e-15) return null;
+    for (let r = i + 1; r < J; r++) { const f = _cDiv(A[r][i], A[i][i]), nf = [-f[0], -f[1]]; for (let c = i; c < J; c++) A[r][c] = _cAdd(A[r][c], _cMul(nf, A[i][c])); b[r] = _cAdd(b[r], _cMul(nf, b[i])); }
+  }
+  const w = new Array(J);
+  for (let i = J - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < J; c++) s = _cAdd(s, _cMul([-1, 0], _cMul(A[i][c], w[c]))); w[i] = _cDiv(s, A[i][i]); }
+  return w;
+}
+const _mvBladeAng = (k, nb, dir) => dir * (k - 1) * 360 / nb;
+// 푼 벡터(1번 블레이드 기준)를 이웃한 두 블레이드의 양(+)으로 — [{ k, u }]
+function _mvSplit(w, nb, dir) {
+  if (_cAbs(w) < 1e-12) return [];
+  const A = _cAng(w), B = Array.from({ length: nb }, (_, i) => ({ k: i + 1, a: ((_mvBladeAng(i + 1, nb, dir) % 360) + 360) % 360 })).sort((x, y) => x.a - y.a);
+  for (let i = 0; i < nb; i++) {
+    const p = B[i], q = B[(i + 1) % nb], qa = q.a <= p.a ? q.a + 360 : q.a, x = A < p.a ? A + 360 : A;
+    if (x < p.a || x > qa) continue;
+    const t1 = p.a * Math.PI / 180, t2 = qa * Math.PI / 180, det = Math.sin(t2 - t1);
+    const a = (w[0] * Math.sin(t2) - w[1] * Math.cos(t2)) / det, b = (w[1] * Math.cos(t1) - w[0] * Math.sin(t1)) / det;
+    return [{ k: p.k, u: a }, { k: q.k, u: b }].filter(o => o.u > 1e-9);
+  }
+  return [];
+}
+// 풀이 — { regs, V(체제별 1R), adj(쓴 조정), sol[{ j, n, u, st, w, parts[{ k, u(반올림) }], eff }], after(반올림한 조정 뒤 1R), afterRaw }
+function mvRtbSolve(S, cfg) {
+  const s = cfg.s, regs = Object.keys(S.mr || {}).map(Number).sort((a, b) => a - b).filter(r => { const o = S.mr[r]; return o[s] && Number.isFinite(o[s][0]) && o[s + 'p'] != null; });
+  const V = regs.map(r => _cx(S.mr[r][s][0], S.mr[r][s + 'p'])), ok = c => c && c[0] > 0 && Number.isFinite(c[1]);
+  const adj = MV_RTB_ADJ.filter(([j]) => regs.some(r => ok(cfg.c[`${j}|${r}`]))), out = { regs, V, adj, sol: null };
+  if (!regs.length || !adj.length) return out;
+  const C = regs.map(r => adj.map(([j]) => { const c = cfg.c[`${j}|${r}`]; return ok(c) ? _cx(c[0], c[1]) : [0, 0]; }));
+  const w = _mvLsq(C, V); if (!w) return out;
+  out.sol = adj.map(([j, n, u, st0], i) => {
+    const st = cfg.st[j] > 0 ? cfg.st[j] : st0, parts = _mvSplit(w[i], cfg.nb, cfg.dir).map(o => ({ k: o.k, u: Math.round(o.u / st) * st })).filter(o => o.u > 0);
+    return { j, n, u, st, w: w[i], parts, eff: parts.reduce((z, o) => _cAdd(z, _cx(o.u, _mvBladeAng(o.k, cfg.nb, cfg.dir))), [0, 0]) };
+  });
+  out.after = regs.map((r, ri) => out.sol.reduce((z, o, i) => _cAdd(z, _cMul(C[ri][i], o.eff)), V[ri]));
+  out.afterRaw = regs.map((r, ri) => w.reduce((z, wi, i) => _cAdd(z, _cMul(C[ri][i], wi)), V[ri]));
+  return out;
+}
+const _mvRegS = r => (MV_REG[r] || String(r)).split(' ')[0];
+function _mvRtbHtml(F, E) {
+  const S = E.S; if (!S.mr || !Object.keys(S.mr).length) return '';
+  const cfg = _mvRtbCfg(), R = mvRtbSolve(S, cfg), regs = Object.keys(S.mr).map(Number).sort((a, b) => a - b);
+  const inp = (k, v, w, ph) => `<input type="number" step="any" data-mtrtb="${k}" value="${v ?? ''}" placeholder="${ph}" style="width:${w}px" aria-label="${escHtml(k)}">`;
+  const vec = z => `${_mvF(_cAbs(z))} ∠${Math.round(_cAng(z))}°`;
+  const ic = `<table class="mt-nw"><tr><th>조정</th><th>반올림</th>${regs.map(r => `<th colspan="2">${_mvRegS(r)} 진폭/단위 · ∠°</th>`).join('')}</tr>
+    ${MV_RTB_ADJ.map(([j, n, u, st]) => `<tr><td>${n}(${u})</td><td>${inp('st|' + j, cfg.st[j], 52, st)}</td>${regs.map(r => { const c = cfg.c[`${j}|${r}`] || [];
+      return `<td>${inp(`ic|${j}|${r}|a`, c[0], 64, '진폭')}</td><td>${inp(`ic|${j}|${r}|p`, c[1], 52, '∠')}</td>`; }).join('')}</tr>`).join('')}</table>`;
+  const res = !R.regs.length ? '<div class="mt-dim">고른 센서의 1R 위상이 없습니다 — 다른 센서를 골라 보세요.</div>'
+    : !R.sol ? '<div class="mt-dim">영향 계수를 넣으면 조정량을 셈합니다 — 조정 1 단위를 1번 블레이드에 했을 때 1R 이 옮겨 가는 진폭(ips/단위)과 위상(°)을 체제마다 적습니다(정비 교범 · HUMS 지상국 값 · 빈칸 = 그 체제에 영향 없음).</div>'
+    : `<table class="mt-nw"><tr><th>조정</th><th>블레이드별 양(반올림)</th><th>셈한 벡터(1번 기준)</th></tr>
+      ${R.sol.map(o => `<tr><td>${o.n}</td><td><b>${o.parts.length ? o.parts.map(q => `${q.k}번 +${+q.u.toFixed(3)} ${o.u}`).join(' · ') : '조정 없음(반올림하면 0)'}</b></td><td class="mt-dim">${vec(o.w)}</td></tr>`).join('')}</table>
+      <table class="mt-nw" style="margin-top:6px"><tr><th>체제</th><th>지금 1R</th><th>조정 뒤(예상)</th><th>반올림 전</th></tr>
+      ${R.regs.map((r, i) => `<tr><td>${MV_REG[r] || r}</td><td>${vec(R.V[i])}</td><td><b>${vec(R.after[i])}</b></td><td class="mt-dim">${_mvF(_cAbs(R.afterRaw[i]))}</td></tr>`).join('')}</table>`;
+  return `<div class="mt-card wide" id="mv-rtb"><h3>🎯 트랙 · 밸런스 조정 도우미 — 주로터 1R 벡터</h3>
+    <div class="mt-tools"><label>센서 <select data-mtrtb="s">${['L', 'V', 'A'].map(c => `<option value="${c}" ${c === cfg.s ? 'selected' : ''}>${MV_RCN[c]}</option>`).join('')}</select></label>
+      <label>블레이드 수 ${inp('nb', cfg.nb, 48, 4)}</label>
+      <label>블레이드 차례 <select data-mtrtb="dir"><option value="1" ${cfg.dir === 1 ? 'selected' : ''}>위상이 느는 쪽(+)</option><option value="-1" ${cfg.dir === -1 ? 'selected' : ''}>위상이 주는 쪽(−)</option></select></label></div>
+    <div class="mv-sub"><div><canvas id="mt-rtb" style="height:260px" aria-label="주로터 1R 극좌표"></canvas>
+      <div class="mt-dim">● 이 비행(체제별) · ○ 조정 뒤 예상 · 흐린 점 = 같은 기체 앞 저장 비행 · 0° 위 · 시계 방향</div></div>
+      <div><h4>영향 계수 <span class="mt-dim" style="font-weight:400">— 이 기기에 저장</span></h4><div class="mt-scroll">${ic}</div><h4 style="margin-top:8px">셈한 조정</h4>${res}</div></div>
+    <div class="mt-note">체제들의 1R 을 함께 가장 작게 하는 조정을 최소제곱으로 풀고, 푼 벡터를 이웃한 두 블레이드에 나눠 적습니다(블레이드 k 의 조정은 위상이 (k − 1) × 360 / 블레이드 수 만큼 돈다 —
+      도는 쪽은 '블레이드 차례'). 계수 · 차례 · 위상 기준 · 부호는 정비 교범 · HUMS 지상국을 따르세요.
+      <b>계산 도우미일 뿐입니다 — 실제 조정은 정비 교범의 RTB 절차대로 하고 다시 재어 확인합니다.</b></div></div>`;
+}
+function _mvRtbDraw(F) {
+  const c = document.getElementById('mt-rtb'), E = c && _mvEval(F); if (!c || !E) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+  const { W, H, d } = fit, g = c.getContext('2d'), cfg = _mvRtbCfg(), R = mvRtbSolve(E.S, cfg), s = cfg.s;
+  const past = E.hist.flatMap(h => Object.entries((h.vib && h.vib.mr) || {}).filter(([, o]) => o[s] && Number.isFinite(o[s][0]) && o[s + 'p'] != null).map(([r, o]) => ({ r: +r, z: _cx(o[s][0], o[s + 'p']) })));
+  const mx = Math.max(1e-6, ...R.V.concat(R.after || [], past.map(q => q.z)).map(_cAbs)) * 1.15;
+  const cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2 - 18 * d, P = z => { const a = _cAng(z) * Math.PI / 180, m = _cAbs(z) / mx * rad; return [cx + m * Math.sin(a), cy - m * Math.cos(a)]; };
+  const col = r => ({ 1: '#9fb0bf', 2: '#ffb000', 3: '#4fc3f7', 4: '#3cff6a', 5: '#ff7a59' })[r] || '#e6e6e6';
+  g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2a3a48'; g.lineWidth = d;
+  for (let k = 1; k <= 4; k++) { g.beginPath(); g.arc(cx, cy, rad * k / 4, 0, 7); g.stroke(); }
+  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + rad * Math.sin(t), cy - rad * Math.cos(t)); g.stroke(); }
+  g.fillStyle = '#8fa6b6'; g.font = `${10 * d}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [0, 90, 180, 270].forEach(a => { const t = a * Math.PI / 180; g.fillText(`${a}°`, cx + (rad + 10 * d) * Math.sin(t), cy - (rad + 10 * d) * Math.cos(t)); });
+  g.textAlign = 'left'; g.fillText(_mvF(mx), cx + 3 * d, cy - rad + 7 * d);
+  g.globalAlpha = 0.3; past.forEach(q => { const [x, y] = P(q.z); g.fillStyle = col(q.r); g.beginPath(); g.arc(x, y, 2.5 * d, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  R.regs.forEach((r, i) => {
+    const [x, y] = P(R.V[i]); g.fillStyle = col(r); g.beginPath(); g.arc(x, y, 5 * d, 0, 7); g.fill(); g.fillText(_mvRegS(r), x + 7 * d, y);
+    if (!R.after) return;
+    const [x2, y2] = P(R.after[i]); g.strokeStyle = col(r); g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+    g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x2, y2, 5 * d, 0, 7); g.stroke(); g.lineWidth = d;
   });
 }

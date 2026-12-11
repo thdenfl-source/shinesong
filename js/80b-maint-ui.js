@@ -77,7 +77,7 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
@@ -133,7 +133,7 @@ async function _mtLoad(files) {
 // 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
 function _mtReanalyze() {
   const ids = new Set(mtTrendAll().map(s => s.id));
-  _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A); });
+  _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F._ff = undefined; F.sum = mtSummary(F, F.A); });   // _ff(80f PERF 대비)는 A 로 셈한다
   const up = _mt.F.filter(F => ids.has(F.id)).map(F => F.sum); if (up.length) mtTrendPutAll(up);
 }
 
@@ -230,6 +230,7 @@ function _mtInit(w) {
     else if (t.dataset.mtsel === 'band') { _mt.trBand = +t.value; _mtBody(); }
     else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
     else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
+    else if (t.dataset.mtrtb) mtRtbSet(t.dataset.mtrtb, t.value);   // 🎯 트랙 · 밸런스 도우미 — 80d-maint-vib.js
     else if (t.dataset.mtcf) {
       const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
       mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
@@ -317,6 +318,12 @@ const MT_LANES = [
   { k: 'vs', l: '승강률 fpm', s: [['vs', '#c58bff', 'VS']], lim: () => [[0, '#3a4654']] },
   { k: 'att', l: '피치 · 경사 °', s: [['pit', '#ffb000', '피치'], ['bnk', '#4fc3f7', '경사']], lim: () => [[0, '#3a4654']] },
   { k: 'coll', l: '컬렉티브 %', s: [['coll', '#e6e6e6', 'COLL']], eng: 1 },
+  // has: 그 칸이 있는 자료에서만(28b-hums.js 가 2026-12 에 더 읽은 칸 — T1 · 오일 · 연료량 · 전파 고도)
+  { k: 'oat', l: '엔진 입구 T1 °C', s: [['t11', MT_C1, 'T1 1'], ['t12', MT_C2, 'T1 2']], has: 't11' },
+  { k: 'oilp', l: '오일 압력 psi', s: [['op1', MT_C1, 'OIL P1'], ['op2', MT_C2, 'OIL P2']], eng: 1, has: 'op1' },
+  { k: 'oilt', l: '오일 온도 °C', s: [['ot1', MT_C1, 'OIL T1'], ['ot2', MT_C2, 'OIL T2']], eng: 1, has: 'ot1' },
+  { k: 'fq', l: '연료량 lb', s: [['fq', '#3cff6a', 'FUEL']], has: 'fq' },
+  { k: 'ralt', l: '전파 고도 ft', s: [['ralt', '#4fc3f7', 'RA']], has: 'ralt' },
 ];
 const _mtVal = (p, f) => typeof f === 'function' ? f(p) : p.x[f];
 function _mtLine(g, P, i0, i1, f, X, Y) {
@@ -333,7 +340,7 @@ function _mtLine(g, P, i0, i1, f, X, Y) {
   if (dense && col >= 0) { g.lineTo(col, mn); g.lineTo(col, mx); }
   g.stroke();
 }
-function _mtTsLanes(F) { return MT_LANES.filter(l => !l.eng || F.A.eng); }
+function _mtTsLanes(F) { return MT_LANES.filter(l => (!l.eng || F.A.eng) && (!l.has || F.H.pts.some(p => Number.isFinite(p.x[l.has])))); }
 function _mtTsHtml(F) {
   const lanes = _mtTsLanes(F), on = lanes.filter(l => _mt.lanes.has(l.k)).length || 1;
   const h = Math.max(320, Math.min(1100, on * 92 + 40));
@@ -443,6 +450,7 @@ const MT_PAGE = {
   vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
   hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
   hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
+  ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {
@@ -508,7 +516,7 @@ function _mtExHtml(F) {
     <div class="mt-card wide"><h3>적용한 한계 <span class="mt-dim" style="font-weight:400">— 바꾸려면 ⚙ 기준</span></h3><div class="mt-scroll"><table>
       <tr><th>항목</th><th class="n">값</th><th>출처</th></tr>${lim.map(r => `<tr><td>${r[1]}</td><td class="n">${L[r[0]]} ${r[3]}</td><td class="mt-dim">${r[4]}</td></tr>`).join('')}</table></div>
       <div class="mt-note">TQ 5분 출력: ${L.tqCont}% 를 넘어 ${L.tq5}% 까지는 ${L.tq5kt}kt 아래에서 ${L.tq5s / 60}분까지(주의) · 그보다 길거나 ${L.tq5kt}kt 이상이면 초과. 한 엔진: ${L.oeiCont}% 위 ${L.oei25}% 까지 ${L.oei25s}초.
-        HUMS 자료에 외기 온도 · 기압 고도가 없어 온도에 따른 한계(MTA · TOT 표)는 보지 않습니다.</div></div>
+        온도 · 고도에 따른 한계(MTA · TOT 표)는 여기서 보지 않습니다 — 외기(T1) · 기압(P0)으로 맞춘 엔진 마진은 🔥 엔진 성능 탭.</div></div>
   </div>`;
 }
 function _mtSpDraw(F) {
@@ -585,6 +593,7 @@ function _mtFuHtml(F) {
         순항 = IAS 80kt 이상 수평 · 체공 · 저속 = IAS 80kt 아래 수평(수색 · 저속 비행). lb/NM 은 대지 거리 기준(바람이 들어간다).</div></div>
     ${Fu.legs.length ? `<div class="mt-card"><h3>이륙 → 착륙마다</h3><table><tr><th>#</th><th>이륙</th><th class="n">시간</th><th class="n">연료</th><th class="n">평균</th></tr>
       ${Fu.legs.map((l, k) => `<tr><td>${k + 1}</td><td class="n">${_mtHms(F, F.H.pts[l.a].t)}</td><td class="n">${_mtMs(l.s)}</td><td class="n">${_mtR(l.f, 1)} lb</td><td class="n">${_mtR(l.s ? l.f / l.s * 3600 : NaN)} pph</td></tr>`).join('')}</table></div>` : ''}
+    ${A.eng ? mtFfHtml(F) : ''}
   </div>`;
 }
 // ── 엔진 추세 ──
@@ -595,44 +604,52 @@ function _mtTrSel() {
   if (bands.length && !bands.includes(_mt.trBand)) _mt.trBand = bands.reduce((m, b) => rows.filter(r => r.eng[0] && r.eng[0].b[b]).length > rows.filter(r => r.eng[0] && r.eng[0].b[m]).length ? b : m, bands[0]);
   return { all, tails, rows, bands };
 }
+// [열쇠, 이름, 단위, (요약, 토크 띠, 한계) → 값 배열, 한계(📈 예측 — 80f-maint-eng.js mtPredTxt) L => [값, +1 커지면 나쁨 · −1 작아지면 나쁨]]
 const MT_TR = [
-  ['tgt', 'TOT(같은 토크 띠)', '°C', (r, b) => [r.eng[0]?.b[b]?.tgt, r.eng[1]?.b[b]?.tgt]],
+  ['tgtm', 'TOT 마진 — OAT 보정 · 기준 토크', '°C', (r, b, L) => mtPerfTr(r, 0, L), () => [0, -1]],
+  ['ngm', 'NG 마진 — OAT 보정 · 기준 토크', '%', (r, b, L) => mtPerfTr(r, 1, L), () => [0, -1]],
+  ['tgt', 'TOT(같은 토크 띠)', '°C', (r, b) => [r.eng[0]?.b[b]?.tgt, r.eng[1]?.b[b]?.tgt], L => [L.tgt1, 1]],
   ['dtgt', 'TOT 차 1번 − 2번(같은 토크 띠)', '°C', (r, b) => [r.dTgt?.[b]]],
-  ['ng', 'NG(같은 토크 띠)', '%', (r, b) => [r.eng[0]?.b[b]?.ng, r.eng[1]?.b[b]?.ng]],
+  ['ng', 'NG(같은 토크 띠)', '%', (r, b) => [r.eng[0]?.b[b]?.ng, r.eng[1]?.b[b]?.ng], L => [L.ng1, 1]],
   ['ff', '연료 흐름(같은 토크 띠)', 'pph', (r, b) => [r.eng[0]?.b[b]?.ff, r.eng[1]?.b[b]?.ff]],
-  ['stpk', '시동 최고 TOT', '°C', r => [r.eng[0]?.st?.pk, r.eng[1]?.st?.pk]],
+  ['ffr', '연료 흐름 — PERF 모델 대비', '%', r => r.ffr || [null, null]],
+  ['oilp', '오일 압력(공중 가운데값)', 'psi', r => (r.oil ? r.oil.map(o => o && o.p) : [null, null])],
+  ['oat', '외기(T1 · 앞으로 날 때 가운데값)', '°C', r => [r.pm?.oat]],
+  ['stpk', '시동 최고 TOT', '°C', r => [r.eng[0]?.st?.pk, r.eng[1]?.st?.pk], L => [L.tgtSt, 1]],
   ['st60', '시동 — NG 60% 까지', '초', r => [r.eng[0]?.st?.t60, r.eng[1]?.st?.t60]],
   ['stlo', '시동 — 점화(TOT 100°C 오름)까지', '초', r => [r.eng[0]?.st?.lo, r.eng[1]?.st?.lo]],
-  ['cool', '정지 전 식힘', '초', r => [r.eng[0]?.cool, r.eng[1]?.cool]],
+  ['cool', '정지 전 식힘', '초', r => [r.eng[0]?.cool, r.eng[1]?.cool], L => [L.cool, -1]],
 ];
 function _mtTrHtml() {
-  const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
-  const stat = (v, u) => { const s = mtTrendStat(v); return s.n < 2 ? '<span class="mt-dim">비행 2번부터</span>' :
-    `마지막 ${_mtR(s.last, 1)}${u} · 앞 평균 ${_mtR(s.m, 1)} ± ${_mtR(s.sd, 1)} · 비행 10번마다 ${s.slope >= 0 ? '+' : ''}${_mtR(s.slope, 1)}${u}${s.flag ? ' · <b class="mt-exc">⚠ 2σ 밖</b>' : ''}`; };
+  const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), L = mtLim(), T = rows.map(r => r.t0);
+  const stat = (v, u, lim) => { const s = mtTrendStat(v); return s.n < 2 ? '<span class="mt-dim">비행 2번부터</span>' :
+    `마지막 ${_mtR(s.last, 1)}${u} · 앞 평균 ${_mtR(s.m, 1)} ± ${_mtR(s.sd, 1)} · 비행 10번마다 ${s.slope >= 0 ? '+' : ''}${_mtR(s.slope, 1)}${u}${s.flag ? ' · <b class="mt-exc">⚠ 2σ 밖</b>' : ''}${lim ? mtPredTxt(v, T, lim[0], lim[1], u) : ''}`; };
   return `${mtRecBar()}<div class="mt-tools">
       <label>기체 <select data-mtsel="tail">${tails.length ? tails.map(t => `<option ${t === _mt.trTail ? 'selected' : ''}>${escHtml(t)}</option>`).join('') : '<option>—</option>'}</select></label>
       <label>토크 띠 <select data-mtsel="band">${(bands.length ? bands : [b]).map(k => `<option value="${k}" ${k === b ? 'selected' : ''}>${k}~${k + 10}%</option>`).join('')}</select></label>
       <span class="mt-sp"></span>
       <button type="button" class="mt-btn" data-mt="tr:exp" title="저장한 비행 요약을 모두 파일 하나로(다른 기기로 옮길 때)">⬇ 모두 내보내기</button><button type="button" class="mt-btn" data-mt="tr:clr" title="이 화면의 추세만 지운다 — 컴퓨터의 기록 파일은 그대로">🗑 화면에서 지우기</button></div>
-    ${rows.length ? `<div class="mt-grid">${MT_TR.map(([k, n, u, f]) => { const v = rows.map(r => f(r, b));
-        return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u)}` : stat(v.map(x => x[0]), u)}</div></div>`; }).join('')}
+    ${rows.length ? `<div class="mt-grid">${MT_TR.map(([k, n, u, f, lf]) => { const v = rows.map(r => f(r, b, L)), lim = lf && lf(L);
+        return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u, lim)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u, lim)}` : stat(v.map(x => x[0]), u, lim)}</div></div>`; }).join('')}
       ${mtStartQHtml(rows)}
       <div class="mt-card wide"><h3>저장된 비행 ${rows.length}개 — ${escHtml(_mt.trTail)}</h3><div class="mt-scroll"><table>
-        <tr><th>날짜</th><th>세션</th><th class="n">공중</th><th class="n">초과 · 주의</th><th class="n">연료</th><th class="n">TOT 1 · 2(${b}%)</th><th class="n">TOT 차</th><th class="n">분할</th><th class="n">접근 · 제자리</th><th></th></tr>
+        <tr><th>날짜</th><th>세션</th><th class="n">공중</th><th class="n">초과 · 주의</th><th class="n">연료</th><th class="n">TOT 1 · 2(${b}%)</th><th class="n">TOT 차</th><th class="n">외기</th><th class="n">TOT 마진 1 · 2</th><th class="n">분할</th><th class="n">접근 · 제자리</th><th></th></tr>
         ${rows.slice().reverse().map(r => `<tr><td class="n">${day(r.t0)}</td><td>#${r.ses ?? ''}</td><td class="n">${_mtMs(r.airS)}</td><td class="n"><span class="${r.exc ? 'mt-exc' : ''}">${r.exc}</span> · <span class="${r.cau ? 'mt-cau' : ''}">${r.cau}</span></td>
-          <td class="n">${_mtR(r.fuel)} lb</td><td class="n">${_mtR(r.eng[0]?.b[b]?.tgt)} · ${_mtR(r.eng[1]?.b[b]?.tgt)}</td><td class="n">${_mtR(r.dTgt?.[b])}</td><td class="n">${_mtR(r.split.m, 1)} ± ${_mtR(r.split.sd, 1)}</td>
+          <td class="n">${_mtR(r.fuel)} lb</td><td class="n">${_mtR(r.eng[0]?.b[b]?.tgt)} · ${_mtR(r.eng[1]?.b[b]?.tgt)}</td><td class="n">${_mtR(r.dTgt?.[b])}</td><td class="n">${_mtR(r.pm?.oat, 1)}</td><td class="n">${mtPerfTr(r, 0, L).map(v => _mtR(v)).join(' · ')}</td><td class="n">${_mtR(r.split.m, 1)} ± ${_mtR(r.split.sd, 1)}</td>
           <td class="n">${r.appr ?? '—'} · ${r.hov ?? '—'}</td><td><button type="button" class="mt-btn" data-mt="trdel:${escHtml(r.id)}" style="padding:1px 6px;font-size:11px" title="이 비행 기록 지우기(두 번 누름 · 기록 폴더가 열려 있으면 그 파일도)">🗑</button></td></tr>`).join('')}
       </table></div></div></div>` : `<div class="mt-card">아직 기록한 비행이 없습니다 — HUMS 를 열어 확인한 뒤 위 💾 기록 저장을 누르면 그 비행이 이 컴퓨터에 남고 여기 추세에 들어갑니다(위치 · 원자료는 남기지 않음).
       다른 기기에서 저장한 기록 파일은 📂 기록 파일 불러오기로 읽습니다.</div>`}
-    <div class="mt-note">같은 토크 띠 = 두 엔진이 돌고 공중에서 로터 토크가 3초 동안 3% 안으로 고른 1초들의 가운데값. HUMS 자료에 외기 온도가 없어 TOT · NG 는 날씨에 따라 오르내립니다 —
-      두 엔진이 함께 겪는 몫을 지운 'TOT 차(1번 − 2번)'가 한 엔진만의 변화(성능 저하 · 센서)를 가장 잘 보여 줍니다. ⚠ 2σ 밖 = 마지막 비행 값이 앞 비행들(4번 이상)의 평균 ± 2σ 밖.</div>`;
+    <div class="mt-note">같은 토크 띠 = 두 엔진이 돌고 공중에서 로터 토크가 3초 동안 3% 안으로 고른 1초들의 가운데값 — 이 TOT · NG 는 외기에 따라 오르내립니다.
+      외기(T1) · 기압(P0)으로 표준 대기 해면에 맞춘 'TOT · NG 마진(OAT 보정)'과 두 엔진이 함께 겪는 몫을 지운 'TOT 차(1번 − 2번)'가 엔진만의 변화(성능 저하 · 센서)를 가장 잘 보여 줍니다
+      (마진은 🔥 엔진 성능 · ⚙ 기준 토크 — 예전에 저장한 비행에는 없습니다). ⚠ 2σ 밖 = 마지막 비행 값이 앞 비행들(4번 이상)의 평균 ± 2σ 밖.
+      📈 예측 = 마지막 20번 비행에 맞춘 직선(점선)으로 ⚙ 한계까지 남은 비행 수(5번부터) — 날씨 · 임무에 따라 흔들리니 정비 판단은 교범 · 정비 기록으로 합니다.</div>`;
 }
 function _mtTrDraw() {
-  const { rows } = _mtTrSel(), b = _mt.trBand; if (!rows.length) return;
-  MT_TR.forEach(([k, , , f]) => {
+  const { rows } = _mtTrSel(), b = _mt.trBand, L = mtLim(), T = rows.map(r => r.t0); if (!rows.length) return;
+  MT_TR.forEach(([k, , , f, lf]) => {
     const c = document.getElementById('mt-tr-' + k); if (!c) return;
     const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-    const { W, H, d } = fit, g = c.getContext('2d'), V = rows.map(r => f(r, b)), S = V[0] ? V[0].length : 1, pl = 40 * d, pr = W - 8 * d, pt = 8 * d, pb = H - 16 * d;
+    const { W, H, d } = fit, g = c.getContext('2d'), V = rows.map(r => f(r, b, L)), S = V[0] ? V[0].length : 1, pl = 40 * d, pr = W - 8 * d, pt = 8 * d, pb = H - 16 * d, lim = lf && lf(L);
     let mn = Infinity, mx = -Infinity; V.forEach(v => v.forEach(x => { if (Number.isFinite(x)) { mn = Math.min(mn, x); mx = Math.max(mx, x); } }));
     g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
     if (!Number.isFinite(mn)) { g.fillStyle = '#8fa6b6'; g.font = `${11 * d}px sans-serif`; g.fillText('이 띠의 값이 없습니다', pl, H / 2); return; }
@@ -648,6 +665,8 @@ function _mtTrDraw() {
       V.forEach((v, i) => { const y = v[s]; if (!Number.isFinite(y)) { on = false; return; } if (on) g.lineTo(X(i), Y(y)); else g.moveTo(X(i), Y(y)); on = true; }); g.stroke();
       g.fillStyle = cc; V.forEach((v, i) => { if (Number.isFinite(v[s])) { g.beginPath(); g.arc(X(i), Y(v[s]), 2.5 * d, 0, 7); g.fill(); } });
       if (st.flag) { let i = V.length - 1; while (i >= 0 && !Number.isFinite(V[i][s])) i--; if (i >= 0) { g.strokeStyle = '#ff3a2a'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X(i), Y(V[i][s]), 6 * d, 0, 7); g.stroke(); } }
+      const pr0 = lim && mtTrendPred(V.map(v => v[s]), T, lim[0], lim[1]);   // 📈 예측에 쓴 직선
+      if (pr0 && pr0.ok) { g.strokeStyle = cc; g.globalAlpha = 0.7; g.setLineDash([5 * d, 4 * d]); g.lineWidth = d; g.beginPath(); g.moveTo(X(pr0.i0), Y(pr0.a + pr0.b * pr0.i0)); g.lineTo(X(pr0.i1), Y(pr0.a + pr0.b * pr0.i1)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     }
   });
 }
