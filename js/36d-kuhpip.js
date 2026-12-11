@@ -336,21 +336,23 @@ function kpPipKey(k) {
 
 // ── DAPU 몫 — 이 비행에서 센다(전원이 있으면 · 시뮬 시간) ──
 // 초과사항(교범 ALERTS > EXCEEDANCES 이름) — [이름, 넘었나, 지켜야 하는 초]. NG · NP · TQ LIMIT 1/2 문턱은 교범에 수치가 없어 시뮬레이터 값.
+//   문턱은 PIP_EXC 한 곳 — 🔧 MAINTENANCE HUMS 분석(80-maint.js)도 이 값을 쓴다
+const PIP_EXC = { nr: 110, tqA: 80, tqB: 85, ng1: 103, ng2: 105, np1: 106, np2: 110, tq1: 100, tq2: 110, sumKt: 70, sum1: 206, sum2: 227.26 };
 function _pipExcTab(P, gnd) {
   const D = _pipEis(), h = D ? D.hyd : [3000, 3000], f = t => kuhCasFltOn(t), anyNg60 = P.e1.ng > 60 || P.e2.ng > 60;
   const fire = z => { try { return !!fireSys.on[z]; } catch (e) { return false; } };
-  const X = [['NR >110%', P.nr > 110, 1]];
+  const X = [['NR >110%', P.nr > PIP_EXC.nr, 1]];
   [1, 2].forEach(n => { const E = P['e' + n], eop = D ? D.eop[n - 1] : 99;
-    X.push([`ENGINE ${n} TQ >80%`, E.tq > 80, 0], [`ENGINE ${n} TQ >85%`, E.tq > 85, 0],
-      [`ENGINE ${n} NG LIMIT 1`, E.ng > 103, 0], [`ENGINE ${n} NG LIMIT 2`, E.ng > 105, 0], [`ENGINE ${n} NP LIMIT 1`, E.np > 106, 0], [`ENGINE ${n} NP LIMIT 2`, E.np > 110, 0],
+    X.push([`ENGINE ${n} TQ >80%`, E.tq > PIP_EXC.tqA, 0], [`ENGINE ${n} TQ >85%`, E.tq > PIP_EXC.tqB, 0],
+      [`ENGINE ${n} NG LIMIT 1`, E.ng > PIP_EXC.ng1, 0], [`ENGINE ${n} NG LIMIT 2`, E.ng > PIP_EXC.ng2, 0], [`ENGINE ${n} NP LIMIT 1`, E.np > PIP_EXC.np1, 0], [`ENGINE ${n} NP LIMIT 2`, E.np > PIP_EXC.np2, 0],
       [`ENGINE ${n} T45 LIMIT 1`, E.tgt > FADEC.tgtLim, 0], [`ENGINE ${n} T45 LIMIT 2`, E.tgt > FADEC.tgtLimOei, 0],
       [`ENGINE ${n} OIL PRESSURE LOW`, E.ng > 67 && (eop < 20 || f(`${n} ENG OIL P`)), 0], [`N${n} HYD CIRCUIT PRESSURE<2700PSI`, anyNg60 && h[n - 1] < 2700, 3],
-      [`ENGINE ${n} OIL CHIP DETECTED`, f(`${n} ENG CHIP`), 0], [`ENGINE ${n} TQ LIMIT 1`, E.tq > 100, 0], [`ENGINE ${n} TQ LIMIT 2`, E.tq > 110, 0], [`ENGINE ${n} FIRE WARNING`, fire('e' + n), 0]); });
+      [`ENGINE ${n} OIL CHIP DETECTED`, f(`${n} ENG CHIP`), 0], [`ENGINE ${n} TQ LIMIT 1`, E.tq > PIP_EXC.tq1, 0], [`ENGINE ${n} TQ LIMIT 2`, E.tq > PIP_EXC.tq2, 0], [`ENGINE ${n} FIRE WARNING`, fire('e' + n), 0]); });
   const tq = (P.e1.tq || 0) + (P.e2.tq || 0);
   X.push(['MAIN GEARBOX OIL TEMP >128C', f('MGB TEMP'), 0], ['MAIN GEARBOX OIL PRESSURE LOW', f('MGB MAIN P'), 0], ['INT GEARBOX OIL TEMP >110C', f('IGB TEMP'), 0],
     ['TAIL GEARBOX OIL TEMP >94C', f('TGB TEMP'), 0], ['N1 HYDRAULIC TEMP >107C', f('HYD TEMP'), 3], ['MAIN GEARBOX 1 CHIP DETECTED', f('CHIP DETECT MGB M'), 0],
     ['MAIN GEARBOX 2 CHIP DETECTED', f('CHIP DETECT MGB B'), 0], ['INT GEARBOX CHIP DETECTED', f('CHIP DETECT IGB B'), 0], ['TAIL GEARBOX CHIP DETECTED', f('CHIP DETECT TGB B'), 0],
-    ['ROTOR BRAKE ON', _pipRb() && P.nr > 50, 0], ['COMBINED GEARBOX TQ >206%', !gnd && (S.spd || 0) >= 70 && tq > 206, 1], ['COMBINED GEARBOX TQ >227.26%', tq > 227.26, 0]);
+    ['ROTOR BRAKE ON', _pipRb() && P.nr > 50, 0], ['COMBINED GEARBOX TQ >206%', !gnd && (S.spd || 0) >= PIP_EXC.sumKt && tq > PIP_EXC.sum1, 1], ['COMBINED GEARBOX TQ >227.26%', tq > PIP_EXC.sum2, 0]);
   return X;
 }
 let _pipT0 = 0;

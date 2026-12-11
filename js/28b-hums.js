@@ -31,15 +31,17 @@ function _humsBits(u8, o, b, w, signed) {
 }
 // MFLIT.HSD → { session, clk, date, pts: [{ t(ms) · lat · lon · altM · x }], air[] } — 못 읽으면 null
 //   index(INDEX.INX — 있으면)는 시작 기록이 없을 때 시계 · 날짜를 거기서 · tz: HUMS 시계의 시간대(시 — 기본 한국 시간 +9)
-function humsParse(buf, { index = null, tz = 9, fileTime = Date.now() } = {}) {
+//   session: 한 MFLIT 에 비행(세션)이 여럿 들었을 때 그 세션만(humsSessions — 🔧 MAINTENANCE 80-maint.js) · null 이면 모두
+function humsParse(buf, { index = null, tz = 9, fileTime = Date.now(), session: want = null } = {}) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const fr = { 0x06: [], 0x46: [], 0x66: [] }, all = [], recs = []; let start = null, session = null;
   for (let off = 0; off + 16 <= u8.length;) {
     const tag = dv.getUint32(off), ses = dv.getUint32(off + 4), t = dv.getUint32(off + 8), len = dv.getUint32(off + 12);
     if (tag === 0xffffffff || len > 100000 || off + 16 + len > u8.length) break;
     const kind = tag & 0xffff, p0 = off + 16;
-    if (kind === 0x1fe1 && !start && len >= 8) start = { clk: dv.getUint32(p0), date: dv.getUint32(p0 + 4), t };
-    if (kind === 0x1122) {
+    const mine = want === null || ses === want;
+    if (kind === 0x1fe1 && !start && len >= 8 && mine) start = { clk: dv.getUint32(p0), date: dv.getUint32(p0 + 4), t };
+    if (kind === 0x1122 && mine) {
       if (session === null) session = ses;
       let last = -1;
       for (let p = p0; p < p0 + len && u8[p] !== 0xff;) {
@@ -78,6 +80,17 @@ function humsParse(buf, { index = null, tz = 9, fileTime = Date.now() } = {}) {
   }
   if (pts.length < 2) return null;
   return { session, date: start ? start.date : null, tz, hasClock: !!start, pts, ...humsPhases(pts) };
+}
+// 이 MFLIT 에 든 비행 세션 번호(비행 자료 기록 0x1122 의 차례대로)
+function humsSessions(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), S = [];
+  for (let off = 0; off + 16 <= u8.length;) {
+    const tag = dv.getUint32(off), ses = dv.getUint32(off + 4), len = dv.getUint32(off + 12);
+    if (tag === 0xffffffff || len > 100000 || off + 16 + len > u8.length) break;
+    if ((tag & 0xffff) === 0x1122 && !S.includes(ses)) S.push(ses);
+    off += 20 + len;
+  }
+  return S;
 }
 // INDEX.INX — 256바이트마다 [세션 · 번호 · DOS 날짜 · 시계(1/100 s) · t] — 세션이 같은 첫 줄
 function _humsIndex(buf, session) {
@@ -144,19 +157,30 @@ function humsShow(H, name) {
 
 // ── 파일 받기 — zip(HUMS 폴더 통째) · MFLIT.HSD(+ INDEX.INX) ──
 const _hums = { H: null, name: '', src: null };
+// 파일 묶기 — zip 마다 한 묶음(그 안의 MFLIT · INDEX · IDENT) · 낱 파일은 모두 한 묶음
+//   → { groups: [{ name, mflit, index, ident, fileTime }], err } (MFLIT 이 없는 묶음은 뺀다 · 하나도 없으면 err)
+async function humsGather(files) {
+  const G = [], loose = { name: '', P: {}, fileTime: 0 };
+  const take = (P, n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (/^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/.test(k) && !P[k]) P[k] = data; };
+  for (const f of Array.from(files || [])) {
+    if (/\.zip$/i.test(f.name)) {
+      try { await libNeed('zip'); } catch (e) { _swallow(e); return { groups: [], err: 'zip 을 여는 도구를 읽지 못했습니다(인터넷 연결을 확인하세요).' }; }
+      const z = await JSZip.loadAsync(f), P = {}; let fileTime = f.lastModified || Date.now();
+      for (const [n, ent] of Object.entries(z.files)) if (!ent.dir && /(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/i.test(n)) { take(P, n, await ent.async('uint8array')); if (ent.date) fileTime = +ent.date; }
+      G.push({ name: f.name, P, fileTime });
+    } else { take(loose.P, f.name, new Uint8Array(await f.arrayBuffer())); if (!loose.name) { loose.name = f.name; loose.fileTime = f.lastModified || Date.now(); } }
+  }
+  if (loose.name) G.push(loose);
+  const groups = G.filter(g => g.P['MFLIT.HSD']).map(g => ({ name: g.name, mflit: g.P['MFLIT.HSD'], index: g.P['INDEX.INX'] || null, ident: g.P['IDENT.HSD'] || null, fileTime: g.fileTime }));
+  return { groups, err: groups.length ? '' : 'HUMS 비행 자료(MFLIT.HSD)를 찾지 못했습니다.\nHUMS 폴더를 묶은 zip 이나 MFLIT.HSD 를 고르세요.' };
+}
+// 기체 번호 — IDENT.HSD 글자에서(예: KUH 1001)
+function humsTail(ident) { return ident ? (String.fromCharCode(...ident.slice(0, 4096)).match(/KUH[_ -]?\d{3,}/) || [''])[0] : ''; }
 async function humsFromFiles(files) {
   files = Array.from(files || []); if (!files.length) return false;
-  const pick = {}, put = (n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (/^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/.test(k) && !pick[k]) pick[k] = data; };
-  let fileTime = files[0].lastModified || Date.now();
-  for (const f of files) {
-    if (/\.zip$/i.test(f.name)) {
-      try { await libNeed('zip'); } catch (e) { _swallow(e); uiAlert('zip 을 여는 도구를 읽지 못했습니다(인터넷 연결을 확인하세요).'); return false; }
-      const z = await JSZip.loadAsync(f);
-      for (const [n, ent] of Object.entries(z.files)) if (!ent.dir && /(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD)$/i.test(n)) { put(n, await ent.async('uint8array')); if (ent.date) fileTime = +ent.date; }
-    } else put(f.name, new Uint8Array(await f.arrayBuffer()));
-  }
-  if (!pick['MFLIT.HSD']) { uiAlert('HUMS 비행 자료(MFLIT.HSD)를 찾지 못했습니다.\nHUMS 폴더를 묶은 zip 이나 MFLIT.HSD 를 고르세요.'); return false; }
-  _hums.src = { mflit: pick['MFLIT.HSD'], index: pick['INDEX.INX'] || null, ident: pick['IDENT.HSD'] || null, fileTime };
+  const { groups: [g], err } = await humsGather(files);
+  if (!g) { uiAlert(err); return false; }
+  _hums.src = { mflit: g.mflit, index: g.index, ident: g.ident, fileTime: g.fileTime };
   return humsConvert();
 }
 // 변환 → 강평 · 결과 창(GPX · KML 저장 · 시간대)
@@ -165,7 +189,7 @@ function humsConvert(tz = _hums.tz ?? 9) {
   _hums.tz = tz;
   const H = humsParse(s.mflit, { index: s.index, tz, fileTime: s.fileTime });
   if (!H) { uiAlert('HUMS 자료에서 위치를 읽지 못했습니다(흰수리 MFLIT 형식이 아닐 수 있습니다).'); return false; }
-  const tail = s.ident ? (String.fromCharCode(...s.ident.slice(0, 4096)).match(/KUH[_ -]?\d{3,}/) || [''])[0] : '';
+  const tail = humsTail(s.ident);
   const d = new Date(H.pts[0].t + tz * 3600e3), p2 = n => String(n).padStart(2, '0');
   _hums.H = H; _hums.name = `${tail || 'KUH'} HUMS ${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} #${H.session ?? ''}`.trim();
   humsShow(H, _hums.name);
@@ -223,3 +247,24 @@ function dbfPickAny() {
   inp.click();
 }
 try { appRegister({ humsPick }); } catch (e) { _swallow(e); }
+
+// ── 🔧 MAINTENANCE — 시작 화면(index.html #gate-maint · 기종 고르기 아래) → 정비 · HUMS 데이터 분석 프로그램 ──
+//   비행(시뮬)과 따로 돈다 — 화면 모드를 고르지 않고 시작 화면 위에 온 화면으로 뜨고, 닫으면 시작 화면으로 돌아온다.
+//   프로그램(80-maint.js 계산 · 80b-maint-ui.js 화면)은 index.html 에 type="text/plain" data-lazy="maint" 로 적혀 있어 처음 열 때 읽는다
+let _maintLoad = null;
+function maintOpen(ac) {
+  if (typeof mtShow === 'function') return Promise.resolve(mtShow(ac));
+  _maintLoad = _maintLoad || [...document.querySelectorAll('script[data-lazy="maint"]')].reduce((p, tag) => p.then(() => new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = tag.getAttribute('src');
+    s.onload = ok; s.onerror = () => { s.remove(); no(new Error('불러오지 못함: ' + s.src)); };
+    document.head.appendChild(s);
+  })), Promise.resolve());
+  return _maintLoad.then(() => mtShow(ac), e => { _maintLoad = null; throw e; });
+}
+appReady(() => {
+  const b = document.getElementById('gate-maint'); if (!b) return;
+  b.addEventListener('click', () => {
+    const on = document.querySelector('#gate-ac .gate-ac-btn.on');
+    maintOpen(on ? on.dataset.ac : AC_TYPE).catch(e => { _swallow(e); const sp = b.querySelector('span'); if (sp) sp.textContent = '정비 프로그램을 읽지 못했습니다 — 인터넷 연결을 확인하세요'; });
+  });
+});
