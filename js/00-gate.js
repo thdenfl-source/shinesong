@@ -112,6 +112,11 @@
     const pw = el('gate-pw');
     if (pw && (e.target === pw || e.target === el('gate-ok'))) return;
     if (e.target && e.target.classList && (e.target.classList.contains('gate-mode-btn') || e.target.classList.contains('gate-ac-btn') || e.target.id === 'gate-maint')) return;   // 화면 고르기 · 🔧 MAINTENANCE 버튼(Enter·Tab)
+    if (e.target && e.target.classList && e.target.classList.contains('gate-card')) {   // 기종 카드 — Enter · 빈칸(고르기) · Tab 만 카드에 · 다른 글쇠는 비밀번호 칸으로(뒤의 앱에는 닿지 않게)
+      e.stopImmediatePropagation();
+      if (e.type === 'keydown' && !['Enter', ' ', 'Tab', 'Shift'].includes(e.key) && pw) pw.focus();
+      return;
+    }
     const fw = el('fb-wrap');
     if (fw && fw.style.display === 'flex') {   // 💡 건의사항 창(73-feedback.js)이 떠 있으면 — 잠긴 채 그 창에 의견을 적는다(창 밖 글쇠는 막고 Esc 는 창을 닫는다)
       if (!fw.contains(e.target)) { e.stopImmediatePropagation(); if (e.type === 'keydown' && e.key === 'Escape' && typeof fbClose === 'function') fbClose(); }
@@ -124,21 +129,53 @@
 
   const form = el('gate-box'), pw = el('gate-pw'), msg = el('gate-msg');
   if (!form || !pw) { setUnlocked(); return; }      // 덮개가 없으면 막을 것도 없다
+  // 기종(00-aircraft.js) — 지금 기종에 불을 켜 두고, 다른 기종을 고른 채 화면을 고르면 적어 두고 다시 불러온다(아래 pick)
+  //   비밀번호 화면 아래 기종 카드(#gate-fleet)와 화면 고르기의 기종 단추(#gate-ac)가 같은 값을 쓴다 — 어느 쪽을 눌러도 둘 다 켜진다
+  let ac = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : null;
+  if (ac === 'kuhm') ac = 'aw189';   // 예전 LOFT(흰수리 + 전탐석) — 이제 흰수리 창 위 탭 Vendor
+  const acMark = () => form.querySelectorAll('.gate-ac-btn, .gate-card').forEach(b => {
+    const on = b.dataset.ac === ac;
+    b.classList.toggle('on', on);
+    if (b.classList.contains('gate-card')) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const acPick = b => b.addEventListener('click', () => { ac = b.dataset.ac; acMark(); });
+  const acBtns = form.querySelectorAll('#gate-ac .gate-ac-btn');
+  acBtns.forEach(acPick);
+  // 기종 카드 — #gate-ac 단추마다 하나(이름은 그 단추에서 · 옆모습 그림 · 짧은 설명은 00-gate-art.js GATE_ART). 그림이 없는 기종은 이름만
+  //   (escHtml(00-ui.js)은 아직 읽히지 않았다 — 글은 textContent 로만 넣는다 · 그림은 저장소 안의 고정 SVG 조각)
+  const fleet = el('gate-fleet');
+  if (fleet && acBtns.length) {
+    const art = (typeof GATE_ART !== 'undefined') ? GATE_ART : {};
+    const head = document.createElement('div'); head.className = 'gate-fleet-head';
+    const h1 = document.createElement('b'); h1.textContent = '지원 기종 ' + acBtns.length;
+    const h2 = document.createElement('span'); h2.textContent = '미리 눌러 두면 들어간 뒤 그 기종이 골라져 있습니다';
+    head.append(h1, h2);
+    const row = document.createElement('div'); row.className = 'gate-fleet-row';
+    acBtns.forEach(src => {
+      const k = src.dataset.ac, a = art[k] || {};
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'gate-card'; c.dataset.ac = k;
+      const tag = document.createElement('i'); tag.className = 'gate-card-tag'; tag.textContent = '선택'; tag.setAttribute('aria-hidden', 'true');
+      c.appendChild(tag);
+      if (a.svg && a.vb) c.insertAdjacentHTML('beforeend', '<svg viewBox="' + a.vb + '" preserveAspectRatio="xMidYMax meet" fill="currentColor" aria-hidden="true">' + a.svg + '</svg>');
+      const nm = document.createElement('b'); nm.textContent = ((src.querySelector('b') || src).textContent || '').trim();
+      const sub = document.createElement('span'); sub.textContent = a.sub || ((src.querySelector('span') || {}).textContent || '');
+      c.append(nm, sub);
+      acPick(c);
+      row.appendChild(c);
+    });
+    fleet.append(head, row);
+  }
+  acMark();
   // 비밀번호가 맞으면 화면을 고른다(PC 모드 · Cockpit Mode · Simple · SIM) — 고른 뒤에 연다.
   // 고른 화면은 그 탭에 적어 두고(vfrStartMode), 앱이 뜬 뒤 그 화면으로 바로 들어간다(14-simmode.js).
   const chooseMode = () => {
     form.classList.add('choose');
-    // 기종(00-aircraft.js) — 지금 기종에 불을 켜 두고, 다른 기종을 고른 채 화면을 고르면 적어 두고 다시 불러온다
-    // (잠금은 풀린 채 · 고른 화면도 sessionStorage 에 있어 다시 묻지 않는다)
-    let ac = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : null;
-    const acBtns = form.querySelectorAll('.gate-ac-btn');
-    const acMark = () => acBtns.forEach(b => b.classList.toggle('on', b.dataset.ac === ac));
-    acBtns.forEach(b => b.addEventListener('click', () => { ac = b.dataset.ac; acMark(); }));
+    // 기종은 위(ac · acMark)에서 — 비밀번호 화면의 카드로 미리 고른 기종이 켜져 있다
+    // (다른 기종을 고른 채 화면을 고르면 잠금은 풀린 채 · 고른 화면도 sessionStorage 에 있어 다시 묻지 않는다)
     acMark();
     const pick = mode => {
       // 화면을 새로 고르면 지난번 TEAM WORK 방(teamAuto — 70-team.js)으로 저절로 들어가지 않는다(방은 🧰 도구 → 👥 TEAM WORK 에서)
       try { sessionStorage.removeItem('teamAuto'); } catch (e) { /* 그만 */ }
-      if (ac === 'kuhm') ac = 'aw189';   // 예전 LOFT(흰수리 + 전탐석) — 이제 흰수리 창 위 탭 Vendor
       try { sessionStorage.setItem('vfrStartMode', mode); sessionStorage.removeItem('vfrChooseAgain'); } catch (e) { /* 이번만 */ }
       // 주소의 처음 화면 표시(?choose=1)도 거둔다 — 그대로 두면 다음 새로고침에 또 처음 화면이 뜬다
       try { if (/[?&]choose=1(?:&|$)/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('choose'); history.replaceState(history.state, '', u.toString()); } } catch (e) { /* 그만 */ }

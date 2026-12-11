@@ -305,6 +305,41 @@ html.ac-cn235 #pfd-sk, html.ac-cn235 #fcp-simple, html.ac-cn235 .ctrl-bar > .ctr
 #gate-box.choose .gate-mode-btn span { text-align: left; line-height: 1.35; }
 #gate-box.choose .gate-ac-btn { transition: transform 0.12s ease, border-color var(--ease), background var(--ease); }
 #gate-box.choose .gate-ac-btn:hover { transform: translateY(-1px); }
+/* 비밀번호 단계(시안 10 · 기종 카드) — 상자 없이 넓게: 제목 · 칸과 확인 한 줄 · 건의사항 · 아래 지원 기종 카드(00-gate.js · 그림 00-gate-art.js) */
+#gate-box:not(.choose) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px) auto minmax(0, 1fr); column-gap: 0; row-gap: 14px;
+  width: min(1180px, calc(100vw - 32px)); padding: 8px 0; background: none; border-color: transparent; box-shadow: none; }
+#gate-box:not(.choose) > * { grid-column: 1 / -1; justify-self: center; }
+#gate-box:not(.choose) > #gate-pw { grid-column: 2; justify-self: stretch; min-width: 0; min-height: 48px; }
+#gate-box:not(.choose) > #gate-ok { grid-column: 3; margin-left: 10px; padding: 0 28px; min-height: 48px; }
+#gate-box:not(.choose) > #gate-msg { min-height: 0; }
+#gate-box:not(.choose) > #gate-fleet { justify-self: stretch; order: 10; margin-top: 36px; }
+#gate-box:not(.choose) .gate-title { font-size: 32px; letter-spacing: 8px; text-align: center; }
+#gate-box:not(.choose) .gate-sub { font-size: 14px; }
+#gate-box:not(.choose) > #gate-fb { border-radius: 22px; padding: 8px 18px; }
+#gate-fleet { display: flex; flex-direction: column; gap: 12px; }
+.gate-fleet-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; font-size: 12px; color: #7f95a8; }
+.gate-fleet-head b { color: #c8d6e2; font-size: 13px; letter-spacing: 1px; }
+.gate-fleet-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px; }
+.gate-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; height: 176px; padding: 30px 10px 14px;
+  border-radius: 12px; border: 1px solid #1f2f3e; background: #0b131b; color: #e8f6ff; font: inherit; cursor: pointer;
+  transition: transform 0.12s ease, border-color var(--ease), background var(--ease); }
+.gate-card svg { flex: 1 1 auto; width: 100%; max-width: 128px; max-height: 54px; min-height: 0; color: #dbe8f2; opacity: 0.85; }
+.gate-card b { font-size: 14px; white-space: nowrap; }
+.gate-card span { font-size: 11px; color: #8fa6b6; text-align: center; }
+.gate-card-tag { position: absolute; top: 10px; right: 10px; display: none; font-style: normal; font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px;
+  background: var(--c-accent); color: #04141a; }
+.gate-card:not(.on):hover { transform: translateY(-2px); border-color: #2f5a6a; }
+.gate-card.on { border: 1.5px solid var(--c-accent); background: rgba(0,229,255,0.09); }
+.gate-card.on svg { color: var(--c-accent); opacity: 1; }
+.gate-card.on .gate-card-tag { display: block; }
+.gate-card:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (max-width: 600px) {
+  #gate-box:not(.choose) .gate-title { font-size: 22px; letter-spacing: 4px; }
+  #gate-box:not(.choose) > #gate-fleet { margin-top: 12px; }
+  .gate-fleet-row { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
+  .gate-card { height: 128px; padding: 22px 8px 10px; gap: 6px; }
+  .gate-card b { font-size: 13px; }
+}
 /* ⑧ 설정 창 — 분류 탭 */
 .dz-set-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 8px; border-bottom: 1px solid var(--c-line); margin-bottom: 6px; }
 .dz-set-tabs .sim-btn { flex: 1 1 auto; padding: 7px 8px; font-size: var(--fs-sm); }
