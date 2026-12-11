@@ -33,7 +33,7 @@ export async function run(page, t) {
         ac: (w.querySelector('.mt-ac .on') || {}).textContent, drop: !!w.querySelector('.mt-drop'), locked: window.gateLocked === true, sim: typeof simModeOn !== 'undefined' && !!simModeOn,
         full: w.getBoundingClientRect().width >= innerWidth - 1 && w.getBoundingClientRect().height >= innerHeight - 1 };
     });
-    t.ok(o.z > o.gz && o.full && o.tabs === 9 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
+    t.ok(o.z > o.gz && o.full && o.tabs === 10 && /KUH-1CG/.test(o.ac) && o.drop && o.locked && !o.sim,
       `잠금 덮개 위 온 화면(z ${o.z} > ${o.gz}) · 탭 ${o.tabs} · 기종 ${o.ac} · 비행(시뮬)은 시작하지 않는다 ${JSON.stringify(o)}`);
 
     // ── 2 키 — 뒤의 앱에 닿지 않는다 · Esc 로 처음 화면으로 · 다시 열기 ──
@@ -84,7 +84,7 @@ export async function run(page, t) {
       const w = document.getElementById('mt-wrap'), out = {};
       const ink = id => { const c = document.getElementById(id); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n; };
       out.trk = ink('mt-trk');
-      for (const k of ['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf']) {
+      for (const k of ['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'hs', 'cf']) {
         w.querySelector(`[data-mt="tab:${k}"]`).click();
         await new Promise(r => requestAnimationFrame(() => r()));
         out[k] = { txt: document.getElementById('mt-body').textContent.length, on: w.querySelector(`[data-mt="tab:${k}"]`).classList.contains('on') };
@@ -97,7 +97,7 @@ export async function run(page, t) {
       return out;
     });
     t.ok(T.trk > 50 && T.inkTs > 200 && T.inkHv > 20 && T.inkSp > 50 && T.lanes === 12, `그림 — 항적 · 시계열(채널 ${T.lanes}) · 제자리 흩어짐 · TQ1·TQ2 분포 ${JSON.stringify([T.trk, T.inkTs, T.inkHv, T.inkSp])}`);
-    t.ok(['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 여덟이 모두 열린다(🌀 진동은 진동 파일이 없다는 안내)');
+    t.ok(['hr', 'ts', 'ex', 'q', 'fu', 'vb', 'tr', 'hs', 'cf'].every(k => T[k].on && T[k].txt > 100), '탭 아홉이 모두 열린다(🌀 진동 · 🩺 HUMS 상태는 파일이 없다는 안내)');
     t.ok(/착륙/.test(T.qT) && /35/.test(T.qT) && /제자리 1번/.test(T.qT) && /13\.2/.test(T.fuT) && /순항/.test(T.fuT) && /시동 · 정지/.test(T.exT) && /교범 FLM/.test(T.exT),
       '비행 품질 · 연료 · 한계 표에 값과 출처');
 
@@ -149,7 +149,7 @@ export async function run(page, t) {
       await mtRecSave(_mt.F.filter(f => f.H.session >= 20));
       const all = mtTrendAll(), st = mtTrendStat(all.map(s => s.dTgt[50]));
       const w = document.getElementById('mt-wrap'); w.querySelector('[data-mt="tab:tr"]').click();
-      const o = { n: all.length, st, flag: /2σ 밖/.test(document.getElementById('mt-body').textContent), cv: w.querySelectorAll('canvas[id^="mt-tr-"]').length, rows: w.querySelectorAll('[data-mt^="trdel:"]').length };
+      const o = { n: all.length, st, flag: /2σ 밖/.test(document.getElementById('mt-body').textContent), cv: w.querySelectorAll('canvas[id^="mt-tr-"]').length, ncv: MT_TR.length, sq: !!w.querySelector('#mt-body h3') && /시동 · 정지 품질/.test(document.getElementById('mt-body').textContent), rows: w.querySelectorAll('[data-mt^="trdel:"]').length };
       const dl = [], keep = window.appDownload; window.appDownload = (n, d) => dl.push([n, String(d)]);
       try { w.querySelector('[data-mt="tr:exp"]').click(); } finally { window.appDownload = keep; }
       o.file = dl[0] && dl[0][0]; const J = dl[0] ? JSON.parse(dl[0][1]) : {}; o.kind = J.kind; o.list = (J.list || []).length;
@@ -160,7 +160,7 @@ export async function run(page, t) {
       w.querySelector('[data-mt^="trdel:"]').click(); o.del = mtTrendAll().length;
       return o;
     });
-    t.ok(Z.n === 6 && Z.st.flag && Z.st.last === 15 && Z.flag && Z.cv === 6 && Z.rows === 6, `엔진 추세 — 비행 6 · TOT 차 마지막 ${Z.st.last}°C(앞 ${Z.st.m.toFixed(1)} ± ${Z.st.sd.toFixed(2)}) ⚠ 2σ 밖 · 그래프 ${Z.cv}`);
+    t.ok(Z.n === 6 && Z.st.flag && Z.st.last === 15 && Z.flag && Z.cv === Z.ncv && Z.cv >= 8 && Z.sq && Z.rows === 6, `엔진 추세 — 비행 6 · TOT 차 마지막 ${Z.st.last}°C(앞 ${Z.st.m.toFixed(1)} ± ${Z.st.sd.toFixed(2)}) ⚠ 2σ 밖 · 그래프 ${Z.cv}(항목 수만큼) · 시동 · 정지 품질 표`);
     t.ok(/\.json$/.test(Z.file) && Z.kind === 'mt-trend' && Z.list === 6 && Z.ask && Z.cleared === 0 && Z.imp === 6 && Z.after === 6 && Z.bad === -1 && Z.del1 === 6 && Z.del === 5,
       `내보내기(${Z.file}) · 화면에서 지우기(두 번 눌러) · 들여오기 · 하나 지우기(두 번 눌러) ${JSON.stringify(Z)}`);
 

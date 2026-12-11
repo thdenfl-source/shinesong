@@ -40,7 +40,7 @@ const MV_IND = { g: [[3, 'SIG'], [101, 'SO1'], [102, 'SO2'], [15, 'M6']], s: [[5
 const _mvKind = c => (+c >= 300 ? 's' : 'g');
 const MV_RCH = { 20: 'L', 21: 'V', 22: 'A', 23: 'R', 24: 'X' }, MV_RCN = { L: 'LAT', V: 'VERT', A: 'AVERT', R: 'RAD', X: 'AXL' };
 const MV_REG = { 1: 'GND 지상', 2: 'HOV 제자리', 3: 'SLOW 저속', 4: 'NORM 순항', 5: 'VH 고속' };
-const MV_ENGK = { 1: [1, 2, 3, 4, 5, 10], 2: [1, 6, 7, 8, 9, 10] }, MV_ENGN = ['BB', '1Ng?', '2Ng?', '1Np?', '2Np?', 'NB?'];   // 엔진 항목 이름은 CONFIG 경보 이름 차례로 추정
+const MV_ENGK = { 1: [1, 2, 3, 4, 5, 10], 2: [1, 6, 7, 8, 9, 10] }, MV_ENGN = ['BB', '1Ng', '2Ng', '1Np', '2Np', 'NB'];   // 엔진 항목 이름 — CONFIG 0x3100 의 차수 · 경보 이름으로 확인
 const _mvF = v => (Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(0) : String(+v.toPrecision(3))) : '—');
 const _mv3 = v => (Number.isFinite(v) ? +v.toPrecision(3) : null);
 
@@ -204,6 +204,9 @@ function _mvEval(F) {
   const flag = (k, lv, why) => { const o = fl[k] || (fl[k] = { k, lv, why: [] }); if (lv === 'exc') o.lv = 'exc'; o.why.push(why); };
   for (const [k, v] of Object.entries(M)) {
     const lim = _mvLimOf(k, L); if (lim > 0 && v > lim) flag(k, 'exc', `한계 ${lim} 넘음`);
+    const cl = mtCfgLimOf(F, k);   // HUMS 설정(CONFIG.HSD) 체제별 문턱 — 80h-maint-report.js
+    if (cl && cl.x != null && v > cl.x) flag(k, 'exc', `HUMS 설정 L3 ${_mvF(cl.x)} 넘음`);
+    else if (cl && cl.c != null && v > cl.c) flag(k, 'cau', `HUMS 설정 ${k.startsWith('cp') ? '경보' : 'L2'} ${_mvF(cl.c)} 넘음`);
     if (!_mvJudge(k)) continue;
     const prev = hist.map(s => _mvGet(s.vib, k)).filter(Number.isFinite);
     if (prev.length >= 4) {

@@ -158,9 +158,10 @@ function humsShow(H, name) {
 // ── 파일 받기 — zip(HUMS 폴더 통째) · MFLIT.HSD(+ INDEX.INX) ──
 const _hums = { H: null, name: '', src: null };
 // 파일 묶기 — zip 마다 한 묶음(그 안의 MFLIT · INDEX · IDENT) · 낱 파일은 모두 한 묶음
-//   → { groups: [{ name, mflit, index, ident, vib, fileTime }], err } (MFLIT 이 없는 묶음은 뺀다 · 하나도 없으면 err · vib = 진동 파일들 또는 null)
+//   → { groups: [{ name, mflit, index, ident, vib, logs, files, fileTime }], err } (MFLIT 이 없는 묶음은 뺀다 · 하나도 없으면 err · vib = 진동 파일들 또는 null)
 // HUMS 폴더에서 읽는 파일 — 비행 자료(MFLIT · INDEX · IDENT) + 진동(로터 RTB · 구동계 TRN · 엔진 ENG — 자동 ACI · 손 MCI · 🔧 정비 🌀 진동 80d-maint-vib.js)
-const HUMS_TAKE = /^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD|(RTB|TRN|ENG)[AM]CI\.HSD)$/;
+//   + HUMS 자체 기록(STATUS 이착륙 사건 · ERROR 오류 · ALERT 경보 · CONFIG 설정 — 🔧 정비 🩺 HUMS 상태 80h-maint-report.js)
+const HUMS_TAKE = /^(MFLIT\.HSD|INDEX\.INX|IDENT\.HSD|(RTB|TRN|ENG)[AM]CI\.HSD|(STATUS|ERROR|ALERT|CONFIG)\.HSD)$/;
 async function humsGather(files) {
   const G = [], loose = { name: '', P: {}, fileTime: 0 };
   const take = (P, n, data) => { const k = String(n).split(/[\\/]/).pop().toUpperCase(); if (HUMS_TAKE.test(k) && !P[k]) P[k] = data; };
@@ -174,7 +175,9 @@ async function humsGather(files) {
   }
   if (loose.name) G.push(loose);
   const vib = P => { const o = {}; for (const [k, f] of [['rtb', 'RTBACI'], ['trn', 'TRNACI'], ['eng', 'ENGACI'], ['rtbM', 'RTBMCI'], ['trnM', 'TRNMCI'], ['engM', 'ENGMCI']]) if (P[f + '.HSD']) o[k] = P[f + '.HSD']; return Object.keys(o).length ? o : null; };
-  const groups = G.filter(g => g.P['MFLIT.HSD']).map(g => ({ name: g.name, mflit: g.P['MFLIT.HSD'], index: g.P['INDEX.INX'] || null, ident: g.P['IDENT.HSD'] || null, vib: vib(g.P), fileTime: g.fileTime }));
+  const logs = P => { const o = {}; for (const k of ['STATUS', 'ERROR', 'ALERT', 'CONFIG']) if (P[k + '.HSD']) o[k.toLowerCase()] = P[k + '.HSD']; return Object.keys(o).length ? o : null; };
+  const groups = G.filter(g => g.P['MFLIT.HSD']).map(g => ({ name: g.name, mflit: g.P['MFLIT.HSD'], index: g.P['INDEX.INX'] || null, ident: g.P['IDENT.HSD'] || null, vib: vib(g.P), logs: logs(g.P),
+    files: Object.keys(g.P).sort(), fileTime: g.fileTime }));
   return { groups, err: groups.length ? '' : 'HUMS 비행 자료(MFLIT.HSD)를 찾지 못했습니다.\nHUMS 폴더를 묶은 zip 이나 MFLIT.HSD 를 고르세요.' };
 }
 // 기체 번호 — IDENT.HSD 글자에서(예: KUH 1001)

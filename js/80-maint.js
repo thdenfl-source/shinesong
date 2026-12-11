@@ -16,7 +16,7 @@ function mtLimRows() {
   const M = TUNE.kuhFlm.mgb, X = PIP_EXC;
   const FL = '교범 FLM — MGB 토크 한계', PIP = 'PIP EXCEEDANCE 와 같은 문턱', SIM = 'PIP 문턱 — 교범 수치가 없어 시뮬레이터 값',
     FD = 'FADEC(T700-701K)', BAND = 'PFD NR 띠(자동회전 RPM 띠)', MY = '기본값 — 교범 값이 아님(바꿀 수 있음)',
-    VB = 'HUMS 경보 문턱을 파일에서 읽지 못해 기본은 끔 — 단위는 ips 로 보임(확인 필요)';
+    VB = '기본은 끔 — CONFIG.HSD 를 함께 열면 HUMS 설정의 체제별 L2 · L3 문턱으로 따로 판정(🩺 HUMS 상태) · 단위는 ips 로 보임';
   return [
     ['h', '엔진 · 동력 한계'],
     ['tqCont', '엔진 TQ 연속(두 엔진)', M.aeoCont, '%', FL],
@@ -40,6 +40,8 @@ function mtLimRows() {
     ['split', 'TQ 분할(두 엔진 차) 주의', 10, '%', MY], ['splitS', 'TQ 분할 이어진 시간', 10, '초', MY],
     ['splitOei', 'TQ 분할 — FADEC 한 엔진 TOT 확장 문턱', FADEC.split, '%', FD],
     ['use1', '고출력 사용 시간 문턱 1', X.tqA, '%', PIP], ['use2', '고출력 사용 시간 문턱 2', X.tqB, '%', PIP],
+    ['h', '엔진 사이클(⏱ 비행시간 관리) — 부분 사이클: 돌다가 NG 가 높음을 넘은 뒤 낮음 아래로 내려갔다가 다시 높음을 넘음'],
+    ['cycHi', '부분 사이클 — NG 높음', 88, '%', MY], ['cycLo', '부분 사이클 — NG 낮음', 75, '%', MY],
     ['h', '비행 품질 — 접근(착륙 · 제자리 진입)'],
     ['gate', '접근 시작 높이(도착 높이 위)', 500, 'ft', MY],
     ['rod', '접근 강하율', 1000, 'fpm', MY],
@@ -128,7 +130,10 @@ function mtAnalyze(H, L = mtLim()) {
       if (!(g > 15 && g0 <= 15) && !(i === 0 && g > 15 && g < 60)) continue;
       let c = -1; for (let j = i; j < N && T(j) - T(i) <= 120; j++) if (ng(P[j]) >= 60) { c = j; break; }
       let pk = -999, pkI = i; for (let j = i; j <= Math.min(N - 1, c < 0 ? i + 120 : c + 2); j++) if (tgt(P[j]) > pk) { pk = tgt(P[j]); pkI = j; }
-      const st = { n, a: i, c, t: T(i), t60: c < 0 ? null : T(c) - T(i), pk, pkI, ok: c >= 0 };
+      // 점화(light-off) — TOT 가 시동 직전보다 100°C 오른 때까지
+      const t0g = Math.min(tgt(P[Math.max(0, i - 1)]), tgt(P[i])); let lo = null;
+      for (let j = i; j <= Math.min(N - 1, c < 0 ? i + 120 : c); j++) if (tgt(P[j]) >= t0g + 100) { lo = T(j) - T(i); break; }
+      const st = { n, a: i, c, t: T(i), t60: c < 0 ? null : T(c) - T(i), lo, pk, pkI, ok: c >= 0 };
       starts.push(st);
       if (!st.ok) add({ k: 'hung', lv: 'cau', n, a: i, b: Math.min(N - 1, i + 1), v: ng, src: 'FADEC', name: `${n}번 엔진 시동 — 120초 안에 NG 60% 에 못 미침(중단 · 걸림)` });
       if (pk > L.tgtSt) add({ k: 'hot', lv: pk > L.tgtHsp ? 'exc' : 'cau', n, a: pkI, b: pkI, v: tgt, unit: '°C', src: 'FADEC',
@@ -280,7 +285,8 @@ async function mtReadFiles(files, tz = 9) {
       const d = new Date(H.pts[0].t + tz * 3600e3), p2 = n => String(n).padStart(2, '0');
       const day = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
       out.push({ id: `${tail || 'KUH'}|${H.session ?? ''}|${H.pts[0].t}`, name: `${tail || 'KUH'} ${day} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} #${H.session ?? ''}`,
-        tail: tail || 'KUH', day, file: g.name, H, V: g.vib ? mtVibParse(g.vib, H.session) : null });   // 진동(80d-maint-vib.js) — 진동 파일에는 마지막 세션만 든다
+        tail: tail || 'KUH', day, file: g.name, H, V: g.vib ? mtVibParse(g.vib, H.session) : null,   // 진동(80d-maint-vib.js) — 진동 파일에는 마지막 세션만 든다
+        log: mtLogParse(g.logs, H.session, tz), files: g.files || [] });   // HUMS 자체 기록(STATUS · ERROR · ALERT · CONFIG — 80h-maint-report.js)
     }
   }
   return { flights: out, err: err || (bad.length && !out.length ? bad.join('\n') : ''), bad };
@@ -299,12 +305,16 @@ function mtSummary(F, A) {
     (D[k] || (D[k] = [])).push(p.x.tgt1 - p.x.tgt2);
   }
   const med = o => Object.fromEntries(Object.entries(o).map(([k, b]) => [k, { tgt: r1(_mtMed(b.tgt)), ng: r1(_mtMed(b.ng)), ff: r1(_mtMed(b.ff)), n: b.tgt.length }]));
-  const st = n => { const s = A.starts.find(x => x.n === n && x.ok); return s ? { pk: Math.round(s.pk), t60: r1(s.t60) } : null; };
+  // 시동 품질 — 첫 성공 시동의 최고 TOT · NG 60% 까지 · 점화까지(초) + 이 비행의 시동 수 · 걸림 · 고온 · 마지막 정지 전 식힘(초)
+  const st = n => { const s = A.starts.find(x => x.n === n && x.ok); return s ? { pk: Math.round(s.pk), t60: r1(s.t60), lo: s.lo == null ? null : r1(s.lo) } : null; };
+  const sq = n => { const S = A.starts.filter(x => x.n === n), sh = A.shuts.filter(x => x.n === n).pop();
+    return { sn: S.length, hung: S.filter(x => !x.ok).length, hot: A.ev.filter(e => e.k === 'hot' && e.n === n).length, cool: sh ? Math.round(sh.cool) : null }; };
+  const hr = mtHrOf(F);
   const airS = H.air.filter(Boolean).length, m = a => a.length ? Math.round(_mtMean(a)) : null;
   return { id: F.id, tail: F.tail, ses: H.session, t0: P[0].t, dur: Math.round((P[N - 1].t - P[0].t) / 1000), airS, legs: H.legs.length,
     exc: A.ev.filter(e => e.lv === 'exc').length, cau: A.ev.filter(e => e.lv === 'cau').length, fuel: r1(A.fuel.tot.f1 + A.fuel.tot.f2),
-    eng: A.eng ? [1, 2].map(n => ({ b: med(B[n]), st: st(n), mxTq: r1(A.mx[n].tq), mxTgt: Math.round(A.mx[n].tgt), mxNg: r1(A.mx[n].ng),
-      use1: A.use[n].s1, use2: A.use[n].s2, run: A.use[n].run })) : [],
+    eng: A.eng ? [1, 2].map(n => ({ b: med(B[n]), st: st(n), ...sq(n), cyc: hr.cyc[n - 1], mxTq: r1(A.mx[n].tq), mxTgt: Math.round(A.mx[n].tgt), mxNg: r1(A.mx[n].ng),
+      use1: A.use[n].s1, use2: A.use[n].s2, run: A.use[n].run })) : [], hr: hr.min,
     dTgt: Object.fromEntries(Object.entries(D).map(([k, a]) => [k, r1(_mtMed(a))])), split: { m: r1(A.split.m || 0), sd: r1(A.split.sd || 0) },
     appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)), vib: mtVibSum(F) };
 }
