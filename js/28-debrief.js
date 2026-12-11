@@ -610,10 +610,11 @@ function _fdrPersist() {
   return fdrStoreReady.then(() => _fdrPersist());               // 아직 여는 중이면 열린 뒤에
 }
 function fdrSavedList() { return (_fdrStore || []).slice(); }
-// 저장 비행 한 개 — 표본은 칸 배열로 줄인다(o: at · ac · ev · grade · t0)
-function _fdrPack(name, rows, o) {
+// 저장 비행 한 개 — 표본은 칸 배열로 줄인다(o: at · ac · ev · grade · t0 · f — 칸 이름(없으면 _FDR_F · HUMS 는 엔진 칸 FDR_ENG 를 더한다))
+function _fdrPack(name, rows, o = {}) {
+  const f = o.f || _FDR_F;
   return Object.assign({ name: String(name).slice(0, 60), at: Date.now(), ac: (typeof AC_TYPE !== 'undefined') ? AC_TYPE : '',
-    f: _FDR_F, rows: rows.map(r => _FDR_F.map(k => typeof r[k] === 'number' ? +r[k].toFixed(k === 'lat' || k === 'lon' ? 6 : 1) : r[k])), ev: [], grade: { a: -1, b: -1 } }, o);
+    rows: rows.map(r => f.map(k => typeof r[k] === 'number' ? +r[k].toFixed(k === 'lat' || k === 'lon' ? 6 : 1) : r[k])), ev: [], grade: { a: -1, b: -1 } }, o, { f });
 }
 function fdrSaveFlight(name) {
   if (!fdr.rows.length) { uiToast('저장할 기록이 없습니다'); return false; }

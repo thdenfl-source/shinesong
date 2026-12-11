@@ -164,6 +164,38 @@ function humsShow(H, name) {
   if (!_dbf.open) dbfOpen(); else dbfRender();
   _dbfMap(true); return true;
 }
+// ── 🔧 HUMS 분석 🎬 — 그 순간을 강평에서(80g-maint-train.js mtDbfGo) ──
+//   비행을 강평 저장 목록(IndexedDB — 28-debrief.js · 엔진 칸까지 · 같은 이름은 바꾼다)에 넣고 가려는 시각(초)을 sessionStorage humsDbfAt 에 적는다.
+//   HUMS 분석은 시작 화면 위에서 돈다 — 화면을 고르면(기종을 바꿔 다시 불러와도 같은 탭이면) 앱이 뜬 뒤 그 비행을 강평에 올리고 그 시각으로 옮긴다
+const HUMS_DBF_KEY = 'humsDbfAt';
+async function humsDbfQueue(H, name, at, txt) {
+  const rows = _fdrFromPts(H.pts); if (!rows) return false;
+  if (rows.length === H.pts.length) rows.forEach((r, i) => { r.gnd = !H.air[i]; });
+  await fdrStoreReady;
+  const k = rows.findIndex(r => r.t >= at), ev = _humsEvents(H).concat({ t: at, i: k < 0 ? rows.length - 1 : k, txt: '🎬 ' + txt, kind: 'warn' }).sort((a, b) => a.t - b.t);
+  const rec = _fdrPack(name, rows, { ac: 'aw189', t0: H.pts[0].t, ev, f: _FDR_F.concat(FDR_ENG.map(([q]) => q)) });
+  _fdrStore = (_fdrStore || []).filter(r => r.name !== rec.name); _fdrStore.unshift(rec); _fdrStore.length = Math.min(_fdrStore.length, FDR_SAVE_MAX);
+  if (!(await _fdrPersist())) return false;
+  try { sessionStorage.setItem(HUMS_DBF_KEY, JSON.stringify({ name: rec.name, at, txt })); } catch (e) { _swallow(e); return false; }
+  humsDbfWatch(); return true;
+}
+// 앱이 뜨면(잠금 풀림 · 고른 화면이 자리 잡음 — 14b-simgnd.js vfrStartDone) 한 번
+function humsDbfWatch() {
+  frameOn('humsDbf', () => {
+    let q = null; try { q = JSON.parse(sessionStorage.getItem(HUMS_DBF_KEY) || 'null'); } catch (e) { _swallow(e); }
+    if (!q) { frameOff('humsDbf'); return; }
+    if (window.gateLocked || !window.vfrStartDone) return;
+    frameOff('humsDbf'); sessionStorage.removeItem(HUMS_DBF_KEY);
+    fdrStoreReady.then(() => {
+      const i = fdrSavedList().findIndex(r => r.name === q.name); if (i < 0 || !fdrLoadFlight(i)) { uiToast('🎬 강평에 올릴 비행을 찾지 못했습니다', 'err'); return; }
+      const k = fdr.rows.findIndex(r => r.t >= q.at);
+      if (!_dbf.open) dbfOpen();
+      _dbfSeek(k < 0 ? fdr.rows.length - 1 : k); _dbfMap(true);
+      uiToast(`🎬 ${q.txt} — ▶ 3D 다시 보기로 그 순간을 봅니다`);
+    }).catch(_swallow);
+  }, 4);
+}
+appReady(() => { try { if (sessionStorage.getItem(HUMS_DBF_KEY)) humsDbfWatch(); } catch (e) { _swallow(e); } });
 
 // ── 파일 받기 — zip(HUMS 폴더 통째) · MFLIT.HSD(+ INDEX.INX) ──
 const _hums = { H: null, name: '', src: null };

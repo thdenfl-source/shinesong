@@ -55,12 +55,25 @@ function mtLimRows() {
     ['tdRod', '접지 강하율', 300, 'fpm', MY], ['tdKt', '접지 대지속도', 10, 'kt', MY],
     ['h', '비행 품질 — 제자리'],
     ['hovR', '위치 흔들림(95%)', 5, 'm', MY], ['hovAlt', '고도 흔들림(σ)', 3, 'ft', MY], ['hovTq', '토크 흔들림(σ)', 2, '%', MY],
+    ['h', '훈련 — 자동회전 · 한 엔진 훈련(🛟 훈련 · 해상)'],
+    ['atTq', '자동회전 — 로터 토크 이 아래(5초 넘게 · 강하)', 10, '%', MY],
+    ['atNrLo', '자동회전 NR 띠 — 아래', 95, '%', MY], ['atNrHi', '자동회전 NR 띠 — 위', 107, '%', MY],
+    ['atIas', '자동회전 목표 IAS', 75, 'kt', MY], ['atIasTol', '자동회전 IAS 허용(±)', 10, 'kt', MY],
+    ['atRec', '자동회전 — 출력 회복 최저 높이', 200, 'ft', MY],
+    ['otTq', '한 엔진 훈련 — 쉬는 엔진 TQ 이 아래(다른 엔진 30% 넘게)', 10, '%', MY], ['otAlt', '한 엔진 훈련 — 고도 잃음 허용', 300, 'ft', MY],
+    ['h', '해상 제자리 · 호이스트(🛟) — 전파 고도로'],
+    ['hoDur', '호이스트 후보 — 제자리 시간', 60, '초', MY], ['hoH', '호이스트 후보 — 전파 고도 이 아래', 200, 'ft', MY], ['hoSd', '전파 고도 흔들림(σ)', 3, 'ft', MY],
+    ['h', '평가 채점표(🎓) — 자동 판정 기준(평가관이 항목마다 바꿀 수 있다)'],
+    ['evAlt', '순항 고도 유지(95%)', 100, 'ft', MY], ['evIas', '순항 속도 유지(95%)', 10, 'kt', MY], ['evPass', '자동회전 · 한 엔진 훈련 합격 점수', 70, '점', MY],
     ['h', '진동 한계 — 정비 교범 · HUMS 지상국 값을 넣으세요(0 = 끔 · 이 기체 기록과 견주는 판정은 늘 한다 · 🌀 진동)'],
     ['vMr1', '주로터 1R(LAT · VERT · AVERT · 모든 체제)', 0, 'ips', VB], ['vMr4', '주로터 4R(블레이드 통과)', 0, 'ips', VB],
     ['vTrk', '주로터 블레이드 트랙 벌어짐', 0, 'HUMS 값', VB], ['vTr1', '꼬리로터 1T(RAD · AXL)', 0, 'ips', VB],
     ['vSo1', '꼬리 구동축 행어 SO1(축 불균형)', 0, 'HUMS 값', VB], ['vEng', '엔진 진동 BB', 0, 'ips', VB],
   ];
 }
+// 비행 품질 · 훈련 · 평가 기준 — ⚠ 한계 · 초과 탭의 '적용한 한계' 표에는 넣지 않는다(🎯 · 🛟 · 🎓 탭에 적는다)
+const MT_LIM_Q = new Set(['gate', 'rod', 'bank', 'iasUp', 'dTq', 'tdRod', 'tdKt', 'hovR', 'hovAlt', 'hovTq', 'atTq', 'atNrLo', 'atNrHi', 'atIas', 'atIasTol', 'atRec',
+  'otTq', 'otAlt', 'hoDur', 'hoH', 'hoSd', 'evAlt', 'evIas', 'evPass']);
 function mtCfg() { return lsJson(MT_KEY_CFG, {}) || {}; }
 function mtLim() {
   const L = {}, c = mtCfg();
@@ -321,7 +334,8 @@ function mtSummary(F, A) {
       use1: A.use[n].s1, use2: A.use[n].s2, run: A.use[n].run })) : [], hr: hr.min,
     dTgt: Object.fromEntries(Object.entries(D).map(([k, a]) => [k, r1(_mtMed(a))])), split: { m: r1(A.split.m || 0), sd: r1(A.split.sd || 0) },
     appr: m(A.appr.map(a => a.score)), hov: m(A.hov.map(h => h.score)), vib: mtVibSum(F),
-    pm: A.eng ? mtPerfSum(F, A.L) : null, ffr: A.eng ? mtFfSum(F, A) : null, oil: A.eng ? mtOilSum(F) : null };   // 🔥 OAT 보정 · PERF 대비 · 오일(80f-maint-eng.js)
+    pm: A.eng ? mtPerfSum(F, A.L) : null, ffr: A.eng ? mtFfSum(F, A) : null, oil: A.eng ? mtOilSum(F) : null,   // 🔥 OAT 보정 · PERF 대비 · 오일(80f-maint-eng.js)
+    tr: mtTnSum(F, A) };   // 🛟 자동회전 · 한 엔진 훈련 점수(80g-maint-train.js)
 }
 function mtTrendAll() { const a = lsJson(MT_KEY_TREND, []); return Array.isArray(a) ? a : []; }
 // 여럿을 한 번에(같은 비행 id 는 새 것으로) — 기록 폴더를 읽을 때 수백 개를 한 번만 적는다
