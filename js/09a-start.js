@@ -140,8 +140,11 @@ function openStartAirportPicker(resume, opt = {}) {
     document.removeEventListener('keydown', onKey, true);
     try { back.remove(); } catch (e) { _swallow(e); }
   };
+  // 건너뛰기 — 기본 공항 활주로 그대로. 지면 맞춤(_startGroundSettle)은 앱을 켤 때 4초만 도는데, 이 창에 머무는 동안 지형 고도가
+  //   늦게 들어오면 0ft(김포 59ft 땅속)에 남았다 — 처음 시작(되살린 자리 · 비행 중 다시 연 창이 아닐 때)이면 닫을 때 다시 4초 맞춘다
+  const skip = () => { close(); if (!opt.again && !resume) _startGroundSettle(); };
   function onKey(ev) {
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); skip(); }
     else if (ev.key === 'Enter') {
       const first = [...dlg.querySelectorAll('.start-apt-btn')].find(b => b.style.display !== 'none');
       if (first) { ev.preventDefault(); ev.stopPropagation(); first.click(); }
@@ -155,7 +158,7 @@ function openStartAirportPicker(resume, opt = {}) {
       openStartPosPicker(b.dataset.icao);   // 이어서 시작 자리(활주로 위 셋 · 5NM 공중 여섯)를 고른다
       return;
     }
-    if (ev.target.closest('.start-apt-skip')) close();
+    if (ev.target.closest('.start-apt-skip')) skip();
   });
   const q = dlg.querySelector('.start-apt-q');
   q.addEventListener('input', () => {

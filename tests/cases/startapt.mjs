@@ -115,10 +115,16 @@ export async function run(page, t) {
   await tab2.addInitScript(() => { try { sessionStorage.setItem('vfrUnlocked', '1'); } catch (e) { /* 없으면 그만 */ } });
   await tab2.goto(url); await ready(tab2);
   await tab2.waitForSelector('.start-apt', { timeout: 5000 }).catch(() => {});
+  // 창에 머무는 동안 지면 맞춤(09a-start.js — 켤 때 4초)이 끝난 뒤에야 지형 고도가 들어온 것처럼 — 맞춤을 멈추고 0ft 에 둔 채 건너뛴다
+  //   (2026-12-11 main CI 에서 바쁠 때 AGL −59ft(김포 땅속)로 남았다 — 이제 건너뛰기가 맞춤을 다시 4초 돌린다)
+  const late = await tab2.waitForFunction(() => typeof simGroundFt === 'function' && simGroundFt() > 10, null, { timeout: 15000 }).then(() => true, () => false);
+  if (late) await tab2.evaluate(() => { if (_startSettleT) clearTimeout(_startSettleT); _startSettleT = null; S.alt = 0; });
   await tab2.click('.start-apt-skip').catch(() => {});
   await tab2.waitForFunction(() => !document.querySelector('.start-apt'), null, { timeout: 5000 }).catch(() => {});
+  // 창이 닫힌 뒤 지면에 올라서기까지(09a-start.js _startGroundSettle — 바쁘면 조금 걸린다 · 위 고르기와 같은 조건)
+  await tab2.waitForFunction(() => typeof simGroundFt === 'function' && Math.abs(S.alt - simGroundFt()) < 1, null, { timeout: 8000 }).catch(() => {});
   const skip = await tab2.evaluate(() => { const r = startRunwayOf('RKSS'); return { dlg: !!document.querySelector('.start-apt'), d: distance(S.lat, S.lon, r.lat, r.lon), agl: S.alt - simGroundFt() }; });
-  t.ok(!skip.dlg && skip.d < 0.01 && Math.abs(skip.agl) < 1, `건너뛰면 김포 활주로 가운데 지면에서 시작한다 (${skip.d.toFixed(3)}NM · AGL ${skip.agl.toFixed(1)}ft)`);
+  t.ok(!skip.dlg && skip.d < 0.01 && Math.abs(skip.agl) < 1, `건너뛰면 김포 활주로 가운데 지면에서 시작한다 — 지형 고도가 늦게 들어와도 (${skip.d.toFixed(3)}NM · AGL ${skip.agl.toFixed(1)}ft · 늦게 ${late})`);
   // 지난번 상태(6시간 안의 스냅숏)를 적어 둔다 — 브라우저를 다시 열 때 되살릴 것
   const snap = await tab2.evaluate(() => {
     const a = AIRPORTS.find(x => x.ident === 'RKPC');
