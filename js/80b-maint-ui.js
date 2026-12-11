@@ -26,6 +26,14 @@ appStyleAdd('maint', String.raw`
 #mt-wrap .mt-tabs button { padding: 8px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; cursor: pointer; color: #9fb3c4; white-space: nowrap; }
 #mt-wrap .mt-tabs button.on { background: #070b10; border-color: #263646; color: #ffd9a8; margin-bottom: -1px; }
 #mt-wrap .mt-body { flex: 1; overflow: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+#mt-wrap .mt-tabs, #mt-wrap .mt-body, #mt-wrap .mt-msg { zoom: var(--mt-z, 1); }
+#mt-wrap .mt-fs { display: inline-flex; align-items: center; gap: 6px; }
+#mt-wrap .mt-fs-g { display: inline-flex; border: 1px solid #34495c; border-radius: 6px; overflow: hidden; }
+#mt-wrap .mt-fs-g button { padding: 6px 11px; border: 0; background: #152230; cursor: pointer; }
+#mt-wrap .mt-fs-g button + button { border-left: 1px solid #34495c; }
+#mt-wrap .mt-fs-g button:hover:not(:disabled) { background: #20364a; color: #fff; }
+#mt-wrap .mt-fs-g button:disabled { opacity: 0.35; cursor: default; }
+#mt-wrap .mt-fs-g .mt-fs-v { min-width: 56px; font-variant-numeric: tabular-nums; }
 #mt-wrap .mt-msg { flex: none; min-height: 20px; padding: 3px 12px; font-size: 12px; color: #9fb3c4; background: #0e1620; border-top: 1px solid #263646; white-space: pre-wrap; }
 #mt-wrap .mt-msg.err { color: #ff8a80; }
 #mt-wrap .mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; }
@@ -69,13 +77,13 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['cf', '⚙ 기준']];
+const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['tr', '📉 엔진 추세'], ['cf', '⚙ 기준']];
 const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
 const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
 const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
 const MT_FLIGHTS_MAX = 12;
 const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
-  lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0 };
+  lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
 const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: _mtClick, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
 // ── 열기 · 닫기 · 키 ──
@@ -142,10 +150,12 @@ function _mtRender() {
       ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
       ${ok && (F || _mt.tab === 'tr' || _mt.tab === 'cf') ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
       ${ok ? '<button type="button" class="mt-btn" data-mt="open">📂 HUMS 열기</button>' : ''}
+      <span class="mt-fs" role="group" aria-label="글씨 크기"><span class="mt-dim">글씨</span><span class="mt-fs-g"><button type="button" data-mt="fs:-" title="글씨 작게" aria-label="글씨 작게">−</button><button type="button" class="mt-fs-v" data-mt="fs:0" title="글씨 크기 — 누르면 100%">100%</button><button type="button" data-mt="fs:+" title="글씨 크게" aria-label="글씨 크게">＋</button></span></span>
       <button type="button" class="mt-btn mt-x" data-mt="x" title="닫고 시작 화면으로(Esc)">✕ 처음 화면</button></div>
     <div class="mt-tabs" role="tablist">${MT_TABS.map(([k, l]) => `<button type="button" role="tab" class="${k === _mt.tab ? 'on' : ''}" data-mt="tab:${k}" aria-selected="${k === _mt.tab}">${l}</button>`).join('')}</div>
     <div class="mt-body" id="mt-body"></div><div class="mt-msg ${_mt.err ? 'err' : ''}" id="mt-msg"></div>`;
   document.getElementById('mt-msg').textContent = _mt.msg;
+  _mtFzSet();
   _mtBody();
 }
 function _mtBody() {
@@ -189,6 +199,8 @@ function _mtClick(k, b) {
   const F = _mtF();
   if (a === 'tab') { _mt.tab = v; _mtRender(); }
   else if (a === 'ac') { _mt.ac = v; _mtRender(); }
+  else if (a === 'fs') mtFont(v === '+' ? 1 : v === '-' ? -1 : 0);
+  else if (a === 'hr') mtHrApply(v === 'undo');
   else if (a === 'ln') { if (_mt.lanes.has(v)) { if (_mt.lanes.size > 1) _mt.lanes.delete(v); } else _mt.lanes.add(v); _mtBody(); }
   else if (a === 'z') { if (v === 'all') { _mt.win = null; _mtDraw(); } else if (v === 'in') _mtZoom(0.5); else if (v === 'out') _mtZoom(2); else _mtPan(v === 'l' ? -0.25 : 0.25); }
   else if (a === 'ev' && F) { const e = F.A.ev[+v]; if (e) _mtGo(F, e.a, e.b, e.pkI); }
@@ -216,6 +228,7 @@ function _mtInit(w) {
     else if (t.dataset.mtsel === 'tail') { _mt.trTail = t.value; _mtBody(); }
     else if (t.dataset.mtsel === 'band') { _mt.trBand = +t.value; _mtBody(); }
     else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
+    else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
     else if (t.dataset.mtcf) {
       const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
       mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
@@ -251,6 +264,27 @@ function _mtInit(w) {
 }
 function _mtSoon() { if (_mt.raf) return; _mt.raf = requestAnimationFrame(() => { _mt.raf = 0; _mtDraw(); }); }
 window.addEventListener('resize', () => { if (_mtWin.isOpen()) _mtSoon(); });
+
+// ── 글씨 크기(− 100% ＋) — 탭 · 본문 · 알림 줄을 CSS zoom 으로 70~200%(10% 씩) · 이 기기에 기억(mtFont) ──
+//   위 막대(기종 · 비행 고르기 · 이 단추)는 그대로 둔다 · 그래프는 그만큼 화소를 늘려 그린다(canvasFit k — 흐려지지 않게)
+const MT_FZ = [0.7, 2];
+function mtFont(step) {
+  const z = step ? clamp(Math.round(_mt.fz * 10 + step) / 10, MT_FZ[0], MT_FZ[1]) : 1;
+  if (z === _mt.fz) return z;
+  const b = document.getElementById('mt-body'), y = b && b.scrollHeight > b.clientHeight ? b.scrollTop / b.scrollHeight : 0;
+  _mt.fz = z; if (z === 1) lsDel('mtFont'); else lsSet('mtFont', String(z));
+  _mtFzSet(); _mtDraw();
+  if (b) b.scrollTop = y * b.scrollHeight;   // 보던 자리 그대로(비율)
+  return z;
+}
+function _mtFzSet() {
+  const w = _mtWin.el(); if (!w) return;
+  w.style.setProperty('--mt-z', String(_mt.fz));
+  const q = k => w.querySelector(`.mt-fs [data-mt="fs:${k}"]`), v = q(0), lo = q('-'), hi = q('+');
+  if (v) v.textContent = Math.round(_mt.fz * 100) + '%';
+  if (lo) lo.disabled = _mt.fz <= MT_FZ[0];
+  if (hi) hi.disabled = _mt.fz >= MT_FZ[1];
+}
 
 // ── 시간 창(시계열) ──
 function _mtSpan(F) { const P = F.H.pts; return [P[0].t, P[P.length - 1].t]; }
@@ -313,7 +347,7 @@ function _mtTsHtml(F) {
 }
 function _mtTsDraw(F) {
   const c = document.getElementById('mt-ts'); if (!c || !F) return;
-  const fit = canvasFit(c); if (!fit) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, L = A.L, [t0, t1] = _mtWinT(F);
   const pl = _mtPadL * d, pr = W - _mtPadR * d, top = 14 * d, bot = H - 18 * d, X = t => pl + (t - t0) / (t1 - t0) * (pr - pl);
   const i0 = Math.max(0, _mtIdx(P, t0) - 1), i1 = Math.min(P.length - 1, _mtIdx(P, t1));
@@ -368,7 +402,7 @@ function _mtReadTxt(F, i) {
 // ── 항적(지도 없이 — 북쪽 위) ──
 function _mtTrkDraw(F, id = 'mt-trk') {
   const c = document.getElementById(id); if (!c || !F) return;
-  const fit = canvasFit(c); if (!fit) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, pad = 18 * d;
   let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity; P.forEach(p => { la0 = Math.min(la0, p.lat); la1 = Math.max(la1, p.lat); lo0 = Math.min(lo0, p.lon); lo1 = Math.max(lo1, p.lon); });
   const lat = (la0 + la1) / 2, lon = (lo0 + lo1) / 2, [hN, hE] = llNEm(la0, lo0, la1, lo1), k = Math.min((W - 2 * pad) / Math.max(50, hE), (H - 2 * pad) / Math.max(50, hN));
@@ -406,6 +440,7 @@ const MT_PAGE = {
   fu: { html: _mtFuHtml },
   tr: { html: _mtTrHtml, draw: _mtTrDraw },
   vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
+  hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
   cf: { html: _mtCfHtml },
 };
 function _mtOvHtml(F) {
@@ -476,7 +511,7 @@ function _mtExHtml(F) {
 }
 function _mtSpDraw(F) {
   const c = document.getElementById('mt-sp'); if (!c || !F || !F.A.eng) return;
-  const fit = canvasFit(c); if (!fit) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, L = F.A.L, I = F.A.split.idx, pad = 30 * d;
   let mx = 60; I.forEach(i => { mx = Math.max(mx, P[i].x.tq1 || 0, P[i].x.tq2 || 0); }); mx = Math.ceil(mx / 10) * 10 + 5;
   const sz = Math.min(W - 2 * pad, H - 2 * pad), ox = (W - sz) / 2, oy = H - pad, X = v => ox + v / mx * sz, Y = v => oy - v / mx * sz;
@@ -519,7 +554,7 @@ function _mtQHtml(F) {
 function _mtHvDraw(F) {
   const c = document.getElementById('mt-hv'); if (!c || !F) return;
   const hv = F.A.hov[_mt.hv] || F.A.hov[0]; if (!hv) return;
-  const fit = canvasFit(c); if (!fit) return;
+  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
   const { W, H, d } = fit, g = c.getContext('2d'), L = F.A.L, R = Math.max(3, hv.rMax * 1.15, L.hovR * 1.2), k = (Math.min(W, H) / 2 - 16 * d) / R, cx = W / 2, cy = H / 2;
   g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
   g.strokeStyle = '#1d2a36'; g.lineWidth = d; g.beginPath(); g.moveTo(cx - R * k, cy); g.lineTo(cx + R * k, cy); g.moveTo(cx, cy - R * k); g.lineTo(cx, cy + R * k); g.stroke();
@@ -591,7 +626,7 @@ function _mtTrDraw() {
   const { rows } = _mtTrSel(), b = _mt.trBand; if (!rows.length) return;
   MT_TR.forEach(([k, , , f]) => {
     const c = document.getElementById('mt-tr-' + k); if (!c) return;
-    const fit = canvasFit(c); if (!fit) return;
+    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
     const { W, H, d } = fit, g = c.getContext('2d'), V = rows.map(r => f(r, b)), S = V[0] ? V[0].length : 1, pl = 40 * d, pr = W - 8 * d, pt = 8 * d, pb = H - 16 * d;
     let mn = Infinity, mx = -Infinity; V.forEach(v => v.forEach(x => { if (Number.isFinite(x)) { mn = Math.min(mn, x); mx = Math.max(mx, x); } }));
     g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);

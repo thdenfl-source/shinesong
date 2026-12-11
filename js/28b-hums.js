@@ -256,7 +256,7 @@ try { appRegister({ humsPick }); } catch (e) { _swallow(e); }
 //   프로그램(80-maint.js 계산 · 80b-maint-ui.js 화면)은 index.html 에 type="text/plain" data-lazy="maint" 로 적혀 있어 처음 열 때 읽는다
 let _maintLoad = null;
 function maintOpen(ac) {
-  // 파일 넷을 함께 받고(async=false — 적힌 차례대로 돈다) · 모두 끝난 뒤에 열거나 못 읽었다고 알린다.
+  // 정비 파일(80-maint ~ 80e)을 함께 받고(async=false — 적힌 차례대로 돈다) · 모두 끝난 뒤에 열거나 못 읽었다고 알린다.
   //   다시 누르면 못 읽은 파일만 다시 받는다(읽힌 파일을 또 돌리면 맨 위 const 가 겹친다)
   _maintLoad = _maintLoad || Promise.all([...document.querySelectorAll('script[data-lazy="maint"]:not([data-done])')].map(tag => new Promise(ok => {
     const s = document.createElement('script'); s.src = tag.getAttribute('src'); s.async = false;

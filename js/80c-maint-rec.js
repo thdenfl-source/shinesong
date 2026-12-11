@@ -167,17 +167,18 @@ async function mtSnap() {
     const ac = (document.querySelector(`#gate-ac .gate-ac-btn[data-ac="${_mt.ac}"] b`) || {}).textContent || _mt.ac;
     const who = perFlight && F ? F.name : _mt.tab === 'tr' && _mt.trTail ? '기체 ' + _mt.trTail + ' · 저장한 비행' : ac;
     const made = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-    const W = Math.max(360, Math.round(body.getBoundingClientRect().width));
+    // 글씨 크기(mtFont)는 html2canvas 가 zoom 을 모르므로 — 복사본은 100% 로 펼치고(가로 W = 보이는 너비 ÷ 배율) 그만큼 크게 찍는다(보이는 그대로)
+    const z = _mt.fz || 1, W = Math.max(360, Math.round(body.getBoundingClientRect().width / z));
     const cv = await html2canvas(body, {
-      backgroundColor: '#070b10', scale: Math.min(2, Math.max(1, window.devicePixelRatio || 1)), logging: false,
+      backgroundColor: '#070b10', scale: Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * z, logging: false,
       scrollX: 0, scrollY: 0, windowWidth: innerWidth, windowHeight: Math.max(innerHeight, body.scrollHeight + 200),
       ignoreElements: el => !(el.contains(w) || w.contains(el) || (el.closest && el.closest('head'))),   // 정비 창 밖(앱 전체)은 복제하지 않는다
       onclone: (doc, el) => {
         const cw = doc.getElementById('mt-wrap');
-        if (cw) Object.assign(cw.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: W + 'px', height: 'auto' });
+        if (cw) { Object.assign(cw.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', width: W + 'px', height: 'auto' }); cw.style.setProperty('--mt-z', '1'); }
         Object.assign(el.style, { overflow: 'visible', flex: 'none', height: 'auto', padding: '14px 16px' });
         // 누르는 단추(내보내기 · 지우기 · 확대 · 기록 폴더 줄)는 그림에서 뺀다
-        el.querySelectorAll('[data-mt^="tr:"], [data-mt^="trdel:"], [data-mt^="z:"], [data-mt="csv"], [data-mt^="cf:"], [data-mt^="rec:"], .mt-rec').forEach(x => { x.style.display = 'none'; });
+        el.querySelectorAll('[data-mt^="tr:"], [data-mt^="trdel:"], [data-mt^="z:"], [data-mt="csv"], [data-mt^="cf:"], [data-mt^="rec:"], [data-mt^="hr:"], .mt-rec').forEach(x => { x.style.display = 'none'; });
         const hd = doc.createElement('div'), h1 = doc.createElement('b'), h2 = doc.createElement('span');
         hd.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid #263646';
         h1.style.cssText = 'color:#ffb15a;font-size:16px'; h1.textContent = '🔧 HUMS 정비 분석 — ' + tab[1];
