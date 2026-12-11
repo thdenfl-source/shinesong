@@ -1,8 +1,14 @@
 # 단순화 30 — 검사를 돌릴 준비(node · npm ci · 크로미움) 한 벌. ci.yml · slow.yml · deploy.yml · live.yml 이 함께 쓴다
 #   (예전에는 다섯 곳에 같은 단계를 복사해 두었고 · live · deploy 는 크로미움 캐시도 없었다)
 #   쓰는 법: actions/checkout 다음에  - uses: ./.github/actions/setup-pw
+#   관리 14 — with: { browser: webkit } 이면 크로미움 대신 WebKit(Safari 엔진)을 깐다(slow.yml 'Safari 스모크')
 name: 검사 준비(node · 크로미움)
 description: setup-node · npm ci · 크로미움 캐시/설치/시스템 라이브러리
+inputs:
+  browser:
+    description: 깔 브라우저(chromium · webkit)
+    required: false
+    default: chromium
 runs:
   using: composite
   steps:
@@ -19,12 +25,12 @@ runs:
       uses: actions/cache@v4
       with:
         path: ~/.cache/ms-playwright
-        key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        key: pw-${{ inputs.browser != 'chromium' && format('{0}-', inputs.browser) || '' }}${{ runner.os }}-${{ hashFiles('package-lock.json') }}   # 크로미움은 예전 키 그대로
     - name: 크로미움 설치
       if: steps.pwcache.outputs.cache-hit != 'true'
       shell: bash
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --with-deps ${{ inputs.browser }}
     - name: 크로미움 시스템 라이브러리
       if: steps.pwcache.outputs.cache-hit == 'true'
       shell: bash
-      run: npx playwright install-deps chromium
+      run: npx playwright install-deps ${{ inputs.browser }}

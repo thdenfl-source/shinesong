@@ -110,6 +110,8 @@
 
 ### 관리 도구 (docs/OPERATIONS.md)
 - 배포 태그 `deploy-YYYYMMDD-rN` 은 머지마다 저절로 생긴다 — 되돌리기는 docs/OPERATIONS.md '되돌리기'.
+- 월간 건강검진(관리 15 · 16): `.github/workflows/health.yml` 이 매달 1일 `tools/health.mjs` 보고서를 이슈로 올리고 `tools/prune-refs.mjs` 로 다 머지된 브랜치 · 오래된 배포 태그를 정리한다
+  (이 세션의 프록시는 브랜치 · 태그 지우기와 저장소 설정 쓰기를 막는다 — 손으로 지우지 말고 이 워크플로에 맡긴다) · Safari(WebKit) 스모크는 slow.yml(관리 14 · `BROWSER=webkit`).
 - 항공 자료(js/data)를 고치면 `js/data/aip-meta.js` 의 `amdt` · `checked` 도 고친다(새 파일이면 줄을 넣는다).
 - `node tests/check-globals.mjs` — 파일끼리 같은 전역 이름 · 검사 손잡이와 앱 이름 겹침 · 군더더기 typeof 가드(CI 가 돌린다) · `node tools/find-dead.mjs` — 안 쓰는 함수 후보 · `node tools/find-dead-css.mjs` — 안 쓰는 CSS 규칙 · !important 상한(66 — 늘리지 않는다).
 - 외부 라이브러리(vendor/)는 `vendor/vendor.json` 한 목록 — 판을 올리면 version · license 를 고치고 `node tools/check-vendor.mjs --write` · 새 판 · 취약점 조회는 `--online`(관리 6).

@@ -4,7 +4,7 @@
 //          node tests/run.mjs 홀딩 NAV   (이름으로 일부만)
 // 필요:   npm i -D playwright   (라이브러리는 vendor/ 사본을 그대로 쓴다)
 import os from 'node:os';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { openApp, buildEnv, EDITION, netStats, withAppHooks, CPU_SLOW } from './lib/env.mjs';
 import fs from 'node:fs';
 
@@ -30,12 +30,17 @@ function makeT() {
 }
 
 const EXE = process.env.CHROMIUM_PATH;   // 시스템 크로미움을 쓸 때
-const browser = withAppHooks(await chromium.launch({
+// 관리 14 — BROWSER=webkit 이면 Safari 엔진(WebKit)으로 돈다(아이패드 · 아이폰 사용자 — slow.yml 'Safari 스모크' · 주 1회)
+const WEBKIT = process.env.BROWSER === 'webkit';
+const browser = withAppHooks(await (WEBKIT ? webkit.launch({
+  env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' },
+}) : chromium.launch({
   ...(EXE ? { executablePath: EXE } : {}),
   args: ['--no-sandbox'],
   // 내려받는 파일 이름에 한글이 들어간다(🔧 정비 그림 등) — 로캘이 비면(C) Chromium 이 이름을 'download' 로 바꾼다
   env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' },
-}));   // 검사 손잡이(tests/lib/app-hooks.js)를 모든 검사 창에 먼저 넣는다(최적화 15)
+})));   // 검사 손잡이(tests/lib/app-hooks.js)를 모든 검사 창에 먼저 넣는다(최적화 15)
+if (WEBKIT) console.log(`WebKit(Safari 엔진) ${browser.version()} 로 돈다`);
 
 let total = 0, failed = 0;
 const TIMES = [];   // 관리 30 — 묶음마다 걸린 시간
