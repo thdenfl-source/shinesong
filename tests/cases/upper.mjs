@@ -5,7 +5,7 @@ export const name = '상부 콘솔';
 
 export async function run(page, t) {
   await page.evaluate(() => { localStorage.removeItem('ovhdState'); selectPanel('right', 'ovhd', true); });
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => { const w = document.getElementById('ovhd-wrap'); return w && w.getBoundingClientRect().width > 0; }, null, { timeout: 5000 });
   const info = await page.evaluate(() => {
     const w = document.getElementById('ovhd-wrap'), r = w.getBoundingClientRect();
     window._ovhdLog = [];
@@ -174,7 +174,7 @@ export async function run(page, t) {
 
   // ── TQS — PCD 레버(누름쇠) · 연료차단 · 화재소화 레버 → 엔진 상태 ──
   await page.evaluate(() => { localStorage.removeItem('ovhdState'); ovhdReset(); selectPanel('right', 'ovhd', true); });
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => !!document.querySelector('[data-ov="pcd1"] .ov-lvh'), null, { timeout: 5000 });
   const lvTop = () => page.evaluate(() => document.querySelector('[data-ov="pcd1"] .ov-lvh').style.top);
   const top0 = await lvTop();
   await press('[data-ov="pcd1"] [data-hz="p0"]');          // FLY 에서 OFF 를 누르면 IDLE 에서 멈춘다

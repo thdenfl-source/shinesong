@@ -51,6 +51,8 @@ function scanNames(list) {
       if ((m = ln.match(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/))) { kind = 'function'; names = [m[1]]; }
       else if ((m = ln.match(/^class\s+([A-Za-z_$][\w$]*)/))) { kind = 'class'; names = [m[1]]; }
       else if ((m = ln.match(/^(const|let|var)\s+(.*)$/))) { kind = m[1]; names = declNames(m[2]); }
+      // 관리 10 — 닫힌 함수로 묶은 파일(tools/scope-wrap.mjs)이 내놓는 이름도 전역이다
+      else if ((m = ln.match(/^ {2}Object\.assign\(self, \{([^}]*)\}\);/))) { kind = 'export'; names = m[1].split(',').map(x => x.trim()).filter(Boolean); }
       for (const n of names) { if (!seen.has(n)) seen.set(n, []); seen.get(n).push({ file: rel, line: i + 1, kind }); }
     });
   }
@@ -61,7 +63,7 @@ function overlaps(seen, page) {
   for (const [n, a] of seen) {
     const fs0 = new Set(a.map(x => x.file));
     if (a.length < 2) continue;
-    const lexical = a.some(x => x.kind !== 'function' && x.kind !== 'var');
+    const lexical = a.some(x => x.kind !== 'function' && x.kind !== 'var' && x.kind !== 'export');
     if (fs0.size < 2) continue;                    // 한 파일 안 — function 두 번은 넘기고 const 두 번은 문법 오류(check-syntax 가 잡는다)
     const where = a.map(x => `${x.file}:${x.line}(${x.kind})`).join(' · ');
     if (ALLOW[n]) { allowed++; if (LIST) console.log(`  허용 ${n} — ${ALLOW[n]} — ${where}`); continue; }

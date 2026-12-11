@@ -44,12 +44,12 @@ export async function run(page, t) {
   const shown = await tab.evaluate(() =>
     [...document.querySelectorAll('.start-apt-btn')].filter(b => b.style.display !== 'none').map(b => b.dataset.icao));
   await tab.keyboard.press('Enter');
-  await tab.waitForTimeout(300);
+  await tab.waitForSelector('.start-pos', { timeout: 5000 }).catch(() => {});
   // 이어서 시작 자리 고르기 창 — 아홉 칸(땅 셋 · 5NM 공중 여섯) · Enter 면 활주로 가운데
   const pos = await tab.evaluate(() => ({ dlg: !!document.querySelector('.start-pos'), n: document.querySelectorAll('.start-pos-btn').length, air: document.querySelectorAll('.start-pos-btn.air').length }));
   t.ok(pos.dlg && pos.n === 9 && pos.air === 6, `공항을 고르면 시작 자리 고르기 — 활주로 위 셋 · 5NM 공중 여섯 (${pos.n} · ${pos.air})`);
   await tab.keyboard.press('Enter');
-  await tab.waitForTimeout(200);
+  await tab.waitForFunction(() => !document.querySelector('.start-pos'), null, { timeout: 5000 }).catch(() => {});
   // 지형 고도가 늦게 들어와도 곧 지면에 올라선다(09a-start.js _startGroundSettle)
   await tab.waitForFunction(() => typeof simGroundFt === 'function' && Math.abs(S.alt - simGroundFt()) < 1, null, { timeout: 4000 }).catch(() => {});
   const picked = await tab.evaluate(() => {
@@ -116,7 +116,7 @@ export async function run(page, t) {
   await tab2.goto(url); await ready(tab2);
   await tab2.waitForSelector('.start-apt', { timeout: 5000 }).catch(() => {});
   await tab2.click('.start-apt-skip').catch(() => {});
-  await tab2.waitForTimeout(200);
+  await tab2.waitForFunction(() => !document.querySelector('.start-apt'), null, { timeout: 5000 }).catch(() => {});
   const skip = await tab2.evaluate(() => { const r = startRunwayOf('RKSS'); return { dlg: !!document.querySelector('.start-apt'), d: distance(S.lat, S.lon, r.lat, r.lon), agl: S.alt - simGroundFt() }; });
   t.ok(!skip.dlg && skip.d < 0.01 && Math.abs(skip.agl) < 1, `건너뛰면 김포 활주로 가운데 지면에서 시작한다 (${skip.d.toFixed(3)}NM · AGL ${skip.agl.toFixed(1)}ft)`);
   // 지난번 상태(6시간 안의 스냅숏)를 적어 둔다 — 브라우저를 다시 열 때 되살릴 것
@@ -139,7 +139,7 @@ export async function run(page, t) {
     skip: (document.querySelector('.start-apt-skip') || {}).textContent || '' }));
   t.ok(re.dlg, '브라우저를 다시 열면 지난 상태가 남아 있어도 출발 공항을 다시 묻는다');
   await tab3.click('.start-apt-skip').catch(() => {});
-  await tab3.waitForTimeout(200);
+  await tab3.waitForFunction(() => !document.querySelector('.start-apt'), null, { timeout: 5000 }).catch(() => {});
   const re2 = await tab3.evaluate(() => { const r = startRunwayOf(START_APT_DEF); return { dlg: !!document.querySelector('.start-apt'), d: distance(S.lat, S.lon, r.lat, r.lon), def: START_APT_DEF,
     ias: iasModeOn(), park: ovhdGet('parkBrake'), flt: ovhdGet('fltArmSw'), nose: ovhdGet('noseLock') }; });
   t.ok(!re2.dlg && re2.d < 0.01 && re2.def === 'RKSS',

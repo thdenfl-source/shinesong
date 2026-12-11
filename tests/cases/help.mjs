@@ -36,8 +36,8 @@ export async function run(page, t) {
   await appStarted(page);
   const Z = await page.evaluate(() => ({
     launched: _help.launched, empty: document.getElementById('help-overlay').childElementCount === 0,
-    noGuide: typeof HELP_GUIDE_HTML === 'undefined', fetched: performance.getEntriesByType('resource').some(e => /31b-help-guide/.test(e.name)),
-    plain: !!document.querySelector('script[data-lazy="help-guide"][type="text/plain"]'),
+    noGuide: typeof HELP_GUIDE_PARTS === 'undefined', fetched: performance.getEntriesByType('resource').some(e => /31[bc]-help-guide/.test(e.name)),
+    plain: document.querySelectorAll('script[data-lazy="help-guide"][type="text/plain"]').length === 2,
   }));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   t.ok(Z.launched === null && Z.empty && Z.noGuide && !Z.fetched && Z.plain, '켤 때 띄우지 않으면 창 그릇은 비어 있고 사용 안내 글(31b)은 받지도 않는다(text/plain 꼬리표만)');

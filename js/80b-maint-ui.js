@@ -6,7 +6,8 @@
 //   💾 기록 저장(이 컴퓨터의 기록 폴더 · 파일) · 🖼 그림 저장(탭을 PNG 로) — 80c-maint-rec.js
 //   계산은 80-maint.js. 시작 잠금 덮개(00-gate.js — 키를 붙잡는다)가 떠 있는 동안 키는 mtKey 만 받는다(Esc 닫기 · ←/→ · +/−).
 //   대화 상자(uiAlert 등)는 시작 화면 덮개 아래에 뜨므로 쓰지 않고 아래 알림 줄(mt-msg)에 적는다.
-appStyleAdd('maint', String.raw`
+(() => {   // 관리 10 — 이 파일 안에서만 쓰는 이름은 이 안에 둔다(전역 이름 줄이기 · tools/scope-wrap.mjs) · 바깥에서 쓰는 이름만 맨 끝에서 내놓는다
+  appStyleAdd('maint', String.raw`
 #mt-wrap { display: none; outline: none; position: fixed; inset: 0; z-index: 2147483200; flex-direction: column; background: #070b10; color: #dfe8f0;
   font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif; }
 #mt-wrap .mt-top { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 8px 12px; background: #0e1620; border-bottom: 1px solid #263646; }
@@ -77,77 +78,77 @@ appStyleAdd('maint', String.raw`
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['rp', '🗂 보고 · 자료'], ['cf', '⚙ 기준']];
-const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
-const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
-const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
-const MT_FLIGHTS_MAX = 12;
-const MT_NOF = new Set(['tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
-const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
-  lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
-const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
+  const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['rp', '🗂 보고 · 자료'], ['cf', '⚙ 기준']];
+  const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
+  const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
+  const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
+  const MT_FLIGHTS_MAX = 12;
+  const MT_NOF = new Set(['tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
+  const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
+    lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
+  const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
-// ── 열기 · 닫기 · 키 ──
-function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); mtRecInit(); return true; }
-function mtClose() { _mt.drag = null; _mtWin.close(); }
-function mtKey(e) {
-  if (e.type !== 'keydown') return;
-  if (e.key === 'Escape') { e.preventDefault(); if (_mt.drag) { _mt.drag = null; _mtDraw(); } else mtClose(); return; }
-  if (appKeyTyping(e) || (e.target && e.target.tagName === 'SELECT') || _mt.tab !== 'ts' || !_mtF()) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); _mtPan(e.key === 'ArrowLeft' ? -0.25 : 0.25); }
-  else if (e.key === '+' || e.key === '=') _mtZoom(0.5);
-  else if (e.key === '-' || e.key === '_') _mtZoom(2);
-}
-function _mtSay(msg, err = false) { _mt.msg = msg; _mt.err = err; const m = document.getElementById('mt-msg'); if (m) { m.textContent = msg; m.classList.toggle('err', err); } }
-const _mtF = () => _mt.F[_mt.cur] || null;
-const _mtHms = (F, t) => new Date(t + (F.H.tz ?? 9) * 3600e3).toISOString().slice(11, 19);
-const _mtMs = s => { s = Math.round(s); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const _mtR = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '—';
-const _mtLvHtml = lv => `<span class="mt-lv ${lv}">${{ exc: '초과', cau: '주의', ok: '정상' }[lv]}</span>`;
-const _mtScHtml = s => s == null ? '—' : `<span class="mt-sc ${s >= 85 ? 'mt-ok' : s >= 70 ? 'mt-cau' : 'mt-exc'}">${s}</span>`;
+  // ── 열기 · 닫기 · 키 ──
+  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); mtRecInit(); return true; }
+  function mtClose() { _mt.drag = null; _mtWin.close(); }
+  function mtKey(e) {
+    if (e.type !== 'keydown') return;
+    if (e.key === 'Escape') { e.preventDefault(); if (_mt.drag) { _mt.drag = null; _mtDraw(); } else mtClose(); return; }
+    if (appKeyTyping(e) || (e.target && e.target.tagName === 'SELECT') || _mt.tab !== 'ts' || !_mtF()) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); _mtPan(e.key === 'ArrowLeft' ? -0.25 : 0.25); }
+    else if (e.key === '+' || e.key === '=') _mtZoom(0.5);
+    else if (e.key === '-' || e.key === '_') _mtZoom(2);
+  }
+  function _mtSay(msg, err = false) { _mt.msg = msg; _mt.err = err; const m = document.getElementById('mt-msg'); if (m) { m.textContent = msg; m.classList.toggle('err', err); } }
+  const _mtF = () => _mt.F[_mt.cur] || null;
+  const _mtHms = (F, t) => new Date(t + (F.H.tz ?? 9) * 3600e3).toISOString().slice(11, 19);
+  const _mtMs = s => { s = Math.round(s); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const _mtR = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d) : '—';
+  const _mtLvHtml = lv => `<span class="mt-lv ${lv}">${{ exc: '초과', cau: '주의', ok: '정상' }[lv]}</span>`;
+  const _mtScHtml = s => s == null ? '—' : `<span class="mt-sc ${s >= 85 ? 'mt-ok' : s >= 70 ? 'mt-cau' : 'mt-exc'}">${s}</span>`;
 
-// ── 파일 ──
-function _mtPick(kind = 'hums') {
-  const w = _mtWin.el(), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (kind !== 'hums') inp.accept = '.json,application/json'; inp.style.display = 'none'; w.appendChild(inp);
-  inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f); else mtRecFiles(f); };
-  inp.addEventListener('cancel', () => inp.remove());
-  inp.click();
-}
-async function _mtLoad(files) {
-  if (!MT_AC[_mt.ac]) { _mtSay('이 기종의 HUMS 형식은 아직 준비 중입니다 — KUH-1CG 흰수리를 고르세요.', true); return 0; }
-  _mtSay('HUMS 를 읽는 중…');
-  let R; try { R = await mtReadFiles(files); } catch (e) { _swallow(e); _mtSay('HUMS 를 읽지 못했습니다 — ' + e.message, true); return 0; }
-  if (!R.flights.length) { _mtSay(R.err || 'HUMS 에서 비행을 찾지 못했습니다.', true); return 0; }
-  R.flights.forEach(F => {
-    F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A);
-    const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F);
-  });
-  _mt.F.sort((a, b) => a.H.pts[0].t - b.H.pts[0].t);
-  while (_mt.F.length > MT_FLIGHTS_MAX) _mt.F.shift();
-  _mt.cur = _mt.F.findIndex(x => x.id === R.flights[R.flights.length - 1].id); _mt.win = null; _mt.ct = null; _mt.hv = 0;
-  if (_mt.tab === 'cf') _mt.tab = 'ov';
-  _mtRender();
-  const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0);
-  _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
-  return R.flights.length;
-}
-// 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
-function _mtReanalyze() {
-  const ids = new Set(mtTrendAll().map(s => s.id));
-  _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F._ff = undefined; F.sum = mtSummary(F, F.A); });   // _ff(80f PERF 대비)는 A 로 셈한다
-  const up = _mt.F.filter(F => ids.has(F.id)).map(F => F.sum); if (up.length) mtTrendPutAll(up);
-}
+  // ── 파일 ──
+  function _mtPick(kind = 'hums') {
+    const w = _mtWin.el(), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (kind !== 'hums') inp.accept = '.json,application/json'; inp.style.display = 'none'; w.appendChild(inp);
+    inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f); else mtRecFiles(f); };
+    inp.addEventListener('cancel', () => inp.remove());
+    inp.click();
+  }
+  async function _mtLoad(files) {
+    if (!MT_AC[_mt.ac]) { _mtSay('이 기종의 HUMS 형식은 아직 준비 중입니다 — KUH-1CG 흰수리를 고르세요.', true); return 0; }
+    _mtSay('HUMS 를 읽는 중…');
+    let R; try { R = await mtReadFiles(files); } catch (e) { _swallow(e); _mtSay('HUMS 를 읽지 못했습니다 — ' + e.message, true); return 0; }
+    if (!R.flights.length) { _mtSay(R.err || 'HUMS 에서 비행을 찾지 못했습니다.', true); return 0; }
+    R.flights.forEach(F => {
+      F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A);
+      const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F);
+    });
+    _mt.F.sort((a, b) => a.H.pts[0].t - b.H.pts[0].t);
+    while (_mt.F.length > MT_FLIGHTS_MAX) _mt.F.shift();
+    _mt.cur = _mt.F.findIndex(x => x.id === R.flights[R.flights.length - 1].id); _mt.win = null; _mt.ct = null; _mt.hv = 0;
+    if (_mt.tab === 'cf') _mt.tab = 'ov';
+    _mtRender();
+    const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0);
+    _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
+    return R.flights.length;
+  }
+  // 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
+  function _mtReanalyze() {
+    const ids = new Set(mtTrendAll().map(s => s.id));
+    _mt.F.forEach(F => { F.A = mtAnalyze(F.H); F._ff = undefined; F.sum = mtSummary(F, F.A); });   // _ff(80f PERF 대비)는 A 로 셈한다
+    const up = _mt.F.filter(F => ids.has(F.id)).map(F => F.sum); if (up.length) mtTrendPutAll(up);
+  }
 
-// ── 그리기 틀 ──
-function _mtRender() {
-  const w = _mtWin.el(), ok = !!MT_AC[_mt.ac], F = _mtF(), ids = new Set(mtTrendAll().map(s => s.id)), un = _mt.F.filter(f => !ids.has(f.id)).length;
-  const acs = [...document.querySelectorAll('#gate-ac .gate-ac-btn')].map(b => [b.dataset.ac, (b.querySelector('b') || b).textContent.trim()]);
-  w.innerHTML = `<div class="mt-top"><b class="mt-logo">🔧 MAINTENANCE</b>
+  // ── 그리기 틀 ──
+  function _mtRender() {
+    const w = _mtWin.el(), ok = !!MT_AC[_mt.ac], F = _mtF(), ids = new Set(mtTrendAll().map(s => s.id)), un = _mt.F.filter(f => !ids.has(f.id)).length;
+    const acs = [...document.querySelectorAll('#gate-ac .gate-ac-btn')].map(b => [b.dataset.ac, (b.querySelector('b') || b).textContent.trim()]);
+    w.innerHTML = `<div class="mt-top"><b class="mt-logo">🔧 MAINTENANCE</b>
       <span class="mt-ac">${(acs.length ? acs : [['aw189', 'KUH-1CG']]).map(([k, n]) => `<button type="button" class="mt-btn ${k === _mt.ac ? 'on' : ''} ${MT_AC[k] ? '' : 'no'}" data-mt="ac:${k}" title="${MT_AC[k] ? escHtml(MT_AC[k]) : '이 기종의 HUMS 형식은 준비 중'}">${escHtml(n)}</button>`).join('')}</span>
       <span class="mt-sp"></span>
       ${ok && _mt.F.length ? `<select data-mtsel="f" aria-label="비행 고르기">${_mt.F.map((f, i) => `<option value="${i}" ${i === _mt.cur ? 'selected' : ''}>${ids.has(f.id) ? '✓ ' : ''}${escHtml(f.name)}</option>`).join('')}</select>` : ''}
       ${ok && F ? (ids.has(F.id) ? '<button type="button" class="mt-btn mt-done" data-mt="save" title="이 비행은 기록했습니다 — 누르면 다시 저장(덮어쓰기)">✓ 기록됨</button>'
-        : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
+          : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
       ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
       ${ok && F ? '<button type="button" class="mt-btn" data-mt="rp:print" title="이 비행을 A4 한 장 보고서로(🖨 인쇄 / PDF 저장)">🖨 보고서</button>' : ''}
       ${ok && (F || MT_NOF.has(_mt.tab)) ? '<button type="button" class="mt-btn" data-mt="snap" title="지금 탭을 그림(PNG)으로 저장 — 공유용">🖼 그림 저장</button>' : ''}
@@ -156,26 +157,26 @@ function _mtRender() {
       <button type="button" class="mt-btn mt-x" data-mt="x" title="닫고 시작 화면으로(Esc)">✕ 처음 화면</button></div>
     <div class="mt-tabs" role="tablist">${MT_TABS.map(([k, l]) => `<button type="button" role="tab" class="${k === _mt.tab ? 'on' : ''}" data-mt="tab:${k}" aria-selected="${k === _mt.tab}">${l}</button>`).join('')}</div>
     <div class="mt-body" id="mt-body"></div><div class="mt-msg ${_mt.err ? 'err' : ''}" id="mt-msg"></div>`;
-  document.getElementById('mt-msg').textContent = _mt.msg;
-  _mtFzSet();
-  _mtBody();
-}
-function _mtBody() {
-  const b = document.getElementById('mt-body'); if (!b) return;
-  if (!MT_AC[_mt.ac]) {
-    b.innerHTML = `<div class="mt-card"><h3>준비 중</h3>이 기종의 HUMS(비행 자료 기록) 형식은 아직 읽지 못합니다.
+    document.getElementById('mt-msg').textContent = _mt.msg;
+    _mtFzSet();
+    _mtBody();
+  }
+  function _mtBody() {
+    const b = document.getElementById('mt-body'); if (!b) return;
+    if (!MT_AC[_mt.ac]) {
+      b.innerHTML = `<div class="mt-card"><h3>준비 중</h3>이 기종의 HUMS(비행 자료 기록) 형식은 아직 읽지 못합니다.
       지금은 <b>KUH-1CG 흰수리</b>의 HUMS(MFLIT.HSD)만 분석합니다 — 위에서 KUH-1CG 를 고르세요.
       <div class="mt-note">다른 기종의 자료 형식(파일 · 항목 설명서나 샘플)을 주시면 같은 분석을 붙일 수 있습니다.</div></div>`;
-    return;
+      return;
+    }
+    const F = _mtF();
+    if (!F && !MT_NOF.has(_mt.tab)) { b.innerHTML = _mtDropHtml(); return; }
+    b.innerHTML = MT_PAGE[_mt.tab].html(F);
+    _mtDraw();
   }
-  const F = _mtF();
-  if (!F && !MT_NOF.has(_mt.tab)) { b.innerHTML = _mtDropHtml(); return; }
-  b.innerHTML = MT_PAGE[_mt.tab].html(F);
-  _mtDraw();
-}
-function _mtDraw() { const pg = MT_PAGE[_mt.tab], F = _mtF(); if (pg && pg.draw && _mtWin.isOpen()) pg.draw(F); }
-function _mtDropHtml() {
-  return `<div class="mt-drop" data-mt="open"><b>📂 HUMS 자료를 여세요</b>
+  function _mtDraw() { const pg = MT_PAGE[_mt.tab], F = _mtF(); if (pg && pg.draw && _mtWin.isOpen()) pg.draw(F); }
+  function _mtDropHtml() {
+    return `<div class="mt-drop" data-mt="open"><b>📂 HUMS 자료를 여세요</b>
       HUMS 폴더를 묶은 <b style="display:inline;font-size:inherit">zip</b>, 또는 <b style="display:inline;font-size:inherit">MFLIT.HSD</b>(+ INDEX.INX · IDENT.HSD)를 여기에 끌어 놓거나 눌러 고릅니다.<br>
       여러 비행(zip 여러 개)을 함께 고르면 모두 읽고, 한 MFLIT 에 비행이 여럿이면 나눠 읽습니다.</div>
     <div class="mt-grid" style="margin-top:12px">
@@ -188,172 +189,172 @@ function _mtDropHtml() {
     <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 확인한 뒤 💾 기록 저장을 누르면 그 비행의 요약(날짜 · 기체 번호 · 엔진 값 — 원자료 · 위치 없음)이
       이 컴퓨터의 기록 폴더(또는 내려받은 파일)에 남고 📉 엔진 추세에 들어갑니다. 🖼 그림 저장은 지금 탭을 PNG 로 남깁니다(공유용).
       한계 숫자와 출처는 ⚙ 기준 탭에 있습니다 — 비행 품질 기준은 교범 값이 아닌 기본값이라 바꿀 수 있습니다.</div>`;
-}
-
-// ── 누름 ──
-function _mtClick(k, b) {
-  if (k === 'open') { _mtPick('hums'); return; }
-  if (k === 'save') { mtRecSave([_mtF()]); return; }
-  if (k === 'saveall') { const ids = new Set(mtTrendAll().map(s => s.id)); mtRecSave(_mt.F.filter(f => !ids.has(f.id))); return; }
-  if (k === 'snap') { mtSnap(); return; }
-  if (k === 'share') { mtSnapShare(); return; }
-  const [a, v] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
-  const F = _mtF();
-  if (a === 'tab') { _mt.tab = v; _mtRender(); }
-  else if (a === 'ac') { _mt.ac = v; _mtRender(); }
-  else if (a === 'fs') mtFont(v === '+' ? 1 : v === '-' ? -1 : 0);
-  else if (a === 'hr') mtHrClick(v);
-  else if (a === 'ln') { if (_mt.lanes.has(v)) { if (_mt.lanes.size > 1) _mt.lanes.delete(v); } else _mt.lanes.add(v); _mtBody(); }
-  else if (a === 'z') { if (v === 'all') { _mt.win = null; _mtDraw(); } else if (v === 'in') _mtZoom(0.5); else if (v === 'out') _mtZoom(2); else _mtPan(v === 'l' ? -0.25 : 0.25); }
-  else if (a === 'ev' && F) { const e = F.A.ev[+v]; if (e) _mtGo(F, e.a, e.b, e.pkI); }
-  else if (a === 'ap' && F) { const o = F.A.appr[+v]; if (o) _mtGo(F, o.s, o.e, o.s); }
-  else if (a === 'hv' && F) { _mt.hv = +v; _mtBody(); }
-  else if (a === 'hvgo' && F) { const o = F.A.hov[+v]; if (o) _mtGo(F, o.a, o.b, o.a); }
-  else if (a === 'hsgo' && F) mtHsGo(F, +v);
-  else if (a === 'dbf' && F) mtDbfGo(F, v === 'ct' ? _mtIdx(F.H.pts, _mt.ct ?? _mtWinT(F)[0]) : +v);   // 🎬 그 순간 강평에서 — 80g-maint-train.js
-  else if (a === 'tn' && F) mtTnClick(F, v);
-  else if (a === 'evp') mtEvClick(v, b);
-  else if (a === 'rp') mtRpClick(F, v);   // 🗂 보고 · 자료 — 80i-maint-data.js
-  else if (a === 'csv' && F) _mtCsv(F);
-  else if (a === 'tr') {
-    if (v === 'exp') _mtExport();
-    else if (v === 'clr') {
-      if (Date.now() - _mt.clr > 4000) { _mt.clr = Date.now(); b.textContent = '정말 지울까요? 한 번 더 누르면 지웁니다'; b.classList.add('mt-warn'); return; }
-      mtTrendClear(); _mt.clr = 0; _mtSay('엔진 추세를 이 화면에서 모두 지웠습니다 — 컴퓨터의 기록 파일은 그대로입니다(🔄 다시 읽기 · 📂 불러오기로 되살린다).'); _mtBody();
-    }
   }
-  else if (a === 'trdel') mtRecDel(v, b);
-  else if (a === 'vb') mtVibPick(v);
-  else if (a === 'rec') mtRecClick(v);
-  else if (a === 'cf' && v === 'reset') { lsDel(MT_KEY_CFG); _mtReanalyze(); _mtSay('기준을 기본값으로 되돌리고 다시 분석했습니다.'); _mtBody(); }
-}
-function _mtInit(w) {
-  w.tabIndex = -1; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '정비 — HUMS 데이터 분석');
-  w.addEventListener('change', e => {
-    const t = e.target;
-    if (t.dataset.mtsel === 'f') { _mt.cur = +t.value; _mt.win = null; _mt.ct = null; _mt.hv = 0; _mtBody(); }
-    else if (t.dataset.mtsel === 'tail') { _mt.trTail = t.value; _mtBody(); }
-    else if (t.dataset.mtsel === 'band') { _mt.trBand = +t.value; _mtBody(); }
-    else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
-    else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
-    else if (t.dataset.mtrtb) mtRtbSet(t.dataset.mtrtb, t.value);   // 🎯 트랙 · 밸런스 도우미 — 80d-maint-vib.js
-    else if (t.dataset.mtev) mtEvSet(t.dataset.mtev, t.value);      // 🎓 평가 채점표 · 조종사 — 80g-maint-train.js
-    else if (t.dataset.mtrp) mtRpSet(t.dataset.mtrp, t.value);      // 🗂 기간 요약 기체 — 80i-maint-data.js
-    else if (t.dataset.mtcf) {
-      const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
-      mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
-      _mtReanalyze(); _mtSay(`기준을 바꿔 다시 분석했습니다 — ${def ? def[1] : t.dataset.mtcf} ${v === '' ? '기본값' : v}`); _mtBody();
+
+  // ── 누름 ──
+  function _mtClick(k, b) {
+    if (k === 'open') { _mtPick('hums'); return; }
+    if (k === 'save') { mtRecSave([_mtF()]); return; }
+    if (k === 'saveall') { const ids = new Set(mtTrendAll().map(s => s.id)); mtRecSave(_mt.F.filter(f => !ids.has(f.id))); return; }
+    if (k === 'snap') { mtSnap(); return; }
+    if (k === 'share') { mtSnapShare(); return; }
+    const [a, v] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+    const F = _mtF();
+    if (a === 'tab') { _mt.tab = v; _mtRender(); }
+    else if (a === 'ac') { _mt.ac = v; _mtRender(); }
+    else if (a === 'fs') mtFont(v === '+' ? 1 : v === '-' ? -1 : 0);
+    else if (a === 'hr') mtHrClick(v);
+    else if (a === 'ln') { if (_mt.lanes.has(v)) { if (_mt.lanes.size > 1) _mt.lanes.delete(v); } else _mt.lanes.add(v); _mtBody(); }
+    else if (a === 'z') { if (v === 'all') { _mt.win = null; _mtDraw(); } else if (v === 'in') _mtZoom(0.5); else if (v === 'out') _mtZoom(2); else _mtPan(v === 'l' ? -0.25 : 0.25); }
+    else if (a === 'ev' && F) { const e = F.A.ev[+v]; if (e) _mtGo(F, e.a, e.b, e.pkI); }
+    else if (a === 'ap' && F) { const o = F.A.appr[+v]; if (o) _mtGo(F, o.s, o.e, o.s); }
+    else if (a === 'hv' && F) { _mt.hv = +v; _mtBody(); }
+    else if (a === 'hvgo' && F) { const o = F.A.hov[+v]; if (o) _mtGo(F, o.a, o.b, o.a); }
+    else if (a === 'hsgo' && F) mtHsGo(F, +v);
+    else if (a === 'dbf' && F) mtDbfGo(F, v === 'ct' ? _mtIdx(F.H.pts, _mt.ct ?? _mtWinT(F)[0]) : +v);   // 🎬 그 순간 강평에서 — 80g-maint-train.js
+    else if (a === 'tn' && F) mtTnClick(F, v);
+    else if (a === 'evp') mtEvClick(v, b);
+    else if (a === 'rp') mtRpClick(F, v);   // 🗂 보고 · 자료 — 80i-maint-data.js
+    else if (a === 'csv' && F) _mtCsv(F);
+    else if (a === 'tr') {
+      if (v === 'exp') _mtExport();
+      else if (v === 'clr') {
+        if (Date.now() - _mt.clr > 4000) { _mt.clr = Date.now(); b.textContent = '정말 지울까요? 한 번 더 누르면 지웁니다'; b.classList.add('mt-warn'); return; }
+        mtTrendClear(); _mt.clr = 0; _mtSay('엔진 추세를 이 화면에서 모두 지웠습니다 — 컴퓨터의 기록 파일은 그대로입니다(🔄 다시 읽기 · 📂 불러오기로 되살린다).'); _mtBody();
+      }
     }
-    mtBkSoon();   // 설정(누계 · 기준 · 평가 · RTB)이 바뀌었으면 기록 폴더의 HUMS_설정.json 에도 — 80i-maint-data.js
-  });
-  w.addEventListener('dragover', e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); w.classList.add('mt-dragging'); } });
-  w.addEventListener('dragleave', e => { if (e.target === w || !w.contains(e.relatedTarget)) w.classList.remove('mt-dragging'); });
-  w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('mt-dragging'); const f = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : []; if (f.length) _mtLoad(f); });
-  // 시계열 캔버스 — 끌어 구간 확대 · 눌러(또는 마우스를 올려) 커서
-  w.addEventListener('pointerdown', e => {
-    if (e.target.id !== 'mt-ts' || !_mtF()) return;
-    const c = e.target, [x] = canvasPx(c, e); try { c.setPointerCapture(e.pointerId); } catch (er) { _swallow(er); }
-    _mt.drag = { x0: x, x1: x, id: e.pointerId };
-  });
-  w.addEventListener('pointermove', e => {
-    if (e.target.id !== 'mt-ts' || !_mtF()) return;
-    const [x] = canvasPx(e.target, e);
-    if (_mt.drag && _mt.drag.id === e.pointerId) _mt.drag.x1 = x;
-    else if (e.pointerType === 'mouse') _mt.ct = _mtTsT(e.target, x);
-    else return;
-    _mtSoon();
-  });
-  const up = e => {
-    const D = _mt.drag; if (!D || D.id !== e.pointerId) return; _mt.drag = null;
-    const c = document.getElementById('mt-ts'); if (!c) return;
-    const d = c.width / Math.max(1, c.clientWidth);
-    if (Math.abs(D.x1 - D.x0) > 8 * d) { const a = _mtTsT(c, Math.min(D.x0, D.x1)), b = _mtTsT(c, Math.max(D.x0, D.x1)); if (b - a >= 10e3) _mt.win = [a, b]; }
-    else _mt.ct = _mtTsT(c, D.x0);
-    _mtDraw();
-  };
-  w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
-}
-function _mtSoon() { if (_mt.raf) return; _mt.raf = requestAnimationFrame(() => { _mt.raf = 0; _mtDraw(); }); }
-window.addEventListener('resize', () => { if (_mtWin.isOpen()) _mtSoon(); });
-
-// ── 글씨 크기(− 100% ＋) — 탭 · 본문 · 알림 줄을 CSS zoom 으로 70~200%(10% 씩) · 이 기기에 기억(mtFont) ──
-//   위 막대(기종 · 비행 고르기 · 이 단추)는 그대로 둔다 · 그래프는 그만큼 화소를 늘려 그린다(canvasFit k — 흐려지지 않게)
-const MT_FZ = [0.7, 2];
-function mtFont(step) {
-  const z = step ? clamp(Math.round(_mt.fz * 10 + step) / 10, MT_FZ[0], MT_FZ[1]) : 1;
-  if (z === _mt.fz) return z;
-  const b = document.getElementById('mt-body'), y = b && b.scrollHeight > b.clientHeight ? b.scrollTop / b.scrollHeight : 0;
-  _mt.fz = z; if (z === 1) lsDel('mtFont'); else lsSet('mtFont', String(z));
-  _mtFzSet(); _mtDraw();
-  if (b) b.scrollTop = y * b.scrollHeight;   // 보던 자리 그대로(비율)
-  return z;
-}
-function _mtFzSet() {
-  const w = _mtWin.el(); if (!w) return;
-  w.style.setProperty('--mt-z', String(_mt.fz));
-  const q = k => w.querySelector(`.mt-fs [data-mt="fs:${k}"]`), v = q(0), lo = q('-'), hi = q('+');
-  if (v) v.textContent = Math.round(_mt.fz * 100) + '%';
-  if (lo) lo.disabled = _mt.fz <= MT_FZ[0];
-  if (hi) hi.disabled = _mt.fz >= MT_FZ[1];
-}
-
-// ── 시간 창(시계열) ──
-function _mtSpan(F) { const P = F.H.pts; return [P[0].t, P[P.length - 1].t]; }
-function _mtWinT(F) {
-  const [A, B] = _mtSpan(F), w = _mt.win;
-  if (!w || w[0] < A - 1 || w[1] > B + 1 || w[1] - w[0] < 10e3) _mt.win = [A, B];
-  return _mt.win;
-}
-function _mtSet(s, e, F) { const [A, B] = _mtSpan(F); if (s < A) { e += A - s; s = A; } if (e > B) { s -= e - B; e = B; } _mt.win = [Math.max(A, s), Math.min(B, e)]; }
-function _mtZoom(k) { const F = _mtF(); if (!F) return; const [a, b] = _mtWinT(F), c = _mt.ct != null && _mt.ct >= a && _mt.ct <= b ? _mt.ct : (a + b) / 2, h = Math.max(15e3, (b - a) * k / 2); _mtSet(c - h, c + h, F); _mtDraw(); }
-function _mtPan(f) { const F = _mtF(); if (!F) return; const [a, b] = _mtWinT(F), d = (b - a) * f; _mtSet(a + d, b + d, F); _mtDraw(); }
-function _mtGo(F, a, b, c) { const P = F.H.pts; _mt.tab = 'ts'; _mt.win = null; _mtSet(P[a].t - 30e3, P[b].t + 30e3, F); _mt.ct = P[c].t; _mtRender(); }
-function _mtIdx(P, t) { let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].t < t) lo = m + 1; else hi = m; } return lo; }
-const _mtPadL = 50, _mtPadR = 8;
-function _mtTsT(c, x) { const F = _mtF(), [a, b] = _mtWinT(F), d = c.width / Math.max(1, c.clientWidth), L = _mtPadL * d, R = c.width - _mtPadR * d; return a + clamp((x - L) / (R - L), 0, 1) * (b - a); }
-
-// ── 시계열 채널 ── s: [값(항목 이름 또는 함수), 색, 이름] · lim(L): [[값, 색]] · eng: 엔진 값이 있어야
-const _mtSplit = p => (p.x.tq1 || 0) - (p.x.tq2 || 0);
-const MT_LANES = [
-  { k: 'tq', l: 'TQ %', s: [['tq1', MT_C1, 'TQ1'], ['tq2', MT_C2, 'TQ2']], lim: L => [[L.tqCont, '#ffd23a'], [L.tq5, '#ff5a4f']], eng: 1 },
-  { k: 'tgt', l: 'TOT °C', s: [['tgt1', MT_C1, 'TOT1'], ['tgt2', MT_C2, 'TOT2']], lim: L => [[L.tgt1, '#ff5a4f']], eng: 1 },
-  { k: 'ng', l: 'NG %', s: [['ng1', MT_C1, 'NG1'], ['ng2', MT_C2, 'NG2']], lim: L => [[L.ng1, '#ffd23a']], eng: 1 },
-  { k: 'np', l: 'NP %', s: [['np1', MT_C1, 'NP1'], ['np2', MT_C2, 'NP2']], lim: L => [[L.np1, '#ffd23a']], eng: 1 },
-  { k: 'nr', l: 'NR %', s: [['nr', '#3cff6a', 'NR']], lim: L => [[L.nrLo, '#ffd23a'], [L.nrHi, '#ffd23a']] },
-  { k: 'split', l: 'TQ 분할 %', s: [[_mtSplit, '#e6e6e6', 'TQ1−TQ2']], lim: L => [[L.split, '#ffd23a'], [-L.split, '#ffd23a'], [0, '#3a4654']], eng: 1 },
-  { k: 'ff', l: '연료 흐름 pph', s: [['ff1', MT_C1, 'FF1'], ['ff2', MT_C2, 'FF2']], eng: 1 },
-  { k: 'ias', l: 'IAS · GS kt', s: [['ias', '#e6e6e6', 'IAS'], [p => _mtKt(p), '#7d8b99', 'GS']] },
-  { k: 'alt', l: '고도 ft(GPS)', s: [[p => _mtFt(p), '#4fc3f7', 'ALT']] },
-  { k: 'vs', l: '승강률 fpm', s: [['vs', '#c58bff', 'VS']], lim: () => [[0, '#3a4654']] },
-  { k: 'att', l: '피치 · 경사 °', s: [['pit', '#ffb000', '피치'], ['bnk', '#4fc3f7', '경사']], lim: () => [[0, '#3a4654']] },
-  { k: 'coll', l: '컬렉티브 %', s: [['coll', '#e6e6e6', 'COLL']], eng: 1 },
-  // has: 그 칸이 있는 자료에서만(28b-hums.js 가 2026-12 에 더 읽은 칸 — T1 · 오일 · 연료량 · 전파 고도)
-  { k: 'oat', l: '엔진 입구 T1 °C', s: [['t11', MT_C1, 'T1 1'], ['t12', MT_C2, 'T1 2']], has: 't11' },
-  { k: 'oilp', l: '오일 압력 psi', s: [['op1', MT_C1, 'OIL P1'], ['op2', MT_C2, 'OIL P2']], eng: 1, has: 'op1' },
-  { k: 'oilt', l: '오일 온도 °C', s: [['ot1', MT_C1, 'OIL T1'], ['ot2', MT_C2, 'OIL T2']], eng: 1, has: 'ot1' },
-  { k: 'fq', l: '연료량 lb', s: [['fq', '#3cff6a', 'FUEL']], has: 'fq' },
-  { k: 'ralt', l: '전파 고도 ft', s: [['ralt', '#4fc3f7', 'RA']], has: 'ralt' },
-];
-const _mtVal = (p, f) => typeof f === 'function' ? f(p) : p.x[f];
-function _mtLine(g, P, i0, i1, f, X, Y) {
-  g.beginPath(); let col = -1, mn = 0, mx = 0, on = false;
-  const dense = i1 - i0 > 2 * Math.abs(X(P[i1].t) - X(P[i0].t));
-  for (let i = i0; i <= i1; i++) {
-    const v = _mtVal(P[i], f); if (!Number.isFinite(v)) continue;
-    const x = X(P[i].t), y = Y(v);
-    if (!dense) { if (on) g.lineTo(x, y); else g.moveTo(x, y); on = true; continue; }
-    const cx = Math.round(x);
-    if (cx !== col) { if (col >= 0) { g.lineTo(col, mn); g.lineTo(col, mx); } col = cx; mn = mx = y; if (!on) { g.moveTo(cx, y); on = true; } }
-    else { mn = Math.min(mn, y); mx = Math.max(mx, y); }
+    else if (a === 'trdel') mtRecDel(v, b);
+    else if (a === 'vb') mtVibPick(v);
+    else if (a === 'rec') mtRecClick(v);
+    else if (a === 'cf' && v === 'reset') { lsDel(MT_KEY_CFG); _mtReanalyze(); _mtSay('기준을 기본값으로 되돌리고 다시 분석했습니다.'); _mtBody(); }
   }
-  if (dense && col >= 0) { g.lineTo(col, mn); g.lineTo(col, mx); }
-  g.stroke();
-}
-function _mtTsLanes(F) { return MT_LANES.filter(l => (!l.eng || F.A.eng) && (!l.has || F.H.pts.some(p => Number.isFinite(p.x[l.has])))); }
-function _mtTsHtml(F) {
-  const lanes = _mtTsLanes(F), on = lanes.filter(l => _mt.lanes.has(l.k)).length || 1;
-  const h = Math.max(320, Math.min(1100, on * 92 + 40));
-  return `<div class="mt-tools">${lanes.map(l => `<button type="button" class="mt-btn ${_mt.lanes.has(l.k) ? 'on' : ''}" data-mt="ln:${l.k}">${l.l}</button>`).join('')}</div>
+  function _mtInit(w) {
+    w.tabIndex = -1; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '정비 — HUMS 데이터 분석');
+    w.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.mtsel === 'f') { _mt.cur = +t.value; _mt.win = null; _mt.ct = null; _mt.hv = 0; _mtBody(); }
+      else if (t.dataset.mtsel === 'tail') { _mt.trTail = t.value; _mtBody(); }
+      else if (t.dataset.mtsel === 'band') { _mt.trBand = +t.value; _mtBody(); }
+      else if (t.dataset.mtsel === 'vb') mtVibPick(t.value);
+      else if (t.dataset.mthr) mtHrSet(t.dataset.mthr, t.value);
+      else if (t.dataset.mtrtb) mtRtbSet(t.dataset.mtrtb, t.value);   // 🎯 트랙 · 밸런스 도우미 — 80d-maint-vib.js
+      else if (t.dataset.mtev) mtEvSet(t.dataset.mtev, t.value);      // 🎓 평가 채점표 · 조종사 — 80g-maint-train.js
+      else if (t.dataset.mtrp) mtRpSet(t.dataset.mtrp, t.value);      // 🗂 기간 요약 기체 — 80i-maint-data.js
+      else if (t.dataset.mtcf) {
+        const v = t.value.trim(), def = mtLimRows().find(r => r[0] === t.dataset.mtcf);
+        mtCfgSet(t.dataset.mtcf, v === '' || !Number.isFinite(+v) || (def && +v === def[2]) ? null : +v);
+        _mtReanalyze(); _mtSay(`기준을 바꿔 다시 분석했습니다 — ${def ? def[1] : t.dataset.mtcf} ${v === '' ? '기본값' : v}`); _mtBody();
+      }
+      mtBkSoon();   // 설정(누계 · 기준 · 평가 · RTB)이 바뀌었으면 기록 폴더의 HUMS_설정.json 에도 — 80i-maint-data.js
+    });
+    w.addEventListener('dragover', e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); w.classList.add('mt-dragging'); } });
+    w.addEventListener('dragleave', e => { if (e.target === w || !w.contains(e.relatedTarget)) w.classList.remove('mt-dragging'); });
+    w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('mt-dragging'); const f = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : []; if (f.length) _mtLoad(f); });
+    // 시계열 캔버스 — 끌어 구간 확대 · 눌러(또는 마우스를 올려) 커서
+    w.addEventListener('pointerdown', e => {
+      if (e.target.id !== 'mt-ts' || !_mtF()) return;
+      const c = e.target, [x] = canvasPx(c, e); try { c.setPointerCapture(e.pointerId); } catch (er) { _swallow(er); }
+      _mt.drag = { x0: x, x1: x, id: e.pointerId };
+    });
+    w.addEventListener('pointermove', e => {
+      if (e.target.id !== 'mt-ts' || !_mtF()) return;
+      const [x] = canvasPx(e.target, e);
+      if (_mt.drag && _mt.drag.id === e.pointerId) _mt.drag.x1 = x;
+      else if (e.pointerType === 'mouse') _mt.ct = _mtTsT(e.target, x);
+      else return;
+      _mtSoon();
+    });
+    const up = e => {
+      const D = _mt.drag; if (!D || D.id !== e.pointerId) return; _mt.drag = null;
+      const c = document.getElementById('mt-ts'); if (!c) return;
+      const d = c.width / Math.max(1, c.clientWidth);
+      if (Math.abs(D.x1 - D.x0) > 8 * d) { const a = _mtTsT(c, Math.min(D.x0, D.x1)), b = _mtTsT(c, Math.max(D.x0, D.x1)); if (b - a >= 10e3) _mt.win = [a, b]; }
+      else _mt.ct = _mtTsT(c, D.x0);
+      _mtDraw();
+    };
+    w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
+  }
+  function _mtSoon() { if (_mt.raf) return; _mt.raf = requestAnimationFrame(() => { _mt.raf = 0; _mtDraw(); }); }
+  window.addEventListener('resize', () => { if (_mtWin.isOpen()) _mtSoon(); });
+
+  // ── 글씨 크기(− 100% ＋) — 탭 · 본문 · 알림 줄을 CSS zoom 으로 70~200%(10% 씩) · 이 기기에 기억(mtFont) ──
+  //   위 막대(기종 · 비행 고르기 · 이 단추)는 그대로 둔다 · 그래프는 그만큼 화소를 늘려 그린다(canvasFit k — 흐려지지 않게)
+  const MT_FZ = [0.7, 2];
+  function mtFont(step) {
+    const z = step ? clamp(Math.round(_mt.fz * 10 + step) / 10, MT_FZ[0], MT_FZ[1]) : 1;
+    if (z === _mt.fz) return z;
+    const b = document.getElementById('mt-body'), y = b && b.scrollHeight > b.clientHeight ? b.scrollTop / b.scrollHeight : 0;
+    _mt.fz = z; if (z === 1) lsDel('mtFont'); else lsSet('mtFont', String(z));
+    _mtFzSet(); _mtDraw();
+    if (b) b.scrollTop = y * b.scrollHeight;   // 보던 자리 그대로(비율)
+    return z;
+  }
+  function _mtFzSet() {
+    const w = _mtWin.el(); if (!w) return;
+    w.style.setProperty('--mt-z', String(_mt.fz));
+    const q = k => w.querySelector(`.mt-fs [data-mt="fs:${k}"]`), v = q(0), lo = q('-'), hi = q('+');
+    if (v) v.textContent = Math.round(_mt.fz * 100) + '%';
+    if (lo) lo.disabled = _mt.fz <= MT_FZ[0];
+    if (hi) hi.disabled = _mt.fz >= MT_FZ[1];
+  }
+
+  // ── 시간 창(시계열) ──
+  function _mtSpan(F) { const P = F.H.pts; return [P[0].t, P[P.length - 1].t]; }
+  function _mtWinT(F) {
+    const [A, B] = _mtSpan(F), w = _mt.win;
+    if (!w || w[0] < A - 1 || w[1] > B + 1 || w[1] - w[0] < 10e3) _mt.win = [A, B];
+    return _mt.win;
+  }
+  function _mtSet(s, e, F) { const [A, B] = _mtSpan(F); if (s < A) { e += A - s; s = A; } if (e > B) { s -= e - B; e = B; } _mt.win = [Math.max(A, s), Math.min(B, e)]; }
+  function _mtZoom(k) { const F = _mtF(); if (!F) return; const [a, b] = _mtWinT(F), c = _mt.ct != null && _mt.ct >= a && _mt.ct <= b ? _mt.ct : (a + b) / 2, h = Math.max(15e3, (b - a) * k / 2); _mtSet(c - h, c + h, F); _mtDraw(); }
+  function _mtPan(f) { const F = _mtF(); if (!F) return; const [a, b] = _mtWinT(F), d = (b - a) * f; _mtSet(a + d, b + d, F); _mtDraw(); }
+  function _mtGo(F, a, b, c) { const P = F.H.pts; _mt.tab = 'ts'; _mt.win = null; _mtSet(P[a].t - 30e3, P[b].t + 30e3, F); _mt.ct = P[c].t; _mtRender(); }
+  function _mtIdx(P, t) { let lo = 0, hi = P.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (P[m].t < t) lo = m + 1; else hi = m; } return lo; }
+  const _mtPadL = 50, _mtPadR = 8;
+  function _mtTsT(c, x) { const F = _mtF(), [a, b] = _mtWinT(F), d = c.width / Math.max(1, c.clientWidth), L = _mtPadL * d, R = c.width - _mtPadR * d; return a + clamp((x - L) / (R - L), 0, 1) * (b - a); }
+
+  // ── 시계열 채널 ── s: [값(항목 이름 또는 함수), 색, 이름] · lim(L): [[값, 색]] · eng: 엔진 값이 있어야
+  const _mtSplit = p => (p.x.tq1 || 0) - (p.x.tq2 || 0);
+  const MT_LANES = [
+    { k: 'tq', l: 'TQ %', s: [['tq1', MT_C1, 'TQ1'], ['tq2', MT_C2, 'TQ2']], lim: L => [[L.tqCont, '#ffd23a'], [L.tq5, '#ff5a4f']], eng: 1 },
+    { k: 'tgt', l: 'TOT °C', s: [['tgt1', MT_C1, 'TOT1'], ['tgt2', MT_C2, 'TOT2']], lim: L => [[L.tgt1, '#ff5a4f']], eng: 1 },
+    { k: 'ng', l: 'NG %', s: [['ng1', MT_C1, 'NG1'], ['ng2', MT_C2, 'NG2']], lim: L => [[L.ng1, '#ffd23a']], eng: 1 },
+    { k: 'np', l: 'NP %', s: [['np1', MT_C1, 'NP1'], ['np2', MT_C2, 'NP2']], lim: L => [[L.np1, '#ffd23a']], eng: 1 },
+    { k: 'nr', l: 'NR %', s: [['nr', '#3cff6a', 'NR']], lim: L => [[L.nrLo, '#ffd23a'], [L.nrHi, '#ffd23a']] },
+    { k: 'split', l: 'TQ 분할 %', s: [[_mtSplit, '#e6e6e6', 'TQ1−TQ2']], lim: L => [[L.split, '#ffd23a'], [-L.split, '#ffd23a'], [0, '#3a4654']], eng: 1 },
+    { k: 'ff', l: '연료 흐름 pph', s: [['ff1', MT_C1, 'FF1'], ['ff2', MT_C2, 'FF2']], eng: 1 },
+    { k: 'ias', l: 'IAS · GS kt', s: [['ias', '#e6e6e6', 'IAS'], [p => _mtKt(p), '#7d8b99', 'GS']] },
+    { k: 'alt', l: '고도 ft(GPS)', s: [[p => _mtFt(p), '#4fc3f7', 'ALT']] },
+    { k: 'vs', l: '승강률 fpm', s: [['vs', '#c58bff', 'VS']], lim: () => [[0, '#3a4654']] },
+    { k: 'att', l: '피치 · 경사 °', s: [['pit', '#ffb000', '피치'], ['bnk', '#4fc3f7', '경사']], lim: () => [[0, '#3a4654']] },
+    { k: 'coll', l: '컬렉티브 %', s: [['coll', '#e6e6e6', 'COLL']], eng: 1 },
+    // has: 그 칸이 있는 자료에서만(28b-hums.js 가 2026-12 에 더 읽은 칸 — T1 · 오일 · 연료량 · 전파 고도)
+    { k: 'oat', l: '엔진 입구 T1 °C', s: [['t11', MT_C1, 'T1 1'], ['t12', MT_C2, 'T1 2']], has: 't11' },
+    { k: 'oilp', l: '오일 압력 psi', s: [['op1', MT_C1, 'OIL P1'], ['op2', MT_C2, 'OIL P2']], eng: 1, has: 'op1' },
+    { k: 'oilt', l: '오일 온도 °C', s: [['ot1', MT_C1, 'OIL T1'], ['ot2', MT_C2, 'OIL T2']], eng: 1, has: 'ot1' },
+    { k: 'fq', l: '연료량 lb', s: [['fq', '#3cff6a', 'FUEL']], has: 'fq' },
+    { k: 'ralt', l: '전파 고도 ft', s: [['ralt', '#4fc3f7', 'RA']], has: 'ralt' },
+  ];
+  const _mtVal = (p, f) => typeof f === 'function' ? f(p) : p.x[f];
+  function _mtLine(g, P, i0, i1, f, X, Y) {
+    g.beginPath(); let col = -1, mn = 0, mx = 0, on = false;
+    const dense = i1 - i0 > 2 * Math.abs(X(P[i1].t) - X(P[i0].t));
+    for (let i = i0; i <= i1; i++) {
+      const v = _mtVal(P[i], f); if (!Number.isFinite(v)) continue;
+      const x = X(P[i].t), y = Y(v);
+      if (!dense) { if (on) g.lineTo(x, y); else g.moveTo(x, y); on = true; continue; }
+      const cx = Math.round(x);
+      if (cx !== col) { if (col >= 0) { g.lineTo(col, mn); g.lineTo(col, mx); } col = cx; mn = mx = y; if (!on) { g.moveTo(cx, y); on = true; } }
+      else { mn = Math.min(mn, y); mx = Math.max(mx, y); }
+    }
+    if (dense && col >= 0) { g.lineTo(col, mn); g.lineTo(col, mx); }
+    g.stroke();
+  }
+  function _mtTsLanes(F) { return MT_LANES.filter(l => (!l.eng || F.A.eng) && (!l.has || F.H.pts.some(p => Number.isFinite(p.x[l.has])))); }
+  function _mtTsHtml(F) {
+    const lanes = _mtTsLanes(F), on = lanes.filter(l => _mt.lanes.has(l.k)).length || 1;
+    const h = Math.max(320, Math.min(1100, on * 92 + 40));
+    return `<div class="mt-tools">${lanes.map(l => `<button type="button" class="mt-btn ${_mt.lanes.has(l.k) ? 'on' : ''}" data-mt="ln:${l.k}">${l.l}</button>`).join('')}</div>
     <div class="mt-tools"><button type="button" class="mt-btn" data-mt="z:in">＋ 확대</button><button type="button" class="mt-btn" data-mt="z:out">− 축소</button>
       <button type="button" class="mt-btn" data-mt="z:l">◀</button><button type="button" class="mt-btn" data-mt="z:r">▶</button><button type="button" class="mt-btn" data-mt="z:all">전체</button>
       <button type="button" class="mt-btn" data-mt="dbf:ct" title="커서(없으면 보이는 구간 처음) 시각을 강평에서 — 3D · PFD 다시 보기">🎬 커서 시각 강평에서</button>
@@ -362,118 +363,118 @@ function _mtTsHtml(F) {
     <canvas id="mt-ts" style="height:${h}px" aria-label="HUMS 시계열"></canvas>
     <div class="mt-read" id="mt-read"></div>
     <div class="mt-note">끌어서 구간 확대 · 눌러(마우스는 올려) 커서 · ←/→ 옮기기 · +/− 확대 · 위 띠 = 비행 구간(⛽ 연료 탭과 같은 색) · 고도는 GPS 고도(해면 위)입니다.</div>`;
-}
-function _mtTsDraw(F) {
-  const c = document.getElementById('mt-ts'); if (!c || !F) return;
-  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-  const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, L = A.L, [t0, t1] = _mtWinT(F);
-  const pl = _mtPadL * d, pr = W - _mtPadR * d, top = 14 * d, bot = H - 18 * d, X = t => pl + (t - t0) / (t1 - t0) * (pr - pl);
-  const i0 = Math.max(0, _mtIdx(P, t0) - 1), i1 = Math.min(P.length - 1, _mtIdx(P, t1));
-  const lanes = _mtTsLanes(F).filter(l => _mt.lanes.has(l.k)), lh = (bot - top) / Math.max(1, lanes.length);
-  g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
-  // 비행 구간 띠
-  const col = {}; MT_PH.forEach(([k, , cc]) => { col[k] = cc; });
-  for (let i = i0; i < i1; i++) { const k = A.fuel.ph[i]; if (!k) continue; g.fillStyle = col[k]; g.fillRect(X(P[i].t), 2 * d, Math.max(1, X(P[i + 1].t) - X(P[i].t) + 0.5), 8 * d); }
-  // 사건
-  A.ev.forEach(e => { const a = P[e.a].t, b = P[e.b].t + 1000; if (b < t0 || a > t1) return;
-    g.fillStyle = e.lv === 'exc' ? 'rgba(255,58,42,0.16)' : 'rgba(255,210,58,0.11)'; g.fillRect(X(a), top, Math.max(2 * d, X(b) - X(a)), bot - top);
-    g.fillStyle = e.lv === 'exc' ? '#ff3a2a' : '#ffd23a'; g.fillRect(X(a), top - 3 * d, Math.max(2 * d, X(b) - X(a)), 3 * d); });
-  g.font = `${11 * d}px sans-serif`; g.textBaseline = 'top';
-  const step = Math.max(1, Math.floor((i1 - i0) / 1500));
-  lanes.forEach((ln, li) => {
-    const y0 = top + li * lh, y1 = y0 + lh - 4 * d, lim = ln.lim ? ln.lim(L) : [];
-    let mn = Infinity, mx = -Infinity;
-    for (let i = i0; i <= i1; i += step) ln.s.forEach(([f]) => { const v = _mtVal(P[i], f); if (Number.isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } });
-    lim.forEach(([v]) => { mn = Math.min(mn, v); mx = Math.max(mx, v); });
-    if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
-    if (mx - mn < 1e-6) { mx += 1; mn -= 1; }
-    const pad = (mx - mn) * 0.06; mn -= pad; mx += pad;
-    const Y = v => y1 - (v - mn) / (mx - mn) * (y1 - y0 - 12 * d);
-    g.strokeStyle = '#1d2a36'; g.lineWidth = d; g.beginPath(); g.moveTo(pl, y1 + 2 * d); g.lineTo(pr, y1 + 2 * d); g.stroke();
-    g.setLineDash([5 * d, 4 * d]); lim.forEach(([v, cc]) => { g.strokeStyle = cc; g.beginPath(); g.moveTo(pl, Y(v)); g.lineTo(pr, Y(v)); g.stroke(); }); g.setLineDash([]);
-    g.lineWidth = 1.4 * d; ln.s.forEach(([f, cc]) => { g.strokeStyle = cc; _mtLine(g, P, i0, i1, f, X, Y); });
-    g.fillStyle = '#ffd9a8'; g.textAlign = 'left'; g.fillText(ln.l, pl + 4 * d, y0 + 1 * d);
-    g.fillStyle = '#8fa6b6'; g.textAlign = 'right';
-    const lab = v => Math.abs(mx - mn) >= 20 ? Math.round(v) : v.toFixed(1);
-    g.fillText(lab(mx - pad), pl - 4 * d, y0 + 10 * d); g.fillText(lab(mn + pad), pl - 4 * d, y1 - 10 * d);
-  });
-  // 시간 눈금
-  const span = (t1 - t0) / 1000, steps = [10, 30, 60, 120, 300, 600, 900, 1800, 3600], st = (steps.find(s => span / s <= 8) || 3600) * 1000;
-  g.fillStyle = '#8fa6b6'; g.textAlign = 'center'; g.strokeStyle = 'rgba(143,166,182,0.15)'; g.lineWidth = d;
-  for (let t = Math.ceil(t0 / st) * st; t <= t1; t += st) { const x = X(t); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.fillText(_mtHms(F, t).slice(0, st >= 60e3 ? 5 : 8), x, bot + 3 * d); }
-  // 끌어 고르는 구간 · 커서
-  if (_mt.drag) { g.fillStyle = 'rgba(255,177,90,0.18)'; g.fillRect(Math.min(_mt.drag.x0, _mt.drag.x1), top, Math.abs(_mt.drag.x1 - _mt.drag.x0), bot - top); }
-  const rd = document.getElementById('mt-read');
-  if (_mt.ct != null && _mt.ct >= t0 && _mt.ct <= t1) {
-    const x = X(_mt.ct); g.strokeStyle = '#ffffff'; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.setLineDash([]);
-    if (rd) rd.textContent = _mtReadTxt(F, _mtIdx(P, _mt.ct));
-  } else if (rd) rd.textContent = `${_mtHms(F, t0)} ~ ${_mtHms(F, t1)} (${_mtMs((t1 - t0) / 1000)}) — 눌러 커서를 놓으면 그 시각 값이 여기에 나옵니다`;
-}
-function _mtReadTxt(F, i) {
-  const p = F.H.pts[i], x = p.x, f = (v, k = 0) => _mtR(v, k), ph = (MT_PH.find(r => r[0] === F.A.fuel.ph[i]) || [, '엔진 정지'])[1];
-  const ev = F.A.ev.filter(e => e.a <= i && e.b >= i).map(e => e.name);
-  return `${_mtHms(F, p.t)} · ${ph}` + (F.A.eng ? ` · TQ ${f(x.tq1)}/${f(x.tq2)}% · TOT ${f(x.tgt1)}/${f(x.tgt2)}°C · NG ${f(x.ng1, 1)}/${f(x.ng2, 1)}% · NP ${f(x.np1)}/${f(x.np2)}% · FF ${f(x.ff1)}/${f(x.ff2)}pph` : '') +
-    ` · NR ${f(x.nr, 1)}% · IAS ${f(x.ias)}kt · GS ${f(_mtKt(p))}kt · ALT ${f(_mtFt(p))}ft · VS ${f(x.vs)}fpm · 피치 ${f(x.pit, 1)}° · 경사 ${f(x.bnk, 1)}°` +
-    (Number.isFinite(x.coll) ? ` · COLL ${f(x.coll)}%` : '') + (ev.length ? ` · ⚠ ${ev.join(' / ')}` : '');
-}
-
-// ── 항적(지도 없이 — 북쪽 위) ──
-function _mtTrkDraw(F, id = 'mt-trk') {
-  const c = document.getElementById(id); if (!c || !F) return;
-  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-  const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, pad = 18 * d;
-  let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity; P.forEach(p => { la0 = Math.min(la0, p.lat); la1 = Math.max(la1, p.lat); lo0 = Math.min(lo0, p.lon); lo1 = Math.max(lo1, p.lon); });
-  const lat = (la0 + la1) / 2, lon = (lo0 + lo1) / 2, [hN, hE] = llNEm(la0, lo0, la1, lo1), k = Math.min((W - 2 * pad) / Math.max(50, hE), (H - 2 * pad) / Math.max(50, hN));
-  const xy = p => { const [n, e] = llNEm(lat, lon, p.lat, p.lon); return [W / 2 + e * k, H / 2 - n * k]; };
-  g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
-  const col = {}; MT_PH.forEach(([kk, , cc]) => { col[kk] = cc; });
-  g.lineWidth = 2 * d; g.lineJoin = 'round';
-  let cur = null; g.beginPath();
-  for (let i = 1; i < P.length; i++) {
-    const cc = col[A.fuel.ph[i]] || '#3a4654';
-    if (cc !== cur) { if (cur) g.stroke(); g.strokeStyle = cc; g.beginPath(); const [x, y] = xy(P[i - 1]); g.moveTo(x, y); cur = cc; }
-    const [x, y] = xy(P[i]); g.lineTo(x, y);
   }
-  if (cur) g.stroke();
-  const mark = (i, cc, sh) => { const [x, y] = xy(P[i]); g.fillStyle = cc; g.strokeStyle = '#000'; g.lineWidth = d; g.beginPath();
-    if (sh === 'x') { g.strokeStyle = cc; g.lineWidth = 2 * d; g.moveTo(x - 5 * d, y - 5 * d); g.lineTo(x + 5 * d, y + 5 * d); g.moveTo(x + 5 * d, y - 5 * d); g.lineTo(x - 5 * d, y + 5 * d); g.stroke(); return; }
-    g.arc(x, y, (sh === 'big' ? 6 : 4) * d, 0, 7); g.fill(); g.stroke(); };
-  F.H.hov.forEach(([a]) => mark(a, '#ffb000'));
-  F.H.legs.forEach(([a, b]) => { mark(a, '#3cff6a', 'big'); if (b < P.length - 1) mark(b, '#ff7a59', 'big'); });
-  A.ev.filter(e => e.lv === 'exc').forEach(e => mark(e.pkI, '#ff3a2a', 'x'));
-  if (_mt.ct != null) mark(_mtIdx(P, _mt.ct), '#ffffff', 'big');
-  // 축척 · 북
-  const nm = [0.5, 1, 2, 5, 10, 20, 50].find(v => v * NM2M * k > W / 6) || 50, L = nm * NM2M * k;
-  g.strokeStyle = '#cfe0ee'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(pad, H - pad); g.lineTo(pad + L, H - pad); g.stroke();
-  g.fillStyle = '#cfe0ee'; g.font = `${11 * d}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(`${nm} NM`, pad, H - pad - 3 * d);
-  g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText('N ↑', W - 8 * d, 6 * d);
-}
+  function _mtTsDraw(F) {
+    const c = document.getElementById('mt-ts'); if (!c || !F) return;
+    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+    const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, L = A.L, [t0, t1] = _mtWinT(F);
+    const pl = _mtPadL * d, pr = W - _mtPadR * d, top = 14 * d, bot = H - 18 * d, X = t => pl + (t - t0) / (t1 - t0) * (pr - pl);
+    const i0 = Math.max(0, _mtIdx(P, t0) - 1), i1 = Math.min(P.length - 1, _mtIdx(P, t1));
+    const lanes = _mtTsLanes(F).filter(l => _mt.lanes.has(l.k)), lh = (bot - top) / Math.max(1, lanes.length);
+    g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+    // 비행 구간 띠
+    const col = {}; MT_PH.forEach(([k, , cc]) => { col[k] = cc; });
+    for (let i = i0; i < i1; i++) { const k = A.fuel.ph[i]; if (!k) continue; g.fillStyle = col[k]; g.fillRect(X(P[i].t), 2 * d, Math.max(1, X(P[i + 1].t) - X(P[i].t) + 0.5), 8 * d); }
+    // 사건
+    A.ev.forEach(e => { const a = P[e.a].t, b = P[e.b].t + 1000; if (b < t0 || a > t1) return;
+      g.fillStyle = e.lv === 'exc' ? 'rgba(255,58,42,0.16)' : 'rgba(255,210,58,0.11)'; g.fillRect(X(a), top, Math.max(2 * d, X(b) - X(a)), bot - top);
+      g.fillStyle = e.lv === 'exc' ? '#ff3a2a' : '#ffd23a'; g.fillRect(X(a), top - 3 * d, Math.max(2 * d, X(b) - X(a)), 3 * d); });
+    g.font = `${11 * d}px sans-serif`; g.textBaseline = 'top';
+    const step = Math.max(1, Math.floor((i1 - i0) / 1500));
+    lanes.forEach((ln, li) => {
+      const y0 = top + li * lh, y1 = y0 + lh - 4 * d, lim = ln.lim ? ln.lim(L) : [];
+      let mn = Infinity, mx = -Infinity;
+      for (let i = i0; i <= i1; i += step) ln.s.forEach(([f]) => { const v = _mtVal(P[i], f); if (Number.isFinite(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } });
+      lim.forEach(([v]) => { mn = Math.min(mn, v); mx = Math.max(mx, v); });
+      if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+      if (mx - mn < 1e-6) { mx += 1; mn -= 1; }
+      const pad = (mx - mn) * 0.06; mn -= pad; mx += pad;
+      const Y = v => y1 - (v - mn) / (mx - mn) * (y1 - y0 - 12 * d);
+      g.strokeStyle = '#1d2a36'; g.lineWidth = d; g.beginPath(); g.moveTo(pl, y1 + 2 * d); g.lineTo(pr, y1 + 2 * d); g.stroke();
+      g.setLineDash([5 * d, 4 * d]); lim.forEach(([v, cc]) => { g.strokeStyle = cc; g.beginPath(); g.moveTo(pl, Y(v)); g.lineTo(pr, Y(v)); g.stroke(); }); g.setLineDash([]);
+      g.lineWidth = 1.4 * d; ln.s.forEach(([f, cc]) => { g.strokeStyle = cc; _mtLine(g, P, i0, i1, f, X, Y); });
+      g.fillStyle = '#ffd9a8'; g.textAlign = 'left'; g.fillText(ln.l, pl + 4 * d, y0 + 1 * d);
+      g.fillStyle = '#8fa6b6'; g.textAlign = 'right';
+      const lab = v => Math.abs(mx - mn) >= 20 ? Math.round(v) : v.toFixed(1);
+      g.fillText(lab(mx - pad), pl - 4 * d, y0 + 10 * d); g.fillText(lab(mn + pad), pl - 4 * d, y1 - 10 * d);
+    });
+    // 시간 눈금
+    const span = (t1 - t0) / 1000, steps = [10, 30, 60, 120, 300, 600, 900, 1800, 3600], st = (steps.find(s => span / s <= 8) || 3600) * 1000;
+    g.fillStyle = '#8fa6b6'; g.textAlign = 'center'; g.strokeStyle = 'rgba(143,166,182,0.15)'; g.lineWidth = d;
+    for (let t = Math.ceil(t0 / st) * st; t <= t1; t += st) { const x = X(t); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.fillText(_mtHms(F, t).slice(0, st >= 60e3 ? 5 : 8), x, bot + 3 * d); }
+    // 끌어 고르는 구간 · 커서
+    if (_mt.drag) { g.fillStyle = 'rgba(255,177,90,0.18)'; g.fillRect(Math.min(_mt.drag.x0, _mt.drag.x1), top, Math.abs(_mt.drag.x1 - _mt.drag.x0), bot - top); }
+    const rd = document.getElementById('mt-read');
+    if (_mt.ct != null && _mt.ct >= t0 && _mt.ct <= t1) {
+      const x = X(_mt.ct); g.strokeStyle = '#ffffff'; g.setLineDash([3 * d, 3 * d]); g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.setLineDash([]);
+      if (rd) rd.textContent = _mtReadTxt(F, _mtIdx(P, _mt.ct));
+    } else if (rd) rd.textContent = `${_mtHms(F, t0)} ~ ${_mtHms(F, t1)} (${_mtMs((t1 - t0) / 1000)}) — 눌러 커서를 놓으면 그 시각 값이 여기에 나옵니다`;
+  }
+  function _mtReadTxt(F, i) {
+    const p = F.H.pts[i], x = p.x, f = (v, k = 0) => _mtR(v, k), ph = (MT_PH.find(r => r[0] === F.A.fuel.ph[i]) || [, '엔진 정지'])[1];
+    const ev = F.A.ev.filter(e => e.a <= i && e.b >= i).map(e => e.name);
+    return `${_mtHms(F, p.t)} · ${ph}` + (F.A.eng ? ` · TQ ${f(x.tq1)}/${f(x.tq2)}% · TOT ${f(x.tgt1)}/${f(x.tgt2)}°C · NG ${f(x.ng1, 1)}/${f(x.ng2, 1)}% · NP ${f(x.np1)}/${f(x.np2)}% · FF ${f(x.ff1)}/${f(x.ff2)}pph` : '') +
+      ` · NR ${f(x.nr, 1)}% · IAS ${f(x.ias)}kt · GS ${f(_mtKt(p))}kt · ALT ${f(_mtFt(p))}ft · VS ${f(x.vs)}fpm · 피치 ${f(x.pit, 1)}° · 경사 ${f(x.bnk, 1)}°` +
+      (Number.isFinite(x.coll) ? ` · COLL ${f(x.coll)}%` : '') + (ev.length ? ` · ⚠ ${ev.join(' / ')}` : '');
+  }
 
-// ── 쪽마다: html(F) · draw(F) ──
-const MT_PAGE = {
-  ov: { html: _mtOvHtml, draw: F => _mtTrkDraw(F) },
-  ts: { html: _mtTsHtml, draw: _mtTsDraw },
-  ex: { html: _mtExHtml, draw: _mtSpDraw },
-  q: { html: _mtQHtml, draw: _mtHvDraw },
-  fu: { html: _mtFuHtml },
-  tr: { html: _mtTrHtml, draw: _mtTrDraw },
-  vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
-  hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
-  hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
-  ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
-  tn: { html: F => mtTnHtml(F), draw: F => mtTnDraw(F) },       // 🛟 훈련 · 해상 — 80g-maint-train.js
-  ev: { html: F => mtEvHtml(F), draw: F => mtEvDraw(F) },       // 🎓 평가 · 조종사 — 80g-maint-train.js(비행 없이도 조종사별 기록)
-  rp: { html: F => mtRpHtml(F), draw: () => mtRpDraw() },       // 🗂 보고 · 자료 — 80i-maint-data.js(비행 없이도 기간 요약 · 백업)
-  cf: { html: _mtCfHtml },
-};
-function _mtOvHtml(F) {
-  const H = F.H, P = H.pts, A = F.A, air = H.air.filter(Boolean).length, nx = A.ev.filter(e => e.lv === 'exc').length, nc = A.ev.length - nx;
-  const mx = f => P.reduce((m, p, i) => H.air[i] ? Math.max(m, f(p)) : m, 0);
-  const avg = a => a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null, ap = avg(A.appr.map(a => a.score)), hv = avg(A.hov.map(h => h.score));
-  const top = A.ev.slice().sort((a, b) => (a.lv === b.lv ? a.t - b.t : a.lv === 'exc' ? -1 : 1)).slice(0, 10);
-  const eRow = (l, f, u, lim) => `<tr><td>${l}</td>${[1, 2].map(n => { const v = f(n), bad = lim && lim(v); return `<td class="n ${bad ? 'mt-exc' : ''}">${v}${u}</td>`; }).join('')}</tr>`;
-  const M = A.mx, L = A.L;
-  return `<div class="mt-grid">
+  // ── 항적(지도 없이 — 북쪽 위) ──
+  function _mtTrkDraw(F, id = 'mt-trk') {
+    const c = document.getElementById(id); if (!c || !F) return;
+    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+    const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, A = F.A, pad = 18 * d;
+    let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity; P.forEach(p => { la0 = Math.min(la0, p.lat); la1 = Math.max(la1, p.lat); lo0 = Math.min(lo0, p.lon); lo1 = Math.max(lo1, p.lon); });
+    const lat = (la0 + la1) / 2, lon = (lo0 + lo1) / 2, [hN, hE] = llNEm(la0, lo0, la1, lo1), k = Math.min((W - 2 * pad) / Math.max(50, hE), (H - 2 * pad) / Math.max(50, hN));
+    const xy = p => { const [n, e] = llNEm(lat, lon, p.lat, p.lon); return [W / 2 + e * k, H / 2 - n * k]; };
+    g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+    const col = {}; MT_PH.forEach(([kk, , cc]) => { col[kk] = cc; });
+    g.lineWidth = 2 * d; g.lineJoin = 'round';
+    let cur = null; g.beginPath();
+    for (let i = 1; i < P.length; i++) {
+      const cc = col[A.fuel.ph[i]] || '#3a4654';
+      if (cc !== cur) { if (cur) g.stroke(); g.strokeStyle = cc; g.beginPath(); const [x, y] = xy(P[i - 1]); g.moveTo(x, y); cur = cc; }
+      const [x, y] = xy(P[i]); g.lineTo(x, y);
+    }
+    if (cur) g.stroke();
+    const mark = (i, cc, sh) => { const [x, y] = xy(P[i]); g.fillStyle = cc; g.strokeStyle = '#000'; g.lineWidth = d; g.beginPath();
+      if (sh === 'x') { g.strokeStyle = cc; g.lineWidth = 2 * d; g.moveTo(x - 5 * d, y - 5 * d); g.lineTo(x + 5 * d, y + 5 * d); g.moveTo(x + 5 * d, y - 5 * d); g.lineTo(x - 5 * d, y + 5 * d); g.stroke(); return; }
+      g.arc(x, y, (sh === 'big' ? 6 : 4) * d, 0, 7); g.fill(); g.stroke(); };
+    F.H.hov.forEach(([a]) => mark(a, '#ffb000'));
+    F.H.legs.forEach(([a, b]) => { mark(a, '#3cff6a', 'big'); if (b < P.length - 1) mark(b, '#ff7a59', 'big'); });
+    A.ev.filter(e => e.lv === 'exc').forEach(e => mark(e.pkI, '#ff3a2a', 'x'));
+    if (_mt.ct != null) mark(_mtIdx(P, _mt.ct), '#ffffff', 'big');
+    // 축척 · 북
+    const nm = [0.5, 1, 2, 5, 10, 20, 50].find(v => v * NM2M * k > W / 6) || 50, L = nm * NM2M * k;
+    g.strokeStyle = '#cfe0ee'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(pad, H - pad); g.lineTo(pad + L, H - pad); g.stroke();
+    g.fillStyle = '#cfe0ee'; g.font = `${11 * d}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(`${nm} NM`, pad, H - pad - 3 * d);
+    g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText('N ↑', W - 8 * d, 6 * d);
+  }
+
+  // ── 쪽마다: html(F) · draw(F) ──
+  const MT_PAGE = {
+    ov: { html: _mtOvHtml, draw: F => _mtTrkDraw(F) },
+    ts: { html: _mtTsHtml, draw: _mtTsDraw },
+    ex: { html: _mtExHtml, draw: _mtSpDraw },
+    q: { html: _mtQHtml, draw: _mtHvDraw },
+    fu: { html: _mtFuHtml },
+    tr: { html: _mtTrHtml, draw: _mtTrDraw },
+    vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
+    hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
+    hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
+    ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
+    tn: { html: F => mtTnHtml(F), draw: F => mtTnDraw(F) },       // 🛟 훈련 · 해상 — 80g-maint-train.js
+    ev: { html: F => mtEvHtml(F), draw: F => mtEvDraw(F) },       // 🎓 평가 · 조종사 — 80g-maint-train.js(비행 없이도 조종사별 기록)
+    rp: { html: F => mtRpHtml(F), draw: () => mtRpDraw() },       // 🗂 보고 · 자료 — 80i-maint-data.js(비행 없이도 기간 요약 · 백업)
+    cf: { html: _mtCfHtml },
+  };
+  function _mtOvHtml(F) {
+    const H = F.H, P = H.pts, A = F.A, air = H.air.filter(Boolean).length, nx = A.ev.filter(e => e.lv === 'exc').length, nc = A.ev.length - nx;
+    const mx = f => P.reduce((m, p, i) => H.air[i] ? Math.max(m, f(p)) : m, 0);
+    const avg = a => a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null, ap = avg(A.appr.map(a => a.score)), hv = avg(A.hov.map(h => h.score));
+    const top = A.ev.slice().sort((a, b) => (a.lv === b.lv ? a.t - b.t : a.lv === 'exc' ? -1 : 1)).slice(0, 10);
+    const eRow = (l, f, u, lim) => `<tr><td>${l}</td>${[1, 2].map(n => { const v = f(n), bad = lim && lim(v); return `<td class="n ${bad ? 'mt-exc' : ''}">${v}${u}</td>`; }).join('')}</tr>`;
+    const M = A.mx, L = A.L;
+    return `<div class="mt-grid">
     <div class="mt-card"><h3>기록</h3><div class="mt-kv">
       <span>비행</span><b>${escHtml(F.name)}</b><span>파일</span><div>${escHtml(F.file)}</div>
       <span>기록</span><div>${_mtHms(F, P[0].t)} ~ ${_mtHms(F, P[P.length - 1].t)} (${_mtMs((P[P.length - 1].t - P[0].t) / 1000)})</div>
@@ -498,18 +499,18 @@ function _mtOvHtml(F) {
     <div class="mt-card wide"><h3>주요 사건 ${A.ev.length > 10 ? `<span class="mt-dim" style="font-weight:400">— 10건(모두는 ⚠ 한계 · 초과)</span>` : ''}</h3>
       ${top.length ? _mtEvTable(F, top) : '<div class="mt-ok">한계를 넘은 구간이 없습니다.</div>'}</div>
   </div>`;
-}
-function _mtEvTable(F, list) {
-  return `<div class="mt-scroll"><table><tr><th>수준</th><th>시각</th><th>내용</th><th class="n">지속</th><th class="n">최고</th><th>출처</th><th></th></tr>${list.map(e => {
-    const i = F.A.ev.indexOf(e);
-    return `<tr data-mt="ev:${i}" title="시계열에서 보기"><td>${_mtLvHtml(e.lv)}</td><td class="n">${_mtHms(F, F.H.pts[e.a].t)}</td><td>${escHtml(e.name)}</td>
+  }
+  function _mtEvTable(F, list) {
+    return `<div class="mt-scroll"><table><tr><th>수준</th><th>시각</th><th>내용</th><th class="n">지속</th><th class="n">최고</th><th>출처</th><th></th></tr>${list.map(e => {
+      const i = F.A.ev.indexOf(e);
+      return `<tr data-mt="ev:${i}" title="시계열에서 보기"><td>${_mtLvHtml(e.lv)}</td><td class="n">${_mtHms(F, F.H.pts[e.a].t)}</td><td>${escHtml(e.name)}</td>
       <td class="n">${_mtMs(e.dur)}</td><td class="n">${_mtR(e.pk, e.unit === '°C' ? 0 : 1)}${e.unit}</td><td class="mt-dim">${MT_SRC[e.src] || e.src}</td><td>${mtDbfBtn(e.a)}</td></tr>`;
-  }).join('')}</table></div>`;
-}
-function _mtExHtml(F) {
-  const A = F.A, L = A.L, S = A.split;
-  const lim = mtLimRows().filter(r => r[0] !== 'h' && !MT_LIM_Q.has(r[0]));
-  return `<div class="mt-grid">
+    }).join('')}</table></div>`;
+  }
+  function _mtExHtml(F) {
+    const A = F.A, L = A.L, S = A.split;
+    const lim = mtLimRows().filter(r => r[0] !== 'h' && !MT_LIM_Q.has(r[0]));
+    return `<div class="mt-grid">
     <div class="mt-card wide"><h3>사건 ${A.ev.length}건 <button type="button" class="mt-btn" data-mt="csv:1" style="float:right;padding:2px 8px;font-size:12px">⬇ CSV</button></h3>
       ${A.ev.length ? _mtEvTable(F, A.ev) : '<div class="mt-ok">한계를 넘은 구간이 없습니다.</div>'}
       <div class="mt-note">줄을 누르면 📈 시계열에서 그 구간을 엽니다 · 🎬 는 그 순간을 강평(3D · PFD 다시 보기)에서 엽니다. 초과 = 한계를 넘음 · 주의 = 시간 제한 출력 사용 · 시동 · 식힘 · 분할처럼 살펴볼 것.</div></div>
@@ -532,36 +533,36 @@ function _mtExHtml(F) {
       <div class="mt-note">TQ 5분 출력: ${L.tqCont}% 를 넘어 ${L.tq5}% 까지는 ${L.tq5kt}kt 아래에서 ${L.tq5s / 60}분까지(주의) · 그보다 길거나 ${L.tq5kt}kt 이상이면 초과. 한 엔진: ${L.oeiCont}% 위 ${L.oei25}% 까지 ${L.oei25s}초.
         온도 · 고도에 따른 한계(MTA · TOT 표)는 여기서 보지 않습니다 — 외기(T1) · 기압(P0)으로 맞춘 엔진 마진은 🔥 엔진 성능 탭.</div></div>
   </div>`;
-}
-function _mtSpDraw(F) {
-  const c = document.getElementById('mt-sp'); if (!c || !F || !F.A.eng) return;
-  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-  const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, L = F.A.L, I = F.A.split.idx, pad = 30 * d;
-  let mx = 60; I.forEach(i => { mx = Math.max(mx, P[i].x.tq1 || 0, P[i].x.tq2 || 0); }); mx = Math.ceil(mx / 10) * 10 + 5;
-  const sz = Math.min(W - 2 * pad, H - 2 * pad), ox = (W - sz) / 2, oy = H - pad, X = v => ox + v / mx * sz, Y = v => oy - v / mx * sz;
-  g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#2a3a4a'; g.lineWidth = d; g.strokeRect(ox, oy - sz, sz, sz);
-  g.fillStyle = '#8fa6b6'; g.font = `${10 * d}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top';
-  for (let v = 0; v <= mx; v += 20) { g.fillText(v, X(v), oy + 3 * d); }
-  g.textAlign = 'right'; g.textBaseline = 'middle'; for (let v = 0; v <= mx; v += 20) g.fillText(v, ox - 4 * d, Y(v));
-  g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('TQ1 % →', ox + sz / 2, H - 1); g.save(); g.translate(10 * d, oy - sz / 2); g.rotate(-Math.PI / 2); g.fillText('TQ2 % →', 0, 0); g.restore();
-  const ln = (o, cc, dash) => { g.strokeStyle = cc; g.setLineDash(dash ? [5 * d, 4 * d] : []); g.beginPath(); g.moveTo(X(Math.max(0, o)), Y(Math.max(0, -o))); g.lineTo(X(Math.min(mx, mx + o)), Y(Math.min(mx, mx - o))); g.stroke(); };
-  ln(0, '#5a6a7a'); ln(L.split, '#ffd23a', 1); ln(-L.split, '#ffd23a', 1); ln(L.splitOei, '#ff5a4f', 1); ln(-L.splitOei, '#ff5a4f', 1); g.setLineDash([]);
-  const st = Math.max(1, Math.floor(I.length / 4000));
-  for (let k = 0; k < I.length; k += st) { const x = P[I[k]].x, o = Math.abs(x.tq1 - x.tq2); g.fillStyle = o > L.split ? 'rgba(255,210,58,0.8)' : 'rgba(79,195,247,0.45)'; g.fillRect(X(x.tq1) - d, Y(x.tq2) - d, 2.2 * d, 2.2 * d); }
-}
-function _mtQHtml(F) {
-  const A = F.A, L = A.L, kind = { ldg: '착륙', hov: '제자리 진입' };
-  const pen = o => Object.entries(o.pen).filter(([, v]) => v >= 0.5).map(([k, v]) => `<span class="mt-chip">${{ rod: '강하율', bank: '경사', ias: '속도', tq: '토크', tdRod: '접지 강하', tdKt: '접지 속도', pos: '위치', alt: '고도', att: '자세' }[k]} −${Math.round(v)}</span>`).join('') || '<span class="mt-dim">감점 없음</span>';
-  const hv = A.hov[_mt.hv] || A.hov[0];
-  return `<div class="mt-grid">
+  }
+  function _mtSpDraw(F) {
+    const c = document.getElementById('mt-sp'); if (!c || !F || !F.A.eng) return;
+    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+    const { W, H, d } = fit, g = c.getContext('2d'), P = F.H.pts, L = F.A.L, I = F.A.split.idx, pad = 30 * d;
+    let mx = 60; I.forEach(i => { mx = Math.max(mx, P[i].x.tq1 || 0, P[i].x.tq2 || 0); }); mx = Math.ceil(mx / 10) * 10 + 5;
+    const sz = Math.min(W - 2 * pad, H - 2 * pad), ox = (W - sz) / 2, oy = H - pad, X = v => ox + v / mx * sz, Y = v => oy - v / mx * sz;
+    g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#2a3a4a'; g.lineWidth = d; g.strokeRect(ox, oy - sz, sz, sz);
+    g.fillStyle = '#8fa6b6'; g.font = `${10 * d}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top';
+    for (let v = 0; v <= mx; v += 20) { g.fillText(v, X(v), oy + 3 * d); }
+    g.textAlign = 'right'; g.textBaseline = 'middle'; for (let v = 0; v <= mx; v += 20) g.fillText(v, ox - 4 * d, Y(v));
+    g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('TQ1 % →', ox + sz / 2, H - 1); g.save(); g.translate(10 * d, oy - sz / 2); g.rotate(-Math.PI / 2); g.fillText('TQ2 % →', 0, 0); g.restore();
+    const ln = (o, cc, dash) => { g.strokeStyle = cc; g.setLineDash(dash ? [5 * d, 4 * d] : []); g.beginPath(); g.moveTo(X(Math.max(0, o)), Y(Math.max(0, -o))); g.lineTo(X(Math.min(mx, mx + o)), Y(Math.min(mx, mx - o))); g.stroke(); };
+    ln(0, '#5a6a7a'); ln(L.split, '#ffd23a', 1); ln(-L.split, '#ffd23a', 1); ln(L.splitOei, '#ff5a4f', 1); ln(-L.splitOei, '#ff5a4f', 1); g.setLineDash([]);
+    const st = Math.max(1, Math.floor(I.length / 4000));
+    for (let k = 0; k < I.length; k += st) { const x = P[I[k]].x, o = Math.abs(x.tq1 - x.tq2); g.fillStyle = o > L.split ? 'rgba(255,210,58,0.8)' : 'rgba(79,195,247,0.45)'; g.fillRect(X(x.tq1) - d, Y(x.tq2) - d, 2.2 * d, 2.2 * d); }
+  }
+  function _mtQHtml(F) {
+    const A = F.A, L = A.L, kind = { ldg: '착륙', hov: '제자리 진입' };
+    const pen = o => Object.entries(o.pen).filter(([, v]) => v >= 0.5).map(([k, v]) => `<span class="mt-chip">${{ rod: '강하율', bank: '경사', ias: '속도', tq: '토크', tdRod: '접지 강하', tdKt: '접지 속도', pos: '위치', alt: '고도', att: '자세' }[k]} −${Math.round(v)}</span>`).join('') || '<span class="mt-dim">감점 없음</span>';
+    const hv = A.hov[_mt.hv] || A.hov[0];
+    return `<div class="mt-grid">
     <div class="mt-card wide"><h3>접근 ${A.appr.length}번</h3>${A.appr.length ? `<div class="mt-scroll"><table>
       <tr><th>#</th><th>종류</th><th>시작</th><th class="n">시간</th><th class="n">시작 높이</th><th class="n">시작 IAS</th><th class="n">최대 강하율</th><th class="n">최대 경사</th><th class="n">속도 다시 늘어남</th><th class="n">급한 토크</th><th class="n">접지</th><th class="n">점수</th><th>감점</th><th></th></tr>
       ${A.appr.map((o, k) => `<tr data-mt="ap:${k}" title="시계열에서 보기"><td>${k + 1}</td><td>${kind[o.kind]}</td><td class="n">${_mtHms(F, F.H.pts[o.s].t)}</td><td class="n">${_mtMs(o.dur)}</td>
         <td class="n">${_mtR(o.gateFt)}ft</td><td class="n">${_mtR(o.ias0)}kt</td><td class="n ${o.maxRod > L.rod ? 'mt-cau' : ''}">${_mtR(o.maxRod)}fpm${o.rodBad ? ` (${o.rodBad}초)` : ''}</td>
         <td class="n ${o.maxBank > L.bank ? 'mt-cau' : ''}">${_mtR(o.maxBank)}°</td><td class="n ${o.iasUp > L.iasUp ? 'mt-cau' : ''}">${_mtR(o.iasUp)}kt</td><td class="n">${o.dTqBad}초</td>
         <td class="n">${o.kind === 'ldg' ? `<span class="${o.tdRod > L.tdRod || o.tdKt > L.tdKt ? 'mt-cau' : ''}">${_mtR(o.tdRod)}fpm · ${_mtR(o.tdKt)}kt</span>` : '—'}</td><td class="n">${_mtScHtml(o.score)}</td><td>${pen(o)}</td><td>${mtDbfBtn(o.s)}</td></tr>`).join('')}</table></div>`
-      : '<div class="mt-dim">앞으로 날다가 내려앉거나 제자리에 들어간 접근이 없습니다.</div>'}
+        : '<div class="mt-dim">앞으로 날다가 내려앉거나 제자리에 들어간 접근이 없습니다.</div>'}
       <div class="mt-note">접근 = 도착 높이(착륙 · 제자리) 위 ${L.gate}ft 아래이고 70kt 아래로 들어온 때부터 도착까지. 100점에서 — 강하율 ${L.rod}fpm 넘은 시간 · 넘은 양, 경사 ${L.bank}° 넘음, 속도가 ${L.iasUp}kt 넘게 다시 늘어남,
         토크가 1초에 ${L.dTq}% 넘게 바뀜, 접지(마지막 3초) 강하율 ${L.tdRod}fpm · 대지속도 ${L.tdKt}kt 넘음을 뺍니다. 기준은 교범 값이 아닌 기본값입니다(⚙ 기준).</div></div>
     <div class="mt-card wide"><h3>제자리 ${A.hov.length}번</h3>${A.hov.length ? `<div class="mt-scroll"><table>
@@ -574,32 +575,32 @@ function _mtQHtml(F) {
       <div class="mt-note">제자리 = 공중 · 대지 10kt 아래 30초 넘게(앞 5초 · 뒤 3초는 뺀다). 위치는 GPS(땅 기준)라 움직이는 배 · 떠내려가는 사람 위나 천천히 옮겨 간 제자리는 앞뒤 10초 동안 옮겨 간 길에서 벗어난 만큼을 흔들림으로 봅니다 — 흐른 속도는 '흐름' 칸(점수에 넣지 않음).
         100점에서 위치 95% ${L.hovR}m · 고도 σ ${L.hovAlt}ft · 토크 σ ${L.hovTq}% · 경사 σ 2° 넘은 만큼 뺍니다.</div></div>
   </div>`;
-}
-function _mtHvDraw(F) {
-  const c = document.getElementById('mt-hv'); if (!c || !F) return;
-  const hv = F.A.hov[_mt.hv] || F.A.hov[0]; if (!hv) return;
-  const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-  const { W, H, d } = fit, g = c.getContext('2d'), L = F.A.L, R = Math.max(3, hv.rMax * 1.15, L.hovR * 1.2), k = (Math.min(W, H) / 2 - 16 * d) / R, cx = W / 2, cy = H / 2;
-  g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#1d2a36'; g.lineWidth = d; g.beginPath(); g.moveTo(cx - R * k, cy); g.lineTo(cx + R * k, cy); g.moveTo(cx, cy - R * k); g.lineTo(cx, cy + R * k); g.stroke();
-  const ring = (r, cc, dash, lab) => { g.strokeStyle = cc; g.setLineDash(dash ? [5 * d, 4 * d] : []); g.beginPath(); g.arc(cx, cy, r * k, 0, 7); g.stroke(); g.setLineDash([]);
-    g.fillStyle = cc; g.font = `${10 * d}px sans-serif`; g.textAlign = 'left'; g.fillText(lab, cx + r * k * 0.72 + 3 * d, cy - r * k * 0.72); };
-  ring(L.hovR, '#ffd23a', 1, `기준 ${L.hovR}m`); ring(hv.r95, MT_C1, 0, `95% ${hv.r95.toFixed(1)}m`);
-  g.fillStyle = 'rgba(255,255,255,0.7)'; hv.ne.forEach(([n, e]) => g.fillRect(cx + e * k - d, cy - n * k - d, 2.2 * d, 2.2 * d));
-  g.strokeStyle = 'rgba(255,177,90,0.5)'; g.beginPath(); hv.ne.forEach(([n, e], i) => (i ? g.lineTo : g.moveTo).call(g, cx + e * k, cy - n * k)); g.stroke();
-  g.fillStyle = '#cfe0ee'; g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(`제자리 ${F.A.hov.indexOf(hv) + 1} · ${_mtHms(F, F.H.pts[hv.a].t)} · 북 ↑ · 반지름 ${R.toFixed(0)}m · 옮겨 간 길(흐름 ${hv.drift.toFixed(1)}kt)을 뺀 흔들림`, W - 6 * d, 6 * d);
-}
-function _mtFuHtml(F) {
-  const A = F.A, Fu = A.fuel, T = Fu.tot, tf = T.f1 + T.f2, rows = MT_PH.filter(([k]) => Fu.F[k].s > 0);
-  const bar = f => `<div class="mt-bar">${rows.map(([k, , cc]) => `<i style="width:${(f(Fu.F[k]) / Math.max(1e-9, rows.reduce((s, [kk]) => s + f(Fu.F[kk]), 0)) * 100).toFixed(2)}%;background:${cc}" title="${k}"></i>`).join('')}</div>`;
-  return `<div class="mt-grid">
+  }
+  function _mtHvDraw(F) {
+    const c = document.getElementById('mt-hv'); if (!c || !F) return;
+    const hv = F.A.hov[_mt.hv] || F.A.hov[0]; if (!hv) return;
+    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+    const { W, H, d } = fit, g = c.getContext('2d'), L = F.A.L, R = Math.max(3, hv.rMax * 1.15, L.hovR * 1.2), k = (Math.min(W, H) / 2 - 16 * d) / R, cx = W / 2, cy = H / 2;
+    g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#1d2a36'; g.lineWidth = d; g.beginPath(); g.moveTo(cx - R * k, cy); g.lineTo(cx + R * k, cy); g.moveTo(cx, cy - R * k); g.lineTo(cx, cy + R * k); g.stroke();
+    const ring = (r, cc, dash, lab) => { g.strokeStyle = cc; g.setLineDash(dash ? [5 * d, 4 * d] : []); g.beginPath(); g.arc(cx, cy, r * k, 0, 7); g.stroke(); g.setLineDash([]);
+      g.fillStyle = cc; g.font = `${10 * d}px sans-serif`; g.textAlign = 'left'; g.fillText(lab, cx + r * k * 0.72 + 3 * d, cy - r * k * 0.72); };
+    ring(L.hovR, '#ffd23a', 1, `기준 ${L.hovR}m`); ring(hv.r95, MT_C1, 0, `95% ${hv.r95.toFixed(1)}m`);
+    g.fillStyle = 'rgba(255,255,255,0.7)'; hv.ne.forEach(([n, e]) => g.fillRect(cx + e * k - d, cy - n * k - d, 2.2 * d, 2.2 * d));
+    g.strokeStyle = 'rgba(255,177,90,0.5)'; g.beginPath(); hv.ne.forEach(([n, e], i) => (i ? g.lineTo : g.moveTo).call(g, cx + e * k, cy - n * k)); g.stroke();
+    g.fillStyle = '#cfe0ee'; g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(`제자리 ${F.A.hov.indexOf(hv) + 1} · ${_mtHms(F, F.H.pts[hv.a].t)} · 북 ↑ · 반지름 ${R.toFixed(0)}m · 옮겨 간 길(흐름 ${hv.drift.toFixed(1)}kt)을 뺀 흔들림`, W - 6 * d, 6 * d);
+  }
+  function _mtFuHtml(F) {
+    const A = F.A, Fu = A.fuel, T = Fu.tot, tf = T.f1 + T.f2, rows = MT_PH.filter(([k]) => Fu.F[k].s > 0);
+    const bar = f => `<div class="mt-bar">${rows.map(([k, , cc]) => `<i style="width:${(f(Fu.F[k]) / Math.max(1e-9, rows.reduce((s, [kk]) => s + f(Fu.F[kk]), 0)) * 100).toFixed(2)}%;background:${cc}" title="${k}"></i>`).join('')}</div>`;
+    return `<div class="mt-grid">
     <div class="mt-card wide"><h3>합계 — ${_mtR(tf, 1)} lb · ${_mtMs(T.s)} · 평균 ${_mtR(T.s ? tf / T.s * 3600 : NaN)} pph <span class="mt-dim" style="font-weight:400">(1번 ${_mtR(T.f1, 1)} · 2번 ${_mtR(T.f2, 1)} lb)</span></h3>
       <div class="mt-dim">시간</div>${bar(f => f.s)}<div class="mt-dim">연료</div>${bar(f => f.f1 + f.f2)}
       <div>${rows.map(([, n, cc]) => `<span class="mt-chip"><span class="mt-sw" style="background:${cc}"></span>${n}</span>`).join('')}</div></div>
     <div class="mt-card wide"><h3>구간별</h3><div class="mt-scroll"><table>
       <tr><th>구간</th><th class="n">시간</th><th class="n">연료 1번</th><th class="n">2번</th><th class="n">합</th><th class="n">pph 1번</th><th class="n">2번</th><th class="n">합</th><th class="n">평균 토크</th><th class="n">평균 IAS</th><th class="n">거리</th><th class="n">lb/NM</th></tr>
       ${rows.map(([k, n, cc]) => { const f = Fu.F[k], s = f.f1 + f.f2, h = f.s / 3600;
-        return `<tr><td><span class="mt-sw" style="background:${cc}"></span>${n}</td><td class="n">${_mtMs(f.s)} <span class="mt-dim">${_mtR(f.s / T.s * 100)}%</span></td>
+          return `<tr><td><span class="mt-sw" style="background:${cc}"></span>${n}</td><td class="n">${_mtMs(f.s)} <span class="mt-dim">${_mtR(f.s / T.s * 100)}%</span></td>
           <td class="n">${_mtR(f.f1, 1)}</td><td class="n">${_mtR(f.f2, 1)}</td><td class="n"><b>${_mtR(s, 1)}</b></td><td class="n">${_mtR(f.f1 / h)}</td><td class="n">${_mtR(f.f2 / h)}</td><td class="n">${_mtR(s / h)}</td>
           <td class="n">${_mtR(f.tq / f.s)}%</td><td class="n">${_mtR(f.ias / f.s)}kt</td><td class="n">${_mtR(f.nm, 1)}NM</td><td class="n">${k === 'crz' || k === 'loi' ? _mtR(f.nm > 0.5 ? s / f.nm : NaN, 1) : '—'}</td></tr>`; }).join('')}
       </table></div>
@@ -609,42 +610,42 @@ function _mtFuHtml(F) {
       ${Fu.legs.map((l, k) => `<tr><td>${k + 1}</td><td class="n">${_mtHms(F, F.H.pts[l.a].t)}</td><td class="n">${_mtMs(l.s)}</td><td class="n">${_mtR(l.f, 1)} lb</td><td class="n">${_mtR(l.s ? l.f / l.s * 3600 : NaN)} pph</td></tr>`).join('')}</table></div>` : ''}
     ${A.eng ? mtFfHtml(F) : ''}
   </div>`;
-}
-// ── 엔진 추세 ──
-function _mtTrSel() {
-  const all = mtTrendAll(), tails = [...new Set(all.map(s => s.tail))], F = _mtF();
-  if (!tails.includes(_mt.trTail)) _mt.trTail = F && tails.includes(F.tail) ? F.tail : tails[tails.length - 1] || '';
-  const rows = all.filter(s => s.tail === _mt.trTail), bands = [...new Set(rows.flatMap(r => (r.eng[0] ? Object.keys(r.eng[0].b) : []).map(Number)))].sort((a, b) => a - b);
-  if (bands.length && !bands.includes(_mt.trBand)) _mt.trBand = bands.reduce((m, b) => rows.filter(r => r.eng[0] && r.eng[0].b[b]).length > rows.filter(r => r.eng[0] && r.eng[0].b[m]).length ? b : m, bands[0]);
-  return { all, tails, rows, bands };
-}
-// [열쇠, 이름, 단위, (요약, 토크 띠, 한계) → 값 배열, 한계(📈 예측 — 80f-maint-eng.js mtPredTxt) L => [값, +1 커지면 나쁨 · −1 작아지면 나쁨]]
-const MT_TR = [
-  ['tgtm', 'TOT 마진 — OAT 보정 · 기준 토크', '°C', (r, b, L) => mtPerfTr(r, 0, L), () => [0, -1]],
-  ['ngm', 'NG 마진 — OAT 보정 · 기준 토크', '%', (r, b, L) => mtPerfTr(r, 1, L), () => [0, -1]],
-  ['tgt', 'TOT(같은 토크 띠)', '°C', (r, b) => [r.eng[0]?.b[b]?.tgt, r.eng[1]?.b[b]?.tgt], L => [L.tgt1, 1]],
-  ['dtgt', 'TOT 차 1번 − 2번(같은 토크 띠)', '°C', (r, b) => [r.dTgt?.[b]]],
-  ['ng', 'NG(같은 토크 띠)', '%', (r, b) => [r.eng[0]?.b[b]?.ng, r.eng[1]?.b[b]?.ng], L => [L.ng1, 1]],
-  ['ff', '연료 흐름(같은 토크 띠)', 'pph', (r, b) => [r.eng[0]?.b[b]?.ff, r.eng[1]?.b[b]?.ff]],
-  ['ffr', '연료 흐름 — PERF 모델 대비', '%', r => r.ffr || [null, null]],
-  ['oilp', '오일 압력(공중 가운데값)', 'psi', r => (r.oil ? r.oil.map(o => o && o.p) : [null, null])],
-  ['oat', '외기(T1 · 앞으로 날 때 가운데값)', '°C', r => [r.pm?.oat]],
-  ['stpk', '시동 최고 TOT', '°C', r => [r.eng[0]?.st?.pk, r.eng[1]?.st?.pk], L => [L.tgtSt, 1]],
-  ['st60', '시동 — NG 60% 까지', '초', r => [r.eng[0]?.st?.t60, r.eng[1]?.st?.t60]],
-  ['stlo', '시동 — 점화(TOT 100°C 오름)까지', '초', r => [r.eng[0]?.st?.lo, r.eng[1]?.st?.lo]],
-  ['cool', '정지 전 식힘', '초', r => [r.eng[0]?.cool, r.eng[1]?.cool], L => [L.cool, -1]],
-];
-function _mtTrHtml() {
-  const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), L = mtLim(), T = rows.map(r => r.t0);
-  const stat = (v, u, lim) => { const s = mtTrendStat(v); return s.n < 2 ? '<span class="mt-dim">비행 2번부터</span>' :
-    `마지막 ${_mtR(s.last, 1)}${u} · 앞 평균 ${_mtR(s.m, 1)} ± ${_mtR(s.sd, 1)} · 비행 10번마다 ${s.slope >= 0 ? '+' : ''}${_mtR(s.slope, 1)}${u}${s.flag ? ' · <b class="mt-exc">⚠ 2σ 밖</b>' : ''}${lim ? mtPredTxt(v, T, lim[0], lim[1], u) : ''}`; };
-  return `${mtRecBar()}<div class="mt-tools">
+  }
+  // ── 엔진 추세 ──
+  function _mtTrSel() {
+    const all = mtTrendAll(), tails = [...new Set(all.map(s => s.tail))], F = _mtF();
+    if (!tails.includes(_mt.trTail)) _mt.trTail = F && tails.includes(F.tail) ? F.tail : tails[tails.length - 1] || '';
+    const rows = all.filter(s => s.tail === _mt.trTail), bands = [...new Set(rows.flatMap(r => (r.eng[0] ? Object.keys(r.eng[0].b) : []).map(Number)))].sort((a, b) => a - b);
+    if (bands.length && !bands.includes(_mt.trBand)) _mt.trBand = bands.reduce((m, b) => rows.filter(r => r.eng[0] && r.eng[0].b[b]).length > rows.filter(r => r.eng[0] && r.eng[0].b[m]).length ? b : m, bands[0]);
+    return { all, tails, rows, bands };
+  }
+  // [열쇠, 이름, 단위, (요약, 토크 띠, 한계) → 값 배열, 한계(📈 예측 — 80f-maint-eng.js mtPredTxt) L => [값, +1 커지면 나쁨 · −1 작아지면 나쁨]]
+  const MT_TR = [
+    ['tgtm', 'TOT 마진 — OAT 보정 · 기준 토크', '°C', (r, b, L) => mtPerfTr(r, 0, L), () => [0, -1]],
+    ['ngm', 'NG 마진 — OAT 보정 · 기준 토크', '%', (r, b, L) => mtPerfTr(r, 1, L), () => [0, -1]],
+    ['tgt', 'TOT(같은 토크 띠)', '°C', (r, b) => [r.eng[0]?.b[b]?.tgt, r.eng[1]?.b[b]?.tgt], L => [L.tgt1, 1]],
+    ['dtgt', 'TOT 차 1번 − 2번(같은 토크 띠)', '°C', (r, b) => [r.dTgt?.[b]]],
+    ['ng', 'NG(같은 토크 띠)', '%', (r, b) => [r.eng[0]?.b[b]?.ng, r.eng[1]?.b[b]?.ng], L => [L.ng1, 1]],
+    ['ff', '연료 흐름(같은 토크 띠)', 'pph', (r, b) => [r.eng[0]?.b[b]?.ff, r.eng[1]?.b[b]?.ff]],
+    ['ffr', '연료 흐름 — PERF 모델 대비', '%', r => r.ffr || [null, null]],
+    ['oilp', '오일 압력(공중 가운데값)', 'psi', r => (r.oil ? r.oil.map(o => o && o.p) : [null, null])],
+    ['oat', '외기(T1 · 앞으로 날 때 가운데값)', '°C', r => [r.pm?.oat]],
+    ['stpk', '시동 최고 TOT', '°C', r => [r.eng[0]?.st?.pk, r.eng[1]?.st?.pk], L => [L.tgtSt, 1]],
+    ['st60', '시동 — NG 60% 까지', '초', r => [r.eng[0]?.st?.t60, r.eng[1]?.st?.t60]],
+    ['stlo', '시동 — 점화(TOT 100°C 오름)까지', '초', r => [r.eng[0]?.st?.lo, r.eng[1]?.st?.lo]],
+    ['cool', '정지 전 식힘', '초', r => [r.eng[0]?.cool, r.eng[1]?.cool], L => [L.cool, -1]],
+  ];
+  function _mtTrHtml() {
+    const { tails, rows, bands } = _mtTrSel(), b = _mt.trBand, day = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), L = mtLim(), T = rows.map(r => r.t0);
+    const stat = (v, u, lim) => { const s = mtTrendStat(v); return s.n < 2 ? '<span class="mt-dim">비행 2번부터</span>' :
+      `마지막 ${_mtR(s.last, 1)}${u} · 앞 평균 ${_mtR(s.m, 1)} ± ${_mtR(s.sd, 1)} · 비행 10번마다 ${s.slope >= 0 ? '+' : ''}${_mtR(s.slope, 1)}${u}${s.flag ? ' · <b class="mt-exc">⚠ 2σ 밖</b>' : ''}${lim ? mtPredTxt(v, T, lim[0], lim[1], u) : ''}`; };
+    return `${mtRecBar()}<div class="mt-tools">
       <label>기체 <select data-mtsel="tail">${tails.length ? tails.map(t => `<option ${t === _mt.trTail ? 'selected' : ''}>${escHtml(t)}</option>`).join('') : '<option>—</option>'}</select></label>
       <label>토크 띠 <select data-mtsel="band">${(bands.length ? bands : [b]).map(k => `<option value="${k}" ${k === b ? 'selected' : ''}>${k}~${k + 10}%</option>`).join('')}</select></label>
       <span class="mt-sp"></span>
       <button type="button" class="mt-btn" data-mt="tr:exp" title="저장한 비행 요약을 모두 파일 하나로(다른 기기로 옮길 때)">⬇ 모두 내보내기</button><button type="button" class="mt-btn" data-mt="tr:clr" title="이 화면의 추세만 지운다 — 컴퓨터의 기록 파일은 그대로">🗑 화면에서 지우기</button></div>
     ${rows.length ? `<div class="mt-grid">${MT_TR.map(([k, n, u, f, lf]) => { const v = rows.map(r => f(r, b, L)), lim = lf && lf(L);
-        return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u, lim)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u, lim)}` : stat(v.map(x => x[0]), u, lim)}</div></div>`; }).join('')}
+          return `<div class="mt-card"><h3>${n}</h3><canvas id="mt-tr-${k}" style="height:170px"></canvas><div class="mt-note">${v[0].length > 1 ? `<span style="color:${MT_C1}">1번</span> ${stat(v.map(x => x[0]), u, lim)}<br><span style="color:${MT_C2}">2번</span> ${stat(v.map(x => x[1]), u, lim)}` : stat(v.map(x => x[0]), u, lim)}</div></div>`; }).join('')}
       ${mtStartQHtml(rows)}
       <div class="mt-card wide"><h3>저장된 비행 ${rows.length}개 — ${escHtml(_mt.trTail)}</h3><div class="mt-scroll"><table>
         <tr><th>날짜</th><th>세션</th><th class="n">공중</th><th class="n">초과 · 주의</th><th class="n">연료</th><th class="n">TOT 1 · 2(${b}%)</th><th class="n">TOT 차</th><th class="n">외기</th><th class="n">TOT 마진 1 · 2</th><th class="n">분할</th><th class="n">접근 · 제자리</th><th></th></tr>
@@ -657,51 +658,53 @@ function _mtTrHtml() {
       외기(T1) · 기압(P0)으로 표준 대기 해면에 맞춘 'TOT · NG 마진(OAT 보정)'과 두 엔진이 함께 겪는 몫을 지운 'TOT 차(1번 − 2번)'가 엔진만의 변화(성능 저하 · 센서)를 가장 잘 보여 줍니다
       (마진은 🔥 엔진 성능 · ⚙ 기준 토크 — 예전에 저장한 비행에는 없습니다). ⚠ 2σ 밖 = 마지막 비행 값이 앞 비행들(4번 이상)의 평균 ± 2σ 밖.
       📈 예측 = 마지막 20번 비행에 맞춘 직선(점선)으로 ⚙ 한계까지 남은 비행 수(5번부터) — 날씨 · 임무에 따라 흔들리니 정비 판단은 교범 · 정비 기록으로 합니다.</div>`;
-}
-function _mtTrDraw() {
-  const { rows } = _mtTrSel(), b = _mt.trBand, L = mtLim(), T = rows.map(r => r.t0); if (!rows.length) return;
-  MT_TR.forEach(([k, , , f, lf]) => {
-    const c = document.getElementById('mt-tr-' + k); if (!c) return;
-    const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
-    const { W, H, d } = fit, g = c.getContext('2d'), V = rows.map(r => f(r, b, L)), S = V[0] ? V[0].length : 1, pl = 40 * d, pr = W - 8 * d, pt = 8 * d, pb = H - 16 * d, lim = lf && lf(L);
-    let mn = Infinity, mx = -Infinity; V.forEach(v => v.forEach(x => { if (Number.isFinite(x)) { mn = Math.min(mn, x); mx = Math.max(mx, x); } }));
-    g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
-    if (!Number.isFinite(mn)) { g.fillStyle = '#8fa6b6'; g.font = `${11 * d}px sans-serif`; g.fillText('이 띠의 값이 없습니다', pl, H / 2); return; }
-    if (mx - mn < 1) { mx += 1; mn -= 1; } const pad = (mx - mn) * 0.12; mn -= pad; mx += pad;
-    const X = i => rows.length < 2 ? (pl + pr) / 2 : pl + i / (rows.length - 1) * (pr - pl), Y = v => pb - (v - mn) / (mx - mn) * (pb - pt);
-    g.fillStyle = '#8fa6b6'; g.font = `${10 * d}px sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
-    g.fillText(_mtR(mx - pad, 1), pl - 4 * d, Y(mx - pad)); g.fillText(_mtR(mn + pad, 1), pl - 4 * d, Y(mn + pad));
-    g.textAlign = 'center'; g.textBaseline = 'top';
-    const every = Math.max(1, Math.ceil(rows.length / 6)); rows.forEach((r, i) => { if (i % every === 0 || i === rows.length - 1) g.fillText(new Date(r.t0 + 9 * 3600e3).toISOString().slice(5, 10), X(i), pb + 3 * d); });
-    for (let s = 0; s < S; s++) {
-      const cc = S > 1 ? [MT_C1, MT_C2][s] : '#e6e6e6', st = mtTrendStat(V.map(v => v[s]));
-      g.strokeStyle = cc; g.lineWidth = 1.5 * d; g.beginPath(); let on = false;
-      V.forEach((v, i) => { const y = v[s]; if (!Number.isFinite(y)) { on = false; return; } if (on) g.lineTo(X(i), Y(y)); else g.moveTo(X(i), Y(y)); on = true; }); g.stroke();
-      g.fillStyle = cc; V.forEach((v, i) => { if (Number.isFinite(v[s])) { g.beginPath(); g.arc(X(i), Y(v[s]), 2.5 * d, 0, 7); g.fill(); } });
-      if (st.flag) { let i = V.length - 1; while (i >= 0 && !Number.isFinite(V[i][s])) i--; if (i >= 0) { g.strokeStyle = '#ff3a2a'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X(i), Y(V[i][s]), 6 * d, 0, 7); g.stroke(); } }
-      const pr0 = lim && mtTrendPred(V.map(v => v[s]), T, lim[0], lim[1]);   // 📈 예측에 쓴 직선
-      if (pr0 && pr0.ok) { g.strokeStyle = cc; g.globalAlpha = 0.7; g.setLineDash([5 * d, 4 * d]); g.lineWidth = d; g.beginPath(); g.moveTo(X(pr0.i0), Y(pr0.a + pr0.b * pr0.i0)); g.lineTo(X(pr0.i1), Y(pr0.a + pr0.b * pr0.i1)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-    }
-  });
-}
-function _mtExport() {
-  const list = mtTrendAll(); if (!list.length) { _mtSay('내보낼 엔진 추세 기록이 없습니다.', true); return; }
-  const d = new Date(), p2 = n => String(n).padStart(2, '0');
-  appDownload(`HUMS-엔진추세-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.json`, JSON.stringify({ kind: 'mt-trend', v: 1, list }, null, 1), 'application/json');
-  _mtSay(`엔진 추세 ${list.length}개 비행 요약을 내보냈습니다(위치 · 원자료 없음).`);
-}
-function _mtCsv(F) {
-  mtCsvDl(`${F.name.replace(/[^\w가-힣-]+/g, '_')}_사건.csv`, [['수준', '시각', '내용', '엔진', '지속(초)', '최고', '단위', '출처']]   // mtCsvDl — 80i-maint-data.js
-    .concat(F.A.ev.map(e => [{ exc: '초과', cau: '주의' }[e.lv], _mtHms(F, F.H.pts[e.a].t), e.name, e.n || '', Math.round(e.dur), _mtR(e.pk, 1), e.unit, MT_SRC[e.src] || e.src])));
-  _mtSay(`사건 ${F.A.ev.length}건을 CSV 로 내보냈습니다.`);
-}
-function _mtCfHtml() {
-  const L = mtLim(), c = mtCfg();
-  return `<div class="mt-card"><h3>기준 — 한계 · 점수 <button type="button" class="mt-btn" data-mt="cf:reset" style="float:right;padding:2px 8px;font-size:12px">기본값으로</button></h3>
+  }
+  function _mtTrDraw() {
+    const { rows } = _mtTrSel(), b = _mt.trBand, L = mtLim(), T = rows.map(r => r.t0); if (!rows.length) return;
+    MT_TR.forEach(([k, , , f, lf]) => {
+      const c = document.getElementById('mt-tr-' + k); if (!c) return;
+      const fit = canvasFit(c, { k: _mt.fz }); if (!fit) return;
+      const { W, H, d } = fit, g = c.getContext('2d'), V = rows.map(r => f(r, b, L)), S = V[0] ? V[0].length : 1, pl = 40 * d, pr = W - 8 * d, pt = 8 * d, pb = H - 16 * d, lim = lf && lf(L);
+      let mn = Infinity, mx = -Infinity; V.forEach(v => v.forEach(x => { if (Number.isFinite(x)) { mn = Math.min(mn, x); mx = Math.max(mx, x); } }));
+      g.fillStyle = '#0a1016'; g.fillRect(0, 0, W, H);
+      if (!Number.isFinite(mn)) { g.fillStyle = '#8fa6b6'; g.font = `${11 * d}px sans-serif`; g.fillText('이 띠의 값이 없습니다', pl, H / 2); return; }
+      if (mx - mn < 1) { mx += 1; mn -= 1; } const pad = (mx - mn) * 0.12; mn -= pad; mx += pad;
+      const X = i => rows.length < 2 ? (pl + pr) / 2 : pl + i / (rows.length - 1) * (pr - pl), Y = v => pb - (v - mn) / (mx - mn) * (pb - pt);
+      g.fillStyle = '#8fa6b6'; g.font = `${10 * d}px sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.fillText(_mtR(mx - pad, 1), pl - 4 * d, Y(mx - pad)); g.fillText(_mtR(mn + pad, 1), pl - 4 * d, Y(mn + pad));
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      const every = Math.max(1, Math.ceil(rows.length / 6)); rows.forEach((r, i) => { if (i % every === 0 || i === rows.length - 1) g.fillText(new Date(r.t0 + 9 * 3600e3).toISOString().slice(5, 10), X(i), pb + 3 * d); });
+      for (let s = 0; s < S; s++) {
+        const cc = S > 1 ? [MT_C1, MT_C2][s] : '#e6e6e6', st = mtTrendStat(V.map(v => v[s]));
+        g.strokeStyle = cc; g.lineWidth = 1.5 * d; g.beginPath(); let on = false;
+        V.forEach((v, i) => { const y = v[s]; if (!Number.isFinite(y)) { on = false; return; } if (on) g.lineTo(X(i), Y(y)); else g.moveTo(X(i), Y(y)); on = true; }); g.stroke();
+        g.fillStyle = cc; V.forEach((v, i) => { if (Number.isFinite(v[s])) { g.beginPath(); g.arc(X(i), Y(v[s]), 2.5 * d, 0, 7); g.fill(); } });
+        if (st.flag) { let i = V.length - 1; while (i >= 0 && !Number.isFinite(V[i][s])) i--; if (i >= 0) { g.strokeStyle = '#ff3a2a'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X(i), Y(V[i][s]), 6 * d, 0, 7); g.stroke(); } }
+        const pr0 = lim && mtTrendPred(V.map(v => v[s]), T, lim[0], lim[1]);   // 📈 예측에 쓴 직선
+        if (pr0 && pr0.ok) { g.strokeStyle = cc; g.globalAlpha = 0.7; g.setLineDash([5 * d, 4 * d]); g.lineWidth = d; g.beginPath(); g.moveTo(X(pr0.i0), Y(pr0.a + pr0.b * pr0.i0)); g.lineTo(X(pr0.i1), Y(pr0.a + pr0.b * pr0.i1)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+      }
+    });
+  }
+  function _mtExport() {
+    const list = mtTrendAll(); if (!list.length) { _mtSay('내보낼 엔진 추세 기록이 없습니다.', true); return; }
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    appDownload(`HUMS-엔진추세-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.json`, JSON.stringify({ kind: 'mt-trend', v: 1, list }, null, 1), 'application/json');
+    _mtSay(`엔진 추세 ${list.length}개 비행 요약을 내보냈습니다(위치 · 원자료 없음).`);
+  }
+  function _mtCsv(F) {
+    mtCsvDl(`${F.name.replace(/[^\w가-힣-]+/g, '_')}_사건.csv`, [['수준', '시각', '내용', '엔진', '지속(초)', '최고', '단위', '출처']]   // mtCsvDl — 80i-maint-data.js
+      .concat(F.A.ev.map(e => [{ exc: '초과', cau: '주의' }[e.lv], _mtHms(F, F.H.pts[e.a].t), e.name, e.n || '', Math.round(e.dur), _mtR(e.pk, 1), e.unit, MT_SRC[e.src] || e.src])));
+    _mtSay(`사건 ${F.A.ev.length}건을 CSV 로 내보냈습니다.`);
+  }
+  function _mtCfHtml() {
+    const L = mtLim(), c = mtCfg();
+    return `<div class="mt-card"><h3>기준 — 한계 · 점수 <button type="button" class="mt-btn" data-mt="cf:reset" style="float:right;padding:2px 8px;font-size:12px">기본값으로</button></h3>
     <div class="mt-scroll"><table><tr><th>항목</th><th class="n">값</th><th>단위</th><th>기본값 · 출처</th></tr>
     ${mtLimRows().map(r => r[0] === 'h' ? `<tr><th colspan="4" style="color:#ffd9a8;padding-top:10px">${r[1]}</th></tr>`
-      : `<tr><td>${r[1]}</td><td class="n"><input type="number" step="any" data-mtcf="${r[0]}" value="${L[r[0]]}" class="${r[0] in c ? 'mt-chg' : ''}" aria-label="${escHtml(r[1])}"></td><td>${r[3]}</td><td class="mt-dim">${r[2]} · ${r[4]}</td></tr>`).join('')}
+        : `<tr><td>${r[1]}</td><td class="n"><input type="number" step="any" data-mtcf="${r[0]}" value="${L[r[0]]}" class="${r[0] in c ? 'mt-chg' : ''}" aria-label="${escHtml(r[1])}"></td><td>${r[3]}</td><td class="mt-dim">${r[2]} · ${r[4]}</td></tr>`).join('')}
     </table></div>
     <div class="mt-note">바꾼 값은 이 기기에만 남고(주황 테두리), 바꾸면 열어 둔 비행을 모두 다시 분석합니다. 엔진 한계 기본값은 앱 안의 한 곳(교범 FLM MGB 표 · FADEC · PIP EXCEEDANCE)에서 가져옵니다 —
       NG · NP 한계는 교범에 수치가 없어 시뮬레이터 값이고, 비행 품질 기준은 교관 평가를 위한 기본값입니다. 부대 기준에 맞춰 고쳐 쓰세요.</div></div>`;
-}
+  }
+  Object.assign(self, { MT_TABS, MT_C1, MT_C2, MT_NOF, _mt, _mtWin, mtShow, mtClose, mtKey, _mtSay, _mtF, _mtHms, _mtMs, _mtR, _mtLvHtml, _mtScHtml, _mtPick, _mtLoad, _mtReanalyze, _mtRender, _mtBody, _mtClick, mtFont, _mtGo, _mtIdx, MT_LANES, _mtTsLanes, MT_PAGE, MT_TR });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+})();
