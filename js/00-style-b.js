@@ -596,7 +596,7 @@ body.night-mode::after {
 #gate-overlay {
   position: fixed; inset: 0; z-index: 2147483000;
   display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 16px 0;
-  background: radial-gradient(circle at 50% 40%, #102030 0%, #05080c 70%);
+  background: radial-gradient(ellipse at 50% 0%, #10202f 0%, #05080c 60%);
 }
 body.gate-open #gate-overlay { display: none; }
 #gate-box {
@@ -632,7 +632,7 @@ body.gate-open #gate-overlay { display: none; }
 .gate-ac-ico svg { width: 26px; height: 26px; }
 .gate-ac-btn:has(.gate-ac-ico) { position: relative; padding-left: 36px; }
 .gate-mode-btn:hover, .gate-mode-btn:focus { border-color: var(--c-accent); background: rgba(0,229,255,0.18); outline: none; }
-#gate-box.shake { animation: gate-shake 0.35s; }
+#gate-box.shake > #gate-pw, #gate-box.shake > #gate-ok { animation: gate-shake 0.35s; }   /* 틀리면 칸 · 단추만 흔든다(아래 기종 카드는 그대로) */
 @keyframes gate-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 /* ── ❓ 도움말 창(31-help.js) — 탭 넷(사용 안내 · 단추와 기능 · 처음 안내 · 새 기능) · 아래 '시작하기' 줄은 켤 때 띄운 때만 ── */
 #help-overlay {
