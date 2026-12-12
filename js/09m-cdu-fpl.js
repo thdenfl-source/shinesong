@@ -421,6 +421,7 @@
     TCOMP: () => { openFlightPlan(); gtTcOpen(); },
     USRWPT: () => gtUsrOpen(''),
     APPR: () => { openFlightPlan(); fpIfrPhase = 'app'; fpGo('IFR'); },   // 접근 절차 고르기(AIP — js/data/ifr-approaches.js)
+    SID: () => { openFlightPlan(); fpIfrPhase = 'dep'; fpGo('IFR'); },    // 출발 절차 고르기(AIP — js/data/ifr-procedures.js)
   }[what]);
   cduScreenAdd('GT_USRWPT', _gtUsrScreen);
   cduRegister({

@@ -62,4 +62,28 @@ export async function run(page, t) {
   t.ok(th.iaf && th.iaf.alt === 5000 && th.iaf.con === 'ABOVE' && !th.vnav,
     `IAF 고도 제약 5000 이상이 VNAV 제약으로 들어간다 (${th.iaf && th.iaf.alt} ${th.iaf && th.iaf.con} · VNAV ${th.vnav ? 'ON' : 'OFF'})`);
   t.ok(th.fix, '접근 픽스(KADIL)를 이름으로 찾을 수 있다(IFR_FIXES)');
+
+  // ── SID — 활주로 칸은 '/' 로만 나눈다(RWY 필터) · 포항경주 RNAV · 재래식 SID 를 고르면 경유점이 모두 좌표와 함께 들어간다 ──
+  const sid = await page.evaluate(() => {
+    const badRwy = [];
+    for (const [icao, a] of Object.entries(IFR_DB))
+      (a.sids || []).forEach(s => { if (!String(s.rwy || '').split('/').every(r => /^\d{2}[LRC]?$/.test(r.trim()))) badRwy.push(`${icao} ${s.name} '${s.rwy}'`); });
+    const pick = name => {
+      S.wps = [];
+      fpIfrPhase = 'dep'; fpGo('IFR');
+      document.getElementById('dep-icao').value = 'RKTH';
+      loadSids();
+      const L = allSids('RKTH'), i = L.findIndex(x => x.name === name);
+      document.getElementById('dep-sid').value = String(i);
+      addSidWps();
+      const w = S.wps.filter(x => x.phase === 'DEP');
+      return { n: i < 0 ? -1 : L[i].wps.length, ids: w.map(x => x.ident), ok: w.every(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), arc: w.some(x => x.arc) };
+    };
+    return { badRwy, rnav: pick('RNAV ELAPI 1T'), vor: pick('ELAPI 1E (VOR)'), n: IFR_DB.RKTH.sids.length };
+  });
+  t.eq(sid.badRwy.length, 0, `SID 활주로 칸이 '/' 로 나뉜다${sid.badRwy.length ? ' — ' + sid.badRwy.slice(0, 3).join(' / ') : ''}`);
+  t.ok(sid.rnav.n > 0 && sid.rnav.ids.length === sid.rnav.n + 1 && sid.rnav.ids[0] === 'RKTH' && sid.rnav.ids.at(-1) === 'ELAPI' && sid.rnav.ok,
+    `포항경주 RNAV ELAPI 1T — 공항 → ${sid.rnav.ids.slice(1).join('→')} · 모든 점 좌표 있음`);
+  t.ok(sid.vor.n > 0 && sid.vor.ids.length === sid.vor.n + 1 && sid.vor.ids.at(-1) === 'ELAPI' && sid.vor.ok && sid.vor.arc,
+    `포항경주 ELAPI 1E (VOR) — DME 점 · DME 호를 지나 ELAPI (${sid.vor.ids.join('→')} · SID ${sid.n}개)`);
 }

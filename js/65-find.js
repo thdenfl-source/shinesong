@@ -28,6 +28,7 @@ const FIND_ITEMS = [
   ['🗺 CDU Map Settings(방향 TRK↑ · 지도 상세 · 동기 · 속도 벡터 · 연료 범위 · 바람 · 지형 · 교통 · 뇌우)', 'gtFind', 'Map Settings 지도 설정 Orientation 북쪽 위 진로 위 TRK HDG 상세 Declutter 벡터 Track Vector 연료 범위 Fuel Range 바람 지형 Terrain 교통 Traffic 낙뢰 Lightning 동기 Sync', ['MAPSET']],
   ['📑 CDU Flight Plan 옵션(이름 · 저장 · 목록 · Closest Point · TEMP COMP · Standby)', 'gtFind', 'Flight Plan Options 비행계획 옵션 이름 Store 저장 Catalog 목록 Closest Point 가장 가까운 점 Standby 예비 FPL 내보내기 Garmin', ['FPLOPT']],
   ['🗂 CDU Flight Plan Catalog(저장한 비행계획 — 활성 · 예비 · .fpl 내보내기 · 지우기)', 'gtFind', 'Flight Plan Catalog 카탈로그 저장 비행계획 목록 불러오기 Activate Standby fpl', ['FCAT']],
+  ['🛫 출발 절차(SID — AIP 차트 · RNAV/RNP 코딩 표 · 재래식은 VOR/DME 점)', 'gtFind', '출발 절차 SID DEPARTURE 계기 출발 RNAV RNP VOR DME AIP 차트 포항 경주 울산 대구 광주 여수 군산 원주 양양 제주 정석 김해 김포 인천 청주 울진 서울', ['SID']],
   ['🛬 접근 절차(AIP 차트 — ILS · LOC · VOR · TACAN · RNP · IAF 부터 시단까지 · 고도 제약)', 'gtFind', '접근 절차 APPROACH ILS LOC VOR TACAN RNP 계기 접근 IAF FAF MAPt AIP 차트 포항 경주 울산 대구 광주 무안 여수 군산 사천 제주 김포 인천 청주 울진 원주 서울', ['APPR']],
   ['🌡 CDU TEMP COMP(저온 고도 보정 — 접근 고도 · ICAO Doc 8168)', 'gtFind', 'TEMP COMP 온도 보정 저온 고도 보정 Cold Temperature Correction 추운 날 접근 고도 MDA DA', ['TCOMP']],
   ['📌 CDU User Waypoint(LAT/LON · RAD/DIS · RAD/RAD · P.POS — 만들기 · D→ · FPL)', 'gtFind', 'User Waypoint 사용자 웨이포인트 지점 만들기 좌표 방위 거리 RAD DIS 교차 USR', ['USRWPT']],

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta name="app-ver" content="985">
+<meta name="app-ver" content="986">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
      CDN 을 쓰면 한 번이라도 못 받는 순간 앱이 통째로 죽는다 — 비행 중에는
      그럴 여지를 두지 않는다. -->
 <!-- 패널 새 창(다중 모니터) — 라이브러리가 거는 이벤트까지 받아 적어야 하므로 맨 먼저 -->
-<script src="js/00-edition.js?v=2fac7a9b2cdd"></script>
+<script src="js/00-edition.js?v=1651052737d0"></script>
 <script src="js/00-aircraft.js?v=f6313356651a"></script>
 <script src="js/00-params.js?v=9f7c7baf960c"></script>
 <script src="js/00-sched.js?v=f753ca819bbd"></script>
@@ -664,17 +664,17 @@
 <!-- 앱 코드 — 클래식 스크립트(모듈 아님)라 전역 스코프를 공유한다.
      순서가 곧 실행 순서이므로 임의로 바꾸지 말 것. -->
   <!-- AIP 데이터 — 코드보다 먼저 로드한다 -->
-  <script src="js/data/terminal-fixes.js?v=a33ddaa06667"></script>
-  <script src="js/data/ifr-fixes.js?v=1c62794c23e6"></script>
-  <script src="js/data/ifr-procedures.js?v=9454c7cfa7bb"></script>
-  <script src="js/data/ifr-approaches.js?v=082915f93dc4"></script>
+  <script src="js/data/terminal-fixes.js?v=ec67114b7057"></script>
+  <script src="js/data/ifr-fixes.js?v=b0785e218e8c"></script>
+  <script src="js/data/ifr-procedures.js?v=7abe951ef53d"></script>
+  <script src="js/data/ifr-approaches.js?v=5abf39168764"></script>
   <script src="js/data/airfield-info.js?v=b7b421b8eabb"></script>
-  <script src="js/data/enr-vors.js?v=e40baa6ca647"></script>
+  <script src="js/data/enr-vors.js?v=1203453ce6fa"></script>
   <script src="js/data/loc-stations.js?v=e51c050c8bb3"></script>
   <script src="js/data/enr-routes.js?v=1899b013aefe"></script>
   <script src="js/data/airspace.js?v=b3cf95633cdf"></script>
   <script src="js/data/runways.js?v=ab989cd72b9c"></script>
-  <script src="js/data/aip-meta.js?v=56dfdbd56ae5"></script>
+  <script src="js/data/aip-meta.js?v=39bfbf57a0ac"></script>
   <!-- 앱 코드 -->
   <script src="js/00-ui.js?v=3d191d07ce43"></script>
   <script src="js/00-console.js?v=2a039a26792e"></script>
@@ -693,8 +693,8 @@
   <script src="js/07-sim.js?v=e1bce8252bcb"></script>
   <script src="js/07a-panels.js?v=d730243d6029"></script>
   <script src="js/07b-fcp.js?v=8918d495ad03"></script>
-  <script src="js/08-ifrdb.js?v=9f87c4769f77"></script>
-  <script src="js/09a-start.js?v=43cd0a2edd08"></script>
+  <script src="js/08-ifrdb.js?v=6d6f6959fa52"></script>
+  <script src="js/09a-start.js?v=748e82d5c311"></script>
   <script src="js/09-cdu.js?v=5404d22af9bf"></script>
   <script src="js/09f-ship3d.js?v=082cd6f6be1c"></script>
   <script src="js/09a-cdu-perf.js?v=f67335b7ffc6"></script>
@@ -708,7 +708,7 @@
   <script src="js/09j-cdu-gtc.js?v=5c3a713428d9"></script>
   <script src="js/09k-cdu-gtc2.js?v=c5ceb0850805"></script>
   <script src="js/09l-cdu-map.js?v=29cb6f6b28cb"></script>
-  <script src="js/09m-cdu-fpl.js?v=0ff078c3291d"></script>
+  <script src="js/09m-cdu-fpl.js?v=670d06f50c3a"></script>
   <script src="js/09n-cdu-util2.js?v=c92f0fa455b0"></script>
   <script src="js/10-tools.js?v=68cef110e3da"></script>
   <script src="js/10b-notam.js?v=7e495eff1915"></script>
@@ -747,10 +747,10 @@
   <script src="js/28b-hums.js?v=00a242f7b671"></script>
   <script src="js/29-env.js?v=fd11ad2b18c6"></script>
   <script src="js/29b-storm.js?v=ea74bef09814"></script>
-  <script src="js/30-scenario.js?v=60e09eb4bf3e"></script>
-  <script src="js/31-help.js?v=f5cf3146faf9"></script>
+  <script src="js/30-scenario.js?v=3219fa943a1d"></script>
+  <script src="js/31-help.js?v=21fe172cb2eb"></script>
   <script src="js/31b-help-guide.js?v=80d3e7538446" type="text/plain" data-lazy="help-guide"></script>
-  <script src="js/31c-help-guide2.js?v=d367e7906ebf" type="text/plain" data-lazy="help-guide"></script>
+  <script src="js/31c-help-guide2.js?v=36b47faac5dc" type="text/plain" data-lazy="help-guide"></script>
   <script src="js/80-maint.js?v=2e6a137b09c6" type="text/plain" data-lazy="maint"></script>
   <script src="js/80b-maint-ui.js?v=4ed7ecffc21f" type="text/plain" data-lazy="maint"></script>
   <script src="js/80c-maint-rec.js?v=568db6cec61b" type="text/plain" data-lazy="maint"></script>
@@ -826,7 +826,7 @@
   <script src="js/59-tapzoom.js?v=3cef04e97dac"></script>
   <script src="js/61-admin.js?v=272419424d6a"></script>
 <script src="js/64-gl3d.js?v=fb1077d2d530"></script>
-<script src="js/65-find.js?v=3dc7a778f05f"></script>
+<script src="js/65-find.js?v=1b0c5e3ab844"></script>
   <script src="js/66-gnss.js?v=132ba0f078f4"></script>
   <script src="js/67-offline.js?v=12b90d98b06e"></script>
   <script src="js/69-wire.js?v=cebce614f53f"></script>

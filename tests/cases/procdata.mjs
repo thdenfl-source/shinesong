@@ -12,12 +12,7 @@ const KOREA = { lat: [32.5, 39.5], lon: [124.0, 132.5] };   // 국내 AIP 가 �
 // (앱은 이런 경유점을 건너뛰므로 그 절차를 고르면 경로가 짧게 들어간다)
 // AIP 를 받아 채우면 여기서 지운다 — 그 전까지 새로 생기는 구멍만 걸러 낸다.
 const KNOWN_GAPS = new Set([
-  'RKPU/PU801', 'RKPU/PU802', 'RKPU/PU803', 'RKPU/PU851', 'RKPU/PU852', 'RKPU/PU853',
-  'RKTH/DORTI', 'RKTH/MARMI',
-  'RKTH/TH801', 'RKTH/TH802', 'RKTH/TH803', 'RKTH/TH804', 'RKTH/TH805', 'RKTH/TH806',
-  'RKTH/TH901', 'RKTH/TH902', 'RKTH/TH903', 'RKTH/TH904', 'RKTH/TH905', 'RKTH/TH906',
-  'RKTL/TL024', 'RKTL/TL025', 'RKTL/TL026', 'RKTL/TL034', 'RKTL/TL035',
-  'RKTL/TL121', 'RKTL/TL131', 'RKTL/TL222', 'RKTL/TL223', 'RKTL/TL232', 'RKTL/TL233',
+  // 2026-12: 울산 PU8xx · 포항경주 · 울진 TLxxx 를 AIP 코딩 표로 모두 채웠다
 ]);
 
 export async function run(page, t) {
