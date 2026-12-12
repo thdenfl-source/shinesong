@@ -29,7 +29,11 @@ function afcsAxes() {
   const sb = F ? F.semaBoth : {}, s2 = F ? F.sema2 : {};
   const sas = [all || colRel || !!sb.C || !!(F && F.collLink), all || cycRel || !!sb.YR, all || cycRel || !!sb.P];   // 컬렉티브 · 롤/요 · 피치
   const degraded = !fail && !apOff && (ahrsBk || adcBk || colRel || cycRel || !!(s2.C || s2.YR || s2.P || sb.C || sb.YR || sb.P));
-  return { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded };
+  // 축 상실(교범 보완 ⑨ · FLM 3.8.5~3.8.9) — 한 축 SEMA 둘 · COLL LINK → PFD 그 칸 적색 10초 점멸 뒤 황색 · SEMA2 하나 → 황색
+  const lost = [!!sb.C || !!(F && F.collLink), !!sb.YR, !!sb.P];
+  // 130 KIAS 이내(1.2.2) — AFCS FAIL · 축 상실 · SEMA 고장
+  const vne130 = fail || lost.some(Boolean) || !!(s2.C || s2.YR || s2.P);
+  return { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded, lost, vne130 };
 }
 // CAS 메시지(PFD 메시지 시현창 — 03-pfd.js pfdMsgs 가 맨 위에 넣는다)
 function afcsCas() {

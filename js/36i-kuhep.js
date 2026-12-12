@@ -6,7 +6,10 @@
 //      순서(맞게 한 순서의 가장 긴 오름차순 비율) · 빠뜨림(즉시 조치 −25 · 뒤 단계 −10) · 불필요한 조작(−5 · 최대 −20) ·
 //      치명적 오조작(정상 엔진 PCD IDLE/OFF · 정상 엔진 FIRE 레버 · BP · 연료 차단 — 곧바로 불합격) · 반응 시간(첫 조작까지 · 즉시 조치 끝 · 모두 끝) ·
 //      유지 항목(NR 운용 범위 · 한 엔진 속도 — 머문 시간 비율). 등급 우수 · 만족 · 보통 · 미흡 · 불합격 — 기록은 이 기기에(kuhEpHist)
-//      즉시 조치(앞 단계)와 뒤 단계의 나눔 · 감점 · 시간 기준(K4)은 교관이 정하는 값이다(교범에 없음 — 기관 기준이 있으면 그 값으로 바꾼다)
+//      즉시 조치 = Memory Items — 교범 3.1.2 · 점검표의 밑줄 항목(교범 보완 ⑤ — 예전 ''›' 앞 단계' 기준은 버렸다) ·
+//      감점 · 시간 기준(K4)은 교관이 정하는 값이다(교범에 없음 — 기관 기준이 있으면 그 값으로 바꾼다)
+//   교범 보완 ⑤~⑧ — 매크로(EMER ENG SHUTDOWN · EMER APU START) · 두 엔진 고장 · 꼬리로터(비행 · 제자리) · AFCS FAIL · 화재(전기 · APU · 지상) ·
+//      BATT TEMP · FAIL FIX · 구동축 · 연기 · 불시착수 절차를 더했다
 //   ⑯ 조건부 고장 — 매 박자 상태(AGL · IAS · TQ · 제자리 시간 · 외기 · 구름 속 · 지상 · 고도 · 승강률 · 이륙 뒤 시간)를 규칙(JSON)으로 보고
 //      모든 조건(AND)이 맞으면 — 통과(edge: 한 번 아니었다가 맞을 때) · 지속(for 초) · 지연(delay 초) — 고장을 넣는다
 //      (엔진 정지 · FAIL FIX · 꼬리로터 · 착빙 · CAS · 화재 · MGB · EP 연습). 규칙 넷은 기본(교범 보완 요약의 예) · 교관 규칙은 kuhTrig 에 저장 · 파일로 주고받기
@@ -21,6 +24,8 @@
     iasBand: [50, 100],   // 한 엔진 속도(PERF OEI 속도 구간이 없을 때)
     spd75: 5, landVs: -300,
   };
+  // 교범 보완 ⑤~⑦ — 자동회전 속도(최소 강하 75 · 최대 활공 100 KIAS — FLM 3.2.5.2) · 무동력으로 보는 토크 · 제자리 꼬리로터 '컬렉티브 감소'로 볼 토크 낙차(교관 값) · 착수 자세
+  const K6E = { autoV: [75, 100], autoTq: (TUNE.kuhFlm && TUNE.kuhFlm.offTq) || 10, colDrop: 10, ditchPitch: 5 };
   const _epOv = (id, d) => { const v = ovhdGet(id); return v === undefined ? d : v; };
   const _epIas = () => afcsIasNow();
   const _gnd = () => { try { return !!_simOnGnd; } catch (e) { return false; } };
@@ -40,6 +45,20 @@
   const _spdKeep = ep => ['spd', `한 엔진 속도 유지(${ep.band[0]}~${ep.band[1]} KIAS)`, 'keep', false, () => { const v = _epIas(); return v >= ep.band[0] && v <= ep.band[1]; }];
   const _nrKeep = () => ['nr', `컬렉티브 – 조절. NR 운용 범위 유지(${kuhLimV('nrOnLo')}~${kuhLimV('nrOnHi')}%)`, 'keep', false, () => { const v = _nr(); return v >= kuhLimV('nrOnLo') && v <= kuhLimV('nrOnHi'); }];
   const _sw = (id, v) => () => [].concat(v).includes(_epOv(id, null));
+  const _nrOff = imm => ['nr', `AUTOROTATE — 컬렉티브 최하단 · NR 무동력 범위(${kuhLimV('nrOffLo')}~${kuhLimV('nrOffHi')}%)`, 'keep', imm, () => { const v = _nr(); return v >= kuhLimV('nrOffLo') && v <= kuhLimV('nrOffHi'); }];
+  const _tq = () => { try { const P = engParams(); return Math.max(P.e1.tq, P.e2.tq); } catch (e) { return S.tq || 0; } };
+  // 매크로(FLM 3.1.2) — EMER ENG SHUTDOWN = PCD OFF → ENG FUEL SYS CLOSE → FUEL BP OFF · EMER APU START = APU CONTR ON → APU/GPU APU GEN
+  //   엔진 둘이면 같은 줄(묶음)로 — 그 안에서는 1 · 2 순서를 따지지 않는다
+  const _shut = (ns, imm, g0) => {
+    const two = ns.length > 1, out = [];
+    [['pcd', 'PCD#', 'OFF'], ['fuel', 'ENG# FUEL SYS', 'CLOSE'], ['bp', 'BP#', 'OFF']].forEach(([k, lbl, v], i) => ns.forEach(m =>
+      out.push([k + m, `${i ? '' : 'EMER ENG SHUTDOWN — '}${lbl.replace('#', m)} – ${v}`, 'do', imm, _sw(k + m, v), [k + m], two ? (g0 || 10) + i : 0, i ? ['pcd', 'fuel'][i - 1] + m : undefined])));
+    return out;
+  };
+  const _apuStart = imm => [['apu', 'EMER APU START — APU CONTR – ON', 'do', imm, _sw('apuContr', 'ON'), ['apuContr']],
+    ['apug', 'APU/GPU – APU GEN', 'do', imm, _sw('apuGen', 'APU GEN'), ['apuGen'], 0, 'apu']];
+  const _trOn = m => { if (typeof simTrFailSet === 'function') simTrFailSet(m); else uiToast('꼬리로터 고장은 SIM 모드에서 들어간다', 'warn', 2500); };
+  const _trOff = () => { if (typeof simTrFailSet === 'function') simTrFailSet(null); };
   const EP_DEFS = {
     oei: {
       name: '한 엔진 고장(ENG OUT)', eng: true, cas: n => `${n} ENG OUT`,
@@ -51,8 +70,8 @@
       name: '비행 중 엔진 재시동', eng: true, cas: n => `${n} ENG OUT(PMA 고장 — 자동 재점화 안 됨)`,
       inject: n => kuhEngFault(n, 'FLAMEOUT_PMA', true), clear: n => kuhEngFault(n, 'FLAMEOUT_PMA', false),
       steps: (n, ep) => [
-        ['apu', 'EMER APU START(APU CONTR – ON)', 'do', true, _sw('apuContr', 'ON'), ['apuContr']],
-        ['air', 'AIR SOUR – APU', 'do', true, _sw('airSour', 'APU'), ['airSour']],
+        ..._apuStart(false),
+        ['air', 'AIR SOUR – APU', 'do', false, _sw('airSour', 'APU'), ['airSour']],
         ['off', `PCD${n} – OFF`, 'do', false, _sw('pcd' + n, 'OFF'), ['pcd' + n]],
         ['fly', `PCD${n} – FLY`, 'do', false, _sw('pcd' + n, 'FLY'), ['pcd' + n], 0, 'off'],
         _nrKeep(), _spdKeep(ep)],
@@ -65,7 +84,7 @@
         ['pcd', `PCD${n} – OFF`, 'do', true, _sw('pcd' + n, 'OFF'), ['pcd' + n]],
         ['arm', `ENG${n} FIRE 레버 – 당김`, 'do', true, _sw('fire' + n, 'ARM'), ['fire' + n]],
         ['ext', 'FIRE EXTGH – MAIN 또는 RESERVE', 'do', true, ep2 => ep2.ev.some((e, i) => i >= ep2.ix.arm && e.id === 'fireExtRes' && (e.v === 'MAIN' || e.v === 'RESERVE')), ['fireExtRes'], 0, 'arm'],   // 레버를 당긴 뒤 방출해야 그 엔진에 들어간다(같은 박자여도 차례로 — 조작 줄의 자리)
-        ['bp', `BP${n} – OFF`, 'do', false, _sw('bp' + n, 'OFF'), ['bp' + n]],
+        ['bp', `BP${n} – OFF`, 'do', true, _sw('bp' + n, 'OFF'), ['bp' + n]],
         ['land', '› LAND AS SOON AS POSSIBLE', 'info']],
       fatal: (n, o) => _fatalEng(o),
     },
@@ -75,7 +94,7 @@
       steps: () => [
         ['land', `LAND AS SOON AS POSSIBLE(강하 시작 ${K4.landVs} fpm 또는 착륙)`, 'do', true, () => _gnd() || (S.vs || 0) <= K4.landVs],
         ['spd', `속도 – 75 KIAS(±${K4.spd75})`, 'do', false, () => Math.abs(_epIas() - 75) <= K4.spd75 || _gnd()],
-        ['apu', 'EMER APU START(APU CONTR – ON)', 'do', false, _sw('apuContr', 'ON'), ['apuContr']],
+        ..._apuStart(false),
         ['g1', 'GEN1 – OFF', 'do', false, _sw('gen1', 'OFF'), ['gen1'], 1],
         ['g2', 'GEN2 – OFF', 'do', false, _sw('gen2', 'OFF'), ['gen2'], 1]],
       fatal: () => _fatalAir(),
@@ -83,26 +102,130 @@
     hyd: {
       name: '1 HYD PUMP 주의', eng: false, cas: () => '1 HYD PUMP',
       inject: () => kuhCasFltSet('1 HYD PUMP', true), clear: () => kuhCasFltSet('1 HYD PUMP', false),
-      steps: () => [['ep', 'EMERG PUMP – ON', 'do', true, _sw('emergPump', 'ON'), ['emergPump']], ['land', '› E-PUMP ON 확인 · LAND AS SOON AS PRACTICABLE(안 되면 POSSIBLE)', 'info']],
+      steps: () => [['ep', 'EMERG PUMP – ON', 'do', false, _sw('emergPump', 'ON'), ['emergPump']], ['land', '› E-PUMP ON 확인 · LAND AS SOON AS PRACTICABLE(안 되면 POSSIBLE)', 'info']],
       fatal: () => _fatalAir(),
     },
     fuelp: {
       name: '#ENG FUEL P 주의(한 엔진 비행 가능)', eng: true, cas: n => `${n} ENG FUEL P`,
       inject: n => kuhCasFltSet(`${n} ENG FUEL P`, true), clear: n => kuhCasFltSet(`${n} ENG FUEL P`, false),
-      steps: (n, ep) => [_spdKeep(ep), ['bp', `BP${n} – OFF`, 'do', true, _sw('bp' + n, 'OFF'), ['bp' + n]], ['land', '› LAND AS SOON AS PRACTICABLE', 'info']],
+      steps: (n, ep) => [_spdKeep(ep), ['bp', `BP${n} – OFF`, 'do', false, _sw('bp' + n, 'OFF'), ['bp' + n]], ['land', '› LAND AS SOON AS PRACTICABLE(한 엔진 비행 불가면 POSSIBLE · 착륙 뒤 EMER ENG SHUTDOWN)', 'info']],
       fatal: (n, o) => _fatalEng(o),
     },
     fflt: {
       name: '#ENG F/FLT 주의', eng: true, cas: n => `${n} ENG F/FLT`,
       inject: n => kuhCasFltSet(`${n} ENG F/FLT`, true), clear: n => kuhCasFltSet(`${n} ENG F/FLT`, false),
       steps: n => [
-        ['xf', `FUEL X-FEED – ENG${n}`, 'do', true, _sw('xFeed', 'ENG' + n), ['xFeed']],
+        ['xf', `FUEL X-FEED – ENG${n}`, 'do', false, _sw('xFeed', 'ENG' + n), ['xFeed']],
         ['xs', 'FUEL XFER – OFF', 'do', false, _sw('xferSel', 'OFF'), ['xferSel'], 2],
         ['a1', 'AUX1 XFER – OFF', 'do', false, _sw('aux1Xfer', 'OFF'), ['aux1Xfer'], 2],
         ['a2', 'AUX2 XFER – OFF', 'do', false, _sw('aux2Xfer', 'OFF'), ['aux2Xfer'], 2],
         ['f5', 'F5 XFER – OFF', 'do', false, _sw('f5Xfer', 'OFF'), ['f5Xfer'], 2],
         ['land', '› LAND AS SOON AS PRACTICABLE', 'info']],
       fatal: (n, o) => _fatalEng(o),
+    },
+    // ── 교범 보완 ⑤~⑧ ──
+    dual: {
+      name: '두 엔진 고장(AUTOROTATE)', eng: false, cas: () => '1 ENG OUT · 2 ENG OUT',
+      inject: () => { kuhEngFault(1, 'FLAMEOUT_PMA', true); kuhEngFault(2, 'FLAMEOUT_PMA', true); },
+      clear: () => { kuhEngFault(1, 'FLAMEOUT_PMA', false); kuhEngFault(2, 'FLAMEOUT_PMA', false); },
+      steps: () => [_nrOff(true), ['spd', `자동회전 속도 ${K6E.autoV[0]}~${K6E.autoV[1]} KIAS(최소 강하 · 최대 활공)`, 'keep', false, () => { const v = _epIas(); return v >= K6E.autoV[0] - K4.spd75 && v <= K6E.autoV[1] + K4.spd75; }],
+        ['ep', 'EMERG PUMP – ON(시간이 있으면)', 'do', false, _sw('emergPump', 'ON'), ['emergPump']], ..._apuStart(false),
+        ['land', '› 경고만으로 조치하지 않는다 — TGT · NR 확인 뒤 AUTOROTATE', 'info']],
+      free: () => ['pcd1', 'pcd2', 'fuel1', 'fuel2', 'bp1', 'bp2', 'airSour'], fatal: () => [],
+    },
+    trDrive: {
+      name: '비행 중 꼬리로터 추력 상실', eng: false, cas: () => 'T/R 추력 상실(좌편요)',
+      inject: () => _trOn('drive'), clear: () => _trOff(),
+      steps: () => [
+        ['spd', '속도 – 75 KIAS 이상', 'do', true, () => _epIas() >= 75 - K4.spd75],
+        ['auto', `AUTOROTATE(TQ ${K6E.autoTq}% 아래)`, 'do', true, () => _tq() < K6E.autoTq || _gnd(), [], 0, 'spd'],
+        ..._shut([1, 2], false, 20).filter(s => /^pcd/.test(s[0])).map(s => (s[1] = s[1].replace('EMER ENG SHUTDOWN — ', '') + '(감속 · 접지 전)', s)),
+        ['land', '› 활주 또는 자동회전 착륙', 'info']],
+      free: () => ['fuel1', 'fuel2', 'bp1', 'bp2'], fatal: () => [],
+    },
+    trHover: {
+      name: '제자리 · 저속 꼬리로터 추력 상실', eng: false, cas: () => 'T/R 추력 상실(급격한 좌회전)',
+      inject: () => _trOn('drive'), clear: () => _trOff(),
+      steps: (n, ep) => { ep.tq0 = _tq(); return [
+        ['col', `컬렉티브 – 감소(TQ ${K6E.colDrop}% 이상)`, 'do', true, () => _tq() <= ep.tq0 - K6E.colDrop || _gnd()],
+        ..._shut([1, 2], true, 20).filter(s => /^pcd/.test(s[0])).map(s => (s[1] = s[1].replace('EMER ENG SHUTDOWN — ', '') + `(접지 5~${kuhLimV('trHovPcd')} ft 전)`, s)),
+        ['land', '› 기수가 돌아도 수평 자세로 접지', 'info']]; },
+      free: () => ['fuel1', 'fuel2', 'bp1', 'bp2'], fatal: () => [],
+    },
+    afcs: {
+      name: 'AFCS FAIL', eng: false, cas: () => 'AFCS FAIL',
+      inject: () => { kuhAfcsFault('apm1', true); kuhAfcsFault('apm2', true); }, clear: () => { kuhAfcsFault('apm1', false); kuhAfcsFault('apm2', false); },
+      steps: () => [['grip', '조종간 – 파지 · 130 KIAS 이내', 'keep', true, () => _epIas() <= 130],
+        ['land', '› LAND AS SOON AS PRACTICABLE(계기비행 C구역 120 KIAS 넘지 않음)', 'info']],
+      fatal: () => _fatalAir(),
+    },
+    elecFire: {
+      name: '비행 중 전기 화재', eng: false, cas: () => '조종실 연기 · 탄 냄새(전기)',
+      inject: () => { uiToast('🔥 전기 화재 — 조종실 연기 · 탄 냄새', 'err', 4000); try { fdrNote('전기 화재(EP 연습)', 'err'); } catch (e) { _swallow(e); } }, clear: () => {},
+      steps: () => [
+        ['g1', 'GEN1 – OFF', 'do', true, _sw('gen1', 'OFF'), ['gen1'], 1], ['g2', 'GEN2 – OFF', 'do', true, _sw('gen2', 'OFF'), ['gen2'], 1],
+        ['batt', '› BATT – OFF(필요 시)', 'info'], ['land', '› LAND AS SOON AS POSSIBLE', 'info']],
+      free: () => ['batt', 'tru1', 'tru2', 'apuGen'], fatal: () => _fatalAir(),
+    },
+    apuFire: {
+      name: 'APU 화재', eng: false, cas: () => 'APU FIRE',
+      inject: () => fireStart('apu', 1), clear: () => fireReset(),
+      steps: () => [
+        ['th', 'APU FIRE T-핸들 – 당김', 'do', true, _sw('apuFire', 'PULLED'), ['apuFire']],
+        ['ext', 'FIRE EXTGH – MAIN 또는 RESERVE', 'do', true, ep2 => ep2.ev.some((e, i) => i >= ep2.ix.th && e.id === 'fireExtRes' && (e.v === 'MAIN' || e.v === 'RESERVE')), ['fireExtRes'], 0, 'th'],
+        ['land', '› (공중) LAND AS SOON AS POSSIBLE · 주 · 보조 각 1회', 'info']],
+      free: () => ['apuContr', 'apuGen'], fatal: () => _fatalAir(),
+    },
+    gndFire: {
+      name: '지상 엔진 화재', eng: true, cas: n => `${n} ENGINE FIRE(지상)`,
+      inject: n => fireStart('e' + n, 1), clear: () => fireReset(),
+      steps: n => [
+        ['p1', 'PCD1 – OFF', 'do', true, _sw('pcd1', 'OFF'), ['pcd1'], 1], ['p2', 'PCD2 – OFF', 'do', true, _sw('pcd2', 'OFF'), ['pcd2'], 1],
+        ['arm', `ENG${n} FIRE 레버 – 당김`, 'do', true, _sw('fire' + n, 'ARM'), ['fire' + n]],
+        ['ext', 'FIRE EXTGH – MAIN 또는 RESERVE', 'do', true, ep2 => ep2.ev.some((e, i) => i >= ep2.ix.arm && e.id === 'fireExtRes' && (e.v === 'MAIN' || e.v === 'RESERVE')), ['fireExtRes'], 0, 'arm'],
+        ['b1', 'BP1 – OFF', 'do', false, _sw('bp1', 'OFF'), ['bp1'], 2], ['b2', 'BP2 – OFF', 'do', false, _sw('bp2', 'OFF'), ['bp2'], 2],
+        ['apu', 'APU CONTR – OFF', 'do', false, _sw('apuContr', 'OFF'), ['apuContr']],
+        ['out', '› 전원을 끄기 전에 MAYDAY · 탈출', 'info']],
+      free: () => ['fuel1', 'fuel2', 'batt', 'gen1', 'gen2', 'apuGen', 'apuFire'], fatal: () => [],
+    },
+    battTemp: {
+      name: 'BATT TEMP 경고', eng: false, cas: () => 'BATT TEMP',
+      inject: () => kuhCasFltSet('BATT TEMP', true), clear: () => kuhCasFltSet('BATT TEMP', false),
+      steps: () => [['batt', 'BATT – OFF', 'do', true, _sw('batt', 'OFF'), ['batt']], ['land', '› LAND AS SOON AS POSSIBLE(배터리 커버는 열지 않는다)', 'info']],
+      fatal: () => _fatalAir(),
+    },
+    fixFail: {
+      name: 'FADEC FAIL FIX', eng: true, cas: n => `${n} ENG FAIL FIX`,
+      inject: n => kuhEngFault(n, 'FAIL_FIX', true), clear: n => kuhEngFault(n, 'FAIL_FIX', false),
+      steps: () => [(s => (s[3] = true, s))(_nrKeep()), ['shut', '› 조절할 수 없으면 EMER ENG SHUTDOWN', 'info']],
+      free: n => ['pcd' + n, 'fuel' + n, 'bp' + n], fatal: (n, o) => _fatalEng(o),
+    },
+    shaft: {
+      name: '엔진 주 구동축 절단', eng: true, cas: n => `${n} ENG OUT · NP 과속`,
+      inject: n => kuhEngFault(n, 'SHAFT', true), clear: n => kuhEngFault(n, 'SHAFT', false),
+      steps: (n, ep) => [..._shut([n], true), _spdKeep(ep), ['land', '› LAND AS SOON AS POSSIBLE', 'info']],
+      fatal: (n, o) => _fatalEng(o),
+    },
+    smoke: {
+      name: '조종실 · 객실 연기', eng: false, cas: () => '연기 · 유독 가스',
+      inject: () => { uiToast('💨 조종실 · 객실 연기', 'err', 4000); try { fdrNote('연기(EP 연습)', 'err'); } catch (e) { _swallow(e); } }, clear: () => {},
+      steps: () => [
+        ['vent', 'ECS – VENT', 'do', false, _sw('ecsMode', 'VENT'), ['ecsMode']],
+        ['ext', 'ECS AIR SEL – EXT AIR', 'do', false, _sw('airSel', 'EXT AIR'), ['airSel'], 0, 'vent'],
+        ['slow', '› (안 되면) 75 KIAS 이하 · 문 · 창 개방 · OUT OF TRIM', 'info'], ['land', '› LAND AS SOON AS PRACTICABLE', 'info']],
+      fatal: () => _fatalAir(),
+    },
+    ditch: {
+      name: '불시착수(무동력)', eng: false, cas: () => '1 ENG OUT · 2 ENG OUT(바다 위)',
+      inject: () => { kuhEngFault(1, 'FLAMEOUT_PMA', true); kuhEngFault(2, 'FLAMEOUT_PMA', true); },
+      clear: () => { kuhEngFault(1, 'FLAMEOUT_PMA', false); kuhEngFault(2, 'FLAMEOUT_PMA', false); },
+      steps: () => [_nrOff(true),
+        ['arm', 'FLOAT ARM – ARMED(EMER FLOATS ARMED)', 'do', false, _sw('floatArm', 'IN'), ['floatArm']],
+        ['wiper', 'WIPER – HI', 'do', false, _sw('wiper', 'HI'), ['wiper']],
+        ['att', `› 수평 ~ 기수 들림 ${K6E.ditchPitch}° 이내 착수 · 부주 팽창 확인(안 되면 FLOAT)`, 'info'],
+        ..._shut([1, 2], true, 30),
+        ['out', '› 로터 브레이크(필요) · 조명 · 전원 차단 · 이탈(구명정 5~10초)', 'info']],
+      free: () => ['floatDeploy', 'batt', 'gen1', 'gen2', 'apuContr', 'apuGen', 'srchLt'], fatal: () => [],
     },
   };
   const kuhEp = { cur: null, last: null, hist: lsJson('kuhEpHist', []) || [], eng: 0 };
@@ -218,7 +341,8 @@
     eng_out: ['엔진 정지(PMA — 재점화 안 됨)', a => kuhEngFault(+a || 1, 'FLAMEOUT_PMA', true)],
     flameout: ['엔진 연소 정지(자동 재점화)', a => kuhEngFault(+a || 1, 'FLAMEOUT', true)],
     fail_fix: ['FADEC FAIL FIX', a => kuhEngFault(+a || 1, 'FAIL_FIX', true)],
-    tr: ['꼬리로터 고장(drive · fixed)', a => { if (typeof simTrFailSet === 'function') simTrFailSet(a === 'fixed' ? 'fixed' : 'drive'); }],
+    tr: ['꼬리로터 고장(drive · fixed · fixedL · fixedR · cable)', a => { if (typeof simTrFailSet === 'function') simTrFailSet(['fixed', 'fixedL', 'fixedR', 'cable'].includes(a) ? a : 'drive'); }],
+    afcs: ['AFCS 고장(apm1 · apm2 · sema2:P · semaBoth:P · coll · collHard …)', a => kuhAfcsFault(a || 'apm1', true)],
     ice: ['착빙 세기(1~3) — LWC 상승', a => envSet({ iceSev: clamp(+a || 3, 1, 3) })],
     cas: ['CAS 고장(글)', a => kuhCasFltSet(a, true)],
     fire: ['화재(e1 · e2 · apu)', a => fireStart(a || 'e1', 1)],
@@ -387,7 +511,7 @@
             return `<tr><td>${s[3] ? '❗' : ''}${escHtml(s[1])}</td><td style="color:${d ? '#3ad13a' : 'inherit'}">${st}</td></tr>`;
           }).join('') + `</table><div style="margin-top:4px">${_epB('end', '끝내고 채점')}${_epB('clr', '고장 풀기')}</div>`;
       } else if (kuhEp.last) body += `<div class="set-note"><b>지난 채점 — ${escHtml(kuhEp.last.name)}${kuhEp.last.n ? ' · ENG' + kuhEp.last.n : ''}</b></div>${_resHtml(kuhEp.last)}<div style="margin-top:4px">${_epB('clr', '고장 풀기')}</div>`;
-      body += `<div class="set-note">❗ 즉시 조치(점검표에서 '›' 조건 앞 단계) — 빠뜨리면 −${K4.penImm} · 뒤 단계 −${K4.penFol} · 순서가 어긋나면 최대 −${K4.penSeq} · 절차에 없는 엔진 쪽 스위치 −${K4.penWrong}(최대 −${K4.penWrongMax}) ·
+      body += `<div class="set-note">❗ 즉시 조치(Memory Items — 교범 3.1.2 · 점검표의 밑줄 항목) — 빠뜨리면 −${K4.penImm} · 뒤 단계 −${K4.penFol} · 순서가 어긋나면 최대 −${K4.penSeq} · 절차에 없는 엔진 쪽 스위치 −${K4.penWrong}(최대 −${K4.penWrongMax}) ·
       즉시 조치 ${K4.immT}초 · 모두 ${K4.allT}초를 넘기면 2초마다 −1(최대 −${K4.penTime}) · 유지 항목이 ${K4.keepMin}% 아래면 최대 −${K4.penKeep}. 정상 엔진 PCD IDLE/OFF · FIRE 레버 · BP · 연료 차단은 곧바로 불합격.
       ${K4.epMax}초에 끝난다. 이 나눔과 감점은 교관 기준(교범에 없음)이다.</div>`;
     } else if (_k4Tab === 'trig') {

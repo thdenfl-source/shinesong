@@ -8,7 +8,7 @@ export async function run(page, t) {
   const r = await page.evaluate(() => {
     const o = {}, _ut = uiToast;
     const keep = { spd: S.spd, alt: S.alt, vs: S.vs, hdg: S.hdg, lat: S.lat, lon: S.lon, wd: windDir, ws: windSpd, ice: env.iceSev };
-    const OV = ['pcd1', 'pcd2', 'fire1', 'fire2', 'fireExtRes', 'bp1', 'bp2', 'xFeed', 'xferSel', 'aux1Xfer', 'aux2Xfer', 'f5Xfer', 'gen1', 'gen2', 'apuContr', 'airSour', 'emergPump'], ov0 = {};
+    const OV = ['pcd1', 'pcd2', 'fire1', 'fire2', 'fireExtRes', 'bp1', 'bp2', 'xFeed', 'xferSel', 'aux1Xfer', 'aux2Xfer', 'f5Xfer', 'gen1', 'gen2', 'apuContr', 'apuGen', 'airSour', 'emergPump'], ov0 = {};
     OV.forEach(k => { ov0[k] = ovhdState[k]; });
     const ovBack = () => OV.forEach(k => { if (ovhdState[k] !== ov0[k]) ovhdSet(k, ov0[k]); });
     const step = (s, d = 0.5) => { for (let i = 0; i < Math.round(s / d); i++) kuhEpStep(d); };
@@ -41,12 +41,12 @@ export async function run(page, t) {
       o.fflt = { score: R.score, grade: R.grade, seq: R.seq, omit: R.omit, wrong: R.wrong.length, pen: R.pen };
       kuhEpClearFault(); ovBack();
       // MGB TOT P — 상태 단계(강하 · 75 KIAS) · GEN2 를 GEN1 보다 먼저(같은 줄 — 순서를 따지지 않는다)
-      kuhEpStart('mgb'); S.vs = -500; S.spd = 75; step(0.5); ovhdSet('apuContr', 'ON'); ovhdSet('gen2', 'OFF'); ovhdSet('gen1', 'OFF'); step(0.5);
+      kuhEpStart('mgb'); S.vs = -500; S.spd = 75; step(0.5); ovhdSet('apuContr', 'ON'); ovhdSet('apuGen', 'APU GEN'); ovhdSet('gen2', 'OFF'); ovhdSet('gen1', 'OFF'); step(0.5);
       R = kuhEp.last; o.mgb = { score: R.score, grade: R.grade, seq: R.seq, why: R.why };
       kuhEpClearFault(); ovBack(); S.vs = keep.vs;
       // 재시동 — PCD FLY 는 OFF 뒤에만
       ep = kuhEpStart('relight', 1); S.spd = Math.round((ep.band[0] + ep.band[1]) / 2);
-      ovhdSet('apuContr', 'ON'); ovhdSet('airSour', 'APU'); step(0.5);
+      ovhdSet('apuContr', 'ON'); ovhdSet('apuGen', 'APU GEN'); ovhdSet('airSour', 'APU'); step(0.5);
       o.flyBefore = !('fly' in kuhEp.cur.done);
       ovhdSet('pcd1', 'OFF'); step(0.5); ovhdSet('pcd1', 'FLY'); step(0.5);
       R = kuhEp.last; o.relight = { score: R.score, grade: R.grade, why: R.why };
@@ -54,7 +54,7 @@ export async function run(page, t) {
       // 1 HYD PUMP — EMERG PUMP ON
       kuhEpStart('hyd'); ovhdSet('emergPump', 'ON'); step(0.5);
       o.hyd = kuhEp.last.grade; kuhEpClearFault(); ovBack();
-      // #ENG FUEL P — 아무것도 안 하면 시간 끝 · 즉시 조치 빠뜨림 −25
+      // #ENG FUEL P — 아무것도 안 하면 시간 끝 · BP OFF 빠뜨림 −10(Memory Item 이 아니다 — 교범 보완 ⑤)
       ep = kuhEpStart('fuelp', 1); S.spd = Math.round((ep.band[0] + ep.band[1]) / 2); step(181, 1);
       R = kuhEp.last; o.fuelp = { why: R.why, omit: R.omit, pen: R.pen.omit, score: R.score };
       kuhEpClearFault();
@@ -165,7 +165,7 @@ export async function run(page, t) {
   t.eq(r.fireSteps, 'pcd arm ext bp', '엔진 화재 — 점검표 순서(PCD OFF → FIRE 레버 → EXTGH → BP OFF)');
   t.ok(!r.fire.cur && r.fire.why === '모두 수행' && r.fire.score >= 90 && r.fire.grade === '우수' && r.fire.seq === 100 && r.fire.omit === 0 && r.fire.wrong === 0,
     `엔진 화재 — 순서대로 다 하면 끝나고 우수 (${JSON.stringify(r.fire)})`);
-  t.ok(r.fire.react === 1 && r.fire.tImm === 3, `반응 시간 — 첫 조작 1초 · 즉시 조치 끝 3초 (${r.fire.react} · ${r.fire.tImm})`);
+  t.ok(r.fire.react === 1 && r.fire.tImm === 4, `반응 시간 — 첫 조작 1초 · 즉시 조치(Memory Items — BP OFF 까지) 끝 4초 (${r.fire.react} · ${r.fire.tImm})`);
   t.ok(r.extEarly && r.extLate, 'FIRE 레버 전에 방출한 것은 안 친다 — 레버 뒤 다시 방출해야');
   t.ok(!r.fatal.cur && r.fatal.score === 0 && r.fatal.grade === '불합격' && /ENG2/.test(r.fatal.fatal), `정상 엔진 PCD IDLE — 곧바로 불합격 (${JSON.stringify(r.fatal)})`);
   t.ok(r.fflt.seq === 75 && r.fflt.omit.length === 1 && /F5 XFER/.test(r.fflt.omit[0]) && r.fflt.wrong === 1 && r.fflt.pen.omit === 10 && r.fflt.pen.seq === 4 && r.fflt.pen.wrong === 5 && r.fflt.score === 81 && r.fflt.grade === '만족',
@@ -173,7 +173,7 @@ export async function run(page, t) {
   t.ok(r.mgb.score === 100 && r.mgb.seq === 100 && r.mgb.why === '모두 수행', `MGB TOT P — 강하 · 75 KIAS · APU · GEN 둘(같은 줄은 순서 무관) (${JSON.stringify(r.mgb)})`);
   t.ok(r.flyBefore && r.relight.why === '모두 수행' && r.relight.grade === '우수', `재시동 — PCD FLY 는 OFF 뒤에만 (${JSON.stringify(r.relight)})`);
   t.eq(r.hyd, '우수', '1 HYD PUMP — EMERG PUMP ON');
-  t.ok(r.fuelp.why === '시간 끝' && r.fuelp.omit.length === 1 && /BP1/.test(r.fuelp.omit[0]) && r.fuelp.pen === 25, `#ENG FUEL P — 180초 안에 못 하면 즉시 조치 빠뜨림 −25 (${JSON.stringify(r.fuelp)})`);
+  t.ok(r.fuelp.why === '시간 끝' && r.fuelp.omit.length === 1 && /BP1/.test(r.fuelp.omit[0]) && r.fuelp.pen === 10, `#ENG FUEL P — 180초 안에 못 하면 BP OFF 빠뜨림 −10(밑줄 항목 아님) (${JSON.stringify(r.fuelp)})`);
   t.ok(r.oeiIn.why === '모두 수행' && r.oeiIn.score === 100 && r.oeiIn.keep.every(v => v === 100), `한 엔진 고장 — NR · 속도 유지 60초 (${JSON.stringify(r.oeiIn)})`);
   t.ok(r.oeiOut.keep[1] === 0 && r.oeiOut.pen === 15 && r.oeiOut.score === 85, `속도를 구간 밖에 두면 유지 감점 (${JSON.stringify(r.oeiOut)})`);
   t.ok(r.hist >= 9, `채점 기록을 이 기기에 남긴다 (${r.hist})`);

@@ -207,7 +207,7 @@ const CDU_CL = {
 
   emerg: { name:'비상 및 고장 조치 절차', color:'#ff5555', children:[
     { name:'제 1 절 엔진계통', children:[
-      { name:'한 엔진 고장', items:[
+      { name:'한 엔진 고장', mem:[0,1,4], items:[
         '컬렉티브 – 조절. NR 운용 범위 유지', '한 엔진 속도 유지', '내·외부 화물 – 필요시 투하',
         '› 계속 비행 불가 시', 'LAND AS SOON AS POSSIBLE',
         '› 계속 비행 가능 시', 'LAND AS SOON AS PRACTICABLE',
@@ -215,10 +215,10 @@ const CDU_CL = {
       { name:'비행 중 엔진 재시동', items:[
         'EMER APU START', 'AIR SOUR – APU', '해당 PCD – OFF', '해당 PCD – FLY',
       ]},
-      { name:'두 엔진 고장', items:[
+      { name:'두 엔진 고장', mem:[0], items:[
         'AUTOROTATE', '› 시간 가용 시', 'EMERG PUMP – ON', 'EMER APU START',
       ]},
-      { name:'#FADEC 주의 / ENG# FAIL FIX(PFL)', items:[
+      { name:'#FADEC 주의 / ENG# FAIL FIX(PFL)', mem:[0,6], items:[
         '컬렉티브 – 조절. NR 운용 범위', '내·외부 화물 – 필요시 투하',
         'LAND AS SOON AS PRACTICABLE', '› NR 유지 불가 시', '한 엔진 속도 유지',
         '정상 엔진 – TQ 15% 이상 유지', 'EMER ENG SHUTDOWN(해당 엔진)',
@@ -242,25 +242,31 @@ const CDU_CL = {
         '컬렉티브 – 조절', 'LAND AS SOON AS PRACTICABLE',
       ]},
       { name:'1/2 INLET A/I 주의 시현', items:[ '착빙 지역 – 이탈' ]},
-      { name:'엔진 압축기 실속', items:[
+      { name:'엔진 압축기 실속', mem:[0,2,4], items:[
         '컬렉티브 – 감소', '› 실속 지속 시', '해당 PCD – IDLE', '› 실속 사라지면', '해당 PCD – FLY',
         '› 실속 재발생 시', '한 엔진 속도 유지', 'EMER ENG SHUTDOWN(해당 엔진)', '한 엔진 고장 절차 – 수행',
       ]},
       { name:'비정상 엔진 소음', items:[ '컬렉티브 – 감소', 'LAND AS SOON AS PRACTICABLE' ]},
-      { name:'엔진 주 구동축 고장', items:[
+      { name:'엔진 주 구동축 고장', mem:[2], items:[
         '컬렉티브 – 조절. NR 운용 범위', '한 엔진 속도 유지',
         'EMER ENG SHUTDOWN(해당 엔진). 재시동 금지', '한 엔진 고장 절차 – 수행',
       ]},
-      { name:'#ENG OIL P / OIL T / CHIP 주의', items:[
+      { name:'#ENG OIL P / OIL T / CHIP 주의', mem:[1,4], items:[
         '› 한 엔진 비행 불가 시', 'LAND AS SOON AS POSSIBLE',
         '› 한 엔진 비행 가능 시', '한 엔진 속도로 조절', '해당 PCD – IDLE', 'LAND AS SOON AS PRACTICABLE',
       ]},
+      { name:'Memory Items 매크로(FLM 3.1.2)', items:[
+        'EMER ENG SHUTDOWN = 해당 PCD – OFF → ENG FUEL SYS – CLOSE → FUEL BP – OFF',
+        'EMER APU START = APU CONTR – ON → APU/GPU – APU GEN',
+        '비행 중 재시동 = EMER APU START → AIR SOUR – APU → 해당 PCD – OFF → 해당 PCD – FLY',
+        '› 밑줄 · MEM 표시 = 교범 3.1.2 즉시 조치(Memory Items) — 🎯 EP 채점의 ❗ 단계',
+      ]},
     ]},
     { name:'제 2 절 메인로터 및 조종계통', children:[
-      { name:'비행 중 테일로터 추력 상실', items:[
+      { name:'비행 중 테일로터 추력 상실', mem:[0,1], items:[
         '속도 – 조절. 75 KIAS 이상', 'AUTOROTATE', 'PCD – OFF(감속 조작 시)',
       ]},
-      { name:'제자리/저속 테일로터 추력 상실(좌회전)', items:[
+      { name:'제자리/저속 테일로터 추력 상실(좌회전)', mem:[0,1], items:[
         '컬렉티브 – 감소', 'PCD – OFF(접지 5~10 ft 전)',
       ]},
       { name:'좌측 페달 고정(낮은 피치)', items:[
@@ -272,25 +278,25 @@ const CDU_CL = {
         '컬렉티브 증가로 기수 정대', 'PCD – 필요시 OFF(접지 5~10 ft 전)',
         '유연한 접지', '페달 브레이크로 기수 유지',
       ]},
-      { name:'T/R CABLE 주의 시현', items:[
+      { name:'T/R CABLE 주의 시현', mem:[4], items:[
         '좌·우 페달 – 적용. 조종 가능 여부 확인',
         '› 페달 조종 가능 시', 'LAND AS SOON AS PRACTICABLE',
         '› 페달 조종 불가 시', '컬렉티브 – 조절', 'LAND AS SOON AS PRACTICABLE(활주 착륙)',
       ]},
-      { name:'RTR BRK ON 주의 시현', items:[
+      { name:'RTR BRK ON 주의 시현', mem:[3], items:[
         '로터 브레이크 레버 – OFF 확인', '2차 징후(소음·냄새·연기) – 확인',
         '› 2차 징후 있으면', 'LAND AS SOON AS POSSIBLE',
         '› 2차 징후 없으면', 'LAND AS SOON AS PRACTICABLE',
       ]},
-      { name:'조종계통 고장', items:[ 'LAND AS SOON AS POSSIBLE', '착륙 후 EMER ENG SHUTDOWN' ]},
-      { name:'메인로터계통 고장', items:[
+      { name:'조종계통 고장', mem:[0], items:[ 'LAND AS SOON AS POSSIBLE', '착륙 후 EMER ENG SHUTDOWN' ]},
+      { name:'메인로터계통 고장', mem:[0], items:[
         'LAND AS SOON AS POSSIBLE', '착륙 후 EMER ENG SHUTDOWN',
         '› 로터 완전 정지 후 이탈',
       ]},
     ]},
     { name:'제 3 절 동력전달계통', children:[
       { name:'CHIP DETECT MGB/IGB/TGB 주의', items:[ '속도 – 조절. 75 KIAS', 'LAND AS SOON AS PRACTICABLE' ]},
-      { name:'MGB TOT P 경고', items:[
+      { name:'MGB TOT P 경고', mem:[0], items:[
         'LAND AS SOON AS POSSIBLE', '› 시간 가용 시', '속도 – 75 KIAS', 'EMER APU START', 'GEN1·GEN2 – OFF',
       ]},
       { name:'MGB TEMP 주의', items:[
@@ -302,17 +308,17 @@ const CDU_CL = {
         '› MGB P 6 psi↑·T 120℃ 이하 유지 시', '계속 비행',
       ]},
       { name:'MGB EM P 주의', items:[ '속도 – 75 KIAS', 'LAND AS SOON AS PRACTICABLE' ]},
-      { name:'IGB/TGB TEMP 주의', items:[ '속도 – 75 KIAS', 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'IGB/TGB TEMP 주의', mem:[1], items:[ '속도 – 75 KIAS', 'LAND AS SOON AS POSSIBLE' ]},
     ]},
     { name:'제 4 절 연료계통', children:[
       { name:'#ENG F/FLT 또는 #F/L FILT 주의', items:[
         'FUEL X-FEED – 해당 엔진', 'FUEL XFER·AUX XFER·F5 XFER – OFF', 'LAND AS SOON AS PRACTICABLE',
       ]},
-      { name:'1&2 ENG F/FLT 또는 F/L FILT 주의', items:[ 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'1&2 ENG F/FLT 또는 F/L FILT 주의', mem:[0], items:[ 'LAND AS SOON AS POSSIBLE' ]},
       { name:'1/2 FUEL LOW 주의', items:[
         '급격한 기동 제한, 착륙 시 피치 10° 이내', 'LAND AS SOON AS PRACTICABLE',
       ]},
-      { name:'#ENG FUEL P 주의', items:[
+      { name:'#ENG FUEL P 주의', mem:[2,3], items:[
         '› 한 엔진 비행 불가 시', 'X-FEED – 해당 엔진', 'LAND AS SOON AS POSSIBLE', '착륙 후 EMER ENG SHUTDOWN',
         '› 한 엔진 비행 가능 시', '한 엔진 속도 유지', '해당 BP – OFF', 'LAND AS SOON AS PRACTICABLE',
       ]},
@@ -321,7 +327,7 @@ const CDU_CL = {
         '› 5,000 ft↑ 엔진정지 위험·30° 이상 경사 금지',
         'FUEL BP1·BP2 – ON 확인', '해당 FUEL P – 확인', 'X-FEED – 해당 엔진', 'LAND AS SOON AS PRACTICABLE',
       ]},
-      { name:'1&2 F/L PRES 주의', items:[
+      { name:'1&2 F/L PRES 주의', mem:[2], items:[
         'FUEL BP1·BP2 – ON 확인', 'FUEL P1·P2 – 확인', 'LAND AS SOON AS POSSIBLE',
       ]},
       { name:'AUX-P 주의', items:[
@@ -349,7 +355,7 @@ const CDU_CL = {
       { name:'#TRU 주의', items:[
         '해당 TRU – OFF 후 ON', '› 미회복 시', '해당 EMB RST – 누름', '› 미회복 시', '해당 TRU – OFF',
       ]},
-      { name:'BATT TEMP 주의', items:[ 'BATT – OFF', 'LAND AS SOON AS PRACTICABLE' ]},
+      { name:'BATT TEMP 주의', mem:[0,1], items:[ 'BATT – OFF', 'LAND AS SOON AS POSSIBLE', '배터리 커버 – 열지 않음' ]},   // 교범 보완 ⑤ · ⑩ — FLM 3.1.2 · CL p.75(71±2.8℃)
       { name:'BATT LOW 주의', items:[ '› 배터리가 유일 전원 시', 'LAND AS SOON AS POSSIBLE(10분 이내)' ]},
     ]},
     { name:'제 6 절 유압계통', children:[
@@ -361,10 +367,10 @@ const CDU_CL = {
       { name:'1&2 HYD PUMP 주의', items:[
         'EMERG PUMP – ON', 'E-PUMP ON 조언 – 확인', 'HYD P1 – 확인', 'LAND AS SOON AS POSSIBLE',
       ]},
-      { name:'#M/R ACT 또는 #T/R ACT 주의', items:[ '조종간 – 유연한 조작. 경사 30° 이내', 'LAND AS SOON AS POSSIBLE' ]},
-      { name:'1 RSVR LOW 주의', items:[ 'LAND AS SOON AS POSSIBLE', '정지 시 주기 브레이크 사용' ]},
-      { name:'2 RSVR LOW 주의', items:[ 'LAND AS SOON AS POSSIBLE' ]},
-      { name:'HYD TEMP 주의', items:[
+      { name:'#M/R ACT 또는 #T/R ACT 주의', mem:[1], items:[ '조종간 – 유연한 조작. 경사 30° 이내', 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'1 RSVR LOW 주의', mem:[0], items:[ 'LAND AS SOON AS POSSIBLE', '정지 시 주기 브레이크 사용' ]},
+      { name:'2 RSVR LOW 주의', mem:[0], items:[ 'LAND AS SOON AS POSSIBLE' ]},
+      { name:'HYD TEMP 주의', mem:[2], items:[
         'HYD T1·T2 – 확인', '› 135℃ 초과 시', 'LAND AS SOON AS POSSIBLE',
         '› 135℃ 이하 시', 'LAND AS SOON AS PRACTICABLE',
       ]},
@@ -385,7 +391,7 @@ const CDU_CL = {
         'MFD/CDU 회로차단기 – Out 후 In', '› 미회복 시', 'LAND AS SOON AS PRACTICABLE',
       ]},
       { name:'GPS/INS 고장', items:[ 'LAND AS SOON AS PRACTICABLE' ]},
-      { name:'AFCS FAIL 경고', items:[ '조종간 – 파지', '속도 – 130 KIAS 이내', 'LAND AS SOON AS PRACTICABLE' ]},
+      { name:'AFCS FAIL 경고', mem:[0], items:[ '조종간 – 파지', '속도 – 130 KIAS 이내', 'LAND AS SOON AS PRACTICABLE' ]},
       { name:'COLL LINK 주의', items:[
         '조종간 – 유연한 조작', 'AP2 – OFF 후 ON', '› 계속 시현 시', '속도 – 130 KIAS 이내', '컬렉티브 – 수동 조절',
       ]},
@@ -409,21 +415,21 @@ const CDU_CL = {
       ]},
     ]},
     { name:'제 9 절 화재 및 낙뢰', children:[
-      { name:'지상 엔진/기체 화재', items:[
+      { name:'지상 엔진/기체 화재', mem:[0,1,2], items:[
         'No.1·No.2 PCD – OFF', '해당 ENG FIRE 레버 – 당김', 'FIRE EXTGH – MAIN 또는 RESERVE',
         'FUEL BP1·BP2 – OFF', 'APU CONTR – OFF',
       ]},
-      { name:'APU 격실 화재', items:[
+      { name:'APU 격실 화재', mem:[0,1,2], items:[
         'APU FIRE EXTGH T핸들 – 당김', 'FIRE EXTGH – MAIN 또는 RESERVE', 'LAND AS SOON AS POSSIBLE',
       ]},
       { name:'비행 중 MGB 격실 화재', items:[
         'LAND AS SOON AS POSSIBLE', '휴대용 소화기 준비', '승객실 문 – 필요시 개방',
       ]},
-      { name:'비행 중 엔진 화재', items:[
+      { name:'비행 중 엔진 화재', mem:[0,1,2,3,4,5], items:[
         '한 엔진 속도 유지', '해당 PCD – OFF', '해당 ENG FIRE 레버 – 당김',
         'FIRE EXTGH – MAIN 또는 RESERVE', '해당 BP – OFF', 'LAND AS SOON AS POSSIBLE',
       ]},
-      { name:'비행 중 전기계통 화재', items:[
+      { name:'비행 중 전기계통 화재', mem:[0,1,2], items:[
         'GEN1·GEN2 – OFF', 'BATT – 필요시 OFF', 'LAND AS SOON AS POSSIBLE',
       ]},
       { name:'비행 중 외부 보조연료탱크 화재', items:[
@@ -449,7 +455,7 @@ const CDU_CL = {
         '컬렉티브 – 최하단', 'EMER ENG SHUTDOWN', '로터 브레이크 – 필요시 적용',
         '항공기 전원 – 차단', '이탈 및 구명정 탑승',
       ]},
-      { name:'불시 착수 – 무동력', items:[
+      { name:'불시 착수 – 무동력', mem:[9], items:[
         'AUTOROTATE', '착수 전 점검 – 시간 가용 시', 'EMERG FLOATS ARMED/OFF – ARMED',
         '브리핑', 'WINDSHIELD WIPER – HI', 'AGL 100 ft 감속 자세(5~10°)',
         '착수 – 수평, 30 KIAS 이하, 300 fpm 이하', '비상부주 – 팽창 확인(미작동 시 FLOAT)',

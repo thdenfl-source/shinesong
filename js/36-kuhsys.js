@@ -749,7 +749,17 @@ function elecSysNote(g) {
 //   시험 중 다시 누르면 중단. 결과: AP1/AP2 TEST OK · 사소한 결함(한쪽 APM · SEMA2 — 기능 저하 운용) · 중요 결함(두 APM · 한 축 SEMA 둘 — 운용 불가)
 //   결함이 5회 쌓이면 AFCS 사용 불가(AFCS FAIL)
 //   고장(교관 창): APM1 · APM2(둘 다면 AFCS FAIL · 130 KIAS) · 피치 SEMA2(그 축 황색 저하) · 피치 SEMA 둘(그 축만 SAS) · COLL LINK(컬렉티브 축만 — CAS)
-const afcsFault = { apm1: false, apm2: false, sema2: { C: false, YR: false, P: false }, semaBoth: { C: false, YR: false, P: false }, collLink: false };
+const afcsFault = { apm1: false, apm2: false, sema2: { C: false, YR: false, P: false }, semaBoth: { C: false, YR: false, P: false }, collLink: false, collHard: false };
+// COLL LINK(교범 보완 ⑨ · FLM 3.8.7) — AP2 를 OFF 했다가 다시 ON 하면 풀린다 · collHard(지속)면 그대로(130 KIAS · 컬렉티브 수동)
+let _afcsAp2Was = null;
+function afcsCollStep() {
+  const ap2On = _ksOv('ap2', 'OUT') !== 'IN';
+  if (_afcsAp2Was === false && ap2On && afcsFault.collLink) {
+    if (afcsFault.collHard) _fSay('COLL LINK 지속 — 130 KIAS 이내 · 컬렉티브 수동 · LAND AS SOON AS PRACTICABLE', 'warn');
+    else { afcsFault.collLink = false; _fSay('COLL LINK 풀림 — AP2 다시 켬', ''); }
+  }
+  _afcsAp2Was = ap2On;
+}
 const afcsPft = { fails: 0, lock: false, result: '' };
 function afcsPftPre() {
   if (_ksOv('ap1', 'OUT') !== 'IN' || _ksOv('ap2', 'OUT') !== 'IN') return 'AP1 · AP2 를 OFF 로';
@@ -778,6 +788,7 @@ function afcsPftDone(res) {
 setInterval(() => {
   try { elecStep(0.25); } catch (e) { _swallow(e); }
   try { navIlsAutoStep(); } catch (e) { _swallow(e); }
+  try { afcsCollStep(); } catch (e) { _swallow(e); }
 }, 250);
 try { appRegister({ cfgEnter, cfgExit, navSwap, navDmeHoldToggle }); } catch (e) { _swallow(e); }
 
