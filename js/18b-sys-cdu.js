@@ -167,8 +167,8 @@ function heelsLit() {
   let E = null, nr = 100;
   try { E = elecState(); } catch (e) { _swallow(e); }
   try { const P = engParams(); if (P && Number.isFinite(P.nr)) nr = P.nr; } catch (e) { _swallow(e); }
-  if (!E || !E.batt) return false;
-  return !(E.gen1 || E.gen2) || nr < HEELS_NR_MIN;
+  const pwrLost = !!E && !!E.batt && (!(E.gen1 || E.gen2) || nr < HEELS_NR_MIN);
+  return !!appHookPipe('heelsLit', pwrLost);   // 걸이 'heelsLit' — 흰수리 침수 감지 · 4G 충격 · 저온 난방 · 전용 배터리(36m-kuhsys6.js)
 }
 const GEN_NR_MIN = 84;   // GEN 이 정상 작동하는 최소 NR(%)
 function elecState() {

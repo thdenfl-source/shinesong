@@ -18,7 +18,7 @@ const KUH_WB = {
   fwd: [[12240, 189.0], [14881, 177.2]], aft: [[12240, 189.0], [13263, 195.3]],   // 종 한계(무게 → STA in) — 끝 밖은 끝 값
   latL: -3.15, latCau: 3.15, latR: 3.54,                                          // 횡 한계(BL in) — 오른쪽 +3.15 넘으면 주의(호이스트 경계)
   arm: { pilot: [76.9, 20.3], copilot: [76.9, -19.5], crewHoist: [160.0, 41.3],
-         r2: [144.8, -18.0], r3: [197.4, 0], r4: [242.4, 0], r5: [271.5, 0], cD: [144.8, 0], cE: [197.4, 0], cF: [255.0, 0], hoist: [183.9, 56.4],   // 호이스트 횡 팔 BL +56.4 in(FLM 1.4 p3 그림 2 · 5.23)
+         r2: [144.8, -18.0], r3: [197.4, 0], r4: [242.4, 0], r5: [271.5, 0], cD: [144.8, 0], cE: [197.4, 0], cF: [255.0, 0], hoist: [164.6, 56.4],   // 호이스트 인양 하중 팔 STA 164.6 · BL +56.4 in(FLM 5.23 6절 · 100~600 lb)
          fFwd: [133.6, 0], fMain: [180.1, 0], fAft: [220.4, 0], fF5: [241.2, 0], eaft: [252.0, 0] },
   // 칸(키 · 이름 · 한 번 누름) — 기본중량 · 팔은 그 기체 W&B 표 값으로 고쳐 쓴다
   rows: [['basic', 'BASIC', 10], ['basicArm', 'B.ARM', 0.1], ['pilot', 'PILOT', 10], ['copilot', 'COPLT', 10], ['crewHoist', 'CREW', 10],
@@ -44,6 +44,7 @@ function kuhWbCalc(o = kuhWb) {
   const it = [[o.basic, o.basicArm, o.basicLat || 0]];
   ['pilot', 'copilot', 'crewHoist', 'r2', 'r3', 'r4', 'r5', 'cD', 'cE', 'cF', 'hoist'].forEach(k => it.push([+o[k] || 0, A[k][0], A[k][1]]));
   if (eaft) it.push([TUNE.kuhFlm.eaft.hw, A.eaft[0], A.eaft[1]]);
+  appHookPipe('kuhWbItems', it, o);   // 걸이 'kuhWbItems' — 임무 장비 · 패스트로프 인원 · 탁자([무게, 종 팔, 횡 팔] — 36m-kuhsys6.js)
   const sum = L => L.reduce((s, [w, x, y]) => ({ w: s.w + w, x: s.x + w * x, y: s.y + w * y }), { w: 0, x: 0, y: 0 });
   const z = sum(it);
   const fu = [[F.fwd, A.fFwd[0], 0], [fuelInd('ft1') + fuelInd('ft2'), A.fMain[0], 0], [F.aft, A.fAft[0], 0], [F.f5, A.fF5[0], 0]];   // 가용(지시) 연료

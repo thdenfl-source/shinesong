@@ -498,6 +498,16 @@
       냉매가 새거나 압력이 이상하면 냉방장치 주의등 → ECS VENT 또는 OFF · 1 · 2 GEN 주의면 ECS OFF. 창 아래 '조치 확인'에 고장을 넣은 뒤 맞는 조치까지 걸린 초가 남습니다.
       <b>CAS 94</b> — SDS 31-50-04 경고 10 · 주의 68 · 조언 16(HOOK 두 줄은 뺐습니다) · 음성 · 되풀이 · 교범과 SDS 의 다른 점(LOW ALTITUDE "Minimums" · 1 GEN 띄어쓰기 · CABIN DOOR 오타)을 📋 CAS 94 탭에서 봅니다.
       DEV 크기 · 실속 간격 · 소음 높낮이 · 진동 세기 · 냉매 정상 압력 · 냉각 빠르기 · 낙뢰 뒤 일시 고장 시간은 교범에 수치가 없어 시뮬레이터가 정했습니다.</li>
+  <li><b>교범 보완 Part B(🎬 시나리오 → 🚨 비상절차 → 🚪 흰수리 착수 뒤 탈출 · 구명보트 · ELT · HEELS)</b>:
+      <b>착수 뒤 탈출</b>(FLM 3.13) — 착수 판정이 나면 창이 저절로 열립니다. 부주가 펴져 있으면 객실 문 대신 비상창(손잡이 → 밀기)으로 나갑니다.
+      <b>구명보트</b>(5.25) — 끈 묶기 → 꺼내기 → 펼치기(5~10초 · 펼치는 동안 타지 않음) → 타기(10인승 · 15명까지) → 끈 끊기 순서 · 개인 S-ELT 는 A 형상 1 · B 형상 2.
+      <b>AD-ELT</b>(5.29) — 5 G 이상 충격 또는 물 3 ft 아래면 저절로 떨어져 송신 · CPI 의 ARM 으로 손으로 펴기 · XMIT · TX TEST · RESET · 배터리 24시간(S-ELT 48시간).
+      <b>HEELS</b>(5.30) — ARM 이면 4 G 또는 침수 센서 두 곳이 다 젖을 때 켜집니다(한 곳만은 켜지지 않음) · −15 °C 아래면 5분 예열 · 배터리로 10분 넘게 · 엔진 전원을 잃어도 켜집니다.
+      <b>패스트로프 FAD</b>(5.26) — 📋 FAD 탭에서 좌 · 우 설치 · 로프 인원(한쪽 2명 · 557 lb)을 넣으면 W/B 에 들어가고, 한쪽만 쓰면 횡 CG 를 봅니다. 분리는 정한 순서를 지켜야 합니다.
+      <b>PA</b>(5.23) — 회로차단기 AMP · CONT · VOL 과 DC NON-ESS 전원이 있어야 소리가 나고 SIREN · TRILL · PLAY 는 한 번 눌러 켜고 다시 눌러 끕니다(하나만). MIC 를 PA 로 두고 PTT 를 누르면 객실 방송 ·
+      AUX-REC 를 누른 뒤 4초 안에 말하면 녹음되어 PLAY 로 다시 들립니다. 지상에서 크게 틀면 알림이 뜹니다.
+      <b>객실 바닥 · 목차</b>(5.24 · 5장) — 바닥 하중 200 lb/sq.ft · 테이블 6.3 lb · 구급함 2개 · 5장 장비 목차는 A · B 형상에 따라 있는 장비가 다릅니다(AIS · Seaspray 는 A · Osprey · PS-LTE 는 B).
+      호이스트 인양 하중 팔은 교범 5.23 6절대로 STA 164.6 · BL +56.4 in 로 고쳤습니다. 하강 속도(ft/min → G) · 가라앉는 빠르기 · HEELS 켜진 시간 · 탈출 인원은 교범에 수치가 없어 시뮬레이터가 정했습니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

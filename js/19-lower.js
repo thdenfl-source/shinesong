@@ -211,7 +211,10 @@ setInterval(() => {
 ovhdOn((id, v) => {
   if (id === 'iceTest' && v === 1 && _iceDc()) { iceMet.testT = 0; try { if (typeof fdrNote === 'function') fdrNote('ICE RATE METER PRESS TO TEST', ''); } catch (e) { _swallow(e); } }
   if (id === 'bdiGnd' && v === 1) bdiGround();
-  if (id === 'paSiren' || id === 'paTrill' || id === 'paPlay') paTone(id, v === 1);
+  if (id === 'paSiren' || id === 'paTrill' || id === 'paPlay') {   // 누르면 켜지고 다시 누르면 꺼진다(FLM 5.26 표 1) — 셋 가운데 하나만
+    if (v === 1) PA_TONES.forEach(k => { if (k !== id) ovhdSet(k, 0); });
+    paTone(id, v === 1);
+  }
 });
 
 // ── CHELTON SAR DF — 조난 비콘 방향 찾기(24-sar.js 요구조자 · 121.5 / 243.0 / 406 MHz) ──
@@ -324,6 +327,7 @@ function sdfTick(now) {
 //   SIREN · TRILL 은 사용자가 준 녹음을 끊김 없이 되풀이되게 다듬은 소리(sounds/pa-siren · pa-trill.mp3 — 원본 22.05kHz 모노 WAV ·
 //   tools/sounds/pa-loop.py)를 처음 누를 때 받아 되풀이한다. 받지 못하면(오프라인 첫 실행 등) 예전 합성음으로 낸다.
 const PA_FILES = { paSiren: 'sounds/pa-siren.mp3', paTrill: 'sounds/pa-trill.mp3' };
+const PA_TONES = ['paSiren', 'paTrill', 'paPlay'];
 let _paCtx = null, _paSnd = null;
 const _paBuf = {};
 function _paBufGet(ctx, id) {
@@ -347,7 +351,8 @@ function paTone(id, on) {
       const s = _paSnd; _paSnd = null;
       try { const t = s.ctx.currentTime; s.g.gain.setTargetAtTime(0, t, 0.03); [s.src, s.o, s.l].forEach(n => { if (n) n.stop(t + 0.2); }); } catch (e) { _swallow(e); }
     }
-    if (!on || !(ovhdGet('paVol') > 0)) return;
+    if (!on && id === 'paPlay') try { speechSynthesis.cancel(); } catch (e) { _swallow(e); }
+    if (!on || !(ovhdGet('paVol') > 0) || appHookPipe('paBlock', false, id)) return;   // 걸이 'paBlock' — 흰수리 PA 전원(DC NON-ESS · PA AMP · PA CONT — 36m-kuhsys6.js)
     if (id === 'paPlay') {                               // 녹음해 둔 경고 방송(정선 명령)
       appSpeak('여기는 해양경찰 헬기입니다. 즉시 정선하십시오.', { lang: 'ko-KR', volume: Math.min(1, ovhdGet('paVol') / 10), cancel: true }); return;
     }
@@ -479,9 +484,9 @@ const LCON_BASE = [
       '<span class="a790-cap" style="left:58px;top:126px">MIC</span><span class="a790-cap" style="left:184px;top:126px">TONES</span>' +
       '<span class="a790-cap" style="left:372px;top:126px">MODE</span><span class="a790-cap" style="left:452px;top:126px">VOL</span>' },
     { t: 'rot', id: 'paMic', x: 58, y: 84, small: true, pos: ['RADIO', 'PA', 'REC'], ang: [-62, 0, 62], def: 'RADIO' },
-    { t: 'key', id: 'paSiren', x: 130, y: 84, w: 48, h: 36, label: 'SIREN' },
-    { t: 'key', id: 'paTrill', x: 184, y: 84, w: 48, h: 36, label: 'TRILL' },
-    { t: 'key', id: 'paPlay', x: 238, y: 84, w: 48, h: 36, label: 'PLAY' },
+    { t: 'key', latch: true, id: 'paSiren', x: 130, y: 84, w: 48, h: 36, label: 'SIREN' },
+    { t: 'key', latch: true, id: 'paTrill', x: 184, y: 84, w: 48, h: 36, label: 'TRILL' },
+    { t: 'key', latch: true, id: 'paPlay', x: 238, y: 84, w: 48, h: 36, label: 'PLAY' },
     { t: 'lpb', id: 'paPa', x: 346, y: 84, w: 46, h: 36, legend: 'PA', grn: true },
     { t: 'lpb', id: 'paRec', x: 398, y: 84, w: 46, h: 36, legend: 'REC', grn: true },
     { t: 'dim', id: 'paVol', x: 452, y: 84, small: true, lo: 'OFF', hi: 'MAX', def: 0 },

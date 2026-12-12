@@ -106,6 +106,10 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', '흰수리 교범 보완 Part B — 패스트로프 FAD · PA · 착수 뒤 탈출 · 구명보트 · AD-ELT · HEELS · 객실 바닥 하중 · 5장 목차', ['패스트로프 FAD(FLM 5.26) — 좌 · 우 설치 · 로프 인원(한쪽 2명 · 557 lb) · 장비 41.9 lb 가 W/B 에 들어가고 한쪽만 쓰면 횡 CG 를 봅니다 · 분리는 정한 순서대로',
+    'PA(5.23) — 회로차단기 AMP · CONT · VOL · DC NON-ESS 전원 · SIREN · TRILL · PLAY 는 한 번 눌러 켜고 다시 눌러 끕니다(하나만) · MIC PA 로 말하면 객실 방송 · AUX-REC 4초 안에 녹음 · 호이스트 팔 STA 164.6',
+    '착수 뒤 탈출 — 문(부주 전개면 막힘) · 비상창 · 구명보트 5단계(끈 · 꺼내기 · 펼치기 5~10초 · 타기 · 끊기 · 10인승 15명까지) · AD-ELT(5 G · 물 3 ft 자동 · ARM · XMIT · 시험) · 개인 S-ELT',
+    'HEELS(4 G · 침수 두 곳 · ARM · 저온 −15 °C 예열 5분 · 10분 이상 · 전원 잃음) · 객실 바닥 200 lb/sq.ft · 테이블 · 5장 장비 목차(A · B 형상) — 🎬 시나리오 → 🚨 비상절차 → 🚪 흰수리 착수 뒤 탈출 · 구명보트 · ELT · HEELS']],
   ['2026-12-12', '흰수리 교범 보완 Part A — ADC · AHRS 비교 경고 · MFD/CDU/MC · 압축기 실속 · 진동 · 윈드실드 · 낙뢰 · 냉방 · CAS 94', ['ADC · AHRS 센서 고장 · 어긋남 — 황색 비교 상자(ALT 60 ft · IAS 6 kt · HDG 5° · PIT 5° · ROL 6°) · 흰색 상자 · 적색 X · BOTH on ADC# · ADC on BU · IAS 주의 · 130 KIAS · 경사 30°',
     'MFD 3개 · CDU 2개 고장 → MFD/CDU 회로차단기 Out → In · MC 1 · 2 고장 — PFD AFCS 상태 · 자세 · HSI 기수 · EIS TQ · MGB · FUEL P · HYD P · ACCP 적색 X · CAS 대부분 숨김 · AFCS 상위모드 없음',
     '압축기 실속(쾅 · 요 · TGT · 출렁 — 컬렉티브 감소 · PCD IDLE → FLY · 재발 → EMER ENG SHUTDOWN) · 비정상 엔진 소음(FOD) · 메인로터 진동 RTB 수준 1~3 · PIP L3 · 조종계통 고장',
