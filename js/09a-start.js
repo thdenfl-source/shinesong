@@ -127,7 +127,7 @@ function _startGroundSettle() {
     } catch (e) { _swallow(e); }
     _startSettleT = setTimeout(tick, 50);
   };
-  _startSettleT = setTimeout(tick, 50);
+  tick();   // 첫 확인은 곧바로 — 50ms 뒤로 미루면 그 사이 뜬 기체(빠른 CI 의 검사)를 '처음 어긋남'으로 보고 끌어내렸다
 }
 // 출발 공항 고르기 창 — ICAO · 이름으로 걸러 찾을 수 있다. 닫으면(건너뛰기) 이미 세워 둔 기본 공항(지난번에 고른 곳 · 처음은 김포) 활주로 그대로
 // (되살린 상태가 있으면 그 자리에서 이어서, 아니면 송도).

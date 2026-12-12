@@ -423,5 +423,5 @@
     appDownload('kuh-exceedance.csv', '﻿' + [H.join(','), ...rows].join('\n'), 'text/csv');
   }
   appRegister({ kuhLimOpen });
-  Object.assign(self, { KUH_LIM, kuhLimAdd, kuhLimV, kuhLimSrc, kuhEngMode, kuhEisBand, kuhEisScale, kuhExc, kuhLimChecks, kuhLimStep, kuhLimTick, kuhExcClear, kuhExcSummary, kuhLimOpen });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { KUH_LIM, kuhLimAdd, kuhLimV, kuhLimSrc, kuhEngMode, kuhEisBand, kuhEisScale, kuhExc, kuhLimChecks, kuhPressAltFt, kuhLimStep, kuhLimTick, kuhExcClear, kuhExcSummary, kuhLimOpen });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

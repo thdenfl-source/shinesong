@@ -404,6 +404,16 @@
       <b>AFCS 보호</b> — VS · ALT.A 강하는 RA 150 ft, ILS GS 강하는 RA 80 ft 에서 ALT 로 바뀌고, HDG · NAV 경사는 22° 까지, CR.HT 기준이 230 ft 이상인데 200 ft 아래면 FLY-UP, 한 엔진이 서면 G/A 가 풀립니다.
       <b>호이스트</b> — 250 ft · PILOT OVERRIDE 100 fpm(가장 먼저) · 펜던트 0~325(▲▼ 는 보통 250) · 240 ft 넘게 풀렸거나 10 ft 안이면 감속 · AC-ESS BUS 2 · 케이블 고착(CBL/TEMP) · 호이스트 중 총중량 19,200 lb · 강하율 1,000 fpm.
       <b>성능</b> — OEI 상한 고도(PERF 의 OEI 상승률이 0 이 되는 높이) · 지상 연료(표 4.8-1 · 외기 · 방빙 · 히터) · MAX END.</li>
+  <li><b>훈련 · 평가(🎬 시나리오 → 🚨 비상절차 → 🎯 흰수리 EP 연습 · 채점 / 📏 표준화 평가 · 🗒 비행 전 브리핑)</b>:
+      <b>EP 연습</b> — 절차(한 엔진 고장 · 재점화 · 엔진 화재 · MGB 오일 · 1번 유압 · 연료 압력 · 연료 필터)를 고르면 고장이 들어가고, 오버헤드 · 하부 콘솔 스위치를 움직일 때마다 시각과 함께 적어 채점합니다 —
+      순서(맞게 한 차례) · 빠뜨림(즉시 조치 −25 · 뒤 단계 −10) · 절차에 없는 엔진 쪽 스위치(−5) · 반응 시간(첫 조작 · 즉시 조치 20초 · 모두 90초) · 유지 항목(NR · 한 엔진 속도 — 머문 시간 80% 아래면 감점).
+      정상 엔진의 PCD IDLE/OFF · FIRE 레버 · BP OFF · 연료 차단은 곧바로 <b>불합격</b>입니다. 등급은 우수 90 · 만족 75 · 보통 60 · 미흡 · 불합격, 기록은 이 기기에 30개까지 남습니다.
+      즉시 조치의 나눔 · 감점 · 시간 기준은 교범에 없어 교관이 정한 값입니다(기관 기준이 있으면 바꿉니다).
+      <b>조건부 고장</b> — AGL · IAS · TQ · 제자리 시간 · 외기 · 구름 속 · 지상 · 고도 · 승강률 · 이륙 뒤 시간을 모두(AND) 만족하면 고장을 넣습니다(통과 · 지속 초 · 지연 초 · 한 번 / 되풀이).
+      기본 넷(이륙 뒤 AGL 300 ft 통과 → 1번 엔진 정지 · 저속 제자리 3분 → 꼬리로터 구동 · 외기 2°C 이하 구름 속 → 착빙 3 · 이륙 5초 뒤 → FAIL FIX)에 교관 규칙(JSON)을 더하고 파일로 주고받습니다.
+      <b>표준화 평가</b> — 호버(RA · 위치 · 기수) · 순항(속도 · 고도 · 기수) · ILS(속도 · LOC · GS 점) · 자동회전(속도 · NR) 항목마다 허용 범위 안에 머문 시간 비율로 S · A · B · Re-check 를 매기고 가장 낮은 항목이 전체 등급입니다.
+      지금 비행을 재거나, 강평에서 고른 구간(a~b)으로 매깁니다(RA · LOC · GS 는 기록에 없어 지금 비행에서만). 기준은 '평가 기준' 탭에서 JSON 으로 바꿉니다.
+      <b>비행 전 브리핑</b> — 기상(기압 고도 · 외기 · 밀도 고도 · 정풍 · 측풍) · W/B(총중량 · CG · 무연료 중량) · 성능(MTA · IGE · OGE · VNE · Vy · 상승률) · 연료(BINGO · 예비 340 lb · 체공 · 항속)를 한 장으로 보고 인쇄 · 저장합니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>
