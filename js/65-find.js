@@ -11,7 +11,7 @@ const FIND_ITEMS = [
   ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
-  ['📖 교범 한계 · 초과 기록(흰수리 — 계기 띠 · 시간 한계 · 속도 · 운용 한계 · 출처)', 'kuhLimOpen', '교범 한계 리밋 limit 초과 넘음 exceedance 토크 TGT NG NP NR 오버토크 시간 한계 VNE 속도 출처 FLM HUMS'],
+  ['📖 교범 한계 · 초과 기록(흰수리 — 계기 띠 · 시간 한계 · 속도 · 운용 한계 · 출처 · 쪽 · 개정)', 'kuhLimOpen', '교범 한계 리밋 limit 초과 넘음 exceedance 토크 TGT NG NP NR 오버토크 시간 한계 VNE 속도 출처 FLM HUMS 무동력 power off 개정 revision 쪽 page F/L PRES FUEL LOW AUX-C MGB EM P'],
   ['🛠 흰수리 계통 고장(연소 정지 · 재점화 · 과속 · 구동축 · 유압 E-PUMP · MGB 오일 · 꼬리로터 · 전기 버스 · 강풍 A 영역)', 'kuhSys2Open', '흰수리 계통 고장 엔진 연소 정지 flameout 재점화 relight 과속 overspeed 구동축 FADEC PMA 유압 E-PUMP 비상 펌프 저장조 RSVR MGB 오일 압력 꼬리로터 페달 고정 전기 버스 bus 배터리 바람 강풍 A 영역 zone ADC 피토 로터 시동 정지 바람 한계'],
   ['🛟 흰수리 계통 3(방빙 6계통 · FADEC 자동 차단 · 자동회전 강평 · 착수 · 비상부주 입수 감지기 · AFCS 지면충돌방지 · FLY-UP · 호이스트 속도 · OEI 상한 고도 · 지상 연료)', 'kuhSys3Open', '흰수리 방빙 anti ice 제빙 deice 착빙 강도 LWC 어는 비 SLD 피토 히터 윈드실드 전선 절단기 FADEC 자동 차단 T1 자동회전 오토로테이션 autorotation 활공 플레어 착수 ditching 비상부주 플로트 float 입수 감지기 실린더 압력 우발 팽창 AFCS level-off 지면충돌방지 GS 80 FLY-UP CR.HT G/A 해제 호이스트 hoist PILOT OVERRIDE 펜던트 감속 구역 CBL/TEMP 케이블 고착 OEI 상한 고도 ceiling 지상 연료 MAX END'],
   ['🎯 흰수리 EP 연습 · 자동 채점(엔진 고장 · 재점화 · 화재 · MGB · 유압 · 연료 압력 · 연료 필터) / ⚙ 조건부 고장(AGL · 속도 · 외기 · 구름 · 제자리 시간 규칙)', 'kuhEpOpen', '흰수리 EP 비상절차 연습 채점 점수 즉시 조치 memory item 순서 빠뜨림 불필요한 조작 치명적 오조작 반응 시간 OEI 한 엔진 재점화 relight 엔진 화재 소화 MGB 유압 연료 압력 F/FLT X-FEED 조건부 고장 트리거 trigger 규칙 AGL 통과 엔진 정지 꼬리로터 착빙 자동 고장 교관'],

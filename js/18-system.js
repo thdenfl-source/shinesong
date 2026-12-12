@@ -338,6 +338,8 @@ const FUEL_FEED_PPH = 1000;                         // 주 탱크 → 집합 탱
 const FUEL_XFER_PPH = 1000, FUEL_F5_PPH = 840, FUEL_HI = 0.98;   // 이송 펌프 · F5 이송 · 고수준 감지(가득의 98%)
 const FUEL_F5_AUTO = 0.90;                                         // F5 AUTO 이송을 시작하는 AFT 수위(가득의 90%)
 const FUEL_LOW_LBS = { 1: 156, 2: 163 };            // n FUEL LOW — 교범: 좌측(1) 156 ± 10 lb · 우측(2) 163 ± 10 lb 미만
+// AUX-C — EAFT 를 달고 주 연료(AUX 제외)가 main lbs 이하인데 보조탱크(두 기 지시값)에 aux lbs 이상 남은 채 sec 초 — AUX1 · AUX2 XFER ON(FLM 3.1 CAS)
+const FUEL_AUXC = { main: 1800, aux: 100, sec: 30 };
 const FUEL_BP_PSI = { 1: 19, 2: 19 }, FUEL_PRES_LOW = 5,   // n F/L PRES — 교범: 연료 공급 라인 압력 5 ± 0.5 psi 미만
       FUEL_XFEED_SEC = 5, FUEL_SUCTION_PSI = 4;
 // AUX 탱크(EAFT 외부 보조연료탱크 — EXT AUX1 왼쪽 · EXT AUX2 오른쪽 · 교범 5.24 표 2 · 3). 하부 콘솔 AUX1/AUX2 XFER 로 주 탱크에 보낸다:
@@ -375,7 +377,7 @@ let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFu
 let _gwRef = null;   // 흰수리 총중량의 기준 — { w: PERF 무게(글자), fuel: 그때 연료(lb) } (kuhFuelBurnLb)
 const auxPump = { 1: false, 2: false };             // 이송 펌프가 돌고 있나(Fuel 화면의 TP 심벌)
 // 연료 계통 상태 — 라인 압력(psi) · 교차공급이 선 시간 · 이송 방향(−1 왼쪽으로 · +1 오른쪽으로) · F5 이송 · 불균형 시간
-const fuelSys = { p: { 1: 0, 2: 0 }, xfT: { 1: 0, 2: 0 }, xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, init: false };
+const fuelSys = { p: { 1: 0, 2: 0 }, xfT: { 1: 0, 2: 0 }, xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, auxCT: 0, init: false };
 let fuelDrawn = { tp: 0, tpTxt: '', tpOn: true, f5: false, f5Show: false, aux: [false, false] };             // Fuel 화면이 마지막으로 그린 이송 화살표(검사용)
 let sysFltSec = 0;                                  // FLT — 비행 시간(시뮬 시간)
 // 탱크 k 의 지시 연료(가용) — 실제 연료에서 그 자리의 불가용 연료를 뺀다(FT1 61 · FT2 48 · EXT AUX 16 · 주 탱크는 그대로)
@@ -400,7 +402,7 @@ function fuelAdjust(d) { fuelSetTotal(fuelLeft() + fuelRight() + Number(d || 0))
 function fuelReset() {
   fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));
   auxPump[1] = auxPump[2] = false; sysFltSec = 0; _gwRef = null;   // 다시 채우면 총중량도 PERF 무게(이륙중량)로
-  Object.assign(fuelSys, { xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, init: false });
+  Object.assign(fuelSys, { xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, auxCT: 0, init: false });
   _fuelCduRefresh();
 }
 // AUX 이송 펌프 — 스위치(하부 콘솔)와 주 탱크 양으로 돌지 정한다
@@ -528,6 +530,8 @@ function fuelSysTick(dtReal, dt) {
     const lim = inner < 1800 ? 150 : 300;
     fuelSys.imbT = Math.abs(Lq - Rq) > lim ? fuelSys.imbT + dt : 0;
     fuelSys.autoT = sel === 'AUTO' && dir ? fuelSys.autoT + dt : 0;
+    // AUX-C — 보조탱크 연료가 주 탱크로 넘어오지 않은 채 주 연료가 줄었다(AUX XFER OFF · 이송 펌프 고장 · 전원)
+    fuelSys.auxCT = fuelCfg.eaux && inner <= FUEL_AUXC.main && fuelAux() >= FUEL_AUXC.aux ? fuelSys.auxCT + dt : 0;
   }
   fuelSys.imb = fuelSys.imbT >= 30 || fuelSys.autoT >= 900;
 }
@@ -539,6 +543,7 @@ function fuelCas() {
   [1, 2].forEach(n => { if (fuelPresLow(n)) out.push({ t: `${n} F/L PRES`, amber: true }); });
   if (fuelSys.imb) out.push({ t: 'FUEL IMBALANCE', amber: true });
   [1, 2].forEach(n => { if (fuelLow(n)) out.push({ t: `${n} FUEL LOW`, amber: true }); });
+  if (fuelSys.auxCT >= FUEL_AUXC.sec) out.push({ t: 'AUX-C', amber: true });
   if (fuelXfeedOn()) out.push({ t: 'FUEL XFEED', amber: false });
   return out;
 }

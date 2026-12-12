@@ -46,10 +46,10 @@
     ['hspTgt', '엔진', 'HSP 지상 시동 TGT', 963, '°C', 'FLM 7.3', '시동 중지'],
     ['fixDrop', '엔진', 'FAIL FIX 실속 높이', 4000, 'ft', 'FLM 7.3 · CL', '고장 고도에서 이만큼 내려오면'],
     ['fixTq', '엔진', 'FAIL FIX 정상 엔진 TQ', 15, '%', 'CL', 'NR 유지 불가면 이 이상 두고 고장 엔진 EMER ENG SHUTDOWN'],
-    ['mgbMainP', '동력전달', 'MGB MAIN P', 50, 'psi', 'FLM 3.4 · CL', '메인펌프 이 아래'],
-    ['mgbEmP', '동력전달', 'MGB EM P(메인 정상)', 32, 'psi', 'FLM 3.4', '메인 50 이상일 때 비상펌프 — CAS 표에는 37 psi(원본 확인)'],
-    ['mgbEmPlo', '동력전달', 'MGB EM P(메인 저하)', 14.5, 'psi', 'FLM 3.4', '메인 50 아래일 때 비상펌프 — CAS 표에는 15 psi(원본 확인)'],
-    ['mgbTotP', '동력전달', 'MGB TOT P', 6, 'psi', 'FLM CAS 1/9', '윤활 압력 — 경고'],
+    ['mgbMainP', '동력전달', 'MGB MAIN P', 50, 'psi', 'FLM 3.1 CAS · 3.4 · CL', '메인펌프 이 값 이하 — 자동회전 중 잠깐은 MGB T ≤ 120 °C · P ≥ 6 psi 면 비행 계속'],
+    ['mgbEmP', '동력전달', 'MGB EM P(메인 정상)', 32, 'psi', 'FLM 3.1 CAS Rev.006 · SDS 63-40-00 p.7', '메인 50 이상일 때 비상펌프 이 값 이하(예전 CAS 표의 37 은 지웠다)'],
+    ['mgbEmPlo', '동력전달', 'MGB EM P(메인 저하)', 14.5, 'psi', 'FLM 3.1 CAS Rev.006 · SDS 63-40-00 p.7', '메인 50 이하일 때 비상펌프 이 값 이하(예전 CAS 표의 15 는 지웠다)'],
+    ['mgbTotP', '동력전달', 'MGB TOT P', 6, 'psi', 'FLM 3.1 CAS', '윤활 압력 이 값 이하 — 경고 · POSSIBLE'],
     ['vMgb', '동력전달', 'MGB TOT P 속도', 75, 'KIAS', 'FLM 3.4.2 · CL', 'EMER APU START · LAND AS SOON AS POSSIBLE(무오일 비행 시간은 교범에 없음)'],
     ['vTrDrive', '동력전달', '꼬리로터 추력 상실', 75, 'KIAS', 'FLM 3.3.1 · CL', '이상으로 · AUTOROTATE · 착지 감속 때 PCD OFF'],
     ['trHovPcd', '동력전달', '호버 추력 상실 PCD OFF', 10, 'ft', 'CL', '컬렉티브 감소 · 접지 5~10 ft 전'],
@@ -69,6 +69,9 @@
     zoneAGs: 10,       // 제자리비행으로 보는 땅 속도(kt)
     mgbNorm: { main: 65, em: 45, tot: 43 },   // 정상 MGB 오일 압력(psi) — 전체(윤활)는 EIS MGB P
     mgbLoss: { main: 1.3, emDelay: 30, em: 1.1 },   // 오일 상실 — 메인 psi/s · 비상은 30초 뒤부터 psi/s(약 1분에 TOT P)
+    // 자동회전 급강하 중 메인 오일압이 잠깐 50 아래로(FLM 3.4 · CL p.66 — 얼마나 내려가는지는 교범에 없다 · 교관 조정값)
+    //   무동력(토크 TUNE.kuhFlm.offTq 아래) · 강하율 vs fpm 이하면 메인 psi 만큼 처진다 — 비상 · 전체 압력은 그대로라 TOT P 는 뜨지 않는다
+    mgbAutoDip: { vs: -1500, psi: 18 },
   };
   const _k2Ov = (id, d) => { try { const v = ovhdGet(id); return v === undefined ? d : v; } catch (e) { return d; } };
   function _air() {
@@ -289,19 +292,23 @@
     if (!P || !(P.nr > 50)) return { main: 0, em: 0, tot: 0, rot: false };
     let main = N.main, em = N.em;
     if (mgbX.loss) { main = Math.max(0, main - mgbX.t * K2.mgbLoss.main); em = Math.max(0, em - Math.max(0, mgbX.t - K2.mgbLoss.emDelay) * K2.mgbLoss.em); }
+    const tot0 = Math.max(main * N.tot / N.main, em * 0.75);
+    const D = K2.mgbAutoDip, dip = simModeOn && _air() && Number.isFinite(S.tq) && S.tq < TUNE.kuhFlm.offTq && (S.vs || 0) <= D.vs;
+    if (dip) main = Math.max(0, main - D.psi);
     if (kuhCasFltOn('MGB MAIN P')) main = Math.min(main, 20);
     if (kuhCasFltOn('MGB EM P')) em = Math.min(em, 8);
     if (kuhCasFltOn('MGB TOT P')) { main = 0; em = 0; }
-    return { main, em, tot: Math.max(main * N.tot / N.main, em * 0.75), rot: true };
+    return { main, em, tot: dip ? tot0 : Math.max(main * N.tot / N.main, em * 0.75), rot: true, dip };
   }
-  // 압력이 띄우는 CAS — MGB MAIN P(메인 50 미만) · EM P(메인 50 이상이면 비상 32 미만 · 아니면 14.5 미만) · TOT P(6 미만)
+  // 압력이 띄우는 CAS(FLM 3.1 CAS Rev.006 · SDS 63-40-00 p.7) — MGB MAIN P(메인 ≤ 50) ·
+  //   EM P((메인 ≥ 50 이고 비상 ≤ 32) 또는 (메인 ≤ 50 이고 비상 ≤ 14.5)) · TOT P(≤ 6) — 같은 값이면 뜬다
   function kuhMgbCas(M = kuhMgbP()) {
     const L = kuhLimV, out = [];
     if (!M.rot) return out;
-    const mainLo = M.main < L('mgbMainP');
-    if (mainLo) out.push('MGB MAIN P');
-    if ((!mainLo && M.em < L('mgbEmP')) || (mainLo && M.em < L('mgbEmPlo'))) out.push('MGB EM P');
-    if (M.tot < L('mgbTotP')) out.push('MGB TOT P');
+    const mp = L('mgbMainP');
+    if (M.main <= mp) out.push('MGB MAIN P');
+    if ((M.main >= mp && M.em <= L('mgbEmP')) || (M.main <= mp && M.em <= L('mgbEmPlo'))) out.push('MGB EM P');
+    if (M.tot <= L('mgbTotP')) out.push('MGB TOT P');
     return out;
   }
   appHook('kuhCasMsgs', out => {

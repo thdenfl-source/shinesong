@@ -23,9 +23,9 @@ export async function run(page, t) {
     o.eauxOff = !document.getElementById('fuelc-eaux').classList.contains('on') && fuelAux() === 0 && !seen.includes('EXT AUX1') && fuelTotal() === 2462 &&
       /E-AUX\(EAFT\) 없음/.test(txt('fuelc-eaft'));
     click('[data-act="fuelEauxToggle"]'); await wait(30); o.eauxOn = fuelAux() === 1120;
-    // E-AUX Refuel — 압력식(576 · 가용 560) ↔ 중력식(595 · 가용 579) · 안내(50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 120)
+    // E-AUX Refuel — 압력식(576 · 가용 560) ↔ 중력식(595 · 가용 579) · 안내(50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 110 — FLM 1.2.1 그림 1)
     o.fill0 = [txt('fuelc-fill'), fuelAux(), fuel.auxL];
-    o.note = ['압력식', '576', '불가용 16', '가용 560', '1,120', '3,582', '50 psi', '−10 psi', 'AUX2 XFER OFF', 'VNE 130', '무동력 120'].filter(s => !txt('fuelc-eaft').includes(s));
+    o.note = ['압력식', '576', '불가용 16', '가용 560', '1,120', '3,582', '50 psi', '−10 psi', 'AUX2 XFER OFF', 'VNE 130', '무동력 110'].filter(s => !txt('fuelc-eaft').includes(s));
     click('[data-act="fuelEauxFillCycle"]'); await wait(30);
     o.fill1 = [txt('fuelc-fill'), fuelAux(), fuel.auxL, fuelTotal(), fuelCfg.eauxFill, /중력식/.test(txt('fuelc-eaft')) && txt('fuelc-eaft').includes('3,620')];
     click('[data-act="fuelEauxFillCycle"]'); await wait(30); o.fill2 = [txt('fuelc-fill'), fuelAux()];
@@ -65,7 +65,7 @@ export async function run(page, t) {
   t.ok(R.bar0 && R.eauxOff && R.eauxOn, 'Fuel E-AUX Tank — 녹색 막대(장착) · 끄면 AUX 0 · 기내 가용 2462 · Fuel 화면에서 EXT AUX 사라짐 · 다시 켜면 가용 1120');
   t.ok(R.fill0.join() === 'PRESS 1120,1120,576' && R.fill1.join() === 'GRAV 1158,1158,595,3620,GRAV,true' && R.fill2.join() === 'PRESS 1120,1120',
     `E-AUX Refuel — 압력식 1기 576(가용 1,120) ↔ 중력식 595(가용 1,158 · 총 3,620) (${R.fill0.join('/')} → ${R.fill1.slice(0, 4).join('/')})`);
-  t.eq(R.note.length, 0, `EAFT 안내 — 체적 · 불가용 · 가용 · 50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 120${R.note.length ? ' (없음: ' + R.note.join(', ') + ')' : ''}`);
+  t.eq(R.note.length, 0, `EAFT 안내 — 체적 · 불가용 · 가용 · 50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 110${R.note.length ? ' (없음: ' + R.note.join(', ') + ')' : ''}`);
   t.ok(R.warn.join() === 'false,true' && R.quiet === true, 'RESET(급유) — 압력식 · 전원 인가 · AUX XFER 가 OFF 가 아니면 알림 · OFF 면 조용히');
   t.ok(R.ret === '1000LB' && R.endShort, `Return Fuel — ${R.ret} 만큼 빼고 END 를 셈한다`);
   t.ok(R.sim && R.scroll, '아래 시뮬 연료(훈련용) 칸은 그대로 · 칸이 모자라면 밀어서 RESET 까지 본다');

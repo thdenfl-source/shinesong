@@ -267,7 +267,7 @@
       0 이면 불가용 연료만 남은 것입니다(엔진이 멎습니다). FT1 · FT2 칸도 가용 값(가득 339 · 365)이고, FUEL 1 · 2 LOW 는 그 값이 156 · 163 아래일 때 켜집니다. W/B 도 가용 연료로 셉니다.
       <b>AUX 탱크</b>(EAFT — EXT AUX1 왼쪽 · EXT AUX2 오른쪽)는 CDU Fuel Configuration 의 <b>E-AUX Refuel</b> 로 급유 방식을 고릅니다 —
       <b>PRESS</b>(압력식 · 동체 후방 급유구) 1기 576 lbs · <b>GRAV</b>(중력식 · 상부 점검창) 595 lbs, 1기 불가용 16 lbs 라 가용은 560 · 579(2기 1,120 · 1,158 · 총 가용 3,582 · 3,620).
-      탱크 458.6 + 지지대 · 페어링 347.4 = 806 lbs 가 STA 252.0 에 더해지고, VNE 130 · <b>무동력 120 KIAS</b>(SIM 에서 토크 10% 아래 자동회전이면 이 값으로 IAS · VNE 경고) · 착빙 조건 비행 금지.
+      탱크 458.6 + 지지대 · 페어링 347.4 = 806 lbs 가 STA 252.0 에 더해지고, VNE 130 · <b>무동력 110 KIAS</b>(FLM 1.2.1 그림 1 적색 파선 — SIM 에서 토크 10% 아래 자동회전이면 이 값으로 IAS · VNE 경고) · 착빙 조건 비행 금지.
       압력식 급유는 최대 50 psi · 배유 −10 psi 이내이고, 전원이 들어온 채(Hot Refuel 포함) 압력식으로 EAFT 를 채울 때는 하부 콘솔 <b>AUX1 · AUX2 XFER 를 OFF</b> 로 둡니다
       (RESET 을 누를 때 OFF 가 아니면 알려 줍니다). EAFT 연료는 LOWER 창 FUEL 패널의 <b>AUX1/AUX2 XFER</b> 로
       주 탱크에 보냅니다 — <b>AUTO</b>: 그쪽 주 탱크가 100 lbs 넘게 비면 이송 펌프가 저절로 돌고 거의 차면 멈춤 · <b>ON</b>: 주 탱크가 찰 때까지 늘 · <b>OFF</b>: 안 보냄.
@@ -389,7 +389,7 @@
       TGT(AEO · OEI HI/LO · 훈련 HI/LO) · NG · NP · NR(동력 96~104 · NR 이 NP 보다 2% 넘게 높으면 무동력 88~110) · EOT · EOP · MGB · HYD P.
       노랑 띠의 시간(TQ 5분 · 20초 · OEI 2.5분 · 12초 · TGT 30분 · 10분 · NP 12초 · NR 20초)을 넘기거나 빨강에 들면 <b>초과 기록</b>에 넘은 때 · 길이 · 최고값 · 허용을 넘긴 시간이 남고 강평 사건에도 적힙니다(CSV 저장).
       속도 · 운용 한계(OEI · 착빙 VNE 120 · 측방/후진 35 kt · 탐조등 110 · 착륙등 130 · 와이퍼 110 · 80 KIAS 위 급한 페달 · 피치 30° · 롤 60°(착빙 30°) · 기압고도 · 외기 · 총중량)도 함께 봅니다.
-      '교범 한계 · 출처' 탭에서 값마다 교범 절을 볼 수 있습니다(쪽 · 개정은 원본 교범으로 확인해 적습니다).</li>
+      '교범 한계 · 출처' 탭 · 📖 DB 탭에서 값마다 교범 절 · 쪽 · 개정(FLM Rev.006 · CL Rev.006 · AWL/SDS)과 개정 이력을 봅니다.</li>
   <li><b>계통 고장(🎬 시나리오 → 🚨 비상절차 → 🛠 흰수리 계통 고장)</b>: 교관이 엔진 · 유압 · MGB · 꼬리로터 고장을 넣습니다.
       <b>연소 정지</b>는 EECU 가 3초 안에 다시 붙이지만, 출력이 낮아 NG 가 50% 아래로 먼저 내려가면 중단되어 수동 재시동(EMER APU START → AIR SOURCE APU → 그 PCD OFF → FLY)을 해야 합니다 — 땅 위는 NG 63% 아래면 정지 · PMA 고장은 자동 재점화가 없습니다.
       <b>구동축 절단</b>은 TQ 0 · NP 가 119% 로 올라 OS S-DOWN, 다시 시동해도 막힙니다. <b>NG 과속</b>은 108.5% 를 넘으면 연료를 끊고 내려오면 다시 점화하기를 되풀이합니다(PCD OFF 로 끝).
@@ -414,6 +414,10 @@
       <b>표준화 평가</b> — 호버(RA · 위치 · 기수) · 순항(속도 · 고도 · 기수) · ILS(속도 · LOC · GS 점) · 자동회전(속도 · NR) 항목마다 허용 범위 안에 머문 시간 비율로 S · A · B · Re-check 를 매기고 가장 낮은 항목이 전체 등급입니다.
       지금 비행을 재거나, 강평에서 고른 구간(a~b)으로 매깁니다(RA · LOC · GS 는 기록에 없어 지금 비행에서만). 기준은 '평가 기준' 탭에서 JSON 으로 바꿉니다.
       <b>비행 전 브리핑</b> — 기상(기압 고도 · 외기 · 밀도 고도 · 정풍 · 측풍) · W/B(총중량 · CG · 무연료 중량) · 성능(MTA · IGE · OGE · VNE · Vy · 상승률) · 연료(BINGO · 예비 340 lb · 체공 · 항속)를 한 장으로 보고 인쇄 · 저장합니다.</li>
+  <li><b>교범 보완 A</b>: <b>무동력 VNE</b>(토크 10% 아래 — 자동회전)는 FLM 1.2.1 그림 1 대로 기압고도 · 외기에 따라 낮아집니다(기본 120 · E-AUX 110 KIAS 가 위 한도 · 10,000 ft · −10°C 면 약 117 — 그림의 두 예에서 다시 그린 선이라 TUNE.kuhFlm.off 로 고칩니다).
+      <b>MGB EM P</b> — 주 압력이 정상(50 psi 위)이면 32 psi, 주 압력이 낮으면 14.5 psi 이하에서 켜집니다(FLM 3.1 CAS Rev.006). 자동회전 급강하(−1,500 fpm 아래) 중에는 주 압력이 잠깐 50 아래로 떨어질 수 있고 MGB T · TOT P 가 정상이면 비행을 계속합니다(떨어지는 양 18 psi 는 교범에 없어 정한 값).
+      <b>1/2 F/L PRES</b>(승압 펌프 멈춤)이면 경사 30° · 기압고도 5,000 ft 를, <b>1/2 FUEL LOW</b> 면 착륙(100 ft 아래) 피치 10° 를 넘을 때 초과 기록에 남습니다.
+      <b>AUX-C</b> — E-AUX 를 달고 주 연료(AUX 제외) 1,800 lb 이하인데 보조탱크에 100 lb 이상 남은 채 30초가 넘으면 주의 — LOWER 창 AUX1 · AUX2 XFER 를 ON 으로.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>
