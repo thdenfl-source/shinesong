@@ -74,9 +74,10 @@ const HOME_ORDER = ['map', 'acsys', 'perf', 'charts', 'fpl', 'proc', 'vnav', 'wp
 const ctrlBtn = { id: 'ctrl', text: '조종장치', icon: '<svg viewBox="0 0 100 100"><rect x="20" y="70" width="60" height="16" rx="5" fill="#9e9e9e"/><rect x="45" y="36" width="10" height="36" rx="3" fill="#cfd8dc"/><ellipse cx="50" cy="30" rx="15" ry="17" fill="#00e5ff"/><circle cx="44" cy="22" r="3.5" fill="#ff5252"/><circle cx="31" cy="78" r="4" fill="#ff5252"/><circle cx="69" cy="78" r="4" fill="#ffca28"/></svg>' };
 function renderHomeScreen(container, footer, title) {
     title.innerText = "Home";
+    if (appHookPipe('cduHome', false, container, footer)) return;   // 실기 홈 15(흰수리 — 09j-cdu-gtc.js · 확장 홈으로 바꾸면 아래 종전 배열)
     const all = [wxGroupBtn, acSysGroupBtn, wptInfoBtn, ctrlBtn, tcasBtn].concat(CDU_HOME_BUTTONS);
     container.innerHTML = homeGridHtml(HOME_ORDER.map(id => all.find(b => b.id === id)).filter(Boolean));
-    footer.innerHTML = cduFooter('', `<div class="nav-btn" data-act="openUbikais"><span>🛰</span>UBIKAIS</div>`);
+    footer.innerHTML = cduFooter('', `<div class="nav-btn" data-act="openUbikais"><span>🛰</span>UBIKAIS</div>` + appHookPipe('cduHomeFoot', ''));
 }
 function renderWeatherScreen(container, footer, title) {
     title.innerText = "Weather";

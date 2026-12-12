@@ -154,6 +154,20 @@
       <b>승인</b> — MWP 램프 · 소프트키 12 · 조이스틱에 배정한 <b>MEP/RST</b> · CDU Checklist &gt; CAS 의 ACK: 점멸 · 램프 · 음성이 멈추고, 메시지는 원인이 풀릴 때까지 남습니다. 조언은 점멸 · 음성이 없습니다.
       CDU <b>Checklist &gt; CAS</b> 에는 켜진 메시지가 모두(승인 전은 청색 테두리) 보입니다. 항전장비 자체 결함(CDU KEY STUCK 등)은 CAS 가 아니라 REV 옆 <b>MSG</b> 가 점멸합니다(누르면 내용).
       SIM 에서는 <span style="color:#ff3030">1 · 2 ENG OUT</span> · <span style="color:#ff3030">LOW ROTOR RPM</span> · <span style="color:#ffb000">IAS</span>(VNE 넘김)도 뜹니다.</li>
+  <li><b>CDU 실기 메뉴</b>(흰수리 — 사용자 자료 'CDU 전체 메뉴 및 계층 트리' · FLM 7.15):
+      <ul>
+      <li><b>홈</b>: 실기 배열 4칸 × 4줄(Map · Traffic · Connext Weather · Terrain Proximity / Direct To · Flight Plan · PROC · Charts / Aircraft Systems · Checklist · Services · Utilities / PERF · Waypoint Info · Nearest) + <b>앱 도구</b>(실기에 없는 이 앱의 단추).
+          홈 아래 <b>⇄ 확장 홈</b> · <b>⇄ 실기 홈</b>으로 배열을 바꿉니다(다른 기종은 확장 홈이 기본).</li>
+      <li><b>Direct To</b>: 식별부호를 치거나 Flight Plan · Nearest · Recent 에서 고르고 <b>Activate</b>. VNAV 고도 · 오프셋 · 진입 코스(넣으면 그 코스로 들어감) · Hold(우선회 1분)도 함께.
+          FPL 에 없는 점은 지금 갈 점 앞에 끼우고, Activate 만 했으면 지나간 뒤 저절로 빠집니다. <b>Activate and Insert in FPL</b> 은 그대로 둡니다.</li>
+      <li><b>Nearest</b>: 200NM 안 가까운 25곳 — 고르면 D→ · Flight Plan 에 넣기 · Airport INFO · NAV1/COM1 STBY · METAR. Airspace 는 경계까지 거리(안이면 0). ARTCC 는 비행장 접근 관제(APP) 주파수(국내 ACC 구역 자료는 없음) · FSS 는 자료 없음.</li>
+      <li><b>Connext Weather</b>: MFD 에 기상 그림, CDU 에 Settings(범위 10~50NM · 기준점 P.POS/Destination/Flight Plan/Waypoint · 자동 요청 · <b>Send Request</b> — 3초 뒤 받음 · 방향 · Sync to Nav Map · 겹쳐 보기).
+          레이더 · 낙뢰는 🌙 환경의 뇌우, 바람은 지금 바람, METAR 는 받을 수 있을 때만 — IR 위성 · SIGMET · AIRMET · PIREP · TFR 는 자료가 없습니다.</li>
+      <li><b>Terrain Proximity</b>: MFD 에 진로 위 지형(EGPWS 색 — 붉음 100ft · 노랑 1000ft · 초록 2000ft 안) · 범위 1 · 2 · 5 · 10 · 20NM(CDU 화면 또는 왼쪽 조이스틱 돌리기) · TAWS Inhibit.</li>
+      <li><b>Services</b>: 위성 전화(Cockpit/Cabin · 번호 · Dial · Find · End Call) · Contacts(만들기 · 즐겨찾기 · 정렬) · SMS Text(Inbox · Drafts · Outbox · 160자) — <b>흉내만</b> 냅니다(실제로 걸거나 보내지 않음). 교관은 연습 착신 · 연습 문자 단추로 넣습니다.</li>
+      <li><b>버튼 막대</b>: <b>INIT</b> — 켤 때 Initialization(Crew Profile · 시각 · DATABASE STATUS — AIRAC · 개정판)을 기장 · 부기장이 모두 Accept 하면 사라짐. <b>TEL</b> — 전화가 오면 깜빡이고 누르면 알림 창 Telephone(Answer · Ignore · End Call).</li>
+      <li><b>MSG(알림 창)</b>: System(CAS · 계통) · Telephone · SMS · Connext · MPMDS 탭 — MPMDS 는 지상에서 보낸 비행계획 편집을 <b>Accept</b> 로 Flight Plan 에 넣습니다(교관 연습 단추).</li>
+      </ul></li>
   <li><b>CDU Aircraft Systems — 계통 화면 넷</b>(SYSTEM 창에도 같은 내용):
       <ul>
       <li><b>RA Self Test</b>: <b>Allow</b>(처음) · <b>Inhibit</b>. 전원을 넣으면 한 번, Allow 면 250ft AGL 위에서 60초마다(2,550ft 넘음 · 피치 30° · 롤 45° 넘으면 곧바로) BITE.

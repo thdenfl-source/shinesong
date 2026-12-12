@@ -67,7 +67,7 @@ function homeGridHtml(list) {
             'wildfire': "https://fd.forest.go.kr/ffas/"
         };
 
-        let isActiveBtn = btn.id.startsWith('asys_') || btn.id.startsWith('wpt_') || ['wxgrp', 'acsys', 'wptinfo', 'weather', 'charts', 'notam', 'metar', 'directTo', 'map', 'fpl', 'serv', 'sys', 'perf', 'util', 'proc', 'cctv', 'vnav', 'check', 'tcas', 'afld', 'ctrl', 'skyvector', 'tide', 'eravail', 'wildfire'].includes(btn.id);
+        let isActiveBtn = !!btn.act || btn.id.startsWith('asys_') || btn.id.startsWith('wpt_') || ['wxgrp', 'acsys', 'wptinfo', 'weather', 'charts', 'notam', 'metar', 'directTo', 'map', 'fpl', 'serv', 'sys', 'perf', 'util', 'proc', 'cctv', 'vnav', 'check', 'tcas', 'afld', 'ctrl', 'skyvector', 'tide', 'eravail', 'wildfire'].includes(btn.id);
         let boxClass = isActiveBtn ? 'icon-box func-active' : 'icon-box';
 
         if (links[btn.id]) {
@@ -77,7 +77,8 @@ function homeGridHtml(list) {
                     <div class="icon-label">${btn.text}</div>
                 </a>`;
         } else {
-            let clickAction = btn.id === 'wxgrp' ? `data-act="switchMode" data-arg='["WEATHER"]'` :
+            let clickAction = btn.act ? act(btn.act, ...(btn.arg || [])) :   // 실기 홈 · 앱 도구(09j-cdu-gtc.js)가 단추마다 적은 동작
+                              btn.id === 'wxgrp' ? `data-act="switchMode" data-arg='["WEATHER"]'` :
                               btn.id === 'acsys' ? `data-act="switchMode" data-arg='["ACSYS"]'` :
                               btn.id === 'wptinfo' ? `data-act="switchMode" data-arg='["WPTINFO"]'` :
                               btn.id.startsWith('wpt_') ? `data-act="wptOpen" data-arg='["${btn.id}"]'` :
@@ -96,7 +97,7 @@ function homeGridHtml(list) {
                               btn.id === 'vnav' ? `data-act="utilOpen" data-arg='["VNAV"]'` :
                               btn.id === 'charts' ? `data-act="switchMode" data-arg='["CHARTS"]'` : '';
             gridHtml += `
-                <div class="home-icon-wrapper" ${clickAction}>
+                <div class="home-icon-wrapper" ${clickAction} data-hid="${btn.id}">
                     <div class="${boxClass}">${btn.icon}</div>
                     <div class="icon-label">${btn.text}</div>
                 </div>`;
@@ -117,9 +118,10 @@ const clChecked = {};         // 완료 체크 상태(경로+인덱스 키)
 function _clRoot() { const C = cduClSet(); return { name:'CHECK LIST', children:[C.normal, C.special, C.emerg] }; }   // 기종별(09c cduClSet — S-92 · KA-32 는 그 기종 것)
 function _clNode() { let n = _clRoot(); for (const i of clPath) n = (n.children||[])[i]; return n || _clRoot(); }
 function _clColor() { return clPath.length ? (_clRoot().children[clPath[0]].color || '#00e5ff') : '#00e5ff'; }
-function clOpen()  { clPath = []; switchMode('CHECKLIST'); }
+let _clFrom = 'ACSYS';        // 체크리스트를 연 자리 — Aircraft Systems(확장 홈) · 홈(실기 홈 15 — 09j-cdu-gtc.js)
+function clOpen(from)  { _clFrom = from === 'HOME' ? 'HOME' : 'ACSYS'; clPath = []; switchMode('CHECKLIST'); }
 function clInto(i) { clPath.push(i); switchMode('CHECKLIST'); }
-function clBack()  { if (clPath.length) { clPath.pop(); switchMode('CHECKLIST'); } else { switchMode('ACSYS'); } }   // 체크리스트는 Aircraft Systems 안
+function clBack()  { if (clPath.length) { clPath.pop(); switchMode('CHECKLIST'); } else { switchMode(_clFrom); } }   // 맨 위에서 Back — 연 자리로
 function clToggle(i) { const k = clPath.join('.') + '#' + i; clChecked[k] = !clChecked[k]; switchMode('CHECKLIST'); }
 function clResetLeaf() { const p = clPath.join('.'); Object.keys(clChecked).forEach(k => { if (k.startsWith(p + '#')) delete clChecked[k]; }); switchMode('CHECKLIST'); }
 function _clParent() { let n = _clRoot(); for (let i = 0; i < clPath.length - 1; i++) n = n.children[clPath[i]]; return n; }

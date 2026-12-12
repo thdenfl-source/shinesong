@@ -572,8 +572,16 @@
         const b = document.querySelector('#footerNav .cdu-msg');
         if (b) b.classList.add('unread');
     }
-    function cduMsgOpen() { if (currentMode !== 'MSG') msgBack = currentMode; switchMode('MSG'); }
-    function cduMsgClear() { cduMsgs.length = 0; renderContent(); }
+    // 알림 창 탭 다섯(FLM 7.15 — System Messages · Telephone · SMS Text Inbox · Connext · MPMDS) — System 밖의 탭 몸통은 09j(걸이 'cduMsgTab')가 준다
+    const MSG_TABS = [['System', 'System Msgs'], ['Telephone', 'Telephone'], ['SMS', 'SMS Inbox'], ['Connext', 'Connext'], ['MPMDS', 'MPMDS']];
+    let msgTab = 'System';
+    function cduMsgOpen(tab) {
+        if (typeof tab === 'string' && MSG_TABS.some(t => t[0] === tab)) msgTab = tab;
+        if (currentMode !== 'MSG') msgBack = currentMode;
+        switchMode('MSG');
+    }
+    function msgTabSet(t) { msgTab = t; renderContent(); }
+    function cduMsgClear() { if (msgTab === 'System') cduMsgs.length = 0; else appHookRun('cduMsgClear', msgTab); renderContent(); }
     function renderMsgScreen(container, footer, title) {
         title.innerText = 'Notifications';
         cduMsgUnseen = 0;
@@ -581,10 +589,14 @@
         const hd = t => `<div style="color:#6a8494;font-size:9px;letter-spacing:1px;margin:6px 2px 4px;">${t}</div>`;
         const row = (t, c, at) => `<div class="msg-row" style="display:flex;justify-content:space-between;gap:6px;padding:6px 8px;margin-bottom:3px;border:1px solid #1e2c38;border-radius:4px;background:#05090d;">` +
             `<span style="color:${c};font-size:11px;font-weight:bold;">${escHtml(t)}</span>${at ? `<span style="color:#567;font-size:9px;white-space:nowrap;">${at}</span>` : ''}</div>`;
+        const none = `<div style="color:#567;text-align:center;margin-top:18px;font-size:11px;">알림 없음</div>`;
+        const badge = k => appHookPipe('cduMsgBadge', 0, k) ? ' •' : '';   // 그 탭에 새 것(전화 착신 · 새 문자 · 받은 비행계획)
+        const body = msgTab === 'System'
+            ? (cas.length ? hd('CAS') + cas.map(m => row(m.t, m.c, '')).join('') : '') + hd('SYSTEM') + (cduMsgs.length ? cduMsgs.map(m => row(m.t, '#e6eef6', m.at)).join('') : none)
+            : (appHookPipe('cduMsgTab', '', msgTab) || none);
         container.innerHTML = `<div style="padding:4px 6px;overflow-y:auto;height:100%;">` +
-            (cas.length ? hd('CAS') + cas.map(m => row(m.t, m.c, '')).join('') : '') +
-            hd('SYSTEM') + (cduMsgs.length ? cduMsgs.map(m => row(m.t, '#e6eef6', m.at)).join('')
-                : `<div style="color:#567;text-align:center;margin-top:18px;font-size:11px;">알림 없음</div>`) + `</div>`;
+            `<div class="cdu-tabs msg-tabs">${MSG_TABS.map(([k, n]) => `<div class="${msgTab === k ? 'on' : ''}" ${act('msgTabSet', k)}>${n}${badge(k)}</div>`).join('')}</div>` +
+            `<div class="msg-body" data-tab="${msgTab}">${body}</div></div>`;
         footer.innerHTML = cduFooter(() => switchMode(msgBack === 'MSG' ? 'HOME' : msgBack), `<div class="nav-btn" data-act="cduMsgClear"><span>🗑</span>Clear</div>`);
     }
     // Up · Down — 지금 화면에서 넘길 수 있는 칸을 한 쪽(70%)씩
@@ -658,6 +670,9 @@
         footer.innerHTML = cduFooter(() => utilOpen('MENU'));
     }
 
+    // 뒤 파일(09j-cdu-gtc · 09k-cdu-gtc2 — 실기 홈 · Direct To · Nearest · Connext · Services …)이 더하는 화면 — 이름 → 그리기(container, footer, title)
+    const CDU_EXT = {};
+
     // --- Main Content Renderer Route ---
     function renderContent() {
         window._cduRenderContent = renderContent; // 전역 노출 (Charts 기능에서 참조)
@@ -700,6 +715,7 @@
             case 'FIND_COM': renderFindComScreen(container, footer, title); break;
             case 'MSG': renderMsgScreen(container, footer, title); break;
             case 'AVSET': renderAvSetScreen(container, footer, title); break;
+            default: if (CDU_EXT[currentMode]) CDU_EXT[currentMode](container, footer, title);   // 뒤 파일이 더한 화면(09j · 09k — cduScreenAdd)
         }
 
         updateHeaderUI();
@@ -1247,7 +1263,7 @@ switchMode('HOME');
       backspaceSelcal,
       backspaceXpdr,
       cduOpenMap,
-      cnsMicToggle, cnsMonToggle, cnsComStby, cduMsgOpen, cduMsgClear, cduScroll,
+      cnsMicToggle, cnsMonToggle, cnsComStby, cduMsgOpen, cduMsgClear, msgTabSet, cduScroll,
       openFindCom, findTabSet, findPick, comFavDel, comFavHere, avTabSet, setComSpacing,
       clInto,
       clOpen,
@@ -1348,6 +1364,9 @@ switchMode('HOME');
     // FLM 7.15 — 알림(MSG) · 즐겨찾기 · 최근(Airport INFO 의 Load Frequency 가 쓴다) · PFD 활성 COM 칸(03-pfd.js)
     window.cduNotify         = t => cduNotify(t);
     window.cduMsgUnread      = () => cduMsgUnseen > 0;
+    window.cduMsgOpen        = tab => cduMsgOpen(tab);       // 알림 창 그 탭으로(09j TEL 단추 → Telephone)
+    window.cduMsgTabNow      = () => msgTab;
+    window.cduScreenAdd      = (mode, fn) => { CDU_EXT[mode] = fn; };   // 뒤 파일이 CDU 화면을 더한다(09j · 09k)
     window.cduComFavAdd      = (f, n) => comFavAdd(f, n);
     window.cduComRecentAdd   = f => comRecentAdd(f);
     window.cduComList        = () => ({ recent: [...comRecent], fav: comFav.map(x => ({ ...x })) });
