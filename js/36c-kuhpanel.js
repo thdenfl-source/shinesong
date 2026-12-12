@@ -184,7 +184,7 @@ const KP_ISI_SCR = { x: 12, y: 9, w: 60, h: 58 };
 const KP_ISI_BTN = [['hpin', 21.5, 72, 11.5, 10, 'HP/IN', '(MODE)'], ['aln', 40.5, 72, 11.5, 10, 'ALN', '(RST)']];
 const KP_ISI_KNOB = { x: 69, y: 77.5, r: 6.4 };
 function _kpIsiQ() { const q = Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD; return kpIsi.q == null ? q : kpIsi.q; }
-function _kpIsiAlt(v) { const q = Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD; return v.alt + (_kpIsiQ() - q) * 27.3; }   // 1 hPa ≈ 27 ft
+function _kpIsiAlt(v) { const h = v && Number.isFinite(v.alt) ? altTrue(v.alt) : S.alt; return altInd(h, _kpIsiQ()); }   // ISI 고도 — 참고도를 ISI 자체 기압으로 읽은 높이(v.alt 는 주 고도계 값 · 01-state.js · 1 hPa ≈ 27 ft)
 function _kpIsi(g, r) {
   const W = r.w, H = r.h, bz = g.createLinearGradient(0, 0, 0, H);
   bz.addColorStop(0, '#3a3c40'); bz.addColorStop(1, '#232528');

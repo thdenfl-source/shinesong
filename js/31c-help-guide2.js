@@ -149,6 +149,11 @@
   <li><b>FCP</b>(실기 AFCS 조작 패널 모양 — 옛 FCP 의 줄들과 SIMPLE/FULL 탭은 없앴습니다. 모든 버튼이 이 패널과 PFD 소프트키로 옮겨 왔습니다): 왼쪽은 실기 패널(IAS · HDG · VS · ALT.A · ALT · CR.HT / NAVD CPL · T-DOWN · T.D.HOV · H.HT | BARO · UPLIM / CRS · DH), <b>UPLIM 오른쪽 구분선 뒤</b>는 사용자 기능 — <b>WIND DIR · WIND SPD</b> 노브(위아래) · <b>RNP</b> · <b>SIM SPD</b> · <b>FORCE TRIM · G/A · GSPD</b>(윗줄) · <b>COLLECTIVE TRIM · 4-WAY TRIM · ANTI-TORQUE PEDAL</b>(아랫줄). PFD 창이 좁으면 오른쪽 영역은 아래 줄로 내려갑니다. 위 줄 <b>IAS · HDG · VS · ALT.A · ALT · CR.HT</b>, 아래 줄 <b>NAVD CPL · T-DOWN · T.D.HOV · H.HT</b>, 오른쪽 <b>BARO · UPLIM / CRS · DH</b>.
     노브는 왼쪽(‹) · 오른쪽(›)을 누르면 돌고(누르고 있으면 계속), 가운데를 누르면 PUSH — IAS · HDG · CRS 는 지금 FCP 의 이름 버튼, CR.HT 는 CRHT 유지, BARO 는 STD(1013).
     노브 아래 작은 숫자가 지금 기준값이고, 걸린 모드는 녹색으로 켜집니다. UPLIM · DH 와 빈 버튼 둘은 아직 자리만 있습니다.</li>
+  <li><b>BARO · 기압고도계</b>: 고도계(PFD 고도 테이프 · 아날로그 고도계 · S-92 둥근 고도계 · ISI)는 <b>BARO 에 맞춘 기압</b>으로 읽은 높이를 보입니다.
+    공항 · 시작 자리를 고르면 가까운 공항(60NM 안) <b>METAR 의 QNH</b> 를 받아 BARO 를 맞추므로, 활주로 위에서는 고도계가 <b>그 공항 표고</b>를 가리킵니다(비행 중에는 5분마다 새 METAR 로 · 인터넷이 없으면 1013).
+    BARO 노브를 돌리면 고도계가 함께 움직입니다(1 hPa ≈ 27ft · 0.01 inHg ≈ 9ft · 올리면 높게) — 한 번 돌리면 METAR 가 BARO 를 덮지 않으니, 실제 QNH 와 다르면 그만큼 틀린 고도를 보입니다(QNH 와 같게 맞추면 다시 METAR 를 따라갑니다).
+    누르면 <b>STD</b>(1013.25 · 기압고도) ⇄ 앞의 QNH. ALT · ALT.A 기준 고도와 UPLIM · DH(BARO) · BARO 최저 고도는 이 계기 고도를 씁니다(BARO 를 돌리면 ALT 가 걸린 기체는 그 고도계 값을 지키려 오르내립니다).
+    지형 · 전파고도(RA) · 3D 는 실제 높이 그대로 · 트랜스폰더 FL 과 성능의 기압고도는 BARO 와 상관없이 실제 기압에서 잽니다 · 관제가 불러 주는 altimeter 도 그 지역 QNH 입니다.</li>
   <li><b>스톱워치</b>(PFD HSI 오른쪽 아래 — 메시지 시현창 바로 아래 · FCP 의 STOP WATCH 는 없앴습니다): 평소에는 현재 시각(TIME), <b>STOP WATCH</b> 를 누르면 스톱워치 — <b>GO/STP</b> · <b>RST</b> · <b>TIME</b>(시각으로). 배속을 걸면 기체와 같은 시간으로 흐릅니다.</li>
   <li><b>메시지 시현창</b>(PFD HSI 오른쪽 위 바람 정보 아래 — 스톱워치 바로 위까지, HOCAS 가 있던 자리까지 넓혔습니다): <span style="color:#ffb000">PITOT HEAT</span>(PITOT HEAT OFF) ·
     <span style="color:#ffb000">1 / 2 GEN</span>(그 GEN 스위치 OFF, 또는 NR 이 84% 아래 — 흰수리 GEN 은 주 기어박스(MGB)에 물려 있어 한 엔진이 멎어도 NR 이 84% 이상이면 두 GEN 모두 정상) ·

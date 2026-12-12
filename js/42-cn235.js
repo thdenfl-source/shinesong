@@ -215,7 +215,7 @@ function _cnApGamma(vT) {
       const g = gsDeviation();
       if (g) { const gsKt = Math.max(60, vT / KT); return asinV(-gsKt * Math.tan(g.angle * D2R) * FT_PER_NM / 60 + clamp((g.path - S.alt) * 0.6, -500, 500)); }
     }
-    if (altHoldOn) { const d = selAlt - S.alt, r = Math.max(500, Math.abs(selVS) || 1000); return asinV(clamp(d * 4, -r, r)); }
+    if (altHoldOn) { const d = altTrue(selAlt) - S.alt, r = Math.max(500, Math.abs(selVS) || 1000); return asinV(clamp(d * 4, -r, r)); }
     if (vsModeOn) return asinV(selVS);
     if (simIasOn) return asinV((S.vs || 0) + clamp((S.spd - selSpd) * 120, -1500, 1500));
   } catch (e) { _swallow(e); }

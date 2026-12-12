@@ -89,17 +89,19 @@ function _nearestAirport() {
   });
   return best ? { a: best, d: bd } : null;
 }
-async function _autoMetarTick() {
+async function _autoMetarTick(force) {
   if (!autoMetarOn) return;
-  if (!(gpsMode || S.running)) return;             // 실제 비행/시뮬 중에만
+  if (!force && !(gpsMode || S.running)) return;   // 실제 비행/시뮬 중에만(시작 자리를 고를 때는 곧바로 — 아래)
   if (Date.now() - _autoMetarLast < 5 * 60 * 1000) return;   // 5분 스로틀
-  const q = metarNearest(60, 6000);                // 60NM 넘으면 생략
+  const q = metarNearest(METAR_NEAR_NM, 6000);     // 60NM 넘으면 생략
   if (!q) return;
   _autoMetarLast = Date.now();
   const m = await q;
-  if (m.raw) metarApply(metarParse(m.raw));        // _oatSurfaceC · QNH 자동 갱신
+  if (m.raw) metarApply(metarParse(m.raw), m.icao);   // _oatSurfaceC · 실제 기압(QNH) · BARO(조종사가 안 돌렸으면) 자동 갱신
 }
 setInterval(() => { _autoMetarTick().catch(_swallow); }, 30000);
+// 공항 · 시작 자리를 고르면 곧바로 가까운 공항 METAR 를 받아 BARO 를 그 QNH 로 — 활주로 위 고도계 = 그 공항 표고
+appHook('startStateApply', () => { _autoMetarLast = 0; _autoMetarTick(true).catch(_swallow); });
 
 // ── PWA 설치 — 안드로이드 크롬은 브라우저 설치 창 · 아이폰/아이패드(설치 창이 없다)는 61-admin.js 홈 화면 안내 하나로(단순화 5)
 //   (지도 미리 받기는 🗺 지도 미리 받기 toggleTilePrep 하나 — 예전 CDU '주변 지도 캐시'는 따로 OSM 타일을 받아 오프라인 지도 캐시에 들지도 않았다)
@@ -773,9 +775,16 @@ function metarParse(raw) {
   return p;
 }
 // PFD OAT(지면 기온) · QNH — 가장 최근에 받거나 본 METAR 로
-function metarApply(p) {
+//   QNH 는 그 지역의 실제 기압(_qnhAct — 고도계가 읽는 대기 · 01-state.js altInd)이 되고, BARO(_qnhHpa)는 조종사가 돌리지 않았으면
+//   그 QNH 로 맞춘다(돌렸으면 그대로 — 실제 기압과 다르면 고도계가 그만큼 틀린다). 기체에서 60NM 넘는 공항(CDU 로 먼 공항을 볼 때)은 기압을 건드리지 않는다.
+const METAR_NEAR_NM = 60;
+function metarApply(p, icao) {
   if (p.temp != null) _oatSurfaceC = p.temp;
-  if (p.qnh != null) window._qnhHpa = p.qnh;
+  if (p.qnh == null) return;
+  const a = icao ? (WX_AIRPORTS || []).find(x => x.icao === icao) : null;
+  if (a && distance(S.lat, S.lon, a.lat, a.lon) > METAR_NEAR_NM) return;
+  window._qnhAct = p.qnh;
+  if (!baroManual) window._qnhHpa = p.qnh;
 }
 
 async function fetchWx(type) {
@@ -849,7 +858,7 @@ function renderWxMetar(text, el, icao) {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 5);
   const raw = lines[0];
   const p = metarParse(raw), z = (n, w) => String(n).padStart(w, '0'), sm = p.visSM, W = p.wind, sky = p.sky.filter(L => L.cov !== 'VV');
-  metarApply(p);   // 가장 최근에 본 METAR 로 OAT · QNH
+  metarApply(p, icao);   // 가장 최근에 본 METAR 로 OAT · QNH(가까운 공항이면)
 
   const ROW = (lbl, val, clr) =>
     `<div style="display:grid;grid-template-columns:60px 1fr;gap:4px;margin-bottom:4px;">` +

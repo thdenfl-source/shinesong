@@ -146,7 +146,7 @@ function _s92pIas(g, cx, cy, r) {
 
 // ── 둥근 고도계 — 바늘 한 바퀴 1000ft · 숫자 0~9(백 ft) · 숫자 칸(천 · 백 · 끝 20 단위) ──
 function _s92pAlt(g, cx, cy, r) {
-  const alt = _spV(() => S.alt * (typeof A_CV === 'function' ? A_CV() : 1), 0);
+  const alt = _spV(() => altInd() * (typeof A_CV === 'function' ? A_CV() : 1), 0);   // 계기 고도(BARO)
   _s92pFace(g, cx, cy, r);
   g.strokeStyle = S92P_C.wht; g.fillStyle = S92P_C.wht; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = _spF(17);
   for (let i = 0; i < 50; i++) {

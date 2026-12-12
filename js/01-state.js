@@ -740,6 +740,28 @@ function toggleGspd() {
   try { updateApInhibit(); } catch(e) { _swallow(e); }
 }
 
+// ══ 기압 고도계 — 계기 고도 = BARO(조종사가 맞춘 기압 _qnhHpa)로 읽은 높이 · 그 지역 실제 기압은 _qnhAct(가까운 공항 METAR QNH) ══
+//   S.alt 는 참고도(MSL — 지형 · 전파고도 · 3D 가 쓴다). 고도계(PFD 테이프 · 아날로그 · ISI)는 altInd() — BARO 가 실제 QNH 와 같으면
+//   참고도 그대로(활주로 위면 그 공항 표고) · BARO 를 1hPa 올리면 약 27ft 높게 · STD(1013.25)면 기압고도(pressAltFt).
+//   AFCS 기준 고도(selAlt · ALT.A)도 계기 고도다 — 비행은 altTrue(selAlt) 로 간다. ISA: p = QNH·(1 − h/H)^(1/k) 를 BARO 로 읽은 높이.
+const ISA_H_FT = 145366.45, ISA_K = 0.190284, QNH_ISA = 1013.25;
+let baroManual = false;   // 조종사가 BARO 를 돌렸나 — 돌렸으면 METAR 가 BARO 를 덮지 않는다(시작 자리를 새로 고르면 풀린다)
+function _hpaOr(v) { return Number.isFinite(v) && v > 0 ? v : QNH_ISA; }
+function baroHpa() { return _hpaOr(window._qnhHpa); }
+function qnhActHpa() { return _hpaOr(window._qnhAct); }
+function altInd(h = S.alt, set = baroHpa(), act = qnhActHpa()) {
+  h = Number.isFinite(h) ? h : 0;
+  return set === act ? h : ISA_H_FT * (1 - Math.pow(act / set, ISA_K) * (1 - h / ISA_H_FT));
+}
+function altTrue(hi, set = baroHpa(), act = qnhActHpa()) {
+  hi = Number.isFinite(hi) ? hi : 0;
+  return set === act ? hi : ISA_H_FT * (1 - (1 - hi / ISA_H_FT) / Math.pow(act / set, ISA_K));
+}
+function pressAltFt(h = S.alt) { return altInd(h, QNH_ISA); }   // 기압고도(STD) — 성능 · 트랜스폰더 Mode C
+// 조종사가 BARO 를 돌린 뒤(FCP · 노브 · STD) — 실제 QNH 와 같게 맞췄으면 다시 METAR 를 따라가고, 다르면 METAR 가 덮지 않는다
+function baroPilotSet() { baroManual = Math.abs(baroHpa() - qnhActHpa()) > 0.01; }
+appHook('startStateApply', () => { baroManual = false; });   // 새 시작 자리 — METAR 가 다시 BARO 를 맞춘다
+
 // ══ VS · ALT.A(고도 선택) — 실기 FCP 처럼: 노브는 미리 고르기만 하고, 누르면(PUSH) 건다 ══
 //   VS  : 노브로 승강률(부호 있는 ±3,000fpm — 시계 + 상승 · 반시계 − 강하)을 고르고 누르면 그 승강률로 계속 오르내린다(VS 녹색).
 //         다시 누르면 푼다(ALT.A 로 가는 중이면 ALT 무장만 거두고 VS 로). 걸린 동안 노브 · 컬렉티브 COLL TRIM 으로 승강률을 고친다.
@@ -748,7 +770,7 @@ function toggleGspd() {
 //         ALT 가 걸린 뒤 COLL TRIM 은 ALT 기준 고도를 옮긴다(10ft 씩).
 let altaSel = null, altArmed = false, _altaAlerted = false;
 const ALTA_CAP_FT = 300, ALTA_ALERT_FT = 1000, ALTA_VS_DEF = 1000;
-function altaSelGet() { if (altaSel === null) altaSel = Math.round((S.alt || 0) / 100) * 100; return altaSel; }
+function altaSelGet() { if (altaSel === null) altaSel = Math.round(altInd() / 100) * 100; return altaSel; }
 function _vsOn(v) { try { vsModeOn = !!v; } catch (e) { /* 14-simmode 앞 */ } }
 function _vsIsOn() { try { return !!vsModeOn; } catch (e) { return false; } }
 function _vertOff() { try { gaOn = false; tdOn = false; } catch (e) { /* 14-simmode 앞 */ } }
@@ -756,7 +778,7 @@ function _vertSync() { try { updateGaBtn(); } catch (e) { /* 14-simmode 앞 */ }
 // ALT.A PUSH — 목표가 300ft 안이면 곧바로 ALT, 아니면 VS(목표 쪽) + ALT 무장
 function altaPush() {
   afcsCmd();
-  const tgt = altaSelGet(), d = tgt - S.alt;
+  const tgt = altaSelGet(), d = tgt - altInd();
   _vertOff(); crhtOn = false; hhtOn = false;
   if (Math.abs(d) <= ALTA_CAP_FT) { altArmed = false; _vsOn(false); selAlt = tgt; altHoldOn = true; }
   else {
@@ -795,7 +817,7 @@ let altAlertCount = 0;
 function altaStep() {
   if (!altArmed) return;
   if (!_vsIsOn()) { altArmed = false; return; }       // VS 가 풀렸으면(G/A · ALT · CRHT · 모두 해제) 무장도 거둔다
-  const d = altaSelGet() - S.alt;
+  const d = altaSelGet() - altInd();
   if (!_altaAlerted && Math.abs(d) <= ALTA_ALERT_FT) { _altaAlerted = true; altAlertCount++; altAlertTone(); try { if (typeof fdrNote === 'function') fdrNote(`ALT.A — 목표 ${altaSel}ft 1,000ft 전`); } catch (e) { _swallow(e); } }
   if (Math.abs(d) <= ALTA_CAP_FT) {
     altArmed = false; _vsOn(false); selAlt = altaSel; altHoldOn = true; crhtOn = false;
@@ -810,7 +832,7 @@ setInterval(() => { try { altaStep(); } catch (e) { _swallow(e); } }, 100);
 //   (경계에서 30ft 돌아와야 다시 울린다)
 const altLim = { up: { v: 0, src: 'BARO', over: false }, dh: { v: 0, src: 'RA', over: false } };
 const ALTLIM_HYS = 30;
-function _altLimNow(src) { return src === 'RA' ? (typeof radarAltFt === 'function' ? radarAltFt() : S.alt) : S.alt; }
+function _altLimNow(src) { return src === 'RA' ? (typeof radarAltFt === 'function' ? radarAltFt() : S.alt) : altInd(); }
 function altLimStep(k, d) {
   const L = altLim[k]; if (!L) return;
   const st = L.src === 'RA' ? 10 : 100;
@@ -848,7 +870,7 @@ function toggleAltHold() {
   if (altHoldOn) {
     // ALT 버튼은 '지금 고도를 지킨다' — 누른 순간의 고도가 기준이다.
     // 다른 고도로 가려면 ALT.A 노브로 고도를 고르고 눌러 건다(altaPush — VS 로 가다 300ft 전에 ALT).
-    selAlt = Math.round(S.alt);
+    selAlt = Math.round(altInd());   // 계기 고도(BARO 로 읽은 높이)
     crhtOn = false;  // mutually exclusive
     altArmed = false;   // ALT.A 무장도 거둔다(지금 고도를 지킨다)
     try { gaOn = false; vsModeOn = false; tdOn = false; updateGaBtn(); } catch (e) { /* 14-simmode 앞 */ }   // ALT 가 컬렉티브를 가져간다

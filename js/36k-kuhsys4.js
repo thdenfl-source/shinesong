@@ -361,7 +361,7 @@
   function _k7MinsStep() {
     const air = _k7Air(), m = kuhMinsEff();
     if (!air || !(m > 0)) { kpEg.minsArm = false; kpEg.minsSt = ''; return; }   // 지상이면 해제
-    const h = kpEg.minsType === 'BARO' ? (S.alt || 0) : _k7Ra();
+    const h = kpEg.minsType === 'BARO' ? altInd() : _k7Ra();   // BARO 최저 고도 — 계기 고도(BARO 로 읽은)
     if (h > m + kuhLimV('minsRearm')) kpEg.minsArm = true;
     else if (kpEg.minsArm && h <= m && S.running) { kpEg.minsArm = false; _k7Voice('Minimums, minimums'); }
     kpEg.minsSt = h <= m ? 'hit' : h <= m + 100 ? 'near' : '';

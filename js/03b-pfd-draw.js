@@ -554,10 +554,11 @@ function drawAltTape(x, y, w, h) {
 
   // Tape ticks within the moving-scale region only (표시 단위 기준 라운드 눈금)
   const acv = A_CV(), aMin = unitAlt === 'm' ? 50 : 100, aMaj = unitAlt === 'm' ? 100 : 500;
-  const dAlt = S.alt * acv;
+  const altI = altInd();   // 계기 고도 — BARO 로 읽은 높이(01-state.js · BARO = 실제 QNH 면 참고도 그대로)
+  const dAlt = altI * acv;
   const d0 = Math.floor((dAlt - 1100 * acv) / aMin) * aMin;
   for (let d = d0; d <= dAlt + 1200 * acv; d += aMin) {
-    const ty = cy - (d / acv - S.alt) * pp100 / 100;
+    const ty = cy - (d / acv - altI) * pp100 / 100;
     if (ty < tapeY || ty > tapeY + tapeH) continue;
     const maj = Math.abs(d % aMaj) < 1e-6;
     ctx.strokeStyle = maj ? '#fff' : '#555'; ctx.lineWidth = maj ? 1.5 : 0.8;
@@ -570,7 +571,7 @@ function drawAltTape(x, y, w, h) {
 
   // selAlt target bug — cyan triangle on left edge when ALT hold active
   if (altHoldOn) {
-    const tay = cy - (selAlt - S.alt) * pp100 / 100;
+    const tay = cy - (selAlt - altI) * pp100 / 100;
     if (tay >= tapeY + 3 && tay <= tapeY + tapeH - 3) {
       ctx.fillStyle = '#00cfff';
       ctx.beginPath();
@@ -586,7 +587,7 @@ function drawAltTape(x, y, w, h) {
   ctx.fillStyle = '#000'; ctx.fillRect(x, cy - bh/2, w, bh);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(x, cy - bh/2, w, bh);
   ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(12, w * 0.17)}px Helvetica Neue, Arial, sans-serif`;
-  ctx.textAlign = 'center'; ctx.fillText(Math.round(S.alt * acv), x + w/2, cy + 5);
+  ctx.textAlign = 'center'; ctx.fillText(Math.round(altI * acv), x + w/2, cy + 5);
 
   // ── ALT setting + change-rate box (top header) ──
   // Active when ALT hold is engaged; dim otherwise. Tappable for selAlt edit.
@@ -617,7 +618,7 @@ function drawAltTape(x, y, w, h) {
   const _vsmOn = typeof vsModeOn !== 'undefined' && vsModeOn;
   if (_vsmOn) vsStr = (selVS > 0 ? '+' : selVS < 0 ? '−' : '') + Math.abs(Math.round(selVS));   // VS(ALT.A 무장 포함) — 부호 있는 승강률
   else if (on) {
-    const d = selAlt - S.alt;
+    const d = selAlt - altI;
     vsStr = Math.abs(d) < 1 ? '0' : (d > 0 ? '+' : '−') + Math.abs(selVS);
   } else {
     vsStr = (selVS > 0 ? '+' : selVS < 0 ? '−' : '') + Math.abs(Math.round(selVS));   // 고른 승강률(부호)

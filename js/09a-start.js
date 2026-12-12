@@ -249,7 +249,7 @@ function startPosSet(icao, k) {
     try { if (typeof simParkBrake !== 'undefined') simParkBrake = false; } catch (e) { _swallow(e); }
     S.alt = START_AIR_FT; S.spd = spd; S.vs = 0; S.pit = 0; S.bnk = 0;
     try { bankTarget = 0; } catch (e) { _swallow(e); }
-    try { selAlt = START_AIR_FT; selSpd = spd; selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }   // selHdg 는 진방위(HDG SEL 은 hdgInd 와 견준다 — 자북으로 넣으면 편차만큼 돌았다)
+    try { selAlt = Math.round(altInd()); selSpd = spd; selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }   // selHdg 는 진방위(HDG SEL 은 hdgInd 와 견준다 — 자북으로 넣으면 편차만큼 돌았다)
     if (fixed) { try { cn.onGnd = false; cn.gearDn = false; cn.gearPos = 0; cn._kinInit = true; } catch (e) { _swallow(e); } }
     // SIM — 공중으로 다시 들어간다(레버 · 자세를 지금 속도 · 수평에 맞춘다 · 고정익은 받음각 · 파워 레버)
     if (typeof simModeOn !== 'undefined' && simModeOn) { try { toggleSimMode(false); toggleSimMode(true, { ground: false }); } catch (e) { _swallow(e); } }

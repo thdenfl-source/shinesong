@@ -16,7 +16,7 @@ function _b206Num(f, d) { try { const v = f(); return Number.isFinite(v) ? v : d
 // 비행 계기 값(속도 · 고도 · 승강 · 자세 · 헤딩 · 볼 · 기압) — Bell 206 · R22(b206Vals 가 엔진 값을 더한다) · 팬더 · KA-32 가 함께 읽는다
 function gaugeVals() {
   return {
-    ias: _b206Num(() => S.spd, 0), alt: _b206Num(() => S.alt, 0), vs: _b206Num(() => S.vs, 0),
+    ias: _b206Num(() => S.spd, 0), alt: _b206Num(() => altInd(), 0), vs: _b206Num(() => S.vs, 0),
     pit: _b206Num(() => S.pit, 0), bnk: _b206Num(() => S.bnk, 0),
     hdg: _b206Num(() => (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), 0),
     hdgBug: _b206Num(() => (typeof toMag === 'function' ? toMag(selHdg) : selHdg), 0),   // selHdg 는 진방위 — 카드(자북)와 같게

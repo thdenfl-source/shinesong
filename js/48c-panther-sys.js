@@ -210,7 +210,7 @@ function panFdDraw(g, cx, cy, R) {
   let roll = null, pitch = null;
   try {
     if (hdgSelOn || navApOn || rollApOn) roll = clamp(((typeof bankTarget !== 'undefined' ? bankTarget : 0) - S.bnk) / 20, -1, 1);
-    if (altHoldOn) pitch = clamp((selAlt - S.alt) / 300, -1, 1);
+    if (altHoldOn) pitch = clamp((altTrue(selAlt) - S.alt) / 300, -1, 1);
     else if (typeof vsModeOn !== 'undefined' && vsModeOn) pitch = clamp(((typeof selVS !== 'undefined' ? selVS : 0) - (S.vs || 0)) / 1000, -1, 1);
   } catch (e) { _swallow(e); }
   if (roll === null && pitch === null) return;

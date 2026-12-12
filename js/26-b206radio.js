@@ -328,7 +328,7 @@ function b206rRender() {
   // ⑥ 트랜스폰더 — FL(기압고도/100 · ALT 모드에서) · 코드 · R(응답 · IDT 18초)
   const x = b206r.xpdr, on = x.mode !== 'OFF';
   let fl = '---';
-  try { fl = String(Math.max(0, Math.round(S.alt / 100))).padStart(3, '0'); } catch (e) { _swallow(e); }
+  try { fl = String(Math.max(0, Math.round(pressAltFt() / 100))).padStart(3, '0'); } catch (e) { _swallow(e); }   // Mode C — 기압고도(STD)
   const reply = on && x.mode !== 'SBY' && (performance.now() < x.idt ? Math.floor(performance.now() / 300) % 2 === 0 : Math.floor(performance.now() / 1500) % 2 === 0);
   set('xpdr', on ? `<small class="b2r-fl">FL</small>${_seg(x.mode === 'ALT' ? fl : '---')}<small class="b2r-alt">${x.mode === 'TST' ? 'TST' : x.mode}</small>` +
     `${reply ? '<small class="b2r-r">R</small>' : ''}${_seg(x.mode === 'TST' ? '8888' : x.code)}` : '');

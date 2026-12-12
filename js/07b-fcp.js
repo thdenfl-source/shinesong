@@ -92,7 +92,7 @@ function fcpsBaro(d) {
   const q = (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa)) ? window._qnhHpa : QNH_STD;
   const inHg = typeof pfdBaroUnit !== 'undefined' && pfdBaroUnit === 'IN';
   const nq = inHg ? (Math.round(q / HPA_PER_IN * 100) + d) / 100 * HPA_PER_IN : Math.round(q) + d;
-  window._qnhHpa = clamp(nq, 940, 1060);
+  window._qnhHpa = clamp(nq, 940, 1060); baroPilotSet();   // 고도계가 그만큼 움직인다(01-state.js altInd)
   try { drawPFD(); } catch (e) { _swallow(e); }
 }
 // BARO 노브 누름 — STD(1013) ⇄ 앞서 쓰던 QNH
@@ -101,6 +101,7 @@ function fcpsBaroStd() {
   const q = Number.isFinite(window._qnhHpa) ? window._qnhHpa : QNH_STD;
   if (Math.abs(q - QNH_STD) < 0.01 && _baroQnhPrev !== null) { window._qnhHpa = _baroQnhPrev; _baroQnhPrev = null; }
   else { _baroQnhPrev = q; window._qnhHpa = QNH_STD; }
+  baroPilotSet();
   try { drawPFD(); } catch (e) { _swallow(e); } fcpsSync();
 }
 // 노브 아래 작은 값 · 걸린 모드는 노브 테·버튼이 녹색
