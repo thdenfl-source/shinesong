@@ -219,8 +219,8 @@
   // 36-kuhsys.js fadec.e[n].ph 에 'FLAME'(연소 정지 — 꺼져 있음) · 'SHAFT'(구동축 절단 — NP 과속 중)를 더한다 — 둘 다 RUN 이 아니라
   //   시뮬레이터는 그 엔진을 멈춘 것으로 본다(fadecRun) · 값은 fadecOverride 가 e.ng · e.np · e.tgt 로 보여 준다
   const ENG_FLT = [['FLAMEOUT', '연소 정지(자동 재점화)'], ['FLAMEOUT_PMA', '연소 정지(PMA 고장)'], ['SHAFT', '구동축 절단'], ['NG_OS', 'NG 과속 반복'],
-                   ['FAIL_FIX', 'FAIL FIX'], ['PWR_LIMIT', 'PWR LIMIT'], ['HOT', '고온 시동'], ['AISBV', 'AISBV 고착']];
-  const _OLD_FLT = ['FAIL_FIX', 'PWR_LIMIT', 'HOT', 'AISBV'];
+                   ['FAIL_FIX', 'FAIL FIX'], ['PWR_LIMIT', 'PWR LIMIT'], ['HOT', '고온 시동'], ['AISBV', 'AISBV 고착'], ['NOLIGHT', '무점화(저온 시동)']];
+  const _OLD_FLT = ['FAIL_FIX', 'PWR_LIMIT', 'HOT', 'AISBV', 'NOLIGHT'];   // NOLIGHT — 시동 때 TGT 가 오르지 않는다(36-kuhsys.js fadecStep · PCD OFF → BP ON → VAPOR VENT ON 3초면 풀림)
   const _ex = () => ({ kind: null, t: 0, ng: 0, os: false, cyc: 0, shaft: false, decay: false, noRestartSaid: false });
   const engX = { 1: _ex(), 2: _ex() };
   function kuhEngFltOn(n, f) { const e = fadec.e[n], s = engX[n]; return _OLD_FLT.includes(f) ? e.fault === f : f === 'SHAFT' ? s.shaft : s.kind === f; }

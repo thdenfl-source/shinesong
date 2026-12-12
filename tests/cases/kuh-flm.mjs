@@ -13,9 +13,9 @@ export async function run(page, t) {
     // 연료는 가용(지시) 값으로 센다 — 집합 탱크는 실제 = 지시 + 불가용(FT1 61 · FT2 48)
     Object.assign(fuel, { fwd: 500, ft1: 695 + 61, ft2: 695 + 48, aft: 500, f5: 0, auxL: 0, auxR: 0 });
     const A = kuhWbCalc(); o.ex = { gw: A.gw, long: +A.long.toFixed(2), lat: +A.lat.toFixed(2), st: A.latSt, ok: A.ok, fuel: A.fuel };
-    // 호이스트 — 오른쪽(+)으로 무게중심이 옮겨 주의 · 최대 총중량은 외부 하중 19,700lb
+    // 호이스트(횡 팔 BL +56.4in — FLM 1.4 p3 그림 2) 500lb — 오른쪽(+)으로 무게중심이 옮겨 주의 · 최대 총중량은 외부 하중 19,700lb
     Object.assign(fuel, { fwd: 0, ft1: 150 + 61, ft2: 150 + 48, aft: 0, f5: 0 });
-    const H = kuhWbCalc(Object.assign({}, KUH_WB_DEF, { hoist: 600, crewHoist: 300, copilot: 0, r3: 0, r4: 0 }));
+    const H = kuhWbCalc(Object.assign({}, KUH_WB_DEF, { hoist: 500, crewHoist: 300, copilot: 0, r3: 0, r4: 0 }));
     o.hoist = { lat: +H.lat.toFixed(2), st: H.latSt, max: H.maxGw };
     o.lim = [kuhCgLim(12240), kuhCgLim(14881), kuhCgLim(13263), kuhCgLim(18000)].map(x => [+x.fwd.toFixed(2), +x.aft.toFixed(2)]);
     // E-AUX 를 달면 806lb 하드웨어 + 그 연료(팔 252in)

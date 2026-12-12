@@ -32,9 +32,12 @@ const KP_K = 4;                                   // 캔버스 화소 = 그림 �
 const kp = { egRng: 5, ign: false, press: null };   // EGPWS 거리(NM) · 점화 스위치 · 방금 누른 키(눌린 그림 0.18초)
 const KP_EG_RNG = [2, 5, 10, 20];
 // EGPWS · ISI 설정 — 이 기기에 남긴다(kuhStby)
-const kpEg = { mode: 'TERR', ovl: true, tfc: true, vue: '360', sens: 'NORM', knob: 'MINS', mins: 200, brt: 100, rings: true, menu: false, mi: 0, test: 0, mute: '', minsArm: false };
+//   sens — NORM · LOW(LOW-SENS) · TAC(TACTICAL) · OBST(OBST-ONLY) · minsType RA · BARO · tcomp 기압 MINS 온도 보정 · co 모드 6 고른 호창 높이(36k-kuhsys4.js) ·
+//   inh — TAWS INHIBIT(MUTE 2초 — 남기지 않는다) · minsSt — MINS 버그 ''(청록) · near(100ft 안 흰색) · hit(도달 황색)
+const kpEg = { mode: 'TERR', ovl: true, tfc: true, vue: '360', sens: 'NORM', knob: 'MINS', mins: 200, brt: 100, rings: true, menu: false, mi: 0, test: 0, mute: '', minsArm: false,
+               minsType: 'RA', tcomp: false, co: '100,50,20,10', inh: false, minsSt: '' };
 const kpIsi = { q: null, unit: 'HPA', knob: 'BARO', brt: 100, alnT: 0 };       // q: ISI 자체 기압(null 이면 PFD 기압을 따른다)
-const KP_EG_KEEP = ['mode', 'ovl', 'tfc', 'vue', 'sens', 'knob', 'mins', 'brt', 'rings'], KP_ISI_KEEP = ['q', 'unit', 'knob', 'brt'];
+const KP_EG_KEEP = ['mode', 'ovl', 'tfc', 'vue', 'sens', 'knob', 'mins', 'brt', 'rings', 'minsType', 'tcomp', 'co'], KP_ISI_KEEP = ['q', 'unit', 'knob', 'brt'];
 // 시계 — 시계마다(부조종사석 clkL · 기장석 clkR): 크로노(02b chronoNew — 남기지 않는다) · 베젤 눈금(분 0~59) · 시각 맞춤(시간 0~23 — 현지 ↔ UTC)
 const kpClk = { clkL: { ch: chronoNew(), bez: 0, hr: 0 }, clkR: { ch: chronoNew(), bez: 0, hr: 0 } };
 try {
@@ -296,6 +299,15 @@ function _kpIsiScreen(g, Sc) {
 const KP_TAWS = { red: 100, yel: 1000, aheadNm: 10, n: 25, clr: 100, pullS: 30, minGs: 30, maxTurn: 180, grid: 28 };
 let _kpEgTer = { t: 0, key: '', cells: [] };
 const kpTaws = { lvl: '', nm: null, path: [], h: null, ht: 0, rate: 0, said: '', sayT: 0, ahead: KP_TAWS.aheadNm };
+// 감도(FLM 5.15 ST3453H) — 앞을 내다보는 거리(NM) · 지형 여유(ft) · PULL UP 까지 초 · 꼬리표 — NORM 은 위 KP_TAWS ·
+//   LOW-SENS(저고도 운용) · TACTICAL(전술 저고도 — 앞 3NM · 30ft · 15초는 교범에 숫자가 없어 바꾸기 쉬운 값) · OBST-ONLY 는 지형 경보 없음(장애물만 — 이 앱에는 장애물 자료가 없다)
+const KP_EG_SENS = { NORM: { ahead: KP_TAWS.aheadNm, clr: KP_TAWS.clr, pullS: KP_TAWS.pullS, tag: '', name: 'NORMAL' },
+                     LOW: { ahead: 5, clr: 50, pullS: 20, tag: 'LOW-SENS', name: 'LOW-SENS(저고도 운용 — 앞 5NM · 여유 50ft)' },
+                     TAC: { ahead: 3, clr: 30, pullS: 15, tag: 'TACTICAL', name: 'TACTICAL(전술 — 앞 3NM · 여유 30ft · 모드 3 없음)' },
+                     OBST: { ahead: 5, clr: 0, pullS: 0, tag: 'OBST ONLY', name: 'OBST-ONLY(지형 경보 없음 · 모드 3 없음)', noTer: true } };
+const KP_EG_SENS_ORDER = ['NORM', 'LOW', 'TAC', 'OBST'], KP_EG_INH_MS = 2000;   // MUTE 를 이만큼(ms) 누르고 있으면 TAWS INHIBIT
+// TAWS INHIBIT(MUTE 2초) — EGPWS · FLTA 경보를 멈춘다(고도 호창 · 지형 그림은 그대로 · 다시 2초면 풀림)
+function kpEgInhibit(on) { kpEg.inh = !!on; kpEg.mute = ''; try { speechSynthesis.cancel(); } catch (e) { _swallow(e); } _kpTip(`EGPWS — TAWS INHIBIT ${kpEg.inh ? 'ON(경보 멈춤 · 고도 호창은 그대로)' : 'OFF'}`); }
 function _kpTawsGs() { return Math.max(0, Number.isFinite(S.gs) ? S.gs : (Number(S.spd) || 0)); }
 function _kpTawsTrk() { return Number.isFinite(S.trk) ? S.trk : (Number(S.hdg) || 0); }
 // 지형 높이(ft) 한 점 — 받아 둔 Terrarium 조각에서(05-gps terrainFtAt) · 없으면 -2(못 받음) · 바다 -1
@@ -347,13 +359,13 @@ function kpTawsTick() {
   kpTaws.h = hd; kpTaws.ht = now;
   let inh = false; try { inh = inhibTaws; } catch (e) { _swallow(e); }
   let lvl = '', at = null;
-  // SENS — LOW-SENS(저고도 운용): 앞 5NM · 여유 50ft · PULL UP 20초
-  const P = kpEg.sens === 'LOW' ? { ahead: 5, clr: 50, pullS: 20 } : { ahead: KP_TAWS.aheadNm, clr: KP_TAWS.clr, pullS: KP_TAWS.pullS };
+  // SENS — 위 KP_EG_SENS(NORM · LOW-SENS · TACTICAL · OBST-ONLY)
+  const P = KP_EG_SENS[kpEg.sens] || KP_EG_SENS.NORM;
   kpTaws.ahead = P.ahead;
   const path = Number.isFinite(Number(S.lat)) && Number.isFinite(Number(S.lon)) ? _kpTawsPath(P.ahead, KP_TAWS.n) : [];
   kpTaws.path = path;
-  if (inh) lvl = 'INHB';
-  else if (path.length && _kpTawsFlying()) {
+  if (inh || kpEg.inh) lvl = 'INHB';
+  else if (!P.noTer && path.length && _kpTawsFlying()) {
     const alt = Number(S.alt) || 0, ft = path.map(p => { let t = null; try { t = terrainFtAt(p[0], p[1]); } catch (e) { t = null; } return t == null ? 0 : Math.max(0, t); });
     for (let i = 0; i < ft.length - 1; i++) {
       const eMax = Math.max(ft[i], ft[i + 1]);
@@ -363,20 +375,16 @@ function kpTawsTick() {
   }
   kpTaws.nm = at;
   // 소리 — 처음 들어설 때 · PULL UP 은 8초마다 다시 · MUTE 로 끈 그 경고는 조용히(경고가 풀리면 MUTE 도 풀린다)
-  if (lvl !== 'PULL UP' && lvl !== 'TERRAIN') { kpTaws.said = ''; kpEg.mute = ''; }
+  if (lvl !== 'PULL UP' && lvl !== 'TERRAIN') { kpTaws.said = ''; if (kpEg.mute === 'TERRAIN') kpEg.mute = ''; }   // PULL UP 은 GPWS 모드 1 도 쓴다 — 36k 가 푼다
   else if (lvl !== kpEg.mute && (lvl !== kpTaws.said || (lvl === 'PULL UP' && now - kpTaws.sayT > 8000))) {
     kpTaws.said = lvl; kpTaws.sayT = now;
     try { _say(lvl === 'PULL UP' ? 'Terrain, terrain, pull up' : 'Caution terrain'); } catch (e) { _swallow(e); }
   }
   kpTaws.lvl = lvl;
-  // MINS — 전파고도가 MINS 를 지나 내려가면 'Minimums' 한 번(MINS + 50ft 위로 오르면 다시 준비)
-  let gnd = false; try { gnd = !!_simOnGnd; } catch (e) { gnd = false; }
-  const ra = radarAltFt();
-  if (ra > kpEg.mins + 50) kpEg.minsArm = true;
-  else if (kpEg.minsArm && kpEg.mins > 0 && ra < kpEg.mins && S.running && !gnd) { kpEg.minsArm = false; try { _say('Minimums'); } catch (e) { _swallow(e); } }
+  // MINS 호창('Minimums, minimums') · 버그 색은 36k-kuhsys4.js(조종석 모드가 아니어도 흰수리면 돈다)
 }
 frameOn('kuhTaws', kpTawsTick, 1);
-function kpEgpwsAlert() { return kpTaws.lvl; }
+function kpEgpwsAlert() { return appHookPipe('kpEgAlert', kpTaws.lvl); }   // 걸이 — GPWS 모드 1 · 3 · 5(SINK RATE · PULL UP · DON'T SINK · GLIDE SLOPE — 36k)
 // ── EGPWS(SANDEL ST3453H HeliTAWS — 사진: 모서리 깎은 베젤 · 위 이름판 · 왼쪽 TER OVL TFC · MINS/밝기 노브 · 오른쪽 VUE ↑ ↓ ·
 //    아래 M · SENS · MUTE · USB) ──
 //   화면 위 띠: 보기(TERR · TOPO) · 진로(TRK — 30kt 아래면 HDG) · 범위 / LOW-SENS 꼬리표 / 왼쪽 아래 노브 값(MINS · BRT) · MSG /
@@ -497,16 +505,19 @@ function _kpEgScreen(g, Sc) {
   _kpT(g, kpEg.mode, sx + 1.6, sy + 3.3, 3.2, '#5fe06a', 'left');
   _kpT(g, String(((Math.round(dir) % 360) + 360) % 360).padStart(3, '0') + '° ' + (_kpTawsGs() >= 30 ? 'TRK' : 'HDG'), sx + sw / 2, sy + 3.3, 3.2, '#fff');
   _kpT(g, rng + ' nm', sx + sw - 1.6, sy + 3.3, 3.2, '#fff', 'right');
-  if (kpEg.sens === 'LOW') { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx + 1, sy + 7.4, 15.5, 4.6); g.strokeStyle = '#5fe06a'; g.lineWidth = 0.4; g.strokeRect(sx + 1, sy + 7.4, 15.5, 4.6); _kpT(g, 'LOW-SENS', sx + 8.75, sy + 9.8, 2.6, '#5fe06a'); }
+  { const tag = (KP_EG_SENS[kpEg.sens] || KP_EG_SENS.NORM).tag;
+    if (tag) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx + 1, sy + 7.4, 17.5, 4.6); g.strokeStyle = '#5fe06a'; g.lineWidth = 0.4; g.strokeRect(sx + 1, sy + 7.4, 17.5, 4.6); _kpT(g, tag, sx + 9.75, sy + 9.8, 2.6, '#5fe06a'); }
+    if (kpEg.inh) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(sx + sw - 22, sy + 7.4, 21, 4.6); g.strokeStyle = '#ffb000'; g.lineWidth = 0.4; g.strokeRect(sx + sw - 22, sy + 7.4, 21, 4.6); _kpT(g, 'TAWS INHIBIT', sx + sw - 11.5, sy + 9.8, 2.4, '#ffb000'); } }
   // 경고(가운데 아래)
   const a = kpEgpwsAlert(), ra = radarAltFt(), below = _kpTawsFlying() && ra < kpEg.mins;
   if (a) {
-    const col = a === 'PULL UP' ? '#ff2a20' : a === 'INHB' ? '#ffb000' : '#ffb000';
+    const col = a === 'PULL UP' ? '#ff2a20' : '#ffb000';
     if (a === 'INHB' || lampBlink(700)) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(sx + 6, sy + sh * 0.64, sw - 12, 8); _kpT(g, a === 'INHB' ? 'TERR INHB' : a, sx + sw / 2, sy + sh * 0.64 + 4.2, 4.6, col); }
   }
   // 왼쪽 아래 — 노브 값 · MSG / 오른쪽 아래 — RADALT
   g.fillStyle = 'rgba(0,0,0,.85)'; g.fillRect(sx + 0.6, sy + sh - 6, 15, 5.4);
-  _kpT(g, kpEg.knob === 'BRT' ? kpEg.brt + ' BRT' : kpEg.mins + ' MINS', sx + 1.4, sy + sh - 3.2, 2.7, '#fff', 'left');
+  _kpT(g, kpEg.knob === 'BRT' ? kpEg.brt + ' BRT' : kpEg.mins + (kpEg.minsType === 'BARO' ? ' BARO' : ' MINS'), sx + 1.4, sy + sh - 3.2, 2.7,
+    kpEg.knob === 'BRT' ? '#fff' : kpEg.minsSt === 'hit' ? '#ffb000' : kpEg.minsSt === 'near' ? '#fff' : '#38e0ff', 'left');   // MINS 버그 — 청록 · 100ft 안 흰색 · 도달 황색(FLM 7.15)
   if (kpEgMsg()) { g.fillStyle = '#ffd400'; g.fillRect(sx + 16, sy + sh - 6, 8.4, 5.4); _kpT(g, 'MSG', sx + 20.2, sy + sh - 3.2, 2.7, '#000'); }
   g.fillStyle = 'rgba(0,0,0,.9)'; g.fillRect(sx + sw - 16.4, sy + sh - 10.6, 15.8, 10); g.strokeStyle = '#fff'; g.lineWidth = 0.45; g.strokeRect(sx + sw - 16.4, sy + sh - 10.6, 15.8, 10);
   _kpT(g, 'RADALT', sx + sw - 8.5, sy + sh - 8.4, 2.3, '#fff');
@@ -527,7 +538,7 @@ function _kpEgScreen(g, Sc) {
   g.restore();
 }
 function _kpEgMenuBox(Sc) { const row = 6.6; return { x: Sc.x + 5, y: Sc.y + 9, w: Sc.w - 10, h: 11 + KP_EG_MENU.length * row, row }; }
-function kpEgMsg() { return kpEgpwsAlert() === 'INHB' || !!kpEg.mute || (_kpEgTer.miss || 0) > 0.5; }
+function kpEgMsg() { return kpEgpwsAlert() === 'INHB' || kpEg.inh || !!kpEg.mute || (_kpEgTer.miss || 0) > 0.5; }
 // ── FCP(AFCS 조작 패널 — 07b FCP SIMPLE 과 같은 노브 · 버튼 · 같은 함수) ──
 const KP_FCP_COL = [18, 48, 78, 108, 138, 168], KP_FCP_DIV = 189, KP_FCP_R = [210, 238];
 const KP_FCP = [
@@ -685,7 +696,7 @@ function kpIgnSet(on) {                            // 위로 젖히면 ON · 아
 const KP_EG_NAME = { ter: 'TER 지형보기', ovl: 'OVL 중첩(항로 · 송전선)', tfc: 'TFC 교통정보', vue: 'VUE 보기전환', sens: 'SENS 감도', mute: 'MUTE 음소거', m: 'M 메뉴', mins: 'MINS/밝기 노브', usb: 'USB 포트' };
 const KP_ISI_NAME = { hpin: 'HP/IN 고도단위/모드', aln: 'ALN 자세정렬/리셋', set: 'SET 조절 노브' };
 function _kpTip(t) { try { uiToast(t, '', 1400); } catch (e) { _swallow(e); } }
-function kpEgKey(k, part) {
+function kpEgKey(k, part, ev) {
   kp.press = { it: 'egpws', k, t: performance.now() };
   const N = KP_EG_NAME[k] || '', oo = v => v ? 'ON' : 'OFF';
   switch (k) {
@@ -697,10 +708,14 @@ function kpEgKey(k, part) {
       if (kpEg.menu) kpEg.mi = (kpEg.mi + (k === 'rup' ? -1 : 1) + KP_EG_MENU.length) % KP_EG_MENU.length;
       else kpEgRngStep(k === 'rup' ? 1 : -1);
       break;
-    case 'sens': kpEg.sens = kpEg.sens === 'LOW' ? 'NORM' : 'LOW'; _kpTip(`${N} — ${kpEg.sens === 'LOW' ? 'LOW-SENS(저고도 운용 — 앞 5NM · 여유 50ft)' : 'NORMAL'}`); break;
+    case 'sens': { const i = KP_EG_SENS_ORDER.indexOf(kpEg.sens); kpEg.sens = KP_EG_SENS_ORDER[(i + 1) % KP_EG_SENS_ORDER.length]; _kpTip(`${N} — ${KP_EG_SENS[kpEg.sens].name}`); break; }
     case 'mute':
-      if (kpTaws.lvl === 'TERRAIN' || kpTaws.lvl === 'PULL UP') { kpEg.mute = kpTaws.lvl; try { speechSynthesis.cancel(); } catch (e) { _swallow(e); } _kpTip(`${N} — ${kpTaws.lvl} 소리 끔`); }
-      else _kpTip(`${N} — 울리는 경보 없음`);
+      if (ev && ev.type === 'pointerdown') {                       // 2초 넘게 누르고 있다 떼면 TAWS INHIBIT 켬 · 끔(FLM 5.15)
+        const t0 = performance.now(), up = () => { const d = performance.now() - t0; if (d >= KP_EG_INH_MS && d < 15000) kpEgInhibit(!kpEg.inh); };
+        document.addEventListener('pointerup', up, { once: true, capture: true });
+      }
+      { const a = kpEgpwsAlert(); if (a && a !== 'INHB') { kpEg.mute = a; try { speechSynthesis.cancel(); } catch (e) { _swallow(e); } _kpTip(`${N} — ${a} 소리 끔`); }
+      else _kpTip(`${N} — 울리는 경보 없음(2초 누르고 있으면 TAWS INHIBIT)`); }
       break;
     case 'm': kpEg.menu = !kpEg.menu; kpEg.mi = 0; break;
     case 'mins':
@@ -782,7 +797,7 @@ function kpHit(ev) {
   if (KP_POP[k]) return pop ? { a: 'none' } : { a: 'pop', k };    // 작은 칸 = 크게(팝아웃) · 팝아웃 안 빈 곳은 그대로
   return { a: 'none' };
 }
-function kpAct(h) {
+function kpAct(h, ev) {
   switch (h.a) {
     case 'ack': casAckAll('MWP'); break;
     case 'rev': mfdRevPress(h.side); break;
@@ -790,7 +805,7 @@ function kpAct(h) {
     case 'knob': kpFcpKnob(h.k, h.part); break;
     case 'pfd': toggleConsolePop('pfd'); break;
     case 'egrng': kpEgRngStep(1, true); break;
-    case 'egk': kpEgKey(h.k, h.part); break;
+    case 'egk': kpEgKey(h.k, h.part, ev); break;
     case 'egmenu': kpEg.mi = h.i; KP_EG_MENU[h.i][2](); _kpStbySave(); break;
     case 'isik': kpIsiKey(h.k, h.part); break;
     case 'clk': kpClkKnob(h.k, h.knob, h.part); break;

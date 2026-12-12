@@ -158,7 +158,7 @@
       <ul>
       <li><b>RA Self Test</b>: <b>Allow</b>(처음) · <b>Inhibit</b>. 전원을 넣으면 한 번, Allow 면 250ft AGL 위에서 60초마다(2,550ft 넘음 · 피치 30° · 롤 45° 넘으면 곧바로) BITE.
           외부 장착물(슬링)을 단 채 Allow 면 BITE 가 <b>GRA1 · GRA2 SERVICE</b>(PFL — MSG)를 냅니다. 슬링 운용 때는 Inhibit.</li>
-      <li><b>System Tests</b>: FQMS 1 · 2 · Engine 1 · 2(EPAC — 지상 20초 Done, 공중은 대기속도 60kt 위 · 승강 ±500fpm · 경사 10° 안이면 Completed 아니면 Abort) ·
+      <li><b>System Tests</b>: FQMS 1 · 2 · Engine 1 · 2(EPAC — 지상 20초 Done, 공중(흰수리 EPAC)은 29.92 · AIR SOUR · ECS · ENG ANTI ICE OFF · 80~160 KIAS · 상위모드 해제여야 시작하고, 도는 동안 ±20 kt · 고도 300 ft 안 · 승강 ±500fpm · 경사 10° 안이면 Completed 아니면 Abort) ·
           CVFDR(Pass, 두 PCD OFF 면 CVFDR FDR Maintenance) · <b>Lamp Test</b>(MWP · MSG · 콘솔 램프 모두 켬 — 다시 누르면 끔) · TCAS(8초 시험).</li>
       <li><b>Lighting Config</b>: CDU DAY · NVIS · AUTO(광센서 — ENV 시간대) · RMT, 수동 밝기 ± · MFD DAY · NVIS · REMOTE(상부 콘솔 DISPLAY DAY · NIGHT · NVG). 콘솔 조명 전압(8~28V)도 보입니다.</li>
       <li><b>Maintenance</b>: 비밀번호(처음 ADMIN) → System Maintenance → CMC Logs → Faults List → 폴더를 누르면 SYSTEM 창에 <b>CMC Log Viewer</b> — 이번 비행의 PFL 이 생기고 풀릴 때마다 SET · CLEARED 로 쌓입니다(맨 아래가 최근).</li>
@@ -423,6 +423,21 @@
       <b>꼬리로터</b>(SIM · 🛠 흰수리 계통 고장 창): 좌 페달 고정(낮은 피치 — 출력을 올리면 기수 좌) · 우 페달 고정(높은 피치) · T/R CABLE(25~110 KIAS 기수 우 · 25 아래와 125 위는 좌 · 사이는 이어짐 · 기울기 값은 TUNE.trFail 로 고칩니다).
       <b>AFCS</b>: 같은 창의 AFCS 단추로 APM · SEMA · COLL LINK 고장을 넣습니다. 두 APM 이면 FMA 세 칸이 OFF 적색으로 10초 깜빡인 뒤 황색, 한 축 SEMA 둘 · COLL LINK 면 그 칸 SAS 가 적색 → 황색 · 130 KIAS. COLL LINK 는 AP2 를 OFF 했다 ON 하면 풀리고 '지속'은 남습니다.
       <b>전기 버스</b>: 배터리 단독(GEN1 · GEN2 · APU 모두 또는 TRU 둘 고장)이면 DC-DIRECT 만 남고(80% 로 약 50분) DC-ESS · DC-SEC · DC-NON ESS 는 끊깁니다. APU GEN 단독이면 AC · DC NON-ESS 차단(로터 제빙 TEST 만 · 방빙 동시 2분).</li>
+  <li><b>교범 보완 C(🎬 시나리오 → 🚨 비상절차 → 🧭 흰수리 시동 · APU · HIT/EPAC · EGPWS · 도어)</b>:
+      <b>성능</b> — PERF 의 OEI 상승률은 FLM 4.4.3 그림 1 대로 한 엔진이 더 낼 수 있는 토크(ΔTQ)로 셉니다(18,000 lb 에서 +28% 당 +1,000 fpm · 무게에 반비례 · 위 끝 1,500 · 모자라면 음수).
+      Category A 도표는 교범에 없어 표준 프로파일(10 ft 호버 → 40 KIAS → 50 KIAS 로 50 ft)의 이륙 370±50 m · 착륙 440±50 m 와 H-V 회피 영역에 머문 시간을 재 알려 줍니다.
+      <b>시동</b> — 모터링 2분 – 5분 – 2분 – 30분 · 1분 미만 모터링이나 시동 중 PCD OFF 도 60초 냉각 · 연속 시동(외기 15°C 이하 4회 · 16°C 이상 2회) 뒤에는 매번 30분 ·
+      외기 0°C 이하 무점화(NG 증가 뒤 18초 안 TGT 안 오름)는 PCD OFF → BP ON → VAPOR VENT ON 3초면 풀립니다.
+      <b>APU</b> — 배터리 전압(외기 −18°C 미만 24 V · 이상 25 V · 최소 23 V)이 모자라면 느리게 돌고 23 V 아래면 걸립니다. ESU 5%(연료 · 점화) → 60%(시동모터 OFF) → 95%(점화 OFF) ·
+      EGT 987°C · 오일 30 psi 이하 · 163°C 초과 · 5% 뒤 8초 안 +70°C 미달 · 40초 안 90% 미달이면 <span style="color:#ffb000">APU FAIL</span> — CONTR OFF 뒤 2분이 지나야 다시 됩니다.
+      <b>HIT</b>(지상) — ECS · ENG ANTI ICE · AIR SOUR OFF · NR 100 · 다른 엔진 PCD IDLE · TQ 60% 를 30초 지킨 뒤 CDU System Tests → Engine # 이 끝나면 T45 Margin 이 기록되고
+      기준선 ±20 · 최근 10회 평균 ±10 을 넘으면 재수행(3회 → 정비). AIR SOUR ENG · ENG ANTI ICE ON 이 TGT 를 올린 만큼 T45 Margin 이 줄어듭니다(밸브 점검).
+      <b>EPAC</b>(공중) — 위 조건이 아니면 Engine # 이 곧바로 Abort · 최대 동력 점검은 다른 엔진을 TRAINING(TRNG)으로 두고 컬렉티브를 올려 NR −2% · TGT 951±5 · NG 멈춤에서 끝 → ETF 가 PIP EPAC 에 들어갑니다.
+      <b>EGPWS</b> — 모드 1(SINK RATE · PULL UP) · 3(DON'T SINK) · 5(GLIDE SLOPE) · 6(감도별 고도 호창 — NORM 300 필수 · LOW-SENS 100 · TACTICAL 20) · SENS 단추에 TACTICAL · OBST ONLY ·
+      MUTE 2초 누르고 있으면 TAWS INHIBIT · MINS 는 RA · BARO(TEMP COMP)로 'Minimums, minimums'(150 ft 위로 오르면 다시).
+      <b>야간 · NVG</b> — WICS LED · CONS LT 5 V · 탐조등 VIS 는 'NVG 벗음 확인' 뒤에만 경고 없이 켜집니다(IR 250 W · 110 KIAS).
+      <b>객실 문</b> — CLOSED · OPEN · LOCKED(60 KIAS 이하에서 여닫음 · 열림 60 · 활짝 잠금 140 KIAS 초과는 초과 기록) · 교관 '비행 중 열림' · <span style="color:#ffb000">CABIN DOOR OPEN LH/RH</span> ·
+      호이스트 횡 팔은 교범 그림대로 +56.4 in(W/B 횡 CG). 프로파일 판정 · APU 단계 시간 · 밸브 점검 상승 크기 · TACTICAL 감도 · GS 1.3 dot 은 교범에 수치가 없어 이 앱이 정한 값입니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

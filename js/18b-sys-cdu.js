@@ -147,6 +147,7 @@ function apuRunning() {   // APU FAIL(교관 CAS 고장) · T 핸들 연료 차�
   _apuSync();
   if (typeof kuhCasFltOn === 'function' && kuhCasFltOn('APU FAIL')) return false;
   if (_apuCutT !== null && performance.now() - _apuCutT >= APU_CUT_MS) return false;
+  if (appHookPipe('apuBlock', false)) return false;   // 걸이 'apuBlock' — 흰수리 APU ESU 시동 모형(36k-kuhsys4.js — 배터리 전압 · 실패 · 재시동 2분)
   return _apuOnT !== null && performance.now() - _apuOnT >= APU_START_MS;
 }
 frameOn('apuCut', () => { if (_apuCutT !== null && !_apuCutSaid && apuCutFrac() >= 1) { _apuCutSaid = true; _apuNote('APU 정지 — 연료 차단(APU T 핸들) · 다시 돌리려면 핸들을 넣고 CONTR OFF → ON'); } }, 2);
@@ -469,7 +470,7 @@ function _sysEnginePage(g, F) {
     const rows = [
       ['Anti-Ice', _ov('engAi' + n, 'OFF') === 'ON' ? 'On' : 'Off'], ['In Control', 'B'],
       ['EHC LCF 1', '0'], ['EHC LCF 2', '0'], ['EHC TT1', '0'], ['EHC Hours', String(Math.floor(sysFltSec / 3600))],
-      ['LCH Health', '0'], ['T45 Margin', run ? String(Math.max(0, Math.round(80 - 0.5 * e.tq))) : '0'],
+      ['LCH Health', '0'], ['T45 Margin', run ? String(Math.max(0, Math.round(appHookPipe('t45', 80 - 0.5 * e.tq, n)))) : '0'],   // 걸이 't45' — 흰수리 HIT(36k-kuhsys4.js kuhT45)
       ['ETF', '1.00', '', !run], ['T2', String(oat), '°C'], ['PS3', String(Math.round(60 + 1.2 * e.tq)), 'PSI', !run],
       ['P0', p0.toFixed(1), '', !run], ['LDS', run && e.tq > 0 ? (Math.abs(P.e1.tq - P.e2.tq) / 2).toFixed(1) : '0.0', '%'],
       ['PCD Position', pcd === 'OFF' ? 'Stop' : pcd === 'IDLE' ? 'Idle' : 'Fly'],

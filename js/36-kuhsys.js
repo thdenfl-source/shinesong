@@ -50,9 +50,10 @@ const SYS_TEST_IDS = ['FQMS 1', 'FQMS 2', 'Engine 1', 'Engine 2', 'CVFDR', 'Lamp
 const sysTst = { st: {}, run: {}, msg: [], abortY: [false, false] };
 SYS_TEST_IDS.forEach(k => { sysTst.st[k] = '----'; });
 let lampTestOn = false;
-// EPAC(엔진 출력 점검)을 공중에서 끝까지 하려면 — 교범에 수치가 없어 바꾸기 쉬운 값으로 둔다(대기속도 60kt 위 · 승강 ±500fpm · 경사 10° 안)
-const EPAC_COND = { ias: 60, vs: 500, bank: 10 };
-function _epacOk() { return !_ksOnGnd() && _ks(() => S.spd, 0) >= EPAC_COND.ias && Math.abs(_ks(() => S.vs, 0)) <= EPAC_COND.vs && Math.abs(_ks(() => S.bnk, 0)) <= EPAC_COND.bank; }
+// EPAC(엔진 출력 점검)을 공중에서 끝까지 하려면 — 대기속도 80~160 KIAS(FLM 2.8.3 엔진 동력 점검 대체 절차) · 승강 ±500fpm · 경사 10° 안(이 둘은 교범에 수치가 없어 바꾸기 쉬운 값)
+//   시작 전 조건(29.92 · AIR SOUR · ECS · ENG ANTI ICE OFF · 상위모드 해제)과 도는 동안(±20 kt · 고도 변화 300 ft 안)은 36k-kuhsys4.js 가 걸이 'engTestWhy' 로 본다
+const EPAC_COND = { ias: 80, iasMax: 160, vs: 500, bank: 10 };
+function _epacOk() { const v = _ks(() => S.spd, 0); return !_ksOnGnd() && v >= EPAC_COND.ias && v <= EPAC_COND.iasMax && Math.abs(_ks(() => S.vs, 0)) <= EPAC_COND.vs && Math.abs(_ks(() => S.bnk, 0)) <= EPAC_COND.bank; }
 function sysTestRun(id) {
   if (!SYS_TEST_IDS.includes(id)) return;
   if (id === 'Lamp Test') {
@@ -62,6 +63,10 @@ function sysTestRun(id) {
     _ksRefresh(); return;
   }
   if (sysTst.run[id]) return;
+  if (id.startsWith('Engine')) {                                   // 걸이 'engTestWhy' — 공중 EPAC 시작 조건(36k) · 글이 오면 Abort
+    const why = appHookPipe('engTestWhy', '', id);
+    if (why) { sysTst.st[id] = 'Abort'; sysTst.abortY[id === 'Engine 1' ? 0 : 1] = true; _fSay(`${id} — ${why}`, 'err'); _ksRefresh(); return; }
+  }
   sysTst.st[id] = 'In Progress';
   sysTst.run[id] = id.startsWith('Engine') ? 20 : id === 'CVFDR' ? 2 : id === 'TCAS' ? 8 : 3;
   if (id === 'TCAS') { try { tcasTestStart(); } catch (e) { _swallow(e); } }
@@ -78,6 +83,7 @@ function sysTestStep(dt) {
       if (_ksOnGnd()) sysTst.st[id] = 'Done';
       else if (_epacOk()) { sysTst.st[id] = 'Completed'; sysTst.abortY[i] = false; }
       else { sysTst.st[id] = 'Abort'; sysTst.abortY[i] = true; }
+      appHookRun('engTestDone', id, sysTst.st[id]);                  // 걸이 — 지상 HIT(T45 Margin 기록 · 36k)
     } else if (id === 'CVFDR') {
       sysTst.st[id] = 'Pass'; sysTst.msg = [];
       if (_ksOv('pcd1', 'FLY') === 'OFF' && _ksOv('pcd2', 'FLY') === 'OFF') sysTst.msg.push('CVFDR FDR Maintenance');   // AMM 31-30-00-722 — 두 PCD OFF 일 때만
@@ -103,7 +109,7 @@ function litOut() {
   const cduB = litCfg.cdu === 'AUTO' ? amb : litCfg.cduBrt / 100;
   const mfdB = mfdMode === 'DAY' ? amb : Math.min(0.45, amb);
   const cons = +_ksOv('consLower', 0) || 0;
-  return { sw, cduMode, mfdMode, cduB, mfdB, consV: 8 + 20 * clamp(cons / 10, 0, 1) };
+  return { sw, cduMode, mfdMode, cduB, mfdB, consV: 5 * clamp(cons / 10, 0, 1) };   // CONS LT UP · LO — 5 V NVIS 조명(FLM 1.15 · 0~5 V)
 }
 function _litFilter(b, mode) {
   if (b >= 0.99 && mode === 'DAY') return '';
@@ -234,7 +240,6 @@ function fadecStep(dt) {
     if (e.ph === null) e.ph = lv === 'OFF' ? 'OFF' : 'RUN';       // 처음 — 레버대로
     ['stCool', 'motorCool', 'ignCool', 'lock'].forEach(k => { if (e[k] > 0) e[k] = Math.max(0, e[k] - dt); });
     if (e.post5 > 0) { e.post5 = Math.max(0, e.post5 - dt); if (e.post5 === 0 && e.ph === 'OFF') { e.lock = FADEC.lock4h; _fSay(`ENG${n} — 2분 냉각 없이 껐고 5분이 지나 4시간 시동 금지`, 'err'); } }
-    if (e.consec && performance.now() - e.lastTry > 30 * 60 * 1000) e.consec = 0;
     e.pfl = []; e.adv = '';
     // 모터링 — PCD OFF 에서 MTRING 누르는 동안
     const mtr = _ksOv('mtr' + n, 'OFF');
@@ -243,7 +248,9 @@ function fadecStep(dt) {
         e.ph = 'MOTOR'; e.ng = Math.min(26, e.ng + 12 * dt); e.tgt = Math.max(oat, e.tgt - 35 * dt); e.motor += dt;
         if (e.motor >= FADEC.motorMax) { e.motor = 0; e.motorN++; e.motorCool = e.motorN === 1 ? 300 : 1800; _fSay(`ENG${n} 모터링 2분 — ${e.motorN === 1 ? '5분' : '30분'} 식힘`); }
       }
-    } else if (e.ph === 'MOTOR') { e.ph = 'OFF'; e.motor = 0; }
+    } else if (e.ph === 'MOTOR') {                                 // 2분 전에 놓아도(1분 미만이라도) 시동기 60초 식힘(AMM 71-00-01-711)
+      e.ph = 'OFF'; if (e.motor > 0) { e.motorCool = Math.max(e.motorCool, FADEC.starterCool); e.stCool = Math.max(e.stCool, FADEC.starterCool); } e.motor = 0;
+    }
     if (e.ph === 'MOTOR') { if (e.ph !== ph0) changed = true; return; }
     // 끄기
     if (lv === 'OFF') {
@@ -253,7 +260,12 @@ function fadecStep(dt) {
         if (e.cool90 < FADEC.cool90 && gnd) { e.post5 = FADEC.post5; _fSay(`ENG${n} — NG 90% 이하 2분 식히지 않고 껐다 · 5분 안에 다시 시동하거나 4시간 기다린다`); }
         e.cool90 = 0;
       }
+      if (e.ph === 'CRANK' || e.ph === 'IGN') { e.stCool = Math.max(e.stCool, FADEC.starterCool); _fSay(`ENG${n} 시동 중 PCD OFF — 시동기 ${FADEC.starterCool}초 식힘`); }   // 시동 실패 · 중지 뒤 60초
       if (e.ph !== 'OFF') e.ph = 'OFF';
+      if (e.fault === 'NOLIGHT') {                                 // 무점화 — PCD OFF · BP ON · VAPOR VENT ON 을 3초 지키면 다시 시동할 수 있다
+        e.vent = _ksOv('bp' + n, 'BP' + n) === 'BP' + n && _ksOv('vapor' + n, 'OFF') === 'ON' ? (e.vent || 0) + dt : 0;
+        if (e.vent >= 3) { e.fault = null; e.vent = 0; _fSay(`ENG${n} — BP ON · VAPOR VENT ON 으로 연료 계통을 채웠다 · 다시 시동`, ''); }
+      }
       e.ng = Math.max(0, e.ng - 18 * dt); e.np = Math.max(0, e.np - 15 * dt); e.eop = 0; e.tgt = Math.max(oat, e.tgt - 10 * dt);
       if (e.tgt >= 540) e.adv = 'TGT 540℃ 넘음 — 150℃ 아래까지 모터링';
       if (e.ph !== ph0) changed = true;
@@ -265,7 +277,7 @@ function fadecStep(dt) {
       const max = oat <= 15 ? FADEC.consecCold : FADEC.consecHot;
       if (e.lock > 0) { _fAbort(e, `4시간 시동 금지 중(${Math.ceil(e.lock / 60)}분 남음)`); changed = true; return; }
       if (e.stCool > 0) { _fAbort(e, `시동기 식히는 중(${Math.ceil(e.stCool)}초 남음)`); changed = true; return; }
-      if (e.consec >= max) { _fAbort(e, `시동기 연속 ${max}회 — 30분 식힌다`); changed = true; return; }
+      if (e.consec >= max && performance.now() - e.lastTry < 30 * 60 * 1000) { _fAbort(e, `시동기 연속 ${max}회(외기 ${oat <= 15 ? '15℃ 이하' : '16℃ 이상'}) — 이후 매번 30분 식힌다(${Math.ceil((30 * 60 * 1000 - (performance.now() - e.lastTry)) / 60000)}분 남음)`); changed = true; return; }
       if (!_fBleed(n)) { _fAbort(e, _ks(() => acIs('as565'), false) && typeof panXtalkWhy === 'function' ? panXtalkWhy() : '시동 공압원 없음 — APU 를 돌리거나 건너편 엔진 FLY · TQ 60% · NR 99.5%'); changed = true; return; }
       Object.assign(e, { ph: 'CRANK', t: 0, eopT: 0, tgtUp: false, eopUp: false, npUp: false, why: '', post5: 0 });
       e.consec++; e.lastTry = performance.now(); e.tgt = Math.max(e.tgt, oat);
@@ -281,7 +293,7 @@ function fadecStep(dt) {
         if (e.ign >= FADEC.ignMax) { e.ign = 0; e.ignN++; e.ignCool = e.ignN < 2 ? 180 : 1380; }
       }
       if (e.ph === 'IGN') {
-        const up = e.fault === 'HOT' ? 90 : 45;
+        const up = e.fault === 'HOT' ? 90 : e.fault === 'NOLIGHT' ? 0 : 45;   // NOLIGHT — 무점화(저온 · 연료 계통 공기) · TGT 가 오르지 않는다
         e.tgt = Math.min(e.fault === 'HOT' ? 1050 : 720, e.tgt + up * dt);
         e.np = Math.min(55, e.np + 2.5 * dt);
       }
@@ -292,7 +304,7 @@ function fadecStep(dt) {
       if (e.np >= 10) e.npUp = true;
       if (gnd && e.tgt > FADEC.hsp) { e.pfl.push(`ENG${n} H-START S-DOWN`); e.hsp = true; _fAbort(e, `HSP 작동 — 지상 시동 TGT ${FADEC.hsp}℃ 넘음`, true); changed = true; return; }
       if (e.tgt > FADEC.tgtWarn) e.adv = `TGT ${FADEC.tgtWarn}℃ 넘음 — 시동 중지`;
-      else if (e.t > FADEC.tgtNoRise && !e.tgtUp) e.adv = `${FADEC.tgtNoRise}초 안에 TGT 오르지 않음 — 시동 중지`;
+      else if (e.t > FADEC.tgtNoRise && !e.tgtUp) e.adv = `${FADEC.tgtNoRise}초 안에 TGT 오르지 않음 — 시동 중지` + (oat <= 0 || e.fault === 'NOLIGHT' ? ' → PCD OFF → BP ON → VAPOR VENT ON → 재시동' : '');
       else if (e.t > FADEC.eopNoRise && !e.eopUp) e.adv = `${FADEC.eopNoRise}초 안에 EOP 오르지 않음 — 시동 중지`;
       else if (e.t > FADEC.eopNoRise && !e.npUp) e.adv = `${FADEC.eopNoRise}초 안에 NP/NR 오르지 않음 — 시동 중지`;
       if (e.ng >= FADEC.ngSep) {
@@ -395,7 +407,7 @@ function kuhSysInner(id) {
     // 실기 화면 — 가운데 Status 상자 · 3열(FQMS1 _ FQMS2 / Engine 1 _ Engine 2 / CVFDR · Lamp Test · TCAS) · 단추 아래 상태
     const busy = Object.keys(sysTst.run).length > 0;
     const col = s => s === 'Abort' || s === 'Fail' ? '#ffb000' : s === 'ON' ? '#fff' : s === '----' ? '#9ab' : '#5fd8ff';
-    const tip = `Engine(EPAC) — 지상 20초 Done · 공중은 대기속도 ${EPAC_COND.ias}kt 위 · 승강 ±${EPAC_COND.vs}fpm · 경사 ${EPAC_COND.bank}° 안이어야 Completed(아니면 Abort)`;
+    const tip = `Engine(HIT · EPAC) — 지상 20초 Done(HIT) · 공중은 대기속도 ${EPAC_COND.ias}~${EPAC_COND.iasMax}kt · 29.92 · AIR SOUR · ECS · ENG ANTI ICE OFF · 상위모드 해제 · 승강 ±${EPAC_COND.vs}fpm · 경사 ${EPAC_COND.bank}° 안이어야 Completed(아니면 Abort)`;
     const btn = k => `<div class="item-btn st-btn" data-act="sysTestRun" data-arg='${JSON.stringify([k])}' title="${k.startsWith('Engine') ? tip : k}" style="height:auto;min-height:50px;padding:4px 3px;justify-content:center">` +
       `<span style="font-size:12px;color:#e8f4ff">${k.replace(/^FQMS (\d)$/, 'FQMS$1')}</span>` +
       `<span style="font-size:${sysTst.st[k] === '----' ? 12 : 14}px;font-weight:bold;color:${col(sysTst.st[k])}">${sysTst.st[k]}${k.startsWith('Engine') && sysTst.abortY[k === 'Engine 1' ? 0 : 1] ? ' ⚠' : ''}</span></div>`;

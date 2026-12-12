@@ -44,7 +44,7 @@ function _say(text, atc) { speakLog.push(text); if (speakLog.length > 20) speakL
 
 // ── ① RA 콜아웃 ──
 const RA_CALLS = [500, 100, 50, 20, 10];
-const RA_WORDS = { 500: 'five hundred', 100: 'one hundred', 50: 'fifty', 20: 'twenty', 10: 'ten' };
+const RA_WORDS = { 500: 'five hundred', 300: 'three hundred', 200: 'two hundred', 100: 'one hundred', 50: 'fifty', 40: 'forty', 30: 'thirty', 20: 'twenty', 10: 'ten' };
 const _raArm = {};
 let _raPrev = null;
 function raCalloutStep() {
@@ -53,7 +53,7 @@ function raCalloutStep() {
   let ra; try { ra = radarAltFt(); } catch (e) { return; }
   if (!S.running || !Number.isFinite(ra)) { _raPrev = ra; return; }
   if (_raPrev != null) {
-    for (const h of RA_CALLS) {
+    for (const h of appHookPipe('raCalls', RA_CALLS)) {                          // 걸이 'raCalls' — 흰수리 EGPWS 모드 6(36k-kuhsys4.js — SENS 표 6)
       if (ra > h * 1.15 + 5) _raArm[h] = true;                                // 다시 건다
       if (_raArm[h] && _raPrev > h && ra <= h) { _raArm[h] = false; _say(RA_WORDS[h]); }
     }
