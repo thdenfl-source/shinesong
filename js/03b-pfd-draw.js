@@ -504,7 +504,8 @@ function drawSpeedTape(x, y, w, h) {
   ctx.fillStyle='#000'; ctx.fillRect(x,cy-bh/2,w,bh);
   ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.strokeRect(x,cy-bh/2,w,bh);
   ctx.fillStyle='#fff'; ctx.font=`bold ${Math.max(13,w*0.2)}px Helvetica Neue, Arial, sans-serif`;
-  ctx.textAlign='center'; ctx.fillText(Math.round(spd*scv),x+w/2,cy+6);
+  // 걸이 'iasBlank' — 흰수리는 20 KIAS 아래 숫자를 지운다(FLM 4.6.1 · 36n-kuhsys7.js)
+  ctx.textAlign='center'; if (!appHookPipe('iasBlank', false, spd)) ctx.fillText(Math.round(spd*scv),x+w/2,cy+6);
   ctx.fillStyle='#aaa'; ctx.font='bold 8px Helvetica Neue, Arial, sans-serif';
   ctx.fillText(S_LBL(),x+w/2,y+11);
   // SIM 모드 IAS 상위모드 — 선택 속도 벅(청록, 오른쪽 가장자리)과 그 값(맨 위)

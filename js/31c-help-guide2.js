@@ -508,6 +508,17 @@
       AUX-REC 를 누른 뒤 4초 안에 말하면 녹음되어 PLAY 로 다시 들립니다. 지상에서 크게 틀면 알림이 뜹니다.
       <b>객실 바닥 · 목차</b>(5.24 · 5장) — 바닥 하중 200 lb/sq.ft · 테이블 6.3 lb · 구급함 2개 · 5장 장비 목차는 A · B 형상에 따라 있는 장비가 다릅니다(AIS · Seaspray 는 A · Osprey · PS-LTE 는 B).
       호이스트 인양 하중 팔은 교범 5.23 6절대로 STA 164.6 · BL +56.4 in 로 고쳤습니다. 하강 속도(ft/min → G) · 가라앉는 빠르기 · HEELS 켜진 시간 · 탈출 인원은 교범에 수치가 없어 시뮬레이터가 정했습니다.</li>
+  <li><b>교범 보완 Part C(🎬 시나리오 → 🚨 비상절차 → 🛫 흰수리 시운전 · 저속 속도계 · 환경 · 지상 운용)</b>:
+      <b>시운전 점검</b>(FLM 2.3.3 · 2.3.4 · 2.5.2 · 2.8.3 · 7.9) — 지상 아이들(PCD IDLE) NG 약 68%(두 엔진 3% 안) · EOP 23~100 psi · MGB P 6 psi 이상 · HYD 2,700~3,200 psi,
+      Runup(PCD FLY) NR · NP 96~104% · TQ 차 5% 안 · LOW ROTOR RPM 점멸 뒤 소등, TRAINING 엔진 NP 약 95% · ENG TRAIN HI · NORM 으로 돌리면 약 15초에 걸쳐 돌아옵니다. AFCS PBIT 는 지상에서 NR 이 오르면 저절로 돕니다.
+      칸마다 ✓ · ✗ 로 기대값과 견주고, 최대 동력 점검(EPAC) 단추로 🛩 계통 4 의 점검을 겁니다.
+      <b>저속 속도계</b>(4.6.1 · 7.15) — 이륙 때 40 KIAS · 높은 동력 상승 때 50 KIAS 아래에서 PFD 속도가 하향풍으로 흔들리고 20 KIAS 아래는 숫자가 사라집니다. 그 구간에 머물면 PFL 에 APM1 LOCAL FAIL 이 잠깐 뜨고 벗어나면 사라집니다. ISI 는 오를 때 20 kt 에서 켜지고 내릴 때 18 kt 에서 0 이 됩니다.
+      <b>4장 목차</b> — 4.1 ~ 4.10 과 시뮬레이터에서 쓰는 곳.
+      <b>저온 · 고온 · 해상</b>(2.11 · 2.2 · 1.1.6 · AWL) — 0 °C 이하에서 30분 넘게 멎었던 엔진의 첫 시동은 EOP 가 201 psi 를 넘어도 2분까지 황색으로 두고, 5분 안에 정상 범위로 돌아오지 않으면 알립니다. 배터리 전압 · SATCOM 예열(−20 °C) · HEELS 난방 · 환기구 커버(15 · 40 °C) · 지상 NGR 87% · 해상 비행 요건(구명조끼 · 보트 2척 · ELT)을 봅니다.
+      <b>세척 · 건조</b>(AMM 12-20-06) — 세척 · 헹굼 · 건조 가동을 단계마다 시간을 재며 안내합니다(시동기 2분 · 세척 뒤 2시간 안 건조).
+      <b>지상 운용</b>(1.6.3 · 1.3.1 · 2.4.1 · 2.7.1 · 1.4.4) — 로터 브레이크는 엔진 정지 뒤 NR 50% 아래가 정상 · 50~70% 는 긴급(그 뒤 비행 불가) · 70% 이상과 엔진이 FLY 로 도는 동안은 금지 · 1차 → 2차 5분 · 그 뒤 15분 간격 · 걸려 있으면 CAS RTR BRK ON.
+      후진 지상 활주 · 등이 나온 채 활주(31 cm) · NOSE WHEEL LOCK 이 풀린 채 PCD 를 바꾸면 기록하고, 화물실 결박고리 강도를 방향마다 견줍니다.
+      2번 엔진 아이들 NG · PBIT 시간 · 속도 요동 크기 · 저온 EOP 식 · 브레이크 감속은 교범에 수치가 없어 시뮬레이터가 정했습니다. 전 속도 IAS → CAS 표 · 고도계 위치오차 도표 · 함상 고박 절차는 교범 발췌본에 없습니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

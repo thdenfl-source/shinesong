@@ -235,7 +235,7 @@ function _kpIsiScreen(g, Sc) {
   [['#fff', 2.4], ['#111', 1.3]].forEach(([c, lw]) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(cx - 15, cy); g.lineTo(cx - 6, cy); g.lineTo(cx - 3.5, cy + 2.6); g.moveTo(cx + 15, cy); g.lineTo(cx + 6, cy); g.lineTo(cx + 3.5, cy + 2.6); g.stroke(); });
   g.fillStyle = '#111'; g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.fillRect(cx - 1, cy - 1, 2, 2); g.strokeRect(cx - 1, cy - 1, 2, 2);
   // IAS 띠(왼쪽) — 머리 'IAS knots' · 10kt 눈금 · 20kt 숫자 · 오른쪽 녹색 띠 · 지금 값 상자
-  const tw = 12, kIas = 0.6, ias = Math.max(0, v.ias), ty0 = sy + 7;
+  const tw = 12, kIas = 0.6, ias = appHookPipe('isiIas', Math.max(0, v.ias)), ty0 = sy + 7;   // 걸이 'isiIas' — 오를 때 20 · 내릴 때 18 kt(FLM 7.15 · 36n-kuhsys7.js)
   g.fillStyle = 'rgba(20,28,40,.45)'; g.fillRect(sx, ty0, tw, sh - 7);
   g.save(); g.beginPath(); g.rect(sx, ty0, tw + 1.5, sh - 7); g.clip();
   for (let s = Math.floor((ias - 50) / 10) * 10; s <= ias + 50; s += 10) {
