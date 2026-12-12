@@ -463,7 +463,8 @@ function _ovhdDown(e) {
   } else if (d.t === 'lpb') {
     ovhdSet(id, v === 'IN' ? 'OUT' : 'IN');
   } else if (d.t === 'pb' || d.t === 'key') {
-    ovhdSet(id, 1); _ovhdMom = id;
+    if (d.latch) ovhdSet(id, v ? 0 : 1);               // latch — 한 번 누르면 켜지고 다시 누르면 꺼진다(PA SIREN · TRILL · PLAY)
+    else { ovhdSet(id, 1); _ovhdMom = id; }
   } else if (d.t === 'th') {
     ovhdSet(id, v === 'PULLED' ? 'IN' : 'PULLED');
   }

@@ -412,7 +412,7 @@ function kuhTxTarget(more) {
     try { if (typeof npx !== 'undefined' && npx && npx.on) { const ch = npx.chans.find(c => c.n === npx.ch) || {}; return { name: 'VHF-FM', f: +ch.tx || null, ok: true, noAtc: true }; } } catch (e) { _swallow(e); }
     return { name: 'VHF-FM', ok: false, why: 'NPX138 이 꺼져 있습니다' };
   }
-  if (mic === 'PA') return { name: 'PA', ok: true, noAtc: true };
+  if (mic === 'PA') return appHookPipe('kuhPaTx', { name: 'PA', ok: true, noAtc: true });   // 걸이 'kuhPaTx' — PA 제어기 MIC · 전원(36m-kuhsys6.js)
   if (more) { const h = more(mic); if (h) return h; }
   return { name: mic, ok: false, why: `${mic} 로는 송신하지 않습니다` };
 }
