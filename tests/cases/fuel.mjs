@@ -53,17 +53,18 @@ export async function run(page, t) {
     fuel.aft -= 100; ovhdSet('xferSel', 'LH'); tick(0.1);
     o.lh = fuelSys.xfer === -1 && (draw(), fuelDrawn.tp === -1);
     const fwd0 = fuel.fwd; for (let i = 0; i < 60; i++) tick(0.05, 10);
-    o.lhStop = fuelSys.xfer === 0 && fuel.aft >= 420 * 0.98 && fuel.aft < 420 && fwd0 - fuel.fwd > 90 && (draw(), fuelDrawn.tp === 0);
+    o.lhStop = fuelSys.xfer === 0 && fuel.aft >= FUEL_CAP.aft * 0.98 && fuel.aft < FUEL_CAP.aft && FUEL_CAP.aft === 547 && fwd0 - fuel.fwd > 90 && (draw(), fuelDrawn.tp === 0);
     // ⑤ XFER RH — AFT → FWD (TP ▶)
     fuelReset(); fuel.fwd -= 100; ovhdSet('xferSel', 'RH'); tick(0.1);
     o.rh = fuelSys.xfer === 1 && (draw(), fuelDrawn.tp === 1);
-    // ⑥ XFER AUTO — 땅에서는 쉬고, 비행 중 차 100 넘으면 돌아 ±11 안에서 멈춘다
-    fuelReset(); fuelWow = () => true; fuel.aft -= 200; ovhdSet('xferSel', 'AUTO'); tick(0.1);
+    // ⑥ XFER AUTO — 기내 400 ~ 2,000 lbs 에서만(가득 2,462 면 쉰다) · 땅에서는 쉬고, 비행 중 차 100 넘으면 돌아 ±11 안에서 멈춘다
+    fuelReset(); fuelWow = () => false; fuel.aft -= 200; ovhdSet('xferSel', 'AUTO'); tick(0.1); o.autoFull = fuelSys.xfer;
+    fuelSetTotal(1800); fuelWow = () => true; fuel.aft -= 200; tick(0.1);
     o.autoGnd = fuelSys.xfer === 0;
     fuelWow = () => false; tick(0.1); o.autoDir = fuelSys.xfer;
     for (let i = 0; i < 200 && fuelSys.xfer; i++) tick(0.05, 5);
     o.autoBal = Math.abs(fuelLeft() - fuelRight()); o.autoOff = fuelSys.xfer;
-    // ⑦ FUEL IMBALANCE — 차 150 넘게(기내 1800 아래) 30초
+    // ⑦ FUEL IMBALANCE — 차 300 넘게(기내 1,800 위 — 아래면 150) 30초
     fuelReset(); fuelWow = () => true; ovhdSet('xferSel', 'OFF'); fuel.fwd -= 350; tick(0.1, 20);
     o.imb20 = msgs().includes('FUEL IMBALANCE');
     tick(0.1, 11); o.imb31 = msgs().includes('FUEL IMBALANCE') && draw().fills.includes('#f2e64b@263,562');
@@ -75,17 +76,21 @@ export async function run(page, t) {
     o.f5On = fuelSys.f5 && (draw(), fuelDrawn.f5) && Math.round(f50 - fuel.f5) === 14;
     fuelReset(); fuelWow = () => true; ovhdSet('f5Xfer', 'AUTO'); fuel.aft = 370; tick(0.1); o.f5Gnd = fuelSys.f5;
     fuelWow = () => false; tick(0.1); o.f5Auto = fuelSys.f5;
-    fuelReset(); fuel.aft = 400; fuelSysTick(0.1, 0.1); o.f5Hi = fuelSys.f5;            // 90% 위 — 아직 시작하지 않는다
+    fuelReset(); fuel.aft = 520; fuelSysTick(0.1, 0.1); o.f5Hi = fuelSys.f5;            // 90%(492) 위 — 아직 시작하지 않는다
     // 비행 20분 — AFT 에서 먹는 만큼(약 540 lbs/h) F5 가 AFT 로 넘어가 F5 가 줄어든다
     fuelReset(); fuelSysTick(0.1, 0);
     for (let i = 0; i < 1200; i++) { fuel.aft = Math.max(0, fuel.aft - 0.15); fuelSysTick(1, 1); }
-    o.f5Used = 270 - fuel.f5; o.aftKept = fuel.aft; fuelWow = wow0;
+    o.f5Used = FUEL_CAP.f5 - fuel.f5; o.aftKept = fuel.aft; fuelWow = wow0;
     // ⑨ MSOV(TQS 연료차단) CLOSE — 압력 0 · MFSOV 1 CLOSE 호박색 · Aircraft Status Closed
     fuelReset(); ovhdSet('fuel1', 'CLOSE'); tick(1);
     o.msov = fuelPress(1) === 0 && draw().fills.includes('#f2e64b@284,231');
     ovhdSet('fuel1', 'OPEN'); tick(1); o.msovOpen = fuelPress(1) >= 15 && !draw().fills.includes('#f2e64b@284,231');
     // ⑩ FUEL 1 LOW
+    // 지시(가용) 기준 — 실제 200(지시 139)이면 LOW · 실제 230(지시 169)이면 아님 · 지시 0 이면 펌프가 서고 라인 압력이 빠진다
     fuel.ft1 = 100; o.low = msgs().includes('1 FUEL LOW');
+    fuel.ft1 = 200; o.lowInd = msgs().includes('1 FUEL LOW') && fuelInd('ft1') === 139;
+    fuel.ft1 = 230; o.lowOff = !msgs().includes('1 FUEL LOW');
+    fuel.ft1 = 61; fuel.aft = 0; fuel.f5 = 0; o.dry = [fuelLine(1).own, fuelLeft()]; tick(1); o.dryP = fuelPresLow(1);
     fuelReset(); ovhdReset('lcon'); localStorage.removeItem('ovhdState'); tick(1);
     selectPanel('right', 'map', true);
     return o;
@@ -102,11 +107,13 @@ export async function run(page, t) {
   t.ok(R.xfOff, 'X-FEED OFF — 점선 · FUEL XFEED 사라지고 1 F/L PRES 다시');
   t.ok(R.lh && R.lhStop, 'XFER LH — FWD → AFT(TP ◀), AFT 98% 에서 저절로 멈춘다');
   t.ok(R.rh, 'XFER RH — AFT → FWD(TP ▶)');
-  t.ok(R.autoGnd && R.autoDir === -1 && R.autoOff === 0 && R.autoBal <= 11,
-    `XFER AUTO — 땅에서는 쉬고 비행 중 차 200 → 이송(${R.autoDir}) → ±11 안에서 멈춤(차 ${R.autoBal.toFixed(1)})`);
-  t.ok(!R.imb20 && R.imb31, 'FUEL IMBALANCE — 차 350(기내 1800 아래 기준 150) 30초 넘으면 CAS · Fuel 화면 호박색');
+  t.ok(R.autoFull === 0 && R.autoGnd && R.autoDir === -1 && R.autoOff === 0 && R.autoBal <= 11,
+    `XFER AUTO — 기내 2,000 위(가득)면 쉼 · 땅에서는 쉬고 비행 중 차 200 → 이송(${R.autoDir}) → ±11 안에서 멈춤(차 ${R.autoBal.toFixed(1)})`);
+  t.ok(!R.imb20 && R.imb31, 'FUEL IMBALANCE — 차 350(기내 1,800 위 기준 300) 30초 넘으면 CAS · Fuel 화면 호박색');
   t.ok(R.f5On && !R.f5Gnd && R.f5Auto && !R.f5Hi, 'F5 XFER — ON: 14 lb/min F5 → AFT(TP ▲) · AUTO: 비행 중 AFT 90% 아래에서(땅에서는 안 함)');
-  t.ok(R.f5Used > 150 && R.aftKept > 360, `F5 XFER AUTO — 비행 20분이면 F5 가 AFT 로 넘어가 줄어든다(F5 ${Math.round(R.f5Used)} lbs 사용 · AFT ${Math.round(R.aftKept)} lbs 유지)`);
+  t.ok(R.f5Used > 100 && R.aftKept > 480 && Math.abs(R.f5Used + (547 - R.aftKept) - 180) < 2,
+    `F5 XFER AUTO — 비행 20분(AFT 에서 180 lbs)이면 F5 가 AFT 로 넘어가 줄어든다(F5 ${Math.round(R.f5Used)} lbs 사용 · AFT ${Math.round(R.aftKept)} lbs 유지)`);
   t.ok(R.msov && R.msovOpen, 'TQS 연료차단 CLOSE — 라인 압력 0 · MFSOV 1 CLOSE 호박색, OPEN 이면 다시');
-  t.ok(R.low, '1 FUEL LOW — 집합 탱크 165 아래');
+  t.ok(R.low && R.lowInd && R.lowOff, '1 FUEL LOW — 집합 탱크 지시(가용 — 불가용 61 뺀 값) 156 아래');
+  t.ok(R.dry.join() === 'false,0' && R.dryP, '불가용 연료만 남으면(FT1 61 · 지시 0) BP1 이 빨아올리지 못해 1 F/L PRES');
 }

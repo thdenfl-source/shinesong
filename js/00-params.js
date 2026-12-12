@@ -68,12 +68,14 @@ const TUNE_DEFAULT = {
   //     (예전에는 HUMS 오토 RPM 점검 5초 남짓 2,670 ~ 3,070fpm 에 맞춰 70kt 약 2,750fpm 이었다 — 사용자가 교범 표를 골랐다 · 2026-12)
   //   mgb — 주 기어박스 토크 한계(%): 두 엔진 5분(70kt 아래 · 호버) 114 · 연속 100 · 한 엔진 연속 144 · 2.5분 165
   //     PERF 의 가용 토크(MTA)는 엔진 표 값과 이 한계 가운데 작은 것(교범 4.9 MFD 예 — 535ft · 25°C 에서 엔진 117% 이지만 MTA 114%)
-  //   eaft — E-AUX 외부 보조연료탱크(FLM 1.2 · 5.24): 탱크 · 지지대 806 lb · 연료 최대 1,158 lb · 달면 VNE 130 KIAS · 착빙 조건 비행 금지(36e-kuhflm.js)
+  //   eaft — E-AUX 외부 보조연료탱크(FLM 1.2 · 5.24): 탱크 458.6 lb(115,553 in·lb) + 지지대 · 페어링 347.4 lb(87,534 in·lb) = 806 lb @ STA 252.0 ·
+  //     달면 VNE 130 · 무동력(자동회전) VNE 120 KIAS · 착빙 조건 비행 금지(36e-kuhflm.js) · 연료 체적 · 불가용은 18-system.js FUEL_AUX_CAP(압력식 576 · 중력식 595 · 1기 불가용 16)
+  //   offTq — 이 토크(%) 아래면 무동력(자동회전)으로 보고 무동력 VNE 를 쓴다(SIM 속도 초과 — 14c-simrotor.js simVneLim)
   kuhFlm: { autoWt: 18300,
             auto: [[30, 3450], [45, 2800], [60, 2400], [75, 2250], [90, 2600], [100, 2980], [105, 3228], [120, 3950]],
             glide: [[30, 0.15], [45, 0.27], [60, 0.42], [75, 0.56], [90, 0.62], [100, 0.64], [105, 0.63], [120, 0.52]],
             mgb: { aeo5: 114, aeoCont: 100, oeiCont: 144, oei25: 165 },
-            eaft: { hw: 806, fuel: 1158, vne: 130 } },
+            eaft: { hw: 806, tank: 458.6, mount: 347.4, vne: 130, vneOff: 120 }, offTq: 10 },
   s92Perf: { vne: 165, vneAlt: 0, vnePerKft: 3, vy: 80, nrRpm: 258, mtowKg: 12020, fuelKg: 2300 },
   ka32Perf: { vne: 140, vneAlt: 0, vnePerKft: 3, vy: 65, nrRpm: 272, mtowKg: 11000, fuelKg: 2500 },
   as565Perf: { vne: 175, vnePlacard: 150, vneNr365: 135, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },

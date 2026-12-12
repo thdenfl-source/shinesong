@@ -307,7 +307,7 @@ function renderPerfScreen(container, footer, title) {
                 `<div style="display:flex;gap:5px;margin-top:4px">${togF('efsX', 'EFS OFF')}${togF('flirX', 'FLIR OFF')}${togF('cmdsX', 'CMDS OFF')}</div>` +
                 `<div style="display:flex;gap:8px;margin-top:6px">${stp('wh', 'WHEEL HT', 'ft', 2)}${stp('hw', 'HEADWIND', 'kt', 5)}</div>`
               : `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag Factor ${P.drag.toFixed(2)}</div><div style="display:flex;gap:5px">${tog('eaux', 'E-AUX')}${tog('srch', 'SRCH LT')}${tog('efs', 'EFS')}${tog('hoist', 'E.HOIST')}</div>`) +
-            (P.eaft ? `<div style="color:#ffb000;font-size:9px;margin-top:4px">E-AUX(EAFT) 장착 — HW ${TUNE.kuhFlm.eaft.hw} lb · 연료 최대 ${TUNE.kuhFlm.eaft.fuel.toLocaleString()} lb · VNE ${TUNE.kuhFlm.eaft.vne} KIAS · 착빙 조건 비행 금지${perfCfg.ice ? ' — <b style="color:#ff3030">ICING</b>' : ''}</div>` : '') +
+            (P.eaft ? `<div style="color:#ffb000;font-size:9px;margin-top:4px">E-AUX(EAFT) 장착 — HW ${TUNE.kuhFlm.eaft.hw} lb · 가용 연료 ${(2 * fuelAuxUsableCap()).toLocaleString()} lb(${fuelAuxFill() === 'GRAV' ? '중력식' : '압력식'} · 불가용 ${2 * FUEL_AUX_UNUSABLE}) · VNE ${TUNE.kuhFlm.eaft.vne} / 무동력 ${TUNE.kuhFlm.eaft.vneOff} KIAS · 착빙 조건 비행 금지${perfCfg.ice ? ' — <b style="color:#ff3030">ICING</b>' : ''}</div>` : '') +
             `<div style="display:flex;gap:5px;margin-top:10px"><div class="item-btn" data-act="perfUseDefaults" style="flex:1;height:32px;font-size:11px">Use Defaults(지금 고도 · 외기)</div></div>`;
         else if (K) {   // 흰수리 Cruise — 순항 토크 도표 · 교범 셈(36e kuhCruise)
             const vhTq = (P.curve.find(c => c[0] === P.vh) || [0, 0])[1];
@@ -320,7 +320,7 @@ function renderPerfScreen(container, footer, title) {
                 row('MAX ROC AEO / OEI', `${P.roc} / ${P.rocOei} fpm`, P.rocOei < 0 ? '#ffb000' : '#fff') +
                 (P.autoRod ? row('AUTO MIN ROD / SPD', `${P.autoRod.toLocaleString()} fpm / 75 kt`) + row('AUTO MAX GLIDE / SPD', `${P.glide} NM/1,000ft / 100 kt`) : '') +
                 (P.stall ? row('BLADE STALL 30° · 45° · 60°', `${P.stall.join(' · ')} kt`) : '') +
-                `<div style="color:#567;font-size:9px;margin-top:8px">연료 ${Math.round(P.usable + PERF_GW.reserve)} lb — 예비 ${PERF_GW.reserve} lb 를 빼고 셈합니다 · ΔF ${sq(P.drag)} sq ft${perfCfg.ice ? ' · 착빙 ×1.16' : ''} · OEI 는 ETF 0.85 엔진(교범 보수)</div>`;
+                `<div style="color:#567;font-size:9px;margin-top:8px">가용 연료 ${Math.round(P.usable + PERF_GW.reserve)} lb(불가용 뺌) — 예비 ${PERF_GW.reserve} lb 를 빼고 셈합니다 · ΔF ${sq(P.drag)} sq ft${perfCfg.ice ? ' · 착빙 ×1.16' : ''} · OEI 는 ETF 0.85 엔진(교범 보수)</div>`;
         }
         else container.innerHTML = _perfTabs() +
             row('VNE', `${Math.round(P.vne)} KIAS${P.eaft ? ' (E-AUX)' : ''}`, P.eaft ? '#ffb000' : '#fff') + row('MAX END Time / SPD', `${P.endHr.toFixed(1)} h / ${P.endSpd} kt`) +

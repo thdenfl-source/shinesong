@@ -27,9 +27,9 @@ export async function run(page, t) {
     ovhdSet('apuContr', 'OFF'); _apuOnT = null;
     // ── 저절로 뜨는 조건 — TRU 스위치 OFF · BATT LOW 22V · FUEL LOW 156/163 · F/L PRES 5psi · E-PUMP ON ──
     ovhdSet('tru1', 'OFF'); o.tru = msgs().includes('1 TRU'); ovhdSet('tru1', 'ON'); o.truOn = !msgs().includes('1 TRU') || !elecState().ac;
-    const f1 = fuel.ft1, f2 = fuel.ft2; fuel.ft1 = 160; fuel.ft2 = 160;
+    const f1 = fuel.ft1, f2 = fuel.ft2; fuel.ft1 = 160 + 61; fuel.ft2 = 160 + 48;   // 지시(가용) 160 — 실제는 불가용(FT1 61 · FT2 48)을 더한 값
     o.fuel = !msgs().includes('1 FUEL LOW') && msgs().includes('2 FUEL LOW');
-    fuel.ft1 = 150; o.fuel1 = msgs().includes('1 FUEL LOW'); fuel.ft1 = f1; fuel.ft2 = f2;
+    fuel.ft1 = 150 + 61; o.fuel1 = msgs().includes('1 FUEL LOW'); fuel.ft1 = f1; fuel.ft2 = f2;
     o.flp = FUEL_PRES_LOW === 5;
     ovhdSet('emergPump', 'ON'); o.epump = msgs().includes('E-PUMP ON') === hydEmerPump(); ovhdSet('emergPump', 'AUTO');
     // ── 전기 계기 한계(교범 표의 부등호) ──
@@ -77,7 +77,7 @@ export async function run(page, t) {
   t.ok(r.hyd && r.hydOff, '2 HYD PUMP — 그 유압이 2,200psi 아래');
   t.ok(r.apu, 'APU FAIL — APU 자동 정지 · 주의');
   t.ok(r.tru && r.truOn, '1 TRU — TRU 스위치 OFF 도 주의(교범: S/W OFF · 고장 · EMB 보호)');
-  t.ok(r.fuel && r.fuel1, 'FUEL LOW — 좌 156 lb · 우 163 lb 미만(160 lb 면 2 만)');
+  t.ok(r.fuel && r.fuel1, 'FUEL LOW — 좌 156 lb · 우 163 lb 미만(지시 160 lb 면 2 만 — 불가용 뺀 값)');
   t.ok(r.flp, 'F/L PRES — 연료 라인 압력 5 psi 미만');
   t.ok(r.epump, 'E-PUMP ON — 비상 유압 펌프가 돌면 조언');
   t.eq(r.lim, 'GYYR RYYGGYYR GYYR RYGGYYR RYGGYR RYYGGYYR RYGGYYR', '전기 계기 한계 — GEN · TRU · 배터리 전류 · 전압 · 온도(교범 표의 부등호)');

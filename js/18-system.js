@@ -322,21 +322,32 @@ function pwrDcNess() { try { return elecState().dcNess; } catch (e) { return tru
 //   AUX1/2 XFER — EXT AUX 탱크 → 그쪽 주 탱크(아래)
 //   MSOV CLOSE  — 그 라인 압력 0 · Fuel 화면 'MFSOV n CLOSE' 호박색
 // FUEL IMBALANCE(황) — 좌우 차 300 lbs(기내 1800 아래면 150) 넘게 30초, 또는 AUTO 이송이 15분 돌아도 맞추지 못할 때
-// FUEL n LOW(황) — 집합 탱크가 165 lbs 아래
-const FUEL_FT_FULL = { 1: 266, 2: 305 };          // 집합 탱크 가득(사진의 값)
-const FUEL_CAP = { fwd: 653, aft: 420, f5: 270 };  // 주 탱크 가득
-const FUEL_MAX = 2500;                              // 채울 수 있는 끝(lbs)
+// FUEL n LOW(황) — 집합 탱크 지시값이 156(왼쪽) · 163(오른쪽) lbs 아래
+// 셀별 급유 가능량(lbs) — KUH-1CG 비행교범 Part 1 7.4.1.1 · 1.5.4.3 · 5.24(사용자가 올린 연료계통 1페이지 요약서)
+//   오른쪽 무리 FWD 864 + FT2 413 = 1,277 · 왼쪽 무리 FT1 400 + AFT 547 + F5 347 = 1,294 · 합 2,571
+//   불가용 연료(구조상 엔진으로 보낼 수 없는 연료) — 오른쪽 48 · 왼쪽 61 · 합 109 → 가용 R 1,229 · L 1,233 · 합 2,462
+//   교범은 무리마다 합만 준다 — 앱은 그 무리의 불가용 연료를 엔진이 먹는 집합 탱크(FT1 · FT2) 바닥에 둔다.
+//   연료량 지시(MFD · SYSTEM · CDU · EIS · PIP)는 모두 가용 연료(fuelInd) — 0 이면 불가용 연료만 남은 것(교범 5.24 그림 3: L 1,233 · R 1,229 · 2,462)
+//   (참고 — MUH-1 자료의 내장 2,528 / 가용 2,419 lb 는 ISA+20°C · JP-8 6.59 lb/gal 환산 값이라 쓰지 않는다)
+const FUEL_FT_FULL = { 1: 400, 2: 413 };          // 집합 탱크(FT1 왼쪽 주 · FT2 오른쪽 주) 가득
+const FUEL_CAP = { fwd: 864, aft: 547, f5: 347 };  // 주 탱크 가득
+const FUEL_UNUSABLE = { 1: 61, 2: 48 };            // 불가용 연료 — 왼쪽 무리(FT1 바닥) · 오른쪽 무리(FT2 바닥)
+const FUEL_USABLE_CAP = { L: FUEL_FT_FULL[1] - FUEL_UNUSABLE[1] + FUEL_CAP.aft + FUEL_CAP.f5, R: FUEL_FT_FULL[2] - FUEL_UNUSABLE[2] + FUEL_CAP.fwd };   // 1,233 · 1,229
+const FUEL_MAX = FUEL_USABLE_CAP.L + FUEL_USABLE_CAP.R;   // 기내 가용 연료 끝(2,462 lbs) — 시뮬 연료 정하기 · 다른 기종 연료 비율의 기준
 const FUEL_FEED_PPH = 1000;                         // 주 탱크 → 집합 탱크(저절로)
 const FUEL_XFER_PPH = 1000, FUEL_F5_PPH = 840, FUEL_HI = 0.98;   // 이송 펌프 · F5 이송 · 고수준 감지(가득의 98%)
 const FUEL_F5_AUTO = 0.90;                                         // F5 AUTO 이송을 시작하는 AFT 수위(가득의 90%)
 const FUEL_LOW_LBS = { 1: 156, 2: 163 };            // n FUEL LOW — 교범: 좌측(1) 156 ± 10 lb · 우측(2) 163 ± 10 lb 미만
 const FUEL_BP_PSI = { 1: 19, 2: 19 }, FUEL_PRES_LOW = 5,   // n F/L PRES — 교범: 연료 공급 라인 압력 5 ± 0.5 psi 미만
       FUEL_XFEED_SEC = 5, FUEL_SUCTION_PSI = 4;
-// AUX 탱크(EXT AUX1 왼쪽 · EXT AUX2 오른쪽) — 처음 525 lbs 씩. 하부 콘솔 AUX1/AUX2 XFER 로 주 탱크에 보낸다:
+// AUX 탱크(EAFT 외부 보조연료탱크 — EXT AUX1 왼쪽 · EXT AUX2 오른쪽 · 교범 5.24 표 2 · 3). 하부 콘솔 AUX1/AUX2 XFER 로 주 탱크에 보낸다:
+//   1기 체적 — 압력식 급유(동체 후방 급유구) 576 lbs · 중력식 급유(상부 점검창) 595 lbs (CDU Fuel Configuration 'E-AUX Refuel')
+//   1기 불가용 16 lbs(급유 방식과 무관 — 이송 펌프가 보내지 못한다) → 1기 가용 560 · 579 · 2기 1,120 · 1,158
 //   AUTO — 그쪽 주 탱크가 100 lbs 넘게 비면 이송 펌프가 저절로 돌고 거의 차면 멈춘다
 //   ON   — AUX 에 연료가 있는 한 주 탱크가 찰 때까지 늘 보낸다   · OFF — 보내지 않는다
-const FUEL_AUX_FULL = 525, FUEL_AUX_PPH = 600;
-const FUEL_MAIN_CAP = { L: 690, R: 653 };          // 주 탱크(제 쪽 몫)가 찬 양 — L = AFT + F5 · R = FWD
+const FUEL_AUX_CAP = { PRESS: 576, GRAV: 595 }, FUEL_AUX_UNUSABLE = 16, FUEL_AUX_PPH = 600;
+const FUEL_AUX_FILLS = ['PRESS', 'GRAV'];
+const FUEL_MAIN_CAP = { L: FUEL_CAP.aft + FUEL_CAP.f5, R: FUEL_CAP.fwd };   // 주 탱크(제 쪽 몫)가 찬 양 — L = AFT + F5 · R = FWD
 // 연료 상자 — mainL(AFT + F5) · mainR(FWD) 은 합으로 읽고 쓴다(늘리면 AFT 부터 채우고, 줄이면 AFT 부터 덜어 낸다)
 function _fuelMk(o) {
   const f = { ft1: o.ft1, ft2: o.ft2, fwd: o.fwd, aft: o.aft, f5: o.f5, auxL: o.auxL, auxR: o.auxR };
@@ -348,30 +359,40 @@ function _fuelMk(o) {
   Object.defineProperty(f, 'mainR', { get() { return this.fwd; }, set(v) { this.fwd = Math.max(0, v); } });
   return f;
 }
-const FUEL_FULL = { ft1: 266, ft2: 305, fwd: 653, aft: 420, f5: 270, auxL: FUEL_AUX_FULL, auxR: FUEL_AUX_FULL };
-// CDU Fuel Configuration(실기 GTC 화면) — 연료 종류 · E-AUX 탱크 장착 · 귀환 연료(Return Fuel) — 이 기기에 남긴다
+const FUEL_FULL = { ft1: FUEL_FT_FULL[1], ft2: FUEL_FT_FULL[2], fwd: FUEL_CAP.fwd, aft: FUEL_CAP.aft, f5: FUEL_CAP.f5 };   // 셀 급유량(AUX 는 급유 방식대로 — _auxFull)
+// CDU Fuel Configuration(실기 GTC 화면) — 연료 종류 · E-AUX 탱크 장착 · E-AUX 급유 방식(PRESS 압력식 · GRAV 중력식) · 귀환 연료(Return Fuel) — 이 기기에 남긴다
 const FUEL_TYPES = ['JET A-1', 'JET A', 'JP-8', 'JP-5'];
-let fuelCfg = { type: 'JET A-1', eaux: true, ret: 0 };
+let fuelCfg = { type: 'JET A-1', eaux: true, eauxFill: 'PRESS', ret: 0 };
 try { const v = lsJson('fuelCfg', null); if (v) fuelCfg = Object.assign(fuelCfg, v); } catch (e) { _swallow(e); }
+if (!FUEL_AUX_FILLS.includes(fuelCfg.eauxFill)) fuelCfg.eauxFill = 'PRESS';
 function _fuelCfgSave() { lsSetJson('fuelCfg', fuelCfg); }
-const _auxFull = () => (fuelCfg.eaux ? FUEL_AUX_FULL : 0);
-let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));   // L 956 · R 958 · AUX 1050(E-AUX 장착 시)
+// EAFT 1기 체적(급유 방식대로) · 1기 가용
+function fuelAuxFill() { return FUEL_AUX_FILLS.includes(fuelCfg.eauxFill) ? fuelCfg.eauxFill : 'PRESS'; }
+function fuelAuxCap() { return FUEL_AUX_CAP[fuelAuxFill()]; }
+function fuelAuxUsableCap() { return fuelAuxCap() - FUEL_AUX_UNUSABLE; }
+const _auxFull = () => (fuelCfg.eaux ? fuelAuxCap() : 0);
+let fuel = _fuelMk(Object.assign({}, FUEL_FULL, { auxL: _auxFull(), auxR: _auxFull() }));   // 지시 L 1,233 · R 1,229 · AUX 1,120(압력식) / 1,158(중력식)
 let _gwRef = null;   // 흰수리 총중량의 기준 — { w: PERF 무게(글자), fuel: 그때 연료(lb) } (kuhFuelBurnLb)
 const auxPump = { 1: false, 2: false };             // 이송 펌프가 돌고 있나(Fuel 화면의 TP 심벌)
 // 연료 계통 상태 — 라인 압력(psi) · 교차공급이 선 시간 · 이송 방향(−1 왼쪽으로 · +1 오른쪽으로) · F5 이송 · 불균형 시간
 const fuelSys = { p: { 1: 0, 2: 0 }, xfT: { 1: 0, 2: 0 }, xsT: { 1: 0, 2: 0 }, xfer: 0, f5: false, imbT: 0, autoT: 0, imb: false, init: false };
 let fuelDrawn = { tp: 0, tpTxt: '', tpOn: true, f5: false, f5Show: false, aux: [false, false] };             // Fuel 화면이 마지막으로 그린 이송 화살표(검사용)
 let sysFltSec = 0;                                  // FLT — 비행 시간(시뮬 시간)
-function fuelLeft()  { return fuel.ft1 + fuel.aft + fuel.f5; }
-function fuelRight() { return fuel.ft2 + fuel.fwd; }
-function fuelAux()   { return fuel.auxL + fuel.auxR; }
+// 탱크 k 의 지시 연료(가용) — 실제 연료에서 그 자리의 불가용 연료를 뺀다(FT1 61 · FT2 48 · EXT AUX 16 · 주 탱크는 그대로)
+function fuelUnusable(k) { return k === 'ft1' ? FUEL_UNUSABLE[1] : k === 'ft2' ? FUEL_UNUSABLE[2] : k === 'auxL' || k === 'auxR' ? FUEL_AUX_UNUSABLE : 0; }
+function fuelInd(k) { return Math.max(0, (fuel[k] || 0) - fuelUnusable(k)); }
+function fuelLeft()  { return fuelInd('ft1') + fuel.aft + fuel.f5; }
+function fuelRight() { return fuelInd('ft2') + fuel.fwd; }
+function fuelAux()   { return fuelInd('auxL') + fuelInd('auxR'); }
 function fuelTotal() { return fuelLeft() + fuelRight() + fuelAux(); }
-// 기내 연료(L + R)의 합을 정해 양쪽에 반씩 채운다 — 집합 탱크를 먼저, 왼쪽은 AFT 다음 F5, 오른쪽은 FWD(AUX 는 그대로)
+// 기내 가용 연료(L + R 지시값)의 합을 정해 양쪽에 반씩 채운다(한쪽이 차면 남는 것은 건너편) —
+//   집합 탱크(불가용 연료 + 가용)를 먼저, 왼쪽은 AFT 다음 F5, 오른쪽은 FWD(AUX 는 그대로) · 0 이면 불가용 연료만 남는다
 function fuelSetTotal(lbs) {
-  const tot = clamp(Number(lbs) || 0, 0, FUEL_MAX), half = tot / 2;
-  const ft1 = Math.min(FUEL_FT_FULL[1], half), ft2 = Math.min(FUEL_FT_FULL[2], half);
-  const restL = half - ft1, aft = Math.min(FUEL_CAP.aft, restL);
-  fuel = _fuelMk({ ft1, ft2, aft, f5: restL - aft, fwd: half - ft2, auxL: fuel.auxL, auxR: fuel.auxR });
+  const tot = clamp(Number(lbs) || 0, 0, FUEL_MAX), U = FUEL_UNUSABLE, C = FUEL_USABLE_CAP;
+  let l = Math.min(C.L, tot / 2); const r = Math.min(C.R, tot - l); l = Math.min(C.L, tot - r);
+  const ft1 = Math.min(FUEL_FT_FULL[1], U[1] + l), ft2 = Math.min(FUEL_FT_FULL[2], U[2] + r);
+  const restL = U[1] + l - ft1, aft = Math.min(FUEL_CAP.aft, restL);
+  fuel = _fuelMk({ ft1, ft2, aft, f5: restL - aft, fwd: U[2] + r - ft2, auxL: fuel.auxL, auxR: fuel.auxR });
   _fuelCduRefresh();
   appHookRun('fuelSetTotal', lbs);   // 48c 팬더 — 탱크도 같은 비율로
 }
@@ -387,7 +408,7 @@ function fuelAuxPumps() {
   [[1, 'auxL', 'mainL', 'L'], [2, 'auxR', 'mainR', 'R']].forEach(([n, ak, mk, side]) => {
     const mode = _ov(n === 1 ? 'aux1Xfer' : 'aux2Xfer', 'AUTO'), cap = FUEL_MAIN_CAP[side];
     let on;
-    if (fuel[ak] <= 0 || mode === 'OFF' || !pwrDcNess()) on = false;   // 이송 펌프는 DC N-ESS
+    if (fuelInd(ak) <= 0 || mode === 'OFF' || !pwrDcNess()) on = false;   // 이송 펌프는 DC N-ESS · 불가용 16 lbs 는 못 보낸다
     else if (mode === 'ON') on = fuel[mk] < cap - 0.5;
     else on = auxPump[n] ? fuel[mk] < cap - 10 : fuel[mk] < cap - 100;   // AUTO — 100 비면 돌고 거의 차면 멈춘다
     auxPump[n] = on;
@@ -404,8 +425,8 @@ function fuelLine(n) {
   const o = n === 1 ? 2 : 1;
   const msov = _ov('fuel' + n, 'OPEN') === 'OPEN';
   const dc = pwrDc();                                   // 승압 펌프는 DC 버스 — 전원이 없으면 돌지 않는다
-  const own = dc && _ov('bp' + n, 'BP' + n) !== 'OFF' && fuel['ft' + n] > 0;
-  const xf = dc && _ov('xFeed', 'OFF') === 'ENG' + n && _ov('bp' + o, 'BP' + o) !== 'OFF' && fuel['ft' + o] > 0;
+  const own = dc && _ov('bp' + n, 'BP' + n) !== 'OFF' && fuelInd('ft' + n) > 0;            // 집합 탱크에 불가용 연료만 남으면 펌프가 빨아올리지 못한다
+  const xf = dc && _ov('xFeed', 'OFF') === 'ENG' + n && _ov('bp' + o, 'BP' + o) !== 'OFF' && fuelInd('ft' + o) > 0;
   return { msov, own, xf, xfOn: xf && fuelSys.xfT[n] >= FUEL_XFEED_SEC };
 }
 // 라인 압력이 가려는 값 — 차단밸브 닫힘 0 · 교차공급이 서면(5초 뒤) 건너편 펌프 · 제 승압 펌프 · 펌프 없이 엔진이 빨아들이면 4 psi
@@ -510,12 +531,14 @@ function fuelSysTick(dtReal, dt) {
   }
   fuelSys.imb = fuelSys.imbT >= 30 || fuelSys.autoT >= 900;
 }
+// n FUEL LOW — 집합 탱크 지시값(가용 — 조종사가 보는 수)이 156 · 163 lbs 아래
+function fuelLow(n) { return fuelInd('ft' + n) < FUEL_LOW_LBS[n]; }
 // CAS(주의 · 조언) 연료 메시지 — PFD 메시지 시현창(03-pfd.js pfdMsgs)이 쓴다
 function fuelCas() {
   const out = [];
   [1, 2].forEach(n => { if (fuelPresLow(n)) out.push({ t: `${n} F/L PRES`, amber: true }); });
   if (fuelSys.imb) out.push({ t: 'FUEL IMBALANCE', amber: true });
-  [1, 2].forEach(n => { if (fuel['ft' + n] < FUEL_LOW_LBS[n]) out.push({ t: `${n} FUEL LOW`, amber: true }); });
+  [1, 2].forEach(n => { if (fuelLow(n)) out.push({ t: `${n} FUEL LOW`, amber: true }); });
   if (fuelXfeedOn()) out.push({ t: 'FUEL XFEED', amber: false });
   return out;
 }
@@ -531,7 +554,8 @@ function sysTick() {
     sysFltSec += dt;
     const { f1, f2 } = fuelFlow();
     const s1 = fuelSrc(1), s2 = fuelSrc(2);
-    const burn = (n, pph) => { fuel['ft' + n] = Math.max(0, fuel['ft' + n] - pph * dt / 3600); };
+    // 엔진은 집합 탱크에서 먹는다 — 불가용 연료(FT1 61 · FT2 48)는 남는다
+    const burn = (n, pph) => { const k = 'ft' + n, v = fuel[k]; fuel[k] = Math.max(Math.min(v, FUEL_UNUSABLE[n]), v - pph * dt / 3600); };
     burn(s1, f1); burn(s2, f2);
     // 주 탱크 → 집합 탱크(FT1 ← AFT · FT2 ← FWD)
     [['ft1', 'aft', 1], ['ft2', 'fwd', 2]].forEach(([ft, mk, n]) => {
@@ -541,7 +565,7 @@ function sysTick() {
     // AUX → 주 탱크
     [[1, 'auxL', 'mainL', 'L'], [2, 'auxR', 'mainR', 'R']].forEach(([n, ak, mk, side]) => {
       if (!auxPump[n]) return;
-      const x = Math.min(fuel[ak], FUEL_MAIN_CAP[side] - fuel[mk], FUEL_AUX_PPH * dt / 3600);
+      const x = Math.min(fuelInd(ak), FUEL_MAIN_CAP[side] - fuel[mk], FUEL_AUX_PPH * dt / 3600);   // 불가용 16 lbs 는 EAFT 에 남는다
       if (x > 0) { fuel[ak] -= x; fuel[mk] += x; }
     });
   }
@@ -992,12 +1016,12 @@ function _sysFuelPage(g, F) {
   g.font = _f(14); g.fillText(`${fuelPress(2)}`, 915, 220); g.font = _f(9); g.fillText('PSI', 933, 220);
   // 탱크
   _sysTank(g, 507, 146, 191, 64, M.fwd / FUEL_CAP.fwd);
-  _sysTank(g, 507, 218, 67, 162, fuel.ft1 / FUEL_FT_FULL[1]);
-  _sysTank(g, 628, 212, 68, 163, fuel.ft2 / FUEL_FT_FULL[2]);
+  _sysTank(g, 507, 218, 67, 162, fuelInd('ft1') / (FUEL_FT_FULL[1] - FUEL_UNUSABLE[1]));   // 집합 탱크 — 지시(가용)대로 · 0 이면 빈 그림
+  _sysTank(g, 628, 212, 68, 163, fuelInd('ft2') / (FUEL_FT_FULL[2] - FUEL_UNUSABLE[2]));
   _sysTank(g, 507, 383, 191, 65, M.aft / FUEL_CAP.aft);
   _sysTank(g, 556, 450, 92, 62, M.f5 / FUEL_CAP.f5);
-  tankLbl(466, 172, 'FWD', r0(M.fwd)); tankLbl(462, 236, 'FT 1', r0(fuel.ft1));
-  tankLbl(745, 236, 'FT 2', r0(fuel.ft2)); tankLbl(464, 416, 'AFT', r0(M.aft)); tankLbl(520, 468, 'F5', r0(M.f5));
+  tankLbl(466, 172, 'FWD', r0(M.fwd)); tankLbl(462, 236, 'FT 1', r0(fuelInd('ft1')));
+  tankLbl(745, 236, 'FT 2', r0(fuelInd('ft2'))); tankLbl(464, 416, 'AFT', r0(M.aft)); tankLbl(520, 468, 'F5', r0(M.f5));
   // 펌프·밸브
   const pump = (x, y, r, txt, txt2, on) => {
     g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
@@ -1042,11 +1066,11 @@ function _sysFuelPage(g, F) {
   fuelDrawn = { tp: dir, tpTxt, tpOn, f5: fuelSys.f5, f5Show, aux: [auxAv(1), auxAv(2)] };
   // EXT AUX1 · AUX2 — 채움 + 탱크마다 TP1 · TP2(실기 사진)
   if (fuelCfg.eaux) {
-    _sysTank(g, 400, 330, 90, 63, fuel.auxL / FUEL_AUX_FULL);
-    _sysTank(g, 714, 330, 92, 63, fuel.auxR / FUEL_AUX_FULL);
+    _sysTank(g, 400, 330, 90, 63, fuelInd('auxL') / fuelAuxUsableCap());
+    _sysTank(g, 714, 330, 92, 63, fuelInd('auxR') / fuelAuxUsableCap());
     if (auxAv(1)) { pump(424, 371, 15, 'TP1', '', true); pump(466, 371, 15, 'TP2', '', true); }
     if (auxAv(2)) { pump(739, 371, 15, 'TP1', '', true); pump(782, 371, 15, 'TP2', '', true); }
-    tankLbl(355, 352, 'EXT AUX1', r0(fuel.auxL)); tankLbl(856, 352, 'EXT AUX2', r0(fuel.auxR));
+    tankLbl(355, 352, 'EXT AUX1', r0(fuelInd('auxL'))); tankLbl(856, 352, 'EXT AUX2', r0(fuelInd('auxR')));
   }
   // 경고 칸
   _sysAnn(g, 284, 231, 60, 37, 'MFSOV 1', 'CLOSE', !fuelLine(1).msov);     // TQS 연료차단 레버 CLOSE
@@ -1055,8 +1079,8 @@ function _sysFuelPage(g, F) {
   _sysAnn(g, 435, 278, 56, 38, 'FLTR 1', 'CLOG', false);
   _sysAnn(g, 713, 277, 57, 38, 'FLTR 2', 'CLOG', false);
   _sysAnn(g, 787, 277, 58, 38, 'PRESS 2', 'LOW', fuelPumpLow(2));
-  _sysAnn(g, 517, 330, 52, 33, 'FUEL 1', 'LOW', fuel.ft1 < FUEL_LOW_LBS[1]);
-  _sysAnn(g, 637, 330, 52, 33, 'FUEL 2', 'LOW', fuel.ft2 < FUEL_LOW_LBS[2]);
+  _sysAnn(g, 517, 330, 52, 33, 'FUEL 1', 'LOW', fuelLow(1));
+  _sysAnn(g, 637, 330, 52, 33, 'FUEL 2', 'LOW', fuelLow(2));
   _sysAnn(g, 263, 562, 116, 19, 'FUEL IMBALANCE', '', fuelSys.imb);
   // 엔진 · APU · 급유구
   _sysEngine(g, 312, 132, 1, F.f1);

@@ -3,7 +3,9 @@
 // 36e-kuhflm.js — 흰수리(KUH-1CG) 비행교범 도표 셈(사용자가 올린 교범 도표 정리 자료 — FLM 4.6 · 6.5 · 1.2 · 5.24)
 //   ① W/B CALC — 종(STA in) · 횡(BL in) 무게중심 · 한계 도표 · PERF 총중량에 넣기(CDU PERF 'W/B' 탭)
 //   ② EAFT(E-AUX 외부 보조연료탱크) — 장착은 CDU Fuel Configuration 의 E-AUX(18-system.js fuelCfg.eaux) 하나:
-//        하드웨어 806 lb · 연료(최대 1,158 lb · 팔 252.0 in) · VNE 130 KIAS(14c-simrotor.js simVneLim) · 착빙 조건 비행 금지 알림
+//        하드웨어 806 lb(탱크 458.6 + 지지대 · 페어링 347.4) · 연료(가용 압력식 1,120 · 중력식 1,158 lb · 팔 252.0 in) ·
+//        VNE 130 · 무동력 120 KIAS(14c-simrotor.js simVneLim) · 착빙 조건 비행 금지 알림
+//      W/B 의 연료는 가용(지시) 연료 — 불가용 연료(기내 109 · EAFT 1기 16 lb)는 빼고 셈한다(교범 — 비행 계획 · W/B 는 가용 연료 기준)
 //   ③ 7-18 속도 수정 — 교범 관례 'CAS = IAS + 수정'. SIM 의 속도(CAS)에서 수정을 빼 PFD 속도계에 보인다(03b drawSpeedTape)
 //        상승(<1,700 · >1,700fpm) · 강하 · 급강하 · 자동회전(레버를 내려 토크가 거의 없을 때) — 승강률로 이어 붙인다
 //   ④ ATF/ETF 토크 계수 — 엔진 노후로 가용 토크가 줄어든 비(TR). PERF MTA · SIM 가용 토크(01-state.js mtaNow)에 곱한다
@@ -42,8 +44,8 @@ function kuhWbCalc(o = kuhWb) {
   if (eaft) it.push([TUNE.kuhFlm.eaft.hw, A.eaft[0], A.eaft[1]]);
   const sum = L => L.reduce((s, [w, x, y]) => ({ w: s.w + w, x: s.x + w * x, y: s.y + w * y }), { w: 0, x: 0, y: 0 });
   const z = sum(it);
-  const fu = [[F.fwd, A.fFwd[0], 0], [F.ft1 + F.ft2, A.fMain[0], 0], [F.aft, A.fAft[0], 0], [F.f5, A.fF5[0], 0]];
-  if (eaft) fu.push([F.auxL + F.auxR, A.eaft[0], 0]);
+  const fu = [[F.fwd, A.fFwd[0], 0], [fuelInd('ft1') + fuelInd('ft2'), A.fMain[0], 0], [F.aft, A.fAft[0], 0], [F.f5, A.fF5[0], 0]];   // 가용(지시) 연료
+  if (eaft) fu.push([fuelAux(), A.eaft[0], 0]);
   const t = sum(it.concat(fu)), gw = t.w, lim = kuhCgLim(gw);
   const long = t.x / Math.max(1, gw), lat = t.y / Math.max(1, gw);
   const maxGw = kuhGwMax(o);
@@ -100,7 +102,7 @@ function kuhWbTab() {
   const third = Math.ceil(KUH_WB.rows.length / 3), col = a => `<div style="flex:1;min-width:0">${a.map(step).join('')}</div>`;
   const gc = R.wtOk ? '#fff' : '#ff3030', lc = R.longOk ? '#3ad13a' : '#ff3030', tc = R.latSt === 'EXCEED' ? '#ff3030' : R.latSt === 'CAUTION' ? '#ffb000' : '#3ad13a';
   return `<div style="flex-shrink:0"><div style="display:flex;gap:5px">${[0, 1, 2].map(i => col(KUH_WB.rows.slice(i * third, (i + 1) * third))).join('')}</div>` +
-    `<div style="font-size:9px;color:#9ab;margin:3px 0 1px;white-space:nowrap;overflow:hidden">FUEL ${n(R.fuel)} lb(연료 화면 탱크 그대로${R.eaft ? ' · EAFT 포함' : ''})${R.eaft ? ` · EAFT HW ${TUNE.kuhFlm.eaft.hw}` : ''}</div>` +
+    `<div style="font-size:9px;color:#9ab;margin:3px 0 1px;white-space:nowrap;overflow:hidden">FUEL ${n(R.fuel)} lb(가용 — 불가용 뺌${R.eaft ? ' · EAFT 포함' : ''})${R.eaft ? ` · EAFT HW ${TUNE.kuhFlm.eaft.hw}` : ''}</div>` +
     `<div style="display:flex;justify-content:space-between;gap:4px;font-size:10px;padding:2px 0;white-space:nowrap"><span>GWT <b id="kuhwb-gw" style="color:${gc}">${n(R.gw)}</b>/${n(R.maxGw)}</span>` +
     `<span>LONG <b style="color:${lc}">${R.long.toFixed(1)}</b> (${R.fwd.toFixed(1)}~${R.aft.toFixed(1)})</span><span>LAT <b style="color:${tc}">${R.lat >= 0 ? '+' : ''}${R.lat.toFixed(2)}</b> ${R.latSt}</span></div>` +
     _kuhCgSvg(R) + _kuhLatSvg(R) +
@@ -167,7 +169,7 @@ function kuhStallIas(bank, gw, da, vne) {
 //   호버 — 바퀴 높이 2 ~ 60ft 의 IGE 비(10ft 0.918 기준) · 최대 호버 높이 · 착빙 뒤 +4% · 외부 하중이면 MAX GW 19,700
 //   순항 — 20kt ~ VNE 를 1kt 씩 훑어 MAX END(최소 토크) · MAX RANGE(연료 ÷ 지상속도 최소 · 맞바람) · Vh(두 엔진 연속 100% 안) · OEI 수평 비행 속도 구간
 //     요구 토크 = SIM 수평 비행 토크(HUMS 로 맞춘 곡선 — 01-state.js tqRequiredAt) + 외부 장착물 항력 ΔF(sq ft) 몫 · 착빙 ×1.16
-//   VNE(동력 · 무동력) — 밀도고도 3,000ft 위 1,000ft 마다 2.2kt · 15,000lb 위 1,000lb 마다 1.5kt · EAFT 130 / 무동력 110
+//   VNE(동력 · 무동력) — 밀도고도 3,000ft 위 1,000ft 마다 2.2kt · 15,000lb 위 1,000lb 마다 1.5kt · 무동력은 18kt 아래 · EAFT 130 / 무동력 120(교범 5.24)
 //   연료 흐름 — HUMS 식(18-system.js fuelFlowAtTq)에 자료 표의 기압고도 비 · 외기 보정 · 블리드(방빙 +100 · 히터 +12 pph)
 const KUH_PF = {
   pa: [0, 4000, 8000, 12000, 16000, 20000], oat: [-40, -20, 0, 15, 30, 40, 50],
@@ -196,11 +198,11 @@ if (KUH_HUMS) appHook('perfMtaK', (v, pa, oat) => kuhMtaK(pa, oat));
 // 공기 밀도비 σ · 진대기속도(kt)
 function kuhSigma(pa, oat) { return Math.max(0.1, Math.pow(Math.max(0.1, 1 - 6.8755856e-6 * pa), 5.2558797) * 288.15 / Math.max(150, oat + 273.15)); }
 function kuhTas(ias, pa, oat) { return ias / Math.sqrt(kuhSigma(pa, oat)); }
-// VNE(KIAS) — on 동력 · off 무동력(자동회전) — eaft 면 130 · 110
+// VNE(KIAS) — on 동력 · off 무동력(자동회전) — eaft 면 130 · 120(교범 5.24 — 외부 보조연료탱크 장착 무동력 초과 금지 속도)
 function kuhVne(da, gw, eaft = kuhEaftOn()) {
-  const on = clamp(156 - 2.2 * Math.max(0, (da - 3000) / 1000) - 1.5 * Math.max(0, (gw - 15000) / 1000), 90, 161);
-  if (eaft) { const v = Math.min(on, TUNE.kuhFlm.eaft.vne); return { on: v, off: Math.min(110, Math.max(80, v - 20)) }; }
-  return { on, off: Math.max(80, on - 18) };
+  const on = clamp(156 - 2.2 * Math.max(0, (da - 3000) / 1000) - 1.5 * Math.max(0, (gw - 15000) / 1000), 90, 161), off = Math.max(80, on - 18);
+  if (eaft) { const E = TUNE.kuhFlm.eaft; return { on: Math.min(on, E.vne), off: Math.min(off, E.vneOff) }; }
+  return { on, off };
 }
 // 외부 장착물 항력 ΔF(sq ft) — PERF Config 의 단추(perfCfg) · 그만큼 드는 토크(10 sq ft 면 132kt TAS 에서 8.2%)
 function kuhDragDf(c = perfCfg) { let s = 0; for (const k in KUH_PF.dF) if (c[k]) s += KUH_PF.dF[k]; return Math.round(s * 100) / 100; }
