@@ -20,9 +20,9 @@
     let hasStartedTyping = false; 
     
     let micSelected = 'COM1'; 
-    let monStates = { com1: true, com2: true, uvhf: false, vhffm: true, hf: false, selcal: false, nav1: true, nav2: true, speaker: true };
+    let monStates = { com1: true, com2: true, uvhf: false, vhffm: true, hf: false, selcal: false, nav1: true, nav2: true, speaker: true, ics: true };
     let clicksState = 'Off'; 
-    let icStates = { CoPilot: true, Pilot: true, Crew1: true, Pass: true, Crew2: true, wICS: true, Isolate: false, Loop1: false, Loop2: false, Loop5: false };
+    let icStates = { CoPilot: true, Pilot: true, Crew1: true, Pass: true, Crew2: true, wICS: true, Isolate: false, Loop1: false, Loop2: false, Loop5: false, acp: 2 };   // acp — 이 CDU 가 다루는 음향 제어반(ACP1 기장 · ACP2 부기장 · ACP3 승무원)
     
     let voxState = 'Off';
     let volumes = { com1: 100, com2: 75, uvhf: 90, pb: 100, intercom: 100, vhffm: 100, hf: 100, clicks: 100, nav1: 100, nav2: 100, speaker: 100, vox: 50 };
@@ -130,6 +130,7 @@
                 ${renderAudioRow('COM1', 'com1')} 
                 ${renderAudioRow('COM2', 'com2')} 
                 ${renderAudioRow('U/VHF', 'uvhf')}
+                ${renderIcsRow()}
                 ${renderPttRow()}
                 <div class="volume-row">
                     <div class="item-btn">▶<br>Playback</div>
@@ -242,7 +243,7 @@
         title.innerText = "Intercom";
         container.innerHTML = `
             <div class="sub-header" style="justify-content: space-between; padding-bottom:5px;">
-                <div class="user-3d-btn" style="width:60px;">User<br><span style="color:var(--text-cyan)">CoPilot</span></div>
+                <div class="user-3d-btn" style="width:60px;">User<br><span style="color:var(--text-cyan)">${IC_ACP_USER[icStates.acp]}</span></div>
                 <div class="wedge-slider" style="flex:1; margin:0 8px;" data-act="handleVol" data-on="pointerdown" data-arg='["intercom","$event","$el"]'>
                     <span class="wedge-text">${volumes.intercom}%</span>
                     <div class="wedge-fill" style="width:${volumes.intercom}%"></div>
@@ -263,6 +264,9 @@
                     <div class="item-btn ${icStates.Loop1?'on':''}" style="flex:1; height:45px;" data-act="toggleIC" data-arg='["Loop1"]'>Loop 1<br>Mission Crew<div class="status-line"></div></div>
                     <div class="item-btn ${icStates.Loop2?'on':''}" style="flex:1; height:45px;" data-act="toggleIC" data-arg='["Loop2"]'>Loop 2<br>All Pass<div class="status-line"></div></div>
                     <div class="item-btn ${icStates.Loop5?'on':''}" style="flex:1; height:45px;" data-act="toggleIC" data-arg='["Loop5"]'>Loop 5<br>All<div class="status-line"></div></div>
+                </div>
+                <div class="loop-row" data-ic-acp="1">
+                    ${[1, 2, 3].map(n => `<div class="item-btn ${icStates.acp === n ? 'on' : ''}" style="flex:1; height:34px;" data-act="setAcp" data-arg='[${n}]'>ACP${n}<br><span style="font-size:8px;color:#9ab">${IC_ACP_USER[n]}</span><div class="status-line"></div></div>`).join('')}
                 </div>
             </div>`;
         footer.innerHTML = cduFooter("switchMode('HOME')");
@@ -705,6 +709,7 @@
             case 'UTIL': renderUtilScreen(container, footer, title); break;
             case 'CHECKLIST': renderChecklistScreen(container, footer, title); break;
             case 'CAS_LIST': renderCasListScreen(container, footer, title); break;
+            case 'CL_OPT': renderClOptScreen(container, footer, title); break;
             case 'TCAS': renderTcasScreen(container, footer, title); break;
             case 'TCAS_XPDR': renderTcasXpdrScreen(container, footer, title); break;
             case 'SETTINGS': renderSettingsScreen(container, footer, title); break;
@@ -849,6 +854,21 @@
             <div class="item-btn cdu-ptt" data-ptt-kuh="1" title="누르고 있는 동안 MIC 로 고른 무전기(${micSelected || 'OFF'})의 주파수로 송신 — 사이클릭 PTT · 조이스틱 PTT 도 같다" style="flex:1; height:34px; touch-action:none;">
                 <span style="font-size:10px; font-weight:bold;">🎙 PTT · ${on ? micSelected + (f ? ' ' + f : '') : 'MIC OFF'}</span><div class="status-line"></div>
             </div></div>`;
+    }
+    // ICS(기내 통화) — 감청 · 음량(Intercom 창과 같은 음량) · 누르면 Intercom 창(FLM 7.15 Audio & Radios)
+    function renderIcsRow() {
+        return `<div class="volume-row" data-aud-ics="1">
+            <div class="item-btn ${monStates.ics ? 'on' : ''}" data-act="toggleMon" data-arg='["ics"]'>ICS<div class="status-line"></div></div>
+            <div></div>
+            <div class="wedge-slider" data-act="handleVol" data-on="pointerdown" data-arg='["intercom","$event","$el"]'>
+                <span class="wedge-text">${volumes.intercom}%</span>
+                <div class="wedge-fill" style="width:${volumes.intercom}%"></div>
+            </div>
+            <div class="freq-display-box" data-act="switchMode" data-arg='["INTERCOM"]'>
+                <div style="color:white; font-size:9px; font-weight:bold;">Intercom ›</div>
+                <div style="color:var(--text-cyan); font-size:8px;">${icStates.Isolate ? 'ISOLATE' : 'VOX ' + voxState.toUpperCase()}</div>
+            </div>
+        </div>`;
     }
     function renderAudioRow(label, id) {
         let isMicOn = (micSelected === label);
@@ -1036,6 +1056,9 @@
         renderContent();
     }
 
+    // 음향 제어반 고르기 — ACP1 기장 · ACP2 부기장 · ACP3 승무원(그 자리의 감청 · 음량을 이 CDU 로)
+    const IC_ACP_USER = { 1: 'Pilot', 2: 'CoPilot', 3: 'Crew' };
+    function setAcp(n) { n = +n; if (IC_ACP_USER[n]) icStates.acp = n; renderContent(); }
     function toggleIC(name) { 
         icStates[name] = !icStates[name]; 
         if (name === 'Loop1' && icStates.Loop1) { icStates.Crew1 = true; icStates.Crew2 = true; icStates.Isolate = false; } 
@@ -1270,6 +1293,10 @@ switchMode('HOME');
       clResetLeaf,
       clSibling,
       clToggle,
+      clTab,
+      clNext,
+      clOptOpen,
+      clOptSet,
       confirmInput,
       confirmPerfInput,
       confirmSelcal,
@@ -1300,6 +1327,7 @@ switchMode('HOME');
       toggleHfSql,
       toggleHfTuning,
       toggleIC,
+      setAcp,
       toggleIsolate,
       toggleMon,
       tpAddPoint,

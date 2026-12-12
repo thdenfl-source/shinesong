@@ -98,7 +98,16 @@ export async function run(page, t) {
   });
   await p2.fill('#team-wrap [data-tmv="nm"]', '전탐 2');
   await p2.click('#team-wrap [data-tm="role:radar"]');
-  await p2.waitForSelector('#team-wrap [data-tm^="pick:"]', { timeout: 10000 });
+  // 목록은 구독할 때 남겨 둔 글로 오고, 그것을 놓쳐도 방이 10초(TEAM_ANN_MS)마다 다시 알린다 — 꼭 10초만 기다리면 그 다시 알림과
+  //   겨룬다(2026-12-12 CI 회귀 검사 8/12 — 10초에 끊김). 두 번 넘게 기다리고, 그래도 없으면 어디서 멈췄는지 값을 남긴다(tests/flaky.md)
+  const gotList = await p2.waitForSelector('#team-wrap [data-tm^="pick:"]', { timeout: 25000 }).then(() => true, () => false);
+  if (!gotList) {
+    const d2 = await p2.evaluate(() => ({ rooms: Object.keys(team.rooms).length, live: teamRooms().length, lobby: team.lobby, link: !!team.link,
+      ret: Object.keys(JSON.parse(localStorage.getItem('__fakemqRet') || '{}')).length, win: document.getElementById('team-wrap').style.display, role: team.role }));
+    const d1 = await p1.evaluate(() => ({ room: !!team.room, annAgo: Date.now() - team.annT, pubs: window.__tmPubs.length, vis: document.visibilityState }));
+    t.ok(false, `방 목록 — 둘째 창이 받지 못함(둘째 ${JSON.stringify(d2)} · 첫 ${JSON.stringify(d1)})`);
+    return;
+  }
   const L = await p2.evaluate(() => ({ n: teamRooms().length, row: document.querySelector('#team-wrap .tm-room-row').textContent }));
   t.ok(L.n === 1 && /🔒/.test(L.row) && /검사 순찰/.test(L.row) && /조종사 1/.test(L.row), `방 목록 — ${L.row.replace(/\s+/g, ' ').trim()}`);
   await p2.click('#team-wrap [data-tm^="pick:"]');

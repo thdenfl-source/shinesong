@@ -177,6 +177,10 @@
       <li><b>PROC</b>: 출발 · 도착 · 접근 고른 뒤 <b>Chart</b>(저장한 차트 가운데 맞는 것 · 없으면 CHARTS 목록) · <b>Map</b>(지도에 보기) · <b>Activate Approach</b>(첫 접근 점으로 D→).
           비행장 정보는 <b>Info · Weather(METAR) · Charts · Proc · NOTAMs</b> 탭으로 나뉩니다.</li>
       <li><b>User Waypoint</b>(Waypoint Info → User): LAT/LON · RAD/DIS(기준 점에서 방위 · 거리) · RAD/RAD(두 기준 점의 방위가 만나는 곳) · P.POS 로 만들고(이름을 비우면 USR001…), 가까운 순 목록에서 D→ · FPL · ✕(지우기). Track &amp; Point 'USER WPT' 폴더에 1,000개까지 저장됩니다.</li>
+      <li><b>Checklist</b>: 위 탭 <b>CAS · EMER · NORMAL · SPECIAL</b>. 오른쪽 <b>큰 노브</b>를 돌리면 청록 테가 항목을 옮기고 <b>누르면</b> 체크합니다(체크하면 다음 항목으로). 다 끝나면 하늘색 <b>Go to Next Checklist?</b>(마지막이면 CHECKLIST COMPLETE) · <b>☰ Options</b> 에서 다음 점검표 묻기를 끄거나 모든 체크를 지웁니다. 교범(FLM)이 우선입니다.</li>
+      <li><b>Audio · Intercom</b>: Audio 의 <b>ICS</b> 줄로 기내 통화 감청 · 음량을 바꾸고 누르면 Intercom 창. Intercom 아래 <b>ACP1 · 2 · 3</b>(기장 · 부기장 · 승무원)으로 이 CDU 가 다루는 음향 제어반을 고릅니다. CNS 막대 COM 은 대기(STBY)가 위 · 활성이 아래입니다.</li>
+      <li><b>Aircraft Status · Engines</b>: 연료 셀 · SOV · 부스트 펌프 · 이송 · 피토 히터 · 엔진 방빙을 UPPER 스위치 그대로 보입니다. 흰수리 Engines 에는 <b>ETF</b>(엔진 토크 계수 · PERF MTA 에 곱함) − ＋ 가 있습니다.</li>
+      <li><b>W&amp;B FOB</b>(흰수리 PERF → W/B): 연료를 ± 100 lb 로 넣으면 그 값으로 무게중심을 셈합니다 — FQMS 와 50 lb 넘게 다르면 <b>FOB SYNC NEEDED</b>, <b>FOB SYNC</b> 로 FQMS 값에 맞춥니다. PERF TQ-L 은 D30M · D10M · MCP · S10M · S2.5M.</li>
       </ul></li>
   <li><b>CDU Aircraft Systems — 계통 화면 넷</b>(SYSTEM 창에도 같은 내용):
       <ul>

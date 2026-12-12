@@ -25,7 +25,9 @@ const KUH_WB = {
          ['r2', 'ROW 2', 50], ['r3', 'ROW 3', 50], ['r4', 'ROW 4', 50], ['r5', 'ROW 5', 50],
          ['cD', 'CRG D', 50], ['cE', 'CRG E', 50], ['cF', 'CRG F', 50], ['hoist', 'HST LD', 50]],   // CRG — 화물 칸 D · E · F · HST — 호이스트
 };
-const KUH_WB_DEF = { basic: 12068, basicArm: 186.5, basicLat: 0, pilot: 200, copilot: 200, crewHoist: 0, r2: 0, r3: 200, r4: 200, r5: 0, cD: 0, cE: 0, cF: 0, hoist: 0, ext: false };
+const KUH_WB_DEF = { basic: 12068, basicArm: 186.5, basicLat: 0, pilot: 200, copilot: 200, crewHoist: 0, r2: 0, r3: 200, r4: 200, r5: 0, cD: 0, cE: 0, cF: 0, hoist: 0, ext: false, fob: null };
+// fob — W&B 에 넣은 연료(lb). null 이면 FQMS FOB 그대로(FOB SYNC). 넣은 값이 FQMS 와 50 lb 넘게 다르면 'FOB SYNC NEEDED'(CDU 메뉴 트리 PERF > W&B > Fuel)
+const KUH_FOB_TOL = 50;
 const kuhWb = Object.assign({}, KUH_WB_DEF);
 const kuhFlm = { atf: 1.0, ias: true };   // ATF/ETF 토크 계수 · 7-18 속도 수정(PFD)
 try { const v = lsJson('kuhWb', null); if (v && typeof v === 'object') Object.assign(kuhWb, v); } catch (e) { _swallow(e); }
@@ -46,13 +48,17 @@ function kuhWbCalc(o = kuhWb) {
   const z = sum(it);
   const fu = [[F.fwd, A.fFwd[0], 0], [fuelInd('ft1') + fuelInd('ft2'), A.fMain[0], 0], [F.aft, A.fAft[0], 0], [F.f5, A.fF5[0], 0]];   // 가용(지시) 연료
   if (eaft) fu.push([fuelAux(), A.eaft[0], 0]);
+  // FOB 를 손으로 넣었으면 — 셀마다 같은 비율로(셀 나눔은 FQMS 를 따른다)
+  const fqms = fu.reduce((a, r) => a + r[0], 0);
+  if (o.fob != null && fqms > 0) fu.forEach(r => { r[0] *= o.fob / fqms; });
   const t = sum(it.concat(fu)), gw = t.w, lim = kuhCgLim(gw);
   const long = t.x / Math.max(1, gw), lat = t.y / Math.max(1, gw);
   const maxGw = kuhGwMax(o);
   const wtOk = gw >= KUH_WB.minGw && gw <= maxGw, longOk = long >= lim.fwd - 1e-6 && long <= lim.aft + 1e-6;
   const latSt = lat < KUH_WB.latL || lat > KUH_WB.latR ? 'EXCEED' : lat > KUH_WB.latCau ? 'CAUTION' : 'SAFE';
+  const fobNeed = o.fob != null && Math.abs(o.fob - fqms) > KUH_FOB_TOL;
   return { gw, long, lat, zfw: z.w, zfwLong: z.x / Math.max(1, z.w), zfwLat: z.y / Math.max(1, z.w), fuel: gw - z.w,
-           fwd: lim.fwd, aft: lim.aft, maxGw, wtOk, longOk, latSt, ok: wtOk && longOk && latSt !== 'EXCEED', eaft };
+           fwd: lim.fwd, aft: lim.aft, maxGw, wtOk, longOk, latSt, ok: wtOk && longOk && latSt !== 'EXCEED', eaft, fqms, fobNeed };
 }
 function _kuhFlmSave() { lsSetJson('kuhWb', kuhWb); lsSetJson('kuhFlm', kuhFlm); }
 function _kuhFlmRedraw() { try { cduRerender(); } catch (e) { _swallow(e); } try { sysDraw(); } catch (e) { _swallow(e); } }
@@ -63,6 +69,9 @@ function kuhWbSet(k, d) {
   _kuhFlmSave(); _kuhFlmRedraw();
 }
 function kuhWbExt() { kuhWb.ext = !kuhWb.ext; _kuhFlmSave(); _kuhFlmRedraw(); }
+// W&B 연료 — ±(lb) 로 넣고(FQMS 와 다르면 FOB SYNC NEEDED) · FOB SYNC 로 FQMS 값에 맞춘다
+function kuhWbFob(d) { const now = kuhWb.fob != null ? kuhWb.fob : kuhWbCalc().fqms; kuhWb.fob = clamp(Math.round(now + Number(d || 0)), 0, 6000); _kuhFlmSave(); _kuhFlmRedraw(); }
+function kuhWbFobSync() { kuhWb.fob = null; _kuhFlmSave(); _kuhFlmRedraw(); }
 function kuhWbReset() { Object.assign(kuhWb, KUH_WB_DEF); _kuhFlmSave(); _kuhFlmRedraw(); }
 // W/B 총중량을 PERF 무게(이륙중량)로 — 그 뒤 탄 연료만큼 줄어든다(18-system.js kuhFuelBurnLb 가 새 기준을 잡는다)
 function kuhWbApply() {
@@ -102,7 +111,10 @@ function kuhWbTab() {
   const third = Math.ceil(KUH_WB.rows.length / 3), col = a => `<div style="flex:1;min-width:0">${a.map(step).join('')}</div>`;
   const gc = R.wtOk ? '#fff' : '#ff3030', lc = R.longOk ? '#3ad13a' : '#ff3030', tc = R.latSt === 'EXCEED' ? '#ff3030' : R.latSt === 'CAUTION' ? '#ffb000' : '#3ad13a';
   return `<div style="flex-shrink:0"><div style="display:flex;gap:5px">${[0, 1, 2].map(i => col(KUH_WB.rows.slice(i * third, (i + 1) * third))).join('')}</div>` +
-    `<div style="font-size:9px;color:#9ab;margin:3px 0 1px;white-space:nowrap;overflow:hidden">FUEL ${n(R.fuel)} lb(가용 — 불가용 뺌${R.eaft ? ' · EAFT 포함' : ''})${R.eaft ? ` · EAFT HW ${TUNE.kuhFlm.eaft.hw}` : ''}</div>` +
+    `<div style="display:flex;align-items:center;gap:3px;font-size:9px;color:#9ab;margin:3px 0 1px;white-space:nowrap;overflow:hidden" data-wb-fob="${R.fobNeed ? 'need' : kuhWb.fob == null ? 'sync' : 'set'}">` +
+      `<span style="flex:1;min-width:0;overflow:hidden">FUEL ${n(R.fuel)} lb(가용${R.eaft ? ' · EAFT 포함' : ''})${kuhWb.fob == null ? ' · FQMS' : ` · FQMS ${n(R.fqms)}`}${R.fobNeed ? ' <b style="color:#ffb000">FOB SYNC NEEDED</b>' : ''}</span>` +
+      `<div data-act="kuhWbFob" data-arg='[-100]' style="${bs}">−</div><div data-act="kuhWbFob" data-arg='[100]' style="${bs}">+</div>` +
+      `<div data-act="kuhWbFobSync" style="padding:0 5px;height:17px;line-height:16px;border:1px solid ${R.fobNeed ? '#ffb000' : '#3a4a56'};border-radius:3px;color:${R.fobNeed ? '#ffb000' : '#fff'};cursor:pointer">FOB SYNC</div></div>` +
     `<div style="display:flex;justify-content:space-between;gap:4px;font-size:10px;padding:2px 0;white-space:nowrap"><span>GWT <b id="kuhwb-gw" style="color:${gc}">${n(R.gw)}</b>/${n(R.maxGw)}</span>` +
     `<span>LONG <b style="color:${lc}">${R.long.toFixed(1)}</b> (${R.fwd.toFixed(1)}~${R.aft.toFixed(1)})</span><span>LAT <b style="color:${tc}">${R.lat >= 0 ? '+' : ''}${R.lat.toFixed(2)}</b> ${R.latSt}</span></div>` +
     _kuhCgSvg(R) + _kuhLatSvg(R) +
@@ -317,5 +329,5 @@ function perfStep(k, d) {
 }
 
 try {
-  cduRegister({ kuhWbSet, kuhWbExt, kuhWbReset, kuhWbApply, kuhAtfStep, kuhIasToggle, perfStep });
+  cduRegister({ kuhWbSet, kuhWbExt, kuhWbReset, kuhWbApply, kuhAtfStep, kuhIasToggle, perfStep, kuhWbFob, kuhWbFobSync });
 } catch (e) { _swallow(e); }

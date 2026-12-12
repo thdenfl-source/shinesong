@@ -712,12 +712,15 @@ function _engCduRefresh() {
     h += `<div>${_cduHead('ENGINE ' + e.n)}` +
       _cduRow('State', e.st, run ? _CDU_G : '#888') + _cduRow('PCD', e.pcd, e.pcd === 'Fly' ? _CDU_G : _CDU_Y) + _cduRow('FADEC', e.fadec, /Abort/.test(e.fadec) ? _CDU_R : '#fff') +
       _cduRow('TQ', run ? e.tq + ' %' : '—', e.tq > 100 ? _CDU_R : null) + _cduRow('NG', run ? e.ng + ' %' : '—') + _cduRow('TGT', run ? e.tgt + ' °C' : '—') +
-      _cduRow('NP', run ? e.np + ' %' : '—') + _cduRow('Anti-Ice', e.ai ? 'On' : 'Off', e.ai ? _CDU_G : '#888') + `</div>`;
+      _cduRow('NP', run ? e.np + ' %' : '—') + _cduRow('Anti-Ice', e.ai ? 'On' : 'Off', e.ai ? _CDU_G : '#888') +
+      (KUH_HUMS && typeof kuhFlm === 'object' ? _cduRow('ETF', kuhFlm.atf.toFixed(2), kuhFlm.atf < 0.9 ? _CDU_Y : null) : '') + `</div>`;
   });
+  if (KUH_HUMS && typeof kuhFlm === 'object') h += `</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span style="color:#567;font-size:10px;flex:1">ETF — 엔진 토크 계수(엔진 기록부 · PERF MTA 에 곱함 · 두 엔진 같은 값)</span>` +
+    `<div class="item-btn" data-act="kuhAtfStep" data-arg='[-0.01]' style="width:40px;height:28px">−</div><div class="item-btn" data-act="kuhAtfStep" data-arg='[0.01]' style="width:40px;height:28px">＋</div>`;
   h += `</div>${_cduHead('ROTOR · GEARBOX')}` + _cduRow('NR', D.nr + ' %', D.nr < 90 && D.rot ? _CDU_Y : null) + _cduRow('OAT', D.oat + ' °C') +
     _cduRow('MGB · IGB · TGB', D.rot ? '91 · 68 · 72 °C' : '—') +
     `<div style="color:#567;font-size:10px;margin-top:8px">SYSTEM 창(탭 'SYSTEM')에 Engines 화면이 보입니다.</div>`;
-  if (el.innerHTML !== h) el.innerHTML = h;
+  domSet(el, 'html', h);   // ETF 단추가 있어 — 브라우저가 바꿔 적은 innerHTML 과 견주면 박자마다 다시 써 누름을 놓친다
 }
 function statusCduRows() {
   const H = hydPsi(), fire = (typeof fireSys === 'object' && fireSys) ? Object.keys(fireSys.on).filter(k => fireSys.on[k]) : [];
@@ -733,11 +736,28 @@ function _statCduRefresh() {
     _cduHead('HYDRAULIC') + _cduRow('HYD 1', D.hyd1 + ' PSI', hc(D.hyd1)) + _cduRow('HYD 2', D.hyd2 + ' PSI', hc(D.hyd2)) + _cduRow('EMER PUMP', D.emer ? 'On' : 'Off', D.emer ? _CDU_G : '#888') +
     _cduHead('FUEL') + _cduRow('Total', D.tot + ' lb', D.low ? _CDU_R : null) + _cduRow('Left · Right', `${D.left} · ${D.right} lb`) + _cduRow('AUX', D.aux + ' lb') +
     _cduRow('Feed PRESS 1 · 2', `${D.fp1} · ${D.fp2} PSI`, D.fpLow1 || D.fpLow2 ? _CDU_Y : null) + _cduRow('X-FEED', D.xfeed ? 'Open' : 'Closed', D.xfeed ? _CDU_Y : null) +
+    _statCduMore() +
     _cduHead('FIRE') + _cduRow('Detect', D.fire.length ? D.fire.join(' · ') : 'Normal', D.fire.length ? _CDU_R : _CDU_G) +
     `<div style="color:#567;font-size:10px;margin-top:8px">SYSTEM 창(탭 'SYSTEM')에 Aircraft Status 화면이 보입니다.</div>`;
   if (el.innerHTML !== h) el.innerHTML = h;
 }
 
+// Aircraft Status 세부(사용자 자료 CDU 메뉴 트리 — 연료 셀 · 밸브 · 펌프 · ADS 히터 · 방빙) — 스위치 값은 UPPER 창 그대로
+function _statCduMore() {
+  const cell = k => Math.round(typeof fuel === 'object' && fuel ? (fuel[k] || 0) : 0);
+  const sw = (k, d) => _ov(k, d), onOff = (b, c) => [b ? 'On' : 'Off', b ? (c || _CDU_G) : '#888'];
+  const sov = n => sw('fuel' + n, 'OPEN') === 'OPEN', bp = n => sw('bp' + n, 'BP' + n) !== 'OFF';
+  const ph = sw('pitotHeat', 'AUTO'), ai = n => sw('engAi' + n, 'OFF') === 'ON';
+  const r = (k, v) => _cduRow(k, v[0], v[1]);
+  return _cduHead('FUEL CELLS · VALVES · PUMPS') +
+    _cduRow('Feed 1 · Feed 2', `${cell('ft1')} · ${cell('ft2')} lb`) + _cduRow('AFT · F5 · FWD', `${cell('aft')} · ${cell('f5')} · ${cell('fwd')} lb`) +
+    _cduRow('I-AUX L · R', `${cell('auxL')} · ${cell('auxR')} lb`) +
+    _cduRow('SOV 1 · 2', `${sov(1) ? 'Open' : 'Closed'} · ${sov(2) ? 'Open' : 'Closed'}`, sov(1) && sov(2) ? _CDU_G : _CDU_Y) +
+    _cduRow('Boost Pump 1 · 2', `${bp(1) ? 'On' : 'Off'} · ${bp(2) ? 'On' : 'Off'}`, bp(1) && bp(2) ? _CDU_G : _CDU_Y) +
+    _cduRow('Transfer · F5', `${sw('xferSel', 'AUTO')} · ${sw('f5Xfer', 'AUTO')}`) +
+    _cduHead('ADS HEAT · ANTI-ICE') + r('Left · Right Pitot', ph === 'OFF' ? ['Off', _CDU_Y] : [ph === 'ON' ? 'On' : 'Normal', _CDU_G]) +
+    r('ENG 1 Anti-Ice', onOff(ai(1))) + r('ENG 2 Anti-Ice', onOff(ai(2)));
+}
 // CDU HOCAS 칸 — 표시 켜짐 · 장치 · 저장한 가운데 · 지금 조종 장치 값
 function _hocasCduRefresh() {
   const on = document.getElementById('hocasc-on');
