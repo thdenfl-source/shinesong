@@ -245,7 +245,7 @@ function perfExt() {
         oeiMax = C.oeiMax || 0; oeiMin = C.oeiMin;
         const rqVy = C.rq(Math.round(vy));
         roc = Math.round(perfVsForTq(mcp - rqVy) / 10) * 10;                                  // AEO — 두 엔진 연속 − Vy 수평 토크
-        rocOei = Math.round(perfVsForTq((single('mta10') - 2 * rqVy) / 2) / 10) * 10;          // OEI — 한 엔진 10분 − 두 배 Vy 토크(두 엔진 몫으로)
+        rocOei = kuhOeiRoc(single('mta10') - 2 * rqVy, wt);                                 // OEI — 한 엔진 가용 − Vy 수평에 한 엔진이 내야 할 토크(두 배) → FLM 4.4.3 그림 1(36k)
     } else {
         vne = Math.min(typeof simVne === 'function' ? simVne(alt) : 160 - 2 * alt / 1000, kuhEaftOn() ? TUNE.kuhFlm.eaft.vne : Infinity);
         rngSpd = Math.min(vne - 5, Math.round(vy * 1.55 * (1 - drag * 0.3)));

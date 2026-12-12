@@ -17,7 +17,9 @@ function hslLampSet(on) {
   if (on) {
     if (!hsl.pwr) { _mToast('SEARCH LT PWR 꺼짐'); return false; }
     if (hsl.stowed || hsl.mv) { _mToast(hsl.mv ? `탐조등 ${hsl.mv.to} 중 — 기다리십시오` : '탐조등 STOW — INIT 으로 먼저 푸십시오'); return false; }
-    if (!hsl.ir && typeof env !== 'undefined' && env.nvg) _mToast('⚠ 주의 — NVG 를 쓴 조종사의 허락 없이 가시광(VIS)으로 켜지 마십시오');
+    if (!hsl.ir && typeof env !== 'undefined' && env.nvg) {        // 걸이 'hslVisWhy' — 흰수리는 'NVG 벗음 확인'을 했으면 조용히(36k-kuhsys4.js)
+      const why = appHookPipe('hslVisWhy', '⚠ 주의 — NVG 를 쓴 조종사의 허락 없이 가시광(VIS)으로 켜지 마십시오'); if (why) _mToast(why);
+    }
     if (!hsl.lamp) { hsl.lamp = true; hsl.ign = HSL.ignS; _mNote(`탐조등 LAMP ON(${hsl.ir ? 'IR' : 'VIS'})`); }
   } else if (hsl.lamp) { hsl.lamp = false; hsl.lit = false; hsl.ign = 0; hsl.cool = HSL.coolS; _mNote('탐조등 LAMP OFF — 냉각팬 7분'); }
   return true;

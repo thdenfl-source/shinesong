@@ -79,7 +79,10 @@ const TUNE_DEFAULT = {
             glide: [[30, 0.15], [45, 0.27], [60, 0.42], [75, 0.56], [90, 0.62], [100, 0.64], [105, 0.63], [120, 0.52]],
             mgb: { aeo5: 114, aeoCont: 100, oeiCont: 144, oei25: 165 },
             eaft: { hw: 806, tank: 458.6, mount: 347.4, vne: 130, vneOff: 110 }, offTq: 10,
-            off: { cap: 120, v0: 117.5, da0: 9400, perKft: 1.43, min: 90 } },
+            off: { cap: 120, v0: 117.5, da0: 9400, perKft: 1.43, min: 90 },
+            // oeiRoc — OEI 상승률(FLM 4.4.3 그림 1 · 4.4 그림 2): 100% NR · 40 KIAS 위에서 한 엔진 가용 ΔTQ(%) 가 dTq 늘 때마다 fpm 오른다(gw lb 기준 —
+            //   무게에 거꾸로 비례 · 도표 위 끝 max fpm) · 36k-kuhsys4.js kuhOeiRoc · 09h perfExt rocOei
+            oeiRoc: { dTq: 28, fpm: 1000, gw: 18000, max: 1500 } },
   s92Perf: { vne: 165, vneAlt: 0, vnePerKft: 3, vy: 80, nrRpm: 258, mtowKg: 12020, fuelKg: 2300 },
   ka32Perf: { vne: 140, vneAlt: 0, vnePerKft: 3, vy: 65, nrRpm: 272, mtowKg: 11000, fuelKg: 2500 },
   as565Perf: { vne: 175, vnePlacard: 150, vneNr365: 135, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },

@@ -154,7 +154,7 @@ export async function run(page, t) {
 
   const C = await page.evaluate(async () => {
     const o = {}; speakLog.length = 0;
-    // RA 콜아웃 — 내려가며 500 · 100 · 50
+    // RA 콜아웃 — 내려가며 300 · 100 · 50(흰수리 EGPWS 모드 6 · 36k-kuhsys4.js)
     envSet({ raCall: true }); const ra0 = window.radarAltFt; let ra = 700; window.radarAltFt = () => ra;
     const run0 = S.running; S.running = true; _raPrev = null;
     for (ra = 700; ra >= 40; ra -= 10) raCalloutStep();
@@ -185,7 +185,7 @@ export async function run(page, t) {
     o.help = getComputedStyle(hw).display !== 'none' && hw.querySelectorAll('.help-list > div').length >= 10; closeHelp();
     return o;
   });
-  t.ok(C.calls.join(',') === 'five hundred,one hundred,fifty' && C.off === 0, `RA 콜아웃(흰수리) — 내려가며 ${C.calls.join(' · ')} · ENV 에서 끄면 조용`);
+  t.ok(C.calls.join(',') === 'three hundred,one hundred,fifty' && C.off === 0, `RA 콜아웃(흰수리 EGPWS 모드 6 · NORM — 300 필수 · 100 · 50 · 20 · 10 고름) — 내려가며 ${C.calls.join(' · ')} · ENV 에서 끄면 조용`);
   t.ok(C.tick === '150|0' && C.track === '1,2,12', `콜아웃 박자 하나 — RA 콜아웃 0.15초 · 관제 자리 2초 박자(따로 돌던 타이머 없음 · ${C.tick} · ${C.track})`);
   t.ok(C.saved && C.empty === 0 && C.loaded && C.report && C.idb, '비행 저장(IndexedDB) · 불러오기(기록은 멈춤) · 보고서(요약 · 항적 · 그래프 · 사건 — 인쇄/PDF)');
   t.ok(C.help, '❓ HELP — 새 단추와 기능 도움말');

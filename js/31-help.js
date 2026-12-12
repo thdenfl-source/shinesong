@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', '흰수리 교범 보완 C — OEI 상승률 · 시동 한계 · APU · HIT/EPAC · EGPWS 모드 · NVG · 객실 문', ['PERF OEI 상승률 — 한 엔진 가용 ΔTQ 로(18,000 lb +28% 당 +1,000 fpm · 무게 반비례) · 이륙 370 · 착륙 440 m 프로파일 거리와 H-V 회피 시간을 재 알림',
+    '시동 — 연속 시동 뒤 매번 30분 · 1분 미만 모터링 · 시동 중 PCD OFF 도 60초 냉각 · 저온 무점화(PCD OFF → BP ON → VAPOR VENT ON) · APU 배터리 전압 · EGT 987 · 오일 · 8초/40초 판정 · APU FAIL · 2분 대기',
+    'HIT(지상 T45 Margin 기준선 · 최근 10회 · 3회 재수행 · 밸브 점검) · EPAC(공중 시작 조건 · ±20 kt · 300 ft · 최대 동력 점검 → PIP ETF)',
+    'EGPWS — 모드 1 · 3 · 5 · 6(감도별 고도 호창) · TACTICAL · OBST ONLY 감도 · MUTE 2초 TAWS INHIBIT · MINS RA/BARO · TEMP COMP',
+    'NVG — WICS LED · 탐조등 NVG 벗음 확인 · 객실 문 CLOSED/OPEN/LOCKED · CABIN DOOR OPEN · 호이스트 횡 팔 56.4 in — 🎬 시나리오 → 🚨 비상절차 → 🧭 흰수리 시동 · APU · HIT/EPAC · EGPWS · 도어']],
   ['2026-12-12', '흰수리 교범 보완 B — Memory Items · 꼬리로터 · 두 엔진 고장 · 화재 · 연기 · AFCS · 전기 부하', ['CDU 점검표 — 교범 3.1.2 밑줄 항목(Memory Items)에 밑줄 · MEM 표 · 매크로(EMER ENG SHUTDOWN · EMER APU START · 재시동) 줄 · BATT TEMP 는 BATT OFF → POSSIBLE',
     '🎯 EP 채점 — 즉시 조치(❗)를 밑줄 항목만으로(예전 "› 앞 단계" 기준은 버림) · 새 절차 12개(두 엔진 고장 · 꼬리로터 비행/제자리 · AFCS FAIL · 전기 · APU · 지상 화재 · BATT TEMP · FAIL FIX · 구동축 · 연기 · 불시착수)',
     '꼬리로터(SIM) — 좌 페달 고정(낮은 피치) · 우 페달 고정(높은 피치) · T/R CABLE(25~110 KIAS 기수 우 · 25 아래 · 125 위 기수 좌 · CAS)',
