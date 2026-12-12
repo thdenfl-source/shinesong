@@ -127,7 +127,7 @@ function kuhCasMsgs() {
   if (!acIs('aw189')) return [];
   const out = [];
   KUH_CAS.forEach(([t, l]) => { if (kuhCasFlt.has(t) && !_KC_ELEC[t] && t !== 'BATT TEMP') out.push({ t, c: KUH_CAS_COL[l] }); });
-  return out;
+  return appHookPipe('kuhCasMsgs', out);   // MGB 오일 압력 모형(36g-kuhsys2.js)
 }
 
 // ── ⚠ CAS 고장 창(🎬 시나리오 → 🚨 비상절차) ──

@@ -137,10 +137,9 @@ function kuhIasCorr(I, vs, tq) {
 }
 // SIM 속도(CAS) → 속도계가 읽는 값(IAS = CAS − 수정) — 흰수리 · SIM · 켜 두었을 때만
 function kuhIasShown(V) {
-  if (!KUH_HUMS || !kuhFlm.ias || !simModeOn) return V;
   let I = V;
-  for (let i = 0; i < 3; i++) I = V - kuhIasCorr(I, S.vs, S.tq);
-  return Math.max(0, I);
+  if (KUH_HUMS && kuhFlm.ias && simModeOn) { for (let i = 0; i < 3; i++) I = V - kuhIasCorr(I, S.vs, S.tq); I = Math.max(0, I); }
+  return appHookPipe('kuhIas', I);   // 강풍 A 영역 좌측 피토 오감지(36g-kuhsys2.js)
 }
 
 // ── ④ ATF/ETF 토크 계수 → 가용 토크 비(TR) — 35°C 위는 계수 그대로 · 더 차가우면 손실이 덜 나타난다(−5°C 아래는 같다) ──

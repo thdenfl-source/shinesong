@@ -105,7 +105,15 @@
   // 원본 교범에서 쪽 · 개정 · 시행일을 확인하면 여기에 { id: { page, rev, eff } } 로 적는다(없으면 '—')
   const KUH_LIM_SRC = {};
   const KUH_LIM = {};
-  KUH_LIM_ROWS.forEach(([id, grp, name, v, unit, sec, note]) => { KUH_LIM[id] = { id, grp, name, v, unit, sec, note }; });
+  // 줄 더하기 — 다른 파일(36g 계통 2 …)이 제 묶음의 교범 값을 같은 표에 넣는다(같은 id 는 바꾼다)
+  function kuhLimAdd(rows) {
+    rows.forEach(r => {
+      const [id, grp, name, v, unit, sec, note] = r, i = KUH_LIM_ROWS.findIndex(x => x[0] === id);
+      if (i >= 0) KUH_LIM_ROWS[i] = r; else KUH_LIM_ROWS.push(r);
+      KUH_LIM[id] = { id, grp, name, v, unit, sec, note };
+    });
+  }
+  kuhLimAdd(KUH_LIM_ROWS.slice());
   function kuhLimV(id) { const r = KUH_LIM[id]; return r ? r.v : NaN; }
   function kuhLimSrc(id) {
     const r = KUH_LIM[id]; if (!r) return '';
@@ -220,10 +228,14 @@
     return v > L('tgtAeo') ? { z: 'y30', allow: L('tgtAeo30'), lim: '893~927°C 30분', id: 'tgtAeo30' } : null;
   }
   // 지금 넘을 수 있는 칸들 — [키, 이름, 값, 단위, 구간]
+  // 다른 파일(36g 계통 2)이 칸을 더한다 — appHook('kuhLimChecks', (out, air, ias) => out)
   function kuhLimChecks() {
-    const out = [], L = kuhLimV, mode = kuhEngMode(), ias = _kIas();
+    const ias = _kIas(), air = !_simOnGndK();
+    return appHookPipe('kuhLimChecks', _kChecks(ias, air), air, ias);
+  }
+  function _kChecks(ias, air) {
+    const out = [], L = kuhLimV, mode = kuhEngMode();
     let P = null; try { P = engParams(); } catch (e) { _swallow(e); }
-    const air = !_simOnGndK();
     if (P) {
       [1, 2].forEach(n => {
         const e = P['e' + n]; if (!e || !(e.ng > 50)) return;           // 도는 엔진만
@@ -394,7 +406,7 @@
         `<div class="set-row" style="margin-top:8px"><span>시간 한계(5분 · 2.5분 · 30분 · 10분 · 20초 · 12초)는 그 띠에 든 때부터 셉니다 · 빨강은 곧바로</span><div><button class="sim-btn" data-kl="csv">CSV</button> <button class="sim-btn" data-kl="clear">지우기</button></div></div>`;
     } else {
       const grps = [...new Set(KUH_LIM_ROWS.map(r => r[1]))];
-      body = `<div style="display:flex;gap:4px;margin:6px 0">${grps.map(g => `<button class="sim-btn${_klGrp === g ? ' on' : ''}" data-kl="grp:${escHtml(g)}">${escHtml(g)}</button>`).join('')}</div>` +
+      body = `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${grps.map(g => `<button class="sim-btn${_klGrp === g ? ' on' : ''}" data-kl="grp:${escHtml(g)}">${escHtml(g)}</button>`).join('')}</div>` +
         `<table class="kl-tbl"><tr><th>항목</th><th>값</th><th>출처</th><th>비고</th></tr>${KUH_LIM_ROWS.filter(r => r[1] === _klGrp).map(([id, , name, v, unit, sec, note]) => {
           const s = KUH_LIM_SRC[id] || {};
           return `<tr><td>${escHtml(name)}</td><td><b>${typeof v === 'number' ? v.toLocaleString() : escHtml(String(v))}</b> ${escHtml(unit)}</td><td style="font-size:11px">${escHtml(sec)} · 쪽 ${escHtml(s.page || '—')} · 개정 ${escHtml(s.rev || '—')}</td><td style="font-size:11px">${escHtml(note || '')}</td></tr>`;
@@ -411,5 +423,5 @@
     appDownload('kuh-exceedance.csv', '﻿' + [H.join(','), ...rows].join('\n'), 'text/csv');
   }
   appRegister({ kuhLimOpen });
-  Object.assign(self, { KUH_LIM, kuhLimV, kuhLimSrc, kuhEngMode, kuhEisBand, kuhEisScale, kuhExc, kuhLimStep, kuhLimTick, kuhExcClear, kuhExcSummary, kuhLimOpen });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { KUH_LIM, kuhLimAdd, kuhLimV, kuhLimSrc, kuhEngMode, kuhEisBand, kuhEisScale, kuhExc, kuhLimChecks, kuhLimStep, kuhLimTick, kuhExcClear, kuhExcSummary, kuhLimOpen });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

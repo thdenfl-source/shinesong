@@ -365,7 +365,7 @@ function fadecCas() {
     if (e.hsp || e.fault === 'PWR_LIMIT') out.push({ t: `${n} ENG FAULT`, c: A });
     if (e.fault === 'FAIL_FIX') out.push({ t: `${n} FADEC`, c: A });
   });
-  return out;
+  return appHookPipe('fadecCas', out);   // 과속 정지 · 구동축 절단(36g-kuhsys2.js)
 }
 // PFL(시스템 메시지 — 03-pfd.js pfdSysMsgs) — GRA SERVICE · 엔진 PFL · CVFDR
 function kuhSysMsgs() {
@@ -373,7 +373,7 @@ function kuhSysMsgs() {
   const out = [...raSt.pfl];
   [1, 2].forEach(n => { const e = fadec.e[n]; out.push(...e.pfl); if (e.hsp && !e.pfl.length) out.push(`ENG${n} H-START S-DOWN`); });
   out.push(...sysTst.msg);
-  return out;
+  return appHookPipe('kuhPfl', out);
 }
 
 // ══════════ CDU 화면 · SYSTEM 화면 ══════════

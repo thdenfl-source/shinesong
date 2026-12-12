@@ -12,6 +12,7 @@ const FIND_ITEMS = [
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
   ['📖 교범 한계 · 초과 기록(흰수리 — 계기 띠 · 시간 한계 · 속도 · 운용 한계 · 출처)', 'kuhLimOpen', '교범 한계 리밋 limit 초과 넘음 exceedance 토크 TGT NG NP NR 오버토크 시간 한계 VNE 속도 출처 FLM HUMS'],
+  ['🛠 흰수리 계통 고장(연소 정지 · 재점화 · 과속 · 구동축 · 유압 E-PUMP · MGB 오일 · 꼬리로터 · 전기 버스 · 강풍 A 영역)', 'kuhSys2Open', '흰수리 계통 고장 엔진 연소 정지 flameout 재점화 relight 과속 overspeed 구동축 FADEC PMA 유압 E-PUMP 비상 펌프 저장조 RSVR MGB 오일 압력 꼬리로터 페달 고정 전기 버스 bus 배터리 바람 강풍 A 영역 zone ADC 피토 로터 시동 정지 바람 한계'],
   ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR REC 항적 GPX KML 로그북'],
   ['🛩 HUMS 변환(흰수리 HUMS → 강평 · GPX · KML)', 'humsPick', 'HUMS 험스 흰수리 KUH MFLIT 변환 GPX KML 비행자료 항적'],
   ['🎬 시나리오', 'toggleScenario', '시나리오 고장 비상 훈련 문제'],

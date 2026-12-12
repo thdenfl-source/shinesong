@@ -731,6 +731,7 @@ function simTrFailSet(mode) {
   try { if (typeof fdrNote === 'function') fdrNote(mode ? (mode === 'coax' ? 'KA-32 방향 조종 고장(페달 차동 피치)' : `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}`) : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
   if (mode === 'coax') uiToast('KA-32 방향 조종 고장 — 페달이 굳었다: 출력을 천천히 · 속도 40kt 넘게(꼬리날개) · 활주 착륙', 'err', 6000);
   else if (mode) uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000);
+  appHookRun('simTrFail', simTrFail);   // 기종 점검표 안내(흰수리 36g-kuhsys2.js)
 }
 function simTrFailStep(dt, onGnd) {
   if (!simTrFail || onGnd) { simTrYaw *= Math.max(0, 1 - dt * 2); return; }
@@ -835,7 +836,7 @@ function simTurbStep(dt, onGnd) {
   simTurb.p = k * 2.5 * (0.6 * Math.sin(t * 0.9 + 2) + 0.4 * Math.sin(t * 2.7));
 }
 // 유압(Bell HYD BOOST — 25-b206panel.js b206HydOn) — 없으면 1 보다 작게(조종 반응 · 굼뜸)
-function simHydK() { try { return acB206() && typeof b206HydOn === 'function' && !b206HydOn() ? TUNE.hydOffK : 1; } catch (e) { return 1; } }
+function simHydK() { let k = 1; try { k = acB206() && typeof b206HydOn === 'function' && !b206HydOn() ? TUNE.hydOffK : 1; } catch (e) { _swallow(e); } return appHookPipe('simHydK', k); }   // 흰수리 두 계통 상실(36g-kuhsys2.js)
 // 무게중심(Bell W&B) — 기준(110in)보다 뒤면 기수가 들리고, 앞이면 숙는다(°)
 function simCgPitch() { try { return acB206() && typeof b206Cg === 'function' ? clamp((b206Cg() - TUNE.cgPitch.ref) * TUNE.cgPitch.k, -TUNE.cgPitch.max, TUNE.cgPitch.max) : 0; } catch (e) { return 0; } }
 function simB206Hazards(dt, a, onGnd) {
