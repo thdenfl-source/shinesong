@@ -741,10 +741,10 @@ function ckMapDraw(g, x, y, w, h, opt = {}) {
   const wps = (S.wps || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
   if (wps.length) {
     const pts = wps.map(p => P(p.lat, p.lon));
-    g.strokeStyle = '#ff40ff'; g.lineWidth = 2; g.beginPath();
-    pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+    const line = ll => { g.beginPath(); ll.forEach(([la, lo], i) => { const [px, py] = P(la, lo); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); };
+    g.strokeStyle = '#ff40ff'; g.lineWidth = 2; line(fplPathPts(wps));   // 아크 다리는 원호로(MAP 과 같은 길)
     const ai = S.awp;
-    if (ai > 0 && ai < pts.length) { g.lineWidth = 4; g.beginPath(); g.moveTo(...pts[ai - 1]); g.lineTo(...pts[ai]); g.stroke(); }
+    if (ai > 0 && ai < pts.length) { g.lineWidth = 4; line(fplLegPts(wps, ai)); }
     g.font = `bold ${fs * 0.9}px Arial`; g.textAlign = 'left';
     pts.forEach(([px, py], i) => {
       g.fillStyle = i === ai ? '#ff40ff' : '#fff';

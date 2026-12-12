@@ -147,6 +147,24 @@ function arcPoints(fromLat, fromLon, toLat, toLon, clat, clon, dir, n) {
   }
   return pts;
 }
+// 비행계획을 그릴 점(위경도) — 아크 다리(wps[i].arc · DME 아크 · RF)는 원호 그대로(MAP 의 항로선 · arcPoints 와 같은 길).
+//   MFD · GNS 430 · CN-235 · S-92 · 임무 지도처럼 캔버스에 항로를 그리는 곳은 두 점을 직선으로 잇지 말고 이것을 쓴다.
+// fplLegPts(wps, i) — i-1 → i 한 다리 · fplPathPts(wps, i0) — i0 번째부터 끝까지 한 줄(좌표 없는 점은 건너뛴다)
+function fplLegPts(wps, i, n = 24) {
+  const a = wps[i - 1], b = wps[i];
+  if (!a || !b) return [];
+  return b.arc ? arcPoints(a.lat, a.lon, b.lat, b.lon, b.arc.clat, b.arc.clon, b.arc.dir, n) : [[a.lat, a.lon], [b.lat, b.lon]];
+}
+function fplPathPts(wps, i0 = 0, n = 24) {
+  const out = [];
+  for (let i = Math.max(0, i0); i < wps.length; i++) {
+    const w = wps[i], p = wps[i - 1];
+    if (!w || !Number.isFinite(w.lat) || !Number.isFinite(w.lon)) continue;
+    const arc = i > i0 && w.arc && p && Number.isFinite(p.lat) ? fplLegPts(wps, i, n) : null;
+    if (arc && arc.length > 1) out.push(...arc.slice(1)); else out.push([w.lat, w.lon]);
+  }
+  return out;
+}
 function crossTrack(la1,lo1,la2,lo2,laA,loA) {
   const d13=distance(la1,lo1,laA,loA);
   const t12=bearing(la1,lo1,la2,lo2)*D2R;

@@ -647,7 +647,10 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
                                 : activeCrs();
           // Fly Over 지점(CDU Waypoint Options)은 앞당겨 돌지 않고 지점 위를 지난 뒤 다음 레그로
           const anticipateDist = S.wps[S.awp].flyOver ? 0.15 : flyByAnticipationDist(nextLegCrs, curLegCrs);
-          if (S.dtw < anticipateDist) { selectWP(S.awp + 1); }
+          // 코스 방향으로 남은 거리(웨이포인트 옆을 지나면 0) — NAV 는 웨이포인트로 직행하지 않고 정한 각으로 구간을 잡으므로(01b navFmsIcptAng)
+          //   코스 밖에서 다가가도 실기 FMS 처럼 웨이포인트 옆(abeam)에서 다음 구간으로 넘어간다 · 아크 구간은 종전대로 곧은 거리
+          const _atd = _cl && _cl.arc ? S.dtw : S.dtw * Math.cos(normAS(S.brg - curLegCrs) * D2R);
+          if (_atd < anticipateDist) { selectWP(S.awp + 1); }
         } else if (S.dtw < 0.25) {
           if (S.awp + 1 < S.wps.length) {
             selectWP(S.awp + 1);

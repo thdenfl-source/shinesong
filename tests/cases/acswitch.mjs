@@ -5,6 +5,16 @@ export const name = '기종 바꾸기 · Cockpit';
 
 export async function run(page, t) {
   const ready = () => page.waitForFunction(() => typeof S === 'object' && typeof window.gateLocked === 'boolean', null, { timeout: 30000 });
+  // 조건이 설 때까지(ms 안) — 기다리는 사이 페이지가 한 번 더 바뀌어도(문맥이 사라져도) 새 페이지에서 이어 기다린다
+  //   (예전엔 20초 한 번 · 문맥이 사라지면 곧바로 넘어가 아직 뜨지 않은 페이지를 읽었다 — CI 첫 묶음에서 as565:false 한 번)
+  const until = async (fn, ms) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      try { await page.waitForFunction(fn, null, { timeout: Math.max(1000, end - Date.now()) }); return true; }
+      catch (e) { if (!/context was destroyed|navigat/i.test(String(e && e.message))) return false; }
+    }
+    return false;
+  };
   const res = [];
   for (const ac of ['cn235', 'as565', 'aw189']) {
     await Promise.all([page.waitForNavigation({ timeout: 20000 }).catch(() => {}), page.evaluate(() => { window.uiConfirm = () => Promise.resolve(true); goStartScreen(); }).catch(() => {})]);
@@ -13,11 +23,15 @@ export async function run(page, t) {
     await page.evaluate(a => document.querySelector(`.gate-ac-btn[data-ac="${a}"]`).click(), ac);
     await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => {}), page.evaluate(() => document.getElementById('gate-mode-cockpit').click())]);
     await ready();
-    await page.waitForFunction(() => window._cockpitOn === true && _soloActive && _soloCurrent === 'm3d', null, { timeout: 20000 }).catch(() => {});
-    res.push(await page.evaluate(() => ({ ac: AC_TYPE, locked: window.gateLocked, ck: !!window._cockpitOn, solo: _soloActive && _soloCurrent, url: location.search, hand: localStorage.getItem('vfrHandoff') })));
+    // 고른 화면이 자리 잡을 때까지(14b-simgnd.js startModeApply 가 vfrStartDone 을 적는다) — 바쁜 CI 에서도 넉넉히 45초
+    await until(() => typeof S === 'object' && window.vfrStartDone && window._cockpitOn === true && _soloActive && _soloCurrent === 'm3d', 45000);
+    await ready();
+    res.push(await page.evaluate(() => ({ ac: AC_TYPE, locked: window.gateLocked, ck: !!window._cockpitOn, solo: _soloActive && _soloCurrent, url: location.search, hand: localStorage.getItem('vfrHandoff'),
+      done: window.vfrStartDone || '-', mode: sessionStorage.getItem('vfrStartMode') || '-' })));
   }
+  const why = r => r.solo === 'm3d' ? '' : `[잠금 ${r.locked} · 화면 ${r.mode} · 시작 ${r.done} · ck ${r.ck}]`;
   t.ok(res.every((r, i) => r.ac === ['cn235', 'as565', 'aw189'][i] && !r.locked && r.ck && r.solo === 'm3d' && !/[?&](h|start|ac)=/.test(r.url) && !r.hand),
-    `기종을 바꾸며 Cockpit Mode — 세 번 다 그 기종의 Cockpit 으로 · 주소 · 표는 지운다 (${res.map(r => `${r.ac}:${r.solo}`).join(' · ')})`);
+    `기종을 바꾸며 Cockpit Mode — 세 번 다 그 기종의 Cockpit 으로 · 주소 · 표는 지운다 (${res.map(r => `${r.ac}:${r.solo}${why(r)}`).join(' · ')})`);
   // 주소만으로 흉내 — 잠금이 안 풀린 새 탭
   const tb = await page.context().browser().newPage();   // 새 컨텍스트 — 저장소가 비어 잠금이 안 풀린 탭
   const u = new URL(page.url()); u.search = '?h=fake123&start=cockpit&ac=cn235';
