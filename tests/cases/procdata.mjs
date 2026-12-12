@@ -12,12 +12,7 @@ const KOREA = { lat: [32.5, 39.5], lon: [124.0, 132.5] };   // 국내 AIP 가 �
 // (앱은 이런 경유점을 건너뛰므로 그 절차를 고르면 경로가 짧게 들어간다)
 // AIP 를 받아 채우면 여기서 지운다 — 그 전까지 새로 생기는 구멍만 걸러 낸다.
 const KNOWN_GAPS = new Set([
-  'RKPU/PU801', 'RKPU/PU802', 'RKPU/PU803', 'RKPU/PU851', 'RKPU/PU852', 'RKPU/PU853',
-  'RKTH/DORTI', 'RKTH/MARMI',
-  'RKTH/TH801', 'RKTH/TH802', 'RKTH/TH803', 'RKTH/TH804', 'RKTH/TH805', 'RKTH/TH806',
-  'RKTH/TH901', 'RKTH/TH902', 'RKTH/TH903', 'RKTH/TH904', 'RKTH/TH905', 'RKTH/TH906',
-  'RKTL/TL024', 'RKTL/TL025', 'RKTL/TL026', 'RKTL/TL034', 'RKTL/TL035',
-  'RKTL/TL121', 'RKTL/TL131', 'RKTL/TL222', 'RKTL/TL223', 'RKTL/TL232', 'RKTL/TL233',
+  // 2026-12: 울산 PU8xx · 포항경주 · 울진 TLxxx 를 AIP 코딩 표로 모두 채웠다
 ]);
 
 export async function run(page, t) {
@@ -37,9 +32,10 @@ export async function run(page, t) {
       for (const kind of ['sids', 'stars', 'approaches'])
         (a[kind] || []).forEach(p => procs.push({ icao, kind, name: p.name, rwy: p.rwy || '', wps: p.wps || [] }));
 
+    // 활주로 시단(RW01 …)은 공항마다 따로다 — 공항 이름을 붙여 본다
     procs.forEach(p => p.wps.forEach(w => {
       if (Number.isFinite(w.lat) && Number.isFinite(w.lon))
-        add(w.ident, w.lat, w.lon, `${p.icao}/${p.name}`);
+        add(/^RW\d/.test(w.ident) ? `${p.icao}/${w.ident}` : w.ident, w.lat, w.lon, `${p.icao}/${p.name}`);
     }));
     // 절차는 좌표를 생략하고 이름만 적어도 된다 — 앱이 픽스 DB 에서 찾아 쓴다
     // (_resolveWp). 그러니 "좌표 없음"은 그 조회까지 실패했을 때만 문제다.
@@ -155,7 +151,7 @@ export async function run(page, t) {
     const bad = [];
     for (const icao in IFR_DB) {
       for (const a of (IFR_DB[icao].approaches || [])) {
-        if (!/^ILS\s+Z\b/.test(a.name)) continue;
+        if (!/^ILS\s+Z\b/.test(a.name) || a.aip) continue;   // AIP 차트에서 옮긴 것(ifr-approaches.js)은 차트대로 — 서울 ILS Z RWY 20 은 TACAN D14 호로 들어간다
         (a.wps || []).forEach(w => { if (w.arc) bad.push(`${icao} ${a.name} ${w.ident}`); });
       }
     }

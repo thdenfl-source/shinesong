@@ -114,7 +114,7 @@ function _gnsProcApt(kind) {
   const n = gnsNearest('APT', 40).find(a => has(a.id)); return n ? n.id : '';
 }
 function _gnsLoadProc(kind, apt, proc) {
-  const pts = []; (proc.wps || []).forEach(wp => { try { const r = _resolveWp(wp); if (Number.isFinite(r.lat)) pts.push({ ident: r.ident, lat: r.lat, lon: r.lon, arc: r.arc, gnsProc: kind }); } catch (e) { _swallow(e); } });
+  const pts = []; (proc.wps || []).forEach(wp => { try { const r = _resolveWp(wp); if (Number.isFinite(r.lat)) pts.push({ ...procWpFpl(r), gnsProc: kind }); } catch (e) { _swallow(e); } });
   if (!pts.length) { gnsMsg(`${proc.name} — NO WAYPOINTS`); return false; }
   // 같은 종류로 불렀던 절차는 바꾼다(실기처럼 한 번에 하나)
   for (let i = S.wps.length - 1; i >= 0; i--) if (S.wps[i].gnsProc === kind) { S.wps.splice(i, 1); if (S.awp > i) S.awp--; else if (S.awp === i) S.awp = -1; if (S.fwp >= i) S.fwp = -1; }

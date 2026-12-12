@@ -20,7 +20,7 @@ var _startPicked = false;          // 창에서 공항을 골랐으면 load 때 
 //   (부하가 크면 load 때의 기본 공항 자리 잡기가 세트보다 늦게 돌아 기수를 활주로 방향으로 덮어쓰던 일)
 function _startSetPending() {
   try {
-    if (window._scnSetApplied || sessionStorage.getItem('scnPending')) return true;
+    if (window._scnSetApplied || /^#scnset=/.test(location.hash || '') || sessionStorage.getItem('scnPending')) return true;   // 주소 꼬리(30-scenario.js)
     const l = lsGet('scnPending', null), v = l && JSON.parse(l);   // 2분 안에 맡긴 것만(오래 남은 것은 무시)
     return !!(v && Date.now() - (v._t || 0) < 120000);
   } catch (e) { return !!window._scnSetApplied; }

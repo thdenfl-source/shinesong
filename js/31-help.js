@@ -106,6 +106,13 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'AIP 계기 접근 · 출발 절차 — 접근 203개(17개 공항) · SID 128개 · 김해 차트대로 · 공항 VOR 위치', ['FPL ＋ ADD APPROACH — AIP 차트(AD 2.24)의 ILS · LOC · VOR · TACAN · RNP 접근을 IAF 부터 시단 · 실패접근까지 고른다(포항경주 · 울산 · 대구 · 광주 · 무안 · 여수 · 군산 · 사천 · 제주 · 청주 · 원주 · 양양 · 인천 · 김포 · 서울 · 김해 · 정석)',
+    '웨이포인트마다 차트의 고도 제약(AT · 이상 · 이하)이 실린다 — VNAV 는 저절로 켜지지 않는다(켜면 그 고도를 따른다)',
+    'FPL ＋ ADD SID — 빠진 AIP SID 를 더했다(인천 · 김포 · 서울 · 제주 · 정석 · 양양 · 여수 · 군산 · 무안 재래식 VOR SID 등) · 광주 · 원주 · 김해 · 포항경주 · 대구 · 청주는 현행 AIP 에 없는 옛 SID 를 빼고 새 SID 로 바꿨다',
+    '재래식 SID 는 차트의 VOR/DME 점(예: KWA R037 D10)으로 · 울산 · 포항경주 · 울진 RNAV SID 의 비어 있던 경유점 좌표를 코딩 표로 채웠다 · 레이더 유도만 하는 RADAR 출발은 경유점이 없어 넣지 않았다',
+    '김해 — 예전 접근 자료(시단 · 경로가 차트와 달랐다)를 빼고 AIP 의 ILS X RWY 36L · RNP Y RWY 36R · VOR-C RWY 18L/R · RNP RWY 18R (AR) 로',
+    '공항 VOR/DME 위치를 AIP 대로 — 인천 NCN · WNG · 김포 KIP · 제주 YDM · 무안 MUN · 원주 HGS · 서울 KSM(새로)',
+    '접근을 고르면 NAV1 · NAV2 가 그 절차의 VOR · LOC 로 맞춰진다(접근절차 자동 튜닝) · 🔍 기능 찾기 「접근 절차」']],
   ['2026-12-12', 'CDU 실기 메뉴 4 — Utilities 14 · Avionics Settings 5탭 · Avionics Status · FMS Sensors · Config Mode', ['Utilities — 실기 14칸: Trip Statistics(오도미터 · 이번 비행 거리 · 비행/이동 시간 · 평균/최고 GS) · Trip Planning(항로 표 · 직접 넣기 — ETE · ETA · 필요/남는 연료 · 체공 · 항속 · 밀도 고도) · W&B(PERF) · Fuel(END) · Minimums(BARO/RA/OFF · 목적지 온도 · 저온 보정) · Timer(올리기/내리기 · 끝나면 TIMER EXPIRED) · Scheduled Messages(정해진 시각 알림) · Crew Profile(설정 묶음 저장) · GPS Status(위성 하늘 그림 · 신호 막대 · RAIM/끊김) · Backlight(AUTO · DAY · NVIS) · Screen Cleaning(2초 누르면 끝) · Setup · Initialization',
     'Avionics Settings(Utilities > Setup) — System(시각 UTC · 12/24시 · 지역 시차 · 도착 알림 거리) · Units · Alerts(접근 속도 · 예정 메시지 소리) · MFD Fields(데이터 막대 네 칸 — CDU 아래에 보임) · Audio(경고음 · 음량 · COM 간격)',
     'Avionics Status — LRU Info · Airframe · Database(AIRAC · Sync) · Data Link',

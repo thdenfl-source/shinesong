@@ -9,7 +9,7 @@ const APP_EDITION = (() => {
   try {
     const q = new URLSearchParams(location.search).get('edition');
     if (q === 'proc' || q === 'full') return q;
-    return /flightsimulator/i.test(location.href) ? 'proc' : 'full';
+    return /flightsimulator/i.test(location.host + location.pathname) ? 'proc' : 'full';   // 주소 꼬리(#scnset= 훈련 세트 등)는 보지 않는다
   } catch (e) { return 'full'; }
 })();
 // 사이클릭 피치 · 롤 잠금 — 두 판 모두 쓰지 않는다(예전 절차 훈련판 전용). 잠그면 자세는 4방향 비퍼 트림 · AFCS 로만.
