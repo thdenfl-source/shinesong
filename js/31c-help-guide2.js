@@ -385,6 +385,11 @@
 
 <h3>11. 흰수리 Cockpit · 교신</h3>
 <ul>
+  <li><b>교범 한계(🧰 → 📖 교범 한계 · 초과 기록)</b>: 계기 띠가 교범대로 — TQ(AEO 70 KIAS 위는 100% 넘으면 곧 빨강 · 아래는 100~114 노랑 · OEI 145/165 · 훈련 127/145 · 한 엔진이면 눈금 180) ·
+      TGT(AEO · OEI HI/LO · 훈련 HI/LO) · NG · NP · NR(동력 96~104 · NR 이 NP 보다 2% 넘게 높으면 무동력 88~110) · EOT · EOP · MGB · HYD P.
+      노랑 띠의 시간(TQ 5분 · 20초 · OEI 2.5분 · 12초 · TGT 30분 · 10분 · NP 12초 · NR 20초)을 넘기거나 빨강에 들면 <b>초과 기록</b>에 넘은 때 · 길이 · 최고값 · 허용을 넘긴 시간이 남고 강평 사건에도 적힙니다(CSV 저장).
+      속도 · 운용 한계(OEI · 착빙 VNE 120 · 측방/후진 35 kt · 탐조등 110 · 착륙등 130 · 와이퍼 110 · 80 KIAS 위 급한 페달 · 피치 30° · 롤 60°(착빙 30°) · 기압고도 · 외기 · 총중량)도 함께 봅니다.
+      '교범 한계 · 출처' 탭에서 값마다 교범 절을 볼 수 있습니다(쪽 · 개정은 원본 교범으로 확인해 적습니다).</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

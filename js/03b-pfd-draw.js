@@ -345,14 +345,14 @@ function drawTqGauge(x, y, w, h, vals) {
   ctx.save(); ctx.beginPath(); ctx.rect(x - 1, y - 8, w + 2, h + 9); ctx.clip();
   _engBox(x, y, w, h, 'TQ %');
 
-  let tq = 0, need = 60, over = false;
-  try { tq = tqShown(); need = tqRequired(); over = tqOver(); } catch (e) { _swallow(e); }
+  let tq = 0, need = 60, over = false, lc = TQ_LIMIT, lr = TQ_RED, tmax = TQ_MAX;
+  try { tq = tqShown(); need = tqRequired(); over = tqOver(); lc = tqLimitCont(); lr = tqLimitRed(); tmax = tqScaleMax(); } catch (e) { _swallow(e); }
   vals = Array.isArray(vals) && vals.length ? vals : [tq];
   const n = vals.length;
   const labW = 18;                                     // 오른쪽 이름표(HOV·Vy·MTA) 자리
   const colW = (w - 8 - labW) / n, barW = clamp(colW * 0.5, 6, 14);
   const barY = y + 30, barH = h - 36;
-  const vToY = v => barY + barH * (1 - clamp(v, 0, TQ_MAX) / TQ_MAX);
+  const vToY = v => barY + barH * (1 - clamp(v, 0, tmax) / tmax);   // 눈금 끝 — 흰수리 한 엔진(OEI · 훈련)은 180(01-state.js tqScaleMax)
   const cxs = vals.map((_, i) => x + 4 + colW * (i + 0.5));
 
   // 엔진 이름 · 숫자(든 구간의 색 — 녹색 구간이면 흰 글자)
@@ -369,9 +369,9 @@ function drawTqGauge(x, y, w, h, vals) {
     const x0 = cxs[0] - barW / 2, x1 = cxs[n - 1] + barW / 2;
     vals.forEach((v, i) => {
       const bx = cxs[i] - barW / 2, c = TQ_COLORS[tqBand(v)];
-      // 바탕 + 구간 — 0~100 녹색 · 100~113 노랑 · 113~ 빨강
+      // 바탕 + 구간 — 연속 한계까지 녹색 · 빨강 한계까지 노랑 · 그 위 빨강(흰수리는 교범 띠 — 36f-kuhlim.js)
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(bx, barY, barW, barH);
-      [[0, TQ_LIMIT, 'green'], [TQ_LIMIT, TQ_RED, 'yellow'], [TQ_RED, TQ_MAX, 'red']].forEach(([lo, hi, k]) => {
+      [[0, lc, 'green'], [lc, lr, 'yellow'], [lr, tmax, 'red']].forEach(([lo, hi, k]) => {
         ctx.fillStyle = TQ_COLORS[k].tint;
         ctx.fillRect(bx, vToY(hi), barW, vToY(lo) - vToY(hi));
       });
@@ -390,7 +390,7 @@ function drawTqGauge(x, y, w, h, vals) {
     try { vyTq = tqAtVy(); mta = mtaNow(); } catch (e) { _swallow(e); }
     const marks = [{ v: need, txt: 'HOV', col: '#ffcc44', w: 1.5 }];
     if (Number.isFinite(vyTq)) marks.push({ v: vyTq, txt: 'Vy', col: '#ffffff', w: 1.2 });
-    if (Number.isFinite(mta) && mta < TQ_MAX) marks.push({ v: mta, txt: 'MTA', col: '#00e5ff', w: 2 });
+    if (Number.isFinite(mta) && mta < tmax) marks.push({ v: mta, txt: 'MTA', col: '#00e5ff', w: 2 });
     marks.forEach(mk => {
       mk.y = Math.round(vToY(mk.v)) + 0.5;
       ctx.strokeStyle = mk.col; ctx.lineWidth = mk.w;
@@ -413,8 +413,8 @@ function drawTqGauge(x, y, w, h, vals) {
       ctx.closePath(); ctx.fill();
     }
 
-    // 구간 경계 — 연속 사용 한계(100%) 노란 선 · 오버토크(113%) 붉은 선
-    [[TQ_LIMIT, '#ffcc00'], [TQ_RED, '#ff4444']].forEach(([v, c]) => {
+    // 구간 경계 — 연속 사용 한계 노란 선 · 오버토크 붉은 선(같으면 붉은 선 하나)
+    (lc < lr ? [[lc, '#ffcc00'], [lr, '#ff4444']] : [[lr, '#ff4444']]).forEach(([v, c]) => {
       const ly = Math.round(vToY(v)) + 0.5;
       ctx.strokeStyle = c; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x0 - 2, ly); ctx.lineTo(x1 + 3, ly); ctx.stroke();

@@ -732,7 +732,8 @@ async function part2(page, t) {
   t.eq(gauge.val, true, `지금 토크 값이 숫자로 나온다 (${gauge.tq.toFixed(0)}%)`);
   t.eq(gauge.spdAbove, true, '속도계가 TQ 계기보다 위에 있다(속도계 아래가 TQ 다)');
 
-  // 구간 색 — 0~100% 녹색 · 100~113% 노랑 · 113~125% 빨강(오버토크)
+  // 구간 색 — 0~100% 녹색 · 100~114% 노랑 · 114% 위 빨강(오버토크) — 흰수리 교범: 70 KIAS 아래의 띠(36f-kuhlim.js)
+  //   70 KIAS 위에서는 노랑 없이 100% 넘으면 곧 빨강이다
   // 막대는 지금 값이 든 구간의 색으로 칠하고, 숫자는 녹색 구간이면 흰 글자·그 밖은 구간 색이다.
   const over = await page.evaluate(`(() => {
     (${SETUP.toString()})();
@@ -761,19 +762,25 @@ async function part2(page, t) {
                warn: g.rows.some(r => r.t === 'OVER TQ'), over: tqOver(), band: tqBand(v),
                bars: g.rects.map(r => String(r.col).toLowerCase()) };
     };
-    return { g: at(80), y: at(110), r: at(118), max: TQ_MAX, lim: [TQ_LIMIT, TQ_RED] };
+    const spd0 = S.spd; S.spd = 40;
+    const o = { g: at(80), y: at(110), r: at(118), max: tqScaleMax(), lim: [tqLimitCont(), tqLimitRed()] };
+    S.spd = 80; o.fast = at(105); o.limFast = [tqLimitCont(), tqLimitRed()];
+    S.spd = spd0;
+    return o;
   })()`);
   t.eq(over.max, 140, '계기 눈금은 140%(레버 맨 위)까지다');
-  t.eq(JSON.stringify(over.lim), '[100,113]', '구간 경계는 100% · 113% 다');
+  t.eq(JSON.stringify(over.lim), '[100,114]', '구간 경계는 100% · 114% 다(70 KIAS 아래)');
+  t.ok(JSON.stringify(over.limFast) === '[100,100]' && over.fast.band === 'red' && over.fast.over && over.fast.num === '#ff5555',
+    `70 KIAS 위에서는 100% 넘으면 곧 빨강 · OVER TQ (105% → ${over.fast.band} · ${over.fast.num})`);
   t.ok(over.g.band === 'green' && over.g.bars.includes('#22dd55') && !over.g.bars.includes('#00e5ff'),
     `0~100% 는 녹색 막대다 — 종전 청록색이 아니다 (80% → ${over.g.band})`);
   t.eq(over.g.num, '#ffffff', `녹색 구간에서는 흰 숫자다 (${over.g.num})`);
   t.ok(!over.g.warn && !over.g.over, '녹색 구간에서는 경고가 없다');
   t.ok(over.y.band === 'yellow' && over.y.bars.includes('#ffcc00') && over.y.num === '#ffcc00',
-    `100~113% 는 노란 막대·노란 숫자다 (110% → ${over.y.num})`);
+    `100~114% 는 노란 막대·노란 숫자다 (110% → ${over.y.num})`);
   t.ok(!over.y.warn && !over.y.over, '노란 구간은 주의일 뿐 OVER TQ 는 아니다');
   t.ok(over.r.band === 'red' && over.r.bars.includes('#ff4444') && over.r.num === '#ff5555',
-    `113~125% 는 빨간 막대·빨간 숫자다 (118% → ${over.r.num})`);
+    `114% 위는 빨간 막대·빨간 숫자다 (118% → ${over.r.num})`);
   t.ok(over.r.warn && over.r.over, '빨간 구간에서는 OVER TQ 경고가 뜨고 상태로도 오버토크다');
   t.ok(['rgba(0,200,80,0.16)', 'rgba(255,204,0,0.22)', 'rgba(255,60,60,0.25)']
          .every(c => over.g.bars.includes(c.replace(/,/g, ', ')) || over.g.bars.includes(c)),
@@ -1478,7 +1485,7 @@ async function part3(page, t) {
     _ax(3, 0); fly(4);                          // 가운데
     const mid = S.tq;
     _ax(3, 1); fly(4);                          // 맨 위
-    const up = { tq: S.tq, over: tqOver(), band: tqBand(), cmd: simTqCmd, mta: mtaNow(), low: simRpmLow() };
+    const up = { tq: S.tq, over: tqOver(), band: tqBand(), cmd: simTqCmd, mta: mtaNow(), low: simRpmLow(), red: tqLimitRed() };
     return { down, mid, up, lbl: joyAxLabel('coll') };
   })()`);
   t.eq(trim.rolled.axis, 0, '레버식은 중립을 빼지 않는다 — 자리 그대로 읽는다');
@@ -1488,8 +1495,8 @@ async function part3(page, t) {
   t.ok(Math.abs(lever.up.cmd - 140) < 0.5, `맨 위는 140% 다 (레버 ${lever.up.cmd.toFixed(0)}%)`);
   t.ok(Math.abs(lever.up.tq - lever.up.mta) < 1 && lever.up.low,
     `토크는 그날의 MTA 에서 멈추고 RPM LOW 다 (${lever.up.tq.toFixed(0)}% · MTA ${lever.up.mta.toFixed(0)}%)`);
-  t.ok(lever.up.band === 'red' && lever.up.over,
-    `MTA(${lever.up.mta.toFixed(0)}%)가 113% 를 넘는 날은 빨간 구간(오버토크)까지 쓴다 (${lever.up.band})`);
+  t.ok(lever.up.mta > lever.up.red + 0.5 ? lever.up.band === 'red' && lever.up.over : lever.up.band !== 'red',
+    `MTA(${lever.up.mta.toFixed(0)}%)가 빨강 한계(${lever.up.red}%)를 넘는 날은 빨간 구간(오버토크)까지 쓴다 (${lever.up.band})`);
   t.ok(lever.lbl.includes('레버식'), `설정에도 그렇게 적힌다 (${lever.lbl})`);
 
   // 가운데로 돌아오는 축이면 종전대로 호버 토크 기준이다

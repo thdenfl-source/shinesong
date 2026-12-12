@@ -412,7 +412,9 @@ function drawOeiVert(g, cx, y0, step, fs) {
   const lines = o.cont ? ['OEI', 'CONT'] : ['OEI', o.mode === 'LOW' ? 'LO' : 'HI', t];
   g.save(); g.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   g.fillStyle = o.cont ? '#ffffff' : o.band ? '#ffb000' : '#ffffff';
-  lines.forEach((s, i) => g.fillText(s, cx, y0 + fs + i * step));
+  // 마지막 5초는 남은 시간을 깜빡인다(교범 EIS — OEI TIME) · 다 쓰면 CONT
+  const blink = !o.cont && o.left <= 5 && Math.floor(performance.now() / 400) % 2 === 1;
+  lines.forEach((s, i) => { if (!(blink && i === 2)) g.fillText(s, cx, y0 + fs + i * step); });
   g.restore();
   return o;
 }
@@ -424,17 +426,19 @@ function drawEnginePanel(x, y, w, h) {
   const m = 4, half = (w - m * 3) / 2;
   // 위: TGT · NG 숫자
   const th = clamp(h * 0.2, 36, 50);
-  const num = (bx, title, l1, l2, v1, v2, dec) => {
+  // 숫자 색 — 흰수리는 교범 띠(36f-kuhlim.js kuhEisBand · 노랑 · 빨강), 그 밖은 흰색
+  const kcol = (p, v) => { if (!KUH_HUMS || typeof kuhEisBand !== 'function') return '#ffffff'; const b = kuhEisBand(p, v, P); return b === 'r' ? '#ff5555' : b === 'y' ? '#ffcc00' : '#ffffff'; };
+  const num = (bx, title, l1, l2, v1, v2, dec, p) => {
     _engBox(bx, y + 9, half, th, title);
     ctx.font = 'bold 8px Helvetica Neue, Arial, sans-serif'; ctx.fillStyle = '#c6ced6';
     ctx.textAlign = 'left'; ctx.fillText(l1, bx + 3, y + 22);
     ctx.textAlign = 'right'; ctx.fillText(l2, bx + half - 3, y + 22);
-    ctx.font = `bold ${clamp(half * 0.17, 10, 14)}px Helvetica Neue, Arial, sans-serif`; ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'left'; ctx.fillText(v1.toFixed(dec), bx + 3, y + 9 + th - 6);
-    ctx.textAlign = 'right'; ctx.fillText(v2.toFixed(dec), bx + half - 3, y + 9 + th - 6);
+    ctx.font = `bold ${clamp(half * 0.17, 10, 14)}px Helvetica Neue, Arial, sans-serif`;
+    ctx.fillStyle = kcol(p, v1); ctx.textAlign = 'left'; ctx.fillText(v1.toFixed(dec), bx + 3, y + 9 + th - 6);
+    ctx.fillStyle = kcol(p, v2); ctx.textAlign = 'right'; ctx.fillText(v2.toFixed(dec), bx + half - 3, y + 9 + th - 6);
   };
-  num(x + m, 'TGT °C', 'TGT1', 'TGT2', P.e1.tgt, P.e2.tgt, 0);
-  num(x + m * 2 + half, 'NG %', 'NG1', 'NG2', P.e1.ng, P.e2.ng, 1);
+  num(x + m, 'TGT °C', 'TGT1', 'TGT2', P.e1.tgt, P.e2.tgt, 0, 'tgt');
+  num(x + m * 2 + half, 'NG %', 'NG1', 'NG2', P.e1.ng, P.e2.ng, 1, 'ng');
   { const bx = x + m * 2 + half, fs = clamp((th - 6) / 5.6, 6, 8), st = fs * 1.1;   // 시동 중 — NG 숫자 옆 세로 START
     if (engStarting(1)) drawStartVert(ctx, bx + half / 2 + (engStarting(2) ? -3 : 1), y + 11, st, fs);   // NG1 숫자와 NG2 숫자 사이
     if (engStarting(2)) drawStartVert(ctx, bx + half / 2 + (engStarting(1) ? 5 : 1), y + 11, st, fs);
@@ -513,13 +517,17 @@ function drawNpNr(x, y, w, h, P) {
   const n = vals.length, colW = (w - 8) / n, barW = clamp(colW * 0.45, 6, 14);
   const top = y + 30, bot = y + h - 6, bh = bot - top;
   const vToY = v => bot - bh * clamp(v, 0, NPNR_MAX) / NPNR_MAX;
+  const kuh = KUH_HUMS && typeof kuhEisBand === 'function';
   vals.forEach(([lbl, v], i) => {
     const cx = x + 4 + colW * (i + 0.5);
     ctx.font = 'bold 8px Helvetica Neue, Arial, sans-serif'; ctx.fillStyle = '#c6ced6'; ctx.textAlign = 'center';
     ctx.fillText(lbl, cx, y + 13);
     ctx.font = `bold ${clamp(colW * 0.38, 9, 13)}px Helvetica Neue, Arial, sans-serif`;
     // NR 은 자동회전 RPM 수정표의 띠(녹 88~110 · 황 84~88/110~114 · 적) · NP 는 106% 넘으면 빨강
-    const band = lbl === 'NR' ? (v > NR_HIGH_RED || v < NR_LOW_RED ? 'red' : v > NR_HIGH || v < NR_LOW_YEL ? 'yel' : 'ok') : (v > 106 ? 'red' : 'ok');
+    // 흰수리는 교범 띠(36f-kuhlim.js) — NP 녹 ≤104 · 황 104~119 · 적 >119 / NR 동력 96~104 · 무동력(NR ≥ NP+2) 88~110 · 황 84~88 · 110~114
+    //   (로터가 50% 아래로 서 있거나 도는 중이면 색을 넣지 않는다 — 시동 · 멈춤)
+    const kb = kuh ? (lbl === 'NR' && v < 50 ? 'g' : kuhEisBand(lbl === 'NR' ? 'nr' : 'np', v, P)) : null;
+    const band = kb ? { g: 'ok', y: 'yel', r: 'red' }[kb] : lbl === 'NR' ? (v > NR_HIGH_RED || v < NR_LOW_RED ? 'red' : v > NR_HIGH || v < NR_LOW_YEL ? 'yel' : 'ok') : (v > 106 ? 'red' : 'ok');
     const warn = band === 'red';
     ctx.fillStyle = band === 'red' ? '#ff5555' : band === 'yel' ? '#ffcc00' : '#ffffff';
     ctx.fillText(Math.round(v), cx, y + 26);
@@ -530,7 +538,8 @@ function drawNpNr(x, y, w, h, P) {
       ctx.fillStyle = band === 'red' ? '#ff4444' : band === 'yel' ? '#ffcc00' : '#22dd55';
       ctx.fillRect(bx + 1, vToY(v), barW - 2, bot - vToY(v));
       const line = (lv, c) => { const ly = Math.round(vToY(lv)) + 0.5; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 2, ly); ctx.lineTo(bx + barW + 2, ly); ctx.stroke(); ctx.lineWidth = 1; };
-      if (lbl === 'NR') { line(NR_HIGH_RED, '#ff4444'); line(NR_HIGH, '#ffcc00'); line(NR_LOW_YEL, '#ffcc00'); line(NR_LOW_RED, '#ff4444'); }
+      if (kuh) { kuhEisScale(lbl === 'NR' ? 'nr' : 'np', P).lines.forEach(([lv, c]) => line(lv, c)); if (lbl !== 'NR') line(100, '#ffffff'); }
+      else if (lbl === 'NR') { line(NR_HIGH_RED, '#ff4444'); line(NR_HIGH, '#ffcc00'); line(NR_LOW_YEL, '#ffcc00'); line(NR_LOW_RED, '#ff4444'); }
       else { line(106, '#ff4444'); line(100, '#ffffff'); }
     }
   });
