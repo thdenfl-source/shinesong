@@ -722,16 +722,38 @@ function _bump(x, c, w) { const d = Math.abs(((x - c + 540) % 360) - 180); retur
 //   'drive' — 구동 상실: 페달이 듣지 않고, 주로터 토크의 반작용으로 기수가 돈다(토크가 클수록 · 느릴수록 빠르게).
 //             앞으로 40kt 넘게 날면 꼬리날개(수직안정판)가 바람개비처럼 잡아 준다. 엔진 출력을 줄이면(오토로테이션) 멎는다.
 //   'fixed'  — 피치 고정: 페달이 그 자리에 굳는다. 고장 때 토크보다 출력을 올리면 반작용 쪽으로, 내리면 반대쪽으로 돈다.
+//   'fixedL' — 좌 페달 고정(낮은 피치 · FLM 3.3 · CL p.62): 굳은 피치가 낮아 TUNE.trFail.fixLoTq 보다 출력을 올리면 반작용 쪽(흰수리 기수 좌)으로 —
+//              75 KIAS 얕은 각 · 정풍/우전방풍 · 15~20 ft 에서 감속 · 활주 착륙
+//   'fixedR' — 우 페달 고정(높은 피치): 굳은 피치가 높아 fixHiTq 아래 출력이면 반대쪽(기수 우)으로 — 좌경사(편요 20° 안) · 컬렉티브를 올려 정대
+//   'cable'  — T/R CABLE(4개 절단 · 페달 불능): 피치가 스프링 중립으로 — 25~110 KIAS 는 기수 우 · 25 아래 · 125 위는 기수 좌(사이는 잇는다) ·
+//              피치가 굳어도 컬렉티브는 다 쓸 수 있고 출력을 바꾼 만큼(ΔTQ) 반작용 요가 더해진다 — 활주 착륙(PRACTICABLE)
 let simTrFail = null, _trFailTq = 0, simTrYaw = 0, _simLastDt = 0.05;
+const SIM_TR_NAME = { drive: '구동 상실', fixed: '피치 고정', fixedL: '좌 페달 고정(낮은 피치)', fixedR: '우 페달 고정(높은 피치)', cable: 'T/R CABLE(4개 절단)' };
 function simTrFailSet(mode) {
   // KA-32(동축 반전) — 꼬리로터가 없다. 그 기종의 방향 조종은 위 · 아래 로터 피치 차(페달) — 이것이 굳는 'coax'(방향 조종 고장)만 걸린다
   if (mode && simCoax() && mode !== 'coax') { uiToast('KA-32 는 꼬리로터가 없습니다(동축 반전) — 대신 방향 조종 고장(페달 차동 피치)을 거십시오', 'warn', 3000); mode = null; }
   if (mode === 'coax' && !simCoax()) mode = null;
-  simTrFail = mode || null; _trFailTq = S.tq; simTrYaw = 0;
-  try { if (typeof fdrNote === 'function') fdrNote(mode ? (mode === 'coax' ? 'KA-32 방향 조종 고장(페달 차동 피치)' : `꼬리로터 고장 — ${mode === 'drive' ? '구동 상실' : '피치 고정'}`) : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
+  if (mode && mode !== 'coax' && !SIM_TR_NAME[mode]) mode = null;
+  simTrFail = mode || null; simTrYaw = 0;
+  const T = TUNE.trFail;
+  _trFailTq = mode === 'fixedL' ? T.fixLoTq : mode === 'fixedR' ? T.fixHiTq : S.tq;   // 낮은 · 높은 피치로 굳으면 그 피치가 맞서는 출력
+  try { if (typeof fdrNote === 'function') fdrNote(mode ? (mode === 'coax' ? 'KA-32 방향 조종 고장(페달 차동 피치)' : `꼬리로터 고장 — ${SIM_TR_NAME[mode]}`) : '꼬리로터 고장 풀림', mode ? 'err' : ''); } catch (e) { _swallow(e); }
   if (mode === 'coax') uiToast('KA-32 방향 조종 고장 — 페달이 굳었다: 출력을 천천히 · 속도 40kt 넘게(꼬리날개) · 활주 착륙', 'err', 6000);
-  else if (mode) uiToast(mode === 'drive' ? '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션' : '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)', 'err', 5000);
+  else if (mode) uiToast({ drive: '꼬리로터 구동 상실 — 기수가 돈다: 속도를 붙이거나(40kt↑) 출력을 줄여 오토로테이션',
+    fixed: '꼬리로터 피치 고정 — 출력으로 기수를 맞춘다(올리면 반작용 쪽 · 내리면 반대)',
+    fixedL: '좌 페달 고정(낮은 피치) — 출력을 올리면 기수가 반작용 쪽으로: 얕은 각 · 활주 착륙',
+    fixedR: '우 페달 고정(높은 피치) — 출력이 낮으면 기수가 반대쪽으로: 컬렉티브를 올려 정대',
+    cable: 'T/R CABLE — 페달이 듣지 않는다: 25~110 KIAS 기수 우 · 저속 · 고속 기수 좌 · 컬렉티브로 맞춘다' }[mode], 'err', 5000);
   appHookRun('simTrFail', simTrFail);   // 기종 점검표 안내(흰수리 36g-kuhsys2.js)
+}
+// T/R CABLE — 속도에 따라 피치 중립이 내는 기수 쪽: +1 반작용 쪽(흰수리 좌) · −1 반대쪽(우) · 경계(25 · 110~125 KIAS)는 잇는다
+function simTrCableSide(V) {
+  const T = TUNE.trFail;
+  if (V <= T.cableLo) return 1;
+  if (V < T.cableLo + T.cableBlend) return 1 - 2 * (V - T.cableLo) / T.cableBlend;
+  if (V <= T.cableHi) return -1;
+  if (V < T.cableHi2) return -1 + 2 * (V - T.cableHi) / (T.cableHi2 - T.cableHi);
+  return 1;
 }
 function simTrFailStep(dt, onGnd) {
   if (!simTrFail || onGnd) { simTrYaw *= Math.max(0, 1 - dt * 2); return; }
@@ -741,7 +763,10 @@ function simTrFailStep(dt, onGnd) {
   if (simTrFail === 'drive') tgt = dir * (S.tq / 100) * T.driveRate * (1 - T.driveVane * vane);
   // 동축 방향 조종 고장 — 페달(차동 피치)이 굳어 고장 때 출력에서 벗어난 만큼 위 · 아래 로터 돌림힘이 어긋난다. 쌍꼬리날개가 속도에서 잡는다
   else if (simTrFail === 'coax') tgt = (S.tq - _trFailTq) * T.coaxK * (1 - T.coaxVane * vane);
-  else tgt = dir * (S.tq - _trFailTq) * T.fixedK * (1 - T.fixedVane * vane);
+  else {
+    tgt = dir * (S.tq - _trFailTq) * T.fixedK * (1 - T.fixedVane * vane);
+    if (simTrFail === 'cable') tgt = tgt * T.cableTqK + dir * simTrCableSide(V) * T.cableYaw * (1 - T.cableVane * vane);
+  }
   simTrYaw += (tgt - simTrYaw) * Math.min(1, dt / 1.0);
   if (Math.abs(simTrYaw) > 0.05) { S.hdg = normA(S.hdg + simTrYaw * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; }
 }

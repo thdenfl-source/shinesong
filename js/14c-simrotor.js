@@ -114,7 +114,7 @@ function simVne(altFt = S.alt) {
 // 흰수리 한 엔진(OEI · 훈련 포함)이면 120 KIAS(FLM 1.2.3) · 착빙 조건이면 120 KIAS(FLM 1.2.8) — 값은 36f-kuhlim.js 한계 표
 function simVneLim() {
   let v = simVne();
-  try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().fail) v = Math.min(v, 130); } catch (e) { _swallow(e); }
+  try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().vne130) v = Math.min(v, 130); } catch (e) { _swallow(e); }   // AFCS FAIL · 축 상실 · SEMA 고장 — 130 이내
   try {
     if (KUH_HUMS && typeof kuhLimV === 'function') {
       if (simModeOn && simEng === 1) v = Math.min(v, kuhLimV('vOei'));

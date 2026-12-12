@@ -1127,15 +1127,26 @@ function drawFMA(x, y, w) {
   const armed  = [leftArm, (typeof navArmed !== 'undefined' && navArmed && !navApOn) ? 'NAV' : '', ''];   // NAVD CPL 무장 — 지금 롤 모드 옆에 흰 NAV
   // AFCS 가용성(23-afcs.js afcsAxes) — AP1·AP2 모두 OFF · TRIM FEEL REL · AUTO TRIM OFF · AHRS BACKUP 이면
   // 그 축이 기본 안정 증대(SAS)로 내려가 황색 SAS. AFCS FAIL(DC 전원 없음)이면 세 칸 모두 꺼진다.
+  // 교범 보완 ⑨ — AFCS FAIL(APM 둘 · DC 는 있음)이면 세 칸 OFF · 축 상실(SEMA 둘 · COLL LINK)이면 그 칸 SAS 를
+  //   적색으로 10초 점멸한 뒤 황색으로 고정한다(FLM 3.8.5~3.8.9)
+  const warn = [false, false, false];
   try {
     if (typeof afcsAxes === 'function') {
       const A = afcsAxes();
       for (let i = 0; i < 3; i++) {
-        if (A.fail) { active[i] = false; armed[i] = ''; }
-        else if (A.sas[i]) { modes[i] = 'SAS'; active[i] = true; armed[i] = ''; }
+        if (A.fail) { if (A.dc) { modes[i] = 'OFF'; active[i] = true; warn[i] = true; } else active[i] = false; armed[i] = ''; }
+        else if (A.sas[i]) { modes[i] = 'SAS'; active[i] = true; armed[i] = ''; warn[i] = !!(A.lost && A.lost[i]); }
       }
     }
   } catch (e) { _swallow(e); }
+  const nowW = performance.now(), warnCol = [null, null, null], warnHide = [false, false, false];
+  for (let i = 0; i < 3; i++) {
+    if (!warn[i]) { _fmaWarnT[i] = null; continue; }
+    if (_fmaWarnT[i] == null || _fmaWarnL[i] !== modes[i]) { _fmaWarnT[i] = nowW; _fmaWarnL[i] = modes[i]; }   // 글이 바뀌면(SAS → OFF) 다시 10초
+    const dt = nowW - _fmaWarnT[i];
+    if (dt < FMA_FLASH_MS) { warnCol[i] = '#ff3030'; warnHide[i] = Math.floor(dt / 500) % 2 === 1; }
+    else warnCol[i] = '#ffb000';
+  }
 
   // T/D to H 중 45kt 밑 — 롤 축(HDG·NAV)이 성능이 줄었다는 주의(황색)
   const midAmber = (typeof tdRollAmber === 'function') && tdRollAmber();
@@ -1183,11 +1194,11 @@ function drawFMA(x, y, w) {
       ctx.fillText(armed[i], px, ty);
       ctx.font = mainF; ctx.textAlign = 'center';
     } else {
-      ctx.fillStyle = modeColor(modes[i], on, i);
+      ctx.fillStyle = warnCol[i] || modeColor(modes[i], on, i);
       // 칸이 좁아졌으니 넘치는 글자(GS/NAV · TDOWN 등)는 칸에 맞춰 조금 줄인다
       const f0 = ctx.font, mw = ctx.measureText(modes[i]).width, room = cellW - 4;
       if (mw > room) { const px0 = parseFloat(f0.match(/(\d+(?:\.\d+)?)px/)[1]); ctx.font = f0.replace(/\d+(?:\.\d+)?px/, Math.max(6, px0 * room / mw).toFixed(1) + 'px'); }
-      ctx.fillText(modes[i], bx + cellW / 2, ty);
+      if (!warnHide[i]) ctx.fillText(modes[i], bx + cellW / 2, ty);
       ctx.font = f0;
     }
     // 모드가 바뀌어 걸리면 10초 동안 네 귀퉁이 상자가 깜빡인다 — 녹색(걸림) · 황색(SAS · 성능 저하)
@@ -1226,7 +1237,7 @@ function drawFMA(x, y, w) {
   ctx.restore();
 }
 const FMA_FLASH_MS = 10000;
-const _fmaPrev = [], _fmaFlash = [null, null, null];
+const _fmaPrev = [], _fmaFlash = [null, null, null], _fmaWarnT = [null, null, null], _fmaWarnL = ['', '', ''];   // 적색 점멸 시작 시각 · 그때 글(교범 보완 ⑨)
 // HDG 선회 방향(화살표) — HDG 가 잡고 돌고 있을 때만
 function pfdHdgTurnDir() {
   try { return (hdgSelOn && rollApOn && !navApOn && !gspdOn && typeof hdgTurnDir !== 'undefined') ? hdgTurnDir : 0; } catch (e) { return 0; }

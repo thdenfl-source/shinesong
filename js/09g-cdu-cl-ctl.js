@@ -237,13 +237,16 @@ function renderChecklistScreen(container, footer, title) {
       const done = !!clChecked[k] || !!(au && au.ok);
       idx++;
       const auTag = au ? `<span style="margin-left:6px;font-size:9px;padding:1px 4px;border-radius:3px;border:1px solid ${au.ok ? '#2e7d32' : '#8a5a00'};color:${au.ok ? '#7dff3a' : '#ffb000'};">${au.ok ? 'AUTO ✓' : '지금 ' + au.now}</span>` : '';
+      // Memory Items(교범 3.1.2 밑줄 항목 · 교범 보완 ⑤) — 밑줄 + MEM 표 · 🎯 EP 채점의 즉시 조치
+      const mem = Array.isArray(node.mem) && node.mem.includes(i);
+      const memTag = mem ? `<span data-cl-mem="1" style="margin-right:5px;font-size:8px;font-weight:bold;padding:0 3px;border-radius:2px;background:#ff5555;color:#000;vertical-align:1px;">MEM</span>` : '';
       return `<div data-act="clToggle" data-arg='[${i}]' style="display:flex;align-items:center;gap:8px;` +
         `padding:7px 8px;margin-bottom:3px;border:1px solid ${done ? col : '#1e2630'};border-radius:4px;` +
         `background:${done ? col+'18' : '#0a1116'};cursor:pointer;">` +
         `<div style="flex:0 0 18px;width:18px;height:18px;border-radius:3px;border:1.5px solid ${done ? col : '#3a4653'};` +
         `display:flex;align-items:center;justify-content:center;color:${col};font-size:12px;font-weight:bold;">${done ? '✓' : ''}</div>` +
         `<div style="flex:1;color:${done ? '#8fb8bf' : '#cdd6df'};font-size:11px;line-height:1.35;` +
-        `text-decoration:${done ? 'line-through' : 'none'};">${it}${auTag}</div></div>`;
+        `text-decoration:${done ? 'line-through' : mem ? 'underline' : 'none'};">${memTag}${it}${auTag}</div></div>`;
     }).join('');
     const resetBtn = `<div data-act="clResetLeaf" style="text-align:right;margin-bottom:6px;">` +
       `<span style="display:inline-block;color:#ff8877;font-size:9px;border:1px solid #5a2a2a;border-radius:3px;padding:3px 9px;cursor:pointer;">전체 해제</span></div>`;

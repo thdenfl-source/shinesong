@@ -97,7 +97,9 @@ const TUNE_DEFAULT = {
   // LTE — 오른쪽으로 저절로 도는 최대 빠르기(°/s)
   lte: { yaw: 35 },
   // 꼬리로터 고장 — 꼬리날개가 vaneKt 부터 vaneKt+vaneSpan kt 사이에서 잡는다
-  trFail: { vaneKt: 25, vaneSpan: 25, driveRate: 45, driveVane: 0.85, fixedK: 0.6, fixedVane: 0.6, coaxK: 0.8, coaxVane: 0.75 },   // coax — KA-32 방향 조종 고장(14-simmode.js)
+  trFail: { vaneKt: 25, vaneSpan: 25, driveRate: 45, driveVane: 0.85, fixedK: 0.6, fixedVane: 0.6, coaxK: 0.8, coaxVane: 0.75,   // coax — KA-32 방향 조종 고장(14-simmode.js)
+    // 좌 · 우 페달 고정(낮은 · 높은 피치)이 맞서는 출력(%) · T/R CABLE 속도 경계(FLM 3.3 · CL p.63 — 25 · 110 · 125 KIAS)와 세기(°/s — 교범에 숫자 없음)
+    fixLoTq: 35, fixHiTq: 85, cableLo: 25, cableBlend: 10, cableHi: 110, cableHi2: 125, cableYaw: 4, cableVane: 0.5, cableTqK: 0.5 },
   // VRS(소용돌이 고리) — 들어가는 · 나오는 기준
   vrs: { kt: 15, outKt: 20, fpm: -700, tq: 25, sink: 1500, tauIn: 2, tauOut: 1.5 },
   // 오토로테이션 착지 평가 — 좋음(강하 · 속도 · NR) · 거침(강하 · 속도) · 나머지는 손상

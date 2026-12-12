@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', '흰수리 교범 보완 B — Memory Items · 꼬리로터 · 두 엔진 고장 · 화재 · 연기 · AFCS · 전기 부하', ['CDU 점검표 — 교범 3.1.2 밑줄 항목(Memory Items)에 밑줄 · MEM 표 · 매크로(EMER ENG SHUTDOWN · EMER APU START · 재시동) 줄 · BATT TEMP 는 BATT OFF → POSSIBLE',
+    '🎯 EP 채점 — 즉시 조치(❗)를 밑줄 항목만으로(예전 "› 앞 단계" 기준은 버림) · 새 절차 12개(두 엔진 고장 · 꼬리로터 비행/제자리 · AFCS FAIL · 전기 · APU · 지상 화재 · BATT TEMP · FAIL FIX · 구동축 · 연기 · 불시착수)',
+    '꼬리로터(SIM) — 좌 페달 고정(낮은 피치) · 우 페달 고정(높은 피치) · T/R CABLE(25~110 KIAS 기수 우 · 25 아래 · 125 위 기수 좌 · CAS)',
+    'AFCS — 두 APM 고장이면 FMA 세 칸 OFF 적색 10초 점멸 → 황색 · 한 축 SEMA 둘 · COLL LINK 는 그 칸 적색 → 황색 SAS · 130 KIAS · COLL LINK 는 AP2 OFF→ON 으로 풀림(지속이면 남음) · 🛠 고장 창에 AFCS 단추',
+    '⚡ 전기 버스 — DC-ESS 1 · DC-SEC · DC-NON ESS 줄 · 배터리 단독이면 DC-DIRECT 만(약 50분) · APU 단독이면 AC/DC NON-ESS 차단 · TRU 350 A']],
   ['2026-12-12', '흰수리 교범 보완 A — 무동력 VNE 선도 · MGB EM P · 연료 압력 · FUEL LOW · AUX-C · 한계 출처', ['무동력(토크 10% 아래) VNE 를 FLM 1.2.1 그림 1 대로 기압고도 · 외기에 따라 — 기본 120 · E-AUX(EAFT) 110 KIAS(교범 5.24 의 120 보다 그림을 앞세움)',
     'MGB EM P — 주 압력 정상이면 32 psi · 주 압력 낮으면 14.5 psi 이하(FLM 3.1 CAS Rev.006) · 자동회전 급강하 중 주 압력이 잠깐 떨어지는 것도 보인다(MGB T · TOT P 정상이면 비행 계속)',
     '1/2 F/L PRES(승압 펌프 멈춤) — 경사 30° · 기압고도 5,000 ft 넘으면 초과 기록 · 1/2 FUEL LOW 에서 착륙(100 ft 아래) 피치 10° 넘으면 초과 기록',

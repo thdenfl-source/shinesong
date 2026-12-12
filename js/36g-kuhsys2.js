@@ -37,7 +37,7 @@
     ['hydRecover', '유압', '처짐 회복', 2, '초', 'FLM 7.6', '조종을 멈추면'],
     ['bnkHyd', '유압', '유압 · 연료 결함 시 경사', 30, '°', 'FLM 1.3.1 · 1.3.2.3', '비상 펌프만 · M/R ACT · T/R ACT · 연료 승압펌프 미작동(승압펌프는 아직 감시 안 함)'],
     ['battV', '전기', '배터리', 24, 'V DC', 'SDS 24-31-00', '43 AH 니켈카드뮴'],
-    ['battMin', '전기', '배터리 단독 공급', 50, '분', 'SDS 24-00-00 · 24-31-00', '80% 충전 · 필수 DC 버스(DIRECT · ESS 1/2 · SEC 1/2)'],
+    ['battMin', '전기', '배터리 단독 공급', 50, '분', 'SDS 24-00-00 · 24-31-00', '80% 충전 · DC-DIRECT 만(ESS · SEC · NON ESS 차단 — 교범 보완 ⑩)'],
     ['truLowV', '전기', 'DC EMB 저전압(#TRU)', 22, 'V DC', 'FLM 7.12', ''],
     ['npOs', '엔진', '과속 정지 NP', 119, '%', 'FLM 7.3', '넘으면 연료 차단 · 아래로 오면 재점화(구동축 절단이면 안 함)'],
     ['ngOs', '엔진', '과속 정지 NG', 108.5, '%', 'FLM 7.3', ''],
@@ -57,6 +57,7 @@
   ]);
 
   // 교범에 없어 바꾸기 쉬운 값
+  const K6 = { truA: 350, apuIceMin: 2 };   // 교범 보완 ⑩ — TRU 정격(A) · APU 단독 방빙 동시 사용(분) — SDS 24-00-00 · CL
   const K2 = {
     relightS: 3,       // EECU 가 연소 정지를 알아채고 점화해 붙기까지(초)
     flameNgRate: 7,    // 연소 정지 뒤 NG 가 떨어지는 빠르기(%/s) — 출력이 낮을수록(NG 낮음) 재점화 전에 50% 아래로
@@ -182,24 +183,32 @@
   }
 
   // ══════════ ⑥ 전기 — 버스별 장비 ══════════
-  // [id, 버스, 공급 경로, 장비] — FLM 7.12 표 1 · 2 · SDS 24-61-00(요약서)
+  // [id, 버스, 공급 경로, 장비] — FLM 7.12 표 1 · 2 · SDS 24-00-00 · 24-61-00 · CL p.73~75(요약서)
+  //   부하 차단(교범 보완 ⑩): APU GEN 단독 → AC-NON ESS · DC-NON ESS 차단(로터 제빙은 TEST 만 · 방빙 동시 2분) ·
+  //   모든 AC 발전기(GEN1 · GEN2 · APU) 또는 TRU 둘 고장(배터리 단독) → AC 전부 · DC-ESS · DC-SEC · DC-NON ESS 차단 — DC-DIRECT 만 끝까지(배터리 80% 로 약 50분)
   const KUH_BUS = [
     ['acEss1', 'AC-ESSENTIAL BUS 1', 'AC Primary Bus 1', ['INTK HTR 1', 'WSHLD HTR 1', 'WIRECUTR HTR 1', 'PITOT HTR 1', 'AUX PUMP LH1/RH2', 'AIR CON', 'ICE DET']],
     ['acEss2', 'AC-ESSENTIAL BUS 2', 'AC Primary Bus 2', ['HYD EPUMP', 'INTK HTR 2', 'WSHLD HTR 2', 'WIRECUTR HTR 2', 'PITOT HTR 2', 'HOIST', 'ECS FAN', 'AUX PUMP LH2/RH1', 'ICE DET']],
-    ['acNess', 'AC-NON ESSENTIAL BUS', 'AC Primary Bus 2', ['UTIL RECP', '60HZ CONV']],
-    ['dcDir1', 'DC-DIRECT BATTERY BUS 1', '배터리 / TRU 1', ['MFD1 PRI', 'CDU1', 'DCU3', 'DAU1 PRI', 'MC1(COM/AUD/NAV/MB)', 'RDC', 'RALT1', 'ISI', 'MWP1', 'FADEC1B/2B', 'APU GCU/CONTPRI', 'BOOST PUMP1', 'CROSS VLV', 'FIRE DET1/EXT1', 'SRCH LT', 'WIPER', 'AHRS CONTPRI', 'STICK CPLT', 'HF XCVR']],
-    ['dcDir2', 'DC-DIRECT BATTERY BUS 2', '배터리 / TRU 2', ['MFD2', 'MFD4', 'DCU1/2', 'DAU2/3 PRI', 'MC2', 'INS PRI', 'EGPWS', 'CVFDR', 'ACP2', 'MWP2 PRI', 'FADEC1A/2A', 'BP2 PRI', 'FIRE DET2/EXT2', 'AHRS2 PRI', 'ADC2', 'FCP2 PRI', 'APM2 PRI', 'SEMA PITCH2/ROLL2', 'STICK PLT', 'EFS PRI', 'HST CBL SHEAR']],
-    ['dcEss2', 'DC-ESSENTIAL BUS 2', 'DC Primary Bus 2', ['CDU2', 'XPDR2', 'WIFI', 'MWP2 SEC', 'DAU1 SEC', 'AM/FM XCVR(COM3)', 'AM/FM PNL']],
+    ['acNess', 'AC-NON ESSENTIAL BUS', 'AC Primary Bus 2 — APU 단독이면 차단', ['UTIL RECP', '60HZ CONV', 'ROTOR DE-ICE(APU 단독은 TEST 만)']],
+    ['dcNess', 'DC-NON ESSENTIAL BUS', 'DC Primary — APU 단독 · 배터리 단독이면 차단', ['HEELS', 'PA', 'UTIL']],
+    ['dcEss1', 'DC-ESSENTIAL BUS 1', 'DC Primary Bus 1(TRU) — 배터리 단독이면 차단', ['AVCS CONT', 'HYD SOL', 'AHRS1', 'FCP', 'APM', 'SEMA(1계)', 'ADC', 'SATCOM', 'TCAS', 'DME']],
+    ['dcEss2', 'DC-ESSENTIAL BUS 2', 'DC Primary Bus 2(TRU) — 배터리 단독이면 차단', ['CDU2', 'XPDR2', 'RALT2', 'VHF-FM', 'DMM', 'EFS SEC', 'WIFI', 'MWP2 SEC', 'DAU1 SEC', 'AM/FM XCVR(COM3)', 'AM/FM PNL']],
+    ['dcSec', 'DC-SECONDARY BUS 1 · 2', 'DC Primary(TRU) — 배터리 단독이면 차단', ['EO/IR', 'CQAR', 'PIP', 'DAPU', 'MFD3/1 SEC', 'AIS', 'SAR DF', 'ELT', 'RADAR', 'W-LESS ICS', 'HOIST LT/CONT', 'DE-ICE CONT', 'ECS CONT', 'LDG LT']],
+    ['dcDir1', 'DC-DIRECT BATTERY BUS 1', '배터리 / TRU 1 — 끝까지', ['MFD1 PRI', 'CDU1', 'DCU3', 'DAU1 PRI', 'MC1(COM/AUD/NAV/MB)', 'RDC', 'RALT1', 'ISI', 'MWP1', 'FADEC1B/2B', 'APU GCU/CONTPRI', 'BOOST PUMP1', 'CROSS VLV', 'FIRE DET1/EXT1', 'SRCH LT', 'WIPER', 'AHRS CONTPRI', 'STICK CPLT', 'HF XCVR', '충돌등', '예비계기등', 'WOW']],
+    ['dcDir2', 'DC-DIRECT BATTERY BUS 2', '배터리 / TRU 2 — 끝까지', ['MFD2', 'MFD4', 'DCU1/2', 'DAU2/3 PRI', 'MC2', 'INS PRI', 'EGPWS', 'CVFDR', 'ACP2', 'MWP2 PRI', 'FADEC1A/2A', 'BP2 PRI', 'FIRE DET2/EX2', 'AHRS2 PRI', 'ADC2', 'FCP2 PRI', 'APM2 PRI', 'SEMA PITCH2/ROLL2', 'STICK PLT', 'EFS PRI', 'HST CBL SHEAR']],
     ['battUtil', 'BATT UTILITY BUS', '배터리 충전기 직접', ['GENL CKPT LT', '다용도등(기장/부기장)', '승객/화물실 등']],
   ];
   // 버스에 전기가 오나 — AC 필수 버스는 AC(주 발전기 · 연결선 · APU · GPU)가 있으면 · 비필수는 부하 차단(elecState) ·
-  //   필수 DC 버스는 배터리 단독에서도 산다(약 50분) · BATT UTILITY 는 BATT 스위치와 상관없이 배터리가 남아 있으면
+  //   DC-ESS · DC-SEC 는 TRU 가 하나라도 있으면(배터리 단독이면 끊긴다) · DC-DIRECT 는 배터리 단독에서도 산다(약 50분) ·
+  //   BATT UTILITY 는 BATT 스위치와 상관없이 배터리가 남아 있으면
   function kuhBusOn(id) {
     let E = null; try { E = elecState(); } catch (e) { return true; }
     switch (id) {
       case 'acEss1': case 'acEss2': return !!E.ac;
       case 'acNess': return !!E.acNess;
-      case 'dcDir1': case 'dcDir2': case 'dcEss2': return !!E.dc;
+      case 'dcNess': return !!E.dcNess;
+      case 'dcEss1': case 'dcEss2': case 'dcSec': return !!E.dc && !E.battOnly;
+      case 'dcDir1': case 'dcDir2': return !!E.dc;
       case 'battUtil': return elecBatt.soc > 0;
     }
     return true;
@@ -332,9 +341,15 @@
     const msg = mode === 'drive'
       ? (low ? `꼬리로터 추력 상실(제자리 · 저속 — 좌회전) — 즉시 컬렉티브 감소 · 접지 5~${L('trHovPcd')} ft 전 PCD OFF`
              : `꼬리로터 추력 상실 — 기수 좌로: ${L('vTrDrive')} KIAS 이상으로 · AUTOROTATE · 착지 감속 때 PCD OFF`)
-      : `페달 고정 — ${L('vTrFixed')} KIAS · 얕은 각도로 정풍/우전방풍 접근 · 15~20 ft 에서 감속 · 활주 착륙 · 착륙 뒤 페달 브레이크로 기수 유지`;
+      : mode === 'fixedR'
+      ? `우측 페달 고정(높은 피치) — 정풍 또는 좌전방풍 접근 · 편요 20° 안에서 좌경사 · 컬렉티브를 올려 기수 정대 · 필요하면 접지 5~${L('trHovPcd')} ft 전 PCD OFF · 페달 브레이크`
+      : mode === 'cable'
+      ? `T/R CABLE — 좌 · 우 페달을 넣어 조종되는지 확인 · 안 되면 컬렉티브로(${TUNE.trFail.cableLo}~${TUNE.trFail.cableHi} KIAS 기수 우 · ${TUNE.trFail.cableLo} 아래 · ${TUNE.trFail.cableHi2} 위 기수 좌) · LAND AS SOON AS PRACTICABLE(활주 착륙)`
+      : `${mode === 'fixedL' ? '좌측 페달 고정(낮은 피치)' : '페달 고정'} — ${L('vTrFixed')} KIAS · 얕은 각도로 정풍/우전방풍 접근 · 15~20 ft 에서 감속 · 활주 착륙 · 착륙 뒤 페달 브레이크로 기수 유지`;
     _k2Say(`점검표 — ${msg}`, 'err');
+    if (mode === 'cable') kuhCasFltSet('T/R CABLE', true);   // 4개 가운데 하나라도 끊기면 뜨는 주의(FLM 3.1 CAS)
   });
+  appHook('simTrFail', mode => { if (KUH_HUMS && mode !== 'cable' && kuhCasFltOn('T/R CABLE')) kuhCasFltSet('T/R CABLE', false); });
 
   // ══════════ 한계 감시(📖 초과 기록 — 36f-kuhlim.js) ══════════
   appHook('kuhLimChecks', (out, air, ias) => {
@@ -364,17 +379,35 @@
     [1, 2].forEach(n => { try { _engStep(n, dt); } catch (e) { _swallow(e); } });
   }
   if (KUH_HUMS) frameOn('kuhSys2', kuhSys2Tick, 10);
+  // AFCS 고장(교범 보완 ⑨ — FLM 3.8.5~3.8.9) — 36-kuhsys.js afcsFault 를 켜고 끈다
+  const AFCS_FLT = [['apm1', 'APM1', '한쪽 — 1 APM OFF · DEGRADED'], ['apm2', 'APM2', '둘 다면 AFCS FAIL — PFD OFF 적색 10초 점멸 → 황색 · 130 KIAS'],
+    ['sema2:P', '피치 SEMA2', '한 개 — 그 축 황색 저하 · 130 KIAS'], ['sema2:YR', '롤/요 SEMA2', ''],
+    ['semaBoth:P', '피치 SEMA 둘', '그 축 상실 — 적색 10초 → 황색 SAS · 130 KIAS'], ['semaBoth:YR', '롤/요 SEMA 둘', ''], ['semaBoth:C', '컬렉티브 SEMA 둘', ''],
+    ['coll', 'COLL LINK', 'AP2 OFF → ON 으로 풀린다'], ['collHard', 'COLL LINK(지속)', 'AP2 를 다시 켜도 남는다 — 130 KIAS · 컬렉티브 수동']];
+  function _afcsFltOn(k) {
+    const F = afcsFault, [a, b] = k.split(':');
+    return b ? !!F[a][b] : k === 'coll' ? F.collLink && !F.collHard : k === 'collHard' ? F.collLink && F.collHard : !!F[k];
+  }
+  function kuhAfcsFault(k, on) {
+    const F = afcsFault, [a, b] = k.split(':'), name = (AFCS_FLT.find(x => x[0] === k) || [k, k])[1];
+    if (b) F[a][b] = !!on;
+    else if (k === 'coll' || k === 'collHard') { F.collLink = !!on; F.collHard = !!on && k === 'collHard'; }
+    else F[k] = !!on;
+    _k2Say(`AFCS ${name} ${on ? '고장' : '풀림'}`, on ? 'err' : '');
+  }
   function kuhSys2Clear() {
     [1, 2].forEach(n => { ENG_FLT.forEach(([f]) => { if (kuhEngFltOn(n, f)) kuhEngFault(n, f, false); }); });
     mgbX.loss = false; mgbX.t = 0;
     ['1 HYD PUMP', '2 HYD PUMP', '1 RSVR LOW', '2 RSVR LOW', '1 M/R ACT', '2 M/R ACT', '1 T/R ACT', '2 T/R ACT', 'MGB MAIN P', 'MGB EM P', 'MGB TOT P'].forEach(t => { if (kuhCasFltOn(t)) kuhCasFltSet(t, false); });
     try { if (typeof simTrFail !== 'undefined' && simTrFail && typeof simTrFailSet === 'function') simTrFailSet(null); } catch (e) { _swallow(e); }
+    AFCS_FLT.forEach(([k]) => { if (_afcsFltOn(k)) kuhAfcsFault(k, false); });
   }
   function kuhSys2Count() {
     let n = 0;
     [1, 2].forEach(k => ENG_FLT.forEach(([f]) => { if (kuhEngFltOn(k, f)) n++; }));
     if (mgbX.loss) n++;
     try { if (typeof simTrFail !== 'undefined' && simTrFail) n++; } catch (e) { _swallow(e); }
+    AFCS_FLT.forEach(([k]) => { if (_afcsFltOn(k)) n++; });
     return n;
   }
 
@@ -389,6 +422,7 @@
       else if (v.startsWith('eng:')) { const [, n, f] = v.split(':'); kuhEngFault(+n, f, !kuhEngFltOn(+n, f)); }
       else if (v.startsWith('cas:')) { const t = v.slice(4); kuhCasFltSet(t, !kuhCasFltOn(t)); }
       else if (v === 'mgbloss') kuhMgbLoss(!mgbX.loss);
+      else if (v.startsWith('afcs:')) kuhAfcsFault(v.slice(5), !_afcsFltOn(v.slice(5)));
       else if (v.startsWith('tr:')) { const m = v.slice(3); try { if (typeof simTrFailSet === 'function') simTrFailSet(m === 'off' || simTrFail === m ? null : m); } catch (e) { _swallow(e); } }
       else if (v === 'zoneA') { windDir = normA((S.hdg || 0) + 275); windSpd = 25; _k2Say('바람 — 상대풍 275° · 25 kt(강풍 A 영역)', ''); }
       else if (v === 'adc2') { try { ovhdSet('adcSel', _k2Ov('adcSel', 'N') === '2' ? 'N' : '2'); } catch (e) { _swallow(e); } }
@@ -420,7 +454,9 @@
         `<div style="display:flex;flex-wrap:wrap;gap:4px">${_HYD_FLT.map(t => _b(`cas:${t}`, t, kuhCasFltOn(t))).join('')}</div>` +
         `<div class="set-note" style="margin:10px 0 4px"><b>MGB 오일</b> — 메인 ${M.main.toFixed(0)} · 비상 ${M.em.toFixed(0)} · 전체 ${M.tot.toFixed(0)} psi${kuhMgbCas(M).length ? ` · <span style="color:${A}">${kuhMgbCas(M).join(' · ')}</span>` : ''}</div>` +
         `<div style="display:flex;flex-wrap:wrap;gap:4px">${_b('mgbloss', `오일 상실(진행)${mgbX.loss ? ' ' + Math.round(mgbX.t) + '초' : ''}`, mgbX.loss, '메인 펌프 → 비상 펌프 → 전체 압력 차례로 약 1분')}${['MGB MAIN P', 'MGB EM P', 'MGB TOT P'].map(t => _b(`cas:${t}`, t, kuhCasFltOn(t))).join('')}</div>` +
-        (typeof simTrFailSet === 'function' ? `<div class="set-note" style="margin:10px 0 4px"><b>꼬리로터</b>(SIM)</div><div style="display:flex;flex-wrap:wrap;gap:4px">${_b('tr:drive', '추력 상실(구동)', typeof simTrFail !== 'undefined' && simTrFail === 'drive')}${_b('tr:fixed', '페달 고정', typeof simTrFail !== 'undefined' && simTrFail === 'fixed')}</div>` : '') +
+        (typeof simTrFailSet === 'function' ? `<div class="set-note" style="margin:10px 0 4px"><b>꼬리로터</b>(SIM)</div><div style="display:flex;flex-wrap:wrap;gap:4px">${_b('tr:drive', '추력 상실(구동)', typeof simTrFail !== 'undefined' && simTrFail === 'drive')}${[['fixed', '페달 고정(그 자리)'], ['fixedL', '좌 페달 고정(낮은 피치)'], ['fixedR', '우 페달 고정(높은 피치)'], ['cable', 'T/R CABLE(4개 절단)']].map(([m, t]) => _b('tr:' + m, t, typeof simTrFail !== 'undefined' && simTrFail === m)).join('')}</div>` : '') +
+        `<div class="set-note" style="margin:10px 0 4px"><b>AFCS</b> — ${(() => { try { const X = afcsAxes(); return (X.fail ? `<span style="color:${R}">AFCS FAIL</span>` : X.lost.some(Boolean) ? `<span style="color:${R}">축 상실 ${['C', 'Y/R', 'P'].filter((x, i) => X.lost[i]).join(' · ')}</span>` : X.degraded ? `<span style="color:${A}">DEGRADED</span>` : '정상') + (X.vne130 ? ' · 130 KIAS 이내' : ''); } catch (e) { return '—'; } })()}</div>` +
+        `<div style="display:flex;flex-wrap:wrap;gap:4px">${AFCS_FLT.map(([k, t, tip]) => _b('afcs:' + k, t, _afcsFltOn(k), tip)).join('')}</div>` +
         `<div class="set-row" style="margin-top:10px"><span>넣은 고장 ${kuhSys2Count()} · 유압 · MGB 단추는 ⚠ CAS 고장과 같은 것</span><div>${_b('clear', '모두 풀기', false)}</div></div>` +
         `<div class="set-note">연소 정지 — EECU 가 ${K2.relightS}초 안에 다시 붙인다(NG ${kuhLimV('relightNg')}% 아래로 먼저 내려가면 중단 — 출력이 낮을수록) · PMA 고장이면 자동 재점화 없음 · 지상은 NG ${kuhLimV('gndStopNg')}% 아래면 정지.
         구동축 절단 — NP ${kuhLimV('npOs')}% 과속 정지 · 재점화 · 재시동 안 됨. NG 과속 — ${kuhLimV('ngOs')}% 넘으면 연료 차단 · 내려오면 다시 점화(PCD OFF 로 끝낸다).
@@ -428,9 +464,12 @@
     } else if (_k2Tab === 'bus') {
       let E = null; try { E = elecState(); } catch (e) { _swallow(e); }
       const min = (() => { try { return elecBattMin(); } catch (e) { return 0; } })();
-      body = `<div class="set-note">${E && E.battOnly ? `<b style="color:${A}">배터리 단독 — ${Math.round(elecBatt.soc)}% · 약 ${Math.round(min)}분(80% 에서 ${kuhLimV('battMin')}분 · 필수 DC 버스)</b>` : `배터리 ${Math.round(elecBatt.soc)}% · ${kuhLimV('battV')} V 43 AH`} · AC ${E && E.ac ? 'ON' : 'OFF'} · TRU ${E ? [E.tru1 ? '1' : '', E.tru2 ? '2' : ''].filter(Boolean).join('·') || '없음' : '—'}</div>` +
+      body = `<div class="set-note">${E && E.battOnly ? `<b style="color:${A}">배터리 단독 — ${Math.round(elecBatt.soc)}% · 약 ${Math.round(min)}분(80% 에서 ${kuhLimV('battMin')}분 · DC-DIRECT 만)</b>` : `배터리 ${Math.round(elecBatt.soc)}% · ${kuhLimV('battV')} V 43 AH`} · AC ${E && E.ac ? 'ON' : 'OFF'} · TRU ${E ? [E.tru1 ? '1' : '', E.tru2 ? '2' : ''].filter(Boolean).join('·') || '없음' : '—'}</div>` +
         `<table class="kl-tbl"><tr><th>버스</th><th>전원</th><th>공급</th><th>장비</th></tr>${KUH_BUS.map(([id, nm, src, eq]) => { const on = kuhBusOn(id); return `<tr${on ? '' : ' style="opacity:.55"'}><td>${escHtml(nm)}</td><td style="color:${on ? G : R}"><b>${on ? 'ON' : 'OFF'}</b></td><td style="font-size:11px">${escHtml(src)}</td><td style="font-size:11px">${escHtml(eq.join(' · '))}</td></tr>`; }).join('')}</table>` +
-        `<div class="set-note">FLM 7.12 표 1 · 2 · SDS 24-61-00(요약). AC 필수 버스는 AC 가 있으면 · 비필수는 APU GEN 단독 · 배터리 단독에서 끊긴다 · BATT UTILITY 는 BATT 스위치와 상관없다. 고장은 ⚠ CAS 고장의 1 · 2 GEN · TRU.</div>`;
+        `<div class="set-note">FLM 7.12 표 1 · 2 · SDS 24-00-00 · 24-61-00(요약). TRU 는 하나가 ${K6.truA} A — 한 대로 DC 전체를 맡는다.
+        <b>APU GEN 단독</b> — AC-NON ESS · DC-NON ESS 차단 · 로터 제빙은 TEST 만 · 방빙 동시 ${K6.apuIceMin}분.
+        <b>배터리 단독</b>(GEN1 · GEN2 · APU 모두 또는 TRU 둘 고장) — AC 전부 · DC-ESS · DC-SEC · DC-NON ESS 차단, DC-DIRECT 만 남는다(배터리 80% 로 약 ${kuhLimV('battMin')}분).
+        BATT UTILITY 는 BATT 스위치와 상관없다. 고장은 ⚠ CAS 고장의 1 · 2 GEN · TRU.</div>`;
     } else {
       const Z = kuhZoneA(), W = Z.W, o = kuhRotorWindOver(W), L = kuhLimV;
       body = `<table class="kl-tbl">${_row('상대풍', `${W.rel.toFixed(0)}° · ${W.kt.toFixed(0)} kt`)}${_row('정풍 · 측풍 · 배풍', `${W.head.toFixed(0)} · ${W.cross.toFixed(0)} · ${W.tail.toFixed(0)} kt`)}` +
@@ -446,6 +485,6 @@
     if (w._h !== html) { w._h = html; w.innerHTML = html; }
   }
   appRegister({ kuhSys2Open });
-  SCN_EMG.push(['🛠 흰수리 계통 고장(엔진 · 유압 · MGB · 꼬리로터)', 'kuhSys2Open', () => { const n = kuhSys2Count(); return n ? `${n}건 ON` : ''; }]);
-  Object.assign(self, { kuhRotorWindOver, kuhZoneA, kuhHydWhy, KUH_BUS, kuhBusOn, kuhEquipOn, engX, kuhEngFltOn, kuhEngFault, kuhMgbP, kuhMgbCas, kuhMgbLoss, kuhSys2Tick, kuhSys2Clear, kuhSys2Open });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  SCN_EMG.push(['🛠 흰수리 계통 고장(엔진 · 유압 · MGB · 꼬리로터 · AFCS)', 'kuhSys2Open', () => { const n = kuhSys2Count(); return n ? `${n}건 ON` : ''; }]);
+  Object.assign(self, { kuhRotorWindOver, kuhZoneA, kuhHydWhy, KUH_BUS, kuhBusOn, kuhEquipOn, engX, kuhEngFltOn, kuhEngFault, kuhMgbP, kuhMgbCas, kuhMgbLoss, kuhSys2Tick, kuhAfcsFault, kuhSys2Clear, kuhSys2Open });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

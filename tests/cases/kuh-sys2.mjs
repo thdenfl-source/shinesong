@@ -63,7 +63,7 @@ export async function run(page, t) {
       o.busN = KUH_BUS.map(b => kuhBusOn(b[0]) ? 1 : 0).join('');
       ovhdState.gen1 = 'OFF'; ovhdState.gen2 = 'OFF';
       const E = elecState();
-      o.busBatt = { battOnly: E.battOnly, acEss1: kuhBusOn('acEss1'), acEss2: kuhBusOn('acEss2'), acNess: kuhBusOn('acNess'), dcDir1: kuhBusOn('dcDir1'), dcEss2: kuhBusOn('dcEss2'), util: kuhBusOn('battUtil'), epump: kuhEquipOn('HYD EPUMP'), egpws: kuhEquipOn('EGPWS') };
+      o.busBatt = { battOnly: E.battOnly, acEss1: kuhBusOn('acEss1'), acEss2: kuhBusOn('acEss2'), acNess: kuhBusOn('acNess'), dcDir1: kuhBusOn('dcDir1'), dcEss1: kuhBusOn('dcEss1'), dcEss2: kuhBusOn('dcEss2'), dcSec: kuhBusOn('dcSec'), dcNess: kuhBusOn('dcNess'), util: kuhBusOn('battUtil'), epump: kuhEquipOn('HYD EPUMP'), egpws: kuhEquipOn('EGPWS') };
       ovhdState.gen1 = ov0.gen1; ovhdState.gen2 = ov0.gen2;
       // ── ⑦ FADEC ──
       // 연소 정지 — 높은 출력(NG 95)이면 3초 안에 다시 붙는다
@@ -157,8 +157,9 @@ export async function run(page, t) {
   t.ok(r.hydBack.why === '' && r.hydBack.k === 1, `고장을 풀면 되돌아온다 (${JSON.stringify(r.hydBack)})`);
   t.ok(/^1+$/.test(r.busN), `전기 버스 — 정상이면 모두 켜짐 (${r.busN})`);
   const B = r.busBatt;
-  t.ok(B.battOnly && !B.acEss1 && !B.acEss2 && !B.acNess && B.dcDir1 && B.dcEss2 && B.util && !B.epump && B.egpws,
-    `배터리 단독 — AC 버스 꺼짐(E-PUMP 없음) · 필수 DC 버스 · BATT UTILITY 살아 있음 (${JSON.stringify(B)})`);
+  t.ok(B.battOnly && !B.acEss1 && !B.acEss2 && !B.acNess && B.dcDir1 && B.util && !B.epump && B.egpws,
+    `배터리 단독 — AC 버스 꺼짐(E-PUMP 없음) · DC-DIRECT · BATT UTILITY 살아 있음 (${JSON.stringify(B)})`);
+  t.ok(!B.dcEss1 && !B.dcEss2 && !B.dcSec && !B.dcNess, `배터리 단독 — DC-ESS · DC-SEC · DC-NON ESS 차단(교범 보완 ⑩) (${JSON.stringify(B)})`);
   t.ok(r.fo.ph === 'FLAME' && r.fo.tq === 0 && !r.fo.run && r.fo.ph2 === 'FLAME' && r.fo.ph3 === 'RUN' && !r.fo.on && r.fo.said,
     `연소 정지 — TQ 0 · 3초 뒤 자동 재점화 (${JSON.stringify(r.fo)})`);
   t.ok(r.foLow.ph === 'ABORT' && /NG 50% 아래/.test(r.foLow.why) && /EMER APU START/.test(r.foLow.why), `낮은 출력 — NG 50% 아래로 먼저 내려가 재점화 중단 · 수동 재시동 (${r.foLow.why})`);
