@@ -475,7 +475,7 @@ function simAfcsVsCmd() {
     const corr = clamp((g.path - ahead) * 0.5, -400, 400);
     return clamp(-base + corr, -2000, 500);
   }
-  const tgt = altHoldOn ? altTrue(selAlt) : crhtTgtFt() + crhtGroundFt();   // ALT 기준은 계기 고도(BARO) — 참고도로   // CRHT(또는 HHT — H.HT 값)
+  const tgt = altHoldOn ? altTrue(selAlt) : crhtTgtFt() + crhtGroundFt();   // ALT 기준은 계기 고도(BARO — 참고도로 바꿔 간다) · CRHT(또는 HHT — H.HT 값)
   const rate = altHoldOn ? Math.max(50, Math.abs(selVS)) : 500;
   const ahead = S.alt + (S.vs || 0) / 60 * SIM_AFCS_LEAD;
   return clamp((tgt - ahead) * SIM_AFCS_ALT_K, -rate, rate);

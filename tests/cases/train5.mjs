@@ -94,10 +94,10 @@ export async function run(page, t) {
     const cv = () => document.querySelector('#map3d .env-precip');
     const lit = () => { const c = cv(); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i] > 20) n++; return n; };
     // 고정 대기 대신 입자가 생기고 그려질 때까지(최대 3초) — 부하가 걸리면 그리기 박자가 늦다(tests/flaky.md)
-    const until = async f => { for (let i = 0; i < 30 && !f(); i++) await w(100); };
+    const until = async f => { for (let i = 0; i < 60 && !f(); i++) await w(100); };   // 6초 — JOBS=4 로 바쁠 때 3초로는 모자랐다
     envSet({ rain: 2, snow: 0 }); await until(() => _envP.rain.length && lit() > 50); o.rainN = _envP.rain.length; o.rainLit = lit();
     envSet({ rain: 0, snow: 2 }); await until(() => _envP.snow.length && lit() > 50); o.snowN = _envP.snow.length; o.snowLit = lit(); o.rainGone = _envP.rain.length === 0;
-    envSet({ rain: 0, snow: 0 }); await w(200); o.off = !cv().width;
+    envSet({ rain: 0, snow: 0 }); await until(() => !cv().width); o.off = !cv().width;   // 끄면 거둔다 — 고정 200ms 대신 거둘 때까지
     o.metar = envFromMetar('RKSS 010000Z 36010KT 2000 -SN BKN010 M02/M04 Q1013').env.snow === 1 && envFromMetar('RKSS 010000Z 36010KT 0800 +SN OVC005 M02/M04 Q1013').env.snow === 2;
     envSet(keep); S.alt = alt0;
     return o;

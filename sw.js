@@ -81,7 +81,7 @@ const HASH = {
   "./js/13-joyhid.js": "58d7ef7040b3",
   "./js/13b-fcpser.js": "d49707573923",
   "./js/13c-fcpfw.js": "75fbe746edfa",
-  "./js/14-simmode.js": "9f9a41862eda",
+  "./js/14-simmode.js": "6308a6b9684f",
   "./js/14c-simrotor.js": "c0a476bf524e",
   "./js/14a-simview.js": "f05892142d83",
   "./js/14b-simgnd.js": "77f672494814",
