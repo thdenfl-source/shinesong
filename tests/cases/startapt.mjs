@@ -50,8 +50,8 @@ export async function run(page, t) {
   t.ok(pos.dlg && pos.n === 9 && pos.air === 6, `공항을 고르면 시작 자리 고르기 — 활주로 위 셋 · 5NM 공중 여섯 (${pos.n} · ${pos.air})`);
   await tab.keyboard.press('Enter');
   await tab.waitForFunction(() => !document.querySelector('.start-pos'), null, { timeout: 5000 }).catch(() => {});
-  // 지형 고도가 늦게 들어와도 곧 지면에 올라선다(09a-start.js _startGroundSettle)
-  await tab.waitForFunction(() => typeof simGroundFt === 'function' && Math.abs(S.alt - simGroundFt()) < 1, null, { timeout: 4000 }).catch(() => {});
+  // 지형 고도가 늦게 들어와도 곧 지면에 올라선다(09a-start.js _startGroundSettle — 30초까지 · 바쁘면 타일이 4초 넘게 걸렸다)
+  await tab.waitForFunction(() => typeof simGroundFt === 'function' && simGroundFt() > 10 && Math.abs(S.alt - simGroundFt()) < 1, null, { timeout: 20000 }).catch(() => {});
   const picked = await tab.evaluate(() => {
     const a = startRunwayOf('RKSS');
     const on = id => ovhdGet(id);
@@ -69,6 +69,13 @@ export async function run(page, t) {
   t.ok(picked.eng && picked.elec && picked.avn, '시동 · 전기 · 전자장비(AP · AVCS · RADAR/EGPWS/DMM · C-5000)가 모두 켜져 있다');
   t.ok(picked.at && !picked.deg, 'AFCAU 의 AUTO TRIM 만 꺼져 있다 — AFCS DEGRADED 는 뜨지 않는다');
   t.ok(Math.abs(picked.agl) < 1 && picked.spd === 0, `지면에 멈춰 선다 (AGL ${picked.agl.toFixed(1)}ft · ${picked.spd}kt)`);
+  // 맞춤이 도는 동안 제자리에서 떠도(컬렉티브) 지면으로 끌어내리지 않는다 — 땅 높이가 바뀔 때만 올린다
+  const lift = await tab.evaluate(async () => {
+    const on = !!_startSettleT, g = simGroundFt(); S.alt = g + 5;
+    await new Promise(r => setTimeout(r, 300));
+    const agl = S.alt - simGroundFt(); S.alt = g; return { on, agl };
+  });
+  t.ok(!lift.on || lift.agl > 4, `맞춤 중 제자리에서 떠도 끌어내리지 않는다 (맞춤 ${lift.on} · AGL ${lift.agl.toFixed(1)}ft)`);
   // ✈ 시작 위치(3D 버튼 줄 · Cockpit Mode 에서도) — 처음처럼 공항 → 시작 자리 · '시단' 이란 말 없이 활주로 번호를 크게
   const BTN = await tab.evaluate(async () => {
     const b = document.getElementById('startpos3d-btn'); b.click(); await new Promise(r => setTimeout(r, 150));
@@ -115,8 +122,8 @@ export async function run(page, t) {
   await tab2.addInitScript(() => { try { sessionStorage.setItem('vfrUnlocked', '1'); } catch (e) { /* 없으면 그만 */ } });
   await tab2.goto(url); await ready(tab2);
   await tab2.waitForSelector('.start-apt', { timeout: 5000 }).catch(() => {});
-  // 창에 머무는 동안 지면 맞춤(09a-start.js — 켤 때 4초)이 끝난 뒤에야 지형 고도가 들어온 것처럼 — 맞춤을 멈추고 0ft 에 둔 채 건너뛴다
-  //   (2026-12-11 main CI 에서 바쁠 때 AGL −59ft(김포 땅속)로 남았다 — 이제 건너뛰기가 맞춤을 다시 4초 돌린다)
+  // 창에 머무는 동안 지면 맞춤(09a-start.js — 켤 때부터)이 끝난 뒤에야 지형 고도가 들어온 것처럼 — 맞춤을 멈추고 0ft 에 둔 채 건너뛴다
+  //   (2026-12-11 main CI 에서 바쁠 때 AGL −59ft(김포 땅속)로 남았다 — 이제 건너뛰기가 맞춤을 다시 돌린다)
   const late = await tab2.waitForFunction(() => typeof simGroundFt === 'function' && simGroundFt() > 10, null, { timeout: 15000 }).then(() => true, () => false);
   if (late) await tab2.evaluate(() => { if (_startSettleT) clearTimeout(_startSettleT); _startSettleT = null; S.alt = 0; });
   await tab2.click('.start-apt-skip').catch(() => {});

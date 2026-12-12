@@ -84,8 +84,11 @@ export async function run(page, t) {
   const p = await page.context().browser().newPage({ viewport: { width: 1280, height: 860 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   try {
-    await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); if (!sessionStorage.getItem('mgmteOnce')) { sessionStorage.setItem('vfrChooseAgain', '1'); sessionStorage.setItem('mgmteOnce', '1'); localStorage.removeItem('gateRole'); localStorage.removeItem('gateLastMode'); } } catch (e) { /* 그만 */ } });
-    await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await gateReady(p);
+    // 새 창(새 맥락)이라 gateRole · gateLastMode 는 처음부터 비어 있다 — 처음 화면은 주소 ?choose=1 로 연다
+    //   (예전에는 sessionStorage 표시로 '처음 한 번만' 저장소를 지웠는데, 부하가 있으면 다시 열 때 그 표시가 사라져 역할 · 지난번 화면까지 지웠다)
+    await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); } catch (e) { /* 그만 */ } });
+    const first = (u => { u.searchParams.set('choose', '1'); return u.toString(); })(new URL(url));
+    await p.goto(first, { waitUntil: 'domcontentloaded', timeout: 60000 }); await gateReady(p);
     const g = await p.evaluate(() => {
       const box = document.getElementById('gate-mode'), btns = [...box.querySelectorAll('.gate-role-btn')];
       const o = { n: btns.length, def: box.classList.contains('role-pilot') && btns.find(b => b.dataset.role === 'pilot').getAttribute('aria-checked') === 'true',

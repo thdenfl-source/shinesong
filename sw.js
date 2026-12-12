@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v974';
+const CACHE = 'vfr-flight-v975';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -39,7 +39,7 @@ const HASH = {
   "./js/00-ui.js": "3d191d07ce43",
   "./js/00-console.js": "2a039a26792e",
   "./js/00-link.js": "39c204066b70",
-  "./js/01-state.js": "a42817950961",
+  "./js/01-state.js": "cb53563d02db",
   "./js/01b-state-nav.js": "4537be7de675",
   "./js/02-math.js": "02b3c74ed397",
   "./js/02b-gauges.js": "82e202c6e37e",
@@ -54,7 +54,7 @@ const HASH = {
   "./js/07a-panels.js": "758b2de4885e",
   "./js/07b-fcp.js": "8918d495ad03",
   "./js/08-ifrdb.js": "be53abc2bb78",
-  "./js/09a-start.js": "d8ea9d4c60af",
+  "./js/09a-start.js": "61be2ea22ab0",
   "./js/09-cdu.js": "5404d22af9bf",
   "./js/09f-ship3d.js": "082cd6f6be1c",
   "./js/09a-cdu-perf.js": "f67335b7ffc6",
@@ -75,8 +75,8 @@ const HASH = {
   "./js/13-joyhid.js": "58d7ef7040b3",
   "./js/13b-fcpser.js": "d49707573923",
   "./js/13c-fcpfw.js": "75fbe746edfa",
-  "./js/14-simmode.js": "a3d66640ebe8",
-  "./js/14c-simrotor.js": "e2e12ef80aa3",
+  "./js/14-simmode.js": "0b27e18d96b9",
+  "./js/14c-simrotor.js": "cd381188dc11",
   "./js/14a-simview.js": "f05892142d83",
   "./js/14b-simgnd.js": "77f672494814",
   "./js/15-heli3d.js": "4ecb71d0a084",
@@ -92,19 +92,19 @@ const HASH = {
   "./js/21-c5000.js": "78709e856399",
   "./js/22-npx138.js": "ec449d3caf69",
   "./js/23-afcs.js": "72b156d4e0ca",
-  "./js/24-sar.js": "41a0bc120254",
+  "./js/24-sar.js": "e76fac50a64a",
   "./js/25-b206panel.js": "4e15722d3d11",
   "./js/00-acload.js": "700e03101ee0",
   "./js/26-b206radio.js": "03db9ea70325",
   "./js/27-b206coll.js": "bc3540552e7b",
   "./js/28-debrief.js": "8a878ba8733d",
   "./js/28b-hums.js": "00a242f7b671",
-  "./js/29-env.js": "0a7f8a0a241f",
+  "./js/29-env.js": "fd11ad2b18c6",
   "./js/29b-storm.js": "ea74bef09814",
   "./js/30-scenario.js": "60e09eb4bf3e",
-  "./js/31-help.js": "5da23f02725b",
+  "./js/31-help.js": "eb409394bf5d",
   "./js/31b-help-guide.js": "80d3e7538446",
-  "./js/31c-help-guide2.js": "2aac3520fd69",
+  "./js/31c-help-guide2.js": "50e998685584",
   "./js/80-maint.js": "2e6a137b09c6",
   "./js/80b-maint-ui.js": "4ed7ecffc21f",
   "./js/80c-maint-rec.js": "568db6cec61b",
@@ -116,7 +116,7 @@ const HASH = {
   "./js/80i-maint-data.js": "b8cdab331dad",
   "./js/32-callout.js": "e018d46fa443",
   "./js/33-train4.js": "05227a416174",
-  "./js/34-infra.js": "b2674120afc7",
+  "./js/34-infra.js": "90bfe46173c4",
   "./js/35-kuhgrip.js": "0da2119da8c8",
   "./js/36-kuhsys.js": "35f374d9168b",
   "./js/36a-fire.js": "05faaa74194a",
@@ -126,6 +126,7 @@ const HASH = {
   "./js/36e-kuhflm.js": "b5b60ca4f90f",
   "./js/36f-kuhlim.js": "7fbf9ecfa9d7",
   "./js/36g-kuhsys2.js": "128eea940c1f",
+  "./js/36h-kuhsys3.js": "30c0d083ee44",
   "./js/37-mission.js": "d02df82759df",
   "./js/37c-msn-light.js": "c71f9f27bd78",
   "./js/37a-dvr.js": "f37ebde8139c",
@@ -172,7 +173,7 @@ const HASH = {
   "./js/59-tapzoom.js": "3cef04e97dac",
   "./js/61-admin.js": "272419424d6a",
   "./js/64-gl3d.js": "fb1077d2d530",
-  "./js/65-find.js": "32247ca8b742",
+  "./js/65-find.js": "f455015dabef",
   "./js/66-gnss.js": "132ba0f078f4",
   "./js/67-offline.js": "12b90d98b06e",
   "./js/69-wire.js": "cebce614f53f",
@@ -208,6 +209,7 @@ const HASH = {
   "./sounds/s92-ground.mp3": "f17a649ae078"
 };
 const HASH_KEY = './__hash.json';
+const GOT_KEY = './__got.json';                          // 설치 때 옮김 · 받음 수
 const CORE  = [
   './index.html',
   './remote.html',
@@ -333,6 +335,7 @@ const CORE  = [
   './js/36e-kuhflm.js',
   './js/36f-kuhlim.js',
   './js/36g-kuhsys2.js',
+  './js/36h-kuhsys3.js',
   './js/37-mission.js',
   './js/37c-msn-light.js',
   './js/37a-dvr.js',
@@ -463,14 +466,12 @@ self.addEventListener('install', e => {
     await Promise.all(CORE.map(u => put(u)));
     await Promise.all(LAZY.map(u => put(u, true)));
     for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(u => put(u)));
+    // 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것(검사 · 진단이 본다) — '확인됨'보다 먼저 캐시에 적는다:
+    //   메모리(self.__got)에만 두면 일꾼이 쉬다 다시 뜨거나 설치가 끝나기 전에 물으면 비어 있었다(관리 A · tests/flaky.md)
+    await c.put(GOT_KEY, new Response(JSON.stringify({ moved, got }), { headers: { 'content-type': 'application/json' } }));
     if (HASH) await c.put(HASH_KEY, new Response(JSON.stringify(ok), { headers: { 'content-type': 'application/json' } }));
-    self.__got = { moved, got };                           // 검사가 본다(옮긴 것 · 받은 것)
     await self.skipWaiting();
   })());
-});
-// 검사 · 진단 — 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것
-self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'swGot' && e.ports && e.ports[0]) e.ports[0].postMessage(self.__got || null);
 });
 
 // 오래된 캐시 정리

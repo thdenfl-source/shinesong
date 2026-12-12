@@ -397,6 +397,13 @@
       <b>MGB 오일 상실</b>은 메인 → 비상 → 전체 압력 차례로 떨어집니다(MGB MAIN P · EM P · TOT P — TOT P 면 75 KIAS · LAND AS SOON AS POSSIBLE).
       <b>바람</b> 탭 — 로터 시동 · 정지는 정풍 45 · 측풍 30 · 배풍 25 kt 까지, 강풍 A 영역(상대풍 260~295° · 15~35 kt)에서 제자리비행하면 좌측 피토가 40 kt 넘게 읽어 기수가 좌로 돕니다 — AHRS 패널 ADC 를 2 로 둡니다.
       <b>전기 버스</b> 탭에서 버스마다 전원과 장비(FLM 7.12)를 봅니다.</li>
+  <li><b>계통 3(🎬 시나리오 → 🚨 비상절차 → 🛟 흰수리 방빙 · 비상부주 · 호이스트 · AFCS 보호)</b>:
+      <b>방빙</b> — 착빙 강도 T · L · M · H(0.25 · 0.5 · 1.0 g/m³) · 엔진 · 흡입구 · 블레이드 · 피토 · 윈드실드 · 전선 절단기 6계통이 모두 돌아야 M 까지 날고, 하나라도 안 되면 1분 넘게 머물 때 초과 기록에 남습니다. H 착빙 · 어는 비(비 + 외기 0°C 이하)는 곧바로 기록. 비행 중 외기 15°C 초과나 T1 13°C 이상이면 FADEC 가 엔진 방빙을 끊고(스위치는 ON 그대로), 엔진 TQ 10% 이하에서는 방빙이 다 되지 않으며, 지상 점검은 1분 안에 OFF. 블레이드 제빙으로 얼음이 떨어지면 10~30초 약한 2/REV 진동. 피토 히터 AUTO 는 지상 50 · 공중 100%.
+      <b>자동회전</b> — 무동력으로 내려앉으면 활공 속도(75 최소 강하율 · 100 최대 활공) · NR(88~110%) · 플레어 높이(100 ft)를 강평합니다.
+      <b>착수 · 비상부주</b> — 30 KIAS · 300 fpm · 수평 ~ 5°(SIM) · 정풍. 입수 감지기 넷 가운데 인접한 둘이 젖으면 저절로 펴지고, 교관이 감지기를 고장 내 대각선 둘만 남으면 안 펴집니다 — 5초 안에 하부 콘솔 FLOAT 를 손으로 누르지 않으면 전복. 수동 전개는 400 ft AGL 이하 제자리비행에서만, 우발 팽창 · 팽창 뒤 지상 활주 · 착수 뒤 재이륙은 기록. 실린더 압력은 외기별 표(−40 · +20 · +60°C)로.
+      <b>AFCS 보호</b> — VS · ALT.A 강하는 RA 150 ft, ILS GS 강하는 RA 80 ft 에서 ALT 로 바뀌고, HDG · NAV 경사는 22° 까지, CR.HT 기준이 230 ft 이상인데 200 ft 아래면 FLY-UP, 한 엔진이 서면 G/A 가 풀립니다.
+      <b>호이스트</b> — 250 ft · PILOT OVERRIDE 100 fpm(가장 먼저) · 펜던트 0~325(▲▼ 는 보통 250) · 240 ft 넘게 풀렸거나 10 ft 안이면 감속 · AC-ESS BUS 2 · 케이블 고착(CBL/TEMP) · 호이스트 중 총중량 19,200 lb · 강하율 1,000 fpm.
+      <b>성능</b> — OEI 상한 고도(PERF 의 OEI 상승률이 0 이 되는 높이) · 지상 연료(표 4.8-1 · 외기 · 방빙 · 히터) · MAX END.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

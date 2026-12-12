@@ -28,6 +28,7 @@ export async function run(page, t) {
     o.hi = mv('HI'); o.mid = mv('MID'); o.lo = mv('LO');
     // 호이스트 — ENABLE OFF 면 케이블이 움직이지 않는다
     hoistFt = 0; ovhdSet('hoistEnable', 'OFF'); ovhdSet('hoistOvr', 'DOWN'); sarTick(2); o.noPwr = hoistFt;
+    o.rPilot = hoistRate('pilot', 1); o.rCrew = hoistRate('crew', 1);    // 케이블 0 ft 에서의 빠르기(ft/s) — 흰수리는 감속 구역 50 fpm(36h)
     ovhdSet('hoistEnable', 'ON'); sarTick(2); o.down2 = hoistFt; ovhdSet('hoistOvr', 'OFF');
     // 자동 결속 — 고리 바로 아래 · 높이 차 0 에 20초
     S.alt = radarGroundFt() + 60;
@@ -40,7 +41,7 @@ export async function run(page, t) {
     for (let i = 0; i < 21; i++) sarTick(1);
     o.h21 = sar.state;
     // 감아 올리면 구조
-    ovhdSet('hoistOvr', 'UP'); for (let i = 0; i < 30; i++) sarTick(1); ovhdSet('hoistOvr', 'OFF');
+    ovhdSet('hoistOvr', 'UP'); for (let i = 0; i < 120 && hoistFt > 0; i++) sarTick(1); ovhdSet('hoistOvr', 'OFF');   // PILOT OVERRIDE 100 fpm · 10 ft 안은 감속(흰수리)
     o.aboard = { st: sar.state, cable: hoistFt };
     // ▲▼ 버튼(누르는 동안)
     sarReset();
@@ -59,12 +60,12 @@ export async function run(page, t) {
   t.ok(P.land && P.water, '종류 — 익수자 · 육상 요구조자를 고른다');
   t.ok(Math.abs(P.hi - 15.4) < 1 && Math.abs(P.mid - 5.1) < 0.5 && P.lo === 0,
     `움직임 — 상 3kt · 중 1kt · 하 없음 (10초에 ${P.hi.toFixed(1)} · ${P.mid.toFixed(1)} · ${P.lo.toFixed(1)} m)`);
-  t.ok(P.noPwr === 0 && Math.abs(P.down2 - 250 / 60 * 2) < 0.01, `호이스트 — HOIST ENABLE ON 이어야 케이블이 내려간다(250 ft/min) (${P.noPwr} → ${P.down2.toFixed(1)} ft)`);
+  t.ok(P.noPwr === 0 && P.down2 > 0 && Math.abs(P.down2 - P.rPilot * 2) < 0.01, `호이스트 — HOIST ENABLE ON 이어야 케이블이 내려간다(${(P.rPilot * 60).toFixed(0)} ft/min) (${P.noPwr} → ${P.down2.toFixed(1)} ft)`);
   t.ok(P.h19 === 'wait' && P.hold >= 18.9 && P.far.st === 'wait' && P.far.hold === 0,
     `높이 차 10ft · 반경 10m 안에서 19초는 아직 · 벗어나면 처음부터 (${P.hold.toFixed(0)}s → ${P.far.hold}s)`);
   t.ok(P.h21 === 'hooked', `20초 머무르면 요구조자가 고리에 붙는다 (${P.h21})`);
   t.ok(P.aboard.st === 'aboard' && P.aboard.cable === 0, `케이블을 끝까지 감으면 구조 완료 (${P.aboard.st})`);
-  t.ok(Math.abs(P.btn - 250 / 60 * 3) < 0.01, `SAR CONTROL ▼ DOWN 은 누르는 동안만 (${P.btn.toFixed(1)} ft)`);
+  t.ok(P.btn > 0 && Math.abs(P.btn - P.rCrew * 3) < 0.01, `SAR CONTROL ▼ DOWN 은 누르는 동안만 (${P.btn.toFixed(1)} ft · ${(P.rCrew * 60).toFixed(0)} ft/min)`);
   t.ok(P.cut === 0, 'CABLE CUT 이면 케이블이 끊긴다');
   t.ok(/CABLE/.test(P.panelTxt) && /유지/.test(P.panelTxt), `SAR CONTROL 에 케이블 · 높이 차 · 거리 · 유지 시간 (${P.panelTxt.slice(0, 40)}…)`);
 

@@ -103,16 +103,28 @@ function startAirportSet(icao, opt = {}) {
   if (!opt.quiet) uiToast(`${a.ident} ${a.name} ${rw ? 'RWY ' + rw.id + ' 가운데' : ''}에서 시작합니다 — 시동 · 전자장비 ON · AUTO TRIM OFF`);
   return true;
 }
-// 옮긴 자리의 지형 고도는 조금 뒤에 들어온다(14-simmode.js simGroundFt) — 그 사이 0ft 에 놓였으면 땅속(김포 59ft)에 묻힌다.
-// 4초 동안 그 자리에 멈춰 있으면 지면 고도가 바뀔 때마다 다시 지면에 올려 둔다.
+// 옮긴 자리의 지형 고도는 조금 뒤에 들어온다(14b-simgnd.js simGroundFt — 타일이 오기 전에는 0) — 그 사이 0ft 에 놓였으면 땅속(김포 59ft)에 묻힌다.
+// 그 자리에 멈춰 있는 동안(30초까지) 지면 고도가 바뀔 때마다 다시 지면에 올려 둔다 — 예전 4초로는 바쁠 때 타일이 더 늦게 와 땅속에 남았다.
+// 처음 한 번은 어긋남을 바로 고치고, 그 뒤에는 '땅 높이가 바뀌었고 기체가 아직 옛 지면에 앉아 있을 때'만 올린다
+// (컬렉티브를 올려 제자리에서 뜬 기체를 지면으로 끌어내리지 않는다).
 let _startSettleT = null;
 function _startGroundSettle() {
   if (_startSettleT) clearTimeout(_startSettleT);
   const lat0 = S.lat, lon0 = S.lon, t0 = Date.now();
+  let g0 = null;
   const tick = () => {
     _startSettleT = null;
-    if (Date.now() - t0 > 4000 || S.lat !== lat0 || S.lon !== lon0 || S.spd !== 0) return;
-    try { if (typeof simGroundFt === 'function' && Math.abs(S.alt - simGroundFt()) > 0.5 && typeof acPlaceOnGround === 'function') acPlaceOnGround(); } catch (e) { _swallow(e); }
+    if (Date.now() - t0 > 30000 || S.lat !== lat0 || S.lon !== lon0 || S.spd !== 0) return;
+    try {
+      if (typeof simGroundFt === 'function' && typeof acPlaceOnGround === 'function') {
+        const g = simGroundFt();
+        if (Math.abs(S.alt - g) > 0.5) {
+          if (g0 === null) acPlaceOnGround();                          // 처음 한 번 — 어긋남을 바로 고친다
+          else if (Math.abs(S.alt - g0) < 0.5) simSetOnGround();       // 그 뒤로는 높이만(SIM 의 토크 · NR 은 그대로 — 시동 중이어도)
+        }
+        g0 = g;
+      }
+    } catch (e) { _swallow(e); }
     _startSettleT = setTimeout(tick, 50);
   };
   _startSettleT = setTimeout(tick, 50);
@@ -140,8 +152,8 @@ function openStartAirportPicker(resume, opt = {}) {
     document.removeEventListener('keydown', onKey, true);
     try { back.remove(); } catch (e) { _swallow(e); }
   };
-  // 건너뛰기 — 기본 공항 활주로 그대로. 지면 맞춤(_startGroundSettle)은 앱을 켤 때 4초만 도는데, 이 창에 머무는 동안 지형 고도가
-  //   늦게 들어오면 0ft(김포 59ft 땅속)에 남았다 — 처음 시작(되살린 자리 · 비행 중 다시 연 창이 아닐 때)이면 닫을 때 다시 4초 맞춘다
+  // 건너뛰기 — 기본 공항 활주로 그대로. 지면 맞춤(_startGroundSettle)은 앱을 켤 때부터 도는데, 이 창에 머무는 동안 그 시간이 지난 뒤
+  //   지형 고도가 들어오면 0ft(김포 59ft 땅속)에 남았다 — 처음 시작(되살린 자리 · 비행 중 다시 연 창이 아닐 때)이면 닫을 때 다시 맞춘다
   const skip = () => { close(); if (!opt.again && !resume) _startGroundSettle(); };
   function onKey(ev) {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); skip(); }
