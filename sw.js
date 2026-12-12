@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v986';
+const CACHE = 'vfr-flight-v987';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -16,8 +16,8 @@ const HASH = {
   "./vendor/maplibre-gl.js": "a9c9e2aa36d4",
   "./docs/instructor-manual.html": "76316e7b56a5",
   "./js/data/terminal-fixes.js": "ec67114b7057",
-  "./js/data/ifr-fixes.js": "b0785e218e8c",
-  "./js/data/ifr-procedures.js": "7abe951ef53d",
+  "./js/data/ifr-fixes.js": "f42789627cfb",
+  "./js/data/ifr-procedures.js": "dba398ce4cf2",
   "./js/data/ifr-approaches.js": "5abf39168764",
   "./js/data/airfield-info.js": "b7b421b8eabb",
   "./js/data/enr-vors.js": "1203453ce6fa",
@@ -25,7 +25,7 @@ const HASH = {
   "./js/data/enr-routes.js": "1899b013aefe",
   "./js/data/airspace.js": "b3cf95633cdf",
   "./js/data/runways.js": "ab989cd72b9c",
-  "./js/data/aip-meta.js": "39bfbf57a0ac",
+  "./js/data/aip-meta.js": "c395501f7d29",
   "./js/00-edition.js": "1651052737d0",
   "./js/00-aircraft.js": "f6313356651a",
   "./js/00-params.js": "9f7c7baf960c",
@@ -108,7 +108,7 @@ const HASH = {
   "./js/29-env.js": "fd11ad2b18c6",
   "./js/29b-storm.js": "ea74bef09814",
   "./js/30-scenario.js": "3219fa943a1d",
-  "./js/31-help.js": "21fe172cb2eb",
+  "./js/31-help.js": "97a604aaaee2",
   "./js/31b-help-guide.js": "80d3e7538446",
   "./js/31c-help-guide2.js": "36b47faac5dc",
   "./js/80-maint.js": "2e6a137b09c6",

@@ -103,5 +103,5 @@ const IFR_FIXES = {
   'PC250': { lat: 33.455, lon: 126.305 },
   'PC251': { lat: 33.483, lon: 126.399 },
   // RKJK Gunsan (actual AIP coordinates) — KUZ · LINTA · ENTEL · MANGI 는 ENR 픽스 · VOR(위 ENR_FIX_RAW · enr-vors.js)
-  'PORIX': { lat: 35.6742, lon: 126.7614 },
+  'PORIX': { lat: 35.6825, lon: 126.7614 },   // AIP AD 2.22 RNAV PORIX 2 코딩 표 35°40'57.0"N 126°45'41.0"E(AIRAC 2026-11-25)
 };
