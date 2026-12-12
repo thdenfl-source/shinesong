@@ -11,6 +11,7 @@ const SYS_PAGES = {
   asys_afcs: 'AFCS', asys_status: 'Aircraft Status', asys_elec: 'Electrical', asys_eng: 'Engines',
   asys_fuel: 'Fuel', map: 'Map', asys_ratest: 'RA Self Test', asys_hocas: 'HOCAS', asys_tests: 'System Tests', asys_light: 'Lighting Config', asys_video: 'Video', asys_maint: 'Maintenance',
   tcas: 'TCAS', perf: 'Helicopter Performance',
+  terrain: 'Terrain Proximity', connext: 'Connext Weather',   // 09k-cdu-gtc2.js 가 그린다(걸이 'sysDraw')
 };
 let sysPage = 'asys_fuel';
 const _sysFallback = new Set();   // 제 그림 없이 이름만 그린 화면(있으면 안 된다)
@@ -92,6 +93,7 @@ const knobPtr = { on: false, x: 0, y: 0, follow: false, ll: null };   // ll — 
 function cduKnobOp(k, op, a) {
   // 레이더 제어(Push:Radar) · 정비 Config Mode 는 36-kuhsys.js 가 먼저 받는다
   try { if (typeof kuhKnob === 'function' && kuhKnob(k, op, a)) { cduKnobSync(); return; } } catch (e) { _swallow(e); }
+  if (appHookPipe('cduKnob', false, k, op, a)) { cduKnobSync(); return; }   // Terrain Proximity 범위(09k-cdu-gtc2.js)
   const R = typeof cduKnobRadio === 'object' ? cduKnobRadio : null;
   if (k === 'L') {
     if (op === 'rot') { try { if (a > 0) leafMap.zoomIn(1, { animate: false }); else leafMap.zoomOut(1, { animate: false }); } catch (e) { _swallow(e); } }
@@ -701,6 +703,7 @@ function _sysPaint(g, c, W, H, dpr, own, half) {
     if (videoCfg.ch === 'RADAR') { g.fillText('레이더 제어 — CDU 조이스틱을 누른다(Push:Radar)', 610, 378); try { if (typeof radarDraw === 'function') radarDraw(g, 224, 32, 772, 594); } catch (e) { _swallow(e); } }
   }
   else if (typeof kuhSysDraw === 'function' && kuhSysDraw(g, sysPage, 224, 32, 772, 594)) { /* 36-kuhsys.js */ }
+  else if (appHookPipe('sysDraw', false, g, sysPage, 224, 32, 772, 594)) { /* Terrain Proximity · Connext — 09k-cdu-gtc2.js */ }
   else {
     // 그릴 것이 없는 화면 — 지금은 없다(SYS_PAGES 모두 제 그림이 있다 · 검사 '진단 · 코드 묶음'이 sysFallbackPages 로 본다)
     _sysFallback.add(sysPage);
@@ -746,6 +749,7 @@ function _sysPaintHalf(g, F, own = true) {
         if (id === 'asys_fuel') _sysFuelPage(g, F); else if (id === 'asys_elec') _sysElecPage(g, F); else if (id === 'asys_afcs') _sysAfcsPage(g);
         else if (id === 'asys_eng') _sysEnginePage(g, F); else if (id === 'asys_status') _sysStatusPage(g, F);
         else if (typeof kuhSysDraw === 'function' && kuhSysDraw(g, id, 224, 32, 772, 594)) { /* 36-kuhsys.js */ }
+        else if (appHookPipe('sysDraw', false, g, id, 224, 32, 772, 594)) { /* 09k-cdu-gtc2.js */ }
         else { _sysFallback.add(id); g.fillStyle = '#4a6a7a'; g.textAlign = 'center'; g.font = 'bold 26px Helvetica Neue, Arial, sans-serif'; g.fillText((SYS_PAGES[id] || '').toUpperCase(), 610, 310); }
       } finally { sysPage = p0; }
     }

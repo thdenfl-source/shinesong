@@ -149,6 +149,8 @@ export async function openApp(browser, { cdu = false, context = null, ac = null,
   await page.addInitScript(() => {
     try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrStartApt', '1'); }
     catch (e) { /* 없으면 그만 */ }
+    // CDU 홈 — 검사는 종전 배열(확장 홈 · 앱 단추가 홈에 다 있다)을 기본으로 · 실기 홈(흰수리 기본)은 cases/gtc-home.mjs 가 본다
+    try { if (localStorage.getItem('cduHomeLayout') == null) localStorage.setItem('cduHomeLayout', 'ext'); } catch (e) { /* 없으면 그만 */ }
   });
   // 검사 도구 — 3D 지도(maplibre)가 다 그려질 때(idle)까지 기다린다(최대 ms). 지도 그림을 재는 검사는 고정 대기 대신 이것을 쓴다
   //   (바쁜 CI 에서는 타일 · 지형이 늦게 와 고정 대기 뒤에 재면 덜 그려진 그림을 재 가끔 실패했다)

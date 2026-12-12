@@ -429,6 +429,51 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 #map-wrap.tcut-off #fdr-btn-wrap { bottom: 120px; }
 #map-wrap.tcut-off.map3d-on #fdr-btn-wrap { bottom: 175px; }
 #map-tcut-btn.active { color: var(--c-accent); border-color: var(--c-accent); box-shadow: 0 0 6px rgba(0,229,255,0.35); }
+/* CDU 실기 메뉴(09j · 09k) — 실기 홈 4칸 × 4줄 · INIT · TEL · 칸 · 단추 · 글쇠판 */
+.home-grid.gtc-home .home-icon-wrapper { width: 23%; height: 64px; }
+.nav-btn.cdu-init { color: #ffb300; border-color: #ffb300; }
+.nav-btn.cdu-tel { color: #7dff8a; border-color: #2fd23a; }
+.nav-btn.cdu-tel.ring { animation: gtRing 0.8s step-start infinite; }
+@keyframes gtRing { 50% { background: #1e5e24; color: #fff; } }
+.gt-pg { padding: 4px 6px 8px; font-size: 11px; color: #dfe7ee; }
+.gt-h { margin: 8px 0 4px; color: #2fe0e0; font-size: 10px; font-weight: bold; letter-spacing: .5px; border-bottom: 1px solid #1e3446; padding-bottom: 2px; }
+.gt-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 4px; border: 1px solid #234; border-radius: 6px; cursor: pointer; background: #08111a; }
+.gt-row b { color: #fff; font-size: 12px; }
+.gt-row span { color: #9fb4c8; font-size: 10px; }
+.gt-row em { color: #e8eef4; font-style: normal; font-size: 11px; white-space: nowrap; }
+.gt-row.sel { border-color: #2fe0e0; background: #06202a; }
+.gt-row.unread { border-color: #2fd23a; }
+.gt-btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.gt-b { flex: 1 1 auto; min-width: 22%; text-align: center; padding: 7px 4px; border: 1px solid #3a4a58; border-radius: 5px; background: var(--btn-grad); color: #e8eef4; font-size: 11px; font-weight: bold; cursor: pointer; }
+.gt-b.on { border-color: #2fe0e0; color: #2fe0e0; background: #06202a; }
+.gt-b.go { border-color: #2fd23a; color: #7dff8a; }
+.gt-b.warn { border-color: #e05050; color: #ff8a80; }
+.gt-b.dim { opacity: .45; pointer-events: none; }
+.gt-b small { display: block; font-size: 8px; color: #8a97a3; font-weight: normal; }
+.gt-fld { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 4px; border: 1px solid #2a3a48; border-radius: 5px; background: #050b11; cursor: pointer; }
+.gt-fld > span { color: #9fb4c8; font-size: 10px; }
+.gt-fld > b { color: #fff; font-size: 13px; text-align: right; }
+.gt-fld.on { border-color: #2fe0e0; background: #001e28; }
+.gt-2c { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+.gt-kb { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 6px; }
+.gt-kb > div { text-align: center; padding: 7px 0; border: 1px solid #3a4a58; border-radius: 4px; background: #0d151d; color: #e8eef4; font-size: 12px; font-weight: bold; cursor: pointer; }
+.gt-kb > div:active { border-color: #2fe0e0; }
+.gt-kb > .w2 { grid-column: span 2; }
+.gt-kb > .w4 { grid-column: span 4; }
+.gt-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gt-big .gt-b { padding: 14px 4px; font-size: 12px; }
+.gt-big .gt-b i { display: block; font-style: normal; font-size: 20px; margin-bottom: 3px; }
+.gt-note { color: #9fb4c8; font-size: 10px; line-height: 1.5; margin: 6px 2px; }
+.gt-note.gt-metar { color: #e8eef4; font-family: var(--f-mono, monospace); background: #050b11; border: 1px solid #234; border-radius: 4px; padding: 5px 6px; margin-top: 0; }
+.gt-stat { padding: 8px; border: 1px solid #2a3a48; border-radius: 6px; background: #050b11; color: #e8eef4; font-size: 12px; font-weight: bold; text-align: center; }
+.gt-stat.ring { border-color: #2fd23a; color: #7dff8a; animation: gtRing 0.8s step-start infinite; }
+.gt-stat.act { border-color: #2fe0e0; color: #2fe0e0; }
+.gt-tbl { width: 100%; border-collapse: collapse; font-size: 10px; }
+.gt-tbl td { padding: 3px 4px; border-bottom: 1px solid #1a2a38; color: #cfd8e0; }
+.gt-tbl td:last-child { text-align: right; color: #7fe0c0; }
+.msg-tabs > div, .gt-nr-tabs > div { font-size: 9px; }
+.gt-nr-tabs { flex-wrap: wrap; }
+.gt-nr-tabs > div { flex: 1 1 18%; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }

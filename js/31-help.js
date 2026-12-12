@@ -106,6 +106,12 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'CDU 실기 메뉴 1 — 흰수리 실기 홈 · Direct To · Nearest · Connext 기상 · Terrain Proximity · Services · 알림 5탭 · INIT · TEL', ['흰수리 CDU 홈이 실기 배열(4칸 × 4줄 — Map · Traffic · Connext Weather · Terrain Proximity / Direct To · Flight Plan · PROC · Charts / Aircraft Systems · Checklist · Services · Utilities / PERF · Waypoint Info · Nearest)로 — 마지막 칸 앱 도구에 이 앱의 단추(Weather · NOTAM · VNAV · Airport INFO · 조종장치 …) · 홈 아래 ⇄ 확장 홈으로 종전 배열',
+    'Direct To — Waypoint(식별부호) · Flight Plan · Nearest · Recent 탭 · VNAV 고도/오프셋 · 진입 코스 · Hold · Activate / Activate and Insert in Flight Plan(FPL 에 없는 점은 지나면 저절로 빠짐)',
+    'Nearest — Airport · Intersection · VOR · NDB · VRP · User · Airspace · ARTCC(접근 관제) · FSS · Weather(METAR) — Direct To · Flight Plan · Airport INFO · NAV1/COM1 STBY',
+    'Connext Weather(MFD) · Settings — 범위 · 기준점 · 자동 요청 · Send Request · 방향 · 겹쳐 보기(Radar · Lightning · METAR · Winds — 이 앱의 뇌우 · 바람 · 받은 METAR · IR · SIGMET · AIRMET · PIREP · TFR 는 자료 없음) / Terrain Proximity(MFD — 범위 1~20NM · CDU 왼쪽 조이스틱)',
+    'Services — 위성 전화(Cockpit/Cabin · Dial · Find · End Call) · Contacts · SMS(Inbox · Drafts · Outbox) — 흉내만 · 알림 창 탭 System · Telephone · SMS · Connext · MPMDS(비행계획 받기 → Accept)',
+    '버튼 막대 INIT(기장 · 부기장 Accept — 자료 AIRAC · 개정) · TEL(전화가 오면 깜빡임 → Answer · Ignore)']],
   ['2026-12-12', '흰수리 교범 보완 C — OEI 상승률 · 시동 한계 · APU · HIT/EPAC · EGPWS 모드 · NVG · 객실 문', ['PERF OEI 상승률 — 한 엔진 가용 ΔTQ 로(18,000 lb +28% 당 +1,000 fpm · 무게 반비례) · 이륙 370 · 착륙 440 m 프로파일 거리와 H-V 회피 시간을 재 알림',
     '시동 — 연속 시동 뒤 매번 30분 · 1분 미만 모터링 · 시동 중 PCD OFF 도 60초 냉각 · 저온 무점화(PCD OFF → BP ON → VAPOR VENT ON) · APU 배터리 전압 · EGT 987 · 오일 · 8초/40초 판정 · APU FAIL · 2분 대기',
     'HIT(지상 T45 Margin 기준선 · 최근 10회 · 3회 재수행 · 밸브 점검) · EPAC(공중 시작 조건 · ±20 kt · 300 ft · 최대 동력 점검 → PIP ETF)',
