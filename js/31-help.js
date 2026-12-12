@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'CDU 실기 메뉴 4 — Utilities 14 · Avionics Settings 5탭 · Avionics Status · FMS Sensors · Config Mode', ['Utilities — 실기 14칸: Trip Statistics(오도미터 · 이번 비행 거리 · 비행/이동 시간 · 평균/최고 GS) · Trip Planning(항로 표 · 직접 넣기 — ETE · ETA · 필요/남는 연료 · 체공 · 항속 · 밀도 고도) · W&B(PERF) · Fuel(END) · Minimums(BARO/RA/OFF · 목적지 온도 · 저온 보정) · Timer(올리기/내리기 · 끝나면 TIMER EXPIRED) · Scheduled Messages(정해진 시각 알림) · Crew Profile(설정 묶음 저장) · GPS Status(위성 하늘 그림 · 신호 막대 · RAIM/끊김) · Backlight(AUTO · DAY · NVIS) · Screen Cleaning(2초 누르면 끝) · Setup · Initialization',
+    'Avionics Settings(Utilities > Setup) — System(시각 UTC · 12/24시 · 지역 시차 · 도착 알림 거리) · Units · Alerts(접근 속도 · 예정 메시지 소리) · MFD Fields(데이터 막대 네 칸 — CDU 아래에 보임) · Audio(경고음 · 음량 · COM 간격)',
+    'Avionics Status — LRU Info · Airframe · Database(AIRAC · Sync) · Data Link',
+    'FMS Sensors(GPS Status 안) — EPE · RNP · 비행 단계 · GPS 를 잃으면 VOR/DME · 웨이포인트 위 · LAT/LON 으로 위치 갱신',
+    '흰수리 Config Mode — 항목마다 값 · ▸ 는 노브 누름으로 바꾼다(Fan Control 자동/켬 · Database Status · Restart Options > Normal 은 Config Mode 끝내기)']],
   ['2026-12-12', 'CDU 실기 메뉴 3 — Checklist 탭 · 노브 · Go to Next · Options · Audio ICS · Intercom ACP · 계통 세부 · W&B FOB SYNC · PERF D10M · MCP', ['Checklist — 위 탭 CAS · EMER · NORMAL · SPECIAL · 오른쪽 큰 노브로 항목을 옮기고(청록 테) 작은 노브 누름으로 체크 · 다 끝나면 하늘색 Go to Next Checklist?(마지막이면 CHECKLIST COMPLETE) · ☰ Options(다음 점검표 묻기 켜고 끄기 · 모든 체크 지우기)',
     'Audio — ICS(기내 통화) 줄: 감청 켜고 끄기 · 음량(Intercom 과 같다) · 누르면 Intercom 창 / Intercom — ACP1 기장 · ACP2 부기장 · ACP3 승무원 고르기(User 칸에 보인다)',
     'CNS 막대 COM — 실기처럼 대기(STBY) 위 · 활성 아래 · RX/TX 표시는 아래쪽',
