@@ -22,6 +22,23 @@ const IFR_AIRWAYS = {};
     });
     // ②-b 터미널 픽스 등록(항로 픽스에 없는 SID 전용 지점)
     Object.entries(TERMINAL_FIXES).forEach(([k, v]) => { if (!IFR_FIXES[k]) IFR_FIXES[k] = { lat: v[0], lon: v[1] }; });
+    // ②-c AIP 계기 접근 절차(js/data/ifr-approaches.js) — 짧은 꼴을 풀어 IFR_DB 접근 목록 뒤에 붙인다(이름이 겹치면 두지 않는다).
+    //   이름 있는 접근 픽스(KADIL · TH501 …)는 IFR_FIXES 에도 넣어 FPL · Direct To 에서 이름으로 찾게 한다.
+    const CON = { '@': 'AT', '+': 'ABOVE', '-': 'BELOW' };
+    Object.entries(IFR_APP_AIP).forEach(([icao, L]) => {
+      const ap = IFR_DB[icao] || (IFR_DB[icao] = { name: icao, sids: [], stars: [], approaches: [] });
+      const have = new Set((ap.approaches || (ap.approaches = [])).map(a => a.name));
+      L.forEach(([name, wps]) => {
+        if (have.has(name)) return;
+        ap.approaches.push({ name, aip: 1, wps: wps.map(([ident, lat, lon, alt, con, arc]) => {
+          if (/^([A-Z]{5}|[A-Z]{2}\d{3})$/.test(ident) && !IFR_FIXES[ident]) IFR_FIXES[ident] = { lat, lon };
+          const w = { ident, lat, lon };
+          if (alt) { w.alt = alt; w.con = CON[con] || 'AT'; }
+          if (arc) w.arc = { clat: arc[0], clon: arc[1], dir: arc[2] };
+          return w;
+        }) });
+      });
+    });
     // ③ SID/STAR/APP 절차 경유점 좌표를 AIP 픽스와 동기화(이름 일치 시)
     Object.values(IFR_DB).forEach(ap => {
       ['sids', 'stars', 'approaches'].forEach(k => (ap[k] || []).forEach(proc => {
@@ -235,10 +252,17 @@ function procUnresolved(proc) {
 // 절차의 경유점 좌표를 정한다. 픽스 DB 에 이름이 있으면 그 값을 쓰고, 없으면
 // 절차에 적힌 값을 쓴다. SID 는 좌표를 생략하고 이름만 적은 항목이 많아서
 // (RKSI·RKSS 등 476건) 이 조회가 없으면 그대로 죽는다.
+// 고도 제약(alt · con — AIP 접근 표)도 함께 넘긴다 → procWpFpl 이 FPL 경유점의 VNAV 제약(vnavAlt · vnavCon)으로 바꾼다.
 function _resolveWp(w) {
-  const f = IFR_FIXES[w.ident];
-  if (f) return { ident: w.ident, lat: f.lat, lon: f.lon, arc: w.arc };
-  return { ident: w.ident, lat: w.lat, lon: w.lon, arc: w.arc };
+  const f = IFR_FIXES[w.ident], c = Number.isFinite(w.alt) ? { alt: w.alt, con: w.con || 'AT' } : {};
+  if (f) return { ident: w.ident, lat: f.lat, lon: f.lon, arc: w.arc, ...c };
+  return { ident: w.ident, lat: w.lat, lon: w.lon, arc: w.arc, ...c };
+}
+// 풀린 절차 경유점 → 비행계획 경유점(고도 제약은 VNAV 제약 — AT 은 기본이라 vnavCon 을 두지 않는다 · VNAV 를 켜지는 않는다)
+function procWpFpl(r) {
+  const o = { ident: r.ident, lat: r.lat, lon: r.lon, arc: r.arc };
+  if (Number.isFinite(r.alt)) { o.vnavAlt = r.alt; if (r.con && r.con !== 'AT') o.vnavCon = r.con; }
+  return o;
 }
 
 function loadSids() {
@@ -344,7 +368,7 @@ function addSidWps() {
   (sid.wps || []).forEach(wp => {
     const r = _resolveWp(wp);
     if (typeof r.lat !== 'number' || isNaN(r.lat)) return;   // 좌표 미해석 경유점은 제외
-    pushWP({ident:r.ident, lat:r.lat, lon:r.lon, arc:r.arc}, 'DEP');
+    pushWP(procWpFpl(r), 'DEP');
   });
   clearProcPreview();
   fpGo('LIST');
@@ -430,7 +454,7 @@ function addStarWps() {
   star.wps.forEach(wp => {
     const r = _resolveWp(wp);
     if (typeof r.lat !== 'number' || isNaN(r.lat)) return;
-    pushWP({ident:r.ident, lat:r.lat, lon:r.lon, arc:r.arc}, 'APP');
+    pushWP(procWpFpl(r), 'APP');
   });
   fpGo('LIST');
 }
@@ -459,7 +483,7 @@ function addAppWps() {
   app.wps.forEach(wp => {
     const r = _resolveWp(wp);
     if (typeof r.lat !== 'number' || isNaN(r.lat)) return;
-    pushWP({ident:r.ident, lat:r.lat, lon:r.lon, arc:r.arc}, 'APP');
+    pushWP(procWpFpl(r), 'APP');
   });
   try { appAutoTune(icao, app); } catch (e) { _swallow(e); }   // NAV1 = 그 공항 VOR · NAV2 = 그 활주로 LOC
   fpGo('LIST');

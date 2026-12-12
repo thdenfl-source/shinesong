@@ -420,6 +420,7 @@
     FCAT: () => { openFlightPlan(); gtCatOpen(); },
     TCOMP: () => { openFlightPlan(); gtTcOpen(); },
     USRWPT: () => gtUsrOpen(''),
+    APPR: () => { openFlightPlan(); fpIfrPhase = 'app'; fpGo('IFR'); },   // 접근 절차 고르기(AIP — js/data/ifr-approaches.js)
   }[what]);
   cduScreenAdd('GT_USRWPT', _gtUsrScreen);
   cduRegister({
