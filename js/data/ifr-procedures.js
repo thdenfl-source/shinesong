@@ -1059,7 +1059,7 @@ stars: [
         {ident:'LINTA', lat:35.5211, lon:126.8553},
       ]},
       { name:'PORIX 2', rwy:'18/36', wps:[
-        {ident:'PORIX', lat:35.6742, lon:126.7614},
+        {ident:'PORIX', lat:35.6825, lon:126.7614},
         {ident:'MANGI', lat:35.5031, lon:126.7421},
       ]},
     ],
