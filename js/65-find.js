@@ -11,6 +11,7 @@ const FIND_ITEMS = [
   ['📻 NPX 채널표(해상 VHF · 해경 채널)', 'toggleNpxTable', 'NPX 채널 해상 VHF 마린 16 06 주파수 채널표 무전기 FM'],
   ['🛳 AIS 찾기(이름 · MMSI)', 'toggleAisFind', 'AIS MMSI 선박 배 찾기 선명 어선 화물선 표적'],
   ['⛽ 연료 계획 · BINGO', 'toggleBingo', '연료 BINGO 빙고 체공 잔량 귀환'],
+  ['📖 교범 한계 · 초과 기록(흰수리 — 계기 띠 · 시간 한계 · 속도 · 운용 한계 · 출처)', 'kuhLimOpen', '교범 한계 리밋 limit 초과 넘음 exceedance 토크 TGT NG NP NR 오버토크 시간 한계 VNE 속도 출처 FLM HUMS'],
   ['📋 강평(비행 기록 · 재생)', 'toggleDebrief', '강평 디브리핑 기록 재생 FDR REC 항적 GPX KML 로그북'],
   ['🛩 HUMS 변환(흰수리 HUMS → 강평 · GPX · KML)', 'humsPick', 'HUMS 험스 흰수리 KUH MFLIT 변환 GPX KML 비행자료 항적'],
   ['🎬 시나리오', 'toggleScenario', '시나리오 고장 비상 훈련 문제'],

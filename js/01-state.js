@@ -424,9 +424,17 @@ function _tqNow() {
   try { if (typeof perfTqForVs === 'function') add = perfTqForVs(S.vs || 0); } catch (e) { _swallow(e); }
   return clamp(tqRequired() + add, 0, TQ_MAX);
 }
-// 계기 한계 — 흰수리 100(연속) · 113(빨강), Bell 206 85(연속) · 100(빨강)
-function tqLimitCont() { return acB206() ? B206P.tqCont : TQ_LIMIT; }
-function tqLimitRed()  { if (acB206()) return B206P.mtaMax; try { if (simModeOn && typeof simEng !== 'undefined' && simEng === 1 && typeof simOeiTqLim === 'function') return Math.max(TQ_RED, simOeiTqLim()); } catch (e) { _swallow(e); } return TQ_RED; }   // OEI — 그 정격까지
+// 계기 한계 — 기본 100(연속) · 113(빨강) · 눈금 140, Bell 206 85(연속) · 100(빨강)
+//   걸이 'tqLim' — 흰수리는 교범 띠(36f-kuhlim.js: AEO 70 KIAS 위 >100 빨강 · 아래 100~114 노랑 · OEI 145/165 · 훈련 127/145 · 한 엔진 눈금 180)
+function _tqLims() {
+  if (acB206()) return { cont: B206P.tqCont, red: B206P.mtaMax, max: TQ_MAX };
+  let red = TQ_RED;
+  try { if (simModeOn && typeof simEng !== 'undefined' && simEng === 1 && typeof simOeiTqLim === 'function') red = Math.max(TQ_RED, simOeiTqLim()); } catch (e) { _swallow(e); }   // OEI — 그 정격까지
+  return appHookPipe('tqLim', { cont: TQ_LIMIT, red, max: TQ_MAX });
+}
+function tqLimitCont() { return _tqLims().cont; }
+function tqLimitRed()  { return _tqLims().red; }
+function tqScaleMax()  { return _tqLims().max || TQ_MAX; }
 function tqOver() { return tqShown() > tqLimitRed(); }
 // 지금 토크가 든 구간 — 'green' · 'yellow' · 'red'
 function tqBand(v = tqShown()) { return v > tqLimitRed() ? 'red' : v > tqLimitCont() ? 'yellow' : 'green'; }

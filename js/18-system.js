@@ -850,18 +850,27 @@ function _sysBox(g, x, y, w, h, title, unit) {
   if (unit) { g.font = _f(8); g.fillText(unit, sx + t1, y + 4); }
 }
 // 막대 둘(위에 이름·값) — lo/hi 범위, 빨강·노랑 선(비율), 녹색 채움
-function _sysBars(g, x, y, w, h, lbls, vals, frac, lines) {
+// cols — 막대마다 띠('g' · 'y' · 'r' — 흰수리 교범 띠 · 36f-kuhlim.js) · 없으면 녹색. 노랑 · 빨강이면 숫자도 그 색
+const SYS_BAND_COL = { g: SYS_GREEN, y: SYS_AMBER, r: '#ff3030' };
+function _sysBars(g, x, y, w, h, lbls, vals, frac, lines, cols) {
   const n = vals.length, colW = w / n;
   vals.forEach((v, i) => {
-    const cx = x + colW * (i + 0.5);
+    const cx = x + colW * (i + 0.5), b = (cols && cols[i]) || 'g';
     g.fillStyle = '#fff'; g.textAlign = 'center';
     g.font = _f(8); g.fillText(lbls[i], cx, y + 10);
     let fs = 15; g.font = _f(fs);
     while (fs > 9 && g.measureText(v).width > colW - 3) { fs -= 1; g.font = _f(fs); }   // 네 자리(HYD P)는 칸에 맞춰 줄인다
+    g.fillStyle = b === 'g' ? '#fff' : SYS_BAND_COL[b];
     g.fillText(v, cx, y + 26);
     const bw = Math.min(14, colW * 0.42), by = y + 34, bh = h - 40, bx = cx - bw / 2;
-    glassBar(g, bx, by, bw, bh, clamp(frac[i], 0, 1), { edge: ['#ddd', 1.2], col: SYS_GREEN, pad: 1.5, lw: 2, lines, empty: true });   // 02b-gauges.js
+    glassBar(g, bx, by, bw, bh, clamp(frac[i], 0, 1), { edge: ['#ddd', 1.2], col: SYS_BAND_COL[b], pad: 1.5, lw: 2, lines, empty: true });   // 02b-gauges.js
   });
+}
+// 흰수리 교범 눈금 · 선 · 띠(36f-kuhlim.js kuhEisScale · kuhEisBand) — on[i] 가 거짓(엔진 · 로터가 서 있음)이면 색을 넣지 않는다
+function _sysKuh(p, vals, P, on) {
+  if (!KUH_HUMS || typeof kuhEisScale !== 'function') return null;
+  const sc = kuhEisScale(p, P); if (!sc) return null;
+  return { frac: vals.map(v => v / sc.max), lines: sc.lines.map(([v, c]) => [v / sc.max, c]), cols: vals.map((v, i) => (on[i] ? kuhEisBand(p, v, P) : 'g')) };
 }
 // SYSTEM 창(SYSTEM 탭 · Cockpit Mode 의 SYSTEM MFD)이 지금 화면에 있나 — 없으면 PFD 가 대체 모드 EIS 로 그린다(03-pfd.js)
 let _sysShownT = 0, _sysShownV = true;
@@ -879,11 +888,14 @@ function _sysLeftStrip(g, F) {
   const r0 = v => String(Math.round(v));
   // TGT · NG
   _sysBox(g, 5, 20, 103, 152, 'TGT', '°C');
-  _sysBars(g, 9, 24, 95, 145, ['TGT1', 'TGT2'], [r0(P.e1.tgt), r0(P.e2.tgt)], [P.e1.tgt / 1000, P.e2.tgt / 1000],
-    [[0.78, '#ff3030'], [0.66, '#ffcc00']]);
+  // 흰수리는 교범 눈금 · 선 · 띠(_sysKuh) — 그 밖의 기종은 종전 그림
+  const on = [P.e1.ng > 50, P.e2.ng > 50], rotOn = [rot, rot];
+  const kb = (p, vals, onA, frac, lines) => _sysKuh(p, vals, P, onA) || { frac, lines, cols: null };
+  const kT = kb('tgt', [P.e1.tgt, P.e2.tgt], on, [P.e1.tgt / 1000, P.e2.tgt / 1000], [[0.78, '#ff3030'], [0.66, '#ffcc00']]);
+  _sysBars(g, 9, 24, 95, 145, ['TGT1', 'TGT2'], [r0(P.e1.tgt), r0(P.e2.tgt)], kT.frac, kT.lines, kT.cols);
   _sysBox(g, 114, 20, 104, 152, 'NG', '%');
-  _sysBars(g, 118, 24, 96, 145, ['NG1', 'NG2'], [P.e1.ng.toFixed(1), P.e2.ng.toFixed(1)], [P.e1.ng / 110, P.e2.ng / 110],
-    [[0.70, '#ff3030'], [0.66, '#ffcc00']]);
+  const kN = kb('ng', [P.e1.ng, P.e2.ng], on, [P.e1.ng / 110, P.e2.ng / 110], [[0.70, '#ff3030'], [0.66, '#ffcc00']]);
+  _sysBars(g, 118, 24, 96, 145, ['NG1', 'NG2'], [P.e1.ng.toFixed(1), P.e2.ng.toFixed(1)], kN.frac, kN.lines, kN.cols);
   // 시동 중 — NG 막대 바깥쪽에 세로로 START(1번 왼쪽 · 2번 오른쪽)
   try { if (engStarting(1)) drawStartVert(g, 125, 70, 16, 13); if (engStarting(2)) drawStartVert(g, 207, 70, 16, 13); } catch (e) { _swallow(e); }
   // OEI — 살아 있는 엔진의 NG 막대 바깥쪽에 정격 남은 시간(그 범위의 출력을 쓸 때만 줄어든다)
@@ -891,12 +903,19 @@ function _sysLeftStrip(g, F) {
   // EOT · EOP · MGB
   const eot = D.eot, eop = D.eop;
   _sysBox(g, 5, 188, 68, 152, 'EOT', '°C');
-  _sysBars(g, 7, 192, 64, 145, ['T1', 'T2'], eot.map(r0), eot.map(v => v / 160), [[0.66, '#ff3030'], [0.56, '#ffcc00'], [0.12, '#ff3030']]);
+  const kEt = kb('eot', eot, on, eot.map(v => v / 160), [[0.66, '#ff3030'], [0.56, '#ffcc00'], [0.12, '#ff3030']]);
+  _sysBars(g, 7, 192, 64, 145, ['T1', 'T2'], eot.map(r0), kEt.frac, kEt.lines, kEt.cols);
   _sysBox(g, 78, 188, 68, 152, 'EOP', 'PSID');
-  _sysBars(g, 80, 192, 64, 145, ['P1', 'P2'], eop.map(r0), eop.map(v => v / 140), [[0.82, '#ff3030'], [0.60, '#ffcc00'], [0.22, '#ffcc00'], [0.10, '#ff3030']]);
+  const kEp = kb('eop', eop, on, eop.map(v => v / 140), [[0.82, '#ff3030'], [0.60, '#ffcc00'], [0.22, '#ffcc00'], [0.10, '#ff3030']]);
+  _sysBars(g, 80, 192, 64, 145, ['P1', 'P2'], eop.map(r0), kEp.frac, kEp.lines, kEp.cols);
   const mgb = D.mgb;
   _sysBox(g, 151, 188, 67, 152, 'MGB', '');
-  _sysBars(g, 153, 192, 63, 145, ['T', 'P'], mgb.map(r0), [mgb[0] / 140, mgb[1] / 80], [[0.80, '#ff3030'], [0.24, '#ffcc00']]);
+  // MGB — 온도 · 압력은 눈금이 달라 막대마다 따로(흰수리: T 빨강 >128 · P 빨강 <6)
+  const kMt = _sysKuh('mgbT', [mgb[0]], P, [rot]), kMp = _sysKuh('mgbP', [mgb[1]], P, [rot]);
+  if (kMt && kMp) {
+    _sysBars(g, 153, 192, 31.5, 145, ['T'], [r0(mgb[0])], kMt.frac, kMt.lines, kMt.cols);
+    _sysBars(g, 184.5, 192, 31.5, 145, ['P'], [r0(mgb[1])], kMp.frac, kMp.lines, kMp.cols);
+  } else _sysBars(g, 153, 192, 63, 145, ['T', 'P'], mgb.map(r0), [mgb[0] / 140, mgb[1] / 80], [[0.80, '#ff3030'], [0.24, '#ffcc00']]);
   // Fuel F · Fuel P · HYD P
   const ff = D.ff, fp = D.fp, hyd = D.hyd;
   _sysBox(g, 5, 356, 72, 152, 'Fuel F', 'PPH');
@@ -904,7 +923,8 @@ function _sysLeftStrip(g, F) {
   _sysBox(g, 81, 356, 70, 152, 'Fuel P', 'PSI');
   _sysBars(g, 83, 360, 66, 145, ['P1', 'P2'], fp.map(r0), fp.map(v => v / 40), [[0.86, '#ff3030'], [0.58, '#ffcc00'], [0.10, '#ff3030']]);
   _sysBox(g, 155, 356, 63, 152, 'HYD P', 'PSI');
-  _sysBars(g, 156, 360, 61, 145, ['P1', 'P2'], hyd.map(r0), hyd.map(v => v / 4000), [[0.82, '#ff3030'], [0.73, '#ffcc00'], [0.25, '#ffcc00'], [0.12, '#ff3030']]);
+  const kH = kb('hyd', hyd, rotOn, hyd.map(v => v / 4000), [[0.82, '#ff3030'], [0.73, '#ffcc00'], [0.25, '#ffcc00'], [0.12, '#ff3030']]);
+  _sysBars(g, 156, 360, 61, 145, ['P1', 'P2'], hyd.map(r0), kH.frac, kH.lines, kH.cols);
   // Fuel QTY
   _sysBox(g, 8, 524, 102, 98, 'Fuel QTY', 'LBS');
   g.fillStyle = '#fff'; g.textAlign = 'center';
