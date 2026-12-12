@@ -20,12 +20,26 @@ export async function run(page, t) {
     const seen = [], proto = CanvasRenderingContext2D.prototype, oT = proto.fillText;
     proto.fillText = function (x, ...a) { seen.push(String(x)); return oT.call(this, x, ...a); };
     sysPage = 'asys_fuel'; try { sysDraw(); } finally { proto.fillText = oT; }
-    o.eauxOff = !document.getElementById('fuelc-eaux').classList.contains('on') && fuelAux() === 0 && !seen.includes('EXT AUX1') && fuelTotal() === 1914;
-    click('[data-act="fuelEauxToggle"]'); await wait(30); o.eauxOn = fuelAux() === 1050;
+    o.eauxOff = !document.getElementById('fuelc-eaux').classList.contains('on') && fuelAux() === 0 && !seen.includes('EXT AUX1') && fuelTotal() === 2462 &&
+      /E-AUX\(EAFT\) 없음/.test(txt('fuelc-eaft'));
+    click('[data-act="fuelEauxToggle"]'); await wait(30); o.eauxOn = fuelAux() === 1120;
+    // E-AUX Refuel — 압력식(576 · 가용 560) ↔ 중력식(595 · 가용 579) · 안내(50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 120)
+    o.fill0 = [txt('fuelc-fill'), fuelAux(), fuel.auxL];
+    o.note = ['압력식', '576', '불가용 16', '가용 560', '1,120', '3,582', '50 psi', '−10 psi', 'AUX2 XFER OFF', 'VNE 130', '무동력 120'].filter(s => !txt('fuelc-eaft').includes(s));
+    click('[data-act="fuelEauxFillCycle"]'); await wait(30);
+    o.fill1 = [txt('fuelc-fill'), fuelAux(), fuel.auxL, fuelTotal(), fuelCfg.eauxFill, /중력식/.test(txt('fuelc-eaft')) && txt('fuelc-eaft').includes('3,620')];
+    click('[data-act="fuelEauxFillCycle"]'); await wait(30); o.fill2 = [txt('fuelc-fill'), fuelAux()];
+    // RESET(가득) — 압력식 · 전원 인가인데 AUX XFER 가 OFF 가 아니면 알린다 · OFF 면 조용히
+    const toasts = () => [...document.querySelectorAll('.ui-toast')].filter(e => /AUX1 · AUX2 XFER 를 OFF/.test(e.textContent)).length;
+    const dc0 = pwrDc; pwrDc = () => true;
+    try {
+      ovhdSet('aux1Xfer', 'AUTO'); ovhdSet('aux2Xfer', 'AUTO'); const n0 = toasts(); o.warn = [fuelRefuel(), toasts() > n0];
+      ovhdSet('aux1Xfer', 'OFF'); ovhdSet('aux2Xfer', 'OFF'); o.quiet = fuelRefuel();
+    } finally { pwrDc = dc0; ovhdSet('aux1Xfer', 'AUTO'); ovhdSet('aux2Xfer', 'AUTO'); }
     const end0 = txt('fuelc-end'); fuelCfg.ret = 1000; _fuelCduRefresh(); o.ret = txt('fuelc-ret'); o.endShort = txt('fuelc-end') !== end0;
-    o.sim = !!document.querySelector('#mainContentArea [data-act="fuelAdjust"]') && txt('fuelc-t') === '2964 LBS';
+    o.sim = !!document.querySelector('#mainContentArea [data-act="fuelAdjust"]') && txt('fuelc-t') === '3582 LBS';
     // 칸이 모자라면 위아래로 밀어 아래 RESET 까지 닿는다(스크롤 칸 · 세로 터치 이동 허용)
-    { const m = document.getElementById('mainContentArea'), r = m.querySelector('[data-act="fuelReset"]');
+    { const m = document.getElementById('mainContentArea'), r = m.querySelector('[data-act="fuelRefuel"]');
       m.scrollTop = m.scrollHeight; await wait(30);
       o.scroll = getComputedStyle(m).overflowY === 'auto' && getComputedStyle(m).touchAction === 'pan-y' && r.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1;
       m.scrollTop = 0; }
@@ -48,7 +62,11 @@ export async function run(page, t) {
     return o;
   });
   t.ok(R.head === 'Fuel Configuration' && R.type0 === 'JET A-1' && R.type1 === 'JET A', `Fuel — Fuel Configuration 화면 · Fuel Type 누르면 바뀐다 (${R.type0} → ${R.type1})`);
-  t.ok(R.bar0 && R.eauxOff && R.eauxOn, 'Fuel E-AUX Tank — 녹색 막대(장착) · 끄면 AUX 0 · Fuel 화면에서 EXT AUX 사라짐 · 다시 켜면 1050');
+  t.ok(R.bar0 && R.eauxOff && R.eauxOn, 'Fuel E-AUX Tank — 녹색 막대(장착) · 끄면 AUX 0 · 기내 가용 2462 · Fuel 화면에서 EXT AUX 사라짐 · 다시 켜면 가용 1120');
+  t.ok(R.fill0.join() === 'PRESS 1120,1120,576' && R.fill1.join() === 'GRAV 1158,1158,595,3620,GRAV,true' && R.fill2.join() === 'PRESS 1120,1120',
+    `E-AUX Refuel — 압력식 1기 576(가용 1,120) ↔ 중력식 595(가용 1,158 · 총 3,620) (${R.fill0.join('/')} → ${R.fill1.slice(0, 4).join('/')})`);
+  t.eq(R.note.length, 0, `EAFT 안내 — 체적 · 불가용 · 가용 · 50 psi · −10 psi · AUX XFER OFF · VNE 130 / 무동력 120${R.note.length ? ' (없음: ' + R.note.join(', ') + ')' : ''}`);
+  t.ok(R.warn.join() === 'false,true' && R.quiet === true, 'RESET(급유) — 압력식 · 전원 인가 · AUX XFER 가 OFF 가 아니면 알림 · OFF 면 조용히');
   t.ok(R.ret === '1000LB' && R.endShort, `Return Fuel — ${R.ret} 만큼 빼고 END 를 셈한다`);
   t.ok(R.sim && R.scroll, '아래 시뮬 연료(훈련용) 칸은 그대로 · 칸이 모자라면 밀어서 RESET 까지 본다');
   t.ok(R.vHead === 'Video Settings' && R.vCh === 'RADAR', 'Video — Video Settings 화면 · Channel RADAR');

@@ -110,10 +110,15 @@ function simVne(altFt = S.alt) {
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)
 // 흰수리 E-AUX(EAFT)를 달면 130 KIAS(교범 운용 제한 — 36e-kuhflm.js) — 구조 한계라 후퇴익 실속(simRbsIas)은 그대로 둔다
+// 흰수리 무동력(자동회전 — 토크 TUNE.kuhFlm.offTq % 아래)이면 교범 무동력 VNE(동력 VNE − 18 · 80 아래로는 안 감 · E-AUX 면 120 KIAS — 교범 5.24)
 function simVneLim() {
   let v = simVne();
   try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().fail) v = Math.min(v, 130); } catch (e) { _swallow(e); }
-  try { if (typeof kuhEaftOn === 'function' && kuhEaftOn()) v = Math.min(v, TUNE.kuhFlm.eaft.vne); } catch (e) { _swallow(e); }
+  try {
+    const eaft = typeof kuhEaftOn === 'function' && kuhEaftOn(), E = TUNE.kuhFlm;
+    if (eaft) v = Math.min(v, E.eaft.vne);
+    if (KUH_HUMS && simModeOn && Number.isFinite(S.tq) && S.tq < E.offTq) v = Math.min(v, Math.max(80, simVne() - 18), eaft ? E.eaft.vneOff : Infinity);
+  } catch (e) { _swallow(e); }
   return v;
 }
 // 후퇴익 실속이 시작되는 속도 — VNE. 흰수리는 경사를 주면 더 낮아진다(교범 블레이드 실속 — 36e kuhStallIas · 무게 · 밀도고도)

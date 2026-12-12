@@ -784,7 +784,7 @@ function _s92dEicas(g) {
   _s92dT(g, String(Math.round(ff[0])), 252, 450, 21, S92P_C.grn); _s92dT(g, String(Math.round(ff[1])), 350, 450, 21, S92P_C.grn);
   // 연료량 — 양쪽 막대 · 위로 화살(탱크 → 엔진)
   const q = E ? E.qty : { l: 0, r: 0, tot: 0 };
-  const capL = _spV(() => FUEL_FULL.ft1 + FUEL_FULL.aft + FUEL_FULL.f5, 1000), capR = _spV(() => FUEL_FULL.ft2 + FUEL_FULL.fwd, 1000);
+  const capL = _spV(() => FUEL_USABLE_CAP.L, 1000), capR = _spV(() => FUEL_USABLE_CAP.R, 1000);   // 가용 연료 가득(지시값과 같은 기준)
   [[244, q.l, capL], [356, q.r, capR]].forEach(([x, v, cap]) => {
     g.strokeStyle = S92P_C.wht; g.lineWidth = 2; g.strokeRect(x - 7, 482, 14, 100);
     const f = clamp(v / Math.max(1, cap), 0, 1); g.fillStyle = f < 0.1 ? S92P_C.yel : S92P_C.grn; g.fillRect(x - 5, 482 + 100 * (1 - f), 10, 100 * f - 2);

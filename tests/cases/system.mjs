@@ -20,7 +20,8 @@ export async function run(page, t) {
     const w = document.getElementById('sysp-wrap'), c = w.querySelector('canvas');
     const o = { shown: !w.classList.contains('page-hidden') && !!c && c.width > 100 };
     const t0 = texts().map(s => s.trim());
-    o.fuel = ['Fuel', 'Left', 'Total', 'Right', '956 LBS', '2964 LBS', '958 LBS', '1050 LBS', 'EXT AUX1', 'EXT AUX2', 'FWD', 'FT 1', 'FT 2', 'AFT', 'F5',
+    // 가득 — 가용(지시) L 1,233 · R 1,229 · EAFT 압력식 1,120(1기 576 − 불가용 16 의 두 배) · 합 3,582
+    o.fuel = ['Fuel', 'Left', 'Total', 'Right', '1233 LBS', '3582 LBS', '1229 LBS', '1120 LBS', '339', '365', '864', '547', '347', '560', 'EXT AUX1', 'EXT AUX2', 'FWD', 'FT 1', 'FT 2', 'AFT', 'F5',
               'MFSOV 1', 'PRESS 1', 'FLTR 1', 'FUEL 1', 'FUEL IMBALANCE', 'APU', 'Refuel Port', 'TGT', 'NG', 'Fuel QTY', 'Battery', 'ACCP']
       .filter(s => !t0.includes(s));
     // CDU 의 계통 버튼이 SYSTEM 화면을 고른다
@@ -34,16 +35,19 @@ export async function run(page, t) {
     // CDU Fuel 칸 — 넣고 빼고 정하기
     const click = (act, arg) => document.querySelector(`#mainContentArea [data-act="${act}"][data-arg='${arg}']`).click();
     o.cduT0 = document.getElementById('fuelc-t').textContent;
-    click('fuelAdjust', '[100]'); await wait(30); o.plus = Math.round(fuelLeft() + fuelRight());
+    click('fuelAdjust', '[100]'); await wait(30); o.plusFull = Math.round(fuelLeft() + fuelRight());   // 가득에서 +100 — 더 들어가지 않는다
+    click('fuelAdjust', '[-100]'); await wait(30); o.plus = Math.round(fuelLeft() + fuelRight());
     click('fuelSetTotal', '[1000]'); await wait(30); o.set1000 = [Math.round(fuelLeft()), Math.round(fuelRight())];
     o.cduT1 = document.getElementById('fuelc-t').textContent;
-    click('fuelReset', '[]'); await wait(30); o.reset = Math.round(fuelTotal());
+    o.phys1000 = [fuel.ft1, fuel.ft2].map(Math.round);   // 집합 탱크에 불가용 연료(61 · 48)가 남아 있다
+    fuelSetTotal(0); sysTick(); await wait(30); o.zero = [Math.round(fuelLeft() + fuelRight()), fuel.ft1, fuel.ft2, fuelFlow().f1, fuelLine(1).own];
+    click('fuelRefuel', '[]'); await wait(30); o.reset = Math.round(fuelTotal());
     // 연료 소모 — 시뮬 시계가 돌 때만, 배속을 따라
     const keep = { run: S.running, sp: simSpeed };
     const f = fuelFlow(); o.ff = [Math.round(f.f1), Math.round(f.f2)];
     S.running = false; _sysT = 0; sysTick(); await wait(300); sysTick(); o.stopped = fuelTotal();
     S.running = true; simSpeed = 8; _sysT = 0; sysTick(); await wait(500); sysTick();
-    o.burn = 2964 - fuelTotal(); o.expect = (f.f1 + f.f2) * 8 * 0.5 / 3600;
+    o.burn = 3582 - fuelTotal(); o.expect = (f.f1 + f.f2) * 8 * 0.5 / 3600;
     o.ft1 = fuel.ft1;
     S.running = keep.run; simSpeed = keep.sp;
     // FUEL LOW — 집합 탱크가 낮으면 호박색 칸
@@ -59,11 +63,13 @@ export async function run(page, t) {
   t.ok(r.shown, 'SYSTEM 탭으로 창이 열리고 캔버스에 그린다');
   t.eq(r.fuel.length, 0, `Fuel 화면의 글자가 다 있다${r.fuel.length ? ' (없음: ' + r.fuel.join(', ') + ')' : ''}`);
   t.ok(r.elecPage === 'asys_elec' && r.elecTxt && r.fuelPage === 'asys_fuel', 'CDU 의 계통 버튼이 SYSTEM 창의 화면을 고른다');
-  t.ok(r.cduT0 === '2964 LBS' && r.plus === 2014 && r.set1000.join() === '500,500' && r.cduT1 === '2050 LBS' && r.reset === 2964,
-    `CDU Fuel 칸 — +100 · 기내 1000 으로 정하기(양쪽 반씩 · AUX 1050 그대로) · RESET (${r.cduT0} → ${r.plus} → ${r.set1000.join('/')} → ${r.reset})`);
+  t.ok(r.cduT0 === '3582 LBS' && r.plusFull === 2462 && r.plus === 2362 && r.set1000.join() === '500,500' && r.cduT1 === '2120 LBS' && r.reset === 3582,
+    `CDU Fuel 칸 — 가득(2,462)에서 +100 은 그대로 · −100 · 기내 1000 으로 정하기(양쪽 반씩 · AUX 1120 그대로) · RESET (${r.cduT0} → ${r.plusFull} → ${r.plus} → ${r.set1000.join('/')} → ${r.reset})`);
+  t.ok(r.phys1000.join() === '400,413' && r.zero.join() === '0,61,48,0,false',
+    `불가용 연료 — 기내 1000 이면 집합 탱크 실제 ${r.phys1000.join(' · ')}(지시 339 · 365) · 0 이면 FT1 61 · FT2 48 만 남고 연료 흐름 0 · 펌프 못 빨아올림 (${r.zero.join(' · ')})`);
   t.ok(r.ff[0] > 200 && r.ff[1] > 200, `엔진마다 연료 흐름(pph): ${r.ff.join(' · ')}`);
-  t.ok(r.stopped === 2964, '시뮬 시계가 멈춰 있으면 연료가 줄지 않는다(기내 1914 + AUX 1050)');
-  t.ok(r.burn > r.expect * 0.6 && r.burn < r.expect * 1.6 && Math.abs(r.ft1 - 266) < 0.5,
+  t.ok(r.stopped === 3582, '시뮬 시계가 멈춰 있으면 연료가 줄지 않는다(기내 가용 2462 + AUX 1120)');
+  t.ok(r.burn > r.expect * 0.6 && r.burn < r.expect * 1.6 && Math.abs(r.ft1 - 400) < 0.5,
     `돌면 흐름 × 배속만큼 준다(${r.burn.toFixed(2)} lbs · 예상 ${r.expect.toFixed(2)}) · 집합 탱크는 가득 유지(FT1 ${r.ft1.toFixed(1)})`);
   t.ok(r.lowAmber, '집합 탱크가 낮으면 FUEL 1 LOW 칸이 호박색');
 
@@ -164,10 +170,10 @@ export async function run(page, t) {
   t.ok(q.fireOk && q.fireTest, 'Fire Detection — FIRE DETECTOR 노브를 시험 자리로 돌리면 그 항목이 FIRE');
   t.ok(q.disch && q.pitotOff, 'Fire Extinguishing 의 ENG CMD 는 TQS T HANDLE(ARM)을, ADS Heat 는 PITOT HEAT 스위치를 따른다');
 
-  // ── AUX 탱크 — 525 lbs 씩 · XFER AUTO/ON/OFF 로 주 탱크에 보낸다 · MTA 블리드 감소 ──
+  // ── AUX 탱크(EAFT) — 압력식 576 lbs 씩(가용 560) · XFER AUTO/ON/OFF 로 주 탱크에 보낸다 · 불가용 16 은 남는다 · MTA 블리드 감소 ──
   const x = await page.evaluate(async () => {
     localStorage.removeItem('ovhdState'); ovhdReset(); fuelReset();
-    const o = { aux: [fuel.auxL, fuel.auxR] };
+    const o = { aux: [fuel.auxL, fuel.auxR, fuelInd('auxL'), fuelAux()] };
     const keep = { run: S.running, sp: simSpeed };
     const tick = async n => { S.running = true; simSpeed = 8; _sysT = 0; sysTick(); for (let i = 0; i < n; i++) { await new Promise(r => setTimeout(r, 120)); sysTick(); } S.running = keep.run; simSpeed = keep.sp; };
     // AUTO — 주 탱크가 가득이면 쉬고, 100 넘게 비면 돈다
@@ -178,6 +184,9 @@ export async function run(page, t) {
     fuelReset(); fuel.mainR -= 30; sysTick(); o.autoSmall = auxPump[2];          // 30 비었을 때 AUTO 는 아직 쉰다
     ovhdSet('aux2Xfer', 'ON'); sysTick(); o.on = auxPump[2];
     fuel.mainR -= 200; ovhdSet('aux2Xfer', 'OFF'); sysTick(); o.off = auxPump[2];
+    // 불가용 16 — EAFT 지시 0(실제 16)이면 ON 이어도 펌프가 서고 더 보내지 않는다
+    ovhdSet('aux2Xfer', 'ON'); fuel.auxR = 16; sysTick(); o.unus = [auxPump[2], fuelInd('auxR')];
+    fuel.auxR = 16.3; sysTick(); o.unusPump = !!auxPump[2]; await tick(4); o.unusLeft = +fuel.auxR.toFixed(2); fuel.auxR = fuelAuxCap(); ovhdSet('aux2Xfer', 'OFF');
     // 화면 — EXT AUX TP1 · TP2 는 이송할 때(AUTO 가 돌리거나 ON)만 보인다
     selectPanel('right', 'sysp', true); await new Promise(r => setTimeout(r, 150)); sysPageSet('asys_fuel');
     const ring = () => { const proto = CanvasRenderingContext2D.prototype, oT = proto.fillText, oS = proto.stroke, seen = [], strokes = [];
@@ -196,7 +205,8 @@ export async function run(page, t) {
     ovhdReset(); fuelReset(); localStorage.removeItem('ovhdState'); selectPanel('right', 'map', true);
     return o;
   });
-  t.ok(x.aux.join() === '525,525', `AUX 탱크 좌우 525 lbs 씩 (${x.aux.join(' · ')})`);
+  t.ok(x.aux.join() === '576,576,560,1120', `EAFT 좌우 576 lbs 씩(압력식) · 지시 560 · 합 1,120 (${x.aux.join(' · ')})`);
+  t.ok(!x.unus[0] && x.unus[1] === 0 && x.unusPump && x.unusLeft === 16, `EAFT 불가용 16 lbs — 지시 0 이면 펌프가 쉬고, 16.3 에서 보내도 16 이 남는다 (${x.unusLeft})`);
   t.ok(!x.autoFull[0] && !x.autoFull[1] && x.autoLow && x.moved[0] > 0.3,   // (주 탱크는 그동안 집합 탱크도 채우므로 AUX 쪽만 본다)
     `AUX XFER AUTO — 주 탱크가 차 있으면 쉬고 100 넘게 비면 이송(${x.moved[0].toFixed(1)} lbs AUX → 주 탱크)`);
   t.ok(x.on && !x.autoSmall && !x.off, 'AUX XFER ON 은 조금만 비어도 늘 보내고, AUTO 는 쉬며, OFF 는 안 보낸다');

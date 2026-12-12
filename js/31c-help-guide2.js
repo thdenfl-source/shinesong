@@ -262,12 +262,19 @@
       Left · Total · Right · AUX, 탱크(FWD · FT1 · FT2 · AFT · F5)의 양과 채움, 엔진마다 PPH · 연료 압력, 경고 칸(PRESS LOW · FUEL LOW ·
       FUEL IMBALANCE 는 걸리면 호박색). 연료는 시뮬 시계가 돌 때 엔진 토크를 따라 줄고(배속 반영 · 흰수리는 실기 HUMS FF1 · FF2 에 맞춘
       엔진마다 <b>192 + 4.76 × 토크 pph</b> · IDLE 135 — 토크 75% 면 두 엔진 약 1,100pph · 강평 HUMS 다시 보기는 기록한 값), 집합 탱크(FT1 · FT2)는 주 탱크에서
-      채워 둡니다. <b>AUX 탱크</b>(EXT AUX1 왼쪽 · EXT AUX2 오른쪽)에는 처음 <b>525 lbs 씩</b>(합 1050) 들어 있고, LOWER 창 FUEL 패널의 <b>AUX1/AUX2 XFER</b> 로
+      채워 둡니다. <b>흰수리 셀 용량</b>(교범 7.4.1.1 · 5.24): 오른쪽 무리 FWD 864 + FT2 413 = 1,277 · 왼쪽 무리 FT1 400 + AFT 547 + F5 347 = 1,294 · 합 2,571 lbs.
+      그 가운데 <b>불가용 연료</b> 오른쪽 48 · 왼쪽 61(합 109)은 엔진으로 보낼 수 없어 집합 탱크(FT1 · FT2) 바닥에 남깁니다 — <b>연료량 값은 모두 가용 연료</b>(가득 L 1,233 · R 1,229 · 합 2,462)이고
+      0 이면 불가용 연료만 남은 것입니다(엔진이 멎습니다). FT1 · FT2 칸도 가용 값(가득 339 · 365)이고, FUEL 1 · 2 LOW 는 그 값이 156 · 163 아래일 때 켜집니다. W/B 도 가용 연료로 셉니다.
+      <b>AUX 탱크</b>(EAFT — EXT AUX1 왼쪽 · EXT AUX2 오른쪽)는 CDU Fuel Configuration 의 <b>E-AUX Refuel</b> 로 급유 방식을 고릅니다 —
+      <b>PRESS</b>(압력식 · 동체 후방 급유구) 1기 576 lbs · <b>GRAV</b>(중력식 · 상부 점검창) 595 lbs, 1기 불가용 16 lbs 라 가용은 560 · 579(2기 1,120 · 1,158 · 총 가용 3,582 · 3,620).
+      탱크 458.6 + 지지대 · 페어링 347.4 = 806 lbs 가 STA 252.0 에 더해지고, VNE 130 · <b>무동력 120 KIAS</b>(SIM 에서 토크 10% 아래 자동회전이면 이 값으로 IAS · VNE 경고) · 착빙 조건 비행 금지.
+      압력식 급유는 최대 50 psi · 배유 −10 psi 이내이고, 전원이 들어온 채(Hot Refuel 포함) 압력식으로 EAFT 를 채울 때는 하부 콘솔 <b>AUX1 · AUX2 XFER 를 OFF</b> 로 둡니다
+      (RESET 을 누를 때 OFF 가 아니면 알려 줍니다). EAFT 연료는 LOWER 창 FUEL 패널의 <b>AUX1/AUX2 XFER</b> 로
       주 탱크에 보냅니다 — <b>AUTO</b>: 그쪽 주 탱크가 100 lbs 넘게 비면 이송 펌프가 저절로 돌고 거의 차면 멈춤 · <b>ON</b>: 주 탱크가 찰 때까지 늘 · <b>OFF</b>: 안 보냄.
       펌프가 돌 때만 Fuel 화면에 <b>TP</b> 심벌(AUX1 칸 · AUX2 의 TP1/TP2)이 나오고 이송 배관이 녹색이 됩니다.
       <b>가용 토크(MTA)</b>: UPPER 창 ECS 노브 <b>HEAT</b> 면 #1·#2 엔진 모두 4% 씩(계기 MTA −4%), <b>ENG ANTI ICE</b> 를 켠 엔진마다 14%(둘 다 −14% · 하나 −7%)가 줄어
       TQ 막대의 MTA 선과 SIM 에서 낼 수 있는 토크가 함께 낮아집니다.
-      CDU 의 <b>Aircraft Systems → Fuel</b> 에서 −100 · +100 · 합계 정하기(1000 · 1500 · 2000 · 2500) · RESET(1914) 로 연료를 조정합니다.
+      CDU 의 <b>Aircraft Systems → Fuel</b> 에서 −100 · +100 · 기내 가용 합계 정하기(1000 · 1500 · 2000 · 2462) · RESET(가득 — 기내 가용 2,462 + EAFT) 로 연료를 조정합니다.
       <b>Electrical</b> — GEN 1·2 · APU GEN · AC GPU → AC 1·2 Primary Bus(DIC · ESS · N-ESS) → TRU 1·2 → DC 1·2 Primary Bus(SEC · ESS · N-ESS) · BATT · BATT BUS.
       UPPER 창의 스위치를 따릅니다: GEN n(엔진이 돌 때) · APU CONTR + APU GEN · TRU n · BATT. 발전기 하나가 멎으면 남은 발전기가 두 AC 버스를
       맡고(가운데 연결선), TRU 가 다 없으면 배터리가 DC 를 맡아 방전합니다.

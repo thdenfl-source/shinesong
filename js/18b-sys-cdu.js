@@ -4,7 +4,8 @@
 // ─────────────────────────────────────────────────────────────
 // ── CDU 의 Fuel 화면(Aircraft Systems → Fuel) — 연료를 넣고 빼고 정한다 ──
 // 09-cdu.js renderAcSysPage 가 Fuel 일 때 이 칸을 그린다. 값은 SYSTEM 창과 같은 연료다.
-// 실기 GTC 'Fuel Configuration' — Fuel Type · Fuel E-AUX Tank(장착 막대) · Return Fuel
+// 실기 GTC 'Fuel Configuration' — Fuel Type · Fuel E-AUX Tank(장착 막대) · E-AUX Refuel(압력식 · 중력식) · Return Fuel
+// 연료 값은 모두 가용(지시) 연료 — 불가용 연료(기내 109 · EAFT 1기 16 lbs)는 빼고 보인다(18-system.js fuelInd)
 // 아래 '시뮬 연료' 칸은 훈련용(연료 넣기 · 빼기 · 정하기 · RESET)이다.
 const _gtcBtn = (title, val, act, arg, extra) =>
   `<div class="gtc-btn" data-act="${act}" data-arg='${JSON.stringify(arg || [])}' ${extra || ''}><div class="gtc-t">${title}</div>${val}</div>`;
@@ -14,8 +15,10 @@ function fuelCduHtml() {
     `<div class="gtc-grid">` +
     _gtcBtn('Fuel Type', '<div class="gtc-v" id="fuelc-type"></div>', 'fuelTypeCycle', []) +
     _gtcBtn('Fuel E-AUX Tank', '<div class="gtc-bar" id="fuelc-eaux"></div>', 'fuelEauxToggle', [], 'style="justify-content:center"') +
+    _gtcBtn('E-AUX Refuel', '<div class="gtc-v" id="fuelc-fill"></div>', 'fuelEauxFillCycle', []) +
     _gtcBtn('Return Fuel', '<div class="gtc-v" id="fuelc-ret"></div>', 'fuelReturnSet', []) +
     `</div>` +
+    `<div id="fuelc-eaft" style="color:#9ab;font-size:10px;line-height:1.45;margin:6px 2px 0"></div>` +
     `<div class="gtc-sim">` +
     `<div style="color:#567;font-size:10px;margin-bottom:6px">시뮬 연료(훈련용) — 칸이 모자라면 위아래로 밀어 봅니다</div>` +
     `<div style="display:flex;justify-content:space-around;text-align:center;margin-bottom:8px">` +
@@ -27,17 +30,42 @@ function fuelCduHtml() {
     `<div style="display:flex;gap:6px;margin-bottom:6px">${btn('−100', 'fuelAdjust', [-100])}${btn('+100', 'fuelAdjust', [100])}</div>` +
     `<div style="display:flex;gap:6px;margin-bottom:6px">${[1000, 1500, 2000, FUEL_MAX].map(v => btn(String(v), 'fuelSetTotal', [v])).join('')}</div>` +
     `<div style="text-align:center;margin:4px 0 6px">AUX L <b id="fuelc-al" style="color:#fff"></b> · R <b id="fuelc-ar" style="color:#fff"></b> LBS</div>` +
-    `<div style="display:flex;gap:6px">${btn('RESET — 기내 1914 + AUX 1050', 'fuelReset', [])}</div></div></div>`;
+    `<div style="display:flex;gap:6px">${btn(`RESET — 가득(기내 가용 ${FUEL_MAX.toLocaleString()} + E-AUX)`, 'fuelRefuel', [])}</div>` +
+    `<div style="color:#567;font-size:10px;margin-top:6px">가용 연료로 보인다 — 급유량 기내 ${_fuelCellSum().toLocaleString()} · 불가용 ${FUEL_UNUSABLE[1] + FUEL_UNUSABLE[2]}(L ${FUEL_UNUSABLE[1]} · R ${FUEL_UNUSABLE[2]}) · EAFT 1기 ${FUEL_AUX_UNUSABLE} lbs</div></div></div>`;
+}
+// 셀 급유량 합(2,571 lbs) — 안내 글
+function _fuelCellSum() { return FUEL_FT_FULL[1] + FUEL_FT_FULL[2] + FUEL_CAP.fwd + FUEL_CAP.aft + FUEL_CAP.f5; }
+// EAFT 안내 — 급유 방식별 체적 · 가용 · 교범 5.24 급 · 배유 · 운용 제한
+function _fuelEaftNote() {
+  if (!fuelCfg.eaux) return 'E-AUX(EAFT) 없음 — 기내 5개 셀 · 가용 ' + FUEL_MAX.toLocaleString() + ' lbs';
+  const c = fuelAuxCap(), u = fuelAuxUsableCap(), V = TUNE.kuhFlm.eaft;
+  return `EAFT ${fuelAuxFill() === 'GRAV' ? '중력식(상부 점검창)' : '압력식(동체 후방 급유구)'} — 1기 ${c} · 불가용 ${FUEL_AUX_UNUSABLE} · 가용 ${u} lbs(2기 ${(2 * u).toLocaleString()}) · ` +
+    `총 가용 ${(FUEL_MAX + 2 * u).toLocaleString()} lbs<br>압력식 급유 최대 50 psi · 배유 −10 psi 이내 · 전원 인가 · Hot Refuel 중 압력식 급유는 하부 콘솔 AUX1 · AUX2 XFER OFF · ` +
+    `VNE ${V.vne} / 무동력 ${V.vneOff} KIAS · 착빙 조건 비행 금지`;
+}
+// RESET(가득) — 시뮬 급유. EAFT 압력식이고 전원이 들어와 있는데 AUX1 · AUX2 XFER 가 OFF 가 아니면 알린다(교범 5.24 — 급유는 그대로 한다)
+function fuelRefuel() {
+  const bad = fuelCfg.eaux && fuelAuxFill() === 'PRESS' && pwrDc() && ['aux1Xfer', 'aux2Xfer'].some(k => _ov(k, 'AUTO') !== 'OFF');
+  if (bad) uiToast('EAFT 압력식 급유 — 전원 인가 · Hot Refuel 중에는 하부 콘솔 AUX1 · AUX2 XFER 를 OFF 로(교범 5.24)', 'warn', 6000);
+  fuelReset();
+  return !bad;
 }
 function fuelTypeCycle() {
   fuelCfg.type = FUEL_TYPES[(FUEL_TYPES.indexOf(fuelCfg.type) + 1) % FUEL_TYPES.length];
   _fuelCfgSave(); _fuelCduRefresh();
 }
-// E-AUX 탱크 — 떼면 AUX 연료 0 · Fuel 화면에서 EXT AUX 가 사라진다. 다시 달면 가득(525 lbs 씩)
+// E-AUX 탱크 — 떼면 AUX 연료 0 · Fuel 화면에서 EXT AUX 가 사라진다. 다시 달면 가득(급유 방식대로 — 압력식 576 · 중력식 595 lbs 씩 · 가용 560 · 579)
 function fuelEauxToggle() {
   fuelCfg.eaux = !fuelCfg.eaux;
   fuel.auxL = fuel.auxR = _auxFull(); auxPump[1] = auxPump[2] = false;
   _gwRef = null;   // 장착을 바꾸면 흰수리 총중량도 PERF 무게(이륙중량)에서 다시 — 연료를 태운 것이 아니다(18-system.js kuhFuelBurnLb)
+  _fuelCfgSave(); _fuelCduRefresh();
+  try { sysDraw(); } catch (e) { _swallow(e); }
+}
+// E-AUX 급유 방식 — PRESS(압력식) ↔ GRAV(중력식). 달려 있으면 그 방식으로 다시 채운다(1기 576 · 595 lbs)
+function fuelEauxFillCycle() {
+  fuelCfg.eauxFill = FUEL_AUX_FILLS[(FUEL_AUX_FILLS.indexOf(fuelAuxFill()) + 1) % FUEL_AUX_FILLS.length];
+  if (fuelCfg.eaux) { fuel.auxL = fuel.auxR = _auxFull(); auxPump[1] = auxPump[2] = false; _gwRef = null; }
   _fuelCfgSave(); _fuelCduRefresh();
   try { sysDraw(); } catch (e) { _swallow(e); }
 }
@@ -48,7 +76,7 @@ async function fuelReturnSet() {
   if (v === null || v === undefined || v === '') return;
   const n = Math.round(Number(v));
   if (!Number.isFinite(n)) return;
-  fuelCfg.ret = clamp(n, 0, FUEL_MAX + 2 * FUEL_AUX_FULL);
+  fuelCfg.ret = clamp(n, 0, FUEL_MAX + 2 * (FUEL_AUX_CAP.GRAV - FUEL_AUX_UNUSABLE));
   _fuelCfgSave(); _fuelCduRefresh();
 }
 // 남은 시간 · 거리 — 지금 연료 흐름(두 엔진 합)과 지상속도로. 예비(Return Fuel)까지 · 바닥(0)까지 · 예비 도달 시각(이 기기 시계 · 시뮬 배속 반영)
@@ -67,11 +95,13 @@ function _fuelCduRefresh() {
   const F = fuelFlow(), ff = F.f1 + F.f2;
   const set = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== v) e.textContent = v; };
   set('fuelc-type', fuelCfg.type); set('fuelc-ret', `${fuelCfg.ret || 0}LB`);
+  set('fuelc-fill', `${fuelAuxFill()} ${2 * fuelAuxUsableCap()}`);
+  const note = document.getElementById('fuelc-eaft'), nh = _fuelEaftNote(); if (note && note.innerHTML !== nh) note.innerHTML = nh;
   const bar = document.getElementById('fuelc-eaux'); if (bar) bar.classList.toggle('on', !!fuelCfg.eaux);
   set('fuelc-l', String(Math.round(fuelLeft()))); set('fuelc-r', String(Math.round(fuelRight())));
   set('fuelc-t', String(Math.round(fuelTotal())) + ' LBS');
   set('fuelc-ff', String(Math.round(ff)));
-  set('fuelc-al', String(Math.round(fuel.auxL)) + (auxPump[1] ? ' ▸' : '')); set('fuelc-ar', String(Math.round(fuel.auxR)) + (auxPump[2] ? ' ▸' : ''));
+  set('fuelc-al', String(Math.round(fuelInd('auxL'))) + (auxPump[1] ? ' ▸' : '')); set('fuelc-ar', String(Math.round(fuelInd('auxR'))) + (auxPump[2] ? ' ▸' : ''));
   const usable = Math.max(0, fuelTotal() - (fuelCfg.ret || 0));
   set('fuelc-end', ff > 0 ? `${Math.floor(usable / ff)}+${String(Math.floor((usable / ff % 1) * 60)).padStart(2, '0')}` : '—');
   const E = fuelEndurance(), p2 = n => String(n).padStart(2, '0');
@@ -500,7 +530,7 @@ function _sysStatusPage(g, F) {
   panel(347, 30, 610, 334, 'Fuel');
   g.textAlign = 'left'; g.font = _f(12, false); g.fillStyle = '#fff'; g.fillText('Signal Name', 357, 60);
   g.textAlign = 'center'; g.fillText('FQMS1', 496, 56); g.fillText('(lb)', 496, 70); g.fillText('FQMS2', 545, 56); g.fillText('(lb)', 545, 70); g.fillText('Delta', 592, 60);
-  const lowFt = n => (n === 1 ? fuel.ft1 : fuel.ft2) < FUEL_LOW_LBS[n];
+  const lowFt = fuelLow;   // 연료 값은 가용(지시) — 불가용 연료는 뺀다
   const frow = (y, name, v, red) => {
     const s = String(Math.round(v));
     g.textAlign = 'left'; g.font = _f(12, false); g.fillStyle = '#fff'; g.fillText(name, 357, y);
@@ -511,8 +541,8 @@ function _sysStatusPage(g, F) {
     });
     g.fillStyle = '#fff'; g.fillText('0', 592, y);
   };
-  [['FWD Fuel', M.fwd], ['FT1 Fuel', fuel.ft1, lowFt(1)], ['FT2 Fuel', fuel.ft2, lowFt(2)], ['AFT Fuel', M.aft], ['FT5 Fuel', M.f5],
-   ['I-AUX Fuel', 0], ['E-AUX1 Fuel', fuel.auxL], ['E-AUX2 Fuel', fuel.auxR]].forEach((r, i) => frow(92 + i * 15.2, r[0], r[1], r[2]));
+  [['FWD Fuel', M.fwd], ['FT1 Fuel', fuelInd('ft1'), lowFt(1)], ['FT2 Fuel', fuelInd('ft2'), lowFt(2)], ['AFT Fuel', M.aft], ['FT5 Fuel', M.f5],
+   ['I-AUX Fuel', 0], ['E-AUX1 Fuel', fuelInd('auxL')], ['E-AUX2 Fuel', fuelInd('auxR')]].forEach((r, i) => frow(92 + i * 15.2, r[0], r[1], r[2]));
   frow(248, 'R-Fuel', fuelRight(), lowFt(2)); frow(263, 'L-Fuel', fuelLeft(), lowFt(1)); frow(279, 'AUX Fuel', fuelAux());
   frow(316, 'Total Fuel', fuelTotal(), fuelTotal() < FUEL_LOW_LBS[1] + FUEL_LOW_LBS[2]);
   panel(347, 341, 610, 465, '');
@@ -725,7 +755,7 @@ function _hocasCduRefresh() {
 
 // 창이 보일 때(applyPanels 가 부른다)
 function sysShow() { sysDraw(); }
-try { appRegister({ sysLayoutToggle, casAckAll, fuelAdjust, fuelSetTotal, fuelReset, sysPageSet, afcsTestStart, fuelTypeCycle, fuelEauxToggle, fuelReturnSet, videoChanOpen, videoChanSet, videoSrcToggle, videoDefault, videoAdj }); } catch (e) { _swallow(e); }
+try { appRegister({ sysLayoutToggle, casAckAll, fuelAdjust, fuelSetTotal, fuelReset, sysPageSet, afcsTestStart, fuelTypeCycle, fuelEauxToggle, fuelEauxFillCycle, fuelRefuel, fuelReturnSet, videoChanOpen, videoChanSet, videoSrcToggle, videoDefault, videoAdj }); } catch (e) { _swallow(e); }
 try { window.addEventListener('resize', () => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }
 // 상부 콘솔 스위치가 바뀌면 곧바로 다시 그린다(발전기·TRU·배터리 → Electrical)
 try { ovhdOn(() => { try { sysDraw(); } catch (e) { _swallow(e); } }); } catch (e) { _swallow(e); }

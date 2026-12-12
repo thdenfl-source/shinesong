@@ -120,7 +120,7 @@ function _pipAcPrm() {
     ['ROLL_ANGLE', _pipF(S.bnk, 1)], ['SEL_HDG_REF', _pipF(selHdg)], ['STAT_AIR_TMP', _pipF(oat)], ['WIND_SPD', _pipF(windSpd)], ['YAW_RATE', _pipF(pip.yawR, 1)],
     ['GND_SPD', _pipF((S.spd || 0) * 0.5144, 1)], ['DAPUPWR', dc ? '28.0' : '0.0'], ['APU_ON', apu ? 'ON' : 'OFF'], ['ENT_AC_WGT', '-----'],
     ['FUEL_PRES_LH', _pipF(fp[0])], ['FUEL_PRES_RH', _pipF(fp[1])], ['FUEL_PR_LOW1', _pipTF(kuhCasFltOn('1 ENG FUEL P'))], ['FUEL_PR_LOW2', _pipTF(kuhCasFltOn('2 ENG FUEL P'))],
-    ['FUEL_QTY_AFT', _pipF(q.aft)], ['FUEL_QTY_FT1', _pipF(q.ft1)], ['FUEL_QTY_FT2', _pipF(q.ft2)], ['FUEL_QTY_FT5', _pipF(q.f5)], ['FUEL_QTY_FWD', _pipF(q.fwd)], ['FUEL_QTY_TOT', _pipF(fuelTotal())],
+    ['FUEL_QTY_AFT', _pipF(q.aft)], ['FUEL_QTY_FT1', _pipF(fuelInd('ft1'))], ['FUEL_QTY_FT2', _pipF(fuelInd('ft2'))], ['FUEL_QTY_FT5', _pipF(q.f5)], ['FUEL_QTY_FWD', _pipF(q.fwd)], ['FUEL_QTY_TOT', _pipF(fuelTotal())],
     ['HYD1_PRES', _pipF(h[0])], ['HYD2_PRES', _pipF(h[1])], ['GPS_LAT', _pipF(S.lat, 4)], ['GPS_LONG', _pipF(S.lon, 4)], ['UTC_HR_MIN', `${_p2(d.getUTCHours())}${_p2(d.getUTCMinutes())}`],
     ['HOOK_STATUS', 'OPEN'], ['HOOK_WEIGHT', 0], ['WOW_LH', wow], ['WOW_RH', wow]];
 }
