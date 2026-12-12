@@ -26,6 +26,16 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: pw-${{ inputs.browser != 'chromium' && format('{0}-', inputs.browser) || '' }}${{ runner.os }}-${{ hashFiles('package-lock.json') }}   # 크로미움은 예전 키 그대로
+    # 러너에 미리 든 Microsoft apt 저장소(packages.microsoft.com)가 가끔 403 을 내면 apt-get update 가 실패해
+    #   아래 두 단계가 시스템 라이브러리를 못 깐다(2026-12 회귀 검사 1/12 — 검사 몸통 전에 죽음) — 크로미움 · WebKit 라이브러리는
+    #   모두 Ubuntu 저장소에서 오고 이 워크플로들은 그 저장소를 쓰지 않으므로 빼고 간다(없으면 아무 일도 하지 않는다)
+    - name: 쓰지 않는 apt 저장소 빼기
+      shell: bash
+      run: |
+        for f in /etc/apt/sources.list.d/*; do
+          [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" && echo "뺌: $f"
+        done
+        true
     - name: 크로미움 설치
       if: steps.pwcache.outputs.cache-hit != 'true'
       shell: bash
