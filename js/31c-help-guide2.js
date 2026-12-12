@@ -167,6 +167,16 @@
       <li><b>Services</b>: 위성 전화(Cockpit/Cabin · 번호 · Dial · Find · End Call) · Contacts(만들기 · 즐겨찾기 · 정렬) · SMS Text(Inbox · Drafts · Outbox · 160자) — <b>흉내만</b> 냅니다(실제로 걸거나 보내지 않음). 교관은 연습 착신 · 연습 문자 단추로 넣습니다.</li>
       <li><b>버튼 막대</b>: <b>INIT</b> — 켤 때 Initialization(Crew Profile · 시각 · DATABASE STATUS — AIRAC · 개정판)을 기장 · 부기장이 모두 Accept 하면 사라짐. <b>TEL</b> — 전화가 오면 깜빡이고 누르면 알림 창 Telephone(Answer · Ignore · End Call).</li>
       <li><b>MSG(알림 창)</b>: System(CAS · 계통) · Telephone · SMS · Connext · MPMDS 탭 — MPMDS 는 지상에서 보낸 비행계획 편집을 <b>Accept</b> 로 Flight Plan 에 넣습니다(교관 연습 단추).</li>
+      <li><b>Map Selection</b>(홈 Map): 지도 열기 · 차트 VFR / IFR Low(항로 · 픽스를 켬) / IFR High(자료 없음) · 바탕 Satellite / Street · Map Settings.
+          <b>Map Settings</b> — Orientation North Up · Track Up(TRK↑) · Heading Up(HDG↑) · Map Detail Most · DCLTR1 · DCLTR2 · Least(Least 는 NOTAM · 거리 원을 끔) · Map Sync(PFD 지도와 같게) ·
+          Sensor 탭(Traffic · Terrain ABS/REL · Lightning · Connext 겹쳐 보기) · Aviation 탭(항로 · 픽스 · NOTAM · 거리 원) · Land 탭(비) · Other 탭(Track Vector · Fuel Range · Wind).
+          연료 범위는 지금 연료 · 연료 흐름 · 지면 속도로 셈한 원(초록 = 전체, 노랑 점선 = 예비 남김).</li>
+      <li><b>Flight Plan 옵션</b>: 웨이포인트를 누르면 Insert Before · After · Airway(그 점이 들어 있는 항로를 고름) · Along Track(앞뒤 NM 에 새 점 — 'BBB+2') · Fly Over(FO 표시 · 지나서 돈다) · Remove(여기부터 고른 점까지 한꺼번에).
+          FPL 옵션 — 이름 바꾸기 · Store(Catalog 에 99개까지) · Catalog(Activate · Standby · .fpl 내보내기 · 지우기) · Closest Point(지도 포인터 또는 P.POS 에서 가장 가까운 항로 위 점 CLSnn) ·
+          TEMP COMP(저온 보정 — 비행장 온도를 넣으면 접근 점 VNAV 고도를 ICAO Doc 8168 식으로 올림 · 끄면 원래대로) · Standby 보기. 비행계획은 100점까지입니다.</li>
+      <li><b>PROC</b>: 출발 · 도착 · 접근 고른 뒤 <b>Chart</b>(저장한 차트 가운데 맞는 것 · 없으면 CHARTS 목록) · <b>Map</b>(지도에 보기) · <b>Activate Approach</b>(첫 접근 점으로 D→).
+          비행장 정보는 <b>Info · Weather(METAR) · Charts · Proc · NOTAMs</b> 탭으로 나뉩니다.</li>
+      <li><b>User Waypoint</b>(Waypoint Info → User): LAT/LON · RAD/DIS(기준 점에서 방위 · 거리) · RAD/RAD(두 기준 점의 방위가 만나는 곳) · P.POS 로 만들고(이름을 비우면 USR001…), 가까운 순 목록에서 D→ · FPL · ✕(지우기). Track &amp; Point 'USER WPT' 폴더에 1,000개까지 저장됩니다.</li>
       </ul></li>
   <li><b>CDU Aircraft Systems — 계통 화면 넷</b>(SYSTEM 창에도 같은 내용):
       <ul>

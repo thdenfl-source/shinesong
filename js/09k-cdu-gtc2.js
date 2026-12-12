@@ -427,7 +427,7 @@
   // 기능 찾기(65-find) — CDU 를 보이고 그 화면으로
   function gtFind(what) {
     try { cduGo('cdu'); } catch (e) { _swallow(e); }
-    const f = { DTO: gtDtoOpen, NRST: gtNearestOpen, CX: gtConnextOpen, TP: gtTerrainOpen, SVC: () => switchMode('GT_SERVICES'), HOME: () => gtHomeLay('real') }[what];
+    const f = { DTO: gtDtoOpen, NRST: gtNearestOpen, CX: gtConnextOpen, TP: gtTerrainOpen, SVC: () => switchMode('GT_SERVICES'), HOME: () => gtHomeLay('real') }[what] || appHookPipe('gtFind', null, what);
     if (f) f();
   }
 
@@ -441,5 +441,5 @@
     gtConnextOpen, gtCxSet, gtCxOv, gtCxSend,
     gtTerrainOpen, gtTpRng, gtTpInhibit,
   });
-  Object.assign(self, { gtDtoOpen, gtDtoGo, gtNearestOpen, gtNrDto, gtCxSend, gtConnextOpen, gtTerrainOpen, gtFind });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { gtDtoOpen, gtDtoKey, gtDtoGo, gtNearestOpen, gtNrDto, gtCxSend, gtConnextOpen, gtTerrainOpen, gtFind });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

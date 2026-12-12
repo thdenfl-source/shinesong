@@ -310,11 +310,15 @@ let holdLine  = L.polyline([],{color:'#ffcc44',weight:2,opacity:0.9}).addTo(leaf
 let vorCrsLine = L.polyline([],{color:'#44aaff',weight:1.5,dashArray:'10 5',opacity:0.9}).addTo(leafMap);
 
 // ── 속도 벡터 (헤딩 방향 붉은 화살표, 1분 예상위치 길이·최대 130kt) ──
+// 길이(초) — CDU Map Settings 의 Track Vector(Off · 30초 · 1 · 2 · 5 · 10 · 20분 · 0 이면 숨김)
+let spdVecSec = 60;
 // 화살촉은 HSI 코스/BRG 니들과 같은 '채워진 삼각형' 스타일
 let spdVecLine = L.polyline([], {color:'#ff1744', weight:2.5, opacity:0.95}).addTo(leafMap);
 let spdVecHead = L.polygon([],  {color:'#ff1744', weight:1, fillColor:'#ff1744', fillOpacity:1, opacity:1}).addTo(leafMap);
 
 function updateSpeedVector() {
+  if (!(spdVecSec > 0)) { spdVecLine.setLatLngs([]); spdVecHead.setLatLngs([]); return; }
+  const vecH = spdVecSec / 3600;   // 예상 시간(h)
   // 1분 예상궤적: 선회 중(뱅크)에는 선회율+바람을 적분한 곡선,
   // 직진 시에는 기존처럼 직선. GPS 모드는 지상속도·트랙 그대로 직선.
   const simMode = !gpsMode;
@@ -337,7 +341,7 @@ function updateSpeedVector() {
       return;
     }
     lastTrk = normA(Math.atan2(gsE, gsN) / D2R);
-    totalNM = gs / 60;
+    totalNM = gs * vecH;
     pts = [[S.lat, S.lon], destPoint(S.lat, S.lon, lastTrk, totalNM)];
   } else {
     // 선회율(°/s): 시뮬 물리(협조선회)와 동일 — g·tan(bank)/V
@@ -348,7 +352,7 @@ function updateSpeedVector() {
     }
 
     // 60초 적분(2초 스텝) — 직진이면 1스텝 직선과 동일
-    const dt = 2, steps = 30;
+    const steps = 30, dt = spdVecSec / steps;
     pts = [[S.lat, S.lon]];
     let lat = S.lat, lon = S.lon, hdg = S.hdg || 0;
     lastTrk = S.hdg || 0;
@@ -365,8 +369,8 @@ function updateSpeedVector() {
       hdg = normA(hdg + turnRate * dt);
     }
 
-    totalNM = airSpd / 60;
-    if (totalNM * 60 < 3 && wEff < 3) {   // 사실상 정지 → 숨김
+    totalNM = airSpd * vecH;
+    if (airSpd < 3 && wEff < 3) {   // 사실상 정지 → 숨김
       spdVecLine.setLatLngs([]);
       spdVecHead.setLatLngs([]);
       return;
@@ -375,7 +379,7 @@ function updateSpeedVector() {
 
   // 화살촉(채워진 삼각형): 궤적 끝점, 마지막 진행방향 기준 (HSI 니들 스타일)
   const tip = pts[pts.length - 1];
-  const headLen = Math.max(totalNM * 0.022, 0.007);
+  const headLen = Math.max(totalNM * Math.min(1, 60 / spdVecSec) * 0.022, 0.007);   // 화살촉 크기는 1분 길이 기준
   const base = destPoint(tip[0], tip[1], normA(lastTrk + 180), headLen);
   const halfW = headLen * 0.45;
   const hb1 = destPoint(base[0], base[1], normA(lastTrk + 90), halfW);
@@ -490,6 +494,15 @@ function vnavCalc() {
   return { wp: wp.ident, d, reqAlt, dev, vs, todDist, tgtAlt, ang: vnavAngle, ofs, con: useWp ? con : '' };
 }
 
+// TOD 까지 시간(초) — 지상속도로(VNAV 를 쓰지 않거나 TOD 를 지났거나 멈춰 있으면 null) · CDU VNAV · MFD 머리줄
+function vnavTodSec(vn) {
+  if (vn === undefined) vn = vnavActive ? vnavCalc() : null;
+  if (!vn || vn.err || vn.sat || !(vn.todDist > 0)) return null;
+  const gs = groundSpdKt();
+  return gs > 5 ? vn.todDist / gs * 3600 : null;
+}
+const vnavTodTxt = sec => sec == null ? '__:__' : `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
 // VNAV 강하 알림: TOD 10초 전 예고 + Begin Descent
 let _vnavAlertState = '';   // '' | 'pre' | 'begin'
 function vnavAlertCheck() {
@@ -536,7 +549,7 @@ function _vnavReadoutHtml() {
     R('경로상 요구고도(현재)', uAlt(vn.reqAlt), '#9fd0ff') +
     R('편차', devTxt, devC) +
     R('요구 수직속도', Math.round(vn.vs)+' fpm', '#ffb0ea') +
-    (vn.sat ? '' : R('TOD까지', (vn.todDist>0? uDist(vn.todDist)+' 후 강하' : '지금 강하'), '#facc15')) +
+    (vn.sat ? '' : R('TOD까지', (vn.todDist>0? uDist(vn.todDist)+' 후 강하' + (vnavTodSec(vn) != null ? ' · Time to TOD ' + vnavTodTxt(vnavTodSec(vn)) : '') : '지금 강하'), '#facc15')) +
     `</div>`;
 }
 // UTIL VNAV 화면이 열려 있으면 리드아웃을 1초마다 실시간 갱신(입력 포커스는 유지)
@@ -806,8 +819,9 @@ function _apply3dBearing() {
   // SIM 1인칭은 카메라가 방위까지 직접 쥔다 — 여기서 따로 돌리면 먼 시선점을
   // 축으로 카메라가 휘둘린다
   if (simModeOn || (typeof ckCamOn === 'function' && ckCamOn())) return;
-  if (Math.abs(normAS(_ml3d.getBearing() - S.hdg)) < 0.3) return;
-  _ml3d.easeTo({ bearing: S.hdg, duration: 0, easing: t => t });
+  const up = mapUpDeg();
+  if (Math.abs(normAS(_ml3d.getBearing() - up)) < 0.3) return;
+  _ml3d.easeTo({ bearing: up, duration: 0, easing: t => t });
 }
 
 // Called every frame from updateAcOnMap() to keep the view locked to the aircraft.
@@ -1082,6 +1096,16 @@ function _follow2d() {
 }
 
 let mapHdgUp = false;
+// TRK↑ — 지도 위쪽을 지상 항적으로(CDU Map Settings · Orientation · mapOrientSet). 꺼지면(N↑) 함께 꺼진다
+let mapTrkUp = false;
+// 지도 위쪽 방위(진북 기준) — HDG↑ 는 기수, TRK↑ 는 항적(항적을 모르면 기수)
+function mapUpDeg() { return mapTrkUp && Number.isFinite(S.trk) ? S.trk : S.hdg; }
+// Orientation 고르기 — 'NORTH' · 'HDG' · 'TRK'
+function mapOrientSet(o) {
+  mapTrkUp = o === 'TRK';
+  if ((o !== 'NORTH') !== mapHdgUp) toggleMapOrient();
+  else { const b = document.getElementById('orient-btn'); if (b && mapHdgUp) b.textContent = mapTrkUp ? 'TRK↑' : 'HDG↑'; updateAcOnMap(); }
+}
 
 // ── HDG↑ 에서 모서리를 채우는 방법 ──
 // 종전에는 지도를 scale(1.42) 로 키워 덮었다. 그런데 그건 축척이 바뀌는 일이라
@@ -1147,8 +1171,9 @@ try {
 function toggleMapOrient() {
   mapHdgUp = !mapHdgUp;
   const btn = document.getElementById('orient-btn');
+  if (!mapHdgUp) mapTrkUp = false;
   if (mapHdgUp) {
-    btn.textContent = 'HDG↑'; btn.classList.add('hdg-up');
+    btn.textContent = mapTrkUp ? 'TRK↑' : 'HDG↑'; btn.classList.add('hdg-up');
     leafMap.dragging.disable();
     _hdgUpApplySize();
     _apply3dBearing();          // 3D 도 즉시 기수 위로
@@ -1182,7 +1207,7 @@ function _updateRangeRings() {
   const g = L.layerGroup();
   ringRadii.forEach(nm => {
     L.circle([S.lat, S.lon], { radius: nm * NM2M, color: '#00e5ff', weight: 1, opacity: 0.6, fill: false, dashArray: '4 5', interactive: false }).addTo(g);
-    const edge = destPoint(S.lat, S.lon, mapHdgUp ? S.hdg : 0, nm);   // 상단(기수/북) 라벨
+    const edge = destPoint(S.lat, S.lon, mapHdgUp ? mapUpDeg() : 0, nm);   // 상단(기수/북) 라벨
     L.marker(edge, { interactive: false, icon: L.divIcon({ className: '', html: `<div style="color:#00e5ff;font-size:9px;font-weight:bold;text-shadow:1px 1px 2px #000;transform:translate(-50%,-50%);">${unitDist === 'km' ? (nm*1.852).toFixed(1)+'km' : nm+'NM'}</div>`, iconSize: [0,0] }) }).addTo(g);
   });
   // 방위 눈금(외곽 링에 30°마다)
@@ -1205,9 +1230,9 @@ function _maybeUpdateRings() {
   if (!rangeRingsOn) { if (_ringLayer) { leafMap.removeLayer(_ringLayer); _ringLayer = null; } return; }
   const moved = _ringLastLat === null || !_ringLayer ||
     distance(_ringLastLat, _ringLastLon, S.lat, S.lon) > 0.02 ||
-    (mapHdgUp && Math.abs((_ringLastHdg ?? 0) - S.hdg) > 1);
+    (mapHdgUp && Math.abs((_ringLastHdg ?? 0) - mapUpDeg()) > 1);
   if (!moved) return;
-  _ringLastLat = S.lat; _ringLastLon = S.lon; _ringLastHdg = S.hdg;
+  _ringLastLat = S.lat; _ringLastLon = S.lon; _ringLastHdg = mapUpDeg();
   _updateRangeRings();
 }
 
@@ -1225,9 +1250,10 @@ function updateAcOnMap(){
   _apply3dBearing(); // HDG↑: 3D 카메라도 기수 위로(추종을 꺼도 동작)
   if (mapHdgUp) {
     // 확대하지 않는다 — 크기(정사각형)로 모서리를 덮으므로 축척이 그대로다
-    document.getElementById('map').style.transform = `rotate(${-S.hdg}deg)`;
+    const up = mapUpDeg();
+    document.getElementById('map').style.transform = `rotate(${-up}deg)`;
     const ctrl = document.querySelector('.leaflet-control-container');
-    if (ctrl) { ctrl.style.transformOrigin='center center'; ctrl.style.transform=`rotate(${S.hdg}deg)`; }
+    if (ctrl) { ctrl.style.transformOrigin='center center'; ctrl.style.transform=`rotate(${up}deg)`; }
   }
 }
 function updateWpMarkers(){

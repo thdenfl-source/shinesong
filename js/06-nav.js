@@ -49,7 +49,7 @@ let fpInputBuf = '';
 let fpTempLat = null;
 let fpIfrPhase = 'dep';
 
-function fpGo(mode) { fpMode = mode; if(mode==='IDENT'||mode==='LAT'||mode==='LON') fpInputBuf=''; fpRender(); }
+function fpGo(mode) { if (mode === 'LIST') fpInsAt = -1; fpMode = mode; if(mode==='IDENT'||mode==='LAT'||mode==='LON') fpInputBuf=''; fpRender(); }
 
 // FPL 자동 저장 — 새로고침해도 비행계획 유지
 function _fplPersist() {
@@ -559,7 +559,8 @@ document.addEventListener('pointerup', _fpDragEnd);
 document.addEventListener('pointercancel', _fpDragEnd);
 
 function fpRenderList(area, title, footer) {
-  title.textContent = 'ACTIVE FLIGHT PLAN';
+  fpInsAt = -1;   // 끼우기(Insert Before/After)는 목록으로 돌아오면 끝
+  title.textContent = 'ACTIVE FLIGHT PLAN' + appHookPipe('fplName', '');   // 이름(FPL Options · Rename — 09m-cdu-fpl.js)
   if (S.wps.length === 0) {
     area.innerHTML = `<div class="fp-empty-state">
       <div class="fp-empty-label">FLIGHT PLAN EMPTY</div>
@@ -833,7 +834,7 @@ const FP_ADD_MODES = [
 ];
 
 function fpRenderAdd(area, title, footer) {
-  title.textContent = 'ADD WAYPOINT';
+  title.textContent = fpInsAt >= 0 && S.wps[fpInsAt] ? 'INSERT BEFORE ' + (S.wps[fpInsAt].ident || 'WPT') : 'ADD WAYPOINT';
   const mode = m =>
     `<div data-act="${m.act}"${m.arg ? ` data-arg='${m.arg}'` : ''} style="` +
     `display:flex;flex-direction:column;align-items:center;gap:2px;` +
@@ -955,6 +956,7 @@ function fpRenderIfr(area, title, footer) {
       <select class="fp-ifr-sel" id="app-proc"></select>
       <button class="fp-ifr-add" data-act="addAppWps">＋ ADD APPROACH</button>`;
   }
+  panelHtml += appHookPipe('fpIfrBtns', '', fpIfrPhase);   // Show Chart · Show on Map · Activate(09m-cdu-fpl.js)
   area.innerHTML = `<div class="fp-ifr-tab-row">${tabsHtml}</div><div class="fp-panel-border" style="overflow-y:auto;">${panelHtml}</div>`;
   // Populate selects dynamically
   if(fpIfrPhase==='dep'){
@@ -1128,11 +1130,21 @@ function parseDegrees(str) {
 }
 
 // (종전 — ORIGIN 을 넣으면 항공기를 그 자리로 옮겼다. 이제 시작 자리는 출발 공항 · 시작 위치 창에서 고른다 · 09a-start.js)
+// 비행계획 지점 상한(FLM 7.15 — 100) · Waypoint Options 의 Insert Before/After 가 정한 끼울 자리(-1 이면 맨 뒤)
+const FPL_MAX = 100;
+let fpInsAt = -1;
 function pushWP(wp, phase){
   if(phase) wp.phase=phase;
-  S.wps.push(wp);
+  if (S.wps.length >= FPL_MAX) { try { uiToast('Flight plan is full. Remove unnecessary Waypoints', 'warn', 2500); } catch (e) { _swallow(e); } return false; }
+  if (fpInsAt >= 0 && fpInsAt < S.wps.length) {
+    // 끼우기 — 활성 · 직전 지점은 '그 지점 그대로' 따라간다(번호가 밀린다) · 다음 것은 그 뒤에
+    const a = S.wps[S.awp] || null, f = S.wps[S.fwp] || null;
+    S.wps.splice(fpInsAt++, 0, wp);
+    S.awp = a ? S.wps.indexOf(a) : -1; S.fwp = f ? S.wps.indexOf(f) : -1;
+  } else S.wps.push(wp);
   if(S.awp<0) selectWP(0);
   else{updateWpMarkers();fpRender();updateNav();}
+  return true;
 }
 function removeWP(i){
   S.wps.splice(i,1);

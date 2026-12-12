@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'CDU 실기 메뉴 2 — Map Selection · Map Settings · Flight Plan 옵션 · PROC · Airport 탭 · User Waypoint', ['Map Selection(홈 Map — VFR · IFR Low 지도 · 위성/거리 바탕 · Map Settings) · Map Settings 4탭(Sensor · Aviation · Land · Other) — 방향 North Up · Track Up(TRK↑) · Heading Up · 지도 상세 Most/DCLTR1/DCLTR2/Least · PFD 지도와 동기(Map Sync)',
+    '지도 그리기 — 속도 벡터 OFF · 30초 · 60초 · 2 · 5 · 10 · 20분 · 연료 범위 원(전체 · 예비 30분) · 바람 화살표 · 지형(ABS · REL) · 교통 숨김 · 뇌우 · 낙뢰 / MFD 위 줄 TOD 까지 시간 · VNAV 창 Time to TOD',
+    'Flight Plan 웨이포인트 옵션 — Insert Before · After · Airway · Along Track(앞뒤 NM 점) · Fly Over(FO) · Remove(여러 점 한꺼번에) / FPL 옵션 — 이름 · Store · Catalog(활성 · 예비 · .fpl 내보내기) · Closest Point · TEMP COMP(저온 보정 · ICAO Doc 8168) · Standby 보기 · 100점 상한',
+    'PROC — 출발 · 도착 · 접근 차트 바로 열기 · 지도에 보기 · 접근 Activate(첫 점으로 D→) / 비행장 정보 탭 Info · Weather(METAR) · Charts · Proc · NOTAMs',
+    'User Waypoint(Waypoint Info) — LAT/LON · RAD/DIS · RAD/RAD · P.POS 로 만들기(USR001…) · 가까운 순 목록 · D→ · FPL 넣기 · 지우기']],
   ['2026-12-12', 'CDU 실기 메뉴 1 — 흰수리 실기 홈 · Direct To · Nearest · Connext 기상 · Terrain Proximity · Services · 알림 5탭 · INIT · TEL', ['흰수리 CDU 홈이 실기 배열(4칸 × 4줄 — Map · Traffic · Connext Weather · Terrain Proximity / Direct To · Flight Plan · PROC · Charts / Aircraft Systems · Checklist · Services · Utilities / PERF · Waypoint Info · Nearest)로 — 마지막 칸 앱 도구에 이 앱의 단추(Weather · NOTAM · VNAV · Airport INFO · 조종장치 …) · 홈 아래 ⇄ 확장 홈으로 종전 배열',
     'Direct To — Waypoint(식별부호) · Flight Plan · Nearest · Recent 탭 · VNAV 고도/오프셋 · 진입 코스 · Hold · Activate / Activate and Insert in Flight Plan(FPL 에 없는 점은 지나면 저절로 빠짐)',
     'Nearest — Airport · Intersection · VOR · NDB · VRP · User · Airspace · ARTCC(접근 관제) · FSS · Weather(METAR) — Direct To · Flight Plan · Airport INFO · NAV1/COM1 STBY',

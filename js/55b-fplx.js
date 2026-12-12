@@ -333,7 +333,8 @@ function _fpxRenderOpt(area, title, footer) {
     _fpxB('Invert Flight Plan', 'fpxInvert', undefined, false, '거꾸로 · 활성 지점으로 D→') +
     _fpxB('Copy to Standby', 'fpxStbyCopy', undefined, false, `STBY ${fpx.stby.length} 지점`) +
     _fpxB('Activate Standby', 'fpxStbyActivate', undefined, false, '활성 ↔ 대기 바꾸기') +
-    _fpxB('Delete Patterns', 'fpxPatDel', undefined, false, 'SAR 지점 · SAR 홀딩 · 평행 항로') + `</div>`;
+    _fpxB('Delete Patterns', 'fpxPatDel', undefined, false, 'SAR 지점 · SAR 홀딩 · 평행 항로') +
+    appHookPipe('fpxOptBtns', '', _fpxB) + `</div>`;   // Rename · Store · Catalog · Insert Closest · TEMP COMP · Standby(09m-cdu-fpl.js)
   footer.innerHTML = _fpxFoot(`<div class="fp-nav-btn" data-act="fpGo" data-arg='["PTR"]'><span>⌖</span>Ptr</div>`);
 }
 function _fpxRenderSar(area, title, footer) {

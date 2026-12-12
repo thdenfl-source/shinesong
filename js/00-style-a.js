@@ -472,6 +472,12 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 .gt-tbl td { padding: 3px 4px; border-bottom: 1px solid #1a2a38; color: #cfd8e0; }
 .gt-tbl td:last-child { text-align: right; color: #7fe0c0; }
 .msg-tabs > div, .gt-nr-tabs > div { font-size: 9px; }
+/* 09l 지도 — 바람 화살(왼쪽 위 · 돌아가지 않는 자리) · 낙뢰 · 지형 칠 */
+.gt-wind { position: absolute; left: 10px; top: 84px; z-index: 640; display: flex; align-items: center; gap: 2px; padding: 2px 6px 2px 2px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; font: bold 12px Arial, sans-serif; pointer-events: none; }
+.gt-wind span { font-size: 9px; color: #9fb4c8; }
+.gt-ltg { font-size: 14px; transform: translate(-50%,-50%); text-shadow: 0 0 3px #000; }
+.gt-terr { image-rendering: pixelated; }
+.gt-row .gt-b { padding: 3px 6px; margin-left: 4px; font-size: 10px; }
 .gt-nr-tabs { flex-wrap: wrap; }
 .gt-nr-tabs > div { flex: 1 1 18%; }
 `;

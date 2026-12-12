@@ -9,6 +9,8 @@
 function wptOpen(id) {
     // Create Waypoint — Flight Plan 의 Add WPT 와 같은 화면(ADD WAYPOINT)을 연다
     if (id === 'wpt_create') { try { openFlightPlan(); fpGo('ADD'); } catch (e) { _swallow(e); } return; }
+    // User WPT — 사용자 지점 자료(LAT/LON · RAD/DIS · RAD/RAD 로 만들기 · 최대 1000 — 09m-cdu-fpl.js)
+    if (id === 'wpt_user') { gtUsrOpen(''); return; }
     // VOR · NDB — GPX 에서 만든 목록(20-navaids.js)을 보이고, 고르면 Flight Plan 에 넣는다
     // Airport — ICAO 이름이 있는 비행장(04-map.js AIRPORTS_KR)도 같은 목록으로
     // INT — 교차점(20-navaids.js NAVAID_INT — AIP 항로 픽스 · 항로 VOR · js/data 한 곳)

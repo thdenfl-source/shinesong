@@ -106,7 +106,8 @@ export async function run(page, t) {
     CDU_ACT.wptOpen('wpt_user'); await w(80); o.user = { txt: body() };
     localStorage.setItem('tpFolders', '[]');
     CDU_ACT.wptOpen('wpt_vrp'); await w(80); o.empty = body();
-    const row = () => document.querySelector('#mainContentArea .nav-row');
+    // User WPT 화면(CDU 실기 메뉴 2 — 09m)은 줄마다 D→ · FPL · ✕ — FPL 을 누르면 Flight Plan 끝에 넣는다
+    const row = () => document.querySelector('#mainContentArea [data-act="gtUsrFpl"]');
     localStorage.setItem('tpFolders', JSON.stringify([{ name: '내 지점', pts: [{ name: 'MYPT1', lat: S.lat, lon: S.lon + 0.1 }] }]));
     CDU_ACT.wptOpen('wpt_user'); await w(80);
     const n0 = S.wps.length;
@@ -121,7 +122,7 @@ export async function run(page, t) {
   t.ok(W.vrp.mode === 'NAVLIST' && /TESTVRP/.test(W.vrp.txt) && !/MYPT/.test(W.vrp.txt) && /MYPT1/.test(W.user.txt) && /MYPT2/.test(W.user.txt) && !/TESTVRP/.test(W.user.txt),
     '7 VRP(이름에 VRP 가 든 폴더) · User Waypoint(그 밖의 폴더) 목록');
   t.ok(/넣어 둔 VRP 가 없습니다/.test(W.empty) && !/준비 중/.test(W.empty), '7 넣어 둔 것이 없으면 넣는 방법을 알린다(준비 중 화면은 없앴다)');
-  t.ok(W.added, '7 User Waypoint 를 누르면 Flight Plan 끝에 넣는다');
+  t.ok(W.added, '7 User Waypoint 의 FPL 을 누르면 Flight Plan 끝에 넣는다');
 
   // ── 8 · 9 ──
   const A = await page.evaluate(async () => {

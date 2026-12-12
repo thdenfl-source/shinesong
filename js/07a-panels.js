@@ -766,6 +766,7 @@ function goCduPage(sel) { selectPanel(cduSide(sel), sel, true); }
 // CDU 묶음의 화면 바꾸기(CDU ⇄ Flight Plan) — 단독 화면이면 단독 화면을, 아니면 CDU 가 있는 창을.
 //   📱 기기 분리(71-devscr.js)는 PC 에 CDU 가 보이지 않을 때 기기에서 누른 것이면 기기 쪽(보관 자리)만 넘긴다(걸이 'cduGo')
 function cduGo(sel) {
+  if (sel !== 'plan') fpInsAt = -1;   // Flight Plan 의 끼우기(Insert Before/After — 09m)는 다른 화면으로 가면 끝(밖에서 넣는 점은 끝에)
   if (appHookPipe('cduGo', false, sel)) return;
   if (_soloActive) setSolo(sel); else goCduPage(sel);
 }
