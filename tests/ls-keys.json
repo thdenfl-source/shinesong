@@ -29,6 +29,7 @@
  "cduComRecent": "09b-cdu-screens.js",
  "cduHomeLayout": "09j-cdu-gtc.js",
  "cduOverlay": "07a-panels.js",
+ "cduUtil": "09n-cdu-util2.js",
  "chartCalib": "11-charts.js",
  "ckPopK": "15b-ckpit.js",
  "ckTransp": "15b-ckpit.js",

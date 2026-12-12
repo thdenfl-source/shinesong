@@ -777,7 +777,7 @@ function _panClkHit(id, cx, cy, R) { const [kx, ky] = _pt(cx, cy, R * 1.08, PAN_
 //   (2초쯤 지나면 초당 30 남짓). alive() 가 false 가 되면(손을 떼면) 멎는다
 //   걸음 시각은 누른 때부터 정해 둔다(due) — 박자가 늦게 오면(그리기가 무거운 태블릿 · 바쁜 PC) 밀린 걸음을 한 박자에
 //   (10걸음까지) 따라잡는다. 예전에는 박자 수로 빨라져, 그리기에 0.1초 걸리는 기기에서는 누르고 있어도 초당 10 에 머물렀다
-const PAN_ACC = { first: 400, gap0: 180, gapMin: 30, k: 0.85, catchUp: 10 };
+const PAN_ACC = { first: 400, gap0: 180, gapMin: 30, k: 0.85, catchUp: 10, lost: 1500 };
 function panAccel(step, alive) {
   step();
   let n = 0, t = null, due = performance.now() + PAN_ACC.first;
@@ -786,7 +786,7 @@ function panAccel(step, alive) {
     if (!alive()) return;
     const now = performance.now(); let c = 0;
     while (now >= due && c < PAN_ACC.catchUp) { step(); n++; c++; due += gap(); }
-    if (now >= due) due = now + gap();   // 너무 밀렸으면(숨은 탭 등) 거기서 다시 센다
+    if (now - due > PAN_ACC.lost) due = now + gap();   // 너무 밀렸으면(숨은 탭 등) 거기서 다시 센다 — 조금 밀린 것은 다음 박자(곧바로)에 마저 따라잡는다
     if (c) _panRedraw();
     t = setTimeout(tick, Math.max(4, due - performance.now()));
   };

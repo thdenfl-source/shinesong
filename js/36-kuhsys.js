@@ -439,9 +439,9 @@ function kuhSysInner(id) {
       const body = !cfgMode.in
         ? CFG_PAGES.map((p, i) => `<div style="padding:5px 8px;margin-bottom:2px;border-radius:3px;${i === cfgMode.page ? 'background:#2fe0e0;color:#000;font-weight:bold' : 'color:#cde'}">${p}</div>`).join('')
         : `<div style="color:#2fe0e0;font-weight:bold;margin-bottom:6px">${pg}</div>` +
-          (pg === 'Knobs' ? _kRow('마지막 노브 입력', cfgMode.last || '—') : '') +
-          [...Array(6).keys()].map(i => `<div style="padding:4px 8px;border-radius:3px;${i === cfgMode.item ? 'background:#16353b;color:#2fe0e0' : 'color:#9ab'}">${pg} · Item ${i + 1}</div>`).join('');
-      return _kHd('Home (Config Mode) — 오른쪽 큰 노브 장 · 작은 노브 항목 · 누름 들어감/나옴') + body +
+          _cfgItems().map((it, i) => `<div class="cfg-it" style="display:flex;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:3px;${i === cfgMode.item ? 'background:#16353b;color:#2fe0e0' : 'color:#9ab'}">` +
+            `<span>${it[0]}${it[2] ? ' ▸' : ''}</span><b style="color:#e8eef4;font-weight:normal">${escHtml(String(typeof it[1] === 'function' ? it[1]() : it[1]))}</b></div>`).join('');
+      return _kHd('Home (Config Mode) — 오른쪽 큰 노브 장 · 작은 노브 항목 · 누름 들어감(▸ 항목은 실행 · ◀ Back 은 나옴)') + body +
         `<div style="display:flex;gap:6px;margin-top:8px">${_kBtn('cfgExit', undefined, 'Exit Config Mode')}</div>`;
     }
     if (maint.step === 'LOGGING_STATUS') return back + _kHd('CMC Logs — Logging Status') + _kRow('Logging', 'Active', '#3ad13a') + _kRow('MFL 기록', `${maint.mfl.length}건`) +
@@ -540,7 +540,25 @@ function radarShown() {
   } catch (e) { return false; }
 }
 const CFG_PAGES = ['Status', 'Knobs', 'GDU Controls', 'Diagnostics Terminal', 'Database Status', 'File Manager', 'Systems', 'Fan Control', 'Restart Options'];
-const cfgMode = { on: false, page: 0, in: false, item: 0, last: '' };
+const cfgMode = { on: false, page: 0, in: false, item: 0, last: '', fan: [true, true], fanAuto: true };
+// 장마다 항목 — [이름, 값(글 · 함수), 누르면 할 일(없으면 누름은 장에서 나온다)] · 맨 끝 ◀ Back · 일련번호 · 판 등은 이 앱의 값(실기 자료가 아니다)
+const _cfgOn = v => v ? 'ON' : 'OFF', _cfgDay = t => new Date(t).toISOString().slice(0, 10);
+const CFG_ITEMS = {
+  'Status': [['System ID', 'SIM-CDU'], ['Software', () => (document.querySelector('meta[name="app-ver"]') || {}).content || '—'],
+    ['Power-On Time', () => { const s = Math.floor(performance.now() / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }],
+    ['GPS', () => gnss.mode === 'OK' ? '3D NAV' : gnss.mode === 'RAIM' ? 'LOI' : 'FAIL'], ['Config State', 'VALID']],
+  'Knobs': [['Last Input', () => cfgMode.last || '—'], ['Right Knob', 'Outer · Inner · Push'], ['Left Knob', 'Rotate · Push · Joystick'], ['Center Knob', 'Rotate · Push']],
+  'GDU Controls': [['Backlight', () => litCfg.cdu], ['Level', () => litCfg.cduBrt + '%'], ['Display Test', 'PASS'], ['Touch Calibration', 'OK']],
+  'Diagnostics Terminal': [['Port', 'RS-232 1'], ['Baud', '115200'], ['Log Level', 'INFO']],
+  'Database Status': [['AIRAC', () => airacAt().id], ['Effective', () => _cfgDay(airacAt().eff)], ['Next Cycle', () => _cfgDay(airacAt().next)], ['Crossfill', 'SYNCED']],
+  'File Manager': [['Internal Storage', 'OK'], ['SD Card', 'NOT INSERTED']],
+  'Systems': [['GDU 1 · 2 · 3 · 4', 'ONLINE'], ['GTC 1 · 2', 'ONLINE'], ['GIA 1 · 2', () => gnss.mode === 'LOSS' ? 'GPS FAIL' : 'ONLINE'], ['GEA 1 · 2', 'ONLINE'], ['GDC 1 · 2', 'ONLINE'], ['GMA 1 · 2', 'ONLINE']],
+  'Fan Control': [['Fan Mode', () => cfgMode.fanAuto ? 'AUTO' : 'MANUAL', () => { cfgMode.fanAuto = !cfgMode.fanAuto; }],
+    ['Fan 1', () => cfgMode.fanAuto ? 'AUTO' : _cfgOn(cfgMode.fan[0]), () => { if (!cfgMode.fanAuto) cfgMode.fan[0] = !cfgMode.fan[0]; }],
+    ['Fan 2', () => cfgMode.fanAuto ? 'AUTO' : _cfgOn(cfgMode.fan[1]), () => { if (!cfgMode.fanAuto) cfgMode.fan[1] = !cfgMode.fan[1]; }]],
+  'Restart Options': [['Normal', '평소 화면으로 다시 시작', () => cfgExit()], ['Config Mode', '지금 모드']],
+};
+const _cfgItems = () => (CFG_ITEMS[CFG_PAGES[cfgMode.page]] || []).concat([['◀ Back', '']]);
 function cfgEnter() { cfgMode.on = true; cfgMode.page = 0; cfgMode.in = false; cfgMode.item = 0; maint.step = 'CONFIG'; _fSay('Restart — System to Config Mode(CDU · MFD · ACP 다시 시작)', ''); _ksRefresh(true); }
 function cfgExit() { cfgMode.on = false; maint.step = 'SYS_MAINT'; _ksRefresh(true); }
 // 18-system.js cduKnobOp 가 먼저 묻는다 — 여기서 처리했으면 true
@@ -548,8 +566,11 @@ function kuhKnob(k, op, a) {
   if (cfgMode.on && k === 'R') {
     cfgMode.last = `R ${op}${a ? (a > 0 ? ' +' : ' −') : ''}`;
     if (op === 'rot' && !cfgMode.in) cfgMode.page = (cfgMode.page + a + CFG_PAGES.length) % CFG_PAGES.length;
-    else if (op === 'rotIn' || (op === 'rot' && cfgMode.in)) cfgMode.item = clamp(cfgMode.item + a, 0, 5);
-    else if (op === 'push') { cfgMode.in = !cfgMode.in; cfgMode.item = 0; }
+    else if (op === 'rotIn' || (op === 'rot' && cfgMode.in)) cfgMode.item = clamp(cfgMode.item + a, 0, _cfgItems().length - 1);
+    else if (op === 'push') {
+      const it = cfgMode.in ? _cfgItems()[cfgMode.item] : null;
+      if (it && it[2]) it[2](); else { cfgMode.in = !cfgMode.in; cfgMode.item = 0; }   // ▸ 항목은 실행 · 그 밖은 장에서 들어가고 나온다
+    }
     _ksRefresh(true); return true;
   }
   if (cfgMode.on) cfgMode.last = `${k} ${op}`;

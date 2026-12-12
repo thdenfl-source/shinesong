@@ -394,7 +394,7 @@
       // ── 메뉴 목록 ──
       if (utilTab === 'MENU') {
         title.innerText = 'Utilities — Menu';
-        container.innerHTML =
+        container.innerHTML = appHookPipe('utilMenu', '') +   // 실기 Utilities 14(09n-cdu-util2.js)
           `<div style="color:#556;font-size:9px;letter-spacing:1px;margin:2px 0 6px;">기능을 선택하세요</div>` +
           _UMENU.map(it =>
             `<div data-act="utilOpen" data-arg='["${it.id}"]' style="display:flex;align-items:center;justify-content:space-between;` +

@@ -119,7 +119,7 @@ export async function run(page, t) {
   t.ok(r.recent >= 1, `Recent 탭 (${r.recent}줄)`);
   t.ok(r.xpdrWait === 'XPDR_CODE' && r.xpdrAuto && r.xpdr[0] === '4521' && r.xpdr[1] === '4521', `XPDR — 넷째 숫자 1.5 초 뒤 저절로 Enter (${r.xpdr})`);
   t.ok(r.ident === 'IDENT', `IDENT — CNS XPDR 칸 (${r.ident})`);
-  t.ok(r.setupItem && r.avset[0] === 'AVSET' && r.avset[1] === 'Avionics Settings' && r.avset[2][0] === 'System' && r.avset[2].slice(1).every(s => s.endsWith('*')), `Utilities > Setup > Avionics Settings (${r.avset[2]})`);
+  t.ok(r.setupItem && r.avset[0] === 'AVSET' && r.avset[1] === 'Avionics Settings' && r.avset[2][0] === 'System' && r.avset[2].length === 5 && r.avset[2].every(s => !s.endsWith('*')), `Utilities > Setup > Avionics Settings — 다섯 탭 모두 고를 수 있다 (${r.avset[2]})`);
   t.ok(r.sp833[0] === '8.33' && /^\d{3}\.\d{3}$/.test(r.sp833[1]) && r.sp25[0] === '25' && /^\d{3}\.\d{2}$/.test(r.sp25[1]), `COM Channel Spacing — 8.33 XXX.XXX · 25 XXX.XX (${r.sp833[1]} · ${r.sp25[1]})`);
   t.ok(r.down > 0 && r.up < r.down, `Up · Down — 화면 넘기기 (${r.down} → ${r.up})`);
 }

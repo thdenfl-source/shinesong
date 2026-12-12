@@ -39,7 +39,7 @@
     let comRecent = lsJson('cduComRecent', []), comFav = lsJson('cduComFav', []);
     if (!Array.isArray(comRecent)) comRecent = [];
     if (!Array.isArray(comFav)) comFav = [];
-    let findTab = 'Recent', findTarget = 'com1', txCom = null, xpdrIdentUntil = 0, xpdrAutoT = 0, msgBack = 'HOME', avTab = 'System';
+    let findTab = 'Recent', findTarget = 'com1', txCom = null, xpdrIdentUntil = 0, xpdrAutoT = 0, msgBack = 'HOME';
     const cduMsgs = []; let cduMsgUnseen = 0;
     // Utilities(단위 환산기) 상태 · 자료 — js/09e-cdu-util.js 로 옮겼다
 
@@ -656,24 +656,7 @@
             `</div></div>`;
         footer.innerHTML = cduFooter(() => switchMode('COM_INPUT', findTarget));
     }
-    // Avionics Settings(Utilities > Setup) — System 탭의 COM Channel Spacing · 다른 탭은 이 시뮬레이터에서 고를 수 없다(회색)
-    function avTabSet(t) { avTab = t; renderContent(); }
-    function renderAvSetScreen(container, footer, title) {
-        title.innerText = 'Avionics Settings';
-        const tabs = ['System', 'Units', 'Alerts', 'MFD Fields', 'Audio'];
-        const opt = (on, label, a) => `<div class="item-btn ${on ? 'on' : ''}" style="flex:1;height:34px;font-size:10px;" ${a}>${label}<div class="status-line"></div></div>`;
-        const line = (name, body) => `<div style="display:grid;grid-template-columns:96px 1fr;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #1a2a38;">` +
-            `<span style="color:#cfe0f0;font-size:10px;font-weight:bold;">${name}</span><div style="display:flex;gap:5px;">${body}</div></div>`;
-        const gray = v => `<div class="item-btn" style="flex:1;height:30px;font-size:9px;opacity:.4;pointer-events:none;">${v}</div>`;
-        container.innerHTML = `<div style="padding:4px 6px;">` +
-            `<div class="cdu-tabs">${tabs.map(t => `<div class="${avTab === t ? 'on' : ''}${t === 'System' ? '' : ' dim'}" ${act('avTabSet', t)}>${t}</div>`).join('')}</div>` +
-            line('COM Channel<br>Spacing', opt(comSpacing === '25', '25.0 kHz', act('setComSpacing', '25')) + opt(comSpacing === '8.33', '8.33 kHz', act('setComSpacing', '8.33'))) +
-            line('Time Format', gray('UTC')) + line('Time Offset', gray('+00:00')) + line('Flight Director', gray('Active')) +
-            `<div style="color:#6a8494;font-size:9px;line-height:1.5;margin-top:8px;">회색 칸은 이 시뮬레이터에서 고를 수 없습니다. 단위 · 경고 · 소리는 ⚙ Setting 에 있습니다.<br>` +
-            `25 kHz — 118.000~136.975 MHz 760채널(XXX.XX · .025 → .02) · 8.33 kHz — 2,280채널(XXX.XXX)</div></div>`;
-        footer.innerHTML = cduFooter(() => utilOpen('MENU'));
-    }
-
+    // Avionics Settings(Utilities > Setup)는 09n-cdu-util2.js 의 화면(AVSET) — COM 간격은 여기(comSpacing · setComSpacing)
     // 뒤 파일(09j-cdu-gtc · 09k-cdu-gtc2 — 실기 홈 · Direct To · Nearest · Connext · Services …)이 더하는 화면 — 이름 → 그리기(container, footer, title)
     const CDU_EXT = {};
 
@@ -719,7 +702,6 @@
             case 'CHARTS': renderChartsScreen(container, footer, title); break;
             case 'FIND_COM': renderFindComScreen(container, footer, title); break;
             case 'MSG': renderMsgScreen(container, footer, title); break;
-            case 'AVSET': renderAvSetScreen(container, footer, title); break;
             default: if (CDU_EXT[currentMode]) CDU_EXT[currentMode](container, footer, title);   // 뒤 파일이 더한 화면(09j · 09k — cduScreenAdd)
         }
 
@@ -1287,7 +1269,7 @@ switchMode('HOME');
       backspaceXpdr,
       cduOpenMap,
       cnsMicToggle, cnsMonToggle, cnsComStby, cduMsgOpen, cduMsgClear, msgTabSet, cduScroll,
-      openFindCom, findTabSet, findPick, comFavDel, comFavHere, avTabSet, setComSpacing,
+      openFindCom, findTabSet, findPick, comFavDel, comFavHere, setComSpacing,
       clInto,
       clOpen,
       clResetLeaf,

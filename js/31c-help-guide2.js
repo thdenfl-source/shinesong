@@ -181,6 +181,14 @@
       <li><b>Audio · Intercom</b>: Audio 의 <b>ICS</b> 줄로 기내 통화 감청 · 음량을 바꾸고 누르면 Intercom 창. Intercom 아래 <b>ACP1 · 2 · 3</b>(기장 · 부기장 · 승무원)으로 이 CDU 가 다루는 음향 제어반을 고릅니다. CNS 막대 COM 은 대기(STBY)가 위 · 활성이 아래입니다.</li>
       <li><b>Aircraft Status · Engines</b>: 연료 셀 · SOV · 부스트 펌프 · 이송 · 피토 히터 · 엔진 방빙을 UPPER 스위치 그대로 보입니다. 흰수리 Engines 에는 <b>ETF</b>(엔진 토크 계수 · PERF MTA 에 곱함) − ＋ 가 있습니다.</li>
       <li><b>W&amp;B FOB</b>(흰수리 PERF → W/B): 연료를 ± 100 lb 로 넣으면 그 값으로 무게중심을 셈합니다 — FQMS 와 50 lb 넘게 다르면 <b>FOB SYNC NEEDED</b>, <b>FOB SYNC</b> 로 FQMS 값에 맞춥니다. PERF TQ-L 은 D30M · D10M · MCP · S10M · S2.5M.</li>
+      <li><b>Utilities</b>(홈 Utilities): 실기 14칸 — <b>Trip Statistics</b>(오도미터는 꺼도 남음 · 이번 비행 거리 · 비행 · 이동 시간 · 평균 · 최고 GS — Reset) · <b>Trip Planning</b>(Trip Route: 비행계획 다리마다 거리 · ETE · ETA · 연료 / Manual Entry: 거리 · GS · 연료 흐름 · FOB · 고도 · 기압 · 온도를 ±로 넣으면 ETE · ETA · 필요 · 남는 연료 · 체공 · 항속 · 밀도 고도) ·
+          <b>W&amp;B</b>(PERF) · <b>Fuel</b>(END) · <b>Minimums</b>(BARO · RA · OFF — PFD 최저 고도와 같다 · 목적지 온도를 넣으면 ISA 보다 10°C 낮을 때마다 4% 올린 값도 보임) · <b>Timer</b>(올리기 · 내리기 — 내리기가 0 이 되면 TIMER EXPIRED 와 소리, 그 뒤 올려 센다) ·
+          <b>Scheduled Messages</b>(연료 점검 · 위치 보고 등 — 한 번 · 되풀이, 때가 되면 MSG 알림) · <b>Crew Profile</b>(시각 · 단위 · 막대 · 소리 설정 묶음 — 이름으로 저장 · 고르기, Initialization 에 이름이 보임) · <b>GPS Status</b>(GPS1 · GPS2 위성 하늘 그림 · 신호 막대 · 3D SBAS NAV / LOI / NO SIGNAL — 위성 번호 · 세기는 흉내) ·
+          <b>Backlight</b>(AUTO · DAY · NVIS · 밝기 — 조명 계통과 같다) · <b>Screen Cleaning</b>(검은 화면 · 노브 · 단추가 듣지 않음 · 2초 누르거나 작은 노브 누름으로 끝) · <b>Setup</b> · <b>Initialization</b>. 아래쪽에는 예전 단위 · 계산기가 그대로 있습니다.</li>
+      <li><b>Avionics Settings</b>(Utilities &gt; Setup): <b>System</b>(시각 UTC · 지역 12/24시 · 시차 · 비행 시작 기준 · 도착 알림 거리 — 비행계획 끝 점에 그만큼 다가오면 ARRIVING AT) · <b>Units</b> · <b>Alerts</b>(접근 속도 경고 등) · <b>MFD Fields</b>(데이터 막대 네 칸 — 12 가지에서 고름 · 흰수리 MFD 머리는 고정이라 CDU 아래에 보임) · <b>Audio</b>(경고음 · 음량 · COM 25/8.33kHz 간격).
+          <b>Avionics Status</b>는 LRU Info(장비 · 판 · 일련번호 — 흉내) · Airframe · Database(AIRAC · 개정판 · Sync) · Data Link.</li>
+      <li><b>FMS Sensors</b>(GPS Status 안): EPE(추정 위치 오차) · RNP(ENR 2 · TERM 1 · APPR 0.3) · 비행 단계. GPS 를 잃어 추측 항법(DR)이 되면 오차가 커지고 EPE 가 RNP 를 넘으면 UNABLE RNP — <b>VOR/DME</b>(60NM 안) · <b>웨이포인트 위</b>(1NM 안) · <b>LAT/LON</b> 으로 위치를 갱신하면 오차가 줄어듭니다.</li>
+      <li><b>Config Mode</b>(흰수리 정비 — SYSTEM 창 MAINT): 쪽마다 항목 · 값이 보이고 큰 노브로 고른 뒤 누르면 <b>▸</b> 항목이 바뀝니다 — Fan Control(AUTO · FAN 1 · 2) · Database Status(AIRAC) · Restart Options &gt; Normal(Config Mode 끝) · ◀ Back. 값은 흉내입니다.</li>
       </ul></li>
   <li><b>CDU Aircraft Systems — 계통 화면 넷</b>(SYSTEM 창에도 같은 내용):
       <ul>

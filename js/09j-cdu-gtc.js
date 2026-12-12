@@ -69,7 +69,7 @@
 
   // ── 공용 — 칸 · 단추 · 글쇠판 ──
   const gtB = (label, a, cls = '') => `<div class="gt-b ${cls}" ${a}>${label}</div>`;
-  const gtNowZ = () => new Date().toISOString().slice(11, 16) + 'Z';
+  const gtNowZ = () => appHookPipe('gtNow', '') || new Date().toISOString().slice(11, 16) + 'Z';   // 시간 형식 — 09n Avionics Settings(UTC · Local)
   const _gtRe = (...modes) => { if (!modes.includes(currentMode)) return false; cduRerender(); return true; };
   // 입력 칸 하나 — 누르면 그 칸에 글쇠판이 붙는다
   const _gtForm = { dial: '', cName: '', cNum: '', cFav: false, cIdx: -1, sTo: '', sNum: '', sMsg: '', sIdx: -1 };
@@ -112,7 +112,7 @@
     const rows = AIP_META.map(m => `<tr><td>${escHtml(m.name.split('(')[0].trim())}</td><td>${escHtml(m.amdt || '—')}${m.checked ? ' · ' + m.checked : ''}</td></tr>`).join('');
     const acc = s => _gtInit[s] ? gtB(`✔ ${s} Accepted`, '', 'go dim') : gtB(`Accept — ${s}${s === seat ? ' (이 자리)' : ''}`, act('gtInitAccept', s), s === seat ? 'on' : '');
     container.innerHTML = `<div class="gt-pg">` +
-      `<div class="gt-fld"><span>Crew Profile</span><b>Default</b></div>` +
+      `<div class="gt-fld"><span>Crew Profile</span><b>${escHtml(appHookPipe('gtCrewName', 'Default'))}</b></div>` +
       `<div class="gt-fld"><span>Time / Date</span><b>${gtNowZ()} · ${new Date().toISOString().slice(0, 10)}</b></div>` +
       `<div class="gt-h">DATABASE STATUS — AIRAC ${ac.id} · 유효 ${d(ac.eff)} ~ ${d(ac.next)}</div>` +
       `<table class="gt-tbl">${rows}</table>` +

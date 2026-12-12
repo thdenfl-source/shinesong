@@ -480,6 +480,18 @@ html.ac-cn235 #pfd-ov, html.ac-b206 #pfd-ov { background: transparent; border: 0
 .gt-row .gt-b { padding: 3px 6px; margin-left: 4px; font-size: 10px; }
 .gt-nr-tabs { flex-wrap: wrap; }
 .gt-nr-tabs > div { flex: 1 1 18%; }
+.gt-util .gt-b { padding: 10px 2px; font-size: 10px; }
+/* 09n Utilities — GPS 하늘 보기 · 신호 막대 · 화면 닦기 덮개 · 여행 계획 표 */
+.gt-sky { width: 100%; max-width: 150px; }
+.gt-sat { display: flex; align-items: flex-end; gap: 2px; height: 70px; margin: 6px 0 2px; border-bottom: 1px solid #3a4a58; }
+.gt-sat > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.gt-sat i { display: block; width: 70%; border-radius: 2px 2px 0 0; }
+.gt-sat span { font-size: 8px; color: #9fb4c8; }
+.gt-tp td { text-align: right; }
+.gt-tp td:first-child { text-align: left; }
+#gt-clean { position: absolute; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #000; color: #2fe0e0; font: bold 14px Arial, sans-serif; touch-action: none; user-select: none; cursor: pointer; }
+#gt-clean small { color: #556; font-size: 10px; font-weight: normal; text-align: center; padding: 0 16px; }
+#gt-clean.hold { color: #7dff8a; }
 `;
   if (st) st.textContent += css;
   else { const n = document.createElement('style'); n.id = 'app-style'; n.textContent = css; (document.head || document.documentElement).appendChild(n); }
