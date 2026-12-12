@@ -390,6 +390,13 @@
       노랑 띠의 시간(TQ 5분 · 20초 · OEI 2.5분 · 12초 · TGT 30분 · 10분 · NP 12초 · NR 20초)을 넘기거나 빨강에 들면 <b>초과 기록</b>에 넘은 때 · 길이 · 최고값 · 허용을 넘긴 시간이 남고 강평 사건에도 적힙니다(CSV 저장).
       속도 · 운용 한계(OEI · 착빙 VNE 120 · 측방/후진 35 kt · 탐조등 110 · 착륙등 130 · 와이퍼 110 · 80 KIAS 위 급한 페달 · 피치 30° · 롤 60°(착빙 30°) · 기압고도 · 외기 · 총중량)도 함께 봅니다.
       '교범 한계 · 출처' 탭에서 값마다 교범 절을 볼 수 있습니다(쪽 · 개정은 원본 교범으로 확인해 적습니다).</li>
+  <li><b>계통 고장(🎬 시나리오 → 🚨 비상절차 → 🛠 흰수리 계통 고장)</b>: 교관이 엔진 · 유압 · MGB · 꼬리로터 고장을 넣습니다.
+      <b>연소 정지</b>는 EECU 가 3초 안에 다시 붙이지만, 출력이 낮아 NG 가 50% 아래로 먼저 내려가면 중단되어 수동 재시동(EMER APU START → AIR SOURCE APU → 그 PCD OFF → FLY)을 해야 합니다 — 땅 위는 NG 63% 아래면 정지 · PMA 고장은 자동 재점화가 없습니다.
+      <b>구동축 절단</b>은 TQ 0 · NP 가 119% 로 올라 OS S-DOWN, 다시 시동해도 막힙니다. <b>NG 과속</b>은 108.5% 를 넘으면 연료를 끊고 내려오면 다시 점화하기를 되풀이합니다(PCD OFF 로 끝).
+      <b>유압</b> — 공중에서 1번 주 펌프가 고장 나면 E-PUMP(AUTO)가 저절로 켜지고, 비상 펌프 혼자 1번을 맡으면 조종을 크게 할 때 압력이 처집니다. 저장조 누출이면 그 계통이 0, 둘 다 잃으면 조종이 무거워지고, 유압 고장 중에는 경사 30° 를 넘으면 초과 기록에 남습니다.
+      <b>MGB 오일 상실</b>은 메인 → 비상 → 전체 압력 차례로 떨어집니다(MGB MAIN P · EM P · TOT P — TOT P 면 75 KIAS · LAND AS SOON AS POSSIBLE).
+      <b>바람</b> 탭 — 로터 시동 · 정지는 정풍 45 · 측풍 30 · 배풍 25 kt 까지, 강풍 A 영역(상대풍 260~295° · 15~35 kt)에서 제자리비행하면 좌측 피토가 40 kt 넘게 읽어 기수가 좌로 돕니다 — AHRS 패널 ADC 를 2 로 둡니다.
+      <b>전기 버스</b> 탭에서 버스마다 전원과 장비(FLM 7.12)를 봅니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

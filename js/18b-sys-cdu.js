@@ -326,15 +326,19 @@ function _sysRotor() { try { return engParams().nr > 40; } catch (e) { return tr
 // EMERG PUMP(상부 콘솔 · 전기 펌프) ON + AC 전원(주 발전기 · APU GEN · GPU)이면 로터가 돌지 않아도 #1 유압에 3020psi —
 // 엔진이 꺼져 있어도 APU 를 켜고 APU GEN 을 올리면 쓸 수 있다
 const HYD_NORM = [2600, 3300], HYD_EMER_PSI = 3020;
+// AUTO 면 기종이 정한다 — 흰수리: 공중에서 1번 주 펌프 압력이 떨어지면 저절로(36g-kuhsys2.js 'hydEmerAuto') · 전원은 AC-ESS BUS 2
 function hydEmerPump() {
-  if (_ov('emergPump', 'AUTO') !== 'ON') return false;
-  try { return !!elecState().ac; } catch (e) { return false; }
+  const sw = _ov('emergPump', 'AUTO');
+  if (sw === 'OFF') return false;
+  try { if (!elecState().ac) return false; } catch (e) { return false; }
+  return sw === 'ON' || !!appHookPipe('hydEmerAuto', false);
 }
 function hydPsi() {
   const rot = _sysRotor(), emer = hydEmerPump();
   const h = { 1: emer ? Math.max(rot ? 2960 : 0, HYD_EMER_PSI) : (rot ? 2960 : 0), 2: rot ? 3060 : 0 };
   // 교관 CAS 고장 n HYD PUMP(36b-kuhcas.js) — 그 주 펌프 압력이 2,200psi 아래(1,500) · 1번은 비상 펌프가 받치면 그 압력
   [1, 2].forEach(n => { if (rot && typeof kuhCasFltOn === 'function' && kuhCasFltOn(n + ' HYD PUMP')) h[n] = n === 1 && emer ? HYD_EMER_PSI : 1500; });
+  appHookPipe('hydPsi', h, rot, emer);                        // 흰수리 저장조 누출 · 비상 펌프 처짐(36g-kuhsys2.js)
   return typeof s92HydAdj === 'function' ? s92HydAdj(h) : h;   // S-92 유압 고장(63-s92.js · 그 기종일 때만 있다)
 }
 function hydNormal() { const h = hydPsi(); return [1, 2].every(n => h[n] >= HYD_NORM[0] && h[n] <= HYD_NORM[1]); }
@@ -782,5 +786,6 @@ function eisData(F) {
     qty: { l: fuelLeft(), r: fuelRight(), aux: fuelAux(), tot: fuelTotal() }, bat, accp: rot ? 2837 : 0,
   };
   try { if (typeof s92EisAdj === 'function') s92EisAdj(D); } catch (e) { _swallow(e); }   // S-92 MGB 오일 · 3번 유압(63-s92.js)
+  appHookRun('eisData', D);                                    // 흰수리 MGB 오일 압력(36g-kuhsys2.js)
   return D;
 }
