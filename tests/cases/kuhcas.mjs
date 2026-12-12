@@ -1,4 +1,4 @@
-// 흰수리 CAS 목록(36b-kuhcas.js — 교범 '주의경고정보(CAS)') — 경고 10 · 주의 68 · 조언 18 · 교관 고장 넣기 ·
+// 흰수리 CAS 목록(36b-kuhcas.js — 교범 '주의경고정보(CAS)') — 경고 10 · 주의 68 · 조언 16(SDS 94) · 교관 고장 넣기 ·
 // 음성 우선순위(Aural 15) · MWP 기장석 꼴 · 전기 계기 한계(Electrical 3/3) · TRU · BATT · FUEL LOW · F/L PRES 조건
 export const name = 'CAS 목록(흰수리 교범)';
 
@@ -11,11 +11,11 @@ export async function run(page, t) {
     const cnt = l => KUH_CAS.filter(x => x[1] === l).length;
     o.cnt = [cnt('W'), cnt('C'), cnt('A')].join('/');
     o.uniq = new Set(KUH_CAS.map(x => x[0])).size === KUH_CAS.length;
-    o.lv = ['MGB FIRE', 'MGB TEMP', 'HOOK ARMED'].map(n => casLevel(n, '')).join('');
+    o.lv = ['MGB FIRE', 'MGB TEMP', 'FIRE EXTG R'].map(n => casLevel(n, '')).join('');
     // ── 교관 고장 — 넣으면 등급색으로 뜨고 · 빼면 사라진다 ──
-    kuhCasFltSet('MGB TEMP', true); kuhCasFltSet('MGB FIRE', true); kuhCasFltSet('HOOK ARMED', true);
-    o.inj = [col('MGB TEMP'), col('MGB FIRE'), col('HOOK ARMED')].join(',');
-    kuhCasFltClear(); o.cleared = !msgs().some(m => /MGB TEMP|MGB FIRE|HOOK ARMED/.test(m)) && kuhCasFlt.size === 0;
+    kuhCasFltSet('MGB TEMP', true); kuhCasFltSet('MGB FIRE', true); kuhCasFltSet('FIRE EXTG R', true);
+    o.inj = [col('MGB TEMP'), col('MGB FIRE'), col('FIRE EXTG R')].join(',');
+    kuhCasFltClear(); o.cleared = !msgs().some(m => /MGB TEMP|MGB FIRE|FIRE EXTG R/.test(m)) && kuhCasFlt.size === 0;
     // 계통에도 걸리는 고장 — BATT TEMP(75°C) · 1 GEN(전기 고장) · 1 HYD PUMP(2,200 아래) · APU FAIL
     kuhCasFltSet('BATT TEMP', true); o.battT = elecState().bat.t > 71 && msgs().includes('BATT TEMP'); kuhCasFltSet('BATT TEMP', false);
     o.battTOff = !msgs().includes('BATT TEMP');
@@ -67,10 +67,10 @@ export async function run(page, t) {
     kuhCasFltClear(); toggleKuhCasPanel();
     return o;
   });
-  t.eq(r.cnt, '10/68/18', '교범 Visual 목록 — 경고 10 · 주의 68 · 조언 18');
+  t.eq(r.cnt, '10/68/16', '교범 Visual 목록 — 경고 10 · 주의 68 · 조언 16(SDS 94)');
   t.ok(r.uniq, '목록 이름이 겹치지 않는다');
-  t.eq(r.lv, '123', '등급 — MGB FIRE 경고 · MGB TEMP 주의 · HOOK ARMED 조언');
-  t.eq(r.inj, '#ffb000,#ff3030,#22e022', '교관 고장을 넣으면 등급색으로 PFD CAS 에 뜬다(MGB TEMP 황 · MGB FIRE 적 · HOOK ARMED 녹)');
+  t.eq(r.lv, '123', '등급 — MGB FIRE 경고 · MGB TEMP 주의 · FIRE EXTG R 조언');
+  t.eq(r.inj, '#ffb000,#ff3030,#22e022', '교관 고장을 넣으면 등급색으로 PFD CAS 에 뜬다(MGB TEMP 황 · MGB FIRE 적 · FIRE EXTG R 녹)');
   t.ok(r.cleared, '모두 빼기 — 넣은 고장 메시지가 사라진다');
   t.ok(r.battT && r.battTOff, 'BATT TEMP — 배터리 75°C(71°C 초과)면 주의 · 빼면 사라짐');
   t.ok(r.gen && r.genOff, '1 GEN 고장 — 전기 고장(GCU 저전압)으로 넣고 뺀다');

@@ -33,7 +33,8 @@ function afcsAxes() {
   const lost = [!!sb.C || !!(F && F.collLink), !!sb.YR, !!sb.P];
   // 130 KIAS 이내(1.2.2) — AFCS FAIL · 축 상실 · SEMA 고장
   const vne130 = fail || lost.some(Boolean) || !!(s2.C || s2.YR || s2.P);
-  return { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded, lost, vne130 };
+  // 걸이 'afcsAxes' — 흰수리 ADC 자료 없음(adLost — ALT · IAS · VS · GA 풀림) · MC 1 · 2 고장(upLost — 상위모드 모두 풀림) · 36l-kuhsys5.js
+  return appHookPipe('afcsAxes', { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded, lost, vne130 });
 }
 // CAS 메시지(PFD 메시지 시현창 — 03-pfd.js pfdMsgs 가 맨 위에 넣는다)
 function afcsCas() {
@@ -56,11 +57,12 @@ function afcsCas() {
 function afcsGuard() {
   let A;
   try { A = afcsAxes(); } catch (e) { return; }
-  const col = A.fail || A.sas[0], mid = A.fail || A.sas[1], pit = A.fail || A.sas[2];
+  const up = !!A.upLost, air = A.adcBk || !!A.adLost;
+  const col = A.fail || A.sas[0] || up, mid = A.fail || A.sas[1] || up, pit = A.fail || A.sas[2] || up;
   let did = false;
   // 아직 없는 이름(다른 파일 순서)은 cond 안에서 던져 그냥 넘어간다
   const rel = (cond, fn) => { try { if (cond()) { fn(); did = true; } } catch (e) { _swallow(e); } };
-  if (col || A.adcBk) {
+  if (col || air) {
     rel(() => altHoldOn, toggleAltHold);
     rel(() => (gsOn || gsArmed), toggleGs);
     rel(() => (gaOn || vsModeOn), gaRelease);
@@ -73,7 +75,7 @@ function afcsGuard() {
     rel(() => navApOn, toggleNavAp);
     rel(() => hdgSelOn || rollApOn, hdgRelease);
   }
-  if (pit || A.adcBk) rel(() => simIasOn, simIasRelease);
+  if (pit || air) rel(() => simIasOn, simIasRelease);
   if (mid || pit) rel(() => gspdOn, toggleGspd);
   // ASE(안정화 — 14-simmode.js) — AFCAU 의 AP · TRIM FEEL 이 켜져 있으면 돈다(버튼은 없앴다) · HOVER FOLLOW 는 AUTO TRIM 도 본다
   try {

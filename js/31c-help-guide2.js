@@ -158,7 +158,7 @@
       창에는 한 번에 최대 20줄 — 넘치면 맨 아래에 남은 수(<b>n↑ m↓</b>)가 보이고 소프트키 <b>CAS</b> → <b>CAS UP · DN</b> 으로 한 줄씩 넘깁니다. 경고는 넘기지 않고 늘 맨 위에 고정됩니다.
       새 경고 · 주의는 <b>점멸</b>하고, FMA 오른쪽 <b>MWP</b>(기장석 꼴 REV │ CAUT ◂▸ WARN — 소등 땐 빈 칸 · DISPLAY NIGHT/NVG 면 가르는 줄 · 화살표가 녹색) 램프가 켜지며, 소프트키 12 가 <b>WARN ACK · CAUT ACK</b> 로 깜박이고 음성이 나옵니다
       (교범 Aural 15개 · 우선순위 차례: MINIMUMS(LOW ALTITUDE · 한 번) · ENGINE 1 · 2 FIRE · APU FIRE · MGB FIRE · ENGINE 1 · 2 OUT · ROTOR LOW · AIRSPEED · STALL · AFCS FAIL · MGB PRESSURE · BLADE · CAUTION(그 밖의 주의) · BINGO — 3.5 초마다 되풀이).
-      메시지 목록(교범 Visual — 경고 10 · 주의 68 · 조언 18)과 시현 조건은 🎬 시나리오 → 🚨 비상절차 → <b>⚠ CAS 고장</b>에서 보고, 계통 고장(MGB · 유압 · 엔진 오일 · 칩 · 카울링 · 도어 …)을 넣어 연습합니다.
+      메시지 목록(교범 Visual — 경고 10 · 주의 68 · 조언 16 = 94 · SDS 31-50-04)과 시현 조건은 🎬 시나리오 → 🚨 비상절차 → <b>⚠ CAS 고장</b>에서 보고, 계통 고장(MGB · 유압 · 엔진 오일 · 칩 · 카울링 · 도어 …)을 넣어 연습합니다.
       <b>승인</b> — MWP 램프 · 소프트키 12 · 조이스틱에 배정한 <b>MEP/RST</b> · CDU Checklist &gt; CAS 의 ACK: 점멸 · 램프 · 음성이 멈추고, 메시지는 원인이 풀릴 때까지 남습니다. 조언은 점멸 · 음성이 없습니다.
       CDU <b>Checklist &gt; CAS</b> 에는 켜진 메시지가 모두(승인 전은 청색 테두리) 보입니다. 항전장비 자체 결함(CDU KEY STUCK 등)은 CAS 가 아니라 REV 옆 <b>MSG</b> 가 점멸합니다(누르면 내용).
       SIM 에서는 <span style="color:#ff3030">1 · 2 ENG OUT</span> · <span style="color:#ff3030">LOW ROTOR RPM</span> · <span style="color:#ffb000">IAS</span>(VNE 넘김)도 뜹니다.</li>
@@ -482,6 +482,22 @@
       <b>야간 · NVG</b> — WICS LED · CONS LT 5 V · 탐조등 VIS 는 'NVG 벗음 확인' 뒤에만 경고 없이 켜집니다(IR 250 W · 110 KIAS).
       <b>객실 문</b> — CLOSED · OPEN · LOCKED(60 KIAS 이하에서 여닫음 · 열림 60 · 활짝 잠금 140 KIAS 초과는 초과 기록) · 교관 '비행 중 열림' · <span style="color:#ffb000">CABIN DOOR OPEN LH/RH</span> ·
       호이스트 횡 팔은 교범 그림대로 +56.4 in(W/B 횡 CG). 프로파일 판정 · APU 단계 시간 · 밸브 점검 상승 크기 · TACTICAL 감도 · GS 1.3 dot 은 교범에 수치가 없어 이 앱이 정한 값입니다.</li>
+  <li><b>교범 보완 Part A(🎬 시나리오 → 🚨 비상절차 → 🛠 흰수리 ADC · MFD/MC · 실속 · 진동 · 윈드실드 · 냉방)</b>:
+      <b>ADC · AHRS</b>(FLM 3.8.1 · 7.5 · 7.15 표 11) — 센서마다 '고장'(신호 없음)과 '어긋남'을 넣습니다. 노브 N 이면 부조종사석 PFD 는 1번 · 기장석 PFD 는 2번 센서를 씁니다.
+      어긋나면 두 PFD 에 <span style="color:#ffcc00">황색 비교 상자</span>(ALT 60 ft · 8,000 ft 위로 100 ft 까지 · IAS 둘 다 40 kt 이상에서 6 kt · HDG 5° · PIT 5° · ROL 6°) —
+      ISI(자세 · 속도 · 고도) · 대기 나침반(기수)과 견주어 맞는 쪽으로 노브를 돌리면 "BOTH on ADC#" 이 뜹니다. 한쪽이 고장이면 흰색 상자 · 그 센서를 쓰는 PFD 에 적색 X.
+      ADC 둘 다 고장이면 <span style="color:#ffb000">IAS</span> 주의 · AFCS ALT · IAS 가 풀리고, 노브 BACKUP 이면 "ADC on BU"(AFCS 는 ISI 자료 · MFD 에는 ISI 값이 안 보임) · 130 KIAS · 경사 30°.
+      <b>MFD · CDU · MC</b>(3.8.2 · 3.8.3 · 3.12.10) — 한 MFD 는 🧰 계통 창(REV 2초 · 약 8초 자동) · 3개 이상 MFD · 2 CDU 는 MFD/CDU 회로차단기 Out → In(교관이 살아남/안 살아남을 고름) ·
+      2 CDU 면 FMS 비행계획 입력 · 수동 무선 조정 · PERF 를 쓸 수 없습니다. MC 1 · 2 고장이면 PFD 의 AFCS 상태 · 자세계 · HSI 기수 창 · EIS TQ(대체 모드 EIS 의 MGB · FUEL P · HYD P · ACCP)에 적색 X,
+      CAS 는 화재 경고만 남고 AFCS 상위모드를 걸 수 없습니다 — ISI · 대기 나침반 · 130 KIAS · 경사 30°.
+      <b>엔진</b>(3.2.13 · 3.2.14) — 압축기 실속(쾅 소리 · 요 · TGT 오름 · NG/TQ/NP 출렁)은 컬렉티브 감소로 사라지는 것 · PCD IDLE 까지 가야 하는 것 · FLY 로 돌리면 재발해 EMER ENG SHUTDOWN 해야 하는 것 셋 ·
+      비정상 엔진 소음(FOD)은 NG 를 따라 높낮이가 바뀌는 고주파 — 컬렉티브 감소 · LAND AS SOON AS PRACTICABLE.
+      <b>진동</b> — 메인로터 RTB 수준 1 · 2 · 3(1/R 0.2~0.3 · 0.3~0.4 · 0.4 ips 이상 — PIP MAN VIB RTB 값 · 수준 3 은 PIP EXCEEDANCE) · 조종계통 되먹임 · 걸림 · 뻑뻑 · 헐거움(3.3.4) · 블레이드 실속은 STALL 주의 때 4/rev 떨림.
+      <b>윈드실드 · 낙뢰</b> — 윈드실드 파손(3.12.8)은 75 KIAS · 피치 −5° 위(넘으면 한계 기록) · 낙뢰는 번쩍임과 함께 ADC1 · AHRS2 · MFD3 · 1 FADEC 가운데 하나가 잠시 고장 나고, 착륙 뒤 AWL 05-20-01 · 05-50-00 점검 19곳을 체크합니다.
+      <b>냉방</b>(5.27 · 3.12.11) — ECS A/C HI · LOW 에서 압축기가 돌면 TQ +0.5% · 연료 약 +5 lb/hr · 증발기 출구 4°C 아래면 멈췄다 8°C 에서 다시 · 냉매 2.0 bar 이하면 멈췄다 2.5 bar 에서 다시.
+      냉매가 새거나 압력이 이상하면 냉방장치 주의등 → ECS VENT 또는 OFF · 1 · 2 GEN 주의면 ECS OFF. 창 아래 '조치 확인'에 고장을 넣은 뒤 맞는 조치까지 걸린 초가 남습니다.
+      <b>CAS 94</b> — SDS 31-50-04 경고 10 · 주의 68 · 조언 16(HOOK 두 줄은 뺐습니다) · 음성 · 되풀이 · 교범과 SDS 의 다른 점(LOW ALTITUDE "Minimums" · 1 GEN 띄어쓰기 · CABIN DOOR 오타)을 📋 CAS 94 탭에서 봅니다.
+      DEV 크기 · 실속 간격 · 소음 높낮이 · 진동 세기 · 냉매 정상 압력 · 냉각 빠르기 · 낙뢰 뒤 일시 고장 시간은 교범에 수치가 없어 시뮬레이터가 정했습니다.</li>
   <li><b>AFCS 축</b>: 시작할 때 ALT 는 꺼져 있습니다. ALT 단독은 Vy 이상에서 피치 축(FMA 오른쪽 칸), Vy−5kt 아래로 내려오면 컬렉티브 축 — 옮겨 갈 때 받는 칸이 깜빡이고 풀림 경보는 울리지 않습니다. CRHT 는 늘 컬렉티브 축이고 바다 물결 · 갑판 가장자리의 전파고도 출렁임은 걸러 씁니다. VRS 에 들면 PFD 에 VORTEX RING · 음성 경고.</li>
   <li><b>CAS 쪽넘김</b>: PFD 메시지가 5줄을 넘으면 소프트키 <b>CAS</b> 가 살아나고, 누르면 <b>CAS UP · CAS DN</b> 으로 쪽을 넘깁니다.</li>
   <li><b>CDU TCAS</b>(홈의 Checklist 자리 · Checklist 는 Aircraft Systems 안으로 옮겼습니다) — KUH-1CG FLM 의 Traffic Settings: XPDR/TCAS MODE(Auto — 지상 · AGL 1,000ft 아래 TA Only, 위 TA/RA · TA Only · ALT Reporting · On · Standby — 뒤 셋은 TCAS 대기) · Altitude Display(Relative · Absolute · Altitude Range Normal · Above · Below · Unrestricted — 범위 밖 비위협 교통은 숨기고 TA · RA 는 늘 시현) · ADS-B(Traffic Display · Motion Vector · VECT Duration) · Transponder(Active XPDR · ADS-B TX · Flight ID · Code) · System Test(8초 시험 그림 뒤 "TCAS two system test passed").</li>

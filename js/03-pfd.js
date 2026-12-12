@@ -208,6 +208,7 @@ function drawPFD() {
   if (L.insetOn) drawPfdInset(L.inset);
   // HOCAS 는 SYSTEM 창(18-system.js _sysHocasPage)에 보인다 — PFD 에는 그리지 않는다
   drawStopwatch(L.hsi.x, L.hsi.y, L.hsi.w, L.hsi.h, W / 2, RC);
+  appHookRun('pfdOver', L, W, H);   // 흰수리 센서 고장 적색 X · 비교 경고 상자 · ADC on BU(36l-kuhsys5.js)
 }
 
 // ── FMS · NAV1 · NAV2 목적지(명칭·방위·거리) ── 오른쪽 아래, CRHT 계기 밑 칸(높이 1/3).
@@ -449,19 +450,29 @@ function drawEnginePanel(x, y, w, h) {
   drawNpNr(x + m * 2 + half, by, half, bh, P);
   ctx.restore();
 }
+// 대체 모드 EIS 칸 자리 — 그리기(drawEisRev)와 흰수리 MC 고장 적색 X(36l-kuhsys5.js)가 같은 칸을 쓴다
+//   cell(i, r) — 세 칸 두 줄의 i 번째 칸 · 아래 줄은 Fuel QTY(왼쪽 · lx) · Battery · ACCP(오른쪽 · rxx)
+function eisRevGeom(x, y, w, h) {
+  const m = 4, G = 11;                                       // 칸 사이 · 제목 자리
+  const fsL = clamp(w * 0.04, 8, 11), fsV0 = clamp(w * 0.058, 10, 16);
+  const cw = (w - m * 4) / 3, H3 = Math.min((h - G * 3 - m * 2) * 0.3, fsL + fsV0 + 16);
+  const by = y + G + (H3 + G) * 2, hw = (w - m * 3) / 2, lx = x + m, rxx = x + m * 2 + hw;
+  const bh = Math.round(fsL * 2 + 22), ah = Math.round(fsL + 14);
+  const H4 = Math.min(y + h - by - 4, bh + G + ah), bh2 = Math.min(bh, H4 - G - ah);
+  const cell = (i, r) => ({ x: x + m + i * (cw + m), y: y + G + r * (H3 + G), w: cw, h: H3 });
+  return { m, G, fsL, fsV0, cw, H3, by, hw, lx, rxx, bh, ah, H4, bh2, cell, accp: { x: rxx, y: by + bh2 + G, w: hw, h: H4 - bh2 - G } };
+}
 // 대체 모드 EIS 의 위쪽 숫자 칸 — 그림 10 '대체 모드 EIS'의 배치(세 칸 두 줄 + Fuel QTY · Battery · ACCP)
 function drawEisRev(x, y, w, h) {
   if (!(w > 100) || !(h > 120) || typeof eisData !== 'function') return;
   let D;
   try { D = eisData(); } catch (e) { return; }
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-  const m = 4, G = 11;                                       // 칸 사이 · 제목 자리
-  const fsL = clamp(w * 0.04, 8, 11), fsV0 = clamp(w * 0.058, 10, 16);
+  const E = eisRevGeom(x, y, w, h), { m, G, fsL, fsV0, cw, H3 } = E;
   const r0 = v => String(Math.round(v));
   // 칸 폭에 맞춰 숫자 크기를 줄인다(4자리 HYD 3000 이 서로 닿지 않게)
   const fit = (txt, maxW, fs) => { ctx.font = `bold ${fs}px Helvetica Neue, Arial, sans-serif`; const tw = ctx.measureText(txt).width; return tw > maxW ? Math.max(7, Math.floor(fs * maxW / tw)) : fs; };
-  const cw = (w - m * 4) / 3, narrow = cw < 62;
-  const H3 = Math.min((h - G * 3 - m * 2) * 0.3, fsL + fsV0 + 16);
+  const narrow = cw < 62;
   const cell = (bx, by, bw, bh, title, l1, l2, v1, v2) => {
     _engBox(bx, by, bw, bh, title);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
@@ -485,9 +496,7 @@ function drawEisRev(x, y, w, h) {
   row(by, [[t('Fuel F', 'PPH'), 'F1', 'F2', r0(D.ff[0]), r0(D.ff[1])], [t('Fuel P', 'PSI'), 'P1', 'P2', r0(D.fp[0]), r0(D.fp[1])], [t('HYD P', 'PSI'), 'P1', 'P2', r0(D.hyd[0]), r0(D.hyd[1])]]);
   by += H3 + G;
   // 아래: Fuel QTY(왼쪽) · Battery · ACCP(오른쪽)
-  const hw = (w - m * 3) / 2, lx = x + m, rxx = x + m * 2 + hw;
-  const bh = Math.round(fsL * 2 + 22), ah = Math.round(fsL + 14);
-  const H4 = Math.min(y + h - by - 4, bh + G + ah);
+  const { hw, lx, rxx, H4, bh2 } = E;
   if (H4 > 40) {
     _engBox(lx, by, hw, H4, narrow ? 'Fuel QTY' : 'Fuel QTY LBS');
     ctx.textAlign = 'center'; ctx.font = `bold ${fsL}px Helvetica Neue, Arial, sans-serif`; ctx.fillStyle = '#c6ced6';
@@ -501,7 +510,6 @@ function drawEisRev(x, y, w, h) {
       ctx.font = `bold ${fsL}px Helvetica Neue, Arial, sans-serif`; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(k, rxx + 4, yy);
       ctx.font = `bold ${fit(v, hw * 0.45, fsV0 - 1)}px Helvetica Neue, Arial, sans-serif`; ctx.textAlign = 'right'; ctx.fillText(v, rxx + hw - 4, yy);
     };
-    const bh2 = Math.min(bh, H4 - G - ah);
     _engBox(rxx, by, hw, bh2, 'Battery');
     kv(by + 4 + fsL + 2, 'AMPS', String(D.bat.a)); kv(by + bh2 - 5, 'Volts', String(D.bat.v));
     _engBox(rxx, by + bh2 + G, hw, H4 - bh2 - G, 'ACCP');
@@ -785,7 +793,7 @@ function casLevel(t, c) {
 }
 function casUpdate() {
   let raw = [];
-  try { raw = pfdMsgs(); } catch (e) { _swallow(e); }
+  try { raw = appHookPipe('casRaw', pfdMsgs()); } catch (e) { _swallow(e); }   // 흰수리 MC 1 · 2 고장 — 대부분 안 보임(36l-kuhsys5.js)
   const seen = new Set();
   raw.forEach(m => {
     if (!m || !m.t || seen.has(m.t)) return;
