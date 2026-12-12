@@ -54,7 +54,7 @@ const HASH = {
   "./js/07a-panels.js": "758b2de4885e",
   "./js/07b-fcp.js": "8918d495ad03",
   "./js/08-ifrdb.js": "be53abc2bb78",
-  "./js/09a-start.js": "61be2ea22ab0",
+  "./js/09a-start.js": "43cd0a2edd08",
   "./js/09-cdu.js": "5404d22af9bf",
   "./js/09f-ship3d.js": "082cd6f6be1c",
   "./js/09a-cdu-perf.js": "f67335b7ffc6",

@@ -70,7 +70,10 @@ export async function run(page, t) {
   t.ok(picked.at && !picked.deg, 'AFCAU 의 AUTO TRIM 만 꺼져 있다 — AFCS DEGRADED 는 뜨지 않는다');
   t.ok(Math.abs(picked.agl) < 1 && picked.spd === 0, `지면에 멈춰 선다 (AGL ${picked.agl.toFixed(1)}ft · ${picked.spd}kt)`);
   // 맞춤이 도는 동안 제자리에서 떠도(컬렉티브) 지면으로 끌어내리지 않는다 — 땅 높이가 바뀔 때만 올린다
+  // 지형을 이미 아는 자리에 다시 세우고 같은 박자에 띄운다 — 고른 바로 뒤(맞춤 첫 확인 전)에 뜨는 경우를 늘 만든다
+  //   (main CI 265123f — 빠른 CI 에서 첫 확인이 50ms 뒤라 그 사이 띄운 기체를 '처음 어긋남'으로 끌어내렸다)
   const lift = await tab.evaluate(async () => {
+    startAirportSet('RKSS', { quiet: true });
     const on = !!_startSettleT, g = simGroundFt(); S.alt = g + 5;
     await new Promise(r => setTimeout(r, 300));
     const agl = S.alt - simGroundFt(); S.alt = g; return { on, agl };
