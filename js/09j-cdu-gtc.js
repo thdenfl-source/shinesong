@@ -28,7 +28,7 @@
   // 실기 사진의 자리(4칸 × 4줄) — 마지막 칸은 이 앱의 단추 묶음
   function _gtHomeBtns() {
     return [
-      { ..._gtHb('map'), text: 'Map' },
+      { ..._gtHb('map'), text: 'Map', act: 'gtMapSelOpen' },   // Map / Map Selection(09l-cdu-map.js)
       { id: 'gt_traffic', text: 'Traffic', icon: tcasBtn.icon, act: 'gtTrafficOpen' },
       { id: 'gt_connext', text: 'Connext<br>Weather', icon: GT_ICON.connext, act: 'gtConnextOpen' },
       { id: 'gt_terrain', text: 'Terrain<br>Proximity', icon: GT_ICON.terrain, act: 'gtTerrainOpen' },
@@ -356,5 +356,5 @@
     gtSmsTab, gtSmsView, gtSmsNew, gtSmsReply, gtSmsDraftOpen, gtSmsDel, gtSmsSend, gtSmsDraft, gtSmsOpenIn,
     gtMpAccept, gtMpReject, gtMpPractice,
   });
-  Object.assign(self, { gtHomeLay, gtB, gtNowZ, gtKbHtml, gtInitAccept, gtTelEnd, gtTelRing, gtTelAnswer, gtSmsIn, gtMpmdsIn, gtMpAccept });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { gtHomeLay, gtTrafficOpen, gtB, gtNowZ, gtKbHtml, gtInitAccept, gtTelEnd, gtTelRing, gtTelAnswer, gtSmsIn, gtMpmdsIn, gtMpAccept });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

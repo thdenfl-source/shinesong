@@ -387,7 +387,8 @@ const _tfcMk = new Map();
 function trafficMapSync() {
   if (typeof L === 'undefined' || typeof leafMap === 'undefined') return;
   // XPDR/TCAS 모드 · 고도 범위(CDU TCAS)를 따른다 — 사람이 나는 다른 기기의 기체(TEAM WORK 방 · 🌐 같은 하늘)는 늘
-  const shown = traffic.filter(t => t.mode === 'sky' || t.mode === 'team' || tcasShow(t));
+  // CDU Map Settings 의 Traffic 을 끄면 지도에서 뺀다(TCAS 계산 · PFD · MFD TCAS 쪽은 그대로)
+  const shown = appHookPipe('mapTfc', true) ? traffic.filter(t => t.mode === 'sky' || t.mode === 'team' || tcasShow(t)) : [];
   const live = new Set(shown.map(t => t.id));
   for (const [id, m] of _tfcMk) if (!live.has(id)) { leafMap.removeLayer(m); if (m._rt) leafMap.removeLayer(m._rt); _tfcMk.delete(id); }
   for (const t of shown) {

@@ -971,7 +971,7 @@ function _sysTopBar(g, F) {
   item(505, 'FLT', flt, '');
   item(605, 'DNALT', String(Math.round(dn)), 'FT');
   item(715, 'CCG', '____', 'FT/NM', '#ff40ff');
-  item(818, 'TOD', '__:__', '', '#ff40ff');
+  { const t = vnavTodSec(); item(818, 'TOD', vnavTodTxt(t), '', t == null ? '#ff40ff' : '#fff'); }   // VNAV Time to TOD — 모르면 자홍 빈칸
   item(892, 'MSA', '____', 'FT', '#ff40ff');
 }
 // 경고 칸 — 평소 흰 테두리, 걸리면 호박색으로 채운다

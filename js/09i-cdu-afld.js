@@ -99,6 +99,9 @@ function renderAirfieldDetailScreen(container, footer, title) {
     const a = list[_afldIdx];
     if (!a || (!_afldUnlocked && !a.pub)) { switchMode('AIRFIELD'); return; }
     title.innerText = a.name + (a.code ? ` (${_afldIcao(a)})` : '');
+    // 하위 탭(Info · Weather · Charts · Proc · NOTAMs — 09m-cdu-fpl.js) — Info 가 아니면 그쪽이 그린다
+    const tabs = appHookPipe('afldTabs', '', a);
+    if (appHookPipe('afldTab', false, a, container, footer, tabs)) return;
     const row = (lbl, val, color) => `<div style="display:grid;grid-template-columns:74px 1fr;gap:8px;padding:7px 4px;border-bottom:1px solid #1a2a38;">
         <span style="color:#7a90a4;font-size:11px;font-weight:bold;">${lbl}</span>
         <span style="color:${color || '#e6eef6'};font-size:12px;line-height:1.45;word-break:break-all;">${val || '-'}</span></div>`;
@@ -126,7 +129,7 @@ function renderAirfieldDetailScreen(container, footer, title) {
     } else {
         msg = `<div style="color:#7a90a4;font-size:10px;margin-bottom:8px;">초록(COM) 주파수를 누르면 Load Frequency(Active · Standby · Add to Favorites) · 파란(NAV)은 NAV1/2 를 고릅니다 (UHF 제외).</div>`;
     }
-    container.innerHTML = `<div style="padding:8px 8px;overflow-y:auto;height:100%;">
+    container.innerHTML = `${tabs}<div style="padding:8px 8px;overflow-y:auto;height:100%;">
         ${msg}
         ${row('표고', a.elev != null ? uAlt(a.elev) : '-', '#00e5ff')}
         ${row('RWY', a.rwy)}

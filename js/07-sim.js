@@ -645,7 +645,8 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           const _cl = activeCourseLine();
           const curLegCrs = _cl ? normA(bearing(_cl.to[0], _cl.to[1], _cl.from[0], _cl.from[1]) + 180)
                                 : activeCrs();
-          const anticipateDist = flyByAnticipationDist(nextLegCrs, curLegCrs);
+          // Fly Over 지점(CDU Waypoint Options)은 앞당겨 돌지 않고 지점 위를 지난 뒤 다음 레그로
+          const anticipateDist = S.wps[S.awp].flyOver ? 0.15 : flyByAnticipationDist(nextLegCrs, curLegCrs);
           if (S.dtw < anticipateDist) { selectWP(S.awp + 1); }
         } else if (S.dtw < 0.25) {
           if (S.awp + 1 < S.wps.length) {
