@@ -32,6 +32,7 @@ export async function run(page, t) {
     altLim.up.v = 0; altLim.dh.v = 0; fcpsSync(); o.offTxt = document.getElementById('fks-uplim').textContent;
     // ⑤ BARO — 누르면 STD, 다시 누르면 앞의 QNH
     window._qnhHpa = 1005; fcpsBaroStd(); o.baro1 = window._qnhHpa; fcpsBaroStd(); o.baro2 = window._qnhHpa;
+    window._qnhHpa = window._qnhAct; baroManual = false;   // 고도계를 실제 기압으로 되돌린다(아래 ALT.A 는 계기 고도로 잰다)
     // ⑥ ALT.A 가는 중 VS 누르면 — ALT 무장만 거두고 VS 로
     S.alt = 1000; altHoldOn = false; vsModeOn = false; altaSel = 3000; selVS = 800; altaPush();
     o.arm = altArmed && vsModeOn; vsPush(); o.vsOnly = vsModeOn && !altArmed && selVS === 800; vsPush();

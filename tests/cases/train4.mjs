@@ -125,9 +125,10 @@ export async function run(page, t) {
   //   바깥 인터넷은 쓰지 않는다 — fetch 를 이 검사 안에서만 바꿔 끼운다(VATSIM 직접 주소만 답한다)
   const MT = await page.evaluate(async () => {
     const o = {}, raw = 'RKSS 151500Z 32015G25KT 2000 -RA BR BKN008 OVC020 03/01 Q1012';
-    const oat0 = window._oatSurfaceC, q0 = window._qnhHpa, e0 = { ...env }, w0 = [windDir, windSpd], s0 = { lat: S.lat, lon: S.lon, running: S.running }, auto0 = [autoMetarOn, _autoMetarLast];
+    const oat0 = window._oatSurfaceC, q0 = window._qnhHpa, qa0 = window._qnhAct, man0 = baroManual, e0 = { ...env }, w0 = [windDir, windSpd], s0 = { lat: S.lat, lon: S.lon, running: S.running }, auto0 = [autoMetarOn, _autoMetarLast];
     // 같은 읽기 — CDU 화면(renderWxMetar)과 ENV(envFromMetar)가 metarParse 하나를 부르고 같은 값을 쓴다
     const seen = [], mp0 = window.metarParse; window.metarParse = r => { seen.push(r); return mp0(r); };
+    const apK = WX_AIRPORTS.find(a => a.icao === 'RKSS'); S.lat = apK.lat; S.lon = apK.lon; baroManual = false;   // 가까운 공항의 METAR 라야 QNH 를 맞춘다
     const el = document.createElement('div'); renderWxMetar(raw, el, 'RKSS'); const ev = envFromMetar(raw, 59);
     window.metarParse = mp0;
     const p = metarParse(raw), rows = Object.fromEntries([...el.querySelectorAll('div > span:first-child')].map(s => [s.textContent, s.nextElementSibling.textContent]));
@@ -135,7 +136,7 @@ export async function run(page, t) {
     o.p = [p.wind.dir, p.wind.spd, p.wind.gust, p.visM, p.wx.join(' '), p.rain, p.ceil, p.temp, p.qnh].join(',');
     o.cdu = [rows.WIND, rows.VIS, rows.WX, rows.SKY, rows.QNH].join(' | ');
     o.env = [ev.wind.dir, ev.wind.spd, ev.env.gust, ev.env.vis, ev.env.ceil, ev.env.rain].join(',');
-    o.apply = window._oatSurfaceC === 3 && window._qnhHpa === 1012;   // CDU 로 본 METAR 가 PFD OAT · QNH 로
+    o.apply = window._oatSurfaceC === 3 && window._qnhHpa === 1012 && window._qnhAct === 1012;   // CDU 로 본 METAR 가 PFD OAT · QNH(실제 기압 · BARO)로
     // 고친 것 — 세기(− · +) · CB 붙은 구름 · 어는 비 · 섞인 비눈 · 미국식 법정 마일
     const q = s => metarParse(s);
     o.fix = [q('RKSS 080600Z 32010KT 2500 +TSRA BKN020CB 18/16 Q1004').ceil === 2000, q('RKSS 080600Z 32010KT 3000 FZRA OVC010 M01/M02 Q1012').rain === 1,
@@ -167,7 +168,7 @@ export async function run(page, t) {
       o.none = (await metarFetch('RKSS', null)) === '' && (await metarFetch('RKSS', null, true)) === '';
     } finally {
       window.fetch = f0; _wxCache.clear(); Object.assign(S, s0); envSet(e0); [windDir, windSpd] = w0; [autoMetarOn, _autoMetarLast] = auto0;
-      window._oatSurfaceC = oat0; window._qnhHpa = q0;
+      window._oatSurfaceC = oat0; window._qnhHpa = q0; window._qnhAct = qa0; baroManual = man0;
     }
     return o;
   });

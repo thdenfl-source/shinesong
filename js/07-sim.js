@@ -564,8 +564,9 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
           // ALT hold: converge S.alt → selAlt at the pilot-set selVS rate.
           // Sign of climb/descent is determined automatically from the
           // current altitude relative to the target.
-          const diff = selAlt - S.alt;
-          if (Math.abs(diff) < 0.5) { S.alt = selAlt; S.vs = 0; }
+          const tgtT = altTrue(selAlt);                       // selAlt 는 계기 고도(BARO) — 참고도로 바꿔 간다(01-state.js)
+          const diff = tgtT - S.alt;
+          if (Math.abs(diff) < 0.5) { S.alt = tgtT; S.vs = 0; }
           else {
             const rate = Math.max(50, Math.abs(selVS));   // fpm magnitude
             const step = Math.sign(diff) * Math.min(Math.abs(diff), rate / 60 * dt);

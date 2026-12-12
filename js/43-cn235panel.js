@@ -73,7 +73,7 @@ function _cnBlackPanel(g, x, y, w, h, title) {
 // ── 값 ──
 function cnPanelVals() {
   const e = cn.eng, v = {
-    ias: Math.max(0, S.spd || 0), alt: S.alt || 0, vs: S.vs || 0, pit: S.pit || 0, bnk: S.bnk || 0,
+    ias: Math.max(0, S.spd || 0), alt: altInd(), vs: S.vs || 0, pit: S.pit || 0, bnk: S.bnk || 0,
     hdg: (typeof toMag === 'function' ? toMag(S.hdg) : S.hdg), bug: (typeof selHdg !== 'undefined' ? (typeof toMag === 'function' ? toMag(selHdg) : selHdg) : 0),   // selHdg 는 진방위 — 카드(자북)와 같게
     tq: e.map(x => x.tq), itt: e.map(x => x.itt), np: e.map(x => x.np), ng: e.map(x => x.ng), ff: e.map(x => x.ff * 2.2046),
     oilP: e.map(x => x.ng > 50 ? 70 + x.tq * 0.3 : x.ng), oilT: e.map(x => x.ng > 50 ? 60 + x.tq * 0.25 : 20),

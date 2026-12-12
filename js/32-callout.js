@@ -128,7 +128,7 @@ function atcRadial(ap) {
   try { if (typeof toMag === 'function') b = toMag(b); } catch (e) { _swallow(e); }
   return String(Math.round(b) % 360 || 360).padStart(3, '0');
 }
-function atcAltimeter() { const h = (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa)) ? window._qnhHpa : 1013.25; return String(Math.round(h * 2.953)).padStart(4, '0'); }
+function atcAltimeter() { return String(Math.round(qnhActHpa() * 2.953)).padStart(4, '0'); }   // 관제가 불러 주는 고도계 수정치 — 그 지역 실제 QNH(METAR · 01-state.js)
 // 떠날 방향 — 비행계획에서 공항 5NM 밖 첫 웨이포인트 쪽 · 없으면 null(장주 비행)
 function atcDepBound(ap) {
   const w = (S.wps || []).find(x => x && Number.isFinite(x.lat) && distance(ap.lat, ap.lon, x.lat, x.lon) > 5);

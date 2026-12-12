@@ -321,11 +321,8 @@
     return out;
   }
   function _simOnGndK() { try { return typeof _simOnGnd === 'undefined' ? (S.alt || 0) < 5 : !!_simOnGnd; } catch (e) { return true; } }
-  // 기압고도 — 고도 + (1013.25 − 고도계 QNH) × 27 ft
-  function kuhPressAltFt() {
-    const q = (typeof window._qnhHpa === 'number' && Number.isFinite(window._qnhHpa)) ? window._qnhHpa : 1013.25;
-    return (S.alt || 0) + (1013.25 - q) * 27;
-  }
+  // 기압고도 — 그 지역 실제 기압(METAR QNH)에서의 STD(1013.25) 높이(01-state.js pressAltFt · BARO 노브와는 무관)
+  function kuhPressAltFt() { return pressAltFt(); }
   // 순간 사건(펼치기 · 급한 페달) — 한 번 적는다(같은 것은 5초 안에 다시 적지 않는다)
   function _kPulse(key, name, v, unit, lim, id) {
     const now = kuhExc.t;

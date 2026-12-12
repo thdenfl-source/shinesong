@@ -47,7 +47,7 @@ export async function run(page, t) {
     fcpsSync(); o.altLit = document.getElementById('fks-alt').classList.contains('on');
     const nav0 = navApOn; document.getElementById('fks-navd').click(); o.navd = navApOn !== nav0 || navArmed; if (navApOn !== nav0) toggleNavAp(); navArmed = false;   // 조건 밖이면 무장
     o.uplimOff = !document.querySelector('#fcp-simple [data-k="uplim"]').classList.contains('fks-none') && !!document.querySelector('#fcp-simple [data-k="dh"] .fks-push[data-act="altLimSrc"]');
-    window._qnhHpa = 1013;
+    window._qnhHpa = window._qnhAct; baroManual = false;   // BARO 를 실제 기압으로 되돌린다(고도계 = 참고도)
     // CRS · HDG 숫자는 자북(PFD 칸과 같다) — 안의 값(vorObsCrs · selHdg)은 진방위
     { const ns = navSrc, vc = vorObsCrs, sh = selHdg; navSrc = 'NAV1'; vorObsCrs = toTrue(90); selHdg = toTrue(270); fcpsSync();
       o.crsMag = document.getElementById('fks-crs').textContent; o.hdgMag = document.getElementById('fks-hdg').textContent; o.var = Math.round(toMag(0));
@@ -85,7 +85,7 @@ export async function run(page, t) {
     o.blank = fcpSerLine('BTN,B1,1');                                                  // 빈 버튼 — 할 일 없음
     o.junk = [fcpSerLine('ENC,XYZ,+1'), fcpSerLine('hello'), fcpSerLine('')];
     FCPSER.ready = false; o.ready = fcpSerLine('READREADY') && FCPSER.ready;          // 보내다 다시 시작하면 앞 조각이 붙는다
-    window._qnhHpa = 1013.25;
+    window._qnhHpa = window._qnhAct; baroManual = false;
     // 조종장치 화면 — 연결 줄 · 열려 있으면 받은 신호가 그 자리에서 바뀐다
     selectPanel('right', 'cdu', true); switchMode('CONTROLS');
     const el = document.getElementById('mainContentArea'), st = fcpSerStatus();
