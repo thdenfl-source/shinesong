@@ -277,5 +277,20 @@ export async function run(page, t) {
   await click('fcpR', 100, 40);
   const pop = await page.evaluate(() => { const p = ckConPop; toggleConsolePop(null); return p; });
   t.ok(pop === 'pfd', `FCP 빈 자리를 누르면 PFD 팝아웃(FCP SIMPLE) — ${pop}`);
+  // PFD 팝아웃 동안에도 조종석 PFD 칸(왼쪽 · 오른쪽)은 그대로 — 예전엔 팝아웃에 보이는 FCP 높이만큼 계기를 줄여 칸이 거의 검게 보였다
+  const PP = await page.evaluate(() => {
+    const lit = i => {
+      const c = document.querySelector(`#sim-ckpit canvas.ck-scr[data-i="${i}"]`), d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * (1 - CK_SK_H))).data;
+      let n = 0; for (let k = 0; k < d.length; k += 16) if (d[k] + d[k + 1] + d[k + 2] > 60) n++;
+      return n / (d.length / 16);
+    };
+    ckpitDraw(); const a = [lit(0), lit(3)];
+    toggleConsolePop('pfd'); const fcp = document.querySelector('#pfd-wrap > .ctrl-bar').offsetHeight, p = ckConPop;
+    ckpitDraw(); const b = [lit(0), lit(3)];
+    toggleConsolePop(null);
+    return { a: a.map(x => +x.toFixed(2)), b: b.map(x => +x.toFixed(2)), fcp, p };
+  });
+  t.ok(PP.p === 'pfd' && PP.fcp > 0 && PP.a.every(x => x > 0.5) && PP.b.every((x, i) => x > PP.a[i] * 0.9),
+    `PFD 팝아웃 동안에도 조종석 PFD 칸은 계기가 다 보인다(밝은 화소 ${PP.a.join('·')} → ${PP.b.join('·')} · 팝아웃 FCP ${PP.fcp}px)`);
   await page.evaluate(() => { try { exitSolo(); } catch (e) { /* 그만 */ } S.alt = 0; S.spd = 0; });
 }

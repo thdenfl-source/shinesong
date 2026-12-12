@@ -609,7 +609,10 @@ const CK_SK_H = 0.13;   // 화면 높이에 대한 소프트키 띠 비율
 // 그 쪽 MWP REV 통합모드 — PFD · MFD 가 같은 통합화면(PFD + 대체 모드 EIS · 아래 소프트키 띠까지 · 누름도 같다)
 function _ckRevMan(side) { try { return !!side && typeof mfdRevManual === 'function' && mfdRevManual(side); } catch (e) { return false; } }
 function _ckKuhPfd(c, W, H, side) {
+  // 조종석 화면은 FCP 가 없다(noFcp) — 없으면 PFD 팝아웃 동안 PFD 창 FCP(보이는 ctrl-bar) 높이만큼 계기를 줄여 이 칸이 거의 검게 보였다
+  //   (본 PFD 의 누름 자리 · 소프트키 자리도 이 그림으로 덮어쓰지 않는다)
   const sh = Math.round(H * CK_SK_H), off = c._pfdOff || (c._pfdOff = Object.assign(document.createElement('canvas'), { _ckPfdOff: true }));
+  off.dataset.noFcp = '1';
   if (off.width !== W || off.height !== H - sh) { off.width = W; off.height = H - sh; }
   pfdRevAs(side || null, () => drawPfdTo(off));
   const g = c.getContext('2d');
