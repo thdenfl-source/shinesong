@@ -128,7 +128,8 @@ export async function run(page, t) {
   await setup();
   const mfd = await page.evaluate(([C]) => {
     const pts = fplPathPts(S.wps);
-    const r = distance(C[0], C[1], S.wps[1].lat, S.wps[1].lon);
+    // 반지름은 두 픽스 거리의 평균(arcPoints · activeCourseLine 과 같다 — 두 픽스는 기준국에서 조금 다른 거리에 있다)
+    const r = (distance(C[0], C[1], S.wps[1].lat, S.wps[1].lon) + distance(C[0], C[1], S.wps[2].lat, S.wps[2].lon)) / 2;
     const arcPts = fplLegPts(S.wps, 2);
     const mid = arcPts.slice(1, -1).reduce((m, [la, lo]) => Math.max(m, Math.abs(distance(la, lo, C[0], C[1]) - r)), 0);
     S.lat = 35.10; S.lon = 128.70; S.hdg = 30;

@@ -86,4 +86,28 @@ export async function run(page, t) {
     `포항경주 RNAV ELAPI 1T — 공항 → ${sid.rnav.ids.slice(1).join('→')} · 모든 점 좌표 있음`);
   t.ok(sid.vor.n > 0 && sid.vor.ids.length === sid.vor.n + 1 && sid.vor.ids.at(-1) === 'ELAPI' && sid.vor.ok && sid.vor.arc,
     `포항경주 ELAPI 1E (VOR) — DME 점 · DME 호를 지나 ELAPI (${sid.vor.ids.join('→')} · SID ${sid.n}개)`);
+
+  // ── 광주 STAR(AIP 코딩 표) · 울진 LOSTO 2S(UJN D5 → HDG 221° → R191 가로채기) ──
+  const jj = await page.evaluate(() => {
+    const st = IFR_DB.RKJJ.stars, by = n => st.find(x => x.name === n);
+    const j502 = st.flatMap(x => x.wps).find(w => w.ident === 'JJ502');
+    const los = (IFR_DB.RKTL.sids || []).find(x => x.name === 'LOSTO 2S (VOR)');
+    const ujn = ENR_VORS.find(v => v.id === 'UJN'), p2 = los && los.wps[1];
+    return {
+      n: st.length, names: st.map(x => x.name),
+      m1r: by('RNAV MANGI 1R') && by('RNAV MANGI 1R').wps.at(-1).ident,
+      m1a: by('RNAV MANGI 1A') && by('RNAV MANGI 1A').wps.at(-1).ident,
+      xemix: st.some(x => /XEMIX/.test(x.name) || x.wps.some(w => w.ident === 'XEMIX')),
+      noAlt: st.flatMap(x => x.wps.slice(1)).filter(w => !(w.alt > 0 && w.con === 'ABOVE')).map(w => w.ident),
+      j502: j502 && [j502.alt, j502.con],
+      los: los && { ids: los.wps.map(w => w.ident), d: ujn && p2 ? distance(ujn.lat, ujn.lon, p2.lat, p2.lon) : 0,
+                    b: ujn && p2 ? bearing(ujn.lat, ujn.lon, p2.lat, p2.lon) : 0 },
+    };
+  });
+  t.ok(jj.n === 8 && !jj.xemix && jj.m1r === 'LUVOL' && jj.m1a === 'LAVAK',
+    `광주 STAR 8개 — MANGI 1A 는 LAVAK · 1R 은 LUVOL 에서 끝나고 XEMIX 는 없다 (${jj.names.join(' · ')})`);
+  t.ok(jj.noAlt.length === 0 && jj.j502 && jj.j502[0] === 10000 && jj.j502[1] === 'ABOVE',
+    `광주 STAR 고도 제약 — 첫 점 뒤 모두 '이상' 제약 · JJ502 10000 이상${jj.noAlt.length ? ' (빠짐 ' + jj.noAlt.join(',') + ')' : ''}`);
+  t.ok(jj.los && !jj.los.ids.includes('UJN') && jj.los.ids.at(-1) === 'LOSTO' && Math.abs(jj.los.d - 7.9) < 0.3 && Math.abs(jj.los.b - 183) < 4,
+    `울진 LOSTO 2S — UJN 을 지나지 않고 R191 D7.9 를 거쳐 LOSTO (${jj.los && jj.los.ids.join('→')} · ${jj.los && jj.los.d.toFixed(1)}NM ${jj.los && jj.los.b.toFixed(0)}°T)`);
 }
