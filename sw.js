@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v975';
+const CACHE = 'vfr-flight-v976';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -102,9 +102,9 @@ const HASH = {
   "./js/29-env.js": "fd11ad2b18c6",
   "./js/29b-storm.js": "ea74bef09814",
   "./js/30-scenario.js": "60e09eb4bf3e",
-  "./js/31-help.js": "eb409394bf5d",
+  "./js/31-help.js": "4cc7e0fbfa0d",
   "./js/31b-help-guide.js": "80d3e7538446",
-  "./js/31c-help-guide2.js": "50e998685584",
+  "./js/31c-help-guide2.js": "4aa94602c2a0",
   "./js/80-maint.js": "2e6a137b09c6",
   "./js/80b-maint-ui.js": "4ed7ecffc21f",
   "./js/80c-maint-rec.js": "568db6cec61b",
@@ -116,7 +116,7 @@ const HASH = {
   "./js/80i-maint-data.js": "b8cdab331dad",
   "./js/32-callout.js": "e018d46fa443",
   "./js/33-train4.js": "05227a416174",
-  "./js/34-infra.js": "90bfe46173c4",
+  "./js/34-infra.js": "ea3ab655c846",
   "./js/35-kuhgrip.js": "0da2119da8c8",
   "./js/36-kuhsys.js": "35f374d9168b",
   "./js/36a-fire.js": "05faaa74194a",
@@ -124,9 +124,11 @@ const HASH = {
   "./js/36c-kuhpanel.js": "3d5278f887fa",
   "./js/36d-kuhpip.js": "9bef03feb7b7",
   "./js/36e-kuhflm.js": "b5b60ca4f90f",
-  "./js/36f-kuhlim.js": "7fbf9ecfa9d7",
+  "./js/36f-kuhlim.js": "35c8aad3f340",
   "./js/36g-kuhsys2.js": "128eea940c1f",
   "./js/36h-kuhsys3.js": "30c0d083ee44",
+  "./js/36i-kuhep.js": "868ac558a15f",
+  "./js/36j-kuheval.js": "830dad4cd8ab",
   "./js/37-mission.js": "d02df82759df",
   "./js/37c-msn-light.js": "c71f9f27bd78",
   "./js/37a-dvr.js": "f37ebde8139c",
@@ -173,7 +175,7 @@ const HASH = {
   "./js/59-tapzoom.js": "3cef04e97dac",
   "./js/61-admin.js": "272419424d6a",
   "./js/64-gl3d.js": "fb1077d2d530",
-  "./js/65-find.js": "f455015dabef",
+  "./js/65-find.js": "f8db930ccd87",
   "./js/66-gnss.js": "132ba0f078f4",
   "./js/67-offline.js": "12b90d98b06e",
   "./js/69-wire.js": "cebce614f53f",
@@ -336,6 +338,8 @@ const CORE  = [
   './js/36f-kuhlim.js',
   './js/36g-kuhsys2.js',
   './js/36h-kuhsys3.js',
+  './js/36i-kuhep.js',
+  './js/36j-kuheval.js',
   './js/37-mission.js',
   './js/37c-msn-light.js',
   './js/37a-dvr.js',
