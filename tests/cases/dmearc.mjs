@@ -123,4 +123,42 @@ export async function run(page, t) {
   }, [C]);
   t.ok(drawn.n > 20 && drawn.worst < 0.02,
     `지도의 코스선도 같은 원호로 그려진다 (점 ${drawn.n}개 · 반지름 오차 ${(drawn.worst * 1852).toFixed(0)}m)`);
+
+  // ── MFD · GNS 430 같은 캔버스 지도도 아크 다리를 원호로 그리는가(예전엔 두 픽스를 직선으로 이었다) ──
+  await setup();
+  const mfd = await page.evaluate(([C]) => {
+    const pts = fplPathPts(S.wps);
+    const r = distance(C[0], C[1], S.wps[1].lat, S.wps[1].lon);
+    const arcPts = fplLegPts(S.wps, 2);
+    const mid = arcPts.slice(1, -1).reduce((m, [la, lo]) => Math.max(m, Math.abs(distance(la, lo, C[0], C[1]) - r)), 0);
+    S.lat = 35.10; S.lon = 128.70; S.hdg = 30;
+    // 캔버스에 그린 선 꺾임(lineTo) 수 — 아크가 있으면 원호 점만큼 많다
+    const count = fn => {
+      const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+      const g = c.getContext('2d'); let n = 0; const l0 = g.lineTo;
+      g.lineTo = function (...a) { n++; return l0.apply(this, a); };
+      const keepT = window._ckTile, keepH = window._ckTileHave;
+      window._ckTile = () => null; window._ckTileHave = () => null;
+      try { fn(g, c); } finally { window._ckTile = keepT; window._ckTileHave = keepH; }
+      return n;
+    };
+    const both = fn => {
+      const withArc = count(fn);
+      const keep = S.wps.map(w => w.arc); S.wps.forEach(w => { delete w.arc; });
+      const flat = count(fn);
+      S.wps.forEach((w, i) => { if (keep[i]) w.arc = keep[i]; });
+      return { withArc, flat };
+    };
+    return {
+      n: pts.length, wps: S.wps.length, mid, legN: arcPts.length,
+      ck: both(g => ckMapDraw(g, 0, 0, 400, 300)),
+      gns: both((g, c) => _gnsMapPaint(c)),
+    };
+  }, [C]);
+  t.ok(mfd.n > mfd.wps + 20 && mfd.legN > 20 && mfd.mid < 0.05,
+    `비행계획 그릴 점 — 아크 다리는 원호 점으로 채운다 (점 ${mfd.n}개 · 반지름 오차 ${(mfd.mid * 1852).toFixed(0)}m)`);
+  t.ok(mfd.ck.withArc >= mfd.ck.flat + 20,
+    `MFD 지도(ckMapDraw)가 아크 다리를 원호로 그린다 (꺾임 ${mfd.ck.flat} → ${mfd.ck.withArc})`);
+  t.ok(mfd.gns.withArc >= mfd.gns.flat + 20,
+    `GNS 430 지도가 아크 다리를 원호로 그린다 (꺾임 ${mfd.gns.flat} → ${mfd.gns.withArc})`);
 }

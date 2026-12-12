@@ -64,11 +64,13 @@ function navApBankTarget() {
   const IC = navInterceptDeg;
 
   // 인터셉트에 필요한 코스 방향 거리 = |xtk| / tan(IC)
-  // 표적까지 남은 거리가 그보다 짧으면 그 각으로 잡을 수 없다 → 표적으로 직행
+  // VOR/LOC — 표적까지 남은 거리가 그보다 짧으면 그 각으로 잡을 수 없다 → 표적으로 직행
+  // FMS — 직행하지 않는다(실기 FMS: 정한 각으로 구간을 잡고, 못 잡은 채 웨이포인트 옆을 지나면 다음 구간으로 — 07-sim.js 시퀀싱).
+  //   종전엔 웨이포인트 가까이서 3NM 옆이면 그 점으로 직행해 다가가는 각이 점점 가팔라졌고, 지난 뒤 다음 코스를 넘어갔다가 S 자로 돌아왔다.
   const needRun = aXtk / Math.tan(IC * D2R);
   const tgtBrg  = bearing(S.lat, S.lon, L.to[0], L.to[1]);
   const tgtDist = distance(S.lat, S.lon, L.to[0], L.to[1]);
-  _navDirectTo = aXtk > 0.1 && tgtDist < needRun + navTurnRadiusNM();
+  _navDirectTo = navSrc !== 'FMS' && aXtk > 0.1 && tgtDist < needRun + navTurnRadiusNM();
 
   // 요망 대지트랙(track). 기수가 아니라 트랙을 만든 뒤 바람 보정으로 기수를 뽑는다.
   let desiredTrk;
@@ -83,15 +85,31 @@ function navApBankTarget() {
     const ang = Math.min(IC, Math.abs(devDeg) / VOR_FSD_DEG * IC);
     desiredTrk = normA(crs - Math.sign(xtk) * ang);
   } else {
-    // 롤아웃: 표준선회 반경으로 IC 에서 코스로 눕히는 데 필요한 횡거리
-    const rollOut = Math.max(0.15, navTurnRadiusNM() * (1 - Math.cos(IC * D2R)));
-    const ang = Math.min(IC, aXtk / rollOut * IC);
-    desiredTrk = normA(crs - Math.sign(xtk) * ang);
+    desiredTrk = normA(crs - Math.sign(xtk) * navFmsIcptAng(xtk, normAS(navGndTrk() - crs) * -Math.sign(xtk), IC));
   }
   // 편류수정: 측풍에서 기수를 바람 쪽으로 틀어야 대지트랙이 코스에 붙는다.
   const desiredHdg = windCorrectedHdg(desiredTrk);
   const hdgErr = normAS(desiredHdg - S.hdg);
   return clamp(hdgErr * 2, -25, 25);
+}
+// FMS 인터셉트 각(°, 코스에서 잰 · 코스 쪽으로) — 실기처럼 정한 각(IC · 기본 45°)을 일정하게 지키다가 표준선회로 코스에 눕는다.
+//   롤아웃: IC 에서 코스로 눕히는 데 드는 옆거리 rollOut = R(1 − cos IC) 안에서는 옆거리에 비례해 각을 줄인다(종전 그대로 — 넘지 않고 붙는다).
+//   지금 IC 보다 가파르게(toward — 플라이바이 선회 · HDG 로 가로질러 오다 NAV) 다가오고 있으면 rollOut 밖에서도 표준선회 원호로 앞당겨 돈다:
+//   원호 위에서는 남은 옆거리 x 와 코스에 대한 각 θ 가 x = R(1 − cos θ) 이므로 그 각을 따라가면 코스에 닿을 때 IC 로 이어진다
+//   (종전엔 IC 로 먼저 돌아 섰다가 다시 돌았다).
+function navFmsIcptAng(xtk, toward, IC) {
+  const R = navTurnRadiusNM(), x = Math.abs(xtk);
+  const rollOut = Math.max(0.15, R * (1 - Math.cos(IC * D2R)));
+  if (x < rollOut) return x / rollOut * IC;
+  const arc = x >= 2 * R ? 180 : Math.acos(1 - x / R) / D2R;
+  return toward > IC && arc <= toward ? arc : IC;
+}
+// 대지 트랙(진북 °) — 바람에 밀린 실제 진행 방향
+function navGndTrk() {
+  const wEff = effectiveWindSpd(), vT = tasKt(S.spd);
+  if (wEff <= 0) return S.hdg;
+  const wt = normA(windDir + 180) * D2R;
+  return normA(Math.atan2(vT * Math.sin(S.hdg * D2R) + wEff * Math.sin(wt), vT * Math.cos(S.hdg * D2R) + wEff * Math.cos(wt)) / D2R);
 }
 
 // 인터셉트 각도 순환(30 → 45 → 60 → 30)

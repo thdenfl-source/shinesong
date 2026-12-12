@@ -152,42 +152,46 @@ const IFR_DB = {
   },
   RKJJ: {
     name: '광주',
-    stars: [
-      { name:'ARIMU 1 · IGDOK', rwy:'04L/R', wps:[
-        {ident:'IGDOK',lat:35.51767,lon:127.8185},
-        {ident:'JJ502',lat:35.36667,lon:127.42658},
-        {ident:'JJ503',lat:35.27528,lon:127.19161},
-        {ident:'JJ504',lat:35.00011,lon:127.08153},
-        {ident:'ARIMU',lat:34.83442,lon:126.78397},
+    stars: [   // AIP RKJJ AD 2.24 STAR 코딩 표(AIRAC 2026-11-25) — 고도는 '이상'(+) 제약 · XEMIX 는 LAVAK 으로 바뀌었다(같은 자리)
+      { name:'RNAV IGDOK 1A', rwy:'04L/04R', wps:[
+        {ident:'IGDOK',lat:35.517667,lon:127.8185},
+        {ident:'JJ502',lat:35.366667,lon:127.426583, alt:10000, con:'ABOVE'},
+        {ident:'JJ503',lat:35.275278,lon:127.191611, alt:6000, con:'ABOVE'},
+        {ident:'JJ504',lat:35.000111,lon:127.081528, alt:5000, con:'ABOVE'},
+        {ident:'ARIMU',lat:34.834444,lon:126.783972, alt:5000, con:'ABOVE'},
       ]},
-      { name:'ARIMU 1 · TEDAN', rwy:'04L/R', wps:[
-        {ident:'TEDAN',lat:35.12883,lon:127.31447},
-        {ident:'JJ504',lat:35.00011,lon:127.08153},
-        {ident:'ARIMU',lat:34.83442,lon:126.78397},
+      { name:'RNAV TEDAN 1A', rwy:'04L/04R', wps:[
+        {ident:'TEDAN',lat:35.128833,lon:127.314472},
+        {ident:'JJ504',lat:35.000111,lon:127.081528, alt:5000, con:'ABOVE'},
+        {ident:'ARIMU',lat:34.834444,lon:126.783972, alt:5000, con:'ABOVE'},
       ]},
-      { name:'ARIMU 1 · KAMIT', rwy:'04L/R', wps:[
-        {ident:'KAMIT',lat:34.25392,lon:126.77158},
-        {ident:'ARIMU',lat:34.83442,lon:126.78397},
+      { name:'RNAV KAMIT 1A', rwy:'04L/04R', wps:[
+        {ident:'KAMIT',lat:34.253917,lon:126.771583},
+        {ident:'ARIMU',lat:34.834444,lon:126.783972, alt:5000, con:'ABOVE'},
       ]},
-      { name:'XEMIX 1 · MANGI', rwy:'04L/R', wps:[
-        {ident:'MANGI',lat:35.50314,lon:126.74214},
-        {ident:'JJ501',lat:35.24833,lon:126.71489},
-        {ident:'XEMIX',lat:34.9615,lon:126.51494},
+      { name:'RNAV MANGI 1A', rwy:'04L/04R', wps:[
+        {ident:'MANGI',lat:35.503139,lon:126.742139},
+        {ident:'JJ501',lat:35.248333,lon:126.714889, alt:11000, con:'ABOVE'},
+        {ident:'LAVAK',lat:34.9615,lon:126.514944, alt:5000, con:'ABOVE'},
       ]},
-      { name:'ORUSA 1 · IGDOK', rwy:'22L/R', wps:[
-        {ident:'IGDOK',lat:35.51767,lon:127.8185},
-        {ident:'JJ321',lat:35.34097,lon:127.36036},
-        {ident:'ORUSA',lat:35.29028,lon:127.10403},
+      { name:'RNAV IGDOK 1R', rwy:'22L/22R', wps:[
+        {ident:'IGDOK',lat:35.517667,lon:127.8185},
+        {ident:'JJ321',lat:35.340972,lon:127.360361, alt:9000, con:'ABOVE'},
+        {ident:'ORUSA',lat:35.290278,lon:127.104028, alt:6000, con:'ABOVE'},
       ]},
-      { name:'ORUSA 1 · TEDAN', rwy:'22L/R', wps:[
-        {ident:'TEDAN',lat:35.12883,lon:127.31447},
-        {ident:'ORUSA',lat:35.29028,lon:127.10403},
+      { name:'RNAV TEDAN 1R', rwy:'22L/22R', wps:[
+        {ident:'TEDAN',lat:35.128833,lon:127.314472},
+        {ident:'ORUSA',lat:35.290278,lon:127.104028, alt:6000, con:'ABOVE'},
       ]},
-      { name:'ORUSA 1 · KAMIT', rwy:'22L/R', wps:[
-        {ident:'KAMIT',lat:34.25392,lon:126.77158},
-        {ident:'JJ322',lat:34.62544,lon:126.81117},
-        {ident:'JJ323',lat:35.00008,lon:127.01158},
-        {ident:'ORUSA',lat:35.29028,lon:127.10403},
+      { name:'RNAV KAMIT 1R', rwy:'22L/22R', wps:[
+        {ident:'KAMIT',lat:34.253917,lon:126.771583},
+        {ident:'JJ322',lat:34.625444,lon:126.811167, alt:7000, con:'ABOVE'},
+        {ident:'JJ323',lat:35.000083,lon:127.011583, alt:7000, con:'ABOVE'},
+        {ident:'ORUSA',lat:35.290278,lon:127.104028, alt:6000, con:'ABOVE'},
+      ]},
+      { name:'RNAV MANGI 1R', rwy:'22L/22R', wps:[
+        {ident:'MANGI',lat:35.503139,lon:126.742139},
+        {ident:'LUVOL',lat:35.479306,lon:126.947417, alt:6000, con:'ABOVE'},
       ]},
     ], approaches: [],
     sids: [
@@ -1279,7 +1283,7 @@ stars: [
       { name:'RNAV NOBUT 2M', rwy:'17', wps:[{ident:'TL121'}, {ident:'TL222'}, {ident:'TL223'}, {ident:'TL024'}, {ident:'TL025'}, {ident:'NOBUT'}] },
       { name:'RNAV LOSTO 1M', rwy:'17', wps:[{ident:'TL121'}, {ident:'TL026'}, {ident:'LOSTO'}] },
       { name:'NOBUT 2S (VOR)', rwy:'17', wps:[{ident:'UJN'}, {ident:'NOBUT'}] },
-      { name:'LOSTO 2S (VOR)', rwy:'17', wps:[{ident:'UJN'}, {ident:'LOSTO'}] },
+      { name:'LOSTO 2S (VOR)', rwy:'17', wps:[{ident:'UJN R169 D5',lat:36.69795,lon:129.492181}, {ident:'UJN R191 D7.9',lat:36.644603,lon:129.449209}, {ident:'LOSTO'}] },   // HDG 171° → UJN D5 → 우선회 HDG 221° → R191 가로채기(UJN 을 지나지 않는다 · AIP 차트 · 바람 없이 계산)
       { name:'LOSTO 6S (VOR)', rwy:'17', wps:[{ident:'UJN'}, {ident:'LOSTO'}] },
       { name:'RNAV NOBUT 1R', rwy:'35', wps:[{ident:'TL131'}, {ident:'TL025'}, {ident:'NOBUT'}] },
       { name:'RNAV LOSTO 2R', rwy:'35', wps:[{ident:'TL131'}, {ident:'TL232'}, {ident:'TL233'}, {ident:'TL034'}, {ident:'TL035'}, {ident:'LOSTO'}] },

@@ -464,7 +464,7 @@ function _kpEgScreen(g, Sc) {
         const wps = S.wps || [], a = Math.max(0, (S.awp | 0) - 1);
         if (wps.length > 1 && S.awp >= 0) {
           g.strokeStyle = '#ff40ff'; g.lineWidth = 0.9; g.beginPath();
-          wps.slice(a).forEach((w, i) => { const [x, y] = xy([w.lat, w.lon]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+          fplPathPts(wps, a).forEach((q, i) => { const [x, y] = xy(q); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();   // 아크 다리는 원호로
           wps.slice(a).forEach(w => { const [x, y] = xy([w.lat, w.lon]); g.fillStyle = '#ff40ff'; g.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); });
         }
         if (typeof wire !== 'undefined' && wire.on) {

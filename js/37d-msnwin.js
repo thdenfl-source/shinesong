@@ -220,7 +220,7 @@ function _nvRender(cell) {
   // 비행계획(빨강) · 항적선(초록)
   try {
     const wps = (S.wps || []).filter(w => w && Number.isFinite(w.lat));
-    if (wps.length > 1) { g.strokeStyle = '#ff5a5a'; g.lineWidth = 1.5; g.beginPath(); wps.forEach((w, i) => { const q = P(w.lat, w.lon); if (q) i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); }
+    if (wps.length > 1) { g.strokeStyle = '#ff5a5a'; g.lineWidth = 1.5; g.beginPath(); fplPathPts(wps).forEach(([la, lo], i) => { const q = P(la, lo); if (q) i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); }   // 아크 다리는 원호로
   } catch (e) { _swallow(e); }
   const a = P(S.lat, S.lon);
   if (a) {

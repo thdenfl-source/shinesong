@@ -286,7 +286,7 @@ function cnNd(g, x, y, w, h, v) {
   g.save(); g.beginPath(); g.arc(0, 0, R, 0, 7); g.clip();
   try {
     g.strokeStyle = '#ff3fd0'; g.lineWidth = 2; g.beginPath();
-    wps.forEach((wp, i) => { const [px, py] = pt(wp); if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }); g.stroke();
+    fplPathPts(wps).forEach(([lat, lon], i) => { const [px, py] = pt({ lat, lon }); if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); }); g.stroke();   // 아크 다리는 원호로
     wps.forEach((wp, i) => { const [px, py] = pt(wp); g.fillStyle = i === S.awp ? '#ff3fd0' : '#fff'; g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill(); _cnT(g, (wp.name || '').slice(0, 6), px + 22, py - 8, 11, '#fff', false); });
   } catch (e) { _swallow(e); }
   g.restore();

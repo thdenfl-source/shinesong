@@ -663,9 +663,9 @@ function _s92dNav(g) {
   try {
     const W = Array.isArray(S.wps) ? S.wps : [], aw = _spV(() => S.awp, -1);
     g.save(); g.beginPath(); g.rect(0, 70, 600, 560); g.clip();
-    for (let i = 1; i < W.length; i++) {
-      const a = P(W[i - 1].lat, W[i - 1].lon), b = P(W[i].lat, W[i].lon);
-      g.strokeStyle = i === aw ? S92P_C.mag : S92P_C.wht; g.lineWidth = 3; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    for (let i = 1; i < W.length; i++) {   // 아크 다리는 원호로(fplLegPts — MAP 과 같은 길)
+      g.strokeStyle = i === aw ? S92P_C.mag : S92P_C.wht; g.lineWidth = 3; g.beginPath();
+      fplLegPts(W, i).forEach(([la, lo], j) => { const [x, y] = P(la, lo); j ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
     }
     if (aw >= 0 && aw < W.length && (aw === 0 || W.length === 1)) { const b = P(W[aw].lat, W[aw].lon); g.strokeStyle = S92P_C.mag; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(b[0], b[1]); g.stroke(); }
     W.forEach((w, i) => {

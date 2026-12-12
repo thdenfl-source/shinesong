@@ -474,13 +474,14 @@ function _gnsMapPaint(c) {
   if (gns4.dclr < 3) draw('APT', ([x, y], o) => { g.strokeStyle = '#ccc'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 5, 0, 7); g.stroke(); g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.stroke(); g.lineWidth = 1; g.fillStyle = '#ddd'; g.fillText(o.id, x + 8, y - 7); });
   // 비행계획 — 지난 구간 흰색 · 활성 구간 자홍색
   const Wp = S.wps || [];
+  const leg = i => { g.beginPath(); fplLegPts(Wp, i).forEach(([la, lo], j) => { const [x, y] = P(la, lo); j ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };   // 아크 다리는 원호로
   for (let i = 1; i < Wp.length; i++) {
     if (i === S.awp) continue;
-    const a = P(Wp[i - 1].lat, Wp[i - 1].lon), b = P(Wp[i].lat, Wp[i].lon);
-    g.strokeStyle = '#e8e8e8'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    g.strokeStyle = '#e8e8e8'; g.lineWidth = 1.5; leg(i);
   }
   const aw = Wp[S.awp];
-  if (aw) {
+  if (aw && aw.arc && S.awp > 0 && S.fwp === S.awp - 1) { g.strokeStyle = '#f0f'; g.lineWidth = 3; leg(S.awp); g.lineWidth = 1; }
+  else if (aw) {
     let a;
     if (S.fwp >= 0 && Wp[S.fwp]) a = P(Wp[S.fwp].lat, Wp[S.fwp].lon);
     else { const d = distance(S.lat, S.lon, aw.lat, aw.lon), crs = Number.isFinite(aw.inCrs) && !obsOn ? toTrue(aw.inCrs) : S.crs; const q = destPoint(aw.lat, aw.lon, normA(crs + 180), Math.max(d, 0.2)); a = P(q[0], q[1]); }

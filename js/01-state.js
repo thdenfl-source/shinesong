@@ -1239,7 +1239,7 @@ function flyByAnticipationDist(nextCrs, curCrs) {
 // Compute NAV AP bank target for course tracking.
 // Returns the desired bankTarget value.
 // NAV 오토파일럿 — 코스선을 선택 각도(30/45/60°)로 인터셉트하고, 붙으면 롤아웃해 추종한다.
-// 그 각으로 잡기에 표적이 너무 가까우면(인터셉트 지점이 표적을 지나가면) 표적으로 직행한다.
+// VOR/LOC 는 그 각으로 잡기에 표적이 너무 가까우면(인터셉트 지점이 표적을 지나가면) 표적으로 직행한다 — FMS 는 직행하지 않고 각을 지킨다(01b navFmsIcptAng).
 // 최종 지령은 요망 "대지트랙"에 편류수정각을 더한 기수방위다.
 const NAV_INTERCEPT_CHOICES = [30, 45, 60];
 let navInterceptDeg = 45;          // 인터셉트 각도(조종사 선택: 30/45/60)
