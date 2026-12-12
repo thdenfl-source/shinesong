@@ -4,8 +4,12 @@
 //   ④ 모든 점이 공항 가까이 ⑤ 포항경주 RNP Y RWY 10 을 고르면 IAF 고도 제약(5000 이상)이 VNAV 제약으로 들어간다
 export const name = 'AIP 접근 절차';
 
+// 차트에 최종 코스가 활주로와 비스듬하다고(offset) 적힌 것 — 그 각도까지는 맞는 것으로 본다
+//   군산 RNP RWY 36(341°M 진입 · 약 14°) · 서울 RNP RWY 19(차트 주 5 'offset 6.29°' · 활주로 자료와 7.8°)
+const OFFSET = { 'RKJK RNP RWY 36': 16, 'RKSM RNP RWY 19': 9 };
+
 export async function run(page, t) {
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate((OFFSET) => {
     const NM = (a, b, c, d) => distance(a, b, c, d);
     const out = { apts: [], bad: [], align: [], far: [], n: 0, nCalc: 0, merged: true };
     for (const [icao, L] of Object.entries(IFR_APP_AIP)) {
@@ -13,7 +17,7 @@ export async function run(page, t) {
       const got = (db && db.approaches || []).filter(a => a.aip);
       out.apts.push(`${icao}:${got.length}`);
       if (got.length !== L.length) out.merged = false;
-      const rw = (RUNWAYS.find(x => x.apt === icao) || { rwys: [] }).rwys;
+      const rw = (RUNWAYS.find(x => x.apt === icao) || {}).rwys || [];
       const thr = id => { for (const w of rw) { const [e1, e2] = w.id.split('/'); if (e1 === id) return w.a; if (e2 === id) return w.b; } return null; };
       const opp = id => { for (const w of rw) { const [e1, e2] = w.id.split('/'); if (e1 === id) return w.b; if (e2 === id) return w.a; } return null; };
       got.forEach(a => {
@@ -29,11 +33,11 @@ export async function run(page, t) {
         const f = [...w].reverse().find(p => NM(p.lat, p.lon, last.lat, last.lon) > 1);
         if (!f) return;
         const d = Math.abs(((bearing(f.lat, f.lon, last.lat, last.lon) - bearing(T[0], T[1], O[0], O[1])) + 540) % 360 - 180);
-        if (d > (/^(VOR|TACAN|NDB)/.test(a.name) ? 30 : 6)) out.align.push(`${icao} ${a.name} ${d.toFixed(1)}°`);
+        if (d > (OFFSET[`${icao} ${a.name}`] || (/^(VOR|TACAN|NDB)/.test(a.name) ? 30 : 6))) out.align.push(`${icao} ${a.name} ${d.toFixed(1)}°`);
       });
     }
     return out;
-  });
+  }, OFFSET);
   t.ok(r.n > 0 && r.merged, `AIP 접근 절차가 IFR_DB 에 붙는다 — ${r.n}개 (${r.apts.join(' ')})`);
   t.eq(r.bad.length, 0, `끝점이 그 활주로 시단이다${r.bad.length ? ' — ' + r.bad.slice(0, 4).join(' / ') : ''}`);
   t.eq(r.align.length, 0, `최종 진입이 활주로 방향과 맞다${r.align.length ? ' — ' + r.align.slice(0, 4).join(' / ') : ''}`);

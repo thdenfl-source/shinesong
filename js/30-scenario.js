@@ -70,24 +70,34 @@ function scnStartSet(sc) {
     const txt = JSON.stringify(Object.assign({}, sc, { _from: _scnPageId, _t: Date.now() }));
     sessionStorage.setItem('scnPending', txt);
     lsSet('scnPending', txt);   // 새로고침 바로 앞에 쓴 sessionStorage 는 브라우저가 미처 적지 못하고 사라질 때가 있다 — 2분 안이면 이것으로
+    // 주소 꼬리(#scnset=…)에도 싣는다 — 부하가 크면 새로 뜬 페이지가 방금 쓴 저장소(localStorage 까지)를 못 보고 빈 채로 뜰 때가 있다
+    //   (CI: 창 배치 null · 출발 공항 기수 그대로). 주소는 브라우저가 다시 부를 때 그대로 들고 간다(기종을 바꾸는 location.replace 도)
+    history.replaceState(history.state, '', '#scnset=' + encodeURIComponent(txt));
   } catch (e) { _swallow(e); return scnApply(sc); }   // 저장소를 못 쓰면 지금 기종 · 배치로만
   if (ac !== cur) setAircraftType(ac);
   else setTimeout(() => location.reload(), 200);                     // 저장소가 적힐 틈을 조금 두고 다시 부른다
   return true;
 }
 // 새로 뜬 뒤 — 맡겨 둔 훈련 세트가 있으면 얹는다(출발 공항 자리 잡기(09a-start.js · load) 다음)
+function _scnHashSet() { const m = /^#scnset=(.+)$/.exec(location.hash || ''); return m ? decodeURIComponent(m[1]) : null; }
 function scnPendingApply() {
   let sc = null;
   try {
-    let t = sessionStorage.getItem('scnPending');
+    let t = _scnHashSet() || sessionStorage.getItem('scnPending');   // 주소 꼬리가 먼저 — 저장소는 새 페이지에 늦게 보일 때가 있다
     if (!t) { const l = lsGet('scnPending', null); const v = l && JSON.parse(l); if (v && Date.now() - (v._t || 0) < 120000) t = l; }
     if (t) {
       const v = JSON.parse(t); if (v && v._from === _scnPageId) return false;
       sessionStorage.removeItem('scnPending'); lsDel('scnPending'); sc = v;
+      if (_scnHashSet() !== null) history.replaceState(history.state, '', location.pathname + location.search);
     }
   } catch (e) { sc = null; }
   if (!sc) return false;
   delete sc._from; delete sc._t;
+  // 창 배치 — 맡긴 쪽이 저장소에 적었지만 새 페이지가 그것을 못 보고 떴으면(위) 여기서 다시 적고 맞춘다
+  const lay = sc.lay || {};
+  if (lay.splitMode && lsGet('splitMode', null) !== lay.splitMode) {
+    try { layoutStore.put(AC_TYPE, lay); setSplitMode(+lay.splitMode); } catch (e) { _swallow(e); }
+  }
   window._scnSetApplied = true;                                     // 출발 공항 자리 잡기 · 고르기 창이 세트를 덮어쓰지 않게(09a-start.js)
   try { if (typeof _startPicked !== 'undefined') _startPicked = true; } catch (e) { _swallow(e); }
   const ok = scnApply(sc);

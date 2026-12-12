@@ -37,9 +37,10 @@ export async function run(page, t) {
       for (const kind of ['sids', 'stars', 'approaches'])
         (a[kind] || []).forEach(p => procs.push({ icao, kind, name: p.name, rwy: p.rwy || '', wps: p.wps || [] }));
 
+    // 활주로 시단(RW01 …)은 공항마다 따로다 — 공항 이름을 붙여 본다
     procs.forEach(p => p.wps.forEach(w => {
       if (Number.isFinite(w.lat) && Number.isFinite(w.lon))
-        add(w.ident, w.lat, w.lon, `${p.icao}/${p.name}`);
+        add(/^RW\d/.test(w.ident) ? `${p.icao}/${w.ident}` : w.ident, w.lat, w.lon, `${p.icao}/${p.name}`);
     }));
     // 절차는 좌표를 생략하고 이름만 적어도 된다 — 앱이 픽스 DB 에서 찾아 쓴다
     // (_resolveWp). 그러니 "좌표 없음"은 그 조회까지 실패했을 때만 문제다.
@@ -155,7 +156,7 @@ export async function run(page, t) {
     const bad = [];
     for (const icao in IFR_DB) {
       for (const a of (IFR_DB[icao].approaches || [])) {
-        if (!/^ILS\s+Z\b/.test(a.name)) continue;
+        if (!/^ILS\s+Z\b/.test(a.name) || a.aip) continue;   // AIP 차트에서 옮긴 것(ifr-approaches.js)은 차트대로 — 서울 ILS Z RWY 20 은 TACAN D14 호로 들어간다
         (a.wps || []).forEach(w => { if (w.arc) bad.push(`${icao} ${a.name} ${w.ident}`); });
       }
     }

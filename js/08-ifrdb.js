@@ -492,7 +492,7 @@ function addAppWps() {
 // ── 접근절차를 불러오면 무선을 맞춘다 ──
 // NAV1 = 그 접근 공항의 VOR, NAV2 = 그 접근 활주로의 LOC(로컬라이저) 주파수.
 // VOR 은 튜닝해 쓸 수 있는(좌표가 있는 · ENR_VORS) 국 가운데에서 고른다 —
-//   ① 접근절차 경로에 든 VOR(예: 김해 VOR RWY 36R 의 KMH)
+//   ① 접근절차 경로에 든 VOR(예: 김해 VOR-C RWY 18L/R 의 KMH)
 //   ② 비행장 자료(AIRFIELD_INFO)의 VOR 주파수 — 공항에서 APP_VOR_NEAR_NM 안의 국만
 //      (제주 109.0 처럼 주파수가 같은 먼 국(청주 CHO)을 잡지 않게)
 //   ③ 공항에서 가장 가까운 VOR(APP_VOR_MAX_NM 안)

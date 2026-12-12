@@ -711,65 +711,7 @@ stars: [
       { name:'BAHDA 2 · ENGOT (VOR)', rwy:'18L/18R', wps:[{ident:'BAHDA'}, {ident:'ENGOT'}] },
       { name:'BAHDA 2 · BESNA (VOR)', rwy:'18L/18R', wps:[{ident:'BAHDA'}, {ident:'BESNA'}] },
     ],
-    approaches: [
-      { name:'ILS Z RWY 36R', wps:[
-        {ident:'PEDLO', lat:34.9897, lon:129.0043},
-        {ident:'BOSPI', lat:35.0900, lon:128.9370},
-        {ident:'NEIAN', lat:35.1400, lon:128.9371},
-        {ident:'IKHE',  lat:35.1967, lon:128.9371},
-        {ident:'RW36R', lat:35.1082, lon:128.9384},
-      ]},
-      { name:'ILS Y RWY 36R', wps:[
-        {ident:'GEOJE', lat:35.0154, lon:128.7283},
-        {ident:'KMH',   lat:35.1992, lon:128.9356},
-        {ident:'IKHE',  lat:35.1967, lon:128.9371},
-        {ident:'RW36R', lat:35.1082, lon:128.9384},
-      ]},
-      { name:'VOR RWY 36R', wps:[
-        {ident:'GEOJE', lat:35.0154, lon:128.7283},
-        {ident:'KMH',   lat:35.1992, lon:128.9356},
-        {ident:'RW36R', lat:35.1082, lon:128.9384},
-      ]},
-      { name:'RNP RWY 36R', wps:[
-        {ident:'KEVOX', lat:35.1380, lon:128.8230},
-        {ident:'BOSPI', lat:35.0900, lon:128.9370},
-        {ident:'PK712', lat:35.1270, lon:128.9370},
-        {ident:'IDIVU', lat:35.1780, lon:128.9370},
-        {ident:'RW36R', lat:35.1082, lon:128.9384},
-      ]},
-      { name:'LOC Z RWY 36R', wps:[
-        {ident:'PEDLO', lat:34.9897, lon:129.0043},
-        {ident:'BOSPI', lat:35.0900, lon:128.9370},
-        {ident:'NEIAN', lat:35.1400, lon:128.9371},
-        {ident:'IKHE',  lat:35.1967, lon:128.9371},
-        {ident:'RW36R', lat:35.1082, lon:128.9384},
-      ]},
-      { name:'ILS RWY 36L', wps:[
-        {ident:'AKEVI', lat:34.9750, lon:128.9330},
-        {ident:'OLMOG', lat:35.0900, lon:128.9370},
-        {ident:'IKMA',  lat:35.1971, lon:128.9348},
-        {ident:'RW36L', lat:35.1082, lon:128.9340},
-      ]},
-      { name:'RNP RWY 36L', wps:[
-        {ident:'AKEVI', lat:34.9750, lon:128.9330},
-        {ident:'OLMOG', lat:35.0900, lon:128.9370},
-        {ident:'IKESI', lat:35.1600, lon:128.9370},
-        {ident:'RW36L', lat:35.1082, lon:128.9340},
-      ]},
-      { name:'RNP-B RWY 18R', wps:[
-        {ident:'GAYHA', lat:35.2229, lon:128.6318},
-        {ident:'OVTUS', lat:35.0306, lon:128.6525},
-        {ident:'NOORI', lat:35.0764, lon:128.6687, arc:{clat:35.0045,clon:128.8833,dir:'R'}},
-        {ident:'WAYBI', lat:35.1430, lon:128.7300, arc:{clat:35.0045,clon:128.8833,dir:'R'}},
-        {ident:'ZIKKO', lat:35.1960, lon:128.7790},
-        {ident:'RW18R', lat:35.2508, lon:128.9380},
-      ]},
-      { name:'VOR-A RWY 18L', wps:[
-        {ident:'GAYHA', lat:35.2229, lon:128.6318},
-        {ident:'KMH',   lat:35.1992, lon:128.9356},
-        {ident:'RW18L', lat:35.2508, lon:128.9336},
-      ]},
-    ],
+    approaches: [],   // 접근 절차는 AIP 차트(AD 2.24)대로 ifr-approaches.js 에 — 예전 자료는 시단 · 경로가 차트와 달라(36R 시단이 3.7NM 남쪽 등) 뺐다
   },
   RKPC: {
     name: '제주',

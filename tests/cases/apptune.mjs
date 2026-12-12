@@ -25,8 +25,8 @@ export async function run(page, t) {
              nav2: { id: n2.id, freq: n2.freq, ok: Number.isFinite(n2.lat), loc: !!n2.loc, crs: n2.crs } };
   }, [icao, procName]);
 
-  // ── 김해 ILS Z RWY 36R — VOR 은 비행장 자료의 113.8(KMH), LOC 는 36R(IKHE) ──
-  const ils = await pick('RKPK', 'ILS Z RWY 36R');
+  // ── 김해 RNP Y RWY 36R — VOR 은 비행장 자료의 113.8(KMH), LOC 는 그 활주로 36R(IKHE) ──
+  const ils = await pick('RKPK', 'RNP Y RWY 36R · PEDLO');
   t.ok(ils.wps > 0, `접근절차가 비행계획에 들어간다 (${ils.wps}개 지점)`);
   t.ok(ils.nav1.id === 'KMH' && Math.abs(parseFloat(ils.nav1.freq) - 113.8) < 1e-6 && ils.nav1.ok,
     `NAV1 은 그 공항의 VOR 로 맞는다 (${ils.nav1.id} ${ils.nav1.freq})`);
@@ -34,15 +34,14 @@ export async function run(page, t) {
     `NAV2 는 그 활주로(36R)의 LOC 로 맞는다 (${ils.nav2.id} ${ils.nav2.freq})`);
   t.ok(ils.toasts.some(m => /NAV1 KMH/.test(m) && /NAV2 IKHE/.test(m)), `맞춘 무선을 알려 준다 (${ils.toasts.join(' / ')})`);
 
-  // ── 김해 ILS RWY 36L — 같은 공항의 다른 활주로면 그 LOC(IKMA) ──
-  const ils36l = await pick('RKPK', 'ILS RWY 36L');
+  // ── 김해 ILS X RWY 36L — 같은 공항의 다른 활주로면 그 LOC(IKMA) ──
+  const ils36l = await pick('RKPK', 'ILS X RWY 36L · PEDLO');
   t.ok(ils36l.nav2.id === 'IKMA' && ils36l.nav1.id === 'KMH',
     `활주로가 다르면 그 활주로의 LOC 다 (36L → ${ils36l.nav2.id} ${ils36l.nav2.freq})`);
 
-  // ── 김해 VOR RWY 36R — 절차 경로의 VOR(KMH) ──
-  const vor = await pick('RKPK', 'VOR RWY 36R');
-  t.ok(vor.nav1.id === 'KMH' && vor.nav2.id === 'IKHE',
-    `VOR 접근도 NAV1 VOR · NAV2 그 활주로 LOC (${vor.nav1.id} · ${vor.nav2.id})`);
+  // ── 김해 VOR-C RWY 18L/R(선회 접근) — 절차 경로의 VOR(KMH D15 호 · D7 · D3) ──
+  const vor = await pick('RKPK', 'VOR-C RWY 18L/R');
+  t.ok(vor.wps > 0 && vor.nav1.id === 'KMH' && vor.nav1.ok, `VOR 접근도 NAV1 은 그 VOR (${vor.nav1.id} ${vor.nav1.freq})`);
 
   // ── 양양 ILS Z RWY 33 — 비행장 자료의 VOR(110.6 YAG), LOC 는 33(IYAN) ──
   const ny = await pick('RKNY', 'ILS Z RWY 33');

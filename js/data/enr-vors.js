@@ -19,14 +19,16 @@ const ENR_VORS = [
   //   apt:1  = 비행장 항행표지(AWY 패널의 '비행장 VOR' 항목으로 별도 제어)
   //   pub:1  = AIP 공개 비행장 → 지도에 표시. 미표기(군 비행장)는 INFO 게이트와 동일하게 지도 미표시
   //   src    = 'AIP' 공표 좌표(AD 2 차트/코딩테이블 판독) | 'ARP' 공항 기준점 근사값
-  { apt:1, pub:1, src:'ARP', id: 'NCN', name: '인천 VOR',   freq: '113.8', lat: 37.4602,  lon: 126.4407 },
-  { apt:1, pub:1, src:'ARP', id: 'WNG', name: '인천(WNG)',  freq: '112.9', lat: 37.4600,  lon: 126.4400 },
-  { apt:1, pub:1, src:'ARP', id: 'KIP', name: '김포 VOR',   freq: '113.6', lat: 37.5583,  lon: 126.7942 },
-  { apt:1, pub:1, src:'ARP', id: 'MUA', name: '무안 VOR',   freq: '111.0', lat: 34.9914,  lon: 126.3829 },
+  //   (2026-12 AD 2.24 접근 차트로 NCN · WNG · KIP · YDM · 무안 MUN · 원주 HGS 를 차트 좌표 · 식별부호로 고치고 서울 KSM 을 더했다)
+  { apt:1, pub:1, src:'AIP', id: 'NCN', name: '인천 VOR',   freq: '113.8', lat: 37.494917, lon: 126.430333 },
+  { apt:1, pub:1, src:'AIP', id: 'WNG', name: '인천(WNG)',  freq: '112.9', lat: 37.432944, lon: 126.45 },
+  { apt:1, pub:1, src:'AIP', id: 'KIP', name: '김포 VOR',   freq: '113.6', lat: 37.557528, lon: 126.792028 },
+  { apt:1, pub:1, src:'AIP', id: 'MUN', name: '무안 VOR',   freq: '111.0', lat: 34.977778, lon: 126.384833 },
   { apt:1, pub:1, src:'AIP', id: 'YSU', name: '여수 VOR',   freq: '115.7', lat: 34.84286, lon: 127.61908 },
-  { apt:1, pub:1, src:'ARP', id: 'YDM', name: '제주 VOR',   freq: '109.0', lat: 33.5108,  lon: 126.4947 },
+  { apt:1, pub:1, src:'AIP', id: 'YDM', name: '제주 VOR',   freq: '109.0', lat: 33.511472, lon: 126.487583 },
   { apt:1, pub:1, src:'AIP', id: 'YAG', name: '양양 VOR',   freq: '110.6', lat: 38.0633,  lon: 128.6615 },
-  { apt:1, pub:1, src:'ARP', id: 'WJU', name: '원주 VOR',   freq: '110.2', lat: 37.4381,  lon: 127.9604 },
+  { apt:1, pub:1, src:'AIP', id: 'HGS', name: '원주 VOR',   freq: '110.2', lat: 37.475833, lon: 127.975 },
+  { apt:1, src:'AIP', id: 'KSM', name: '서울 VOR/DME', freq: '109.8', lat: 37.448333, lon: 127.111667 },
   { apt:1, pub:1, src:'AIP', id: 'CHO', name: '청주 VOR/DME', freq: '109.0', lat: 36.71806, lon: 127.49417 },
   { apt:1, pub:1, src:'AIP', id: 'DOC', name: '동촌(대구) VOR/DME', freq: '116.5', lat: 35.90378, lon: 128.64139 },
   { apt:1, pub:1, src:'AIP', id: 'UJN', name: '울진 VOR/DME', freq: '115.3', lat: 36.77639, lon: 129.4575 },
