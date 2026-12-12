@@ -1,5 +1,6 @@
 // ══════════ KUH-1CG CAS 목록 — 교범 '주의경고정보(CAS)' 시현 조건 1/9 ~ 9/9 · Visual 목록(3/4) · Aural 목록(4/4) ══════════
-//   MFD 에 시현하는 메시지: 경고(적) 10 · 주의(황) 68 · 조언(녹) 18.
+//   MFD 에 시현하는 메시지: 경고(적) 10 · 주의(황) 68 · 조언(녹) 16 = 94(SDS 31-50-04 · 한 번에 20줄 · 경고 → 주의 → 조언 차례).
+//   예전 'HOOK OPEN' · 'HOOK ARMED'(화물 고리)는 SDS 94 목록에 없어 뺐다(교범 보완 Part A ⑧).
 //   [글, 등급 W·C·A, 시현 조건, 넣는 곳]
 //     넣는 곳 'flt' — 교관이 🎬 시나리오 → 🚨 비상절차 → ⚠ CAS 고장에서 넣고 뺀다(기체에 없는 계통 고장)
 //     넣는 곳 'auto' — 스위치 · 계통 상태 · 다른 고장 창(화재 · 전기 · AFCS · 엔진)이 저절로 띄운다 — 03-pfd.js pfdMsgs
@@ -86,7 +87,7 @@ const KUH_CAS = [
   ['CABIN DOOR OPEN RH', 'C', '우측 객실 문 열림', 'flt'],
   ['R-FUEL', 'C', '귀환 연료(BINGO) 도달 — 음성 "BINGO, BINGO"', 'auto'],
   ['BLADE', 'C', '블레이드 결함 — 음성 "BLADE, BLADE"', 'flt'],
-  // ── 조언(녹) 18 ──
+  // ── 조언(녹) 16 ──
   ['APU GEN', 'A', 'APU 발전기 연결', 'auto'],
   ['APU ON', 'A', 'APU 작동', 'auto'],
   ['EXT PWR', 'A', '외부 전원(AC GPU) 연결', 'auto'],
@@ -103,8 +104,6 @@ const KUH_CAS = [
   ['2 ENG A/I ON', 'A', '2번 엔진 흡입구 방빙 작동', 'auto'],
   ['FUEL XFEED', 'A', '연료 교차 공급', 'auto'],
   ['EMER FLOATS ARMED', 'A', '비상 부주 ARMED', 'auto'],
-  ['HOOK OPEN', 'A', '화물 고리 열림', 'flt'],
-  ['HOOK ARMED', 'A', '화물 고리 ARMED', 'flt'],
 ];
 const KUH_CAS_COL = { W: '#ff3030', C: '#ffb000', A: '#22e022' };
 // 등급 표(03-pfd.js casLevel) — 목록의 경고 · 조언을 더한다(같은 이름은 Set 이 하나로)

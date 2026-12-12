@@ -9,7 +9,8 @@
 //   asi · alt · vsi — 고장 난 순간의 값에 굳는다(피토 · 정압 막힘) / ahrs — 자세가 그 자리에 굳고 ATT FAIL
 //   hdg — 나침반(기수)이 n° 어긋난다
 const instFail = { asi: null, alt: null, vsi: null, ahrs: null, hdg: 0 };
-function instFailAny() { return instFail.asi !== null || instFail.alt !== null || instFail.vsi !== null || !!instFail.ahrs || !!instFail.hdg; }
+//   걸이 'instFailAny' · 'instView' — 흰수리 ADC · AHRS 센서 고장(36l-kuhsys5.js — 그리는 PFD 쪽 센서 값 · 어긋남)
+function instFailAny() { return instFail.asi !== null || instFail.alt !== null || instFail.vsi !== null || !!instFail.ahrs || !!instFail.hdg || appHookPipe('instFailAny', false); }
 // 계기에 보일 값(S 를 건드리지 않는다) — 새로 짜는 계기는 이것을 읽는다
 function instView() {
   const v = { spd: S.spd, alt: S.alt, vs: S.vs, pit: S.pit, bnk: S.bnk, hdg: S.hdg };
@@ -18,7 +19,7 @@ function instView() {
   if (instFail.vsi !== null) v.vs = instFail.vsi;
   if (instFail.ahrs) { v.pit = instFail.ahrs.pit; v.bnk = instFail.ahrs.bnk; }
   if (instFail.hdg) v.hdg = normA(S.hdg + instFail.hdg);
-  return v;
+  return appHookPipe('instView', v);
 }
 // 그리는 동안 S 를 바꿔 두고 되돌리는 함수를 돌려준다 — 옛 계기 그림(drawPFD · b206Draw …)이 S 를 직접 읽어서.
 //   · 겹쳐 불려도(그림 안에서 다른 그림) 한 번만 바꾼다(나침반 오차가 두 번 더해지지 않게)

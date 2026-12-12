@@ -910,10 +910,13 @@ try { if (lsGet('kuhSeat', null) === 'CPLT') mfdSys.seat = 'CPLT'; } catch (e) {
 function mfdIds() { return mfdSys.seat === 'PLT' ? { pfd: 'MFD2', sys: 'MFD4', cdu: 'CDU2' } : { pfd: 'MFD1', sys: 'MFD3', cdu: 'CDU1' }; }
 function mfdSeatSet(s) { mfdSys.seat = s === 'CPLT' ? 'CPLT' : 'PLT'; lsSet('kuhSeat', mfdSys.seat); try { if (typeof cduRerender === 'function') cduRerender(); } catch (e) { _swallow(e); } }
 function _battOnly() { try { return !_ksB206() && elecState().battOnly; } catch (e) { return false; } }
-function mfdSysDead() { return mfdSys.fail.sys || (_battOnly() && mfdIds().sys === 'MFD3'); }
-function mfdPfdDead() { return mfdSys.fail.pfd; }
-function cduDead() { return _battOnly() && mfdIds().cdu === 'CDU2'; }
-function mfdRevPending() { return (mfdSys.fail.pfd || mfdSys.fail.sys) && !mfdSys.rev; }
+// 걸이 'mfdFail' — 여러 MFD · CDU 2 고장(36l-kuhsys5.js · 교범 3.8.3): 이름('MFD1' ~ 'MFD4' · 'CDU1' · 'CDU2')이 꺼졌나
+function _mfdFx(id) { return !!appHookPipe('mfdFail', false, id); }
+function _mfdFl() { const I = mfdIds(); return { pfd: mfdSys.fail.pfd || _mfdFx(I.pfd), sys: mfdSys.fail.sys || _mfdFx(I.sys) }; }
+function mfdSysDead() { return _mfdFl().sys || (_battOnly() && mfdIds().sys === 'MFD3'); }
+function mfdPfdDead() { return _mfdFl().pfd; }
+function cduDead() { return (_battOnly() && mfdIds().cdu === 'CDU2') || _mfdFx(mfdIds().cdu); }
+function mfdRevPending() { const F = _mfdFl(); return (F.pfd || F.sys) && !mfdSys.rev; }
 function mfdSeatSide() { return mfdSys.seat === 'PLT' ? 'R' : 'L'; }
 // 지금 그리는 쪽 — 조종석 PFD · MFD 는 그 쪽(03-pfd.js pfdRevAs · 18-system.js sysSideUse) · 그 밖(PFD 창 · SYSTEM 창)은 SYSTEM 창이 맡은 쪽(sysSide · 기본 기장석 R)
 function mfdDrawSide() { return _pfdRevSide || _sysPaintSide || sysSide; }
@@ -932,15 +935,17 @@ function mfdRevLamp(side) {
   return mfdSys.man[side] || (side === mfdSeatSide() && auto);
 }
 function mfdStep(dt) {
-  if (mfdSys.fail.pfd || mfdSys.fail.sys) {
+  const F = _mfdFl();
+  if (F.pfd || F.sys) {
     mfdSys.recT = 0;
-    if (!mfdSys.rev) { mfdSys.revT += dt; if (mfdSys.revT >= mfdSys.revDue) { mfdSys.rev = true; _fSay(`REV — ${mfdSys.fail.pfd ? mfdIds().sys + ' 가 PFD 백업' : mfdIds().pfd + ' 가 PFD/EIS 대체 모드'}`, ''); } }
+    if (!mfdSys.rev) { mfdSys.revT += dt; if (mfdSys.revT >= mfdSys.revDue) { mfdSys.rev = true; _fSay(`REV — ${F.pfd ? mfdIds().sys + ' 가 PFD 백업' : mfdIds().pfd + ' 가 PFD/EIS 대체 모드'}`, ''); } }
   } else if (mfdSys.rev) { mfdSys.recT -= dt; if (mfdSys.recT <= 0) { mfdSys.rev = false; _fSay('MFD 정상 화면으로 돌아왔다', ''); } }
   const ov = document.getElementById('cdu-nopwr'), dead = cduDead();
   const wrap = document.getElementById('cdu-scaler');   // CDU 화면(키 위까지) — 그 위를 덮는다
   if (wrap) {
     let o = ov;
-    if (!o && dead) { o = document.createElement('div'); o.id = 'cdu-nopwr'; o.innerHTML = `<b>${mfdIds().cdu}</b><span>전원 없음 — 배터리 단독(교범 3.6.1)</span>`; wrap.appendChild(o); }
+    if (!o && dead) { o = document.createElement('div'); o.id = 'cdu-nopwr'; wrap.appendChild(o); }
+    if (o && dead) { const h = _mfdFx(mfdIds().cdu) ? `<b>${mfdIds().cdu} FAIL</b><span>CDU 고장 — FMS 비행계획 입력 · 수동 무선 조정 · PERF 쓸 수 없음(교범 3.8.3)</span>` : `<b>${mfdIds().cdu}</b><span>전원 없음 — 배터리 단독(교범 3.6.1)</span>`; if (o._h !== h) { o._h = h; o.innerHTML = h; } }
     if (o) o.style.display = dead ? 'flex' : 'none';
   }
 }
@@ -950,7 +955,7 @@ function mfdSysOverride(E) {
   if (mfdSysDead()) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#334'; g.font = `bold ${Math.round(16 * E.dpr)}px Helvetica Neue, Arial, sans-serif`; g.textAlign = 'center';
-    g.fillText(mfdSys.fail.sys ? `${mfdIds().sys} FAIL` : `${mfdIds().sys} — 전원 없음(배터리 단독)`, c.width / 2, c.height / 2);
+    g.fillText(_mfdFl().sys ? `${mfdIds().sys} FAIL` : `${mfdIds().sys} — 전원 없음(배터리 단독)`, c.width / 2, c.height / 2);
     return true;
   }
   if ((mfdPfdDead() && mfdSys.rev) || mfdRevManual()) {   // PFD 백업 · REV 수동 통합모드
@@ -961,6 +966,6 @@ function mfdSysOverride(E) {
   return false;
 }
 // PFD 대체 모드 EIS — SYSTEM(MFD3/4)이 꺼져 REV 로 넘어갔을 때(03-pfd.js pfdRevMode)
-function mfdPfdRev() { return mfdSysDead() && (mfdSys.rev || (_battOnly() && !mfdSys.fail.sys)); }
+function mfdPfdRev() { return mfdSysDead() && (mfdSys.rev || (_battOnly() && !_mfdFl().sys)); }
 setInterval(() => { try { mfdStep(0.25); } catch (e) { _swallow(e); } }, 250);
 try { appRegister({ mfdSeatSet }); } catch (e) { _swallow(e); }

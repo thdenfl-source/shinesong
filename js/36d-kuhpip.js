@@ -141,7 +141,7 @@ function _pipAcqOk(name) {
 }
 function _pipVib(name, n) {                                       // 시뮬레이터가 지어낸 진동값(이름마다 고른 기준 ± 10%)
   let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 9973;
-  return Array.from({ length: n }, (_, i) => ((0.04 + ((h * (i + 3)) % 97) / 97 * 0.18) * (0.9 + Math.random() * 0.2)).toFixed(2));
+  return appHookPipe('pipVib', Array.from({ length: n }, (_, i) => ((0.04 + ((h * (i + 3)) % 97) / 97 * 0.18) * (0.9 + Math.random() * 0.2)).toFixed(2)), name);   // 흰수리 M/R 진동 고장(36l-kuhsys5.js)
 }
 const _pipAccName = k => `ACCEL ${k}` + (PIP_ACC_NAME[k] ? ' ' + PIP_ACC_NAME[k] : '');
 function _pipVibData(name) {                                      // DATA 쪽 — [제목, 쪽들]
@@ -353,7 +353,7 @@ function _pipExcTab(P, gnd) {
     ['TAIL GEARBOX OIL TEMP >94C', f('TGB TEMP'), 0], ['N1 HYDRAULIC TEMP >107C', f('HYD TEMP'), 3], ['MAIN GEARBOX 1 CHIP DETECTED', f('CHIP DETECT MGB M'), 0],
     ['MAIN GEARBOX 2 CHIP DETECTED', f('CHIP DETECT MGB B'), 0], ['INT GEARBOX CHIP DETECTED', f('CHIP DETECT IGB B'), 0], ['TAIL GEARBOX CHIP DETECTED', f('CHIP DETECT TGB B'), 0],
     ['ROTOR BRAKE ON', _pipRb() && P.nr > 50, 0], ['COMBINED GEARBOX TQ >206%', !gnd && (S.spd || 0) >= PIP_EXC.sumKt && tq > PIP_EXC.sum1, 1], ['COMBINED GEARBOX TQ >227.26%', tq > PIP_EXC.sum2, 0]);
-  return X;
+  return appHookPipe('pipExc', X, P, gnd);   // 흰수리 M/R 진동 수준 3(36l-kuhsys5.js)
 }
 let _pipT0 = 0;
 function pipTick() {

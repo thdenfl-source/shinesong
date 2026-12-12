@@ -586,6 +586,9 @@ function ckpitDraw() {
     const W = Math.round(cw * k), H = Math.round(ch * k);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     try {
+      // 흰수리 MFD 고장 · 여럿 고장(36l-kuhsys5.js) — 꺼진 화면은 검게(이름만 어둡게)
+      const dead = CKPIT_KUH ? appHookPipe('ckScrDead', '', s) : '';
+      if (dead) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#2a2f38'; g.font = `bold ${Math.round(H * 0.08)}px Arial`; g.textAlign = 'center'; g.fillText(dead, W / 2, H / 2); return; }
       if (s.k === 'b206') { if (typeof b206DrawTo === 'function') b206DrawTo(c); }
       else if (s.k === 'ka32') { if (typeof ka32DrawTo === 'function') ka32DrawTo(c); }
       else if (s.k === 's92G') { if (typeof s92GlareDraw === 'function') s92GlareDraw(c); }   // S-92 차양(63-s92.js)

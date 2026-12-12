@@ -117,6 +117,7 @@ function afcsIasMin() { return acFixedWing() || acIs('as565') ? 0 : TUNE.afcs.ia
 function afcsEngageWhy(k) {
   if (acFixedWing()) return '';
   if (acIs('as565')) { try { return typeof plcCdvEnv === 'function' ? plcCdvEnv(k === 'ias' ? 'as' : k) : ''; } catch (e) { _swallow(e); return ''; } }
+  const hw = appHookPipe('afcsEngageWhy', '', k); if (hw) return hw;   // 흰수리 ADC 자료 없음 · MC 1 · 2 고장(36l-kuhsys5.js)
   const ias = afcsIasNow(), kt = v => `${Math.round(v)}kt`;
   if (k === 'ias' && ias < TUNE.afcs.iasMin) return `IAS — ${TUNE.afcs.iasMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
   if (k === 'hdg' && ias < TUNE.afcs.hdgMin) return `HDG — ${TUNE.afcs.hdgMin}kt 이상에서 겁니다(지금 ${kt(ias)})`;
