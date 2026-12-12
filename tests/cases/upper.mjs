@@ -149,6 +149,7 @@ export async function run(page, t) {
     (${SIM_SETUP_SRC})();
     const st = () => { const p = engParams(); return { eng: simEng, fail: simEngFail, trng: simEngTrng,
       e1: Math.round(p.e1.ng), e2: Math.round(p.e2.ng), t1: Math.round(p.e1.tq), avail: simEngAvail() / mtaNow(), mta: mtaNow(), k25: KUH_HUMS ? kuhMtaKNow().k25 : 0,
+      ig: [1, 2].map(n => Math.round(kuhIdleNg(n))),   // 흰수리 지상 아이들 NG(FLM 2.3.3 · 36n-kuhsys7.js)
       btn: engStateLabel() }; };
     const o = { aeo: st() };
     ovhdSet('trng1', 'TRNG'); o.t1 = st();
@@ -163,13 +164,13 @@ export async function run(page, t) {
   t.ok(tr.aeo.eng === 2 && !tr.aeo.trng, `처음은 두 엔진 정상(AEO)`);
   t.ok(tr.t1.eng === 1 && tr.t1.fail === 1 && tr.t1.trng && Math.abs(tr.t1.avail - (tr.t1.k25 ? tr.t1.mta * tr.t1.k25 : tr.t1.mta + 11) / 2 / tr.t1.mta) < 0.01,   // 흰수리 — 교범 표의 2.5분 ÷ 30분 비(36e kuhMtaK)
     `TRNG 1 을 올리면 ENG 1 OEI 훈련 — 남은 엔진 2.5분 정격 PERF MTA(2.5)(AEO 출력의 ${(tr.t1.avail * 100).toFixed(0)}%)`);
-  t.ok(tr.t1.e1 === 62 && tr.t1.t1 === 0 && tr.t1.e2 > 62 && tr.t1.btn === 'ENG1 TRNG',
+  t.ok(tr.t1.e1 === tr.t1.ig[0] && tr.t1.t1 === 0 && tr.t1.e2 > tr.t1.ig[1] && tr.t1.btn === 'ENG1 TRNG',
     `엔진 계기: 1번은 IDLE(NG ${tr.t1.e1} · TQ ${tr.t1.t1}), 2번이 다 낸다(NG ${tr.t1.e2}) · 버튼 ${tr.t1.btn}`);
   t.ok(tr.both.eng === 2 && !tr.both.trng, '두 스위치가 다 올라가면 훈련이 걸리지 않는다(AEO)');
-  t.ok(tr.t2.eng === 1 && tr.t2.fail === 2 && tr.t2.e2 === 62 && tr.t2.e1 > 62, 'TRNG 2 만 남으면 ENG 2 OEI 훈련');
+  t.ok(tr.t2.eng === 1 && tr.t2.fail === 2 && tr.t2.e2 === tr.t2.ig[1] && tr.t2.e1 > tr.t2.ig[0], `TRNG 2 만 남으면 ENG 2 OEI 훈련(NG ${tr.t2.e1} · ${tr.t2.e2})`);
   t.ok(tr.reset.eng === 1 && tr.reset.fail === 2 && tr.reset.trng, 'SIM 을 다시 켜도 스위치가 올라가 있으면 훈련 그대로');
   t.ok(tr.off.eng === 2 && !tr.off.trng, '스위치를 다 내리면 AEO 로 돌아온다');
-  t.ok(tr.btnOei.eng === 1 && tr.btnOei.fail === 2 && !tr.btnOei.trng && tr.btnOei.e1 > 62 && tr.btnOei.e2 === 0,
+  t.ok(tr.btnOei.eng === 1 && tr.btnOei.fail === 2 && !tr.btnOei.trng && tr.btnOei.e1 > tr.btnOei.ig[0] && tr.btnOei.e2 === 0,
     'ENG 버튼의 OEI 는 종전대로 2번 고장(훈련과 따로)');
 
   // ── TQS — PCD 레버(누름쇠) · 연료차단 · 화재소화 레버 → 엔진 상태 ──
@@ -187,7 +188,7 @@ export async function run(page, t) {
     `PCD 레버 — FLY 에서 OFF 를 누르면 IDLE 에서 멈추고(누름쇠) 한 번 더 눌러야 OFF · 손잡이가 움직인다 (${l1} · ${l2} · ${l3})`);
   const tq = await page.evaluate(`(() => {
     (${SIM_SETUP_SRC})();
-    const st = () => { const p = engParams(); return { eng: simEng, s: simEngSt[1] + '/' + simEngSt[2], ng1: Math.round(p.e1.ng), ng2: Math.round(p.e2.ng),
+    const st = () => { const p = engParams(); return { eng: simEng, s: simEngSt[1] + '/' + simEngSt[2], ng1: Math.round(p.e1.ng), ng2: Math.round(p.e2.ng), ig1: Math.round(kuhIdleNg(1)),
       btn: engStateLabel() }; };
     const o = { aeo: st() };
     ovhdSet('pcd1', 'IDLE'); o.idle1 = st();
@@ -205,7 +206,7 @@ export async function run(page, t) {
     return o;
   })()`);
   t.ok(tq.aeo.eng === 2 && tq.aeo.s === 'FLY/FLY', 'TQS 처음은 두 PCD FLY — AEO');
-  t.ok(tq.idle1.eng === 1 && tq.idle1.s === 'IDLE/FLY' && tq.idle1.ng1 === 62, `PCD1 IDLE — 1번 IDLE(NG ${tq.idle1.ng1}) · OEI`);
+  t.ok(tq.idle1.eng === 1 && tq.idle1.s === 'IDLE/FLY' && tq.idle1.ng1 === tq.idle1.ig1, `PCD1 IDLE — 1번 IDLE(NG ${tq.idle1.ng1}) · OEI`);
   t.ok(tq.off1.eng === 1 && tq.off1.ng1 === 0, 'PCD1 OFF — 1번 멎음(NG 0)');
   t.ok(tq.offBoth.eng === 0 && tq.offBoth.btn === 'ENG OFF', `두 PCD OFF — 동력 없음(${tq.offBoth.btn})`);
   t.ok(tq.back.eng === 2, 'PCD 를 FLY 로 올리면 AEO 로 돌아온다');

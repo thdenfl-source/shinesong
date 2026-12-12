@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v991';
+const CACHE = 'vfr-flight-v992';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -46,7 +46,7 @@ const HASH = {
   "./js/02b-gauges.js": "82e202c6e37e",
   "./js/02b-radio.js": "6d028101a516",
   "./js/03-pfd.js": "0c9bfb56bc5d",
-  "./js/03b-pfd-draw.js": "18c8a9096018",
+  "./js/03b-pfd-draw.js": "4ebef992971e",
   "./js/04-map.js": "bef181d44c40",
   "./js/04b-map-ui.js": "2072bd6cdf8f",
   "./js/05-gps.js": "56141d2c1aa9",
@@ -108,9 +108,9 @@ const HASH = {
   "./js/29-env.js": "fd11ad2b18c6",
   "./js/29b-storm.js": "ea74bef09814",
   "./js/30-scenario.js": "3219fa943a1d",
-  "./js/31-help.js": "b9edf76e5ad8",
+  "./js/31-help.js": "ca7aede68011",
   "./js/31b-help-guide.js": "80d3e7538446",
-  "./js/31c-help-guide2.js": "704d8ae9a208",
+  "./js/31c-help-guide2.js": "9893422d090d",
   "./js/80-maint.js": "2e6a137b09c6",
   "./js/80b-maint-ui.js": "4ed7ecffc21f",
   "./js/80c-maint-rec.js": "568db6cec61b",
@@ -122,12 +122,12 @@ const HASH = {
   "./js/80i-maint-data.js": "b8cdab331dad",
   "./js/32-callout.js": "0c91c410b2a5",
   "./js/33-train4.js": "213a06f9fa7b",
-  "./js/34-infra.js": "7ba852f4cec0",
+  "./js/34-infra.js": "e3898f887282",
   "./js/35-kuhgrip.js": "0da2119da8c8",
   "./js/36-kuhsys.js": "4615965a7f77",
   "./js/36a-fire.js": "05faaa74194a",
   "./js/36b-kuhcas.js": "a1637165a197",
-  "./js/36c-kuhpanel.js": "6cfe988b7d27",
+  "./js/36c-kuhpanel.js": "21d29f2f1362",
   "./js/36d-kuhpip.js": "1ea2a3e7205f",
   "./js/36e-kuhflm.js": "c9cf33ecb93a",
   "./js/36f-kuhlim.js": "423ca0477b46",
@@ -138,6 +138,7 @@ const HASH = {
   "./js/36k-kuhsys4.js": "8fab63226baa",
   "./js/36l-kuhsys5.js": "58a17440c1e4",
   "./js/36m-kuhsys6.js": "52a0887eb636",
+  "./js/36n-kuhsys7.js": "1e0a687e03b8",
   "./js/37-mission.js": "d02df82759df",
   "./js/37c-msn-light.js": "e5ac1da0650c",
   "./js/37a-dvr.js": "f37ebde8139c",
@@ -184,7 +185,7 @@ const HASH = {
   "./js/59-tapzoom.js": "3cef04e97dac",
   "./js/61-admin.js": "272419424d6a",
   "./js/64-gl3d.js": "fb1077d2d530",
-  "./js/65-find.js": "daa0326216d0",
+  "./js/65-find.js": "66b1ac93a734",
   "./js/66-gnss.js": "132ba0f078f4",
   "./js/67-offline.js": "12b90d98b06e",
   "./js/69-wire.js": "cebce614f53f",
@@ -358,6 +359,7 @@ const CORE  = [
   './js/36k-kuhsys4.js',
   './js/36l-kuhsys5.js',
   './js/36m-kuhsys6.js',
+  './js/36n-kuhsys7.js',
   './js/37-mission.js',
   './js/37c-msn-light.js',
   './js/37a-dvr.js',
