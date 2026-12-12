@@ -125,7 +125,7 @@ function _iceSw() {
     return { pitotOff: false, engProt: n => !!cn.ov[n === 1 ? 'inletL' : 'inletR'], wsOn: s => !!cn.ov[s === 'L' ? 'wshL' : 'wshR'] };   // 피토 · 날개는 44-cn235sys.js 가 맡는다
   }
   if (isAc('b206')) return { pitotOff: false, engProt: () => true, wsOn: () => false };
-  return { pitotOff: ov('pitotHeat', 'AUTO') === 'OFF', engProt: n => ov('engAi' + n, 'OFF') === 'ON', wsOn: s => ov(s === 'L' ? 'wsCplt' : 'wsPlt', 'OFF') === 'ON' };
+  return { pitotOff: ov('pitotHeat', 'AUTO') === 'OFF', engProt: n => { try { return engAiOn(n); } catch (e) { return false; } }, wsOn: s => ov(s === 'L' ? 'wsCplt' : 'wsPlt', 'OFF') === 'ON' };
 }
 let _iceT = 0;
 function envIceStep(dt) {
@@ -140,7 +140,7 @@ function envIceStep(dt) {
   let P = null; try { P = engParams(); } catch (e) { P = null; }
   [1, 2].forEach(n => {
     const e = P ? (n === 1 ? P.e1 : P.e2) : null;
-    const prot = sw.engProt(n) || (e && e.ng <= 87.5), run = e && e.ng > 50;
+    const prot = appHookPipe('iceEngProt', sw.engProt(n) || (e && e.ng <= 87.5), n, e), run = e && e.ng > 50;   // NG 87.5% 아래 — AISBV 가 열려 흡입구로 더운 공기 · 36h 흰수리: TQ 10% 이하는 방빙 제한
     envIce.eng[n] = cl(envIce.eng[n] + (cond && run && !prot ? k * m * dt / 120 : -dt / 60));
   });
   // 앞유리 — 방빙을 켠 쪽은 40초에 녹는다 · 끈 쪽은 결빙 조건에서 쌓인다
@@ -171,7 +171,7 @@ function envIceStep(dt) {
   } catch (e) { _swallow(e); }
 }
 // 로터 착빙 진동(1인칭 시야 흔들림 몫) — 쌓인 만큼 조금 · 얼음이 떨어지는 3초는 크게
-function iceVibAmp() { return 0.05 * envIce.acc + (envIce.shed > 0 ? 0.3 * Math.min(1, envIce.shed / 1.5) : 0); }
+function iceVibAmp() { return appHookPipe('iceVib', 0.05 * envIce.acc + (envIce.shed > 0 ? 0.3 * Math.min(1, envIce.shed / 1.5) : 0)); }   // 36h 흰수리 — 제빙 뒤 10~30초 약한 2/REV
 // SIM 필요 토크 배율(로터 착빙) · 낼 수 있는 토크 배율(엔진 착빙)
 function iceTqK() { return 1 + 0.3 * envIce.acc; }
 function iceEngK() { return 1 - 0.03 * (envIce.eng[1] + envIce.eng[2]); }

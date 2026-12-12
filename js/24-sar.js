@@ -6,7 +6,8 @@
 //   종류: 익수자(바다 위) · 육상 요구조자(땅 위)
 //   움직임: 상 3kt · 중 1kt · 하(움직임 없음) — 익수자는 조류에 떠밀리듯 거의 한 방향으로, 육상은 이리저리 걷는다
 // 호이스트(하부 콘솔 ⑬ 호이스트 제어패널) — HOIST ENABLE ON + DC 전원이면 돈다
-//   케이블: PILOT OVERRIDE DOWN/UP(하부 콘솔) 또는 SAR CONTROL 의 ▼ DOWN · ▲ UP(누르고 있는 동안) — 250 ft/min, 최대 290 ft
+//   케이블: PILOT OVERRIDE DOWN/UP(하부 콘솔 · 먼저) 또는 SAR CONTROL 의 ▼ DOWN · ▲ UP(누르고 있는 동안) — 250 ft/min, 최대 290 ft
+//          (흰수리는 36h 가 교범대로 — 250 ft · PILOT OVERRIDE 100 fpm · 펜던트 0~325 fpm · 감속 구역)
 //   CABLE CUT 을 CUT 으로 올리면 케이블이 끊긴다(매달린 사람은 그 자리에 떨어진다)
 // 자동 결속 — 고리 높이(전파고도 + 호이스트 붐 높이 − 케이블 길이)가 요구조자 높이와 10ft 안,
 //   고리가 요구조자에서 수평 10m 안에 20초 머무르면 요구조자가 고리에 붙는다. 케이블을 끝까지 감아 올리면 구조 완료.
@@ -29,8 +30,12 @@ function _sarOv(id, d) { try { const v = ovhdGet(id); return v === undefined ? d
 function hoistPowered() {
   let dc = true;
   try { dc = pwrDc(); } catch (e) { _swallow(e); }
-  return dc && _sarOv('hoistEnable', 'OFF') === 'ON';
+  return appHookPipe('hoistPowered', dc && _sarOv('hoistEnable', 'OFF') === 'ON');   // 36h 흰수리 — AC-ESSENTIAL BUS 2 도
 }
+// 케이블 가용 길이(ft) · 빠르기(ft/s) — 기종이 걸이로 바꾼다(36h 흰수리: 250 ft · PILOT OVERRIDE 100 fpm · 승무원 펜던트 · 감속 구역 · 고착)
+//   src 'pilot'(하부 콘솔 PILOT OVERRIDE — 최우선) · 'crew'(SAR CONTROL ▲▼ — 승무원 펜던트) · dir +1 풀기 · −1 감기
+function hoistMaxFt() { return appHookPipe('hoistMaxFt', HOIST_MAX_FT); }
+function hoistRate(src, dir) { return appHookPipe('hoistRate', HOIST_FPS, src, dir, hoistFt); }
 // 미터 ↔ 위경도(작은 거리)
 // 고리의 수평 자리 — 기체 자리에서 호이스트 붐 끝(앞 0.9m · 오른쪽 1.45m)만큼
 function sarHookLL() {
@@ -120,8 +125,8 @@ function sarTick(dt) {
       hoistFt = 0;
     }
   } else if (hoistPowered()) {
-    const ovr = _sarOv('hoistOvr', 'OFF'), cmd = _hoistBtn || (ovr === 'DOWN' ? 1 : ovr === 'UP' ? -1 : 0);
-    if (cmd) hoistFt = clamp(hoistFt + cmd * HOIST_FPS * dt, 0, HOIST_MAX_FT);
+    const ovr = _sarOv('hoistOvr', 'OFF'), po = ovr === 'DOWN' ? 1 : ovr === 'UP' ? -1 : 0, cmd = po || _hoistBtn;   // PILOT OVERRIDE 가 먼저
+    if (cmd) hoistFt = clamp(hoistFt + cmd * hoistRate(po ? 'pilot' : 'crew', cmd) * dt, 0, hoistMaxFt());
   }
   if (!sar.on || sar.lat === null) return;
   if (sar.state === 'hooked') {

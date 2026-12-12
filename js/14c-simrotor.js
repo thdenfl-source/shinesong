@@ -511,6 +511,7 @@ function simAutoTouchdown(vs, spd) {
   const txt = `오토로테이션 착지 — ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(g)}kt · NR ${Math.round(nr)}% · 플레어 ${simAuto.flareAgl == null ? '없음' : Math.round(simAuto.flareAgl) + 'ft'}`;
   uiToast(txt, grade === '좋음' ? '' : 'err', 6000);
   try { if (typeof fdrNote === 'function') fdrNote(txt, grade === '좋음' ? '' : grade === '거침' ? 'warn' : 'err'); } catch (e) { _swallow(e); }
+  appHookRun('simAutoTd', simAuto.last);   // 36h 흰수리 — 활공 속도 · 무동력 NR · 플레어 높이 강평
   simAuto.flareAgl = null; simAuto.nrMin = 100;
 }
 function simTouchdown(vs, spd) {

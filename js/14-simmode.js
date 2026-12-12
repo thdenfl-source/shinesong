@@ -808,11 +808,12 @@ function simDitchCheck(vs, spd) {
   const sea = (typeof env !== 'undefined' && env.sea) || 0, seaMax = TUNE.ditch.seaMax != null ? TUNE.ditch.seaMax : 4;
   let grade = armed ? (v <= TUNE.ditch.fpm && gs <= TUNE.ditch.kt ? '성공 — 플로트 전개' : '플로트 손상 — 너무 세게') : (b2 ? '침수 — 플로트 없음' : '전복 · 침수 — 플로트 미전개(ARMED 아님)');
   if (/성공/.test(grade) && sea > seaMax) grade = `전복 — 해상 상태 ${sea}(플로트 한계 ${seaMax})`;   // 높은 파도 — 플로트가 펴져도 넘어간다
+  grade = appHookPipe('simDitchGrade', grade, { vs: v, spd: gs, armed, sea, seaMax });   // 36h 흰수리 — 입수 감지기 · 30kt · 자세 · '대기'(FLOAT 수동 5초)
   simDitchLast = { vs: v, spd: gs, armed, grade };
-  const txt = `착수 ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(gs)}kt`;
-  uiToast(txt, /성공/.test(grade) ? '' : 'err', 6000);
-  try { if (typeof fdrNote === 'function') fdrNote(txt, /성공/.test(grade) ? '' : 'err'); } catch (e) { _swallow(e); }
-  if (!/성공/.test(grade)) { S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); } }
+  const txt = `착수 ${grade} · 강하 ${Math.round(v)}fpm · ${Math.round(gs)}kt`, wait = /대기/.test(grade);
+  uiToast(txt, /성공/.test(grade) ? '' : wait ? 'warn' : 'err', 6000);
+  try { if (typeof fdrNote === 'function') fdrNote(txt, /성공/.test(grade) ? '' : wait ? 'warn' : 'err'); } catch (e) { _swallow(e); }
+  if (!/성공/.test(grade) && !wait) { S.running = false; try { updateFlyBtns(); } catch (e) { _swallow(e); } }
   return true;
 }
 // ── 돌풍 난류 · 유압 · 무게중심 ──

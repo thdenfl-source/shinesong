@@ -149,9 +149,9 @@ let _rollRate = 0;                 // 현재 롤 각속도(°/s)
 const ROLL_RATE_MAX = 6;           // AFCS 최대 롤율(°/s)
 const ROLL_ACC_MAX  = 8;           // AFCS 롤 각가속도(°/s²)
 const HDG_ROLLOUT_DEG = 6;         // 남은 각도가 이 이하면 뱅크를 비례 감소(롤아웃)
-function stdRateBank(spd) {        // 표준선회 뱅크각(°) — 속도의 16%, 최대 30°
+function stdRateBank(spd) {        // 표준선회 뱅크각(°) — 속도의 16%, 최대 30°(흰수리 HDG · NAV 22° — 36h 걸이 stdBankMax)
   if (acFixedWing()) return clamp(Math.abs(spd) * 0.16, 2, cn.half ? 12.5 : 25);   // CN-235 AP — 최대 25° · 1/2Ø 면 12.5°(AOM)
-  return clamp(Math.abs(spd) * 0.16, 2, 30);
+  return clamp(Math.abs(spd) * 0.16, 2, appHookPipe('stdBankMax', 30));
 }
 // ── 방향 기준(MAS): MG(Slaved) / DG ──
 // MG — 방향 자이로를 지구 자기장(플럭스 밸브)에 늘 맞춘다: 계기 헤딩 = 실제 기수.
@@ -390,12 +390,14 @@ function tqRequiredAt(spd, bnk, H = hoverTqRef()) {
 //   ECS HEATER(모드 노브 HEAT) — #1 · #2 엔진 모두 4% 씩 → 계기 MTA −4%
 //   ENG ANTI ICE NO1/NO2 — 켠 엔진마다 그 엔진에서 14% → 둘 다 켜면 −14%, 하나면 −7%(두 엔진 평균)
 const MTA_HEAT_PCT = 4, MTA_ENG_AI_PCT = 14;
+// ENG ANTI ICE 가 블리드를 쓰는가 — 스위치 ON 이고 FADEC 가 끊지 않았을 때(36h 흰수리 — 공중 외기 15°C 초과 · T1 13°C 이상이면 자동 차단)
+function engAiOn(n) { return ovhdGet('engAi' + n) === 'ON' && !appHookPipe('engAiCut', false, n); }
 function mtaBleedPenalty() {
   let p = 0;
   try {
     if (typeof ovhdGet !== 'function') return 0;
     if (ovhdGet('ecsMode') === 'HEAT') p += MTA_HEAT_PCT;
-    const ai = (ovhdGet('engAi1') === 'ON' ? 1 : 0) + (ovhdGet('engAi2') === 'ON' ? 1 : 0);
+    const ai = (engAiOn(1) ? 1 : 0) + (engAiOn(2) ? 1 : 0);
     p += MTA_ENG_AI_PCT * ai / 2;
   } catch (e) { _swallow(e); }
   return p;
