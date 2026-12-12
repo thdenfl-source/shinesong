@@ -209,6 +209,7 @@ const HASH = {
   "./sounds/s92-ground.mp3": "f17a649ae078"
 };
 const HASH_KEY = './__hash.json';
+const GOT_KEY = './__got.json';                          // 설치 때 옮김 · 받음 수
 const CORE  = [
   './index.html',
   './remote.html',
@@ -465,14 +466,12 @@ self.addEventListener('install', e => {
     await Promise.all(CORE.map(u => put(u)));
     await Promise.all(LAZY.map(u => put(u, true)));
     for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(u => put(u)));
+    // 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것(검사 · 진단이 본다) — '확인됨'보다 먼저 캐시에 적는다:
+    //   메모리(self.__got)에만 두면 일꾼이 쉬다 다시 뜨거나 설치가 끝나기 전에 물으면 비어 있었다(관리 A · tests/flaky.md)
+    await c.put(GOT_KEY, new Response(JSON.stringify({ moved, got }), { headers: { 'content-type': 'application/json' } }));
     if (HASH) await c.put(HASH_KEY, new Response(JSON.stringify(ok), { headers: { 'content-type': 'application/json' } }));
-    self.__got = { moved, got };                           // 검사가 본다(옮긴 것 · 받은 것)
     await self.skipWaiting();
   })());
-});
-// 검사 · 진단 — 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것
-self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'swGot' && e.ports && e.ports[0]) e.ports[0].postMessage(self.__got || null);
 });
 
 // 오래된 캐시 정리

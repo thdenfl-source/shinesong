@@ -79,6 +79,18 @@ export async function run(page, t) {
       }
       return null;
     }, name);
+
+    // 새 판 일꾼이 옛 판을 넘겨받을 때까지 — 설치 · 대기 중인 일꾼이 없고 활성 일꾼이 'activated' 이며 옛 판 캐시가 지워졌다
+    //   (바쁘면 '확인됨'이 적힌 뒤에도 활성화가 늦다 — 그 사이 다시 불러오면 옛 일꾼과 새 일꾼이 엇갈려 'load' 를 30초 넘게 기다렸다 · tests/flaky.md)
+    const settled = nm => p.waitForFunction(async n => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg || reg.installing || reg.waiting || !reg.active || reg.active.state !== 'activated' || !navigator.serviceWorker.controller) return false;
+      return (await caches.keys()).filter(k => k.startsWith('vfr-flight-')).every(k => k === n);
+    }, nm, { timeout: 60000, polling: 200 });
+    // 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것 — 설치가 '확인됨'보다 먼저 캐시에 적는다(sw.js GOT_KEY)
+    const gotOf = nm => p.evaluate(async n => { const r = await (await caches.open(n)).match('./__got.json'); return r ? r.json() : null; }, nm);
+    // 다시 열기 — 'load'(타일 · 그림까지) 대신 문서가 뜬 뒤 앱이 준비될 때까지
+    const reopen = async () => { await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await up(); };
     const hashedHits = () => log.map(u => '.' + u).filter(u => H1[u] || readHash()[u]);
 
     // ① 처음 설치 — CORE · 소리는 받고 지문을 맞춰 본다 · 쓸 때 읽는 라이브러리는 받지 않는다
@@ -96,18 +108,16 @@ export async function run(page, t) {
     log = [];
     await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
     const r2 = await ready(`vfr-flight-v${num}.a2`);
-    const got2 = await p.evaluate(() => navigator.serviceWorker.getRegistration().then(reg => new Promise(ok => {
-      const ch = new MessageChannel(); ch.port1.onmessage = e => ok(e.data); setTimeout(() => ok(null), 3000);
-      (reg.active || reg.waiting || reg.installing).postMessage({ type: 'swGot' }, [ch.port2]);
-    })));
+    const got2 = await gotOf(`vfr-flight-v${num}.a2`);
     const hit2 = [...new Set(hashedHits())];
     t.ok(r2 && H2['./js/76-keys.js'] !== H1['./js/76-keys.js'] && hit2.length === 1 && hit2[0] === './js/76-keys.js' && r2.ok['./js/76-keys.js'] === H2['./js/76-keys.js'],
       `새 판(파일 하나만 바뀜) — 서버에서 받은 앱 파일은 바뀐 것 하나뿐 (${hit2.join(' · ') || '없음'} · 그 밖에 ${log.filter(u => !hit2.includes('.' + u)).join(' · ')})`);
     t.ok(got2 && got2.got <= 4 && got2.moved >= pre1.length - 1, `나머지는 옛 캐시에서 옮긴다 (옮김 ${got2 && got2.moved} · 받음 ${got2 && got2.got} — 페이지 둘 · 교범 등)`);
 
     // 새 판으로 다시 열면 앱 스크립트는 모두 캐시에서 — 바뀐 파일도 지문 주소(?v=)로 이미 담겼다
+    await settled(`vfr-flight-v${num}.a2`);
     log = [];
-    await p.reload(); await up();
+    await reopen();
     const js2 = log.filter(u => u.startsWith('/js/'));
     t.ok(js2.length === 0 && (await p.evaluate(() => [...document.scripts].filter(s => /js\/76-keys\.js\?v=/.test(s.src)).map(s => s.src.split('?v=')[1])))[0] === H2['./js/76-keys.js'],
       `다시 열면 앱 스크립트를 서버에서 받지 않는다(캐시에서 · 서버 요청 ${log.length}개 — ${log.slice(0, 4).join(' · ')})`);
@@ -125,7 +135,8 @@ export async function run(page, t) {
       `바뀐 것 없는 새 판 — 앱 파일을 하나도 받지 않고, 한 번 쓴 QR 라이브러리도 옮겨 둔다 (서버 요청 ${log.join(' · ')})`);
 
     // 🩺 오프라인 준비 — 아직 없는 라이브러리만 받는다 → 끊긴 채 PDF 라이브러리까지 연다
-    await p.reload(); await up();
+    await settled(`vfr-flight-v${num}.a3`);
+    await reopen();
     const oc = await p.evaluate(() => offlineCheck());
     log = [];
     const op = await p.evaluate(() => offlinePrepare());
@@ -133,7 +144,7 @@ export async function run(page, t) {
     t.ok(oc.cache && oc.lazy.length === LAZY.length - 1 && op.missing.length === 0 && oc2.missing.length === 0 && log.filter(u => u.startsWith('/js/')).length === 0,
       `🩺 오프라인 준비 — 아직 없던 라이브러리 ${oc.lazy.length}개만 받는다(앱 파일은 다시 받지 않음) → 모두 ${oc2.total}개 준비됨`);
     await ctx.setOffline(true);
-    await p.reload(); await up();
+    await reopen();
     const off = await p.evaluate(async () => { try { await libNeed('pdf'); } catch (e) { return 'err ' + e.message; } return typeof pdfjsLib === 'object' && navigator.onLine === false; });
     t.ok(off === true, `끊긴 채 다시 열어도 앱 · PDF 라이브러리가 캐시에서 뜬다 (${off})`);
     const bad = errs.filter(e => !/Failed to fetch|NetworkError|tile|net::|Load failed|ERR_INTERNET/i.test(e));
