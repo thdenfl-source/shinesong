@@ -24,12 +24,15 @@ export async function run(page, t) {
     o.eaftWt = Math.round(E1.gw - E0.gw); o.eaftFuel = Math.round(fuelAux());
     // W/B 연료 — 가득이면 가용 2,462(기내) + 1,120(EAFT 압력식) · 실제로 실린 2,571 + 1,152 가 아니다
     o.wbFull = [Math.round(E1.fuel), Math.round(E0.fuel), Math.round(kuhWbCalc().fuel)];
-    // 무동력 VNE — E-AUX 120 · 없으면 동력 − 18(SIM: 토크 10% 아래 자동회전일 때 IAS · VNE 경고)
+    // 무동력 VNE — FLM 1.2.1 그림 1(기압고도 · 외기) · E-AUX 110 · 없으면 120 에서 자른다(SIM: 토크 10% 아래 자동회전일 때 IAS · VNE 경고)
     { const so0 = simModeOn; if (!simModeOn) toggleSimMode(true); const tq0 = S.tq;
       S.tq = 60; const pwr = simVneLim(); S.tq = 5; const off = simVneLim();
-      fuelEauxToggle(); const offNo = simVneLim(), onNo = simVne(); fuelEauxToggle();
+      fuelEauxToggle(); const offNo = simVneLim(), onNo = simVne(), ref = kuhVneOff(densityAltFt(S.alt || 0, oatNowC()), false); fuelEauxToggle();
       S.tq = tq0; if (!so0) toggleSimMode(false);
-      o.vneSim = { pwr: Math.round(pwr), off: Math.round(off), offNo: +offNo.toFixed(1), onNo: +onNo.toFixed(1) }; }
+      o.vneSim = { pwr: Math.round(pwr), off: Math.round(off), offNo: +offNo.toFixed(1), onNo: +onNo.toFixed(1), ref: +Math.min(ref, onNo).toFixed(1) }; }
+    // 그림 1 의 예 — 10,000ft · −10°C 약 117.5 · 14,000ft · 10°C 약 107 · 저고도 · 저온은 상한(120 · EAFT 110)
+    o.offChart = [kuhVneOff(densityAltFt(10000, -10), false), kuhVneOff(densityAltFt(14000, 10), false), kuhVneOff(densityAltFt(0, -20), false),
+                  kuhVneOff(densityAltFt(0, -20), true), kuhVneOff(densityAltFt(14000, 10), true), kuhVneOff(densityAltFt(5000, 0), false)].map(v => +v.toFixed(2));
     // ── CDU PERF 'W/B' 탭 — 단추 · PERF 총중량에 넣기 ──
     selectPanel('mid', 'cdu', true);
     CDU_ACT.switchMode('PERF'); await w(20); CDU_ACT.perfSetTab('W/B'); await w(20);
@@ -47,7 +50,8 @@ export async function run(page, t) {
     const so = simModeOn; if (!simModeOn) toggleSimMode(true);
     o.vneE = [kuhEaftOn(), simVneLim()];
     CDU_ACT.perfSetTab('Config'); await w(20); CDU_ACT.perfCfgSet('eaux'); await w(20);
-    o.vneOff = [kuhEaftOn(), fuelCfg.eaux, perfSnap().eaft, Math.round(simVneLim())];
+    { const tq0 = S.tq; S.tq = 60;   // 동력 비행에서 잰다 — 토크 10% 아래면 무동력 VNE(그림 1 · 120 이하)가 따로 걸린다
+      o.vneOff = [kuhEaftOn(), fuelCfg.eaux, perfSnap().eaft, Math.round(simVneLim())]; S.tq = tq0; }
     CDU_ACT.perfCfgSet('eaux'); await w(20);
     o.vneBack = [kuhEaftOn(), Math.round(perfSnap().vne)];
     const g0 = _simOnGnd, c0 = envIce.cond; _simOnGnd = false; envIce.cond = true; _kuhEaftIceTick();
@@ -92,8 +96,11 @@ export async function run(page, t) {
   t.eq(JSON.stringify(r.lim), JSON.stringify([[189, 189], [177.2, 195.3], [184.43, 195.3], [177.2, 195.3]]), '종 무게중심 한계 — 12,240lb 189.0 · 14,881lb 앞 177.2 · 13,263lb 뒤 195.3(앞은 그 사이 직선)');
   t.ok(r.eaftWt === 806 + r.eaftFuel && r.eaftFuel === 1120, `E-AUX — 하드웨어 806lb + 그 가용 연료(${r.eaftFuel}lb — 압력식 1기 560)만큼 무겁다 (${r.eaftWt}lb)`);
   t.eq(r.wbFull.join(), '3582,2462,3582', 'W/B 연료는 가용 연료 — 가득이면 기내 2,462 + EAFT 1,120(불가용 109 · 32 는 빼고)');
-  t.ok(r.vneSim.pwr === 130 && r.vneSim.off === 120 && near(r.vneSim.offNo, Math.max(80, r.vneSim.onNo - 18), 0.05) && r.vneSim.offNo > 120,
-    `SIM VNE 경고 — E-AUX 동력 130 · 무동력(토크 10% 아래) 120 · E-AUX 없으면 무동력 = 동력 − 18 (${JSON.stringify(r.vneSim)})`);
+  t.ok(r.vneSim.pwr === 130 && r.vneSim.off === 110 && near(r.vneSim.offNo, r.vneSim.ref, 0.05) && r.vneSim.offNo <= 120 && r.vneSim.offNo < r.vneSim.onNo,
+    `SIM VNE 경고 — E-AUX 동력 130 · 무동력(토크 10% 아래) 110 · E-AUX 없으면 무동력 = 그림 1(120 이하) (${JSON.stringify(r.vneSim)})`);
+  { const c = r.offChart;
+    t.ok(near(c[0], 117.5, 0.3) && near(c[1], 107, 0.3) && c[2] === 120 && c[3] === 110 && near(c[4], c[1], 0.01) && c[5] === 120,
+      `무동력 VNE(FLM 1.2.1 그림 1) — 10,000ft · −10°C ${c[0]} · 14,000ft · 10°C ${c[1]} · 저고도 · 저온 ${c[2]} · EAFT ${c[3]}(높으면 그림 값 ${c[4]}) · 5,000ft · 0°C ${c[5]}`); }
   t.ok(r.tab && r.add === 50 && /,/.test(r.gwShown || ''), `CDU PERF 'W/B' 탭 — 칸 단추(2열 +50lb → +${r.add}) · 종 · 횡 도표`);
   t.ok(r.applied.w === String(r.applied.gw) && near(r.applied.now, r.applied.gw, 1), `PERF GW ← W/B 총중량(${JSON.stringify(r.applied)})`);
   t.ok(r.vneE[0] && r.vneE[1] <= 130 && !r.vneOff[0] && !r.vneOff[1] && !r.vneOff[2] && r.vneOff[3] > 130 && r.vneBack[0] && r.vneBack[1] === 130,
@@ -180,9 +187,9 @@ export async function run(page, t) {
   t.ok(near(q.ice.oge[1] - q.ice.oge[0], 4, 0.05) && q.ice.ff[1] > q.ice.ff[0] * 1.05 && q.ice.rng[1] < q.ice.rng[0] && q.ice.oei[2] > q.ice.oei[0] && q.ice.oei[3] < q.ice.oei[1],
     `ICING — 호버 +4% · 순항 ×1.16(체공 연료 ${Math.round(q.ice.ff[0])} → ${Math.round(q.ice.ff[1])}pph · OEI 속도 ${q.ice.oei[0]}–${q.ice.oei[1]} → ${q.ice.oei[2]}–${q.ice.oei[3]}kt)`);
   t.ok(q.ext[0] === 19200 && q.ext[1] === 19700 && q.ext[2] > 19200, `외부 하중(W/B EXT) — MAX GW 19,700 (${q.ext.join(' · ')})`);
-  t.ok(near(q.vne[0].on, 156, 0.01) && near(q.vne[0].off, 138, 0.01) && near(q.vne[1].on, 140.5, 0.01) && near(q.vne[1].off, 122.5, 0.01) &&
-       q.vne[2].on === 130 && q.vne[2].off === 120 && q.vne[3].on === 90 && q.vne[3].off === 80 && near(q.simVne[0], q.simVne[1], 0.01),
-    `VNE 동력/무동력 — 해면 15,000lb 156/138 · DA 8,000 18,000lb 140.5/122.5 · E-AUX 130/120(교범 5.24) · 바닥 90/80 · SIM VNE 도 같은 식(${q.simVne[0].toFixed(1)}kt)`);
+  t.ok(near(q.vne[0].on, 156, 0.01) && near(q.vne[0].off, 120, 0.01) && near(q.vne[1].on, 140.5, 0.01) && near(q.vne[1].off, 119.5, 0.01) &&
+       q.vne[2].on === 130 && q.vne[2].off === 110 && q.vne[3].on === 90 && q.vne[3].off === 90 && near(q.simVne[0], q.simVne[1], 0.01),
+    `VNE 동력/무동력 — 해면 15,000lb 156/120 · DA 8,000 18,000lb 140.5/119.5 · E-AUX 130/110(교범 5.24 · 1.2.1 그림 1) · 바닥 90/90 · SIM VNE 도 같은 식(${q.simVne[0].toFixed(1)}kt)`);
   t.ok(near(q.drag[0], 8.2, 0.001) && near(q.drag[1], 5.99, 0.001) && near(q.drag[2], -2.55, 0.001),
     `항력 ΔF — 10 sq ft 면 132kt TAS 에서 8.2% · E-AUX+SRCH ${q.drag[1]} · EFS · FLIR · CMDS 떼면 ${q.drag[2]} sq ft`);
   t.ok(near(q.ff[0], q.ff[1], 0.01) && near(q.ff[2] - q.ff[0], 112, 0.01) && near(q.ff[3] / q.ff[0], 438 / 480, 0.002) && near(q.ff[4] / q.ff[0], 1.03 / 1.01, 0.001),

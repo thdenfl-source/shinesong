@@ -4,7 +4,7 @@
 //   ① W/B CALC — 종(STA in) · 횡(BL in) 무게중심 · 한계 도표 · PERF 총중량에 넣기(CDU PERF 'W/B' 탭)
 //   ② EAFT(E-AUX 외부 보조연료탱크) — 장착은 CDU Fuel Configuration 의 E-AUX(18-system.js fuelCfg.eaux) 하나:
 //        하드웨어 806 lb(탱크 458.6 + 지지대 · 페어링 347.4) · 연료(가용 압력식 1,120 · 중력식 1,158 lb · 팔 252.0 in) ·
-//        VNE 130 · 무동력 120 KIAS(14c-simrotor.js simVneLim) · 착빙 조건 비행 금지 알림
+//        VNE 130 · 무동력 110 KIAS(FLM 1.2.1 그림 1 · 14c-simrotor.js simVneLim) · 착빙 조건 비행 금지 알림
 //      W/B 의 연료는 가용(지시) 연료 — 불가용 연료(기내 109 · EAFT 1기 16 lb)는 빼고 셈한다(교범 — 비행 계획 · W/B 는 가용 연료 기준)
 //   ③ 7-18 속도 수정 — 교범 관례 'CAS = IAS + 수정'. SIM 의 속도(CAS)에서 수정을 빼 PFD 속도계에 보인다(03b drawSpeedTape)
 //        상승(<1,700 · >1,700fpm) · 강하 · 급강하 · 자동회전(레버를 내려 토크가 거의 없을 때) — 승강률로 이어 붙인다
@@ -168,7 +168,7 @@ function kuhStallIas(bank, gw, da, vne) {
 //   호버 — 바퀴 높이 2 ~ 60ft 의 IGE 비(10ft 0.918 기준) · 최대 호버 높이 · 착빙 뒤 +4% · 외부 하중이면 MAX GW 19,700
 //   순항 — 20kt ~ VNE 를 1kt 씩 훑어 MAX END(최소 토크) · MAX RANGE(연료 ÷ 지상속도 최소 · 맞바람) · Vh(두 엔진 연속 100% 안) · OEI 수평 비행 속도 구간
 //     요구 토크 = SIM 수평 비행 토크(HUMS 로 맞춘 곡선 — 01-state.js tqRequiredAt) + 외부 장착물 항력 ΔF(sq ft) 몫 · 착빙 ×1.16
-//   VNE(동력 · 무동력) — 밀도고도 3,000ft 위 1,000ft 마다 2.2kt · 15,000lb 위 1,000lb 마다 1.5kt · 무동력은 18kt 아래 · EAFT 130 / 무동력 120(교범 5.24)
+//   VNE(동력 · 무동력) — 밀도고도 3,000ft 위 1,000ft 마다 2.2kt · 15,000lb 위 1,000lb 마다 1.5kt · 무동력은 FLM 1.2.1 그림 1(kuhVneOff — 기본 120 · EAFT 110) · EAFT 동력 130(교범 5.24)
 //   연료 흐름 — HUMS 식(18-system.js fuelFlowAtTq)에 자료 표의 기압고도 비 · 외기 보정 · 블리드(방빙 +100 · 히터 +12 pph)
 const KUH_PF = {
   pa: [0, 4000, 8000, 12000, 16000, 20000], oat: [-40, -20, 0, 15, 30, 40, 50],
@@ -197,11 +197,20 @@ if (KUH_HUMS) appHook('perfMtaK', (v, pa, oat) => kuhMtaK(pa, oat));
 // 공기 밀도비 σ · 진대기속도(kt)
 function kuhSigma(pa, oat) { return Math.max(0.1, Math.pow(Math.max(0.1, 1 - 6.8755856e-6 * pa), 5.2558797) * 288.15 / Math.max(150, oat + 273.15)); }
 function kuhTas(ias, pa, oat) { return ias / Math.sqrt(kuhSigma(pa, oat)); }
-// VNE(KIAS) — on 동력 · off 무동력(자동회전) — eaft 면 130 · 120(교범 5.24 — 외부 보조연료탱크 장착 무동력 초과 금지 속도)
+// 무동력 VNE(KIAS) — FLM 1.2.1 그림 1 POWER OFF: 기압고도 · 외기만(총중량 축 없음) — 둘을 밀도고도 하나로 읽는다
+//   저고도 · 저온은 상한(기본 120 · EAFT 110 — 적색 파선 LIMIT FOR EAFT)에 붙고, 밀도고도가 높을수록 준다(예전 '동력 − 18' 근사는 버렸다)
+//   직선의 기울기 · 기준점은 교범 예 두 점에서 — TUNE.kuhFlm.off(00-params.js)
+function kuhVneOff(da, eaft = kuhEaftOn()) {
+  const P = TUNE.kuhFlm.off;
+  return clamp(P.v0 - P.perKft * (da - P.da0) / 1000, P.min, eaft ? TUNE.kuhFlm.eaft.vneOff : P.cap);
+}
+// 지금 자리 · 외기의 무동력 VNE — SIM 속도 초과(14c-simrotor.js simVneLim)
+function kuhVneOffNow(eaft = kuhEaftOn()) { return kuhVneOff(densityAltFt(S.alt || 0, oatNowC()), eaft); }
+// VNE(KIAS) — on 동력(밀도고도 · 총중량 · eaft 면 130 — 교범 5.24) · off 무동력(kuhVneOff — 동력 VNE 를 넘지 않는다)
 function kuhVne(da, gw, eaft = kuhEaftOn()) {
-  const on = clamp(156 - 2.2 * Math.max(0, (da - 3000) / 1000) - 1.5 * Math.max(0, (gw - 15000) / 1000), 90, 161), off = Math.max(80, on - 18);
-  if (eaft) { const E = TUNE.kuhFlm.eaft; return { on: Math.min(on, E.vne), off: Math.min(off, E.vneOff) }; }
-  return { on, off };
+  let on = clamp(156 - 2.2 * Math.max(0, (da - 3000) / 1000) - 1.5 * Math.max(0, (gw - 15000) / 1000), 90, 161);
+  if (eaft) on = Math.min(on, TUNE.kuhFlm.eaft.vne);
+  return { on, off: Math.min(on, kuhVneOff(da, eaft)) };
 }
 // 외부 장착물 항력 ΔF(sq ft) — PERF Config 의 단추(perfCfg) · 그만큼 드는 토크(10 sq ft 면 132kt TAS 에서 8.2%)
 function kuhDragDf(c = perfCfg) { let s = 0; for (const k in KUH_PF.dF) if (c[k]) s += KUH_PF.dF[k]; return Math.round(s * 100) / 100; }

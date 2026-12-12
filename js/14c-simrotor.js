@@ -110,7 +110,7 @@ function simVne(altFt = S.alt) {
 }
 // AFCS FAIL 이면 130 KIAS 안으로(FLM 3.8 — 36-kuhsys.js · 23-afcs.js)
 // 흰수리 E-AUX(EAFT)를 달면 130 KIAS(교범 운용 제한 — 36e-kuhflm.js) — 구조 한계라 후퇴익 실속(simRbsIas)은 그대로 둔다
-// 흰수리 무동력(자동회전 — 토크 TUNE.kuhFlm.offTq % 아래)이면 교범 무동력 VNE(동력 VNE − 18 · 80 아래로는 안 감 · E-AUX 면 120 KIAS — 교범 5.24)
+// 흰수리 무동력(자동회전 — 토크 TUNE.kuhFlm.offTq % 아래)이면 교범 무동력 VNE(FLM 1.2.1 그림 1 — 기압고도 · 외기 · 기본 120 · E-AUX 110 KIAS — 36e kuhVneOff)
 // 흰수리 한 엔진(OEI · 훈련 포함)이면 120 KIAS(FLM 1.2.3) · 착빙 조건이면 120 KIAS(FLM 1.2.8) — 값은 36f-kuhlim.js 한계 표
 function simVneLim() {
   let v = simVne();
@@ -124,7 +124,7 @@ function simVneLim() {
   try {
     const eaft = typeof kuhEaftOn === 'function' && kuhEaftOn(), E = TUNE.kuhFlm;
     if (eaft) v = Math.min(v, E.eaft.vne);
-    if (KUH_HUMS && simModeOn && Number.isFinite(S.tq) && S.tq < E.offTq) v = Math.min(v, Math.max(80, simVne() - 18), eaft ? E.eaft.vneOff : Infinity);
+    if (KUH_HUMS && simModeOn && Number.isFinite(S.tq) && S.tq < E.offTq && typeof kuhVneOffNow === 'function') v = Math.min(v, kuhVneOffNow(eaft));
   } catch (e) { _swallow(e); }
   return v;
 }

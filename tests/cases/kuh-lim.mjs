@@ -97,7 +97,7 @@ export async function run(page, t) {
   t.eq(r.closed, 0, '녹색으로 돌아오면 넘음을 닫는다');
   t.ok(r.tr19 === '' && /TQ1:tr/.test(r.tr21), `35 KIAS 이하 114~125% — 20초 (${r.tr19} → ${r.tr21})`);
   t.ok(/TQ1:red/.test(r.red40), `35 KIAS 넘어 114% 위는 곧바로 (${r.red40})`);
-  t.ok(/TQ1:red/.test(r.red80) && /1장 EIS/.test(r.src80), `70 KIAS 위 101% 곧바로 · 출처 (${r.red80} · ${r.src80})`);
+  t.ok(/TQ1:red/.test(r.red80) && /1\.10 EIS · 쪽 1\.10-1~13 · 개정 FLM Rev\.006/.test(r.src80), `70 KIAS 위 101% 곧바로 · 출처 — 절 · 쪽 · 개정 (${r.red80} · ${r.src80})`);
   t.ok(r.peak === 104 && r.dur >= 1, `넘음 — 최고값 · 길이 (${r.peak} · ${r.dur}s)`);
   t.ok(/TQ1:1/.test(r.sum), `칸마다 모아 보기 (${r.sum})`);
   t.ok(/SIDE:red/.test(r.side), `측방 비행 35 kt (${r.side})`);

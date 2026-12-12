@@ -7,70 +7,73 @@
 //   ③ 시간 한계 · 초과 기록(1 · 17) — HUMS 처럼 넘은 때 · 길이 · 최고값 · 허용 시간을 넘긴 시간을 적는다(강평 사건 · 📖 창)
 //   ④ 속도 · 운용 한계(2 · 4) — 측방/후진 35 kt · 탐조등 110 · 착륙등 130 · 와이퍼 110 · 80 KIAS 위 급한 페달 · 자세 · 고도 ·
 //      외기 · 착빙 · 총중량 — OEI 120 · 착빙 120 KIAS 는 SIM VNE(14c-simrotor.js simVneLim)에도
-//   교범 원문의 쪽 · 개정 번호는 요약서에 없어 비워 둔다('—') — 원본 교범으로 확인해 이 표에 적는다
+//   ⑤ 출처(16 주제 4) — 절마다 쪽 범위(KUH_LIM_PAGE) · 개정(FLM Rev.006 2025-09-30 · CL Rev.006 · AWL/SDS 2024-08-30 — KUH_LIM_META) ·
+//      줄마다 더 정확한 쪽은 KUH_LIM_SRC 에 { page, rev } 로(그 절 범위 안의 쪽 번호는 원본 교범으로 확인해 적는다)
 // ══════════════════════════════════════════════════════
 (() => {   // 관리 10 — 이 파일 안에서만 쓰는 이름은 이 안에 둔다(전역 이름 줄이기 · tools/scope-wrap.mjs) · 바깥에서 쓰는 이름만 맨 끝에서 내놓는다
-  const KUH_LIM_META = { doc: 'KUH-1CG 비행교범', from: '사용자 제공 1페이지 기술 요약서(20대 주제)', checked: '2026-12-12' };
+  const KUH_LIM_META = { doc: 'KUH-1CG 비행교범', from: '사용자 제공 기술 요약서(20대 · 16대 주제)', checked: '2026-12-12',
+    rev: 'FLM Rev.006(2025-09-30)', revCl: 'CL Rev.006', revSds: 'AWL · SDS 2024-08-30',
+    hist: 'FLM Part 1 · 2 Rev.001(2019-11-27) → Part 1 Rev.005(2024-07-02) · Part 2 Rev.005(2024-07-24) → Rev.006(2025-09-30) · CL Rev.006 · AWL/SDS 2024-08-30' };
   // [id, 묶음, 이름, 값, 단위, 절, 덧붙임] — 쪽 · 개정 · 시행일은 원본 확인 뒤 KUH_LIM_SRC 에 적는다
   const KUH_LIM_ROWS = [
     // ── EIS — 토크(엔진 하나의 %) ──
-    ['tqAeo', 'EIS', 'TQ AEO 연속(녹색 끝)', 100, '%', 'FLM 1장 EIS', ''],
-    ['tqAeoSlowRed', 'EIS', 'TQ AEO 70 KIAS 아래 빨강', 114, '%', 'FLM 1장 EIS', '101~113% 5분'],
-    ['tqAeoSlowT', 'EIS', 'TQ AEO 101~113% 허용', 300, 's', 'FLM 1장 EIS', '70 KIAS 아래'],
-    ['tqAeoTr', 'EIS', 'TQ AEO 35 KIAS 이하 순간', 125, '%', 'FLM 1장 EIS', '114~125% 20초'],
-    ['tqAeoTrT', 'EIS', 'TQ AEO 114~125% 허용', 20, 's', 'FLM 1장 EIS', '35 KIAS 이하'],
-    ['tqAeoFastV', 'EIS', 'TQ AEO 빨강 >100% 되는 속도', 70, 'KIAS', 'FLM 1장 EIS', '이 속도 위에서는 노랑 띠 없음'],
-    ['tqOei', 'EIS', 'TQ OEI 연속(녹색 끝)', 145, '%', 'FLM 1장 EIS', ''],
-    ['tqOeiRed', 'EIS', 'TQ OEI 빨강', 165, '%', 'FLM 1장 EIS', '145~165% 2.5분'],
-    ['tqOeiT', 'EIS', 'TQ OEI 145~165% 허용', 150, 's', 'FLM 1장 EIS', ''],
-    ['tqOeiTr', 'EIS', 'TQ OEI 순간', 171, '%', 'FLM 1장 EIS', '166~171% 12초'],
-    ['tqOeiTrT', 'EIS', 'TQ OEI 166~171% 허용', 12, 's', 'FLM 1장 EIS', ''],
-    ['tqTrn', 'EIS', 'TQ 훈련 연속(녹색 끝)', 127, '%', 'FLM 1장 EIS', 'OEI 훈련 모드'],
-    ['tqTrnRed', 'EIS', 'TQ 훈련 빨강', 145, '%', 'FLM 1장 EIS', ''],
+    ['tqAeo', 'EIS', 'TQ AEO 연속(녹색 끝)', 100, '%', 'FLM 1.10 EIS', ''],
+    ['tqAeoSlowRed', 'EIS', 'TQ AEO 70 KIAS 아래 빨강', 114, '%', 'FLM 1.10 EIS', '101~113% 5분'],
+    ['tqAeoSlowT', 'EIS', 'TQ AEO 101~113% 허용', 300, 's', 'FLM 1.10 EIS', '70 KIAS 아래'],
+    ['tqAeoTr', 'EIS', 'TQ AEO 35 KIAS 이하 순간', 125, '%', 'FLM 1.10 EIS', '114~125% 20초'],
+    ['tqAeoTrT', 'EIS', 'TQ AEO 114~125% 허용', 20, 's', 'FLM 1.10 EIS', '35 KIAS 이하'],
+    ['tqAeoFastV', 'EIS', 'TQ AEO 빨강 >100% 되는 속도', 70, 'KIAS', 'FLM 1.10 EIS', '이 속도 위에서는 노랑 띠 없음'],
+    ['tqOei', 'EIS', 'TQ OEI 연속(녹색 끝)', 145, '%', 'FLM 1.10 EIS', ''],
+    ['tqOeiRed', 'EIS', 'TQ OEI 빨강', 165, '%', 'FLM 1.10 EIS', '145~165% 2.5분'],
+    ['tqOeiT', 'EIS', 'TQ OEI 145~165% 허용', 150, 's', 'FLM 1.10 EIS', ''],
+    ['tqOeiTr', 'EIS', 'TQ OEI 순간', 171, '%', 'FLM 1.10 EIS', '166~171% 12초'],
+    ['tqOeiTrT', 'EIS', 'TQ OEI 166~171% 허용', 12, 's', 'FLM 1.10 EIS', ''],
+    ['tqTrn', 'EIS', 'TQ 훈련 연속(녹색 끝)', 127, '%', 'FLM 1.10 EIS', 'OEI 훈련 모드'],
+    ['tqTrnRed', 'EIS', 'TQ 훈련 빨강', 145, '%', 'FLM 1.10 EIS', ''],
     // ── EIS — TGT(°C) ──
-    ['tgtAeo', 'EIS', 'TGT AEO 녹색 끝', 892, '°C', 'FLM 1장 EIS', ''],
-    ['tgtAeoRed', 'EIS', 'TGT AEO 빨강', 951, '°C', 'FLM 1장 EIS', ''],
-    ['tgtAeo30', 'EIS', 'TGT 893~927°C 허용', 1800, 's', 'FLM 1장 EIS', '30분'],
-    ['tgtAeo10b', 'EIS', 'TGT 928°C 문턱', 927, '°C', 'FLM 1장 EIS', '928~951°C 10분'],
-    ['tgtAeo10', 'EIS', 'TGT 928~951°C 허용', 600, 's', 'FLM 1장 EIS', '10분'],
-    ['tgtOeiHiRed', 'EIS', 'TGT OEI HI 빨강', 974, '°C', 'FLM 1장 EIS', '952~974°C 2.5분'],
-    ['tgtOeiHiT', 'EIS', 'TGT OEI HI 952~974°C 허용', 150, 's', 'FLM 1장 EIS', ''],
-    ['tgtOeiTr', 'EIS', 'TGT OEI 순간', 1020, '°C', 'FLM 1장 EIS', '975~1,020°C 12초'],
-    ['tgtOeiTrT', 'EIS', 'TGT OEI 975~1,020°C 허용', 12, 's', 'FLM 1장 EIS', ''],
-    ['tgtOeiLoRed', 'EIS', 'TGT OEI LO 빨강', 951, '°C', 'FLM 1장 EIS', ''],
-    ['tgtTrnHi', 'EIS', 'TGT 훈련 HI 노랑 시작', 927, '°C', 'FLM 1장 EIS', ''],
-    ['tgtTrnHiRed', 'EIS', 'TGT 훈련 HI 빨강', 951, '°C', 'FLM 1장 EIS', ''],
-    ['tgtTrnLoRed', 'EIS', 'TGT 훈련 LO 빨강', 927, '°C', 'FLM 1장 EIS', ''],
-    ['tgtStart', 'EIS', 'TGT 시동 중단(HSP)', 963, '°C', 'FLM 1장 EIS', 'FADEC 시동(36-kuhsys.js)'],
+    ['tgtAeo', 'EIS', 'TGT AEO 녹색 끝', 892, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtAeoRed', 'EIS', 'TGT AEO 빨강', 951, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtAeo30', 'EIS', 'TGT 893~927°C 허용', 1800, 's', 'FLM 1.10 EIS', '30분'],
+    ['tgtAeo10b', 'EIS', 'TGT 928°C 문턱', 927, '°C', 'FLM 1.10 EIS', '928~951°C 10분'],
+    ['tgtAeo10', 'EIS', 'TGT 928~951°C 허용', 600, 's', 'FLM 1.10 EIS', '10분'],
+    ['tgtOeiHiRed', 'EIS', 'TGT OEI HI 빨강', 974, '°C', 'FLM 1.10 EIS', '952~974°C 2.5분'],
+    ['tgtOeiHiT', 'EIS', 'TGT OEI HI 952~974°C 허용', 150, 's', 'FLM 1.10 EIS', ''],
+    ['tgtOeiTr', 'EIS', 'TGT OEI 순간', 1020, '°C', 'FLM 1.10 EIS', '975~1,020°C 12초'],
+    ['tgtOeiTrT', 'EIS', 'TGT OEI 975~1,020°C 허용', 12, 's', 'FLM 1.10 EIS', ''],
+    ['tgtOeiLoRed', 'EIS', 'TGT OEI LO 빨강', 951, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtTrnHi', 'EIS', 'TGT 훈련 HI 노랑 시작', 927, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtTrnHiRed', 'EIS', 'TGT 훈련 HI 빨강', 951, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtTrnLoRed', 'EIS', 'TGT 훈련 LO 빨강', 927, '°C', 'FLM 1.10 EIS', ''],
+    ['tgtStart', 'EIS', 'TGT 시동 중단(HSP)', 963, '°C', 'FLM 1.10 EIS', 'FADEC 시동(36-kuhsys.js)'],
     // ── EIS — NG · NP · NR ──
-    ['ngYel', 'EIS', 'NG 노랑 시작', 104, '%', 'FLM 1장 EIS', ''],
-    ['ngRed', 'EIS', 'NG 빨강', 105, '%', 'FLM 1장 EIS', ''],
-    ['npYel', 'EIS', 'NP 노랑 시작', 104, '%', 'FLM 1장 EIS', '104~119% 12초'],
-    ['npRed', 'EIS', 'NP 빨강', 119, '%', 'FLM 1장 EIS', ''],
-    ['npT', 'EIS', 'NP 104~119% 허용', 12, 's', 'FLM 1장 EIS', ''],
-    ['nrOnLo', 'EIS', 'NR 동력 녹색 아래 끝', 96, '%', 'FLM 1장 EIS', '아래는 빨강'],
-    ['nrOnHi', 'EIS', 'NR 동력 녹색 위 끝', 104, '%', 'FLM 1장 EIS', '위는 빨강'],
-    ['nrOffLo', 'EIS', 'NR 무동력 녹색 아래 끝', 88, '%', 'FLM 1장 EIS', '84~88 노랑'],
-    ['nrOffHi', 'EIS', 'NR 무동력 녹색 위 끝', 110, '%', 'FLM 1장 EIS', '110~114 노랑(111~114% 20초)'],
-    ['nrOffLoRed', 'EIS', 'NR 무동력 빨강 아래', 84, '%', 'FLM 1장 EIS', ''],
-    ['nrOffHiRed', 'EIS', 'NR 무동력 빨강 위', 114, '%', 'FLM 1장 EIS', ''],
-    ['nrOffT', 'EIS', 'NR 무동력 111~114% 허용', 20, 's', 'FLM 1장 EIS', ''],
-    ['nrSplit', 'EIS', '무동력 판정(NR ≥ NP + 이 값)', 2, '%', 'FLM 1장 EIS', '바늘 갈라짐'],
+    ['ngYel', 'EIS', 'NG 노랑 시작', 104, '%', 'FLM 1.10 EIS', ''],
+    ['ngRed', 'EIS', 'NG 빨강', 105, '%', 'FLM 1.10 EIS', ''],
+    ['npYel', 'EIS', 'NP 노랑 시작', 104, '%', 'FLM 1.10 EIS', '104~119% 12초'],
+    ['npRed', 'EIS', 'NP 빨강', 119, '%', 'FLM 1.10 EIS', ''],
+    ['npT', 'EIS', 'NP 104~119% 허용', 12, 's', 'FLM 1.10 EIS', ''],
+    ['nrOnLo', 'EIS', 'NR 동력 녹색 아래 끝', 96, '%', 'FLM 1.10 EIS', '아래는 빨강'],
+    ['nrOnHi', 'EIS', 'NR 동력 녹색 위 끝', 104, '%', 'FLM 1.10 EIS', '위는 빨강'],
+    ['nrOffLo', 'EIS', 'NR 무동력 녹색 아래 끝', 88, '%', 'FLM 1.10 EIS', '84~88 노랑'],
+    ['nrOffHi', 'EIS', 'NR 무동력 녹색 위 끝', 110, '%', 'FLM 1.10 EIS', '110~114 노랑(111~114% 20초)'],
+    ['nrOffLoRed', 'EIS', 'NR 무동력 빨강 아래', 84, '%', 'FLM 1.10 EIS', ''],
+    ['nrOffHiRed', 'EIS', 'NR 무동력 빨강 위', 114, '%', 'FLM 1.10 EIS', ''],
+    ['nrOffT', 'EIS', 'NR 무동력 111~114% 허용', 20, 's', 'FLM 1.10 EIS', ''],
+    ['nrSplit', 'EIS', '무동력 판정(NR ≥ NP + 이 값)', 2, '%', 'FLM 1.10 EIS', '바늘 갈라짐'],
     // ── EIS — 오일 · 유압 ──
-    ['eotYel', 'EIS', 'EOT 노랑 시작', 132, '°C', 'FLM 1장 EIS', ''],
-    ['eotRed', 'EIS', 'EOT 빨강', 149, '°C', 'FLM 1장 EIS', '0 아래도 빨강'],
-    ['eopRedLo', 'EIS', 'EOP 빨강 아래', 20, 'psi', 'FLM 1장 EIS', 'IDLE 23~30 허용'],
-    ['eopYelLo', 'EIS', 'EOP 녹색 아래 끝', 31, 'psi', 'FLM 1장 EIS', ''],
-    ['eopYelHi', 'EIS', 'EOP 녹색 위 끝', 100, 'psi', 'FLM 1장 EIS', ''],
-    ['eopRedHi', 'EIS', 'EOP 빨강 위', 200, 'psi', 'FLM 1장 EIS', ''],
-    ['mgbTRed', 'EIS', 'MGB 오일 온도 빨강', 128, '°C', 'FLM 1장 EIS', '−10 아래 노랑'],
-    ['mgbPRed', 'EIS', 'MGB 오일 압력 빨강 아래', 6, 'psi', 'FLM 1장 EIS', ''],
-    ['hydRedLo', 'EIS', 'HYD P 빨강 아래', 2200, 'psi', 'FLM 1장 EIS', ''],
-    ['hydGrnLo', 'EIS', 'HYD P 녹색 아래 끝', 2700, 'psi', 'FLM 1장 EIS', ''],
-    ['hydGrnHi', 'EIS', 'HYD P 녹색 위 끝', 3200, 'psi', 'FLM 1장 EIS', ''],
-    ['hydRedHi', 'EIS', 'HYD P 빨강 위', 3600, 'psi', 'FLM 1장 EIS', ''],
-    ['hydTRed', 'EIS', 'HYD T 빨강', 135, '°C', 'FLM 1장 EIS', '120~135 노랑 · MFD Aircraft Status 에만'],
-    ['oeiBlink', 'EIS', 'OEI 남은 시간 깜빡임', 5, 's', 'FLM 1장 EIS', '마지막 5초'],
+    ['eotYel', 'EIS', 'EOT 노랑 시작', 132, '°C', 'FLM 1.10 EIS', ''],
+    ['eotRed', 'EIS', 'EOT 빨강', 149, '°C', 'FLM 1.10 EIS', '0 아래도 빨강'],
+    ['eopRedLo', 'EIS', 'EOP 빨강 아래', 20, 'psi', 'FLM 1.10 EIS', 'IDLE 23~30 허용'],
+    ['eopYelLo', 'EIS', 'EOP 녹색 아래 끝', 31, 'psi', 'FLM 1.10 EIS', ''],
+    ['eopYelHi', 'EIS', 'EOP 녹색 위 끝', 100, 'psi', 'FLM 1.10 EIS', ''],
+    ['eopRedHi', 'EIS', 'EOP 빨강 위', 200, 'psi', 'FLM 1.10 EIS', ''],
+    ['mgbTRed', 'EIS', 'MGB 오일 온도 빨강', 128, '°C', 'FLM 1.10 EIS', '−10 아래 노랑'],
+    ['mgbPRed', 'EIS', 'MGB 오일 압력 빨강 아래', 6, 'psi', 'FLM 1.10 EIS', ''],
+    ['hydRedLo', 'EIS', 'HYD P 빨강 아래', 2200, 'psi', 'FLM 1.10 EIS', ''],
+    ['hydGrnLo', 'EIS', 'HYD P 녹색 아래 끝', 2700, 'psi', 'FLM 1.10 EIS', ''],
+    ['hydGrnHi', 'EIS', 'HYD P 녹색 위 끝', 3200, 'psi', 'FLM 1.10 EIS', ''],
+    ['hydRedHi', 'EIS', 'HYD P 빨강 위', 3600, 'psi', 'FLM 1.10 EIS', ''],
+    ['hydTRed', 'EIS', 'HYD T 빨강', 135, '°C', 'FLM 1.10 EIS', '120~135 노랑 · MFD Aircraft Status 에만'],
+    ['oeiBlink', 'EIS', 'OEI 남은 시간 깜빡임', 5, 's', 'FLM 1.10 EIS', '마지막 5초'],
     // ── 속도(KIAS) ──
     ['vAfcsOff', '속도', 'AFCS OFF VNE', 130, 'KIAS', 'FLM 1.2', ''],
     ['vOei', '속도', 'OEI VNE', 120, 'KIAS', 'FLM 1.2.3', ''],
@@ -85,25 +88,44 @@
     ['vPedal', '속도', '급한 페달 금지 속도', 80, 'KIAS', 'FLM 1.3.2.2', ''],
     ['vHoistRod', '속도', '호이스트 중 강하율', 1000, 'fpm', 'FLM 5.23', '그림 6'],
     // ── 운용 한계 ──
-    ['paMax', '운용', '최대 기압고도', 14000, 'ft', 'FLM 1.2', ''],
+    ['paMax', '운용', '최대 기압고도', 14000, 'ft', 'FLM 1.8', ''],
     ['paIce', '운용', '착빙 조건 최대 기압고도', 10000, 'ft', 'FLM 1.2.8', ''],
-    ['oatMin', '운용', '최저 외기', -32, '°C', 'FLM 1.2', ''],
-    ['oatIsa', '운용', '최고 외기(ISA +)', 28, '°C', 'FLM 1.2', ''],
+    ['oatMin', '운용', '최저 외기', -32, '°C', 'FLM 1.8', ''],
+    ['oatIsa', '운용', '최고 외기(ISA +)', 28, '°C', 'FLM 1.8', ''],
     ['oatIce', '운용', '착빙 조건 최저 외기', -30, '°C', 'FLM 1.2.8', ''],
-    ['pitMax', '운용', '피치', 30, '°', 'FLM 1.2', '±'],
-    ['bnkMax', '운용', '롤', 60, '°', 'FLM 1.2', '±'],
-    ['yawHov', '운용', '호버 선회율', 60, '°/s', 'FLM 1.2', ''],
-    ['bnkSys', '운용', '부스트 펌프 고장 · #M/R ACT · 비상 유압 펌프만', 30, '°', 'FLM 1.2', '경사'],
+    ['pitMax', '운용', '피치', 30, '°', 'FLM 1.3', '±'],
+    ['bnkMax', '운용', '롤', 60, '°', 'FLM 1.3', '±'],
+    ['yawHov', '운용', '호버 선회율', 60, '°/s', 'FLM 1.3', ''],
+    ['bnkSys', '운용', '부스트 펌프 고장 · #M/R ACT · 비상 유압 펌프만', 30, '°', 'FLM 1.2', '경사 — 1 · 2 F/L PRES 면 초과 기록'],
+    ['paBp', '운용', '부스트 펌프 고장(F/L PRES) 기압고도', 5000, 'ft', 'FLM 1.2 · 3.1 CAS', '1 · 2 F/L PRES — 연료량 · 시간 조건 없음 · X-FEED 뒤 PRACTICABLE(둘이면 POSSIBLE)'],
+    ['pitFuelLow', '운용', 'FUEL LOW 착륙 피치', 10, '°', 'FLM 3.1 CAS · CL', '1 · 2 FUEL LOW(156 · 163 lb) — 급기동 금지 · 시간 조건 없음'],
     ['vsIce', '운용', '착빙 조건 승강률', 1500, 'fpm', 'FLM 1.2.8', '±'],
     ['bnkIce', '운용', '착빙 조건 경사', 30, '°', 'FLM 1.2.8', ''],
     ['slopeUp', '운용', '경사지 착륙(오르막 · 옆)', 12, '°', 'FLM 1.2', '내리막 6°'],
     ['slopeDn', '운용', '경사지 착륙(내리막)', 6, '°', 'FLM 1.2', ''],
-    ['gwMin', '운용', '최소 총중량', 12240, 'lb', 'FLM 1.2', ''],
-    ['gwMax', '운용', '최대 총중량(기내)', 19200, 'lb', 'FLM 1.2', ''],
-    ['gwExt', '운용', '최대 총중량(외부 하중)', 19700, 'lb', 'FLM 1.2', ''],
+    ['gwMin', '운용', '최소 총중량', 12240, 'lb', 'FLM 1.4 · Part 2 6.1~6.6', ''],
+    ['gwMax', '운용', '최대 총중량(기내)', 19200, 'lb', 'FLM 1.4 · Part 2 6.1~6.6', ''],
+    ['gwExt', '운용', '최대 총중량(외부 하중)', 19700, 'lb', 'FLM 1.4 · Part 2 6.1~6.6', ''],
   ];
-  // 원본 교범에서 쪽 · 개정 · 시행일을 확인하면 여기에 { id: { page, rev, eff } } 로 적는다(없으면 '—')
-  const KUH_LIM_SRC = {};
+  // 줄마다 정확한 쪽 · 개정 — { id: { page, rev } } (없으면 그 절의 쪽 범위 · 지금 개정)
+  const KUH_LIM_SRC = {
+    mgbEmP: { page: 'SDS 63-40-00 p.7', rev: 'FLM Rev.006 CAS' }, mgbEmPlo: { page: 'SDS 63-40-00 p.7', rev: 'FLM Rev.006 CAS' },
+  };
+  // 절 → 쪽 범위(요약서 16 주제 4) — 앞머리가 가장 길게 맞는 것 · 3장 비상은 점검표 쪽
+  const KUH_LIM_PAGE = [
+    ['FLM 1.1', '1.1-1'], ['FLM 1.2', '1.2-1~3'], ['FLM 1.3', '1.3-1~6'], ['FLM 1.4', '1.4-1~3'], ['FLM 1.5', '1.5-1~2'], ['FLM 1.6', '1.6-1'],
+    ['FLM 1.7', '1.7-1'], ['FLM 1.8', '1.8-1~2'], ['FLM 1.10', '1.10-1~13'], ['FLM 3.', 'CL 54~90'], ['SDS 63-40-00', '63-40-00 p.7'],
+  ];
+  function _kPage(sec) {
+    let best = null;
+    KUH_LIM_PAGE.forEach(([p, pg]) => {
+      if (sec.startsWith(p) && (p.endsWith('.') || /^($|[\s.·])/.test(sec.slice(p.length))) && (!best || p.length > best[0].length)) best = [p, pg];
+    });
+    return best ? best[1] : '';
+  }
+  function _kRev(sec) { const M = KUH_LIM_META; return /^(SDS|AWL|AMM)/.test(sec) ? M.revSds : /^CL/.test(sec) ? M.revCl : M.rev; }
+  // 출처 칸 — 절 · 쪽 · 개정
+  function _kSrcCell(id, sec) { const s = KUH_LIM_SRC[id] || {}; return `${sec} · 쪽 ${s.page || _kPage(sec) || '—'} · 개정 ${s.rev || _kRev(sec)}`; }
   const KUH_LIM = {};
   // 줄 더하기 — 다른 파일(36g 계통 2 …)이 제 묶음의 교범 값을 같은 표에 넣는다(같은 id 는 바꾼다)
   function kuhLimAdd(rows) {
@@ -117,8 +139,7 @@
   function kuhLimV(id) { const r = KUH_LIM[id]; return r ? r.v : NaN; }
   function kuhLimSrc(id) {
     const r = KUH_LIM[id]; if (!r) return '';
-    const s = KUH_LIM_SRC[id] || {};
-    return `${KUH_LIM_META.doc} · ${r.sec} · 쪽 ${s.page || '—'} · 개정 ${s.rev || '—'}`;
+    return `${KUH_LIM_META.doc} · ${_kSrcCell(id, r.sec)}`;
   }
 
   // ── 지금의 엔진 모드 — AEO · OEI HI/LO · 훈련(TRNG) HI/LO ──
@@ -227,6 +248,9 @@
     if (v > L('tgtAeo10b')) return { z: 'y10', allow: L('tgtAeo10'), lim: '928~951°C 10분', id: 'tgtAeo10' };
     return v > L('tgtAeo') ? { z: 'y30', allow: L('tgtAeo30'), lim: '893~927°C 30분', id: 'tgtAeo30' } : null;
   }
+  // 교범에 숫자가 없어 정한 값(교관 조정값 · 보완 16 묶음 5)
+  //   fuelLowAgl — FUEL LOW '착륙 피치 10° 이내' 를 재기 시작하는 전파고도(ft)
+  const K5 = { fuelLowAgl: 100 };
   // 지금 넘을 수 있는 칸들 — [키, 이름, 값, 단위, 구간]
   // 다른 파일(36g 계통 2)이 칸을 더한다 — appHook('kuhLimChecks', (out, air, ias) => out)
   function kuhLimChecks() {
@@ -278,6 +302,18 @@
     let gw = 0; try { if (typeof perfWeightLb === 'function') gw = perfWeightLb(); } catch (e) { _swallow(e); }
     const ext = typeof kuhWb !== 'undefined' && kuhWb.ext, gLim = ext ? L('gwExt') : L('gwMax');
     if (gw > 0) out.push(['GW', '총중량', gw, 'lb', gw > gLim + 0.5 ? { z: 'red', allow: 0, lim: `${gLim.toLocaleString()} lb${ext ? '(외부 하중)' : ''}`, id: ext ? 'gwExt' : 'gwMax' } : null]);
+    // 1 · 2 F/L PRES(그 엔진 라인 압력 5 psi 아래 — 승압 펌프 멈춤) — 경사 30° · 기압고도 5,000 ft 를 넘지 않는다(연료량 · 시간 조건 없음)
+    [1, 2].forEach(n => {
+      const e = P && P['e' + n]; if (!e || !(e.ng > 50) || !fuelPresLow(n)) return;
+      out.push([`FLP${n}B`, `${n} F/L PRES 경사`, Math.abs(bnk), '°', Math.abs(bnk) > L('bnkSys') ? { z: 'red', allow: 0, lim: `±${L('bnkSys')}°(${n} F/L PRES)`, id: 'bnkSys' } : null]);
+      out.push([`FLP${n}A`, `${n} F/L PRES 기압고도`, pa, 'ft', pa > L('paBp') ? { z: 'red', allow: 0, lim: `${L('paBp').toLocaleString()} ft(${n} F/L PRES)`, id: 'paBp' } : null]);
+    });
+    // 1 · 2 FUEL LOW — 착륙(전파고도 K5.fuelLowAgl ft 아래)에서 피치 10° 안(시간 조건 없음)
+    const fl = [1, 2].filter(n => fuelLow(n));
+    if (fl.length) {
+      let agl = 9999; try { agl = radarAltFt(); } catch (e) { _swallow(e); }
+      if (agl <= K5.fuelLowAgl) out.push(['FLOWP', `${fl.join(' · ')} FUEL LOW 착륙 피치`, Math.abs(pit), '°', Math.abs(pit) > L('pitFuelLow') ? { z: 'red', allow: 0, lim: `±${L('pitFuelLow')}°(FUEL LOW 착륙)`, id: 'pitFuelLow' } : null]);
+    }
     // 와이퍼 — 110 KIAS 넘어 돌린다
     let wp = 'OFF'; try { wp = ovhdGet('wiper') || 'OFF'; } catch (e) { _swallow(e); }
     const wOn = wp === 'LOW' || wp === 'HI';
@@ -408,10 +444,9 @@
       const grps = [...new Set(KUH_LIM_ROWS.map(r => r[1]))];
       body = `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">${grps.map(g => `<button class="sim-btn${_klGrp === g ? ' on' : ''}" data-kl="grp:${escHtml(g)}">${escHtml(g)}</button>`).join('')}</div>` +
         `<table class="kl-tbl"><tr><th>항목</th><th>값</th><th>출처</th><th>비고</th></tr>${KUH_LIM_ROWS.filter(r => r[1] === _klGrp).map(([id, , name, v, unit, sec, note]) => {
-          const s = KUH_LIM_SRC[id] || {};
-          return `<tr><td>${escHtml(name)}</td><td><b>${typeof v === 'number' ? v.toLocaleString() : escHtml(String(v))}</b> ${escHtml(unit)}</td><td style="font-size:11px">${escHtml(sec)} · 쪽 ${escHtml(s.page || '—')} · 개정 ${escHtml(s.rev || '—')}</td><td style="font-size:11px">${escHtml(note || '')}</td></tr>`;
+          return `<tr><td>${escHtml(name)}</td><td><b>${typeof v === 'number' ? v.toLocaleString() : escHtml(String(v))}</b> ${escHtml(unit)}</td><td style="font-size:11px">${escHtml(_kSrcCell(id, sec))}</td><td style="font-size:11px">${escHtml(note || '')}</td></tr>`;
         }).join('')}</table>` +
-        `<div class="set-note">출처: ${escHtml(KUH_LIM_META.doc)} — ${escHtml(KUH_LIM_META.from)} · 확인 ${KUH_LIM_META.checked}. 쪽 · 개정은 원본 교범으로 확인해 적습니다(js/36f-kuhlim.js KUH_LIM_SRC). 실제 운용은 원본 교범을 따릅니다.</div>`;
+        `<div class="set-note">출처: ${escHtml(KUH_LIM_META.doc)} — ${escHtml(KUH_LIM_META.from)} · 확인 ${KUH_LIM_META.checked}<br>개정: ${escHtml(KUH_LIM_META.hist)}<br>쪽은 그 절의 쪽 범위입니다 — 정확한 쪽은 원본 교범으로 확인해 적습니다(js/36f-kuhlim.js KUH_LIM_SRC). 실제 운용은 원본 교범을 따릅니다.</div>`;
     }
     const html = `<div class="set-box diag-box"><div class="set-bar"><b>📖 교범 한계 · 초과 기록(흰수리)</b><button class="sim-btn" data-kl="x">✕</button></div><div style="margin:6px 0">${tabs}</div>${body}</div>`;
     if (w._h !== html) { w._h = html; w.innerHTML = html; }
