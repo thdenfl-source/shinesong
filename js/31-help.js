@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'CDU 실기 메뉴 3 — Checklist 탭 · 노브 · Go to Next · Options · Audio ICS · Intercom ACP · 계통 세부 · W&B FOB SYNC · PERF D10M · MCP', ['Checklist — 위 탭 CAS · EMER · NORMAL · SPECIAL · 오른쪽 큰 노브로 항목을 옮기고(청록 테) 작은 노브 누름으로 체크 · 다 끝나면 하늘색 Go to Next Checklist?(마지막이면 CHECKLIST COMPLETE) · ☰ Options(다음 점검표 묻기 켜고 끄기 · 모든 체크 지우기)',
+    'Audio — ICS(기내 통화) 줄: 감청 켜고 끄기 · 음량(Intercom 과 같다) · 누르면 Intercom 창 / Intercom — ACP1 기장 · ACP2 부기장 · ACP3 승무원 고르기(User 칸에 보인다)',
+    'CNS 막대 COM — 실기처럼 대기(STBY) 위 · 활성 아래 · RX/TX 표시는 아래쪽',
+    'Aircraft Status — 연료 셀(Feed 1 · 2 · AFT · F5 · FWD · I-AUX L · R) · SOV 1 · 2 · 부스트 펌프 · 이송 · F5 · 좌우 피토 히터 · 엔진 1 · 2 방빙(스위치는 UPPER 창 그대로) / Engines — ETF(엔진 토크 계수) 줄과 − ＋(흰수리)',
+    'W&B(흰수리) — 연료를 ± 100 lb 로 넣고, FQMS 와 50 lb 넘게 다르면 주황 FOB SYNC NEEDED · FOB SYNC 로 FQMS 값에 맞춘다 / PERF TQ-L — D30M · D10M · MCP(MGB 연속) · S10M · S2.5M']],
   ['2026-12-12', 'CDU 실기 메뉴 2 — Map Selection · Map Settings · Flight Plan 옵션 · PROC · Airport 탭 · User Waypoint', ['Map Selection(홈 Map — VFR · IFR Low 지도 · 위성/거리 바탕 · Map Settings) · Map Settings 4탭(Sensor · Aviation · Land · Other) — 방향 North Up · Track Up(TRK↑) · Heading Up · 지도 상세 Most/DCLTR1/DCLTR2/Least · PFD 지도와 동기(Map Sync)',
     '지도 그리기 — 속도 벡터 OFF · 30초 · 60초 · 2 · 5 · 10 · 20분 · 연료 범위 원(전체 · 예비 30분) · 바람 화살표 · 지형(ABS · REL) · 교통 숨김 · 뇌우 · 낙뢰 / MFD 위 줄 TOD 까지 시간 · VNAV 창 Time to TOD',
     'Flight Plan 웨이포인트 옵션 — Insert Before · After · Airway · Along Track(앞뒤 NM 점) · Fly Over(FO) · Remove(여러 점 한꺼번에) / FPL 옵션 — 이름 · Store · Catalog(활성 · 예비 · .fpl 내보내기) · Closest Point · TEMP COMP(저온 보정 · ICAO Doc 8168) · Standby 보기 · 100점 상한',

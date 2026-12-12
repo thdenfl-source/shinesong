@@ -119,10 +119,67 @@ function _clRoot() { const C = cduClSet(); return { name:'CHECK LIST', children:
 function _clNode() { let n = _clRoot(); for (const i of clPath) n = (n.children||[])[i]; return n || _clRoot(); }
 function _clColor() { return clPath.length ? (_clRoot().children[clPath[0]].color || '#00e5ff') : '#00e5ff'; }
 let _clFrom = 'ACSYS';        // 체크리스트를 연 자리 — Aircraft Systems(확장 홈) · 홈(실기 홈 15 — 09j-cdu-gtc.js)
-function clOpen(from)  { _clFrom = from === 'HOME' ? 'HOME' : 'ACSYS'; clPath = []; switchMode('CHECKLIST'); }
-function clInto(i) { clPath.push(i); switchMode('CHECKLIST'); }
+function clOpen(from)  { _clFrom = from === 'HOME' ? 'HOME' : 'ACSYS'; clPath = []; clCur = 0; switchMode('CHECKLIST'); }
+function clInto(i) { clPath.push(i); clCur = 0; switchMode('CHECKLIST'); }
+// ── 실기 점검표(FLM 7.15 · 사용자 자료 CDU 메뉴 트리) — 탭 CAS · EMER · NORMAL(+ 앱의 SPECIAL) · Checklist Options ·
+//    오른쪽 큰 노브로 항목 이동 · 누름으로 체크 · 다 끝나면 하늘색 'Go to Next Checklist?' — 교범이 우선
+let clCur = 0;                // 노브 커서(체크할 항목 순번 · 끝 = Go to Next)
+const clOpt = { next: true }; // Options — 다 끝나면 다음 점검표를 묻기
+const CL_TABS = [['CAS', null], ['EMER', 2], ['NORMAL', 0], ['SPECIAL', 1]];   // _clRoot().children = [normal, special, emerg]
+function clTab(t) {
+  const T = CL_TABS.find(x => x[0] === t); if (!T) return;
+  if (T[1] == null) { switchMode('CAS_LIST'); return; }
+  clPath = [T[1]]; clCur = 0; switchMode('CHECKLIST');
+}
+function _clTabsHtml(active) {
+  return `<div class="cdu-tabs gt-nr-tabs" data-cl-tabs="1" style="margin-bottom:6px">${CL_TABS.map(([t, i]) =>
+    `<div class="cdu-tab${t === active ? ' active' : ''}" data-act="clTab" data-arg='["${t}"]'>${t}</div>`).join('')}</div>`;
+}
+function _clTabNow() { if (!clPath.length) return ''; const T = CL_TABS.find(x => x[1] === clPath[0]); return T ? T[0] : ''; }
+function _clDoneLeaf(node) {     // 체크할 항목 순번 · 다 끝났나
+  const idx = []; (node.items || []).forEach((it, i) => { if (!it.startsWith('› ')) idx.push(i); });
+  const done = idx.every(i => clChecked[clPath.join('.') + '#' + i] || (typeof clAutoState === 'function' && (clAutoState(node.items[i]) || {}).ok));
+  return { idx, done };
+}
+function clNext() { clCur = 0; clSibling(1); }
+function clOptOpen() { switchMode('CL_OPT'); }
+function clOptSet(k) { if (k === 'next') clOpt.next = !clOpt.next; else if (k === 'resetAll') { Object.keys(clChecked).forEach(x => delete clChecked[x]); clCur = 0; cduNotify('모든 점검표 체크를 지웠습니다'); } switchMode('CL_OPT'); }
+function renderClOptScreen(container, footer, title) {
+  title.innerText = 'Checklist Options';
+  const n = Object.values(clChecked).filter(Boolean).length;
+  const b = (lbl, a, on, sub) => `<div class="item-btn ${on ? 'on' : ''}" ${a} style="height:44px;font-size:11px;margin-bottom:6px">${lbl}${sub ? `<span style="font-size:9px;color:#9ab">${sub}</span>` : ''}<div class="status-line"></div></div>`;
+  container.innerHTML = `<div style="padding:6px 4px">` +
+    b('Go to Next Checklist?', `data-act="clOptSet" data-arg='["next"]'`, clOpt.next, clOpt.next ? '다 끝나면 다음 점검표를 묻는다' : '묻지 않는다') +
+    b('Reset All Checklists', `data-act="clOptSet" data-arg='["resetAll"]'`, false, `체크 ${n}개`) +
+    `<div style="color:#789;font-size:10px;line-height:1.5;margin-top:8px">오른쪽 <b>큰 노브</b>를 돌려 항목을 옮기고 <b>작은 노브를 누르면</b> 체크합니다. CAS 탭은 승인하지 않은 경고 · 주의를 청색 테두리로 보입니다. <b style="color:#ffb000">교범(FLM)이 우선합니다.</b></div></div>`;
+  footer.innerHTML = cduFooter("switchMode('CHECKLIST')");
+}
+// 오른쪽 노브 — 18-system.js cduKnobOp 걸이 'cduKnob'
+appHook('cduKnob', (done, k, op, a) => {
+  if (done || k !== 'R' || currentMode !== 'CHECKLIST') return done;
+  const node = _clNode(); if (!node || node.children) return done;
+  const { idx, done: all } = _clDoneLeaf(node), nx = clOpt.next && all && _clHasNext();
+  const max = idx.length - (nx ? 0 : 1);
+  if (op === 'rot' || op === 'rotIn') { clCur = Math.max(0, Math.min(max, clCur + (a > 0 ? 1 : -1))); switchMode('CHECKLIST'); return true; }
+  if (op === 'push') { if (clCur >= idx.length) { if (nx) clNext(); } else clToggle(idx[clCur]); return true; }
+  return done;
+});
+// 기능 찾기(65-find → gtFind) — CDU 를 보이고 그 화면으로(09k gtFind 가 cduGo('cdu') 를 먼저 부른다)
+appHook('gtFind', (f, what) => f || {
+  CL: () => clTab('NORMAL'), CLOPT: () => { clOpen('HOME'); clOptOpen(); }, AUDIO: () => switchMode('AUDIO'), INTERCOM: () => switchMode('INTERCOM'),
+  ACSTAT: () => acSysOpen('asys_status'), ENG: () => acSysOpen('asys_eng'), WB: () => { switchMode('PERF'); perfSetTab(KUH_HUMS ? 'W/B' : 'Config'); },
+}[what]);
+function _clHasNext() { if (!clPath.length) return false; const p = _clParent(); return !!(p.children && clPath[clPath.length - 1] < p.children.length - 1); }
 function clBack()  { if (clPath.length) { clPath.pop(); switchMode('CHECKLIST'); } else { switchMode(_clFrom); } }   // 맨 위에서 Back — 연 자리로
-function clToggle(i) { const k = clPath.join('.') + '#' + i; clChecked[k] = !clChecked[k]; switchMode('CHECKLIST'); }
+function clToggle(i) {
+  const k = clPath.join('.') + '#' + i; clChecked[k] = !clChecked[k];
+  const node = _clNode();
+  if (node && !node.children) {   // 체크하면 커서는 다음 항목으로(다 끝나면 Go to Next 로)
+    const { idx } = _clDoneLeaf(node), at = idx.indexOf(+i);
+    if (at >= 0) clCur = clChecked[k] ? Math.min(idx.length, at + 1) : at;
+  }
+  switchMode('CHECKLIST');
+}
 function clResetLeaf() { const p = clPath.join('.'); Object.keys(clChecked).forEach(k => { if (k.startsWith(p + '#')) delete clChecked[k]; }); switchMode('CHECKLIST'); }
 function _clParent() { let n = _clRoot(); for (let i = 0; i < clPath.length - 1; i++) n = n.children[clPath[i]]; return n; }
 // 같은 단계의 이전/다음 형제 항목으로 이동
@@ -132,7 +189,7 @@ function clSibling(dir) {
   const cur = clPath[clPath.length - 1];
   const nx = cur + dir;
   if (parent.children && nx >= 0 && nx < parent.children.length) {
-    clPath[clPath.length - 1] = nx;
+    clPath[clPath.length - 1] = nx; clCur = 0;
     switchMode('CHECKLIST');
   }
 }
@@ -158,7 +215,7 @@ function renderCasListScreen(container, footer, title) {
     const rows = _casRows();
     _casSig = rows.map(m => m.t + (m.ack ? 1 : 0)).join('|');
     const lv = ['', 'WARNING', 'CAUTION', 'ADVISORY'];
-    container.innerHTML = (rows.length ? rows.map(m => {
+    container.innerHTML = _clTabsHtml('CAS') + (rows.length ? rows.map(m => {
         const un = !m.ack && m.lvl < 3;
         return `<div class="cas-row" data-lvl="${m.lvl}" data-un="${un ? 1 : 0}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 9px;margin-bottom:4px;background:#000;` +
             `border:${un ? '2px solid #2a8cff' : '1px solid #222'};border-radius:3px;">` +
@@ -225,10 +282,12 @@ function renderChecklistScreen(container, footer, title) {
         `<div><div style="color:#fff;font-size:12px;font-weight:bold;">CAS</div><div style="color:#567;font-size:9px;margin-top:1px;">메시지 ${n}개${un ? ` · 승인 대기 ${un}` : ''}</div></div>` +
         `<div style="color:#2a8cff;font-size:14px;">›</div></div>`;
     }
-    container.innerHTML = crumbBar + sibBar + casBtn + listHtml;
+    container.innerHTML = (clPath.length <= 1 ? _clTabsHtml(_clTabNow()) : '') + crumbBar + sibBar + casBtn + listHtml;
   } else {
     // 체크리스트 항목 화면
     let idx = 0;
+    const L = _clDoneLeaf(node); if (clCur > L.idx.length) clCur = L.idx.length;
+    const curI = L.idx[clCur];
     const rows = (node.items || []).map((it, i) => {
       if (it.startsWith('› ')) {
         return `<div style="color:#ffcc44;font-size:10px;font-style:italic;margin:6px 2px 2px;letter-spacing:0.3px;">${it.slice(2)}</div>`;
@@ -242,8 +301,9 @@ function renderChecklistScreen(container, footer, title) {
       // Memory Items(교범 3.1.2 밑줄 항목 · 교범 보완 ⑤) — 밑줄 + MEM 표 · 🎯 EP 채점의 즉시 조치
       const mem = Array.isArray(node.mem) && node.mem.includes(i);
       const memTag = mem ? `<span data-cl-mem="1" style="margin-right:5px;font-size:8px;font-weight:bold;padding:0 3px;border-radius:2px;background:#ff5555;color:#000;vertical-align:1px;">MEM</span>` : '';
-      return `<div data-act="clToggle" data-arg='[${i}]' style="display:flex;align-items:center;gap:8px;` +
-        `padding:7px 8px;margin-bottom:3px;border:1px solid ${done ? col : '#1e2630'};border-radius:4px;` +
+      const cur = i === curI;
+      return `<div data-act="clToggle" data-arg='[${i}]' ${cur ? 'data-cl-cur="1" ' : ''}style="display:flex;align-items:center;gap:8px;` +
+        `padding:7px 8px;margin-bottom:3px;border:${cur ? '2px solid #2fe0e0' : '1px solid ' + (done ? col : '#1e2630')};border-radius:4px;` +
         `background:${done ? col+'18' : '#0a1116'};cursor:pointer;">` +
         `<div style="flex:0 0 18px;width:18px;height:18px;border-radius:3px;border:1.5px solid ${done ? col : '#3a4653'};` +
         `display:flex;align-items:center;justify-content:center;color:${col};font-size:12px;font-weight:bold;">${done ? '✓' : ''}</div>` +
@@ -252,10 +312,19 @@ function renderChecklistScreen(container, footer, title) {
     }).join('');
     const resetBtn = `<div data-act="clResetLeaf" style="text-align:right;margin-bottom:6px;">` +
       `<span style="display:inline-block;color:#ff8877;font-size:9px;border:1px solid #5a2a2a;border-radius:3px;padding:3px 9px;cursor:pointer;">전체 해제</span></div>`;
-    container.innerHTML = crumbBar + sibBar + resetBtn + rows;
+    // 다 끝나면 — 하늘색 'Go to Next Checklist?'(Options 에서 끌 수 있다) · 마지막이면 완료
+    let nextBtn = '';
+    if (L.done && L.idx.length) {
+      const p = _clParent(), c = clPath[clPath.length - 1], nn = p.children && p.children[c + 1];
+      nextBtn = clOpt.next && nn
+        ? `<div data-act="clNext" data-cl-next="1" style="margin-top:8px;padding:9px;border:${clCur >= L.idx.length ? '2px solid #fff' : '1px solid #2fe0e0'};border-radius:5px;background:#0b3a44;color:#9ff3ff;text-align:center;cursor:pointer;font-weight:bold;font-size:12px">Go to Next Checklist?<div style="font-size:9px;color:#cfe;font-weight:normal">${nn.name}</div></div>`
+        : `<div style="margin-top:8px;padding:7px;border:1px solid #2e7d32;border-radius:5px;color:#7dff3a;text-align:center;font-size:11px">CHECKLIST COMPLETE</div>`;
+    }
+    container.innerHTML = (clPath.length === 1 ? _clTabsHtml(_clTabNow()) : '') + crumbBar + sibBar + resetBtn + rows + nextBtn;
+    setTimeout(() => { const el = document.querySelector('#mainContentArea [data-cl-cur="1"], #mainContentArea [data-cl-next="1"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }, 0);
   }
 
-  footer.innerHTML = cduFooter(clBack);
+  footer.innerHTML = cduFooter(clBack, `<div class="nav-btn" data-act="clOptOpen" title="Checklist Options"><span>☰</span>Options</div>`);
 }
 
 

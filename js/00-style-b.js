@@ -348,8 +348,9 @@
         .freq-stby { color: #fff; font-size: 10px; font-weight: bold; cursor: pointer; }
         /* CNS 막대(KUH-1CG FLM 7.15) — 활성 COM 초록 · 노브로 맞추는 대기 연청록 · 다른 대기 흰색 · 스켈치 꺼짐 RX · 송신 TX · 볼륨 */
         .cns-com .freq-act { color: var(--text-green); }
+        .cns-com .header-label { order: -3; } .cns-com .freq-stby { order: -2; } .cns-com .swap-arrow { order: -1; }   /* 실기 — 대기(STBY) 위 · ↕ · 활성 아래 */
         .freq-stby.tune { color: #9ff3ff; }
-        .cns-rx { position: absolute; right: 2px; top: 12px; font-size: 7px; font-weight: bold; color: #fff; line-height: 1; pointer-events: none; }
+        .cns-rx { position: absolute; right: 2px; bottom: 6px; font-size: 7px; font-weight: bold; color: #fff; line-height: 1; pointer-events: none; }
         .cns-rx.tx { color: #000; background: #fff; padding: 0 1px; border-radius: 1px; }
         .cns-vol { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; display: none; background: #0a2a30; color: #9ff3ff; font-size: 8px; font-weight: bold; text-align: center; line-height: 12px; pointer-events: none; }
         .cns-vol.on { display: block; }

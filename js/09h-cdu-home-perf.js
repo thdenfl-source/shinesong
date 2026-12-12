@@ -210,14 +210,16 @@ function perfExt() {
     const wt = perfGwNow(), tow = parseFloat(perfData.weight) || PERF_WT0, alt = parseFloat(perfData.alt) || 0, temp = parseFloat(perfData.temp);
     const oat = Number.isFinite(temp) ? temp : 15, K = KUH_HUMS, MG = TUNE.kuhFlm.mgb;
     if (K) perfCfg.eaux = kuhEaftOn();
-    const base = { D30M: +perfResults.mta30, S10M: +perfResults.mta10, 'S2.5M': +perfResults.mta25 }[perfCfg.tql];
+    // TQ-L — D30M · D10M · MCP 는 두 엔진(AEO) · S10M · S2.5M 은 한 엔진(OEI). D10M 은 따로 받은 교범 도표가 없어 D30M 엔진 표 ·
+    //   MCP 는 D30M 엔진 표를 MGB 연속 한계(aeoCont)로 묶는다(사용자 자료 CDU 메뉴 트리 PERF > Config > TQ-L)
+    const base = { D30M: +perfResults.mta30, D10M: +perfResults.mta30, MCP: +perfResults.mta30, S10M: +perfResults.mta10, 'S2.5M': +perfResults.mta25 }[perfCfg.tql];
     const pen = -((perfCfg.ai ? 14 : 0) + (perfCfg.ecs ? 4 : 0));   // 방빙 −14 · 히터 −4(둘 다 −18 — 교범 4.2)
     const tr = K ? kuhTqRatio(oat) : 1;   // ATF/ETF 토크 계수
     const eng = (Number.isFinite(base) ? base : 0) * tr + pen;
-    const mgb = K ? MG[{ D30M: 'aeo5', S10M: 'oeiCont', 'S2.5M': 'oei25' }[perfCfg.tql]] : Infinity;
+    const mgb = K ? MG[{ D30M: 'aeo5', D10M: 'aeo5', MCP: 'aeoCont', S10M: 'oeiCont', 'S2.5M': 'oei25' }[perfCfg.tql]] : Infinity;
     const mta = Math.min(eng, mgb), mgbCap = eng > mgb;   // 엔진이 더 낼 수 있어도 주 기어박스 한계까지(교범 4.9 MFD 예 — 엔진 117% · MTA 114%)
     // 흰수리 S10M · S2.5M — 한 엔진 정격(남은 엔진 하나의 토크 %) · 호버 요구 토크는 두 배(oeiX)로 견준다
-    const oeiX = K && perfCfg.tql !== 'D30M' ? 2 : 1;
+    const oeiX = K && /^S/.test(perfCfg.tql) ? 2 : 1;
     const ige10 = +perfResults.ige, oge10 = +perfResults.oge;
     const KH = K ? kuhHovAdj(ige10, oge10) : null;   // 흰수리 — 착빙 뒤 +4% · 바퀴 높이의 IGE
     const ige = (KH ? KH.ige : ige10) * oeiX, oge = (KH ? KH.oge : oge10) * oeiX;
@@ -304,7 +306,7 @@ function renderPerfScreen(container, footer, title) {
             (K ? `<div style="display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10px"><span style="flex:1;color:#9ab">ATF/ETF ${kuhFlm.atf.toFixed(2)} → TQ RATIO <b style="color:var(--text-cyan)">${P.tr.toFixed(3)}</b></span>` +
                 `<div class="item-btn" data-act="kuhAtfStep" data-arg='[-0.01]' style="width:30px;height:26px">−</div><div class="item-btn" data-act="kuhAtfStep" data-arg='[0.01]' style="width:30px;height:26px">+</div>` +
                 `<div class="item-btn ${kuhFlm.ias ? 'on' : ''}" data-act="kuhIasToggle" style="width:74px;height:26px;font-size:9px">IAS CORR 7-18<div class="status-line"></div></div></div>` : '') +
-            `<div style="color:#567;font-size:9px;margin:8px 0 4px">TQ-L${K ? '(S10M · S2.5M — 한 엔진 정격 · 호버 요구 ×2)' : ''}</div><div style="display:flex;gap:5px">${['D30M', 'S10M', 'S2.5M'].map(m => `<div class="item-btn ${perfCfg.tql === m ? 'on' : ''}" data-act="perfCfgSet" data-arg='["tql","${m}"]' style="flex:1;height:30px;font-size:10px">${m}<div class="status-line"></div></div>`).join('')}</div>` +
+            `<div style="color:#567;font-size:9px;margin:8px 0 4px">TQ-L${K ? '(S10M · S2.5M — 한 엔진 정격 · 호버 요구 ×2 · MCP — MGB 연속 · D10M — D30M 엔진 표)' : ''}</div><div style="display:flex;gap:4px">${(K ? ['D30M', 'D10M', 'MCP', 'S10M', 'S2.5M'] : ['D30M', 'S10M', 'S2.5M']).map(m => `<div class="item-btn ${perfCfg.tql === m ? 'on' : ''}" data-act="perfCfgSet" data-arg='["tql","${m}"]' style="flex:1;height:30px;font-size:${K ? 9 : 10}px">${m}<div class="status-line"></div></div>`).join('')}</div>` +
             (K ? `<div style="color:#567;font-size:9px;margin:8px 0 4px">Exterior · Drag ΔF <b id="perf-df" style="color:var(--text-cyan)">${sq(P.drag)}</b> sq ft</div>` +
                 `<div style="display:flex;gap:5px">${togF('eaux', 'E-AUX')}${togF('srch', 'SRCH LT')}${togF('hoist', 'E.HOIST')}</div>` +
                 `<div style="display:flex;gap:5px;margin-top:4px">${togF('efsX', 'EFS OFF')}${togF('flirX', 'FLIR OFF')}${togF('cmdsX', 'CMDS OFF')}</div>` +
