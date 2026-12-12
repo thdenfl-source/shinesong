@@ -348,6 +348,16 @@ async function part2(page, t) {
   const c2 = await chartRound(page, D);
   t.ok(c2.id === 'pdfViewerOverlay' && !c2.park && !c2.cov && c2.closed && c2.back === 'cdu-scaler',
     `Cockpit Mode — 차트도 기기에 · 기기에서 닫으면 PC · 기기 모두 CDU(기기 ${c2.id}/${c2.pg} · 보관 ${c2.park} · 가림 ${c2.cov || '없음'} · PC 닫힘 ${c2.pcMs}ms · 뒤 ${c2.back}${c2.why})`);
+  // 그릇(뿌리)을 만든 판과 다른 판의 조각이 그릇 없이 오면 — 붙이지 않고 통째로 다시 달라고 한다(2026-12-12 CI 에서 차트 그릇에 CDU 조각이 붙어 멈췄다)
+  const guard = await vw.evaluate(() => {
+    const k = { n: rv.n, html: rv.html, needT: rv.needT, pg: rv.g && rv.g.pg };
+    rv.needT = 0;
+    rvFrame({ t: 'f', s: rv.s, pg: k.pg === 'chart' ? 'cdu' : 'chart', n: rv.n + 1, a: 0, b: 0, d: 'x' });
+    const r = { asked: rv.needT > 0, kept: rv.n === k.n && rv.html === k.html, pg: k.pg };
+    if (!r.asked) rv.needT = k.needT;
+    return r;
+  });
+  t.ok(guard.asked && guard.kept, `기기 — 그릇(${guard.pg})과 다른 판의 조각은 붙이지 않고 통째로 다시 달라고 한다(다시 달라 ${guard.asked} · 그대로 ${guard.kept})`);
   await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
   await vw.evaluate(() => rvSwitch('map'));
   await waitDev('map-wrap');

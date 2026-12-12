@@ -85,6 +85,9 @@ function rvFrame(m) {
   if (m.full) html = String(m.html || '');
   else {
     if (m.n !== rv.n + 1 || !rv.html) { rvNeed(); return; }   // 앞 장을 놓쳤다 — 통째로 다시
+    // 그릇(뿌리)을 만든 판과 다른 판의 조각 — PC 는 판을 바꾸면 늘 그릇과 함께 통째로 보내니, 이렇게 오면 기기가 판을 놓친 것이다
+    //   (바쁜 CI 에서 차트를 닫은 뒤 CDU 조각이 차트 그릇에 붙어 기기가 차트에 멈췄다 — tests/flaky.md '기기 분리 — Cockpit Mode 차트')
+    if (!m.g && (!rv.g || (rv.g.pg || '') !== (m.pg || ''))) { rvNeed(); return; }
     html = rv.html.slice(0, m.a) + String(m.d || '') + rv.html.slice(rv.html.length - m.b);
   }
   rv.n = m.n; rv.html = html; rv.pg = m.pg || '';

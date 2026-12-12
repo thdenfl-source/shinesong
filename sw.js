@@ -190,7 +190,7 @@ const HASH = {
   "./js/73-feedback.js": "3cee9f6ad0d8",
   "./js/74-relay.js": "84b97cf7639f",
   "./js/76-keys.js": "ac07b8761b64",
-  "./js/remote-view.js": "a6c33903d2ed",
+  "./js/remote-view.js": "d28273519fe3",
   "./vendor/pdf.min.js": "5b5799e6f8c6",
   "./vendor/jszip.min.js": "acc7e41455a8",
   "./vendor/qrcode.js": "18ae399f8118",
