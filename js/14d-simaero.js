@@ -61,6 +61,7 @@ function aeroPre(dt, onGnd) {
 //   조종사가 조종간 · 페달로 계속 잡아 줘야 한다. AP 를 하나라도 다시 켜면 2초 동안 풀린다.
 function aeroUnaugOn(onGnd) {
   if (onGnd || !simModeOn || gspdOn || !(aeroP('unP') > 0)) return false;
+  if (acB206()) return true;   // Bell 206 · R22 — AFCS · SAS 가 없다(늘 무안정 · 흰수리 AP OFF 의 20% — 00-params aeroAc)
   try { const A = afcsAxes(); return !!(A.apOff || A.fail); } catch (e) { _swallow(e); return false; }
 }
 function aeroUnaugStep(dt, onGnd) {

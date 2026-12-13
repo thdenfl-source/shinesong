@@ -194,10 +194,13 @@ export async function run(page, t) {
 
   // ── Bell 206 · R22 — 자세에 따른 속도 출렁임 없음(팬더 조종감) — 조종간 펄스 뒤 장주기 진동 없이 그 속도로 돌아온다 ──
   const swing = () => page.evaluate(`(() => { ${PREP}
+    const A = TUNE.aeroAc[AC_TYPE], un = { unP: A.unP, unR: A.unR, unNz: A.unNz, unYaw: A.unYaw };
+    Object.assign(A, { unP: 0, unR: 0, unNz: 0, unYaw: 0 });   // 장주기 진동만 잰다 — Bell · R22 늘 무안정(자세가 벗어남)은 'AP OFF 무안정' 검사가 본다
     (${SIM_SETUP_SRC})(); joyAxes.coll = { i: 3, inv: false, abs: true };
     aero.slowT = 9; aero.ph = 0; aero.phv = 0; hold(90); S.alt = 3000; _ax(1, 0); fly(4);
     const s0 = S.spd; _ax(1, 0.1); fly(3); _ax(1, 0);
     let ph = 0, lo = 1e9; for (let i = 0; i < 30; i++) { fly(1); ph = Math.max(ph, Math.abs(aero.ph)); if (i > 5) lo = Math.min(lo, S.spd); }
+    Object.assign(A, un);
     return { ph, under: s0 - lo, end: Math.abs(S.spd - s0), k: aeroP('phK') + aeroP('phHiK') }; })()`);
   const SR = await swing();
   page = await reopenApp(page, { ac: 'b206' });
