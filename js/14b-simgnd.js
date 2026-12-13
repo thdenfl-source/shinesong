@@ -612,6 +612,8 @@ function simFly(dt) {
   const avail = simEngAvail();
   let demand = Math.max(0, tTgt + trTq);
   if (!cfg || vert) demand = Math.min(demand, avail);
+  // AFCS 가 컬렉티브를 쥐고 있으면(4축) 기종 토크 한계에서 멈춘다(걸이 'afcsTqLim' — 63g S-92 Vy 이상 86%) — 손 레버는 막지 않는다
+  if (vert) demand = appHookPipe('afcsTqLim', demand);
   const U = Math.max(0, demand - avail);                       // 엔진이 못 내는 몫
   tTgt = Math.min(demand, avail);                               // 엔진 토크(계기)
   // NR — 오토로테이션 강하가 자리 잡은 정도(wA)만큼 바람이 로터를 돌린다

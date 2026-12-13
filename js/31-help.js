@@ -106,6 +106,8 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-13', 'S-92 AFCS — 4축 토크 한계 86%(Vy 이상)', ['컬렉티브가 AFCS 에 결합(ALT · VS · RALT · GS 등 · 4축)되어 있으면 IAS 가 Vy(80kt) 이상일 때 AFCS 가 토크를 86% 위로 올리지 않습니다 — 모자라면 상승이 느려지거나 고도가 조금 빠집니다',
+    'Vy 아래 · 한 엔진(OEI) · 손으로 레버를 쓸 때는 이 한계로 막지 않습니다(엔진 · 계기 한계는 그대로)']],
   ['2026-12-13', 'S-92 SAR AFCS — APP1 · APP2 · MOT · ATPT · VHLD · PHLD · CHOV · DPT/GA', ['SAR 접근 — 선(The Line · 2.77ft/kt): 선보다 높으면 속도 지키고 500fpm 강하 · 낮으면 높이 지키고 감속 · 선 위면 1.2kt/s 감속하며 따라 내려감 · APP1 은 80kt · 200ft · APP2 는 지상속도 0 · 호버 높이(50~150ft) 뒤 VHLD(PLUNGE 면 PHLD)',
     'MOT — 누른 자리 표시 · 바람 아래로 80kt · 200ft → 왼쪽 선회 → 바람 안고 최종 · 표적 50m 뒤 · 왼쪽에서 PHLD · ATPT — HOOK(MRK) 이나 FMS 다음 지점까지 1.8kt/s 감속해 표적 위 PHLD(너무 가까우면 안 걸림)',
     '호버 — VHLD(지상속도 앞 50 · 뒤 25 · 옆 25kt · 트림 비프 1kt) · PHLD(멈춘 자리 · PLUNGE 1초) · CHOV(객실 승무원 호버 그립 ±15kt · HOVER 등) · 사이클릭 DPT/GA — 65kt 까지 가속 · 200fpm → GA 80 KIAS · 750fpm',
