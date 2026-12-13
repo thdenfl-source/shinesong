@@ -56,10 +56,10 @@ export async function run(page, t) {
     o.back = { spd: S.spd, lim: aeroCycBackKt(), cyc: aero.cyc, warn: aeroWarns().map(w => w[0]).join(',') };
     _ax(1, 0); window.kuhWbCalc = wb; aero.slowT = 9; fly(1);
     return o; })()`);
-  t.ok(C.fwd.cyc === 'FWD' && C.fwd.spd <= C.fwd.lim + 1 && C.fwd.warn.includes('CYCLIC FWD LIMIT'),
-    `뒤 한계 무게중심 · 조종간 끝까지 앞 — ${C.fwd.spd.toFixed(1)}kt(한계 ${C.fwd.lim.toFixed(0)}) · 자세는 조종간대로 ${C.fwd.pit.toFixed(1)}° · PFD ${C.fwd.warn}`);
-  t.ok(C.back.cyc === 'AFT' && C.back.spd >= C.back.lim - 1 && C.back.warn.includes('CYCLIC AFT LIMIT'),
-    `앞 한계 무게중심 · 조종간 끝까지 뒤 — 후진 ${C.back.spd.toFixed(1)}kt 에서 멈춘다(한계 ${C.back.lim.toFixed(0)}) · PFD ${C.back.warn}`);
+  t.ok(C.fwd.cyc === 'FWD' && C.fwd.spd <= C.fwd.lim + 1 && !/CYCLIC/.test(C.fwd.warn),   // 사이클릭 한계 경고문은 띄우지 않는다(2026-12) — 속도만 막힌다
+    `뒤 한계 무게중심 · 조종간 끝까지 앞 — ${C.fwd.spd.toFixed(1)}kt(한계 ${C.fwd.lim.toFixed(0)}) · 자세는 조종간대로 ${C.fwd.pit.toFixed(1)}° · PFD 경고문 없음(${C.fwd.warn || '—'})`);
+  t.ok(C.back.cyc === 'AFT' && C.back.spd >= C.back.lim - 1 && !/CYCLIC/.test(C.back.warn),
+    `앞 한계 무게중심 · 조종간 끝까지 뒤 — 후진 ${C.back.spd.toFixed(1)}kt 에서 멈춘다(한계 ${C.back.lim.toFixed(0)}) · PFD 경고문 없음(${C.back.warn || '—'})`);
 
   // ── ⑨ AFCS 없이(AP 둘 다 OFF) 장주기 피치 진동 — 펄스 뒤 출렁이다 가라앉는다 · AP 면 없다 ──
   const P = await page.evaluate(`(() => { ${PREP}

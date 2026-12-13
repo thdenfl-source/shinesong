@@ -16,7 +16,7 @@
 // ─────────────────────────────────────────────────────────────
 
 function aeroP(k) { const A = TUNE.aeroAc && TUNE.aeroAc[AC_TYPE]; return A && Number.isFinite(A[k]) ? A[k] : TUNE.aero[k]; }
-const aero = { cgN: 0, aug: 1, slowT: 9, ph: 0, phv: 0, beta: 0, n: 1, vs0: null, cyc: '', cycNote: 0, w: 0, wTgt: 0, wApplied: 0, turb: 0, terrT: 9, terrNote: -1e9,
+const aero = { cgN: 0, aug: 1, slowT: 9, ph: 0, phv: 0, beta: 0, n: 1, vs0: null, cyc: '', w: 0, wTgt: 0, wApplied: 0, turb: 0, terrT: 9, terrNote: -1e9,
                availOk: true, eng: null, res: null, auto: null, autoT: 9,
                unOn: false, uP: 0, uR: 0, uY: 0, uRefP: 0, uRefR: 0, uNp: 0, uNr: 0, uNy: 0 };
 const AERO_CG_DB = 0.6;          // 무게중심이 한계 폭의 가운데 60% 안이면 자세 · 사이클릭 여유는 그대로
@@ -100,15 +100,7 @@ function aeroAccLim(acc, wK) {
   if (aero.cyc === 'AFT') { const d = aeroCycBackKt() - S.spd; if (d > 0) acc = Math.max(acc, d / 2); }
   return acc;
 }
-function _aeroCycNote() {
-  if (!aero.cyc || _simT() - aero.cycNote < 30) return;
-  aero.cycNote = _simT();
-  const cg = _aeroCgX(aero.cgN);
-  uiToast(aero.cyc === 'FWD' ? `CYCLIC 전방 여유 없음 — ${Math.round(aeroCycFwdKt())}kt 넘게 숙일 수 없다${cg > 0 ? '(뒤 무게중심)' : ''}`
-                             : `CYCLIC 후방 여유 없음 — ${Math.round(-aeroCycBackKt())}kt 넘게 뒤로 갈 수 없다(배풍 · ${cg < 0 ? '앞 무게중심' : '후진 한계'})`, 'warn', 3500);
-}
 let _aeroSimT = 0;
-function _simT() { return _aeroSimT; }
 
 // ── ⑨ 장주기 피치 진동(phugoid) · 속도 안정 ──
 // 자세 유지(AP)가 없으면 자세가 정한 속도보다 빠를 때 기수가 들고(phK °/kt) 느릴 때 숙는다 — 그 몫(ph)은 곧바로 붙지 않고
@@ -259,20 +251,18 @@ function aeroTerrStep(dt, onGnd) {
   if (onGnd) aero.w = 0;
 }
 
-// ── 걸음 뒤 — 시간 · 사이클릭 알림 · 자동회전 · 쌍발 정지 판정 ──
+// ── 걸음 뒤 — 시간 · 자동회전 · 쌍발 정지 판정 ──
 function aeroPost(dt, onGnd, avail, demand) {
   _aeroSimT += dt;
-  _aeroCycNote();
   aeroAutoStep(dt, onGnd);
   aeroEngWatch(dt, onGnd, avail, demand);
 }
 
-// PFD 위쪽 가운데 알림(03b-pfd-draw.js) — G · 사이클릭 한계 · 자동회전 속도
+// PFD 위쪽 가운데 알림(03b-pfd-draw.js) — G · 자동회전 속도(사이클릭 한계는 알리지 않는다 — 사용자 요청 2026-12 · 속도만 막힌다)
 function aeroWarns() {
   const out = [];
   if (!simModeOn) return out;
   if (Math.abs(aero.n - 1) >= 0.2) out.push([`${aero.n.toFixed(1)} G`, aero.n >= 2 || aero.n < 0.5 ? '#ffb000' : '#00e5ff']);
-  if (aero.cyc) out.push([aero.cyc === 'FWD' ? 'CYCLIC FWD LIMIT' : 'CYCLIC AFT LIMIT', '#ffb000']);
   if (aero.auto) out.push([`MIN ROD ${aero.auto.vMin} · GLIDE ${aero.auto.vGlide} KT`, '#00e5ff']);
   return out.concat(engWarns(), envSimWarns(), typeof obstWarns === 'function' ? obstWarns() : []);   // 장애물(69b-obst.js — 늦게 읽힌다)
 }
