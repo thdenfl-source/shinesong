@@ -15,7 +15,12 @@
 // ══════════════════════════════════════════════════════
 const B206_W = 1000, B206_H = 600;
 const _R22 = acR22();   // R22(00-aircraft.js) — 같은 엔진 갈래, 한계 · 연료 · 무게 · 판 배치만 다르다
-const B206_LIM = _R22 ? {
+const _MD5 = acExact('md500');   // 500MD 디펜더 — 같은 엔진 갈래(Allison 250-C20B) · 한계 · 연료 · 무게 · 판(MFD 조종석 · 75-md500.js md500Draw)만 다르다
+const B206_LIM = _MD5 ? {
+  tqCont: 85, tqMax: 100, totCont: 738, totMax: 810, n1Max: 105, n1Idle: 64, n2Lo: 97, n2Hi: 103, nrLo: 90, nrHi: 107,
+  vne: 152,                        // KIAS(해면)
+  fuelCap: 64, fuelLow: 10,        // 갤런(쓸 수 있는 연료 약 62)
+} : _R22 ? {
   tqCont: 85, tqMax: 100, totCont: 738, totMax: 810, n1Max: 105, n1Idle: 62, n2Lo: 97, n2Hi: 100, nrLo: 90, nrHi: 107,
   vne: 100,                        // KIAS(계기판 위 VNE 표)
   fuelCap: 69, fuelLow: 12,        // 갤런
@@ -59,7 +64,7 @@ function _b206ValsRest(on, tq, nr, gal, n1) {
 // ── 연료(91 갤런 · Jet-A) — 흰수리 연료 계통과 따로 셈한다 ──
 // 흐름(gph) = IDLE 약 9 · 토크 1% 당 0.21 더(85% 에서 약 27gph) · 시동 중 점화되면 6. 20 갤런 아래 LOW FUEL, 0 이면 엔진이 멎는다.
 // 처음엔 76 갤런. 계기판의 FUEL QTY 계기를 누르면 바꿀 수 있다(재급유).
-const B206_FUEL = _R22 ? { start: 55, idleGph: 8, perTq: 0.17 } : { start: 76, idleGph: 9, perTq: 0.21 };
+const B206_FUEL = _MD5 ? { start: 54, idleGph: 8, perTq: 0.2 } : _R22 ? { start: 55, idleGph: 8, perTq: 0.17 } : { start: 76, idleGph: 9, perTq: 0.21 };
 let _b206Gal = B206_FUEL.start, _b206FuelT = 0;
 function b206FuelGal() { return _b206Gal; }
 function b206FuelSet(g) { _b206Gal = clamp(+g || 0, 0, B206_LIM.fuelCap); }
@@ -230,6 +235,7 @@ const B206_HIT = { test: [888, 22, 52, 52], master: [810, 26, 70, 36], fuel: [94
 // ── 판 전체 — g 에 (x, y, w, h) 칸으로 그린다 ──
 function b206Draw(g, x, y, w, h) {
   if (!(w > 40 && h > 40)) return;
+  if (_MD5 && typeof md500Draw === 'function') return md500Draw(g, x, y, w, h);   // 75-md500.js(그 기종일 때만 읽힌다)
   if (_R22) return r22Draw(g, x, y, w, h);
   const v = b206Vals(), cdi = b206Cdi(), an = b206Annun(v);
   const rate = _b206TurnRate(v.hdg);
@@ -442,11 +448,12 @@ function b206PanelHit(ev) {
   const r = c.getBoundingClientRect(); if (!(r.width > 0)) return null;
   const [px, py] = canvasPx(c, ev, r);
   const k = c._b206.a, x = (px - c._b206.e) / k, y = (py - c._b206.f) / k;
-  for (const [n, [bx, by, bw, bh]] of Object.entries(_R22 ? R22_HIT : B206_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return n;
+  for (const [n, [bx, by, bw, bh]] of Object.entries(_MD5 && typeof md500Hits === 'function' ? md500Hits() : _R22 ? R22_HIT : B206_HIT)) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return n;
   return null;
 }
 function _b206TestEnd() { if (b206TestOn) { b206TestOn = false; try { drawPFD(); } catch (e) { _swallow(e); } } }
 panelHitReg(b206PanelHit, h => {
+  if (_MD5 && typeof md500Press === 'function' && md500Press(h)) { try { drawPFD(); } catch (e) { _swallow(e); } return; }   // 500MD MFD 단추 · 노브 · 접기
   if (h === 'test') { b206TestOn = true; b206HornAudio(true); }
   else if (h === 'master') b206MasterAck();
   else if (h === 'mute') { if (b206HornCond()) _b206HornMuted = true; }
@@ -508,7 +515,8 @@ setInterval(() => {
 
 // ── 무게 · 연료(W&B) — 자중 · 사람 · 화물 · 연료(갤런 × 6.7lb)로 총중량을 셈한다. 성능(09-cdu.js Bell PERF)이 이 무게를 쓴다 ──
 // 최대 총중량 3,200lb. 연료는 타는 만큼 무게가 준다. 계기판 FUEL QTY 를 누르거나 컬렉티브 창의 W&B 단추로 연다.
-const B206_WB = _R22 ? { empty: 1250, pilot: 170, copilot: 170, rear: 0, cargo: 0, max: 2550, lbPerGal: 6.7 }
+const B206_WB = _MD5 ? { empty: 1600, pilot: 170, copilot: 170, rear: 0, cargo: 0, max: 3000, lbPerGal: 6.7 }
+                     : _R22 ? { empty: 1250, pilot: 170, copilot: 170, rear: 0, cargo: 0, max: 2550, lbPerGal: 6.7 }
                      : { empty: 1950, pilot: 170, copilot: 170, rear: 0, cargo: 0, max: 3200, lbPerGal: 6.7 };
 const b206Wb = { empty: B206_WB.empty, pilot: B206_WB.pilot, copilot: B206_WB.copilot, rear: B206_WB.rear, cargo: B206_WB.cargo };
 function b206GrossWt() { return b206Wb.empty + b206Wb.pilot + b206Wb.copilot + b206Wb.rear + b206Wb.cargo + b206FuelGal() * B206_WB.lbPerGal; }
@@ -520,8 +528,8 @@ const _b206WbWin = appModal('wb-wrap', {
   attr: 'wbx', backdrop: false,   // 예전처럼 배경을 눌러도 닫지 않는다(✕ · Esc 로 닫는다)
   init(w) {
     const row = (k, t, u) => `<label><span>${t}</span><input type="number" inputmode="decimal" data-wb="${k}"><em>${u}</em></label>`;
-    w.innerHTML = `<div class="wb-box"><div class="wb-bar"><b>${_R22 ? 'R22' : 'Bell 206B-3'} 무게 · 연료 (W&amp;B)</b><button class="sim-btn" data-wbx="close">✕</button></div>` +
-      row('empty', '기본 자중', 'lb') + row('pilot', '조종사', 'lb') + row('copilot', '부조종사 · 교관', 'lb') + row('rear', _R22 ? '가운데 좌석' : '뒷좌석(3석 합)', 'lb') + row('cargo', '화물', 'lb') +
+    w.innerHTML = `<div class="wb-box"><div class="wb-bar"><b>${_MD5 ? '500MD' : _R22 ? 'R22' : 'Bell 206B-3'} 무게 · 연료 (W&amp;B)</b><button class="sim-btn" data-wbx="close">✕</button></div>` +
+      row('empty', '기본 자중', 'lb') + row('pilot', '조종사', 'lb') + row('copilot', '부조종사 · 교관', 'lb') + row('rear', _R22 ? '가운데 좌석' : _MD5 ? '뒤 칸(사람 · 장비)' : '뒷좌석(3석 합)', 'lb') + row('cargo', '화물', 'lb') +
       row('gal', '연료', `gal (최대 ${B206_LIM.fuelCap})`) +
       `<div class="wb-sum" data-wbv="sum"></div><div class="wb-btns"><button class="sim-btn" data-wbx="full">연료 가득</button><button class="sim-btn on" data-wbx="ok">적용</button></div></div>`;
     const sum = () => {
@@ -607,7 +615,7 @@ function b206HydSet(on) { b206Hyd.sw = !!on; uiToast(on ? 'HYD SYS ON' : 'HYD SY
 // ── 무게중심(CG · 세로, 기준선에서 in) — 206B-3 대략 팔 길이 ──
 //   자중 1,950lb @116.5 · 조종석 65 · 뒷좌석 104 · 화물칸 148 · 연료 110.3
 //   허용 — 앞 106.0 · 뒤 114.2(총중량 3,200lb 까지) · 벗어나면 W&B 창에 빨갛게
-const B206_ARM = _R22 ? TUNE.r22Arm : TUNE.b206Arm, B206_CG = _R22 ? TUNE.r22Cg : TUNE.b206Cg;   // 값은 00-params.js
+const B206_ARM = _MD5 ? TUNE.md500Arm : _R22 ? TUNE.r22Arm : TUNE.b206Arm, B206_CG = _MD5 ? TUNE.md500Cg : _R22 ? TUNE.r22Cg : TUNE.b206Cg;   // 값은 00-params.js
 function b206Cg(w = b206Wb, gal = b206FuelGal()) {
   let m = 0, wt = 0;
   for (const k of ['empty', 'pilot', 'copilot', 'rear', 'cargo']) { m += w[k] * B206_ARM[k]; wt += w[k]; }

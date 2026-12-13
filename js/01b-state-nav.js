@@ -781,7 +781,7 @@ let rnp     = 1.0;     // RNP value for FMS CDI scale
 // SIM 모드의 조종(14-simmode.js)과 AFCS 의 자동 자세가 같은 식을 쓴다.
 // 흰수리(KUH-1CG)는 실제 HUMS 기록의 안정 자세(00-params.js TUNE.kuhHums — 호버 5.1° · 72kt 3.55° · 112kt 0° · 120kt −0.45°)
 // 다른 기종은 기종 표(00-params.js TUNE.pitchAc — 순항 속도 비율로 늘이고 줄인 공통 표)가 있으면 그것, 없으면 공통 표
-const _PITCH_AC = (() => { const P = TUNE.pitchAc || {}; return P[AC_TYPE] || (acIs('b206') && !acR22() ? P.b206 : null); })();
+const _PITCH_AC = (() => { const P = TUNE.pitchAc || {}; return P[AC_TYPE] || (acIs('b206') && !acR22() && !acExact('md500') ? P.b206 : null); })();
 const PITCH_SPD = KUH_HUMS ? KUH_HUMS.pitch : (_PITCH_AC || [[-10, 140], [0, 120], [2, 100], [6, 0]]);                 // 수평 비행 기준 · 호버 6°
 const PITCH_SPD_DESC = KUH_HUMS ? KUH_HUMS.pitchDesc : (_PITCH_AC ? _PITCH_AC.filter(r => r[0] <= 2) : [[-10, 140], [0, 120], [2, 100]]).concat([[4, 50], [7.5, 35], [9, 0]]);   // 감속 강하 — 4° 까지는 수평과 같고, 4~7.5° 는 50 → 35kt(접근 감속 · 흰수리 4 → 6.6°)
 // 무게 · 무게중심이 자세 ↔ 속도를 옮긴다(SIM 중에 14d-simaero.js 가 고친다 — 기준 무게 · 가운데 무게중심이면 cg 0 · kw 1 로 그대로)

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta name="app-ver" content="1008">
+<meta name="app-ver" content="1009">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,8 +19,8 @@
      그럴 여지를 두지 않는다. -->
 <!-- 패널 새 창(다중 모니터) — 라이브러리가 거는 이벤트까지 받아 적어야 하므로 맨 먼저 -->
 <script src="js/00-edition.js?v=1651052737d0"></script>
-<script src="js/00-aircraft.js?v=f6313356651a"></script>
-<script src="js/00-params.js?v=26f73bfc2897"></script>
+<script src="js/00-aircraft.js?v=adca482fa512"></script>
+<script src="js/00-params.js?v=818faed1febd"></script>
 <script src="js/00-sched.js?v=f753ca819bbd"></script>
 <script src="js/00-popout.js?v=d7075d40b84b"></script>
 <link rel="stylesheet" href="vendor/leaflet.css"/>
@@ -62,6 +62,7 @@
         <button type="button" class="gate-ac-btn" data-ac="aw189"><b>KUH-1CG</b><span>흰수리 · 쌍발 · GLASS Cockpit</span></button>
         <button type="button" class="gate-ac-btn" data-ac="b206"><b>Bell 206B-3</b><span>JetRanger · 단발 · 아날로그 계기</span></button>
         <button type="button" class="gate-ac-btn" data-ac="r22"><b>R22</b><span>단발 터빈 · 아날로그 계기</span></button>
+        <button type="button" class="gate-ac-btn" data-ac="md500"><b>500MD</b><span>Defender · 단발 · 접이식 MFD 조종석</span></button>
         <button type="button" class="gate-ac-btn" data-ac="as565"><b>AS565MB 팬더</b><span>Panther · 쌍발 · 아날로그 계기</span></button>
         <button type="button" class="gate-ac-btn" data-ac="s92"><b>S-92</b><span>Sikorsky S-92A · 쌍발 · GLASS Cockpit</span></button>
         <button type="button" class="gate-ac-btn" data-ac="ka32"><b>KA-32</b><span>Ka-32C · 동축 반전 로터 · 쌍발</span></button>
@@ -79,7 +80,7 @@
     </div>
   </form>
 </div>
-<script src="js/00-gate-art.js?v=dfdc9d58f1b7"></script>
+<script src="js/00-gate-art.js?v=b66f54b6a03a"></script>
 <script src="js/00-gate.js?v=9991bd0c7cac"></script>
 <!-- ── 단일화면 선택 바 (기본 숨김) ── -->
 <!-- ── ❓ 도움말 창(js/31-help.js) — 📖 사용 안내 · ❓ 단추와 기능 · 🧭 처음 안내 · 🆕 새 기능 탭. 열 때 그린다
@@ -682,8 +683,8 @@
   <script src="js/00-ui.js?v=3d191d07ce43"></script>
   <script src="js/00-console.js?v=2a039a26792e"></script>
   <script src="js/00-link.js?v=39c204066b70"></script>
-  <script src="js/01-state.js?v=8595325e6960"></script>
-  <script src="js/01b-state-nav.js?v=1400d4147cfc"></script>
+  <script src="js/01-state.js?v=bdd5d46fe634"></script>
+  <script src="js/01b-state-nav.js?v=3b3987c5da55"></script>
   <script src="js/02-math.js?v=0fc549c8913e"></script>
   <script src="js/02b-gauges.js?v=f46cb88be991"></script>
   <script src="js/02b-radio.js?v=6d028101a516"></script>
@@ -691,7 +692,7 @@
   <script src="js/03b-pfd-draw.js?v=cafcc8ab4e4f"></script>
   <script src="js/03c-pfd-svs.js?v=522ed2741cae"></script>
   <script src="js/04-map.js?v=bef181d44c40"></script>
-  <script src="js/04b-map-ui.js?v=2072bd6cdf8f"></script>
+  <script src="js/04b-map-ui.js?v=8bb7d7a31286"></script>
   <script src="js/05-gps.js?v=56141d2c1aa9"></script>
   <script src="js/06-nav.js?v=1cccbcceb72a"></script>
   <script src="js/07-sim.js?v=ff74b3f2bd00"></script>
@@ -724,20 +725,21 @@
   <script src="js/13-joyhid.js?v=58d7ef7040b3"></script>
   <script src="js/13b-fcpser.js?v=d49707573923"></script>
   <script src="js/13c-fcpfw.js?v=75fbe746edfa"></script>
-  <script src="js/14-simmode.js?v=51657a2b54cc"></script>
+  <script src="js/14-simmode.js?v=f3d12cde9163"></script>
   <script src="js/14c-simrotor.js?v=718ee3a416c2"></script>
   <script src="js/14d-simaero.js?v=dec5ab6fa909"></script>
   <script src="js/14e-simeng.js?v=d18a1eca491d"></script>
-  <script src="js/14f-simenv.js?v=ddf5cb34ebd2"></script>
+  <script src="js/14f-simenv.js?v=5e194aa9a38f"></script>
   <script src="js/14a-simview.js?v=f05892142d83"></script>
-  <script src="js/14b-simgnd.js?v=5e80f9042a8d"></script>
-  <script src="js/15-heli3d.js?v=2e691e3171de"></script>
+  <script src="js/14b-simgnd.js?v=502fe48a8e26"></script>
+  <script src="js/15-heli3d.js?v=a7a256ffc9a0"></script>
   <script src="js/15c-heli3d-s92.js?v=243ca2f79be1"></script>
-  <script src="js/15a-heli3d-draw.js?v=72ec0a85354b"></script>
+  <script src="js/15e-heli3d-md500.js?v=86b17ba83bb0"></script>
+  <script src="js/15a-heli3d-draw.js?v=a6162692f9d4"></script>
   <script src="js/15b-ckpit.js?v=8b7176a37279"></script>
   <script src="js/15d-outview.js?v=4e7795e5a188"></script>
   <script src="js/16-sound.js?v=b6dd8aa1d9ff"></script>
-  <script src="js/16b-sndfx.js?v=a9f4dd65ad0e"></script>
+  <script src="js/16b-sndfx.js?v=2b048f2ef723"></script>
   <script src="js/17-upper.js?v=4612c785481f"></script>
   <script src="js/18-system.js?v=630eb628edcd"></script>
   <script src="js/18b-sys-cdu.js?v=9a878ed62005"></script>
@@ -747,20 +749,20 @@
   <script src="js/22-npx138.js?v=0a768a999fc9"></script>
   <script src="js/23-afcs.js?v=81372247966a"></script>
   <script src="js/24-sar.js?v=e76fac50a64a"></script>
-  <script src="js/25-b206panel.js?v=4e15722d3d11" type="text/plain" data-ac="b206"></script>
+  <script src="js/25-b206panel.js?v=2ec1345a828c" type="text/plain" data-ac="b206"></script>
   <script src="js/00-acload.js?v=700e03101ee0"></script>
   <script src="js/26-b206radio.js?v=39e9754c83b9"></script>
   <script src="js/27-b206coll.js?v=bc3540552e7b" type="text/plain" data-ac="b206"></script>
   <script src="js/00-acload.js?v=700e03101ee0"></script>
-  <script src="js/28-debrief.js?v=8700d081f90a"></script>
+  <script src="js/28-debrief.js?v=0ea8a1959919"></script>
   <script src="js/28b-hums.js?v=00a242f7b671"></script>
-  <script src="js/29-env.js?v=be16ac90fb6d"></script>
+  <script src="js/29-env.js?v=4ef56dae7c05"></script>
   <script src="js/29b-storm.js?v=ea74bef09814"></script>
   <script src="js/29c-sky.js?v=b8c4364d8bfa"></script>
-  <script src="js/30-scenario.js?v=3d775bc3bc37"></script>
-  <script src="js/31-help.js?v=c45306062601"></script>
+  <script src="js/30-scenario.js?v=39463118a385"></script>
+  <script src="js/31-help.js?v=cceedcd84a98"></script>
   <script src="js/31b-help-guide.js?v=6af365919daa" type="text/plain" data-lazy="help-guide"></script>
-  <script src="js/31c-help-guide2.js?v=588f4bd52d61" type="text/plain" data-lazy="help-guide"></script>
+  <script src="js/31c-help-guide2.js?v=00bbef1a837b" type="text/plain" data-lazy="help-guide"></script>
   <script src="js/80-maint.js?v=2e6a137b09c6" type="text/plain" data-lazy="maint"></script>
   <script src="js/80b-maint-ui.js?v=4ed7ecffc21f" type="text/plain" data-lazy="maint"></script>
   <script src="js/80c-maint-rec.js?v=568db6cec61b" type="text/plain" data-lazy="maint"></script>
@@ -771,9 +773,9 @@
   <script src="js/80h-maint-report.js?v=d5e525dbf663" type="text/plain" data-lazy="maint"></script>
   <script src="js/80i-maint-data.js?v=b8cdab331dad" type="text/plain" data-lazy="maint"></script>
   <script src="js/32-callout.js?v=d8396c0b5753"></script>
-  <script src="js/33-train4.js?v=524a583ba1b3"></script>
+  <script src="js/33-train4.js?v=b9bc41ce6ea2"></script>
   <script src="js/33c-tfcapt.js?v=67c98a8c8b27"></script>
-  <script src="js/34-infra.js?v=3df5a863e990"></script>
+  <script src="js/34-infra.js?v=4e06d13d34fa"></script>
   <script src="js/35-kuhgrip.js?v=de9732bf7bf3"></script>
   <script src="js/36-kuhsys.js?v=4615965a7f77"></script>
   <script src="js/36a-fire.js?v=05faaa74194a"></script>
@@ -827,7 +829,7 @@
   <script src="js/63e-s92mfd.js?v=ff7ddd3eb527" type="text/plain" data-ac="s92"></script>
   <script src="js/68-wb.js?v=5cdfa4ea887f" type="text/plain" data-ac="s92 ka32"></script>
   <script src="js/00-acload.js?v=700e03101ee0"></script>
-  <script src="js/50-acui.js?v=677eb0318440"></script>
+  <script src="js/50-acui.js?v=c814df6dd882"></script>
   <script src="js/51-touch.js?v=2b6238d459b2"></script>
   <script src="js/52-design.js?v=2a63c3d03d24"></script>
   <script src="js/53-design-b.js?v=88af3af8c37b"></script>
@@ -837,6 +839,7 @@
   <script src="js/55c-vsd.js?v=f71494508f87"></script>
   <script src="js/56-mission.js?v=ba138f013e0e"></script>
   <script src="js/57-cn-drop.js?v=497f4fb5ca70" type="text/plain" data-ac="cn235"></script>
+  <script src="js/75-md500.js?v=53a959313e64" type="text/plain" data-ac="md500"></script>
   <script src="js/00-acload.js?v=700e03101ee0"></script>
   <script src="js/58-help-qr.js?v=5c9096b35b98"></script>
   <script src="js/59-tapzoom.js?v=3cef04e97dac"></script>
@@ -847,7 +850,7 @@
   <script src="js/67-offline.js?v=12b90d98b06e"></script>
   <script src="js/69-wire.js?v=cebce614f53f"></script>
   <script src="js/69b-obst.js?v=0fd81f00ef1c"></script>
-  <script src="js/70-team.js?v=f3a8f34029ff"></script>
+  <script src="js/70-team.js?v=0bd31618633b"></script>
   <script src="js/71-devscr.js?v=7bde1d75a4e6"></script>
   <script src="js/72-radio.js?v=b51b01255787"></script>
   <script src="js/73-feedback.js?v=3cee9f6ad0d8"></script>

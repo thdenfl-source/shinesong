@@ -10,7 +10,7 @@ const ACUI_AC = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
 
 // ── ㉜ 로그인 기종 그림 ──
 const ACUI_ICONS = () => ({ aw189: typeof AC_ICON_SVG !== 'undefined' ? AC_ICON_SVG : '', b206: typeof AC_ICON_B206 !== 'undefined' ? AC_ICON_B206 : '',
-  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', ka32: typeof AC_ICON_KA32 !== 'undefined' ? AC_ICON_KA32 : '', s92: typeof AC_ICON_S92 !== 'undefined' ? AC_ICON_S92 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
+  r22: typeof AC_ICON_R22 !== 'undefined' ? AC_ICON_R22 : '', md500: typeof AC_ICON_MD500 !== 'undefined' ? AC_ICON_MD500 : '', as565: typeof AC_ICON_AS565 !== 'undefined' ? AC_ICON_AS565 : '', ka32: typeof AC_ICON_KA32 !== 'undefined' ? AC_ICON_KA32 : '', s92: typeof AC_ICON_S92 !== 'undefined' ? AC_ICON_S92 : '', cn235: typeof AC_ICON_CN235 !== 'undefined' ? AC_ICON_CN235 : '' });
 function acuiGateIcons() {
   const I = ACUI_ICONS();
   document.querySelectorAll('.gate-ac-btn').forEach(b => {

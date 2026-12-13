@@ -275,7 +275,7 @@ function kuhAutoRod(V, tNow, wt) {
 // 남는 토크 1% 당 상승률 24fpm(Vy 에서 100% 로 약 1,300fpm) · 오토로테이션 강하는 흰수리와 같은 셈(38fpm/%).
 // 밀도고도 6,000ft 까지는 변속기 한계(100%)로 평평하고, 그 위는 엔진 출력이 1,000ft 마다 3.5% 준다.
 // 09-cdu.js 의 PERF 접근자(perfHoverTq · perfMta · perfVy · perfTqForVs …)가 이 값을 쓴다 — 흰수리 성능표는 그대로.
-const B206P = acR22() ? TUNE.r22Perf : TUNE.b206Perf;   // 값은 00-params.js(R22 는 r22Perf)
+const B206P = acR22() ? TUNE.r22Perf : acExact('md500') ? TUNE.md500Perf : TUNE.b206Perf;   // 값은 00-params.js(R22 는 r22Perf · 500MD 는 md500Perf)
 function acB206() { return acIs('b206'); }
 // 밀도고도(ft) — 고도 · 그 고도의 기온(°C)
 function densityAltFt(altFt, oatC) { return altFt + 120 * (oatC - (15 - 2 * altFt / 1000)); }
@@ -331,9 +331,10 @@ function hoverTqRef() {
 //             z = 바퀴 높이 + 로터 높이. 10ft 에서 PERF IGE, IGE_NONE(≈ 로터 지름 + 7ft) 에서 OGE 가 되게 맞춘다.
 //   10ft 아래: 종전 기준점(0 · 3 · 5 · 10ft)은 그대로 — 그 사이를 단조 3차(PCHIP)로 잇고, 10ft 에서의 기울기는 위 곡선과 같게
 // 로터 반지름 · 바퀴(스키드) 위 로터 높이(ft) — 15-heli3d.js 의 H3_SPECS 와 같은 치수
-const IGE_ROTOR = { kuh: { r: 23.1, h: 17.9 }, b206: { r: 16.7, h: 9.4 }, r22: { r: 12.6, h: 8.8 } };
+const IGE_ROTOR = { kuh: { r: 23.1, h: 17.9 }, b206: { r: 16.7, h: 9.4 }, r22: { r: 12.6, h: 8.8 }, md500: { r: 13.2, h: 8.6 } };   // 500MD 로터 반지름 13.2ft(지름 8.05m) · 높이 8.6ft
 function igeRotor() {
   if (acR22()) return IGE_ROTOR.r22;
+  if (acExact('md500')) return IGE_ROTOR.md500;
   return acB206() ? IGE_ROTOR.b206 : IGE_ROTOR.kuh;
 }
 function igeNoneFt(R = igeRotor()) { return Math.round(2 * R.r + 7); }

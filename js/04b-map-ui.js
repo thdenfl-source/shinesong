@@ -548,6 +548,20 @@ const AC_ICON_R22 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http
   <line x1="15.1" y1="11.1" x2="24.9" y2="20.9" stroke="#3b3f45" stroke-width="1" stroke-linecap="round" opacity="0.9"/>
   <circle cx="20" cy="16" r="0.9" fill="#2b2e33"/>
 </svg>`;
+// 500MD 디펜더 — 알 모양 객실(올리브 드랍) · 5엽 주로터(지름 8.05m) · 가는 꼬리붐 · T 꼬리 · 스키드
+const AC_ICON_MD500 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="20" cy="15.5" r="7.4" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="1.6 1.4" opacity="0.6"/>
+  <line x1="17.2" y1="11.8" x2="17.2" y2="19.6" stroke="#2b2e33" stroke-width="0.7" stroke-linecap="round"/>
+  <line x1="22.8" y1="11.8" x2="22.8" y2="19.6" stroke="#2b2e33" stroke-width="0.7" stroke-linecap="round"/>
+  <path d="M20 10.2 Q23.1 10.6 23 14.6 Q22.8 18.2 20.45 19.8 L20.35 30.2 L19.65 30.2 L19.55 19.8 Q17.2 18.2 17 14.6 Q16.9 10.6 20 10.2 Z" fill="#5b6640" stroke="#111" stroke-width="0.5" stroke-linejoin="round"/>
+  <path d="M17.9 11.6 Q20 10.4 22.1 11.6 L22.3 13.9 L17.7 13.9 Z" fill="#9fd0ee" opacity="0.95"/>
+  <line x1="17.6" y1="29.4" x2="22.4" y2="29.4" stroke="#3b3f45" stroke-width="0.9" stroke-linecap="round"/>
+  <g stroke="#3b3f45" stroke-width="0.95" stroke-linecap="round" opacity="0.9">
+    <line x1="20" y1="15.5" x2="20" y2="8.4"/><line x1="20" y1="15.5" x2="26.8" y2="13.3"/><line x1="20" y1="15.5" x2="24.2" y2="21.2"/>
+    <line x1="20" y1="15.5" x2="15.8" y2="21.2"/><line x1="20" y1="15.5" x2="13.2" y2="13.3"/>
+  </g>
+  <circle cx="20" cy="15.5" r="0.9" fill="#2b2e33"/>
+</svg>`;
 // CN-235 — 고정익(높은 날개 · 쌍발 터보프롭 · 위로 들린 꼬리 · 수평꼬리) · 해양경찰 도색(흰 바탕 · 파랑 · 주황 띠) — 날개폭 25.8m 를 칸에 맞춰 줄였다
 const AC_ICON_CN235 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
   <path d="M20 2.6 Q21.9 3 22.2 6.5 L22.3 26 Q22 31 20.9 35.6 L19.1 35.6 Q18 31 17.7 26 L17.8 6.5 Q18.1 3 20 2.6 Z" fill="#f4f5f6" stroke="#111" stroke-width="0.6" stroke-linejoin="round"/>
@@ -563,7 +577,7 @@ const AC_ICON_CN235 = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="ht
   <circle cx="20" cy="20" r="0.9" fill="#2b2e33"/>
 </svg>`;
 function acIconSvg() {
-  try { if (acIs('s92')) return AC_ICON_S92; if (acIs('ka32')) return AC_ICON_KA32; if (acIs('as565')) return AC_ICON_AS565; if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
+  try { if (acIs('s92')) return AC_ICON_S92; if (acIs('ka32')) return AC_ICON_KA32; if (acIs('as565')) return AC_ICON_AS565; if (acIs('cn235')) return AC_ICON_CN235; if (acIs('r22')) return AC_ICON_R22; if (acIs('md500')) return AC_ICON_MD500; if (acIs('b206')) return AC_ICON_B206; } catch (e) { _swallow(e); }
   return AC_ICON_SVG;
 }
 function makeAircraftIcon(hdg) {

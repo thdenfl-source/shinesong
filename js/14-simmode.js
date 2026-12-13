@@ -823,7 +823,7 @@ function simDitchCheck(vs, spd) {
 // 돌풍(29-env.js env.gust kt): 바람 세기가 흔들리고(simWindRel) 자세도 조금씩 흔들린다 — 공중에서만
 // 19 기종 — 무게(원판 하중)가 가벼울수록 같은 돌풍에 더 크고 빠르게 흔들린다(흰수리 1 기준 · 대략 √(8.3t / 최대이륙중량))
 //    R22 2.0 · Bell 206 1.7 · 팬더 1.35 · 흰수리 1 · CN-235 0.9 · KA-32 0.85 · S-92 0.8
-const TURB_AC = { r22: 2.0, b206: 1.7, as565: 1.35, aw189: 1, cn235: 0.9, ka32: 0.85, s92: 0.8 };
+const TURB_AC = { r22: 2.0, md500: 1.8, b206: 1.7, as565: 1.35, aw189: 1, cn235: 0.9, ka32: 0.85, s92: 0.8 };
 function simTurbAcK() {
   const k = typeof AC_TYPE !== 'undefined' ? AC_TYPE : 'aw189';
   if (TURB_AC[k] != null) return TURB_AC[k];

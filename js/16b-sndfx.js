@@ -9,8 +9,8 @@
 //      진동 장치가 있는 패드만 — Chrome · Edge 의 vibrationActuator)
 //   소리는 🔊 SOUND 를 켰을 때만(같은 소리 장치 · 크기 단추를 따른다)
 // ══════════════════════════════════════════════════════
-const FX_BLADES = { aw189: 4, b206: 2, r22: 2, s92: 4, ka32: 6, as565: 4 };   // 날개 수(동축은 둘을 합친다)
-const FX_RPS = { aw189: 4.6, b206: 6.6, r22: 8.5, s92: 4.3, ka32: 4.5, as565: 5.9 };   // 로터 회전(초당 · 100% NR · 대략)
+const FX_BLADES = { aw189: 4, b206: 2, r22: 2, md500: 5, s92: 4, ka32: 6, as565: 4 };   // 날개 수(동축은 둘을 합친다)
+const FX_RPS = { aw189: 4.6, b206: 6.6, r22: 8.5, md500: 8.2, s92: 4.3, ka32: 4.5, as565: 5.9 };   // 로터 회전(초당 · 100% NR · 대략)
 const FX_SOUND_C = 343, FX_TFC_N = 3, FX_TFC_M = 5500;
 const fx = { bvi: 0, slapAt: 0, slapBuf: null, bus: null, tfc: new Map(), rumbleOn: lsGet('joyRumble', '1') !== '0', rumble: { s: 0, w: 0 }, rumbleT: 0, gnd: true, vs0: 0, bump: 0 };
 

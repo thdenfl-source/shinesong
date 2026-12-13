@@ -32,7 +32,7 @@ function simGroundFt() { return _simGndFresh ? _simGndFt : 0; }
 // 갑판에 앉아 있으면 함정과 함께 간다(07-sim.js 의 함정 이동 · 09-cdu.js 의 침로 변경).
 // 기체는 앞뒤 20m(로터 포함)로 본다. 그 길이 아래 어디라도 함정이 있으면 가장 높은
 // 윗면이 바닥이다 — 기수가 함교 위로 들어가 있으면 내려앉지 못하고 함교에 걸린다.
-const SIM_AC_LEN = acIs("cn235") ? 22 : acR22() ? 9 : acIs("b206") ? 12 : 20;               // m
+const SIM_AC_LEN = acIs("cn235") ? 22 : acR22() ? 9 : acExact("md500") ? 9.5 : acIs("b206") ? 12 : 20;               // m
 // 같은 자리 · 같은 함정 상태면 다시 셈하지 않는다 — 계기 그리기마다(전원 · 바퀴 하중 · 전파고도) 수백 번 불려
 // 갑판에 앉아 있으면 한 프레임이 몇 초씩 걸렸다(점 21개 × 함정 부분 다각형)
 let _simShipTopKey = '', _simShipTopVal = null;

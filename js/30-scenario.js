@@ -112,7 +112,7 @@ function scnPendingApply() {
 function scnApply(sc) {
   if (!sc || !sc.pos) return false;
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
-  if (sc.ac && sc.ac !== cur) { uiToast(`이 시나리오는 ${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : 'KUH-1CG'} 기종입니다 — 기종이 달라 연료 · 무게는 건너뜁니다`, 'warn', 4000); }
+  if (sc.ac && sc.ac !== cur) { uiToast(`이 시나리오는 ${sc.ac === 'b206' ? 'Bell 206' : sc.ac === 'r22' ? 'R22' : sc.ac === 'md500' ? '500MD' : 'KUH-1CG'} 기종입니다 — 기종이 달라 연료 · 무게는 건너뜁니다`, 'warn', 4000); }
   try { S.running = false; updateFlyBtns(); } catch (e) { _swallow(e); }
   Object.assign(S, { lat: sc.pos.lat, lon: sc.pos.lon, alt: sc.pos.alt, hdg: sc.pos.hdg, spd: sc.pos.spd || 0, vs: sc.pos.vs || 0, bnk: 0, pit: 0 });
   S.trail = []; S.lastT = null;

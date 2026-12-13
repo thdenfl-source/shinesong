@@ -53,7 +53,7 @@ function _tmCs() { try { return teamCallsign() || (appSet && appSet.callsign) ||
 function teamCallsign() { return team.room && team.room.cs && team.role === 'pilot' && _tmFirstPilot() ? team.room.cs : null; }
 const _tmCsClean = v => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
 function _tmAcName(k) { try { return (AC_TYPES[k] && AC_TYPES[k].name) || k || ''; } catch (e) { return k || ''; } }
-function _tmAcKey(k) { return k === 'aw189' ? 'kuh' : (['r22', 'b206', 'as565', 'cn235', 's92', 'ka32'].includes(k) ? k : 'kuh'); }   // 교통 3D 모양(15-heli3d.js H3_SPECS · 모르는 것은 흰수리)
+function _tmAcKey(k) { return k === 'aw189' ? 'kuh' : (['r22', 'md500', 'b206', 'as565', 'cn235', 's92', 'ka32'].includes(k) ? k : 'kuh'); }   // 교통 3D 모양(15-heli3d.js H3_SPECS · 모르는 것은 흰수리)
 function _tmHasScr(k) { try { return typeof SIMPLE_SCREENS !== 'undefined' && SIMPLE_SCREENS.some(s => s[0] === k); } catch (e) { return false; } }
 function _tmMsn() { return typeof MSN_ON !== 'undefined' && !!MSN_ON; }
 // 지금 임무 — 41-atc.js · 15a-heli3d-draw.js 가 '있으면 부른다'
