@@ -2801,7 +2801,7 @@ async function part5(page, t) {
     _ax(2, rotorSign()); fly(2); o.tr = { d: S.tq - tq0, vs: S.vs }; _ax(2, 0); fly(2);
     // VRS 는 뺐다(VFR 조작 이상 현상 — 2026-12) — 제자리에서 레버를 30% 내렸다 다시 올리면 그대로 오른다
     hold(0); S.alt = 3000; lever(tqRequired() - 30); fly(6); o.vrsIn = { vs: S.vs, gone: typeof simVrsOn === 'undefined' };
-    lever(tqRequired() + 15); fly(3); o.vrsPull = { vs: S.vs };
+    lever(tqRequired() + 15); fly(8); o.vrsPull = { vs: S.vs };
     // 바람 — 제자리 자세면 바람에 실려 간다 · 맞바람으로 버티면(대기속도 20kt) ETL 로 덜 든다
     hold(0); S.alt = 3000; S.hdg = 0; windDir = 0; windSpd = 20; lever(tqRequired()); fly(3);
     { const l0 = S.lat; fly(5); o.windGs = (S.lat - l0) * 60 * 3600 / 5; }

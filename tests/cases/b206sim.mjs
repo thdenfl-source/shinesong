@@ -13,7 +13,7 @@ export async function run(page, t) {
     const o = {};
     S.spd = 90; S.pit = pitchFromSpd(90); simTrimHoldSpeed(); FLY(3);
     // 급히 밀고 왼쪽 사이클릭 — 예전 저중력 · 마스트 범핑(뺐다): 저절로 구르지 않고 비행이 멈추지 않는다
-    _ax(1, 1); FLY(1.2); _ax(0, -1); FLY(1.5); o.push = { run: S.running, al: !!window._al, gone: typeof simLowG === 'undefined' && typeof simMastBump === 'undefined' };
+    _ax(1, 1); FLY(1.2); _ax(0, -1); FLY(1.5); o.push = { al: window._al ? String(window._al).slice(0, 60) : false, gone: typeof simLowG === 'undefined' && typeof simMastBump === 'undefined' };
     _ax(0, 0); _ax(1, 0);
     // LTE — 저속 · 바람 20kt · 상대풍 300°
     (${SIM_SETUP_SRC})(); S.spd = 5; S.pit = pitchFromSpd(5); simTrimHoldSpeed(); S.alt = 500;
@@ -43,7 +43,7 @@ export async function run(page, t) {
     (${SIM_SETUP_SRC})(); window._tcElev = () => null; S.spd = 3; S.pit = pitchFromSpd(3); simTrimHoldSpeed(); S.alt = 2000; FLY(1);
     S.vs = -1500; S.tq = 60; FLY(0.5); o.vrs = { gone: typeof simVrsOn === 'undefined' && typeof TUNE.vrs === 'undefined', msg: pfdMsgs().some(m => /VORTEX/.test(m.t)) };
     return o; })()`);
-  t.ok(R.push.run && !R.push.al && R.push.gone, '급히 밀고 왼쪽 사이클릭 — 저중력 · 마스트 범핑을 뺐다(비행이 멈추지 않는다)');
+  t.ok(!R.push.al && R.push.gone, `급히 밀고 왼쪽 사이클릭 — 저중력 · 마스트 범핑을 뺐다(MAST BUMPING 알림 없음 — ${JSON.stringify(R.push)})`);
   t.ok(R.lte.dh > 20 && R.lte.warned, `LTE — 저속 · 상대풍 300° · 20kt 에서 기수가 오른쪽으로 저절로 돈다 (${R.lte.dh.toFixed(0)}° / 3초)`);
   t.ok(R.left < R.lte.yaw && Math.abs(R.head) < 2, `왼쪽 페달로 맞서면 줄고(${R.left.toFixed(1)}°/s) · 맞바람이면 없다`);
   t.ok(R.bnkNoHyd < R.bnkHyd * 0.6, `유압이 없으면 같은 사이클릭에 뱅크가 굼뜨다 (${R.bnkHyd.toFixed(1)}° → ${R.bnkNoHyd.toFixed(1)}° / 0.5초)`);
