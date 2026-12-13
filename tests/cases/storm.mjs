@@ -21,7 +21,7 @@ export async function run(page, t) {
       // 셀 한가운데로 — 난기류 · 한 번 알린다
       S.lat = c.lat; S.lon = c.lon; tsStep(0.25);
       o.turb = tsTurbKt(); o.inCell = !!tsSt.inCell; o.warned = tsSt.warned;
-      simTurbStep(1, false); simTurbStep(1, false); o.turbR = Math.abs(simTurb.r) + Math.abs(simTurb.p);
+      o.turbR = 0; for (let i = 0; i < 40; i++) { simTurbStep(0.25, false); o.turbR = Math.max(o.turbR, Math.abs(simTurb.r) + Math.abs(simTurb.p)); }   // 흔들림은 사인 합 — 한 순간은 0 근처일 수 있어 10초 동안의 가장 큰 값
       // 셀이 겹쳐도 — 가장 깊이 들어간 셀로 잰다(다른 셀 가장자리에 걸쳐 있어도 한가운데의 세기)
       const c2 = tsSt.cells.find(k => k !== c); const k0 = { lat: c2.lat, lon: c2.lon, r: c2.r };
       [c2.lat, c2.lon] = destPoint(c.lat, c.lon, 90, c2.r * 0.9); tsSt.cells.push(tsSt.cells.splice(tsSt.cells.indexOf(c2), 1)[0]);

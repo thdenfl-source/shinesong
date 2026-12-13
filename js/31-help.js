@@ -106,6 +106,10 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-13', 'S-92 SAR AFCS — APP1 · APP2 · MOT · ATPT · VHLD · PHLD · CHOV · DPT/GA', ['SAR 접근 — 선(The Line · 2.77ft/kt): 선보다 높으면 속도 지키고 500fpm 강하 · 낮으면 높이 지키고 감속 · 선 위면 1.2kt/s 감속하며 따라 내려감 · APP1 은 80kt · 200ft · APP2 는 지상속도 0 · 호버 높이(50~150ft) 뒤 VHLD(PLUNGE 면 PHLD)',
+    'MOT — 누른 자리 표시 · 바람 아래로 80kt · 200ft → 왼쪽 선회 → 바람 안고 최종 · 표적 50m 뒤 · 왼쪽에서 PHLD · ATPT — HOOK(MRK) 이나 FMS 다음 지점까지 1.8kt/s 감속해 표적 위 PHLD(너무 가까우면 안 걸림)',
+    '호버 — VHLD(지상속도 앞 50 · 뒤 25 · 옆 25kt · 트림 비프 1kt) · PHLD(멈춘 자리 · PLUNGE 1초) · CHOV(객실 승무원 호버 그립 ±15kt · HOVER 등) · 사이클릭 DPT/GA — 65kt 까지 가속 · 200fpm → GA 80 KIAS · 750fpm',
+    'MSP SAR 쪽 셋(SAR APP1 · SAR APP2 · SAR HOV) · PFD FMA 4번째 칸 · HOV 화면(속도 벡터 · 표적 · RA · VREF) · NAV 원천 MOT/ATPT(HOOK · MARK) · HOVER ALTITUDE 음성 경고(컬렉티브 VOICE CNCL) · 사이클릭 트림 해제는 피치만 · 컬렉티브 TRIM REL 은 높이만 넘겨받음']],
   ['2026-12-12', 'S-92 AFCS 조종 패널 · 모드 선택 패널(MSP) — 실기 트리대로', ['AFCS 판 — FD COUPLE(축 하나라도 결합이면 초록 · 누르면 풀려 명령 막대로만) · FD SELECT · AP 1 · 2(켜져 쓸 수 있을 때만 초록) · ATT/SAS 지시등 · SAS ON/OFF · PRI/SEC · TRIM YAW · CYCLIC · COLL · RESET(1초 DGRD 지움 · 5초 웜 리부트) · 오버헤드 AP PWR RESET(콜드 리부트)',
     'ATT 조건 — AP 하나 이상 · SAS 1 · 2 ON · PRI 하나 이상 · CYCLIC · YAW 트림 · 아니면 SAS(상위모드 없음) · AFCS Vne — AP 0 · PSAS 하나면 120 KIAS · 트림 빠르기 ATT/SAS 따로',
     'MSP — 위 IAS · ALT · HDG · SBY · 아래 CRUS · APP · TEST · 소프트키 여덟(쪽 이름 세로) · CRUS · SAR · APP(ILS · BC · VAP) · TEST(ACCL NULL · PFLT BIT 0.5~2초 · MAIN BIT) · ARM 흰 · CAP/ON 초록',

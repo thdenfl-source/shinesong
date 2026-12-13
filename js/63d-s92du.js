@@ -89,7 +89,7 @@ function _s92dMenus() {
   const rows = r => ({ L: r.map(p => p[0]), R: r.map(p => p[1]) });
   // 하위 메뉴에서 돌아가는 키(누르면 윗 메뉴) — 이름은 들어온 키 이름을 반전으로(OVLY · HUMS)
   const ret = l => ({ lbl: l, on: () => true, back: true });
-  const fmt = (l, v) => ({ lbl: l, on: () => s92du.pfdFmt === v, act: () => { s92du.pfdFmt = v; _s92dSave(); } });
+  const fmt = (l, v) => ({ lbl: l, on: () => s92du.pfdFmt === v, act: () => { s92du.pfdFmt = v; _s92dSave(); if (typeof s92SarHovClr === 'function') s92SarHovClr(); } });   // 손으로 고르면 SAR 자동 HOV 를 거둔다
   const nfmt = v => ({ lbl: v, on: () => N.fmt === v, act: () => { N.fmt = v; _s92dSave(); } });
   const lay = v => ({ on: () => N.ovly === v, act: () => { N.ovly = N.ovly === v ? 'OFF' : v; _s92dSave(); } });
   const pov = k => ({ on: () => s92du.povl[k], act: () => { const P = s92du.povl; P[k] = !P[k]; if (P[k] && k === 'wxr') P.egpws = false; if (P[k] && k === 'egpws') P.wxr = false; _s92dSave(); } });

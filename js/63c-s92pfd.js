@@ -35,7 +35,8 @@ function _s92PfdDraw(g, x0, y0, W, H, opt) {
   _s92pAttTxt(g);
   _s92pEng(g);
   // 아래 서브포맷(63d-s92du.js s92du.pfdFmt) — FULL(둥근 HSI) · ARC(앞쪽 호) · HOVER(호버 속도 벡터) · COMP(비교 감시) · CAT A(이륙 성능)
-  const D = typeof s92du !== 'undefined' ? s92du : null, fm = D ? D.pfdFmt : 'FULL';
+  const D = typeof s92du !== 'undefined' ? s92du : null, fm0 = D ? D.pfdFmt : 'FULL';
+  const fm = typeof s92SarPfdFmt === 'function' ? s92SarPfdFmt(fm0) : fm0;   // SAR 결합 접근 50kt 아래 — HOVER 로(63h)
   if (fm === 'HOVER') _s92pHover(g, 300, 588, 150);
   else if (fm === 'ARC') _s92pHsi(g, 300, 760, 290, true);
   else _s92pHsi(g, 300, 588, 150);
@@ -59,6 +60,7 @@ function _s92pFma(g) {
     g.font = _spF(24); g.fillStyle = on; if (a) g.fillText(a, x, 28); if (b) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(b, x, 46); } };
   col(212, 'P', F.P, ''); col(330, 'R', F.R, F.Ra); col(446, 'C', F.C, F.Ca);
   g.font = _spF(18); g.fillStyle = F.att === 'ATT' ? S92P_C.grn : S92P_C.yel; g.fillText(F.att, 548, 28);
+  if (F.S) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText('S', 520, 48); g.font = _spF(16); g.fillStyle = on; g.fillText(F.S, 556, 48); }   // SAR 모드(63h)
 }
 // 비행지시 명령 막대(자홍) — 롤(세로 막대) · 피치(가로 막대) · 결합이면 AP 가 몰아 가운데로 모인다(63g s92AfcsFdCmd)
 function _s92pFdBars(g) {
@@ -288,6 +290,7 @@ const S92_HOV_REF_FT = 100;   // HOVER 화면 바깥 고리 = 기준점까지 10
 // HOVER — 호버 속도 벡터(기체 축 · 위가 앞) · 고리 10 · 20kt · 땅속도 · 전파고도
 //   HOV POS(호버 위치)를 걸면 기준점(초록 네모)과 드리프트(거리 · 앞뒤 · 좌우 ft)를 함께 — 고리 50 · 100ft
 function _s92pHover(g, cx, cy, r) {
+  if (typeof s92SarHovDraw === 'function' && s92SarHovDraw(g, cx, cy, r)) return;   // SAR 모드 HOV 쪽(63h-s92sar.js)
   const hdg = _spV(() => S.hdg, 0), D = D2R;
   let fw = 0, rt = 0;
   try {
@@ -375,10 +378,13 @@ function _s92pNav(g, keys = true) {
     dtk = toMag(activeCrs());
   } catch (e) { _swallow(e); }
   const col = fms ? S92P_C.mag : S92P_C.grn, x = 470;
+  // SAR 모드가 표적으로 몰면 NAV 소스는 MOT · ATPT(HOOK) · 거리(63h-s92sar.js) — 모드가 끝나면 FMS 로 돌아온다
+  const SR = typeof s92SarNavSrc === 'function' ? s92SarNavSrc() : null;
+  if (SR) { id = SR.hook ? 'HOOK' : SR.src === 'MOT' ? 'MARK' : id; dist = SR.nm; dtk = null; }
   g.textAlign = 'left';
-  g.fillStyle = col; g.font = _spF(19); g.fillText(fms ? 'FMS' : src, x, 560);
-  g.font = _spF(19); g.fillText(dist != null ? `${dist.toFixed(1)} NM` : '--.- NM', x, 582);
-  g.fillStyle = S92P_C.wht; g.font = _spF(19); g.fillText(id, x, 640);
+  g.fillStyle = SR ? S92P_C.mag : col; g.font = _spF(19); g.fillText(SR ? SR.src : fms ? 'FMS' : src, x, 560);
+  g.font = _spF(19); g.fillText(dist != null ? `${dist.toFixed(SR ? 2 : 1)} NM` : '--.- NM', x, 582);
+  g.fillStyle = SR && SR.hook ? S92P_C.grn : S92P_C.wht; g.font = _spF(19); g.fillText(id, x, 640);
   g.font = _spF(17); g.fillText(`DTK ${dtk != null ? String(Math.round(dtk) % 360 || 360).padStart(3, '0') : '---'}`, x, 664);
   const gs = _spV(() => groundSpdKt(), _spV(() => S.spd, 0));
   let ttg = '--:--';

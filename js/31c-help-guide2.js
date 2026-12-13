@@ -156,6 +156,18 @@
     APP(ALTP · RA · VS · GA / ILS · BC · VAP — FCC −111 이면 항법 소스대로 ILS · VAP 쪽으로 곧장) · TEST(땅에서만 — ACCL NULL · PFLT BIT 를 0.5~2초 눌렀다 놓기 · MAIN BIT). ARM 은 흰 · CAP · ON 은 초록.
     PFLT BIT 는 GND PUMP · AC · ROTOR BRAKE 가 있어야 하고 화면 안내(SET SAS 1 OFF …)를 10초 안에 따르면 저절로 넘어가며(넘으면 CONT TEST) 끝나면 두 FCC 가 끊깁니다 — AP PWR RESET 1 · 2.
     50 KIAS(Vmin) 아래는 RALT 만 걸립니다(SAR 모드 제외) · AP 0 · PSAS 하나면 AFCS Vne 120 KIAS. MFD UTIL ▸ AFCS 에서 AP · PSAS · FCC · MSP 고장을 넣고(잠김) · UTIL ▸ CONFIG ▸ AMS 에서 AMS 3.2(FD SELECT 쪽 MSP 만 · ALTP 500fpm) · 4.1 · 5.1 · FCC −111 을 고릅니다.</li>
+  <li><b>S-92 SAR AFCS</b>(63h-s92sar.js · SIM 에서 · FD 가 ATT 일 때): MSP SAR 쪽은 셋 — <b>SAR APP1</b>(ALTP · RALT · ATPT · GA / SRCH · APP1 · APP2 · MOT) ·
+    <b>SAR APP2</b>(ALTP · RALT · ATPT · DPT / SRCH · VHLD · APP2 · MOT) · <b>SAR HOV</b>(PHLD · RALT · ATPT · DPT / CHOV · VHLD · APP2 · MOT) — 모드에 따라 저절로 넘어갑니다.
+    접근은 <b>선(The Line)</b>을 따릅니다 — 높이 = 목표 높이 + 2.77ft × (속도 − 끝 속도). 선보다 높으면 속도를 지키고 500fpm(MOT 750ft · ATPT 500ft 위는 750fpm)으로 내려가고 ·
+    낮으면 높이를 지키며 감속 · 선 위에서는 1.2kt/s(ATPT 1.8)로 감속하며 선을 따라 내려갑니다.
+    <b>APP1</b> 80kt · 200ft 에서 끝(IAS · RALT) · <b>APP2</b> 지상속도 0 · 호버 높이(50~150ft)에서 VHLD — PLUNGE 를 눌러 두면 PHLD ·
+    <b>MOT</b> 누른 자리를 표시하고 바람 아래로 80kt · 200ft 로 날다 왼쪽으로 돌아 바람을 안고 들어와 표적 50m 뒤 · 왼쪽에서 PHLD ·
+    <b>ATPT</b> HOOK(MRK) 표적이나 FMS 다음 지점까지 감속해 표적 위에서 PHLD(너무 가까우면 걸리지 않음 · 감속할 때 선보다 높으면 중단).
+    지상속도 50kt 아래면 PFD 가 HOV 화면(속도 벡터 · 가속 원 · 표적 별 · RA · VREF)으로 · 25kt 아래면 롤은 날개 수평.
+    <b>VHLD</b> 지상속도 지킴(앞 50 · 뒤 25 · 옆 25kt · 사이클릭 트림 비프 한 번 1kt · 누르고 있으면 3.5kt/s) · <b>PHLD</b> 멈춘 자리(2kt 아래)를 지킴 ·
+    <b>CHOV</b> 객실 승무원 호버 그립으로 ±15kt(CONTROL 창 CREW HOVER) · 사이클릭 <b>DPT/GA</b> — 호버에서 65kt 까지 2.5kt/s · 200fpm 상승 → GA 80 KIAS · 750fpm.
+    사이클릭 트림 해제는 피치(속도)만, 컬렉티브 TRIM REL 은 높이만 조종사에게 넘기고 · 둘 다 넘기면 모드가 풀립니다.
+    호버 모드에서 RA 30ft 아래 · 접근 중 목표 높이 절반 아래면 'HOVER ALTITUDE' 음성 경고 — 컬렉티브 VOICE CNCL 로 끕니다.</li>
   <li><b>BARO · 기압고도계</b>: 고도계(PFD 고도 테이프 · 아날로그 고도계 · S-92 둥근 고도계 · ISI)는 <b>BARO 에 맞춘 기압</b>으로 읽은 높이를 보입니다.
     공항 · 시작 자리를 고르면 가까운 공항(60NM 안) <b>METAR 의 QNH</b> 를 받아 BARO 를 맞추므로, 활주로 위에서는 고도계가 <b>그 공항 표고</b>를 가리킵니다(비행 중에는 5분마다 새 METAR 로 · 인터넷이 없으면 1013).
     BARO 노브를 돌리면 고도계가 함께 움직입니다(1 hPa ≈ 27ft · 0.01 inHg ≈ 9ft · 올리면 높게) — 한 번 돌리면 METAR 가 BARO 를 덮지 않으니, 실제 QNH 와 다르면 그만큼 틀린 고도를 보입니다(QNH 와 같게 맞추면 다시 METAR 를 따라갑니다).
