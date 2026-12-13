@@ -138,11 +138,11 @@ const TUNE_DEFAULT = {
   aero: { cgDeg: 2.5, wtRef: 16000, wtDb: 0.07, cycKt: 20, cycCgKt: 50, backKt: -45, backCgKt: 30, phK: 0.07, phT: 20, phZ: 0.3, phZHi: 0.08, phHi: 0.75, phHiK: 0.03,
           rbsK: 0.35, slipK: 1.2, slipDrag: 1.5, slipTq: 25, slipRoll: 0.3, inertia: 1, nrRec: 80, react: 2, trNr: 90, trYaw: 30, nrLoad: 15,
           leeFpm: 30, upFpm: 15, leeTurb: 0.6,
-          // AP OFF 무안정(14d aeroUnaugStep) — 0 이면 없음 · 흰수리 · S-92 · 팬더만 켠다(aeroAc): unP · unR 자세가 벗어나는 빠르기(/s) · unTau 기준 자세가 따라오는 시간(s) · unNz 흔들림(°/s) · unYaw 기수 흔들림(°/s)
-          unP: 0, unR: 0, unTau: 4, unNz: 0.4, unYaw: 1 },
+          // AP OFF 무안정(14d aeroUnaugStep) — 0 이면 없음 · 흰수리 · S-92 · 팬더만 켠다(aeroAc): unP · unR 자세가 벗어나는 빠르기(/s) · unTau 기준 자세가 따라오는 시간(s) · unNz 흔들림(°/s) · 2026-12 사용자 요청으로 unP · unR · unNz 를 예전(0.32 · 0.35 · 0.4 등)의 4배로 — 여기서부터 줄여 맞춘다 · unYaw 기수 흔들림(°/s)
+          unP: 0, unR: 0, unTau: 4, unNz: 1.6, unYaw: 1 },
   aeroAc: { // 흰수리 · S-92 · 팬더 — AP1 · AP2(팬더 LANE 1 · 2)가 모두 꺼지면 AP OFF 무안정(unP · unR — 무거울수록 조금 더디게 벗어난다)
-            aw189: { wtRef: 17100, unP: 0.32, unR: 0.35 }, s92: { wtRef: 14400, inertia: 1.05, unP: 0.29, unR: 0.32 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 },
-            as565: { wtRef: 16100, inertia: 0.8, unP: 0.34, unR: 0.37 },
+            aw189: { wtRef: 17100, unP: 1.28, unR: 1.4 }, s92: { wtRef: 14400, inertia: 1.05, unP: 1.16, unR: 1.28 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 },
+            as565: { wtRef: 16100, inertia: 0.8, unP: 1.36, unR: 1.48 },
             // Bell 206 · R22 — 자세에 따른 속도 출렁임(장주기 피치 진동 phK · phHiK)을 빼 팬더와 같은 조종감으로(자세를 놓으면 그 속도로 곧게 돌아온다 — 2026-12)
             b206: { wtRef: 14900, inertia: 1.15, react: 1.5, phK: 0, phHiK: 0 }, r22: { wtRef: 10450, inertia: 0.55, react: 1, phK: 0, phHiK: 0 } },
   // 엔진 과도 응답 · 연료 좌우 무게중심(14e-simeng.js) — tqUp · tqDn FADEC 가속 · 감속 한계(토크 %/s) · ngTau NG 가속 지연(s) · ngLagMax(%)
