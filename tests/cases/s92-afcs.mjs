@@ -241,6 +241,41 @@ export async function run(page, t) {
     `토크 한계 — Vy(${Q.vy}kt) 이상 86% · 아래 ${Q.lo} · OEI ${Q.oei} · 86 아래는 그대로(${Q.small})`);
   t.ok(Q.axes === 'true/true' && Q.maxCmd > 86 && Q.maxTq <= 86.05 && Q.lit && Q.climb > 50,
     `4축 상승 — AFCS 요구 ${Q.maxCmd.toFixed(1)}% 를 86% 에서 막는다(계기 최대 ${Q.maxTq.toFixed(1)}% · 오른 높이 ${Q.climb}ft · ${Q.ias}kt)`);
+  // ── 4축 출렁임 — IAS 속도 되먹임 · ALT 이득 · 사이클릭 멈춤쇠(TUNE.afcsAc.s92) · 5fps 시뮬 걸음 · 지어낸 값 ──
+  await reset();
+  const W = await page.evaluate(() => {
+    const ax0 = simModeAxes, o = {};
+    const fly = (sec, dt, f) => { let ts = performance.now(); S.lastT = ts; const n = Math.round(sec * 1000 / dt); for (let i = 0; i < n; i++) { ts += dt; simStep(ts, true); if (f) f(i * dt / 1000); } };
+    const pp = a => Math.max(...a) - Math.min(...a);
+    const leg = (gust, ax) => {
+      afcsReleaseAll(); if (simModeOn) toggleSimMode(false);
+      windSpd = gust ? 20 : 0; windDir = 360; env.gust = gust;
+      let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; };
+      if (ax) simModeAxes = () => ax(rnd);
+      toggleSimMode(true, { ground: false }); setSimSpeed(1);
+      S.alt = radarGroundFt() + 2000; S.spd = 120; S.vs = 0; S.hdg = 90; selHdg = 90; S.running = true;
+      fly(2, 200); simIasEngage(); toggleAltHold(); hdgSelOn = true; rollApOn = true;
+      fly(30, 200);
+      const sp = [], tq = [], vs = []; fly(20, 200, () => { sp.push(S.spd); tq.push(S.tq); vs.push(S.vs); });
+      const r = { spd: +pp(sp).toFixed(1), tq: +pp(tq).toFixed(1), vs: Math.round(pp(vs)), err: +(sp.reduce((a, b) => a + b, 0) / sp.length - selSpd).toFixed(1) };
+      simModeAxes = ax0; env.gust = 0; windSpd = 0; S.running = false; S.lastT = null;
+      return r;
+    };
+    o.gust = leg(15);
+    o.noise = leg(0, rnd => ({ roll: rnd() * 0.04, pitch: rnd() * 0.04 + 0.02, yaw: 0, coll: 0 }));
+    // 멈춤쇠를 넘게 밀면(30%) 손이 들어간다 — 기수가 숙는다
+    afcsReleaseAll(); toggleSimMode(true, { ground: false }); S.alt = radarGroundFt() + 2000; S.spd = 120; S.vs = 0; S.running = true;
+    fly(2, 200); simIasEngage(); fly(5, 200); const p0 = S.pit;
+    simModeAxes = () => ({ roll: 0, pitch: 0.3, yaw: 0, coll: 0 }); fly(2, 200); o.push = +(p0 - S.pit).toFixed(1); simModeAxes = ax0;
+    o.k = [simAfcsK('altK', 10), simAfcsK('altLead', 2), simAfcsK('breakout', 0)].join('/');
+    S.running = false; S.lastT = null; afcsReleaseAll(); toggleSimMode(false);
+    return o;
+  });
+  t.ok(W.gust.spd < 4.5 && W.gust.tq < 10 && W.gust.vs < 400,
+    `돌풍 15kt · 4축 — 속도 ${W.gust.spd}kt · 토크 ${W.gust.tq}% · 승강 ${W.gust.vs}fpm 흔들림(되먹임 없으면 속도 14 · 토크 25 · 788)`);
+  t.ok(W.noise.spd < 0.5 && W.noise.tq < 1 && Math.abs(W.noise.err) < 0.5,
+    `손 떨림(±4% · 치우침 2%) — 멈춤쇠 안이라 속도 ${W.noise.spd}kt · 토크 ${W.noise.tq}% · 속도 차 ${W.noise.err}kt`);
+  t.ok(W.push > 1 && W.k === '8/2.5/0.1', `멈춤쇠를 넘게 밀면 손이 들어간다(기수 ${W.push}° 숙임) · S-92 이득 ${W.k}`);
   t.ok(errs.length === 0, `오류 없음 ${errs.slice(0, 2).join(' | ')}`);
   await reset();
 }
