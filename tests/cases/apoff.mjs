@@ -22,9 +22,10 @@ const PROBE = `(() => { ${PREP}
     const A = afcsAxes(), p0 = S.pit, b0 = S.bnk;
     const o = { ap1: A.ap1, ap2: A.ap2, apOff: A.apOff, ase: aseOn, un: aero.unOn, ias: afcsEngageWhy('ias'), hdg: afcsEngageWhy('hdg') };
     _ax(1, -0.15); _ax(0, 0.15); fly(1); _ax(1, 0); _ax(0, 0);                    // 기수 듦 · 오른 경사 1초
-    let e2 = 0, e30 = 0;
+    let e2 = 0, e30 = 0, iP = 0, iB = 0;
     for (let i = 0; i < 30; i++) {
-      if (pilot) for (let j = 0; j < 4; j++) { _ax(1, clamp(0.06 * (S.pit - p0), -1, 1)); _ax(0, clamp(-0.04 * (S.bnk - b0), -1, 1)); fly(0.25); }
+      if (pilot) for (let j = 0; j < 10; j++) { const ep = S.pit - p0, eb = S.bnk - b0; iP += ep * 0.1; iB += eb * 0.1;   // 0.1초마다 잡는 손(남은 치우침도 마저 잡는다)
+        _ax(1, clamp(0.10 * ep + 0.04 * iP, -1, 1)); _ax(0, clamp(-0.06 * eb - 0.03 * iB, -1, 1)); fly(0.1); }
       else fly(1);
       const e = Math.max(Math.abs(S.pit - p0), Math.abs(S.bnk - b0));
       if (i < 2) e2 = Math.max(e2, e); e30 = Math.max(e30, e);
@@ -51,7 +52,7 @@ export async function run(page, t) {
         `${nm} ${k.toUpperCase()} 하나만 — 주 · 예비라 AFCS 그대로(자세 유지 · IAS · HDG 걸 수 있음 · 펄스 뒤 ${f(R[k].end)}°)`);
     t.ok(R.off.apOff && R.off.un && !R.off.ase && R.off.e2 > 5 && R.off.e30 > 15,   // 2026-12 4배 — 2초 안에 크게 벗어난다
       `${nm} AP1 · AP2 모두 OFF — SAS 없음 · 펄스 뒤 2초 안에 크게 벗어난다(2초 ${f(R.off.e2)}° → 30초 ${f(R.off.e30)}°)`);
-    t.ok(R.pilot.un && R.pilot.end < R.off.end * 0.5 && R.pilot.end < 12,
+    t.ok(R.pilot.un && R.pilot.end < R.off.end * 0.5 && R.pilot.end < 6,
       `${nm} AP OFF — 조종간으로 잡으면 지킨다(${f(R.pilot.end)}° · 놓아 두면 ${f(R.off.end)}°)`);
     t.ok(R.fma, `${nm} — AP OFF 무안정 기종(FMA 는 SAS 가 아니라 OFF)`);
   }
