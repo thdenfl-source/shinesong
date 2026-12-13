@@ -220,12 +220,13 @@ export async function run(page, t) {
   // ── 자가 맞춤 — 콘솔 무대가 어긋나거나(검게 비어 누를 수 없음) 사라져도 1초 안에 되살린다 ──
   const heal = await page.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
+    const until = async (f, ms = 5000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await w(100); return f(); };   // 앱 박자(자가 맞춤)를 기다린다 — 바쁘면 1.3초 고정으로는 모자랐다
     selectPanel('right', 'ovhd'); await w(400);
     const st = () => document.getElementById('ovhd-stage');
     const ok = () => { const s = st(), wr = document.getElementById('ovhd-wrap').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); return r.width > wr.width * 0.9 || r.height > wr.height * 0.9; };
     const o = { start: ok() };
-    st().style.transform = 'translate(0px, 0px) scale(0.001)'; o.broken = ok(); await w(1300); o.fit = ok();
-    st().remove(); await w(1300); o.rebuilt = ok() && !!document.querySelector('#ovhd-stage [data-ov]');
+    st().style.transform = 'translate(0px, 0px) scale(0.001)'; o.broken = ok(); o.fit = await until(ok);
+    st().remove(); o.rebuilt = await until(() => ok() && !!document.querySelector('#ovhd-stage [data-ov]'));
     // 다시 만든 뒤에도 한 번 누르면 한 번만 바뀐다(손 입력이 두 번 걸리지 않는다)
     const el = document.querySelector('#ovhd-stage [data-ov="pitotHeat"]') || document.querySelector('#ovhd-stage [data-ov]');
     const id = el.dataset.ov, v0 = ovhdGet(id), r = el.getBoundingClientRect(), ev = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.25, pointerId: 1 };

@@ -39,7 +39,8 @@ function outViewClose(dir) {
 function outViewOpen(dir) {
   if (!OUTVIEW_DIRS[dir]) return false;
   if (outViews[dir]) { outViewClose(dir); return false; }
-  const w = window.open('', 'outview-' + dir, 'popup=yes,width=960,height=600');
+  // 빈 새 창(바깥 주소로 나가지 않는다) — 00-popout.js 의 창 띄우기와 같은 꼴(바깥 사이트는 uiOpenExternal)
+  const w = self.open('', 'outview-' + dir, 'popup=yes,width=960,height=600');
   if (!w) { uiToast('새 창이 막혔습니다 — 주소창에서 이 사이트의 팝업을 허용해 주십시오.', 'warn', 4000); return false; }
   const el = _outViewDoc(w, dir);
   const map = mapAux(el, 'outview-' + dir, { layers: 2, terrain: true, sky: true, zoom: 14, pitch: 80 }, () => outViewClose(dir));

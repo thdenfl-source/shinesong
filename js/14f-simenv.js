@@ -61,9 +61,9 @@ function _wsStep(dt, onGnd) {
   });
   wxSim.w = onGnd ? 0 : w;
   // 맞바람이 바뀐 만큼 대기속도가 곧바로 바뀐다(관성 — 땅에 대한 속도는 그대로) · 뒷바람으로 바뀌면 속도를 잃는다
-  if (wxSim.head != null && !onGnd && simModeOn) S.spd = Math.max(0, S.spd + (head - wxSim.head));
+  if (wxSim.mb.length && wxSim.head != null && !onGnd && simModeOn) S.spd += head - wxSim.head;   // 셀이 없으면 손대지 않는다(뒤로 · 옆으로 나는 속도는 그대로)
   const dHead = wxSim.head == null || !(dt > 0) ? 0 : (head - wxSim.head) / dt;
-  wxSim.head = head;
+  wxSim.head = wxSim.mb.length ? head : null;
   // 알림 — 맞바람이 1초에 2kt 넘게 줄거나 하강기류가 1,000fpm 을 넘을 때(1,500ft AGL 아래)
   const bad = !onGnd && agl < 1500 && (dHead < -TUNE.wx.wsKtS || w < -TUNE.wx.wsFpm);
   wxSim.wsT = bad ? 2 : Math.max(0, wxSim.wsT - dt);

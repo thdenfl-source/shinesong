@@ -317,4 +317,4 @@ function skyFxFrame() {
   }
   g.globalCompositeOperation = 'source-over';
 }
-frameOn('envSky', () => { try { skyFxFrame(); } catch (e) { _swallow(e); } });
+frameOn('envSky', () => { try { skyFxFrame(); } catch (e) { _swallow(e); } }, 30);   // 30Hz — 번지는 빛이라 그 이상은 필요 없다(바쁠 때 다른 박자를 막지 않게)
