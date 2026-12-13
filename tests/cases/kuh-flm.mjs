@@ -38,9 +38,9 @@ export async function run(page, t) {
     CDU_ACT.switchMode('PERF'); await w(20); CDU_ACT.perfSetTab('W/B'); await w(20);
     const area = () => document.getElementById('mainContentArea');
     o.tab = /W\/B/.test(area().textContent) && !!area().querySelector('svg #kuhwb-pt') && /LAT CG/.test(area().textContent);
-    const gw0 = kuhWbCalc().gw;
+    const gw0 = kuhWbCalc().zfw;   // 연료를 뺀 무게로 잰다 — 바쁘면 누름 · 잼 사이에 연료가 타 총중량이 1lb 준다(tests/flaky.md)
     area().querySelector('[data-act="kuhWbSet"][data-arg=\'["r2",50]\']').click(); await w(20);
-    o.add = Math.round(kuhWbCalc().gw - gw0);
+    o.add = Math.round(kuhWbCalc().zfw - gw0);
     o.gwShown = (document.getElementById('kuhwb-gw') || {}).textContent;
     const keepWt = CDU_PERF.perfData.weight;
     area().querySelector('[data-act="kuhWbApply"]').click(); await w(20);
