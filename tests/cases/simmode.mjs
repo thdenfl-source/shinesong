@@ -1616,13 +1616,13 @@ async function part3(page, t) {
     }
     S.running = false;
     simTrimReset();
-    return { q, t, maxRate, tau: TQ_TAU, rate: TQ_RATE };
+    return { q, t, maxRate, tau: TQ_TAU, rate: engP('tqUp') };
   })()`);
   t.ok(tqResp.tau === 0.25,
     `토크가 레버를 따라가는 시간 ${tqResp.tau}초 — 엔진·거버너 지연`);
   t.ok(tqResp.q > 0.6, `레버 +20% — 0.25초에 ${(tqResp.q * 100).toFixed(0)}% 따라간다(종전 4할)`);
   t.ok(tqResp.t > 0.93, `0.75초면 ${(tqResp.t * 100).toFixed(0)}% — 거의 다 따라간다(종전 8할)`);
-  t.ok(tqResp.maxRate <= tqResp.rate + 0.5, `그래도 1초에 ${tqResp.rate}% 보다 빨리 바뀌지 않는다 (최대 ${tqResp.maxRate.toFixed(0)}%/s)`);
+  t.ok(tqResp.maxRate <= tqResp.rate + 0.5, `그래도 FADEC 가속 한계 — 1초에 ${tqResp.rate}% 보다 빨리 오르지 않는다 (최대 ${tqResp.maxRate.toFixed(0)}%/s)`);
 
   // ── 기수를 들며 레버를 내리면 — 고도는 크게 변하지 않고 속도가 점점 빠르게, 크게 준다 ──
   // 감속이 정해진 빠르기로 커진다(1초에 3kt/s 씩 · 최대 12kt/s). 레버를 내려 고도를 눌러도 속도를
@@ -2769,7 +2769,7 @@ async function part5(page, t) {
   t.ok(Math.abs(accK.a10 / accK.a0 - 1.4) < 1e-6 && Math.abs(accK.d12 / accK.d2 - 2 / 1.2) < 1e-6,
     `가감속 한계에 그대로 곱해진다 (숙임 10° ${accK.a10.toFixed(2)} · 수평 ${accK.a0.toFixed(2)} · 들림 12° 감속 ${accK.d12.toFixed(2)}kt/s)`);
 
-  // ── 동력·공기역학 — 필요 동력 곡선(U 자) · 선회 · 오토로테이션(NR) · OEI · 꼬리로터 · VRS · 바람 · VNE ──
+  // ── 동력·공기역학 — 필요 동력 곡선(U 자) · 선회 · 오토로테이션(NR) · OEI · 꼬리로터 · 바람 · VNE ──
   const aero = await page.evaluate(`(() => {
     (${SETUP.toString()})();
     const fly = ${FLY};
@@ -2799,10 +2799,9 @@ async function part5(page, t) {
     // 꼬리로터 — 제자리에서 반토크 페달을 끝까지 차면 토크가 더 든다(레버는 그대로)
     hold(0); S.alt = 3000; S.vs = 0; simVsAcc = 0; simFlareVs = 0; simNr = 100; S.tq = tqRequired(); lever(tqRequired()); fly(8); const tq0 = S.tq;
     _ax(2, rotorSign()); fly(2); o.tr = { d: S.tq - tq0, vs: S.vs }; _ax(2, 0); fly(2);
-    // VRS — 제자리에서 레버를 30% 내려 빠르게 가라앉다 다시 올리면 오르지 못한다
-    hold(0); S.alt = 3000; lever(tqRequired() - 30); fly(6); o.vrsIn = { on: simVrsOn(), vs: S.vs };
-    lever(tqRequired() + 15); fly(3); o.vrsPull = { on: simVrsOn(), vs: S.vs };
-    _ax(1, 0.25); fly(8); o.vrsOut = { on: simVrsOn(), spd: S.spd, vs: S.vs }; _ax(1, 0);
+    // VRS 는 뺐다(VFR 조작 이상 현상 — 2026-12) — 제자리에서 레버를 30% 내렸다 다시 올리면 그대로 오른다
+    hold(0); S.alt = 3000; lever(tqRequired() - 30); fly(6); o.vrsIn = { vs: S.vs, gone: typeof simVrsOn === 'undefined' };
+    lever(tqRequired() + 15); fly(8); o.vrsPull = { vs: S.vs };
     // 바람 — 제자리 자세면 바람에 실려 간다 · 맞바람으로 버티면(대기속도 20kt) ETL 로 덜 든다
     hold(0); S.alt = 3000; S.hdg = 0; windDir = 0; windSpd = 20; lever(tqRequired()); fly(3);
     { const l0 = S.lat; fly(5); o.windGs = (S.lat - l0) * 60 * 3600 / 5; }
@@ -2831,9 +2830,7 @@ async function part5(page, t) {
     `OEI 정격 시간 — 연속 정격 아래면 그대로 · 위(2.5분 띠)면 줄어든다 (아래 ${aero.oeiLow}s · 위 ${aero.oeiHi.toFixed(1)}s) · SYSTEM 창 NG1 옆 표시`);
   t.ok(aero.tr.d > 4 && aero.tr.d < 7 && Math.abs(aero.tr.vs) < 60,
     `꼬리로터 — 제자리에서 반토크 페달을 다 차면 토크 +${aero.tr.d.toFixed(1)}%(고도는 그대로 ${aero.tr.vs.toFixed(0)}fpm)`);
-  t.ok(aero.vrsIn.on && aero.vrsIn.vs < -1500, `제자리에서 출력을 건 채 빠르게 가라앉으면 VRS (${aero.vrsIn.vs.toFixed(0)}fpm)`);
-  t.ok(aero.vrsPull.on && aero.vrsPull.vs < -800, `VRS 에서는 레버를 올려도 오르지 못한다 (${aero.vrsPull.vs.toFixed(0)}fpm)`);
-  t.ok(!aero.vrsOut.on && aero.vrsOut.spd > 20, `앞으로 속도를 붙이면 빠져나온다 (${aero.vrsOut.spd.toFixed(0)}kt · ${aero.vrsOut.vs.toFixed(0)}fpm)`);
+  t.ok(aero.vrsIn.gone && aero.vrsIn.vs < -1000 && aero.vrsPull.vs > 0, `VRS 를 뺐다 — 레버를 내려 가라앉다(${aero.vrsIn.vs.toFixed(0)}fpm) 다시 올리면 오른다 (${aero.vrsPull.vs.toFixed(0)}fpm)`);
   t.ok(Math.abs(aero.windGs + 20) < 1, `제자리 자세로 떠 있으면 바람(20kt)에 실려 간다 (남쪽으로 ${(-aero.windGs).toFixed(1)}kt)`);
   t.ok(aero.windReqInto < aero.windReqHover - 5, `맞바람 20kt 를 받고 버티면 전이양력으로 토크가 덜 든다 (${aero.windReqHover.toFixed(0)} → ${aero.windReqInto.toFixed(0)}%)`);
   t.ok(aero.vne.over && aero.vne.r > 5 && aero.vne.p > 3 && Math.sign(aero.vne.bnk) === 1,

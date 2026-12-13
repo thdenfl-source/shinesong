@@ -226,7 +226,8 @@ function aeroTerrStep(dt, onGnd) {
       }
     }
   }
-  aero.w += (aero.wTgt - aero.w) * Math.min(1, dt / 3);
+  const ws = envWsFpm();   // 마이크로버스트 하강기류(14f)
+  aero.w += (aero.wTgt + ws - aero.w) * Math.min(1, dt / (ws ? 2 : 3));
   if (onGnd) aero.w = 0;
 }
 
@@ -245,5 +246,5 @@ function aeroWarns() {
   if (Math.abs(aero.n - 1) >= 0.2) out.push([`${aero.n.toFixed(1)} G`, aero.n >= 2 || aero.n < 0.5 ? '#ffb000' : '#00e5ff']);
   if (aero.cyc) out.push([aero.cyc === 'FWD' ? 'CYCLIC FWD LIMIT' : 'CYCLIC AFT LIMIT', '#ffb000']);
   if (aero.auto) out.push([`MIN ROD ${aero.auto.vMin} · GLIDE ${aero.auto.vGlide} KT`, '#00e5ff']);
-  return out;
+  return out.concat(engWarns(), envSimWarns(), typeof obstWarns === 'function' ? obstWarns() : []);   // 장애물(69b-obst.js — 늦게 읽힌다)
 }

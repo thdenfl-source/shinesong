@@ -111,7 +111,7 @@ function simDeckHandoff(toDeck) {
 
 function simStartGround() {
   _simOnGnd = true;              // 바퀴가 붙은 채 시작한다 — 바람에 밀리지 않는다
-  S.vs = 0; S.spd = 0; simLat = 0; simAcc = 0; simVsAcc = 0; simFlareVs = 0; simFlareVyVs = 0; _flareV0 = null; simNr = 100; simVrs = 0; simNrRel = 0;
+  S.vs = 0; S.spd = 0; simLat = 0; simAcc = 0; simVsAcc = 0; simFlareVs = 0; simFlareVyVs = 0; _flareV0 = null; simNr = 100; simNrRel = 0;
   S.pit = 0; S.bnk = 0; bankTarget = 0;
   S.tq = 0;                      // 레버를 내려 둔 상태에서 올리며 뜬다
   simSetOnGround();              // 지면 높이 = AGL 0
@@ -167,7 +167,7 @@ function toggleSimMode(on, opt) {
     try { if (gsOn) toggleGs(); } catch (e) { _swallow(e); }
     hdgSelOn = false; rollApOn = false; altHoldOn = false; crhtOn = false; simIasOn = false; _rcLevPrev = null; simYawRate = 0; _simKePowered = false; _simKeVsF = 0; _rcYawBuf = []; _rcT = 0;
     _simOnDeck = false; _simOnGnd = false;
-    _simEngBtn = 2; simOeiT = 0; simOeiMode = 'HI'; simVrs = 0; simNrRel = 0; simNr = 100; simRbs = { r: 0, p: 0 };
+    _simEngBtn = 2; simOeiT = 0; simOeiMode = 'HI'; simNrRel = 0; simNr = 100; simRbs = { r: 0, p: 0 };
     try { simEngApply(true); } catch (e) { _swallow(e); }    // 상부 콘솔(TQS · 레버 · TRAINING)대로 엔진 상태
     try { updateHoverBtns(); } catch (e) { _swallow(e); }
     // 손을 떼면 그 자리에서 날던 대로 — 지금 자세를 그대로 이어받는다
@@ -193,6 +193,8 @@ function toggleSimMode(on, opt) {
     simLookReset();
     selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;
   }
+  engReset();                    // 엔진 과도 응답 · 옆 무게중심 자세는 켜고 끌 때 처음부터(14e)
+  if (!simModeOn) wsClear();     // SIM 을 끄면 마이크로버스트도 거둔다(14f — SIM 에서만 셈한다)
   updateSimModeBtn();
   try { updateApInhibit(); } catch (e) { _swallow(e); }
   try { syncVStick(); } catch (e) { _swallow(e); }      // 화면 조종간은 SIM 에서만
@@ -278,7 +280,7 @@ function simWindRel(air) {
   const ws = Math.max(0, windSpd + gu.dk), r = (windDir + gu.dd - S.hdg) * D2R;
   return { fwd: f * ws * Math.cos(r), lat: f * ws * Math.sin(r) };
 }
-// 대기속도(kt) — 필요 동력·VRS·VNE 가 쓴다. GSPD 중에는 S.spd 가 땅에 대한 속도라 바람을 더한다.
+// 대기속도(kt) — 필요 동력·VNE 가 쓴다. GSPD 중에는 S.spd 가 땅에 대한 속도라 바람을 더한다.
 function simAirspeed() {
   if (gspdOn || gspdCoasting) {
     const w = _simOnGnd ? { fwd: 0, lat: 0 } : simWindRel(true);
@@ -422,7 +424,7 @@ function simFly(dt) {
     if (!simAfcsLat()) {
       simTf = (rcOn('transverse') && !onGnd && !simCoax()) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
       const hk = simHydK();
-      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r + aeroSlipRoll());   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
+      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + (onGnd ? 0 : simTurb.r + aeroSlipRoll() + engFuelRoll() + envSimRoll());   // simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
       const dB = bTgt - S.bnk;
       S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * simHand('roll') * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
       bankTarget = S.bnk;           // 모드를 빠져나가도 자세가 튀지 않게
@@ -580,7 +582,7 @@ function simFly(dt) {
   // NR 이 처진 만큼 꼬리로터가 주로터 토크를 다 받지 못해 로터 반대쪽으로 돈다(14d)
   if (!simAfcsLat() && !parkHold) { const ty = aeroTrYaw(onGnd); if (ty) { S.hdg = normA(S.hdg + ty * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } }
 
-  // Bell 206 고유 위험 — 저중력(Low-G) · 마스트 범핑 · LTE(아래 simB206Hazards)
+  // 난류 · 꼬리로터 고장 · LTE(14-simmode.js simB206Hazards)
   try { simB206Hazards(dt, a, onGnd); } catch (e) { _swallow(e); }
 
   // ── 컬렉티브 → 토크 ──
@@ -654,9 +656,11 @@ function simFly(dt) {
   // 오토로테이션(엔진 가용 AUTO_ENG_TQ 미만)에서 로터에 담긴 에너지는 호버 동력 1초 남짓이다 — 레버를 당겨 쓰는 쿠션은
   // 강하를 멈출 만큼이지 떠오를 만큼은 아니다(AUTO_NR_E 배)
   simNrRel = clamp(NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * autoI * ((nr0 - gov0) - (simNr - _simNrGov)) / dt, -20, U);
-  // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 TQ_RATE 보다 빨리 변하지는 않는다
+  // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 FADEC 가속 한계보다 빨리 변하지는 않는다(14e engTqStep)
   const dT = (tTgt - S.tq) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));   // S-92 · KA-32 — 큰 로터 · 엔진이 더디게 따라온다
-  S.tq += Math.sign(dT) * Math.min(Math.abs(dT), TQ_RATE * dt);
+  S.tq += engTqStep(dT, dt);   // FADEC 가속 · 감속 한계(14e)
+  engStep(dt, onGnd);
+  envSimStep(dt, onGnd);   // 윈드시어 · 후류 · HIFR(14f)
   // LIGHT ON WHEELS — 땅에 붙은 채 토크가 HOV−20 … HOV−10% (조금 더 올리면 바퀴가 떨어진다)
   { const hov = hoverPowerTq(); simLow = onGnd && S.tq >= hov + LOW_BAND[0] && S.tq < hov + LOW_BAND[1]; }
 
@@ -669,17 +673,6 @@ function simFly(dt) {
   _simTrTqF += (trTq - _simTrTqF) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));
   const dTq = S.tq - _simTrTqF + simNrRel - preq - aeroSlipTq();   // 옆미끄럼 항력도 출력을 먹는다(14d)
   let vRaw = simVsForTq(dTq);
-  // VRS — 저속에서 출력을 건 채 빠르게 가라앉으면 자기 내리흐름에 빠진다
-  {
-    const V = simAirspeed();
-    const vk = vrsK();
-    const inV = !onGnd && V < VRS_KT && (S.vs || 0) < VRS_FPM * vk && S.tq > VRS_TQ;
-    const outV = onGnd || V > VRS_OUT_KT || (S.vs || 0) > -300 * vk || S.tq < VRS_TQ - 5;
-    const tgt = inV ? 1 : outV ? 0 : simVrs;
-    simVrs += (tgt - simVrs) * Math.min(1, dt / (tgt > simVrs ? VRS_TAU_IN : VRS_TAU_OUT));
-    if (simVrs > 0.01) { if (vRaw > 0) vRaw *= 1 - 0.8 * simVrs; vRaw -= VRS_SINK * vk * simVrs * Math.max(0.5, S.tq / Math.max(30, preq)); }
-    try { simVrsEval(onGnd); } catch (e) { _swallow(e); }
-  }
   // RPM LOW — 양력이 NR² 로 줄어 오르던 힘이 빠지고 그만큼 가라앉는다
   const nrL = Math.min(115, simNr - _simNrGov);   // 양력에 쓰는 NR(거버너 지연 몫은 뺀다)
   // 엔진이 출력을 거의 못 낼 때(두 엔진 IDLE·고장 — 오토로테이션)는 NR 이 내려가도 로터가 내주는 에너지(simNrRel)

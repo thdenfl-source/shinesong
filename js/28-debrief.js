@@ -79,7 +79,7 @@ function fdrStep(dtSim) {
   fdr.t += dtSim;
   if (fdr.t >= fdr.nextT) { fdrRecord(); fdr.nextT = Math.floor(fdr.t) + 1; }
 }
-// 다른 파일이 사건을 적는다(엔진 한계 넘음 · 스타터 과열 · LTE · 마스트 범핑 …) — 기록이 꺼져 있으면 그만
+// 다른 파일이 사건을 적는다(엔진 한계 넘음 · 스타터 과열 · LTE …) — 기록이 꺼져 있으면 그만
 function fdrNote(txt, kind = '') { if (!fdr.on) return; fdr.ev.push({ t: fdr.t, i: Math.max(0, fdr.rows.length - 1), txt, kind }); }
 function fdrClear() { fdr.t = 0; fdr.nextT = 0; fdr.rows = []; fdr.ev = []; fdr.prev = null; fdr.drop0 = (typeof afcsDropCount === 'number') ? afcsDropCount : 0; }
 let _fdrT = 0;
@@ -106,7 +106,7 @@ function fdrSummary(rows = fdr.rows) {
   });
   s.drops = fdr.ev.filter(e => /AFCS 풀림/.test(e.txt)).length;
   s.rbOk = fdr.ev.filter(e => /리드백 정확/.test(e.txt)).length; s.rbBad = fdr.ev.filter(e => /리드백 틀림/.test(e.txt)).length;   // KUH PTT · Bell 무전 리드백(32-callout.js)
-  s.exceed = fdr.ev.filter(e => /한계 넘음|과열|마스트 범핑/.test(e.txt)).length;
+  s.exceed = fdr.ev.filter(e => /한계 넘음|과열/.test(e.txt)).length;
   return s;
 }
 // ── CSV ──

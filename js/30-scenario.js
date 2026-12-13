@@ -165,6 +165,7 @@ function scnImport(text) {
 }
 // ── 🚨 비상절차(교관) ──
 const SCN_EMG = [];
+SCN_EMG.push(['🌪 윈드시어(마이크로버스트) — 앞 1.5NM 에 하나', 'wsSpawnAhead', () => { const n = (typeof wxSim !== 'undefined') ? wxSim.mb.length : 0; return n ? `${n}개` : ''; }]);
 function _scnEmgHtml() {
   return SCN_EMG.map(([t, , st], i) => { let s = ''; try { s = st ? st() : ''; } catch (e) { _swallow(e); } return `<button class="sim-btn${/ON|불/.test(s) ? ' on' : ''}" data-scn="emg:${i}">${t}${s ? ' — ' + s : ''}</button>`; }).join('');
 }

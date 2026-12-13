@@ -128,7 +128,9 @@ function _h3Set(h, ty) {
   } : {
     body: _h3Upload(gl, _h3BuildBody(ty)), rotor: _h3Upload(gl, _h3BuildRotor(SP)), tail: _h3Upload(gl, _h3BuildTail(SP)),
     disc: _h3Upload(gl, _h3BuildDisc(SP.rotor.r, 'z')), tdisc: _h3Upload(gl, _h3BuildDisc(SP.tail.r, 'y')),
+    tip: _h3Upload(gl, _h3BuildTipRing(SP, 1)),
   };
+  if (!SP.props) H3_CONE_LV.forEach((c, i) => { if (c) parts['rotorB' + i] = _h3Upload(gl, _h3BuildRotorBent(SP, c)); });   // 날개 처짐 · 원추(가운데 0 은 rotor)
   if (ty === 'as565') parts.gear = _h3Upload(gl, _h3BuildGearAS565());
   if (ty === 's92' && typeof _h3BuildGearS92 === 'function') parts.gear = _h3Upload(gl, _h3BuildGearS92());   // S-92 — 접이식 바퀴(15c-heli3d-s92.js)
   if (ty === 'kuh') { parts.hsl = _h3Upload(gl, _h3BuildHsl()); parts.hslOff = _h3Upload(gl, _h3BuildHslLens(false)); parts.hslOn = _h3Upload(gl, _h3BuildHslLens(true)); }
@@ -291,6 +293,7 @@ const HELI3D_LAYER = model3dLayer('heli-3d', function (gl, main) {
   if (H3_CN) { try { pose.gear = cn.gearPos > 0.5; } catch (e) { _swallow(e); } }   // CN-235 — 착륙장치를 올렸으면 바퀴를 감춘다
   if (H3_PAN) { try { pose.gear = typeof panGearDown === 'function' ? panGearDown() : true; } catch (e) { _swallow(e); } }   // 팬더 — 바퀴 레버 UP 이면 감춘다
   if (H3_S92) { try { pose.gear = typeof s92GearDown === 'function' ? s92GearDown() : true; } catch (e) { _swallow(e); } }   // S-92 — 페디스털 LDG GEAR 손잡이 UP 이면 감춘다
+  pose.cone = h3ConeNow(); pose.tipLt = h3TipLight(k > 0);   // 날개 처짐 · 원추 · 끝 등
   _h3DrawHeli(h, h.parts, H3_SPECS[H3_OWN], main, pose, _h3Phase, _h3TPhase, k > 0, h3HslAim());
   // 외부 등화(상부 콘솔 POSITION · ANTI COLLISION LTS)
   try {
@@ -331,12 +334,16 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
     });
     return;
   }
-  _h3Draw(h, parts.rotor, f32(rotorM), rotR([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]), 1);
+  // 날개 처짐 · 원추(pose.cone −1~+1 → 가까운 단계) — 없으면 돌면 원추 · 멈추면 처짐
+  const cone = Number.isFinite(pose.cone) ? pose.cone : (spin ? 1 : -1);
+  const ci = H3_CONE_LV.reduce((b, c, i) => Math.abs(c - cone) < Math.abs(H3_CONE_LV[b] - cone) ? i : b, 2);
+  const rotorPart = parts['rotorB' + ci] || parts.rotor;
+  _h3Draw(h, rotorPart, f32(rotorM), rotR([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]), 1);
   // 동축 반전(Ka-32) — 위 로터는 반대로 돈다(날개 사이 반만큼 엇갈려 시작) · 꼬리로터가 없다
   let discM2 = null;
   if (SP.coax) {
     const q2 = Math.PI / (SP.rotor.blades || 3), c2 = Math.cos(ph + q2), s2 = Math.sin(ph + q2), R2 = [[c2, -s2, 0], [s2, c2, 0], [0, 0, 1]];
-    _h3Draw(h, parts.rotor, f32(_m4Mul(base, _m4From(R2, [RO.x, 0, RO.z + SP.coax]))), rotR(R2), 1);
+    _h3Draw(h, rotorPart, f32(_m4Mul(base, _m4From(R2, [RO.x, 0, RO.z + SP.coax]))), rotR(R2), 1);
     discM2 = _m4Mul(base, _m4From([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [RO.x, 0, RO.z + SP.coax + 0.01]));
   }
   if (!SP.noTail) _h3Draw(h, parts.tail, f32(tailM), rotR([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]), 1);
@@ -362,8 +369,28 @@ function _h3DrawHeli(h, parts, SP, main, pose, ph, tph, spin, aim) {
     _h3Draw(h, parts.disc, f32(discM), rot3, 0.08);
     if (discM2) _h3Draw(h, parts.disc, f32(discM2), rot3, 0.08);
     if (!SP.noTail) _h3Draw(h, parts.tdisc, f32(tdiscM), rot3, 0.16);
+    // 날개 끝 등 — 밤 · 황혼 · 돌 때 끝이 그리는 띠(원추가 아닐 때는 끝 높이만큼 내린다)
+    if (parts.tip && pose.tipLt) {
+      const tz = (Math.max(0, cone) - 1) * (RO.r * 0.97) * Math.tan(H3_CONE_DEG * D2R);
+      _h3Draw(h, parts.tip, f32(_m4Mul(base, _m4From([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [RO.x, 0, RO.z + tz + 0.02]))), rot3, pose.tipLt);
+    }
     gl.depthMask(true);
   }
+}
+// 날개 처짐 · 원추(−1~+1) — NR 이 낮으면 처지고(원심력이 펴 주지 못한다) · 돌면 양력(토크 ÷ 호버 토크)만큼 들린다
+function h3ConeNow() {
+  let nr = 0, tq = 0, hov = 60;
+  try { nr = (typeof simModeOn !== 'undefined' && simModeOn) ? simNr : (S.running ? 100 : 0); } catch (e) { _swallow(e); }
+  try { tq = S.tq || 0; hov = Math.max(30, hoverPowerTq()); } catch (e) { _swallow(e); }
+  const n = clamp(nr / 100, 0, 1.1);
+  if (n < 0.6) return -clamp(1 - n / 0.6, 0, 1);
+  const k = clamp((n - 0.6) / 0.4, 0, 1);
+  return k * clamp(tq / hov, 0, 1.2);
+}
+// 날개 끝 등 밝기(0 꺼짐) — 밤 · 황혼(맨눈) · 로터가 돌 때 — NVG 면 더 밝게 보인다
+function h3TipLight(spin) {
+  if (!spin || typeof env === 'undefined' || env.tod === 'DAY') return 0;
+  return env.nvg ? 0.55 : env.tod === 'NIGHT' ? 0.35 : 0.2;
 }
 
 // ── 교통(33-train4.js traffic) — 다른 흰수리 · Bell 을 실제 모형으로 그린다(장주비행 · 항로비행) ──
@@ -414,7 +441,7 @@ const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
   for (const p of parked) {
     const drawn = map3dGroundM(this.map, p.lat, p.lon);
     const ty = H3_SPECS[p.ac] ? p.ac : 'kuh', SP = H3_SPECS[ty];
-    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon: p.lon, lat: p.lat, alt: Math.max(0, drawn), hdg: p.hdg, pit: 0, bnk: 0 }, (p.id.length * 0.7) % 1.5, 0, false); } catch (e) { _swallow(e); }
+    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon: p.lon, lat: p.lat, alt: Math.max(0, drawn), hdg: p.hdg, pit: 0, bnk: 0, cone: -1 }, (p.id.length * 0.7) % 1.5, 0, false); } catch (e) { _swallow(e); }
   }
   if (!tfc3dActive()) return;
   const now = performance.now();
@@ -433,7 +460,7 @@ const TFC3D_LAYER = model3dLayer('traffic-3d', function (gl, main) {
     // 로터 위상 — 다른 기기의 기체(TEAM WORK · 같은 하늘)는 id 가 글자라 더하면 NaN(날개가 안 그려졌다) — 한 번 정해 둔 수로
     const off = typeof t.id === 'number' ? t.id : (t.ph0 = t.ph0 || Math.random() * 2 * Math.PI);
     const ph = (sec * SP.rps * 2 * Math.PI + off) % (2 * Math.PI), tph = (sec * HELI3D_TAIL_RPS * 2 * Math.PI) % (2 * Math.PI);
-    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon, lat, alt, hdg: t.hdg, pit: t.pit || 0, bnk: t.bnk || 0 }, ph, tph, true); } catch (e) { _swallow(e); }
+    try { _h3DrawHeli(h, _h3Set(h, ty), SP, main, { lon, lat, alt, hdg: t.hdg, pit: t.pit || 0, bnk: t.bnk || 0, cone: 1, tipLt: h3TipLight(true) }, ph, tph, true); } catch (e) { _swallow(e); }
   }
 });
 // 3D 지도가 뜨면(04-map.js 의 load) 한 번 얹는다

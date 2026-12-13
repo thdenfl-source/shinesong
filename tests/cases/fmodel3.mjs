@@ -1,7 +1,7 @@
-// 비행 모델 다듬기 — 지면효과 곡선(꺾임 없이) · 감속 플레어 운동에너지 예산 · 흰수리 LTE · 기종별 VRS
+// 비행 모델 다듬기 — 지면효과 곡선(꺾임 없이) · 감속 플레어 운동에너지 예산 · LTE(흰수리 · Bell)
 import { SIM_SETUP_SRC, SIM_FLY_SRC } from './simmode.mjs';
 import { reopenApp, appStarted } from '../lib/env.mjs';
-export const name = '비행 모델 · 지면효과 · LTE · VRS';
+export const name = '비행 모델 · 지면효과 · LTE';
 
 export async function run(page, t) {
   // ── 지면효과 — 0 · 3 · 5 · 10ft 기준점은 그대로, 위아래로 꺾임 없이 OGE 까지 ──
@@ -46,7 +46,6 @@ export async function run(page, t) {
     // 앞바람이면 없다
     windDir = normA(S.hdg); fly(3); o.head = simLte.yaw;
     windSpd = 0;
-    o.vrsK = vrsK();
     return o;
   })()`);
   t.ok(r.q10.gain < 170 && r.q10.gain > 40 && r.q10.used <= r.q10.bud * 1.1 + 1,
@@ -55,18 +54,16 @@ export async function run(page, t) {
   t.ok(r.lte.react === -1 && r.lte.dh < -15 && r.lte.warned, `흰수리 LTE — 상대풍 060° · 20kt 에서 기수가 왼쪽으로 저절로 돈다 (${r.lte.dh.toFixed(0)}° / 3초)`);
   t.ok(Math.abs(r.ped) < Math.abs(r.lte.yaw) * 0.5, `오른쪽 페달 끝까지 밟으면 맞선다 (${r.lte.yaw.toFixed(1)} → ${r.ped.toFixed(1)}°/s)`);
   t.ok(Math.abs(r.lteMirror) < 5 && Math.abs(r.head) < 1, `Bell 의 위험 방위(300°)는 흰수리에게 거울 쪽이라 거의 돌지 않는다 (${r.lteMirror.toFixed(1)}°) · 앞바람 없음`);
-  t.ok(Math.abs(r.vrsK - 1) < 0.15, `흰수리 VRS 배율 ${r.vrsK.toFixed(2)}(기준 700fpm)`);
 
-  // ── Bell 206 — VRS 는 원판 하중이 작아 더 얕은 강하에서 ──
+  // ── Bell 206 — LTE 는 오른쪽 ──
   page = await reopenApp(page, { ac: 'b206' });   // 새 탭으로(다시 불러오지 않는다 — tests/lib/env.mjs)
   await page.waitForFunction(() => typeof S === 'object' && typeof b206Draw === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
   await appStarted(page);
   const b = await page.evaluate(`(() => { (${SIM_SETUP_SRC})(); const FLY = ${SIM_FLY_SRC};
-    const o = { k: vrsK(), react: lteReact() };
+    const o = { react: lteReact() };
     S.spd = 5; S.pit = pitchFromSpd(5); simTrimHoldSpeed(); S.alt = 500;
     windSpd = 20; windDir = normA(S.hdg + 300); FLY(1); const h0 = S.hdg; FLY(3); o.dh = normAS(S.hdg - h0); windSpd = 0;
     return o; })()`);
-  t.ok(b.k > 0.45 && b.k < 0.65, `Bell 206 VRS 배율 ${b.k.toFixed(2)} — 약 ${Math.round(700 * b.k)}fpm 강하에서 든다`);
   t.ok(b.react === 1 && b.dh > 20, `Bell 206 LTE 는 그대로 오른쪽 (${b.dh.toFixed(0)}° / 3초)`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.eq(errs.length, 0, `페이지 오류 없음${errs.length ? ' — ' + errs[0] : ''}`);

@@ -1004,16 +1004,17 @@ html.env-dusk .maplibregl-canvas { filter: brightness(0.62) sepia(0.25) saturate
 html.env-night .maplibregl-canvas { filter: brightness(0.22) saturate(0.5) contrast(1.1); }
 html.env-night.env-moon .maplibregl-canvas { filter: brightness(0.32) saturate(0.45) contrast(1.05); }   /* 달빛 — 바다 · 수평선이 엷게 */
 html.env-night.env-bh:not(.env-nvg) .maplibregl-canvas { filter: brightness(0.1) saturate(0.3) contrast(0.9); }   /* 18 블랙홀 — 바다가 하늘만큼 검다 */
-html.env-nvg .maplibregl-canvas { filter: grayscale(1) brightness(1.5) contrast(1.25) sepia(1) hue-rotate(55deg) saturate(3.5) !important; }
+html.env-nvg .maplibregl-canvas { filter: grayscale(1) brightness(var(--nvg-b, 1.5)) contrast(1.25) sepia(1) hue-rotate(55deg) saturate(3.5) !important; }   /* --nvg-b — 달빛 · 도시 불빛만큼(29c-sky.js) */
 .env-rain { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background-image: repeating-linear-gradient(105deg, rgba(200,215,230,0.0) 0 9px, rgba(200,215,230,0.35) 9px 10px, rgba(200,215,230,0) 10px 23px);
   background-size: 200px 200px; animation: env-rain 0.35s linear infinite; }
 #map3d .env-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+#map3d .env-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 /* NVG — 관 시야(40° 둥근 시야 · 3D 지도의 세로 시야 ≈ 37° 라 화면 높이만큼) · 알갱이(scintillation) · 불빛 번짐.
    조종석 계기(#sim-ckpit z 4)는 고글 아래로 보므로 그 밑(z 3)에 깐다 */
 #map3d .env-nvg { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: radial-gradient(circle closest-side at 50% 50%, rgba(0,0,0,0) 86%, rgba(0,8,0,0.82) 97%, #000 100%); }
-#map3d .env-nvg::after { content: ''; position: absolute; inset: 0; opacity: 0.22; mix-blend-mode: screen;
+#map3d .env-nvg::after { content: ''; position: absolute; inset: 0; opacity: var(--nvg-grain, 0.22); mix-blend-mode: screen;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55  0 0 0 0 1  0 0 0 0 0.5  0 0 0 1.6 -0.55'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
   animation: env-nvg-grain 0.5s steps(5) infinite; }
 @keyframes env-nvg-grain { 0% { background-position: 0 0; } 20% { background-position: -37px 23px; } 40% { background-position: 51px -61px; } 60% { background-position: -83px -17px; } 80% { background-position: 29px 77px; } 100% { background-position: 0 0; } }

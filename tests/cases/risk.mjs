@@ -85,6 +85,8 @@ export async function run(page, t) {
   const p2 = await openApp(null, { context: page.context(), ac: 's92' });
   try {
     await p2.waitForFunction(() => typeof s92ConAct === 'function' && typeof npx === 'object' && npx, null, { timeout: 30000 });
+    // 탭 사이 저장(localStorage)은 바쁜 CI 에서 새 탭이 켜진 뒤에 닿기도 한다 — 앱이 storage 신호로 이어 받으니 닿을 때까지 기다린다(tests/flaky.md)
+    await p2.waitForFunction(() => npx.ch === 3, null, { timeout: 8000 }).catch(() => {});
     const N2 = await p2.evaluate(() => {
       const o = { ac: AC_TYPE, ch: npx.ch, lcd: (npxLines().l || []).join('/') };
       s92ConAct('npxChan', 1); o.ch2 = npx.ch; consoleSaveFlush(); o.saved = JSON.parse(localStorage.getItem('npx138') || '{}').ch;

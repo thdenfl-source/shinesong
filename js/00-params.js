@@ -3,7 +3,7 @@
 // 조정값 한곳(TUNE) — 성능 · 무게중심 · 위험 판정 기준을 여기 모은다.
 //   교관이 값을 바꿔 보려면 이 파일만 고치면 된다(다른 파일은 TUNE.… 을 읽는다).
 //   한 기기에서만 잠시 바꾸려면 localStorage 'shineTune' 에 JSON 으로 덮어쓸 값만 넣는다
-//     예) localStorage.shineTune = '{"lowg":{"n":0.4}}'  → 다시 불러오면 적용 · tuneReset() 로 지운다
+//     예) localStorage.shineTune = '{"lte":{"yaw":30}}'  → 다시 불러오면 적용 · tuneReset() 로 지운다
 // 이 파일은 00-aircraft.js 바로 뒤(index.html <head>)에 읽힌다 — 01-state.js 보다 먼저.
 // ══════════════════════════════════════════════════════
 const TUNE_DEFAULT = {
@@ -95,16 +95,12 @@ const TUNE_DEFAULT = {
   cgPitch: { ref: 110, k: 0.6, max: 4 },
   // 유압 상실(HYD BOOST OFF) 때 조종 반응 배율
   hydOffK: 0.35,
-  // 저중력 · 마스트 범핑(Bell) — G 가 n 아래 · 롤 roll° 넘게 · bumpS 초 이어지면 범핑
-  lowg: { n: 0.5, roll: 30, bumpS: 0.8 },
   // LTE — 오른쪽으로 저절로 도는 최대 빠르기(°/s)
   lte: { yaw: 35 },
   // 꼬리로터 고장 — 꼬리날개가 vaneKt 부터 vaneKt+vaneSpan kt 사이에서 잡는다
   trFail: { vaneKt: 25, vaneSpan: 25, driveRate: 45, driveVane: 0.85, fixedK: 0.6, fixedVane: 0.6, coaxK: 0.8, coaxVane: 0.75,   // coax — KA-32 방향 조종 고장(14-simmode.js)
     // 좌 · 우 페달 고정(낮은 · 높은 피치)이 맞서는 출력(%) · T/R CABLE 속도 경계(FLM 3.3 · CL p.63 — 25 · 110 · 125 KIAS)와 세기(°/s — 교범에 숫자 없음)
     fixLoTq: 35, fixHiTq: 85, cableLo: 25, cableBlend: 10, cableHi: 110, cableHi2: 125, cableYaw: 4, cableVane: 0.5, cableTqK: 0.5 },
-  // VRS(소용돌이 고리) — 들어가는 · 나오는 기준
-  vrs: { kt: 15, outKt: 20, fpm: -700, tq: 25, sink: 1500, tauIn: 2, tauOut: 1.5 },
   // 오토로테이션 착지 평가 — 좋음(강하 · 속도 · NR) · 거침(강하 · 속도) · 나머지는 손상
   autoTd: { goodFpm: 300, goodKt: 15, goodNr: 90, roughFpm: 600, roughKt: 25 },
   // 착수(물 위) — 플로트 ARMED 로 성공하는 강하 · 속도, 공항 몇 NM 안은 물로 보지 않는다
@@ -144,6 +140,14 @@ const TUNE_DEFAULT = {
           leeFpm: 30, upFpm: 15, leeTurb: 0.6 },
   aeroAc: { aw189: { wtRef: 17100 }, s92: { wtRef: 14400, inertia: 1.05 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 }, as565: { wtRef: 16100, inertia: 0.8 },
             b206: { wtRef: 14900, inertia: 1.15, react: 1.5 }, r22: { wtRef: 10450, inertia: 0.55, react: 1 } },
+  // 엔진 과도 응답 · 연료 좌우 무게중심(14e-simeng.js) — tqUp · tqDn FADEC 가속 · 감속 한계(토크 %/s) · ngTau NG 가속 지연(s) · ngLagMax(%)
+  //   tgtOvK TGT 오버슈트(°C / 토크 %/s) · tgtOvMax(°C) · tgtTau 가라앉는 시간(s) · fuelY 좌우 탱크 팔(in · 0 = 좌우로 나뉘지 않음)
+  //   latDegIn 옆 무게중심 1in 당 자세(°) · latNoteIn 알림 · PFD LAT CG(in)
+  eng: { tqUp: 100, tqDn: 150, ngTau: 0.6, ngLagMax: 6, tgtOvK: 0.5, tgtOvMax: 35, tgtTau: 1.0, fuelY: 0, latDegIn: 1.5, latNoteIn: 0.8 },
+  engAc: { s92: { tqUp: 75, fuelY: 50 }, ka32: { tqUp: 75, fuelY: 10 }, as565: { fuelY: 12 }, r22: { tgtOvK: 0 } },
+  // 임무 환경(14f-simenv.js) — mbFpm · mbKt 마이크로버스트 가운데 하강기류(fpm) · 퍼지는 바람(kt) · wsKtS · wsFpm WINDSHEAR 알림(맞바람이 1초에 잃는 kt · 하강기류 fpm)
+  //   wk* 후류 — SinkFpm 가라앉는 빠르기 · Life 남는 초 · M 옆 거리(m) · RollDeg 가장 셀 때 구르는 각 · hifrHook 호스 잇는 초 · hifrPpm 급유(lb/분)
+  wx: { mbFpm: 2400, mbKt: 30, wsKtS: 2, wsFpm: 1000, wkSinkFpm: 400, wkLife: 90, wkM: 60, wkRollDeg: 14, hifrHook: 25, hifrPpm: 400 },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },
   // 기종별 조종 특성(14-simmode.js simHand) — 흰수리 기준 1 · 큰 값일수록(시간) 굼뜨고 · 작은 값일수록(빠르기) 굼뜨다
