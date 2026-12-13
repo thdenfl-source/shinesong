@@ -138,7 +138,7 @@ function simVneLim() {
 //   경사 10° 까지는 VNE 그대로, 30° 에서 그 식 값 — 사이는 이어 붙인다
 function simRbsIas() {
   const v = simVne();
-  if (!KUH_HUMS || typeof kuhStallIas !== 'function') return v;
+  if (!KUH_HUMS || typeof kuhStallIas !== 'function') return aeroRbsIas(v);   // 다른 기종 — 하중배수(경사 · 끌어올림)만큼 낮아진다(14d)
   const b = Math.abs((S.bnk || 0) - rotorSign() * simRbs.r), w = clamp((b - 10) / 20, 0, 1);   // 실속이 굴린 몫은 빼고(조종사가 준 경사) — 구를수록 더 실속하는 되먹임을 막는다
   if (!(w > 0)) return v;
   let da = S.alt; try { da = densityAltFt(S.alt, oatNowC()); } catch (e) { _swallow(e); }

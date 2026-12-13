@@ -386,11 +386,13 @@ function simFly(dt) {
   // 갑판에 내려앉거나 뜨는 순간 — 속도의 기준(함정 ↔ 땅)을 넘겨 준다
   const onDeck = onGnd && deck != null && deck >= simGroundFt();
   if (onDeck !== _simOnDeck) { simDeckHandoff(onDeck); _simOnDeck = onDeck; }
+  // 항공역학 보완(14d-simaero.js) — 무게 · 무게중심 자세 · 하중배수 · 옆미끄럼 · 지형풍
+  aeroPre(dt, onGnd);
 
   // 상승률 가운데 감속이 돌려준 몫(운동에너지)은 빼고 본다 — 이미 속도로 치른
   // 것을 또 치르면 감속 → 상승 → 감속 이 되먹임으로 번진다.
   const vsKe0 = simKeVs(onGnd);
-  const vsPow = S.vs - vsKe0 - Math.max(simFlareVs, simFlareVyVs);   // 출력(토크)이 만든 상승률(플레어 몫도 뺀다)
+  const vsPow = S.vs - vsKe0 - Math.max(simFlareVs, simFlareVyVs) - aero.wApplied;   // 출력(토크)이 만든 상승률(플레어 · 지형풍 몫도 뺀다)
 
   // GSPD 가 걸려 있으면 자세·속도는 GSPD 가 맡는다 — 조종간 좌우·전후는
   // 07-sim.js 의 GSPD 수렴에서 fly-through 로 쓰인다(simGspdStick).
@@ -420,7 +422,7 @@ function simFly(dt) {
     if (!simAfcsLat()) {
       simTf = (rcOn('transverse') && !onGnd && !simCoax()) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
       const hk = simHydK();
-      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r);   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류
+      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r + aeroSlipRoll());   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
       const dB = bTgt - S.bnk;
       S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * simHand('roll') * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
       bankTarget = S.bnk;           // 모드를 빠져나가도 자세가 튀지 않게
@@ -448,6 +450,7 @@ function simFly(dt) {
     pTgt += simRbs.p;                    // 후퇴익 실속 — 기수가 든다
     // 땅 위에서는 바퀴가 받치므로 위아래 10° 까지만 기운다
     if (!onGnd) pTgt += simTurb.p + simCgPitch();   // 돌풍 난류 · Bell 무게중심(뒤면 기수가 든다)
+    pTgt += aeroPhugoid(dt, onGnd);      // AFCS 없이 나는 장주기 피치 진동 · 속도 안정(14d)
     if (onGnd) pTgt = clamp(pTgt, -GND_PITCH_MAX, GND_PITCH_MAX);
     const dP = pTgt - S.pit;
     S.pit += Math.sign(dP) * Math.min(Math.abs(dP), pRate * simHydK() * dt);
@@ -473,7 +476,8 @@ function simFly(dt) {
     // 감속 강하의 자세-속도(7.5° → 35kt)를 따른다. 수평 파워로 받치면 다시 수평 비행의 식(6° 호버)으로 더 준다
     const descK = (!simAfcsPitch() && !simAfcsVert() && !onGnd) ? clamp((tqRequired() - S.tq - DESC_TQ) / DESC_TQ, 0, 1) : 0;
     const vPit = spdFromPitch(pitRef), vDesc = Math.max(vPit, spdFromPitchDesc(pitRef));
-    const sTgt = clamp(vPit + descK * (vDesc - vPit) + tqKt, SIM_SPD_BACK, SIM_SPD_MAX);
+    // 옆미끄럼 항력만큼 덜 나가고, 후방 사이클릭(후진 · 배풍)이 끝나면 그보다 빠르게 뒤로 가지 못한다(14d)
+    const sTgt = clamp(aeroSpdLim(vPit + descK * (vDesc - vPit) + tqKt - aeroSlipDragKt(), onGnd), SIM_SPD_BACK, SIM_SPD_MAX);
     if (onGnd) {
       // 바퀴로 구른다 — 토크 20% 를 넘기면 천천히 앞으로, 사이클릭을 민 만큼 더 빨리
       let acc;
@@ -505,7 +509,8 @@ function simFly(dt) {
       const wK = simKuhDynW(false);
       if (wK > 0) simAcc += (simKuhAcc(acc0, pitRef, dt) - simAcc) * wK;
     }
-    S.spd = clamp(S.spd + simAcc * dt, SIM_SPD_BACK, SIM_SPD_MAX);
+    // 사이클릭 여유 · 옆미끄럼 항력(14d) — 속도에만 걸고 가감속 상태(simAcc)에는 쌓지 않는다
+    S.spd = clamp(S.spd + (onGnd ? simAcc : aeroAccLim(simAcc, simKuhDynW(false))) * dt, SIM_SPD_BACK, SIM_SPD_MAX);
     // 자세가 정한 속도와의 차이 → 오르내림(simKeVs)
     if (onGnd) _simKeVsF = 0;
     else {
@@ -551,7 +556,7 @@ function simFly(dt) {
   if (!simAfcsLat() && !parkHold) {
     const cyk = onGnd ? 1 : simCoaxYawK(S.tq, simAirspeed());   // KA-32 동축 — 오토로테이션 저속에서 페달이 약해지다 거꾸로
     simCoaxRevNote(cyk < 0 && Math.abs(a.yaw) > 0.3);
-    simYawRate += (a.yaw * nwK * cyk * SIM_YAW_RATE - simYawRate) * Math.min(1, dt / (SIM_YAW_TAU * simHand('yawTau')));
+    simYawRate += (a.yaw * nwK * cyk * SIM_YAW_RATE * aeroTrK(onGnd) - simYawRate) * Math.min(1, dt / (SIM_YAW_TAU * simHand('yawTau')));   // NR 이 처지면 꼬리로터도 약하다(14d)
     if (Math.abs(simYawRate) < 0.01 && !a.yaw) simYawRate = 0;
     if (simYawRate) {
       S.hdg = normA(S.hdg + simYawRate * dt);
@@ -572,6 +577,8 @@ function simFly(dt) {
     const yr = yrDelayed;
     if (yr) { S.hdg = normA(S.hdg + yr * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; }
   }
+  // NR 이 처진 만큼 꼬리로터가 주로터 토크를 다 받지 못해 로터 반대쪽으로 돈다(14d)
+  if (!simAfcsLat() && !parkHold) { const ty = aeroTrYaw(onGnd); if (ty) { S.hdg = normA(S.hdg + ty * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } }
 
   // Bell 206 고유 위험 — 저중력(Low-G) · 마스트 범핑 · LTE(아래 simB206Hazards)
   try { simB206Hazards(dt, a, onGnd); } catch (e) { _swallow(e); }
@@ -627,13 +634,15 @@ function simFly(dt) {
   const nrAuto = autoNrChart() - NR_AUTO_K * demand;
   const lowLev = (U === 0 && !onGnd) ? Math.max(0, wA * (nrAuto - 100)) : 0;
   const govLag = onGnd ? 0 : (tTgt > S.tq ? -NR_GOV_DROOP * (tTgt - S.tq) : NR_GOV_RISE * (S.tq - tTgt));   // 거버너 지연
-  const nrTgt = clamp((U > 0 ? NR_GOV - NR_AUTO_K * U + wA * (autoNrChart() - 100) + flareNr : NR_GOV + lowLev + flareNr) + govLag, NR_FLOOR, 118);   // NR_GOV — 거버너 NR(03-pfd.js · 보통 100)
+  const nrTgt = clamp((U > 0 ? NR_GOV - NR_AUTO_K * U + wA * (autoNrChart() - 100) + flareNr : NR_GOV + lowLev + flareNr) + govLag + (onGnd ? 0 : aeroNrLoad(wA)), NR_FLOOR, 118);   // 자동회전 중 하중(선회 · 플레어)도 NR 을 올린다(14d)   // NR_GOV — 거버너 NR(03-pfd.js · 보통 100)
   // 거버너 지연 몫은 따로 들고 있는다 — 계기 NR 에는 보이되(잠깐 처짐·넘침), 양력 손실·로터 에너지 셈에는
   // 넣지 않는다(레버를 올려 추력이 느는 동안 엔진이 따라붙는 것이라 그만큼 가라앉지 않는다)
   const gov0 = _simNrGov;
   _simNrGov += (govLag - _simNrGov) * Math.min(1, dt / (govLag < _simNrGov ? NR_TAU_DN : NR_TAU_UP));
   const nr0 = simNr;
-  simNr += (nrTgt - simNr) * Math.min(1, dt / (nrTgt < simNr ? (avail < AUTO_ENG_TQ && U > AUTO_LREF ? AUTO_NR_TAU_DN : NR_TAU_DN) : NR_TAU_UP));
+  // 출력이 없을 때 NR 이 처지고 오르는 빠르기는 로터 관성대로(기종마다 — 14d aeroInertia · 흰수리 1)
+  const autoI = avail < AUTO_ENG_TQ ? aeroInertia() : 1;
+  simNr += (nrTgt - simNr) * Math.min(1, dt / (nrTgt < simNr ? (avail < AUTO_ENG_TQ && U > AUTO_LREF ? AUTO_NR_TAU_DN * autoI : NR_TAU_DN) : NR_TAU_UP * autoI));
   // 땅 위에서는 엔진 상태대로 — FLY 가 하나라도 있으면 100 · 두 엔진 IDLE 53 · 한 엔진 IDLE 47 · 둘 다 OFF 0(03-pfd.js engNrTarget)
   // (엔진이 FLY 가 아니면 레버 위치와 상관없다 — 땅 위의 로터는 바람으로 돌지 않는다)
   if (onGnd) {
@@ -644,7 +653,7 @@ function simFly(dt) {
   // 처지는 NR 의 운동에너지는 레버가 요구하는 만큼(U)까지 잠깐 양력이 된다 — 오르는 NR 은 그만큼 받아들인다
   // 오토로테이션(엔진 가용 AUTO_ENG_TQ 미만)에서 로터에 담긴 에너지는 호버 동력 1초 남짓이다 — 레버를 당겨 쓰는 쿠션은
   // 강하를 멈출 만큼이지 떠오를 만큼은 아니다(AUTO_NR_E 배)
-  simNrRel = clamp(NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * ((nr0 - gov0) - (simNr - _simNrGov)) / dt, -20, U);
+  simNrRel = clamp(NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * autoI * ((nr0 - gov0) - (simNr - _simNrGov)) / dt, -20, U);
   // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 TQ_RATE 보다 빨리 변하지는 않는다
   const dT = (tTgt - S.tq) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));   // S-92 · KA-32 — 큰 로터 · 엔진이 더디게 따라온다
   S.tq += Math.sign(dT) * Math.min(Math.abs(dT), TQ_RATE * dt);
@@ -658,7 +667,7 @@ function simFly(dt) {
   // 내리는 쪽: PERF 의 강하 토크표.
   // 꼬리로터 몫도 엔진 토크와 같은 지연으로 빠진다 — 페달을 차는 순간 출력만 먼저 빠져 가라앉지 않게
   _simTrTqF += (trTq - _simTrTqF) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));
-  const dTq = S.tq - _simTrTqF + simNrRel - preq;
+  const dTq = S.tq - _simTrTqF + simNrRel - preq - aeroSlipTq();   // 옆미끄럼 항력도 출력을 먹는다(14d)
   let vRaw = simVsForTq(dTq);
   // VRS — 저속에서 출력을 건 채 빠르게 가라앉으면 자기 내리흐름에 빠진다
   {
@@ -725,11 +734,13 @@ function simFly(dt) {
   // 예산은 플레어가 실제로 '띄운' 높이만 센다 — 강하를 멈추는 몫(내려가던 것을 0 으로)은 세지 않는다(Vy 플레어 그대로)
   if (powered && simFlareVyVs > 0 && S.vs > 0) _flareUsedFt += Math.min(simFlareVyVs, S.vs) * dt / 60;
   // 기수를 숙여 가속하며 레버를 내려도 강하는 4,000fpm 에서 멎는다(운동에너지 몫 포함)
-  S.vs = Math.max(-SIM_VS_DN_MAX, vsP + simKeVs(onGnd) + Math.max(simFlareVs, simFlareVyVs));
+  // 지형풍(풍하측 하강 · 풍상측 상승 — 14d)은 공기 덩어리째 오르내린다
+  aero.wApplied = onGnd ? 0 : aero.w;
+  S.vs = Math.max(-SIM_VS_DN_MAX, vsP + simKeVs(onGnd) + Math.max(simFlareVs, simFlareVyVs) + aero.wApplied);
   if (S.vs <= -SIM_VS_DN_MAX && simVsAcc < 0) simVsAcc = 0;   // 한계에 눌린 채 쌓이지 않게
   // 땅 아래로는 내려가지 않는다 — 바닥은 해수면이 아니라 '발밑의 지면' 이다
   if (S.alt <= gnd + 0.5 && S.vs < 0) { S.vs = 0; S.alt = gnd; if (simVsAcc < 0) simVsAcc = 0; }
-
+  aeroPost(dt, onGnd, avail, demand);   // 사이클릭 알림 · 자동회전 속도 · 쌍발 정지 NR 회복 판정(14d)
 }
 
 // 화면 버튼(data-act) 연결 — 이 파일이 11-charts.js 보다 나중에 로드되므로

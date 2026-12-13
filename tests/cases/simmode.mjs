@@ -2218,8 +2218,9 @@ async function part4(page, t) {
   t.ok(ball.coord.mx < 0.02, `협조 선회(HDG 포착까지)에서는 가운데 (최대 ${ball.coord.mx.toFixed(3)}g · ${ball.coord.hdg.toFixed(0)}°)`);
   t.ok(ball.slip.bnk > 5 && ball.slip.ball > 0.08,
     `제자리에서 오른쪽으로 기울이면 낮은 날개(오른쪽)로 간다 — 내활 (${ball.slip.ball.toFixed(2)})`);
-  t.ok(Math.abs(ball.skid.bnk) < 1 && ball.skid.ball < -0.2,
-    `뱅크 없이 오른 페달로 돌면 바깥(왼쪽)으로 간다 — 외활 (${ball.skid.ball.toFixed(2)})`);
+  // 조종간은 가운데(뱅크를 주지 않음) — 옆미끄럼의 상반각 효과로 페달 쪽(오른쪽)으로 조금 기울 뿐이다(항공역학 보완 ⑫ · 14d)
+  t.ok(ball.skid.bnk > -1 && ball.skid.bnk < 6 && ball.skid.ball < -0.2,
+    `뱅크 없이 오른 페달로 돌면 바깥(왼쪽)으로 간다 — 외활 (${ball.skid.ball.toFixed(2)} · 상반각 효과 경사 ${ball.skid.bnk.toFixed(1)}°)`);
   t.ok(Math.abs(ball.back) < 0.05, `조작을 놓으면 가운데로 돌아온다 (${ball.back.toFixed(3)})`);
   t.ok(ball.px[0] === 200 && ball.px[1] > 200 && ball.px[1] < ball.px[2] && ball.px[3] < 200,
     `볼 그림이 옆 힘을 따라 움직인다 (${ball.px.map(v => v.toFixed(1)).join(' / ')})`);
