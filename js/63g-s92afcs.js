@@ -30,7 +30,10 @@ const S92A_BIT_T = { auto: 3000, resp: 10000 };        // 자동 칸 · 조종�
 const S92A_TRIM = { att: { L: 4, R: 4, F: 1.5, A: 1.5, hdg: 3 }, sas: { L: 3, R: 3, F: 1.6, A: 1.6 }, base: 5 };
 const S92A_PG = {
   CRUS: { t: ['ALTP', 'RALT', 'VS', 'GA'], b: ['NAV', 'VNAV', '', 'SAR'] },
-  SAR: { t: ['ALTP', 'RALT', 'ATPT', 'GA'], b: ['SRCH', 'APP1', 'APP2', 'MOT'] },
+  // SAR 쪽 셋(63h-s92sar.js s92SarPage 가 걸린 모드대로 고른다 · 옆 이름 SAR APP1 · SAR APP2 · SAR HOV)
+  SAR: { t: ['ALTP', 'RALT', 'ATPT', 'GAS'], b: ['SRCH', 'APP1', 'APP2', 'MOT'] },
+  SAR2: { t: ['ALTP', 'RALT', 'ATPT', 'DPT'], b: ['SRCH', 'VHLD', 'APP2', 'MOT'] },
+  SARH: { t: ['PHLD', 'RALT', 'ATPT', 'DPT'], b: ['CHOV', 'VHLD', 'APP2', 'MOT'] },
   APP: { t: ['ALTP', 'RA', 'VS', 'GA'], b: ['ILS', 'BC', 'VAP', ''] },
   ILS: { t: ['ALTP', 'RA', 'VS', 'GA'], b: ['LOC', 'GS', 'DCL', 'RTN'], up: 'APP' },
   BC: { t: ['ALTP', 'RA', 'VS', 'GA'], b: ['BCM', '', '', 'RTN'], up: 'APP' },
@@ -55,7 +58,7 @@ const s92a = {
   mspFail: false, dgrd: '', mdc: [],          // BIT 실패 · 'AFCS' | 'FD' DGRD · 정비 기록(MDC — 리부트해도 남는다)
   accl: null, bit: null, bitRes: '',          // ACCL NULL · BIT 진행 · 지난 결과
   pg: { 1: 'CRUS', 2: 'CRUS' }, brt: { 1: 1, 2: 1 }, kDown: null, rstT: 0,
-  vnav: false, vnavPh: '', vnavT: 0, srch: false, atpt: false, mot: null, dcl: null, vap: false, _vminT: 0,
+  vnav: false, vnavPh: '', vnavT: 0, srch: false, dcl: null, vap: false, _vminT: 0,
 };
 
 // ── 스위치 읽기 ──
@@ -92,7 +95,7 @@ function s92AfcsFdWhy() {
   if (!_s9aMainOk(sel)) return `FD ${sel} — FCC ${sel} 주 처리기 고장 · FD SELECT 를 바꾸십시오`;
   return '';
 }
-function s92AfcsSarOn() { return _s9cT(() => !!(s92sar.rtn || tdOn || gaOn || gspdOn || hhtOn || s92a.mot), false); }
+function s92AfcsSarOn() { return _s9cT(() => !!(s92sar.rtn || tdOn || gaOn || gspdOn || hhtOn || s92SarOn()), false); }
 const _s9aModesOn = () => _s9cT(() => !!(iasModeOn() && simModeOn || altHoldOn || vsModeOn || hdgSelOn || navApOn || crhtOn || gsOn || gaOn || tdOn || gspdOn), false);
 function s92AfcsCplLit() { return pwrDc() && s92a.cpl && _s9aModesOn(); }
 // AFCS Vne — 이륙 최소: PSAS1 + AP1 또는 PSAS2 + AP2 + CYCLIC TRIM · AP 0 · PSAS 하나 이하 → 120 · PSAS 2 + AP ≥1 → 제한 없음(165)
@@ -108,7 +111,7 @@ function _s9aMdc(t) {
   try { fdrNote(`S-92 AFCS — ${t}`, 'warn'); } catch (e) { _swallow(e); }
 }
 function _s9aDgrd(why) { s92a.dgrd = s92AfcsCplLit() || s92a.keep ? 'FD' : 'AFCS'; _s9aMdc(why); }
-const _s9aFlagsOff = () => { s92a.vnav = false; s92a.srch = false; s92a.atpt = false; s92a.mot = null; s92a.dcl = null; s92a.vap = false; try { s92sar.rtn = false; } catch (e) { _swallow(e); } };
+const _s9aFlagsOff = () => { s92a.vnav = false; s92a.srch = false; s92a.dcl = null; s92a.vap = false; try { s92sar.rtn = false; s92SarOff(true); } catch (e) { _swallow(e); } };
 
 // ── 걸이 — 23-afcs.js afcsAxes · afcsCas · 01-state.js afcsEngageWhy · 트림 ──
 appHook('afcsAxes', A => {
@@ -289,18 +292,24 @@ const _s9aGs = () => _s9cT(() => s92GsKt(), 0);
 // 소프트키 — l 이름 · st() 상태('' · ARM · CAP · ON) · go(n) 누름 · vmin 50kt 아래면 걸지 않음 · fd FD 가 있어야
 const S92A_SK = {
   ALTP: { l: 'ALTP', st: () => (_s9cT(() => altArmed, false) ? 'ARM' : ''), go: () => s92AfcsAltp(), vmin: 1, fd: 1 },
-  RALT: { l: 'RALT', st: () => (_s9cT(() => crhtOn && !hhtOn, false) ? 'ON' : ''), go: () => crhtPush(), fd: 1 },
+  RALT: { l: 'RALT', st: () => (_s9aSarM(S92R_APP) && s92r.cch ? 'ARM' : _s9cT(() => crhtOn && !hhtOn, false) ? 'ON' : ''), go: () => crhtPush(), fd: 1 },
   RA: { l: 'RA', st: () => S92A_SK.RALT.st(), go: () => crhtPush(), fd: 1 },
   VS: { l: 'VS', st: () => (_s9cT(() => vsModeOn && !gaOn, false) ? 'ON' : ''), go: () => vsPush(), vmin: 1, fd: 1 },
   GA: { l: 'GA', st: () => (_s9cT(() => gaOn, false) ? 'ON' : ''), go: () => s92TransUp(), fd: 1 },
   NAV: { l: 'NAV', st: () => _s9aNavSt(() => navSrc === 'FMS'), go: () => { s92a.vap = false; navBcOn = false; navCplPush(); }, vmin: 1, fd: 1 },
   VNAV: { l: 'VNAV', st: () => (s92a.vnav ? (s92a.vnavPh === 'CAP' ? 'CAP' : 'ARM') : ''), go: () => s92AfcsVnav(), vmin: 1, fd: 1 },
   SAR: { l: 'SAR', st: () => (s92AfcsSarOn() || s92a.srch ? 'ON' : ''), pg: 'SAR' },
-  ATPT: { l: 'ATPT', st: () => (s92a.atpt && _s9cT(() => s92sar.rtn, false) ? 'ON' : ''), go: () => s92AfcsAtpt(), fd: 1 },
+  // SAR 모드(63h-s92sar.js — RFM Supplement 04 Part 2) — 거는 조건은 그쪽이 따진다
+  ATPT: { l: 'ATPT', st: () => (_s9aSarM(['ATPT']) ? 'ON' : ''), go: () => s92SarAtpt(), fd: 1 },
   SRCH: { l: 'SRCH', st: () => (s92a.srch ? 'ON' : ''), go: () => s92AfcsSrch(), vmin: 1, fd: 1 },
-  APP1: { l: 'APP1', st: () => (_s9cT(() => crhtOn && !hhtOn && selCrht === TDN_AGL && selSpd === TDN_SPD, false) ? 'ON' : ''), go: () => s92Tdown(), vmin: 1, fd: 1 },
-  APP2: { l: 'APP2', st: () => (_s9cT(() => tdOn, false) ? 'ON' : ''), go: () => tdhEngage(), fd: 1 },
-  MOT: { l: 'MOT', st: () => (s92a.mot ? 'ON' : ''), go: () => s92AfcsMot(), fd: 1 },
+  APP1: { l: 'APP1', st: () => (_s9aSarM(['APP1', 'MOT']) ? 'ON' : ''), go: () => s92SarApp1(), fd: 1 },
+  APP2: { l: 'APP2', st: () => (_s9aSarM(['APP2', 'ATPT']) ? 'ON' : ''), go: () => s92SarApp2(), fd: 1 },
+  MOT: { l: 'MOT', st: () => (_s9aSarM(['MOT']) ? 'ON' : ''), go: () => s92SarMot(), fd: 1 },
+  GAS: { l: 'GA', st: () => (_s9aSarM(['GA']) || _s9cT(() => gaOn, false) ? 'ON' : ''), go: () => s92SarGa(), fd: 1 },
+  DPT: { l: 'DPT', st: () => (_s9aSarM(['DPT']) ? 'ON' : ''), go: () => s92SarDpt(), fd: 1 },
+  VHLD: { l: 'VHLD', st: () => (_s9aSarM(S92R_HVR) ? 'ON' : ''), go: () => s92SarVhld(), fd: 1 },
+  PHLD: { l: 'PHLD', st: () => (_s9aSarM(['PHLD']) ? 'ON' : s92r.phArm ? 'ARM' : ''), go: () => s92SarPhld(), fd: 1 },
+  CHOV: { l: 'CHOV', st: () => (_s9aSarM(['CHOV']) ? 'ON' : ''), go: () => s92SarChov(), fd: 1 },
   ILS: { l: 'ILS', st: () => _s9aNavSt(() => navSrc !== 'FMS' && !navBcOn && !s92a.vap), pg: 'ILS', go: () => { if (!s92AfcsFcc111()) _s9aIlsAuto(); } },
   BC: { l: 'BC', st: () => _s9aNavSt(() => navBcOn), pg: 'BC' },
   VAP: { l: 'VAP', st: () => _s9aNavSt(() => s92a.vap), pg: 'VAP' },
@@ -317,6 +326,7 @@ const S92A_SK = {
   CONT: { l: 'CONT\nTEST', st: () => '', go: () => _s9aBitCont() },
   RPT: { l: 'RPT\nTEST', st: () => '', go: () => { if (s92a.bit) { s92a.bit.t0 = Date.now(); s92a.bit.late = false; } } },
 };
+const _s9aSarM = L => _s9cT(() => L.includes(s92r.m), false);
 function _s9aNavSt(f) {
   if (!_s9cT(f, false)) return '';
   return _s9cT(() => navApOn, false) ? 'CAP' : _s9cT(() => navArmed, false) ? 'ARM' : '';
@@ -346,7 +356,7 @@ function _s9aSoft(n, k) {
   if (!_s9aMspOk(n)) return;
   const K = S92A_SK[k], on = !!K.st();
   if (K.back) { s92a.pg[n] = (S92A_PG[s92a.pg[n]] || {}).up || 'CRUS'; return; }
-  if (K.pg && !K.go) { s92a.pg[n] = K.pg; return; }
+  if (K.pg && !K.go) { s92a.pg[n] = K.pg === 'SAR' ? _s9cT(() => s92SarPage(), 'SAR') : K.pg; return; }
   if (K.pg) s92a.pg[n] = K.pg;
   if (!on && K.fd) {   // 거는 쪽만 따진다(풀기는 언제나)
     const w = s92AfcsFdWhy(); if (w) { _s9cToast(w, 'warn', 2500); return; }
@@ -481,33 +491,8 @@ function s92AfcsSrch() {
   if (!crhtOn) crhtPush();
   s92a.srch = true; _s9cToast(`SRCH — FMS 수색 경로 · RALT ${_s9cT(() => selCrht, 0)}ft`);
 }
-function s92AfcsAtpt() {
-  if (s92a.atpt) { s92a.atpt = false; s92sar.rtn = false; _s9cToast('ATPT 풀림'); return; }
-  const w = _s9cT(() => (S.awp >= 0 ? S.wps[S.awp] : null), null);
-  if (w) s92sar.mk = { lat: w.lat, lon: w.lon };
-  if (!s92sar.mk) { _s9cToast('ATPT — FMS 지점이나 표시점(FLIR · MRK)이 없습니다', 'warn'); return; }
-  s92RtnPush(); s92a.atpt = !!s92sar.rtn;
-}
-function s92AfcsMot() {
-  if (s92a.mot) { s92a.mot = null; s92sar.rtn = false; _s9cToast('MOT 풀림'); return; }
-  if (!_s9cT(() => simModeOn, false)) { _s9cToast('MOT — SIM 모드에서 기체를 몰 때 씁니다'); return; }
-  s92Mark();
-  try {
-    if (gspdOn) toggleGspd(); if (tdOn) tdownRelease(); if (gaOn) gaRelease(); if (navApOn) toggleNavAp();
-    selCrht = clamp(Math.round(radarAltFt() / 10) * 10, 50, 150); crhtOn = true; hhtOn = false; altHoldOn = false; vsModeOn = false;
-    simIasOn = true; selSpd = 60; selHdg = ((Math.round(normA(windDir + 180)) + 359) % 360) + 1; hdgSelOn = true; rollApOn = true; bankTarget = 0;
-  } catch (e) { _swallow(e); }
-  s92a.mot = { ph: 'OUT' };
-  _s9cToast(`MOT — 표시 · 바람 따라(${_s9cT(() => Math.round(normA(windDir + 180)), 0)}°) · 돌아와 바람 안고 ${_s9cT(() => selCrht, 0)}ft 호버`);
-}
 function _s9aSarStep() {
   if (s92a.srch && !_s9cT(() => navApOn || navArmed, false)) s92a.srch = false;
-  if (s92a.atpt && !_s9cT(() => s92sar.rtn, false)) s92a.atpt = false;
-  const M = s92a.mot; if (!M) return;
-  if (M.ph === 'OUT') {
-    if (!_s9cT(() => simIasOn && crhtOn && hdgSelOn, false)) { s92a.mot = null; return; }
-    if (_s9cT(() => s92RtnInfo().nm, 0) >= 0.5) { M.ph = 'IN'; s92RtnPush(); }
-  } else if (!_s9cT(() => s92sar.rtn, false)) s92a.mot = null;
 }
 // ── TEST — ACCL NULL · PFLT BIT · MAIN BIT ──
 function s92AfcsAccl() {
@@ -562,7 +547,7 @@ function s92MspView(n) {
   const why = s92MspWhy(n);
   if (why === 'OFF') return { off: 1 };
   const pg = S92A_PG[s92a.pg[n]] ? s92a.pg[n] : 'CRUS', P = S92A_PG[pg];
-  const v = { pg, brt: s92a.brt[n], t: [], b: [], msg: [] };
+  const v = { pg, lbl: _s9cT(() => s92SarPgLbl(pg), pg), brt: s92a.brt[n], t: [], b: [], msg: [] };
   if (why) {
     v.msg.push([why === 'INACTIVE' ? `#${n} MSP INACTIVE` : why, why === 'INACTIVE' ? 'amb' : 'red']);
     if (why === 'INACTIVE') v.msg.push([`AMS 3.2 · FD SEL ${s92FdSel()}`, 'wht']);
@@ -580,8 +565,9 @@ function s92MspView(n) {
   }
   if (!s92a.bit && (s92a.sever[1] || s92a.sever[2])) v.msg.push(['FCC SEVERED', 'amb'], ['AP PWR RESET', 'wht']);
   else if (s92a.dgrd && v.msg.length < 2) v.msg.push([`${s92a.dgrd} DGRD`, 'amb']);
-  const hov = _s9cT(() => s92HovOn(), false);
-  if (hov && v.msg.length < 2) v.msg.push([_s9aGs() < 2 ? 'PHLD' : 'VHLD', 'grn']);
+  const sm = _s9cT(() => s92SarMsg(), []);
+  if (sm.length) sm.slice(0, Math.max(0, 3 - v.msg.length)).forEach(q => v.msg.push(q));
+  else if (_s9cT(() => s92HovOn(), false) && v.msg.length < 2) v.msg.push([_s9aGs() < 2 ? 'PHLD' : 'VHLD', 'grn']);
   return v;
 }
 const S92A_COL = { wht: '#eef1f3', grn: '#4dff7a', amb: '#ffb21e', red: '#ff3b30', cyn: '#43d8ff' };
@@ -589,7 +575,7 @@ const S92A_COL = { wht: '#eef1f3', grn: '#4dff7a', amb: '#ffb21e', red: '#ff3b30
 function s92MspSvg(v, x, y, w, h) {
   if (!v || v.off) return '';
   const ox = x - 336, X = [364, 385, 405, 426].map(q => q + ox), C = S92A_COL, T = _s9Txt, o = [];
-  o.push(_s9Vert(342 + ox, y + h / 2, v.pg, { fs: 4, lh: 4.2, col: C.wht }));
+  o.push(_s9Vert(342 + ox, y + h / 2, v.lbl || v.pg, { fs: (v.lbl || v.pg).length > 5 ? 3.2 : 4, lh: (v.lbl || v.pg).length > 5 ? 3.4 : 4.2, col: C.wht }));
   const cell = (q, i, top) => {
     if (!q) return;
     const [l, st] = q, on = st === 'CAP' || st === 'ON', lines = l.split('\n');
@@ -615,7 +601,7 @@ function s92AfcsFma() {
   const gs = K ? K.gs : V(() => gsOn, false);
   const vert = ga ? (V(() => S.spd, 0) < 65 ? 'DPT' : 'GA') : td ? 'APP2' : hov ? (_s9aGs() < 2 ? 'PHLD' : 'VHLD') : gs ? 'GS' : s92a.vnav && s92a.vnavPh === 'CAP' ? 'VNAV' : alt ? 'ALT' : vs ? 'VS' : crht ? 'RALT' : '';
   const cue3 = vert && (V(() => simModeOn, false) ? V(() => simAfcsVert(), false) : ias);
-  const sar = s92a.mot ? 'MOT' : s92a.atpt ? 'ATPT' : s92a.srch ? 'SRCH' : V(() => s92sar.rtn, false) ? 'RTN' : '';
+  const sar = s92a.srch ? 'SRCH' : V(() => s92sar.rtn, false) ? 'RTN' : '';
   return {
     fd: cpl ? `FD${sel} CPL` : `FD ${sel}`, cpl, white: !!K,
     P: cue3 || !vert ? (ias && !ga && !hov ? 'IAS' : '') : vert,
@@ -623,7 +609,8 @@ function s92AfcsFma() {
     Ra: !nav && V(() => navArmed, false) ? lat(true) : '',
     C: cue3 ? vert : '', Ca: V(() => altArmed, false) ? 'ALTP' : V(() => gsArmed, false) ? 'GS' : s92a.dcl && s92a.dcl !== 'CAP' ? 'DCL' : s92a.vnav && s92a.vnavPh === 'ARM' ? 'VNAV' : '',
     cue: vert ? (cue3 ? '3 CUE' : '2 CUE') : '',
-    att: s92AfcsAtt() ? 'ATT' : 'SAS',
+    att: s92AfcsAtt() ? 'ATT' : 'SAS', S: '',
+    ...(K ? null : V(() => s92SarFma(), null)),   // SAR 모드(63h) — P · R · C · S 를 덮는다
   };
 }
 // 비행지시 명령 막대(°) — 롤 · 피치 명령과 지금 자세의 차(결합이면 AP 가 몰아 가운데 · 풀렸으면 조종사가 따른다)

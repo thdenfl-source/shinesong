@@ -177,6 +177,7 @@ function _s92EsisPaint(g) {
 
 // ── 조종간 ── 컬렉티브 175×380 · 사이클릭 200×380(35-kuhgrip.js KG_AR 와 같은 비율)
 const _s9L = (x, y, t, s = 6.4, a = 'middle', c = '#e9ecef') => (typeof _kgLab === 'function' ? _kgLab(x, y, t, s, a, c) : `<text x="${x}" y="${y}" font-size="${s}" fill="${c}" text-anchor="${a}" font-family="Arial">${t}</text>`);
+const _s92DpLit = () => _s92T(() => gaOn || ['DPT', 'GA'].includes(s92r.m), false);
 const _s9Hot = k => _s92T(() => _kgOnK(k), false);
 const _s9GBtn = (k, x, y, r, fill, ring) => `<g data-kg="${k}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="#0b0c0d" stroke="${_s9Hot(k) ? '#7dff3a' : (ring || '#000')}" stroke-width="${_s9Hot(k) ? 2.4 : 1.2}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/></g>`;
 const _s9Hat = (x, y, r, keys, id) => {   // 4방향 햇 — keys [위, 아래, 왼, 오른]
@@ -219,6 +220,9 @@ function s92CollSvg(id = '') {
     <circle cx="136" cy="120" r="7" fill="url(#kg-red${id})"/>
     <path d="M120 ${cov ? 96 : 98} H152 V${cov ? 104 : 140} H120 Z" fill="url(#kg-redl${id})" stroke="#5a0d06" opacity="${cov ? 0.95 : 0.9}"/></g>
   ${_s9L(136, 152, fl ? 'ARMED' : 'SAFE', 5.6, 'middle', fl ? '#ffb000' : '#7d858c')}
+  <!-- COLL TRIM REL(컬렉티브 트림 풀기) · VOICE CNCL(HOVER ALTITUDE 끄기) -->
+  ${_s9GBtn('cTrim', 40, 160, 5, `url(#kg-knob${id})`)}${_s9L(40, 176, 'TRIM REL', 4.8)}
+  ${_s9GBtn('vcncl', 136, 166, 5, `url(#kg-white${id})`)}${_s9L(136, 180, 'VOICE CNCL', 4.6)}
   ${_s9L(88, 178, 'S-92A', 6, 'middle', '#9aa0a6')}
   ${_s9L(88, 214, lt ? 'SRCH LT ON' : '', 6, 'middle', '#7dff3a')}
 </svg>`;
@@ -231,6 +235,7 @@ function s92CyclicSvg(id = '') {
   <path d="M30 60 C30 34 58 16 100 16 C142 16 170 32 170 60 C170 94 152 116 130 122 H72 C48 118 28 100 28 80 Z" fill="url(#kg-gloss${id})" stroke="#000" stroke-width="2"/>
   <!-- 트림 햇(왼쪽 위) -->
   ${_s9Hat(58, 56, 17, ['beepF', 'beepA', 'beepL', 'beepR'], id)}${_s9L(58, 84, 'TRIM', 6)}
+  <g data-kg="plunge" style="cursor:pointer"><title>PLUNGE — 햇을 곧게 누름(SAR: APP2 · VHLD → PHLD)</title><circle cx="58" cy="56" r="5.5" fill="${_s9Hot('plunge') ? '#7dff3a' : '#9da1a6'}" stroke="#222"/></g>
   <!-- HOIST SHEAR — 빨간 덮개(열고 다시 누르면 케이블 절단) -->
   <g data-kg="hcut" style="cursor:pointer"><title>HOIST SHEAR — 덮개를 열고 다시 누르면 호이스트 케이블 절단</title><rect x="88" y="26" width="26" height="30" rx="2" fill="#050506" stroke="#2c2e31"/>
     <circle cx="101" cy="41" r="6" fill="${cut ? '#5a0d06' : 'url(#kg-red' + id + ')'}"/>
@@ -239,7 +244,7 @@ function s92CyclicSvg(id = '') {
   <!-- AP DISC(빨강) · CRG REL · DEP HVR · FD STBY -->
   ${_s9GBtn('apCut', 140, 40, 7, `url(#kg-red${id})`)}${_s9L(140, 58, 'AP DISC', 5.6)}
   ${_s9GBtn('hook', 132, 84, 6, `url(#kg-knob${id})`)}${_s9L(150, 96, 'CRG REL', 5.6)}
-  ${_s9GBtn('depHvr', 94, 94, 5.5, `url(#kg-white${id})`, _s92T(() => gaOn, false) ? '#3cff6a' : '')}${_s9L(94, 110, 'DEP HVR', 5.4, 'middle', _s92T(() => gaOn, false) ? '#3cff6a' : '#e9ecef')}
+  ${_s9GBtn('depHvr', 94, 94, 5.5, `url(#kg-white${id})`, _s92DpLit() ? '#3cff6a' : '')}${_s9L(94, 110, 'DPT/GA', 5.4, 'middle', _s92DpLit() ? '#3cff6a' : '#e9ecef')}
   ${_s9GBtn('apDis', 112, 140, 6, `url(#kg-knob${id})`)}${_s9L(150, 142, 'FD STBY', 5.6, 'start')}
   <!-- 손잡이 앞 — TRIM REL(방아쇠) · ICS/RADIO -->
   <g data-kg="ftr" style="cursor:pointer"><path d="M74 150 Q62 160 66 178 L78 176 Q76 164 84 156 Z" fill="${_s9Hot('ftr') ? '#4a5a3a' : '#2a2b2e'}" stroke="#000"/></g>${_s9L(58, 190, 'TRIM REL', 5.6, 'end')}
@@ -248,7 +253,8 @@ function s92CyclicSvg(id = '') {
 </svg>`;
 }
 function s92GripHtml() {
-  return `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE (S-92A)</div><div>${s92CollSvg('gc')}</div></div><div class="grip-cell"><div class="grip-t">CYCLIC (S-92A)</div><div>${s92CyclicSvg('gy')}</div></div></div>`;
+  const ch = typeof s92SarChovSvg === 'function' ? `<div class="grip-cell"><div class="grip-t">CREW HOVER (CABIN)</div><div>${s92SarChovSvg('gh')}</div></div>` : '';   // 63h-s92sar.js
+  return `<div class="grip-row"><div class="grip-cell"><div class="grip-t">COLLECTIVE (S-92A)</div><div>${s92CollSvg('gc')}</div></div><div class="grip-cell"><div class="grip-t">CYCLIC (S-92A)</div><div>${s92CyclicSvg('gy')}</div></div>${ch}</div>`;
 }
 // S-92 에만 있는 손잡이 단추(35-kuhgrip.js kgPress 가 먼저 묻는다) — 처리했으면 true · 나머지(beep · collUp · ftr · apDis · ptt · srch*)는 흰수리와 같다
 function s92GripPress(k) {
@@ -268,7 +274,12 @@ function s92GripPress(k) {
     } else { s92GripPress._fc = now + 4000; _s92Toast('EMER FLOATS — 덮개 열림 · 다시 누르면 ARM / SAFE', 'warn', 2500); }
     return true;
   }
-  if (k === 'depHvr') { s92TransUp(); return true; }   // 15 — DEP HVR 은 TRANS UP(G/A) 과 같은 길
+  // SAR AFCS(63h-s92sar.js) — DPT/GA(50 KIAS 아래 DPT · 위 GA) · 플런지 · 컬렉티브 TRIM REL · VOICE CNCL · 승무원 호버 그립
+  if (k === 'depHvr') { s92SarDptGa(); return true; }
+  if (k === 'plunge') { _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { s92SarPlunge(true); if (_kgHold) _kgHold.on = true; } }, () => s92SarPlunge(false), 1e9); return true; }
+  if (k === 'cTrim') { s92SarCollRel(); return true; }
+  if (k === 'vcncl') { s92SarVoiceCncl(); return true; }
+  if (/^ch[FALR]$/.test(k)) { const d = k.slice(-1); _kgHoldStart(k, () => { if (!_kgHold || !_kgHold.on) { s92SarCrewHat(d); if (_kgHold) _kgHold.on = true; } }, () => s92SarCrewHat(null), 1e9); return true; }
   if (k === 'ga') { try { if (typeof gaOn !== 'undefined' && gaOn) { gaRelease(); _s92Toast('GO AROUND 풀림'); } else if (typeof gaEngage === 'function') { gaEngage(); _s92Toast('GO AROUND'); } } catch (e) { _swallow(e); } return true; }
   if (k === 'hook') { _s92Toast('CARGO HOOK RELEASE — 화물 고리 풀림', 'warn', 2000); try { fdrNote('화물 고리 풀림'); } catch (e) { _swallow(e); } return true; }
   return false;

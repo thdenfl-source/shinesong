@@ -460,6 +460,8 @@ function crhtGroundFt() {
   return _crhtGnd;
 }
 function simAfcsVsCmd() {
+  // 걸이 'afcsVsCmd' — 기종 모드가 강하율을 직접 낸다(S-92 SAR 'The Line' — 63h-s92sar.js · 없으면 null)
+  { const v = appHookPipe('afcsVsCmd', null); if (v !== null) return v; }
   // G/A · VS — 선택 상승률로 오른다(G/A 처음 몇 초는 점점 붙인다 · 내려가지는 않는다)
   if (tdOn) return _tdVsCmd();
   if ((gaOn || vsModeOn) && !altHoldOn && !crhtOn && !(gsOn && _simGs())) {

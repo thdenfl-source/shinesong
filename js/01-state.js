@@ -803,6 +803,7 @@ function collTrimStep(dir) {
   // 걸이 'trimBlock' — 컬렉티브 트림 스위치가 꺼져 있다(S-92 TRIM COLL — 63g-s92afcs.js)
   { const tb = appHookPipe('trimBlock', '', 'coll'); if (tb) { uiToast(tb, 'warn', 2000); return; } }
   afcsCmd();
+  if (appHookPipe('sarColl', false, dir)) return;   // 걸이 'sarColl' — SAR 모드(S-92 HVR RA · DPT 상승률 — 63h-s92sar.js)
   const g = (() => { try { return gaOn; } catch (e) { return false; } })();
   if (_vsIsOn() && !g) selVS = clamp(selVS + 100 * dir, -3000, 3000);
   else if (altHoldOn) selAlt = clamp(Math.round(selAlt) + 10 * dir, 0, 45000);
@@ -991,6 +992,8 @@ function startTrimHold(dir) {
     simLookDir = dir;
     return;
   }
+  // 걸이 'sarBeep' — SAR 모드가 비퍼를 가져간다(S-92 VHLD 기준속도 · APP 감속 · DPT 가속 — 63h-s92sar.js · 놓으면 'sarBeepEnd')
+  if (appHookPipe('sarBeep', false, dir)) return;
   // 팬더 — A/S 가 걸려 있으면 전후 BEEP 은 선택 속도 1kt(누르고 있으면 빨라진다 · 48-panther.js)
   if (typeof panBeepSpd === 'function' && panBeepSpd(dir)) return;
   // HDG 상위모드 — 딸깍 한 번이 1°, 0.5초 넘게 누르면 0.1초마다 1° 씩(SIM·일반 모드 같음)
@@ -1055,6 +1058,7 @@ function stopTrimHold() {
   if (_trimGuard)    { clearTimeout(_trimGuard);    _trimGuard    = null; }
   _trimNonGspdDir = null;
   _trimDir = null;
+  appHookRun('sarBeepEnd');
   try { if (typeof simTrimRelease === 'function') simTrimRelease(); } catch (e) { _swallow(e); }
 }
 
@@ -1064,6 +1068,8 @@ function forceTrimRelease() {
   try { if (typeof simFtrRelease === 'function') simFtrRelease(); } catch (e) { _swallow(e); }
 }
 function forceTrim() {
+  // 걸이 'sarTrimRel' — SAR 모드가 사이클릭 TRIM REL 을 다룬다(S-92 APP → IAS · PHLD/CHOV → VHLD … — 63h-s92sar.js)
+  if (appHookPipe('sarTrimRel', false)) return;
   // SIM 모드 IAS — 조종간으로 옮겨 간 지금 속도를 새 기준으로 잡는다
   if (simModeOn && simIasOn && !gspdOn) { selSpd = simIasClamp(S.spd); return; }
   if (!gspdOn) return;
