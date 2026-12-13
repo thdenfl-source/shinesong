@@ -8,8 +8,9 @@ export async function run(page, t) {
     await page.waitForFunction(() => typeof S === 'object' && typeof acuiLayoutSave === 'function' && typeof leafMap === 'object', null, { timeout: 20000 });
     await appStarted(page);
     // 배치 되살리기 · 함수 감싸기는 appReady 다음 박자(50-acui.js acuiInit) — 감싼 setSplitMode 가 APP_ACT 에 들어간 뒤
-    await page.waitForFunction(() => !!(window.setSplitMode && window.setSplitMode._acui), null, { timeout: 10000 }).catch(() => {});
+    waited = await page.waitForFunction(() => !!(window.setSplitMode && window.setSplitMode._acui), null, { timeout: 10000 }).then(() => true, () => false);
   };
+  let waited = true;   // 배치 되살리기를 기다렸나 — 못 기다렸으면 실패 글에 적는다(tests/flaky.md)
   await page.evaluate(() => Object.keys(localStorage).filter(k => /^layout:|^tour:/.test(k)).forEach(k => localStorage.removeItem(k)));
   await go('aw189');
   // ㉜ 로그인 기종 그림
@@ -24,8 +25,8 @@ export async function run(page, t) {
   t.ok(P.n === 4 && P.saved && P.saved.n === 4, '팬더 — 4분할로 바꾸면 팬더 몫으로 적는다');
   // 흰수리로 돌아오면 흰수리 배치(2분할 · 오른쪽 CDU)
   await go('aw189');
-  const B = await page.evaluate(() => ({ n: quadMode ? 4 : tripleMode ? 3 : 2, r: rightSel }));
-  t.ok(B.n === 2 && B.r === 'cdu', `흰수리로 돌아오면 흰수리 배치(${B.n}분할 · 오른쪽 ${B.r})`);
+  const B = await page.evaluate(() => ({ n: quadMode ? 4 : tripleMode ? 3 : 2, r: rightSel, saved: localStorage.getItem('layout:aw189'), sess: (JSON.parse(localStorage.getItem('flightSession') || '{}').view || {}) }));
+  t.ok(B.n === 2 && B.r === 'cdu', `흰수리로 돌아오면 흰수리 배치(${B.n}분할 · 오른쪽 ${B.r}${B.n === 2 && B.r === 'cdu' ? '' : ` · 되살리기 기다림 ${waited} · 적힌 배치 ${B.saved} · 세션 ${JSON.stringify(B.sess)}`})`);
   await go('as565');
   const C = await page.evaluate(() => quadMode);
   t.ok(C, '팬더로 가면 팬더 배치(4분할)');
