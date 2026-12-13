@@ -306,6 +306,7 @@ function drawAI(x, y, w, h) {
         } else if (simEng === 0) warns.push([simEngSt[1] === 'OFF' && simEngSt[2] === 'OFF' ? 'ENG OFF' : 'ENG IDLE', '#ff3030']);
         if (simVrsOn()) warns.push(['VRS', '#ff3030']);
         if (simOverVne()) warns.push(['VNE', '#ff3030']);
+        warns.push(...aeroWarns());   // G · 사이클릭 한계 · 자동회전 속도(14d-simaero.js)
       }
     } catch (e) { _swallow(e); }
     ctx.font = `bold ${Math.max(10, wS * 0.032)}px Helvetica Neue, Arial, sans-serif`;

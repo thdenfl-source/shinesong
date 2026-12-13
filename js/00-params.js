@@ -123,6 +123,27 @@ const TUNE_DEFAULT = {
   //     사이클릭 멈춤쇠(breakout — AFCS 가 피치를 쥐고 있으면 조종간 이만큼까지는 손 떨림으로 보고 자세를 놓지 않는다)
   afcsAc: { s92: { iasKp: 0.08, iasKd: 0.25, iasKi: 0.01, iasIMax: 2, iasAccTau: 0.5, iasDb: 0.2, iasAccDb: 0.2, altK: 8, altLead: 2.5, breakout: 0.1 } },
   afcs: { altPitchK: 0.0025, altPitchMax: 4, altPitchHys: 5, altPitchGuard: 15, crhtGndTau: 2, iasMin: 40, hdgMin: 45 },
+  // 기종별 자세 ↔ 속도 표(01b-state-nav.js PITCH_SPD — [자세°, kt]) — 흰수리는 HUMS 실측(kuhHums.pitch), 여기 없는 기종은 공통 표(수평 120kt).
+  //   교범 자료가 없어 순항 속도 비율로 공통 표를 늘이고 줄였다(수평 자세의 속도 ≈ 고속 순항 · 호버 6° 는 그대로) — 실측 · 교범 값을 받으면 바꾼다
+  //   S-92 는 공통 표 그대로 — 4축 AFCS(IAS 되먹임 · 출렁임 · afcsAc.s92)를 그 표에 맞춰 두었다(표를 바꾸면 그 이득도 다시 맞춘다)
+  pitchAc: { as565: [[-10, 155], [0, 132], [2, 110], [6, 0]],
+             b206: [[-10, 135], [0, 112], [2, 94], [6, 0]], r22: [[-10, 112], [0, 95], [2, 80], [6, 0]] },
+  // 항공역학 보완(14d-simaero.js) — 기종 공통값 위에 기종 값을 덮는다
+  //   cgDeg — 무게중심이 한계에 있을 때 자세가 옮겨 가는 몫(°, 뒤 + 기수 듦 · 한계 폭의 가운데 60% 안은 0) ·
+  //   wtRef — 자세 표의 기준 무게(PERF 무게 lb — 흰수리는 HUMS 실측 무게 16,000~18,300 의 가운데 · 다른 기종은 기본 탑재) · wtDb — 무게 비가 이만큼 안이면 표 그대로
+  //   cycKt — 가운데 무게중심에서 전방 사이클릭이 끝나는 속도(VNE + kt) · cycCgKt — 뒤 한계에서 그만큼 일찍 끝난다 · backKt · backCgKt — 후진(배풍) 쪽(앞 한계)
+  //   ph* — AFCS 없이(SAS · AP 꺼짐 · Bell · R22) 나는 장주기 피치 진동: phK °/kt(빠르면 기수를 든다) · 주기 phT 초 · 감쇠 phZ(고속 phZHi) ·
+  //     고속(VNE 의 phHi 넘어) 기수 들림 phHiK °/kt
+  //   rbsK — 하중배수 1g 늘 때 후퇴익 실속 속도가 줄어드는 비율 · slip* — 옆미끄럼(β°): slipK 페달 요율 1°/s 당 β° · slipDrag 항력(속도 몫 × sin²β) ·
+  //     slipTq 토크 %(× sin²β × (V/100)²) · slipRoll 상반각 효과(β 1° 당 경사°)(볼은 SIM 이 요율과 선회율의 차로 이미 그린다)
+  //   inertia — 로터 관성(흰수리 1 — 쌍발 정지 뒤 NR 처짐 시간 · 처지는 NR 이 내주는 에너지에 곱한다) · nrRec — 회복할 수 있는 가장 낮은 NR(%) · react — 반응 기준 시간(s)
+  //   trNr — 꼬리로터가 약해지기 시작하는 NR(%) · trYaw — 그 아래로 처지면 토크 반작용으로 도는 요율(°/s · 토크 100% · (NR/trNr)² 모자란 몫 1 당) · nrLoad — 자동회전 중 하중 1g 늘 때 오르는 NR(%)
+  //   lee* — 지형풍: leeFpm 풍하측 하강기류(fpm/kt · 능선 1,000ft 기준) · upFpm 풍상측 상승기류 · leeTurb 기계적 난류(돌풍 kt / 바람 kt)
+  aero: { cgDeg: 2.5, wtRef: 16000, wtDb: 0.07, cycKt: 20, cycCgKt: 50, backKt: -45, backCgKt: 30, phK: 0.07, phT: 20, phZ: 0.3, phZHi: 0.08, phHi: 0.75, phHiK: 0.03,
+          rbsK: 0.35, slipK: 1.2, slipDrag: 1.5, slipTq: 25, slipRoll: 0.3, inertia: 1, nrRec: 80, react: 2, trNr: 90, trYaw: 30, nrLoad: 15,
+          leeFpm: 30, upFpm: 15, leeTurb: 0.6 },
+  aeroAc: { aw189: { wtRef: 17100 }, s92: { wtRef: 14400, inertia: 1.05 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 }, as565: { wtRef: 16100, inertia: 0.8 },
+            b206: { wtRef: 14900, inertia: 1.15, react: 1.5 }, r22: { wtRef: 10450, inertia: 0.55, react: 1 } },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },
   // 기종별 조종 특성(14-simmode.js simHand) — 흰수리 기준 1 · 큰 값일수록(시간) 굼뜨고 · 작은 값일수록(빠르기) 굼뜨다
