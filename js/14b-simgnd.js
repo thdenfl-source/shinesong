@@ -351,6 +351,7 @@ function simFly(dt) {
   if (!simModeOn || !(dt > 0)) return;
   if (godOn) { godStep(dt); return; }                   // GOD 모드 — 비행 모델 대신 곧바로
   if (acFixedWing()) { fwFly(dt); return; }   // 고정익(CN-235 · 42-cn235.js)
+  appHookRun('simFlyStep', dt);         // 기종 자동 조종 셈을 같은 시뮬 걸음에(63h S-92 SAR)
   const a = simModeAxes();
 
   // 땅에 붙어 있는가 — 지면 위에서는 자세를 줘도 미끄러지지 않는다

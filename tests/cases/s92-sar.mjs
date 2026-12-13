@@ -153,9 +153,19 @@ export async function run(page, t) {
 
   // ── 9 실제 SIM — APP2 로 내려와 호버(VHLD) ──
   await reset(60, 260);
-  await page.evaluate(() => { s92SarApp2(); S.running = true; setSimSpeed(8); });
-  await page.waitForFunction(() => s92r.m === 'VHLD' || !s92r.m, null, { timeout: 60000 });
-  const F = await page.evaluate(() => ({ m: s92r.m, ra: Math.round(radarAltFt()), gs: +s92SarGs().toFixed(1), crht: selCrht }));
+  // 시간은 검사가 직접 흘린다(0.1초 × 8배속씩) — CI 가 바빠 한 박자가 0.5초를 넘으면 앱 고리는 그 박자를 건너뛰어
+  // (07-sim.js simStep) 시뮬 시간이 거의 흐르지 않았다(main CI 에서 60초 동안 호버까지 못 감)
+  const F = await page.evaluate(() => {
+    s92SarApp2(); S.running = true; setSimSpeed(8);
+    let ts = performance.now(); S.lastT = ts; const tr = [];
+    for (let i = 0; i < 300 && s92r.m && s92r.m !== 'VHLD'; i++) {
+      if (i % 25 === 0) tr.push(`${s92r.m}/${s92r.st} v=${s92r.v.toFixed(1)} gs=${s92SarGs().toFixed(1)} ra=${Math.round(radarAltFt())} pch=${s92r.pch} cch=${s92r.cch} gsp=${s92r.gsp}`);
+      ts += 100; simStep(ts, true);
+    }
+    S.running = false; S.lastT = null;
+    return { m: s92r.m, ra: Math.round(radarAltFt()), gs: +s92SarGs().toFixed(1), crht: selCrht, tr: tr.join(' | ') };
+  });
+  if (F.m !== 'VHLD') console.log('  APP2 흐름 —', F.tr);
   await page.evaluate(() => { setSimSpeed(1); s92SarOff(true); afcsReleaseAll(); });
   t.ok(F.m === 'VHLD' && F.crht === 50 && F.ra > 30 && F.ra < 80 && F.gs < 5, `APP2 → 호버 VHLD · RALT 50(${F.ra}ft · ${F.gs}kt)`);
 
