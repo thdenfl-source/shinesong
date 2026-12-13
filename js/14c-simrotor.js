@@ -419,7 +419,7 @@ function simIasEngage() {
   if (!simModeOn) return;
   // GSPD 도 기수 자세를 쓰는 모드다 — IAS 를 걸면 내려놓는다(풀면서 지금 속도를 이어 받는다)
   if (gspdOn) { try { toggleGspd(); } catch (e) { _swallow(e); } }
-  simIasOn = true;
+  simIasOn = true; _iasI = 0;
   selSpd = simIasClamp(S.spd);
 }
 function simIasRelease() {
@@ -447,7 +447,7 @@ function simIasStep(d) {
 // (오르내리는 동안에도 같은 자세 — 상승·강하로 어긋나지 않는다).
 function simIasPitch(fly) {
   const tgt = clamp(selSpd, 0, SIM_SPD_MAX), p0 = pitchFromSpd(tgt), w = simKuhDynW(false);
-  if (!w) { simKuhPitHeld = null; return p0; }
+  if (!w) { simKuhPitHeld = null; return p0 + simIasFb(tgt, fly); }
   // 흰수리(HUMS 가감속) — 선택 속도의 자세만 잡으면 수십 초가 걸린다. 남은 속도차를 iasTau 초에(많아야 초당 iasAcc kt)
   // 메우는 가감속을 고르고, 그 가감속을 내는 자세를 HUMS 식을 거꾸로 풀어 잡는다(남는 토크 · 오르내림 몫까지).
   const D = KUH_HUMS.dyn, aDes = clamp((tgt - S.spd) / D.iasTau, -D.iasAcc, D.iasAcc);
@@ -457,6 +457,19 @@ function simIasPitch(fly) {
 //   (거꾸로 푼 자세는 남는 토크 · 오르내림을 따라 움직인다 — 그대로 두면 CRHT 가 올린 토크만큼 기수를 들어 조종간 몫을 지운다)
 //   놓으면 다시 풀어 초당 SIM_IAS_RATE 로 돌아간다 · AFCS 가 피치 축을 놓으면 지운다(14b-simgnd.js)
 let simKuhPitHeld = null;
+// 속도 되먹임(TUNE.afcsAc — S-92) — 자세만 잡으면 돌풍 · 손 떨림이 흔든 자세가 그대로 속도가 된다(열린 고리).
+//   빠르면(+) · 붙고 있으면(simAcc +) 기수를 든다 · 남는 오차는 천천히 쌓아(조종간을 잡고 있거나 5kt 넘게 벌어졌으면 쌓지 않는다) 지운다
+//   가감속은 걸러 쓴다(iasAccTau 초 — 화면 박자가 느려도 되먹임이 덜컥거리지 않게) · iasDb kt · iasAccDb kt/s 안의 작은 차이는 두고 본다
+let _iasI = 0, _iasAcc = 0;
+function simIasFb(tgt, fly) {
+  const kp = simAfcsK('iasKp', 0);
+  if (!kp) { _iasI = 0; _iasAcc = 0; return 0; }
+  const e = S.spd - tgt, iMax = simAfcsK('iasIMax', 2), dt = _simLastDt;
+  if (!fly && Math.abs(e) < 5) _iasI = clamp(_iasI + simAfcsK('iasKi', 0) * e * dt, -iMax, iMax);
+  _iasAcc += (simAcc - _iasAcc) * Math.min(1, dt / Math.max(dt, simAfcsK('iasAccTau', 0)));
+  const db = (v, d) => (Math.abs(v) <= d ? 0 : v - Math.sign(v) * d);   // 아주 작은 차이는 두고 본다(느린 화면 박자에서 자세가 잘게 떨지 않게)
+  return clamp(kp * db(e, simAfcsK('iasDb', 0)) + simAfcsK('iasKd', 0) * db(_iasAcc, simAfcsK('iasAccDb', 0)) + _iasI, -3, 3);
+}
 function simKuhFlyBase(fly, p) { if (!fly || simKuhPitHeld == null) simKuhPitHeld = p; return simKuhPitHeld; }
 // 흰수리 — 가감속 aDes(kt/s)를 내는 자세(°) · HUMS 식(simKuhAcc)을 거꾸로(남는 토크 · 오르내림 몫을 메운다)
 function simKuhPitForAcc(aDes) {

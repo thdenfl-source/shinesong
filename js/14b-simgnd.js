@@ -353,6 +353,8 @@ function simFly(dt) {
   if (acFixedWing()) { fwFly(dt); return; }   // 고정익(CN-235 · 42-cn235.js)
   appHookRun('simFlyStep', dt);         // 기종 자동 조종 셈을 같은 시뮬 걸음에(63h S-92 SAR)
   const a = simModeAxes();
+  // 사이클릭 멈춤쇠(TUNE.afcsAc breakout — S-92) — AFCS 가 피치를 쥐고 있으면 조종간을 그만큼 넘게 밀어야 손이 들어간다(손 떨림 · 축 치우침은 무시)
+  { const bo = simAfcsK('breakout', 0), ap = Math.abs(a.pitch); if (bo > 0 && simAfcsPitch()) a.pitch = ap <= bo ? 0 : Math.sign(a.pitch) * (ap - bo) / (1 - bo); }
 
   // 땅에 붙어 있는가 — 지면 위에서는 자세를 줘도 미끄러지지 않는다
   simTerrainFt();                       // 발밑 높이를 새로 읽어 둔다

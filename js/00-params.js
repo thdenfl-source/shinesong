@@ -117,6 +117,11 @@ const TUNE_DEFAULT = {
   // AFCS(14-simmode.js) — ALT 피치 축: 1fpm 차이마다 k° · 최대 max° · Vy 아래 hys kt 에서 컬렉티브로 ·
   //   Vy+guard kt 안으로 들어오면 기수 들기를 줄인다(속도를 지나치게 잃지 않게) · CRHT 지면 거르기(s)
   //   상위모드 걸기 속도(흰수리 운용 절차 — 01-state.js afcsEngageWhy): IAS iasMin kt 이상 · HDG hdgMin kt 이상(ALT 는 0kt ~ VNE)
+  // 기종별 AFCS 이득(14-simmode.js simAfcsK) — 없으면 공통값(IAS 는 자세만 · ALT 1ft 에 10fpm · 2초 앞보기 · 멈춤쇠 없음)
+  //   S-92 — IAS 속도 되먹임(오차 iasKp °/kt · 가감속 iasKd °/(kt/s) — iasAccTau 초로 거른다 · iasDb kt · iasAccDb kt/s 안은 두고 본다 · 쌓임 iasKi °/(kt·s) 많아야 iasIMax °) ·
+  //     ALT 는 토크가 느린 만큼(tqTau 1.6) 덜 세게(altK fpm/ft) 더 멀리(altLead 초) 본다 ·
+  //     사이클릭 멈춤쇠(breakout — AFCS 가 피치를 쥐고 있으면 조종간 이만큼까지는 손 떨림으로 보고 자세를 놓지 않는다)
+  afcsAc: { s92: { iasKp: 0.08, iasKd: 0.25, iasKi: 0.01, iasIMax: 2, iasAccTau: 0.5, iasDb: 0.2, iasAccDb: 0.2, altK: 8, altLead: 2.5, breakout: 0.1 } },
   afcs: { altPitchK: 0.0025, altPitchMax: 4, altPitchHys: 5, altPitchGuard: 15, crhtGndTau: 2, iasMin: 40, hdgMin: 45 },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },

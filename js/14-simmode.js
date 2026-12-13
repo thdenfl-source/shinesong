@@ -450,6 +450,8 @@ function _simGs() { try { return gsOn ? gsDeviation() : null; } catch (e) { retu
 // 고도를 보고 정한다 — 그래야 되찾을 때 넘치거나 출렁이지 않는다.
 const SIM_AFCS_ALT_K = 10;     // 1ft 어긋날 때마다 원하는 상승률(fpm)
 const SIM_AFCS_LEAD  = 2;      // 앞을 내다보는 시간(s)
+// 기종별 AFCS 이득(00-params.js TUNE.afcsAc) — 없으면 d(공통값)
+function simAfcsK(k, d) { const T = TUNE.afcsAc[AC_TYPE]; return T && Number.isFinite(T[k]) ? T[k] : d; }
 // CRHT 가 지키는 땅 높이 — 전파고도의 바닥(바다 물결 · 갑판 가장자리 · 타일 바뀜)을 걸러 쓴다(TUNE.afcs.crhtGndTau 초)
 //   CRHT 를 새로 걸었거나 1초 넘게 안 봤으면 지금 값에서 시작한다
 let _crhtGnd = null, _crhtGndT = 0;
@@ -479,8 +481,8 @@ function simAfcsVsCmd() {
   }
   const tgt = altHoldOn ? altTrue(selAlt) : crhtTgtFt() + crhtGroundFt();   // ALT 기준은 계기 고도(BARO — 참고도로 바꿔 간다) · CRHT(또는 HHT — H.HT 값)
   const rate = altHoldOn ? Math.max(50, Math.abs(selVS)) : 500;
-  const ahead = S.alt + (S.vs || 0) / 60 * SIM_AFCS_LEAD;
-  return clamp((tgt - ahead) * SIM_AFCS_ALT_K, -rate, rate);
+  const ahead = S.alt + (S.vs || 0) / 60 * simAfcsK('altLead', SIM_AFCS_LEAD);   // S-92 — 토크가 느린 만큼 더 멀리 보고 덜 세게
+  return clamp((tgt - ahead) * simAfcsK('altK', SIM_AFCS_ALT_K), -rate, rate);
 }
 // GSPD 가 걸려 있으면 GSPD 가 자세와 속도를 맡는다
 // (Vy 이상의 ALT 도 피치 축 모드다 — simAltPitch)
