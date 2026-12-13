@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v995';
+const CACHE = 'vfr-flight-v996';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -84,7 +84,7 @@ const HASH = {
   "./js/14-simmode.js": "e504bc17fff2",
   "./js/14c-simrotor.js": "19eb0bce8813",
   "./js/14a-simview.js": "f05892142d83",
-  "./js/14b-simgnd.js": "77f672494814",
+  "./js/14b-simgnd.js": "206d92cc6f07",
   "./js/15-heli3d.js": "4ecb71d0a084",
   "./js/15c-heli3d-s92.js": "243ca2f79be1",
   "./js/15a-heli3d-draw.js": "59a596f44352",
@@ -167,7 +167,7 @@ const HASH = {
   "./js/63-s92.js": "874b7f35f06b",
   "./js/63b-s92con.js": "02a39aecb507",
   "./js/63g-s92afcs.js": "677b34fa8900",
-  "./js/63h-s92sar.js": "f1c7ff8d5415",
+  "./js/63h-s92sar.js": "0c9bd2a1bc72",
   "./js/63f-s92con-ped.js": "3b5b5d93fff0",
   "./js/63c-s92pfd.js": "6ec2a8801991",
   "./js/63d-s92du.js": "d7ee9d376fed",

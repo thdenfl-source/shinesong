@@ -495,8 +495,9 @@ function _srAural(now) {
   if (A.on && now - A.t > C.gap) { A.t = now; A.n++; try { appSpeak('Hover altitude'); } catch (e) { _swallow(e); } }
 }
 
-// ══ 박자 — 100ms(시뮬 배속을 곱한다) ══
-let _srT0 = 0;
+// ══ 박자 — 시뮬 한 걸음마다(14b simFly 걸이 'simFlyStep' — 배속 · 쪼갠 dt 그대로) ══
+// (예전에는 따로 도는 100ms 타이머였다 — 화면 박자가 0.5초를 넘어 시뮬이 그 박자를 건너뛰어도 SAR 셈만 흘러 둘이 어긋났다)
+appHook('simFlyStep', dt => { if (acIs('s92')) s92SarStep(dt); });
 function s92SarStep(dt) {
   const m = s92r.m; if (!m) return;
   if (!_srV(() => simModeOn, false)) { s92SarOff(true); return; }
@@ -515,9 +516,8 @@ function _srAccStep(dt) {   // PFD HOV 가속도 원 — 지상속도 변화(kt/
 }
 function s92SarTick() {
   if (!acIs('s92')) return;
-  const now = performance.now(), dt = _srT0 ? Math.min(0.5, (now - _srT0) / 1000) * _srV(() => simRate(), 0) : 0; _srT0 = now;
-  _srAural(now);
-  s92SarStep(dt);
+  _srAural(performance.now());   // 소리 · SIM 을 끄면 모드를 놓는 것은 시뮬이 멈춰 있어도 본다
+  s92SarStep(0);
 }
 setInterval(() => { try { s92SarTick(); } catch (e) { _swallow(e); } }, 100);
 
