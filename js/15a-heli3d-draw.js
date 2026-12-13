@@ -58,6 +58,19 @@ vec3 r22(vec3 p, vec3 n) {
   if (side && p.z > 0.68 && p.z < 0.73 && p.x > 0.50) return WHITE;                         // 옆 흰 줄
   return RED;
 }
+// 500MD 디펜더(육군) — 올리브 드랍 · 앞 거품 유리(아래 턱 창까지) · 문 창 · 문 기둥 · 기수 위 검은 눈부심 막이(15e-heli3d-md500.js)
+vec3 md5Liv(vec3 p, vec3 n) {
+  const vec3 OD = vec3(0.290, 0.318, 0.215);
+  const vec3 TINT = vec3(0.30, 0.38, 0.40);
+  bool side = abs(n.y) > 0.45;
+  if (n.x > 0.25 && abs(p.y) < 0.02 && p.z > 0.70 && p.x > 1.50) return OD;                // 앞유리 가운데 기둥
+  if (side && p.x > 1.22 && p.x < 1.30 && p.z > 0.60) return OD;                            // 문 앞 기둥
+  if (p.x > 1.30 && p.z > 0.98) return TINT;                                                // 앞 거품 유리 · 지붕 앞
+  if (p.x > 1.85 && p.z > 0.62 && p.z < 0.94 && abs(p.y) > 0.10) return TINT;             // 아래 턱 창(발밑)
+  if (side && p.x > 0.30 && p.x < 1.20 && p.z > 1.08 && p.z < 1.86) return TINT;            // 문 창
+  if (p.x > 0.95 && p.x < 1.30 && p.z > 1.90) return vec3(0.07, 0.075, 0.07);               // 눈부심 막이(앞유리 뒤 지붕)
+  return OD;
+}
 // CN-235(해양경찰) — 흰 동체 · 조종석 창 · 객실 창 줄 · 뒤 동체 빨강 · 노랑 · 파랑 띠(비스듬히) · 검은 레이돔 끝
 vec3 cnLiv(vec3 p, vec3 n) {
   if (p.x > 10.45) return vec3(0.12, 0.13, 0.15);
@@ -71,7 +84,7 @@ vec3 cnLiv(vec3 p, vec3 n) {
 }
 void main() {
   if (v_mat < -0.5) { gl_FragColor = vec4(v_col * u_alpha, u_alpha); return; }   // 스스로 빛나는 등(함정 수평 지시등)
-  vec3 c = v_mat > 3.5 ? cnLiv(v_pos, normalize(v_nm)) : v_mat > 2.5 ? r22(v_pos, normalize(v_nm)) : v_mat > 1.5 ? bell(v_pos, normalize(v_nm)) : v_mat > 0.5 ? livery(v_pos, normalize(v_nm)) : v_col;
+  vec3 c = v_mat > 4.5 ? md5Liv(v_pos, normalize(v_nm)) : v_mat > 3.5 ? cnLiv(v_pos, normalize(v_nm)) : v_mat > 2.5 ? r22(v_pos, normalize(v_nm)) : v_mat > 1.5 ? bell(v_pos, normalize(v_nm)) : v_mat > 0.5 ? livery(v_pos, normalize(v_nm)) : v_col;
   vec3 nw = normalize(v_nw);
   float d = max(dot(nw, u_light), 0.0);
   float sky = 0.5 + 0.5 * nw.z;

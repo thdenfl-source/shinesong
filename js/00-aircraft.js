@@ -32,6 +32,7 @@ const AC_TYPES = {
   s92:   { name: 'S-92',        full: 'S-92A (해양경찰 · 쌍발 CT7-8A)', engines: 2, family: 'aw189' },
   ka32:  { name: 'KA-32',       full: 'Ka-32C (해양경찰 · 동축 반전 로터 · 쌍발)', engines: 2 },
   cn235: { name: 'CN-235',      full: 'CN-235-220 (해양경찰 고정익 · 쌍발 터보프롭)', engines: 2, fixed: true },
+  md500: { name: '500MD', full: '500MD Defender (육군 · 단발 터빈)', engines: 1, family: 'b206' },
 };
 const AC_PREF = 'shineAc';
 const AC_TYPE = (() => {

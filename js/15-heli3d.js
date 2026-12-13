@@ -35,14 +35,17 @@ const H3_SPECS = {
   ka32: { len: 11.3, coax: 1.55, noTail: true, rotor: { x: 0.25, z: 3.95, r: 7.95, blades: 3, hub: 0.50, chord: 0.36, col: [0.80, 0.81, 0.83] }, tail: { x: -5.0, y: 0.01, z: 2.4, r: 0.01, blades: 2 }, rps: 4.5 },
   // S-92A — 동체 17.1m · 전장(로터 포함) 20.9m · 주로터 지름 17.17m(4날개 · 시위 0.53m · 258rpm) · 꼬리로터 3.35m(4날개 · 오른쪽) — 모형은 15c-heli3d-s92.js
   s92: { len: 20.9, rotor: { x: 1.85, z: 4.45, r: 8.585, blades: 4, hub: 0.62, chord: 0.53, col: [0.70, 0.71, 0.73] }, tail: { x: -8.85, y: 0.45, z: 4.15, r: 1.675, blades: 4, hub: 0.22, chord: 0.15 }, rps: 4.3 },
+  // 500MD 디펜더(육군) — 전장(로터 포함) 9.4m · 동체 7.0m · 주로터 지름 8.05m(5날개 · 시위 17cm · 492rpm) · 꼬리로터 1.40m(2날개 · 왼쪽) · 높이 2.7m · 모형은 15e-heli3d-md500.js
+  md500: { len: 9.4, rotor: { x: 0.68, z: 2.62, r: 4.025, blades: 5, hub: 0.26, chord: 0.085 }, tail: { x: -4.0, y: -0.27, z: 1.66, r: 0.70, blades: 2, hub: 0.08, chord: 0.06 }, rps: 8.2 },
   as565: { len: 12.1, rotor: { x: 0.99, z: 3.47, r: 5.97, blades: 4, hub: 0.42, chord: 0.20 }, tail: { x: -5.0, y: 0.01, z: 1.62, r: 0.50, blades: 10, hub: 0.14, chord: 0.05 }, rps: 5.8 },
 };
 const H3_R22 = acR22();
+const H3_MD5 = acExact('md500');
 const H3_CN = acIs('cn235');
 const H3_PAN = acIs('as565');
 const H3_KA = acIs('ka32');
 const H3_S92 = acIs('s92');
-const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_KA ? 'ka32' : H3_S92 ? 's92' : H3_R22 ? 'r22' : H3_B206 ? 'b206' : 'kuh';
+const H3_OWN = H3_CN ? 'cn235' : H3_PAN ? 'as565' : H3_KA ? 'ka32' : H3_S92 ? 's92' : H3_R22 ? 'r22' : H3_MD5 ? 'md500' : H3_B206 ? 'b206' : 'kuh';
 const HELI3D_LEN = H3_SPECS[H3_OWN].len;      // 전장(m)
 const HELI3D_ROTOR = H3_SPECS[H3_OWN].rotor;  // 주로터
 const HELI3D_TAIL  = H3_SPECS[H3_OWN].tail;   // 꼬리로터(흰수리 오른쪽 · Bell 왼쪽)
@@ -792,6 +795,7 @@ function _h3BuildBody(ty = H3_OWN) {
   if (ty === 'as565') return _h3BuildBodyAS565();
   if (ty === 'ka32') return _h3BuildBodyKA32();
   if (ty === 's92' && typeof _h3BuildBodyS92 === 'function') return _h3BuildBodyS92();   // 15c-heli3d-s92.js
+  if (ty === 'md500' && typeof _h3BuildBodyMd500 === 'function') return _h3BuildBodyMd500();   // 15e-heli3d-md500.js
   const SP = H3_SPECS.kuh, HELI3D_ROTOR = SP.rotor, HELI3D_TAIL = SP.tail;
   const m = _h3New();
   _h3Loft(m, H3_FUSE, H3C.white, 1, false);

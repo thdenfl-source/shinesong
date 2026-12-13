@@ -14,6 +14,11 @@ const TUNE_DEFAULT = {
   //   VNE 100 KIAS(해면) · 3,000ft 위로 1,000ft 마다 3kt 줄어든다 · 토크 연속 100% · 5분 105%(연습용 근사 — 실기 RFM 값으로 바꿔 쓴다)
   r22Perf: { wt: 2250, hovIge: 70, hovOge: 80, vy: 50, vi0: 13, par: 4.2e-5, fpmUp: 22, fpmDn: 36,
              vne: 100, vneAlt: 3000, vnePerKft: 3, mtaMax: 100, mtaFlatDa: 5000, mtaPerKft: 3.5, tqCont: 85 },
+  // 500MD 디펜더(육군 · Allison 250-C20B 420shp · 5날개) — 공개 제원으로 맞춘 연습용 근사(실기 교범 값을 받으면 바꾼다)
+  //   최대 총중량 3,000lb · 표준 2,300lb(조종사 둘 · 연료 54gal) · VNE 152kt(해면 · 3,000ft 위로 1,000ft 마다 3kt) · Vy 60kt ·
+  //   토크 연속 85% · 한계 100%(Bell 206 과 같은 눈금) · 가볍고 힘이 남아 호버 토크가 낮고 잘 오른다 · 동체가 매끈해 유해 항력이 작다
+  md500Perf: { wt: 2300, hovIge: 64, hovOge: 75, vy: 60, vi0: 14, par: 2.6e-5, fpmUp: 30, fpmDn: 40,
+               vne: 152, vneAlt: 3000, vnePerKft: 3, mtaMax: 100, mtaFlatDa: 7000, mtaPerKft: 3.5, tqCont: 85 },
   // AS565MB 팬더(AS365 N3 비행교범) — VNE 동력 비행 175kt · 무동력(토크 20% 미만) 135kt · 둘 다 해면에서 1,000ft 마다 3kt 줄어든다 ·
   //   비상 플로트 ARMED 90kt · Vy 75kt · NR 정상 345~360rpm · 최소 320 · 무동력 최대 395 · 100% = 350rpm · MTOW 4,300kg
   //   해경 B514 계기판 표지 'VNE LIMITED TO 150 kt I.A.S.' — 그 값이 먼저(vnePlacard) · NR 365 모드 135kt
@@ -86,6 +91,9 @@ const TUNE_DEFAULT = {
   s92Perf: { vne: 165, vneAlt: 0, vnePerKft: 3, vy: 80, nrRpm: 258, mtowKg: 12020, fuelKg: 2300 },
   ka32Perf: { vne: 140, vneAlt: 0, vnePerKft: 3, vy: 65, nrRpm: 272, mtowKg: 11000, fuelKg: 2500 },
   as565Perf: { vne: 175, vnePlacard: 150, vneNr365: 135, vneOff: 135, vneFloat: 90, vneAlt: 0, vnePerKft: 3, offTq: 20, vy: 75, nr100: 350, nrLo: 345, nrHi: 360, nrMin: 320, nrMax: 395, mtowKg: 4300 },
+  // 500MD 무게 · 균형(근사 · in) — 앞좌석 78 · 뒤 칸 108 · 연료(객실 바닥 아래 · 뒤) 104 · 허용 앞 99 · 뒤 106
+  md500Arm: { empty: 103.0, pilot: 78, copilot: 78, rear: 108, cargo: 112, fuel: 104.0 },
+  md500Cg:  { fwd: 99.0, aft: 106.0 },
   r22Arm: { empty: 101.0, pilot: 79, copilot: 79, rear: 79, cargo: 120, fuel: 105.0 },
   r22Cg:  { fwd: 93.0, aft: 106.0 },
   // Bell 무게 · 균형(25-b206panel.js) — 팔 길이(in) · 무게중심 한계(in)
@@ -123,7 +131,8 @@ const TUNE_DEFAULT = {
   //   교범 자료가 없어 순항 속도 비율로 공통 표를 늘이고 줄였다(수평 자세의 속도 ≈ 고속 순항 · 호버 6° 는 그대로) — 실측 · 교범 값을 받으면 바꾼다
   //   S-92 는 공통 표 그대로 — 4축 AFCS(IAS 되먹임 · 출렁임 · afcsAc.s92)를 그 표에 맞춰 두었다(표를 바꾸면 그 이득도 다시 맞춘다)
   pitchAc: { as565: [[-10, 155], [0, 132], [2, 110], [6, 0]],
-             b206: [[-10, 135], [0, 112], [2, 94], [6, 0]], r22: [[-10, 112], [0, 95], [2, 80], [6, 0]] },
+             b206: [[-10, 135], [0, 112], [2, 94], [6, 0]], r22: [[-10, 112], [0, 95], [2, 80], [6, 0]],
+             md500: [[-10, 160], [0, 132], [2, 110], [6, 0]] },
   // 항공역학 보완(14d-simaero.js) — 기종 공통값 위에 기종 값을 덮는다
   //   cgDeg — 무게중심이 한계에 있을 때 자세가 옮겨 가는 몫(°, 뒤 + 기수 듦 · 한계 폭의 가운데 60% 안은 0) ·
   //   wtRef — 자세 표의 기준 무게(PERF 무게 lb — 흰수리는 HUMS 실측 무게 16,000~18,300 의 가운데 · 다른 기종은 기본 탑재) · wtDb — 무게 비가 이만큼 안이면 표 그대로
@@ -145,7 +154,9 @@ const TUNE_DEFAULT = {
             as565: { wtRef: 16100, inertia: 0.8, unP: 0.68, unR: 0.74 },
             // Bell 206 · R22 — 자세에 따른 속도 출렁임(장주기 피치 진동 phK · phHiK)을 빼 팬더와 같은 조종감으로(자세를 놓으면 그 속도로 곧게 돌아온다 — 2026-12)
             // Bell 206 · R22 — AFCS · SAS 가 없어 늘 무안정(14d aeroUnaugOn) · 흰수리 AP OFF 의 20% — 벗어나는 빠르기(unP − 1/unTau: 흰수리 0.39 · 0.45 /s)의 20% + 흔들림 unNz · unYaw 20%(unP 를 그대로 20% 하면 1/unTau 0.25 아래라 벗어나지 않는다)
-            b206: { wtRef: 14900, inertia: 1.15, react: 1.5, phK: 0, phHiK: 0, unP: 0.328, unR: 0.34, unNz: 0.16, unYaw: 0.2 }, r22: { wtRef: 10450, inertia: 0.55, react: 1, phK: 0, phHiK: 0, unP: 0.328, unR: 0.34, unNz: 0.16, unYaw: 0.2 } },
+            b206: { wtRef: 14900, inertia: 1.15, react: 1.5, phK: 0, phHiK: 0, unP: 0.328, unR: 0.34, unNz: 0.16, unYaw: 0.2 }, r22: { wtRef: 10450, inertia: 0.55, react: 1, phK: 0, phHiK: 0, unP: 0.328, unR: 0.34, unNz: 0.16, unYaw: 0.2 },
+            // 500MD — Bell · R22 와 같이 SAS 가 없어 늘 무안정(흰수리 AP OFF 의 20%) · 5날개 가벼운 로터(관성 작다 · 반응 빠르다)
+            md500: { wtRef: 12270, inertia: 0.7, react: 1.2, phK: 0, phHiK: 0, unP: 0.328, unR: 0.34, unNz: 0.16, unYaw: 0.2 } },
   // 엔진 과도 응답 · 연료 좌우 무게중심(14e-simeng.js) — tqUp · tqDn FADEC 가속 · 감속 한계(토크 %/s) · ngTau NG 가속 지연(s) · ngLagMax(%)
   //   tgtOvK TGT 오버슈트(°C / 토크 %/s) · tgtOvMax(°C) · tgtTau 가라앉는 시간(s) · fuelY 좌우 탱크 팔(in · 0 = 좌우로 나뉘지 않음)
   //   latDegIn 옆 무게중심 1in 당 자세(°) · latNoteIn 알림 · PFD LAT CG(in)
