@@ -156,6 +156,7 @@
     APP(ALTP · RA · VS · GA / ILS · BC · VAP — FCC −111 이면 항법 소스대로 ILS · VAP 쪽으로 곧장) · TEST(땅에서만 — ACCL NULL · PFLT BIT 를 0.5~2초 눌렀다 놓기 · MAIN BIT). ARM 은 흰 · CAP · ON 은 초록.
     PFLT BIT 는 GND PUMP · AC · ROTOR BRAKE 가 있어야 하고 화면 안내(SET SAS 1 OFF …)를 10초 안에 따르면 저절로 넘어가며(넘으면 CONT TEST) 끝나면 두 FCC 가 끊깁니다 — AP PWR RESET 1 · 2.
     50 KIAS(Vmin) 아래는 RALT 만 걸립니다(SAR 모드 제외) · AP 0 · PSAS 하나면 AFCS Vne 120 KIAS. MFD UTIL ▸ AFCS 에서 AP · PSAS · FCC · MSP 고장을 넣고(잠김) · UTIL ▸ CONFIG ▸ AMS 에서 AMS 3.2(FD SELECT 쪽 MSP 만 · ALTP 500fpm) · 4.1 · 5.1 · FCC −111 을 고릅니다.</li>
+  <li><b>S-92 AFCS 토크 한계</b>(63g-s92afcs.js · SIM): 컬렉티브가 AFCS 에 결합된 4축 운용(ALT · VS · RALT · GS …)에서 IAS 가 Vy(80kt) 이상이면 AFCS 가 거는 토크(계기 토크 · 꼬리로터 몫 포함)를 <b>86%</b> 에서 멈춥니다 — 높은 고도를 골라도 86% 로만 오르고, 모자라면 고도가 조금 빠집니다. Vy 아래 · OEI · 손 레버는 막지 않습니다.</li>
   <li><b>S-92 SAR AFCS</b>(63h-s92sar.js · SIM 에서 · FD 가 ATT 일 때): MSP SAR 쪽은 셋 — <b>SAR APP1</b>(ALTP · RALT · ATPT · GA / SRCH · APP1 · APP2 · MOT) ·
     <b>SAR APP2</b>(ALTP · RALT · ATPT · DPT / SRCH · VHLD · APP2 · MOT) · <b>SAR HOV</b>(PHLD · RALT · ATPT · DPT / CHOV · VHLD · APP2 · MOT) — 모드에 따라 저절로 넘어갑니다.
     접근은 <b>선(The Line)</b>을 따릅니다 — 높이 = 목표 높이 + 2.77ft × (속도 − 끝 속도). 선보다 높으면 속도를 지키고 500fpm(MOT 750ft · ATPT 500ft 위는 750fpm)으로 내려가고 ·

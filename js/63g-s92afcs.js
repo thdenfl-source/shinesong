@@ -24,6 +24,7 @@
 //   고장(MFD UTIL ▸ AFCS — 63e) — s92f.ap1f · ap2f · psas1 · psas2 · fcc1 · fcc2 · msp1 · msp2(63-s92.js S92F_NAME)
 // ══════════════════════════════════════════════════════
 const S92A_VMIN = 50;
+const S92A_TQ_VY = 86;                                 // Vy 이상 토크 한계(%) — 컬렉티브 결합(4축)이면 AFCS 가 이 위로 올리지 않는다
 const S92A_BOOT = { warm: 2000, cold: 3000 };          // 다시 켜지는 데 걸리는 시간(ms)
 const S92A_BIT_T = { auto: 3000, resp: 10000 };        // 자동 칸 · 조종사 응답(10초 안이면 저절로 넘어간다)
 // 트림 빠르기(°/s) — SAS 는 행정의 %/s(피치 ±20° · 롤 ±30° 기준) · SIM 기본은 5°/s(14c SIM_TRIM_STEP · SIM_TRIM_REP_MS)
@@ -58,7 +59,7 @@ const s92a = {
   mspFail: false, dgrd: '', mdc: [],          // BIT 실패 · 'AFCS' | 'FD' DGRD · 정비 기록(MDC — 리부트해도 남는다)
   accl: null, bit: null, bitRes: '',          // ACCL NULL · BIT 진행 · 지난 결과
   pg: { 1: 'CRUS', 2: 'CRUS' }, brt: { 1: 1, 2: 1 }, kDown: null, rstT: 0,
-  vnav: false, vnavPh: '', vnavT: 0, srch: false, dcl: null, vap: false, _vminT: 0,
+  vnav: false, vnavPh: '', vnavT: 0, srch: false, dcl: null, vap: false, _vminT: 0, tqLim: false,
 };
 
 // ── 스위치 읽기 ──
@@ -136,6 +137,14 @@ appHook('afcsEngageWhy', (why, k) => {
   return '';
 });
 appHook('afcsCas', out => (acIs('s92') ? s92AfcsCas() : out));
+// 토크 한계 — 컬렉티브 결합(ALT · VS · RALT · GS …)일 때 IAS ≥ Vy 이면 AFCS 가 거는 토크(꼬리로터 몫 포함 · 계기 토크)를 86% 에서 멈춘다
+//   (14b simFly — 손 레버는 막지 않는다 · 한 엔진(OEI)이면 엔진 한계가 따로 막는다) · 모자라면 상승이 느려지거나 고도가 조금 빠진다
+appHook('afcsTqLim', d => {
+  if (!acIs('s92')) return d;
+  const on = simEng !== 1 && afcsIasNow() >= simVyKt();
+  s92a.tqLim = on && d > S92A_TQ_VY;
+  return on ? Math.min(d, S92A_TQ_VY) : d;
+});
 // 트림 — 사이클릭 · 컬렉티브 트림이 꺼져 있으면 비퍼가 듣지 않는다 · 빠르기는 ATT · SAS 에 따라
 appHook('trimBlock', (why, dir) => {
   if (why || !acIs('s92')) return why;

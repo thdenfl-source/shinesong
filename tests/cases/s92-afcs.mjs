@@ -218,6 +218,29 @@ export async function run(page, t) {
     `페디스털 MSP 화면 — 쪽 이름 · 소프트키 이름(${D.d1.slice(0, 30)}) · SAR 쪽(${D.sar.slice(0, 30)})`);
   t.ok(D.att === 'ATT' && D.sas.startsWith('SAS:#ffb21e') && D.sec === 'SEC' && D.apOff === '#3d5240' && D.apOn === '#5dff7e' && D.pfd,
     `AFCS 판 — ATT/SAS 지시(${D.sas}) · PRI/SEC(${D.sec}) · AP 등은 켰을 때만 초록(${D.apOff} → ${D.apOn})`);
+  // ── 토크 한계 — 4축(컬렉티브 결합)이면 IAS ≥ Vy 에서 AFCS 가 86% 위로 올리지 않는다 · Vy 아래 · OEI 는 막지 않는다 ──
+  await reset();
+  const Q = await page.evaluate(() => {
+    const o = {}, lim = d => appHookPipe('afcsTqLim', d);
+    toggleSimMode(true, { ground: false }); setSimSpeed(1);
+    const vy = simVyKt(); o.vy = vy;
+    const at = spd => { S.spd = spd; return lim(95); };
+    o.hi = at(vy + 20); o.lo = at(vy - 20); o.eq = at(vy);
+    S.spd = vy + 20; simEng = 1; o.oei = lim(95); simEng = 2; o.small = lim(60);
+    // 나는 걸음 — Vy 위에서 IAS · ALT 를 걸고 높은 고도를 고른다(ALT 가 토크를 크게 부른다)
+    S.alt = radarGroundFt() + 1500; S.spd = vy + 60; S.vs = 0; S.pit = 0; S.bnk = 0; S.tq = tqRequired();
+    s92MspHard(1, 'IAS'); s92MspHard(1, 'ALT'); o.axes = [simAfcsPitch(), simAfcsVert()].join('/');
+    selAlt += 1000; const a0 = altInd();
+    S.running = true; let ts = performance.now(); S.lastT = ts; o.maxTq = 0; o.maxCmd = 0; o.lit = false;
+    for (let i = 0; i < 300; i++) { ts += 100; simStep(ts, true); o.maxTq = Math.max(o.maxTq, S.tq); o.maxCmd = Math.max(o.maxCmd, simTqCmd + simTrTq({ ped: 0 }, simAirspeed())); o.lit = o.lit || s92a.tqLim; }
+    S.running = false; S.lastT = null; o.climb = Math.round(altInd() - a0); o.ias = Math.round(simAirspeed());
+    afcsReleaseAll(); toggleSimMode(false);
+    return o;
+  });
+  t.ok(Q.hi === 86 && Q.eq === 86 && Q.lo === 95 && Q.oei === 95 && Q.small === 60,
+    `토크 한계 — Vy(${Q.vy}kt) 이상 86% · 아래 ${Q.lo} · OEI ${Q.oei} · 86 아래는 그대로(${Q.small})`);
+  t.ok(Q.axes === 'true/true' && Q.maxCmd > 86 && Q.maxTq <= 86.05 && Q.lit && Q.climb > 50,
+    `4축 상승 — AFCS 요구 ${Q.maxCmd.toFixed(1)}% 를 86% 에서 막는다(계기 최대 ${Q.maxTq.toFixed(1)}% · 오른 높이 ${Q.climb}ft · ${Q.ias}kt)`);
   t.ok(errs.length === 0, `오류 없음 ${errs.slice(0, 2).join(' | ')}`);
   await reset();
 }
