@@ -348,7 +348,8 @@ function _s92OvSvg() {
   o.push(_s9Tog(658, 432, 'gndPump', 'GND\nPUMP'));
   o.push(_s9Tog(686, 434, 'ramp', 'RAMP', { pos: ['UP', 'OFF', 'DN'], def: 'OFF' }));
   o.push(T(719, 405, 'AP PWR', { fs: 3.9 }), T(719, 410.5, 'RESET', { fs: 3.9 }), _s9Lbl(706, 421, 'AP\n1', { fs: 3.2, lh: 3.6 }), _s9Lbl(706, 443, 'AP\n2', { fs: 3.2, lh: 3.6 }));
-  o.push(_s9Push(719, 422, 7, 'apr1', { act: () => _s9cToast('AP 1 POWER RESET') }), _s9Push(719, 444, 7, 'apr2', { act: () => _s9cToast('AP 2 POWER RESET') }));
+  // 콜드 리부트(63g-s92afcs.js) — AUTOPILOT n FAIL 지움 · BIT 뒤 끊긴 FCC 되살림
+  o.push(_s9Push(719, 422, 7, 'apr1', { act: () => s92AfcsApPwrReset(1) }), _s9Push(719, 444, 7, 'apr2', { act: () => s92AfcsApPwrReset(2) }));
   // ── 엔진 사분면 — START · FUEL · 엔진 조종 레버(STOP · IDLE · FLY) · 예비 나침반 ──
   o.push(_s9Pnl(461, 462, 609, 588, { sc: [[478, 472], [592, 472], [478, 579], [592, 579]] }));
   [[1, 517, 484], [2, 555, 587]].forEach(([n, x, fx]) => {

@@ -5,35 +5,24 @@
 //   63b 다음에 읽힌다(index.html data-ac="s92") — 63b 가 읽히는 동안 이 파일의 함수를 부르지 않는다.
 // ══════════════════════════════════════════════════════
 // ═══ 센터 페디스털(그림 자료 5쪽) · 양쪽 사이드 콘솔(6쪽 — 왼쪽 −94 · 오른쪽 +94 옮겨 붙임) ═══
-// AFCS MODE SELECTOR — 위 IAS · ALT · HDG · SBY · 화면 위아래 단추가 ALTP · RALT · VS · GA / NAV(왼쪽) · LOC · G/S · DCL · RTN(오른쪽)
+// AFCS MODE SELECTOR(MSP · 63g-s92afcs.js) — 위 하드키 IAS · ALT · HDG · SBY · 화면 위아래 소프트키 넷씩(이름은 화면이 쪽마다 보인다) ·
+//   아래 하드키 CRUS · APP · TEST · 왼쪽 BRT · DIM — 왼쪽 판이 MSP 1 · 오른쪽 판이 MSP 2(AMS 3.2 는 FD SELECT 쪽만 듣는다)
 function _s9Afcs(ox, sfx, right) {
-  const o = [], X = [364, 385, 405, 426].map(v => v + ox), T = _s9Txt;
+  const o = [], X = [364, 385, 405, 426].map(v => v + ox), T = _s9Txt, n = right ? 2 : 1;
   o.push(_s9Pnl(314 + ox, 86, 460 + ox, 206, { dzIn: 6, sc: [[322 + ox, 104], [452 + ox, 104], [322 + ox, 188], [452 + ox, 188]] }));
-  [['mIas', 'IAS', _s9Fcp(() => fcpSync('ias')), () => iasModeOn()], ['mAlt', 'ALT', _s9Fcp(() => toggleAltHold()), () => altHoldOn],
-   ['mHdg', 'HDG', _s9Fcp(() => fcpSync('hdg')), () => hdgSelOn], ['mSby', 'SBY', _s9Fcp(() => { afcsReleaseAll(); _s9cToast('AFCS SBY — 커플러 모드 모두 풀림'); }), null]]
-    .forEach(([k, l, act, lit], i) => { o.push(T(X[i], 91, l, { fs: 3.4 })); o.push(_s9Key(X[i], 97, 13, 7, k + sfx, 'ON', { act, lit: lit || (() => false), fs: 3.6, fill: '#202325' })); });
-  o.push(_s9Disp(336 + ox, 116, 104, 57, 'afd' + sfx, { text: () => [] }));
-  const legs = [['mAltp', 'ALTP', _s9Fcp(() => altaPush()), () => altArmed], ['mRalt', 'RALT', _s9Fcp(() => crhtPush()), () => crhtOn],
-    ['mVs', 'VS', _s9Fcp(() => vsPush()), () => vsModeOn], ['mGa', 'GA', _s9Fcp(() => s92TransUp()), () => _s9cT(() => gaOn, false)]];
-  const bot = right ? [['mLoc', 'LOC', _s9Fcp(() => navCplPush()), () => navApOn, 'CAP'], ['mGs', 'G/S', _s9Fcp(() => navCplPush()), () => navApOn, 'ARM'],
-    ['mDcl', 'DCL', _s9Fcp(() => tdhEngage()), () => tdOn], ['mRtn', 'RTN', _s9Fcp(() => s92RtnPush()), () => _s9cT(() => s92sar.rtn, false)]]
-    // 15 SAR — 왼쪽 FCP 아래 줄: NAV · HOV(호버 유지) · TDN(내려가기 80kt/200ft) · MRK(자리 표시 — RTN 이 돌아온다)
-    : [['mNav', 'NAV', _s9Fcp(() => navCplPush()), () => navApOn], ['mHov', 'HOV', _s9Fcp(() => s92HovHold()), () => _s9cT(() => s92HovOn(), false)],
-      ['mTdn', 'TDN', _s9Fcp(() => s92Tdown()), () => _s9cT(() => crhtOn && !hhtOn && selCrht === TDN_AGL && selSpd === TDN_SPD, false)],
-      ['mMrk', 'MRK', () => s92Mark(), () => _s9cT(() => !!s92sar.mk, false)]];
-  legs.forEach(([k, l, act, lit], i) => { o.push(_s9Key(X[i], 110, 8, 3.6, k + sfx, '', { act })); o.push(_s9Leg(X[i], 129, 'lg:' + k + sfx, l, lit, S9C.grn, { fs: 5, off: '#eef1f3' })); });
-  bot.forEach(([k, l, act, lit, cap], i) => {
-    o.push(_s9Key(X[i], 180, 8, 3.6, k + sfx, '', { act })); o.push(_s9Leg(X[i], 169, 'lg:' + k + sfx, l, lit, S9C.grn, { fs: 5, off: '#eef1f3' }));
-    if (cap) o.push(_s9Leg(X[i], 163, 'lg:' + k + sfx + 'c', cap, lit, S9C.grn, { fs: 4, off: '#0a0b0c' }));
+  ['IAS', 'ALT', 'HDG', 'SBY'].forEach((l, i) => {
+    o.push(T(X[i], 91, l, { fs: 3.4 }));
+    o.push(_s9Key(X[i], 97, 13, 7, 'm' + l[0] + l.slice(1).toLowerCase() + sfx, 'ON', { act: () => s92MspHard(n, l), lit: () => s92MspHardLit(l), fs: 3.6, fill: '#202325' }));
   });
-  for (let i = bot.length; i < 4; i++) o.push(`<rect x="${X[i] - 4}" y="178.2" width="8" height="3.6" rx=".6" fill="#141618" stroke="#7d838a" stroke-width=".5"/>`);
-  if (right) o.push(_s9Vert(342 + ox, 140, 'APP', { fs: 4, lh: 4.2, col: '#eef1f3' }), _s9Vert(348 + ox, 140, 'ILS', { fs: 4, lh: 4.2, col: '#eef1f3' }));
-  else o.push(_s9Vert(343 + ox, 141, 'CRUS', { fs: 4, lh: 4.2, col: '#eef1f3' }));
-  o.push(_s9Key(322 + ox, 132, 10, 7, 'brt' + sfx, '', { act: () => _s9cToast('AFCS 표시 밝게') }), T(322 + ox, 126, 'BRT', { fs: 3.1 }));
-  o.push(_s9Key(322 + ox, 155, 10, 7, 'dim' + sfx, '', { act: () => _s9cToast('AFCS 표시 어둡게') }), T(322 + ox, 149, 'DIM', { fs: 3.1 }));
-  o.push(T(452 + ox, 144, 'MODE SELECTOR', { fs: 3, rot: 90 }), T(447 + ox, 144, 'PRIMARY', { fs: 3, rot: 90 }));
-  [['mCrus', 'CRUS', () => _s9Fcp(() => fcpSync('ias'))()], ['mApp', 'APP', _s9Fcp(() => navCplPush())], ['mTest', 'TEST', () => _s9cToast('AFCS TEST — 정상')]]
-    .forEach(([k, l, act], i) => { o.push(_s9Key(X[i + 1], 191, 11, 7.5, k + sfx, '', { act })); o.push(T(X[i + 1], 201, l, { fs: 3.3 })); });
+  // 화면 — 쪽 이름(세로) · 소프트키 이름 · ARM(흰) · CAP · ON(초록) · 안내 두 줄(값이 바뀔 때만 다시 그린다)
+  o.push(_s9Disp(336 + ox, 116, 104, 57, 'afd' + sfx, { text: () => [JSON.stringify(s92MspView(n))], html: (x, y, w, h, L) => s92MspSvg(JSON.parse(L[0] || '{}'), x, y, w, h) }));
+  [['T', 110], ['B', 180]].forEach(([row, y]) => X.forEach((x, i) =>
+    o.push(_s9Key(x, y, 8, 3.6, `m${row}${i}${sfx}`, '', { act: () => s92MspPress(n, row, i), up: () => s92MspRelease(n, row, i) }))));
+  o.push(_s9Key(322 + ox, 132, 10, 7, 'brt' + sfx, '', { act: () => s92MspHard(n, 'BRT') }), T(322 + ox, 126, 'BRT', { fs: 3.1 }));
+  o.push(_s9Key(322 + ox, 155, 10, 7, 'dim' + sfx, '', { act: () => s92MspHard(n, 'DIM') }), T(322 + ox, 149, 'DIM', { fs: 3.1 }));
+  o.push(T(452 + ox, 144, 'MODE SELECTOR', { fs: 3, rot: 90 }), T(447 + ox, 144, right ? 'COPILOT' : 'PILOT', { fs: 3, rot: 90 }));
+  [['mCrus', 'CRUS'], ['mApp', 'APP'], ['mTest', 'TEST']]
+    .forEach(([k, l], i) => { o.push(_s9Key(X[i + 1], 191, 11, 7.5, k + sfx, '', { act: () => s92MspHard(n, l) })); o.push(T(X[i + 1], 201, l, { fs: 3.3 })); });
   return o.join('');
 }
 // Collins RTU — COM · NAV · ATC · ADF 줄 · 왼쪽 줄 단추(누르면 바꾸고 그 줄을 노브로 맞춘다) · 노브(왼쪽 반 − · 오른쪽 반 +)
@@ -389,18 +378,24 @@ function _s92PdSvg() {
   // FD · AP · SAS · TRIM · RESET
   o.push(_s9Pnl(437, 370, 532, 487, { dzIn: 5.5, sc: [[443, 420], [527, 420], [443, 465], [527, 465]] }));
   o.push(_s9Brk(450, 520, 376, 'FD'), T(460, 383, 'COUPLE', { fs: 3.2 }), T(512, 383, 'SELECT', { fs: 3.2 }));
-  const loc = (k, d = 'ON') => ({ lit: () => (s92c[k] || d) === 'ON', act: () => { s92c[k] = (s92c[k] || d) === 'ON' ? 'OFF' : 'ON'; _s9cSave(); } });
-  o.push(_s9Key(460, 391, 15, 9, 'fdCpl', 'ON', { fs: 3.4, lit: () => _s9cT(() => navApOn || altHoldOn || hdgSelOn || iasModeOn(), false), act: () => { try { afcsReleaseAll(); _s9cToast('FD COUPLE 풀림 — AFCS 모드 모두 해제'); } catch (e) { _swallow(e); } } }));
-  o.push(_s9Key(512, 391, 15, 9, 'fdSel', '2', { def: '2', pos: ['1', '2'], fs: 4.4, legTxt: () => s92FdSel(), lit: () => true, act: () => { s92c.fdSel = s92FdSel() === '1' ? '2' : '1'; _s9cSave(); _s9cToast(`FD SELECT ${s92c.fdSel} — 비행지시 ${s92c.fdSel}번 계통`); } }));
+  // 63g-s92afcs.js — FD COUPLE(축 하나라도 결합이면 초록) · FD SELECT · AP(고르고 전원 · FCC 가 있을 때만 켜짐) · ATT/SAS 지시 ·
+  //   SAS ON/OFF · PRI/SEC · TRIM YAW · CYCLIC · COLL · RESET(1초 DGRD 지움 · 5초 웜 리부트)
+  const loc = (k, d = 'ON') => ({ lit: () => (s92c[k] || d) === 'ON', act: () => { s92c[k] = (s92c[k] || d) === 'ON' ? 'OFF' : 'ON'; _s9cSave(); } });   // 이 판에만 있는 켜고 끄는 단추(WX 레이더 줄)
+  o.push(_s9Key(460, 391, 15, 9, 'fdCpl', 'ON', { fs: 3.4, lit: () => s92AfcsCplLit(), act: () => s92AfcsCplPush() }));
+  o.push(_s9Key(512, 391, 15, 9, 'fdSel', '2', { def: '2', pos: ['1', '2'], fs: 4.4, legTxt: () => s92FdSel(), lit: () => true, act: () => s92AfcsFdSelPush() }));
   o.push(_s9Txt(444, 418, 'AFCS', { fs: 4, rot: -90, ls: 1.2 }));
-  const lpb = ov => ({ ov, act: () => { try { ovhdSet(ov, ovhdGet(ov) === 'IN' ? 'OUT' : 'IN'); } catch (e) { _swallow(e); } }, lit: () => _s9cT(() => ovhdGet(ov) === 'IN', false) });
+  const apk = n => ({ ov: 'ap' + n, act: () => { try { ovhdSet('ap' + n, ovhdGet('ap' + n) === 'IN' ? 'OUT' : 'IN'); } catch (e) { _swallow(e); } }, lit: () => s92AfcsApUp(n) });
   o.push(T(459, 403, 'AP 1', { fs: 3.4 }), T(512, 403, 'AP 2', { fs: 3.4 }));
-  o.push(_s9Key(459, 413, 16, 12, 'ap1', 'ON', Object.assign({ fs: 3.6 }, lpb('ap1'))), _s9Key(485.5, 413, 16, 12, 'att', 'ATT', Object.assign({ fs: 3.4 }, loc('att', 'OFF'))), _s9Key(512, 413, 16, 12, 'ap2', 'ON', Object.assign({ fs: 3.6 }, lpb('ap2'))));
+  o.push(_s9Key(459, 413, 16, 12, 'ap1', 'ON', Object.assign({ fs: 3.6 }, apk(1))), _s9Key(512, 413, 16, 12, 'ap2', 'ON', Object.assign({ fs: 3.6 }, apk(2))));
+  o.push(_s9Key(485.5, 413, 16, 12, 'att', 'ATT', { fs: 3.4, legTxt: () => (s92AfcsAtt() ? 'ATT' : 'SAS'), lit: () => pwrDc(), litCol: () => (s92AfcsAtt() ? '#5dff7e' : S9C.amb), act: () => s92AfcsAttInfo() }));
   o.push(_s9Brk(451, 482, 426, 'SAS 1', { fs: 3.2 }), _s9Brk(489, 520, 426, 'SAS 2', { fs: 3.2 }));
-  [['sas1', 459, 'ON'], ['sas1p', 476, 'PRI'], ['sas2p', 495, 'PRI'], ['sas2', 512, 'ON']].forEach(([k, x, l]) => o.push(_s9Key(x, 440, 15, 11, k, l, Object.assign({ fs: 3.3 }, loc(k)))));
+  [[1, 459, 476], [2, 512, 495]].forEach(([n, xs, xp]) => {
+    o.push(_s9Key(xs, 440, 15, 11, 'sas' + n, 'ON', { fs: 3.3, lit: () => s92AfcsSasOn(n), act: () => s92AfcsSasPush(n) }));
+    o.push(_s9Key(xp, 440, 15, 11, `sas${n}p`, 'PRI', { fs: 3.3, legTxt: () => (s92AfcsPri(n) ? 'PRI' : 'SEC'), lit: () => true, litCol: () => (s92AfcsPri(n) ? '#5dff7e' : '#eef1f3'), act: () => s92AfcsPriPush(n) }));
+  });
   o.push(_s9Brk(451, 504, 454, 'TRIM', { fs: 3.2 }), T(459, 461, 'YAW', { fs: 3 }), T(477, 461, 'CYCLIC', { fs: 3 }), T(495, 461, 'COLL', { fs: 3 }), T(514, 462, 'RESET', { fs: 3 }));
-  [['trY', 459], ['trC', 477], ['trK', 495]].forEach(([k, x]) => o.push(_s9Key(x, 472, 15, 10, k, 'ON', Object.assign({ fs: 3.3 }, loc(k)))));
-  o.push(_s9Push(514, 472, 4.5, 'afcsRst', { fill: `url(#s9rd-${_s9P})`, act: () => _s9cToast('AFCS RESET — SAS · 트림 고장 표시 지움') }));
+  [['trY', 459], ['trC', 477], ['trK', 495]].forEach(([k, x]) => o.push(_s9Key(x, 472, 15, 10, k, 'ON', { fs: 3.3, lit: () => s92AfcsTrim(k), act: () => s92AfcsTrimPush(k) })));
+  o.push(_s9Push(514, 472, 4.5, 'afcsRst', { fill: `url(#s9rd-${_s9P})`, act: () => { s92a.rstT = Date.now(); }, up: () => s92AfcsReset(Date.now() - s92a.rstT) }));
   // OEI TRAIN
   o.push(_s9Pnl(437, 487, 532, 552, { dzIn: 5.5, sc: [[443, 497], [525, 520], [443, 545]] }));
   o.push(T(480, 497, 'OEI TRAIN', { fs: 3.8 }));
@@ -516,7 +511,7 @@ function _s9RenderRoot(root, pfx) {
     if (d.endsWith(':lit') || d.endsWith(':leg')) {
       const s = _S9C[d.slice(0, -4)]; if (!s) return;
       if (s.legTxt) { const t = String(_s9cT(s.legTxt, '')); if (el.textContent !== t) el.textContent = t; }
-      setA(el, 'fill', test || (s.lit && _s9cT(s.lit, false)) ? '#5dff7e' : '#3d5240'); return;
+      setA(el, 'fill', test || (s.lit && _s9cT(s.lit, false)) ? (s.litCol ? _s9cT(s.litCol, '#5dff7e') : '#5dff7e') : '#3d5240'); return;   // litCol — 켜진 색(S-92 ATT/SAS · PRI/SEC)
     }
     if (d === 'dome:lens') { setA(el, 'fill', s92c.dome === 'ON' ? '#fff6d6' : '#d7dadc'); return; }
     if (d === 'raftJ:h') { setA(el, 'transform', s92c.raftJ === 'JETT' ? 'translate(0 -10)' : ''); return; }

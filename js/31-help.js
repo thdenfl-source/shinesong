@@ -106,6 +106,10 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-12', 'S-92 AFCS 조종 패널 · 모드 선택 패널(MSP) — 실기 트리대로', ['AFCS 판 — FD COUPLE(축 하나라도 결합이면 초록 · 누르면 풀려 명령 막대로만) · FD SELECT · AP 1 · 2(켜져 쓸 수 있을 때만 초록) · ATT/SAS 지시등 · SAS ON/OFF · PRI/SEC · TRIM YAW · CYCLIC · COLL · RESET(1초 DGRD 지움 · 5초 웜 리부트) · 오버헤드 AP PWR RESET(콜드 리부트)',
+    'ATT 조건 — AP 하나 이상 · SAS 1 · 2 ON · PRI 하나 이상 · CYCLIC · YAW 트림 · 아니면 SAS(상위모드 없음) · AFCS Vne — AP 0 · PSAS 하나면 120 KIAS · 트림 빠르기 ATT/SAS 따로',
+    'MSP — 위 IAS · ALT · HDG · SBY · 아래 CRUS · APP · TEST · 소프트키 여덟(쪽 이름 세로) · CRUS · SAR · APP(ILS · BC · VAP) · TEST(ACCL NULL · PFLT BIT 0.5~2초 · MAIN BIT) · ARM 흰 · CAP/ON 초록',
+    'Vmin 50 KIAS 아래는 RALT 만(SAR 제외) · AMS 3.2/4.1/5.1 · FCC −111(MFD UTIL ▸ CONFIG ▸ AMS) · AFCS 고장 넣기(MFD UTIL ▸ AFCS) · PFD FMA FD n / FDn CPL · 2-CUE/3-CUE · 명령 막대']],
   ['2026-12-12', 'BARO 를 돌리면 고도계가 움직입니다 — METAR QNH · 공항 표고', ['고도계(PFD 고도 테이프 · 아날로그 · S-92 · ISI)가 BARO 에 맞춘 기압으로 읽은 높이를 보입니다 — BARO 1 hPa 에 약 27ft · STD 면 기압고도',
     '공항 · 시작 자리를 고르면 가까운 공항 METAR 의 QNH 로 BARO 를 맞춥니다 — 활주로 위 고도계 = 그 공항 표고(비행 중 5분마다 새 METAR)',
     '손으로 돌린 BARO 는 METAR 가 덮지 않습니다 — 실제 QNH 와 다르면 그만큼 틀린 고도를 보입니다 · ALT · ALT.A · UPLIM/DH · BARO 최저 고도는 계기 고도 기준']],

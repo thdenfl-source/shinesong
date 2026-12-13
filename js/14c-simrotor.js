@@ -114,7 +114,13 @@ function simVne(altFt = S.alt) {
 // 흰수리 한 엔진(OEI · 훈련 포함)이면 120 KIAS(FLM 1.2.3) · 착빙 조건이면 120 KIAS(FLM 1.2.8) — 값은 36f-kuhlim.js 한계 표
 function simVneLim() {
   let v = simVne();
-  try { if (typeof afcsAxes === 'function' && !acB206() && afcsAxes().vne130) v = Math.min(v, 130); } catch (e) { _swallow(e); }   // AFCS FAIL · 축 상실 · SEMA 고장 — 130 이내
+  try {
+    if (typeof afcsAxes === 'function' && !acB206()) {
+      const A = afcsAxes();
+      if (A.vne130) v = Math.min(v, 130);       // AFCS FAIL · 축 상실 · SEMA 고장 — 130 이내
+      if (A.vneLim) v = Math.min(v, A.vneLim);  // 기종이 정한 AFCS Vne(S-92 — AP 0 · PSAS 하나 이하 120 · 63g-s92afcs.js)
+    }
+  } catch (e) { _swallow(e); }
   try {
     if (KUH_HUMS && typeof kuhLimV === 'function') {
       if (simModeOn && simEng === 1) v = Math.min(v, kuhLimV('vOei'));
@@ -346,11 +352,13 @@ let simTrim = { roll: 0, pitch: 0 };   // roll: 오른쪽 + · pitch: 기수 내
 function simTrimNudge(dir, rep) {
   // IAS 가 걸려 있으면 전후 트림은 기준 속도를 1kt 씩 옮긴다(앞 = 빠르게)
   if ((dir === 'F' || dir === 'A') && simAfcsPitch()) { simIasStep(dir === 'F' ? 1 : -1); return; }
-  if (dir === 'R') simTrim.roll += SIM_TRIM_STEP_ROLL;
-  else if (dir === 'L') simTrim.roll -= SIM_TRIM_STEP_ROLL;
+  // 걸이 'simTrimK' — 기종이 트림 빠르기를 바꾼다(S-92 ATT · SAS — 63g-s92afcs.js · 1 이면 그대로)
+  const k = appHookPipe('simTrimK', 1, dir);
+  if (dir === 'R') simTrim.roll += SIM_TRIM_STEP_ROLL * k;
+  else if (dir === 'L') simTrim.roll -= SIM_TRIM_STEP_ROLL * k;
   // 피치 한 번 딸깍은 그 반(SIM_TRIM_CLICK_PITCH) — 누르고 있어 이어 가는 몫(rep)은 종전대로
-  else if (dir === 'F') simTrim.pitch += rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH;      // 앞으로 = 기수 내림
-  else if (dir === 'A') simTrim.pitch -= rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH;
+  else if (dir === 'F') simTrim.pitch += (rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH) * k;      // 앞으로 = 기수 내림
+  else if (dir === 'A') simTrim.pitch -= (rep ? SIM_TRIM_STEP_PITCH : SIM_TRIM_CLICK_PITCH) * k;
   simTrim.roll = clamp(simTrim.roll, -SIM_TRIM_MAX_ROLL, SIM_TRIM_MAX_ROLL);
   simTrim.pitch = clamp(simTrim.pitch, -SIM_TRIM_MAX_PITCH, SIM_TRIM_MAX_PITCH);
   // 자세는 3초에 15° 로 따라간다(simTrimSlew)

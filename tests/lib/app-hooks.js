@@ -416,3 +416,7 @@ function lampOldS92(g, x, y, w, h, t, on, col) {
 function lampDiffAll(fNew, fOld, rows) {
   return rows.reduce((n, r) => n + lampDiff(g => fNew(g, 12, 12, ...r), g => fOld(g, 12, 12, ...r)), 0);
 }
+
+// ── js/63g-s92afcs.js ──
+// S-92 MSP 소프트키 한 번 — 누르고 holdMs 뒤 놓기(PFLT BIT 는 0.5~2초)
+function s92MspKey(n, row, i, holdMs = 0) { const t = Date.now(); s92MspPress(n, row, i, t); s92MspRelease(n, row, i, t + holdMs); _s9aSync(); }

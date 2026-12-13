@@ -110,7 +110,9 @@ export async function run(page, t) {
   await page.evaluate(() => selectPanel('right', 'lcon', true));
   await page.waitForFunction(() => { const h = document.getElementById('S92PD'); return h && h.dataset.built; }, null, { timeout: 5000 }).catch(() => {});
   const L = { n: await page.evaluate(() => document.querySelectorAll('#S92PD [data-k]').length) };
-  L.alt0 = await page.evaluate(() => altHoldOn); await hitIn('S92PD', 'mAlt'); L.alt1 = await page.evaluate(() => altHoldOn); await hitIn('S92PD', 'mAlt');
+  // MSP ALT — S-92 AFCS 는 50 KIAS(Vmin) 아래에서 RALT 말고는 걸지 않는다(63g-s92afcs.js) — 순항 속도로 두고 누른다
+  L.alt0 = await page.evaluate(() => { window.__spd0 = S.spd; S.spd = 120; return altHoldOn; }); await hitIn('S92PD', 'mAlt');
+  L.alt1 = await page.evaluate(() => altHoldOn + (altHoldOn ? '' : ':' + afcsEngageWhy('alt'))); await hitIn('S92PD', 'mAlt'); await page.evaluate(() => { S.spd = window.__spd0; });
   L.h0 = await page.evaluate(() => selHdg); await hitIn('S92PD', 'kHdg', 1); L.h1 = await page.evaluate(() => selHdg);
   L.ap0 = await page.evaluate(() => ovhdGet('ap1')); await hitIn('S92PD', 'ap1'); L.ap1 = await page.evaluate(() => ovhdGet('ap1')); await hitIn('S92PD', 'ap1');
   const c0 = await page.evaluate(() => cduRadio('com1'));
@@ -125,7 +127,7 @@ export async function run(page, t) {
   await page.evaluate(() => s92ConRender('S92PD', true));
   L.lamps = await page.evaluate(() => ['nose', 'left', 'right', 'warn'].map(k => document.querySelector(`#S92PD [data-d="gl:${k}"]`).getAttribute('fill') === '#1a1d20' ? 0 : 1).join(''));
   L.disp = await page.evaluate(() => document.querySelector('#S92PD [data-d="rad:com1"]').textContent + '|' + document.querySelector('#S92PD [data-d="fms"]').textContent.slice(0, 20));
-  t.ok(L.n > 60 && L.alt0 !== L.alt1 && L.h1 !== L.h0 && L.ap0 !== L.ap1, `페디스털 — 한 장(누를 자리 ${L.n}) · AFCS ALT 단추(${L.alt0} → ${L.alt1}) · HDG 노브(${Math.round(L.h0)} → ${Math.round(L.h1)}) · AP 1(${L.ap0} → ${L.ap1})`);
+  t.ok(L.n > 60 && L.alt0 === false && L.alt1 === 'true' && L.h1 !== L.h0 && L.ap0 !== L.ap1, `페디스털 — 한 장(누를 자리 ${L.n}) · AFCS ALT 단추(${L.alt0} → ${L.alt1}) · HDG 노브(${Math.round(L.h0)} → ${Math.round(L.h1)}) · AP 1(${L.ap0} → ${L.ap1})`);
   t.ok(L.xfr && L.kn && /^[0-7]{4}$/.test(L.xd) && L.xd !== x0 && L.gear === true && L.lamps === '1110' && L.r1 !== L.r0 && L.pk !== L.pk0 && /^(SET|RELEASE)$/.test(L.pk) && /\d{3}\.\d+/.test(L.disp),
     `무전 — COM1 ⇆ · +25kHz · XPDR ${x0} → ${L.xd} · 땅에서 LDG GEAR 그대로 DOWN(등 ${L.lamps}) · COMPASS ${L.r0} → ${L.r1} · PARK BRAKE ${L.pk0} → ${L.pk} · 표시(${L.disp})`);
   // 확대 — 판의 빈 곳을 누르면 그 판만 · ◀ 로 전체

@@ -283,9 +283,14 @@ function s92GripPress(k) {
 //   MGB    오일이 샌다 — 압력이 약 2분 반에 걸쳐 0 으로 · 온도가 오른다. 오버헤드 MGB OIL BYP 를 BYP 로 두면
 //          새는 냉각기를 건너뛰어 압력이 그 자리에 멎는다(MGB BYP ON 조언). 25 PSI 아래 MGB OIL PRES · 120 °C 넘으면 MGB OIL TEMP(경고)
 // ══════════════════════════════════════════════════════
-const S92F_NAME = { hyd1: '1번 유압', hyd2: '2번 유압', hyd3: '3번(백업) 유압', gen1: '1번 발전기', gen2: '2번 발전기', mgb: 'MGB 오일 새기' };
+const S92F_NAME = {
+  hyd1: '1번 유압', hyd2: '2번 유압', hyd3: '3번(백업) 유압', gen1: '1번 발전기', gen2: '2번 발전기', mgb: 'MGB 오일 새기',
+  // AFCS(63g-s92afcs.js — MFD UTIL ▸ AFCS) — 고장은 잠긴다(고장을 지워도 AP PWR RESET · RESET 까지 남는다)
+  ap1f: 'AP 1(FCC 1 주 처리기)', ap2f: 'AP 2(FCC 2 주 처리기)', psas1: 'PSAS 1', psas2: 'PSAS 2', fcc1: 'FCC 1', fcc2: 'FCC 2', msp1: 'MSP 1', msp2: 'MSP 2',
+};
 const S92F_MGB = { p: 43, t: 91, lowP: 25, hiT: 120, leak: 43 / 150 };   // 정상 압력 · 온도 · 경고 · 새는 빠르기(PSI/s)
-const s92f = { hyd1: false, hyd2: false, hyd3: false, gen1: false, gen2: false, mgb: false, mgbP: S92F_MGB.p, mgbT: S92F_MGB.t };
+const s92f = { hyd1: false, hyd2: false, hyd3: false, gen1: false, gen2: false, mgb: false, mgbP: S92F_MGB.p, mgbT: S92F_MGB.t,
+  ap1f: false, ap2f: false, psas1: false, psas2: false, fcc1: false, fcc2: false, msp1: false, msp2: false };
 function s92FailSet(k, on = true) {
   if (k === 'clear') { Object.keys(S92F_NAME).forEach(n => s92FailSet(n, false)); return; }
   if (!(k in S92F_NAME)) return;
