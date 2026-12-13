@@ -63,17 +63,18 @@ export async function run(page, t) {
 
   // ── ⑨ AFCS 없이(AP 둘 다 OFF) 장주기 피치 진동 — 펄스 뒤 출렁이다 가라앉는다 · AP 면 없다 ──
   const P = await page.evaluate(`(() => { ${PREP}
-    const o = {};
+    const o = {}, A = TUNE.aeroAc[AC_TYPE] || {}, un0 = [A.unP, A.unR];
+    const unOff = off => { if (off) { A.unP = 0; A.unR = 0; } else { A.unP = un0[0]; A.unR = un0[1]; } };
     const pulse = apOff => {
       (${SIM_SETUP_SRC})(); joyAxes.coll = { i: 3, inv: false, abs: true };
       if (apOff) { ovhdSet('ap1', 'IN'); ovhdSet('ap2', 'IN'); }
-      aero.slowT = 9; aero.ph = 0; aero.phv = 0;
+      aero.slowT = 9; aero.ph = 0; aero.phv = 0; unOff(true);   // 장주기 진동만 잰다 — AP OFF 무안정(자세가 벗어나 커짐)은 'AP OFF 무안정' 검사가 본다
       hold(100); S.alt = 3000; _ax(1, 0); fly(4);
       const aug = aero.aug, stick = k => Math.sign(k) * (Math.abs(k) * 0.92 + 0.08);   // 조종간 죽은 구간 8% 의 역
       _ax(1, stick(-3 / SIM_PITCH_MAX)); fly(2); _ax(1, 0);                              // 트림 자세에서 기수 3° 들기 2초
       const ph = [], alt = [];
       for (let i = 0; i < 80; i++) { fly(1); ph.push(aero.ph); alt.push(S.alt); }
-      _ax(1, 0); if (apOff) { ovhdSet('ap1', 'OUT'); ovhdSet('ap2', 'OUT'); }
+      _ax(1, 0); unOff(false); if (apOff) { ovhdSet('ap1', 'OUT'); ovhdSet('ap2', 'OUT'); }
       const m = ph.slice(40).reduce((a, b) => a + b, 0) / 40;
       let flips = 0; for (let i = 1; i < ph.length; i++) if (Math.sign(ph[i] - m) !== Math.sign(ph[i - 1] - m)) flips++;
       const amp = a => Math.max(...a.map(x => Math.abs(x - m)));
@@ -189,5 +190,20 @@ export async function run(page, t) {
     S.spd = 80; S.bnk = 40; aero.vs0 = null; for (let i = 0; i < 40; i++) aeroLoadStep(0.05, false); o.rbs = simRbsIas(); o.vne = simVne(); S.bnk = 0; aero.n = 1;
     return o; })()`);
   t.ok(R22.lvl === R22.want && R22.aug === 0 && R22.inertia < 1 && R22.rbs < R22.vne,
-    `R22 — 수평 자세 ${R22.lvl}kt · SAS 없음(장주기 진동) · 로터 관성 ${R22.inertia} · 경사 40° 후퇴익 실속 ${R22.rbs.toFixed(0)}kt(VNE ${R22.vne.toFixed(0)})`);
+    `R22 — 수평 자세 ${R22.lvl}kt · SAS 없음 · 로터 관성 ${R22.inertia} · 경사 40° 후퇴익 실속 ${R22.rbs.toFixed(0)}kt(VNE ${R22.vne.toFixed(0)})`);
+
+  // ── Bell 206 · R22 — 자세에 따른 속도 출렁임 없음(팬더 조종감) — 조종간 펄스 뒤 장주기 진동 없이 그 속도로 돌아온다 ──
+  const swing = () => page.evaluate(`(() => { ${PREP}
+    (${SIM_SETUP_SRC})(); joyAxes.coll = { i: 3, inv: false, abs: true };
+    aero.slowT = 9; aero.ph = 0; aero.phv = 0; hold(90); S.alt = 3000; _ax(1, 0); fly(4);
+    const s0 = S.spd; _ax(1, 0.1); fly(3); _ax(1, 0);
+    let ph = 0, lo = 1e9; for (let i = 0; i < 30; i++) { fly(1); ph = Math.max(ph, Math.abs(aero.ph)); if (i > 5) lo = Math.min(lo, S.spd); }
+    return { ph, under: s0 - lo, end: Math.abs(S.spd - s0), k: aeroP('phK') + aeroP('phHiK') }; })()`);
+  const SR = await swing();
+  page = await reopenApp(page, { ac: 'b206' });
+  await appStarted(page);
+  const SB = await swing();
+  for (const [n, o] of [['R22', SR], ['Bell 206', SB]])
+    t.ok(o.k === 0 && o.ph < 0.01 && o.under < 2 && o.end < 1,
+      `${n} — 조종간 펄스 뒤 장주기 진동 없음(${o.ph.toFixed(3)}°) · 원래 속도 아래로 ${o.under.toFixed(1)}kt · 30초 뒤 차이 ${o.end.toFixed(1)}kt`);
 }

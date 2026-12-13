@@ -8,21 +8,21 @@ export async function run(page, t) {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const o = {};
     const msgs = () => pfdMsgs().map(m => m.t);
-    const fma = () => {
+    const fma = (lbl = 'SAS') => {
       const proto = CanvasRenderingContext2D.prototype, orig = proto.fillText, seen = [];
       proto.fillText = function (x, ...a) { seen.push(String(x)); return orig.call(this, x, ...a); };
       try { drawPFD(); } finally { proto.fillText = orig; }
-      return seen.filter(x => x === 'SAS').length;
+      return seen.filter(x => x === lbl).length;
     };
     const afcsMsgs = () => msgs().filter(m => /APM|AFCS|BOTH ON|BACKUP/.test(m));
     const spd0 = S.spd; S.spd = 100;   // HDG 는 45kt 이상에서 건다(01-state afcsEngageWhy)
     o.m0 = afcsMsgs(); o.s0 = fma();
     // AP1 OFF — 1 APM OFF 만(SAS 아님)
     ovhdSet('ap1', 'IN'); o.ap1 = msgs().includes('1 APM OFF') && !msgs().includes('2 APM OFF') && fma() === 0;
-    // AP2 도 OFF — 세 축 SAS · 상위모드 · ASE 풀림
+    // AP2 도 OFF — AP OFF(SAS 도 없음 · FMA 세 칸 OFF) · 상위모드 · ASE 풀림
     if (!altHoldOn) toggleAltHold(); fcpSync('hdg'); aseOn = true;
     ovhdSet('ap2', 'IN'); afcsGuard();
-    o.both = msgs().includes('2 APM OFF') && fma() === 3 && !altHoldOn && !hdgSelOn && !aseOn;
+    o.both = msgs().includes('2 APM OFF') && fma() === 0 && fma('OFF') >= 3 && !altHoldOn && !hdgSelOn && !aseOn;
     ovhdSet('ap1', 'OUT'); ovhdSet('ap2', 'OUT'); await wait(20);
     o.back = afcsMsgs().length === 0 && fma() === 0;
     // TRIM FEEL COL REL — 컬렉티브 축만 SAS · CR.HT 풀림 · AFCS DEGRADED
@@ -79,7 +79,7 @@ export async function run(page, t) {
   });
   t.ok(R.m0.length === 0 && R.s0 === 0, `평소 — AFCS 메시지 없음 · SAS 없음 (${R.m0.join(',')})`);
   t.ok(R.ap1, 'AFCAU AP1 OFF — 1 APM OFF(황), 축은 그대로');
-  t.ok(R.both, 'AP1 · AP2 모두 OFF — 2 APM OFF · FMA 세 칸 황색 SAS · ALT · HDG · ASE 풀림');
+  t.ok(R.both, 'AP1 · AP2 모두 OFF — 2 APM OFF · FMA 세 칸 황색 OFF(SAS 아님 — AP OFF) · ALT · HDG · ASE 풀림');
   t.ok(R.back, 'AP 다시 켜면 메시지 · SAS 사라짐');
   t.ok(R.col, 'TRIM FEEL COL REL — 컬렉티브 칸 SAS · CR.HT 풀림 · AFCS DEGRADED');
   t.ok(R.cyc, 'TRIM FEEL CYC REL — 롤/요 · 피치 칸 SAS · HDG 풀림');

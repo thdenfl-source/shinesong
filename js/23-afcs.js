@@ -2,7 +2,9 @@
 // ══════════════════════════════════════════════════════
 // AFCS 가용성 — 하부 콘솔 AFCAU(⑯) · RCU(⑰ AHRS 패널의 FCP · AHRS · ADC 노브) · 전원(상부 콘솔 전기 계통 18-system.js elecState)
 //   AP1 · AP2 OFF(AFCAU 버튼을 눌러 OFF 글씨가 켜짐)  → 그 APM 꺼짐 · CAS '1 APM OFF' · '2 APM OFF'(황)
-//   둘 다 OFF                                        → 상위모드 · 자세유지(ASE) 모두 풀리고 세 축 모두 황색 SAS
+//   AP1 · AP2 는 주 · 예비 — 하나만 살아 있어도 상위모드 · 자세유지(ASE)를 모두 쓴다(DEGRADED 아님)
+//   둘 다 OFF                                        → AP OFF — 상위모드 · 자세유지 · SAS 모두 없다(안정 증대 없음 · FMA 세 칸 황색 OFF)
+//                                                       흰수리 · S-92 · 팬더는 자세가 제자리에 서지 않고 벗어나 커진다(14d-simaero.js aeroUnaugStep)
 //   TRIM FEEL COL REL                                → 컬렉티브 축 SAS(ALT · CR.HT · VS · GA · G/S 풀림)
 //   TRIM FEEL CYC REL                                → 롤/요 · 피치 축 SAS(HDG · NAV · IAS · GSPD 풀림)
 //   AUTO TRIM YAW · ROLL · PITCH → HOVER FOLLOW 만 맡는다(14-simmode.js aseHoverFollow) — 꺼도 SAS · DEGRADED 가 아니다
@@ -36,6 +38,8 @@ function afcsAxes() {
   // 걸이 'afcsAxes' — 흰수리 ADC 자료 없음(adLost — ALT · IAS · VS · GA 풀림) · MC 1 · 2 고장(upLost — 상위모드 모두 풀림) · 36l-kuhsys5.js
   return appHookPipe('afcsAxes', { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded, lost, vne130 });
 }
+// AP OFF 무안정 기종인가(흰수리 · S-92 · 팬더 — TUNE.aeroAc unP) — AP1 · AP2 모두 OFF 면 FMA 가 SAS 가 아니라 OFF 를 띄운다
+function afcsUnaugAc() { const A = TUNE.aeroAc[AC_TYPE]; return !!(A && A.unP > 0); }
 // CAS 메시지(PFD 메시지 시현창 — 03-pfd.js pfdMsgs 가 맨 위에 넣는다)
 function afcsCas() {
   const A = afcsAxes(), out = [], AMB = '#ffb000';

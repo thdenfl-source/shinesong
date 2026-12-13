@@ -424,7 +424,7 @@ function simFly(dt) {
     if (!simAfcsLat()) {
       simTf = (rcOn('transverse') && !onGnd && !simCoax()) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
       const hk = simHydK();
-      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + (onGnd ? 0 : simTurb.r + aeroSlipRoll() + engFuelRoll() + envSimRoll());   // simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
+      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + (onGnd ? 0 : simTurb.r + aeroSlipRoll() + engFuelRoll() + envSimRoll() + aero.uR);   // simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과 · aero.uR 흰수리 AP OFF 무안정(14d)
       const dB = bTgt - S.bnk;
       S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * simHand('roll') * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
       bankTarget = S.bnk;           // 모드를 빠져나가도 자세가 튀지 않게
@@ -453,6 +453,7 @@ function simFly(dt) {
     // 땅 위에서는 바퀴가 받치므로 위아래 10° 까지만 기운다
     if (!onGnd) pTgt += simTurb.p + simCgPitch();   // 돌풍 난류 · Bell 무게중심(뒤면 기수가 든다)
     pTgt += aeroPhugoid(dt, onGnd);      // AFCS 없이 나는 장주기 피치 진동 · 속도 안정(14d)
+    pTgt += aero.uP;                     // 흰수리 AP OFF 무안정 — 자세가 제자리에 서지 않는다(14d aeroUnaugStep)
     if (onGnd) pTgt = clamp(pTgt, -GND_PITCH_MAX, GND_PITCH_MAX);
     const dP = pTgt - S.pit;
     S.pit += Math.sign(dP) * Math.min(Math.abs(dP), pRate * simHydK() * dt);
@@ -558,8 +559,8 @@ function simFly(dt) {
   if (!simAfcsLat() && !parkHold) {
     const cyk = onGnd ? 1 : simCoaxYawK(S.tq, simAirspeed());   // KA-32 동축 — 오토로테이션 저속에서 페달이 약해지다 거꾸로
     simCoaxRevNote(cyk < 0 && Math.abs(a.yaw) > 0.3);
-    simYawRate += (a.yaw * nwK * cyk * SIM_YAW_RATE * aeroTrK(onGnd) - simYawRate) * Math.min(1, dt / (SIM_YAW_TAU * simHand('yawTau')));   // NR 이 처지면 꼬리로터도 약하다(14d)
-    if (Math.abs(simYawRate) < 0.01 && !a.yaw) simYawRate = 0;
+    simYawRate += (a.yaw * nwK * cyk * SIM_YAW_RATE * aeroTrK(onGnd) + aero.uY - simYawRate) * Math.min(1, dt / (SIM_YAW_TAU * simHand('yawTau')));   // NR 이 처지면 꼬리로터도 약하다(14d)
+    if (Math.abs(simYawRate) < 0.01 && !a.yaw && !aero.uY) simYawRate = 0;
     if (simYawRate) {
       S.hdg = normA(S.hdg + simYawRate * dt);
       selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;

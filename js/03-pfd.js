@@ -1131,8 +1131,8 @@ function drawFMA(x, y, w) {
   const modes  = [left,   mid,    right  ];
   const active = [leftOn, midOn,  rightOn];
   const armed  = [leftArm, (typeof navArmed !== 'undefined' && navArmed && !navApOn) ? 'NAV' : '', ''];   // NAVD CPL 무장 — 지금 롤 모드 옆에 흰 NAV
-  // AFCS 가용성(23-afcs.js afcsAxes) — AP1·AP2 모두 OFF · TRIM FEEL REL · AUTO TRIM OFF · AHRS BACKUP 이면
-  // 그 축이 기본 안정 증대(SAS)로 내려가 황색 SAS. AFCS FAIL(DC 전원 없음)이면 세 칸 모두 꺼진다.
+  // AFCS 가용성(23-afcs.js afcsAxes) — TRIM FEEL REL · AHRS BACKUP 이면 그 축이 기본 안정 증대(SAS)로 내려가 황색 SAS ·
+  // AP1·AP2 모두 OFF 면(흰수리) SAS 도 없어 세 칸 황색 OFF. AFCS FAIL(DC 전원 없음)이면 세 칸 모두 꺼진다.
   // 교범 보완 ⑨ — AFCS FAIL(APM 둘 · DC 는 있음)이면 세 칸 OFF · 축 상실(SEMA 둘 · COLL LINK)이면 그 칸 SAS 를
   //   적색으로 10초 점멸한 뒤 황색으로 고정한다(FLM 3.8.5~3.8.9)
   const warn = [false, false, false];
@@ -1141,6 +1141,7 @@ function drawFMA(x, y, w) {
       const A = afcsAxes();
       for (let i = 0; i < 3; i++) {
         if (A.fail) { if (A.dc) { modes[i] = 'OFF'; active[i] = true; warn[i] = true; } else active[i] = false; armed[i] = ''; }
+        else if (A.apOff && afcsUnaugAc()) { modes[i] = 'OFF'; active[i] = true; armed[i] = ''; }   // AP1 · AP2 모두 OFF — SAS 도 없다(흰수리 AP OFF 무안정)
         else if (A.sas[i]) { modes[i] = 'SAS'; active[i] = true; armed[i] = ''; warn[i] = !!(A.lost && A.lost[i]); }
       }
     }
