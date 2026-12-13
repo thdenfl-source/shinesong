@@ -56,10 +56,10 @@ export async function run(page, t) {
     o.back = { spd: S.spd, lim: aeroCycBackKt(), cyc: aero.cyc, warn: aeroWarns().map(w => w[0]).join(',') };
     _ax(1, 0); window.kuhWbCalc = wb; aero.slowT = 9; fly(1);
     return o; })()`);
-  t.ok(C.fwd.cyc === 'FWD' && C.fwd.spd <= C.fwd.lim + 1 && C.fwd.warn.includes('CYCLIC FWD LIMIT'),
-    `뒤 한계 무게중심 · 조종간 끝까지 앞 — ${C.fwd.spd.toFixed(1)}kt(한계 ${C.fwd.lim.toFixed(0)}) · 자세는 조종간대로 ${C.fwd.pit.toFixed(1)}° · PFD ${C.fwd.warn}`);
-  t.ok(C.back.cyc === 'AFT' && C.back.spd >= C.back.lim - 1 && C.back.warn.includes('CYCLIC AFT LIMIT'),
-    `앞 한계 무게중심 · 조종간 끝까지 뒤 — 후진 ${C.back.spd.toFixed(1)}kt 에서 멈춘다(한계 ${C.back.lim.toFixed(0)}) · PFD ${C.back.warn}`);
+  t.ok(C.fwd.cyc === 'FWD' && C.fwd.spd <= C.fwd.lim + 1 && !/CYCLIC/.test(C.fwd.warn),   // 사이클릭 한계 경고문은 띄우지 않는다(2026-12) — 속도만 막힌다
+    `뒤 한계 무게중심 · 조종간 끝까지 앞 — ${C.fwd.spd.toFixed(1)}kt(한계 ${C.fwd.lim.toFixed(0)}) · 자세는 조종간대로 ${C.fwd.pit.toFixed(1)}° · PFD 경고문 없음(${C.fwd.warn || '—'})`);
+  t.ok(C.back.cyc === 'AFT' && C.back.spd >= C.back.lim - 1 && !/CYCLIC/.test(C.back.warn),
+    `앞 한계 무게중심 · 조종간 끝까지 뒤 — 후진 ${C.back.spd.toFixed(1)}kt 에서 멈춘다(한계 ${C.back.lim.toFixed(0)}) · PFD 경고문 없음(${C.back.warn || '—'})`);
 
   // ── ⑨ AFCS 없이(AP 둘 다 OFF) 장주기 피치 진동 — 펄스 뒤 출렁이다 가라앉는다 · AP 면 없다 ──
   const P = await page.evaluate(`(() => { ${PREP}
@@ -194,10 +194,13 @@ export async function run(page, t) {
 
   // ── Bell 206 · R22 — 자세에 따른 속도 출렁임 없음(팬더 조종감) — 조종간 펄스 뒤 장주기 진동 없이 그 속도로 돌아온다 ──
   const swing = () => page.evaluate(`(() => { ${PREP}
+    const A = TUNE.aeroAc[AC_TYPE], un = { unP: A.unP, unR: A.unR, unNz: A.unNz, unYaw: A.unYaw };
+    Object.assign(A, { unP: 0, unR: 0, unNz: 0, unYaw: 0 });   // 장주기 진동만 잰다 — Bell · R22 늘 무안정(자세가 벗어남)은 'AP OFF 무안정' 검사가 본다
     (${SIM_SETUP_SRC})(); joyAxes.coll = { i: 3, inv: false, abs: true };
     aero.slowT = 9; aero.ph = 0; aero.phv = 0; hold(90); S.alt = 3000; _ax(1, 0); fly(4);
     const s0 = S.spd; _ax(1, 0.1); fly(3); _ax(1, 0);
     let ph = 0, lo = 1e9; for (let i = 0; i < 30; i++) { fly(1); ph = Math.max(ph, Math.abs(aero.ph)); if (i > 5) lo = Math.min(lo, S.spd); }
+    Object.assign(A, un);
     return { ph, under: s0 - lo, end: Math.abs(S.spd - s0), k: aeroP('phK') + aeroP('phHiK') }; })()`);
   const SR = await swing();
   page = await reopenApp(page, { ac: 'b206' });

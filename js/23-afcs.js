@@ -39,7 +39,7 @@ function afcsAxes() {
   return appHookPipe('afcsAxes', { dc, fail, ap1, ap2, apOff, ahrsBk, adcBk, sas, degraded, lost, vne130 });
 }
 // AP OFF 무안정 기종인가(흰수리 · S-92 · 팬더 — TUNE.aeroAc unP) — AP1 · AP2 모두 OFF 면 FMA 가 SAS 가 아니라 OFF 를 띄운다
-function afcsUnaugAc() { const A = TUNE.aeroAc[AC_TYPE]; return !!(A && A.unP > 0); }
+function afcsUnaugAc() { const A = TUNE.aeroAc[AC_TYPE]; return !acB206() && !!(A && A.unP > 0); }   // Bell 206 · R22 는 AFCS 가 없어 늘 무안정(14d) — AP OFF 기종이 아니다
 // CAS 메시지(PFD 메시지 시현창 — 03-pfd.js pfdMsgs 가 맨 위에 넣는다)
 function afcsCas() {
   const A = afcsAxes(), out = [], AMB = '#ffb000';

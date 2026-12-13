@@ -10,6 +10,8 @@ export async function run(page, t) {
   await appStarted(page);
   const R = await page.evaluate(`(async () => { (${SIM_SETUP_SRC})(); const FLY = ${SIM_FLY_SRC};
     window.uiAlert = m => { window._al = m; return Promise.resolve(); };
+    const UA = TUNE.aeroAc[AC_TYPE], un = { unP: UA.unP, unR: UA.unR, unNz: UA.unNz, unYaw: UA.unYaw };
+    Object.assign(UA, { unP: 0, unR: 0, unNz: 0, unYaw: 0 });   // LTE · 꼬리로터 · 돌풍만 잰다 — 늘 무안정(자세가 벗어남)은 'AP OFF 무안정' 검사가 본다
     const o = {};
     S.spd = 90; S.pit = pitchFromSpd(90); simTrimHoldSpeed(); FLY(3);
     // 급히 밀고 왼쪽 사이클릭 — 예전 저중력 · 마스트 범핑(뺐다): 저절로 구르지 않고 비행이 멈추지 않는다
@@ -42,6 +44,7 @@ export async function run(page, t) {
     // 예전 VRS(뺐다) — 저속 · 출력 · 큰 강하율에서도 PFD 에 VORTEX RING · VRS 가 뜨지 않는다
     (${SIM_SETUP_SRC})(); window._tcElev = () => null; S.spd = 3; S.pit = pitchFromSpd(3); simTrimHoldSpeed(); S.alt = 2000; FLY(1);
     S.vs = -1500; S.tq = 60; FLY(0.5); o.vrs = { gone: typeof simVrsOn === 'undefined' && typeof TUNE.vrs === 'undefined', msg: pfdMsgs().some(m => /VORTEX/.test(m.t)) };
+    Object.assign(UA, un);
     return o; })()`);
   t.ok(!R.push.al && R.push.gone, `급히 밀고 왼쪽 사이클릭 — 저중력 · 마스트 범핑을 뺐다(MAST BUMPING 알림 없음 — ${JSON.stringify(R.push)})`);
   t.ok(R.lte.dh > 20 && R.lte.warned, `LTE — 저속 · 상대풍 300° · 20kt 에서 기수가 오른쪽으로 저절로 돈다 (${R.lte.dh.toFixed(0)}° / 3초)`);
