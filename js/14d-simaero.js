@@ -11,12 +11,14 @@
 //   ⑭ NR 이 처지면 꼬리로터가 약해진다(페달 · 토크 반작용 요)
 //   ⑮ 자동회전 — 최소 강하 속도 · 최대 활공 속도(맞바람 반영) · 하중으로 오르는 NR
 //   ⑰ 지형풍 — 산 · 섬 · 절벽의 풍하측 하강기류 · 기계적 난류 · 풍상측 상승기류
+//   AP OFF 무안정 — 흰수리 · S-92 · 팬더(LANE) AP1 · AP2 가 모두 꺼지면(또는 AFCS FAIL) SAS 도 없다 — 자세가 제자리에 서지 않고 벗어나 커진다(TUNE.aeroAc unP · unR)
 // 맨 위에는 const · let · function 만 둔다(읽히는 동안 다른 조각을 부르지 않는다).
 // ─────────────────────────────────────────────────────────────
 
 function aeroP(k) { const A = TUNE.aeroAc && TUNE.aeroAc[AC_TYPE]; return A && Number.isFinite(A[k]) ? A[k] : TUNE.aero[k]; }
 const aero = { cgN: 0, aug: 1, slowT: 9, ph: 0, phv: 0, beta: 0, n: 1, vs0: null, cyc: '', cycNote: 0, w: 0, wTgt: 0, wApplied: 0, turb: 0, terrT: 9, terrNote: -1e9,
-               availOk: true, eng: null, res: null, auto: null, autoT: 9 };
+               availOk: true, eng: null, res: null, auto: null, autoT: 9,
+               unOn: false, uP: 0, uR: 0, uY: 0, uRefP: 0, uRefR: 0, uNp: 0, uNr: 0, uNy: 0 };
 const AERO_CG_DB = 0.6;          // 무게중심이 한계 폭의 가운데 60% 안이면 자세 · 사이클릭 여유는 그대로
 
 // 무게중심 — 앞 한계 −1 · 가운데 0 · 뒤 한계 +1(기종마다 W&B 셈 그대로)
@@ -49,6 +51,31 @@ function aeroPre(dt, onGnd) {
   aeroLoadStep(dt, onGnd);
   aeroSlipStep(dt, onGnd);
   aeroTerrStep(dt, onGnd);
+  aeroUnaugStep(dt, onGnd);
+}
+
+// ── AP OFF 무안정(흰수리 · S-92 · 팬더) — AP1 · AP2(팬더 LANE 1 · 2)는 주 · 예비라 하나만 살아 있어도 AFCS 를 다 쓴다(23-afcs.js afcsAxes) ──
+//   둘 다 꺼지면(AP FAST CUT · AFCAU AP1 · AP2 OFF) 또는 AFCS FAIL 이면 자세 유지도 SAS 도 없다:
+//   · 조종간을 놓아도 자세가 제자리에 서지 않는다 — '방금 자세(unTau 초 평균)' 에서 벗어난 만큼 더 벗어난다(피치 unP · 롤 unR /s)
+//   · 돌풍 · 원판이 만드는 작은 흔들림(unNz °/s)이 씨앗이 되고, 기수도 이리저리 돈다(unYaw °/s)
+//   조종사가 조종간 · 페달로 계속 잡아 줘야 한다. AP 를 하나라도 다시 켜면 2초 동안 풀린다.
+function aeroUnaugOn(onGnd) {
+  if (onGnd || !simModeOn || gspdOn || !(aeroP('unP') > 0)) return false;
+  try { const A = afcsAxes(); return !!(A.apOff || A.fail); } catch (e) { _swallow(e); return false; }
+}
+function aeroUnaugStep(dt, onGnd) {
+  const on = aero.unOn = aeroUnaugOn(onGnd);
+  if (!on) {
+    const k = Math.min(1, dt / 2); aero.uP -= aero.uP * k; aero.uR -= aero.uR * k; aero.uY -= aero.uY * k;
+    aero.uRefP = S.pit; aero.uRefR = S.bnk; return;
+  }
+  const kr = Math.min(1, dt / aeroP('unTau')), kn = Math.min(1, dt / 1.5), rnd = () => Math.random() * 2 - 1;
+  aero.uNp += (rnd() - aero.uNp) * kn; aero.uNr += (rnd() - aero.uNr) * kn; aero.uNy += (rnd() - aero.uNy) * kn;
+  const nz = aeroP('unNz');
+  aero.uP = clamp(aero.uP + (aeroP('unP') * (S.pit - aero.uRefP) + nz * aero.uNp) * dt, -12, 12);
+  aero.uR = clamp(aero.uR + (aeroP('unR') * (S.bnk - aero.uRefR) + nz * aero.uNr) * dt, -25, 25);
+  aero.uY = aeroP('unYaw') * aero.uNy;
+  aero.uRefP += (S.pit - aero.uRefP) * kr; aero.uRefR += (S.bnk - aero.uRefR) * kr;
 }
 
 // ── ⑩ 사이클릭 여유 ──

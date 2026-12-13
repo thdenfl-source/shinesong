@@ -66,13 +66,13 @@ function kgLdgTick() {
 }
 frameOn('kgLdg', kgLdgTick, 20);   // 화면 그리기 박자(00-sched · 예외는 진단 기록) — 창이 숨으면 쉰다(최적화 22 · 예전 50ms setInterval)
 
-// AP FAST CUT OFF(사이클릭 빨간 단추) — AP1 · AP2 를 한 번에 끊는다(하부 콘솔 AFCAU 의 AP1 · AP2 OFF 와 같다 — 상위모드 · 자세 유지 모두 풀리고 세 축 SAS)
+// AP FAST CUT OFF(사이클릭 빨간 단추) — AP1 · AP2 를 한 번에 끊는다(하부 콘솔 AFCAU 의 AP1 · AP2 OFF 와 같다 — 상위모드 · 자세 유지 · SAS 모두 없는 AP OFF)
 function kgApCut() {
   try { afcsReleaseAll(); } catch (e) { _swallow(e); }
   try { ovhdSet('ap1', 'IN'); ovhdSet('ap2', 'IN'); } catch (e) { _swallow(e); }
   try { afcsGuard(); } catch (e) { _swallow(e); }
   try { fdrNote('AP FAST CUT OFF — AP1 · AP2 끊음', 'warn'); } catch (e) { _swallow(e); }
-  _kgToast('AP CUT OFF — AP1 · AP2 끊음(다시 켜려면 하부 콘솔 AFCAU 의 AP1 · AP2)', 'warn');
+  _kgToast('AP CUT OFF — AP1 · AP2 끊음 · 안정 증대 없음(손으로 자세를 잡으세요 · 다시 켜려면 하부 콘솔 AFCAU 의 AP1 또는 AP2)', 'warn');
 }
 // ── 누르는 동안 이어지는 조작(COLL TRIM · SRCH CTR · 4-WAY BEEP · FORCE TRIM · PTT · LDG EXT/RET) ──
 let _kgHold = null;
