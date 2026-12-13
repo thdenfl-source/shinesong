@@ -139,7 +139,8 @@ const TUNE_DEFAULT = {
           rbsK: 0.35, slipK: 1.2, slipDrag: 1.5, slipTq: 25, slipRoll: 0.3, inertia: 1, nrRec: 80, react: 2, trNr: 90, trYaw: 30, nrLoad: 15,
           leeFpm: 30, upFpm: 15, leeTurb: 0.6 },
   aeroAc: { aw189: { wtRef: 17100 }, s92: { wtRef: 14400, inertia: 1.05 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 }, as565: { wtRef: 16100, inertia: 0.8 },
-            b206: { wtRef: 14900, inertia: 1.15, react: 1.5 }, r22: { wtRef: 10450, inertia: 0.55, react: 1 } },
+            // Bell 206 · R22 — 자세에 따른 속도 출렁임(장주기 피치 진동 phK · phHiK)을 빼 팬더와 같은 조종감으로(자세를 놓으면 그 속도로 곧게 돌아온다 — 2026-12)
+            b206: { wtRef: 14900, inertia: 1.15, react: 1.5, phK: 0, phHiK: 0 }, r22: { wtRef: 10450, inertia: 0.55, react: 1, phK: 0, phHiK: 0 } },
   // 엔진 과도 응답 · 연료 좌우 무게중심(14e-simeng.js) — tqUp · tqDn FADEC 가속 · 감속 한계(토크 %/s) · ngTau NG 가속 지연(s) · ngLagMax(%)
   //   tgtOvK TGT 오버슈트(°C / 토크 %/s) · tgtOvMax(°C) · tgtTau 가라앉는 시간(s) · fuelY 좌우 탱크 팔(in · 0 = 좌우로 나뉘지 않음)
   //   latDegIn 옆 무게중심 1in 당 자세(°) · latNoteIn 알림 · PFD LAT CG(in)
