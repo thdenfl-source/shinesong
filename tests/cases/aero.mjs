@@ -63,17 +63,18 @@ export async function run(page, t) {
 
   // ── ⑨ AFCS 없이(AP 둘 다 OFF) 장주기 피치 진동 — 펄스 뒤 출렁이다 가라앉는다 · AP 면 없다 ──
   const P = await page.evaluate(`(() => { ${PREP}
-    const o = {};
+    const o = {}, A = TUNE.aeroAc[AC_TYPE] || {}, un0 = [A.unP, A.unR];
+    const unOff = off => { if (off) { A.unP = 0; A.unR = 0; } else { A.unP = un0[0]; A.unR = un0[1]; } };
     const pulse = apOff => {
       (${SIM_SETUP_SRC})(); joyAxes.coll = { i: 3, inv: false, abs: true };
       if (apOff) { ovhdSet('ap1', 'IN'); ovhdSet('ap2', 'IN'); }
-      aero.slowT = 9; aero.ph = 0; aero.phv = 0;
+      aero.slowT = 9; aero.ph = 0; aero.phv = 0; unOff(true);   // 장주기 진동만 잰다 — AP OFF 무안정(자세가 벗어나 커짐)은 'AP OFF 무안정' 검사가 본다
       hold(100); S.alt = 3000; _ax(1, 0); fly(4);
       const aug = aero.aug, stick = k => Math.sign(k) * (Math.abs(k) * 0.92 + 0.08);   // 조종간 죽은 구간 8% 의 역
       _ax(1, stick(-3 / SIM_PITCH_MAX)); fly(2); _ax(1, 0);                              // 트림 자세에서 기수 3° 들기 2초
       const ph = [], alt = [];
       for (let i = 0; i < 80; i++) { fly(1); ph.push(aero.ph); alt.push(S.alt); }
-      _ax(1, 0); if (apOff) { ovhdSet('ap1', 'OUT'); ovhdSet('ap2', 'OUT'); }
+      _ax(1, 0); unOff(false); if (apOff) { ovhdSet('ap1', 'OUT'); ovhdSet('ap2', 'OUT'); }
       const m = ph.slice(40).reduce((a, b) => a + b, 0) / 40;
       let flips = 0; for (let i = 1; i < ph.length; i++) if (Math.sign(ph[i] - m) !== Math.sign(ph[i - 1] - m)) flips++;
       const amp = a => Math.max(...a.map(x => Math.abs(x - m)));
