@@ -889,6 +889,31 @@ function _h3BuildRotor(SP = H3_SPECS[H3_OWN]) {
   }
   return m;
 }
+// ⑳ 날개 휨 — 멈춘 로터는 제 무게로 끝이 처지고(droop) · 돌며 양력을 받으면 끝이 들린다(coning).
+//   c −1(멈춤 · 가장 처짐) … 0(돌지만 양력 없음 · 평평) … +1(호버 무게 · 원추각 H3_CONE_DEG)
+//   허브 밖(날개 뿌리) 점만 옮긴다 — 처짐은 뿌리에서 끝으로 제곱(끝 R × H3_DROOP_K) · 원추는 곧게(각)
+const H3_CONE_DEG = 3.5, H3_DROOP_K = 0.035, H3_CONE_LV = [-1, -0.5, 0, 0.5, 1];
+function _h3BendRotor(m, SP, c) {
+  const R = SP.rotor.r, r0 = 0.45 * (SP.rotor.hub || 0.55) / 0.55, out = m.slice();
+  for (let i = 0; i < out.length; i += 10) {
+    const r = Math.hypot(out[i], out[i + 1]); if (r <= r0) continue;
+    const f = (r - r0) / Math.max(0.1, R - r0);
+    out[i + 2] += c < 0 ? c * H3_DROOP_K * R * f * f : c * (r - r0) * Math.tan(H3_CONE_DEG * D2R);
+  }
+  return out;
+}
+function _h3BuildRotorBent(SP, c) { return _h3BendRotor(_h3BuildRotor(SP), SP, c); }
+// 날개 끝 등(밤) — 돌면 끝이 그리는 둥근 띠(스스로 빛난다 · 끝 높이는 원추각대로)
+function _h3BuildTipRing(SP, c = 1) {
+  const m = _h3New(), N = 64, R = SP.rotor.r, w = Math.max(0.06, R * 0.012), r0 = 0.45 * (SP.rotor.hub || 0.55) / 0.55;
+  const z = c * (R - r0) * Math.tan(H3_CONE_DEG * D2R), col = [0.75, 0.95, 1];
+  for (let j = 0; j < N; j++) {
+    const a0 = j / N * 2 * Math.PI, a1 = (j + 1) / N * 2 * Math.PI, p = (r, a) => [r * Math.cos(a), r * Math.sin(a), z];
+    _h3Put(m, p(R - w, a0), H3Z, col, -1); _h3Put(m, p(R, a0), H3Z, col, -1); _h3Put(m, p(R, a1), H3Z, col, -1);
+    _h3Put(m, p(R - w, a0), H3Z, col, -1); _h3Put(m, p(R, a1), H3Z, col, -1); _h3Put(m, p(R - w, a1), H3Z, col, -1);
+  }
+  return m;
+}
 // 꼬리로터(허브 가운데가 원점, Y 축으로 돈다). 꼬리날개 바깥쪽(s: 오른쪽 +1)에 붙는다.
 function _h3BuildTail(SP = H3_SPECS[H3_OWN]) {
   const HELI3D_TAIL = SP.tail, m = _h3New(), R = HELI3D_TAIL.r, s = Math.sign(HELI3D_TAIL.y) || 1;

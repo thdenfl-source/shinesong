@@ -28,16 +28,23 @@ function envFogBlend(km) { if (!(km > 0)) return 0.9; return clamp(0.06 * km, 0.
 // 18 블랙홀 — 달 없는 밤 · 바다 위 · NVG 없이: 하늘 · 수평선 · 바다가 한 빛(검정)이라 수평선이 사라진다(공간정위상실)
 //   달(env.moon 0 없음 · 1 반달 · 2 보름)이 있으면 수평선이 엷게 · NVG 를 쓰면 별빛을 키워 보인다 · 땅 위(불빛)는 아니다
 const ENV_MOON_HZ = ['#0a0f1a', '#1b2534', '#2c3a4e'];
+// 달 — env.moon 0 없음 · 1 반달 · 2 보름 · 3 실제(오늘 밤의 달 — 02-math.js astroMoon) → 밝기 0~1 · 단계 0~2
+function envMoonIllum() {
+  const m = +env.moon || 0;
+  if (m === 3) { try { const q = astroMoon(new Date(), S.lat, S.lon); return q.el > -2 ? q.illum : 0; } catch (e) { return 0; } }
+  return [0, 0.5, 1][clamp(m, 0, 2)];
+}
+function envMoonLvl() { const k = envMoonIllum(); return k < 0.12 ? 0 : k < 0.7 ? 1 : 2; }
 let envBhOn = false;
 function envBlackHole() {
-  if (env.tod !== 'NIGHT' || env.nvg || (+env.moon || 0) > 0 || typeof S === 'undefined') return false;
+  if (env.tod !== 'NIGHT' || env.nvg || envMoonLvl() > 0 || typeof S === 'undefined') return false;
   try { return _envSeaAt(S.lat, S.lon) === true; } catch (e) { return false; }
 }
 function envSky() {
   const vis = envVisKm();   // 해무를 섞은 시정
   const night = env.tod === 'NIGHT', dusk = env.tod === 'DUSK', lowVis = vis > 0 && vis < 25;
-  const bh = night && envBhOn, mz = ENV_MOON_HZ[clamp(+env.moon || 0, 0, 2)];
-  const fogCol = bh ? '#02040a' : night ? (env.moon ? mz : '#0b0f16') : dusk ? '#6b5a5a' : lowVis ? '#b8c0c8' : '#aabbcc';
+  const bh = night && envBhOn, mz = ENV_MOON_HZ[envMoonLvl()];
+  const fogCol = bh ? '#02040a' : night ? (envMoonLvl() ? mz : '#0b0f16') : dusk ? '#6b5a5a' : lowVis ? '#b8c0c8' : '#aabbcc';
   return {
     'sky-color': night ? '#02040a' : dusk ? '#3a2a4a' : (lowVis ? '#8f99a3' : '#1a2a4a'),
     'sky-horizon-blend': 0.5,
@@ -58,7 +65,7 @@ function envApply() {
   const h = document.documentElement;
   h.classList.toggle('env-dusk', env.tod === 'DUSK'); h.classList.toggle('env-night', env.tod === 'NIGHT');
   h.classList.toggle('env-nvg', !!env.nvg); appHookRun('lightSync');   // 53 — 야간 모드 + NVG 면 녹색 조명
-  h.classList.toggle('env-moon', env.tod === 'NIGHT' && (+env.moon || 0) > 0);
+  h.classList.toggle('env-moon', env.tod === 'NIGHT' && envMoonLvl() > 0);
   h.classList.toggle('env-rain1', env.rain === 1); h.classList.toggle('env-rain2', env.rain === 2);
   // 빗줄기 — 3D 창 위(누름은 아래로 지나간다)
   const host = document.getElementById('map3d');
@@ -77,7 +84,7 @@ function envApply() {
   } catch (e) { _swallow(e); }
 }
 function envSet(o) {
-  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc', 'ts', 'moon']) if (o[k] !== undefined) env[k] = o[k];
+  for (const k of ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'ldg', 'raCall', 'surface', 'traffic', 'tfcType', 'tfcPat', 'oat', 'parked', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'seaFogIimc', 'ts', 'moon', 'layers', 'layersCeil']) if (o[k] !== undefined) env[k] = o[k];
   if (o.oat !== undefined && o.oat !== 'auto' && Number.isFinite(+o.oat)) window._oatSurfaceC = +o.oat;   // 지면 기온을 손으로(결빙 연습) — 'auto' 면 METAR 대로
   env.sea = clamp(env.sea | 0, 0, 6); env.rain = clamp(env.rain | 0, 0, 2); env.snow = clamp(env.snow | 0, 0, 2);
   env.iceSev = clamp((+env.iceSev || 2) | 0, 1, 3); env.seaFog = clamp(+env.seaFog || 0, 0, 3000);
@@ -281,7 +288,7 @@ function envPanelRender() {
   const tsn = w.querySelector('[data-envv="ts"]');
   if (tsn) { try { tsn.textContent = typeof tsNote === 'function' ? tsNote() : ''; } catch (e) { _swallow(e); } }
   const mn = w.querySelector('[data-envv="moon"]');
-  if (mn) mn.textContent = env.tod !== 'NIGHT' ? '밤에만 — 달이 없으면 바다 위에서 수평선이 사라진다(블랙홀)' : env.nvg ? 'NVG — 별빛을 키워 수평선이 보인다' : (+env.moon || 0) ? `${['', '반달', '보름달'][+env.moon]} — 수평선이 엷게 보인다` : `달 없음 — 바다 위면 하늘과 바다가 하나(블랙홀)${envBhOn ? ' · 지금 블랙홀' : ''}`;
+  if (mn) mn.textContent = env.tod !== 'NIGHT' ? '밤에만 — 달이 없으면 바다 위에서 수평선이 사라진다(블랙홀)' : env.nvg ? 'NVG — 별빛을 키워 수평선이 보인다' : envMoonLvl() ? `${+env.moon === 3 ? `오늘 밤 달(밝기 ${Math.round(envMoonIllum() * 100)}%) · ` : ''}${['', '반달', '보름달'][envMoonLvl()]} — 수평선이 엷게 보인다 · NVG 가 밝다` : `달 없음 — 바다 위면 하늘과 바다가 하나(블랙홀)${envBhOn ? ' · 지금 블랙홀' : ''}`;
   const s = w.querySelector('[data-envv="sea"]');
   if (s) s.textContent = `${ENV_SEA_NAME[env.sea]} — 함정 롤 ${ENV_SEA_ROLL[env.sea]}° · 피칭 ${ENV_SEA_PITCH[env.sea]}° · 상하 ±${ENV_SEA_HEAVE[env.sea]}m · 익수자 표류 ${ENV_SEA_DRIFT[env.sea]}kt(바람 쪽)`;
   const ic = w.querySelector('[data-envv="ice"]');
@@ -320,7 +327,7 @@ function _envBuild(w) {
       grp('해무 IIMC 판정', 'seaFogIimc', [['false', '끔'], ['true', '켬(들어가면 회복 판정)']]) +
       note('seafog') +
       xrow('IIMC 연습', 'iimc', '⚠ 지금 구름 속으로(IIMC) — 회복 판정'),
-    night: grp('달', 'moon', [[0, '없음'], [1, '반달'], [2, '보름']]) +
+    night: grp('달', 'moon', [[0, '없음'], [1, '반달'], [2, '보름'], [3, '실제(오늘)']]) +
       note('moon') +
       grp('NVG', 'nvg', [['false', '끔'], ['true', '켬']]) +
       grp('착륙등(흰수리)', 'ldg', [['false', '끔'], ['true', '켬']]),
@@ -459,7 +466,7 @@ function _envLightPts(t) {
       envSarLit = lit;
     } else envSarLit = false;
   } catch (e) { _swallow(e); }
-  return P;
+  return appHookPipe('envLights', P, t);   // 해안 도시 불빛(29c-sky.js)
 }
 // ── 함정 착함 신호(LSO · 착함 신호수) — 함정 0.5NM · 500ft 안에서 3D 화면 위에 신호를 띄운다 ──
 //   착함 원에 대한 좌우 어긋남 · 접근각(HAPI 와 같은 3.5° 기준) · 강하율 · 뱅크를 보고
@@ -566,6 +573,7 @@ function envFxFrame() {
   // 구름 속
   const base = env.ceil || 0, top = envCloudTop(), alt = S.alt || 0;
   let co = 0; if (base > 0) co = clamp((alt - base + 60) / 120, 0, 1) * clamp((top + 60 - alt) / 120, 0, 1);
+  co = appHookPipe('envCloudCo', co, alt);   // METAR 여러 층(29c-sky.js) — 그 층의 구름 덩이 속이면
   const shown = (typeof heli3dShown === 'function' && heli3dShown()) || (typeof _ckFirst === 'function' && _ckFirst());
   domSet(fx.cl, 'opacity', shown || co > 0 ? co.toFixed(2) : '0');   // 같은 값이면 쓰지 않는다(효율 13)
   try { domSet(fx.cl, '--cl-deep', base > 0 ? clamp(Math.min(alt - base, top - alt) / 600, 0, 1).toFixed(2) : '0'); } catch (e) { _swallow(e); }   // 층 가운데일수록 짙게

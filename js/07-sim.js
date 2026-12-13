@@ -408,6 +408,7 @@ let _swPrevTs = null;   // 스톱워치에 시간을 흘려 넣기 위한 직전
 let _simLastTick = 0;   // 렌더 루프 생존 감시용
 let _pfdDrawLast = 0;   // GPS 모드 PFD 10fps 제한용
 let _pfdKey = '';   // 멈춘 PFD — 지난번 그린 때의 자세 · 자리(효율 8)
+const SIM_STEP_S = 1 / 60, SIM_STEP_MAXN = 40;   // SIM 모드 물리 한 걸음(초) · 한 프레임에 많아야 몇 걸음(배속 · 느린 기기에서 밀리지 않게)
 function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을 돌릴 때(00-popout.js), 본 창의 rAF 를 또 걸지 않는다
   _simLastTick = performance.now();
   try {
@@ -424,8 +425,10 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
     // 한 번에 몰아 적분하면 큰 dt 에서 오차가 커지므로(선회 중 특히) 0.2초를
     // 넘지 않게 쪼갠다. 60fps·8배속이면 0.133초라 그대로 한 번에 돈다 —
     // 프레임이 튀었을 때만 나뉜다.
+    // SIM 모드(조종간으로 직접 몬다)는 물리 박자를 그림 박자와 떼어 1/60초(SIM_STEP_S)를 넘지 않게 쪼갠다 —
+    // 20 · 30fps 기기나 배속에서도 60fps 와 같은 걸음으로 적분한다(자세 · 토크 · NR 지연이 프레임 빠르기에 따라 달라지지 않게).
     const _tot=_raw>0&&_raw<0.5 ? _raw*simSpeed : 0;
-    const _n=Math.max(1, Math.ceil(_tot/0.2));
+    const _n=simModeOn ? Math.min(SIM_STEP_MAXN, Math.max(1, Math.ceil(_tot/SIM_STEP_S - 1e-6))) : Math.max(1, Math.ceil(_tot/0.2));
     for(let _sub=0;_sub<_n;_sub++){
     const dt=_tot/_n;
     if(dt>0&&dt<0.5){

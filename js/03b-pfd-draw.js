@@ -200,6 +200,7 @@ function drawAI(x, y, w, h) {
   ctx.fillRect(-w*2,skyY,w*4,h*2);
   ctx.strokeStyle='#fff'; ctx.lineWidth=2;
   ctx.beginPath(); ctx.moveTo(-w*2,skyY); ctx.lineTo(w*2,skyY); ctx.stroke();
+  appHookRun('aiTerrain', ctx, skyY, ppd, w, h);   // SVS 합성 지형(03c-pfd-svs.js — 흰수리)
 
   ctx.font=`${Math.max(8,wS*0.022)}px Helvetica Neue, Arial, sans-serif`;
   ctx.textAlign='center'; ctx.fillStyle='#fff';

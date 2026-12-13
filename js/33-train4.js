@@ -211,16 +211,19 @@ function _tfcPatStep(t, dt) {
 function trafficStep(dtSim) {
   const want = (typeof env !== 'undefined') ? (env.traffic || 0) : 0;
   // 함께 나는 다른 기기의 기체(70-team.js TEAM WORK · 같은 하늘 · t.remote)는 교통량에 세지 않고 지우지도 않는다 — 받은 자리에서 침로 · 속도로 이어 간다
-  const own = () => traffic.reduce((n, t) => n + (t.remote ? 0 : 1), 0);
-  while (own() > want) { let i = traffic.length - 1; while (i >= 0 && traffic[i].remote) i--; if (i < 0) break; traffic.splice(i, 1); }
+  //   공항 이착륙 교통(33c-tfcapt.js t.apt2)도 따로 센다 — 그 파일이 띄우고 지운다
+  const own = () => traffic.reduce((n, t) => n + (t.remote || t.apt2 ? 0 : 1), 0);
+  while (own() > want) { let i = traffic.length - 1; while (i >= 0 && (traffic[i].remote || traffic[i].apt2)) i--; if (i < 0) break; traffic.splice(i, 1); }
   while (own() < want) traffic.push(_tfcSpawn(own() % 3 === 0, own()));
   traffic.forEach((t, i) => {
     if (t.mode === 'pat' && dtSim > 0) _tfcPatStep(t, dtSim);
+    else if (t.apt2 && dtSim > 0) appHookRun('tfcStep', t, dtSim);   // 공항 도착 · 출발(33c-tfcapt.js)
     const d = t.spd * dtSim / 3600, h = t.hdg * D2R;
     t.lat += d * Math.cos(h) / 60; t.lon += d * Math.sin(h) / 60 / Math.cos(t.lat * D2R); t.alt += t.vs * dtSim / 60;
-    if (t.remote) return;
+    if (t.remote || t.apt2) return;
     const v = _tNE(S.lat, S.lon, t.lat, t.lon); if (Math.hypot(v.n, v.e) > 16) { const id = t.id; for (const k in t) delete t[k]; Object.assign(t, _tfcSpawn(Math.random() < 0.4, i), { id }); }
   });
+  appHookRun('tfcTick', dtSim);   // 공항 이착륙 교통을 띄우고 지운다(33c-tfcapt.js)
   tcasEval();
 }
 // ── TCAS II 설정(KUH-1CG FLM · CDU Home > TCAS — Traffic Settings · Transponder) ──
@@ -414,7 +417,7 @@ setInterval(() => {
 function envFromMetar(raw, fieldElevFt = 0, when = new Date(), lat = S.lat, lon = S.lon) {
   const o = {}, w = {}, p = metarParse(raw), W = p.wind;
   if (W) { const k = W.unit === 'MPS' ? 1.944 : 1; w.dir = W.dir; w.spd = Math.round(W.spd * k); o.gust = W.gust != null ? Math.min(20, Math.round((W.gust - W.spd) * k / 5) * 5) : 0; }
-  if (p.cavok) { o.vis = 0; o.ceil = 0; o.ctop = 0; o.rain = 0; o.snow = 0; }
+  if (p.cavok) { o.vis = 0; o.ceil = 0; o.ctop = 0; o.rain = 0; o.snow = 0; o.layers = []; o.layersCeil = 0; }
   else {
     const km = p.visKm ?? 99, steps = [10, 5, 3, 1.5, 0.8, 0.4];
     o.vis = km >= 10 ? 0 : steps.reduce((b, s) => Math.abs(s - km) < Math.abs(b - km) ? s : b, 10);
@@ -422,6 +425,9 @@ function envFromMetar(raw, fieldElevFt = 0, when = new Date(), lat = S.lat, lon 
     o.ceil = ceil ? [500, 1000, 1500, 2500, 4000].reduce((b, s) => Math.abs(s - ceil) < Math.abs(b - ceil) ? s : b, 500) : 0;
     o.rain = p.rain; o.snow = p.snow;   // 비 · 눈(SN · SG) — 1 · 2(+ 강함)
     o.ctop = 0;   // METAR 는 밑면만 준다 — 윗면은 자동(+1,500ft)
+    // 구름층 모두(FEW · SCT · BKN · OVC · VV) — 3D 화면에 층마다 덩이로 그린다(29c-sky.js) · 두께는 덮인 정도로(CB 는 높이 솟는다)
+    o.layers = (p.sky || []).map(s => ({ cov: s.cov === 'VV' ? 'OVC' : s.cov, base: s.ft + fieldElevFt, top: s.ft + fieldElevFt + (s.cb ? 15000 : ({ FEW: 800, SCT: 1200, BKN: 1500, OVC: 2000, VV: 1500 })[s.cov] || 1200), cb: !!s.cb }));
+    o.layersCeil = o.ceil;
   }
   // 해의 높이(°)로 시간대 — 6° 위 주간 · −6 ~ 6° 황혼 · 그 밑 야간
   const el = sunElevation(when, lat, lon);
@@ -438,7 +444,7 @@ function envApplyMetar(raw, icao, elevFt) {
   const r = envFromMetar(raw, elevFt || 0);
   envSet(r.env);
   if (r.wind.spd != null) { try { if (r.wind.dir != null) windDir = r.wind.dir; windSpd = r.wind.spd; } catch (e) { _swallow(e); } }
-  uiToast(`METAR ${icao || ''} — 바람 ${r.wind.dir ?? 'VRB'}°/${r.wind.spd ?? 0}kt${r.env.gust ? ' G+' + r.env.gust : ''} · 시정 ${r.env.vis ? r.env.vis + 'km' : '10km+'} · 구름 ${r.env.ceil ? r.env.ceil + 'ft' : '없음'} · ${({ DAY: '주간', DUSK: '황혼', NIGHT: '야간' })[r.env.tod]}`);
+  uiToast(`METAR ${icao || ''} — 바람 ${r.wind.dir ?? 'VRB'}°/${r.wind.spd ?? 0}kt${r.env.gust ? ' G+' + r.env.gust : ''} · 시정 ${r.env.vis ? r.env.vis + 'km' : '10km+'} · 구름 ${(r.env.layers && r.env.layers.length) ? r.env.layers.map(l => l.cov + Math.round(l.base / 100)).join(' ') : r.env.ceil ? r.env.ceil + 'ft' : '없음'} · ${({ DAY: '주간', DUSK: '황혼', NIGHT: '야간' })[r.env.tod]}`);
   return r;
 }
 async function envMetarNearest() {

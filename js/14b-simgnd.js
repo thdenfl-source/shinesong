@@ -193,6 +193,8 @@ function toggleSimMode(on, opt) {
     simLookReset();
     selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1;
   }
+  engReset();                    // 엔진 과도 응답 · 옆 무게중심 자세는 켜고 끌 때 처음부터(14e)
+  if (!simModeOn) wsClear();     // SIM 을 끄면 마이크로버스트도 거둔다(14f — SIM 에서만 셈한다)
   updateSimModeBtn();
   try { updateApInhibit(); } catch (e) { _swallow(e); }
   try { syncVStick(); } catch (e) { _swallow(e); }      // 화면 조종간은 SIM 에서만
@@ -422,7 +424,7 @@ function simFly(dt) {
     if (!simAfcsLat()) {
       simTf = (rcOn('transverse') && !onGnd && !simCoax()) ? -rotorSign() * RC_TF_BANK * rcTransverseK(simAirspeed()) * (aseOn ? RC_TF_ASE : 1) : 0;
       const hk = simHydK();
-      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r + aeroSlipRoll());   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
+      const bTgt = (gnd3 ? 0 : roll * SIM_BANK_MAX * (hk < 1 ? 0.7 : 1)) + deckAtt.bank + rotorSign() * simRbs.r + simTf + simLowG.r + (onGnd ? 0 : simTurb.r + aeroSlipRoll() + engFuelRoll() + envSimRoll());   // simLowG — Bell 206 저중력 오른쪽 롤 · simTurb — 돌풍 난류 · 옆미끄럼 상반각 효과(14d)
       const dB = bTgt - S.bnk;
       S.bnk += Math.sign(dB) * Math.min(Math.abs(dB), SIM_ROLL_RATE * hk * simHand('roll') * dt);   // 유압이 없으면(Bell HYD BOOST) 조종이 무겁고 굼뜨다
       bankTarget = S.bnk;           // 모드를 빠져나가도 자세가 튀지 않게
@@ -654,9 +656,11 @@ function simFly(dt) {
   // 오토로테이션(엔진 가용 AUTO_ENG_TQ 미만)에서 로터에 담긴 에너지는 호버 동력 1초 남짓이다 — 레버를 당겨 쓰는 쿠션은
   // 강하를 멈출 만큼이지 떠오를 만큼은 아니다(AUTO_NR_E 배)
   simNrRel = clamp(NR_E_K * (avail < AUTO_ENG_TQ ? AUTO_NR_E : 1) * autoI * ((nr0 - gov0) - (simNr - _simNrGov)) / dt, -20, U);
-  // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 TQ_RATE 보다 빨리 변하지는 않는다
+  // 레버를 따라 천천히 붙되(TQ_TAU), 한 번에 FADEC 가속 한계보다 빨리 변하지는 않는다(14e engTqStep)
   const dT = (tTgt - S.tq) * Math.min(1, dt / (TQ_TAU * simHand('tqTau')));   // S-92 · KA-32 — 큰 로터 · 엔진이 더디게 따라온다
-  S.tq += Math.sign(dT) * Math.min(Math.abs(dT), TQ_RATE * dt);
+  S.tq += engTqStep(dT, dt);   // FADEC 가속 · 감속 한계(14e)
+  engStep(dt, onGnd);
+  envSimStep(dt, onGnd);   // 윈드시어 · 후류 · HIFR(14f)
   // LIGHT ON WHEELS — 땅에 붙은 채 토크가 HOV−20 … HOV−10% (조금 더 올리면 바퀴가 떨어진다)
   { const hov = hoverPowerTq(); simLow = onGnd && S.tq >= hov + LOW_BAND[0] && S.tq < hov + LOW_BAND[1]; }
 

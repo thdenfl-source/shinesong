@@ -1616,13 +1616,13 @@ async function part3(page, t) {
     }
     S.running = false;
     simTrimReset();
-    return { q, t, maxRate, tau: TQ_TAU, rate: TQ_RATE };
+    return { q, t, maxRate, tau: TQ_TAU, rate: engP('tqUp') };
   })()`);
   t.ok(tqResp.tau === 0.25,
     `토크가 레버를 따라가는 시간 ${tqResp.tau}초 — 엔진·거버너 지연`);
   t.ok(tqResp.q > 0.6, `레버 +20% — 0.25초에 ${(tqResp.q * 100).toFixed(0)}% 따라간다(종전 4할)`);
   t.ok(tqResp.t > 0.93, `0.75초면 ${(tqResp.t * 100).toFixed(0)}% — 거의 다 따라간다(종전 8할)`);
-  t.ok(tqResp.maxRate <= tqResp.rate + 0.5, `그래도 1초에 ${tqResp.rate}% 보다 빨리 바뀌지 않는다 (최대 ${tqResp.maxRate.toFixed(0)}%/s)`);
+  t.ok(tqResp.maxRate <= tqResp.rate + 0.5, `그래도 FADEC 가속 한계 — 1초에 ${tqResp.rate}% 보다 빨리 오르지 않는다 (최대 ${tqResp.maxRate.toFixed(0)}%/s)`);
 
   // ── 기수를 들며 레버를 내리면 — 고도는 크게 변하지 않고 속도가 점점 빠르게, 크게 준다 ──
   // 감속이 정해진 빠르기로 커진다(1초에 3kt/s 씩 · 최대 12kt/s). 레버를 내려 고도를 눌러도 속도를

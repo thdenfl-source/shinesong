@@ -144,6 +144,14 @@ const TUNE_DEFAULT = {
           leeFpm: 30, upFpm: 15, leeTurb: 0.6 },
   aeroAc: { aw189: { wtRef: 17100 }, s92: { wtRef: 14400, inertia: 1.05 }, ka32: { wtRef: 15100, inertia: 1.25, trYaw: 0 }, as565: { wtRef: 16100, inertia: 0.8 },
             b206: { wtRef: 14900, inertia: 1.15, react: 1.5 }, r22: { wtRef: 10450, inertia: 0.55, react: 1 } },
+  // 엔진 과도 응답 · 연료 좌우 무게중심(14e-simeng.js) — tqUp · tqDn FADEC 가속 · 감속 한계(토크 %/s) · ngTau NG 가속 지연(s) · ngLagMax(%)
+  //   tgtOvK TGT 오버슈트(°C / 토크 %/s) · tgtOvMax(°C) · tgtTau 가라앉는 시간(s) · fuelY 좌우 탱크 팔(in · 0 = 좌우로 나뉘지 않음)
+  //   latDegIn 옆 무게중심 1in 당 자세(°) · latNoteIn 알림 · PFD LAT CG(in)
+  eng: { tqUp: 100, tqDn: 150, ngTau: 0.6, ngLagMax: 6, tgtOvK: 0.5, tgtOvMax: 35, tgtTau: 1.0, fuelY: 0, latDegIn: 1.5, latNoteIn: 0.8 },
+  engAc: { s92: { tqUp: 75, fuelY: 50 }, ka32: { tqUp: 75, fuelY: 10 }, as565: { fuelY: 12 }, r22: { tgtOvK: 0 } },
+  // 임무 환경(14f-simenv.js) — mbFpm · mbKt 마이크로버스트 가운데 하강기류(fpm) · 퍼지는 바람(kt) · wsKtS · wsFpm WINDSHEAR 알림(맞바람이 1초에 잃는 kt · 하강기류 fpm)
+  //   wk* 후류 — SinkFpm 가라앉는 빠르기 · Life 남는 초 · M 옆 거리(m) · RollDeg 가장 셀 때 구르는 각 · hifrHook 호스 잇는 초 · hifrPpm 급유(lb/분)
+  wx: { mbFpm: 2400, mbKt: 30, wsKtS: 2, wsFpm: 1000, wkSinkFpm: 400, wkLife: 90, wkM: 60, wkRollDeg: 14, hifrHook: 25, hifrPpm: 400 },
   // 교통(33-train4.js) — 장주 옆 거리 · 연장 · 이륙 뒤 · 고도(ft AGL) · 선회율(°/s) · 승강 한계(fpm) · 위치 보고 거리(NM)
   tfc: { patOff: 1.0, patExt: 0.8, patUp: 0.6, patAlt: 1000, patTurn: 6, patVs: 800, reportNm: 5 },
   // 기종별 조종 특성(14-simmode.js simHand) — 흰수리 기준 1 · 큰 값일수록(시간) 굼뜨고 · 작은 값일수록(빠르기) 굼뜨다

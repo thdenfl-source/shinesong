@@ -104,6 +104,31 @@ function destPoint(lat, lon, brg, distNM) {
   const λ2 = λ1 + Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(φ1), Math.cos(d)-Math.sin(φ1)*Math.sin(φ2));
   return [φ2/D2R, λ2/D2R];
 }
+// ── 해 · 달 자리(낮은 정밀도 — 1° 안팎) — 29c-sky.js 하늘 · 눈부심 · 바다 반짝임 · 달빛(NVG) ──
+// astroSun(date, lat, lon) → { az(° · 북 0 · 시계 방향), el(°) }
+function _astroJd(d) { return d.getTime() / 864e5 + 2440587.5; }
+function _astroAzEl(ra, dec, d, lat, lon) {
+  const T = _astroJd(d) - 2451545.0, gmst = (280.46061837 + 360.98564736629 * T) % 360, ha = (gmst + lon - ra) * D2R;
+  const la = lat * D2R, de = dec * D2R;
+  const el = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha), Math.tan(de) * Math.cos(la) - Math.sin(la) * Math.cos(ha));
+  return { az: (az * R2D + 360) % 360, el: el * R2D };
+}
+function _astroRaDec(lamDeg, betaDeg = 0) {
+  const e = 23.439 * D2R, l = lamDeg * D2R, b = betaDeg * D2R;
+  const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  return { ra: (ra * R2D + 360) % 360, dec: Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l)) * R2D };
+}
+function _astroSunLam(d) { const n = _astroJd(d) - 2451545.0, L = 280.46 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * D2R; return L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g); }
+function astroSun(d, lat, lon) { const q = _astroRaDec(_astroSunLam(d)); return _astroAzEl(q.ra, q.dec, d, lat, lon); }
+// astroMoon(date, lat, lon) → { az, el, illum(0 그믐 ~ 1 보름), age(일) }
+function astroMoon(d, lat, lon) {
+  const n = _astroJd(d) - 2451545.0;
+  const L = 218.316 + 13.176396 * n, M = (134.963 + 13.064993 * n) * D2R, F = (93.272 + 13.22935 * n) * D2R;
+  const q = _astroRaDec(L + 6.289 * Math.sin(M), 5.128 * Math.sin(F));
+  const age = ((_astroJd(d) - 2451550.1) % 29.530588 + 29.530588) % 29.530588;
+  return Object.assign(_astroAzEl(q.ra, q.dec, d, lat, lon), { illum: (1 - Math.cos(age / 29.530588 * 2 * Math.PI)) / 2, age });
+}
 // ── 일출·일몰·시민박명 (NOAA sunrise equation) ──
 // lat/lon(십진도), date(대상 날짜) → {rise,set,dawn,dusk} Date | null(백야·극야)
 function _sunTimes(lat, lon, date) {

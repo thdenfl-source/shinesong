@@ -857,7 +857,7 @@ function simTurbAcK() {
 }
 const simTurb = { r: 0, p: 0, ph: Math.random() * 100 };
 function simTurbStep(dt, onGnd) {
-  const g = Math.max((typeof envGustKt === 'function') ? envGustKt() : 0, (typeof tsTurbKt === 'function') ? tsTurbKt() : 0, aero.turb);   // 돌풍 · 뇌우 셀 안(29b-storm.js) · 지형풍 기계적 난류(14d)
+  const g = Math.max((typeof envGustKt === 'function') ? envGustKt() : 0, (typeof tsTurbKt === 'function') ? tsTurbKt() : 0, aero.turb, envSimTurbKt());   // 돌풍 · 뇌우 셀 안(29b-storm.js) · 지형풍 기계적 난류(14d) · 후류 · 윈드시어(14f)
   if (!(g > 0) || onGnd) { simTurb.r *= 0.9; simTurb.p *= 0.9; return; }
   const a = simTurbAcK();
   simTurb.ph += dt * (0.85 + 0.15 * a);                     // 가벼우면 더 잦게

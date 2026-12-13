@@ -122,7 +122,7 @@
 
   // ── ② Nearest ──
   const GT2_NR = [['APT', 'Airport'], ['INT', 'Intersection'], ['VOR', 'VOR'], ['NDB', 'NDB'], ['VRP', 'VRP'], ['USER', 'User WPT'],
-    ['ASP', 'Airspace'], ['ARTCC', 'ARTCC'], ['FSS', 'FSS'], ['WX', 'Weather']];
+    ['ASP', 'Airspace'], ['ARTCC', 'ARTCC'], ['FSS', 'FSS'], ['WX', 'Weather'], ['HELI', 'Helipad'], ['OBST', 'Obstacle']];
   const _gtNr = { cat: 'APT', sel: -1, list: [], wx: {}, wxBusy: '' };
   // 공역 — 기체에서 다각형까지 가장 가까운 거리(NM · 안이면 0) · 그 점의 방위(평면 근사)
   function _nrPoly(poly) {
@@ -151,6 +151,8 @@
   function _nrBuild() {
     const c = _gtNr.cat; let L = [];
     if (['APT', 'INT', 'VOR', 'NDB', 'VRP', 'USER'].includes(c)) L = _navSrc(c).map(n => _gt2Pt(n, c)).filter(p => Number.isFinite(p.lat)).map(p => ({ ...p, ..._gt2Db(p.lat, p.lon) }));
+    else if (c === 'HELI') L = (typeof HELIPADS !== 'undefined' ? HELIPADS : []).map(h => ({ ..._gt2Pt(h, 'HELI'), name: `${h.name}${h.trauma ? ' · 외상센터' : ''}${h.roof ? ' · 옥상' : ''}`, ..._gt2Db(h.lat, h.lon) }));   // 병원 헬기장(js/data/helipads.js · 대략 자리)
+    else if (c === 'OBST') L = appHookPipe('nrObst', []).map(o => ({ ident: o.id, name: `${o.name} · ${Math.round(o.h / FT2M)}ft`, lat: o.lat, lon: o.lon, navaid: 'OBST', freq: '', ..._gt2Db(o.lat, o.lon) }));   // 장애물(69b-obst.js)
     else if (c === 'WX') L = _navSrc('APT').filter(n => /^RK/.test(n.id)).map(n => _gt2Pt(n, 'APT')).map(p => ({ ...p, ..._gt2Db(p.lat, p.lon) }));
     else if (c === 'ARTCC') L = _nrArtcc();
     else if (c === 'ASP') L = (typeof AIRSPACE_DB !== 'undefined' ? AIRSPACE_DB : []).filter(a => Array.isArray(a.poly) && a.poly.length > 2)
@@ -193,7 +195,7 @@
       container.innerHTML = `<div class="gt-pg">${tabs}<div class="gt-note" style="text-align:center;margin-top:20px">FSS(비행정보업무국) — 이 앱에 자료가 없습니다.<br>국내 비행정보는 항공정보 · 비행계획(UBIKAIS)으로 받습니다.</div></div>`;
       footer.innerHTML = cduFooter("switchMode('HOME')"); return;
     }
-    const L = _nrBuild(), col = { APT: '#e040c8', VOR: '#2ab4f0', INT: '#2ab4f0', NDB: '#d23aa8', VRP: '#f08c1e', USER: '#f08c1e', ASP: '#7dff8a', ARTCC: '#2fe0e0', WX: '#ffd54f' }[c] || '#fff';
+    const L = _nrBuild(), col = { APT: '#e040c8', VOR: '#2ab4f0', INT: '#2ab4f0', NDB: '#d23aa8', VRP: '#f08c1e', USER: '#f08c1e', HELI: '#3dff6a', OBST: '#ff5a5a', ASP: '#7dff8a', ARTCC: '#2fe0e0', WX: '#ffd54f' }[c] || '#fff';
     const rows = L.map((p, i) => {
       const open = _gtNr.sel === i, pt = c !== 'ASP';
       const sub = c === 'ASP' ? `${escHtml(p.name)}${p.alt ? ' · ' + escHtml(p.alt) : ''}${p.inside ? ' · <b style="color:#7dff8a">안</b>' : ''}` : escHtml(p.name && p.name !== p.ident ? p.name : '');
@@ -210,7 +212,7 @@
       return `<div class="gt-row${open ? ' sel' : ''}" ${act('gtNrSel', i)}><div><b style="color:${col}">${escHtml(p.ident)}</b>${p.freq ? ` <span style="color:#7fe0c0">${escHtml(p.freq)}</span>` : ''}` +
         `${sub ? `<br><span>${sub}</span>` : ''}</div><em>${c === 'ASP' && p.inside ? '0.0NM' : _gt2Fmt(p.d, p.b)}</em></div>` + tools;
     }).join('') || `<div class="gt-note" style="text-align:center;margin-top:18px">200NM 안에 없습니다${c === 'VRP' || c === 'USER' ? ' — Track &amp; Point 에서 지점을 넣으세요' : ''}</div>`;
-    const note = c === 'ARTCC' ? `<div class="gt-note">국내 ACC(인천 · 대구 관제소) 구역 자료는 없어 비행장 접근 관제(APP)만 보입니다${_afldUnlocked ? '' : ' · 군 비행장은 Airport INFO 의 ALL 코드를 넣으면 함께 보입니다'}.</div>` : '';
+    const note = (c === 'HELI' || c === 'OBST') ? `<div class="gt-note">${c === 'HELI' ? '병원 헬기장' : '풍력 단지 · 바다 다리 주탑 · 항만 크레인'} — 공개 지도에서 본 대략 자리 · 높이입니다(확인 필요 · 연습용 — 실제 운항은 기관 자료로).</div>` : c === 'ARTCC' ? `<div class="gt-note">국내 ACC(인천 · 대구 관제소) 구역 자료는 없어 비행장 접근 관제(APP)만 보입니다${_afldUnlocked ? '' : ' · 군 비행장은 Airport INFO 의 ALL 코드를 넣으면 함께 보입니다'}.</div>` : '';
     container.innerHTML = `<div class="gt-pg">${tabs}${rows}${note}</div>`;
     footer.innerHTML = cduFooter("switchMode('HOME')");
   }
