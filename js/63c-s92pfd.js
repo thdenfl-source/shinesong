@@ -28,6 +28,7 @@ function _s92PfdDraw(g, x0, y0, W, H, opt) {
   g.beginPath(); g.rect(0, 0, S92P_W, S92P_H); g.clip();
   g.lineCap = 'round'; g.lineJoin = 'round';
   _s92pAtt(g);
+  _s92pFdBars(g);
   _s92pFma(g);
   _s92pIas(g, 98, 206, 86);
   _s92pAlt(g, 502, 206, 86);
@@ -45,20 +46,28 @@ function _s92PfdDraw(g, x0, y0, W, H, opt) {
 }
 
 // ── 모드 줄 — 왼쪽 FD · 가운데 P(피치) · R(롤) · C(컬렉티브) · S(대기) ──
+// 63g-s92afcs.js s92AfcsFma — FD n(흰 · 결합 안 됨) · FDn CPL(초록 · 결합) · 2-CUE · 3-CUE · 무장(흰 · 아래 줄) · ATT(초록) · SAS(노랑)
+//   FD COUPLE 을 풀면 모드 이름이 흰색(명령 막대로만 남는다) · DC 전원이 없으면 비운다
 function _s92pFma(g) {
   g.fillStyle = '#000'; g.fillRect(0, 0, S92P_W, 56);
-  const ias = _spV(() => iasModeOn(), false), alt = _spV(() => altHoldOn, false), vs = _spV(() => vsModeOn, false),
-    hdg = _spV(() => hdgSelOn, false), nav = _spV(() => navApOn, false), crht = _spV(() => crhtOn, false), arm = _spV(() => altArmed, false);
-  const P = ias ? 'IAS' : vs ? 'VS' : '', R = nav ? (_spV(() => navSrc, 'FMS') === 'FMS' ? 'NAV' : 'LOC') : hdg ? 'HDG' : '',
-    C = alt ? 'ALT' : crht ? 'RALT' : '', Ca = arm ? 'ALTP' : '';
-  const cpl = ias || vs || hdg || nav || alt || crht;
+  const F = _spV(() => s92AfcsFma(), null); if (!F) return;
+  const on = F.white ? S92P_C.wht : S92P_C.grn;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = S92P_C.grn; g.font = _spF(24); g.fillText('FD' + (typeof s92FdSel === 'function' ? s92FdSel() : '2'), 62, 28);
-  if (cpl) { g.font = _spF(15); g.fillText('CPL', 62, 46); }
+  g.fillStyle = F.cpl ? S92P_C.grn : S92P_C.wht; g.font = _spF(F.cpl ? 20 : 24); g.fillText(F.fd, 62, 28);
+  if (F.cue) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(F.cue, 62, 46); }
   const col = (x, tag, a, b) => { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(tag, x - 34, 28);
-    g.font = _spF(24); g.fillStyle = S92P_C.grn; if (a) g.fillText(a, x, 28); if (b) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(b, x, 46); } };
-  col(212, 'P', P, ''); col(330, 'R', R, ''); col(446, 'C', C, Ca);
-  g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText('S', 540, 28);
+    g.font = _spF(24); g.fillStyle = on; if (a) g.fillText(a, x, 28); if (b) { g.font = _spF(14); g.fillStyle = S92P_C.wht; g.fillText(b, x, 46); } };
+  col(212, 'P', F.P, ''); col(330, 'R', F.R, F.Ra); col(446, 'C', F.C, F.Ca);
+  g.font = _spF(18); g.fillStyle = F.att === 'ATT' ? S92P_C.grn : S92P_C.yel; g.fillText(F.att, 548, 28);
+}
+// 비행지시 명령 막대(자홍) — 롤(세로 막대) · 피치(가로 막대) · 결합이면 AP 가 몰아 가운데로 모인다(63g s92AfcsFdCmd)
+function _s92pFdBars(g) {
+  const C = _spV(() => s92AfcsFdCmd(), null); if (!C) return;
+  const cx = 300, cy = 206, ppd = 6.2, x = cx + clamp(C.r, -25, 25) * 3.2, y = cy - clamp(C.p, -8, 8) * ppd;
+  g.save(); g.beginPath(); g.rect(0, 56, S92P_W, 304); g.clip();
+  g.strokeStyle = S92P_C.mag; g.lineWidth = 4; g.lineCap = 'butt';
+  g.beginPath(); g.moveTo(x, cy - 70); g.lineTo(x, cy + 70); g.moveTo(cx - 90, y); g.lineTo(cx + 90, y); g.stroke();
+  g.restore();
 }
 
 // ── 자세계 — 하늘 · 땅 · 피치 사다리 · 뱅크 눈금 · 기체 기호 ──

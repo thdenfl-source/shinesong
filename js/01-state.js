@@ -800,6 +800,8 @@ function vsPush() {
 }
 // 컬렉티브 COLL TRIM(누르는 동안 되풀이) — VS 면 승강률 ±100 · ALT 면 기준 고도 ±10ft · CRHT 면 기준 높이 ±10ft · 아무것도 없으면 승강(절차 훈련)
 function collTrimStep(dir) {
+  // 걸이 'trimBlock' — 컬렉티브 트림 스위치가 꺼져 있다(S-92 TRIM COLL — 63g-s92afcs.js)
+  { const tb = appHookPipe('trimBlock', '', 'coll'); if (tb) { uiToast(tb, 'warn', 2000); return; } }
   afcsCmd();
   const g = (() => { try { return gaOn; } catch (e) { return false; } })();
   if (_vsIsOn() && !g) selVS = clamp(selVS + 100 * dir, -3000, 3000);
@@ -994,11 +996,15 @@ function startTrimHold(dir) {
   // HDG 상위모드 — 딸깍 한 번이 1°, 0.5초 넘게 누르면 0.1초마다 1° 씩(SIM·일반 모드 같음)
   if (hdgTrimActive(dir)) {
     hdgTrimNudge(dir);
+    // 걸이 'hdgTrimMs' — 기종이 헤딩 비퍼 빠르기를 바꾼다(S-92 ATT 3°/s — 63g-s92afcs.js)
+    const ms = appHookPipe('hdgTrimMs', SIM_TRIM_REP_MS);
     trimHoldTimer = setTimeout(() => {
-      trimHoldInt = _trimRep(() => hdgTrimNudge(dir), SIM_TRIM_REP_MS);
+      trimHoldInt = _trimRep(() => hdgTrimNudge(dir), ms);
     }, SIM_TRIM_HOLD_MS - SIM_TRIM_REP_MS);
     return;
   }
+  // 걸이 'trimBlock' — 트림 스위치가 꺼져 비퍼가 듣지 않는다(S-92 AFCS 판 TRIM CYCLIC — 63g-s92afcs.js)
+  { const tb = appHookPipe('trimBlock', '', dir); if (tb) { uiToast(tb, 'warn', 2000); return; } }
   // SIM 모드에서는 사이클릭의 '비퍼 트림' 그대로다 — 좌우는 롤 1°, 전후는 피치
   // 0.5° 씩 옮겨 둔다(조종간을 가운데 두어도 그 자세로 날게 된다).
   // GSPD 가 걸려 있으면 SIM 모드라도 아래의 GSPD 기준속도 트림으로 간다.

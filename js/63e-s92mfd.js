@@ -10,11 +10,12 @@
 //   (data-ac="s92" — S-92 일 때만 읽는다 · 00-acload.js)
 // ══════════════════════════════════════════════════════
 const S92M_KEY = 's92mfd';
+const S92M_AMS = ['3.2', '4.1', '5.1'];   // AMS 소프트웨어 판 — 3.2 는 FD SELECT 쪽 MSP 만 · 4.1 · 5.1 은 둘 다(63g-s92afcs.js)
 const s92m = {
   hl: { view: 'STAT', line: 0, ldiT: 0, exbitT: 0, ibitT: 0, ssPg: 0, hums: 'ENG', crewT: 0, maint: false, hist: [] },
   ag: { crew: 2, pax: 0, cargo: 0, hoist: 0, sel: 'PAX', pend: null },
   ep: { eng: 1, t0: 0, res: null },
-  cfg: { altGw: false, hoist: true, floats: true, aux: false, srch: true, flir: true }, cfgP: null,
+  cfg: { altGw: false, hoist: true, floats: true, aux: false, srch: true, flir: true, ams: '5.1', fcc111: true }, cfgP: null,   // ams · fcc111 — AFCS(63g-s92afcs.js)
   exc: [],
 };
 // HLTH 화면에서 보는 곳(보기 · 줄 · 쪽 · HUMS 쪽)은 DU 마다 따로 — 63d-s92du.js 가 지금 다루는 DU(s92DuUse)의 것을 읽고 쓴다
@@ -30,6 +31,7 @@ try {
   if (v) {
     if (v.ag) ['crew', 'pax', 'cargo', 'hoist'].forEach(k => { if (Number.isFinite(v.ag[k])) s92m.ag[k] = v.ag[k]; });
     if (v.cfg) Object.keys(s92m.cfg).forEach(k => { if (typeof v.cfg[k] === 'boolean') s92m.cfg[k] = v.cfg[k]; });
+    if (v.cfg && S92M_AMS.includes(v.cfg.ams)) s92m.cfg.ams = v.cfg.ams;
     if (Array.isArray(v.exc)) s92m.exc = v.exc.slice(-30);
     if (Number.isFinite(v.crewT)) s92m.hl.crewT = v.crewT;
   }
@@ -227,23 +229,31 @@ function s92UtilMenus() {
   const step = s => () => { const f = S92M_FLD.find(r => r[0] === A.sel); if (!f) return; const cur = A.pend != null ? A.pend : A[f[1]]; A.pend = clamp(cur + s * f[2], 0, f[4]); };
   const SYS = [['FUEL', 'asys_fuel'], ['ELEC', 'asys_elec'], ['AFCS', 'asys_afcs'], ['ENGINE', 'asys_eng'], ['STATUS', 'asys_status'], ['TCAS', 'tcas']];
   const cfgSel = () => (s92m.cfgP || (s92m.cfgP = Object.assign({}, s92m.cfg)));
+  // UTIL ▸ AFCS — AFCS 고장 넣기 · 풀기(63g-s92afcs.js S92A_FAIL · 고장은 잠긴다 — 지워도 AP PWR RESET · RESET 까지)
+  const fk = ([k, l]) => ({ lbl: l, on: () => !!s92f[k], act: () => s92FailSet(k, !s92f[k]) });
+  const cfgP = () => s92m.cfgP || s92m.cfg;
   return {
     TOP: {
       L: () => uf() === 'AGW' ? S92M_FLD.map(([n]) => ({ lbl: n, on: () => A.sel === n, act: () => { A.sel = n; A.pend = null; } })).concat([{}, {}])
         : uf() === 'EPAC' ? [1, 2].map(n => ({ lbl: `ENG ${n}`, on: () => EP.eng === n, act: () => { EP.eng = n; EP.t0 = 0; EP.res = null; } })).concat([{}, {}, {}, {}])
         : uf() === 'SYS' ? SYS.map(([l, p]) => ({ lbl: l, on: () => s92du.util === p, act: () => { s92du.util = p; if (typeof _s92dSave === 'function') _s92dSave(); } }))
         : uf() === 'FAIL' ? S92M_FAIL.map(([k, l]) => ({ lbl: l, on: () => typeof s92f === 'object' && s92f[k], act: () => { if (typeof s92FailSet === 'function') s92FailSet(k, !s92f[k]); } }))
+        : uf() === 'AFAIL' ? S92A_FAIL.map(fk)
         : [],
       R: () => uf() === 'AGW' ? [{ lbl: '+', act: step(1), rep: true }, { lbl: '−', act: step(-1), rep: true }, {}, {},
         { lbl: 'CLEAR', dim: () => A.pend == null, act: () => { A.pend = null; } },
         { lbl: 'ENTER', dim: () => A.pend == null, act: () => { const f = S92M_FLD.find(r => r[0] === A.sel); if (f && A.pend != null) { A[f[1]] = A.pend; A.pend = null; _s92mSave(); } } }]
         : uf() === 'EPAC' ? [{}, {}, {}, {}, { lbl: 'CLEAR', act: () => { EP.t0 = 0; EP.res = null; } }, { lbl: 'ENTER', on: () => EP.t0 && !EP.res, act: () => { EP.t0 = performance.now(); EP.res = null; EP.acc = []; } }]
         : uf() === 'FAIL' ? [{}, {}, {}, {}, {}, { lbl: 'CLEAR ALL', dim: () => typeof s92FailAny !== 'function' || !s92FailAny(), act: () => { if (typeof s92FailSet === 'function') s92FailSet('clear'); } }]
+        : uf() === 'AFAIL' ? S92A_FAIL_R.map(fk).concat([{}, {}, {}, { lbl: 'CLEAR ALL', act: () => s92AfcsFailClear() }])
         : [],
-      B: [fmtK('AGW', 'AGW'), fmtK('EPAC', 'EPAC'), { lbl: 'CONFIG', go: 'CONFIG' }, fmtK('SYS', 'SYS'), fmtK('FAIL', 'FAIL'), {}, {}],
+      B: [fmtK('AGW', 'AGW'), fmtK('EPAC', 'EPAC'), { lbl: 'CONFIG', go: 'CONFIG' }, fmtK('SYS', 'SYS'), fmtK('FAIL', 'FAIL'), fmtK('AFCS', 'AFAIL'), {}],
     },
     CONFIG: {
-      L: () => (s92du.cf === 'ACFT' ? S92M_CFG.map(([k, l]) => ({ lbl: l.split(' ')[0] === 'ALT' ? 'ALT GW' : l.split(' ')[0], on: () => (s92m.cfgP || s92m.cfg)[k], act: () => { cfgSel()[k] = !cfgSel()[k]; } })) : []),
+      L: () => (s92du.cf === 'ACFT' ? S92M_CFG.map(([k, l]) => ({ lbl: l.split(' ')[0] === 'ALT' ? 'ALT GW' : l.split(' ')[0], on: () => (s92m.cfgP || s92m.cfg)[k], act: () => { cfgSel()[k] = !cfgSel()[k]; } }))
+        // AMS — 소프트웨어 판(3.2 · 4.1 · 5.1) · FCC −111(APP 가 항법 소스대로 ILS · VAP 쪽으로 곧장)
+        : S92M_AMS.map(v => ({ lbl: 'AMS ' + v, on: () => cfgP().ams === v, act: () => { cfgSel().ams = v; } }))
+          .concat([{ lbl: 'FCC -111', on: () => cfgP().fcc111 !== false, act: () => { cfgSel().fcc111 = cfgP().fcc111 === false; } }, {}, {}])),
       R: [{ lbl: 'ACCEPT CONFIG', dim: () => !s92m.cfgP, act: () => { if (s92m.cfgP) { Object.assign(s92m.cfg, s92m.cfgP); s92m.cfgP = null; _s92mSave(); } } },
         { lbl: 'REJECT CONFIG', dim: () => !s92m.cfgP, act: () => { s92m.cfgP = null; } }, {}, {}, {}, {}],
       B: [{ lbl: 'AMS', on: () => s92du.cf === 'AMS', act: () => { s92du.cf = 'AMS'; } }, { lbl: 'ACFT', on: () => s92du.cf === 'ACFT', act: () => { s92du.cf = 'ACFT'; } }, {}, {}, {}, {}, { lbl: 'RTN', back: true }],
@@ -264,6 +274,7 @@ function s92UtilDraw(g, d) {
   }
   if (uf === 'EPAC') return _s92mEpac(g);
   if (uf === 'FAIL') return _s92mFail(g);
+  if (uf === 'AFAIL') return s92AfcsFailDraw(g);
   // AGW — 총중량
   const A = s92m.ag, W = s92Agw(), x0 = 130, x1 = 500;
   _s92mTitle(g, 'AIRCRAFT GROSS WEIGHT', 'AGW');
@@ -333,8 +344,12 @@ function _s92mCfg(g) {
   const cf = typeof s92du !== 'undefined' ? s92du.cf : 'ACFT';
   _s92mTitle(g, 'CONFIGURATION', cf === 'AMS' ? 'AMS' : 'AIRCRAFT');
   if (cf === 'AMS') {
-    [['AMS 1 OFP', 'SIM 7.1'], ['AMS 2 OFP', 'SIM 7.1'], ['DU 1-5 OFP', 'SIM 3.2'], ['DCU 1 / 2', 'SIM 2.4'], ['FMS NAV DB', 'AIRAC ' + _spV(() => airacAt().id, '----')], ['TAWS DB', 'SIM'], ['HUMS', 'SIM 1.0'], ['CONFIG STATUS', s92m.cfgP ? 'PENDING' : 'VALID']]
-      .forEach(([a, b], i) => { const y = 130 + i * 46; _s92mT(g, a, 150, y, 21); _s92mT(g, String(b), 560, y, 21, S92P_C.grn, 'right'); });
+    const P = s92m.cfgP || s92m.cfg, ch = k => (s92m.cfgP && s92m.cfgP[k] !== s92m.cfg[k] ? ' *' : '');
+    [['AMS 1 OFP', 'AMS ' + P.ams + ch('ams')], ['AMS 2 OFP', 'AMS ' + P.ams + ch('ams')], ['FCC P/N', (P.fcc111 !== false ? '-111' : 'PRE -111') + ch('fcc111')], ['DU 1-5 OFP', 'SIM 3.2'], ['DCU 1 / 2', 'SIM 2.4'], ['FMS NAV DB', 'AIRAC ' + _spV(() => airacAt().id, '----')], ['TAWS DB', 'SIM'], ['HUMS', 'SIM 1.0'], ['CONFIG STATUS', s92m.cfgP ? 'PENDING' : 'VALID']]
+      .forEach(([a, b], i) => { const y = 130 + i * 46; _s92mT(g, a, 150, y, 21); _s92mT(g, String(b), 560, y, 21, String(b).endsWith('*') ? S92P_C.cyn : S92P_C.grn, 'right'); });
+    _s92mT(g, P.ams === '3.2' ? 'AMS 3.2 — ONLY FD SELECT SIDE MSP ACTIVE · ALTP 500 FPM' : `AMS ${P.ams} — BOTH MSP ACTIVE · ALTP MAX(500, VS)`, 300, 560, 15, S92P_C.wht, 'center');
+    _s92mT(g, P.fcc111 !== false ? 'FCC -111 — APP OPENS ILS / VAP PAGE BY NAV SOURCE' : 'PRE -111 FCC — ILS ARMS LOC · GS (· DCL 3-CUE)', 300, 588, 15, S92P_C.wht, 'center');
+    if (s92m.cfgP) _s92mT(g, '* PENDING — ACCEPT CONFIG OR REJECT CONFIG', 300, 630, 17, S92P_C.cyn, 'center');
     return;
   }
   const P = s92m.cfgP || s92m.cfg;

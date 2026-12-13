@@ -51,7 +51,8 @@ function afcsCas() {
   if (ad === '1' || ad === '2') out.push({ t: `BOTH ON ADC${ad}`, c: AMB });
   if (A.adcBk) out.push({ t: 'ADC BACKUP', c: AMB });
   if (typeof afcsFault !== 'undefined' && afcsFault.collLink) out.push({ t: 'COLL LINK', c: AMB });
-  return out;
+  // 걸이 'afcsCas' — 기종이 제 AFCS 메시지로 바꾼다(S-92 63g-s92afcs.js)
+  return appHookPipe('afcsCas', out);
 }
 // 쓸 수 없는 축의 상위모드를 푼다(누르자마자 걸려도 곧 풀린다 — 축이 SAS 인 동안은 걸리지 않는다)
 function afcsGuard() {
@@ -80,7 +81,8 @@ function afcsGuard() {
   // ASE(안정화 — 14-simmode.js) — AFCAU 의 AP · TRIM FEEL 이 켜져 있으면 돈다(버튼은 없앴다) · HOVER FOLLOW 는 AUTO TRIM 도 본다
   try {
     // Bell 206 은 AFCS · ASE 가 없다 — 안정화도 HOVER FOLLOW 도 돌지 않는다
-    const want = !acB206() && !A.fail && !A.sas[0] && !A.sas[1] && !A.sas[2];
+    // A.ase — 기종이 정한 자세 유지(S-92 ATT — 컬렉티브 트림만 꺼져도 자세는 지킨다 · 63g-s92afcs.js)
+    const want = !acB206() && (A.ase != null ? !!A.ase : (!A.fail && !A.sas[0] && !A.sas[1] && !A.sas[2]));
     if (typeof aseOn !== 'undefined' && aseOn !== want) { aseOn = want; if (!want) aseFollowing = false; try { updateAseBtns(); } catch (e) { _swallow(e); } }
   } catch (e) { _swallow(e); }
   if (did) { try { updateHoverBtns(); updateApInhibit(); } catch (e) { _swallow(e); } }
