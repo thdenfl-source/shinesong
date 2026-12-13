@@ -234,7 +234,7 @@ export async function run(page, t) {
     return await qrDecode(g.getImageData(0, 0, c.width, c.height)) === code;
   });
   t.ok(QR, 'QR — 그렸다 다시 읽어도 같은 코드');
-  const enc = await page.evaluate(async () => { const k = 'AAAAAAAAAAAAAAAAAAAAAA'; const c = await rtcEnc(k, 'SS1|a|x'); let bad = false; try { await rtcDec('BBBBBBBBBBBBBBBBBBBBBB', c); } catch (e) { bad = true; } return !/SS1/.test(c) && (await rtcDec(k, c)) === 'SS1|a|x' && bad; });
+  const enc = await page.evaluate(async () => { const k = 'AAAAAAAAAAAAAAAAAAAAAA'; const c = await rtcEnc(k, 'SS1|a|x'); let bad = false; try { await rtcDec('BBBBBBBBBBBBBBBBBBBBBB', c); } catch (e) { bad = true; } const raw = String.fromCharCode(..._b64u8(c)); return !raw.includes('SS1|a|x') && !c.includes('SS1|a|x') && (await rtcDec(k, c)) === 'SS1|a|x' && bad; });   // 암호 글 바이트에 원문 통째가 없다 — base64 글자에서 'SS1' 세 글자만 찾으면 1만 번에 1.5번꼴로 우연히 나온다(tests/flaky.md)
   t.ok(enc, '중계로 가는 글은 방의 열쇠로 암호화(다른 열쇠로는 못 푼다)');
 
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
