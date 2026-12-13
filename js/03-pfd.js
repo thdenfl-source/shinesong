@@ -665,8 +665,6 @@ function pfdMsgs() {
   } catch (e) { _swallow(e); }
   // 결빙(29-env.js) — ICE DETECTED · n ENG ICING · PITOT ICING(황)
   try { if (typeof iceCas === 'function') out.push(...iceCas()); } catch (e) { _swallow(e); }
-  // VRS(소용돌이 고리 · SIM) — 저속 · 큰 강하율에서 들어가면 맨 위에 황색 경고(음성은 14-simmode.js)
-  try { if (typeof simVrsOn === 'function' && simVrsOn()) out.unshift({ t: 'VORTEX RING', c: PFD_MSG_AMBER }); } catch (e) { _swallow(e); }
   // TCAS(33-train4.js) — TA 황색 · RA 빨강(올라라 · 내려라)
   // 전기(36-kuhsys.js) — n TRU · BATT LOW(주의)
   try { if (typeof elecCas === 'function') out.push(...elecCas()); } catch (e) { _swallow(e); }
@@ -779,8 +777,8 @@ const CAS_VOICE = {
   'BLADE': ['BLADE, BLADE', true, 13], 'R-FUEL': ['BINGO, BINGO', true, 15],
 };
 const CAS_VOICE_CAUT = ['CAUTION, CAUTION', true, 14];
-// 제 음성을 따로 내는 것(TCAS · VRS — 33-train4.js · 14-simmode.js) — CAS 음성에서 뺀다
-const CAS_NOVOICE = /^(TRAFFIC|TCAS RA|VORTEX RING)/;
+// 제 음성을 따로 내는 것(TCAS — 33-train4.js) — CAS 음성에서 뺀다
+const CAS_NOVOICE = /^(TRAFFIC|TCAS RA)/;
 const CAS_REPEAT_MS = 3500;
 const casAct = new Map();          // 글자 → { t, c, lvl, seq, ack, spoken }
 let casSeq = 0, casScroll = 0, casLastView = { up: 0, dn: 0 }, casMepT = 0, casVoiceT = 0, casVoiceOn = true;

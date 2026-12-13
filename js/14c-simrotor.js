@@ -2,7 +2,7 @@
 // 14c-simrotor.js — SIM 모드 로터 · 에너지(14-simmode.js 둘째 조각)
 //
 // 14-simmode.js 가 120KB 상한에 다가가 미리 나눴다(26). 로터 회전(NR) · 오토로테이션 ·
-// VRS · VNE · 에너지 · 플레어 · 비퍼 트림 · IAS/GSPD 상위모드 · 접지 판정이 여기 있다.
+// VNE · 에너지 · 플레어 · 비퍼 트림 · IAS/GSPD 상위모드 · 접지 판정이 여기 있다.
 // 14-simmode.js 바로 뒤에 읽힌다 — 맨 위에는 const · let · function 만 두고, 읽히는 동안
 // 다른 조각의 함수를 부르지 않는다(함수 안에서만 서로 부른다).
 // ─────────────────────────────────────────────────────────────
@@ -70,21 +70,6 @@ function simTrTq(a, V) {
   if (simCoax()) return TR_TQ_DN * Math.abs(anti) * fade;   // 동축 반전 — 어느 쪽으로 돌든 차동 피치에 조금 더 쓴다
   return (anti > 0 ? TR_TQ_UP * anti : TR_TQ_DN * anti) * fade;
 }
-// ── VRS(정착 강하) ── 대기속도 15kt 아래에서 출력을 건 채(토크 25% 위) 700fpm 넘게 가라앉으면
-// 자기 내리흐름 속으로 떨어진다 — 레버를 올려도 덜 오르고 더 가라앉는다. 앞으로 속도를 붙이거나(20kt)
-// 레버를 내리면 빠져나온다.
-const { kt: VRS_KT, outKt: VRS_OUT_KT, fpm: VRS_FPM, tq: VRS_TQ, sink: VRS_SINK, tauIn: VRS_TAU_IN, tauOut: VRS_TAU_OUT } = TUNE.vrs;   // 값은 00-params.js
-// 기종마다 원판 하중이 달라 호버 유도속도(vi = √(T / 2ρA))가 다르다 — VRS 에 드는 강하율은 vi 에 비례한다.
-// TUNE.vrs 는 흰수리 기준(vi 약 2,900fpm → 700fpm). Bell 206(약 1,600fpm) 0.55배 · R22(약 1,440fpm) 0.49배.
-// 무게가 늘면 √ 로 는다(simWtK). 잠기는 강하(sink)와 빠져나오는 기준(−300fpm)도 같은 배율.
-const VRS_VI_K = { kuh: 1, b206: 0.55, r22: 0.49, as565: 0.8, ka32: 1, s92: 1.05 };   // S-92(12t · 지름 17.2m — 원판 하중이 조금 크다)   // KA-32(11t · 지름 15.9m 두 겹 — 원판 하중이 흰수리와 비슷)   // 팬더(4.3t · 지름 11.94m) — 약 2,300fpm
-function vrsK() {
-  const ty = acR22() ? 'r22' : acB206() ? 'b206' : acIs('as565') ? 'as565' : acIs('ka32') ? 'ka32' : acIs('s92') ? 's92' : 'kuh';
-  let w = 1; try { w = 1 / simWtK(); } catch (e) { _swallow(e); }
-  return VRS_VI_K[ty] * Math.sqrt(clamp(w, 0.5, 2));
-}
-let simVrs = 0;
-function simVrsOn() { return simModeOn && simVrs > 0.3; }
 // ── VNE · 후퇴익 실속 ── VNE 는 해면 160kt, 고도 1,000ft 마다 2kt 준다(흰수리는 교범 식 — 밀도고도 · 총중량). 넘기면 후퇴익 쪽(CW 로터 → 오른쪽)
 // 으로 구르고 기수가 든다 — 넘긴 1kt 당 초당 0.8°·0.5° 씩 쌓여 조종간 자세에 더해진다(VNE 아래로 줄이면 풀린다).
 const VNE_SL = 160, VNE_PER_KFT = 2, RBS_ROLL = 0.8, RBS_PITCH = 0.5, RBS_MAX_ROLL = 30, RBS_MAX_PITCH = 15;

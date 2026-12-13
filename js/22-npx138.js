@@ -60,6 +60,19 @@ try {
   }
 } catch (e) { _swallow(e); }
 if (!npx) npx = _npxFresh();
+// 다른 탭(같은 기기 — 흰수리 · S-92 를 함께 띄움)이 바꾼 무전 상태를 이어 받는다 — 탭 사이 저장은 조금 늦게 닿을 수 있어
+//   새 탭이 옛 값으로 켜졌어도 닿는 대로 맞춘다(storage 신호는 바꾼 탭이 아닌 다른 탭에만 온다)
+try {
+  window.addEventListener('storage', e => {
+    if (e.key !== NPX_KEY || !e.newValue) return;
+    try {
+      const v = JSON.parse(e.newValue); if (!v || !Array.isArray(v.chans)) return;
+      for (const k of ['on', 'mn', 'gd', 'ch', 'chans', 'disp', 'gdSel', 'bright']) if (k in v) npx[k] = v[k];
+      npx.st = Object.assign(_npxFresh().st, v.st || {});
+      npxRender();
+    } catch (er) { _swallow(er); }
+  });
+} catch (e) { _swallow(e); }
 function _npxSave() {
   consoleSave(NPX_KEY, () => { const { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st } = npx; return { on, mn, gd, ch, chans, disp, scanSw, gdSel, bright, st }; });
 }

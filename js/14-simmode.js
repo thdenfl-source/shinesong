@@ -709,17 +709,12 @@ function updateEngBtn() {
     b.classList.toggle('warn', simEng === 1); b.classList.toggle('fail', simEng === 0);
   } catch (e) { _swallow(e); }
 }
-// ── Bell 206 고유 위험(시소형 2날개 로터 · 꼬리로터) ──
-// ① 저중력(Low-G) — 사이클릭을 급히 밀어(pushover) 하중배수 n 이 0.5 아래로 떨어지면 시소형 로터는 추력이 없어
-//    동체가 꼬리로터 추력에 밀려 오른쪽으로 구른다(롤 몫 simLowG.r). 이때 왼쪽 사이클릭으로 롤을 바로잡으려 하거나
-//    오른쪽 롤이 25° 를 넘은 채 저중력이 0.8초 넘게 이어지면 로터 허브가 마스트를 친다(MAST BUMPING) — 비행이 멈춘다.
-//    회복: 사이클릭을 먼저 부드럽게 뒤로(G 를 되찾는다) → 그다음 롤을 바로잡는다.
-//    n ≈ 1 + V·q/g(피치율 q · 대기속도 V) + 승강 가속/g. 40kt 아래는 없다.
-// ② LTE(꼬리로터 효과 상실) — 30kt 아래 · 바람 8kt 넘게 · 상대풍이 위험 방위면 기수가 오른쪽으로 저절로 돈다.
+// ── LTE(꼬리로터 효과 상실 — 두 기종) ──
+//    30kt 아래 · 바람 8kt 넘게 · 상대풍이 위험 방위면 기수가 반작용 쪽으로 저절로 돈다.
 //    285~315°(주로터 와류) · 210~330°(꼬리로터 와류고리) · 120~240°(뒷바람 — 바람 쪽으로 돈다). 오른쪽 선회 중이면 더 세다.
-//    회복: 왼쪽 페달 끝까지 · 사이클릭 앞으로(속도) · 고도 여유가 있으면 컬렉티브를 낮춘다. 30kt 넘으면 사라진다.
-const LOWG_N = TUNE.lowg.n, LOWG_ROLL = TUNE.lowg.roll, LOWG_BUMP_S = TUNE.lowg.bumpS, LTE_YAW = TUNE.lte.yaw;   // 값은 00-params.js
-const simLowG = { n: 1, r: 0, t: 0, bump: 0, warned: false, pit0: null, vs0: null };
+//    회복: 반작용 반대쪽 페달 끝까지 · 사이클릭 앞으로(속도) · 고도 여유가 있으면 컬렉티브를 낮춘다. 30kt 넘으면 사라진다.
+//    (저중력 · 마스트 범핑 · VRS 는 VFR 조작에 이상 현상을 일으켜 뺐다 — 2026-12)
+const LTE_YAW = TUNE.lte.yaw;   // 값은 00-params.js
 const simLte = { yaw: 0, risk: 0, warned: false };
 function _bump(x, c, w) { const d = Math.abs(((x - c + 540) % 360) - 180); return Math.max(0, 1 - d / w); }
 // ── 꼬리로터 고장(교관 · IOS — 두 기종) ──
@@ -773,27 +768,6 @@ function simTrFailStep(dt, onGnd) {
   }
   simTrYaw += (tgt - simTrYaw) * Math.min(1, dt / 1.0);
   if (Math.abs(simTrYaw) > 0.05) { S.hdg = normA(S.hdg + simTrYaw * dt); selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; }
-}
-// ── VRS 회복 평가 — 빠졌다 나오면 걸린 시간 · 잃은 고도 · 회복 방법(전진 · Vuichard(옆) · 컬렉티브 내림)을 적는다 ──
-const simVrsRec = { on: false, t: 0, alt0: 0, spd0: 0, tq0: 0, maxLat: 0, minTq: 999, last: null };
-function simVrsEval(onGnd) {
-  const R = simVrsRec, on = simVrs > 0.3;
-  if (on && !R.on) {
-    Object.assign(R, { on: true, t: 0, alt0: S.alt, spd0: simAirspeed(), tq0: S.tq, maxLat: 0, minTq: S.tq });
-    try { if (typeof speak === 'function') speak('Vortex ring'); } catch (e) { _swallow(e); }   // PFD 메시지 VORTEX RING(03-pfd.js)
-  }
-  if (R.on) {
-    R.t += (typeof _simLastDt === 'number' ? _simLastDt : 0.05); R.maxLat = Math.max(R.maxLat, Math.abs(simLat)); R.minTq = Math.min(R.minTq, S.tq);
-    if (!on && simVrs < 0.05) {
-      const loss = Math.max(0, R.alt0 - S.alt), gain = simAirspeed() - R.spd0;
-      const how = onGnd ? '지면 충돌' : R.maxLat >= 6 ? 'Vuichard(옆으로 · 출력)' : gain >= 10 ? '전진 비행' : R.minTq < R.tq0 - 15 ? '컬렉티브 내림' : '기타';
-      const grade = onGnd ? '실패' : loss <= 100 ? '좋음' : loss <= 300 ? '보통' : '늦음';
-      R.last = { t: R.t, loss, how, grade }; R.on = false;
-      const txt = `VRS 회복 — ${how} · ${R.t.toFixed(1)}초 · 고도 손실 ${Math.round(loss)}ft · ${grade}`;
-      uiToast(txt, grade === '좋음' ? '' : 'warn', 5000);
-      try { if (typeof fdrNote === 'function') fdrNote(txt, grade === '좋음' ? '' : 'warn'); } catch (e) { _swallow(e); }
-    }
-  }
 }
 // ── 착수(물 위에 내려앉기) — 흰수리 비상 플로트(하부 콘솔 EMERG FLOATS ARMED) ──
 //   ARMED 로 300fpm · 20kt 안에 내려앉으면 플로트가 펴져 성공, 그보다 세면 플로트 손상, OFF 면 전복 · 침수. Bell 은 플로트가 없다.
@@ -872,33 +846,7 @@ function simCgPitch() { try { return acB206() && typeof b206Cg === 'function' ? 
 function simB206Hazards(dt, a, onGnd) {
   try { simTurbStep(dt, onGnd); simAutoTrack(onGnd); simTrFailStep(dt, onGnd); } catch (e) { _swallow(e); }
   _simLastDt = dt;
-  const L = simLowG;
-  // LTE 는 두 기종 모두(아래 simLteStep) — 저중력 · 마스트 범핑은 시소형 2날개 로터(Bell 206 · R22)만
   try { simLteStep(dt, a, onGnd); } catch (e) { _swallow(e); }
-  if (!acB206() || onGnd || !(dt > 0)) {
-    L.n = 1; L.r *= Math.max(0, 1 - dt * 2); L.t = 0; L.bump = 0; L.warned = false; L.pit0 = S.pit; L.vs0 = S.vs; return;
-  }
-  const V = simAirspeed();
-  // ① 저중력
-  const q = L.pit0 == null ? 0 : (S.pit - L.pit0) / dt * D2R, av = L.vs0 == null ? 0 : (S.vs - L.vs0) / 60 / dt;
-  L.pit0 = S.pit; L.vs0 = S.vs;
-  const nRaw = V < 40 ? 1 : 1 + (V * 1.6878 * q + av) / 32.17;
-  L.n += (nRaw - L.n) * Math.min(1, dt / 0.2);
-  if (L.n < LOWG_N) {
-    L.t += dt;
-    // 잠깐(0.3초 안) 스친 것은 그냥 둔다 — 기수를 조금 숙이는 보통 조작까지 잡지 않게
-    if (L.t > 0.3) L.r = Math.min(60, L.r + LOWG_ROLL * Math.min(1, (LOWG_N - L.n) / LOWG_N + 0.3) * dt);
-    if (!L.warned && L.t > 0.5) {
-      L.warned = true;
-      uiToast('LOW G — 사이클릭을 부드럽게 뒤로(G 회복) · 그다음 롤 바로잡기', 'err', 3500);
-      try { if (typeof fdrNote === 'function') fdrNote(`저중력 Low-G (n ${L.n.toFixed(2)})`, 'err'); } catch (e) { _swallow(e); }
-    }
-    if (L.t > 0.3 && (a.roll < -0.3 || S.bnk > 25)) L.bump += dt; else L.bump = Math.max(0, L.bump - dt * 0.5);
-    if (L.bump >= LOWG_BUMP_S) simMastBump();
-  } else {
-    L.t = 0; L.bump = 0;
-    if (L.n > 0.8) { L.r -= L.r * Math.min(1, dt / 0.8); L.warned = false; }
-  }
 }
 // ── LTE(꼬리로터 효과 상실) — 두 기종 같은 기준 ──
 //   기수가 도는 쪽은 주로터 반작용 쪽: Bell 206 · R22(위에서 반시계) 오른쪽 · 흰수리(로터 방향 설정 CW · 기본) 왼쪽.
@@ -930,16 +878,5 @@ function simLteStep(dt, a, onGnd) {
     try { if (typeof fdrNote === 'function') fdrNote(`LTE (상대풍 ${rel0.toFixed(0)}° · ${windSpd.toFixed(0)}kt · ${V.toFixed(0)}kt)`, 'err'); } catch (e) { _swallow(e); }
   }
   if (Math.abs(T.yaw) < 3) T.warned = false;
-}
-let simMastBumpN = 0;
-function simMastBump() {
-  simMastBumpN++; simLowG.bump = 0; simLowG.t = 0;
-  try { if (typeof fdrNote === 'function') fdrNote('마스트 범핑 — 로터 허브가 마스트를 쳤다', 'err'); } catch (e) { _swallow(e); }
-  S.running = false;
-  try { updateFlyBtns(); } catch (e) { _swallow(e); }
-  try {
-    uiAlert('MAST BUMPING — 저중력 상태에서 롤을 사이클릭으로 바로잡으려 했거나 오른쪽 롤이 커져 로터 허브가 마스트를 쳤습니다(실기에서는 치명적).\n\n' +
-      '회복 순서: ① 사이클릭을 부드럽게 뒤로 — 하중(G)을 먼저 되찾는다  ② 그다음 롤을 바로잡는다.\n비행이 멈췄습니다 — 다시 시작하려면 ▶ 를 누르십시오.');
-  } catch (e) { _swallow(e); }
 }
 

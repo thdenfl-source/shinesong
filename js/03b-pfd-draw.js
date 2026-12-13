@@ -305,7 +305,6 @@ function drawAI(x, y, w, h) {
           // OEI 정격 남은 시간은 SYSTEM 창 NG 옆(18-system.js · drawOeiVert)
           if (simEngTrng) warns.push([`ENG ${simEngFail} TRNG`, '#00e5ff']);   // 상부 콘솔 TRAINING 으로 든 OEI 훈련
         } else if (simEng === 0) warns.push([simEngSt[1] === 'OFF' && simEngSt[2] === 'OFF' ? 'ENG OFF' : 'ENG IDLE', '#ff3030']);
-        if (simVrsOn()) warns.push(['VRS', '#ff3030']);
         if (simOverVne()) warns.push(['VNE', '#ff3030']);
         warns.push(...aeroWarns());   // G · 사이클릭 한계 · 자동회전 속도(14d-simaero.js)
       }

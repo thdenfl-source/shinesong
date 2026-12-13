@@ -9,7 +9,7 @@ export async function run(page, t) {
     const o = {};
     // ① 조정값 — 다른 파일이 TUNE 을 읽는다
     //   (Bell W&B 팔 길이 B206_ARM 은 Bell 계기판 파일(25 — Bell · R22 에서만 읽힌다)에 있어 아래 Bell 탭에서 본다)
-    o.tune = B206P === TUNE.b206Perf && LOWG_N === TUNE.lowg.n && VRS_KT === TUNE.vrs.kt && Object.keys(tuneDiff()).length === 0;
+    o.tune = B206P === TUNE.b206Perf && LTE_YAW === TUNE.lte.yaw && Object.keys(tuneDiff()).length === 0;
     // ② 타이머 하나로 — 200ms 이상은 한 박자에서 · 한 작업의 예외가 다른 작업을 막지 않는다
     let a = 0, b = 0; const oe = window.onerror; window.onerror = () => true;
     const ia = setInterval(() => { a++; }, 250), ib = setInterval(() => { b++; throw new Error('검사용 예외'); }, 250);
@@ -93,5 +93,5 @@ export async function run(page, t) {
   t.ok(Math.abs(B.len - 11.8) < 0.3 && Math.abs(B.rotorD - 10.16) < 0.1 && B.blades === 2 && B.tailY < 0 && B.width < 2.2 && Math.abs(B.z0) < 0.05 && B.acLen === 12,
     `Bell 3D 모형 — 전장 ${B.len.toFixed(2)}m · 주로터 ${B.rotorD.toFixed(2)}m 2날개 · 꼬리로터 왼쪽 · 스키드 폭 ${B.width.toFixed(2)}m · 바닥 0m`);
   t.ok(B.ase && B.hf, 'Bell — ASE(안정화) · HOVER FOLLOW 가 돌지 않는다(AFCS 없는 기체)');
-  t.ok(A.tune && B.arm, '조정값 — 성능 · W&B · 저중력 · VRS 가 00-params.js(TUNE) 한곳에서 온다');
+  t.ok(A.tune && B.arm, '조정값 — 성능 · W&B · LTE 가 00-params.js(TUNE) 한곳에서 온다');
 }
