@@ -127,7 +127,7 @@ export async function run(page, t) {
     await p.click('#mt-wrap [data-mt="tab:vb"]');
     const [png] = await Promise.all([p.waitForEvent('download', { timeout: 45000 }), p.click('#mt-wrap [data-mt="snap"]')]);
     const wh = pngWH(fs.readFileSync(await png.path()));
-    t.ok(/^HUMS_KUH-1001-2026-11-11-.*_진동\.png$/.test(png.suggestedFilename()) && wh && wh[0] >= 1000 && wh[1] >= 800, `진동 탭 그림 — ${png.suggestedFilename()} (${wh && wh.join('×')})`);
+    t.ok(/^HUMS_KCG-B521-2026-11-11-.*_진동\.png$/.test(png.suggestedFilename()) && wh && wh[0] >= 1000 && wh[1] >= 800, `진동 탭 그림 — ${png.suggestedFilename()} (${wh && wh.join('×')})`);
     t.eq(errs.join(' | '), '', '페이지 오류 없음');
   } finally { await p.close(); }
 }

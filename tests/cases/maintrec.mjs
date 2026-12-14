@@ -38,7 +38,7 @@ export async function run(page, t) {
       return { names, kind: J.kind, ac: J.ac, id: J.sum && J.sum.id === F.id, tgt: J.sum && J.sum.eng[0].b[60].tgt, txt: window.__fd.files.get(names[0]) || '',
         btn: document.querySelector('#mt-wrap [data-mt="save"]').textContent, opt: document.querySelector('#mt-wrap select[data-mtsel="f"] option:checked').textContent, msg: document.getElementById('mt-msg').textContent };
     });
-    t.ok(b.names.length === 1 && /^HUMS_KUH-1001_20261202_\d{6}\.json$/.test(b.names[0]) && b.kind === 'mt-flight' && b.ac === 'aw189' && b.id && b.tgt === 564,
+    t.ok(b.names.length === 1 && /^HUMS_KCG-B521_20261202_\d{6}\.json$/.test(b.names[0]) && b.kind === 'mt-flight' && b.ac === 'aw189' && b.id && b.tgt === 564,
       `기록 폴더에 파일 하나 — ${b.names[0]} · ${b.kind} · TOT ${b.tgt}°C`);
     t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(b.txt) && b.txt.length < 5000, `기록 파일에는 위치 · 원자료가 없다(${b.txt.length}자)`);
     t.ok(/기록됨/.test(b.btn) && /^✓ /.test(b.opt) && /HUMS 기록/.test(b.msg) && /엔진 추세/.test(b.msg), `저장하면 ✓ 기록됨 · 비행 고르기에 ✓ · 알림 "${b.msg}"`);
@@ -91,7 +91,7 @@ export async function run(page, t) {
     await load(p, { ses: 10, day: [2026, 12, 8] });
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#mt-wrap [data-mt="save"]')]);
     const rec = fs.readFileSync(await dl.path(), 'utf8'), R = JSON.parse(rec);
-    t.ok(/^HUMS_KUH-1001_20261208_\d{6}\.json$/.test(dl.suggestedFilename()) && R.kind === 'mt-flight' && R.sum && R.sum.ses === 10,
+    t.ok(/^HUMS_KCG-B521_20261208_\d{6}\.json$/.test(dl.suggestedFilename()) && R.kind === 'mt-flight' && R.sum && R.sum.ses === 10,
       `폴더를 못 쓰면 기록 파일을 내려받는다 — ${dl.suggestedFilename()}`);
     await p.click('#mt-wrap [data-mt="tab:tr"]');
     const g = await p.evaluate(() => ({ bar: document.querySelector('#mt-wrap .mt-rec').textContent, n: mtTrendAll().length }));
@@ -108,7 +108,7 @@ export async function run(page, t) {
     await p.click('#mt-wrap [data-mt="tab:ex"]');
     const [png] = await Promise.all([p.waitForEvent('download', { timeout: 45000 }), p.click('#mt-wrap [data-mt="snap"]')]);
     const wh = pngWH(fs.readFileSync(await png.path()));
-    t.ok(/^HUMS_KUH-1001-2026-12-08-09-30-10_한계-초과\.png$/.test(png.suggestedFilename()) && wh && wh[0] >= 1000 && wh[1] >= 300,
+    t.ok(/^HUMS_KCG-B521-2026-12-08-09-30-10_한계-초과\.png$/.test(png.suggestedFilename()) && wh && wh[0] >= 1000 && wh[1] >= 300,
       `한계 · 초과 탭 → ${png.suggestedFilename()} (${wh && wh.join('×')})`);
     await until(p, () => !!document.querySelector('#mt-msg [data-mt="share"]'), null, 5000);
     await p.click('#mt-msg [data-mt="share"]');
@@ -117,7 +117,7 @@ export async function run(page, t) {
     await p.click('#mt-wrap [data-mt="tab:tr"]');
     const [png2] = await Promise.all([p.waitForEvent('download', { timeout: 45000 }), p.click('#mt-wrap [data-mt="snap"]')]);
     const wh2 = pngWH(fs.readFileSync(await png2.path()));
-    t.ok(/^HUMS_기체-KUH-1001-저장한-비행_엔진-추세\.png$/.test(png2.suggestedFilename()) && wh2 && wh2[0] >= 1000 && wh2[1] >= 600, `엔진 추세 탭도 그림으로 — ${png2.suggestedFilename()} (${wh2 && wh2.join('×')})`);
+    t.ok(/^HUMS_기체-KCG-B521-저장한-비행_엔진-추세\.png$/.test(png2.suggestedFilename()) && wh2 && wh2[0] >= 1000 && wh2[1] >= 600, `엔진 추세 탭도 그림으로 — ${png2.suggestedFilename()} (${wh2 && wh2.join('×')})`);
     t.ok(!wh || full.sh <= full.ch + 2 || wh[1] >= full.sh, `화면에서 넘치는 탭도 끝까지 담는다(내용 ${full.sh}px · 그림 ${wh && wh[1]}px)`);
     t.eq(errs.join(' | '), '', '페이지 오류 없음');
   } finally { await p.close(); }

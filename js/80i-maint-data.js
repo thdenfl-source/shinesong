@@ -291,18 +291,18 @@
   // all — 저장한 비행까지(내려받는 백업) · 아니면 설정만(기록 폴더의 HUMS_설정.json)
   const MI_BK_V = 1;   // 관리 7 — 백업 형식 번호(모양을 바꾸면 올리고 mtBkApply 에서 옛 모양을 옮긴다)
   function mtBkMake(all) {
-    const o = { kind: all ? 'mt-backup' : 'mt-cfg', v: MI_BK_V, made: new Date().toISOString(), hours: lsJson(MT_HR_KEY, {}) || {}, cfg: mtCfg(), eval: mtEvalAll(), rtb: lsJson(MV_RTB_KEY, null) };
+    const o = { kind: all ? 'mt-backup' : 'mt-cfg', v: MI_BK_V, made: new Date().toISOString(), hours: lsJson(MT_HR_KEY, {}) || {}, cfg: mtCfg(), eval: mtEvalAll(), rtb: lsJson(MV_RTB_KEY, null), fleet: lsJson(MT_FLEET_KEY, null) };
     if (all) o.trend = mtTrendAll();
     return o;
   }
-  const _miBkKey = o => JSON.stringify([o.hours || {}, o.cfg || {}, o.eval || {}, _miObj(o.rtb) ? o.rtb : null]);
-  const _miBkEmpty = o => !Object.keys(o.hours).length && !Object.keys(o.cfg).length && !Object.keys(o.eval).length && !_miObj(o.rtb);
+  const _miBkKey = o => JSON.stringify([o.hours || {}, o.cfg || {}, o.eval || {}, _miObj(o.rtb) ? o.rtb : null, _miObj(o.fleet) ? o.fleet : null]);
+  const _miBkEmpty = o => !Object.keys(o.hours).length && !Object.keys(o.cfg).length && !Object.keys(o.eval).length && !_miObj(o.rtb) && !_miObj(o.fleet);
   // 백업 · 설정을 이 기기에 — win: 파일 값이 먼저(직접 고른 백업) · 아니면 이 기기에 없는 것만 채운다(기록 폴더를 열 때)
   //   → 들인 수 { hours, cfg, eval, rtb } · 백업이 아니면 null(저장한 비행은 mtTrendImport 가 읽는다)
   function mtBkApply(o, win) {
     if (!_miObj(o) || (o.kind !== 'mt-backup' && o.kind !== 'mt-cfg')) return null;
     if ((+o.v || 1) > MI_BK_V) { uiToast('새 판에서 만든 HUMS 백업이라 설정은 들이지 않았습니다 — 페이지를 새로 고친 뒤 다시 불러오세요', 'warn', 7000); return null; }
-    const n = { hours: 0, cfg: 0, eval: 0, rtb: 0 };
+    const n = { hours: 0, cfg: 0, eval: 0, rtb: 0, fleet: 0 };
     if (_miObj(o.hours)) {
       const cur = lsJson(MT_HR_KEY, {}) || {};
       for (const [t, E] of Object.entries(o.hours)) if (_miObj(E) && (win || !_miObj(cur[t]))) { cur[t] = E; n.hours++; }
@@ -318,6 +318,11 @@
       if (n.eval) lsSetJson(MG_EVAL_KEY, cur);
     }
     if (_miObj(o.rtb) && (win || !_miObj(lsJson(MV_RTB_KEY, null)))) { lsSetJson(MV_RTB_KEY, o.rtb); n.rtb = 1; }
+    if (_miObj(o.fleet)) {   // 호기 목록(80b mtFleet) — 기종마다
+      const cur = lsJson(MT_FLEET_KEY, {}) || {};
+      for (const [ac, E] of Object.entries(o.fleet)) if (_miObj(E) && Array.isArray(E.list) && (win || !_miObj(cur[ac]))) { cur[ac] = { list: E.list.filter(t => typeof t === 'string' && t.trim()), cur: typeof E.cur === 'string' ? E.cur : '' }; n.fleet++; }
+      if (n.fleet) lsSetJson(MT_FLEET_KEY, cur);
+    }
     if (n.cfg) _mtReanalyze();
     return n;
   }
@@ -351,7 +356,7 @@
     const o = mtBkMake(true), d = _mtRec.dir, on = !!d && _mtRec.perm === 'granted';
     return `<div class="mt-card"><h3>💾 백업 하나로</h3><div class="mt-kv">
       <span>저장한 비행</span><div>${o.trend.length}개</div><span>⏱ 비행시간</span><div>기체 ${Object.keys(o.hours).length}대(누계 · 점검)</div>
-      <span>⚙ 기준</span><div>바꾼 값 ${Object.keys(o.cfg).length}개</div><span>🎓 평가</span><div>${Object.keys(o.eval).length}개</div><span>🎯 RTB</span><div>${_miObj(o.rtb) ? '설정 있음' : '—'}</div></div>
+      <span>⚙ 기준</span><div>바꾼 값 ${Object.keys(o.cfg).length}개</div><span>🎓 평가</span><div>${Object.keys(o.eval).length}개</div><span>🎯 RTB</span><div>${_miObj(o.rtb) ? '설정 있음' : '—'}</div><span>🛩 호기</span><div>${_miObj(o.fleet) ? Object.values(o.fleet).reduce((n, E) => n + ((E && E.list) || []).length, 0) + '대' : '처음 목록'}</div></div>
     <div class="rp-acts">${_miBtn('bk', '💾 백업 파일 저장', 'mt-hot')}${_miBtn('load', '📂 백업 · 기록 불러오기')}</div>
     <div class="mt-note">${on ? `기록 폴더 <b>${escHtml(d.name)}</b> 에 ${MT_BK_FILE} 이 함께 남습니다(설정을 바꿀 때마다) — 다른 컴퓨터에서 이 폴더를 고르면 비행 기록과 설정이 모두 돌아옵니다.`
         : '📉 엔진 추세에서 기록 폴더를 고르면 설정도 그 폴더(HUMS_설정.json)에 함께 남아 폴더 하나가 곧 백업이 됩니다.'}

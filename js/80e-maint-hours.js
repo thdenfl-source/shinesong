@@ -127,8 +127,9 @@
     const lg = mtLogLegs(F);   // HUMS 가 스스로 적은 이착륙(STATUS.HSD — 80h-maint-report.js)과 견줌
     const lgNote = !lg ? '' : `<div class="mt-note">HUMS 자체 기록(STATUS) — 이륙 ${lg.to} · 착륙 ${lg.ld}회 ${lg.ld === r.min.ldg ? '<span class="mt-ok">· 분석과 같음 ✓</span>' : `<span class="mt-cau">· 분석(착륙 ${r.min.ldg}회)과 다릅니다 — 기록부와 맞춰 보세요</span>`}</div>`;
     // 열어 둔 비행이 여럿이면 — 비행마다 · 합(반영 차례를 보기 쉽게)
-    const many = _mt.F.length > 1 ? (() => {
-      const L = _mt.F.map(f => ({ f, r: mtHrOf(f), on: _mtHrE(f.tail).done.includes(f.id) })), sum = k => L.reduce((s, x) => s + x.r.min[k], 0);
+    const same = _mt.F.filter(f => f.tail === F.tail);   // 같은 호기의 열어 둔 비행만
+    const many = same.length > 1 ? (() => {
+      const L = same.map(f => ({ f, r: mtHrOf(f), on: _mtHrE(f.tail).done.includes(f.id) })), sum = k => L.reduce((s, x) => s + x.r.min[k], 0);
       return `<div class="mt-card wide"><h3>열어 둔 비행 ${L.length}개</h3><div class="mt-scroll"><table class="mt-nw"><tr><th>비행</th><th class="n">OH</th><th class="n">FH</th><th class="n">Landing</th><th class="n">시동 1 · 2</th><th>누계</th></tr>
       ${L.map(x => `<tr><td>${x.f === F ? '▶ <b>' + escHtml(x.f.name) + '</b>' : escHtml(x.f.name)}</td><td class="n">${mtHm(x.r.min.oh)}</td><td class="n">${mtHm(x.r.min.fh)}</td><td class="n">${x.r.min.ldg}</td><td class="n">${x.r.cyc[0].st} · ${x.r.cyc[1].st}</td><td>${x.on ? '✓ 반영함' : '—'}</td></tr>`).join('')}
       <tr><th>합</th><th class="n">${mtHm(sum('oh'))}</th><th class="n">${mtHm(sum('fh'))}</th><th class="n">${sum('ldg')}</th><th class="n">${L.reduce((s, x) => s + x.r.cyc[0].st, 0)} · ${L.reduce((s, x) => s + x.r.cyc[1].st, 0)}</th><th></th></tr></table></div>
