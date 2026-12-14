@@ -262,16 +262,39 @@ function humsCfgFake() {
   return u8;
 }
 // ── js/80c-maint-rec.js ──
-// 가짜 기록 폴더(File System Access 의 폴더 손잡이 모양) — 💾 기록 저장 · 다시 읽기 · 지우기를 디스크 없이 본다. files: 이름 → 글
+// 가짜 기록 폴더(File System Access 의 폴더 손잡이 모양 · 하위 폴더도) — 💾 기록 저장 · 다시 읽기 · 지우기를 디스크 없이 본다.
+//   files: 폴더 안 자리(예: 'KCG-B521/2026-12-02/HUMS_….json') → 글(글로 쓴 것) · Blob(압축 자료) · dirs: 만든 하위 폴더 자리
 function mtFakeDir(name = 'HUMS 기록') {
-  const files = new Map();
-  const fh = n => ({ kind: 'file', name: n, getFile: async () => new File([files.get(n) || ''], n),
-    createWritable: async () => { let buf = ''; return { write: async d => { buf += typeof d === 'string' ? d : await new Response(d).text(); }, close: async () => { files.set(n, buf); } }; } });
-  return { kind: 'directory', name, files,
-    getFileHandle: async (n, o) => { if (!files.has(n)) { if (!(o && o.create)) throw new DOMException('없음', 'NotFoundError'); files.set(n, ''); } return fh(n); },
-    removeEntry: async n => { if (!files.delete(n)) throw new DOMException('없음', 'NotFoundError'); },
-    values: async function* () { for (const n of [...files.keys()]) yield fh(n); },
-    queryPermission: async () => 'granted', requestPermission: async () => 'granted' };
+  const files = new Map(), dirs = new Set();
+  const kids = pre => {
+    const f = [], d = new Set();
+    for (const k of files.keys()) if (k.startsWith(pre)) { const r = k.slice(pre.length), i = r.indexOf('/'); if (i < 0) f.push(r); else d.add(r.slice(0, i)); }
+    for (const k of dirs) if (k.startsWith(pre)) { const r = k.slice(pre.length); if (r && !r.includes('/')) d.add(r); }
+    return { f, d: [...d] };
+  };
+  const base = p => p.slice(p.lastIndexOf('/') + 1);
+  const fh = p => ({ kind: 'file', name: base(p), getFile: async () => new File([files.get(p) ?? ''], base(p)),
+    createWritable: async () => { const parts = []; return { write: async d => { parts.push(d); }, close: async () => { files.set(p, parts.every(x => typeof x === 'string') ? parts.join('') : new Blob(parts)); } }; } });
+  const dh = (pre, nm) => ({ kind: 'directory', name: nm,
+    getFileHandle: async (n, o) => { const p = pre + n; if (!files.has(p)) { if (!(o && o.create)) throw new DOMException('없음', 'NotFoundError'); files.set(p, ''); } return fh(p); },
+    getDirectoryHandle: async (n, o) => { if (!kids(pre).d.includes(n)) { if (!(o && o.create)) throw new DOMException('없음', 'NotFoundError'); dirs.add(pre + n); } return dh(pre + n + '/', n); },
+    removeEntry: async (n, o) => {
+      const p = pre + n; if (files.delete(p)) return;
+      if (!kids(pre).d.includes(n)) throw new DOMException('없음', 'NotFoundError');
+      const sub = kids(p + '/'); if ((sub.f.length || sub.d.length) && !(o && o.recursive)) throw new DOMException('비어 있지 않음', 'InvalidModificationError');
+      for (const k of [...files.keys()]) if (k.startsWith(p + '/')) files.delete(k);
+      for (const k of [...dirs]) if (k === p || k.startsWith(p + '/')) dirs.delete(k);
+    },
+    values: async function* () { const { f, d } = kids(pre); for (const n of d) yield dh(pre + n + '/', n); for (const n of f) yield fh(pre + n); },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted' });
+  const root = dh('', name); root.files = files; root.dirs = dirs;
+  return root;
+}
+// 가짜 기록 폴더의 요약 파일(.json — 설정 백업 빼고) 자리들
+function mtFakeRecs(fd) { return [...fd.files.keys()].filter(k => /\.json$/.test(k) && !/(^|\/)HUMS_설정\.json$/.test(k)); }
+// 이 기기 보관함(IndexedDB mtStore)을 비운다 — 검사마다 깨끗하게
+async function mtStoreWipe() {
+  await new Promise(ok => { const q = indexedDB.deleteDatabase('mtStore'); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
 }
 
 // ── js/33-train4.js ──

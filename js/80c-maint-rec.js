@@ -1,8 +1,9 @@
 'use strict';
 // ══ 🔧 MAINTENANCE — 기록 저장(이 컴퓨터) · 탭 그림 내보내기 ══
-// 기록 — HUMS 를 열어 확인한 뒤 💾 기록 저장을 누르면 그 비행의 요약(날짜 · 기체 번호 · 엔진 값 · 사건 수 · 점수 — 위치 · 원자료 없음)을
-//   이 컴퓨터에 파일로 남기고 📉 엔진 추세에 넣는다(80-maint.js mtSummary · mtTrendPutAll). 추세는 저장한 비행으로만 만든다.
-//   · 크롬 · 엣지(PC) — 처음 한 번 '기록 폴더'를 고르면 비행마다 HUMS_기체_날짜_시각.json 을 그 폴더에 쓴다(같은 비행은 같은 파일에 덮어쓴다).
+// 기록 — HUMS 를 열면 비행마다 저절로(80j-maint-store.js mtStoreSave) 이 기기 보관함 · 기록 폴더에 저장하고 요약(날짜 · 기체 번호 · 엔진 값 · 사건 수 · 점수)을
+//   📉 엔진 추세에 넣는다(80-maint.js mtSummary · mtTrendPutAll). 💾 기록 저장은 다시 저장 · 폴더 고르기 · 허용 다시 주기 · 요약 파일 내려받기.
+//   · 크롬 · 엣지(PC) — 처음 한 번 '기록 폴더'를 고르면 비행마다 HUMS_기체_날짜_시각.json(요약 — 위치 · 원자료 없음)을 그 폴더에 쓴다(같은 비행은 같은 파일에 덮어쓴다).
+//     폴더 안은 호기/날짜/ 로 나눈다 — 요약(.json) 옆에 비행 자료 전체(.hums.gz — 80j-maint-store.js 보관함 · 📅 기록 조회로 다시 연다).
 //     폴더 손잡이는 이 브라우저 IndexedDB(mtRec)에 두고, 다음에 열면 폴더의 기록 파일을 모두 읽어 추세를 다시 맞춘다
 //     (브라우저가 허용을 잊었으면 📉 엔진 추세의 🔓 폴더 열기를 한 번 누른다 — 누름 없이는 허용을 물을 수 없다).
 //   · 폴더에 직접 쓰지 못하는 브라우저(사파리 · 파이어폭스 · 휴대 기기) — 기록 파일(.json)을 내려받는다. 모아 둔 파일은 📂 기록 파일 불러오기로 다시 읽는다.
@@ -19,12 +20,16 @@
 `);
 
   const MT_BK_FILE = 'HUMS_설정.json';   // 기록 폴더의 설정 백업(⏱ 누계 · ⚙ 기준 · 🎓 평가 · 🎯 RTB) — 80i-maint-data.js mtBkSync · mtBkRead
-  const _mtRec = { dir: null, perm: '', names: new Set(), tried: false, busy: false, last: null, del: '', delT: 0 };
+  const _mtRec = { dir: null, perm: '', names: new Set(), data: new Map(), tried: false, busy: false, last: null, del: '', delT: 0 };   // names: 요약 파일(폴더 안 자리) · data: 비행 id → 자료 파일 { fh, path, sum, ac }
   const mtRecCanDir = () => typeof window.showDirectoryPicker === 'function';
   // 한국 시각(HUMS 기본 시간대 · 엔진 추세 표와 같게) 날짜_시각
   const _mtRecStamp = t => { const d = new Date(t + 9 * 3600e3).toISOString(); return d.slice(0, 10).replace(/-/g, '') + '_' + d.slice(11, 19).replace(/:/g, ''); };
   const _mtRecSafe = s => String(s || '').replace(/[^\w가-힣-]+/g, '-').replace(/^-+|-+$/g, '');
   function mtRecName(s) { return `HUMS_${_mtRecSafe(s.tail) || '기체'}_${_mtRecStamp(s.t0)}.json`; }
+  const mtRecDay = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜 YYYY-MM-DD
+  // 기록 폴더 안 자리 — 호기/날짜/HUMS_호기_날짜_시각.json(요약) · 같은 이름 .hums.gz(비행 자료 전체)
+  function mtRecPath(s) { const name = mtRecName(s); return { sub: [_mtRecSafe(s.tail) || '기체', mtRecDay(s.t0)], name, data: name.replace(/\.json$/, '.hums.gz') }; }
+  async function _mtRecSub(dir, sub, create) { let d = dir; for (const n of sub) d = await d.getDirectoryHandle(n, { create }); return d; }
 
   // ── 폴더 손잡이(IndexedDB) — v 를 주지 않으면 읽기 · null 이면 지우기 ──
   function _mtRecKv(k, v) {
@@ -47,18 +52,20 @@
     try { const o = { mode: 'readwrite' }; let p = await h.queryPermission(o); if (p !== 'granted' && ask) p = await h.requestPermission(o); return p; }
     catch (e) { _swallow(e); return 'denied'; }
   }
-  // 열 때 한 번 — 지난번 기록 폴더가 있고 허용이 살아 있으면 읽는다(없으면 📉 엔진 추세에 🔓 폴더 열기)
+  // 열 때 한 번(🔧 MAINTENANCE 로 들어올 때) — 지난번 기록 폴더를 다시 잇는다: 허용이 살아 있거나, 방금 누른 손짓이 남아 있으면 허용을 물어 읽는다
+  //   (못 물으면 📅 기록 조회 · 📉 엔진 추세에 🔓 폴더 열기 — 이 기기 보관함은 허용 없이 늘 읽힌다)
   async function mtRecInit() {
     if (_mtRec.tried || !mtRecCanDir()) return; _mtRec.tried = true;
     const h = await _mtRecKv('dir'); if (!h || h.kind !== 'directory' || _mtRec.dir) return;
-    _mtRec.dir = h; _mtRec.perm = await _mtRecPerm(h, false);
-    if (_mtRec.perm === 'granted') await mtRecRead(); else if (_mtWin.isOpen() && _mt.tab === 'tr') _mtBody();
+    const act = !!(navigator.userActivation && navigator.userActivation.isActive);
+    _mtRec.dir = h; _mtRec.perm = await _mtRecPerm(h, act);
+    if (_mtRec.perm === 'granted') await mtRecRead(); else if (_mtWin.isOpen() && (_mt.tab === 'tr' || _mt.tab === 'ar')) _mtBody();
   }
   // 기록 폴더 고르기 — 고르면 그 폴더의 기록을 읽는다 · 그만두면 null · 폴더를 못 쓰는 곳이면 undefined(→ 내려받기)
   async function mtRecPick() {
     let h; try { h = await window.showDirectoryPicker({ id: 'hums-rec', mode: 'readwrite' }); }
     catch (e) { if (e && e.name === 'AbortError') return null; _swallow(e); return undefined; }
-    _mtRec.dir = h; _mtRec.perm = 'granted'; _mtRec.names.clear(); _mtRecKv('dir', h);
+    _mtRec.dir = h; _mtRec.perm = 'granted'; _mtRec.names.clear(); _mtRec.data.clear(); _mtRecKv('dir', h);
     await mtRecRead();
     return h;
   }
@@ -68,51 +75,90 @@
     if (_mtRec.dir) { _mtRec.perm = await _mtRecPerm(_mtRec.dir, true); if (_mtRec.perm === 'granted') return _mtRec.dir; }
     return mtRecPick();
   }
-  // 폴더의 기록 파일(.json)을 모두 읽어 엔진 추세에 맞춘다 → 읽은 비행 수(못 읽으면 −1)
+  // 폴더의 기록 파일(.json — 맨 위의 예전 파일 · 호기/날짜/ 아래)을 모두 읽어 엔진 추세에 맞추고, 비행 자료(.hums.gz)는 자리만 기억한다(열 때 읽는다)
+  //   → 읽은 비행 수(못 읽으면 −1) · 끝에 이 기기 보관함에만 있는 비행을 폴더에도 쓴다(80j mtStoreDirSync)
+  async function _mtRecWalk(d, rel, L, names, data, depth) {
+    const js = new Map(), gz = [];
+    for await (const h of d.values()) {
+      if (h.kind === 'directory') { if (depth < 2) await _mtRecWalk(h, rel + h.name + '/', L, names, data, depth + 1); continue; }
+      if (/\.hums\.gz$/i.test(h.name)) { gz.push(h); continue; }
+      if (!/\.json$/i.test(h.name)) continue;
+      if (!depth && h.name === MT_BK_FILE) { try { mtBkRead(await (await h.getFile()).text()); } catch (e) { _swallow(e); } continue; }   // 설정 — 이 기기에 없는 것만 채운다
+      let txt = '', r = null; try { txt = await (await h.getFile()).text(); r = mtRecParse(txt); } catch (e) { _swallow(e); }
+      if (!r || !r.length) continue;
+      names.add(rel + h.name); L.push(...r);
+      if (r.length === 1) { let ac = ''; try { ac = JSON.parse(txt).ac || ''; } catch (e) { _swallow(e); } js.set(h.name.replace(/\.json$/i, ''), { sum: r[0], ac }); }
+    }
+    for (const h of gz) { const j = js.get(h.name.replace(/\.hums\.gz$/i, '')); if (j) data.set(j.sum.id, { fh: h, path: rel + h.name, sum: j.sum, ac: j.ac }); }
+  }
   async function mtRecRead() {
     const d = _mtRec.dir; if (!d || _mtRec.perm !== 'granted') return -1;
-    const L = [], names = new Set();
-    try {
-      for await (const h of d.values()) {
-        if (h.kind !== 'file' || !/\.json$/i.test(h.name)) continue;
-        if (h.name === MT_BK_FILE) { try { mtBkRead(await (await h.getFile()).text()); } catch (e) { _swallow(e); } continue; }   // 설정 — 이 기기에 없는 것만 채운다
-        let r = null; try { r = mtRecParse(await (await h.getFile()).text()); } catch (e) { _swallow(e); }
-        if (r && r.length) { names.add(h.name); L.push(...r); }
-      }
-    } catch (e) { _swallow(e); _mtSay('기록 폴더를 읽지 못했습니다 — ' + e.message, true); return -1; }
-    _mtRec.names = names;
+    const L = [], names = new Set(), data = new Map();
+    try { await _mtRecWalk(d, '', L, names, data, 0); }
+    catch (e) { _swallow(e); _mtSay('기록 폴더를 읽지 못했습니다 — ' + e.message, true); return -1; }
+    _mtRec.names = names; _mtRec.data = data;
     if (L.length) mtTrendPutAll(L);
+    try { await mtStoreDirSync(); } catch (e) { _swallow(e); }
     if (_mtWin.isOpen()) _mtRender();
     return L.length;
   }
-  async function _mtRecWrite(dir, name, txt) {
+  async function _mtRecWrite(dir, name, data) {
     const fh = await dir.getFileHandle(name, { create: true }), ws = await fh.createWritable();
-    await ws.write(txt); await ws.close(); _mtRec.names.add(name);
+    await ws.write(data); await ws.close(); return fh;
+  }
+  // 비행 하나를 기록 폴더의 호기/날짜/ 에 — 요약(rec · .json) + 자료(blob · .hums.gz · 있으면)
+  async function mtRecPut(dir, rec, blob) {
+    const P = mtRecPath(rec.sum), d = await _mtRecSub(dir, P.sub, true), rel = P.sub.join('/') + '/';
+    await _mtRecWrite(d, P.name, JSON.stringify(rec, null, 1)); _mtRec.names.add(rel + P.name);
+    if (blob) _mtRec.data.set(rec.sum.id, { fh: await _mtRecWrite(d, P.data, blob), path: rel + P.data, sum: rec.sum, ac: rec.ac });
+  }
+  // 기록 폴더에서 비행 하나 지우기(요약 · 자료 · 맨 위의 예전 파일 · 비면 날짜 · 호기 폴더도) → 지웠나
+  async function _mtRecRm(s) {
+    const d = _mtRec.dir; if (!d || _mtRec.perm !== 'granted') return false;
+    const P = mtRecPath(s), rm = async (h, n) => { try { await h.removeEntry(n); return true; } catch (e) { if (!e || (e.name !== 'NotFoundError' && e.name !== 'InvalidModificationError')) _swallow(e); return false; } };
+    let ok = false;
+    try {
+      const t = await _mtRecSub(d, P.sub.slice(0, 1), false), sd = await t.getDirectoryHandle(P.sub[1]);
+      ok = await rm(sd, P.name); if (await rm(sd, P.data)) ok = true;
+      if (await rm(t, P.sub[1])) await rm(d, P.sub[0]);   // 빈 폴더만 지워진다(안에 다른 비행이 있으면 그대로)
+    } catch (e) { if (!e || e.name !== 'NotFoundError') _swallow(e); }
+    if (await rm(d, P.name)) ok = true;
+    _mtRec.names.delete(P.sub.join('/') + '/' + P.name); _mtRec.names.delete(P.name); _mtRec.data.delete(s.id);
+    return ok;
+  }
+  // 이미 허용된 기록 폴더(저절로 저장 — 묻지 않는다) · 💾 누름이면 묻거나 고르게 한다
+  async function mtRecDirNow() {
+    if (!_mtRec.dir) return undefined;
+    if (_mtRec.perm !== 'granted') _mtRec.perm = await _mtRecPerm(_mtRec.dir, false);
+    return _mtRec.perm === 'granted' ? _mtRec.dir : undefined;
+  }
+  const mtRecDirAsk = () => _mtRecDirGet();
+  // 기록 폴더에만 있는 비행 자료 파일(열 때 — 허용이 없으면 묻는다)
+  async function mtRecDataFile(id) {
+    const x = _mtRec.data.get(id); if (!x || !_mtRec.dir) return null;
+    if (_mtRec.perm !== 'granted') _mtRec.perm = await _mtRecPerm(_mtRec.dir, true);
+    return _mtRec.perm === 'granted' ? x.fh.getFile() : null;
   }
 
-  // ── 💾 기록 저장 — 비행들(F)의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣는다 → 저장한 수 ──
+  // ── 💾 기록 저장 — 비행들(F)을 다시 저장(덮어쓰기)한다: 이 기기 보관함 · 기록 폴더(처음이면 고르게 한다) · 엔진 추세 → 저장한 수 ──
+  //   HUMS 를 열면 저절로 저장된다(80b _mtLoad → 80j mtStoreSave) — 이 단추는 폴더를 고르거나 · 허용을 다시 주거나 · 요약 파일을 내려받을 때
   async function mtRecSave(Fs) {
     Fs = (Fs || []).filter(F => F && F.sum); if (!Fs.length || _mtRec.busy) return 0;
     _mtRec.busy = true;
     try {
-      const now = new Date().toISOString(), recs = Fs.map(F => ({ kind: 'mt-flight', v: 1, ac: _mt.ac, saved: now, sum: F.sum }));
-      const dir = await _mtRecDirGet();
-      if (dir === null) { _mtSay('기록 폴더를 고르지 않아 저장하지 않았습니다 — 다시 💾 기록 저장을 누르세요.', true); return 0; }
-      let where = '';
-      if (dir) {
-        try { for (const r of recs) await _mtRecWrite(dir, mtRecName(r.sum), JSON.stringify(r, null, 1)); where = `이 컴퓨터의 기록 폴더 '${dir.name}'`; await mtBkSync(); }
-        catch (e) { _swallow(e); _mtSay('기록 폴더에 쓰지 못했습니다 — 파일로 내려받습니다(' + e.message + ')', true); }
-      }
-      if (!where) {
-        const one = recs.length === 1;
+      const r = await mtStoreSave(Fs, { ask: true });
+      let where = mtStoreWhere(r);
+      if (r.dir === undefined) {   // 폴더를 못 쓰는 브라우저 · 폴더에 쓰지 못함 — 요약 파일을 내려받는다(다른 기기로 옮길 때)
+        const now = new Date().toISOString(), recs = Fs.map(F => ({ kind: 'mt-flight', v: 1, ac: _mt.ac, saved: now, sum: F.sum })), one = recs.length === 1;
         appDownload(one ? mtRecName(recs[0].sum) : `HUMS_기록_${recs.length}비행_${_mtRecStamp(Date.now())}.json`,
           JSON.stringify(one ? recs[0] : { kind: 'mt-flights', v: 1, list: recs }, null, 1), 'application/json');
-        where = '이 컴퓨터의 내려받기 폴더(파일)';
+        if (!r.idb) mtTrendPutAll(recs.map(x => x.sum));
+        where = (where ? where + ' · ' : '') + '이 컴퓨터의 내려받기 폴더(요약 파일)';
       }
-      mtTrendPutAll(recs.map(r => r.sum));
       _mtRender();
-      _mtSay(`💾 비행 ${recs.length}개 기록을 ${where}에 저장했습니다 — 📉 엔진 추세에 들어갔습니다(위치 · 원자료 없음).`);
-      return recs.length;
+      if (r.dir === null && !r.idb) { _mtSay('기록 폴더를 고르지 않아 저장하지 않았습니다 — 다시 💾 기록 저장을 누르세요.', true); return 0; }
+      _mtSay(`💾 비행 ${Fs.length}개 기록을 ${where}에 저장했습니다 — 📉 엔진 추세 · 📅 기록 조회에 들어갔습니다${r.dir === null ? '(기록 폴더는 고르지 않음)' : ''}${r.err ? ' · ⚠ ' + r.err : ''}.`, !!r.err && !r.idb);
+      return Fs.length;
     } finally { _mtRec.busy = false; }
   }
   // 📂 기록 파일 불러오기(여럿) — 내려받아 모아 둔 기록 · 다른 기기에서 저장한 기록 · 예전 내보내기
@@ -135,28 +181,24 @@
     if (_mtRec.del !== id || Date.now() - _mtRec.delT > 4000) {
       _mtRec.del = id; _mtRec.delT = Date.now();
       if (b) { b.textContent = '지울까요?'; b.classList.add('mt-warn'); }
-      _mtSay('한 번 더 누르면 이 비행 기록을 지웁니다' + (_mtRec.dir && _mtRec.perm === 'granted' ? '(기록 폴더의 파일도)' : '') + '.');
+      _mtSay('한 번 더 누르면 이 비행 기록을 지웁니다(엔진 추세 · 이 기기 보관함' + (_mtRec.dir && _mtRec.perm === 'granted' ? ' · 기록 폴더의 파일도' : '') + ').');
       return false;
     }
     _mtRec.del = '';
-    const s = mtTrendAll().find(x => x.id === id); mtTrendDel(id);
-    let file = false;
-    if (s && _mtRec.dir && _mtRec.perm === 'granted') {
-      const n = mtRecName(s);
-      try { await _mtRec.dir.removeEntry(n); _mtRec.names.delete(n); file = true; } catch (e) { if (!e || e.name !== 'NotFoundError') _swallow(e); }
-    }
-    _mtSay(file ? '비행 기록을 지웠습니다(기록 폴더의 파일도).' : '비행 기록을 엔진 추세에서 지웠습니다.');
-    _mtBody();
+    const s = mtTrendAll().find(x => x.id === id) || mtStoreSum(id); mtTrendDel(id);
+    const file = s ? await _mtRecRm(s) : false, box = await mtStoreDel(id);
+    _mtSay(`비행 기록을 지웠습니다(엔진 추세${box ? ' · 이 기기 보관함' : ''}${file ? ' · 기록 폴더의 파일' : ''}).`);
+    _mtRender();
     return true;
   }
   // 📉 엔진 추세 맨 위 — 기록이 어디에 남는지 · 폴더 고르기 · 다시 읽기 · 허용
   function mtRecBar() {
     const d = _mtRec.dir, b = (k, l, c = '') => `<button type="button" class="mt-btn ${c}" data-mt="rec:${k}">${l}</button>`;
     let s;
-    if (d && _mtRec.perm === 'granted') s = `<span>💾 기록 폴더 <b>${escHtml(d.name)}</b> — 기록 파일 ${_mtRec.names.size}개</span>${b('read', '🔄 다시 읽기')}${b('pick', '📁 폴더 바꾸기')}`;
-    else if (d) s = `<span>💾 기록 폴더 <b>${escHtml(d.name)}</b> — 브라우저를 다시 열어 읽기 허용이 필요합니다</span>${b('open', '🔓 폴더 열기', 'mt-hot')}`;
-    else if (mtRecCanDir()) s = `<span>💾 기록 폴더를 아직 고르지 않았습니다 — 고르면 💾 기록 저장마다 그 폴더에 파일이 남습니다(처음 저장할 때 골라도 됩니다)</span>${b('pick', '📁 기록 폴더 고르기', 'mt-hot')}`;
-    else s = '<span>💾 이 브라우저는 폴더에 직접 쓰지 못해 기록을 파일(.json)로 내려받습니다 — 모아 둔 파일은 📂 기록 파일 불러오기로 다시 읽습니다</span>';
+    if (d && _mtRec.perm === 'granted') s = `<span>📁 기록 폴더 <b>${escHtml(d.name)}</b> — 기록 파일 ${_mtRec.names.size}개 · 비행 자료 ${_mtRec.data.size}개(호기/날짜별)</span>${b('read', '🔄 다시 읽기')}${b('pick', '📁 폴더 바꾸기')}`;
+    else if (d) s = `<span>📁 기록 폴더 <b>${escHtml(d.name)}</b> — 브라우저를 다시 열어 읽기 허용이 필요합니다(그동안 저장한 비행은 이 기기 보관함에 있고, 열면 폴더에도 채웁니다)</span>${b('open', '🔓 폴더 열기', 'mt-hot')}`;
+    else if (mtRecCanDir()) s = `<span>📁 기록 폴더를 아직 고르지 않았습니다 — 고르면 이 기기 보관함과 함께 그 폴더에도 호기/날짜별로 파일이 남습니다(백업 · 다른 브라우저에서 읽기)</span>${b('pick', '📁 기록 폴더 고르기', 'mt-hot')}`;
+    else s = '<span>📁 이 브라우저는 폴더에 직접 쓰지 못합니다 — 비행은 이 기기 보관함(📅 기록 조회)에 저장되고, 💾 기록 저장을 누르면 요약 파일(.json)을 내려받습니다 — 모아 둔 파일은 📂 기록 파일 불러오기로 다시 읽습니다</span>';
     return `<div class="mt-card mt-rec">${s}${b('file', '📂 기록 파일 불러오기')}</div>`;
   }
   async function mtRecClick(v) {
@@ -213,5 +255,5 @@
     try { await navigator.share({ title: f.name, files: [f] }); }
     catch (e) { if (!e || e.name !== 'AbortError') { _swallow(e); _mtSay('공유하지 못했습니다 — 저장한 그림 파일을 직접 보내세요.', true); } }
   }
-  Object.assign(self, { MT_BK_FILE, _mtRec, _mtRecStamp, _mtRecSafe, mtRecInit, mtRecRead, mtRecSave, mtRecFiles, mtRecDel, mtRecBar, mtRecClick, mtSnap, mtSnapShare });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { MT_BK_FILE, _mtRec, _mtRecStamp, _mtRecSafe, mtRecDay, mtRecPath, mtRecPut, mtRecDirNow, mtRecDirAsk, mtRecDataFile, mtRecInit, mtRecRead, mtRecSave, mtRecFiles, mtRecDel, mtRecBar, mtRecClick, mtSnap, mtSnapShare });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

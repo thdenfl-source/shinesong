@@ -133,10 +133,10 @@ export async function run(page, t) {
     await tab(p, 'vb');
     t.ok(/HUMS 설정 L3/.test(await body(p)), '🌀 진동 탭에 HUMS 설정 문턱 판정이 보인다');
 
-    // ── 6 📉 시동 · 정지 품질 — 저장한 비행마다 · 2σ 밖 ⚠ ──
+    // ── 6 📉 시동 · 정지 품질 — 저장한 비행마다 · 2σ 밖 ⚠ (앞에서 연 비행도 저절로 저장되므로 그 뒤 날짜로) ──
     await p.evaluate(async () => {
       const L = [];
-      for (let k = 0; k < 6; k++) { const f = humsFakeMake({ ses: 30 + k, day: [2026, 11, 10 + k], mod: (i, E) => { if (k === 5 && i >= 2 && i < 6) E[0].tgt += 400; } }); L.push(new File([f.u8], `F${k}.HSD`)); }
+      for (let k = 0; k < 6; k++) { const f = humsFakeMake({ ses: 30 + k, day: [2026, 12, 10 + k], mod: (i, E) => { if (k === 5 && i >= 2 && i < 6) E[0].tgt += 400; } }); L.push(new File([f.u8], `F${k}.HSD`)); }
       for (const f of L) { await _mtLoad([new File([f], 'MFLIT.HSD'), new File([humsFakeMake().ident], 'IDENT.HSD')]); await mtRecSave([_mtF()]); }
     });
     await tab(p, 'tr');

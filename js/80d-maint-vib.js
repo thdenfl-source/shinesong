@@ -278,7 +278,7 @@
     return `<div class="mt-card"><h3>🌀 이 비행에는 진동 자료가 없습니다</h3>HUMS 진동 파일(RTBACI.HSD · TRNACI.HSD · ENGACI.HSD)이 함께 들어오지 않았습니다.
       HUMS 폴더를 통째로 묶은 zip 을 여세요 — MFLIT.HSD 만 고르면 비행 자료만 읽힙니다.
       <div class="mt-note">진동 파일에는 HUMS 를 내려받기 전 마지막 비행(세션)만 들어 있어, 한 zip 에 비행이 여럿이면 마지막 비행에만 진동 자료가 붙습니다.
-      비행마다 내려받아 💾 기록 저장을 누르면 주로터 · 꼬리로터 · 구동계 · 엔진 진동이 비행마다 쌓여 추세와 이상 진동을 봅니다.</div></div>`;
+      비행마다 HUMS 를 열면(저절로 저장) 주로터 · 꼬리로터 · 구동계 · 엔진 진동이 비행마다 쌓여 추세와 이상 진동을 봅니다.</div></div>`;
   }
   function _mvFlagHtml(F, E) {
     const nx = E.flags.filter(f => f.lv === 'exc').length, nc = E.flags.length - nx, h = E.hist.length;
