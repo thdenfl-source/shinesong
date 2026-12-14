@@ -92,9 +92,11 @@ export async function run(page, t) {
   await page.evaluate(() => { joyOn = true; kbdShortcuts = true; });
   t.ok(sw[0] === false && sw[1] === true && sw[2] === true, `조종 장치 · 키보드 단축키를 모두 끄면 J 는 쉰다 · 하나만 켜도 돈다 (${sw.join(',')})`);
   page = await reopenApp(page);   // 두 번째로 열 때는 옮길 것이 없다(한 번만)
-  await page.waitForFunction(() => typeof keyRemap === 'object' && typeof switchMode === 'function', null, { timeout: 30000 });
+  //   첫 번째와 같이 조이스틱 파일(옮기기)까지 선 뒤에 본다 · 글쇠 차례는 보지 않는다(같은 표인지만)
+  await page.waitForFunction(() => typeof keyRemap === 'object' && typeof joyBinds === 'object' && typeof switchMode === 'function', null, { timeout: 30000 });
   const M2 = await page.evaluate(() => Object.assign({}, keyRemap.map));
-  t.ok(JSON.stringify(M2) === JSON.stringify(M.map), '다시 열어도 표는 그대로(한 번만 옮긴다)');
+  const sorted = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+  t.ok(sorted(M2) === sorted(M.map), `다시 열어도 표는 그대로(한 번만 옮긴다) (${JSON.stringify(M2)} · 처음 ${JSON.stringify(M.map)})`);
 
   // ── 7 누르는 동안(hold) · 이어서(repeat) — 떼거나 창을 떠나면 놓는다 ──
   await page.evaluate(() => {

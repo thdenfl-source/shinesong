@@ -19,7 +19,7 @@ export async function run(page, t) {
   for (const ac of ['cn235', 'as565', 'aw189']) {
     await Promise.all([page.waitForNavigation({ timeout: 20000 }).catch(() => {}), page.evaluate(() => { window.uiConfirm = () => Promise.resolve(true); goStartScreen(); }).catch(() => {})]);
     await ready();
-    await page.waitForFunction(() => window.gateLocked === true && getComputedStyle(document.getElementById('gate-mode')).display !== 'none', null, { timeout: 15000 }).catch(() => {});
+    const gate = await page.waitForFunction(() => window.gateLocked === true && getComputedStyle(document.getElementById('gate-mode')).display !== 'none', null, { timeout: 15000 }).then(() => true, () => false);
     await page.evaluate(a => document.querySelector(`.gate-ac-btn[data-ac="${a}"]`).click(), ac);
     await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => {}), page.evaluate(() => document.getElementById('gate-mode-cockpit').click())]);
     await ready();
@@ -27,9 +27,10 @@ export async function run(page, t) {
     await until(() => typeof S === 'object' && window.vfrStartDone && window._cockpitOn === true && _soloActive && _soloCurrent === 'm3d', 45000);
     await ready();
     res.push(await page.evaluate(() => ({ ac: AC_TYPE, locked: window.gateLocked, ck: !!window._cockpitOn, solo: _soloActive && _soloCurrent, url: location.search, hand: localStorage.getItem('vfrHandoff'),
-      done: window.vfrStartDone || '-', mode: sessionStorage.getItem('vfrStartMode') || '-' })));
+      done: window.vfrStartDone || '-', mode: sessionStorage.getItem('vfrStartMode') || '-', again: sessionStorage.getItem('vfrChooseAgain') || '-',
+      nav: (performance.getEntriesByType('navigation')[0] || {}).type || '-' })).then(r => Object.assign(r, { gate })));
   }
-  const why = r => r.solo === 'm3d' ? '' : `[잠금 ${r.locked} · 화면 ${r.mode} · 시작 ${r.done} · ck ${r.ck}]`;
+  const why = r => r.solo === 'm3d' ? '' : `[잠금 ${r.locked} · 화면 ${r.mode} · 시작 ${r.done} · ck ${r.ck} · 처음 화면 ${r.gate} · 다시 고르기 ${r.again} · 불러온 길 ${r.nav} · 주소 ${r.url || '-'}]`;
   t.ok(res.every((r, i) => r.ac === ['cn235', 'as565', 'aw189'][i] && !r.locked && r.ck && r.solo === 'm3d' && !/[?&](h|start|ac)=/.test(r.url) && !r.hand),
     `기종을 바꾸며 Cockpit Mode — 세 번 다 그 기종의 Cockpit 으로 · 주소 · 표는 지운다 (${res.map(r => `${r.ac}:${r.solo}${why(r)}`).join(' · ')})`);
   // 주소만으로 흉내 — 잠금이 안 풀린 새 탭

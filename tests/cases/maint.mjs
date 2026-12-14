@@ -72,12 +72,12 @@ export async function run(page, t) {
     t.ok(A.hov.length === 1 && A.hov[0].score === 100 && A.hov[0].r95 < 0.01 && Math.abs(A.hov[0].tq - 66) < 0.01, `제자리 — 흔들림 없음 100점 ${JSON.stringify(A.hov)}`);
     t.ok(A.split[0] === 0 && A.split[1] === 0 && A.split[2] === 160, `TQ 분할 — 공중 두 엔진 160초 · 차 0 ${JSON.stringify(A.split)}`);
     const s0 = A.sum[0] || { eng: [] };
-    t.ok(A.pre === 0 && A.sum.length === 1 && s0.eng[0].b[60].tgt === 564 && s0.eng[0].b[50].tgt === 508 && s0.eng[1].b[40].tgt === 460 && s0.dTgt[50] === 0 &&
+    t.ok(A.pre === 1 && A.sum.length === 1 && s0.eng[0].b[60].tgt === 564 && s0.eng[0].b[50].tgt === 508 && s0.eng[1].b[40].tgt === 460 && s0.dTgt[50] === 0 &&
       s0.eng[0].st.pk === 360 && s0.eng[1].st.t60 === 0 && s0.appr === 35 && s0.hov === 100 && s0.cau === 2 && s0.exc === 0,
-      `엔진 추세 요약 — 읽기만 해서는 쌓이지 않고(${A.pre}) 💾 기록 저장하면 들어간다 · 토크 띠 60/50/40% 의 TOT 564/508/460°C · 시동 · 점수`);
+      `엔진 추세 요약 — 열면 저절로 저장돼 들어가고(${A.pre}) 💾 기록 저장은 덮어쓴다 · 토크 띠 60/50/40% 의 TOT 564/508/460°C · 시동 · 점수`);
     const js = JSON.stringify(A.sum);
     t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(js) && js.length < 4000, `엔진 추세 요약에는 위치 · 원자료가 없다(${js.length}자)`);
-    t.ok(/초과 0/.test(A.msg) && /주의 2/.test(A.msg) && /기록 저장/.test(A.msg) && /항적/.test(A.body) && /엔진 최대/.test(A.body), `읽은 뒤 알림 · 개요 — ${A.msg}`);
+    t.ok(/초과 0/.test(A.msg) && /주의 2/.test(A.msg) && /이 기기 보관함에 날짜별로 저장/.test(A.msg) && /항적/.test(A.body) && /엔진 최대/.test(A.body), `읽은 뒤 알림 · 개요 — ${A.msg}`);
 
     // ── 4 탭마다 그림 · 표 ──
     const T = await p.evaluate(async () => {

@@ -174,7 +174,7 @@
     const seg = [['m', '월'], ['q', '분기']].map(([k, l]) => `<button type="button" class="mt-btn ${_mi.per === k ? 'on' : ''}" data-mt="rp:per:${k}">${l}</button>`).join('');
     const sel = tails.length > 1 ? `<select data-mtrp="tail" aria-label="기체 고르기"><option value="">모든 기체(${tails.length}대)</option>${tails.map(t => `<option value="${escHtml(t)}" ${t === tail ? 'selected' : ''}>${escHtml(t)}</option>`).join('')}</select>` : '';
     const head = `<h3>📅 기간 요약 <span class="mt-dim" style="font-weight:400">— 저장한 비행 ${list.length}개${tail ? ` · ${escHtml(tail)}` : tails.length === 1 ? ` · ${escHtml(tails[0])}` : ''}</span></h3>`;
-    if (!list.length) return `<div class="mt-card wide">${head}<div class="mt-dim">저장한 비행이 없습니다 — 비행을 열어 💾 기록 저장을 누르거나 📂 기록 파일 불러오기로 모아 둔 기록을 읽으면 달 · 분기마다 묶어 봅니다.</div></div>`;
+    if (!list.length) return `<div class="mt-card wide">${head}<div class="mt-dim">저장한 비행이 없습니다 — HUMS 를 열면 저절로 저장됩니다 — 📂 기록 파일 불러오기로 모아 둔 기록을 읽으면 달 · 분기마다 묶어 봅니다.</div></div>`;
     const R = mtPeriod(list, _mi.per), T = mtPeriod(list, 'all')[0], two = a => `${_mtR(a[0])} · ${_mtR(a[1])}`;
     const row = (g, tot) => `<tr${tot ? ' class="rp-tot"' : ''} data-pd="${g.k}"><td>${g.k}</td><td class="n">${g.n}</td><td class="n">${mtHm(g.fh)}</td><td class="n">${mtHm(g.oh)}</td><td class="n">${g.ldg}</td>
     <td class="n">${g.fc[0]}/${g.pc[0]} · ${g.fc[1]}/${g.pc[1]}</td><td class="n ${g.exc ? 'mt-exc' : ''}">${g.exc}</td><td class="n ${g.cau ? 'mt-cau' : ''}">${g.cau}</td><td class="n">${g.fuel}</td>

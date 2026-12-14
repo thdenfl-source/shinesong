@@ -79,8 +79,8 @@ export async function run(page, t) {
         t20: w.querySelector('.mv-s:nth-child(20)').className, head: w.querySelector('.mt-card h3').textContent, rows: w.querySelectorAll('tr[data-mt^="vb:"]').length,
         hot: w.querySelectorAll('td.mv-hot').length, sel: w.querySelector('select[data-mtsel="vb"]').value };
     });
-    t.ok(c.hist === 5 && c.saved === 5 && c.tr1 === 'exc' && /σ 높음/.test(c.tr1w) && c.h3 === 'exc' && /다른 행어/.test(c.h3w) && c.mr === 0,
-      `이상 진동 — 꼬리로터 1T ${c.tr1}(${c.tr1w}) · 행어 3 SO1 ${c.h3}(${c.h3w}) · 주로터는 그대로(${c.mr})`);
+    t.ok(c.hist === 5 && c.saved === 6 && c.tr1 === 'exc' && /σ 높음/.test(c.tr1w) && c.h3 === 'exc' && /다른 행어/.test(c.h3w) && c.mr === 0,
+      `이상 진동 — 꼬리로터 1T ${c.tr1}(${c.tr1w}) · 행어 3 SO1 ${c.h3}(${c.h3w}) · 주로터는 그대로(${c.mr}) · 저장 ${c.saved}(이 비행도 저절로) · 앞 비행 ${c.hist}`);
     t.ok(/exc/.test(c.t23) && /exc/.test(c.t12) && /ok/.test(c.t20) && /초과 \d+/.test(c.head) && c.rows >= 4 && c.hot >= 4 && c.sel === c.first,
       `센서 칸 — 23 TAIL RAD · 12 TRDS 3 빨강 · 20 MAIN LAT 초록 · 표에 빨강 칸 ${c.hot} · 추세는 첫 이상 항목(${c.sel}) ${JSON.stringify(c)}`);
     const inkC = await ink(p, 'mt-vb-tr');
@@ -105,7 +105,7 @@ export async function run(page, t) {
 
     // ── 5 저장 요약 · 기록 파일 — 진동 요약은 들어가고 원자료 · 위치는 없다 ──
     await p.evaluate(() => mtRecSave([_mtF()]));
-    const s = await p.evaluate(() => { const fd = _mtRec.dir, n = [...fd.files.keys()].pop(), txt = fd.files.get(n) || '', J = JSON.parse(txt); return { has: !!(J.sum && J.sum.vib && J.sum.vib.tr), len: txt.length, raw: /"h":\[\[|"clk"/.test(txt), loc: /"lat"|"lon"/.test(txt), vlen: JSON.stringify(J.sum.vib).length }; });
+    const s = await p.evaluate(() => { const fd = _mtRec.dir, P = mtRecPath(_mtF().sum), n = P.sub.join("/") + "/" + P.name, txt = fd.files.get(n) || '', J = JSON.parse(txt); return { has: !!(J.sum && J.sum.vib && J.sum.vib.tr), len: txt.length, raw: /"h":\[\[|"clk"/.test(txt), loc: /"lat"|"lon"/.test(txt), vlen: JSON.stringify(J.sum.vib).length }; });
     t.ok(s.has && !s.raw && !s.loc && s.vlen < 3000, `기록 파일에 진동 요약(${s.vlen}자) — 받기 원자료 · 위치 없음 ${JSON.stringify(s)}`);
 
     // ── 6 진동 파일 없이 · zip 에서 함께 읽기 ──

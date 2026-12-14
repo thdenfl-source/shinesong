@@ -41,11 +41,15 @@ export async function run(page, t) {
     //   mapGlRebuiltN 은 모든 3D 지도(본 3D 포함)가 함께 세므로 쓰지 않는다 — CI 의 브라우저는 문맥이 많으면 가장 오래된 것을 거둔다.
     //   새 지도가 그대로인지 보고, 바뀌었으면 그 새 지도가 제 문맥을 정말 잃었을 때만(옛 지도 복구 탓이 아님) 받아들인다.
     const nm = _eoMap; let ownLost = false; if (nm) nm.on('webglcontextlost', () => { if (!nm._glGone) ownLost = true; });
+    //   새 지도를 거둘 때 그 까닭을 적는다 — 제 문맥을 잃었나(lost) · 5초 넘게 아무도 그리지 않아 숨은 지도로 거뒀나(idle — 바쁜 CI 에서 그리기가 멈춤)
+    //   (옛 버그 — 옛 지도 복구가 새 지도를 거두면 둘 다 아니다)
+    let why = null;
+    if (nm) { const rm0 = nm.remove; nm.remove = function () { const gap = performance.now() - _eoWantT; why = { lost: !!nm._glLost, idle: gap >= EO_IDLE_MS, gap: Math.round(gap) }; return rm0.apply(this, arguments); }; }
     for (let i = 0; i < 17; i++) { eoirVideoDrawTo(cv.getContext('2d'), 0, 0, 200, 150); await w(200); }   // 계속 본다(안 보면 거두는 것은 따로다)
     //   새 지도가 만들자마자 문맥을 잃으면 검사의 듣기보다 먼저 신호가 온다 — 앱 걸이(mapGlGuard)가 그 지도에 적은 _glLost 도 본다
     ownLost = ownLost || !!(nm && nm._glLost);
-    const kept = again && !!_eoMap && (_eoMap === nm || ownLost);
-    return { dropped, again, kept, err, ownLost, same: _eoMap === nm, gone: !!(nm && nm._glGone), lostN: typeof mapGlLostN !== 'undefined' ? mapGlLostN : null, n: typeof mapGlRebuiltN !== 'undefined' ? mapGlRebuiltN : null };
+    const kept = again && !!_eoMap && (_eoMap === nm || ownLost || !!(why && (why.lost || why.idle)));
+    return { dropped, again, kept, err, ownLost, why, same: _eoMap === nm, gone: !!(nm && nm._glGone), lostN: typeof mapGlLostN !== 'undefined' ? mapGlLostN : null, n: typeof mapGlRebuiltN !== 'undefined' ? mapGlRebuiltN : null };
   });
   if (b.skip) t.ok(true, '(EO/IR 지도 없음 — 건너뜀)');
   else t.ok(b.dropped && b.again && b.kept, `EO/IR — 문맥이 돌아오지 않으면 거두고 다음 그림에서 새로 만들고, 새 지도는 그대로 둔다 (${JSON.stringify(b)})`);

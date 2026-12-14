@@ -1,6 +1,6 @@
 // 🔧 MAINTENANCE — 💾 기록 저장(이 컴퓨터) · 📉 엔진 추세 · 🖼 그림 저장(js/80c-maint-rec.js)
-//   HUMS 를 읽기만 해서는 추세에 들어가지 않고, 확인한 뒤 💾 기록 저장을 누르면 기록 폴더(크롬 · 엣지 — 검사는 가짜 폴더 mtFakeDir)
-//   또는 내려받은 파일(폴더를 못 쓰는 브라우저)에 비행 요약이 남고 추세에 들어간다. 탭은 PNG 로 저장 · 공유한다.
+//   HUMS 를 열면 저절로 이 기기 보관함(80j)에 저장되고 추세에 들어간다. 💾 기록 저장을 누르면 기록 폴더(크롬 · 엣지 — 검사는 가짜 폴더 mtFakeDir)를
+//   고르고 호기/날짜/ 에 요약 · 자료 파일을 쓴다(폴더를 못 쓰는 브라우저는 요약 파일을 내려받는다). 탭은 PNG 로 저장 · 공유한다.
 //   실제 HUMS 자료는 쓰지 않는다 — tests/lib/app-hooks.js humsFakeMake(가짜 MFLIT).
 export const name = '정비 기록 · 그림';
 import fs from 'node:fs';
@@ -23,24 +23,26 @@ export async function run(page, t) {
     // 창(mt-wrap)은 mtShow 가 처음 열 때 만든다 — 파일 넷이 다 읽히기 전에는 없다(조건이 던지면 기다림이 곧바로 끝난다)
     t.ok(await until(p, () => { const w = document.getElementById('mt-wrap'); return typeof mtRecSave === 'function' && !!w && w.style.display === 'flex'; }, null, 30000), '정비 프로그램이 뜬다(기록 · 그림 파일도 함께 읽음)');
 
-    // ── 1 읽기만 — 추세에 들어가지 않고 💾 기록 저장 단추가 기다린다 ──
-    await p.evaluate(() => { window.__fd = mtFakeDir('HUMS 기록'); window.showDirectoryPicker = async () => window.__fd; });
+    // ── 1 열기만 해도 — 이 기기 보관함에 저절로 저장되고 추세에 들어간다(폴더는 아직 고르지 않음 — 묻지 않는다) ──
+    await p.evaluate(() => { window.__fd = mtFakeDir('HUMS 기록'); window.__asked = 0; window.showDirectoryPicker = async () => { window.__asked++; return window.__fd; }; });
     await load(p, {});
-    const a = await p.evaluate(() => { const b = document.querySelector('#mt-wrap [data-mt="save"]'); return { trend: mtTrendAll().length, save: b && b.textContent, hot: b && b.classList.contains('mt-hot'),
-      snap: !!document.querySelector('#mt-wrap [data-mt="snap"]'), msg: document.getElementById('mt-msg').textContent }; });
-    t.ok(a.trend === 0 && /기록 저장/.test(a.save) && a.hot && a.snap && /기록 저장/.test(a.msg), `읽기만 해서는 추세에 없다 · 💾 기록 저장 · 🖼 그림 저장 단추 ${JSON.stringify(a)}`);
+    const a = await p.evaluate(() => { const b = document.querySelector('#mt-wrap [data-mt="save"]'); return { trend: mtTrendAll().length, box: mtStoreList().length, save: b && b.textContent, done: b && b.classList.contains('mt-done'),
+      snap: !!document.querySelector('#mt-wrap [data-mt="snap"]'), msg: document.getElementById('mt-msg').textContent, asked: window.__asked, files: window.__fd.files.size }; });
+    t.ok(a.trend === 1 && a.box === 1 && /기록됨/.test(a.save) && a.done && a.snap && /이 기기 보관함/.test(a.msg) && /기록 조회/.test(a.msg) && a.asked === 0 && a.files === 0,
+      `열면 저절로 저장 — 보관함 · 추세 · ✓ 기록됨(폴더는 묻지 않음) ${JSON.stringify(a)}`);
 
-    // ── 2 💾 기록 저장 — 처음이면 기록 폴더를 고르고 비행마다 파일 하나(요약만 · 위치 없음) ──
+    // ── 2 💾 기록 저장 — 기록 폴더를 고르고 호기/날짜/ 에 요약(위치 없음) · 자료(.hums.gz) ──
     await p.click('#mt-wrap [data-mt="save"]');
-    await until(p, () => mtTrendAll().length === 1);
+    await until(p, () => mtFakeRecs(window.__fd).length === 1);
     const b = await p.evaluate(() => {
-      const names = [...window.__fd.files.keys()], J = names[0] ? JSON.parse(window.__fd.files.get(names[0])) : {}, F = _mtF();
-      return { names, kind: J.kind, ac: J.ac, id: J.sum && J.sum.id === F.id, tgt: J.sum && J.sum.eng[0].b[60].tgt, txt: window.__fd.files.get(names[0]) || '',
+      const names = mtFakeRecs(window.__fd), J = names[0] ? JSON.parse(window.__fd.files.get(names[0])) : {}, F = _mtF(), gz = [...window.__fd.files.keys()].filter(k => /\.hums\.gz$/.test(k));
+      return { names, gz, blob: gz[0] ? window.__fd.files.get(gz[0]) instanceof Blob : false, kind: J.kind, ac: J.ac, id: J.sum && J.sum.id === F.id, tgt: J.sum && J.sum.eng[0].b[60].tgt, txt: window.__fd.files.get(names[0]) || '',
         btn: document.querySelector('#mt-wrap [data-mt="save"]').textContent, opt: document.querySelector('#mt-wrap select[data-mtsel="f"] option:checked').textContent, msg: document.getElementById('mt-msg').textContent };
     });
-    t.ok(b.names.length === 1 && /^HUMS_KCG-B521_20261202_\d{6}\.json$/.test(b.names[0]) && b.kind === 'mt-flight' && b.ac === 'aw189' && b.id && b.tgt === 564,
-      `기록 폴더에 파일 하나 — ${b.names[0]} · ${b.kind} · TOT ${b.tgt}°C`);
-    t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(b.txt) && b.txt.length < 5000, `기록 파일에는 위치 · 원자료가 없다(${b.txt.length}자)`);
+    t.ok(b.names.length === 1 && /^KCG-B521\/2026-12-02\/HUMS_KCG-B521_20261202_\d{6}\.json$/.test(b.names[0]) && b.kind === 'mt-flight' && b.ac === 'aw189' && b.id && b.tgt === 564,
+      `기록 폴더의 호기/날짜/ 에 요약 하나 — ${b.names[0]} · ${b.kind} · TOT ${b.tgt}°C`);
+    t.ok(b.gz.length === 1 && b.gz[0] === b.names[0].replace(/\.json$/, '.hums.gz') && b.blob, `옆에 비행 자료 전체(압축) — ${b.gz[0]}`);
+    t.ok(!/"lat"|"lon"|34\.2|128\.6/.test(b.txt) && b.txt.length < 5000, `요약 파일에는 위치 · 원자료가 없다(${b.txt.length}자)`);
     t.ok(/기록됨/.test(b.btn) && /^✓ /.test(b.opt) && /HUMS 기록/.test(b.msg) && /엔진 추세/.test(b.msg), `저장하면 ✓ 기록됨 · 비행 고르기에 ✓ · 알림 "${b.msg}"`);
 
     // ── 3 📉 엔진 추세 — 기록 폴더 줄 · 이 화면에서 지워도 폴더에서 다시 읽는다 ──
@@ -55,23 +57,22 @@ export async function run(page, t) {
     });
     t.ok(/HUMS 기록/.test(c.bar) && /기록 파일 1개/.test(c.bar) && c.cleared === 0 && c.back === 1 && c.rows === 1, `기록 폴더 줄 · 🔄 다시 읽기로 추세가 돌아온다 ${JSON.stringify(c)}`);
 
-    // ── 4 여러 비행 — 💾 모두 n · 하나 지우기(두 번 눌러 · 폴더의 파일도) ──
+    // ── 4 여러 비행 — 폴더가 열려 있으면 저절로 폴더에도(날짜마다 폴더) · 하나 지우기(두 번 눌러 · 폴더 · 보관함도) ──
     await load(p, { ses: 8, day: [2026, 12, 4] }); await load(p, { ses: 9, day: [2026, 12, 6] });
-    const all = await p.evaluate(() => (document.querySelector('#mt-wrap [data-mt="saveall"]') || {}).textContent || '');
-    await p.click('#mt-wrap [data-mt="saveall"]');
-    await until(p, () => mtTrendAll().length === 3);
+    await until(p, () => mtFakeRecs(window.__fd).length === 3);
     await p.click('#mt-wrap [data-mt="tab:tr"]');
     const d = await p.evaluate(async () => {
-      const o = { files: window.__fd.files.size, trend: mtTrendAll().length, gone: !document.querySelector('#mt-wrap [data-mt="saveall"]') };
+      const fd = window.__fd, recs = () => mtFakeRecs(fd), gz = () => [...fd.files.keys()].filter(k => /\.hums\.gz$/.test(k)).length;
+      const o = { files: recs().length, gz: gz(), days: [...fd.dirs].filter(k => /^KCG-B521\/\d{4}-\d\d-\d\d$/.test(k)).length, trend: mtTrendAll().length, box: mtStoreList().length, gone: !document.querySelector('#mt-wrap [data-mt="saveall"]') };
       const del = () => document.querySelector('#mt-wrap [data-mt^="trdel:"]');
       del().click(); o.ask = mtTrendAll().length === 3 && /지울까요/.test(del().textContent);
       del().click();
-      const t0 = Date.now(); while (window.__fd.files.size > 2 && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
-      o.files2 = window.__fd.files.size; o.trend2 = mtTrendAll().length;
+      const t0 = Date.now(); while ((recs().length > 2 || mtStoreList().length > 2) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
+      o.files2 = recs().length; o.gz2 = gz(); o.trend2 = mtTrendAll().length; o.box2 = mtStoreList().length; o.day2 = [...fd.dirs].filter(k => /^KCG-B521\/\d{4}-\d\d-\d\d$/.test(k)).length;
       return o;
     });
-    t.ok(/모두 2/.test(all) && d.files === 3 && d.trend === 3 && d.gone, `💾 모두 2 → 파일 3 · 추세 3 ${JSON.stringify(d)}`);
-    t.ok(d.ask && d.files2 === 2 && d.trend2 === 2, '하나 지우기 — 한 번 더 눌러야 지우고, 기록 폴더의 파일도 지운다');
+    t.ok(d.files === 3 && d.gz === 3 && d.days === 3 && d.trend === 3 && d.box === 3 && d.gone, `열면 폴더에도 저절로 — 요약 3 · 자료 3 · 날짜 폴더 3 · 추세 3 ${JSON.stringify(d)}`);
+    t.ok(d.ask && d.files2 === 2 && d.gz2 === 2 && d.trend2 === 2 && d.box2 === 2 && d.day2 === 2, '하나 지우기 — 한 번 더 눌러야 지우고, 기록 폴더(빈 날짜 폴더까지) · 보관함에서도 지운다');
 
     // ── 5 다시 연 브라우저 — 허용을 잊었으면 🔓 폴더 열기 · 누르면 읽는다 ──
     const e = await p.evaluate(async () => {

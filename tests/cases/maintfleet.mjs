@@ -43,7 +43,7 @@ export async function run(page, t) {
     const c = await row(p);
     await p.click('#mt-wrap [data-mt="tl:KCG B523"]');
     const c2 = await row(p), cur = await p.evaluate(() => _mtF() && _mtF().tail);
-    t.ok(c.opts.length === 1 && /^KCG B525 /.test(c.opts[0]) && c2.opts.length === 1 && /^KCG B523 /.test(c2.opts[0]) && cur === 'KCG B523',
+    t.ok(c.opts.length === 1 && /^(✓ )?KCG B525 /.test(c.opts[0]) && c2.opts.length === 1 && /^(✓ )?KCG B523 /.test(c2.opts[0]) && cur === 'KCG B523',
       `비행 고르기 — 호기마다 따로 (${c.opts.join(' | ')} / ${c2.opts.join(' | ')})`);
 
     // ── 4 엔진 추세 — 저장하면 그 호기로 · 추세 탭은 고른 호기 ──

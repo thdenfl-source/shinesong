@@ -82,12 +82,12 @@
 @media (max-width: 640px) { #mt-wrap .mt-body { padding: 8px; } #mt-wrap .mt-grid { grid-template-columns: 1fr; } #mt-wrap select { max-width: 100%; flex: 1 1 100%; } }
 `);
 
-  const MT_TABS = [['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['rp', '🗂 보고 · 자료'], ['cf', '⚙ 기준']];
+  const MT_TABS = [['ar', '📅 기록 조회'], ['ov', '📋 개요'], ['hr', '⏱ 비행시간 관리'], ['ts', '📈 시계열'], ['ex', '⚠ 한계 · 초과'], ['q', '🎯 비행 품질'], ['tn', '🛟 훈련 · 해상'], ['ev', '🎓 평가 · 조종사'], ['fu', '⛽ 연료'], ['vb', '🌀 진동'], ['ep', '🔥 엔진 성능'], ['tr', '📉 엔진 추세'], ['hs', '🩺 HUMS 상태'], ['rp', '🗂 보고 · 자료'], ['cf', '⚙ 기준']];
   const MT_AC = { aw189: 'KUH-1CG 흰수리 HUMS(MFLIT)' };   // HUMS 형식을 읽는 기종(다른 기종은 준비 중)
   const MT_SRC = { FLM: '교범 FLM', PIP: 'PIP', FADEC: 'FADEC', SIM: '시뮬레이터 값', BAND: 'NR 띠', MY: '기본값' };
   const MT_C1 = '#4fc3f7', MT_C2 = '#ffb000';   // 1번 · 2번 엔진 색
   const MT_FLIGHTS_MAX = 12;
-  const MT_NOF = new Set(['tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
+  const MT_NOF = new Set(['ar', 'tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(기록 조회 · 엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
   const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
     lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
   // ── 호기(기체) 목록 — 기종마다 · 이 기기 localStorage mtFleet { 기종: { list: [이름 …], cur: 고른 이름 } } · 백업(80i)에 함께 ──
@@ -141,7 +141,7 @@
   const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
   // ── 열기 · 닫기 · 키 ──
-  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mt.trTail = mtTl(); _mtWin.open(); mtRecInit(); return true; }
+  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mt.trTail = mtTl(); _mtWin.open(); mtStoreInit(); mtRecInit(); return true; }   // 이 기기 보관함 · 기록 폴더를 다시 잇는다(80j · 80c)
   function mtClose() { _mt.drag = null; _mtWin.close(); }
   function mtKey(e) {
     if (e.type !== 'keydown') return;
@@ -176,16 +176,23 @@
     R.flights.forEach(F => {
       F.ident = F.tail; if (tl) { F.tail = tl; if (F.name.startsWith(F.ident)) F.name = tl + F.name.slice(F.ident.length); }   // 고른 호기로 넣는다(파일의 IDENT 표시는 F.ident)
       F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A);
-      const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F);
     });
+    _mtAdd(R.flights);
+    // 저절로 저장 — 이 기기 보관함(늘) · 허용된 기록 폴더 · 엔진 추세(80j mtStoreSave) — 📅 기록 조회에서 날짜별로 다시 연다
+    let sv = { idb: false, dir: undefined, err: '' }; try { sv = await mtStoreSave(R.flights); } catch (e) { _swallow(e); sv.err = e.message; }
+    _mtRender();
+    const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0), at = mtStoreWhere(sv);
+    _mtSay(`${tl ? `호기 ${tl} — ` : ''}${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — ${at ? `💾 ${at}에 날짜별로 저장했습니다(📅 기록 조회 · 📉 엔진 추세)` : `⚠ 저장하지 못했습니다${sv.err ? '(' + sv.err + ')' : ''} — 💾 기록 저장을 누르세요`}${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`, !at);
+    return R.flights.length;
+  }
+  // 비행들을 열어 둔 목록에 넣고(같은 비행은 새 것으로) 마지막 것을 고른다 — HUMS 열기 · 📅 기록 조회(80j)
+  function _mtAdd(Fs) {
+    Fs.forEach(F => { const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F); });
     _mt.F.sort((a, b) => a.H.pts[0].t - b.H.pts[0].t);
     while (_mt.F.length > MT_FLIGHTS_MAX) _mt.F.shift();
-    _mt.cur = _mt.F.findIndex(x => x.id === R.flights[R.flights.length - 1].id); _mt.win = null; _mt.ct = null; _mt.hv = 0;
-    if (_mt.tab === 'cf') _mt.tab = 'ov';
+    _mt.cur = _mt.F.findIndex(x => x.id === Fs[Fs.length - 1].id); _mt.win = null; _mt.ct = null; _mt.hv = 0;
+    if (_mt.tab === 'cf' || _mt.tab === 'ar') _mt.tab = 'ov';
     _mtRender();
-    const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0);
-    _mtSay(`${tl ? `호기 ${tl} — ` : ''}${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
-    return R.flights.length;
   }
   // 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
   function _mtReanalyze() {
@@ -227,7 +234,7 @@
       return;
     }
     const F = _mtF();
-    if (!F && !MT_NOF.has(_mt.tab)) { b.innerHTML = _mtDropHtml(); return; }
+    if (!F && !MT_NOF.has(_mt.tab)) { b.innerHTML = mtArDropHtml() + _mtDropHtml(); return; }   // 저장한 비행이 있으면 위에 📅(80j)
     b.innerHTML = MT_PAGE[_mt.tab].html(F);
     _mtDraw();
   }
@@ -243,8 +250,8 @@
       <div class="mt-card"><h3>🌀 진동</h3>주로터(1R · 4R · 블레이드 트랙) · 꼬리로터(1T) · 꼬리 구동축 행어 · IGB · TGB · MGB 기어 · 엔진 — 진동 센서 24개의 이 비행 값과 저장 비행 추세, 평소보다 튄 이상 진동(HUMS 폴더 zip 을 열면 함께 읽는다).</div>
       <div class="mt-card"><h3>📉 엔진 추세</h3>비행마다 같은 토크 띠의 TOT · NG · 연료 흐름 · 두 엔진 TOT 차 · 시동 값을 쌓아 여러 비행에 걸친 변화를 봅니다.</div>
     </div>
-    <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 확인한 뒤 💾 기록 저장을 누르면 그 비행의 요약(날짜 · 기체 번호 · 엔진 값 — 원자료 · 위치 없음)이
-      이 컴퓨터의 기록 폴더(또는 내려받은 파일)에 남고 📉 엔진 추세에 들어갑니다. 🖼 그림 저장은 지금 탭을 PNG 로 남깁니다(공유용).
+    <div class="mt-note">자료는 이 기기 안에서만 읽고 어디로도 보내지 않습니다. 연 비행은 저절로 이 기기 보관함(골라 둔 기록 폴더에도)에 호기 · 날짜별로 저장되고
+      📉 엔진 추세에 들어갑니다 — 다음에 들어와도 📅 기록 조회에서 날짜로 찾아 다시 엽니다. 🖼 그림 저장은 지금 탭을 PNG 로 남깁니다(공유용).
       한계 숫자와 출처는 ⚙ 기준 탭에 있습니다 — 비행 품질 기준은 교범 값이 아닌 기본값이라 바꿀 수 있습니다.</div>`;
   }
 
@@ -286,6 +293,7 @@
     else if (a === 'trdel') mtRecDel(v, b);
     else if (a === 'vb') mtVibPick(v);
     else if (a === 'rec') mtRecClick(v);
+    else if (a === 'ar') mtArClick(v, b);
     else if (a === 'cf' && v === 'reset') { lsDel(MT_KEY_CFG); _mtReanalyze(); _mtSay('기준을 기본값으로 되돌리고 다시 분석했습니다.'); _mtBody(); }
   }
   function _mtInit(w) {
@@ -513,6 +521,7 @@
 
   // ── 쪽마다: html(F) · draw(F) ──
   const MT_PAGE = {
+    ar: { html: () => mtArHtml() },                               // 📅 기록 조회 — 80j-maint-store.js(이 기기에 날짜별로 저장한 비행)
     ov: { html: _mtOvHtml, draw: F => _mtTrkDraw(F) },
     ts: { html: _mtTsHtml, draw: _mtTsDraw },
     ex: { html: _mtExHtml, draw: _mtSpDraw },
@@ -713,7 +722,7 @@
         ${rows.slice().reverse().map(r => `<tr><td class="n">${day(r.t0)}</td><td>#${r.ses ?? ''}</td><td class="n">${_mtMs(r.airS)}</td><td class="n"><span class="${r.exc ? 'mt-exc' : ''}">${r.exc}</span> · <span class="${r.cau ? 'mt-cau' : ''}">${r.cau}</span></td>
           <td class="n">${_mtR(r.fuel)} lb</td><td class="n">${_mtR(r.eng[0]?.b[b]?.tgt)} · ${_mtR(r.eng[1]?.b[b]?.tgt)}</td><td class="n">${_mtR(r.dTgt?.[b])}</td><td class="n">${_mtR(r.pm?.oat, 1)}</td><td class="n">${mtPerfTr(r, 0, L).map(v => _mtR(v)).join(' · ')}</td><td class="n">${_mtR(r.split.m, 1)} ± ${_mtR(r.split.sd, 1)}</td>
           <td class="n">${r.appr ?? '—'} · ${r.hov ?? '—'}</td><td><button type="button" class="mt-btn" data-mt="trdel:${escHtml(r.id)}" style="padding:1px 6px;font-size:11px" title="이 비행 기록 지우기(두 번 누름 · 기록 폴더가 열려 있으면 그 파일도)">🗑</button></td></tr>`).join('')}
-      </table></div></div></div>` : `<div class="mt-card">아직 기록한 비행이 없습니다 — HUMS 를 열어 확인한 뒤 위 💾 기록 저장을 누르면 그 비행이 이 컴퓨터에 남고 여기 추세에 들어갑니다(위치 · 원자료는 남기지 않음).
+      </table></div></div></div>` : `<div class="mt-card">아직 기록한 비행이 없습니다 — HUMS 를 열면 비행마다 이 기기에 저절로 저장되고 여기 추세에 들어갑니다(📅 기록 조회에서 날짜별로 다시 엽니다).
       다른 기기에서 저장한 기록 파일은 📂 기록 파일 불러오기로 읽습니다.</div>`}
     <div class="mt-note">같은 토크 띠 = 두 엔진이 돌고 공중에서 로터 토크가 3초 동안 3% 안으로 고른 1초들의 가운데값 — 이 TOT · NG 는 외기에 따라 오르내립니다.
       외기(T1) · 기압(P0)으로 표준 대기 해면에 맞춘 'TOT · NG 마진(OAT 보정)'과 두 엔진이 함께 겪는 몫을 지운 'TOT 차(1번 − 2번)'가 엔진만의 변화(성능 저하 · 센서)를 가장 잘 보여 줍니다
@@ -767,5 +776,5 @@
     <div class="mt-note">바꾼 값은 이 기기에만 남고(주황 테두리), 바꾸면 열어 둔 비행을 모두 다시 분석합니다. 엔진 한계 기본값은 앱 안의 한 곳(교범 FLM MGB 표 · FADEC · PIP EXCEEDANCE)에서 가져옵니다 —
       NG · NP 한계는 교범에 수치가 없어 시뮬레이터 값이고, 비행 품질 기준은 교관 평가를 위한 기본값입니다. 부대 기준에 맞춰 고쳐 쓰세요.</div></div>`;
   }
-  Object.assign(self, { MT_FLEET_KEY, mtFleet, mtTl, mtTlGo, mtTlAdd, mtTlDel, MT_TABS, MT_C1, MT_C2, MT_NOF, _mt, _mtWin, mtShow, mtClose, mtKey, _mtSay, _mtF, _mtHms, _mtMs, _mtR, _mtLvHtml, _mtScHtml, _mtPick, _mtLoad, _mtReanalyze, _mtRender, _mtBody, _mtClick, mtFont, _mtGo, _mtIdx, MT_LANES, _mtTsLanes, MT_PAGE, MT_TR });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { MT_FLEET_KEY, mtFleet, mtTl, mtTlGo, mtTlAdd, mtTlDel, MT_TABS, MT_C1, MT_C2, MT_NOF, _mt, _mtWin, mtShow, mtClose, mtKey, _mtSay, _mtF, _mtHms, _mtMs, _mtR, _mtLvHtml, _mtScHtml, _mtPick, _mtLoad, _mtAdd, MT_FLIGHTS_MAX, _mtReanalyze, _mtRender, _mtBody, _mtClick, mtFont, _mtGo, _mtIdx, MT_LANES, _mtTsLanes, MT_PAGE, MT_TR });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();
