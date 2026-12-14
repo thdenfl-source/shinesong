@@ -156,13 +156,15 @@ export async function run(page, t) {
       const c = w.querySelector('[data-mt="tr:clr"]'); c.click(); o.ask = mtTrendAll().length === 6 && /한 번 더/.test(c.textContent);
       w.querySelector('[data-mt="tr:clr"]').click(); o.cleared = mtTrendAll().length;
       o.imp = mtTrendImport(dl[0][1]); o.after = mtTrendAll().length; o.bad = mtTrendImport('{"x":1}');
-      w.querySelector('[data-mt="tab:tr"]').click(); w.querySelector('[data-mt^="trdel:"]').click(); o.del1 = mtTrendAll().length;   // 한 번 더 눌러야 지운다
-      w.querySelector('[data-mt^="trdel:"]').click(); o.del = mtTrendAll().length;
+      w.querySelector('[data-mt="tab:tr"]').click(); w.querySelector('[data-mt^="trdel:"]').click(); o.del1 = mtTrendAll().length;   // 묻는 창(🔒 비밀번호가 없으면 확인)에서 눌러야 지운다(80k)
+      const wait = async f => { const t0 = Date.now(); while (!f() && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30)); };
+      await wait(() => document.querySelector('.ui-dlg-ok')); o.dlg = !!document.querySelector('.ui-dlg-ok'); if (o.dlg) document.querySelector('.ui-dlg-ok').click();
+      await wait(() => mtTrendAll().length === 5); o.del = mtTrendAll().length;
       return o;
     });
     t.ok(Z.n === 6 && Z.st.flag && Z.st.last === 15 && Z.flag && Z.cv === Z.ncv && Z.cv >= 8 && Z.sq && Z.rows === 6, `엔진 추세 — 비행 6 · TOT 차 마지막 ${Z.st.last}°C(앞 ${Z.st.m.toFixed(1)} ± ${Z.st.sd.toFixed(2)}) ⚠ 2σ 밖 · 그래프 ${Z.cv}(항목 수만큼) · 시동 · 정지 품질 표`);
-    t.ok(/\.json$/.test(Z.file) && Z.kind === 'mt-trend' && Z.list === 6 && Z.ask && Z.cleared === 0 && Z.imp === 6 && Z.after === 6 && Z.bad === -1 && Z.del1 === 6 && Z.del === 5,
-      `내보내기(${Z.file}) · 화면에서 지우기(두 번 눌러) · 들여오기 · 하나 지우기(두 번 눌러) ${JSON.stringify(Z)}`);
+    t.ok(/\.json$/.test(Z.file) && Z.kind === 'mt-trend' && Z.list === 6 && Z.ask && Z.cleared === 0 && Z.imp === 6 && Z.after === 6 && Z.bad === -1 && Z.del1 === 6 && Z.dlg && Z.del === 5,
+      `내보내기(${Z.file}) · 화면에서 지우기(두 번 눌러) · 들여오기 · 하나 지우기(묻는 창에서 🗑) ${JSON.stringify(Z)}`);
 
     // ── 8 기준 — 바꾸면 이 기기에 남고 다시 분석 · 기본값으로 ──
     const C = await p.evaluate(() => {

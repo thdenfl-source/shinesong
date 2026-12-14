@@ -20,7 +20,7 @@
 `);
 
   const MT_BK_FILE = 'HUMS_설정.json';   // 기록 폴더의 설정 백업(⏱ 누계 · ⚙ 기준 · 🎓 평가 · 🎯 RTB) — 80i-maint-data.js mtBkSync · mtBkRead
-  const _mtRec = { dir: null, perm: '', names: new Set(), data: new Map(), tried: false, busy: false, last: null, del: '', delT: 0 };   // names: 요약 파일(폴더 안 자리) · data: 비행 id → 자료 파일 { fh, path, sum, ac }
+  const _mtRec = { dir: null, perm: '', names: new Set(), data: new Map(), tried: false, busy: false, last: null };   // names: 요약 파일(폴더 안 자리) · data: 비행 id → 자료 파일 { fh, path, sum, ac, lock }
   const mtRecCanDir = () => typeof window.showDirectoryPicker === 'function';
   // 한국 시각(HUMS 기본 시간대 · 엔진 추세 표와 같게) 날짜_시각
   const _mtRecStamp = t => { const d = new Date(t + 9 * 3600e3).toISOString(); return d.slice(0, 10).replace(/-/g, '') + '_' + d.slice(11, 19).replace(/:/g, ''); };
@@ -87,9 +87,9 @@
       let txt = '', r = null; try { txt = await (await h.getFile()).text(); r = mtRecParse(txt); } catch (e) { _swallow(e); }
       if (!r || !r.length) continue;
       names.add(rel + h.name); L.push(...r);
-      if (r.length === 1) { let ac = ''; try { ac = JSON.parse(txt).ac || ''; } catch (e) { _swallow(e); } js.set(h.name.replace(/\.json$/i, ''), { sum: r[0], ac }); }
+      if (r.length === 1) { let o = {}; try { o = JSON.parse(txt) || {}; } catch (e) { _swallow(e); } js.set(h.name.replace(/\.json$/i, ''), { sum: r[0], ac: o.ac || '', lock: o.lock && typeof o.lock === 'object' ? o.lock : null }); }   // 🔒 잠금(80k)
     }
-    for (const h of gz) { const j = js.get(h.name.replace(/\.hums\.gz$/i, '')); if (j) data.set(j.sum.id, { fh: h, path: rel + h.name, sum: j.sum, ac: j.ac }); }
+    for (const h of gz) { const j = js.get(h.name.replace(/\.hums\.gz$/i, '')); if (j) data.set(j.sum.id, { fh: h, path: rel + h.name, sum: j.sum, ac: j.ac, lock: j.lock }); }
   }
   async function mtRecRead() {
     const d = _mtRec.dir; if (!d || _mtRec.perm !== 'granted') return -1;
@@ -110,10 +110,10 @@
   async function mtRecPut(dir, rec, blob) {
     const P = mtRecPath(rec.sum), d = await _mtRecSub(dir, P.sub, true), rel = P.sub.join('/') + '/';
     await _mtRecWrite(d, P.name, JSON.stringify(rec, null, 1)); _mtRec.names.add(rel + P.name);
-    if (blob) _mtRec.data.set(rec.sum.id, { fh: await _mtRecWrite(d, P.data, blob), path: rel + P.data, sum: rec.sum, ac: rec.ac });
+    if (blob) _mtRec.data.set(rec.sum.id, { fh: await _mtRecWrite(d, P.data, blob), path: rel + P.data, sum: rec.sum, ac: rec.ac, lock: rec.lock || null });
   }
   // 기록 폴더에서 비행 하나 지우기(요약 · 자료 · 맨 위의 예전 파일 · 비면 날짜 · 호기 폴더도) → 지웠나
-  async function _mtRecRm(s) {
+  async function mtRecRm(s) {
     const d = _mtRec.dir; if (!d || _mtRec.perm !== 'granted') return false;
     const P = mtRecPath(s), rm = async (h, n) => { try { await h.removeEntry(n); return true; } catch (e) { if (!e || (e.name !== 'NotFoundError' && e.name !== 'InvalidModificationError')) _swallow(e); return false; } };
     let ok = false;
@@ -176,21 +176,8 @@
     _mtBody();
     return n;
   }
-  // 비행 하나 지우기 — 한 번 더 누르면(4초 안) 추세에서 빼고, 기록 폴더가 열려 있으면 그 파일도 지운다
-  async function mtRecDel(id, b) {
-    if (_mtRec.del !== id || Date.now() - _mtRec.delT > 4000) {
-      _mtRec.del = id; _mtRec.delT = Date.now();
-      if (b) { b.textContent = '지울까요?'; b.classList.add('mt-warn'); }
-      _mtSay('한 번 더 누르면 이 비행 기록을 지웁니다(엔진 추세 · 이 기기 보관함' + (_mtRec.dir && _mtRec.perm === 'granted' ? ' · 기록 폴더의 파일도' : '') + ').');
-      return false;
-    }
-    _mtRec.del = '';
-    const s = mtTrendAll().find(x => x.id === id) || mtStoreSum(id); mtTrendDel(id);
-    const file = s ? await _mtRecRm(s) : false, box = await mtStoreDel(id);
-    _mtSay(`비행 기록을 지웠습니다(엔진 추세${box ? ' · 이 기기 보관함' : ''}${file ? ' · 기록 폴더의 파일' : ''}).`);
-    _mtRender();
-    return true;
-  }
+  // 비행 하나 지우기 — 🔒 기록 비밀번호를 알아야(80k mtRecDelMany — 여럿도 같은 길)
+  const mtRecDel = id => mtRecDelMany([id]);
   // 📉 엔진 추세 맨 위 — 기록이 어디에 남는지 · 폴더 고르기 · 다시 읽기 · 허용
   function mtRecBar() {
     const d = _mtRec.dir, b = (k, l, c = '') => `<button type="button" class="mt-btn ${c}" data-mt="rec:${k}">${l}</button>`;
@@ -255,5 +242,5 @@
     try { await navigator.share({ title: f.name, files: [f] }); }
     catch (e) { if (!e || e.name !== 'AbortError') { _swallow(e); _mtSay('공유하지 못했습니다 — 저장한 그림 파일을 직접 보내세요.', true); } }
   }
-  Object.assign(self, { MT_BK_FILE, _mtRec, _mtRecStamp, _mtRecSafe, mtRecDay, mtRecPath, mtRecPut, mtRecDirNow, mtRecDirAsk, mtRecDataFile, mtRecInit, mtRecRead, mtRecSave, mtRecFiles, mtRecDel, mtRecBar, mtRecClick, mtSnap, mtSnapShare });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { MT_BK_FILE, _mtRec, _mtRecStamp, _mtRecSafe, mtRecDay, mtRecPath, mtRecPut, mtRecRm, mtRecDirNow, mtRecDirAsk, mtRecDataFile, mtRecInit, mtRecRead, mtRecSave, mtRecFiles, mtRecDel, mtRecBar, mtRecClick, mtSnap, mtSnapShare });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();
