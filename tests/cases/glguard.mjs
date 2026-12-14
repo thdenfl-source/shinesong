@@ -38,9 +38,14 @@ export async function run(page, t) {
     // 다시 만든 지도는 3초가 지나도 거둬지지 않는다(옛 지도를 거둘 때 나는 신호에 속지 않는다)
     // 옛 지도(거둔 것)의 복구가 새 지도를 거두지 않는다 — 3초 넘게 지나도 복구 횟수가 늘지 않고 지도가 있다
     //   (느린 CI 에서는 다른 까닭으로 지도가 다시 만들어질 수 있어, 같은 지도인지가 아니라 '복구로 거두지 않았는지'를 본다)
-    const n1 = mapGlRebuiltN; for (let i = 0; i < 17; i++) { eoirVideoDrawTo(cv.getContext('2d'), 0, 0, 200, 150); await w(200); }   // 계속 본다(안 보면 거두는 것은 따로다)
-    const kept = again && !!_eoMap && mapGlRebuiltN === n1;
-    return { dropped, again, kept, err, n: typeof mapGlRebuiltN !== 'undefined' ? mapGlRebuiltN : null };
+    //   mapGlRebuiltN 은 모든 3D 지도(본 3D 포함)가 함께 세므로 쓰지 않는다 — CI 의 브라우저는 문맥이 많으면 가장 오래된 것을 거둔다.
+    //   새 지도가 그대로인지 보고, 바뀌었으면 그 새 지도가 제 문맥을 정말 잃었을 때만(옛 지도 복구 탓이 아님) 받아들인다.
+    const nm = _eoMap; let ownLost = false; if (nm) nm.on('webglcontextlost', () => { if (!nm._glGone) ownLost = true; });
+    for (let i = 0; i < 17; i++) { eoirVideoDrawTo(cv.getContext('2d'), 0, 0, 200, 150); await w(200); }   // 계속 본다(안 보면 거두는 것은 따로다)
+    //   새 지도가 만들자마자 문맥을 잃으면 검사의 듣기보다 먼저 신호가 온다 — 앱 걸이(mapGlGuard)가 그 지도에 적은 _glLost 도 본다
+    ownLost = ownLost || !!(nm && nm._glLost);
+    const kept = again && !!_eoMap && (_eoMap === nm || ownLost);
+    return { dropped, again, kept, err, ownLost, same: _eoMap === nm, gone: !!(nm && nm._glGone), lostN: typeof mapGlLostN !== 'undefined' ? mapGlLostN : null, n: typeof mapGlRebuiltN !== 'undefined' ? mapGlRebuiltN : null };
   });
   if (b.skip) t.ok(true, '(EO/IR 지도 없음 — 건너뜀)');
   else t.ok(b.dropped && b.again && b.kept, `EO/IR — 문맥이 돌아오지 않으면 거두고 다음 그림에서 새로 만들고, 새 지도는 그대로 둔다 (${JSON.stringify(b)})`);
