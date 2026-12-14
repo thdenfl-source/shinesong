@@ -172,4 +172,8 @@ function lsMigrate(table = LS_MIGRATE, to = LS_SCHEMA) {
   }
   return { cur, to, done, newer: false };
 }
+// 🛟 정비 · HUMS 자료 키 — 업데이트 전 자동 보관본(28c-mt-safe.js)이 아래 lsMigrate · 새 정비 코드가 고치기 전 값을 담는다
+const MT_LS_KEYS = new Set(['mtCfg', 'mtEval', 'mtFleet', 'mtHours', 'mtPw', 'mtRtb', 'mtSync', 'mtFont']);
+function mtLsCapture() { const o = {}; MT_LS_KEYS.forEach(k => { try { const v = localStorage.getItem(k); if (v !== null) o[k] = v; } catch (e) { /* 그만 */ } }); return o; }
+const MT_LS_START = mtLsCapture();
 lsMigrate();

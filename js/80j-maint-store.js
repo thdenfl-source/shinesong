@@ -49,12 +49,25 @@
   // 처음 한 번 — 보관함 목록을 읽는다(🔧 MAINTENANCE 로 들어올 때 · 80c 가 폴더를 읽기 전에도 기다린다)
   function mtStoreInit() {
     return _ms.ready || (_ms.ready = (async () => {
+      await mtSafeWait();   // 업데이트 전 자동 보관본을 먼저(28c-mt-safe.js)
       try { const L = await _msTx(['meta'], 'readonly', tx => tx.objectStore('meta').getAll()); _ms.list = Array.isArray(L) ? L.filter(m => m && m.sum) : []; }
       catch (e) { _swallow(e); _ms.err = e.message; _ms.list = []; }
       try { if (navigator.storage && navigator.storage.persisted) _ms.persist = await navigator.storage.persisted(); } catch (e) { _swallow(e); }
+      await mtStoreRetail();   // 누적 관리 — 바꾼 호기 이름을 보관함 요약에도
+      try { await mtTrendFill(_ms.list.map(m => m.sum)); } catch (e) { _swallow(e); }   // 보관함에 있는데 추세에 없는 비행(예전 400 상한에 밀려난 것)을 다시 채운다
       if (_mtWin.isOpen() && (!_mtF() || _mt.tab === 'ar')) _mtRender();
       return _ms.list.length;
     })());
+  }
+  // 호기 이름 바꾸기(80b mtTlRen) — 보관함 요약(meta)의 호기 · 이름을 새 이름으로 → 바꾼 수
+  //   자료(data)의 F.tail 은 그대로 두고 열 때 고친다(mtStoreOpen) — 큰 자료를 다시 묶지 않는다
+  function _msRenName(n, a, b) { return typeof n === 'string' && a && n.startsWith(a + ' ') ? b + n.slice(a.length) : n; }
+  async function mtStoreRetail() {
+    const fx = mtTailFixer(); if (!fx.any) return 0;
+    const ch = [];
+    _ms.list.forEach(m => { const a = m.sum.tail, b = fx(a); if (b && b !== a) { m.sum = { ...m.sum, tail: b }; m.name = _msRenName(m.name, a, b); ch.push(m); } });
+    if (ch.length) try { await _msTx(['meta'], 'readwrite', tx => ch.forEach(m => tx.objectStore('meta').put(m))); } catch (e) { _swallow(e); }
+    return ch.length;
   }
   // 브라우저가 자리 모자랄 때 지우지 않게 — 처음 저장할 때 한 번 청한다(크롬은 대개 묻지 않고 정한다)
   async function _msPersist() {
@@ -126,11 +139,11 @@
 
   // ── 보관함 + 기록 폴더에만 있는 비행 → 목록(이 기종) ──
   function mtStoreList(ac = _mt.ac) {
-    const m = new Map();
+    const m = new Map(), fx = mtTailFixer(), sumOf = x => { const t = fx(x.tail); return t === x.tail ? x : { ...x, tail: t }; };   // 바꾼 호기 이름
     _ms.list.forEach(x => { if (x.ac === ac || !x.ac) m.set(x.id, { ...x, idb: true }); });
     for (const [id, x] of _mtRec.data) {
       if (m.has(id)) m.get(id).dir = true;
-      else if ((x.ac || 'aw189') === ac) m.set(id, { id, ac, day: mtRecDay(x.sum.t0), name: '', saved: '', size: 0, sum: x.sum, dir: true, lock: x.lock });
+      else if ((x.ac || 'aw189') === ac) m.set(id, { id, ac, day: mtRecDay(x.sum.t0), name: '', saved: '', size: 0, sum: sumOf(x.sum), dir: true, lock: x.lock });
     }
     return [...m.values()].sort((a, b) => a.sum.t0 - b.sum.t0);
   }
@@ -142,10 +155,11 @@
   // 저장한 비행 다시 열기 → 연 수 — 지금 기준으로 다시 분석해 열어 둔 비행에 넣는다(모든 탭)
   async function mtStoreOpen(ids) {
     _mtSay('📅 저장한 비행을 여는 중…');
-    const Fs = [], bad = [];
+    const Fs = [], bad = [], fx = mtTailFixer();
     for (const id of ids) {
       let F = null; try { F = await _msGet(id); } catch (e) { _swallow(e); }
       if (!F) { bad.push(id); continue; }
+      const t = fx(F.tail); if (t && t !== F.tail) { F.name = _msRenName(F.name, F.tail, t); F.tail = t; }   // 바꾼 호기 이름으로
       try { F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A); Fs.push(F); } catch (e) { _swallow(e); bad.push(id); }
     }
     if (!Fs.length) { _mtSay('저장한 자료를 열지 못했습니다' + (_mtRec.dir && _mtRec.perm !== 'granted' ? ' — 기록 폴더 허용이 필요합니다(🔓 폴더 열기)' : '') + '.', true); return 0; }
@@ -159,6 +173,18 @@
     const had = _ms.list.some(m => m.id === id); _ms.list = _ms.list.filter(m => m.id !== id);
     try { await _msTx(['meta', 'data'], 'readwrite', tx => { tx.objectStore('meta').delete(id); tx.objectStore('data').delete(id); }); } catch (e) { _swallow(e); return false; }
     return had;
+  }
+  // 🛟 자동 보관본 되살리기(80i) — 보관함 목록에서 빠졌지만 자료가 남아 있는 비행을 다시 목록에 → 되살린 수
+  async function mtStoreMetaBack(metas) {
+    await mtStoreInit();
+    const have = new Set(_ms.list.map(m => m.id)), add = [];
+    for (const m of metas || []) {
+      if (!m || typeof m.id !== 'string' || !m.sum || have.has(m.id)) continue;
+      let k = null; try { k = await _msTx(['data'], 'readonly', tx => tx.objectStore('data').getKey(m.id)); } catch (e) { _swallow(e); }
+      if (k != null) add.push(m);
+    }
+    if (add.length) try { await _msTx(['meta'], 'readwrite', tx => add.forEach(m => tx.objectStore('meta').put(m))); _ms.list.push(...add); } catch (e) { _swallow(e); return 0; }
+    return add.length;
   }
   const mtStoreSum = id => { const m = _ms.list.find(x => x.id === id) || _mtRec.data.get(id); return m ? m.sum : null; };
   // 기록 폴더가 열리면(80c mtRecRead 끝) — 보관함에만 있는 비행을 폴더에도 쓴다 → 쓴 수
@@ -252,5 +278,5 @@
     else if (a === 'sy') await mtSyncClick(x);
     else if (a === 'tl') { if (!mtTlGo(x)) mtTlAdd(x); }
   }
-  Object.assign(self, { mtStoreInit, mtStorePack, mtStoreUnpack, mtStoreSave, mtStoreWhere, mtStoreList, mtStoreOpen, mtStoreDel, mtStoreSum, mtStoreLock, mtStoreRelock, mtStoreDirSync, mtArHtml, mtArDropHtml, mtArClick });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { mtStoreInit, mtStorePack, mtStoreUnpack, mtStoreSave, mtStoreWhere, mtStoreList, mtStoreOpen, mtStoreDel, mtStoreRetail, mtStoreMetaBack, mtStoreSum, mtStoreLock, mtStoreRelock, mtStoreDirSync, mtArHtml, mtArDropHtml, mtArClick });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();
