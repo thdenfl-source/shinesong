@@ -4,7 +4,7 @@
 //   탭: 📋 개요 · 📈 시계열(채널 겹쳐 보기 · 끌어 확대 · 커서) · ⚠ 한계 · 초과(사건 · TQ 분할 · 시동 · 정지 · 고출력 시간) ·
 //       🎯 비행 품질(접근 · 제자리 점수) · ⛽ 연료(구간별) · 📉 엔진 추세(💾 기록 저장한 비행들) · ⚙ 기준(한계 · 점수 기준)
 //   💾 기록 저장(이 컴퓨터의 기록 폴더 · 파일) · 🖼 그림 저장(탭을 PNG 로) — 80c-maint-rec.js
-//   계산은 80-maint.js. 시작 잠금 덮개(00-gate.js — 키를 붙잡는다)가 떠 있는 동안 키는 mtKey 만 받는다(Esc 닫기 · ←/→ · +/−).
+//   계산은 80-maint.js. 시작 잠금 덮개(00-gate.js — 키를 붙잡는다)가 떠 있는 동안 키는 mtKey 만 받는다(Esc 닫기 · ←/→ · +/− · 새 호기 칸 Enter).
 //   대화 상자(uiAlert 등)는 시작 화면 덮개 아래에 뜨므로 쓰지 않고 아래 알림 줄(mt-msg)에 적는다.
 (() => {   // 관리 10 — 이 파일 안에서만 쓰는 이름은 이 안에 둔다(전역 이름 줄이기 · tools/scope-wrap.mjs) · 바깥에서 쓰는 이름만 맨 끝에서 내놓는다
   appStyleAdd('maint', String.raw`
@@ -23,6 +23,10 @@
 #mt-wrap .mt-ac { display: flex; flex-wrap: wrap; gap: 4px; }
 #mt-wrap .mt-ac .mt-btn { padding: 4px 8px; font-size: 12px; }
 #mt-wrap .mt-ac .mt-btn.no { opacity: 0.55; }
+#mt-wrap .mt-tlrow { padding: 5px 12px; background: #0b121a; }
+#mt-wrap .mt-tlrow .mt-tlh { color: #ffb15a; font-weight: 700; margin-right: 2px; }
+#mt-wrap .mt-tlrow .mt-btn i { font-style: normal; font-size: 10px; color: #9fb3c4; margin-left: 4px; }
+#mt-wrap .mt-tlrow input { width: 150px; padding: 4px 7px; border-radius: 6px; border: 1px solid #34495c; background: #0b131b; }
 #mt-wrap .mt-tabs { display: flex; gap: 2px; padding: 0 10px; background: #0e1620; border-bottom: 1px solid #263646; overflow-x: auto; flex: none; }
 #mt-wrap .mt-tabs button { padding: 8px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; cursor: pointer; color: #9fb3c4; white-space: nowrap; }
 #mt-wrap .mt-tabs button.on { background: #070b10; border-color: #263646; color: #ffd9a8; margin-bottom: -1px; }
@@ -86,14 +90,63 @@
   const MT_NOF = new Set(['tr', 'cf', 'ev', 'rp']);   // 비행을 열지 않아도 보이는 탭(엔진 추세 · 기준 · 조종사별 기록 · 기간 요약 · 백업)
   const _mt = { ac: 'aw189', F: [], cur: -1, tab: 'ov', msg: '', err: false, win: null, ct: null, drag: null, raf: 0, clr: 0,
     lanes: new Set(['tq', 'tgt', 'ng', 'nr', 'split', 'ias', 'alt']), trTail: '', trBand: 60, hv: 0, fz: clamp(+lsGet('mtFont', 1) || 1, 0.7, 2) };
+  // ── 호기(기체) 목록 — 기종마다 · 이 기기 localStorage mtFleet { 기종: { list: [이름 …], cur: 고른 이름 } } · 백업(80i)에 함께 ──
+  //   HUMS 를 열면 위에서 고른 호기로 넣는다(파일의 IDENT 기체 표시는 F.ident 에 남긴다) — 비행 고르기 · 💾 모두 저장 · 엔진 추세 ·
+  //   비행시간 관리 · 진동 추세 · 기간 요약이 그 호기 것만 본다. 목록에서 빼도 저장한 기록은 지우지 않는다(다시 넣으면 그대로 보인다).
+  const MT_FLEET_KEY = 'mtFleet';
+  const MT_FLEET_DEF = { aw189: [521, 522, 523, 524, 525, 526, 527, 528].map(n => 'KCG B' + n) };   // 해경 흰수리 B521 ~ B528(처음 값 · 더하고 뺄 수 있다)
+  function mtFleet(ac = _mt.ac) {
+    const all = lsJson(MT_FLEET_KEY, {}) || {}, e = all[ac];
+    const list = e && Array.isArray(e.list) ? e.list.filter(t => typeof t === 'string' && t.trim()) : (MT_FLEET_DEF[ac] || []).slice();
+    return { list, cur: e && list.includes(e.cur) ? e.cur : list[0] || '' };
+  }
+  function _mtFleetPut(E, ac = _mt.ac) { const all = lsJson(MT_FLEET_KEY, {}) || {}; all[ac] = { list: E.list, cur: E.cur }; lsSetJson(MT_FLEET_KEY, all); }
+  const mtTl = () => mtFleet().cur;
+  const _mtTlNorm = v => String(v || '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 24);
+  // 호기 고르기 — 그 호기의 마지막 열어 둔 비행으로 · 엔진 추세 · 기간 요약도 그 호기로
+  function mtTlGo(t) {
+    const E = mtFleet(); if (!E.list.includes(t)) return false;
+    E.cur = t; _mtFleetPut(E);
+    let i = -1; _mt.F.forEach((f, k) => { if (f.tail === t) i = k; });
+    _mt.cur = i; _mt.win = null; _mt.ct = null; _mt.hv = 0; _mt.trTail = t;
+    mtRpSet('tail', t);
+    _mtRender(); return true;
+  }
+  function mtTlAdd(v) {
+    const t = _mtTlNorm(v), E = mtFleet();
+    if (!t) { _mtSay('더할 호기 이름을 적으세요 — 예: KCG B529', true); return false; }
+    const same = E.list.find(x => x.toUpperCase() === t);
+    if (same) { mtTlGo(same); _mtSay(`${same} 는 이미 목록에 있습니다 — 그 호기를 골랐습니다.`); return false; }
+    E.list.push(t); E.cur = t; _mtFleetPut(E);
+    mtTlGo(t); _mtSay(`호기 ${t} 를 더했습니다 — 이제 여는 HUMS 는 ${t} 로 들어갑니다.`); return true;
+  }
+  function mtTlDel(b) {
+    const E = mtFleet(), t = E.cur; if (!t) return false;
+    if (Date.now() - (_mt.tlDel || 0) > 4000) { _mt.tlDel = Date.now(); if (b) { b.textContent = `정말 ${t} 를 뺄까요? 한 번 더 누르세요`; b.classList.add('mt-warn'); } return false; }
+    _mt.tlDel = 0; E.list = E.list.filter(x => x !== t); E.cur = E.list[0] || ''; _mtFleetPut(E);
+    if (E.cur) mtTlGo(E.cur); else _mtRender();
+    _mtSay(`${t} 를 호기 목록에서 뺐습니다 — 저장한 기록은 그대로입니다(같은 이름으로 다시 더하면 다시 보입니다).`); return true;
+  }
+  function _mtTlHtml() {
+    const { list, cur } = mtFleet(), saved = mtTrendAll(), nS = t => saved.filter(x => x.tail === t).length, nO = t => _mt.F.filter(f => f.tail === t).length;
+    return `<div class="mt-top mt-tlrow" role="group" aria-label="호기"><span class="mt-tlh">호기</span>
+      <span class="mt-ac">${list.length ? list.map(t => { const a = nO(t), n = nS(t);
+        return `<button type="button" class="mt-btn ${t === cur ? 'on' : ''}" data-mt="tl:${escHtml(t)}" title="${escHtml(t)} — 열어 둔 비행 ${a} · 저장한 비행 ${n}">${escHtml(t)}${a || n ? `<i>${a ? '▶' + a + ' ' : ''}${n ? '✓' + n : ''}</i>` : ''}</button>`; }).join('')
+        : '<span class="mt-dim">호기가 없습니다 — 오른쪽에 이름을 적어 더하세요</span>'}</span>
+      <span class="mt-sp"></span>
+      <input type="text" data-mtin="tl" maxlength="24" placeholder="새 호기 — 예: KCG B529" aria-label="새 호기 이름">
+      <button type="button" class="mt-btn" data-mt="tl+" title="적은 이름을 이 기종의 호기 목록에 더합니다">＋ 추가</button>
+      ${cur ? `<button type="button" class="mt-btn mt-x" data-mt="tl-" title="고른 호기를 목록에서 뺍니다(저장한 기록은 지우지 않음)">− ${escHtml(cur)} 빼기</button>` : ''}</div>`;
+  }
   const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
   // ── 열기 · 닫기 · 키 ──
-  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mtWin.open(); mtRecInit(); return true; }
+  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mt.trTail = mtTl(); _mtWin.open(); mtRecInit(); return true; }
   function mtClose() { _mt.drag = null; _mtWin.close(); }
   function mtKey(e) {
     if (e.type !== 'keydown') return;
     if (e.key === 'Escape') { e.preventDefault(); if (_mt.drag) { _mt.drag = null; _mtDraw(); } else mtClose(); return; }
+    if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.mtin === 'tl') { e.preventDefault(); mtTlAdd(e.target.value); mtBkSoon(); return; }   // 새 호기 칸(덮개가 키를 붙잡으므로 여기서)
     if (appKeyTyping(e) || (e.target && e.target.tagName === 'SELECT') || _mt.tab !== 'ts' || !_mtF()) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); _mtPan(e.key === 'ArrowLeft' ? -0.25 : 0.25); }
     else if (e.key === '+' || e.key === '=') _mtZoom(0.5);
@@ -119,7 +172,9 @@
     _mtSay('HUMS 를 읽는 중…');
     let R; try { R = await mtReadFiles(files); } catch (e) { _swallow(e); _mtSay('HUMS 를 읽지 못했습니다 — ' + e.message, true); return 0; }
     if (!R.flights.length) { _mtSay(R.err || 'HUMS 에서 비행을 찾지 못했습니다.', true); return 0; }
+    const tl = mtTl();
     R.flights.forEach(F => {
+      F.ident = F.tail; if (tl) { F.tail = tl; if (F.name.startsWith(F.ident)) F.name = tl + F.name.slice(F.ident.length); }   // 고른 호기로 넣는다(파일의 IDENT 표시는 F.ident)
       F.A = mtAnalyze(F.H); F.sum = mtSummary(F, F.A);
       const i = _mt.F.findIndex(x => x.id === F.id); if (i >= 0) _mt.F[i] = F; else _mt.F.push(F);
     });
@@ -129,7 +184,7 @@
     if (_mt.tab === 'cf') _mt.tab = 'ov';
     _mtRender();
     const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0);
-    _mtSay(`${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
+    _mtSay(`${tl ? `호기 ${tl} — ` : ''}${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — 확인한 뒤 💾 기록 저장을 누르면 이 컴퓨터에 남고 📉 엔진 추세에 들어갑니다${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`);
     return R.flights.length;
   }
   // 기준을 바꾸면 다시 분석 — 저장한 비행의 요약도 새 값으로(기록 파일은 다시 💾 기록 저장할 때 바뀐다)
@@ -141,12 +196,13 @@
 
   // ── 그리기 틀 ──
   function _mtRender() {
-    const w = _mtWin.el(), ok = !!MT_AC[_mt.ac], F = _mtF(), ids = new Set(mtTrendAll().map(s => s.id)), un = _mt.F.filter(f => !ids.has(f.id)).length;
+    const w = _mtWin.el(), ok = !!MT_AC[_mt.ac], F = _mtF(), ids = new Set(mtTrendAll().map(s => s.id)), tl = mtTl(), mine = f => !tl || f.tail === tl,
+      un = _mt.F.filter(f => mine(f) && !ids.has(f.id)).length, nMine = _mt.F.filter(mine).length;
     const acs = [...document.querySelectorAll('#gate-ac .gate-ac-btn')].map(b => [b.dataset.ac, (b.querySelector('b') || b).textContent.trim()]);
     w.innerHTML = `<div class="mt-top"><b class="mt-logo">🔧 MAINTENANCE</b>
       <span class="mt-ac">${(acs.length ? acs : [['aw189', 'KUH-1CG']]).map(([k, n]) => `<button type="button" class="mt-btn ${k === _mt.ac ? 'on' : ''} ${MT_AC[k] ? '' : 'no'}" data-mt="ac:${k}" title="${MT_AC[k] ? escHtml(MT_AC[k]) : '이 기종의 HUMS 형식은 준비 중'}">${escHtml(n)}</button>`).join('')}</span>
       <span class="mt-sp"></span>
-      ${ok && _mt.F.length ? `<select data-mtsel="f" aria-label="비행 고르기">${_mt.F.map((f, i) => `<option value="${i}" ${i === _mt.cur ? 'selected' : ''}>${ids.has(f.id) ? '✓ ' : ''}${escHtml(f.name)}</option>`).join('')}</select>` : ''}
+      ${ok && nMine ? `<select data-mtsel="f" aria-label="비행 고르기">${_mt.F.map((f, i) => mine(f) ? `<option value="${i}" ${i === _mt.cur ? 'selected' : ''}>${ids.has(f.id) ? '✓ ' : ''}${escHtml(f.name)}</option>` : '').join('')}</select>` : ''}
       ${ok && F ? (ids.has(F.id) ? '<button type="button" class="mt-btn mt-done" data-mt="save" title="이 비행은 기록했습니다 — 누르면 다시 저장(덮어쓰기)">✓ 기록됨</button>'
           : '<button type="button" class="mt-btn mt-hot" data-mt="save" title="확인한 이 비행의 요약을 이 컴퓨터에 남기고 엔진 추세에 넣습니다">💾 기록 저장</button>') : ''}
       ${ok && un >= 2 ? `<button type="button" class="mt-btn" data-mt="saveall" title="열어 둔 비행 가운데 아직 기록하지 않은 ${un}개를 모두 저장">💾 모두 ${un}</button>` : ''}
@@ -155,6 +211,7 @@
       ${ok ? '<button type="button" class="mt-btn" data-mt="open">📂 HUMS 열기</button>' : ''}
       <span class="mt-fs" role="group" aria-label="글씨 크기"><span class="mt-dim">글씨</span><span class="mt-fs-g"><button type="button" data-mt="fs:-" title="글씨 작게" aria-label="글씨 작게">−</button><button type="button" class="mt-fs-v" data-mt="fs:0" title="글씨 크기 — 누르면 100%">100%</button><button type="button" data-mt="fs:+" title="글씨 크게" aria-label="글씨 크게">＋</button></span></span>
       <button type="button" class="mt-btn mt-x" data-mt="x" title="닫고 시작 화면으로(Esc)">✕ 처음 화면</button></div>
+    ${_mtTlHtml()}
     <div class="mt-tabs" role="tablist">${MT_TABS.map(([k, l]) => `<button type="button" role="tab" class="${k === _mt.tab ? 'on' : ''}" data-mt="tab:${k}" aria-selected="${k === _mt.tab}">${l}</button>`).join('')}</div>
     <div class="mt-body" id="mt-body"></div><div class="mt-msg ${_mt.err ? 'err' : ''}" id="mt-msg"></div>`;
     document.getElementById('mt-msg').textContent = _mt.msg;
@@ -195,13 +252,16 @@
   function _mtClick(k, b) {
     if (k === 'open') { _mtPick('hums'); return; }
     if (k === 'save') { mtRecSave([_mtF()]); return; }
-    if (k === 'saveall') { const ids = new Set(mtTrendAll().map(s => s.id)); mtRecSave(_mt.F.filter(f => !ids.has(f.id))); return; }
+    if (k === 'saveall') { const ids = new Set(mtTrendAll().map(s => s.id)), tl = mtTl(); mtRecSave(_mt.F.filter(f => (!tl || f.tail === tl) && !ids.has(f.id))); return; }
+    if (k === 'tl+') { const i = _mtWin.el().querySelector('[data-mtin="tl"]'); mtTlAdd(i && i.value); return; }
+    if (k === 'tl-') { mtTlDel(b); return; }
     if (k === 'snap') { mtSnap(); return; }
     if (k === 'share') { mtSnapShare(); return; }
     const [a, v] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
     const F = _mtF();
     if (a === 'tab') { _mt.tab = v; _mtRender(); }
-    else if (a === 'ac') { _mt.ac = v; _mtRender(); }
+    else if (a === 'ac') { _mt.ac = v; _mt.trTail = mtTl(); _mtRender(); }
+    else if (a === 'tl') mtTlGo(v);
     else if (a === 'fs') mtFont(v === '+' ? 1 : v === '-' ? -1 : 0);
     else if (a === 'hr') mtHrClick(v);
     else if (a === 'ln') { if (_mt.lanes.has(v)) { if (_mt.lanes.size > 1) _mt.lanes.delete(v); } else _mt.lanes.add(v); _mtBody(); }
@@ -230,6 +290,7 @@
   }
   function _mtInit(w) {
     w.tabIndex = -1; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '정비 — HUMS 데이터 분석');
+    w.addEventListener('keydown', e => { if (!window.gateLocked && e.key === 'Enter') mtKey(e); });   // 새 호기 칸 Enter — 잠금 덮개가 없을 때(덮개가 있으면 00-gate 가 mtKey 를 부르고 여기까지 오지 않는다)
     w.addEventListener('change', e => {
       const t = e.target;
       if (t.dataset.mtsel === 'f') { _mt.cur = +t.value; _mt.win = null; _mt.ct = null; _mt.hv = 0; _mtBody(); }
@@ -613,8 +674,8 @@
   }
   // ── 엔진 추세 ──
   function _mtTrSel() {
-    const all = mtTrendAll(), tails = [...new Set(all.map(s => s.tail))], F = _mtF();
-    if (!tails.includes(_mt.trTail)) _mt.trTail = F && tails.includes(F.tail) ? F.tail : tails[tails.length - 1] || '';
+    const all = mtTrendAll(), tl = mtTl(), tails = [...new Set(all.map(s => s.tail).concat(tl ? [tl] : []))], F = _mtF();
+    if (!tails.includes(_mt.trTail)) _mt.trTail = tl || (F && tails.includes(F.tail) ? F.tail : tails[tails.length - 1] || '');
     const rows = all.filter(s => s.tail === _mt.trTail), bands = [...new Set(rows.flatMap(r => (r.eng[0] ? Object.keys(r.eng[0].b) : []).map(Number)))].sort((a, b) => a - b);
     if (bands.length && !bands.includes(_mt.trBand)) _mt.trBand = bands.reduce((m, b) => rows.filter(r => r.eng[0] && r.eng[0].b[b]).length > rows.filter(r => r.eng[0] && r.eng[0].b[m]).length ? b : m, bands[0]);
     return { all, tails, rows, bands };
@@ -706,5 +767,5 @@
     <div class="mt-note">바꾼 값은 이 기기에만 남고(주황 테두리), 바꾸면 열어 둔 비행을 모두 다시 분석합니다. 엔진 한계 기본값은 앱 안의 한 곳(교범 FLM MGB 표 · FADEC · PIP EXCEEDANCE)에서 가져옵니다 —
       NG · NP 한계는 교범에 수치가 없어 시뮬레이터 값이고, 비행 품질 기준은 교관 평가를 위한 기본값입니다. 부대 기준에 맞춰 고쳐 쓰세요.</div></div>`;
   }
-  Object.assign(self, { MT_TABS, MT_C1, MT_C2, MT_NOF, _mt, _mtWin, mtShow, mtClose, mtKey, _mtSay, _mtF, _mtHms, _mtMs, _mtR, _mtLvHtml, _mtScHtml, _mtPick, _mtLoad, _mtReanalyze, _mtRender, _mtBody, _mtClick, mtFont, _mtGo, _mtIdx, MT_LANES, _mtTsLanes, MT_PAGE, MT_TR });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { MT_FLEET_KEY, mtFleet, mtTl, mtTlGo, mtTlAdd, mtTlDel, MT_TABS, MT_C1, MT_C2, MT_NOF, _mt, _mtWin, mtShow, mtClose, mtKey, _mtSay, _mtF, _mtHms, _mtMs, _mtR, _mtLvHtml, _mtScHtml, _mtPick, _mtLoad, _mtReanalyze, _mtRender, _mtBody, _mtClick, mtFont, _mtGo, _mtIdx, MT_LANES, _mtTsLanes, MT_PAGE, MT_TR });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

@@ -117,14 +117,14 @@
   }
   // 📂 기록 파일 불러오기(여럿) — 내려받아 모아 둔 기록 · 다른 기기에서 저장한 기록 · 예전 내보내기
   async function mtRecFiles(files) {
-    let n = 0, bad = 0; const bk = { hours: 0, cfg: 0, eval: 0, rtb: 0 }; let anyBk = false;
+    let n = 0, bad = 0; const bk = { hours: 0, cfg: 0, eval: 0, rtb: 0, fleet: 0 }; let anyBk = false;
     for (const f of files) {
       let k = -1, b = null;
       try { const txt = await f.text(); k = mtTrendImport(txt); b = mtBkApplyTxt(txt, true); } catch (e) { _swallow(e); }   // 💾 백업 하나로(설정까지) — 80i-maint-data.js
       if (b) { anyBk = true; for (const x in bk) bk[x] += b[x]; }
       if (k < 0 && !b) bad++; else n += Math.max(0, k);
     }
-    const bkT = anyBk ? ` · 설정도 되살렸습니다(비행시간 기체 ${bk.hours} · 기준 ${bk.cfg} · 평가 ${bk.eval}${bk.rtb ? ' · RTB' : ''})` : '';
+    const bkT = anyBk ? ` · 설정도 되살렸습니다(비행시간 기체 ${bk.hours} · 기준 ${bk.cfg} · 평가 ${bk.eval}${bk.rtb ? ' · RTB' : ''}${bk.fleet ? ' · 호기 목록' : ''})` : '';
     if (!n && bad && !anyBk) _mtSay('기록 파일이 아닙니다 — 💾 기록 저장 · 💾 백업 · ⬇ 내보내기로 만든 .json 을 고르세요.', true);
     else _mtSay(`📂 기록 파일 ${files.length - bad}개에서 비행 ${n}개를 엔진 추세에 넣었습니다${bkT}${bad ? ` · 기록이 아닌 파일 ${bad}개는 건넜습니다` : ''}.`);
     _mtBody();

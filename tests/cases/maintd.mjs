@@ -94,7 +94,7 @@ export async function run(page, t) {
       const L = mtTrendAll(), fh = L.reduce((a, s) => a + (s.hr ? s.hr.fh : 0), 0), rows = [...document.querySelectorAll('#mt-body tr[data-pd]')].map(r => r.dataset.pd);
       const tot = document.querySelector('#mt-body tr.rp-tot'), m = mtPeriod(L, 'm'), qq = mtPeriod(L, 'q');
       return { n: L.length, rows, tot: tot && tot.textContent, fh: mtHm(fh), m: m.map(g => [g.k, g.n, g.exc]), q: qq.map(g => [g.k, g.n]), sel: !!document.querySelector('#mt-body [data-mtrp="tail"]'),
-        fhOk: mtPeriod(L, 'all')[0].fh === fh, file: [...(_mtRec.dir.files.keys())].filter(k => /^HUMS_KUH/.test(k)).length };
+        fhOk: mtPeriod(L, 'all')[0].fh === fh, file: [...(_mtRec.dir.files.keys())].filter(k => /^HUMS_KCG/.test(k)).length };
     });
     t.ok(pd.n === 3 && pd.file === 2 && JSON.stringify(pd.m.map(x => x[0])) === '["2026-01","2026-02","2026-05"]' && pd.rows.length === 4 && pd.rows[3] === '합계' && pd.fhOk && pd.tot.includes(pd.fh),
       `월 요약 ${pd.m.map(x => x.join('·')).join(' / ')} + 합계(FH ${pd.fh}) · 기록 폴더 파일 ${pd.file}`);

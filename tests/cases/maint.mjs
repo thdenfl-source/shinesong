@@ -60,7 +60,7 @@ export async function run(page, t) {
         hov: a.hov.map(h => ({ score: h.score, r95: h.r95, tq: h.tq, dur: h.dur })), split: [a.split.m, a.split.sd, a.split.idx.length], msg, pre,
         sum: mtTrendAll(), body: document.getElementById('mt-body').textContent };
     });
-    t.ok(A.n === 1 && /^KUH 1001 2026-12-02 09:30 #7$/.test(A.name), `비행 하나 — "${A.name}"`);
+    t.ok(A.n === 1 && /^KCG B521 2026-12-02 09:30 #7$/.test(A.name), `비행 하나 — "${A.name}"`);
     t.eq(A.ev.join(' '), 'cau:cool:1 cau:cool:2', '사건 — 한계 초과 없음 · 두 엔진 정지 전 식힘이 짧다(주의)');
     t.eq(JSON.stringify(A.st), '[[1,0,2,360],[2,8,0,304]]', '시동 — 1번 0초(NG 60% 까지 2초 · TOT 360°C) · 2번 8초(0초 · 304°C)');
     t.ok(A.sh.length === 2 && A.sh.every(([, c]) => c === 10), `정지 전 식힘 10초(엔진마다) ${JSON.stringify(A.sh)}`);
