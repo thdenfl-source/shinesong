@@ -81,9 +81,10 @@
       return { what: typeof x.what === 'string' ? x.what : '', basis, due: basis === 'date' ? (/^\d{4}-\d\d-\d\d$/.test(x.due) ? x.due : null) : num(x.due) };
     });
     const eng = [0, 1].map(k => { const o = (Array.isArray(e.eng) && e.eng[k]) || {}; return { st: num(o.st), fc: num(o.fc), pc: num(o.pc), run: num(o.run) }; });
-    return { oh: num(e.oh), fh: num(e.fh), ldg: num(e.ldg), ins, eng, done: Array.isArray(e.done) ? e.done.filter(x => typeof x === 'string') : [] };
+    return { oh: num(e.oh), fh: num(e.fh), ldg: num(e.ldg), ins, eng, done: Array.isArray(e.done) ? e.done.filter(x => typeof x === 'string') : [], u: num(e.u) || 0 };
   }
-  function _mtHrPut(tail, E, all) { all = all || lsJson(MT_HR_KEY, {}); all[tail || '?'] = E; lsSetJson(MT_HR_KEY, all); }
+  // u: 고친 때 — 🌐 비행시간 웹 남기기(80k)가 기기끼리 더 새것을 고른다 · 고치면 올린다(걸이 mtHours)
+  function _mtHrPut(tail, E, all) { all = all || lsJson(MT_HR_KEY, {}); all[tail || '?'] = { ...E, u: Date.now() }; lsSetJson(MT_HR_KEY, all); appHookRun('mtHours', tail); }
   // 오늘 0시(이 컴퓨터 시각) — 날짜 점검의 남은 날
   function _mtToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return +d; }
   // 점검 하나의 잔여 — { rem(분 · 회 · 날), u, lv('exc' 넘음 · 'cau' 문턱 아래), f(급한 정도 — 작을수록 급함) }

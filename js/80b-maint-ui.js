@@ -141,7 +141,7 @@
   const _mtWin = appModal('mt-wrap', { attr: 'mt', backdrop: false, init: _mtInit, onClick: (k, b) => { _mtClick(k, b); mtBkSoon(); }, onOpen: w => { _mtRender(); w.focus(); } });   // 열면 글쇠 초점을 창으로(뒤의 처음 화면 단추가 Enter · 빈칸을 받지 않게)
 
   // ── 열기 · 닫기 · 키 ──
-  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mt.trTail = mtTl(); _mtWin.open(); mtStoreInit(); mtRecInit(); return true; }   // 이 기기 보관함 · 기록 폴더를 다시 잇는다(80j · 80c)
+  function mtShow(ac) { _mt.ac = ac || 'aw189'; _mt.trTail = mtTl(); _mtWin.open(); mtStoreInit(); mtRecInit(); mtSyncStart(); return true; }   // 이 기기 보관함 · 기록 폴더 · 🌐 비행시간 웹 남기기를 다시 잇는다(80j · 80c · 80k)
   function mtClose() { _mt.drag = null; _mtWin.close(); }
   function mtKey(e) {
     if (e.type !== 'keydown') return;
@@ -163,12 +163,15 @@
   // ── 파일 ──
   function _mtPick(kind = 'hums') {
     const w = _mtWin.el(), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (kind !== 'hums') inp.accept = '.json,application/json'; inp.style.display = 'none'; w.appendChild(inp);
-    inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f); else mtRecFiles(f); };
+    inp.onchange = () => { const f = Array.from(inp.files); inp.remove(); if (!f.length) return; if (kind === 'hums') _mtLoad(f, { ask: true }); else mtRecFiles(f); };
     inp.addEventListener('cancel', () => inp.remove());
     inp.click();
   }
-  async function _mtLoad(files) {
+  // ask: 사람이 고른 파일(📂 HUMS 열기 · 끌어 놓기) — 🔒 기록 비밀번호를 먼저 묻는다(80k · 지울 때 그 비밀번호가 필요) · 그만두면 보기만 하고 저장하지 않는다
+  //   안 주면(검사 · 다른 길) 이 기기 비밀번호로 잠가 저장한다
+  async function _mtLoad(files, { ask = false } = {}) {
     if (!MT_AC[_mt.ac]) { _mtSay('이 기종의 HUMS 형식은 아직 준비 중입니다 — KUH-1CG 흰수리를 고르세요.', true); return 0; }
+    const lock = ask ? await mtPwAsk('저장') : undefined, save = !ask || !!lock;
     _mtSay('HUMS 를 읽는 중…');
     let R; try { R = await mtReadFiles(files); } catch (e) { _swallow(e); _mtSay('HUMS 를 읽지 못했습니다 — ' + e.message, true); return 0; }
     if (!R.flights.length) { _mtSay(R.err || 'HUMS 에서 비행을 찾지 못했습니다.', true); return 0; }
@@ -179,7 +182,8 @@
     });
     _mtAdd(R.flights);
     // 저절로 저장 — 이 기기 보관함(늘) · 허용된 기록 폴더 · 엔진 추세(80j mtStoreSave) — 📅 기록 조회에서 날짜별로 다시 연다
-    let sv = { idb: false, dir: undefined, err: '' }; try { sv = await mtStoreSave(R.flights); } catch (e) { _swallow(e); sv.err = e.message; }
+    let sv = { idb: false, dir: undefined, err: save ? '' : '🔒 기록 비밀번호를 넣지 않음' };
+    if (save) try { sv = await mtStoreSave(R.flights, { lock }); } catch (e) { _swallow(e); sv.err = e.message; }
     _mtRender();
     const e = _mtF().A.ev, nx = e.filter(x => x.lv === 'exc').length, nv = R.flights.reduce((s, f) => s + (f.V ? f.V.n : 0), 0), at = mtStoreWhere(sv);
     _mtSay(`${tl ? `호기 ${tl} — ` : ''}${R.flights.length}개 비행을 읽었습니다(${R.flights.map(f => f.name).join(' · ')}) — 초과 ${nx} · 주의 ${e.length - nx}${nv ? ` · 🌀 진동 자료 ${nv}건` : ''} — ${at ? `💾 ${at}에 날짜별로 저장했습니다(📅 기록 조회 · 📉 엔진 추세)` : `⚠ 저장하지 못했습니다${sv.err ? '(' + sv.err + ')' : ''} — 💾 기록 저장을 누르세요`}${R.bad.length ? '\n못 읽음: ' + R.bad.join(' · ') : ''}`, !at);
@@ -318,7 +322,7 @@
     });
     w.addEventListener('dragover', e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); w.classList.add('mt-dragging'); } });
     w.addEventListener('dragleave', e => { if (e.target === w || !w.contains(e.relatedTarget)) w.classList.remove('mt-dragging'); });
-    w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('mt-dragging'); const f = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : []; if (f.length) _mtLoad(f); });
+    w.addEventListener('drop', e => { e.preventDefault(); w.classList.remove('mt-dragging'); const f = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : []; if (f.length) _mtLoad(f, { ask: true }); });
     // 시계열 캔버스 — 끌어 구간 확대 · 눌러(또는 마우스를 올려) 커서
     w.addEventListener('pointerdown', e => {
       if (e.target.id !== 'mt-ts' || !_mtF()) return;

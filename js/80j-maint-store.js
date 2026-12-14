@@ -26,7 +26,7 @@
 `);
 
   const MS_DB = 'mtStore', MS_KEYS = ['id', 'name', 'tail', 'ident', 'day', 'file', 'H', 'V', 'log', 'files'];
-  const _ms = { db: null, ready: null, list: [], mon: '', day: '', del: '', delT: 0, persist: null, err: '' };
+  const _ms = { db: null, ready: null, list: [], mon: '', day: '', persist: null, err: '' };
 
   // ── 이 기기 보관함(IndexedDB) — meta: 비행마다 요약 { id, ac, day, name, saved, size, sum } · data: id → 자료(압축) ──
   function _msOpen() {
@@ -78,31 +78,45 @@
 
   // ── 저장 — 비행들(F · 분석까지 끝난)을 보관함에 · 기록 폴더(있으면)에 · 엔진 추세에 ──
   //   ask: 💾 누름(폴더 허용을 묻거나 고르게 한다) · 없으면 저절로(이미 허용된 폴더만) → { n, idb, dir(폴더 손잡이 · 고르지 않음 null · 못 씀 undefined), err }
-  async function mtStoreSave(Fs, { ask = false } = {}) {
+  //   lock: 🔒 기록 비밀번호 잠금(80k — 지울 때 확인) · 안 주면 이 기기 비밀번호 · 이미 잠긴 비행은 그 잠금을 그대로 둔다(다시 저장으로 풀지 못하게)
+  async function mtStoreSave(Fs, { ask = false, lock } = {}) {
     Fs = (Fs || []).filter(F => F && F.sum && F.H); const out = { n: Fs.length, idb: false, dir: undefined, err: '' };
     if (!Fs.length) return out;
-    const B = new Map(), now = new Date().toISOString();
+    const B = new Map(), now = new Date().toISOString(), lk0 = lock === undefined ? mtPwLock() : lock;
+    await _ms.ready;
+    const lkOf = F => mtStoreLock(F.id) || ((_mtRec.data.get(F.id) || {}).lock) || lk0 || undefined;
     for (const F of Fs) { try { B.set(F.id, await mtStorePack(F)); } catch (e) { _swallow(e); } }
     try {
       const rows = [];
       for (const F of Fs) { const b = B.get(F.id); if (b) rows.push([F, await b.arrayBuffer()]); }
       await _msTx(['meta', 'data'], 'readwrite', tx => rows.forEach(([F, buf]) => {
         tx.objectStore('data').put(buf, F.id);
-        tx.objectStore('meta').put({ id: F.id, ac: _mt.ac, day: F.day || mtRecDay(F.sum.t0), name: F.name, saved: now, size: buf.byteLength, sum: F.sum });
+        tx.objectStore('meta').put(_msMeta(F, buf, now, lkOf(F)));
       }));
-      await _ms.ready;
-      rows.forEach(([F, buf]) => { _ms.list = _ms.list.filter(m => m.id !== F.id); _ms.list.push({ id: F.id, ac: _mt.ac, day: F.day || mtRecDay(F.sum.t0), name: F.name, saved: now, size: buf.byteLength, sum: F.sum }); });
+      rows.forEach(([F, buf]) => { const m = _msMeta(F, buf, now, lkOf(F)); _ms.list = _ms.list.filter(x => x.id !== F.id); _ms.list.push(m); });
       out.idb = rows.length > 0; _ms.err = '';
       _msPersist();
     } catch (e) { _swallow(e); out.err = e && e.name === 'QuotaExceededError' ? '이 기기 저장 공간이 모자랍니다' : e.message; _ms.err = out.err; }
     const dir = ask ? await mtRecDirAsk() : await mtRecDirNow();
     out.dir = dir;
     if (dir) {
-      try { for (const F of Fs) await mtRecPut(dir, { kind: 'mt-flight', v: 1, ac: _mt.ac, saved: now, sum: F.sum }, B.get(F.id)); await mtBkSync(); }
+      try { for (const F of Fs) await mtRecPut(dir, _msRec(_mt.ac, now, F.sum, lkOf(F)), B.get(F.id)); await mtBkSync(); }
       catch (e) { _swallow(e); out.dir = undefined; out.err = (out.err ? out.err + ' · ' : '') + '기록 폴더에 쓰지 못함(' + e.message + ')'; }
     }
     if (out.idb || out.dir) mtTrendPutAll(Fs.map(F => F.sum));
     return out;
+  }
+  function _msMeta(F, buf, now, lock) { const m = { id: F.id, ac: _mt.ac, day: F.day || mtRecDay(F.sum.t0), name: F.name, saved: now, size: buf.byteLength, sum: F.sum }; if (lock) m.lock = lock; return m; }
+  function _msRec(ac, saved, sum, lock) { const r = { kind: 'mt-flight', v: 1, ac, saved, sum }; if (lock) r.lock = lock; return r; }
+  // 🔒 이 비행의 잠금(보관함) · 비밀번호를 바꾸면 같은 잠금의 비행을 새 잠금으로(80k mtPwChange) → 바꾼 수
+  const mtStoreLock = id => { const m = _ms.list.find(x => x.id === id); return m && m.lock || null; };
+  async function mtStoreRelock(oldId, lock) {
+    const L = _ms.list.filter(m => m.lock && m.lock.s + m.lock.h === oldId); if (!L.length) return 0;
+    L.forEach(m => { m.lock = lock; });
+    try { await _msTx(['meta'], 'readwrite', tx => L.forEach(m => tx.objectStore('meta').put(m))); } catch (e) { _swallow(e); return 0; }
+    const d = await mtRecDirNow();
+    if (d) for (const m of L) { try { const x = _mtRec.data.get(m.id); await mtRecPut(d, _msRec(m.ac, m.saved, m.sum, lock), null); if (x) x.lock = lock; } catch (e) { _swallow(e); break; } }
+    return L.length;
   }
   // 저장한 곳 글(알림 줄)
   function mtStoreWhere(r) {
@@ -116,7 +130,7 @@
     _ms.list.forEach(x => { if (x.ac === ac || !x.ac) m.set(x.id, { ...x, idb: true }); });
     for (const [id, x] of _mtRec.data) {
       if (m.has(id)) m.get(id).dir = true;
-      else if ((x.ac || 'aw189') === ac) m.set(id, { id, ac, day: mtRecDay(x.sum.t0), name: '', saved: '', size: 0, sum: x.sum, dir: true });
+      else if ((x.ac || 'aw189') === ac) m.set(id, { id, ac, day: mtRecDay(x.sum.t0), name: '', saved: '', size: 0, sum: x.sum, dir: true, lock: x.lock });
     }
     return [...m.values()].sort((a, b) => a.sum.t0 - b.sum.t0);
   }
@@ -156,7 +170,7 @@
       if (_mtRec.data.has(m.id)) continue;
       let buf = null; try { buf = await _msTx(['data'], 'readonly', tx => tx.objectStore('data').get(m.id)); } catch (e) { _swallow(e); }
       if (!buf) continue;
-      try { await mtRecPut(d, { kind: 'mt-flight', v: 1, ac: m.ac, saved: m.saved, sum: m.sum }, new Blob([buf])); n++; } catch (e) { _swallow(e); break; }
+      try { await mtRecPut(d, _msRec(m.ac, m.saved, m.sum, m.lock), new Blob([buf])); n++; } catch (e) { _swallow(e); break; }
     }
     return n;
   }
@@ -189,7 +203,8 @@
     const nIdb = _ms.list.filter(m => m.ac === _mt.ac || !m.ac).length, sz = _ms.list.reduce((s, m) => s + (m.size || 0), 0);
     const st = `<div class="mt-card mt-ar-top"><span>📱 <b>이 기기 보관함</b> — 비행 ${nIdb}개${sz ? ` · ${_msMb(sz)}` : ''}${_ms.persist ? ' · 계속 보관 켬' : ''}</span>
       <span class="mt-dim">HUMS 를 열면 비행마다 저절로 저장되고, 다음에 들어와도 여기서 호기 · 날짜로 찾아 다시 엽니다(모든 탭 그대로 · 이 기기 밖으로 보내지 않음).</span>
-      ${_ms.err ? `<span class="mt-exc">⚠ ${escHtml(_ms.err)}</span>` : ''}</div>`;
+      ${_ms.err ? `<span class="mt-exc">⚠ ${escHtml(_ms.err)}</span>` : ''}
+      <span>${mtPwLock() ? '🔒 기록 비밀번호 걸림(지울 때 필요)' : '🔓 기록 비밀번호 없음 — HUMS 를 열 때 정합니다'}</span><button type="button" class="mt-btn" data-mt="ar:sel:pw">🔑 비밀번호 ${mtPwLock() ? '바꾸기' : '정하기'}</button></div>${mtHrWebHtml()}`;
     const oth = Object.keys(others).sort();
     const othHtml = oth.length ? `<div class="mt-note">다른 호기의 기록: ${oth.map(t => `<button type="button" class="mt-btn" data-mt="ar:tl:${escHtml(t)}">${escHtml(t)} <i>✈${others[t]}</i></button>`).join(' ')}</div>` : '';
     if (!mine.length) return `${st}${mtRecBar()}<div class="mt-card"><h3>📅 ${escHtml(tl || '모든 호기')} — 저장한 비행이 없습니다</h3>
@@ -197,10 +212,10 @@
     const mons = [...new Set(mine.map(m => m.day.slice(0, 7)))].sort(), [Y, M] = _ms.mon.split('-').map(Number);
     const day = mine.filter(m => m.day === _ms.day), open = new Set(_mt.F.map(f => f.id));
     const rows = day.map(m => { const s = m.sum, on = open.has(m.id);
-      return `<tr><td>${_msHm(s.t0)}</td><td class="n">${_mtMs(s.dur || 0)}</td><td class="n">${s.legs ?? '—'}</td><td class="n">${s.exc ? `<span class="mt-exc">${s.exc}</span>` : 0} · ${s.cau ? `<span class="mt-cau">${s.cau}</span>` : 0}</td>
-        <td class="n">${s.fuel != null ? Math.round(s.fuel) : '—'}</td><td>${escHtml(_msName(m))}</td><td>${m.idb ? '📱' : ''}${m.dir ? '📁' : ''}</td>
+      return `<tr><td class="ck"><input type="checkbox" data-mtck="${escHtml(m.id)}" aria-label="${escHtml(_msName(m))} 고르기"></td><td>${_msHm(s.t0)}</td><td class="n">${_mtMs(s.dur || 0)}</td><td class="n">${s.legs ?? '—'}</td><td class="n">${s.exc ? `<span class="mt-exc">${s.exc}</span>` : 0} · ${s.cau ? `<span class="mt-cau">${s.cau}</span>` : 0}</td>
+        <td class="n">${s.fuel != null ? Math.round(s.fuel) : '—'}</td><td>${escHtml(_msName(m))}</td><td>${m.idb ? '📱' : ''}${m.dir ? '📁' : ''}${m.lock || mtPwLock() ? '🔒' : ''}</td>
         <td><button type="button" class="mt-btn ${on ? 'mt-done' : 'mt-hot'}" data-mt="ar:o:${escHtml(m.id)}">${on ? '▶ 보기' : '📂 열기'}</button>
-        <button type="button" class="mt-btn" data-mt="ar:x:${escHtml(m.id)}" title="이 비행 기록을 지웁니다(이 기기 보관함 · 기록 폴더 · 엔진 추세 — 한 번 더 눌러야)">🗑</button></td></tr>`; }).join('');
+        <button type="button" class="mt-btn" data-mt="ar:x:${escHtml(m.id)}" title="이 비행 기록을 지웁니다(이 기기 보관함 · 기록 폴더 · 엔진 추세 — 🔒 기록 비밀번호를 알아야)">🗑</button></td></tr>`; }).join('');
     return `${st}${mtRecBar()}
     <div class="mt-grid">
       <div class="mt-card"><h3>📅 ${escHtml(tl || '모든 호기')} — ${Y}년 ${M}월 · 저장한 비행 ${mine.length}개</h3>
@@ -208,9 +223,10 @@
           ${mons.map(k => `<button type="button" class="mt-btn ${k === _ms.mon ? 'on' : ''}" data-mt="ar:mon:${k}">${k} <i>✈${mine.filter(m => m.day.startsWith(k)).length}</i></button>`).join('')}</div>
         ${_msCal(mine)}${othHtml}</div>
       <div class="mt-card"><h3>${_ms.day ? `${_ms.day} — 비행 ${day.length}개` : '날짜를 고르세요'}</h3>
-        ${day.length ? `<div class="mt-tools"><button type="button" class="mt-btn mt-hot" data-mt="ar:od:${_ms.day}">📂 이 날 모두 열기</button></div>
-        <div class="mt-scroll mt-ar-list"><table><tr><th>시작</th><th class="n">시간</th><th class="n">구간</th><th class="n">초과 · 주의</th><th class="n">연료 lb</th><th>비행</th><th>저장</th><th></th></tr>${rows}</table></div>
-        <div class="mt-note">📱 이 기기 보관함 · 📁 기록 폴더 — 연 비행은 위 비행 고르기에 들어가고 모든 탭에서 봅니다(지금 기준으로 다시 분석).</div>` : '<span class="mt-dim">달력에서 ✈ 표시가 있는 날을 누르세요.</span>'}</div>
+        ${day.length ? `<div class="mt-tools"><button type="button" class="mt-btn mt-hot" data-mt="ar:od:${_ms.day}">📂 이 날 모두 열기</button>
+          <button type="button" class="mt-btn" data-mt="ar:sel:xs" title="☑ 고른 비행 기록을 한꺼번에 지웁니다(🔒 기록 비밀번호 한 번)">🗑 고른 것 지우기</button></div>
+        <div class="mt-scroll mt-ar-list"><table><tr><th class="ck"><input type="checkbox" data-mt="ar:sel:all" aria-label="이 날 비행 모두 고르기" title="모두 고르기"></th><th>시작</th><th class="n">시간</th><th class="n">구간</th><th class="n">초과 · 주의</th><th class="n">연료 lb</th><th>비행</th><th>저장</th><th></th></tr>${rows}</table></div>
+        <div class="mt-note">📱 이 기기 보관함 · 📁 기록 폴더 · 🔒 기록 비밀번호(지울 때 필요) — 연 비행은 위 비행 고르기에 들어가고 모든 탭에서 봅니다(지금 기준으로 다시 분석).</div>` : '<span class="mt-dim">달력에서 ✈ 표시가 있는 날을 누르세요.</span>'}</div>
     </div>`;
   }
   // 비행이 열려 있지 않을 때(첫 화면) — 저장한 비행이 있으면 바로 찾아 열게
@@ -231,8 +247,10 @@
       else await mtStoreOpen([x]);
     }
     else if (a === 'od') { const { mine } = _msMine(); await mtStoreOpen(mine.filter(m => m.day === x).map(m => m.id).slice(-MT_FLIGHTS_MAX)); }
-    else if (a === 'x') mtRecDel(x, b);
+    else if (a === 'x') mtRecDelMany([x]);
+    else if (a === 'sel') await mtArSel(x, b);
+    else if (a === 'sy') await mtSyncClick(x);
     else if (a === 'tl') { if (!mtTlGo(x)) mtTlAdd(x); }
   }
-  Object.assign(self, { mtStoreInit, mtStorePack, mtStoreUnpack, mtStoreSave, mtStoreWhere, mtStoreList, mtStoreOpen, mtStoreDel, mtStoreSum, mtStoreDirSync, mtArHtml, mtArDropHtml, mtArClick });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { mtStoreInit, mtStorePack, mtStoreUnpack, mtStoreSave, mtStoreWhere, mtStoreList, mtStoreOpen, mtStoreDel, mtStoreSum, mtStoreLock, mtStoreRelock, mtStoreDirSync, mtArHtml, mtArDropHtml, mtArClick });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

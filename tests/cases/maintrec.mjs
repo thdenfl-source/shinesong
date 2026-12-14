@@ -65,14 +65,16 @@ export async function run(page, t) {
       const fd = window.__fd, recs = () => mtFakeRecs(fd), gz = () => [...fd.files.keys()].filter(k => /\.hums\.gz$/.test(k)).length;
       const o = { files: recs().length, gz: gz(), days: [...fd.dirs].filter(k => /^KCG-B521\/\d{4}-\d\d-\d\d$/.test(k)).length, trend: mtTrendAll().length, box: mtStoreList().length, gone: !document.querySelector('#mt-wrap [data-mt="saveall"]') };
       const del = () => document.querySelector('#mt-wrap [data-mt^="trdel:"]');
-      del().click(); o.ask = mtTrendAll().length === 3 && /지울까요/.test(del().textContent);
-      del().click();
+      del().click();   // 묻는 창(🔒 기록 비밀번호가 없으면 확인 — 80k)에서 🗑 를 눌러야 지운다
+      const t1 = Date.now(); while (!document.querySelector('.ui-dlg-ok') && Date.now() - t1 < 5000) await new Promise(r => setTimeout(r, 30));
+      const ok = document.querySelector('.ui-dlg-ok'); o.ask = mtTrendAll().length === 3 && !!ok && /비행 기록 1개를 지울까요/.test(document.querySelector('.ui-dlg-msg').textContent);
+      if (ok) ok.click();
       const t0 = Date.now(); while ((recs().length > 2 || mtStoreList().length > 2) && Date.now() - t0 < 5000) await new Promise(r => setTimeout(r, 30));
       o.files2 = recs().length; o.gz2 = gz(); o.trend2 = mtTrendAll().length; o.box2 = mtStoreList().length; o.day2 = [...fd.dirs].filter(k => /^KCG-B521\/\d{4}-\d\d-\d\d$/.test(k)).length;
       return o;
     });
     t.ok(d.files === 3 && d.gz === 3 && d.days === 3 && d.trend === 3 && d.box === 3 && d.gone, `열면 폴더에도 저절로 — 요약 3 · 자료 3 · 날짜 폴더 3 · 추세 3 ${JSON.stringify(d)}`);
-    t.ok(d.ask && d.files2 === 2 && d.gz2 === 2 && d.trend2 === 2 && d.box2 === 2 && d.day2 === 2, '하나 지우기 — 한 번 더 눌러야 지우고, 기록 폴더(빈 날짜 폴더까지) · 보관함에서도 지운다');
+    t.ok(d.ask && d.files2 === 2 && d.gz2 === 2 && d.trend2 === 2 && d.box2 === 2 && d.day2 === 2, '하나 지우기 — 묻는 창에서 눌러야 지우고, 기록 폴더(빈 날짜 폴더까지) · 보관함에서도 지운다');
 
     // ── 5 다시 연 브라우저 — 허용을 잊었으면 🔓 폴더 열기 · 누르면 읽는다 ──
     const e = await p.evaluate(async () => {

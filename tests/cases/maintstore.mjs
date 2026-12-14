@@ -1,7 +1,7 @@
 // 🔧 HUMS 분석 — 비행 보관함 · 📅 기록 조회(js/80j-maint-store.js)
 //   HUMS 를 열면 비행마다 자료 전체가 이 기기 보관함(IndexedDB)에 저절로 저장되고, 다시 들어오면(새 탭 · 같은 기기) 호기 · 달력(날짜)으로 찾아
 //   다시 연다(모든 탭 · 지금 기준으로 다시 분석). 기록 폴더를 고르면 보관함에만 있던 비행이 호기/날짜/ 아래로 채워지고,
-//   폴더에만 있는 비행도 목록에 보여 폴더에서 읽어 연다. 지우기는 두 번 눌러 — 보관함 · 폴더 · 엔진 추세에서 함께.
+//   폴더에만 있는 비행도 목록에 보여 폴더에서 읽어 연다. 지우기는 묻는 창에서(🔒 — 검사 '정비 기록 비밀번호') — 보관함 · 폴더 · 엔진 추세에서 함께.
 //   실제 HUMS 자료는 쓰지 않는다 — tests/lib/app-hooks.js humsFakeMake(가짜 MFLIT).
 export const name = '정비 비행 보관함 · 기록 조회';
 
@@ -75,16 +75,17 @@ export async function run(page, t) {
     }
     t.ok(tabsOk, '다시 연 비행 — 모든 탭이 그려진다');
 
-    // ── 5 📅 기록 조회에서 지우기(두 번) — 보관함 · 엔진 추세에서 ──
+    // ── 5 📅 기록 조회에서 지우기(묻는 창에서 🗑) — 보관함 · 엔진 추세에서 ──
     await q.click('#mt-wrap [data-mt="tab:ar"]');
     await q.click('#mt-wrap [data-mt="ar:d:2026-12-02"]');
     const del = '#mt-wrap [data-mt^="ar:x:"]';
     await q.click(del);
-    const ask = await q.evaluate(() => mtStoreList().length === 4 && /한 번 더/.test(document.getElementById('mt-msg').textContent));
-    await q.click(del);
+    await q.waitForSelector('.ui-dlg-ok', { timeout: 10000 });   // 묻는 창(🔒 기록 비밀번호가 없으면 확인 — 80k)
+    const ask = await q.evaluate(() => mtStoreList().length === 4 && /비행 기록 1개를 지울까요/.test(document.querySelector('.ui-dlg-msg').textContent));
+    await q.click('.ui-dlg-ok');
     await until(q, () => mtStoreList().length === 3 && /지웠습니다/.test(document.getElementById('mt-msg').textContent));   // 화면은 보관함 · 폴더에서 지운 뒤 다시 그린다
     const g = await q.evaluate(() => ({ n: mtStoreList().length, trend: mtTrendAll().length, has: [...document.querySelectorAll('#mt-body .mt-cal-d.has')].length, seen: document.querySelectorAll('#mt-body [data-mt^="ar:o:"]').length }));
-    t.ok(ask && g.n === 3 && g.trend === 3 && g.has === 1, `지우기 — 한 번 더 눌러야 · 보관함 ${g.n} · 추세 ${g.trend} · 달력 ✈ ${g.has}날`);
+    t.ok(ask && g.n === 3 && g.trend === 3 && g.has === 1, `지우기 — 묻는 창에서 눌러야 · 보관함 ${g.n} · 추세 ${g.trend} · 달력 ✈ ${g.has}날`);
 
     // ── 6 기록 폴더를 고르면 — 보관함에만 있던 비행이 호기/날짜/ 에 요약 · 자료로 채워진다 ──
     await q.evaluate(() => { window.__fd = mtFakeDir('HUMS 기록'); window.showDirectoryPicker = async () => window.__fd; });
