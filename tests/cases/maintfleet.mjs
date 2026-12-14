@@ -23,7 +23,7 @@ export async function run(page, t) {
     await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await ready(p);
     await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]');
     await p.click('#gate-maint');
-    t.ok(await until(p, () => typeof mtFleet === 'function' && document.getElementById('mt-wrap').style.display === 'flex', null, 30000), '🔧 HUMS 분석이 뜬다');
+    t.ok(await until(p, () => { const w = document.getElementById('mt-wrap'); return typeof mtFleet === 'function' && !!w && w.style.display === 'flex'; }, null, 30000), '🔧 HUMS 분석이 뜬다');
 
     // ── 1 처음 목록 — 기종 줄 바로 아래 · KCG B521 ~ B528 · 첫 호기를 고름 ──
     const a = await row(p), want = [521, 522, 523, 524, 525, 526, 527, 528].map(n => 'KCG B' + n);
