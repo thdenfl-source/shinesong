@@ -48,6 +48,9 @@ export async function run(page, t) {
     for (let i = 0; i < 17; i++) { eoirVideoDrawTo(cv.getContext('2d'), 0, 0, 200, 150); await w(200); }   // 계속 본다(안 보면 거두는 것은 따로다)
     //   새 지도가 만들자마자 문맥을 잃으면 검사의 듣기보다 먼저 신호가 온다 — 앱 걸이(mapGlGuard)가 그 지도에 적은 _glLost 도 본다
     ownLost = ownLost || !!(nm && nm._glLost);
+    //   제 까닭(idle · lost)으로 거둔 바로 뒤면 다음 그림이 다시 만든다 — 그것까지 기다린다
+    //   (2026-12-15 main CI 10/12 — 바쁜 일꾼에서 그리기가 5.6초 멈춰 idle 로 거둔 직후에 재서 _eoMap 이 비었다 · tests/flaky.md)
+    for (let i = 0; i < 10 && !_eoMap; i++) { eoirVideoDrawTo(cv.getContext('2d'), 0, 0, 200, 150); await w(200); }
     const kept = again && !!_eoMap && (_eoMap === nm || ownLost || !!(why && (why.lost || why.idle)));
     return { dropped, again, kept, err, ownLost, why, same: _eoMap === nm, gone: !!(nm && nm._glGone), lostN: typeof mapGlLostN !== 'undefined' ? mapGlLostN : null, n: typeof mapGlRebuiltN !== 'undefined' ? mapGlRebuiltN : null };
   });
