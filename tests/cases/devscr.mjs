@@ -366,7 +366,7 @@ async function part2(page, t) {
   await vw.evaluate(() => { rvRoot().id = 'pdfViewerOverlay'; rv.g = { ...rv.g, id: 'pdfViewerOverlay' }; rv.needT = 0; rv.fl.length = 0; });
   await waitDev('cdu-scaler');
   const heal = await vw.evaluate(() => ({ id: rvRoot() && rvRoot().id, g: rv.g && rv.g.id, fl: rv.fl.join(' ') }));
-  t.ok(heal.id === 'cdu-scaler' && heal.g === 'cdu-scaler' && /need:g/.test(heal.fl), `기기 — 그릇이 PC 와 다르면 살아 있다는 글을 보고 스스로 다시 받는다(뿌리 ${heal.id} · 받은 장 ${heal.fl})`);
+  t.ok(heal.id === 'cdu-scaler' && heal.g === 'cdu-scaler' && /need:g|F:cdu:cdu-scaler/.test(heal.fl), `기기 — 그릇이 PC 와 다르면 스스로 다시 받는다(살아 있다는 글 need:g · 또는 그 앞에 온 통째 장 — 뿌리 ${heal.id} · 받은 장 ${heal.fl})`);
   await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
   await vw.evaluate(() => rvSwitch('map'));
   await waitDev('map-wrap');
