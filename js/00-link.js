@@ -222,7 +222,7 @@ function _rdDcSend(dc, s) {
 }
 function rdBus(room, key, side, onMsg) {
   const other = side === 'h' ? 'v' : 'h', base = 'shinesong/rd/v1/' + room + '/';
-  const B = { room, key, side, closed: false, gz: RTC_GZ, bc: null, link: null, dcs: new Set(), seen: new Map(), parts: new Map(), qTx: Promise.resolve(), qRx: Promise.resolve(), sent: { bc: 0, dc: 0, mq: 0 }, got: { bc: 0, dc: 0, mq: 0 } };
+  const B = { room, key, side, closed: false, gz: RTC_GZ, bc: null, link: null, dcs: new Set(), seen: new Map(), parts: new Map(), qTx: Promise.resolve(), qRx: Promise.resolve(), q: 0, sent: { bc: 0, dc: 0, mq: 0 }, got: { bc: 0, dc: 0, mq: 0 } };   // q — 싸서 보내려고 줄 선 글 수(PC 가 그림 · 화면을 덜 보낸다)
   const rx = (s, via, dc) => {
     B.qRx = B.qRx.then(async () => {
       if (B.closed || typeof s !== 'string') return;
@@ -238,7 +238,12 @@ function rdBus(room, key, side, onMsg) {
   B.send = (obj, to = {}) => {
     if (B.closed) return B.qTx;
     const msg = obj.m ? obj : { ...obj, m: rdId() };
+    B.q++;
     B.qTx = B.qTx.then(async () => {
+      B.q--;
+      // 버려도 되는 글(캔버스 그림)은 뒤에 줄 선 글이 있으면 싸지 않는다 — 느린 PC 에서 그림이 싸는 것보다 빨리 쌓여 화면 글이
+      //   뒤에 묶였다(2026-12-15 CPU 8배 — 차트를 닫은 뒤 CDU 장이 15초 넘게 기기에 닿지 않았다 · tests/flaky.md '기기 분리 — Cockpit Mode 차트')
+      if (to.lossy && B.q > 0) { B.drop = (B.drop || 0) + 1; return; }
       let s; try { s = await rtcPack(key, msg, B.gz); } catch (e) { _swallow(e); return; }
       if (B.closed) return;
       if (to.bc !== false && B.bc) { try { B.bc.postMessage({ s: side, p: s }); B.sent.bc++; } catch (e) { _swallow(e); } }

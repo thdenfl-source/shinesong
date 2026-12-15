@@ -16,6 +16,7 @@
 // ══════════════════════════════════════════════════════
 // 삼킨 예외 — 앱(01-state.js)과 같은 이름 · 이 화면에서는 콘솔에만
 function _swallow(e) { try { console.debug('[remote]', e && e.message ? e.message : e); } catch (er) { /* 그만 */ } }
+function rvLog(x) { rv.fl.push(x); if (rv.fl.length > 16) rv.fl.shift(); }
 
 const RV_FLOW_W = [360, 420, 480, 560, 640, 760, 900, 1100];   // FCP(늘어놓는 조각) — 이 폭들 가운데 가장 크게 보이는 것으로 늘어놓는다
 const rv = {
@@ -27,6 +28,7 @@ const rv = {
   z: 1, tx: 0, ty: 0, pts: new Map(), pinch: null,                          // 두 손가락 확대(1 = 화면 맞춤) · 그 자리
   pref: { b: 1, night: false },                                             // ☀ 밝기 · 야간(이 기기에 남긴다 'rvPref')
   o: '', pair: null,                                                        // 인터넷 없이 잇기 — 주소의 PC 신호(o=) · 그 통로
+  fl: [], needSince: 0,                                                      // 받은 장 기록(최근 16 — 🩺 · 검사 메시지) · 다시 달라고 한 뒤 답이 없는 때부터
 };
 const _rv$ = id => document.getElementById(id);
 
@@ -53,8 +55,16 @@ function rvName(s) { const r = rv.L.find(x => x[0] === s); return r ? r[1] : Str
 // ── 보내기 — 가까운 길(같은 PC · 직접)로 닿으면 인터넷 중계로는 보내지 않는다(인사는 늘 모든 길로) ──
 function rvNear() { return !!(rv.dc && rv.dc.readyState === 'open') || Date.now() - rv.bcT < 7000; }
 function rvSend(m, all) { if (rv.bus && !rv.ended) rv.bus.send({ ...m, v: rv.id }, all ? {} : { mq: !rvNear() }); }
-function rvHi() { rvSend({ t: 'hi', n: rvDevName(), s: rv.s, gz: RTC_GZ, need: !rv.html, dc: !!(rv.dc && rv.dc.readyState === 'open'), vw: innerWidth, vh: innerHeight, ch: rv.ch }, true); }
-function rvNeed() { const now = Date.now(); if (now - rv.needT < 600) return; rv.needT = now; rvSend({ t: 'need' }); }
+function rvHi(need) { rvSend({ t: 'hi', n: rvDevName(), s: rv.s, gz: RTC_GZ, need: !!need || !rv.html, dc: !!(rv.dc && rv.dc.readyState === 'open'), vw: innerWidth, vh: innerHeight, ch: rv.ch }, true); }
+// 통째로 다시 달라고 한다 — 4초 넘게 답(받은 장)이 없으면 모든 길로 인사와 함께(한 길이 막혔어도 PC 에 닿게)
+//   (2026-12-14 CI — 차트를 닫은 뒤 기기가 한 장 늦은 채 15초 넘게 차트 그릇에 남았다 · tests/flaky.md '기기 분리 — Cockpit Mode 차트')
+function rvNeed(why) {
+  const now = Date.now();
+  if (now - rv.needT < 600) return;
+  rv.needT = now; rvLog('need:' + (why || ''));
+  if (!rv.needSince) rv.needSince = now;
+  if (now - rv.needSince > 4000) { rv.needSince = now; rvHi(true); } else rvSend({ t: 'need' });
+}
 
 // ── 받기 ──
 function rvRx(m, via) {
@@ -69,7 +79,10 @@ function rvRx(m, via) {
   else if (m.t === 'k') {
     rv.ctl = m.ctl !== false;
     if (Array.isArray(m.L)) { rv.L = m.L.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 40); rvMenuFill(); }
-    if (m.ns && m.ns[rv.s] !== rv.n) rvNeed();
+    // ns — PC 가 실제로 내보낸 마지막 장(이 글보다 먼저 닿는다). 그보다 뒤졌으면 놓친 것 · 같은 장이면 그릇(gs)도 같아야 한다
+    const ns = m.ns && m.ns[rv.s];
+    if (typeof ns === 'number' && ns > rv.n) rvNeed('k' + ns);
+    else if (ns === rv.n && rv.html && rvGeomOff(m.gs && m.gs[rv.s])) rvNeed('g');
     rvMissing();
   }
   else if (m.t === 'css') rvCss(m);
@@ -80,19 +93,31 @@ function rvRx(m, via) {
   else if (m.t === 'end') rvEnd('PC 가 📱 기기 분리를 끝냈습니다 — 다시 쓰려면 PC 에서 새 QR 을 찍으세요');
   rvStatus();
 }
+// PC 가 살아 있다는 글에 실어 보낸 그 화면의 판 · 뿌리 id — 기기가 세운 그릇과 다르면 판을 놓친 것이다
+function rvGeomOff(gs) {
+  if (!Array.isArray(gs) || !rv.g) return false;
+  const root = rvRoot();
+  return (gs[0] || '') !== (rv.g.pg || '') || (gs[1] || '') !== ((root && root.id) || '');
+}
 function rvFrame(m) {
+  rvLog(`${m.n}${m.full ? 'F' : 'd'}:${m.pg || ''}${m.g ? ':' + m.g.id : ''}`);
+  try { rvFrameApply(m); }
+  catch (e) { rvLog('x:' + String(e && e.message || e).slice(0, 60)); rv.n = -1; rvNeed('x'); _swallow(e); }   // 반쯤 고친 화면 — 다음 조각을 붙이지 않고 통째로
+}
+function rvFrameApply(m) {
   let html;
   if (m.full) html = String(m.html || '');
   else {
-    if (m.n !== rv.n + 1 || !rv.html) { rvNeed(); return; }   // 앞 장을 놓쳤다 — 통째로 다시
+    if (m.n !== rv.n + 1 || !rv.html) { rvNeed('n'); return; }   // 앞 장을 놓쳤다 — 통째로 다시
     // 그릇(뿌리)을 만든 판과 다른 판의 조각 — PC 는 판을 바꾸면 늘 그릇과 함께 통째로 보내니, 이렇게 오면 기기가 판을 놓친 것이다
     //   (바쁜 CI 에서 차트를 닫은 뒤 CDU 조각이 차트 그릇에 붙어 기기가 차트에 멈췄다 — tests/flaky.md '기기 분리 — Cockpit Mode 차트')
-    if (!m.g && (!rv.g || (rv.g.pg || '') !== (m.pg || ''))) { rvNeed(); return; }
+    if (!m.g && (!rv.g || (rv.g.pg || '') !== (m.pg || ''))) { rvNeed('pg'); return; }
     html = rv.html.slice(0, m.a) + String(m.d || '') + rv.html.slice(rv.html.length - m.b);
   }
-  rv.n = m.n; rv.html = html; rv.pg = m.pg || '';
+  rv.n = m.n; rv.html = html; rv.pg = m.pg || ''; rv.needSince = 0;
   if (m.cls) rvCls(m.cls);
   if (m.g) rvGeom(m.g);
+  if (rv.g && (rv.g.pg || '') !== rv.pg) rvNeed('gp');   // 그릇과 판이 어긋났다 — 통째로 다시
   if (m.fv) rv.fv = m.fv;
   if (m.sc) rv.sc = m.sc;
   rvShow();
@@ -544,7 +569,7 @@ function rvMenu(open) { const L = _rv$('rv-list'); if (L.hidden === !open) retur
 function rvSwitch(s) {
   rvMenu(false);
   if (!s || s === rv.s) return;
-  rv.s = s; rv.n = 0; rv.html = ''; rv.shown = ''; rv.g = null; rv.gKey = ''; rv.fv = null; rv.sc = null; rv.pg = ''; rv.img = null; rv.imgN = 0; rv.fw = 0; rv.z = 1;
+  rv.s = s; rv.n = 0; rv.needSince = 0; rv.html = ''; rv.shown = ''; rv.g = null; rv.gKey = ''; rv.fv = null; rv.sc = null; rv.pg = ''; rv.img = null; rv.imgN = 0; rv.fw = 0; rv.z = 1;
   _rv$('rv-frame').textContent = '';
   try { const q = new URLSearchParams(location.hash.slice(1)); q.set('s', s); history.replaceState(history.state, '', '#' + q.toString()); } catch (e) { _swallow(e); }
   const c = _rv$('rv-cover'); c.hidden = false; _rv$('rv-cover-msg').textContent = `${rvName(s)} 화면을 받는 중…`;

@@ -155,7 +155,7 @@ function _rdRx(m, via, dc) {
     // QR 두 번으로 이은 통로로 온 인사 — 그 통로를 이 기기 것으로(중계로 새 통로를 걸지 않는다)
     if (via === 'dc' && dc && rd.pair && rd.pair.dc === dc && !v.pc) { v.pc = rd.pair.P; v.dc = dc; rd.pair.v = v.id; rd.pair = null; _rdUi(); }
     _rdPcWant(v);
-  } else if (m.t === 'need') { const st = v.s && _rdSt(v.s); if (st) { st.needFull = true; st.img.sig = ''; } }
+  } else if (m.t === 'need') { const st = v.s && _rdSt(v.s); if (st) { st.needFull = true; st.img.sig = ''; st.needN = (st.needN || 0) + 1; } }
   else if (m.t === 'e') { if (rd.ctl) _rdEvent(v, m); }
   else if (m.t === 'v') { if (rd.ctl) _rdValue(v, m); }
   else if (m.t === 'sc') { if (rd.ctl) _rdScrollTo(v, m); }
@@ -191,11 +191,11 @@ function _rdDrop(v) {
 function _rdNear(v, now) { return (v.dc && v.dc.readyState === 'open') || now - v.bcT < 7000; }
 function _rdWho(s) { const out = []; for (const v of rd.viewers.values()) if (!s || v.s === s) out.push(v); return out; }
 function _rdSendTo(list, m, lossy) {
-  if (!rd.bus || !list.length) return;
+  if (!rd.bus || !list.length) return null;
   const now = Date.now(), dcs = [];
   let mq = false;
   for (const v of list) { if (v.dc && v.dc.readyState === 'open') dcs.push(v.dc); if (!_rdNear(v, now)) mq = true; }
-  rd.bus.send(m, { dcs, mq, lossy: !!lossy });
+  return rd.bus.send(m, { dcs, mq, lossy: !!lossy });
 }
 function _rdSendAll(m) { _rdSendTo(_rdWho(''), m); }
 // 그 화면을 보는 기기들이 받는 가장 좁은 길 — 그림의 빠르기 · 크기를 정한다
@@ -296,6 +296,7 @@ function _rdHtml(root) {
 }
 function _rdFrame(st, list) {
   const root = _rdWatch(st); if (!root) return;
+  if (rd.bus.q > 2) return;   // 싸서 보낼 글이 밀려 있으면 다음 박자에(바뀐 것은 그때 한 장으로 — 느린 PC 에서 줄이 끝없이 길어지지 않게)
   const now = performance.now();
   const relay = list.some(v => !_rdNear(v, Date.now()));
   if (relay && now - st.sentT < 250 && !st.needFull) return;   // 인터넷 중계로 보는 기기가 있으면 초당 네 장까지
@@ -321,7 +322,10 @@ function _rdFrame(st, list) {
     if (meta !== st.meta) Object.assign(m, metaA);
   }
   st.html = html; st.meta = meta; st.sentT = now;
-  _rdSendTo(list, m);
+  // 실제로 내보낸 장 번호 · 그릇 — 살아 있다는 글(_rdK)에 싣는다. 줄에 넣은 번호를 실으면 느린 PC 에서 기기가 아직 줄에 있는 장을
+  //   놓친 줄 알고 통째로 다시 달라고 했고, 그 통째 장이 줄을 더 길게 했다(2026-12-15 CPU 8배 — 줄 16)
+  const gs = [g.pg, g.id], p = _rdSendTo(list, m);
+  if (p) p.then(() => { if (m.n > (st.nSent || 0)) { st.nSent = m.n; st.gs = gs; } });
 }
 function _rdTick() {
   if (!rd.bus || !rd.viewers.size) return;
@@ -350,10 +354,11 @@ function _rdBeat() {
   _rdUiList();
 }
 
-// 살아 있다는 글 — 화면마다 마지막 번호(기기가 놓친 장을 안다) · 조작 허용 · 화면 목록 · 꾸밈 표
+// 살아 있다는 글 — 화면마다 마지막 번호(기기가 놓친 장을 안다) · 판과 뿌리 id(기기가 다른 그릇에 붙들려 있으면 안다) · 조작 허용 · 화면 목록 · 꾸밈 표
 function _rdK() {
-  const ns = {}; for (const [s, st] of rd.S) ns[s] = st.n;
-  return { t: 'k', ns, ctl: rd.ctl, L: rdScreens(), ch: rd.css ? rd.css.h : '' };
+  const ns = {}, gs = {};
+  for (const [s, st] of rd.S) { ns[s] = st.nSent || 0; if (st.gs) gs[s] = st.gs; }
+  return { t: 'k', ns, gs, ctl: rd.ctl, L: rdScreens(), ch: rd.css ? rd.css.h : '' };
 }
 // ── 꾸밈(CSS) — 기종 전용 꾸밈(appStyleAdd) · 늦게 읽은 라이브러리 꾸밈(지도 등) · 다른 <style> ──
 function _rdHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); }
@@ -543,7 +548,7 @@ function _rdGlDrop() { for (const g of _rdGlList) { try { g.st.getTracks().forEa
 let _rdSigCv = null;
 function _rdImgTick(st, list) {
   const I = st.img, root = st.root;
-  if (!root || I.busy) return;
+  if (!root || I.busy || rd.bus.q > 1) return;   // 싸서 보낼 글이 밀려 있으면 그림은 다음에(화면 글이 먼저)
   const mode = _rdRoute(list), [fps, budget, cap] = RD_IMG[mode], now = performance.now();
   if (now - I.t < 1000 / fps - 25) return;
   I.t = now;
@@ -583,7 +588,7 @@ function _rdImgTick(st, list) {
     if (!b || b.size > cap * 1.5 || !rd.bus) return;
     const u8 = new Uint8Array(await b.arrayBuffer());
     let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    _rdSendTo(_rdWho(st.s), { t: 'img', s: st.s, pg: st.pg, n, w: A.width, h: A.height, ty: b.type, r: regions, b: btoa(bin) }, true);
+    await _rdSendTo(_rdWho(st.s), { t: 'img', s: st.s, pg: st.pg, n, w: A.width, h: A.height, ty: b.type, r: regions, b: btoa(bin) }, true);   // 보낼 때까지 다음 그림을 만들지 않는다
   })().catch(_swallow).finally(() => { I.busy = false; });
 }
 
