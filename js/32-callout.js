@@ -18,6 +18,9 @@
 // 자연스러운 여성 목소리를 먼저 고른다 — ⚙ 설정 '관제 목소리'에서 직접 고르면(appSet.voice) 그것을 쓴다.
 const VOICE_PREF = [/Google US English/i, /Aria.*Natural|Jenny.*Natural|Ava.*Natural|Emma.*Natural|Michelle.*Natural/i, /Natural.*\(English/i,
   /Samantha|Karen|Moira|Tessa|Serena|Allison|Ava|Susan|Victoria|Fiona/i, /Zira|Hazel|Aria|Jenny|Libby|Sonia|Clara|Catherine|Heera/i, /female|woman/i, /Google UK English Female/i];
+// 'Multilingual' 목소리(Edge 의 Ava · Emma · Andrew Multilingual 등)는 글을 보고 말을 스스로 고른다 — "Caution terrain" ·
+// "Terrain, terrain, pull up" 을 프랑스어로 읽었다(terrain 은 프랑스어 낱말이기도 하다). 자동으로는 고르지 않는다.
+const VOICE_MULTI = /multilingual|multi-lingual/i;
 const VOICE_BAD = /espeak|eSpeak|mbrola|robot|whisper|novelty|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Hysterical|Junior|Ralph|Trinoids|Zarvox|Jester|Organ|Superstar|Wobble|Grandpa|Grandma|Rocko|Shelley|Reed|Eddy|Flo/i;
 let _voices = [];
 function speakVoices() {
@@ -30,9 +33,10 @@ function speakVoice() {
   const en = speakVoices(); if (!en.length) return null;
   const want = typeof appSet !== 'undefined' && appSet.voice;
   if (want) { const v = en.find(x => x.name === want); if (v) return v; }
-  const ok = en.filter(v => !VOICE_BAD.test(v.name));
+  const ok0 = en.filter(v => !VOICE_BAD.test(v.name)), mono = ok0.filter(v => !VOICE_MULTI.test(v.name));
+  const ok = mono.length ? mono : ok0;
   for (const re of VOICE_PREF) { const v = ok.find(x => re.test(x.name) && /^en-(US|GB|AU|IE|CA)/i.test(x.lang)) || ok.find(x => re.test(x.name)); if (v) return v; }
-  return ok.find(v => /en-US/i.test(v.lang)) || ok[0] || en[0];
+  return ok.find(v => /en-US/i.test(v.lang)) || ok[0] || en.find(v => !VOICE_MULTI.test(v.name)) || en[0];
 }
 // 비행장 ICAO(RKSS 등)는 음성 문자로 읽는다 — "Romeo Kilo Sierra Sierra"
 function atcIcaoWords(text) { return String(text).replace(/\b(RK[A-Z]{2})\b/g, m => [...m].map(c => (typeof _NATO !== 'undefined' && _NATO[c]) ? _NATO[c][0].toUpperCase() + _NATO[c].slice(1) : c).join(' ')); }
