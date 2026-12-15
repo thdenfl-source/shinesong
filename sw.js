@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v1016';
+const CACHE = 'vfr-flight-v1017';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -536,12 +536,16 @@ self.addEventListener('install', e => {
   })());
 });
 
-// 오래된 캐시 정리
+// 오래된 캐시 정리 — 지우는 것은 이 앱의 옛 판(vfr-flight-…)뿐이다.
+//   같은 주소(thdenfl-source.github.io)에 SkyCompass(/sky-compass/ · skycompass-*)와 Map(/Map/ · navaid-*)이 함께 있고
+//   캐시 저장소는 주소마다 하나라 서로의 캐시가 다 보인다 — 예전에는 제 것이 아닌 캐시를 모두 지워,
+//   시뮬레이터가 새 판으로 올라갈 때마다 그 앱들이 오프라인으로 켜지지 않고 받아 둔 지도 타일도 사라졌다.
+//   지도 타일 캐시(위성 · 지형 · OSM)도 판이 바뀌어도 남긴다 — 미리 받아 둔 작전 구역(34-infra.js)이 배포마다 지워지지 않게
+const _oldMine = k => k.startsWith('vfr-flight-') && k !== CACHE && !TILE_CACHES.includes(k);
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      // 지도 타일 캐시(위성 · 지형 · OSM)는 판이 바뀌어도 남긴다 — 미리 받아 둔 작전 구역(34-infra.js)이 배포마다 지워지지 않게
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && !TILE_CACHES.includes(k)).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(_oldMine).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

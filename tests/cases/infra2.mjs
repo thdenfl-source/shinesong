@@ -121,8 +121,17 @@ export async function run(page, t) {
 
   // 서비스 워커는 판이 바뀌어도 타일 캐시를 지우지 않는다
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  t.ok(/TILE_CACHES\s*=\s*\['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'\]/.test(sw) && /!TILE_CACHES\.includes\(k\)/.test(sw),
+  t.ok(/TILE_CACHES\s*=\s*\['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'\]/.test(sw) && /keys\.filter\(_oldMine\)/.test(sw),
     '서비스 워커가 새 판으로 바뀌어도 지도 타일 캐시는 남긴다');
+  // 같은 주소의 다른 앱(SkyCompass · Map) 캐시는 지우지 않는다 — 제 옛 판만 지운다
+  const mineSrc = (sw.match(/const _oldMine = (k => [^\n]+);/) || [])[1];
+  const cacheName = (sw.match(/const CACHE\s*=\s*'([^']+)'/) || [])[1];
+  const oldMine = mineSrc && new Function('CACHE', 'TILE_CACHES', `return ${mineSrc}`)(cacheName, ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles']);
+  const keys = [cacheName, 'vfr-flight-v1', 'vfr-flight-v999.12', 'vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles',
+    'skycompass-app-v555', 'skycompass-static-abc', 'navaid-app-v556', 'navaid-static-abc', 'navaid-tiles', 'navaid-sat-tiles', 'navaid-dem-tiles', 'navaid-meta'];
+  const dropped = oldMine ? keys.filter(oldMine) : null;
+  t.ok(dropped && dropped.join(',') === 'vfr-flight-v1,vfr-flight-v999.12',
+    `새 판으로 바뀔 때 제 옛 판만 지우고 SkyCompass · Map · 지도 타일 캐시는 남긴다 (지움: ${dropped && dropped.join(' ')})`);
   const errs = (page.errors || []).filter(e => !/Failed to fetch|NetworkError|tile/i.test(e));
   t.eq(errs.length, 0, `페이지 오류 없음${errs.length ? ' — ' + errs[0] : ''}`);
 }
