@@ -106,10 +106,17 @@ async function chartPut(page) {
   });
 }
 
+// 기기 화면이 PC 를 따라오지 못했을 때 — PC 판 · 장 · 싸는 줄 · 기기가 받은 장(어느 단계에서 멈췄나)
+async function devWhy(page, vw) {
+  const p = await page.evaluate(() => { const st = rd.S.get('cdu'); return st ? `PC 판 ${st.pg} · 장 ${st.n} · 뿌리 ${st.root ? st.root.id : '없음'} · dirty ${st.dirty} · needFull ${st.needFull} · need ${st.needN || 0} · 기기 ${rd.viewers.size} · 박자 오류 ${(frameStats().list.find(x => x.name === 'rdscr') || {}).err} · 줄 ${rd.bus.q} · 버림 ${rd.bus.drop || 0} · 보냄 ${JSON.stringify(rd.bus.sent)}` : 'PC cdu 없음'; }).catch(e => 'PC ' + e.message);
+  const q = await vw.evaluate(() => `기기 판 ${rv.pg} · 장 ${rv.n} · 덮개 ${document.getElementById('rv-cover').hidden ? '없음' : '있음'} · 끊김 ${rv.lost} · 끝 ${rv.ended} · 그릇 ${rv.g && rv.g.pg}/${rv.g && rv.g.id} · 받음 ${JSON.stringify(rv.bus.got)} · 받은 장 ${rv.fl.join(' ')}`).catch(e => '기기 ' + e.message);
+  return ` · ${p} · ${q}`;
+}
 async function chartRound(page, { vw, tap, devRoot, waitDev }) {
   await page.evaluate(() => openChart('ZZZZ', 'T-1', ''));
   await waitDev('pdfViewerOverlay');
   const d = await devRoot();
+  const whyOpen = d.id === 'pdfViewerOverlay' ? '' : ' · 열기' + await devWhy(page, vw);
   const pc0 = await page.evaluate(() => { const o = document.getElementById('pdfViewerOverlay'); return { w: o ? o.offsetWidth : 0, h: o ? o.offsetHeight : 0, park: !!(o && o.closest('#rd-park')) }; });
   const cov = await vw.evaluate(() => {
     const b = document.querySelector('[data-rv-root] [data-act=closePdfViewer]'); if (!b) return 'none';
@@ -125,12 +132,7 @@ async function chartRound(page, { vw, tap, devRoot, waitDev }) {
   const pcMs = await page.waitForFunction(() => !document.getElementById('pdfViewerOverlay'), null, { timeout: 20000 }).then(() => Date.now() - tc).catch(() => -1);
   await waitDev('cdu-scaler');
   const back = (await devRoot()).id;
-  let why = '';
-  if (back !== 'cdu-scaler') {
-    const p = await page.evaluate(() => { const st = rd.S.get('cdu'); return st ? `PC 판 ${st.pg} · 장 ${st.n} · 뿌리 ${st.root ? st.root.id : '없음'} · dirty ${st.dirty} · 기기 ${rd.viewers.size}` : 'PC cdu 없음'; }).catch(e => 'PC ' + e.message);
-    const q = await vw.evaluate(() => `기기 판 ${rv.pg} · 장 ${rv.n} · 덮개 ${document.getElementById('rv-cover').hidden ? '없음' : '있음'} · 끊김 ${rv.lost}`).catch(e => '기기 ' + e.message);
-    why = ` · ${p} · ${q}`;
-  }
+  const why = whyOpen + (back !== 'cdu-scaler' ? ' · 닫기' + await devWhy(page, vw) : '');
   return { id: d.id, pg: d.pg, ...pc0, cov, closed: pcMs >= 0, pcMs, back, why };
 }
 
@@ -307,7 +309,7 @@ async function part1(page, t) {
 // ── 2 — Cockpit Mode(하부 콘솔 · 겹친 칸 · 차트 · MAP) · 분할 화면 3D 조종석의 작은 CDU 칸 ──
 async function part2(page, t) {
   const pc = await devRoom(page);
-  const D = await devTab(page, pc.url), { vw, verr, at, tap, devRoot, waitDev } = D;
+  const D = await devTab(page, pc.url), { vw, verr, at, tap, devSync, devRoot, waitDev } = D;
   // 1 과 같은 자리에서 — PC 창에서 CDU 를 뺀(보관 자리) 채 기기는 CDU HOME · 시험용 차트 한 장
   const cduSide = await cduSideOf(page);
   await cduOff(page, cduSide);
@@ -358,6 +360,13 @@ async function part2(page, t) {
     return r;
   });
   t.ok(guard.asked && guard.kept, `기기 — 그릇(${guard.pg})과 다른 판의 조각은 붙이지 않고 통째로 다시 달라고 한다(다시 달라 ${guard.asked} · 그대로 ${guard.kept})`);
+  // 장 번호는 맞는데 기기 그릇이 PC 와 다르면(2026-12-14 CI — 차트를 닫은 뒤 기기 뿌리가 차트로 남았다) — PC 가 살아 있다는 글(k)에
+  //   실어 보내는 판 · 뿌리 id 를 보고 기기가 통째로 다시 달라고 해 스스로 CDU 그릇으로 돌아온다
+  await devSync();
+  await vw.evaluate(() => { rvRoot().id = 'pdfViewerOverlay'; rv.g = { ...rv.g, id: 'pdfViewerOverlay' }; rv.needT = 0; rv.fl.length = 0; });
+  await waitDev('cdu-scaler');
+  const heal = await vw.evaluate(() => ({ id: rvRoot() && rvRoot().id, g: rv.g && rv.g.id, fl: rv.fl.join(' ') }));
+  t.ok(heal.id === 'cdu-scaler' && heal.g === 'cdu-scaler' && /need:g/.test(heal.fl), `기기 — 그릇이 PC 와 다르면 살아 있다는 글을 보고 스스로 다시 받는다(뿌리 ${heal.id} · 받은 장 ${heal.fl})`);
   await page.evaluate(() => { if (!mapOvOn) toggleMapOverlay(); });
   await vw.evaluate(() => rvSwitch('map'));
   await waitDev('map-wrap');

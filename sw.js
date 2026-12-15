@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v1018';
+const CACHE = 'vfr-flight-v1019';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -41,7 +41,7 @@ const HASH = {
   "./js/00-gate.js": "9991bd0c7cac",
   "./js/00-ui.js": "092c6ec01406",
   "./js/00-console.js": "2a039a26792e",
-  "./js/00-link.js": "39c204066b70",
+  "./js/00-link.js": "709ce468c030",
   "./js/01-state.js": "bdd5d46fe634",
   "./js/01b-state-nav.js": "63ff3759a1a8",
   "./js/02-math.js": "0fc549c8913e",
@@ -119,7 +119,7 @@ const HASH = {
   "./js/29b-storm.js": "ea74bef09814",
   "./js/29c-sky.js": "b8c4364d8bfa",
   "./js/30-scenario.js": "39463118a385",
-  "./js/31-help.js": "a6dc195f1b8a",
+  "./js/31-help.js": "fbd19bbdcf45",
   "./js/31b-help-guide.js": "6af365919daa",
   "./js/31c-help-guide2.js": "38e22e895559",
   "./js/80-maint.js": "eb4f5b480de9",
@@ -209,12 +209,12 @@ const HASH = {
   "./js/69-wire.js": "cebce614f53f",
   "./js/69b-obst.js": "0fd81f00ef1c",
   "./js/70-team.js": "0bd31618633b",
-  "./js/71-devscr.js": "7bde1d75a4e6",
+  "./js/71-devscr.js": "3ee0e2fff565",
   "./js/72-radio.js": "b51b01255787",
   "./js/73-feedback.js": "3cee9f6ad0d8",
   "./js/74-relay.js": "84b97cf7639f",
   "./js/76-keys.js": "ac07b8761b64",
-  "./js/remote-view.js": "d28273519fe3",
+  "./js/remote-view.js": "847d57739165",
   "./vendor/pdf.min.js": "5b5799e6f8c6",
   "./vendor/jszip.min.js": "acc7e41455a8",
   "./vendor/qrcode.js": "18ae399f8118",
