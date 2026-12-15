@@ -328,7 +328,8 @@ function appSpeak(text, o = {}) {
   try {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
     const lang = o.lang || 'en-US', u = new SpeechSynthesisUtterance(String(text));
-    const v = o.voice || (speechSynthesis.getVoices() || []).find(x => (x.lang || '').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+    const vs = (speechSynthesis.getVoices() || []).filter(x => (x.lang || '').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+    const v = o.voice || vs.find(x => !/multilingual/i.test(x.name)) || vs[0];   // 'Multilingual' 목소리는 말을 스스로 골라 영어 경보를 프랑스어로 읽기도 한다
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
     u.rate = o.rate || 1; u.pitch = 1; u.volume = o.volume != null ? o.volume : 1;
     if (o.cancel) speechSynthesis.cancel();

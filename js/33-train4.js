@@ -544,7 +544,7 @@ function setRowTab(k) { setCat = k; lsSet('dzSetCat', k); _setRender(); const b 
 function _setVoiceSel() {
   const vs = speakVoices(), cur = speakVoice();
   return `<select data-setv="voice"><option value="" ${!appSet.voice ? 'selected' : ''}>자동(자연스러운 여성 영어${cur && !appSet.voice ? ' — ' + escHtml(cur.name) : ''})</option>` +
-    vs.map(v => `<option value="${escHtml(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${escHtml(v.name)} · ${escHtml(v.lang)}</option>`).join('') + '</select>';
+    vs.map(v => `<option value="${escHtml(v.name)}" ${appSet.voice === v.name ? 'selected' : ''}>${escHtml(v.name)} · ${escHtml(v.lang)}${VOICE_MULTI.test(v.name) ? ' ⚠ 다국어 — 경보를 다른 말로 읽을 수 있음' : ''}</option>`).join('') + '</select>';
 }
 function _setRender() {
   const w = document.getElementById('set-wrap'); if (!w) return;
