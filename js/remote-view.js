@@ -79,8 +79,10 @@ function rvRx(m, via) {
   else if (m.t === 'k') {
     rv.ctl = m.ctl !== false;
     if (Array.isArray(m.L)) { rv.L = m.L.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 40); rvMenuFill(); }
-    if (m.ns && m.ns[rv.s] !== rv.n) rvNeed('k' + m.ns[rv.s]);
-    else if (rv.html && rvGeomOff(m.gs && m.gs[rv.s])) rvNeed('g');
+    // ns — PC 가 실제로 내보낸 마지막 장(이 글보다 먼저 닿는다). 그보다 뒤졌으면 놓친 것 · 같은 장이면 그릇(gs)도 같아야 한다
+    const ns = m.ns && m.ns[rv.s];
+    if (typeof ns === 'number' && ns > rv.n) rvNeed('k' + ns);
+    else if (ns === rv.n && rv.html && rvGeomOff(m.gs && m.gs[rv.s])) rvNeed('g');
     rvMissing();
   }
   else if (m.t === 'css') rvCss(m);

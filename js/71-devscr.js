@@ -296,6 +296,7 @@ function _rdHtml(root) {
 }
 function _rdFrame(st, list) {
   const root = _rdWatch(st); if (!root) return;
+  if (rd.bus.q > 2) return;   // 싸서 보낼 글이 밀려 있으면 다음 박자에(바뀐 것은 그때 한 장으로 — 느린 PC 에서 줄이 끝없이 길어지지 않게)
   const now = performance.now();
   const relay = list.some(v => !_rdNear(v, Date.now()));
   if (relay && now - st.sentT < 250 && !st.needFull) return;   // 인터넷 중계로 보는 기기가 있으면 초당 네 장까지
@@ -320,8 +321,11 @@ function _rdFrame(st, list) {
     const d = rdDiff(st.html, html); m.a = d.a; m.b = d.b; m.d = d.d;
     if (meta !== st.meta) Object.assign(m, metaA);
   }
-  st.html = html; st.meta = meta; st.sentT = now; st.gs = [g.pg, g.id];   // 보낸 그릇(살아 있다는 글에 실린다 — _rdK)
-  _rdSendTo(list, m);
+  st.html = html; st.meta = meta; st.sentT = now;
+  // 실제로 내보낸 장 번호 · 그릇 — 살아 있다는 글(_rdK)에 싣는다. 줄에 넣은 번호를 실으면 느린 PC 에서 기기가 아직 줄에 있는 장을
+  //   놓친 줄 알고 통째로 다시 달라고 했고, 그 통째 장이 줄을 더 길게 했다(2026-12-15 CPU 8배 — 줄 16)
+  const gs = [g.pg, g.id], p = _rdSendTo(list, m);
+  if (p) p.then(() => { if (m.n > (st.nSent || 0)) { st.nSent = m.n; st.gs = gs; } });
 }
 function _rdTick() {
   if (!rd.bus || !rd.viewers.size) return;
@@ -353,7 +357,7 @@ function _rdBeat() {
 // 살아 있다는 글 — 화면마다 마지막 번호(기기가 놓친 장을 안다) · 판과 뿌리 id(기기가 다른 그릇에 붙들려 있으면 안다) · 조작 허용 · 화면 목록 · 꾸밈 표
 function _rdK() {
   const ns = {}, gs = {};
-  for (const [s, st] of rd.S) { ns[s] = st.n; if (st.gs) gs[s] = st.gs; }
+  for (const [s, st] of rd.S) { ns[s] = st.nSent || 0; if (st.gs) gs[s] = st.gs; }
   return { t: 'k', ns, gs, ctl: rd.ctl, L: rdScreens(), ch: rd.css ? rd.css.h : '' };
 }
 // ── 꾸밈(CSS) — 기종 전용 꾸밈(appStyleAdd) · 늦게 읽은 라이브러리 꾸밈(지도 등) · 다른 <style> ──

@@ -556,14 +556,16 @@ async function part4(page, t) {
   // 망이 12초 끊김 — PC 는 기기를 거두고(9초) · 기기는 '끊김 — 다시 잇는 중' · 망이 돌아오면 QR 없이 다시 붙어 화면을 통째로 받는다
   await vw.evaluate(() => { __fr.down = true; });
   await page.waitForFunction(() => rd.viewers.size === 0, null, { timeout: 15000 }).catch(() => {});
+  // 기기는 2초마다 스스로 살핀다(PC 글이 7초 끊기면 끊김) — 바쁜 CI 에서는 PC 가 먼저 거둔 뒤에 알아챈다(2026-12-15 main CI 10/12)
+  await vw.waitForFunction(() => rv.lost, null, { timeout: 8000 }).catch(() => {});
   const gone = await page.evaluate(() => rd.viewers.size);
-  const vl = await vw.evaluate(() => ({ lost: rv.lost, msg: document.getElementById('rv-msg').textContent, dot: document.getElementById('rv-dot').className }));
+  const vl = await vw.evaluate(() => ({ lost: rv.lost, quiet: Date.now() - rv.hostT, msg: document.getElementById('rv-msg').textContent, dot: document.getElementById('rv-dot').className }));
   await page.evaluate(() => switchMode('INTERCOM'));   // 끊긴 동안 PC 가 바뀌었다
   await vw.evaluate(() => { __fr.down = false; });
   await page.waitForFunction(() => rd.viewers.size === 1, null, { timeout: 8000 }).catch(() => {});
   await vw.waitForFunction(() => !rv.lost && /intercom/i.test((document.getElementById('modeTitle') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
   const back = await vw.evaluate(() => ({ lost: rv.lost, title: (document.getElementById('modeTitle') || {}).textContent || '', toast: document.getElementById('rv-toast').textContent }));
-  t.ok(gone === 0 && vl.lost && /끊김/.test(vl.msg) && vl.dot === 'bad', `망이 끊기면 PC 는 기기를 거두고 기기는 '${vl.msg}'(빨간 점)`);
+  t.ok(gone === 0 && vl.lost && /끊김/.test(vl.msg) && vl.dot === 'bad', `망이 끊기면 PC 는 기기를 거두고 기기는 '${vl.msg}'(빨간 점 · PC 기기 ${gone} · 끊김 ${vl.lost} · ${vl.quiet}ms 조용 · 점 ${vl.dot})`);
   t.ok(!back.lost && /intercom/i.test(back.title) && /다시 이었습니다/.test(back.toast) && (await page.evaluate(() => rd.viewers.size)) === 1,
     `망이 돌아오면 QR 을 다시 찍지 않고 붙어 끊긴 동안 바뀐 화면(${back.title})을 받는다`);
   await page.evaluate(() => switchMode('HOME'));
