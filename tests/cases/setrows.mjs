@@ -71,7 +71,7 @@ export async function run(page, t) {
     localStorage.setItem('joyBinds', JSON.stringify({ kKeyJ: 'gspd', kKeyK: 'navap', k131: 'susp', kKeyL: '없는동작', b3: 'altHold' }));
     localStorage.setItem('keyRemap', JSON.stringify({ KeyK: 'KeyV' }));
   });
-  page = await reopenApp(page);
+  page = await reopenApp(page, {}, { lsWait: ['joyBinds', 'keyRemap'] });   // 바쁜 CI 에서 새 탭이 옛 값을 읽지 않게(tests/flaky.md)
   await page.waitForFunction(() => typeof keyRemap === 'object' && typeof joyBinds === 'object' && typeof switchMode === 'function', null, { timeout: 30000 });
   const M = await page.evaluate(() => ({ map: Object.assign({}, keyRemap.map), binds: Object.assign({}, joyBinds), ls: lsJson('keyRemap', {}), lsJ: lsJson('joyBinds', {}) }));
   const noK = o => !Object.keys(o).some(k => k[0] === 'k');
@@ -91,7 +91,7 @@ export async function run(page, t) {
   }
   await page.evaluate(() => { joyOn = true; kbdShortcuts = true; });
   t.ok(sw[0] === false && sw[1] === true && sw[2] === true, `조종 장치 · 키보드 단축키를 모두 끄면 J 는 쉰다 · 하나만 켜도 돈다 (${sw.join(',')})`);
-  page = await reopenApp(page);   // 두 번째로 열 때는 옮길 것이 없다(한 번만)
+  page = await reopenApp(page, {}, { lsWait: ['joyBinds', 'keyRemap'] });   // 두 번째로 열 때는 옮길 것이 없다(한 번만) · 옮겨 적은 값이 새 탭에 닿은 뒤
   //   첫 번째와 같이 조이스틱 파일(옮기기)까지 선 뒤에 본다 · 글쇠 차례는 보지 않는다(같은 표인지만)
   await page.waitForFunction(() => typeof keyRemap === 'object' && typeof joyBinds === 'object' && typeof switchMode === 'function', null, { timeout: 30000 });
   const M2 = await page.evaluate(() => Object.assign({}, keyRemap.map));

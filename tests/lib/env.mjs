@@ -217,12 +217,26 @@ export async function appStarted(page) {
 //   옛 탭을 닫는다. 3D 지도(WebGL)를 여럿 만든 탭을 다시 불러오면 바쁜 CI 에서 60초 넘게 멈췄다(tests/flaky.md '코드 위험').
 //   params — 지금 주소 꼬리에 더할 것(값) · 지울 것(null) · 예: page = await reopenApp(page, { ac: 'b206' })
 //   (검사가 처음부터 한 기종이면 reopenApp 대신 검사 파일에 export const ac = 'b206' — 처음부터 그 기종으로 연다)
-export async function reopenApp(page, params = {}) {
+//   lsWait — 검사가 방금 옛 탭에서 쓴 localStorage 키들. 바쁜 CI 에서는 그 쓰기가 새 탭(다른 렌더러)에 늦게 닿아
+//     앱이 켤 때 옛 값을 읽는다(tests/flaky.md) — 같은 출처의 작은 탭에서 그 값이 보일 때까지 기다린 뒤 연다
+export async function reopenApp(page, params = {}, { lsWait = null } = {}) {
   const old = page;
   await old.evaluate(() => consoleSaveFlush()).catch(() => {});   // 모아 둔 콘솔 저장(00-sched.js)을 새 탭이 읽게 — 앱은 떠날 때(pagehide) 한다
+  if (lsWait && lsWait.length) await lsReach(old, lsWait);
   const p = await openApp(null, { context: old.context(), url: old.url(), params, viewport: old.viewportSize() || null });
   await old.close().catch(() => {});
   return p;
+}
+
+async function lsReach(old, keys) {
+  //   같은 출처의 아무 파일(앱이 읽은 첫 스크립트 — 검사는 file:// 로도 연다)을 글로 띄워 그 탭의 저장소를 본다
+  const [want, src] = await old.evaluate(ks => [Object.fromEntries(ks.map(k => [k, localStorage.getItem(k)])),
+    [...document.scripts].map(x => x.src).find(Boolean) || location.href], keys);
+  const probe = await old.context().newPage();
+  try {
+    await probe.goto(src.split('?')[0], { waitUntil: 'domcontentloaded' });
+    await probe.waitForFunction(w => Object.entries(w).every(([k, v]) => localStorage.getItem(k) === v), want, { timeout: 15000 });
+  } finally { await probe.close().catch(() => {}); }
 }
 
 // 고정 대기(waitForTimeout) 대신 — 4 고정 대기 줄이기(tests/check-waits.mjs)
