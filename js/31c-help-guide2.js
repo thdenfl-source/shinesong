@@ -12,7 +12,7 @@
       엔진 파라미터의 TQ 막대에는 HOV · Vy · MTA 선이 그대로 있고, TGT · NG · NP 값은 지금은 토크·NR·엔진 상태(AEO/OEI/IDLE)에서
       어림한 값입니다(엔진 모델은 차차 갖춥니다). 엔진이 돌면 <b>NP 는 거버너가 100% 를 지키고</b>, 레버를 내려 NR 이 넘치면
       바늘이 갈라져 NR 만 오릅니다(출력을 넘겨 당겨 NR 이 처지면 NP 도 함께 처짐). NR 막대 띠는 자동회전 RPM 수정표(녹 88~110 · 황 84~88/110~114 · 적)입니다.</li>
-  <li><b>NAV SRC</b>(PFD 소프트키 <b>Active NAV</b> — FCP 버튼은 없앴습니다): VOR1(NAV1) → VOR2(NAV2) → FMS. NAV1·NAV2는 CDU에서 튜닝한 VOR을 따라갑니다.</li>
+  <li><b>NAV SRC</b>(PFD 소프트키 <b>Active NAV</b> — FCP 버튼은 없앴습니다): NAV1 → NAV2 → FMS. NAV1·NAV2는 CDU에서 튜닝한 국을 따라가고, 이름도 그 국에 맞춰 VOR1 · LOC1(로컬라이저) · TCN1(함정 TACAN)처럼 바뀝니다.</li>
   <li><b>AIP 계기 접근 절차</b> — 비행계획 ＋ ADD APPROACH 에 AIP 차트(AD 2.24)의 접근이 공항마다 들어 있습니다
       (ILS · LOC · VOR · TACAN · RNP · IAF/IF → FAF → 시단 → 실패접근). 웨이포인트에는 차트 고도 제약(AT · 이상 · 이하)이 실리고,
       VNAV 를 켜면 그 고도를 따릅니다(저절로 켜지지는 않습니다). 같은 활주로에 IAF 가 여럿이면 이름 끝에 · IAF 를 붙여 나눴습니다.</li>
@@ -143,7 +143,7 @@
       웨이포인트 카드의 <b>VNAV 고도 · 오프셋</b>, <b>홀딩 설정</b>의 <b>INBD CRS · 시간/거리</b>도 같은 방식입니다.
       홀딩 시간은 이제 <b>아무 값이나</b>(10~600초) 넣을 수 있습니다 — 종전에는 30·60·90·120·150·180초만 골랐습니다.</li>
   <li><b>PFD 소프트키</b>(PFD 바로 아래 12칸 — KUH-1CG FLM 그림 5~8 의 트리): 최상위 Map Range − · Map Range + · <b>PFD Map Settings ▸</b> · Traffic Map · <b>PFD Settings ▸</b> · <b>OBS</b> · <b>Active NAV</b> · <b>Sensors ▸</b> · <b>Hover Display</b> · <b>Hover Position</b> · CAS · <b>SIM</b>.
-    <b>OBS</b> 는 지금 FCP 와 같고(NAV 로 날며 홀딩 지점 · 비행계획 마지막 지점(접근 끝 · 미스드어프로치)을 향하거나 보류 중이면 <b>SUSP</b> 로 바뀌어 옛 FCP 의 SUSP 처럼 다음 지점으로 넘어가지 않게 붙잡고, 다시 누르면 풀어 다음으로 — 걸려 있으면(손으로 켬 · 홀딩으로 저절로) 녹색 바), <b>Hover Display · Hover Position</b> 은 옛 FCP 의 HOVER PAGE · HOVER POS(FCP 버튼은 없앴습니다), <b>SIM</b> 은 옛 FCP 의 SIM 버튼(조종간으로 직접 모는 모드 — FCP 버튼은 없앴습니다), <b>Active NAV</b> 는 VOR1 → VOR2 → FMS 로 돌며, Map Range −/+ 는 지도 축척.
+    <b>OBS</b> 는 지금 FCP 와 같고(NAV 로 날며 홀딩 지점 · 비행계획 마지막 지점(접근 끝 · 미스드어프로치)을 향하거나 보류 중이면 <b>SUSP</b> 로 바뀌어 옛 FCP 의 SUSP 처럼 다음 지점으로 넘어가지 않게 붙잡고, 다시 누르면 풀어 다음으로 — 걸려 있으면(손으로 켬 · 홀딩으로 저절로) 녹색 바), <b>Hover Display · Hover Position</b> 은 옛 FCP 의 HOVER PAGE · HOVER POS(FCP 버튼은 없앴습니다), <b>SIM</b> 은 옛 FCP 의 SIM 버튼(조종간으로 직접 모는 모드 — FCP 버튼은 없앴습니다), <b>Active NAV</b> 는 NAV1 → NAV2 → FMS 로 돌며(로컬라이저를 맞추면 LOC1 · LOC2), Map Range −/+ 는 지도 축척.
     ▸ 칸은 하위 메뉴 — PFD Map Settings(Map Layout ▸ · Detail · Traffic · Terrain · WX Overlay · Lightning) · PFD Settings(<b>Bearing1 · Bearing2</b> OFF → NAV1 → NAV2 → FMS · Other PFD Settings ▸ Altitude Units ▸ Meters · <b>IN · HPA</b>) · Sensors(RA Settings ▸ RA1 · RA2).
     <b>Back</b> 은 한 단계 위로, 45초 동안 누르지 않으면 최상위로 돌아갑니다. 켜진 기능은 칸 아래 녹색 바, 지금 쓸 수 없는 칸은 회색. Traffic · Terrain · WX · Detail · Map Layout · Meters · RA · CAS 는 아직 고른 상태만 기억합니다.</li>
   <li><b>FCP</b>(실기 AFCS 조작 패널 모양 — 옛 FCP 의 줄들과 SIMPLE/FULL 탭은 없앴습니다. 모든 버튼이 이 패널과 PFD 소프트키로 옮겨 왔습니다): 왼쪽은 실기 패널(IAS · HDG · VS · ALT.A · ALT · CR.HT / NAVD CPL · T-DOWN · T.D.HOV · H.HT | BARO · UPLIM / CRS · DH), <b>UPLIM 오른쪽 구분선 뒤</b>는 사용자 기능 — <b>WIND DIR · WIND SPD</b> 노브(위아래) · <b>RNP</b> · <b>SIM SPD</b> · <b>FORCE TRIM · G/A · GSPD</b>(윗줄) · <b>COLLECTIVE TRIM · 4-WAY TRIM · ANTI-TORQUE PEDAL</b>(아랫줄). PFD 창이 좁으면 오른쪽 영역은 아래 줄로 내려갑니다. 위 줄 <b>IAS · HDG · VS · ALT.A · ALT · CR.HT</b>, 아래 줄 <b>NAVD CPL · T-DOWN · T.D.HOV · H.HT</b>, 오른쪽 <b>BARO · UPLIM / CRS · DH</b>.
