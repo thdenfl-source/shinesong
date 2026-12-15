@@ -33,6 +33,17 @@ export async function run(page, t) {
   const why = r => r.solo === 'm3d' ? '' : `[잠금 ${r.locked} · 화면 ${r.mode} · 시작 ${r.done} · ck ${r.ck} · 처음 화면 ${r.gate} · 다시 고르기 ${r.again} · 불러온 길 ${r.nav} · 주소 ${r.url || '-'}]`;
   t.ok(res.every((r, i) => r.ac === ['cn235', 'as565', 'aw189'][i] && !r.locked && r.ck && r.solo === 'm3d' && !/[?&](h|start|ac)=/.test(r.url) && !r.hand),
     `기종을 바꾸며 Cockpit Mode — 세 번 다 그 기종의 Cockpit 으로 · 주소 · 표는 지운다 (${res.map(r => `${r.ac}:${r.solo}${why(r)}`).join(' · ')})`);
+  // 다시 불러오기 바로 앞에 적은 저장소가 사라진 경우 흉내 — 잠금을 푼 탭에서 표(vfrHandoff)도 없고 '다시 고르기'도 남아 있다
+  //   (2026-12-15 main CI 4/12 — as565:false · 잠금 true · 화면 - · 다시 고르기 1 · 주소 - : 처음 화면에 다시 갇혔다)
+  await Promise.all([page.waitForNavigation({ timeout: 20000 }).catch(() => {}), page.evaluate(() => {
+    sessionStorage.setItem('vfrChooseAgain', '1'); sessionStorage.removeItem('vfrStartMode'); lsDel('vfrHandoff');
+    const u = new URL(location.href); u.search = '?ac=cn235&h=lost123&start=cockpit'; location.replace(u.toString());
+  })]);
+  await ready();
+  await until(() => typeof S === 'object' && window.vfrStartDone && window._cockpitOn === true && _soloActive && _soloCurrent === 'm3d', 45000);
+  const lost = await page.evaluate(() => ({ ac: AC_TYPE, locked: window.gateLocked, solo: _soloActive && _soloCurrent, url: location.search, again: sessionStorage.getItem('vfrChooseAgain') || '-' }));
+  t.ok(lost.ac === 'cn235' && !lost.locked && lost.solo === 'm3d' && !/[?&](h|start|ac)=/.test(lost.url) && lost.again === '-',
+    `잠금을 푼 탭 — 넘겨주기 표가 사라져도 주소의 고른 화면으로(처음 화면에 갇히지 않는다 · ${JSON.stringify(lost)})`);
   // 주소만으로 흉내 — 잠금이 안 풀린 새 탭
   const tb = await page.context().browser().newPage();   // 새 컨텍스트 — 저장소가 비어 잠금이 안 풀린 탭
   const u = new URL(page.url()); u.search = '?h=fake123&start=cockpit&ac=cn235';
