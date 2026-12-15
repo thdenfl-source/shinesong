@@ -70,7 +70,11 @@
     const u = new URL(location.href), h = u.searchParams.get('h');
     if (h) {
       let raw = null; raw = lsJson('vfrHandoff', null);
-      if (raw && raw.n === h && Date.now() - raw.t < 120000) {
+      // 이 탭이 이미 잠금을 푼 탭이면(처음 화면에서 기종을 바꾼 경우) 표가 없어도 고른 화면은 주소대로 — 다시 불러오기 바로 앞에 적은
+      //   표 · 고른 화면 · '다시 고르기' 지움이 부하에서 함께 사라져 처음 화면에 다시 갇힌 일(2026-12-15 main CI 4/12 · tests/flaky.md '기종 바꾸기 · Cockpit')
+      //   잠금은 여기서 풀지 않는다(주소만으로 비밀번호를 건너뛰지 못한다)
+      const tabOk = sessionStorage.getItem(LOCK_KEY) === '1';
+      if ((raw && raw.n === h && Date.now() - raw.t < 120000) || tabOk) {
         sessionStorage.setItem(LOCK_KEY, '1');
         const st = u.searchParams.get('start');
         if (st && /^(pc|cockpit|simple|sim)$/.test(st)) { sessionStorage.setItem('vfrStartMode', st); window.vfrStartMode = st; }
