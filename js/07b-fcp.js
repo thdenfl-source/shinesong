@@ -145,7 +145,7 @@ frameOn('fcpSimple', fcpsSync, 4); // 그림만(단순화 23 — 한 그림 박�
 
 // ══════════════════════════════════════════════════════
 // PFD 소프트키(터치바) — KUH-1CG FLM 그림 5~8 의 트리. PFD 바로 아래(FCP 맨 위 한 줄) 12칸.
-// 최상위: Map Range − · Map Range + · PFD Map Settings ▸ · Traffic Map · PFD Settings ▸ · OBS · Active NAV(VOR1→VOR2→FMS) ·
+// 최상위: Map Range − · Map Range + · PFD Map Settings ▸ · Traffic Map · PFD Settings ▸ · OBS · Active NAV(NAV1→NAV2→FMS — 맞춘 국에 따라 VOR · LOC · TCN) ·
 //         Sensors ▸ · Hover Display · Hover Position · CAS · SIM
 // 하위 메뉴(▸)는 Back 으로 한 단계 위로, 45초 동안 누르지 않으면 최상위로 돌아간다.
 // 켜진 기능은 칸 아래 녹색 바, 지금 쓸 수 없는 칸은 회색으로 흐려진다.
@@ -173,7 +173,7 @@ const SK_MENUS = {
       on: () => suspSoftkey() ? navSuspended() : obsOn,   // 보류가 걸려 있으면(손으로 · 홀딩으로 저절로) 녹색 바
       dim: () => !suspSoftkey() && _skDis('obs-btn'),
       act: () => { if (suspSoftkey()) toggleSusp(); else toggleObs(); } },
-    { lbl: 'Active NAV', sub: () => ({ FMS: 'FMS', NAV1: 'VOR1', NAV2: 'VOR2' })[navSrc] || navSrc, act: () => pfdSkNavCycle() },
+    { lbl: 'Active NAV', sub: () => navSrcName(), act: () => pfdSkNavCycle() },
     { lbl: 'Sensors', go: 'SENS' },
     // Hover Display — 80kt 아래(또는 켜져 있을 때)만 · FCP 의 HOVER PAGE · HOVER POS 버튼은 없앴다
     { lbl: 'Hover<br>Display', on: () => hoverPageOn, dim: () => !(hoverEligible() || hoverPageOn), act: () => { toggleHoverPage(); try { updateHoverBtns(); } catch (e) { _swallow(e); } } },
@@ -246,7 +246,7 @@ function pfdSkPress(i) {
   else if (it.act) { try { it.act(); } catch (e) { _swallow(e); } }
   pfdSkRender(); _skArmIdle();
 }
-// Active NAV — VOR1(NAV1) → VOR2(NAV2) → FMS → VOR1
+// Active NAV — NAV1 → NAV2 → FMS → NAV1(이름은 navSrcName — 로컬라이저면 LOC1 · LOC2)
 function pfdSkNavCycle() {
   const order = ['NAV1', 'NAV2', 'FMS'];
   setNavSrc(order[(order.indexOf(navSrc) + 1) % order.length]);

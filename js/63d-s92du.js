@@ -114,7 +114,7 @@ function _s92dMenus() {
       },
       // NAV ▸ — 항법 원천 · 방위 바늘 · OBS/SUSP · RNP · HOV POS(아래 키 · 이름이 계기를 가리지 않게)
       NAVM: { L: [], R: [{}, ret('NAV'), {}, {}, {}, {}], B: [
-        { lbl: 'NAV SRC', sub: () => ({ FMS: 'FMS', NAV1: 'VOR1', NAV2: 'VOR2' })[_spV(() => navSrc, 'FMS')] || '', act: () => _s92dCall('pfdSkNavCycle') },
+        { lbl: 'NAV SRC', sub: () => _spV(() => navSrcName(), 'FMS'), act: () => _s92dCall('pfdSkNavCycle') },
         { lbl: 'BRG1', sub: () => _spV(() => brgSrcLabel(1), ''), act: () => _s92dCall('brgSrcCycle', 1) },
         { lbl: 'BRG2', sub: () => _spV(() => brgSrcLabel(2), ''), act: () => _s92dCall('brgSrcCycle', 2) },
         { lbl: () => (_spV(() => suspSoftkey(), false) ? 'SUSP' : 'OBS'), on: () => (_spV(() => suspSoftkey(), false) ? _spV(() => navSuspended(), false) : _spV(() => obsOn, false)),

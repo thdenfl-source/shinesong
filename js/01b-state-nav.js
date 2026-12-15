@@ -840,6 +840,13 @@ function swToggle() { SW.running = !SW.running; _swRedraw(); }
 function swReset() { SW.running = false; SW.accMs = 0; _swRedraw(); }
 
 // ── NAV source / ICAO / RNP ──
+// NAV 소스 이름 — FMS · LOC1/2(로컬라이저를 맞춤) · TCN1/2(함정 TACAN) · VOR1/2 (PFD 소프트키 Active NAV · S-92 NAV SRC)
+function navSrcName(src = navSrc) {
+  if (src === 'FMS') return 'FMS';
+  const r = navRadios[src], k = String(src).slice(-1);
+  if (!r) return String(src || '');
+  return (r.ship ? 'TCN' : r.loc ? 'LOC' : 'VOR') + k;
+}
 function setNavSrc(src) {
   navSrc = src;
   document.querySelectorAll('.nav-src-btn').forEach(b => b.classList.remove('active'));

@@ -20,7 +20,12 @@ export async function run(page, t) {
     // Active NAV — VOR1 → VOR2 → FMS → VOR1
     setNavSrc('NAV1'); pfdSkRender();
     const seq = [sub(6)]; for (let i = 0; i < 3; i++) { press(6); seq.push(sub(6)); }
-    o.nav = seq.join('>'); setNavSrc('FMS');
+    o.nav = seq.join('>');
+    // 로컬라이저를 맞추면 LOC1 — 자료의 첫 LOC 로 맞추고 되돌린다
+    { const L = LOC_STATIONS[0], r0 = { ...navRadios.NAV1 };
+      setNavRadio('NAV1', L.freq, L.id); setNavSrc('NAV1'); pfdSkRender(); o.loc = sub(6) + '·' + navSrcName('NAV1');
+      setNavRadio('NAV1', r0.freq, r0.id); pfdSkRender(); o.vorBack = sub(6); }
+    setNavSrc('FMS');
     // Hover Display
     const spd0 = S.spd; S.spd = 40; updateHoverBtns(); pfdSkRender();
     press(8); o.hov = hoverPageOn && el(8).classList.contains('on'); press(8); o.hovOff = !hoverPageOn;
@@ -61,6 +66,7 @@ export async function run(page, t) {
   t.ok(r.bar, 'PFD 바로 아래(FCP 맨 위 한 줄)');
   t.ok(r.obs && r.obsBar === 'rgb(34, 224, 34)', `OBS — 지금 FCP 의 OBS · 켜지면 녹색 바${r.obsDim ? '(FMS 라 회색)' : ''}`);
   t.eq(r.nav, 'VOR1>VOR2>FMS>VOR1', 'Active NAV — VOR1 → VOR2 → FMS → VOR1(그림 5)');
+  t.ok(r.loc === 'LOC1·LOC1' && r.vorBack === 'VOR1', `Active NAV — 로컬라이저를 맞추면 LOC1 · VOR 로 되돌리면 VOR1 (${r.loc} → ${r.vorBack})`);
   t.ok(r.hov && r.hovOff && r.hovDim, 'Hover Display — HSI ⇄ HOVER(80kt 이상이면 회색)');
   t.eq(r.mapset, 'Map Layout|Detail||Traffic||Terrain||WX Overlay|Lightning||Back|', 'PFD Map Settings ▸ — 그림 6');
   t.eq(r.detail, 'ALL>DCLTR1', 'Detail — ALL → DCLTR1 → DCLTR2 → Least');
