@@ -11,11 +11,11 @@
 | 파일 | 버전 | 용도 |
 |---|---|---|
 | leaflet.js · leaflet.css · images/ | 1.9.4 | 2D 지도 |
-| leaflet-velocity.min.js · .css | 2.1.0 | 바람 입자 레이어(WIND 를 켤 때 읽는다 · js/00-ui.js libNeed) |
-| maplibre-gl.js · .css | 5.24.1 | 3D 지형 (카메라 180° · 롤 · 하늘) |
-| jszip.min.js | 3.10.1 | AIRAC ZIP 가져오기 |
+| leaflet-velocity.min.js · .css | 2.1.4 | 바람 입자 레이어(WIND 를 켤 때 읽는다 · js/00-ui.js libNeed) |
+| maplibre-gl.js · .css | 5.24.2 | 3D 지형 (카메라 180° · 롤 · 하늘) |
+| jszip.min.js | 3.10.2 | AIRAC ZIP 가져오기 |
 | pdf.min.js · pdf.worker.min.js | 3.11.174 | 차트 PDF 뷰어 |
-| qrcode.js (qrcode-generator) | 1.4.4 | 교관 기기 연결 QR 만들기(필요할 때만 읽는다 · 33-train4.js) |
+| qrcode.js (qrcode-generator) | 1.5.2 | 교관 기기 연결 QR 만들기(필요할 때만 읽는다 · 33-train4.js) |
 | jsQR.min.js | 1.4.0 | 교관 기기 연결 QR 읽기(카메라 · 필요할 때만 읽는다) — 배포본 dist/jsQR.js 를 terser 로 줄인 것(아래) |
 | html2canvas.min.js | 1.4.1 | 🔧 MAINTENANCE 탭을 그림(PNG)으로(🖼 그림 저장을 누를 때 읽는다 · js/80c-maint-rec.js) — npm 배포본 dist/html2canvas.min.js 그대로 |
 

@@ -16,8 +16,9 @@ export async function run(page, t) {
   t.ok(/^✓ vendor/m.test(out), `tools/check-vendor.mjs — 파일 해시 · 라이선스 · 보안 조치 통과 (${out.trim().split('\n')[0]})`);
   const man = JSON.parse(fs.readFileSync('vendor/vendor.json', 'utf8'));
   const ml = man.libs.find(l => l.npm === 'maplibre-gl');
-  t.eq(ml && ml.version, '5.24.1', 'MapLibre 는 XSS 를 고친 5.24.1(GHSA-jrc7-96c5-q579 · 5.24.0 까지)');
-  t.ok(fs.readFileSync('vendor/maplibre-gl.js', 'utf8').slice(0, 300).includes('v5.24.1'), 'vendor/maplibre-gl.js 머리글이 5.24.1');
+  const vNum = v => String(v || '').split('.').reduce((a, x) => a * 1000 + (+x || 0), 0);
+  t.ok(ml && vNum(ml.version) >= vNum('5.24.1'), `MapLibre 는 XSS 를 고친 5.24.1 이상(GHSA-jrc7-96c5-q579 · 5.24.0 까지) — ${ml && ml.version}`);
+  t.ok(ml && fs.readFileSync('vendor/maplibre-gl.js', 'utf8').slice(0, 300).includes('v' + ml.version), `vendor/maplibre-gl.js 머리글이 목록의 판(${ml && ml.version})`);
   const pd = man.libs.find(l => l.npm === 'pdfjs-dist');
   t.ok(pd && pd.mitigated && pd.mitigated['GHSA-wgrm-67xf-hhpq'] === 'isEvalSupported', 'pdf.js 알려진 취약점(CVE-2024-4367)은 막은 것으로 적혀 있다');
   const calls = ['js/11b-charts-pdf.js', 'js/08-ifrdb.js'].flatMap(f => fs.readFileSync(f, 'utf8').split('\n').filter(l => l.includes('getDocument(')));
