@@ -1,0 +1,63 @@
+// 🔧 HUMS 분석 20가지 — 🏥 기체 건강 · 🔬 계통 분석 · 🌀 로터 · 구동계(KUH-1CG 앱에서 가져온 것)
+//   계통 카드 · 호기 × 계통 지도 · 이상 달력 · 평소와 다른 비행 · 🔧 정비 기록(mtMx · 정비 앞뒤 견줌) · 갈래마다 그림 · 구동계 지도 · 진단 길잡이 · HUMS 를 열면 계통 요약(s.ana).
+//   실제 HUMS 자료는 쓰지 않는다 — tests/lib/app-hooks.js humsFakeMake · anaFakeSums(지어낸 값).
+export const name = '정비 HUMS 분석 20가지';
+
+const ready = p => p.waitForFunction(() => typeof S === 'object' && S !== null && !!document.getElementById('gate-maint'), null, { timeout: 45000, polling: 100 });
+const until = (p, f, arg, ms = 15000) => p.waitForFunction(f, arg, { timeout: ms, polling: 50 }).then(() => true).catch(() => false);
+
+export async function run(page, t) {
+  const url = page.url();
+  const ctx = await page.context().browser().newContext({ viewport: { width: 1400, height: 900 } });   // 새 저장소
+  const errs = [];
+  try {
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    await p.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('vfrUnlocked', '1'); sessionStorage.setItem('vfrChooseAgain', '1'); } catch (e) { /* 그만 */ } });
+    await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }); await ready(p);
+    await p.click('#gate-ac .gate-ac-btn[data-ac="aw189"]'); await p.click('#gate-maint');
+    await until(p, () => { const w = document.getElementById('mt-wrap'); return typeof mtHlHtml === 'function' && typeof mtStoreList === 'function' && !!w && w.style.display === 'flex'; }, null, 30000);
+    await p.evaluate(async () => { await mtTrendInit(); await mtStoreInit(); });
+
+    // ── 1 HUMS 를 열면 비행 요약에 계통 요약(s.ana) ──
+    const s = await p.evaluate(async () => { const f = humsFakeMake(); await _mtLoad([new File([f.u8], 'MFLIT.HSD'), new File([f.ident], 'IDENT.HSD')]);
+      const a = mtTrendAll()[0].ana || {}; return { keys: Object.keys(a).sort().join(), sx: !!a.sx, pw: !!a.pw, us: !!(a.us && a.us.tq) }; });
+    t.ok(s.sx && s.pw && s.us, `HUMS 를 열면 계통 요약 s.ana — ${s.keys}`);
+
+    // ── 2 🏥 기체 건강 — 카드 · 지도 · 달력 · 이상 점수 · 자세히 ──
+    const h = await p.evaluate(async () => {
+      const t = mtTl() + ' A', raf = () => new Promise(r => requestAnimationFrame(r)), q = s => document.querySelectorAll('#mt-body ' + s);
+      mtTrendPutAll(anaFakeSums({ ...mtTrendAll()[0], tail: t }));
+      _mt.trTail = t; _mt.tab = 'hl'; _mtRender(); await raf();
+      const out = { cards: q('.hl-c').length, e1: (document.querySelector('#mt-body [data-mt="hl:sys:e1"] em') || {}).textContent || '', cal: q('.hl-cal button').length, map: q('.hl-map td.hl-cell').length, an: q('#mt-hl-an').length };
+      document.querySelector('#mt-body [data-mt="hl:sys:e1"]').click(); await raf();
+      out.det = q('canvas[id^="mt-hl-m"]').length;
+      return out;
+    });
+    t.ok(h.cards === 10 && /주의|초과|관찰/.test(h.e1) && h.cal > 0 && h.map >= 10 && h.an === 1 && h.det >= 4, `🏥 기체 건강 — 계통 카드 10 · 1번 엔진 '${h.e1}' · 달력 · 호기 × 계통 · 이상 점수 · 자세히 그림 ${h.det}`);
+
+    // ── 3 🔧 정비 기록 — mtMx 에 저장 · 정비 앞뒤 견줌 · 엔진 추세 그림에도 ──
+    const m = await p.evaluate(async () => {
+      const t = mtTl() + ' A', raf = () => new Promise(r => requestAnimationFrame(r)), q = s => document.querySelectorAll('#mt-body ' + s), w = document.getElementById('mt-wrap');
+      const tt = mtTrendAll().filter(s => s.tail === t), at = tt[tt.length - 6].t0 - 3600e3;
+      w.querySelector('[data-mtxin="t"]').value = new Date(at - new Date(at).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+      w.querySelector('[data-mtxin="sys"]').value = 'e1'; w.querySelector('[data-mtxin="txt"]').value = '1번 엔진 압축기 세척';
+      w.querySelector('[data-mt="hl:mxadd"]').click(); await raf();
+      return { n: mxLog().filter(e => e.tail === t).length, ls: !!localStorage.getItem('mtMx'), ba: [...q('.mt-card')].find(e => /정비 기록 · 정비 앞뒤/.test(e.textContent))?.querySelector('table')?.textContent || '' };
+    });
+    t.ok(m.n === 1 && m.ls && /세척/.test(m.ba) && /→/.test(m.ba), `🔧 정비 기록 — mtMx 에 저장 · 정비 앞뒤 견줌 ${m.ba.slice(0, 100)}`);
+
+    // ── 4 🔬 계통 분석 · 🌀 로터 · 구동계 — 갈래마다 그림 · 지도 · 진단 길잡이 ──
+    const r = await p.evaluate(async () => {
+      const raf = () => new Promise(r => requestAnimationFrame(r)), q = s => document.querySelectorAll('#mt-body ' + s), out = {};
+      for (const s of ['eng', 'oil', 'use', 'sen', 'af']) { _mt.tab = 'an'; mtAnClick('sec:' + s); await raf(); out['an_' + s] = q('canvas[id^="mt-an-"]').length; }
+      for (const s of ['pol', 'bl', 'map', 'gm', 'cd', 'dx']) { _mt.tab = 'ra'; mtRaClick('sec:' + s); await raf(); out['ra_' + s] = q('.mt-card').length; }
+      out.dx = [...q('.ra-dx b')].map(e => e.textContent).join(' | ');
+      mtRaClick('sec:pol'); await raf(); out.pol = (document.querySelector('#mt-body .mt-card h3') || {}).textContent || '';
+      mtRaClick('sec:map'); await raf(); out.loc = q('.ra-map g.lc').length;
+      return out;
+    });
+    t.ok(r.an_eng >= 10 && r.an_oil >= 6 && r.an_use >= 3 && r.an_sen === 5 && r.an_af === 6, `🔬 계통 분석 — 갈래마다 그림 ${JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('an_'))))}`);
+    t.ok(r.ra_pol >= 2 && r.ra_bl >= 1 && r.ra_gm >= 1 && r.ra_cd >= 3 && r.loc === 11 && /30비행/.test(r.pol) && /엔진 성능|행어/.test(r.dx), `🌀 로터 · 구동계 — 극좌표 '${r.pol}' · 구동계 지도 ${r.loc}곳 · 진단 '${r.dx}'`);
+    t.ok(!errs.length, `페이지 오류 없음 ${errs.join(' | ')}`);
+  } finally { await ctx.close(); }
+}

@@ -151,6 +151,9 @@
     tr: { html: _mtTrHtml, draw: _mtTrDraw },
     vb: { html: F => mtVibHtml(F), draw: F => mtVibDraw(F) },
     vt: { html: () => mtVtHtml(), draw: () => mtVtDraw() },       // 📊 진동 추세 — 80l-maint-vtr.js(비행 없이 쌓인 진동 요약으로)   // 🌀 진동 — 80d-maint-vib.js(뒤에 읽힌다 — 부를 때 찾는다)
+    hl: { html: () => mtHlHtml(), draw: () => mtHlDraw() },       // 🏥 기체 건강 — 80m-maint-health.js(분석 강화 ①~④)
+    an: { html: () => mtAnHtml(), draw: () => mtAnDraw() },       // 🔬 계통 분석 — 80n-maint-ana.js(⑤~⑫ · ⑲ · ⑳)
+    ra: { html: () => mtRaHtml(), draw: () => mtRaDraw() },       // 🌀 로터 · 구동계 — 80o-maint-rotor.js(⑬~⑱)
     hr: { html: F => mtHrHtml(F) },                               // ⏱ 비행시간 관리 — 80e-maint-hours.js
     hs: { html: F => mtHsHtml(F) },                               // 🩺 HUMS 상태 — 80h-maint-report.js
     ep: { html: F => mtEngHtml(F), draw: F => mtEngDraw(F) },     // 🔥 엔진 성능 — 80f-maint-eng.js
@@ -373,6 +376,7 @@
         V.forEach((v, i) => { const y = v[s]; if (!Number.isFinite(y)) { on = false; return; } if (on) g.lineTo(X(i), Y(y)); else g.moveTo(X(i), Y(y)); on = true; }); g.stroke();
         g.fillStyle = cc; V.forEach((v, i) => { if (Number.isFinite(v[s])) { g.beginPath(); g.arc(X(i), Y(v[s]), 2.5 * d, 0, 7); g.fill(); } });
         if (st.flag) { let i = V.length - 1; while (i >= 0 && !Number.isFinite(V[i][s])) i--; if (i >= 0) { g.strokeStyle = '#ff3a2a'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X(i), Y(V[i][s]), 6 * d, 0, 7); g.stroke(); } }
+        if (s === 0) mtMxMarks(g, T, X, pt, pb, d, _mt.trTail);   // 🔧 정비 기록(80m)
         const pr0 = lim && mtTrendPred(V.map(v => v[s]), T, lim[0], lim[1]);   // 📈 예측에 쓴 직선
         if (pr0 && pr0.ok) { g.strokeStyle = cc; g.globalAlpha = 0.7; g.setLineDash([5 * d, 4 * d]); g.lineWidth = d; g.beginPath(); g.moveTo(X(pr0.i0), Y(pr0.a + pr0.b * pr0.i0)); g.lineTo(X(pr0.i1), Y(pr0.a + pr0.b * pr0.i1)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
       }
