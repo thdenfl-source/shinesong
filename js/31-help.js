@@ -106,6 +106,11 @@ const HELP_CARDS = {
 // ── 📰 새 소식(관리 17) — [날짜, 제목, [바뀐 것 …]] 새것부터 · 사용자 눈에 띄는 변화를 머지할 때 맨 위에 한 줄 더한다 ──
 //   아직 안 본 소식이 있으면 앱을 켤 때 한 번 알린다(알림 줄 · 🆕 탭에 점) · 🆕 탭을 열면 본 것으로(localStorage newsSeen — 날짜) · 처음 쓰는 기기는 조용히 본 것으로
 const HELP_NEWS = [
+  ['2026-12-16', '📚 항공 자료 확인일 · 라이브러리 새 판', [
+    '🧰 → 📚 항공 자료 표 — 비행장 VOR · ILS 주파수와 로컬라이저(LOC) 표지소를 AIRAC 2026-11-25 접근 차트와 맞춰 확인일을 적었습니다(맞춘 곳 · 못 맞춘 곳은 개정판 칸에).',
+    '병원 헬기장 · 바다 장애물 · 활주로 끝점처럼 AIP 가 아닌 공개 자료는 \'공개 자료 · 주기 점검 없음\'으로 보여, AIRAC 이 바뀔 때 알림에서 빠집니다.',
+    '3D 지도(MapLibre 5.24.2) · ZIP(JSZip 3.10.2) · 바람 입자 · QR 라이브러리를 새 판으로 올렸습니다 — 쓰는 법은 그대로입니다.',
+  ]],
   ['2026-12-16', '⟳ 차트 회전', [
     'CDU CHARTS 의 PDF 차트 위 막대에 ⟳ 단추가 생겼습니다 — 누를 때마다 시계 방향으로 90°씩 돌아가 가로로 눕힌 차트도 세워 볼 수 있습니다.',
     '돌린 각도는 차트의 쪽마다 기억해, 다음에 열어도 세워진 채로 나옵니다(네 번 누르면 제자리).',
@@ -330,8 +335,8 @@ function _helpShell() {
   w.addEventListener('click', e => { if (e.target === w) closeHelp(); });   // 그릇이 index.html 에 있어 appModal 이 배경 누름을 달지 않는다
   return w;
 }
-// 사용 안내 글 — 처음 한 번 읽는다(index.html 의 text/plain data-lazy="help-guide" 꼬리표마다 같은 주소 → 같은 캐시 · 관리 9 — 조각 31b · 31c)
-const _helpGuideSrc = () => { const L = [...document.querySelectorAll('script[data-lazy="help-guide"]')].map(t => t.getAttribute('src')); return L.length ? L : ['js/31b-help-guide.js', 'js/31c-help-guide2.js']; };
+// 사용 안내 글 — 처음 한 번 읽는다(index.html 의 text/plain data-lazy="help-guide" 꼬리표마다 같은 주소 → 같은 캐시 · 관리 9 — 조각 31b · 31c · 31d)
+const _helpGuideSrc = () => { const L = [...document.querySelectorAll('script[data-lazy="help-guide"]')].map(t => t.getAttribute('src')); return L.length ? L : ['js/31b-help-guide.js', 'js/31c-help-guide2.js', 'js/31d-help-guide3.js']; };
 function helpGuideHtml() {   // 조각이 모두 읽혔으면 이은 글 · 아니면 null
   const P = self.HELP_GUIDE_PARTS, n = _helpGuideSrc().length;
   return P && P.length >= n && P.slice(0, n).every(x => typeof x === 'string') ? P.join('') : null;

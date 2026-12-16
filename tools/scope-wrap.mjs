@@ -125,6 +125,16 @@ function check() {
     const lines = src.split('\n'), names = topNames(lines, lineStates(src), 2);
     const exp = new Set(((src.match(EXPORT_RE) || [, ''])[1]).split(',').map(s => s.trim()).filter(Boolean));
     for (const n of exp) if (!names.includes(n)) { bad++; console.error(`✗ ${rel} — 내놓는 ${n} 가 안에 없다`); }
+    // 바깥(검사 · 다른 파일)이 window.n = … 로 바꿔 끼우는데 그것을 부르는 곳이 이 파일 안뿐이면 바꿔 끼운 것이 듣지 않는다
+    // (안에서는 묶인 이름을 바로 부른다) — 검사의 세기 · 가짜가 조용히 헛돈다. 다른 길(그것이 바꾸는 자료 · 저장 키)로 재거나 묶지 않는다.
+    for (const n of exp) {
+      const e = n.replace(/\$/g, '\\$');
+      const re = new RegExp(`(?:\\b(?:window|self|globalThis)\\.${e}\\s*=(?![=>])|(?<![\\w$.]|(?:const|let|var)\\s+)${e}\\s*=(?![=>]))`);
+      const patch = corpus().filter(([f, t]) => f !== rel && re.test(t)).map(([f]) => f);
+      if (!patch.length) continue;
+      const app = usedOutside(rel, n).filter(f => /^js\//.test(f) || f.endsWith('.html'));
+      if (!app.some(f => !patch.includes(f))) { bad++; console.error(`✗ ${rel} — ${n} 를 바깥(${patch.slice(0, 3).join(' · ')})에서 바꿔 끼우는데 부르는 곳은 이 파일 안뿐이다 — 바꿔 끼운 것이 듣지 않는다(그것이 바꾸는 자료로 잰다)`); }
+    }
     for (const n of names) {
       if (exp.has(n)) { out++; continue; }
       inner++;

@@ -53,7 +53,8 @@ export async function run(page, t) {
   await p2.fill('#team-wrap [data-tmv="rname"]', '목포 순찰 2팀');
   await p2.fill('#team-wrap [data-tmv="rcs"]', 'Coastguard 502');
   // 둘째 창이 그대로 있는 동안 첫째 창에서 '떠남'(기체 빠짐)이 생기지 않는지 센다 — 새 창의 '지난 방 다시 들기'가 제 방을 나갔다 들게 했던 적이 있다
-  await p1.evaluate(() => { window.__skyDrops = 0; const o = _tmSkyDrop; window._tmSkyDrop = id => { window.__skyDrops++; return o(id); }; });
+  // 70-team 은 파일 안에 묶여(scope-wrap) 안에서 부르는 _tmSkyDrop 을 window 로 바꿔 끼울 수 없다 — 떠남이 지우는 tmSky.peers 의 지움을 센다
+  await p1.evaluate(() => { window.__skyDrops = 0; tmSky.peers = new Proxy(tmSky.peers, { deleteProperty(o, k) { window.__skyDrops++; return delete o[k]; } }); });
   await p2.click('#team-wrap [data-tm="create"]');
   await p2.waitForFunction(() => !!team.room && tmSky.on, null, { timeout: 15000 });
   await p2.waitForFunction(() => team.booted, null, { timeout: 15000 }).catch(() => {});

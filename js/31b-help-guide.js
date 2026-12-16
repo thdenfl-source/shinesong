@@ -1,13 +1,13 @@
 'use strict';
 // ══════════════════════════════════════════════════════
 // 31b-help-guide.js — ❓ 도움말 창(31-help.js)의 📖 사용 안내 글 — 앞 조각(1 화면 구성 ~ 3 MAP 창)
-//   뒤 조각은 31c-help-guide2.js(4 PFD ~ 11 흰수리 Cockpit) — 관리 9: 한 파일이 120KB 상한에 닿아 둘로 나눴다.
+//   뒤 조각은 31c-help-guide2.js(4 PFD · HOVER PAGE) · 31d-help-guide3.js(5 CDU 홈 ~ 11 흰수리 Cockpit) — 관리 9: 한 파일이 120KB 상한에 닿아 나눴다.
 //   처음 화면에서는 읽지 않는다(단순화 1 — 예전에는 index.html 에 통째로 있어 페이지의 64% 를 차지했다).
 //   index.html 에는 type="text/plain" data-lazy="help-guide" 로 적어 두어 브라우저가 받지 않고(오프라인 캐시 sw.js CORE 에는 든다),
 //   사용 안내 탭을 열 때 31-help.js helpGuideLoad() 가 꼬리표마다 같은 주소(?v= 지문까지)로 한 번 읽어 차례대로 잇는다.
 //   조각마다 HELP_GUIDE_PARTS[차례] 에 넣는다(읽히는 차례와 상관없이 이어 붙는 차례가 같다).
 //   글은 HTML — 역따옴표 · 역빗금 · 달러+중괄호를 쓰지 않는다(String.raw 템플릿).
-//   새 장을 더하다 조각이 커지면 셋째 조각(31d-…)을 만들고 index.html 에 같은 꼬리표를 하나 더 둔다(helpGuideLoad 는 꼬리표 수만큼 읽는다).
+//   새 장을 더하다 조각이 커지면 넷째 조각(31e-…)을 만들고 index.html 에 같은 꼬리표를 하나 더 둔다(helpGuideLoad 는 꼬리표 수만큼 읽는다).
 // ══════════════════════════════════════════════════════
 (self.HELP_GUIDE_PARTS = self.HELP_GUIDE_PARTS || [])[0] = String.raw`
 <h3>1. 화면 구성</h3>
