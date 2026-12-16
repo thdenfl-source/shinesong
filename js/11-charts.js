@@ -641,6 +641,7 @@ let _pdfDoc = null, _pdfCurPage = 1;
 let _pdfTx = 0, _pdfTy = 0, _pdfScale = 1;
 let _pdfOx = 0, _pdfOy = 0;
 let _pdfFitScale = 1, _pdfBaseW = 0, _pdfBaseH = 0;   // fit(=1배) 레이아웃
+let _pdfRot = 0;              // 보기 회전(시계 방향 0·90·180·270 — 가로로 눕힌 차트를 세워 본다)
 let _pdfRenderQ = 1;          // 현재 비트맵 품질 배율(선명도)
 let _pdfRenderToken = 0;      // 렌더 경쟁 방지 토큰
 let _pdfReqTimer = null;      // 품질 재렌더 디바운스

@@ -32,6 +32,7 @@
  "cduOverlay": "07a-panels.js",
  "cduUtil": "09n-cdu-util2.js",
  "chartCalib": "11-charts.js",
+ "chartRot": "11b-charts-pdf.js",
  "ckPopK": "15b-ckpit.js",
  "ckTransp": "15b-ckpit.js",
  "ckpitOv": "15b-ckpit.js",

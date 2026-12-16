@@ -29,7 +29,7 @@ function _pdfUpdateAcMarker() {
     let m = document.getElementById('pdfAcMarker');
     const act = _pdfActiveGeo();
     const has = typeof S !== 'undefined' && S && S.lat != null && isFinite(S.lat) && isFinite(S.lon);
-    const f = act && has ? _pdfLatLonToFrac(S.lat, S.lon) : null;
+    const f = act && has ? _pdfLatLonToView(S.lat, S.lon) : null;
     _pdfGeoChip(act, f);
     _pdfCalBtnState(act);
     if (!f || !f.inside) { if (m) m.style.display = 'none'; return; }
@@ -46,10 +46,53 @@ function _pdfUpdateAcMarker() {
     m.style.display = 'block';
     m.style.left = sx + 'px';
     m.style.top  = sy + 'px';
-    const north = chartGeoNorthDeg(_pdfLatLonToFrac, S.lat, S.lon, _pdfBaseW, _pdfBaseH);
+    const north = chartGeoNorthDeg(_pdfLatLonToView, S.lat, S.lon, _pdfBaseW, _pdfBaseH);
     m.dataset.north = String(Math.round(north));
     const svg = m.firstChild;
     if (svg) svg.style.transform = `rotate(${(S.hdg || 0) + north}deg)`;
+}
+
+// ── 보기 회전 ──
+// 위치 맞춤(직접 · 자동 눈금)은 돌리지 않은 쪽의 비율(fx · fy)로 두고, 화면에 보일 때만 바꾼다
+// (돌려도 맞춘 위치가 그대로 맞고, 돌려 놓고 찍은 보정점도 돌리지 않은 쪽 비율로 저장된다)
+function _pdfRotOut(fx, fy) {   // 돌리지 않은 쪽 → 지금 보이는 쪽(시계 방향)
+    switch (_pdfRot) {
+        case 90:  return [1 - fy, fx];
+        case 180: return [1 - fx, 1 - fy];
+        case 270: return [fy, 1 - fx];
+        default:  return [fx, fy];
+    }
+}
+function _pdfRotIn(a, b) {      // 지금 보이는 쪽 → 돌리지 않은 쪽
+    switch (_pdfRot) {
+        case 90:  return [b, 1 - a];
+        case 180: return [1 - a, 1 - b];
+        case 270: return [1 - b, a];
+        default:  return [a, b];
+    }
+}
+function _pdfLatLonToView(lat, lon) {
+    const f = _pdfLatLonToFrac(lat, lon);
+    if (!f) return f;
+    const [fx, fy] = _pdfRotOut(f.fx, f.fy);
+    return Object.assign({}, f, { fx, fy });
+}
+// 쪽마다 돌린 각도를 기억한다(가로 차트를 다시 열면 세워진 채로) — { '<공항>|<차트>|<쪽>': 90 }
+function _pdfRotKey() { return `${_pdfChartKey}|${_pdfCurPage}`; }
+function _pdfRotSaved() { const v = (lsJson('chartRot', {}) || {})[_pdfRotKey()]; return [90, 180, 270].includes(v) ? v : 0; }
+function _pdfRotate() {
+    if (!_pdfDoc) return;
+    _pdfRot = (_pdfRot + 90) % 360;
+    const m = lsJson('chartRot', {}) || {};
+    if (_pdfRot) m[_pdfRotKey()] = _pdfRot; else delete m[_pdfRotKey()];
+    lsSetJson('chartRot', m);
+    _pdfRender();
+}
+function _pdfRotBtnState() {
+    const b = document.getElementById('pdfRotBtn'); if (!b) return;
+    b.title = `차트 회전(시계 방향 90°) · 지금 ${_pdfRot}°`;
+    b.style.color = _pdfRot ? '#ffd54f' : '#fff';
+    b.style.borderColor = _pdfRot ? '#ffd54f' : '#444';
 }
 
 // 차트 아래 왼쪽의 작은 띠 — 이 쪽에 위치를 어떻게 맞췄는지(자동 · 직접 · 못 함) · 지금 위치가 차트 안인지
@@ -186,8 +229,9 @@ function _pdfDrawCalDots() {
     const o = document.getElementById('pdfCalOverlay'); if (!o) return;
     o.querySelectorAll('.pdfCalDot').forEach(d => d.remove());
     _pdfCalPts.forEach((p, i) => {
-        const sx = _pdfOx + _pdfTx + (p.fx * _pdfBaseW) * _pdfScale;
-        const sy = _pdfOy + _pdfTy + (p.fy * _pdfBaseH) * _pdfScale;
+        const [vx, vy] = _pdfRotOut(p.fx, p.fy);
+        const sx = _pdfOx + _pdfTx + (vx * _pdfBaseW) * _pdfScale;
+        const sy = _pdfOy + _pdfTy + (vy * _pdfBaseH) * _pdfScale;
         const d = document.createElement('div');
         d.className = 'pdfCalDot';
         d.style.cssText = `position:absolute;left:${sx}px;top:${sy}px;width:0;height:0;pointer-events:none;`;
@@ -231,8 +275,8 @@ function _pdfCalCapture(e) {
     const area = document.getElementById('pdfViewArea'); if (!area) return;
     const rc = area.getBoundingClientRect();
     const sx = e.clientX - rc.left, sy = e.clientY - rc.top;
-    const fx = ((sx - _pdfOx - _pdfTx) / _pdfScale) / _pdfBaseW;
-    const fy = ((sy - _pdfOy - _pdfTy) / _pdfScale) / _pdfBaseH;
+    const [fx, fy] = _pdfRotIn(((sx - _pdfOx - _pdfTx) / _pdfScale) / _pdfBaseW,
+                               ((sy - _pdfOy - _pdfTy) / _pdfScale) / _pdfBaseH);   // 돌리지 않은 쪽 비율로 둔다
     // 좌표 선택(추출된 픽스 목록) → 없으면 수동 입력
     _pdfPickCoord(coord => {
         if (!coord) return;
@@ -421,6 +465,7 @@ async function openChart(icao, chartNum, url) {
                 <div id="pdfZoomLabel" style="color:#aaa;font-size:9px;min-width:36px;text-align:center;padding:3px 2px;"></div>
                 <div data-act="_pdfZoomIn"  title="확대" style="color:#fff;font-size:16px;font-weight:bold;cursor:pointer;padding:2px 9px;background:#1a1a1a;border:1px solid #444;border-radius:3px;line-height:1;user-select:none;">+</div>
                 <div data-act="_pdfZoomReset" title="배율 초기화" style="color:#888;font-size:9px;cursor:pointer;padding:3px 6px;background:#111;border:1px solid #333;border-radius:3px;margin-left:2px;white-space:nowrap;">1:1</div>
+                <div data-act="_pdfRotate" id="pdfRotBtn" title="차트 회전(시계 방향 90°)" style="color:#fff;font-size:14px;cursor:pointer;padding:2px 7px;background:#1a1a1a;border:1px solid #444;border-radius:3px;margin-left:2px;line-height:1;user-select:none;">⟳</div>
                 <div data-act="_pdfToggleCalibration" id="pdfCalBtn" title="현재 위치 표시 · 위치 맞춤" style="color:#ff5252;font-size:13px;cursor:pointer;padding:2px 8px;background:#1a1010;border:1px solid #ff5252;border-radius:3px;margin-left:2px;line-height:1;user-select:none;">📍</div>
             </div>
             <span id="pdfPageNum" style="color:#888;font-size:9px;white-space:nowrap;"></span>
@@ -471,6 +516,8 @@ async function openChart(icao, chartNum, url) {
 async function _pdfRender() {
     if (_pdfReqTimer) { clearTimeout(_pdfReqTimer); _pdfReqTimer = null; }
     _pdfTx = 0; _pdfTy = 0; _pdfScale = 1; _pdfRenderQ = 1;
+    _pdfRot = _pdfRotSaved();
+    _pdfRotBtnState();
     await _pdfDrawPage(true);
     _pdfScheduleQuality();   // fit 상태에서도 보이는 영역 선명 렌더
     const lbl = document.getElementById('pdfPageLabel');
@@ -496,7 +543,8 @@ async function _pdfDrawPage(resetLayout) {
     const page = await _pdfDoc.getPage(_pdfCurPage);
     if (token !== _pdfRenderToken) return;
     const dpr = window.devicePixelRatio || 1;
-    const vp0 = page.getViewport({ scale: 1 });
+    const rotation = ((page.rotate || 0) + _pdfRot) % 360;   // 차트 자체 회전 + 보기 회전
+    const vp0 = page.getViewport({ scale: 1, rotation });
 
     if (resetLayout) {
         const aW = area.clientWidth, aH = area.clientHeight;
@@ -508,7 +556,7 @@ async function _pdfDrawPage(resetLayout) {
     }
 
     // 비트맵은 fit × dpr × 품질배율 해상도로 렌더 → 확대해도 선명
-    const viewport = page.getViewport({ scale: _pdfFitScale * dpr * _pdfRenderQ });
+    const viewport = page.getViewport({ scale: _pdfFitScale * dpr * _pdfRenderQ, rotation });
     const canvas = document.createElement('canvas');
     canvas.id = 'pdfCanvas';
     canvas.width  = Math.round(viewport.width);
@@ -566,7 +614,7 @@ async function _pdfRenderHi() {
     const page = await _pdfDoc.getPage(_pdfCurPage);
     if (token !== _pdfHiToken) return;
     const renderScale = _pdfFitScale * S * q;
-    const viewport = page.getViewport({ scale: renderScale });
+    const viewport = page.getViewport({ scale: renderScale, rotation: ((page.rotate || 0) + _pdfRot) % 360 });
     const offX = (visL - left) * q;   // 보이는 영역의 페이지 내 디바이스 오프셋
     const offY = (visT - top) * q;
 
@@ -955,6 +1003,7 @@ function renderCduContent() {
 appRegister({
   _pdfNext,
   _pdfPrev,
+  _pdfRotate,
   _pdfToggleCalibration,
   _pdfZoomIn,
   _pdfZoomOut,

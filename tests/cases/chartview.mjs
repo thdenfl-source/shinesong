@@ -192,6 +192,8 @@ export async function runRealPdf(page, t) {
   t.eq(await page.evaluate(() => _pdfCalibration && _pdfCalibration.pts.length), 3, '보정이 저장됨');
   t.ok(await page.evaluate(() => !!document.getElementById('pdfAcMarker')), '차트에 현재 위치 표식이 뜸');
 
+  await runRotate(page, t);
+
   // 닫으면 목록으로 — 앱은 그대로
   await page.locator('[data-act="closePdfViewer"]').click();
   await page.waitForFunction(() => !document.getElementById('pdfViewerOverlay'), null, { timeout: 5000 }).catch(() => {});
@@ -201,6 +203,79 @@ export async function runRealPdf(page, t) {
   // 뒷정리 — 기본 배치(3분할)로 되돌려 다음 검사가 물려받지 않게 한다
   await page.evaluate(() => { try { toggleTriple(true); } catch (e) {} });
   await frames(page);
+}
+
+// ⟳ 차트 회전 — 가로로 눕힌 차트를 세워 본다. 위치 맞춤은 돌리지 않은 쪽 비율로
+// 두고 보일 때만 돌리므로, 돌려도 항공기 기호가 차트 위 같은 자리에 머물러야 한다.
+export async function runRotate(page, t) {
+  // 보정한 세 점 안쪽에 기체를 둔다(합성 좌표)
+  const look = () => page.evaluate(() => {
+    S.lat = 37.40; S.lon = 126.54; S.hdg = 0;
+    _pdfUpdateAcMarker();
+    const cv = document.getElementById('pdfCanvas').getBoundingClientRect();
+    const m = document.getElementById('pdfAcMarker');
+    const mr = m.getBoundingClientRect();
+    const f = _pdfLatLonToFrac(S.lat, S.lon);
+    const [vx, vy] = _pdfRotOut(f.fx, f.fy);
+    return { rot: _pdfRot, ar: cv.width / cv.height, shown: m.style.display !== 'none',
+             dx: (mr.left - cv.left) - vx * cv.width, dy: (mr.top - cv.top) - vy * cv.height,
+             north: +m.dataset.north };
+  });
+  const r0 = await look();
+  t.ok(r0.shown && Math.abs(r0.dx) < 2 && Math.abs(r0.dy) < 2, `돌리기 전 — 기호가 맞춘 자리에 (${r0.dx.toFixed(1)}, ${r0.dy.toFixed(1)})`);
+
+  const rotTo = async (deg) => {
+    await page.locator('[data-act="_pdfRotate"]').click();
+    await page.waitForFunction(d => _pdfRot === d && !!document.getElementById('pdfCanvas'), deg, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const c = document.getElementById('pdfCanvas'); return c && c.width > 0; }, null, { timeout: 8000 }).catch(() => {});
+  };
+  await rotTo(90);
+  const r1 = await look();
+  t.eq(r1.rot, 90, '⟳ 한 번에 90°');
+  t.ok(Math.abs(r1.ar * r0.ar - 1) < 0.02, `가로 · 세로가 뒤바뀜 (가로/세로 ${r0.ar.toFixed(3)} → ${r1.ar.toFixed(3)})`);
+  t.ok(r1.shown && Math.abs(r1.dx) < 2 && Math.abs(r1.dy) < 2, `돌린 뒤에도 기호가 차트 위 같은 자리에 (${r1.dx.toFixed(1)}, ${r1.dy.toFixed(1)})`);
+  const dn = (((r1.north - r0.north) % 360) + 360) % 360;
+  t.ok(Math.abs(dn - 90) <= 2, `기호의 진북도 90° 돌아감 (${r0.north}° → ${r1.north}°)`);
+
+  // pdf.js 의 회전 방향(시계)과 앱의 비율 바꾸기가 같은 쪽인지 — 한 점을 두 번 옮겨 본다
+  const dir = await page.evaluate(async () => {
+    const pg = await _pdfDoc.getPage(_pdfCurPage);
+    const vb = pg.getViewport({ scale: 1 }), vr = pg.getViewport({ scale: 1, rotation: ((pg.rotate || 0) + 90) % 360 });
+    const x = pg.view[0] + (pg.view[2] - pg.view[0]) * 0.2, y = pg.view[1] + (pg.view[3] - pg.view[1]) * 0.1;
+    const [bx, by] = vb.convertToViewportPoint(x, y), [rx, ry] = vr.convertToViewportPoint(x, y);
+    const [ox, oy] = _pdfRotOut(bx / vb.width, by / vb.height);
+    return Math.hypot(ox - rx / vr.width, oy - ry / vr.height);
+  });
+  t.ok(dir < 0.005, `pdf.js 회전 방향과 위치 바꾸기가 일치 (차이 ${dir.toFixed(4)})`);
+
+  // 돌려 놓고 찍은 보정점은 돌리지 않은 쪽 비율로 저장된다
+  const cap = await page.evaluate(() => {
+    const area = document.getElementById('pdfViewArea').getBoundingClientRect();
+    const f = _pdfLatLonToFrac(S.lat, S.lon);
+    const [vx, vy] = _pdfRotOut(f.fx, f.fy);
+    const cx = area.left + _pdfOx + _pdfTx + vx * _pdfBaseW * _pdfScale, cy = area.top + _pdfOy + _pdfTy + vy * _pdfBaseH * _pdfScale;
+    const keep = _pdfPickCoord; let got = null;
+    _pdfPickCoord = cb => cb({ lat: 1, lon: 2, name: 'T' });
+    const n0 = _pdfCalPts.length;
+    try { _pdfCalCapture({ clientX: cx, clientY: cy }); got = _pdfCalPts[n0]; _pdfCalPts.length = n0; }
+    finally { _pdfPickCoord = keep; }
+    return got ? Math.hypot(got.fx - f.fx, got.fy - f.fy) : -1;
+  });
+  t.ok(cap >= 0 && cap < 0.002, `돌린 화면에서 찍은 점이 돌리지 않은 쪽 비율로 (차이 ${cap.toFixed(4)})`);
+
+  // 쪽마다 기억 — 다른 쪽은 돌지 않고, 돌아오면 다시 90°
+  t.eq(await page.evaluate(() => lsJson('chartRot', {})[_pdfRotKey()]), 90, '돌린 각도를 이 쪽에 기억');
+  await page.locator('[data-act="_pdfNext"]').click();
+  await page.waitForFunction(() => _pdfCurPage === 2, null, { timeout: 8000 }).catch(() => {});
+  t.eq(await page.evaluate(() => _pdfRot), 0, '다른 쪽은 돌리지 않은 채로');
+  await page.locator('[data-act="_pdfPrev"]').click();
+  await page.waitForFunction(() => _pdfCurPage === 1 && _pdfRot === 90, null, { timeout: 8000 }).catch(() => {});
+  t.eq(await page.evaluate(() => _pdfRot), 90, '돌아오면 다시 90°');
+
+  for (const d of [180, 270, 0]) await rotTo(d);
+  const r4 = await look();
+  t.ok(r4.rot === 0 && Math.abs(r4.ar - r0.ar) < 0.02, `네 번 돌리면 제자리 (${r4.rot}° · ${r4.ar.toFixed(3)})`);
+  t.ok(await page.evaluate(() => !(_pdfRotKey() in lsJson('chartRot', {}))), '제자리면 기억도 지운다');
 }
 
 // 서비스워커는 남의 출처를 건드리면 안 된다.
