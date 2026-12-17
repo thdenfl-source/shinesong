@@ -23,13 +23,35 @@
     try { const c = map.getContainer(); if (!c || !c.isConnected) return false; const r = c.getBoundingClientRect(); return r.width > 20 && r.height > 20 && c.getClientRects().length > 0; }
     catch (e) { return false; }
   }
+  // ── 안정 3 — 그래픽 문맥을 자꾸 잃으면(GPU 메모리 모자람) 한꺼번에 검게 멎기 전에 단계적으로 내린다 ──
+  //   1분 안에 두 번 잃으면 한 단계(최대 둘): 몫 하나 줄임 · 보조 3D 화면 해상도 ×0.6 → ×0.4(본 화면은 그대로) · 단계마다 한 번 알린다.
+  //   다시 켜면(새로 읽으면) 제자리 — 🩺 진단(gl3dStatus)에 단계가 남는다.
+  const GL3D_LOST_WIN_MS = 60000, GL3D_DEG_RATIO = [1, 0.6, 0.4];
+  gl3d.lost = []; gl3d.deg = 0;
+  function gl3dLost() {
+    const now = Date.now();
+    gl3d.lost = gl3d.lost.filter(t => now - t < GL3D_LOST_WIN_MS); gl3d.lost.push(now);
+    if (gl3d.lost.length < 2 || gl3d.deg >= GL3D_DEG_RATIO.length - 1) return gl3d.deg;
+    gl3d.deg++; gl3d.lost = [];
+    uiToast(`그래픽 메모리가 모자라 3D 화면이 끊겼습니다 — 보조 3D 화면(EO/IR · 전탐석 · 호이스트) 해상도를 ${Math.round(GL3D_DEG_RATIO[gl3d.deg] * 100)}%로 낮추고 함께 빠르게 그리는 수를 줄여 본 화면을 지킵니다`, 'warn', 6000);
+    gl3dStep();
+    return gl3d.deg;
+  }
+  function _gl3dRes(m) {
+    if (!gl3d.deg || m.pri === 0 || typeof m.map.setPixelRatio !== 'function') return;
+    try {
+      const want = map3dPixelRatio(true) * GL3D_DEG_RATIO[gl3d.deg];
+      if (Math.abs((m.map.getPixelRatio ? m.map.getPixelRatio() : 0) - want) > 0.01) m.map.setPixelRatio(want);
+    } catch (e) { _swallow(e); }
+  }
   function gl3dBudget() {
     const q = typeof map3dQuality !== 'undefined' ? map3dQuality : 'mid';
-    return GL3D_BUDGET[q] || 3;
+    return Math.max(1, (GL3D_BUDGET[q] || 3) - gl3d.deg);
   }
   // 한 번 살핀다 — 보이는 지도 · 몫 · 줄일 지도
   function gl3dStep() {
     const all = gl3dMaps(), vis = all.filter(m => _gl3dVis(m.map)).sort((a, b) => a.pri - b.pri), B = gl3dBudget();
+    all.forEach(_gl3dRes);                                    // 안정 3 — 내린 단계면 보조 화면 해상도(새로 생긴 지도 · 화질을 바꾼 뒤에도)
     const slowIds = new Set(vis.slice(B).map(m => m.id));      // 몫을 넘는 만큼 — 우선순위가 낮은 것부터
     gl3d.slow = new Set(vis.filter(m => slowIds.has(m.id)).map(m => m.map));
     all.forEach(m => { m.map._gl3dSlow = gl3d.slow.has(m.map); });
@@ -50,7 +72,8 @@
   }
   function gl3dStatus() {
     const s = gl3d.last || gl3dStep();
-    return `3D 지도 ${s.all.length}장(보임 ${s.vis.length} · 몫 ${s.budget})` + (s.slow.length ? ` · 줄임: ${s.slow.join(', ')}` : '');
+    return `3D 지도 ${s.all.length}장(보임 ${s.vis.length} · 몫 ${s.budget})` + (s.slow.length ? ` · 줄임: ${s.slow.join(', ')}` : '')
+      + (gl3d.deg ? ` · 그래픽 내림 ${gl3d.deg}단계(보조 해상도 ×${GL3D_DEG_RATIO[gl3d.deg]})` : '');
   }
   // 언제 다시 보나(최적화 23 — 예전에는 1초마다) — 3D 지도가 새로 생기면(map3dNew) · 그 지도 칸의 크기나 보임이 바뀌면(ResizeObserver) ·
   //   3D 화질을 바꾸면(settingsChanged) · 창이 다시 보이면. 몰려 오면 한 번만(0.1초 뒤).
@@ -59,8 +82,9 @@
   const _gl3dRO = typeof ResizeObserver === 'function' ? new ResizeObserver(_gl3dSoon) : null;
   function _gl3dWatch(map) { try { if (_gl3dRO && map) _gl3dRO.observe(map.getContainer()); } catch (e) { _swallow(e); } _gl3dSoon(); }
   appHook('map3dNew', _gl3dWatch);
+  appHook('glLost', gl3dLost);
   appHook('settingsChanged', _gl3dSoon);
   appOnShow(_gl3dSoon);
   gl3dMaps().forEach(m => _gl3dWatch(m.map));   // 이 파일보다 먼저 생긴 지도
-  Object.assign(self, { gl3d, gl3dMaps, gl3dStep, gl3dSlowSkip, gl3dStatus });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { gl3d, gl3dMaps, gl3dStep, gl3dSlowSkip, gl3dStatus, gl3dLost });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

@@ -302,12 +302,23 @@ async function _satTile(z, x, y) {
   const b = await _tileGet('sat', z, x, y, () => _satMake(z, x, y));
   return b.arrayBuffer();
 }
+// 안정 4 — 받지 못한 타일(끊김 · 5xx)은 위 단계 사진 · 바다 빛으로 잠깐 메우고, 조금 뒤 저장소에서 빼 다시 받게 한다
+// (예전에는 오류를 그대로 던져 그 칸이 검게 비었다 · 메운 것을 그대로 두면 망이 돌아와도 흐린 채로 남는다)
+const SAT_RETRY_MS = 30000;
+let _satNetErr = 0;   // 받지 못해 메운 타일 수(🩺 진단)
 async function _satMake(z, x, y) {
-  const own = await _satFetch(z, x, y);
+  let own = null, err = null;
+  try { own = await _satFetch(z, x, y); } catch (e) { err = e; }
   if (own) return own;
+  if (err) {
+    _satNetErr++;
+    const m = _tileStore.sat, key = `${z}/${x}/${y}`, p = m.get(key);   // _tileGet 이 이미 넣어 둔 약속
+    if (p) setTimeout(() => { if (m.get(key) === p) m.delete(key); }, SAT_RETRY_MS);
+  }
   const cv = _mapCanvas(256, 256), ctx = cv.getContext('2d');
   for (let k = 1; k <= SAT_UP_LEVELS && z - k >= 0; k++) {
-    const bmp = await _satAncestor(z - k, x >> k, y >> k);
+    let bmp = null;
+    try { bmp = await _satAncestor(z - k, x >> k, y >> k); } catch (e) { _swallow(e); }
     if (!bmp) continue;
     const n = 1 << k, sz = bmp.width / n;
     ctx.imageSmoothingEnabled = true;
@@ -823,6 +834,7 @@ function mapGlGuard(map, name, rebuild, waitMs = 3000) {
   map.on('webglcontextlost', () => {
     if (map._glGone) return;   // 거둔 지도(remove — 그래픽을 놓으며 이 신호를 낸다)
     mapGlLostN++; map._glLost = true;
+    appHookRun('glLost', map, name);   // 안정 3 — 자꾸 잃으면 64-gl3d 가 보조 화면을 단계적으로 내린다
     _swallow(new Error(`3D 지도(${name}) 그래픽 문맥을 잃었다 — ${waitMs / 1000}초 안에 돌아오지 않으면 새로 만든다`));
     clearTimeout(t);
     t = setTimeout(() => { if (!map._glLost || map._glGone) return; mapGlRebuiltN++; try { rebuild(map); } catch (e) { _swallow(e); } }, waitMs);

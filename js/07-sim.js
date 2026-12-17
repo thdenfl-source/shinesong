@@ -412,6 +412,7 @@ const SIM_STEP_S = 1 / 60, SIM_STEP_MAXN = 40;   // SIM 모드 물리 한 걸음
 function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을 돌릴 때(00-popout.js), 본 창의 rAF 를 또 걸지 않는다
   _simLastTick = performance.now();
   try {
+  if (S.running) simGuardStep(ts);   // 안정 1 — 프레임 맨 앞에서 본다(지난 프레임 뒤에 다른 곳이 깨뜨렸거나, 걸음 중간 예외로 걸음 끝 감시를 못 거쳤으면 — 깨진 값으로는 함정 · 지형 셈부터 예외가 난다)
   try { shipTacanSync(); } catch (e) { _swallow(e); }   // 함정 TACAN — 국이 함정을 따라 움직인다
   // 롤·피칭(흔들리는 갑판) — 시뮬이 도는 동안만 흐른다. 헬기 운동보다 먼저 흘려야 갑판에 앉은
   // 헬기의 높이·자세가 이번에 그려질 갑판과 같은 순간이 된다(한 박자 늦으면 갑판에서 떠 보인다).
@@ -709,6 +710,7 @@ function simStep(ts, noLoop){   // noLoop — 새 창이 대신 한 프레임을
       }
       slipUpdate(dt);
       try { simDeckLock(); } catch (e) { _swallow(e); }   // 갑판에 앉아 있으면 자세 = 갑판 자세(계기도 그대로)
+      if (!simGuardStep(ts)) break;   // 안정 1 — 숫자가 깨졌으면 직전 정상 상태로 되돌리고 이 프레임의 남은 걸음은 버린다
     }
     }
   } else if(!S.running){
@@ -806,3 +808,45 @@ setInterval(() => {
   }
 }, 2000);
 // (창 배치 · 화면 모드는 07a-panels.js · FCP SIMPLE · PFD 소프트키는 07b-fcp.js — 이 파일 다음에 읽힌다)
+
+// ── 안정 1 — 비행 상태 감시(NaN · 무한 · 터무니없는 값) ──
+// 운동식 어딘가에서 0 으로 나누거나 범위 밖 값을 넣으면 S 의 숫자가 NaN 이 되어 계기 · 지도 · 3D 가 굳고 다시 돌아오지 않는다.
+// 물리 걸음마다 핵심 값을 살펴 깨졌으면 0.5초마다 남겨 둔 '정상 상태'로 되돌리고(가감속 · 변화율은 0), 🩺 진단 기록에 남기고 한 번 알린다.
+// SIM 파일(14-*)의 상태(가감속 · NR …)는 걸이 simGuardSnap(담기) · simGuardPut(되돌리기)로 함께 다룬다.
+const SIM_GUARD_KEYS = ['lat', 'lon', 'alt', 'spd', 'hdg', 'pit', 'bnk', 'vs', 'tq'];
+const SIM_GUARD_SNAP_MS = 500;
+const SIM_GUARD_LIM = { alt: [-2000, 60000], spd: [-200, 600], pit: [-90, 90], bnk: [-180, 180], vs: [-40000, 40000], tq: [-50, 250] };   // 넘으면 발산으로 본다(실기 한계보다 훨씬 넓게)
+const _simGuard = { t: -1e9, snap: null, n: 0, last: '', toastT: -1e9 };
+function _simGuardBad(o) {
+  for (const k in o) { const v = o[k]; if (typeof v === 'number' && !Number.isFinite(v)) return k; }
+  return '';
+}
+function simGuardCheck() {
+  for (const k of SIM_GUARD_KEYS) if (!Number.isFinite(S[k])) return k;
+  if (Math.abs(S.lat) > 90 || Math.abs(S.lon) > 540) return 'lat/lon';
+  for (const k in SIM_GUARD_LIM) { const [lo, hi] = SIM_GUARD_LIM[k]; if (S[k] < lo || S[k] > hi) return k; }
+  const ext = {}; appHookRun('simGuardSnap', ext);
+  return _simGuardBad(ext);
+}
+// 물리 걸음 끝마다 — 정상이면 true(가끔 정상 상태를 남긴다) · 깨졌으면 되돌리고 false
+function simGuardStep(now) {
+  const bad = simGuardCheck();
+  if (!bad) {
+    if (now - _simGuard.t >= SIM_GUARD_SNAP_MS || !_simGuard.snap) {
+      const snap = {}; for (const k of SIM_GUARD_KEYS) snap[k] = S[k];
+      snap.ext = {}; appHookRun('simGuardSnap', snap.ext);
+      _simGuard.snap = snap; _simGuard.t = now;
+    }
+    return true;
+  }
+  _simGuard.n++; _simGuard.last = bad;
+  const sn = _simGuard.snap;
+  if (sn) { for (const k of SIM_GUARD_KEYS) S[k] = sn[k]; appHookRun('simGuardPut', sn.ext); }
+  else { for (const k of SIM_GUARD_KEYS) if (!Number.isFinite(S[k])) S[k] = 0; }
+  S.vs = 0; bankTarget = Number.isFinite(bankTarget) ? clamp(bankTarget, -60, 60) : 0;
+  _swallow(new Error(`비행 상태가 깨져(${bad}) 직전 정상 상태로 되돌렸다 — ${_simGuard.n}번째`));
+  if (now - _simGuard.toastT > 10000) { _simGuard.toastT = now; uiToast(`⚠ 비행 계산 값이 깨져(${bad}) 직전 정상 상태로 되돌렸습니다 — 🩺 진단 기록에 남겼습니다`, 'warn', 5000); }
+  return false;
+}
+function simGuardStat() { return { n: _simGuard.n, last: _simGuard.last }; }   // 🩺 진단 · 검사
+
