@@ -576,3 +576,11 @@ function simGspdAfter(dt, f0, l0, fly) {
   bankTarget = S.bnk;
   simLat = gspdActLat;               // 풀었을 때 옆걸음을 그대로 이어 받는다
 }
+
+// 안정 1 — 비행 상태 감시(07-sim.js simGuardStep)가 SIM 상태도 함께 살피고 되돌리게: 가감속 · 상승률 변화 · NR · 플레어 몫 · 옆 속도
+appHook('simGuardSnap', o => { Object.assign(o, { simAcc, simVsAcc, simNr, simNrRel, simTqCmd, simFlareVs, simFlareVyVs, simLat }); });
+appHook('simGuardPut', o => {
+  if (!o) return;
+  simAcc = 0; simVsAcc = 0; simFlareVs = 0; simFlareVyVs = 0; simLat = 0; _flareV0 = null;   // 변화율은 0 에서 다시
+  if (Number.isFinite(o.simNr)) simNr = o.simNr; if (Number.isFinite(o.simNrRel)) simNrRel = o.simNrRel; if (Number.isFinite(o.simTqCmd)) simTqCmd = o.simTqCmd;
+});

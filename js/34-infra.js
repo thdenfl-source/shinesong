@@ -148,6 +148,9 @@ function diagReport() {
     tune: tuneDiff(),
     storage: storageLocalSizes(),
     maps: maps3dLive(),
+    simGuard: simGuardStat(),   // 안정 1 — 비행 상태가 깨져 되돌린 횟수 · 마지막 값 이름
+    joy: joyLostState(),        // 안정 5 — 조이스틱이 빠져 버티는 중인가 · 다시 이어받는 축
+    satNetErr: _satNetErr,      // 안정 4 — 위성 타일을 받지 못해 위 단계 사진 · 바다 빛으로 메운 수
   };
 }
 function diagText(r) {

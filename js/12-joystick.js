@@ -558,13 +558,49 @@ function joyAxVal(role) {
   const a = joyAxes[role];
   if (!a || !joyOn) return 0;
   const p = _joyAxPad(a);
-  if (!p) return 0;
+  if (!p) return _joyHeld(role);
   const v = (p.axes || [])[a.i];
   if (!Number.isFinite(v)) return 0;
   const neu = (_joyNeutral[p.index] || [])[a.i];
   let d = v - (Number.isFinite(neu) ? neu : 0);
   if (a.inv) d = -d;
-  return joyAxCurve(a, d);
+  return _joyBackBlend(role, joyAxCurve(a, d));
+}
+// ── 안정 5 — 비행 중 조종 장치가 빠졌다 다시 꽂힐 때 ──
+//   빠지면(gamepaddisconnected) 0(가운데)으로 튀지 않게 마지막 값을 붙잡는다: 컬렉티브(세워 두는 레버)는 그 자리 ·
+//   사이클릭 · 페달(가운데로 돌아오는 축)은 JOY_LOST_HOLD_MS 동안 그대로 두었다가 JOY_LOST_EASE_MS 에 걸쳐 가운데로.
+//   다시 꽂히면 JOY_BACK_MS 에 걸쳐 붙잡은 값에서 실제 값으로 넘겨받는다(손이 어긋나 있어도 자세 · 토크가 튀지 않게).
+const JOY_LOST_HOLD_MS = 2000, JOY_LOST_EASE_MS = 1000, JOY_BACK_MS = 1000;
+const _joyLast = {}, _joyBack = {};
+let _joyGoneT = 0;
+function _joyHeld(role) {
+  const L = _joyLast[role];
+  if (!_joyGoneT || !L) return 0;
+  if (role === 'coll') return L.v;
+  const k = clamp(1 - (performance.now() - _joyGoneT - JOY_LOST_HOLD_MS) / JOY_LOST_EASE_MS, 0, 1);
+  return L.v * k;
+}
+function _joyBackBlend(role, v) {
+  const B = _joyBack[role], now = performance.now();
+  if (B) {
+    const k = (now - B.t) / JOY_BACK_MS;
+    if (k >= 1) delete _joyBack[role];
+    else v = B.v + (v - B.v) * clamp(k, 0, 1);
+  }
+  _joyLast[role] = { v, t: now };
+  return v;
+}
+function joyLostState() { return { gone: !!_joyGoneT, back: Object.keys(_joyBack) }; }   // 🩺 · 검사
+function _joyLost() {
+  if (_joyGoneT || !joyOn || !Object.keys(_joyLast).length) return;
+  _joyGoneT = performance.now();
+  if (simModeOn) uiToast('🎮 조종 장치 연결이 끊겼습니다 — 컬렉티브는 그 자리, 사이클릭 · 페달은 2초 뒤 가운데로 돌아옵니다', 'warn', 6000);
+}
+function _joyFound() {
+  if (!_joyGoneT) return;
+  for (const r in _joyLast) _joyBack[r] = { v: _joyHeld(r), t: performance.now() };
+  _joyGoneT = 0;
+  if (simModeOn) uiToast('🎮 조종 장치가 다시 연결됐습니다 — 1초에 걸쳐 조종 입력을 넘겨받습니다', 'ok', 4000);
 }
 // ── 축마다 데드존 · 감도 곡선(설정 › 조종장치 › SIM 모드 조종간) ──
 //   dz — 가운데 문턱(0 ~ 30%, 기본 8%) · 그 안은 0, 밖은 남은 구간을 -1…1 로 편다(문턱에서 값이 튀지 않게)
@@ -700,9 +736,10 @@ function _joyAxCaptureStep(pads) {
 function joyPoll(now) {
   // 시작 잠금(00-lock.js)이 걸려 있는 동안에는 조이스틱이 앱을 움직이지 않는다
   if (window.gateLocked) return;
-  const pads = joyPads();
+  const pads = joyPads(), had = _joyPadList.length;
   _joyPadList = pads;
-  if (!pads.length) { joyPadName = ''; joyActiveIdx = -1; joyReleaseAll(); return; }
+  if (!pads.length) { if (had) _joyLost(); joyPadName = ''; joyActiveIdx = -1; joyReleaseAll(); return; }   // 연결 끊김 신호가 늦거나 없는 브라우저도
+  if (!had) _joyFound();
   // 축 중립은 패드마다 따로
   pads.forEach(q => {
     if (!_joyNeutral[q.index]) _joyNeutral[q.index] = joyNeutralSaved(q) || Array.prototype.slice.call(q.axes || []);   // CTR 로 맞춰 저장해 둔 가운데가 있으면 그것
@@ -816,10 +853,11 @@ window.addEventListener('gamepadconnected', e => {
     delete _joyOdd[p.index];
     // 표준 배치 패드이고 사용자가 아직 손대지 않았으면 흔한 배치를 넣어 준다
     if (!joyBindsSaved && p.mapping === 'standard') { joyBinds = Object.assign({}, JOY_STD_BINDS); joySave(); }
+    _joyFound();
   } catch (err) { _swallow(err); }
   joyStart();
 });
-window.addEventListener('gamepaddisconnected', () => { joyReleaseAll(); });
+window.addEventListener('gamepaddisconnected', () => { joyReleaseAll(); if (!joyPads().length) _joyLost(); });
 // 이미 붙어 있는 장치도 있으므로(연결 이벤트는 첫 입력 뒤에 오는 브라우저가 있다)
 // 처음부터 폴링을 돌린다 — 장치가 없으면 아무 일도 하지 않는다.
 joyStart();

@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v1028';
+const CACHE = 'vfr-flight-v1032';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -50,11 +50,11 @@ const HASH = {
   "./js/03-pfd.js": "0a984b575121",
   "./js/03b-pfd-draw.js": "cafcc8ab4e4f",
   "./js/03c-pfd-svs.js": "7b25ec0d7104",
-  "./js/04-map.js": "bef181d44c40",
+  "./js/04-map.js": "c0e0aa3dfe21",
   "./js/04b-map-ui.js": "8bb7d7a31286",
   "./js/05-gps.js": "56141d2c1aa9",
   "./js/06-nav.js": "1cccbcceb72a",
-  "./js/07-sim.js": "ff74b3f2bd00",
+  "./js/07-sim.js": "bda9b3b462c9",
   "./js/07a-panels.js": "d730243d6029",
   "./js/07b-fcp.js": "da886757ee61",
   "./js/08-ifrdb.js": "4c3c524281e9",
@@ -80,12 +80,12 @@ const HASH = {
   "./js/11b-charts-pdf.js": "fe7a4791a7c1",
   "./js/11c-charts-relay.js": "da0686eaf505",
   "./js/11d-chartgeo.js": "b9425213db04",
-  "./js/12-joystick.js": "ab793fc978cd",
+  "./js/12-joystick.js": "f9da14e84dbd",
   "./js/13-joyhid.js": "0634cbb79b87",
   "./js/13b-fcpser.js": "dc15ed2561ea",
   "./js/13c-fcpfw.js": "f9339e0cba34",
   "./js/14-simmode.js": "f3d12cde9163",
-  "./js/14c-simrotor.js": "718ee3a416c2",
+  "./js/14c-simrotor.js": "44f2854c906f",
   "./js/14d-simaero.js": "22e51d77d384",
   "./js/14e-simeng.js": "408d87e62b31",
   "./js/14f-simenv.js": "5e194aa9a38f",
@@ -119,7 +119,7 @@ const HASH = {
   "./js/29b-storm.js": "ea74bef09814",
   "./js/29c-sky.js": "b8c4364d8bfa",
   "./js/30-scenario.js": "39463118a385",
-  "./js/31-help.js": "c595e57235cf",
+  "./js/31-help.js": "d261a38281fb",
   "./js/31b-help-guide.js": "fbbb670b5837",
   "./js/31c-help-guide2.js": "229dcae7bea3",
   "./js/31d-help-guide3.js": "40e6f6c5e928",
@@ -143,7 +143,7 @@ const HASH = {
   "./js/32-callout.js": "1b87e03a5160",
   "./js/33-train4.js": "0e8ed2972ac0",
   "./js/33c-tfcapt.js": "6ccf74737698",
-  "./js/34-infra.js": "96ab5c89de92",
+  "./js/34-infra.js": "227663e8d6a6",
   "./js/35-kuhgrip.js": "de9732bf7bf3",
   "./js/36-kuhsys.js": "4615965a7f77",
   "./js/36a-fire.js": "05faaa74194a",
@@ -208,7 +208,7 @@ const HASH = {
   "./js/58-help-qr.js": "5c9096b35b98",
   "./js/59-tapzoom.js": "03543698b848",
   "./js/61-admin.js": "3e4b0e4754b5",
-  "./js/64-gl3d.js": "7152678e8adc",
+  "./js/64-gl3d.js": "9a79b53b09f2",
   "./js/65-find.js": "66b1ac93a734",
   "./js/66-gnss.js": "a1a9e874c30d",
   "./js/67-offline.js": "b6447e9570a6",
@@ -562,6 +562,22 @@ self.addEventListener('activate', e => {
   );
 });
 
+// ── 안정 4 — 지도 타일 예비 서버 ──
+// 위성(Esri)은 같은 사진을 두 주소(server · services)에서 낸다 · OSM 은 a · b · c 세 주소. 받던 서버가 끊기거나 5xx 면 다음 주소로 한 번 더 받는다.
+// 캐시는 늘 원래 요청 주소로 넣는다 — 미리 받은 지역(34-infra.js tilePrep) · 저장 지역 정리가 같은 열쇠를 쓴다.
+// 404 는 '그 단계에 사진이 없다'는 뜻이라(04-map.js _satFetch) 그대로 돌려준다.
+function _tileAlt(url) {
+  if (url.includes('://server.arcgisonline.com/')) return url.replace('://server.arcgisonline.com/', '://services.arcgisonline.com/');
+  const m = url.match(/:\/\/([abc])\.tile\.openstreetmap\.org\//);
+  if (m) return url.replace(`://${m[1]}.tile.`, `://${{ a: 'b', b: 'c', c: 'a' }[m[1]]}.tile.`);
+  return null;
+}
+function _tileFetch(req, url) {
+  const alt = _tileAlt(url);
+  const again = () => fetch(alt, { mode: req.mode === 'no-cors' ? 'no-cors' : 'cors', credentials: 'omit' });
+  return fetch(req).then(res => (alt && res && res.status >= 500 ? again().catch(() => res) : res), err => (alt ? again() : Promise.reject(err)));
+}
+
 // 네트워크 우선 → 실패 시 캐시 (Leaflet 타일은 네트워크 필요)
 self.addEventListener('fetch', e => {
   // GET 외(POST 등)는 SW가 관여하지 않음
@@ -574,7 +590,8 @@ self.addEventListener('fetch', e => {
       caches.open('vfr-tiles').then(c =>
         c.match(e.request).then(cached => {
           // 받은 타일만 넣는다 — 오류(429 · 5xx)까지 넣으면 그 칸이 영영 빈 채로 남았다
-          const fresh = fetch(e.request).then(res => { if (res && (res.ok || res.type === 'opaque')) c.put(e.request, res.clone()); return res; });
+          // 안정 4 — 그 서버가 안 되면(끊김 · 5xx) 예비 서버(_tileAlt)에서 받아 원래 주소로 넣는다(오프라인 캐시 열쇠는 그대로)
+          const fresh = _tileFetch(e.request, url).then(res => { if (res && (res.ok || res.type === 'opaque')) c.put(e.request, res.clone()); return res; });
           return cached || fresh;
         })
       )
@@ -588,7 +605,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       caches.open('vfr-sat-tiles').then(c =>
         c.match(e.request).then(cached => {
-          const fresh = fetch(e.request).then(res => {
+          const fresh = _tileFetch(e.request, url).then(res => {
             if (res && (res.ok || res.type === 'opaque')) c.put(e.request, res.clone());
             return res;
           });

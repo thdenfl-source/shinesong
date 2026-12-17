@@ -75,6 +75,28 @@ export async function run(page, t) {
   t.ok(/3D 지도 3장\(보임 3 · 몫 2\) · 줄임: nv/.test(G.status), `진단 — ${G.status}`);
   t.ok(G.hid.vis.length === 2 && G.hid.slow.length === 0, '하나를 숨기면 몫 안 — 다시 제 빠르기');
 
+  // 안정 3 — 그래픽 문맥을 1분 안에 두 번 잃으면 단계적으로 내린다(보조 화면 해상도 · 몫) · 본 화면은 그대로
+  const D = await page.evaluate(() => {
+    const o = {}, q0 = map3dQuality, eo0 = _eoMap, deg0 = gl3d.deg, lost0 = gl3d.lost;
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:120px;height:90px'; document.body.appendChild(d);
+    const a = { pr: 2, getContainer: () => d, jumpTo() {}, remove() {}, getCanvas: () => document.createElement('canvas'), setPixelRatio(v) { this.pr = v; }, getPixelRatio() { return this.pr; } };
+    try {
+      _eoMap = a; map3dQuality = 'high'; gl3d.deg = 0; gl3d.lost = [];
+      const b0 = gl3dStep().budget;
+      o.one = gl3dLost(); o.pr1 = a.pr;                     // 한 번은 그대로(절전에서 깨어남 등)
+      o.two = gl3dLost(); o.pr2 = a.pr; o.b2 = gl3dStep().budget;
+      o.base = map3dPixelRatio(true);
+      gl3dLost(); o.three = gl3dLost(); gl3dLost(); o.four = gl3dLost();   // 최대 둘
+      o.bud = [b0, o.b2].join();
+      o.status = gl3dStatus();
+    } finally { _eoMap = eo0; map3dQuality = q0; gl3d.deg = deg0; gl3d.lost = lost0; d.remove(); gl3dStep(); }
+    return o;
+  });
+  t.ok(D.one === 0 && D.pr1 === 2 && D.two === 1 && Math.abs(D.pr2 - D.base * 0.6) < 0.01,
+    `그래픽 문맥을 1분 안에 두 번 잃으면 보조 3D 화면 해상도를 낮춘다(${D.pr1} → ${D.pr2.toFixed(2)})`);
+  t.ok(D.three === 2 && D.four === 2 && D.bud === '4,3' && /그래픽 내림 2단계/.test(D.status),
+    `단계는 둘까지 · 함께 빠르게 그리는 몫도 줄인다(${D.bud}) — ${D.status}`);
+
   // ── 30 큰 파일 나누기 — 꾸밈 셋째 조각 · CDU 점검표 자료 ──
   const P = await page.evaluate(() => {
     const css = (document.getElementById('app-style') || {}).textContent || '';
