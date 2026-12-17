@@ -538,17 +538,17 @@ setInterval(() => {
 }, 500);
 
 // ── HOIST CAM — SYSTEM 창 Video(Channel HOIST) 큰 칸에 붐에서 바로 아래를 보는 3D 지도 ──
-const _sarCam = { map: null, el: null, hud: null, rect: null, mode: null, offT: 0, seq: 0, view: '', hudKey: '' };   // seq — 지도 · HUD 가 새로 그려질 때마다 하나씩(옮겨 그리는 쪽이 바뀐 때만 옮기게)
+const _sarCam = { map: null, el: null, hud: null, rect: null, mode: null, offT: 0, seq: 0, view: '', hudKey: '', why: {} };   // why — 거둔 까닭별 횟수(gl 문맥 잃음 · use 아무도 안 씀 · idle · gone · slot — 🩺 · 검사가 본다)   // seq — 지도 · HUD 가 새로 그려질 때마다 하나씩(옮겨 그리는 쪽이 바뀐 때만 옮기게)
 const HOISTCAM_FOV = 60;                                // 가로 화각(°)
 // 18-system.js _sysPaint 가 부른다 — show: 보일 때 · rect: 큰 칸(창 안 px)
 function sarHoistCamSlot(show, rect) {
   const wrap = document.getElementById('sysp-wrap');
   // SYSTEM 창이 화면에 없으면(Cockpit Mode 등) 여기서는 손대지 않는다 — 조종석 MFD 가 쓰는 화면 밖 지도(sarHoistCamDrawTo)는 그대로
   const vis = !!(wrap && wrap.clientWidth > 40 && wrap.clientHeight > 40);
-  if (!show || !wrap || typeof maplibregl === 'undefined') { if (_sarCam.mode === 'slot') _sarCamDestroy(); return; }
-  if (!vis) { if (_sarCam.mode === 'slot') _sarCamDestroy(); return; }
+  if (!show || !wrap || typeof maplibregl === 'undefined') { if (_sarCam.mode === 'slot') _sarCamDestroy('slot'); return; }
+  if (!vis) { if (_sarCam.mode === 'slot') _sarCamDestroy('slot'); return; }
   if (!_sarCam.el || _sarCam.mode !== 'slot' || _sarCam.el.parentElement !== wrap) {
-    _sarCamDestroy();
+    _sarCamDestroy('slot');
     const el = document.createElement('div'); el.id = 'sysp-hoist';
     wrap.appendChild(el);
     _sarCamCreate(el, 'slot');
@@ -569,7 +569,7 @@ function _sarCamCreate(el, mode) {
   _sarCam.el = el; _sarCam.hud = hud; _sarCam.mode = mode; _sarCam.offT = performance.now();
   // 조종석 MFD 캔버스로 옮겨 그릴 수 있게(04-map.js mapAux) · 함정 · 요구조자 · 고리 · 지형
   const map = mapAux(mapEl, '호이스트 카메라', { zoom: 19, pitch: 0, bearing: S.hdg, maxZoom: 24, layers: 1, terrain: true },
-    m => { if (_sarCam.map === m) _sarCamDestroy(); });
+    m => { if (_sarCam.map === m) _sarCamDestroy('gl'); });
   if (map) { map.on('render', () => { _sarCam.seq++; }); _sarCam.map = map; }
   frameOn('sarCam', _sarCamUpdate, 20);   // 화면 그리기 박자(00-sched) — 창이 숨으면 쉰다 · 카메라를 거두면 멈춘다(최적화 22)
 }
@@ -596,7 +596,8 @@ function sarHoistCamDrawTo(g, x, y, w, h) {
   try { const mc = _sarCam.map.getCanvas(); if (mc && mc.width) g.drawImage(mc, x, y, w, h); } catch (e) { _swallow(e); }
   try { if (_sarCam.hud && _sarCam.hud.width) g.drawImage(_sarCam.hud, x, y, w, h); } catch (e) { _swallow(e); }
 }
-function _sarCamDestroy() {
+function _sarCamDestroy(why) {
+  if (_sarCam.map && why) _sarCam.why[why] = (_sarCam.why[why] || 0) + 1;
   frameOff('sarCam');
   try { if (_sarCam.map) _sarCam.map.remove(); } catch (e) { _swallow(e); }
   try { if (_sarCam.el) _sarCam.el.remove(); } catch (e) { _swallow(e); }
@@ -618,8 +619,8 @@ function _sarCamUpdate() {
   const w = el.clientWidth, H = el.clientHeight;
   // SYSTEM 창이 화면에서 내려갔으면(다른 창을 골랐거나 숨겼으면) 지도를 거둔다 — 그래픽 부담
   //   전탐석 표시기(37-mission.js) · S-92 MFD VIDEO HOIST(63d-s92du.js)가 쓰고 있으면 둔다(종전 S-92 는 빠져 있어 50ms 마다 거둬 화면이 까맸다)
-  if (!el.isConnected || !(w > 0 && H > 0) || (typeof sysPage !== 'undefined' && (sysPage !== 'asys_video' || videoCfg.ch !== 'HOIST') && !(typeof msnHoistWant === 'function' && msnHoistWant()) && !(typeof s92HoistWant === 'function' && s92HoistWant()))) { _sarCamDestroy(); return; }
-  if (_sarCam.mode === 'off' && performance.now() - _sarCam.offT > SARCAM_OFF_IDLE_MS) { _sarCamDestroy(); return; }   // 조종석 MFD 가 더는 그리지 않는다
+  if (!el.isConnected || !(w > 0 && H > 0) || (typeof sysPage !== 'undefined' && (sysPage !== 'asys_video' || videoCfg.ch !== 'HOIST') && !(typeof msnHoistWant === 'function' && msnHoistWant()) && !(typeof s92HoistWant === 'function' && s92HoistWant()))) { _sarCamDestroy(el.isConnected && w > 0 && H > 0 ? 'use' : 'gone'); return; }
+  if (_sarCam.mode === 'off' && performance.now() - _sarCam.offT > SARCAM_OFF_IDLE_MS) { _sarCamDestroy('idle'); return; }   // 조종석 MFD 가 더는 그리지 않는다
   const [hl, ho] = sarHookLL();
   // 시점이 그대로면 움직이지 않는다(jumpTo 가 지도를 다시 그리게 해 — 멈춰 있어도 초당 20번 그렸다)
   const z = sarHoistCamZoom(w), view = `${ho.toFixed(7)},${hl.toFixed(7)},${z.toFixed(3)},${(+S.hdg).toFixed(1)}`;
