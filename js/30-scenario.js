@@ -4,7 +4,7 @@
 //
 // 지금 상태를 이름 붙여 이 기기(localStorage 'scnList')에 저장하고, 교육생마다 같은 조건으로 다시 시작한다.
 // 담는 것: 기종 · 자리 · 고도 · 기수 · 속도 · 땅 위인가 · 바람 · 환경(29-env.js 시간대 · 시정 · 비 · NVG · 바다 상태)
-//          연료(흰수리 lbs · Bell 갤런과 W&B) · 비행계획(지점 · 활성 지점) · SAR 요구조자 · 배속
+//          연료(흰수리 lbs · Bell 갤런과 W&B) · 비행계획(지점 · 활성 지점) · SAR 요구조자 · 배속 · 시드(기능 8 — 01-state.js simRnd)
 // JSON 파일로 내보내고 들여올 수 있다(다른 기기 · 교관끼리 나누기). 지도 창 · 3D 창의 🎬 SCN 단추로 연다.
 // 창 아래 '🚨 비상절차(교관)' — 교관이 비행 중에 거는 것(🔥 화재 · 소화 · ⚡ 송전선 · 케이블). 조종석 🧰 도구 메뉴에서 이리로 옮겼다.
 //   뒤 파일이 SCN_EMG 에 줄을 더한다([이름, 함수 이름, () => 지금 상태 글]) — 이 파일은 그 파일들을 모른다.
@@ -51,6 +51,7 @@ function scnCapture(name) {
     wps: (S.wps || []).map(w => Object.assign({}, w)), awp: S.awp,
     sar: (typeof sar !== 'undefined' && sar.on && sar.lat !== null) ? { type: sar.type, lvl: sar.lvl, lat: sar.lat, lon: sar.lon } : null,
     speed: _scnNum(() => simSpeed, 1),
+    seed: simSeed(),                                                  // 기능 8 — 같은 시드로 다시 열면 돌풍 · 난류 · 고장 시각이 같다
     lay: scnLayoutCapture(),
   };
 }
@@ -109,6 +110,8 @@ function scnPendingApply() {
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
 })();
 // 시나리오 → 지금 상태(멈춘 채로 둔다 — ▶ 로 시작)
+let _scnNow = null;                                                   // 기능 12 — 지금 비행의 시나리오(평가 기록 · 한 장 보고)
+function scnCurrent() { return _scnNow; }
 function scnApply(sc) {
   if (!sc || !sc.pos) return false;
   const cur = (typeof AC_TYPE !== 'undefined') ? AC_TYPE : 'aw189';
@@ -138,8 +141,10 @@ function scnApply(sc) {
   } catch (e) { _swallow(e); }
   try { if (sc.gnd && typeof acPlaceOnGround === 'function') acPlaceOnGround(); } catch (e) { _swallow(e); }
   try { setSimSpeed(sc.speed || 1); } catch (e) { _swallow(e); }
+  if (Number.isFinite(sc.seed)) simSeedSet(sc.seed);                // 기능 8 — 시드 줄을 처음부터(같은 시나리오 = 같은 조건)
+  _scnNow = { name: sc.name, at: sc.at || 0 };
   try { leafMap.setView([S.lat, S.lon], leafMap.getZoom(), { animate: false }); updateAcOnMap(); updateTrail(); updateNav(); } catch (e) { _swallow(e); }
-  try { fdrClear(); fdrNote(`시나리오 — ${sc.name}`); } catch (e) { _swallow(e); }
+  try { fdrClear(); fdrNote(`시나리오 — ${sc.name} · 시드 ${simSeed()}`); } catch (e) { _swallow(e); }
   uiToast(`시나리오 "${sc.name}" — 준비되었습니다(▶ 로 시작)`);
   return true;
 }
@@ -184,9 +189,10 @@ function scnEmgOpen(fn) {
 function scnRender() {
   const w = document.getElementById('scn-wrap'); if (!w) return;
   const em = w.querySelector('[data-scnv="emg"]'); if (em) em.innerHTML = _scnEmgHtml();
+  const sd = w.querySelector('[data-scnv="seed"]'); if (sd && document.activeElement !== sd) sd.value = simSeed();
   const a = scnList(), fmt = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   w.querySelector('[data-scnv="list"]').innerHTML = a.length ? a.map((sc, i) => `<div class="scn-item"><div><b>${sc.name.replace(/</g, '&lt;')}</b>` +
-    `<small>${(typeof AC_TYPES !== 'undefined' && AC_TYPES[sc.ac]) ? AC_TYPES[sc.ac].name : 'KUH-1CG'}${sc.lay && Object.keys(sc.lay).length ? ' · 창 배치' : ''} · ${Math.round(sc.pos.alt)}ft · ${Math.round(sc.pos.spd)}kt · 바람 ${Math.round(sc.wind ? sc.wind.dir : 0)}°/${Math.round(sc.wind ? sc.wind.spd : 0)}kt · 지점 ${(sc.wps || []).length}${sc.sar ? ' · SAR' : ''} · ${fmt(sc.at)}</small></div>` +
+    `<small>${(typeof AC_TYPES !== 'undefined' && AC_TYPES[sc.ac]) ? AC_TYPES[sc.ac].name : 'KUH-1CG'}${sc.lay && Object.keys(sc.lay).length ? ' · 창 배치' : ''} · ${Math.round(sc.pos.alt)}ft · ${Math.round(sc.pos.spd)}kt · 바람 ${Math.round(sc.wind ? sc.wind.dir : 0)}°/${Math.round(sc.wind ? sc.wind.spd : 0)}kt · 지점 ${(sc.wps || []).length}${sc.sar ? ' · SAR' : ''}${Number.isFinite(sc.seed) ? ' · 시드 ' + sc.seed : ''} · ${fmt(sc.at)}</small></div>` +
     `<button class="sim-btn on" data-scn="set:${i}" title="기종 · 창 배치까지 맞춰 새로 엽니다">▶ 세트로 시작</button><button class="sim-btn" data-scn="load:${i}">불러오기</button><button class="sim-btn" data-scn="del:${i}">✕</button></div>`).join('')
     : '<div class="scn-empty">저장한 시나리오가 없습니다 — 이름을 넣고 "지금 상태 저장"을 누르십시오.</div>';
 }
@@ -195,6 +201,8 @@ const _scnWin = appModal('scn-wrap', {
   init(w) {
     w.innerHTML = `<div class="scn-box"><div class="scn-bar"><b>🎬 시나리오 (SCN)</b><button class="sim-btn" data-scn="close">✕</button></div>` +
       `<div class="scn-new"><input type="text" maxlength="40" placeholder="이름 (예: 착함 · 야간 · 해상 4)" data-scnv="name"><button class="sim-btn on" data-scn="save">지금 상태 저장</button></div>` +
+      `<div class="scn-seed">🎲 시드 <input type="number" min="0" max="999999" data-scnv="seed"><button class="sim-btn" data-scn="seed">적용</button><button class="sim-btn" data-scn="seednew">새 시드</button>` +
+      `<small>같은 시드 · 같은 시나리오 = 같은 돌풍 · 난류 · 고장 시각 · 뇌우 · 교통 — 교육생끼리 같은 조건(시나리오 저장에 함께 담긴다)</small></div>` +
       `<div class="scn-list" data-scnv="list"></div>` +
       `<div class="scn-io"><button class="sim-btn" data-scn="export">파일로 내보내기</button><label class="sim-btn">파일 들여오기<input type="file" accept=".json,application/json" data-scnv="file" hidden></label></div>` +
       `<div class="scn-emg"><b>🚨 비상절차 (교관)</b><div data-scnv="emg"></div></div></div>`;
@@ -211,6 +219,11 @@ const _scnWin = appModal('scn-wrap', {
     else if (k === 'set') scnStartSet(scnList()[+i]);
     else if (k === 'del') Promise.resolve(uiConfirm(`"${scnList()[+i].name}" 를 지울까요?`)).then(ok => { if (ok) scnDelete(+i); });
     else if (k === 'export') scnExport();
+    else if (k === 'seed' || k === 'seednew') {
+      const inp = w.querySelector('[data-scnv="seed"]');
+      const n = simSeedSet(k === 'seednew' ? (Math.random() * 1e6) | 0 : inp.value);
+      inp.value = n; try { fdrNote(`시드 ${n}`); } catch (e) { _swallow(e); } uiToast(`시드 ${n} — 돌풍 · 난류 · 고장 시각을 이 시드로`);
+    }
     else if (k === 'emg') _scnEmgRun(+i);
   },
   onOpen: () => scnRender(),

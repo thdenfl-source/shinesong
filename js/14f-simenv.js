@@ -35,8 +35,8 @@ function _mbSync(dt) {
   let cells = []; try { cells = tsCellsWx(); } catch (e) { cells = []; }
   cells.forEach(c => {
     if (c.mb && wxSim.mb.includes(c.mb)) return;
-    const [lat, lon] = destPoint(c.lat, c.lon, Math.random() * 360, c.r * (0.6 + 0.5 * Math.random()));
-    c.mb = _mbMake(lat, lon, 0.7 + 0.3 * Math.random(), 480 + Math.random() * 360);
+    const [lat, lon] = destPoint(c.lat, c.lon, simRnd('storm') * 360, c.r * (0.6 + 0.5 * simRnd('storm')));
+    c.mb = _mbMake(lat, lon, 0.7 + 0.3 * simRnd('storm'), 480 + simRnd('storm') * 360);
     wxSim.mb.push(c.mb);
   });
 }

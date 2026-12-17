@@ -159,7 +159,7 @@ function envIceStep(dt) {
   envIce.shed = Math.max(0, envIce.shed - dt);
   const nr = P ? P.nr : 0;
   if (envIce.acc > 0.35 && nr > 60) {
-    if (!envIce._shedNext) envIce._shedNext = 45 + Math.random() * 90 / k;
+    if (!envIce._shedNext) envIce._shedNext = 45 + simRnd('ice') * 90 / k;
     envIce._shedNext -= dt;
     if (envIce._shedNext <= 0) {
       envIce._shedNext = 0; envIce.shed = 3; envIce.shedN++;
@@ -370,7 +370,8 @@ try { envApply(); } catch (e) { _swallow(e); }
 try { appRegister({ toggleEnvPanel }); } catch (e) { _swallow(e); }
 
 // ── 돌풍 ──
-let _gustT = Math.random() * 100;
+let _gustT = simRnd('gust') * 100;
+appHook('simSeed', () => { _gustT = simRnd('gust') * 100; });   // 기능 8 — 시드를 바꾸면 돌풍 위상도
 function envGustKt() { return env.gust || 0; }
 // 지금의 돌풍 몫 — 세기(kt, 0 ~ +gust) · 방향(°, ±gust 의 1.2배)
 function envGustNow() {

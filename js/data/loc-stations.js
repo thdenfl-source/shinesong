@@ -21,6 +21,9 @@
 //           비켜 있어 ±3° 쯤 어긋난다.
 //   'rwy'   기준선이 없어 활주로 표기(예: RWY 19 → 190°)를 그대로 썼다.
 // 게재 코스를 받으면 그 값으로 바꾸고 crsSrc 를 지운다.
+//
+// apch:false — AIRAC 2026-11-25 접근 차트(AD 2.24)에 그 활주로의 ILS · LOC 절차가 없다(철회 · RNP · VOR 만).
+//   표지소 자료(AD 2.19)는 남겨 두되, 접근 자동 튜닝에서 빼고 NAV 목록 · 수신 안내에 '절차 없음'을 붙인다(apchNote 가 까닭).
 // ─────────────────────────────────────────────────────────────
 const LOC_STATIONS = [
   // ── RKSS 김포 (AIP AMDT 8/25 · 1/26) ──
@@ -41,7 +44,7 @@ const LOC_STATIONS = [
   { apt:'RKTU', name:'청주', rwy:'24R', id:'ICHG', freq:'111.70', lat:36.708333, lon:127.484056, crs:240,
     gp:{ freq:'333.5', lat:36.724278, lon:127.507694 },
     dme:{ freq:'1015', ch:'54X', lat:36.724278, lon:127.507694, elev:295 } },
-  { apt:'RKTU', name:'청주', rwy:'24L', id:'ICHL', freq:'109.35', lat:36.706139, lon:127.484694, crs:240,
+  { apt:'RKTU', name:'청주', rwy:'24L', id:'ICHL', apch:false, apchNote:'AIRAC 2026-11-25 차트에 ILS/LOC 절차 없음(RWY 24L 은 RNP 만)', freq:'109.35', lat:36.706139, lon:127.484694, crs:240,
     gp:{ freq:'331.85', lat:36.720556, lon:127.509833 },
     dme:{ freq:'1054', ch:'30Y', lat:36.720583, lon:127.509778, elev:295 } },
   { apt:'RKTU', name:'청주', rwy:'06L', id:'ICHJ', freq:'110.30', lat:36.726833, lon:127.513917, crs:60,
@@ -106,13 +109,13 @@ const LOC_STATIONS = [
   // ── RKPS 사천 (AIP AMDT 2/26) ──
   { apt:'RKPS', name:'사천', rwy:'06L', id:'ISAM', freq:'109.10', lat:35.097389, lon:128.083889, crs:63, crsSrc:'pair',
     dme:{ freq:'989', ch:'28X', lat:35.097278, lon:128.084667, elev:0 } },
-  { apt:'RKPS', name:'사천', rwy:'24R', id:'ISHA', freq:'108.10', lat:35.081278, lon:128.055222, crs:243, crsSrc:'pair', cat:'I',
+  { apt:'RKPS', name:'사천', rwy:'24R', id:'ISHA', apch:false, apchNote:'AIRAC 2026-11-25 차트에 ILS/LOC 절차 없음(RNP 06R · 24L 만)', freq:'108.10', lat:35.081278, lon:128.055222, crs:243, crsSrc:'pair', cat:'I',
     gp:{ freq:'334.7', lat:35.095611, lon:128.078278 , angle:3.2}, dme:{ freq:'979', ch:'18X', lat:35.095611, lon:128.078306, elev:0 } },
 
   // ── RKPK 김해 (AIP AMDT 10/25) ──
   { apt:'RKPK', name:'김해', rwy:'36L', id:'IKMA', freq:'108.50', lat:35.196556, lon:128.934778, crs:3, crsSrc:'gp', cat:'II',
     gp:{ freq:'329.9', lat:35.168, lon:128.937139 }, dme:{ freq:'983', ch:'22X', lat:35.168, lon:128.937111, elev:0 } },
-  { apt:'RKPK', name:'김해', rwy:'36R', id:'IKHE', freq:'109.50', lat:35.196722, lon:128.937083, crs:358, crsSrc:'gp', cat:'I',
+  { apt:'RKPK', name:'김해', rwy:'36R', id:'IKHE', apch:false, apchNote:'AIRAC 2026-11-25 차트에 ILS/LOC 절차 없음(RWY 36R 은 RNP 만)', freq:'109.50', lat:35.196722, lon:128.937083, crs:358, crsSrc:'gp', cat:'I',
     gp:{ freq:'332.6', lat:35.172583, lon:128.941528 }, dme:{ freq:'993', ch:'32X', lat:35.172583, lon:128.941528, elev:0 } },
 
   // ── RKPD 정석 (AIP AMDT 8/25) ──
@@ -148,14 +151,14 @@ const LOC_STATIONS = [
     gp:{ freq:'335.0', lat:35.913472, lon:126.615028 } },
 
   // ── RKJJ 광주 (AIP AMDT 3/26) ──
-  { apt:'RKJJ', name:'광주', rwy:'04R', id:'IMDG', freq:'111.10', lat:35.139306, lon:126.819278, crs:37, cat:'I',
+  { apt:'RKJJ', name:'광주', rwy:'04R', id:'IMDG', apch:false, apchNote:'AIRAC 2026-11-25 차트에 ILS/LOC 절차 없음(RWY 04R 은 RNP · VOR 만)', freq:'111.10', lat:35.139306, lon:126.819278, crs:37, cat:'I',
     gp:{ freq:'331.7', lat:35.116472, lon:126.804806 }, dme:{ freq:'1009', ch:'48X', lat:35.116472, lon:126.804833, elev:98 } },
   { apt:'RKJJ', name:'광주', rwy:'22L', id:'IMDH', freq:'108.50', lat:35.112306, lon:126.800361, crs:217,
     dme:{ freq:'983', ch:'22X', lat:35.111917, lon:126.801194, elev:98 } },
 
   // ── RKJB 무안 (AIP AMDT 6/25) ──
-  { apt:'RKJB', name:'무안', rwy:'01', id:'IMUN', freq:'111.90', lat:35.006417, lon:126.382722, crs:7, cat:'I',
+  { apt:'RKJB', name:'무안', rwy:'01', id:'IMUN', apch:false, apchNote:'AIRAC 2026-11-25 ILS Y · Z RWY 01 절차 철회', freq:'111.90', lat:35.006417, lon:126.382722, crs:7, cat:'I',
     gp:{ freq:'331.1', lat:34.981472, lon:126.381667 }, dme:{ freq:'1017', ch:'56X', lat:34.981444, lon:126.381611, elev:0 } },
-  { apt:'RKJB', name:'무안', rwy:'19', id:'IMAN', freq:'108.90', lat:34.976389, lon:126.382917, crs:187, cat:'I',
+  { apt:'RKJB', name:'무안', rwy:'19', id:'IMAN', apch:false, apchNote:'AIRAC 2026-11-25 ILS Y · Z RWY 19 절차 철회', freq:'108.90', lat:34.976389, lon:126.382917, crs:187, cat:'I',
     gp:{ freq:'329.3', lat:35.001194, lon:126.381528 }, dme:{ freq:'987', ch:'26X', lat:35.001194, lon:126.381472, elev:98 } },
 ];

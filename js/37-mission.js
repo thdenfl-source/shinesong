@@ -295,8 +295,8 @@ const AIS_P = { 화물선: 1, 어선: 0.7, 소형선: 0.4, 고속단정: 0.1 }, 
 const AIS_NAMES = ['HANRA', 'SAMHO', 'DONGBANG', 'GEUMSEONG', 'DAEHAN', 'BADA', 'HAEWOO', 'JEJU', 'SEONGJIN', 'MIRAE'];
 const ais = { map: false };
 function _aisMake(ty) {
-  if (Math.random() >= (AIS_P[ty] ?? 0.5)) return null;
-  return { mmsi: '440' + String(Math.floor(100000 + Math.random() * 899999)), name: `${AIS_NAMES[Math.floor(Math.random() * AIS_NAMES.length)]} ${1 + Math.floor(Math.random() * 309)}` };
+  if (simRnd('vsl') >= (AIS_P[ty] ?? 0.5)) return null;
+  return { mmsi: '440' + String(Math.floor(100000 + simRnd('vsl') * 899999)), name: `${AIS_NAMES[Math.floor(simRnd('vsl') * AIS_NAMES.length)]} ${1 + Math.floor(simRnd('vsl') * 309)}` };
 }
 // 2D 지도(leaflet) 겹 — 2초마다 새로 그린다
 let _aisLayer = null;
@@ -328,12 +328,12 @@ function aisLabel(c) { return c && c.ais ? `${c.ais.sart ? 'AIS-SART' : 'AIS'} $
 function msnSpawn(n = 6, opts = {}) {
   let made = 0;
   for (let i = 0; i < n * 12 && made < n; i++) {
-    const brg = opts.brg != null ? opts.brg : Math.random() * 360, nm = opts.nm != null ? opts.nm : 2 + Math.random() * 10;
+    const brg = opts.brg != null ? opts.brg : simRnd('vsl') * 360, nm = opts.nm != null ? opts.nm : 2 + simRnd('vsl') * 10;
     const [la, lo] = destPoint(S.lat, S.lon, brg, nm);
     if (!opts.anywhere && !_mWater(la, lo)) continue;
-    const ty = opts.type ? VSL_TYPES.find(v => v.t === opts.type) || VSL_TYPES[0] : VSL_TYPES[Math.floor(Math.random() * VSL_TYPES.length)];
-    msnVsl.push({ id: 'V' + (++_vslSeq), name: ty.t, lat: la, lon: lo, hdg: opts.hdg != null ? opts.hdg : Math.random() * 360,
-      spd: opts.spd != null ? opts.spd : ty.spd[0] + Math.random() * (ty.spd[1] - ty.spd[0]), len: ty.len, rcs: ty.rcs, turnT: 20 + Math.random() * 60,
+    const ty = opts.type ? VSL_TYPES.find(v => v.t === opts.type) || VSL_TYPES[0] : VSL_TYPES[Math.floor(simRnd('vsl') * VSL_TYPES.length)];
+    msnVsl.push({ id: 'V' + (++_vslSeq), name: ty.t, lat: la, lon: lo, hdg: opts.hdg != null ? opts.hdg : simRnd('vsl') * 360,
+      spd: opts.spd != null ? opts.spd : ty.spd[0] + simRnd('vsl') * (ty.spd[1] - ty.spd[0]), len: ty.len, rcs: ty.rcs, turnT: 20 + simRnd('vsl') * 60,
       ais: opts.ais !== undefined ? opts.ais : _aisMake(ty.t) });
     made++;
   }
@@ -343,7 +343,7 @@ function msnVslClear() { msnVsl.length = 0; if (rdr.tgt && /^V/.test(rdr.tgt)) r
 function _vslStep(dt) {
   for (const v of msnVsl) {
     v.turnT -= dt;
-    if (v.turnT <= 0) { v.turnT = 30 + Math.random() * 90; if (v.spd < 16) v.hdg = normA(v.hdg + (Math.random() - 0.5) * 70); }
+    if (v.turnT <= 0) { v.turnT = 30 + simRnd('vsl') * 90; if (v.spd < 16) v.hdg = normA(v.hdg + (simRnd('vsl') - 0.5) * 70); }
     if (v.spd > 0.1) {
       const [la, lo] = destPoint(v.lat, v.lon, v.hdg, v.spd * dt / 3600);
       if (_mWater(la, lo)) { v.lat = la; v.lon = lo; } else { v.hdg = normA(v.hdg + 150); }

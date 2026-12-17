@@ -1088,6 +1088,9 @@ html.env-night #map3d .env-cloud::before, html.env-night #map3d .env-cloud::afte
 #scn-wrap .sim-btn { width: auto; flex: none; padding: 4px 10px; margin: 0; } #scn-wrap .sim-btn.on { border-color: var(--c-accent); color: var(--c-accent); }
 #scn-wrap .scn-new, #scn-wrap .scn-io { display: flex; gap: 6px; padding: 8px 10px; }
 #scn-wrap .scn-new input { flex: 1; min-width: 0; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 5px 8px; font-size: 14px; }
+#scn-wrap .scn-seed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 8px; color: #cfe; font-size: 13px; }
+#scn-wrap .scn-seed input { width: 90px; background: #0b1218; color: #fff; border: 1px solid var(--c-line); border-radius: 4px; padding: 4px 6px; font-size: 14px; }
+#scn-wrap .scn-seed small { flex-basis: 100%; color: #8aa; font-size: 11px; }
 #scn-wrap .scn-list { flex: 1; overflow-y: auto; padding: 0 10px; }
 #scn-wrap .scn-item { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #22313d; }
 #scn-wrap .scn-item > div { flex: 1; min-width: 0; } #scn-wrap .scn-item small { display: block; color: var(--c-muted); font-size: 11px; }

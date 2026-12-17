@@ -926,7 +926,7 @@
               .map(v => row(v.id, v.name, v.freq, '#00e5ff')).join('');
           // 로컬라이저는 공항끼리 주파수가 겹친다 — 이름으로 고르면 그 국이 확실히 잡힌다.
           const locs = (typeof LOC_STATIONS !== 'undefined' ? LOC_STATIONS : []);
-          const locRows = locs.map(v => row(v.id, `${v.name} RWY ${v.rwy} LOC`, v.freq, '#f06292')).join('');
+          const locRows = locs.map(v => row(v.id, `${v.name} RWY ${v.rwy} LOC${v.apch === false ? ' · 절차 없음' : ''}`, v.freq, v.apch === false ? '#8a6f7a' : '#f06292')).join('');
           // 함정 TACAN — 움직이는 함정이 국(로컬라이저 꼴 · 고정 채널 110X)
           const shipRow = row('I-SHP', '함정 TACAN (함정 따라 움직임)', '110X', '#ff5a5a');
           const rows = grp('함정 TACAN') + shipRow + grp('VOR · VORTAC') + vorRows +

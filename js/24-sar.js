@@ -58,7 +58,7 @@ function sarGeom() {
 // ── 요구조자 놓기 · 바꾸기 ──
 function sarPlaceAt(lat, lon) {
   sar.lat = lat; sar.lon = lon; sar.on = true; sar.state = 'wait'; sar.hold = 0;
-  sar.dir = Math.random() * 360;
+  sar.dir = simRnd('sar') * 360;
   _sarMarker(); sarPanelRender(); _sarRepaint();
   sarWptSync();
 }
@@ -138,7 +138,7 @@ function sarTick(dt) {
   // 움직임 — 익수자는 거의 한 방향으로 떠밀리고(±2°/s), 육상은 이리저리 걷는다(±25°/s)
   const kt = SAR_LVL_KT[sar.lvl] || 0;
   if (kt > 0) {
-    sar.dir = (sar.dir + (Math.random() - 0.5) * (sar.type === 'water' ? 4 : 50) * dt + 360) % 360;
+    sar.dir = (sar.dir + (simRnd('sar') - 0.5) * (sar.type === 'water' ? 4 : 50) * dt + 360) % 360;
     const m = kt * 0.514444 * dt, d = sar.dir * D2R;
     [sar.lat, sar.lon] = llOffM(sar.lat, sar.lon, m * Math.cos(d), m * Math.sin(d));
   }

@@ -71,7 +71,7 @@
       const k = Math.min(1, dt / 2); aero.uP -= aero.uP * k; aero.uR -= aero.uR * k; aero.uY -= aero.uY * k;
       aero.uRefP = S.pit; aero.uRefR = S.bnk; return;
     }
-    const kr = Math.min(1, dt / aeroP('unTau')), kn = Math.min(1, dt / 1.5), rnd = () => Math.random() * 2 - 1;
+    const kr = Math.min(1, dt / aeroP('unTau')), kn = Math.min(1, dt / 1.5), rnd = () => simRnd('unst') * 2 - 1;
     aero.uNp += (rnd() - aero.uNp) * kn; aero.uNr += (rnd() - aero.uNr) * kn; aero.uNy += (rnd() - aero.uNy) * kn;
     const nz = aeroP('unNz');
     aero.uP = clamp(aero.uP + (aeroP('unP') * (S.pit - aero.uRefP) + nz * aero.uNp) * dt, -12, 12);

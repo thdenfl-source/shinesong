@@ -523,7 +523,8 @@
     }
     const m = /RWY\s*(\d{2}[LRC]?)/i.exec(app.name || '');
     const rwy = m ? m[1].toUpperCase() : null;
-    const locs = (typeof LOC_STATIONS !== 'undefined' ? LOC_STATIONS : []).filter(L => L.apt === icao);
+    // 기능 11 — 차트에 ILS · LOC 절차가 없는 표지소(apch:false · 무안 철회 등)는 접근 자동 튜닝에서 뺀다
+    const locs = (typeof LOC_STATIONS !== 'undefined' ? LOC_STATIONS : []).filter(L => L.apt === icao && L.apch !== false);
     const loc = (rwy && locs.find(L => L.rwy === rwy)) ||
                 (rwy && locs.find(L => String(L.rwy).slice(0, 2) === rwy.slice(0, 2))) || locs[0] || null;
     return { vor, loc, rwy };

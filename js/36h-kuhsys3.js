@@ -162,7 +162,7 @@
       if (kuhIce.sheds < 0) kuhIce.sheds = bdi.sheds;
       if (bdi.sheds > kuhIce.sheds) {
         kuhIce.sheds = bdi.sheds;
-        if (kuhIce.acc > 0.02) { kuhIce.vibT = K3.vibMin + Math.random() * (K3.vibMax - K3.vibMin); try { fdrNote('블레이드 제빙 — 얼음 떨어짐 · 약한 2/REV 진동', ''); } catch (e) { _swallow(e); } }
+        if (kuhIce.acc > 0.02) { kuhIce.vibT = K3.vibMin + simRnd('ice') * (K3.vibMax - K3.vibMin); try { fdrNote('블레이드 제빙 — 얼음 떨어짐 · 약한 2/REV 진동', ''); } catch (e) { _swallow(e); } }
       }
     } catch (e) { _swallow(e); }
     kuhIce.acc = envIce.acc;

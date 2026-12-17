@@ -239,7 +239,7 @@
     const D = EP_DEFS[id]; if (!D) return null;
     if (!KUH_HUMS) { uiToast('EP 채점은 흰수리(KUH-1CG)에서 씁니다', 'warn', 2500); return null; }
     if (kuhEp.cur) kuhEpEnd('다음 절차로');
-    n = D.eng ? (n === 1 || n === 2 ? n : (Math.random() < 0.5 ? 1 : 2)) : 0;
+    n = D.eng ? (n === 1 || n === 2 ? n : (simRnd('fail') < 0.5 ? 1 : 2)) : 0;
     const ep = { id, n, o: n ? 3 - n : 0, name: D.name, t: 0, at: Date.now(), ev: [], done: {}, ix: {}, order: [], keep: {}, wrong: [], fatal: null, band: _epBand() };
     ep.steps = D.steps(n, ep);
     ep.ids = new Set([].concat(...ep.steps.map(s => s[5] || []), D.free ? D.free(n) : []));

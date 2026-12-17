@@ -62,7 +62,7 @@ function _tsThunder(k) {
   } catch (e) { _swallow(e); }
 }
 function tsStrike(c) {
-  const [la, lo] = destPoint(c.lat, c.lon, Math.random() * 360, Math.random() * c.r * 0.8);
+  const [la, lo] = destPoint(c.lat, c.lon, simRnd('storm') * 360, simRnd('storm') * c.r * 0.8);
   tsSt.strikes.push({ lat: la, lon: lo, t: performance.now() }); if (tsSt.strikes.length > 30) tsSt.strikes.shift();
   const d = distance(S.lat, S.lon, la, lo);
   if (d < TS_FLASH_NM) _tsFlash(0.25 + 0.5 * (1 - d / TS_FLASH_NM));
@@ -78,7 +78,7 @@ function tsStep(dt) {
   let inC = null, inF = 1;   // 셀이 겹치면 가장 깊이 들어간 셀(가운데에 가까운 몫 d/r 이 가장 작은 것) — 난기류가 가장 세다
   tsSt.cells.forEach(c => {
     if (wk > 0) { const p = destPoint(c.lat, c.lon, wto, wk); c.lat = p[0]; c.lon = p[1]; }
-    c.next -= dt; if (c.next <= 0) { c.next = 3 + Math.random() * 9; tsStrike(c); }
+    c.next -= dt; if (c.next <= 0) { c.next = 3 + simRnd('storm') * 9; tsStrike(c); }
     const f = distance(S.lat, S.lon, c.lat, c.lon) / c.r; if (f < inF) { inF = f; inC = c; }
   });
   tsSt.inCell = inC;

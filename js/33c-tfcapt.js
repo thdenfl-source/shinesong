@@ -45,7 +45,7 @@
     if (kind === 'arr') {
       const d = 10 * NM2M, back = (R.hdg + 180) * D2R, [la, lo] = llOffM(R.a[0], R.a[1], d * Math.cos(back), d * Math.sin(back));
       t = Object.assign(base, { lat: la, lon: lo, alt: R.el + 50 + 10 * TFA_GS_FT_NM, hdg: R.hdg, spd: 140, vs: -700 });
-    } else t = Object.assign(base, { lat: R.a[0], lon: R.a[1], alt: R.el, hdg: R.hdg, spd: 0, vs: 0, turn: (Math.random() < 0.5 ? -1 : 1) * (20 + Math.random() * 20), gone: false });
+    } else t = Object.assign(base, { lat: R.a[0], lon: R.a[1], alt: R.el, hdg: R.hdg, spd: 0, vs: 0, turn: (simRnd('tfc') < 0.5 ? -1 : 1) * (20 + simRnd('tfc') * 20), gone: false });
     traffic.push(t);
     return t;
   }
