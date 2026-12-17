@@ -31,9 +31,16 @@ export async function run(page, t) {
       const out = { cards: q('.hl-c').length, e1: (document.querySelector('#mt-body [data-mt="hl:sys:e1"] em') || {}).textContent || '', cal: q('.hl-cal button').length, map: q('.hl-map td.hl-cell').length, an: q('#mt-hl-an').length };
       document.querySelector('#mt-body [data-mt="hl:sys:e1"]').click(); await raf();
       out.det = q('canvas[id^="mt-hl-m"]').length;
+      // 🚁 입체 기체 — 고른 계통의 부위 · 센서(점을 누르면 판정 · 근거 · 보기 단추)
+      const c3 = document.getElementById('mt-3d-hl'); out.c3 = !!c3 && c3.width > 100; out.s3 = q('.m3-list button').length;
+      document.querySelector('#mt-body .m3-list button').click(); await raf(); out.i3 = (document.getElementById('mt-3d-info-hl') || {}).textContent || '';
+      document.querySelector('#mt-body [data-mt="hl:v3:top"]').click(); await raf(); out.v3 = !!document.getElementById('mt-3d-hl');
+      mtHlPick('dt'); await raf(); out.dt3 = q('.m3-list button').length; mtHlPick('e1'); await raf();
       return out;
     });
     t.ok(h.cards === 10 && /주의|초과|관찰/.test(h.e1) && h.cal > 0 && h.map >= 10 && h.an === 1 && h.det >= 4, `🏥 기체 건강 — 계통 카드 10 · 1번 엔진 '${h.e1}' · 달력 · 호기 × 계통 · 이상 점수 · 자세히 그림 ${h.det}`);
+
+    t.ok(h.c3 && h.s3 >= 5 && /1번/.test(h.i3) && h.v3 && h.dt3 >= 17, `🚁 입체 기체 — 1번 엔진 센서 ${h.s3} · 구동계 ${h.dt3} · 고른 센서 '${h.i3.slice(0, 60)}'`);
 
     // ── 3 🔧 정비 기록 — mtMx 에 저장 · 정비 앞뒤 견줌 · 엔진 추세 그림에도 ──
     const m = await p.evaluate(async () => {
