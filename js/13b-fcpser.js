@@ -2,7 +2,7 @@
 // 13b-fcpser.js — 직접 만든 FCP 패널(아두이노 메가 · USB) 잇기(Web Serial)
 //
 // 실물 패널은 FCP SIMPLE(07b-fcp.js)과 배치가 같다 — 노브 10개(IAS · HDG · VS · ALT.A · CR.HT · H.HT ·
-// BARO · UPLIM · CRS · DH)와 사각 버튼 6개(ALT · 빈칸 · NAVD CPL · 빈칸 · T-DOWN · T.D.HOV).
+// BARO · UPLIM · CRS · DH)와 사각 버튼 6개(ALT · FLY/PAUSE · NAVD CPL · G/A · T-DOWN · T.D.HOV).
 // 아두이노가 USB 시리얼(9600)로 한 줄씩 보낸다:
 //   ENC,이름,+n / -n   노브를 n 칸 돌렸다(시계 +) — FCP SIMPLE 노브 ‹ › 를 n 번 누른 것과 같다
 //   PUSH,이름,1 / 0    노브 누름 / 뗌 — 누를 때 FCP SIMPLE 노브 가운데 누름과 같다
@@ -17,7 +17,7 @@
 (() => {   // 관리 10 — 이 파일 안에서만 쓰는 이름은 이 안에 둔다(전역 이름 줄이기 · tools/scope-wrap.mjs) · 바깥에서 쓰는 이름만 맨 끝에서 내놓는다
   const FCPSER_BAUD = 9600;
   // 아두이노 이름 → FCP SIMPLE 키(대문자 · 점 · 줄표 · 칸을 뺀 뒤) — 처음 나눠 준 아두이노 코드의 E6 은 H.HT 다
-  const FCPSER_ALIAS = { e6: 'hht', navdcpl: 'navd', tdhov: 'tdh' };
+  const FCPSER_ALIAS = { e6: 'hht', navdcpl: 'navd', tdhov: 'tdh', fly: 'b1', flypause: 'b1', pause: 'b1', ga: 'b2', goaround: 'b2' };
   const FCPSER_WHY_MSG = {
     IOS: '아이패드 · 아이폰은 모두 사파리(WebKit) 엔진이라 USB 시리얼(Web Serial)이 없습니다 — 맥 · 윈도우의 크롬 · 엣지에서 쓰십시오.',
     INSECURE: 'https 로 열어야 FCP 패널을 이을 수 있습니다.',

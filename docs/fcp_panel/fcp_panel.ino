@@ -49,9 +49,9 @@ struct Button {
 
 Button buttons[] = {
   {"ALT",   A0},   // 위 줄 ALT
-  {"B1",    A1},   // 아래 줄 ① (빈칸)
+  {"B1",    A1},   // 아래 줄 ① FLY/PAUSE
   {"NAVD",  A2},   // 아래 줄 ② NAVD CPL
-  {"B2",    A3},   // 아래 줄 ③ (빈칸)
+  {"B2",    A3},   // 아래 줄 ③ G/A (복행)
   {"TDOWN", A4},   // 아래 줄 ④ T-DOWN
   {"TDH",   A5},   // 아래 줄 ⑤ T.D.HOV
 };

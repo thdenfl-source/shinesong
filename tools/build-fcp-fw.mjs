@@ -62,16 +62,20 @@ try {
   // 실제 바이트 수(자료 줄의 길이 합)
   const bytes = hex.reduce((n, l) => n + (l.slice(7, 9) === '00' ? parseInt(l.slice(1, 3), 16) : 0), 0);
   if (bytes > MAX) throw new Error(`코드가 너무 큽니다: ${bytes} > ${MAX}`);
+  // 관리 10 — 이 파일 안의 이름은 묶어 두고 FCPFW 만 내놓는다(tools/scope-wrap.mjs 와 같은 꼴)
   const out = `// FCP 패널(아두이노 메가 2560) 코드 — tools/build-fcp-fw.mjs 가 ${INO} 를 컴파일해 만든 파일(손으로 고치지 않는다)
 // 조종장치 화면의 '패널 코드 올리기'가 이 HEX 를 USB 로 메가에 올린다 · '코드 받기'는 src 를 .ino 로 내려준다.
-const FCPFW = {
-  name: 'fcp_panel.ino', board: 'Arduino Mega 2560', cc: 'avr-gcc ${ccVer}',
-  sha256: '${sha}', bytes: ${bytes},
-  src: ${JSON.stringify(src)},
-  hex: [
-${hex.map(l => `    '${l}',`).join('\n')}
-  ].join('\\n'),
-};
+(() => {   // 관리 10 — 이 파일 안에서만 쓰는 이름은 이 안에 둔다(전역 이름 줄이기 · tools/scope-wrap.mjs) · 바깥에서 쓰는 이름만 맨 끝에서 내놓는다
+  const FCPFW = {
+    name: 'fcp_panel.ino', board: 'Arduino Mega 2560', cc: 'avr-gcc ${ccVer}',
+    sha256: '${sha}', bytes: ${bytes},
+    src: ${JSON.stringify(src)},
+    hex: [
+${hex.map(l => `      '${l}',`).join('\n')}
+    ].join('\\n'),
+  };
+  Object.assign(self, { FCPFW });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+})();
 `;
   fs.writeFileSync(OUT, out);
   console.log(`${OUT} — ${bytes} 바이트 (메가 자리의 ${(bytes / MAX * 100).toFixed(1)}%) · avr-gcc ${ccVer}`);

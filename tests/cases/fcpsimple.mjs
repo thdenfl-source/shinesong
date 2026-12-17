@@ -59,7 +59,7 @@ export async function run(page, t) {
   t.ok(r.xDiv && r.x.length === 0, `UPLIM 오른쪽 구분선 + 바람 노브 · RNP · SIM SPD · 트림 · FORCE TRIM · G/A · GSPD · 페달 (빠짐: ${r.x.join(',') || '없음'})`);
   t.ok(r.noIcpt && r.rows.up && r.rows.dn, '인터셉트 버튼은 없다 · 윗줄 RNP · SIM SPD · FORCE TRIM · G/A · GSPD / 아랫줄 COLLECTIVE TRIM · 4-WAY TRIM · 페달');
   t.ok(r.wdir === 5 && r.wspd === 1, `WIND DIR 노브 +5° · WIND SPD 노브 +1kt (${r.wdir} · ${r.wspd})`);
-  t.eq(r.lbls, 'IAS,HDG,VS,ALT.A,ALT,CR.HT,NAVD CPL,T-DOWN,T.D.HOV,H.HT,BARO,UPLIM,CRS,DH', '사진의 배치(위 · 아래 · 오른쪽 BARO/UPLIM · CRS/DH)');
+  t.eq(r.lbls, 'IAS,HDG,VS,ALT.A,ALT,CR.HT,FLY/PAUSE,NAVD CPL,G/A,T-DOWN,T.D.HOV,H.HT,BARO,UPLIM,CRS,DH', '사진의 배치(위 · 아래 ① FLY/PAUSE · ③ G/A · 오른쪽 BARO/UPLIM · CRS/DH)');
   t.ok(r.hdg === 1 && r.alt === 100 && r.crht === -10 && r.hht === 10, `노브를 돌리면 HDG +1 · ALT.A +100 · CR.HT −10 · H.HT +10 (${r.hdg} · ${r.alt} · ${r.crht} · ${r.hht})`);
   t.ok(r.baro === 1014 && r.std === 1013.25, `BARO — 돌리면 1 hPa, 누르면 STD 1013.25 hPa (${r.baro} → ${r.std})`);
   t.ok(r.stdIn === '29.92' && r.pfdIn === '29.92 IN' && r.inStep === '29.93', `IN 으로 보면 STD 29.92 · PFD 29.92 IN · 돌리면 0.01 (${r.stdIn} · ${r.pfdIn} · ${r.inStep})`);
@@ -82,7 +82,14 @@ export async function run(page, t) {
     altHoldOn = false; fcpSerLine('BTN,ALT,1'); o.alt1 = altHoldOn; fcpSerLine('BTN,ALT,0'); o.alt2 = altHoldOn;
     fcpsSync(); o.altLit = document.getElementById('fks-alt').classList.contains('on');
     if (altHoldOn) toggleAltHold();
-    o.blank = fcpSerLine('BTN,B1,1');                                                  // 빈 버튼 — 할 일 없음
+    // 아래 줄 ① B1 = FLY/PAUSE · ③ B2 = G/A — 누르면 화면 버튼과 같고, 화면 칸도 켜진다
+    const run0 = S.running; o.fly = fcpSerLine('BTN,B1,1') && S.running === !run0; fcpSerLine('BTN,B1,0'); o.fly0 = S.running === !run0;
+    fcpsSync(); o.flyLit = document.getElementById('fks-b1').classList.contains('on') === S.running;
+    o.fly2 = fcpSerLine('BTN,FLY,1') && S.running === run0;                             // 이름 FLY 도 알아듣는다
+    let ga = 0; const tab = APP_ACT.gaEngage ? APP_ACT : CDU_ACT, ga0 = tab.gaEngage; tab.gaEngage = () => { ga++; };
+    o.ga = fcpSerLine('BTN,B2,1') && fcpSerLine('BTN,GA,1') && fcpSerLine('BTN,B2,0') && ga === 2; tab.gaEngage = ga0;
+    o.gaClick = !!document.querySelector('#fks-b2[data-act="gaEngage"]') && !!document.querySelector('#fks-b1[data-act="toggleSim"]');
+    o.blank = fcpSerLine('BTN,ZZ,1');                                                  // 모르는 버튼 — 할 일 없음
     o.junk = [fcpSerLine('ENC,XYZ,+1'), fcpSerLine('hello'), fcpSerLine('')];
     FCPSER.ready = false; o.ready = fcpSerLine('READREADY') && FCPSER.ready;          // 보내다 다시 시작하면 앞 조각이 붙는다
     window._qnhHpa = window._qnhAct; baroManual = false;
@@ -103,7 +110,9 @@ export async function run(page, t) {
   t.ok(h.feed === 2 && h.n.join(',') === '0,1,1', `줄이 끊겨 와도 한 줄씩 처리한다 (HDG +${h.feed} · ${h.n})`);
   t.ok(h.std === 1013.25 && h.std2 === 1013.25, 'BARO 노브 누름 = STD · 뗄 때는 그대로');
   t.ok(h.alt1 && h.alt2 && h.altLit, 'ALT 버튼 — 누르면 ALT 유지 · 뗄 때 다시 풀리지 않는다 · 화면 ALT 도 켜진다');
-  t.ok(!h.blank && h.junk.every(x => !x) && h.ready, '빈 버튼 · 모르는 이름 · 깨진 줄은 무시 · READY 를 알아본다');
+  t.ok(h.fly && h.fly0 && h.flyLit && h.fly2, `아래 줄 ① FLY/PAUSE — 누르면 시뮬 시작/멈춤 · 뗄 때 그대로 · 칸이 켜진다 (${h.fly} ${h.fly0} ${h.flyLit} ${h.fly2})`);
+  t.ok(h.ga && h.gaClick, `아래 줄 ③ G/A — 패널 B2 · GA 이름 모두 복행 · 화면 칸도 눌린다 (${h.ga} ${h.gaClick})`);
+  t.ok(!h.blank && h.junk.every(x => !x) && h.ready, '모르는 버튼 · 모르는 이름 · 깨진 줄은 무시 · READY 를 알아본다');
   t.ok(h.row && h.drop && /받은 신호 \d+ · 마지막 ENC,HDG,\+1/.test(h.live), `조종장치 화면에 FCP 패널 연결 · 해제 — 받은 신호가 바로 보인다 (${h.live})`);
 
   // ── 패널 코드 올리기(STK500v2 · 13b-fcpser.js FCPSTK) — 메가 부트로더처럼 대답하는 가짜 포트에 올려 본다 ──
