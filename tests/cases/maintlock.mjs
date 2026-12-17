@@ -64,10 +64,11 @@ export async function run(page, t) {
     const d = await p.evaluate(() => ({ n: mtStoreList().length, trend: mtTrendAll().length }));
     t.ok(/비행 기록 1개를 지웁니다/.test(x1) && d.n === 2 && d.trend === 2, `틀린 비밀번호로는 지우지 못한다 — 보관함 ${d.n} · 추세 ${d.trend}`);
     await p.click('#mt-wrap input[data-mt="ar:sel:all"]');
-    const on = await p.evaluate(() => [...document.querySelectorAll('#mt-body .mt-ar-list input[data-mtck]')].every(e => e.checked));
+    const on = await until(p, () => { const L = [...document.querySelectorAll('#mt-body .mt-ar-list input[data-mtck]')]; return L.length > 0 && L.every(e => e.checked); });   // 고르기는 위임 처리 — 다음 박자에 걸릴 수 있다
     await p.click('#mt-wrap [data-mt="ar:sel:xs"]');
     const x2 = await answer(p, pw);
-    await until(p, () => mtStoreList().length === 0);
+    // 보관함이 0 이 되는 것(마지막 지우기 안)과 '지웠습니다' 알림(그 뒤 한 박자)은 따로 온다 — 둘 다 기다린다(부하 때 알림 전에 읽던 것)
+    await until(p, () => mtStoreList().length === 0 && /지웠습니다/.test(document.getElementById('mt-msg').textContent));
     const e = await p.evaluate(() => ({ n: mtStoreList().length, trend: mtTrendAll().length, msg: document.getElementById('mt-msg').textContent }));
     t.ok(on && /비행 기록 2개를 지웁니다/.test(x2) && e.n === 0 && e.trend === 0 && /2개를 지웠습니다/.test(e.msg), `☑ 모두 고르고 한꺼번에 지운다(비밀번호 한 번) — 보관함 ${e.n} · 추세 ${e.trend}`);
 

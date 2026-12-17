@@ -175,7 +175,8 @@ export async function run(page, t) {
 
   // ── TQS — PCD 레버(누름쇠) · 연료차단 · 화재소화 레버 → 엔진 상태 ──
   await page.evaluate(() => { localStorage.removeItem('ovhdState'); ovhdReset(); selectPanel('right', 'ovhd', true); });
-  await page.waitForFunction(() => !!document.querySelector('[data-ov="pcd1"] .ov-lvh'), null, { timeout: 5000 });
+  // 다시 맞춘 판을 새로 그리는 것은 앱 박자 — 바쁠 때(전체 실행 JOBS=4) 5초를 넘긴 일이 있어 15초까지 기다린다(tests/flaky.md)
+  await page.waitForFunction(() => !!document.querySelector('[data-ov="pcd1"] .ov-lvh'), null, { timeout: 15000 });
   const lvTop = () => page.evaluate(() => document.querySelector('[data-ov="pcd1"] .ov-lvh').style.top);
   const top0 = await lvTop();
   await press('[data-ov="pcd1"] [data-hz="p0"]');          // FLY 에서 OFF 를 누르면 IDLE 에서 멈춘다

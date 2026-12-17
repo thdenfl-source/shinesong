@@ -315,10 +315,14 @@ export async function run(page, t) {
       const cc = document.createElement('canvas'); cc.width = 300; cc.height = 400; s92du.du2.vid = 'HOIST';
       const paint = () => s92DuPaint(cc.getContext('2d'), cc, 0, 0, 300, 400, 'du2', false);
       // 그리는 동안 같은 카메라여야 한다 — 종전에는 거의 매번 다시 만들어 늘 빈 화면이었다(바쁠 때 그래픽 문맥을 한 번 잃는 것은 견딘다)
+      // 거둔 까닭(_sarCam.why) — 'gl'(그래픽 문맥을 잃고 3초 안에 안 돌아와 새로 만든 것)은 이 기기(검사기 GPU)의 일이라 세지 않는다.
+      //   S-92 가 쓰는데 거둔 것(use · idle · gone · slot)만 센다(종전 '다시 만듦 4' 를 가끔 냈다 — 까닭을 메시지에 남긴다)
+      const w0 = Object.assign({}, _sarCam.why), gl0 = mapGlLostN;
       paint(); let m = _sarCam.map, re = 0, lg = '';
       for (let i = 0; i < 10; i++) { await new Promise(r => setTimeout(r, 120)); if (_sarCam.map !== m) { re++; m = _sarCam.map; } lg += _sarCam.map ? 1 : 0; paint(); if (_sarCam.map !== m) { re++; m = _sarCam.map; } }
-      const ok = !!_sarCam.map && re <= 1;
-      o.hcam = typeof maplibregl === 'undefined' ? 'nogl' : String(ok); if (!ok) o.hcam += ` 다시 만듦 ${re} · ${lg} ${_sarCam.mode} ${sysPage}`; try { sysPageSet(sp0); } catch (e) { /* */ } }
+      const why = Object.entries(_sarCam.why).map(([k, v]) => [k, v - (w0[k] || 0)]).filter(([, v]) => v > 0), gl = (Object.fromEntries(why).gl || 0);
+      const ok = !!_sarCam.map && re - 2 * gl <= 1;
+      o.hcam = typeof maplibregl === 'undefined' ? 'nogl' : String(ok); if (!ok) o.hcam += ` 다시 만듦 ${re} · ${lg} ${_sarCam.mode} ${sysPage} · 까닭 ${why.map(x => x.join(' ')).join(', ') || '없음'} · 문맥 잃음 ${mapGlLostN - gl0}`; try { sysPageSet(sp0); } catch (e) { /* */ } }
     s92DuKey('du2', 'T:EICAS');
     // 가운데 — 레이더 전용(화면 단추 · 라인 셀렉트 키가 듣지 않는다) · 가로 칸
     o.rdr = [s92du.du3.pg, s92DuKey('du3', 'T:NAV'), s92DuKey('du3', 'L1'), s92du.du3.pg].join();
