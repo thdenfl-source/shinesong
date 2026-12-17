@@ -283,7 +283,7 @@
     r.step = n;
     if (n === 1) { kuhEg.sElt.taken = Math.max(kuhEg.sElt.taken, Math.min(kuhSEltN(), i + 1)); }
     if (n === 3) r.tied = true;
-    if (n === 4) { r.infl = _k9Lim('raftInflLo') + Math.random() * (_k9Lim('raftInfl') - _k9Lim('raftInflLo')); _k9Log(`보트 ${i + 1} 투척`); }
+    if (n === 4) { r.infl = _k9Lim('raftInflLo') + simRnd('fail') * (_k9Lim('raftInfl') - _k9Lim('raftInflLo')); _k9Log(`보트 ${i + 1} 투척`); }
     if (n === 5) {
       const left = kuhEg.pob - kuhEg.raft.reduce((a, x) => a + x.board, 0);
       r.board = Math.min(left, _k9Lim('raftMax'));

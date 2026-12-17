@@ -488,7 +488,7 @@ function _resolveVor(freq, id) {
   const vors = () => { try { return ENR_VORS || []; } catch(e) { return []; } };   // 로드 중 TDZ 대비
   const locs = () => { try { return (typeof LOC_STATIONS !== 'undefined' && LOC_STATIONS) || []; }
                        catch(e) { return []; } };
-  const asLoc = L => L && { id: L.id, name: `${L.name} RWY ${L.rwy} LOC`, freq: L.freq,
+  const asLoc = L => L && { id: L.id, name: `${L.name} RWY ${L.rwy} LOC${L.apch === false ? ' · 접근 절차 없음' : ''}`, freq: L.freq,
                             lat: L.lat, lon: L.lon, loc: true, crs: L.crs,
                             elev: L.dme && L.dme.elev };
   const sameF = (a, b) => a && b && Math.abs(parseFloat(a) - parseFloat(b)) < 0.001;

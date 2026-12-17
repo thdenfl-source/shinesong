@@ -84,10 +84,19 @@
     w.innerHTML = `<div class="set-box"><div class="set-bar"><b>📚 항공 자료 · 고지</b><button class="sim-btn" data-adm="x">✕</button></div>
     <div class="set-row"><span>지금 AIRAC</span><div><b>${cur.id}</b> · ${_admYmd(cur.eff)} 발효 · 다음 ${airacAt(cur.next).id} ${_admYmd(cur.next)}</div></div>
     <div class="set-row"><span>NOTAM 수집</span><div>${ntm}</div></div>
+    <div class="set-row"><span>공역 · 항로 대조</span><div>${_admAirdata()}</div></div>
     <table class="adm-t"><tr><th>자료</th><th>출처</th><th>개정판</th><th>확인일</th></tr>${st.map(m =>
         `<tr><td>${escHtml(m.name)}<small>${escHtml(m.file)}</small></td><td>${escHtml(m.src)}</td><td>${escHtml(m.amdt || '—')}</td><td>${escHtml(m.checked || '—')} ${tag(m)}</td></tr>`).join('')}</table>
     <div class="set-note">자료를 AIP 와 맞춰 보면 js/data/aip-meta.js 의 개정판 · 확인일을 고칩니다. 확인일이 지난 주기 것이면 AIRAC 이 바뀔 때마다 한 번 알립니다.</div>
     <div class="adm-h">고지</div><ul class="adm-n">${ADMIN_NOTICE.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  }
+  // 기능 10 — 공역 · 항로 자료끼리 대조(aip-meta.js airdataCheck) — AIP ENR 원문과 맞춰 본 것은 아니다(확인일은 원문 대조 뒤에)
+  function _admAirdata() {
+    let r = null; try { r = airdataCheck(); } catch (e) { _swallow(e); }
+    if (!r) return '<span class="adm-warn">대조하지 못함</span>';
+    const head = `항로 ${r.routes}개 · 경유점 ${r.wps}곳 · 공역 ${r.zones}개`;
+    return r.bad.length ? `${head} <span class="adm-warn">어긋남 ${r.bad.length}</span><small>${r.bad.slice(0, 5).map(escHtml).join('<br>')}</small>`
+      : `${head} <span class="adm-ok">자료끼리 어긋남 없음</span> <small>(경유점 좌표 · 공역 다각형 — AIP ENR 원문 대조는 따로)</small>`;
   }
   const _admWin = appModal('adm-wrap', { attr: 'adm', onOpen: () => _admRender() });
   function toggleAdminInfo() { _admWin.toggle(); }
@@ -115,16 +124,76 @@
       dur: s ? r(s.dur) : 0, air: s ? r(s.airS) : 0, landings: s ? s.landings : 0, hard: s ? s.hardLdg : 0,
       exceed: s ? s.exceed : 0, tqOver: s ? s.tqOverS : 0, vne: s ? s.vneS : 0, drops: s ? s.drops : 0, rbOk: s ? s.rbOk : 0, rbBad: s ? s.rbBad : 0,
       score: G ? r(G.score) : null, grade: G ? G.grade : '', ev,
+      // 기능 12 — 평가 한 장 보고: 시나리오 · 시드 · 채점 항목 · 항적(줄여서) · 강평 잇기(저장한 비행)
+      scn: (scnCurrent() || {}).name || '', seed: simSeed(),
+      gi: G ? G.items.map(x => ({ n: x.name, tgt: r(x.tgt), unit: x.unit, tol: x.tol, inPct: r(x.inPct), max: r(x.maxDev), rms: r(x.rms) })) : [],
+      gw: G ? [r(F.rows[G.a].t), r(F.rows[G.b].t)] : null,
+      trk: _tlogTrk(F.rows), fdrAt: 0,
     };
+  }
+  // 항적 — 150점 안으로 줄인다(위경도 5자리 · 한 장 보고의 그림)
+  function _tlogTrk(rows) {
+    const R = (rows || []).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)); if (R.length < 2) return [];
+    const st = Math.max(1, Math.ceil(R.length / 150)), o = [];
+    for (let i = 0; i < R.length; i += st) o.push([+R[i].lat.toFixed(5), +R[i].lon.toFixed(5)]);
+    const z = R[R.length - 1]; o.push([+z.lat.toFixed(5), +z.lon.toFixed(5)]);
+    return o;
   }
   function tlogAdd(form) {
     const rec = tlogFromFlight(form);
     if (!rec.trainee) { uiToast('교육생 이름을 적어 주십시오', 'warn'); return null; }
+    // 기능 12 — 강평 잇기: 지금 비행(아직 저장 안 한)이면 '저장한 비행'에 남기고 그 비행을 기록에 묶는다(불러온 비행은 그 비행에)
+    if (form.saveFlight && fdr.rows.length) {
+      if (_dbf.loaded) { const f = fdrSavedList().find(x => x.name === _dbf.loaded); if (f) rec.fdrAt = f.at; }
+      else if (fdrSaveFlight(`평가 ${rec.trainee}${rec.subject ? ' · ' + rec.subject : ''} ${_tlogDt(rec.at)}`)) { const f = fdrSavedList()[0]; rec.fdrAt = f.at; rec.flight = f.name; }
+    }
     const a = tlogList(); a.unshift(rec); _tlogSave(a);
     lsSetJson('tlogLast', { trainee: rec.trainee, instructor: rec.instructor });
     _admPersist();
     uiToast(`기록부에 올렸습니다 — ${rec.trainee}${rec.subject ? ' · ' + rec.subject : ''} · ${TLOG_RES[rec.result]}`);
     return rec;
+  }
+  // 기능 12 — 평가 결과 한 장(새 탭 · 인쇄 → PDF): 시나리오 · 시드 · 판정 · 채점 항목 · 요약 · 항적 · 사건 · 강평 비행 · 서명
+  function _tlogTrkSvg(trk) {
+    if (!trk || trk.length < 2) return '';
+    const la = trk.map(p => p[0]), lo = trk.map(p => p[1]), c = Math.cos(((Math.min(...la) + Math.max(...la)) / 2) * Math.PI / 180);
+    const x0 = Math.min(...lo), y1 = Math.max(...la), w = Math.max(1e-5, (Math.max(...lo) - x0) * c), h = Math.max(1e-5, y1 - Math.min(...la)), k = 300 / Math.max(w, h);
+    const P = trk.map(p => `${(10 + (p[1] - x0) * c * k).toFixed(1)},${(10 + (y1 - p[0]) * k).toFixed(1)}`);
+    const [sx, sy] = P[0].split(','), [ex, ey] = P[P.length - 1].split(',');
+    return `<svg viewBox="0 0 ${(20 + w * k).toFixed(0)} ${(20 + h * k).toFixed(0)}" width="300" style="border:1px solid #bbb;background:#f6f8fa"><polyline points="${P.join(' ')}" fill="none" stroke="#1565c0" stroke-width="2"/>` +
+      `<circle cx="${sx}" cy="${sy}" r="4" fill="#2e7d32"/><circle cx="${ex}" cy="${ey}" r="4" fill="#c62828"/></svg>`;
+  }
+  function tlogOnePage(id) {
+    const r = tlogList().find(x => x.id === id); if (!r) { uiToast('기록이 없습니다'); return null; }
+    const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`, e = escHtml;
+    const fl = r.fdrAt ? fdrSavedList().find(x => x.at === r.fdrAt) : null;
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>평가 결과 — ${e(r.trainee)}</title><style>
+    body{font:13px -apple-system,'Segoe UI','Malgun Gothic',Arial,sans-serif;color:#111;margin:18px;max-width:820px} h1{font-size:20px;margin:0 0 4px} h3{margin:12px 0 4px;font-size:14px} .sub{color:#555;margin-bottom:8px}
+    table{border-collapse:collapse;margin:4px 0 8px} th,td{border:1px solid #bbb;padding:3px 8px;text-align:left;vertical-align:top} th{background:#eef2f5}
+    .res{font-size:18px;font-weight:bold} .U{color:#c00} .S{color:#070} .cols{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap} .err{color:#c00} .warn{color:#b60} small{color:#666}
+    @media print{.noprint{display:none}}</style></head><body>
+    <div class="noprint" style="text-align:right"><button onclick="print()">🖨 인쇄 / PDF 저장</button></div>
+    <h1>평가 결과</h1><div class="sub">${e(r.trainee)} · ${e(r.subject || '과목 없음')} · ${_tlogDt(r.at)} · ${e(r.ac)}</div>
+    <div class="res ${r.result}">판정: ${TLOG_RES[r.result] || '미정'}${r.score != null ? ` · 점수 ${r.score}${r.grade ? ' (' + e(r.grade) + ')' : ''}` : ''}</div>
+    <div class="cols"><table>${row('교육생', e(r.trainee))}${row('교관 · 평가관', e(r.instructor || '—'))}${row('시나리오', e(r.scn || '— (시나리오 없이)'))}${row('시드', r.seed != null ? `<b>${r.seed}</b> <small>같은 시나리오 · 같은 시드로 다시 열면 같은 조건</small>` : '—')}
+      ${row('기록 · 비행', `${_tlogHms(r.dur)} · ${_tlogHms(r.air)}`)}${row('착륙(거친)', `${r.landings} (${r.hard})`)}${row('한계 넘음 · 토크 최대 넘음 · VNE', `${r.exceed}건 · ${r.tqOver || 0}초 · ${r.vne || 0}초`)}
+      ${row('AFCS 풀림 · 리드백(정확/틀림)', `${r.drops} · ${r.rbOk}/${r.rbBad}`)}${row('강평 비행', fl ? `${e(fl.name)} <small>(저장한 비행 — 앱 📒 기록부에서 '강평 열기')</small>` : r.flight ? e(r.flight) : '—')}</table>
+      ${_tlogTrkSvg(r.trk)}</div>
+    ${(r.gi || []).length ? `<h3>채점${r.gw ? ` — 구간 ${_tlogHms(r.gw[0])} ~ ${_tlogHms(r.gw[1])}` : ''}</h3><table><tr><th>항목</th><th>목표</th><th>±허용</th><th>안(%)</th><th>최대</th><th>RMS</th></tr>` +
+      r.gi.map(x => `<tr><td>${e(x.n)}</td><td>${x.tgt}${e(x.unit || '')}</td><td>${x.tol}</td><td>${x.inPct}</td><td>${x.max}</td><td>${x.rms}</td></tr>`).join('') + '</table>' : ''}
+    <h3>사건</h3><div>${(r.ev || []).map(x => `<div class="${x.kind}">${_tlogHms(x.t)} — ${e(x.txt)}</div>`).join('') || '없음'}</div>
+    <h3>비고 · 강평 요점</h3><div style="white-space:pre-wrap;border:1px solid #bbb;min-height:48px;padding:6px">${e(r.remarks || '')}</div>
+    <p style="color:#555;margin-top:16px">평가관 ______________________ (서명) &nbsp; 교육생 ______________________ (서명)</p></body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    try { uiOpenExternal(url); } catch (er) { _swallow(er); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return html;
+  }
+  // 기록에 묶인 강평 비행을 연다
+  function tlogOpenFlight(id) {
+    const r = tlogList().find(x => x.id === id), L = fdrSavedList(), i = r && r.fdrAt ? L.findIndex(x => x.at === r.fdrAt) : -1;
+    if (i < 0) { uiToast('묶인 강평 비행이 없습니다(지웠거나 다른 기기의 기록)', 'warn'); return false; }
+    _tlogWin.close(); fdrLoadFlight(i); dbfOpen(); return true;
   }
   function tlogDelete(id) { _tlogSave(tlogList().filter(r => r.id !== id)); }
   function tlogFilter(q) { q = String(q || '').trim().toLowerCase(); const a = tlogList(); return q ? a.filter(r => [r.trainee, r.instructor, r.subject, r.ac].some(x => String(x || '').toLowerCase().includes(q))) : a; }
@@ -133,10 +202,10 @@
   // CSV — 엑셀에서 한글이 깨지지 않게 BOM · 쉼표 · 따옴표를 감싼다
   function tlogCsv(list = tlogList()) {
     const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const H = ['일시', '교육생', '교관', '과목·임무', '기종', '판정', '점수', '등급', '기록(h:mm)', '비행(h:mm)', '착륙', '거친 착륙', '한계 넘음', '토크 최대 넘음(초)', 'VNE 넘음(초)', 'AFCS 풀림', '리드백 정확', '리드백 틀림', '저장 비행', '비고', '사건'];
+    const H = ['일시', '교육생', '교관', '과목·임무', '기종', '판정', '점수', '등급', '기록(h:mm)', '비행(h:mm)', '착륙', '거친 착륙', '한계 넘음', '토크 최대 넘음(초)', 'VNE 넘음(초)', 'AFCS 풀림', '리드백 정확', '리드백 틀림', '저장 비행', '비고', '사건', '시나리오', '시드'];
     const L = [H.join(',')];
     list.forEach(r => L.push([_tlogDt(r.at), r.trainee, r.instructor, r.subject, r.ac, TLOG_RES[r.result] || '미정', r.score ?? '', r.grade, _tlogHms(r.dur), _tlogHms(r.air), r.landings, r.hard, r.exceed,
-      r.tqOver, r.vne, r.drops, r.rbOk, r.rbBad, r.flight, r.remarks, (r.ev || []).map(e => `${_tlogHms(e.t)} ${e.txt}`).join(' / ')].map(q).join(',')));
+      r.tqOver, r.vne, r.drops, r.rbOk, r.rbBad, r.flight, r.remarks, (r.ev || []).map(e => `${_tlogHms(e.t)} ${e.txt}`).join(' / '), r.scn || '', r.seed ?? ''].map(q).join(',')));
     return '﻿' + L.join('\r\n');
   }
   function tlogExportCsv(q) {
@@ -155,7 +224,7 @@
     <div class="noprint" style="text-align:right"><button onclick="print()">🖨 인쇄 / PDF 저장</button></div>
     <h1>훈련 · 평가 기록부</h1><div class="sub">${escHtml(names.length === 1 ? '교육생 ' + names[0] : `교육생 ${names.length}명`)} · ${list.length}건 · 만족 ${nS} · 불만족 ${nU} · 비행 ${_tlogHms(air)} · 작성 ${_tlogDt(Date.now())}</div>
     <table><tr><th>일시</th><th>교육생</th><th>교관</th><th>과목 · 임무</th><th>기종</th><th>판정</th><th>점수</th><th>비행</th><th>착륙(거친)</th><th>한계</th><th>비고 · 사건</th></tr>
-    ${list.map(r => `<tr><td>${_tlogDt(r.at)}</td><td>${escHtml(r.trainee)}</td><td>${escHtml(r.instructor)}</td><td>${escHtml(r.subject)}</td><td>${escHtml(r.ac)}</td>` +
+    ${list.map(r => `<tr><td>${_tlogDt(r.at)}</td><td>${escHtml(r.trainee)}</td><td>${escHtml(r.instructor)}</td><td>${escHtml(r.subject)}${r.scn || r.seed != null ? `<br><small>${escHtml(r.scn || '')}${r.seed != null ? ' · 시드 ' + r.seed : ''}</small>` : ''}</td><td>${escHtml(r.ac)}</td>` +
         `<td class="${r.result}">${TLOG_RES[r.result] || '미정'}</td><td>${r.score ?? '—'}${r.grade ? ' ' + escHtml(r.grade) : ''}</td><td>${_tlogHms(r.air)}</td><td>${r.landings} (${r.hard})</td><td>${r.exceed}</td>` +
         `<td>${escHtml(r.remarks)}${(r.ev || []).length ? '<br><small>' + r.ev.slice(0, 8).map(e => escHtml(`${_tlogHms(e.t)} ${e.txt}`)).join('<br>') + '</small>' : ''}</td></tr>`).join('')}</table>
     <p style="color:#555;margin-top:14px">평가관 ______________________ (서명) &nbsp; 교육생 ______________________ (서명)</p></body></html>`;
@@ -176,18 +245,21 @@
     <div class="set-row"><span>과목 · 임무</span><div><input type="text" data-tlv="subject" placeholder="예: 비상절차 — 오토로테이션"></div></div>
     <div class="set-row"><span>판정</span><div>${['S', 'U', ''].map(k => `<label class="tl-res"><input type="radio" name="tl-res" value="${k}" ${k === '' ? 'checked' : ''}> ${TLOG_RES[k]}</label>`).join('')}</div></div>
     <div class="set-row"><span>비고</span><div><textarea data-tlv="remarks" rows="2" placeholder="강평 요점 · 다음 과제"></textarea></div></div>
-    <div class="set-row"><span>강평 기록</span><div>${fl}</div></div>
+    <div class="set-row"><span>강평 기록</span><div>${fl}${F.rows.length ? ' <label class="tl-res"><input type="checkbox" data-tlv="save" checked> 강평 비행도 저장해 이 기록에 잇기</label>' : ''}</div></div>
+    <div class="set-row"><span>시나리오 · 시드</span><div>${escHtml((scnCurrent() || {}).name || '— (시나리오 없이)')} · 시드 <b>${simSeed()}</b></div></div>
     <div class="set-row"><span></span><div><button class="sim-btn on" data-tl="add">＋ 기록부에 올리기</button></div></div>
     <div class="adm-h">기록 ${list.length}건 <input type="search" data-tlv="q" value="${escHtml(_tlog.q)}" placeholder="이름 · 과목으로 거르기">
       <button class="sim-btn" data-tl="csv">CSV</button><button class="sim-btn" data-tl="pdf">🖨 기록부(PDF)</button></div>
     <div class="tl-list">${list.slice(0, 100).map(r => `<div class="tl-item"><div><b>${escHtml(r.trainee)}</b> · ${escHtml(r.subject || '과목 없음')} <span class="tl-${r.result || 'N'}">${TLOG_RES[r.result] || '미정'}</span>` +
-        `<small>${_tlogDt(r.at)} · ${escHtml(r.ac)} · 비행 ${_tlogHms(r.air)}${r.score != null ? ' · 점수 ' + r.score : ''}${r.instructor ? ' · 교관 ' + escHtml(r.instructor) : ''}</small></div><button class="sim-btn" data-tl="del:${r.id}">✕</button></div>`).join('') || '<div class="set-note">아직 기록이 없습니다.</div>'}</div>
+        `<small>${_tlogDt(r.at)} · ${escHtml(r.ac)} · 비행 ${_tlogHms(r.air)}${r.score != null ? ' · 점수 ' + r.score : ''}${r.instructor ? ' · 교관 ' + escHtml(r.instructor) : ''}${r.seed != null ? ' · 시드 ' + r.seed : ''}</small></div>` +
+        `<button class="sim-btn" data-tl="one:${r.id}" title="평가 결과 한 장 — 시나리오 · 시드 · 채점 · 항적 · 사건 · 서명(인쇄 → PDF)">📄 한 장</button>${r.fdrAt ? `<button class="sim-btn" data-tl="dbf:${r.id}" title="이 평가의 비행을 강평 창에서 연다">강평 열기</button>` : ''}<button class="sim-btn" data-tl="del:${r.id}">✕</button></div>`).join('') || '<div class="set-note">아직 기록이 없습니다.</div>'}</div>
     <div class="set-note">기록부는 이 기기에 남습니다 — ⚙ 설정 → 전체 백업 내보내기에 함께 들어갑니다.</div></div>`;
   }
   function _tlogForm(w) {
     const v = k => { const e = w.querySelector(`[data-tlv="${k}"]`); return e ? e.value : ''; };
     const r = w.querySelector('input[name="tl-res"]:checked');
-    return { trainee: v('trainee'), instructor: v('instructor'), subject: v('subject'), remarks: v('remarks'), result: r ? r.value : '' };
+    const sv = w.querySelector('[data-tlv="save"]');
+    return { trainee: v('trainee'), instructor: v('instructor'), subject: v('subject'), remarks: v('remarks'), result: r ? r.value : '', saveFlight: !!(sv && sv.checked) };
   }
   const _tlogWin = appModal('tlog-wrap', {
     attr: 'tl',
@@ -196,6 +268,8 @@
       if (k === 'add') { if (tlogAdd(_tlogForm(w))) _tlogRender(); }
       else if (k === 'csv') tlogExportCsv(_tlog.q);
       else if (k === 'pdf') tlogReport(_tlog.q);
+      else if (k === 'one') tlogOnePage(id);
+      else if (k === 'dbf') tlogOpenFlight(id);
       else if (k === 'del') Promise.resolve(uiConfirm('이 기록을 지울까요?')).then(ok => { if (ok) { tlogDelete(id); _tlogRender(); } });
     },
     init(w) {
@@ -282,5 +356,5 @@
     setTimeout(() => { try { adminBackupRemind(false); } catch (e) { _swallow(e); } }, 7000);
     try { adminInstallHint(false); } catch (e) { _swallow(e); }
   }, 9000);
-  Object.assign(self, { airacAt, aipMetaStatus, adminAiracCheck, notamFreshness, _notamBtnMark, toggleAdminInfo, tlogList, tlogAdd, tlogDelete, tlogFilter, tlogCsv, tlogReport, _tlogRender, toggleTrainLog, BACKUP_KEY, adminStandalone, adminIsIos, BACKUP_CNT_KEY, backupStatus, adminBackupRemind, adminInstallHint });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { airacAt, aipMetaStatus, adminAiracCheck, notamFreshness, _notamBtnMark, toggleAdminInfo, tlogList, tlogAdd, tlogOnePage, tlogOpenFlight, tlogDelete, tlogFilter, tlogCsv, tlogReport, _tlogRender, toggleTrainLog, BACKUP_KEY, adminStandalone, adminIsIos, BACKUP_CNT_KEY, backupStatus, adminBackupRemind, adminInstallHint });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();

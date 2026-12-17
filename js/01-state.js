@@ -90,6 +90,24 @@ let bankTarget = 0;
 let simSpeed = 1;
 // 지금 시뮬 시간이 흐르는 빠르기 — 멈춤이면 0 · 날고 있으면 배속(최적화 21 — 계통 · 계기 파일 열 곳에 같은 try 식이 있었다)
 function simRate() { return S.running ? (simSpeed || 1) : 0; }
+// 기능 8 — 시드 재현: 바람 돌풍 · 난류 · 고장 시각 · 뇌우 · 교통 · 선박 · 요구조자 표류를 시드 하나로 다시 똑같이(표준화 평가 — 교육생끼리 같은 조건).
+//   주제(k)마다 따로 줄을 세운다 — 한 주제가 더 뽑아도 다른 주제의 차례는 그대로다. 화면 꾸밈(빗방울 · 소리 잡음 · 이름표)은 Math.random 그대로.
+let _simSeed = (Math.random() * 1e6) | 0;
+const _simRndSt = {};
+function _simRndHash(k) { let h = 2166136261; for (const c of String(k)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function simRnd(k = 'misc') {
+  let a = _simRndSt[k]; if (a === undefined) a = (_simSeed ^ _simRndHash(k)) >>> 0;
+  a = (a + 0x6D2B79F5) >>> 0; _simRndSt[k] = a;                                      // mulberry32
+  let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function simSeed() { return _simSeed; }
+function simSeedSet(n) {
+  n = Math.abs(Math.round(+n)) % 1e6; if (!Number.isFinite(n)) return _simSeed;
+  _simSeed = n; for (const k in _simRndSt) delete _simRndSt[k];
+  appHookRun('simSeed', n);                                                          // 주제마다 첫 값(돌풍 · 난류 위상)을 다시 뽑는다
+  return n;
+}
 let _simLoopRunning = false;  // guard against double-starting the rAF loop
 
 // ── AFCS Preselects ──

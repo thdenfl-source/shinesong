@@ -162,7 +162,7 @@ function _tfcPatWps(ap, r) {
 function _tfcAc(seq) { const t = (typeof env !== 'undefined' && env.tfcType) || 'mix'; return t === 'kuh' || t === 'b206' ? t : (seq % 2 === 0 ? 'kuh' : 'b206'); }
 function _tfcWantPat(i) { const p = (typeof env !== 'undefined' && Number.isFinite(env.tfcPat)) ? env.tfcPat : 1; return p === 3 ? true : p === 2 ? i % 2 === 1 : p === 1 ? i % 3 === 1 : false; }
 function _tfcPatOne(nr, ac, id, wi0) {
-  const wp = _tfcPatWps(nr.ap, nr.r), wi = wi0 === undefined ? Math.floor(Math.random() * wp.length) : wi0, pv = wp[(wi + wp.length - 1) % wp.length];
+  const wp = _tfcPatWps(nr.ap, nr.r), wi = wi0 === undefined ? Math.floor(simRnd('tfc') * wp.length) : wi0, pv = wp[(wi + wp.length - 1) % wp.length];
   return { id, ac, mode: 'pat', apt: nr.ap.apt, rwy: String(nr.r.id || '').split('/')[0], wp, wi, lat: pv.lat, lon: pv.lon, alt: pv.alt,
            hdg: _tfcBrg(pv.lat, pv.lon, wp[wi].lat, wp[wi].lon), spd: TFC_PAT_SPD[ac], vs: 0, bnk: 0, pit: 0, st: 'OT' };
 }
@@ -187,12 +187,12 @@ function _tfcSpawn(toward, i) {
     const nr = _tfcNearRwy();
     if (nr) return _tfcPatOne(nr, ac, id);
   }
-  const b = Math.random() * 2 * Math.PI, r = 6 + Math.random() * 6;
+  const b = simRnd('tfc') * 2 * Math.PI, r = 6 + simRnd('tfc') * 6;
   const la = S.lat + r * Math.cos(b) / 60, lo = S.lon + r * Math.sin(b) / 60 / Math.cos(S.lat * D2R);
-  const hd = toward ? ((b * R2D + 180) % 360 + (Math.random() - 0.5) * 20) : Math.random() * 360;
+  const hd = toward ? ((b * R2D + 180) % 360 + (simRnd('tfc') - 0.5) * 20) : simRnd('tfc') * 360;
   const sp = TFC_SPD[ac];
-  return { id, ac, mode: 'rte', lat: la, lon: lo, alt: Math.max(500, S.alt + (toward ? (Math.random() - 0.5) * 600 : (Math.random() - 0.5) * 3000)),
-           hdg: (hd + 360) % 360, spd: sp[0] + Math.random() * (sp[1] - sp[0]), vs: 0, bnk: 0, pit: -3, st: 'OT' };
+  return { id, ac, mode: 'rte', lat: la, lon: lo, alt: Math.max(500, S.alt + (toward ? (simRnd('tfc') - 0.5) * 600 : (simRnd('tfc') - 0.5) * 3000)),
+           hdg: (hd + 360) % 360, spd: sp[0] + simRnd('tfc') * (sp[1] - sp[0]), vs: 0, bnk: 0, pit: -3, st: 'OT' };
 }
 // 장주 한 걸음 — 다음 꼭짓점 쪽으로 초당 6° 까지 돌고(그만큼 기울고) 높이를 맞춘다
 function _tfcPatStep(t, dt) {
@@ -221,7 +221,7 @@ function trafficStep(dtSim) {
     const d = t.spd * dtSim / 3600, h = t.hdg * D2R;
     t.lat += d * Math.cos(h) / 60; t.lon += d * Math.sin(h) / 60 / Math.cos(t.lat * D2R); t.alt += t.vs * dtSim / 60;
     if (t.remote || t.apt2) return;
-    const v = _tNE(S.lat, S.lon, t.lat, t.lon); if (Math.hypot(v.n, v.e) > 16) { const id = t.id; for (const k in t) delete t[k]; Object.assign(t, _tfcSpawn(Math.random() < 0.4, i), { id }); }
+    const v = _tNE(S.lat, S.lon, t.lat, t.lon); if (Math.hypot(v.n, v.e) > 16) { const id = t.id; for (const k in t) delete t[k]; Object.assign(t, _tfcSpawn(simRnd('tfc') < 0.4, i), { id }); }
   });
   appHookRun('tfcTick', dtSim);   // 공항 이착륙 교통을 띄우고 지운다(33c-tfcapt.js)
   tcasEval();

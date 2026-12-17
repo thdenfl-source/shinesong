@@ -72,7 +72,7 @@
   function _k8Say(msg, kind) { try { uiToast(msg, kind === undefined ? 'warn' : kind, 5000); } catch (e) { _swallow(e); } try { fdrNote(msg, kind === 'err' ? 'err' : kind === '' ? '' : 'warn'); } catch (e) { _swallow(e); } }
   const _k8Ias = () => { try { return Math.max(0, afcsIasNow()); } catch (e) { return 0; } };
   const _k8Side = () => _pfdRevSide || mfdSeatSide();
-  const _k8Rnd = (a, b) => a + Math.random() * (b - a);
+  const _k8Rnd = (a, b) => a + simRnd('fail') * (b - a);
 
   // ══════════ 조치 확인 — 고장을 넣은 때부터 맞는 조치까지 ══════════
   const kuhFix = { log: [] };
@@ -394,7 +394,7 @@
     kuhLtg.n++; kuhLtg.insp = true; kuhLtg.chk = {};
     _k8Flash(); _k8Bang();
     const opts = ['adc1', 'ahrs2', 'mfd3', 'fadec1'];
-    const k = opts.includes(pick) ? pick : opts[Math.floor(Math.random() * opts.length)];
+    const k = opts.includes(pick) ? pick : opts[Math.floor(simRnd('fail') * opts.length)];
     const until = K8.ltgS;
     if (k === 'adc1') { kuhAd.adc[1] = 'FAIL'; kuhLtg.tmp.push({ k, t: until }); }
     else if (k === 'ahrs2') { kuhAd.ahrs[2] = 'DEV'; kuhLtg.tmp.push({ k, t: until }); }

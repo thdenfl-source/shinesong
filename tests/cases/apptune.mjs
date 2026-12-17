@@ -25,14 +25,15 @@ export async function run(page, t) {
              nav2: { id: n2.id, freq: n2.freq, ok: Number.isFinite(n2.lat), loc: !!n2.loc, crs: n2.crs } };
   }, [icao, procName]);
 
-  // ── 김해 RNP Y RWY 36R — VOR 은 비행장 자료의 113.8(KMH), LOC 는 그 활주로 36R(IKHE) ──
+  // ── 김해 RNP Y RWY 36R — VOR 은 비행장 자료의 113.8(KMH) · 36R 은 AIRAC 2026-11-25 차트에 ILS · LOC 절차가 없어(IKHE apch:false — 기능 11)
+  //    같은 방향 36L 의 LOC(IKMA)로 맞는다 ──
   const ils = await pick('RKPK', 'RNP Y RWY 36R · PEDLO');
   t.ok(ils.wps > 0, `접근절차가 비행계획에 들어간다 (${ils.wps}개 지점)`);
   t.ok(ils.nav1.id === 'KMH' && Math.abs(parseFloat(ils.nav1.freq) - 113.8) < 1e-6 && ils.nav1.ok,
     `NAV1 은 그 공항의 VOR 로 맞는다 (${ils.nav1.id} ${ils.nav1.freq})`);
-  t.ok(ils.nav2.id === 'IKHE' && Math.abs(parseFloat(ils.nav2.freq) - 109.5) < 1e-6 && ils.nav2.loc && ils.nav2.ok,
-    `NAV2 는 그 활주로(36R)의 LOC 로 맞는다 (${ils.nav2.id} ${ils.nav2.freq})`);
-  t.ok(ils.toasts.some(m => /NAV1 KMH/.test(m) && /NAV2 IKHE/.test(m)), `맞춘 무선을 알려 준다 (${ils.toasts.join(' / ')})`);
+  t.ok(ils.nav2.id === 'IKMA' && Math.abs(parseFloat(ils.nav2.freq) - 108.5) < 1e-6 && ils.nav2.loc && ils.nav2.ok,
+    `NAV2 — 36R 은 LOC 절차가 없어 같은 방향 36L 의 LOC 로 맞는다 (${ils.nav2.id} ${ils.nav2.freq})`);
+  t.ok(ils.toasts.some(m => /NAV1 KMH/.test(m) && /NAV2 IKMA/.test(m)), `맞춘 무선을 알려 준다 (${ils.toasts.join(' / ')})`);
 
   // ── 김해 ILS X RWY 36L — 같은 공항의 다른 활주로면 그 LOC(IKMA) ──
   const ils36l = await pick('RKPK', 'ILS X RWY 36L · PEDLO');

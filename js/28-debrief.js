@@ -19,7 +19,7 @@ const FDR_MAX = 3 * 3600;                 // 최대 표본 수(1초마다 — 3�
 // 엔진 칸(엔진마다) — 비행 기록 · HUMS · GPX(fdr: 같은 이름) · CSV · 3D 다시 보기가 함께 쓴다
 //   tq · ng · np(%) · tgt(°C) · ff(연료 흐름 pph — HUMS 만) · coll(컬렉티브 위치 % — HUMS 만) · [이름, 소수 자리]
 const FDR_ENG = [['tq1', 1], ['tq2', 1], ['ng1', 1], ['ng2', 1], ['np1', 1], ['np2', 1], ['tgt1', 0], ['tgt2', 0], ['ff1', 0], ['ff2', 0], ['coll', 1]];
-const fdr = { on: true, t: 0, nextT: 0, rows: [], ev: [], prev: null, drop0: 0, t0: 0 };   // t0 — t = 0 인 때의 벽시계(ms · GPX/KML 시간)
+const fdr = { on: true, t: 0, nextT: 0, rows: [], ev: [], prev: null, drop0: 0, t0: 0, kf: [] };   // kf — 열쇠 장면(기능 9 재비행 · 아래 _fdrKeyTake)   // t0 — t = 0 인 때의 벽시계(ms · GPX/KML 시간)
 const _fdrNum = (f, d = 0) => { try { const v = f(); return Number.isFinite(v) ? v : d; } catch (e) { return d; } };
 function _fdrModes() {
   const m = [];
@@ -53,7 +53,7 @@ function fdrRecord() {
   const r = _fdrSample(), p = fdr.prev;
   if (!fdr.rows.length) fdr.t0 = Date.now() - fdr.t * 1000;
   fdr.rows.push(r);
-  if (fdr.rows.length > FDR_MAX) { fdr.rows.shift(); fdr.ev.forEach(e => e.i--); fdr.ev = fdr.ev.filter(e => e.i >= 0); }
+  if (fdr.rows.length > FDR_MAX) { fdr.rows.shift(); fdr.ev.forEach(e => e.i--); fdr.ev = fdr.ev.filter(e => e.i >= 0); fdr.kf.forEach(k => k.i--); fdr.kf = fdr.kf.filter(k => k.i >= 0); }
   if (p) {
     if (p.gnd && !r.gnd) _fdrEvent(r, '이륙');
     if (!p.gnd && r.gnd) _fdrEvent(r, `착륙 (강하 ${Math.round(-Math.min(0, p.vs))} fpm)`, p.vs < -300 ? 'warn' : '');
@@ -73,6 +73,8 @@ function fdrRecord() {
     if (!p.nrLow && r.nrLow) _fdrEvent(r, `낮은 로터 RPM (NR ${r.nr.toFixed(0)}%)`, 'err');
   } else _fdrEvent(r, '기록 시작');
   fdr.prev = r;
+  const kl = fdr.kf[fdr.kf.length - 1];                               // 기능 9 — 10초마다 · 사건이 적힐 때 열쇠 장면
+  if (!kl || r.t - kl.t >= FDR_KEY_DT || fdr.ev.length !== fdr._evN) { fdr.kf.push({ i: fdr.rows.length - 1, t: r.t, o: _fdrKeyTake() }); fdr._evN = fdr.ev.length; }
 }
 function fdrStep(dtSim) {
   if (!fdr.on || !(dtSim > 0)) return;
@@ -81,7 +83,7 @@ function fdrStep(dtSim) {
 }
 // 다른 파일이 사건을 적는다(엔진 한계 넘음 · 스타터 과열 · LTE …) — 기록이 꺼져 있으면 그만
 function fdrNote(txt, kind = '') { if (!fdr.on) return; fdr.ev.push({ t: fdr.t, i: Math.max(0, fdr.rows.length - 1), txt, kind }); }
-function fdrClear() { fdr.t = 0; fdr.nextT = 0; fdr.rows = []; fdr.ev = []; fdr.prev = null; fdr.drop0 = (typeof afcsDropCount === 'number') ? afcsDropCount : 0; }
+function fdrClear() { fdr.t = 0; fdr.nextT = 0; fdr.rows = []; fdr.ev = []; fdr.kf = []; fdr.prev = null; fdr.drop0 = (typeof afcsDropCount === 'number') ? afcsDropCount : 0; }
 let _fdrT = 0;
 setInterval(() => {
   const now = performance.now(), dt = _fdrT ? Math.min(2, (now - _fdrT) / 1000) : 0; _fdrT = now;
@@ -271,6 +273,7 @@ const _dbfWin = appModal('dbf-wrap', {
     else if (k === 'live') { _dbf.live = true; _dbf.cur = -1; _dbfPlay(false); dbfRender(); }
     else if (k === 'ga' || k === 'gb') { const ci = _dbf.live || _dbf.cur < 0 ? fdr.rows.length - 1 : _dbf.cur; _grade[k === 'ga' ? 'a' : 'b'] = ci; if (k === 'ga') _grade.tgt = { alt: null, ias: null, hdg: null }; _dbfTab('gr'); dbfRender(); }
     else if (k === 'r3d') dbfReplay(true);
+    else if (k === 'refly') dbfReflyAt(_dbf.cur < 0 ? fdr.rows.length - 1 : _dbf.cur);
     else if (k === 'save') Promise.resolve(uiPrompt('저장할 비행 이름', `비행 ${new Date().toLocaleString()}`)).then(n => { if (n) fdrSaveFlight(n); });
     else if (k === 'list') _dbfListOpen();
     else if (k === 'report') fdrReport();
@@ -292,7 +295,8 @@ function _dbfBuild(w) {
     <div class="dbf-ctl"><button class="sim-btn" data-dbf="play">▶</button><button class="sim-btn" data-dbf="spd">×1</button>
       <input type="range" class="dbf-rng" min="0" max="0" value="0" data-dbf-v="rng"><button class="sim-btn" data-dbf="live">LIVE</button>
       <button class="sim-btn" data-dbf="ga" title="채점 구간 시작 = 지금 시각">A</button><button class="sim-btn" data-dbf="gb" title="채점 구간 끝 = 지금 시각">B</button>
-      <button class="sim-btn" data-dbf="r3d" title="기록한 비행을 3D 화면에서 다시 본다">3D 다시 보기</button></div>
+      <button class="sim-btn" data-dbf="r3d" title="기록한 비행을 3D 화면에서 다시 본다">3D 다시 보기</button>
+      <button class="sim-btn" data-dbf="refly" title="교관 재비행 — 지금 고른 순간의 자리 · 자세 · 속도 · 바람 · 기상 · 고장 그대로 거기서부터 다시 날고 기록을 이어 적는다">✈ 여기서 다시 비행</button></div>
     <div class="dbf-bot"><div class="dbf-read" data-dbf-v="read"></div>
       <div class="dbf-side"><div class="dbf-tabs"><button class="sim-btn on" data-dbf="tab:ev">사건</button><button class="sim-btn" data-dbf="tab:gr">채점</button></div>
         <div class="dbf-ev" data-dbf-v="ev"></div><div class="dbf-gr" data-dbf-v="gr" style="display:none"></div></div></div></div>`;
@@ -627,7 +631,7 @@ function fdrSaveFlight(name) {
 }
 // 강평에 올린다(저장 비행 · 파일) — 기록은 멈춘다
 function _fdrShow(rows, ev, name, grade, t0) {
-  fdr.on = false; fdr.rows = rows; fdr.ev = ev || []; fdr.prev = rows[rows.length - 1] || null; fdr.t = fdr.prev ? fdr.prev.t : 0; fdr.nextT = fdr.t + 1; fdr.t0 = t0;
+  fdr.on = false; fdr.rows = rows; fdr.ev = ev || []; fdr.kf = []; fdr.prev = rows[rows.length - 1] || null; fdr.t = fdr.prev ? fdr.prev.t : 0; fdr.nextT = fdr.t + 1; fdr.t0 = t0;
   _grade.a = grade ? grade.a : -1; _grade.b = grade ? grade.b : -1;
   _dbf.live = false; _dbf.cur = 0; _dbf.frac = 0; _dbf.loaded = name;
 }
@@ -762,6 +766,61 @@ function dbfReplay(on) {
     dbfOpen();
   }
 }
+// ── 기능 9 · 교관 재비행 — 강평에서 고른 순간부터 다시 날기 ──
+// 기록 표본(1초)은 자리 · 자세 · 속도 · 엔진 값뿐이라, 10초마다(사건이 적힐 때도) '열쇠 장면'을 따로 담는다:
+//   바람 · 환경(29-env.js envSet 칸) · 계기 고장(instFail) · 연료 · 시드 · 엔진 스위치(오버헤드) · SIM 모드 · SIM 파일 상태(걸이 simGuardSnap · 'fdrKey')
+// 다시 날 때는 그 순간 앞의 가장 가까운 열쇠 장면을 얹고 자리 · 자세 · 속도는 그 줄 그대로 — 기록은 그 지점까지 남기고 거기서 이어 적는다
+//   (지금 비행이면 잘리는 뒷부분은 '저장한 비행'에 원본으로 먼저 남긴다). 저장한 비행 · 파일은 열쇠 장면이 없어 자리 · 자세 · 속도만.
+const FDR_KEY_DT = 10;
+const _FDR_KEY_OVHD = ['pcd1', 'pcd2', 'fuel1', 'fuel2', 'fire1', 'fire2', 'trng1', 'trng2'];
+const _FDR_ENV_KEYS = ['tod', 'vis', 'rain', 'snow', 'nvg', 'sea', 'gust', 'ceil', 'ctop', 'oat', 'iceSev', 'iceDetFail', 'seaFog', 'seaFogVis', 'ts'];
+function _fdrKeyTake() {
+  const o = { wind: { dir: _fdrNum(() => windDir), spd: _fdrNum(() => windSpd) }, seed: simSeed(), sim: !!simModeOn,
+    inst: JSON.parse(JSON.stringify(instFail)), ovhd: {}, g: {} };
+  if (typeof env !== 'undefined') { o.env = {}; for (const k of _FDR_ENV_KEYS) if (env[k] !== undefined) o.env[k] = env[k]; }
+  o.fuel = acB206() ? { gal: _fdrNum(() => b206FuelGal(), null) } : { lbs: _fdrNum(() => fuelLeft() + fuelRight(), null) };
+  for (const k of _FDR_KEY_OVHD) { const v = ovhdGet(k); if (v !== undefined) o.ovhd[k] = v; }
+  appHookRun('simGuardSnap', o.g);                                    // SIM 파일(14c) — 가감속 · NR …
+  appHookRun('fdrKey', o);                                            // SIM 파일(14-simmode) — ENG 단추 · 꼬리로터 고장
+  return o;
+}
+function _fdrKeyPut(o) {
+  try { windDir = o.wind.dir; windSpd = o.wind.spd; } catch (e) { _swallow(e); }
+  if (o.env) { try { envSet(o.env); } catch (e) { _swallow(e); } }
+  try { Object.assign(instFail, { asi: null, alt: null, vsi: null, ahrs: null, hdg: 0 }, o.inst || {}); } catch (e) { _swallow(e); }
+  try { if (o.fuel && Number.isFinite(o.fuel.gal)) b206FuelSet(o.fuel.gal); else if (o.fuel && Number.isFinite(o.fuel.lbs)) fuelSetTotal(o.fuel.lbs); } catch (e) { _swallow(e); }
+  for (const k in (o.ovhd || {})) { try { if (ovhdGet(k) !== o.ovhd[k]) ovhdSet(k, o.ovhd[k]); } catch (e) { _swallow(e); } }
+  if (Number.isFinite(o.seed)) simSeedSet(o.seed);
+  if (o.sim !== simModeOn && typeof toggleSimMode === 'function') { try { toggleSimMode(o.sim); } catch (e) { _swallow(e); } }
+  appHookRun('simGuardPut', o.g || {});
+  appHookRun('fdrKeyPut', o);
+}
+function dbfReflyAt(i) {
+  const rows = fdr.rows; if (!rows.length) { uiToast('다시 날 기록이 없습니다'); return null; }
+  i = clamp(i | 0, 0, rows.length - 1);
+  const r = rows[i], key = fdr.kf.filter(k => k.i <= i).pop() || null, live = fdr.on;
+  // 3D 다시 보기 중이면 그만둔다 — 다시 보기 앞 상태로 되돌리지 않는다(이 자리에서 날 것이므로)
+  _dbfPlay(false);
+  if (_rp.on) { _rp.on = false; _rp.loop = false; _rp.evTxt = ''; _rp.eng = null; _rp.tq = _rp.nr = null; const m = document.getElementById('dbf-mini'); if (m) m.style.display = 'none'; }
+  if (live && rows.length - 1 - i > 5) { try { fdrSaveFlight(`재비행 앞 원본 ${new Date().toLocaleTimeString()}`); } catch (e) { _swallow(e); } }
+  if (key) _fdrKeyPut(key.o);
+  Object.assign(S, { lat: r.lat, lon: r.lon, alt: r.alt, hdg: (typeof toTrue === 'function') ? toTrue(r.hdg) : r.hdg, spd: r.ias, vs: r.vs, pit: r.pit, bnk: r.bnk });
+  bankTarget = S.bnk; S.lastT = null; S.trail = [[S.lat, S.lon]];
+  try { selHdg = ((Math.round(hdgInd()) + 359) % 360) + 1; } catch (e) { _swallow(e); }
+  // 기록은 그 지점까지 — 거기서 이어 적는다
+  fdr.rows = rows.slice(0, i + 1); fdr.ev = fdr.ev.filter(e => e.i <= i); fdr.kf = fdr.kf.filter(k => k.i <= i);
+  fdr.prev = r; fdr.t = r.t; fdr.nextT = Math.floor(r.t) + 1; fdr.on = true; fdr._evN = fdr.ev.length;
+  if (!live) fdr.t0 = Date.now() - r.t * 1000;
+  _grade.a = _grade.a > i ? -1 : _grade.a; _grade.b = _grade.b > i ? -1 : _grade.b;
+  fdrNote(`✈ 재비행 — ${_hms(r.t)} 지점에서 다시${key ? '' : ' (자리 · 자세 · 속도만)'}`, 'warn');
+  _dbf.live = true; _dbf.cur = -1; _dbf.frac = 0;
+  if (_dbfWin.isOpen()) _dbfWin.close(); _dbf.open = false;
+  try { if (_rp.solo && _soloActive) exitSolo(); } catch (e) { _swallow(e); }
+  _rp.solo = false;
+  S.running = true; try { updateFlyBtns(); updateAcOnMap(); updateTrail(); updateNav(); drawPFD(); } catch (e) { _swallow(e); }
+  uiToast(`✈ ${_hms(r.t)} 지점에서 다시 비행 — ${key ? '바람 · 기상 · 고장 · 엔진도 그때 그대로' : '저장한 기록이라 자리 · 자세 · 속도만 맞췄습니다'}`, '', 4000);
+  return { i, t: r.t, key: !!key };
+}
 function _rpMini() {
   let m = document.getElementById('dbf-mini');
   if (!m) {
@@ -770,7 +829,7 @@ function _rpMini() {
       `<button class="sim-btn" data-rp="play">❚❚</button><button class="sim-btn" data-rp="f10" title="10초 앞으로">⏩</button><button class="sim-btn" data-rp="evn" title="다음 사건">⏭</button><button class="sim-btn" data-rp="spd">×1</button>` +
       `<div class="rp-bar"><input type="range" min="0" max="0" value="0" data-rp="rng"><div class="rp-marks" data-rp="marks"></div></div><span data-rp="t"></span>` +
       `<button class="sim-btn" data-rp="loop" title="A ~ B 구간 반복(강평 창 채점의 A · B, 없으면 지금 자리에서 A → 다시 누르면 B)">⟲ A~B</button>` +
-      `<button class="sim-btn" data-rp="ext" title="외부 시점 — 뒤에서 따라가며 내 헬기를 봅니다(3D 화면의 외부화면 버튼과 같다)">외부화면</button><button class="sim-btn" data-rp="end">✕ 끝내기</button>`;
+      `<button class="sim-btn" data-rp="refly" title="이 순간부터 다시 날기(교관 재비행)">✈ 여기서 다시</button><button class="sim-btn" data-rp="ext" title="외부 시점 — 뒤에서 따라가며 내 헬기를 봅니다(3D 화면의 외부화면 버튼과 같다)">외부화면</button><button class="sim-btn" data-rp="end">✕ 끝내기</button>`;
     document.body.appendChild(m);
     m.addEventListener('click', e => {
       const b = e.target.closest('button[data-rp]'); if (!b) return;
@@ -779,6 +838,7 @@ function _rpMini() {
       else if (k === 'spd') _dbfSpdNext();
       else if (k === 'ext') { try { if (typeof toggleExtView === 'function') toggleExtView(); else if (typeof simExtView !== 'undefined') simExtView = !simExtView; } catch (er) { _swallow(er); } }
       else if (k === 'end') { dbfReplay(false); return; }
+      else if (k === 'refly') { dbfReflyAt(Math.max(0, _dbf.cur)); return; }
       else if (k === 'b10') _rpSkip(-10);
       else if (k === 'f10') _rpSkip(10);
       else if (k === 'evp') _rpJumpEv(-1);

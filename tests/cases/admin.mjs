@@ -93,7 +93,7 @@ export async function run(page, t) {
   const bk = await page.evaluate(async () => {
     const r = {};
     localStorage.removeItem('backupLastAt'); localStorage.removeItem('backupNag');
-    const b0 = await backupStatus(); r.never = b0.last === 0 && b0.newer === 1;
+    const b0 = await backupStatus(); r.never = b0.last === 0 && b0.newer >= 1;   // 기록부(+ 기능 12 — 기록부에 올리며 강평 비행도 저장하면 저장 비행)
     const n1 = await adminBackupRemind(false), n2 = await adminBackupRemind(false); r.nag = n1.shown && !n2.shown;
     const o = settingsExport(); r.inExport = typeof o.trainLog === 'string' && JSON.parse(o.trainLog).length === 1;
     const b1 = await backupStatus(); r.stamped = b1.last > 0 && b1.days === 0 && b1.newer === 0;

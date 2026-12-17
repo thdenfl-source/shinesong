@@ -745,6 +745,13 @@ function simTrFailSet(mode) {
     cable: 'T/R CABLE — 페달이 듣지 않는다: 25~110 KIAS 기수 우 · 저속 · 고속 기수 좌 · 컬렉티브로 맞춘다' }[mode], 'err', 5000);
   appHookRun('simTrFail', simTrFail);   // 기종 점검표 안내(흰수리 36g-kuhsys2.js)
 }
+// 기능 9 — 강평 재비행(28-debrief.js): 열쇠 장면에 ENG 단추 · 꼬리로터 고장을 담고 되돌린다
+appHook('fdrKey', o => { o.engBtn = _simEngBtn; o.tr = simTrFail; });
+appHook('fdrKeyPut', o => {
+  if (o.engBtn !== undefined && o.engBtn !== _simEngBtn) { _simEngBtn = o.engBtn; try { simEngApply(true); } catch (e) { _swallow(e); } }
+  else { try { simEngApply(true); } catch (e) { _swallow(e); } }      // 오버헤드 스위치를 되돌렸으니 엔진 상태를 다시 맞춘다
+  if ((o.tr || null) !== simTrFail) simTrFailSet(o.tr || null);
+});
 // T/R CABLE — 속도에 따라 피치 중립이 내는 기수 쪽: +1 반작용 쪽(흰수리 좌) · −1 반대쪽(우) · 경계(25 · 110~125 KIAS)는 잇는다
 function simTrCableSide(V) {
   const T = TUNE.trFail;
@@ -829,7 +836,8 @@ function simTurbAcK() {
   if (TURB_AC[k] != null) return TURB_AC[k];
   return acIs('b206') ? TURB_AC.b206 : 1;
 }
-const simTurb = { r: 0, p: 0, ph: Math.random() * 100 };
+const simTurb = { r: 0, p: 0, ph: simRnd('turb') * 100 };
+appHook('simSeed', () => { simTurb.ph = simRnd('turb') * 100; });   // 기능 8
 function simTurbStep(dt, onGnd) {
   const g = Math.max((typeof envGustKt === 'function') ? envGustKt() : 0, (typeof tsTurbKt === 'function') ? tsTurbKt() : 0, aero.turb, envSimTurbKt());   // 돌풍 · 뇌우 셀 안(29b-storm.js) · 지형풍 기계적 난류(14d) · 후류 · 윈드시어(14f)
   if (!(g > 0) || onGnd) { simTurb.r *= 0.9; simTurb.p *= 0.9; return; }
