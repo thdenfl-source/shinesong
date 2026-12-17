@@ -557,6 +557,8 @@ function kpFcpOn(k) {
     case 'crht': return g(() => crhtOn);
     case 'navd': return g(() => navApOn);
     case 'tdh': return g(() => tdOn);
+    case 'b1': return g(() => S.running);
+    case 'b2': return g(() => gaOn);
     case 'uplim': return g(() => altLim.up.v > 0);
     case 'dh': return g(() => altLim.dh.v > 0);
     default: return false;

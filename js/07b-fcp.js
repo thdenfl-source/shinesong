@@ -32,9 +32,9 @@ function _fcpsKnob(k) {
 // 사각 버튼 — 화면(FCP SIMPLE)과 실물 패널(13b-fcpser.js — 아두이노)이 함께 쓴다
 const FCPS_BTNS = {
   alt:   { lbl: 'ALT',      act: 'toggleAltHold', framed: true },
-  b1:    { lbl: '',         act: '' },
+  b1:    { lbl: 'FLY/PAUSE', act: 'toggleSim' },   // 아래 줄 ① — 시뮬 시작 · 멈춤(지도 FLY/PAUSE 와 같다)
   navd:  { lbl: 'NAVD CPL', act: 'navCplPush',    framed: true },
-  b2:    { lbl: '',         act: '' },
+  b2:    { lbl: 'G/A',      act: 'gaEngage' },    // 아래 줄 ③ — 복행(G/A 버튼과 같다 · SIM 모드)
   tdown: { lbl: 'T-DOWN',   act: 'tdownSet' },
   tdh:   { lbl: 'T.D.HOV',  act: 'tdhEngage' },
 };
@@ -134,6 +134,8 @@ function fcpsSync() {
   on('navd', g(() => navApOn, false));
   { const nv = document.getElementById('fks-navd'); if (nv) nv.classList.toggle('arm', g(() => navArmed && !navApOn, false)); }   // NAV 무장(흰 테)
   on('tdh', g(() => tdOn, false));
+  on('b1', g(() => S.running, false));   // FLY/PAUSE — 날고 있으면 켜짐
+  on('b2', g(() => gaOn, false));        // G/A — 복행 중이면 켜짐
   set('wdir', fmtA(toMag(windDir)) + '°');
   set('wspd', Math.round(windSpd) + 'kt');
   // GSPD 중에는 NAV 가 조향하지 못한다(updateApInhibit) — NAVD CPL 도 흐린 테로
