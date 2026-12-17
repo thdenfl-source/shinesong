@@ -17,28 +17,28 @@
     },
     {
       "npm": "leaflet-velocity",
-      "version": "2.1.0",
-      "license": "licenses/leaflet-velocity-2.1.0.txt",
+      "version": "2.1.4",
+      "license": "licenses/leaflet-velocity-2.1.4.txt",
       "files": {
-        "leaflet-velocity.min.js": "aaafe1dcf5137eb1",
-        "leaflet-velocity.min.css": "9e1f72f3f1a0973e"
+        "leaflet-velocity.min.js": "4e998d4f207e0023",
+        "leaflet-velocity.min.css": "3361a4b08c62c8fd"
       }
     },
     {
       "npm": "maplibre-gl",
-      "version": "5.24.1",
-      "license": "licenses/maplibre-gl-5.24.1.txt",
+      "version": "5.24.2",
+      "license": "licenses/maplibre-gl-5.24.2.txt",
       "files": {
-        "maplibre-gl.js": "a9c9e2aa36d4d5b6",
+        "maplibre-gl.js": "e9981d3455ab05bc",
         "maplibre-gl.css": "ab1e70d59ec40465"
       }
     },
     {
       "npm": "jszip",
-      "version": "3.10.1",
-      "license": "licenses/jszip-3.10.1.txt",
+      "version": "3.10.2",
+      "license": "licenses/jszip-3.10.2.txt",
       "files": {
-        "jszip.min.js": "acc7e41455a80765"
+        "jszip.min.js": "7f839b2d4688b845"
       }
     },
     {
@@ -56,8 +56,8 @@
     },
     {
       "npm": "qrcode-generator",
-      "version": "1.4.4",
-      "license": "licenses/qrcode-generator-1.4.4.txt",
+      "version": "1.5.2",
+      "license": "licenses/qrcode-generator-1.5.2.txt",
       "files": {
         "qrcode.js": "18ae399f81182bc9"
       }

@@ -65,7 +65,8 @@ export async function run(page, t) {
     const h = document.getElementById('help-overlay');
     const o = { watching: !!(_offnWatch.obs || _offnWatch.done) };
     if (!h) return o;
-    let n = 0; const a0 = window.offlineNoteSeen; window.offlineNoteSeen = (...r) => { n++; return a0(...r); };
+    // 67-offline 은 파일 안에 묶여(scope-wrap) 안에서 부르는 offlineNoteSeen 은 window 로 바꿔 끼울 수 없다 — 그것이 읽는 저장 키(OFFN_KEY)를 세어 '물었다'를 본다
+    let n = 0; const a0 = window.lsGet; window.lsGet = (k, ...r) => { if (k === OFFN_KEY) n++; return a0(k, ...r); };
     const keepD = h.style.display, keepObs = _offnWatch.obs, keepDone = _offnWatch.done;
     try {
       _offnWatch.done = false;
@@ -73,7 +74,7 @@ export async function run(page, t) {
       h.style.display = 'flex'; await w(50); const n0 = n;
       h.style.display = 'none'; await w(80); o.onClose = n - n0;
     } finally {
-      window.offlineNoteSeen = a0; h.style.display = keepD;
+      window.lsGet = a0; h.style.display = keepD;
       if (_offnWatch.obs && _offnWatch.obs !== keepObs) _offnWatch.obs.disconnect();
       _offnWatch.obs = keepObs; _offnWatch.done = keepDone;
     }

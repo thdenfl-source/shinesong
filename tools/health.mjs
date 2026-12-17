@@ -61,9 +61,9 @@ out.push(`- 불안정 검사 기록 ${flaky.length}건 · 지켜보는 것 ${wat
 
 // ④ 항공 자료 — 확인일
 sec('항공 자료(js/data/aip-meta.js)');
-const meta = [...rd('js/data/aip-meta.js').matchAll(/file:\s*'([^']+)'[^\n]*?checked:\s*'([^']*)'/g)].map(m => ({ f: m[1], c: m[2] }));
-const old = meta.filter(m => !m.c || (today - new Date(m.c)) / 864e5 > 180);
-out.push(`- 자료 파일 ${meta.length}개 · AIP 와 맞춰 본 날이 없거나 180일 넘은 것 ${old.length}개${old.length ? ' — ' + old.map(m => `${m.f}(${m.c || '기록 없음'})`).join(' · ') : ''}`);
+const meta = [...rd('js/data/aip-meta.js').matchAll(/file:\s*'([^']+)'[^\n]*?checked:\s*'([^']*)'([^\n]*)/g)].map(m => ({ f: m[1], c: m[2], pub: /aip:\s*false/.test(m[3]) }));
+const old = meta.filter(m => !m.pub && (!m.c || (today - new Date(m.c)) / 864e5 > 180));   // 공개 자료(aip:false)는 뺀다
+out.push(`- 자료 파일 ${meta.length}개(공개 자료 ${meta.filter(m => m.pub).length}개는 AIRAC 점검 대상 아님) · AIP 와 맞춰 본 날이 없거나 180일 넘은 것 ${old.length}개${old.length ? ' — ' + old.map(m => `${m.f}(${m.c || '기록 없음'})`).join(' · ') : ''}`);
 out.push('- AIRAC 개정이 나오면 바뀐 자료를 고치고 `amdt` · `checked` 를 적는다(⚙ 설정 → 항공 자료 에서 보인다)');
 
 // ⑤ 라이브러리 — 새 판 · 취약점(망)
@@ -80,7 +80,20 @@ else {
     for (const [file, label, q] of [['ci.yml', 'CI(main)', 'branch=main&event=push&'], ['deploy.yml', '배포', ''], ['live.yml', '실제 사이트 점검', ''], ['slow.yml', '느린 환경 · Safari', ''], ['sync-fs.yml', 'Flightsimulator 복사', '']]) {
       const runs = gh(`repos/${REPO}/actions/workflows/${file}/runs?${q}per_page=10`).workflow_runs.filter(r => r.status === 'completed');
       const okN = runs.filter(r => r.conclusion === 'success').length, last = runs[0];
-      if (last && last.conclusion !== 'success') (file === 'slow.yml' ? warn : bad).push(`${label} 마지막 실행 ${last.conclusion}`);
+      if (last && last.conclusion !== 'success') {
+        if (file !== 'slow.yml') bad.push(`${label} 마지막 실행 ${last.conclusion}`);
+        else {
+          // 한 실행에 '느린 환경' 여덟 조각과 'Safari 스모크' 가 함께 돈다 — 어느 쪽이 깨졌는지 갈라 적는다
+          // (예전에는 느린 환경 한 조각만 깨져도 'Safari 마지막 실행 failure' 로 읽혔다)
+          let jobs = [];
+          try { jobs = gh(`repos/${REPO}/actions/runs/${last.id}/jobs?per_page=30`).jobs || []; } catch (e) { /* 아래에서 통째로 적는다 */ }
+          const badJ = jobs.filter(j => j.conclusion && !['success', 'skipped'].includes(j.conclusion));
+          const saf = badJ.filter(j => /Safari|WebKit/i.test(j.name)), slow = badJ.filter(j => !/Safari|WebKit/i.test(j.name));
+          if (!jobs.length) warn.push(`${label} 마지막 실행 ${last.conclusion}`);
+          if (slow.length) warn.push(`느린 환경 마지막 실행 — ${slow.map(j => j.name).join(' · ')} ${slow[0].conclusion}`);
+          if (saf.length) warn.push(`Safari 마지막 실행 ${saf[0].conclusion}`);
+        }
+      }
       out.push(`| ${label} | ${runs.map(r => r.conclusion === 'success' ? '🟢' : r.conclusion === 'cancelled' ? '⚪' : '🔴').join('')} | ${okN} / ${runs.length} | ${last ? `[${last.conclusion}](${last.html_url}) ${last.created_at.slice(0, 10)}` : '—'} |`);
     }
   } catch (e) { out.push(`(CI 를 읽지 못했다 — ${e.message.split('\n')[0]})`); }

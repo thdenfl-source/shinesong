@@ -26,12 +26,14 @@ export async function run(page, t) {
     const b = aipMetaStatus();
     localStorage.removeItem('airacSeen');
     const c1 = adminAiracCheck(false), c2 = adminAiracCheck(false);
+    const pubN = AIP_META.filter(m => m.aip === false).length, aipOld = aipMetaStatus().filter(m => m.aip !== false && (m.behind == null || m.behind > 0)).length;
     AIP_META.forEach((m, i) => { m.checked = save[i]; });
     toggleAdminInfo(); const w = document.getElementById('adm-wrap');
-    const r = { none: a.every(m => m.behind == null), now: b[0].behind, old: b[1].behind, c1: c1.shown, c2: c2.shown, rows: w.querySelectorAll('.adm-t tr').length, notice: /훈련 · 연습용 비공식/.test(w.textContent), airac: w.textContent.includes(cur.id) };
+    const r = { pubN, aipOld, c1old: c1.old, none: a.every(m => m.behind == null), now: b[0].behind, old: b[1].behind, c1: c1.shown, c2: c2.shown, rows: w.querySelectorAll('.adm-t tr').length, notice: /훈련 · 연습용 비공식/.test(w.textContent), airac: w.textContent.includes(cur.id) };
     w.style.display = 'none';
     return r;
   });
+  t.ok(st.pubN >= 1 && st.c1old === st.aipOld, `공개 자료(aip:false ${st.pubN}개)는 AIRAC 알림 수(${st.c1old})에서 빠진다`);
   t.ok(st.none && st.now === 0 && st.old >= 2, `확인일 — 없으면 '기록 없음' · 이번 주기 0 · 60일 전은 ${st.old}주기 지남`);
   t.ok(st.c1 === true && st.c2 === false, 'AIRAC 알림 — 주기마다 한 번만');
   t.ok(st.rows === files.length + 1 && st.notice && st.airac, `📚 창 — 자료 ${st.rows - 1}줄 · 지금 주기 · 고지`);

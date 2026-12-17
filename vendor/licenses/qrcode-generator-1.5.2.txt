@@ -1,4 +1,4 @@
-QR Code Generator for JavaScript (qrcode-generator 1.4.4)
+QR Code Generator for JavaScript (qrcode-generator 1.5.2)
 
 Copyright (c) 2009 Kazuhiko Arase
 
