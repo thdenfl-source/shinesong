@@ -36,7 +36,7 @@ export async function run(page, t) {
       const RH = readHashFile(path.join(ROOT, 'sw.js')), rix = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
       const rt = [...rix.matchAll(/<script src="(js\/[^"?]+\.js)\?v=([^"]+)"/g)];
       t.ok(RH && rt.length > 100 && rt.every(m => m[2] === RH['./' + m[1]] && RH['./' + m[1]] === crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, m[1]))).digest('hex').slice(0, 12))
-        && rix.includes(`<meta name="app-ver" content="${num}">`),
+        && new RegExp(`<meta name="app-ver" content="${num}(\\.s\\d+)?">`).test(rix),   // Flightsimulator 복사본은 자동 복사가 꼬리 .sN 을 붙인다(sync-fs.yml)
         `저장소 index.html 스크립트 ${rt.length}개 꼬리표 = sw.js HASH = 지금 파일 지문(gen-core · bump-cache 가 적는다) · 판 ${num}`);
     }
     // ── 배포본 지문 찍기(줄인 파일로 다시 셈한다) ──
