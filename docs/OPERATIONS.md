@@ -12,6 +12,11 @@
   토큰이 이미 있으면 따로 할 일은 없다(예전 자동 복사 때 넣어 둔 것).
 - (권장) Settings → General → Pull Requests → **Automatically delete head branches** 를 켠다 — 머지한 PR 브랜치가 곧바로 지워진다(남은 것은 월간 건강검진이 정리한다).
 - Actions 배포로 바꾸지 않아도 모든 것이 예전처럼 돈다 — 그때는 캐시 번호를 손으로 올린다(`node tools/bump-cache.mjs`).
+- **Flightsimulator 사이트가 멈췄을 때**: 비공개 저장소는 Actions 시간이 계정 요금제에 묶인다 — 다 쓰거나 결제가 실패하면
+  Flightsimulator CI 가 '시작하지 않음'(*recent account payments have failed or your spending limit…*)으로 빨갛게 되고,
+  무료 요금제의 비공개 저장소는 Pages 도 내려간다(자동 복사는 shinesong 쪽 Actions 라 계속 들어간다 — 코드는 최신인데 사이트만 옛 판).
+  저장소를 공개로 돌리거나 Billing 을 고친 뒤, Flightsimulator → Settings → Pages 가 켜져 있는지(Source · `main` / root) 보고
+  shinesong PR 하나를 머지하면 자동 복사가 새 커밋을 넣어 CI · 사이트 배포가 다시 돈다(복사는 늘 캐시 꼬리 `.sN` 이 바뀌어 커밋이 생긴다).
 
 ## 2. 머지하면 저절로 도는 것 (`.github/workflows/`)
 
