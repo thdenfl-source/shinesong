@@ -93,12 +93,19 @@ export async function run(page, t) {
     const reopen = async () => { await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await up(); };
     const hashedHits = () => log.map(u => '.' + u).filter(u => H1[u] || readHash()[u]);
 
-    // ① 처음 설치 — CORE · 소리는 받고 지문을 맞춰 본다 · 쓸 때 읽는 라이브러리는 받지 않는다
+    // ① 처음 설치 — CORE 는 받고 지문을 맞춰 본다 · 쓸 때 읽는 라이브러리 · 소리는 받지 않는다(개선 20)
     await p.goto(base + 'index.html'); await up();
     const r1 = await ready(`vfr-flight-v${num}.a1`);
-    const pre1 = [...CORE, ...LATER].filter(u => H1[u]);
-    t.ok(r1 && pre1.every(u => r1.ok[u] === H1[u]), `처음 설치 — 앱 파일 · 소리 ${pre1.length}개를 받아 지문이 맞는 것을 '확인됨'에 적는다 (${r1 ? Object.keys(r1.ok).length : 0}개)`);
+    const pre1 = CORE.filter(u => H1[u]);
+    t.ok(r1 && pre1.every(u => r1.ok[u] === H1[u]), `처음 설치 — 앱 파일 ${pre1.length}개를 받아 지문이 맞는 것을 '확인됨'에 적는다 (${r1 ? Object.keys(r1.ok).length : 0}개)`);
     t.ok(r1 && LAZY.every(u => !r1.keys.includes(u)) && !log.some(u => LAZY.includes('.' + u)), `쓸 때 읽는 라이브러리(${LAZY.length}개 · 약 2MB)는 설치 때 받지 않는다`);
+    t.ok(r1 && LATER.length > 4 && LATER.every(u => !r1.keys.includes(u)) && !log.some(u => LATER.includes('.' + u)), `소리 ${LATER.length}개(기종 여덟 것)는 설치 때 받지 않는다`);
+    // 소리 미리 받기 — 지금 기종 소리 둘 · APU · PA 만 받아 지문을 맞춰 담는다(16-sound.js sndWarm — 자동 검사에서는 저절로 하지 않아 여기서 부른다)
+    await settled(`vfr-flight-v${num}.a1`);
+    const warm = await p.evaluate(async () => ({ list: sndWarmList().map(u => './' + u), got: (await sndWarm()).length }));
+    const okW = await p.evaluate(async n => { const r = await (await caches.open(n)).match('./__hash.json'); return r ? r.json() : {}; }, `vfr-flight-v${num}.a1`);
+    t.ok(warm.got === warm.list.length && warm.list.length >= 3 && warm.list.length < LATER.length && warm.list.every(u => LATER.includes(u) && okW[u] === H1[u]),
+      `소리 미리 받기 — 지금 기종 것 ${warm.list.length}개만 받아 담는다(소리 전체 ${LATER.length}개 · ${warm.list.map(u => u.slice(9)).join(' · ')})`);
     t.eq(await p.evaluate(() => _diagVer()), `v${num}.a1`, '🩺 진단 · 💡 건의사항의 판 번호는 <meta name="app-ver"> 에서(꼬리표는 이제 지문)');
 
     // ② 파일 하나만 바뀐 새 판 — 그 파일만 받고 나머지는 옛 캐시에서 옮긴다

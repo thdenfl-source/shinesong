@@ -29,9 +29,11 @@
     });
   }
   // 주기마다 한 번 — 확인일이 없거나 지난 주기 것이 있으면 알린다(force — 검사 · 창에서 바로)
+  // 이번 AIRAC 주기에 확인되지 않은 AIP 자료(확인일 없음 · 지난 주기) — 공개 자료(aip:false)는 AIRAC 주기와 무관
+  //   주기 알림 · 🧰 도구 메뉴의 ⚠ 수 · CI 노란 경고(tools/check-airdata.mjs — 같은 셈)가 이것을 쓴다(개선 17)
+  function aipMetaOld(t) { return aipMetaStatus(t).filter(m => m.aip !== false && (m.behind == null || m.behind > 0)); }
   function adminAiracCheck(force) {
-    const cur = airacAt(), st = aipMetaStatus();
-    const old = st.filter(m => m.aip !== false && (m.behind == null || m.behind > 0));   // 공개 자료(aip:false)는 AIRAC 주기와 무관
+    const cur = airacAt(), old = aipMetaOld();
     if (!old.length) return { cur, old: 0 };
     if (!force) {
       if (lsJson('airacSeen', '') === cur.id) return { cur, old: old.length, shown: false };
@@ -344,7 +346,8 @@
   try {
     if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && !TOOLS.some(t => t[1] === 'toggleTrainLog')) {
       const i = Math.max(0, TOOLS.findIndex(t => t[1] === 'toggleDiag'));
-      TOOLS.splice(i, 0, ['📒 훈련 기록부', 'toggleTrainLog'], ['📚 항공 자료 · 고지', 'toggleAdminInfo']);
+      const nOld = aipMetaOld().length;   // 이번 주기에 확인 안 된 AIP 자료가 있으면 메뉴에 ⚠ 수(개선 17)
+      TOOLS.splice(i, 0, ['📒 훈련 기록부', 'toggleTrainLog'], [`📚 항공 자료 · 고지${nOld ? ` ⚠${nOld}` : ''}`, 'toggleAdminInfo']);
     }
   } catch (e) { _swallow(e); }
   try { appRegister({ toggleTrainLog, toggleAdminInfo }); } catch (e) { _swallow(e); }
@@ -356,5 +359,5 @@
     setTimeout(() => { try { adminBackupRemind(false); } catch (e) { _swallow(e); } }, 7000);
     try { adminInstallHint(false); } catch (e) { _swallow(e); }
   }, 9000);
-  Object.assign(self, { airacAt, aipMetaStatus, adminAiracCheck, notamFreshness, _notamBtnMark, toggleAdminInfo, tlogList, tlogAdd, tlogOnePage, tlogOpenFlight, tlogDelete, tlogFilter, tlogCsv, tlogReport, _tlogRender, toggleTrainLog, BACKUP_KEY, adminStandalone, adminIsIos, BACKUP_CNT_KEY, backupStatus, adminBackupRemind, adminInstallHint });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
+  Object.assign(self, { airacAt, aipMetaStatus, aipMetaOld, adminAiracCheck, notamFreshness, _notamBtnMark, toggleAdminInfo, tlogList, tlogAdd, tlogOnePage, tlogOpenFlight, tlogDelete, tlogFilter, tlogCsv, tlogReport, _tlogRender, toggleTrainLog, BACKUP_KEY, adminStandalone, adminIsIos, BACKUP_CNT_KEY, backupStatus, adminBackupRemind, adminInstallHint });   // 내놓는 이름 — 다른 파일 · 검사 · 화면이 쓴다(tools/scope-wrap.mjs 가 고친다)
 })();
