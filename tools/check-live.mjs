@@ -58,8 +58,8 @@ for (const page of ['index.html', 'remote.html']) {
   say(tags.length > 0 && !bad.length && (!HASH || meta === ver), `${page} 스크립트 ${tags.length}개 꼬리표 ${HASH ? '= 파일마다 내용 지문' : '?v=' + ver}${HASH ? ` · 판 ${meta || '(없음)'}` : ''}${bad.length ? ` — 다른 것 ${bad.length}개(${bad.slice(0, 3).join(' · ')})` : ''}`);
 }
 const listOf = name => { const b = sw.match(new RegExp(`const ${name}\\s*=\\s*\\[([\\s\\S]*?)\\n\\];`)); return b ? [...b[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]) : []; };
-const pre = [...new Set([...listOf('CORE'), ...listOf('LATER')])];      // 설치 때 담는 것
-const files = [...new Set([...pre, ...listOf('LAZY')])];                 // + 쓸 때 담는 라이브러리
+const pre = [...new Set(listOf('CORE'))];                                 // 설치 때 담는 것
+const files = [...new Set([...pre, ...listOf('LATER'), ...listOf('LAZY')])];   // + 쓸 때 담는 소리 · 라이브러리(설치 때 받지 않는다 — sw.js LATER 설명)
 const miss = [], wrong = [];
 for (let i = 0; i < files.length; i += 8) {
   await Promise.all(files.slice(i, i + 8).map(async f => {
@@ -96,7 +96,7 @@ if (chromium) {
     say(up && got.length > 0 && got.every(([src, v]) => v === want1(src)), `앱이 뜬다(스크립트 ${got.length}개 · 꼬리표 ${HASH ? '파일마다 지문' : '?v=' + ver})`);
     // 오프라인 캐시 — 서비스 워커가 새 이름으로 파일을 다 받는다(인터넷 없이 여는 길)
     let cache = 0, okN = 0;
-    for (let k = 0; k < 80; k++) {   // 4분까지(3초마다) — 큰 파일(소리 · 지도 자료)은 뒤에 받는다
+    for (let k = 0; k < 80; k++) {   // 4분까지(3초마다) — 큰 파일(지도 자료)은 뒤에 받는다
       [cache, okN] = await page.evaluate(async name => {
         if (!navigator.serviceWorker || !window.caches) return [-1, 0];
         if (!(await caches.has(name))) return [0, 0];
@@ -106,7 +106,7 @@ if (chromium) {
       if (cache < 0 || (cache >= Math.floor(pre.length * 0.95) && (!HASH || okN))) break;
       await sleep(3000);
     }
-    say(cache >= Math.floor(pre.length * 0.95), `오프라인 캐시 ${seen} — 받은 파일 ${Math.max(0, cache)}/${pre.length}(쓸 때 받는 라이브러리 ${files.length - pre.length}개 빼고)${cache < 0 ? ' (서비스 워커 없음)' : ''}`);
+    say(cache >= Math.floor(pre.length * 0.95), `오프라인 캐시 ${seen} — 받은 파일 ${Math.max(0, cache)}/${pre.length}(쓸 때 받는 소리 · 라이브러리 ${files.length - pre.length}개 빼고)${cache < 0 ? ' (서비스 워커 없음)' : ''}`);
     // 관리 1 — 서비스 워커가 받은 파일의 지문을 맞춰 보고 '확인됨'에 적었는지(다음 배포에서는 이것들을 받지 않고 옮긴다)
     if (HASH) { const want = pre.filter(f => HASH['./' + f]).length; say(okN >= Math.floor(want * 0.95), `오프라인 캐시 지문 확인 ${okN}/${want}`); }
     // 📱 기기 화면
