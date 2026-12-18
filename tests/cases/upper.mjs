@@ -227,9 +227,10 @@ export async function run(page, t) {
     const ok = () => { const s = st(), wr = document.getElementById('ovhd-wrap').getBoundingClientRect(); if (!s) return false; const r = s.getBoundingClientRect(); return r.width > wr.width * 0.9 || r.height > wr.height * 0.9; };
     const o = { start: ok() };
     st().style.transform = 'translate(0px, 0px) scale(0.001)'; o.broken = ok(); o.fit = await until(ok);
-    st().remove(); o.rebuilt = await until(() => ok() && !!document.querySelector('#ovhd-stage [data-ov]'));
+    st().remove(); o.rebuilt = await until(() => ok() && !!document.querySelector('#ovhd-stage [data-ov]'), 15000);   // 다시 만들기도 앱 박자 — 바쁘면 5초로 모자랐다(flaky.md)
     // 다시 만든 뒤에도 한 번 누르면 한 번만 바뀐다(손 입력이 두 번 걸리지 않는다)
     const el = document.querySelector('#ovhd-stage [data-ov="pitotHeat"]') || document.querySelector('#ovhd-stage [data-ov]');
+    if (!el) { selectPanel('right', 'map'); return o; }   // 못 다시 만들었으면 예외 대신 표의 rebuilt:false 로 알린다
     const id = el.dataset.ov, v0 = ovhdGet(id), r = el.getBoundingClientRect(), ev = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.25, pointerId: 1 };
     el.dispatchEvent(new PointerEvent('pointerdown', ev)); el.dispatchEvent(new PointerEvent('pointerup', ev)); await w(50);
     o.once = ovhdGet(id) !== v0; ovhdSet(id, v0);
