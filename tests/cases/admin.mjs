@@ -26,13 +26,14 @@ export async function run(page, t) {
     const b = aipMetaStatus();
     localStorage.removeItem('airacSeen');
     const c1 = adminAiracCheck(false), c2 = adminAiracCheck(false);
-    const pubN = AIP_META.filter(m => m.aip === false).length, aipOld = aipMetaStatus().filter(m => m.aip !== false && (m.behind == null || m.behind > 0)).length;
+    const pubN = AIP_META.filter(m => m.aip === false).length, aipOld = aipMetaStatus().filter(m => m.aip !== false && (m.behind == null || m.behind > 0)).length, oldN = aipMetaOld().length;
     AIP_META.forEach((m, i) => { m.checked = save[i]; });
     toggleAdminInfo(); const w = document.getElementById('adm-wrap');
-    const r = { pubN, aipOld, c1old: c1.old, none: a.every(m => m.behind == null), now: b[0].behind, old: b[1].behind, c1: c1.shown, c2: c2.shown, rows: w.querySelectorAll('.adm-t tr').length, notice: /훈련 · 연습용 비공식/.test(w.textContent), airac: w.textContent.includes(cur.id) };
+    const r = { pubN, aipOld, oldN, c1old: c1.old, none: a.every(m => m.behind == null), now: b[0].behind, old: b[1].behind, c1: c1.shown, c2: c2.shown, rows: w.querySelectorAll('.adm-t tr').length, notice: /훈련 · 연습용 비공식/.test(w.textContent), airac: w.textContent.includes(cur.id) };
     w.style.display = 'none';
     return r;
   });
+  t.ok(st.oldN === st.aipOld, `aipMetaOld — 이번 주기에 확인 안 된 AIP 자료 ${st.oldN}개(주기 알림 · 메뉴 ⚠ · CI 노란 경고가 같은 셈 — 개선 17)`);
   t.ok(st.pubN >= 1 && st.c1old === st.aipOld, `공개 자료(aip:false ${st.pubN}개)는 AIRAC 알림 수(${st.c1old})에서 빠진다`);
   t.ok(st.none && st.now === 0 && st.old >= 2, `확인일 — 없으면 '기록 없음' · 이번 주기 0 · 60일 전은 ${st.old}주기 지남`);
   t.ok(st.c1 === true && st.c2 === false, 'AIRAC 알림 — 주기마다 한 번만');
@@ -108,11 +109,13 @@ export async function run(page, t) {
     r.hint = adminInstallHint(true) && !!document.getElementById('inst-hint');
     document.querySelector('#inst-hint [data-ih]').click(); r.hintGone = !document.getElementById('inst-hint') && JSON.parse(localStorage.getItem('installHintSeen'));
     r.tools = TOOLS.some(x => x[1] === 'toggleTrainLog') && TOOLS.some(x => x[1] === 'toggleAdminInfo');
+    const admT = TOOLS.find(x => x[1] === 'toggleAdminInfo'), n0 = aipMetaOld().length;   // 개선 17 — 확인 안 된 자료가 있으면 메뉴에 ⚠ 수
+    r.toolMark = n0 ? admT[0].endsWith(` ⚠${n0}`) : !/⚠/.test(admT[0]);
     localStorage.removeItem('trainLog'); localStorage.removeItem('installHintSeen');
     return r;
   });
   t.ok(bk.never && bk.nag, '백업 알림 — 한 적 없고 새 기록이 있으면 하루 한 번');
   t.ok(bk.inExport && bk.stamped, '전체 백업 — 기록부가 들어가고 백업 시각을 적는다');
   t.ok(bk.row && bk.label && /전체 백업: \d{4}-\d\d-\d\d/.test(bk.st) && /저장 보존/.test(bk.st) && bk.jump, `⚙ 설정 — 기록 · 자료 줄 · '전체 백업' · 상태 (${bk.st.slice(0, 70)})`);
-  t.ok(bk.hint && bk.hintGone && bk.tools, '홈 화면 안내 — 띄우고 닫으면 다시 안 띄운다 · 🧰 메뉴에 두 항목');
+  t.ok(bk.hint && bk.hintGone && bk.tools && bk.toolMark, '홈 화면 안내 — 띄우고 닫으면 다시 안 띄운다 · 🧰 메뉴에 두 항목(항공 자료는 확인 안 된 수 ⚠)');
 }

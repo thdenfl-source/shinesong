@@ -329,3 +329,25 @@ frameOn('sysSnd', () => { const now = performance.now(), dt = Math.min(0.5, (now
 //   돌아오면 소리를 켜 둔 경우에만 다시 낸다(00-sched.js appOnHide · appOnShow)
 appOnHide(() => { try { if (_snd && _snd.ctx && _snd.ctx.state === 'running') { _snd._visSusp = true; _snd.ctx.suspend(); } } catch (e) { _swallow(e); } });
 appOnShow(() => { try { if (_snd && _snd._visSusp) { _snd._visSusp = false; _snd.ctx.resume().catch(e => _swallow(e)); } } catch (e) { _swallow(e); } });   // 공용 장치라 소리를 꺼 두었어도 다시 켠다(경고음 · 신호음)
+
+// ── 소리 미리 받기(개선 20) — 서비스 워커는 설치 때 소리를 받지 않는다(sw.js LATER · 기종 여덟 것 1.4MB) ──
+//   앱이 뜬 뒤 쉬는 틈에 지금 기종의 엔진 소리 둘 · APU · PA SIREN/TRILL 만 받아 둔다 — 받는 길에 서비스 워커가 지문을 맞춰 캐시에 담으므로
+//   한 번 연 기종은 인터넷 없이도 소리가 난다(다른 기종까지 미리 받으려면 🩺 진단 기록 '오프라인 준비').
+//   서비스 워커가 없거나(처음 연 탭 · 지원 안 함) 데이터 절약 모드면 받지 않는다 · 자동 검사(웹드라이버)에서는 저절로 하지 않는다(검사가 sndWarm 을 부른다)
+const SND_WARM_MS = 8000;
+function sndWarmList() {
+  const pa = typeof PA_FILES !== 'undefined' ? Object.values(PA_FILES) : [];   // 19-lower.js(이 파일보다 늦게 읽힌다)
+  return [...new Set([...Object.values(sndFiles()), APU_FILE, ...pa])];
+}
+async function sndWarm() {
+  const got = [];
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return got;
+  for (const u of sndWarmList()) {
+    try { const r = await fetch(u); if (r && r.ok) { await r.arrayBuffer(); got.push(u); } } catch (e) { _swallow(e); }
+  }
+  return got;
+}
+appReady(() => {
+  if (navigator.webdriver || (navigator.connection && navigator.connection.saveData)) return;
+  setTimeout(() => (self.requestIdleCallback || (f => f()))(() => { sndWarm(); }), SND_WARM_MS);
+});

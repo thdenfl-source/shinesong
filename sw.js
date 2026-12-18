@@ -1,6 +1,6 @@
 // VFR Flight Sim — Service Worker
 // 버전을 올리면 캐시가 갱신됩니다
-const CACHE = 'vfr-flight-v1040';
+const CACHE = 'vfr-flight-v1043';
 const TILE_CACHES = ['vfr-sat-tiles', 'vfr-dem-tiles', 'vfr-tiles'];
 // 관리 1 — 바뀐 파일만 받는다. 파일마다 내용 지문(SHA-256 앞 12자)을 여기에 적는다(tools/content-hash.mjs — 저장소는 gen-core · bump-cache 가,
 //   배포본은 stamp-cache 가 줄인 파일로 다시 적는다 · null 이면 예전처럼 다 받는다). 새 판을 담을 때 지문이 같은 파일은 옛 캐시에서 옮기고
@@ -68,7 +68,8 @@ const HASH = {
   "./js/09g-cdu-cl-ctl.js": "473570c50fb5",
   "./js/09h-cdu-home-perf.js": "93fa80e68324",
   "./js/09i-cdu-afld.js": "853904944702",
-  "./js/09b-cdu-screens.js": "c7ab8424840a",
+  "./js/09o-cdu-audio-rows.js": "b904075d7517",
+  "./js/09b-cdu-screens.js": "3f307bd2d132",
   "./js/09j-cdu-gtc.js": "5c3a713428d9",
   "./js/09k-cdu-gtc2.js": "68d7482c2083",
   "./js/09l-cdu-map.js": "29cb6f6b28cb",
@@ -97,7 +98,7 @@ const HASH = {
   "./js/15a-heli3d-draw.js": "a6162692f9d4",
   "./js/15b-ckpit.js": "8b7176a37279",
   "./js/15d-outview.js": "7a229564c42a",
-  "./js/16-sound.js": "b6dd8aa1d9ff",
+  "./js/16-sound.js": "90e806a03e87",
   "./js/16b-sndfx.js": "2b048f2ef723",
   "./js/17-upper.js": "def6298828b5",
   "./js/18-system.js": "630eb628edcd",
@@ -119,7 +120,8 @@ const HASH = {
   "./js/29b-storm.js": "0b6aa9df2917",
   "./js/29c-sky.js": "b8c4364d8bfa",
   "./js/30-scenario.js": "d1ed5403b2d9",
-  "./js/31-help.js": "e883aa066be1",
+  "./js/31a-help-news.js": "a744b16bed59",
+  "./js/31-help.js": "5efcbed07c7b",
   "./js/31b-help-guide.js": "fbbb670b5837",
   "./js/31c-help-guide2.js": "229dcae7bea3",
   "./js/31d-help-guide3.js": "40e6f6c5e928",
@@ -143,7 +145,7 @@ const HASH = {
   "./js/32-callout.js": "1b87e03a5160",
   "./js/33-train4.js": "37037fb50500",
   "./js/33c-tfcapt.js": "11545e702440",
-  "./js/34-infra.js": "227663e8d6a6",
+  "./js/34-infra.js": "b0849bf86e93",
   "./js/35-kuhgrip.js": "de9732bf7bf3",
   "./js/36-kuhsys.js": "4615965a7f77",
   "./js/36a-fire.js": "05faaa74194a",
@@ -207,14 +209,15 @@ const HASH = {
   "./js/75-md500.js": "a87506c791a2",
   "./js/58-help-qr.js": "5c9096b35b98",
   "./js/59-tapzoom.js": "03543698b848",
-  "./js/61-admin.js": "653d86fd9a7d",
+  "./js/61-admin.js": "77f8da593b9b",
   "./js/64-gl3d.js": "9a79b53b09f2",
   "./js/65-find.js": "66b1ac93a734",
   "./js/66-gnss.js": "a1a9e874c30d",
   "./js/67-offline.js": "b6447e9570a6",
   "./js/69-wire.js": "34ac84486415",
   "./js/69b-obst.js": "61b9f29a922a",
-  "./js/70-team.js": "8a59cb0fd3f0",
+  "./js/70b-team-coord.js": "2d77b9f8c897",
+  "./js/70-team.js": "448e4cf9e4cd",
   "./js/71-devscr.js": "8b67502be6fd",
   "./js/72-radio.js": "b51b01255787",
   "./js/73-feedback.js": "3cee9f6ad0d8",
@@ -314,6 +317,7 @@ const CORE  = [
   './js/09g-cdu-cl-ctl.js',
   './js/09h-cdu-home-perf.js',
   './js/09i-cdu-afld.js',
+  './js/09o-cdu-audio-rows.js',
   './js/09b-cdu-screens.js',
   './js/09j-cdu-gtc.js',
   './js/09k-cdu-gtc2.js',
@@ -365,6 +369,7 @@ const CORE  = [
   './js/29b-storm.js',
   './js/29c-sky.js',
   './js/30-scenario.js',
+  './js/31a-help-news.js',
   './js/31-help.js',
   './js/31b-help-guide.js',
   './js/31c-help-guide2.js',
@@ -460,6 +465,7 @@ const CORE  = [
   './js/67-offline.js',
   './js/69-wire.js',
   './js/69b-obst.js',
+  './js/70b-team-coord.js',
   './js/70-team.js',
   './js/71-devscr.js',
   './js/72-radio.js',
@@ -483,9 +489,10 @@ const LAZY = [
   './vendor/pdf.worker.min.js',
 ];
 
-// 나중에 담는 큰 파일(효율 3) — 소리(MP3 1.4MB · tools/sounds/encode.mjs). 앱 파일(CORE)을 다 담은 뒤 둘씩 차례로 담는다
-//   (처음 열 때 소리가 앱 스크립트와 회선을 다투지 않게). 설치(install) 안에서 끝까지 담으므로 오프라인에서도 그대로 있다.
-//   소리는 소리를 켤 때 그 기종 것 둘만 받는다(16-sound.js) — 여기서는 오프라인을 위해 미리 담아 둘 뿐이다 · 목록은 tools/gen-core.mjs 가 만든다
+// 소리(효율 3 · 개선 20) — MP3 1.4MB(tools/sounds/encode.mjs) · 목록은 tools/gen-core.mjs 가 만든다.
+//   설치 때 받지 않는다(옛 캐시에 지문이 같은 것이 있으면 옮길 뿐 — LAZY 와 같다): 기종이 여덟이라 다 받으면 1.4MB 인데 쓰는 것은 한 기종 것뿐이다.
+//   앱이 뜬 뒤 쉬는 틈에 지금 기종 소리 둘 · APU · PA 를 받아 둔다(16-sound.js sndWarm — 받는 길에 이 일꾼이 지문을 맞춰 담는다) →
+//   한 번 연 기종은 인터넷 없이도 소리가 난다 · 모든 기종을 미리 받으려면 🩺 진단 기록 '오프라인 준비'(offlinePrepare — 이 목록까지)
 const LATER = [
   './sounds/apu-run.mp3',
   './sounds/as565-flight.mp3',
@@ -530,7 +537,7 @@ self.addEventListener('install', e => {
           const r = await (await caches.open(from[u])).match(u);
           if (r) { await c.put(u, r); ok[u] = HASH[u]; moved++; return; }
         }
-        if (lazy) return;                                  // 쓸 때 읽는 라이브러리 — 옛 캐시에 없으면 지금 받지 않는다
+        if (lazy) return;                                  // 쓸 때 읽는 라이브러리 · 소리 — 옛 캐시에 없으면 지금 받지 않는다
         const res = await fetch(new Request(u, { cache: 'reload' }));
         if (!res || !res.ok) return;
         if (HASH && HASH[u] && await _hex12(await res.clone().arrayBuffer()) === HASH[u]) ok[u] = HASH[u];
@@ -539,7 +546,7 @@ self.addEventListener('install', e => {
     };
     await Promise.all(CORE.map(u => put(u)));
     await Promise.all(LAZY.map(u => put(u, true)));
-    for (let i = 0; i < LATER.length; i += 2) await Promise.all(LATER.slice(i, i + 2).map(u => put(u)));
+    await Promise.all(LATER.map(u => put(u, true)));      // 소리 — 옛 캐시에서 옮기기만(위 LATER 설명)
     // 이 판이 옛 캐시에서 옮긴 것 · 새로 받은 것(검사 · 진단이 본다) — '확인됨'보다 먼저 캐시에 적는다:
     //   메모리(self.__got)에만 두면 일꾼이 쉬다 다시 뜨거나 설치가 끝나기 전에 물으면 비어 있었다(관리 A · tests/flaky.md)
     await c.put(GOT_KEY, new Response(JSON.stringify({ moved, got }), { headers: { 'content-type': 'application/json' } }));
