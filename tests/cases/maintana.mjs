@@ -39,11 +39,12 @@ export async function run(page, t) {
       mtHlPick('fu'); await raf(); out.fu3 = [...q('.m3-list span')].map(e => e.textContent).filter(t => /^(FWD|FT1|FT2|AFT|F5) 셀|EXT AUX/.test(t)).length;
       mtHlPick('oil'); await raf(); const ob = [...q('.m3-list button')]; out.oil3 = ob.length; (ob.find(b => /MAIN P/.test(b.textContent)) || {}).click?.(); await raf(); out.oilI = (document.getElementById('mt-3d-info-hl') || {}).textContent || ''; mtHlPick('e1'); await raf();
       out.hyB = !!q('[data-mt="hl:v3:sys-hy"]').length; mtHlPick('hy'); await raf(); const hb = [...q('.m3-list button')]; out.hy3 = hb.length; out.hyT = [...q('.mt-card h3')].some(h => /유압 부위/.test(h.textContent)); (hb.find(b => /1 HYD PUMP/.test(b.textContent)) || {}).click?.(); await raf(); out.hyI = (document.getElementById('mt-3d-info-hl') || {}).textContent || ''; mtHlPick('e1'); await raf();
+      out.elB = !!q('[data-mt="hl:v3:sys-el"]').length; mtHlPick('el'); await raf(); const eb = [...q('.m3-list button')]; out.el3 = eb.length; out.elT = [...q('.mt-card h3')].some(h => /전기 부위/.test(h.textContent)); (eb.find(b => /1 GEN/.test(b.textContent)) || {}).click?.(); await raf(); out.elI = (document.getElementById('mt-3d-info-hl') || {}).textContent || ''; mtHlPick('e1'); await raf();
       return out;
     });
     t.ok(h.cards === 10 && /주의|초과|관찰/.test(h.e1) && h.cal > 0 && h.map >= 10 && h.an === 1 && h.det >= 4, `🏥 기체 건강 — 계통 카드 10 · 1번 엔진 '${h.e1}' · 달력 · 호기 × 계통 · 이상 점수 · 자세히 그림 ${h.det}`);
 
-    t.ok(h.c3 && h.s3 >= 5 && /1번/.test(h.i3) && h.v3 && h.dt3 >= 17 && h.fu3 === 7 && h.oil3 >= 10 && /50 psi/.test(h.oilI) && h.hyB && h.hyT && h.hy3 >= 8 && /2,200 psi/.test(h.hyI), `🚁 입체 기체 — 1번 엔진 센서 ${h.s3} · 구동계 ${h.dt3} · 연료 셀 · 보조탱크 ${h.fu3} · 오일 ${h.oil3} '${h.oilI.slice(0, 50)}' · 유압 ${h.hy3} '${h.hyI.slice(0, 50)}' · 고른 센서 '${h.i3.slice(0, 60)}'`);
+    t.ok(h.c3 && h.s3 >= 5 && /1번/.test(h.i3) && h.v3 && h.dt3 >= 17 && h.fu3 === 7 && h.oil3 >= 10 && /50 psi/.test(h.oilI) && h.hyB && h.hyT && h.hy3 >= 8 && /2,200 psi/.test(h.hyI) && h.elB && h.elT && h.el3 >= 8 && /108 ~ 118 V/.test(h.elI), `🚁 입체 기체 — 1번 엔진 센서 ${h.s3} · 구동계 ${h.dt3} · 연료 셀 · 보조탱크 ${h.fu3} · 오일 ${h.oil3} '${h.oilI.slice(0, 50)}' · 유압 ${h.hy3} '${h.hyI.slice(0, 50)}' · 전기 ${h.el3} '${h.elI.slice(0, 40)}' · 고른 센서 '${h.i3.slice(0, 60)}'`);
 
     // ── 3 🔧 정비 기록 — mtMx 에 저장 · 정비 앞뒤 견줌 · 엔진 추세 그림에도 ──
     const m = await p.evaluate(async () => {
