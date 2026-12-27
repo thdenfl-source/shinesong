@@ -133,6 +133,21 @@ export async function run(page, t) {
   t.ok(P.w1 === 'INACTIVE' && P.w2 === '' && P.m1.includes('#1 MSP INACTIVE') && !P.altIn && P.alt2, `AMS 3.2 — FD SELECT 2 쪽 MSP 만(${P.w1} · ${P.m1})`);
   t.ok(P.vs32 === 500 && P.vs51 === '1200:true' && P.vsMin === 500, `ALTP — AMS 3.2 500fpm · AMS 5.1 max(500, VS) ${P.vs51} · 느리면 ${P.vsMin}`);
 
+  // ── 6b BC — LOC 에만 백코스가 있다(VOR 은 CRS 를 돌려 VAP) · 팬더 · CN-235 와 같게 ──
+  await reset();
+  const BC = await page.evaluate(() => {
+    const o = {}, src0 = navSrc, R = navRadios.NAV1, loc0 = R.loc;
+    const bcm = () => { s92a.pg[1] = 'BC'; s92MspKey(1, 'B', 0); };
+    if (navApOn) toggleNavAp(); navArmed = false; navBcOn = false;   // 앞 칸에서 남은 NAV 무장을 비운다
+    navSrc = 'NAV1'; R.loc = false; bcm(); o.vor = navBcOn || navApOn || navArmed;
+    R.loc = true; bcm(); o.loc = navBcOn && (navApOn || navArmed);
+    R.loc = false; o.noFlip = !!navBcOn;   // 걸린 채 VOR 로 바꿔 넣으면 — 코스를 뒤집지 않는다(01b navApBankTarget)
+    const L = activeCourseLine(); o.same = !L || Math.abs(navApBankTarget() - (navBcOn = false, navApBankTarget())) < 0.01;
+    afcsReleaseAll(); navBcOn = false; navSrc = src0; R.loc = loc0; s92MspHard(1, 'CRUS');
+    return o;
+  });
+  t.ok(!BC.vor && BC.loc && BC.noFlip && BC.same, `BC — VOR 에서는 안 걸림 · LOC 에서 걸림 · 걸린 채 VOR 로 바꿔도 코스를 뒤집지 않음(${JSON.stringify(BC)})`);
+
   // ── 7 TEST — 땅에서만 · ACCL NULL · PFLT BIT ──
   await reset();
   const B = await page.evaluate(() => {

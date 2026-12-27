@@ -55,7 +55,8 @@ function _navShipBank(L) {
 function navApBankTarget() {
   let L = activeCourseLine();
   // 백코스 — 국(LOC 안테나)을 지나는 같은 선을 반대로(전방 코스 + 180°) 따라간다. HSI 는 그대로 전방 코스
-  if (L && navBcOn && navSrc !== 'FMS') L = { from: destPoint(L.to[0], L.to[1], L.crs, 100), to: L.to, crs: normA(L.crs + 180) };
+  //   LOC 일 때만(VOR 에는 백코스가 없다 — B/C 가 걸린 채 VOR 로 바꿔 넣어도 코스를 뒤집지 않는다)
+  if (L && navBcOn && navSrc !== 'FMS' && navRadios[navSrc] && navRadios[navSrc].loc) L = { from: destPoint(L.to[0], L.to[1], L.crs, 100), to: L.to, crs: normA(L.crs + 180) };
   if (!L) { _navDirectTo = false; return 0; }
   if (_navShipTacan()) return _navShipBank(L);
   const crs = courseCrsHere(L);    // 현재 위치에서 본 코스 방위(대권 보정)

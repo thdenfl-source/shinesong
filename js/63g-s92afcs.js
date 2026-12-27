@@ -461,6 +461,9 @@
   }
   function s92AfcsBc() {
     if (navBcOn) { navBcOn = false; if (navApOn) toggleNavAp(); else navArmed = false; return; }
+    // 백코스는 LOC 에만 있다 — VOR 은 CRS 를 가려는 방향으로 맞추면 되므로 BC 를 받지 않는다(팬더 · CN-235 와 같게)
+    const R = _s9cT(() => navRadios[navSrc === 'FMS' ? 'NAV1' : navSrc], null);
+    if (!(R && R.loc)) { _s9cToast('BC — LOC 주파수일 때만 겁니다(VOR 은 CRS 를 가려는 방향으로 맞추고 VAP)', 'warn', 2500); return; }
     s92a.vap = false; if (navSrc === 'FMS') setNavSrc('NAV1');
     if (gsOn || gsArmed) toggleGs();
     if (!navApOn && !navArmed) navCplPush();
