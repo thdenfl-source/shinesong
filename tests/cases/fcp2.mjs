@@ -42,22 +42,28 @@ export async function run(page, t) {
     navSrc = 'FMS'; obsOn = false; rnp = 1.0;
     pushWP({ ident: 'NAVT', lat: S.lat + 0.3, lon: S.lon }); selectWP(S.wps.length - 1); updateNav();
     const crs = activeCrs();
+    //   코스 0.5NM 오른쪽(RNP 안)에서 — 90° 는 코스에서 멀어지는 쪽이라 무장만(코스 쪽으로 90° 면 RNP 안에서 결합한다 — 검사 'NAV 무장 → 결합')
+    const side = (on) => { if (on) { side.p = [S.lat, S.lon]; const q = destPoint(S.lat, S.lon, normA(crs + 90), 0.5); S.lat = q[0]; S.lon = q[1]; } else { [S.lat, S.lon] = side.p; } updateNav(); };
+    side(true);
     S.hdg = normA(crs + 90); document.getElementById('fks-navd').click();
     o.nav1 = { armed: navArmed, on: navApOn, fmaArm: fma().includes('NAV') };
     S.hdg = normA(crs + 20); navArmStep();
     o.nav2 = { armed: navArmed, on: navApOn };
+    side(false);
     document.getElementById('fks-navd').click(); o.navOff = !navApOn;
     // 코스선에서 RNP 보다 멀면(기수는 맞아도) 무장
     rnp = 0.1; const [la, lo] = destPoint(S.lat, S.lon, normA(crs + 90), 2); const sl = S.lat, so = S.lon; S.lat = la; S.lon = lo; updateNav();
     S.hdg = crs; document.getElementById('fks-navd').click(); o.navFar = navArmed && !navApOn; navArmed = false; S.lat = sl; S.lon = so; rnp = 1.0;
     // ⑧ NAV · HDG 는 같은 롤 축 — 함께 켜지지 않는다
-    //   HDG 를 건 채 NAVD 를 무장(코스에서 90°)하면 HDG(녹) + NAV 무장(흰) · 코스를 잡으면 HDG 가 꺼지고 NAVD 만
+    //   HDG 를 건 채 NAVD 를 무장(코스에서 멀어지는 90°)하면 HDG(녹) + NAV 무장(흰) · 코스를 잡으면 HDG 가 꺼지고 NAVD 만
     const lit = k => { fcpsSync(); const c = document.querySelector(`#fcp-simple [data-k="${k}"]`) || document.getElementById('fks-' + k); return !!(c && c.classList.contains('on')); };
     if (!hdgSelOn) fcpSync('hdg');
+    side(true);
     S.hdg = normA(crs + 90); document.getElementById('fks-navd').click();
     o.ex1 = { hdg: hdgSelOn, arm: navArmed, nav: navApOn, litH: lit('hdg'), litN: lit('navd') };
     S.hdg = normA(crs + 20); navArmStep();
     o.ex2 = { hdg: hdgSelOn, nav: navApOn, litH: lit('hdg'), litN: lit('navd'), fmaNav: fma().includes('NAV') };
+    side(false);
     // NAV 중에 다른 길로 HDG 를 켜도(시뮬 한 박자 지나면) 둘이 함께 남지 않는다
     { const run = S.running, lt = S.lastT; S.running = true; S.lastT = null; hdgSelOn = true; let T = performance.now(); simStep(T, true); T += 50; simStep(T, true);
       o.ex3 = { hdg: hdgSelOn, nav: navApOn, litH: lit('hdg') }; S.running = run; S.lastT = lt; }
@@ -82,7 +88,7 @@ export async function run(page, t) {
   t.ok(/^OFF/.test(r.offTxt), `0 까지 돌리면 OFF (${r.offTxt})`);
   t.ok(r.baro1 === 1013.25 && r.baro2 === 1005, `BARO 누름 — STD(${r.baro1}) ⇄ 앞의 QNH(${r.baro2})`);
   t.ok(r.arm && r.vsOnly, 'ALT.A 가는 중 VS 를 누르면 ALT 무장만 거두고 VS 로(승강률 그대로)');
-  t.ok(r.nav1.armed && !r.nav1.on && r.nav1.fmaArm && !r.nav2.armed && r.nav2.on && r.navOff, `NAVD CPL — 코스에서 90° 면 무장(흰 NAV) · 20° 로 들어오면 결합 · 누르면 해제 (${JSON.stringify(r.nav1)} → ${JSON.stringify(r.nav2)})`);
+  t.ok(r.nav1.armed && !r.nav1.on && r.nav1.fmaArm && !r.nav2.armed && r.nav2.on && r.navOff, `NAVD CPL — 코스에서 멀어지는 90° 면 무장(흰 NAV) · 20° 로 들어오면 결합 · 누르면 해제 (${JSON.stringify(r.nav1)} → ${JSON.stringify(r.nav2)})`);
   t.ok(r.navFar, 'NAVD CPL — 기수는 맞아도 코스선에서 RNP 밖이면 무장만');
   t.ok(r.crsKeep, 'CRS 누름 — FMS 에서 OBS 가 꺼져 있으면 비행계획 코스 그대로');
   t.ok(r.ex1.hdg && r.ex1.arm && !r.ex1.nav && r.ex1.litH && !r.ex1.litN, `HDG 중 NAVD 무장 — HDG 는 그대로 몰고(녹) NAV 는 무장만 (${JSON.stringify(r.ex1)})`);
