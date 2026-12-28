@@ -1234,7 +1234,12 @@ function navCaptureOk() {
   try {
     const L = typeof activeCourseLine === 'function' ? activeCourseLine() : null;
     if (!L) return false;
-    const xtk = Math.abs(courseXtk(L)), crs = activeCrs();
+    // 기준은 목표 항로점으로 가는 '코스선 그 자체'의 방향(지금 자리에서 · DME 아크면 접선)이다 — CRS(S.crs)가 아니다.
+    //   레그를 코스 밖에서 활성화하면 S.crs 는 '그때 자리 → 목표 항로점' 방위로 굳어 레그 코스와 수십 도 어긋나,
+    //   레그에 10° 로 다가가도 50° 밖으로 보아 결합하지 않았다. B/C(LOC)는 반대 방향으로 난다.
+    let crs = courseCrsHere(L);
+    if (navBcOn && navSrc !== 'FMS' && navRadios[navSrc] && navRadios[navSrc].loc) crs = normA(crs + 180);
+    const xtk = Math.abs(courseXtk(L));
     const ang = Math.abs(normAS(S.hdg - crs));
     return Number.isFinite(xtk) && xtk <= Math.max(0.05, rnp) && ang <= NAV_CAP_DEG;
   } catch (e) { return false; }
