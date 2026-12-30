@@ -2318,6 +2318,7 @@ async function part4(page, t) {
   const altCap = await page.evaluate(() => {
     if (simModeOn) toggleSimMode(false);
     S.alt = 1234; altHoldOn = false; crhtOn = false; selAlt = 3000;
+    altaSel = null;   // 앞 검사가 남긴 ALT.A 목표를 지운다(다르면 PFD 위 칸에 ALT.A 목표가 함께 나온다 — 아래 f2)
     toggleAltHold();
     const fma = () => {
       const texts = [], o = ctx.fillText;
