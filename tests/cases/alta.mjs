@@ -31,6 +31,10 @@ export async function run(page, t) {
     { const f = fma(); o.fmaAlt = f.includes('ALT') && !f.some(x => /^VS /.test(x)); }
     // ⑤ ALT 가 걸린 뒤 COLL TRIM 은 ALT 기준을 옮긴다
     collTrimStep(1); collTrimStep(1); o.trimAlt = selAlt;
+    // ⑤-2 ALT 가 걸린 채 ALT.A 노브로 다른 목표(5,000ft)를 고르면 — PFD 고도계 위 칸에 ALT.A 목표와 ALT 기준이 함께 보인다
+    { const f = fma(); o.boxSame = f.includes('ALT ' + A_LBL()) && !f.includes('ALT.A'); }
+    for (let i = 0; i < 20; i++) applyDelta('alt', 100);
+    { const f = fma(); o.boxSplit = { alta: altaSel, alt: altHoldOn, ref: selAlt, lblA: f.includes('ALT.A'), valA: f.includes('5000'), valRef: f.includes('3020') }; }
     // ⑥ VS — 반시계로 − 강하율을 고르고 누르면 계속 내려간다 · 다시 누르면 푼다
     altHoldOn = false; selVS = 0; for (let i = 0; i < 5; i++) applyDelta('vs', -100);
     o.vsPre = { sel: selVS, on: vsModeOn };
@@ -49,5 +53,7 @@ export async function run(page, t) {
   t.ok(r.vsKnob === 1500 && r.vsTrim === 1400 && r.still, `가는 동안 VS 노브 · COLL TRIM 으로 승강률을 고친다 (${r.vsKnob} → ${r.vsTrim})`);
   t.ok(!r.cap.vs && !r.cap.armed && r.cap.alt && r.cap.sel === 3000 && r.fmaAlt, `300ft 전(2,700ft) — VS 가 사라지고 ALT 가 걸려 3,000ft 로 (${JSON.stringify(r.cap)})`);
   t.eq(r.trimAlt, 3020, 'ALT 가 걸린 뒤 COLL TRIM 은 ALT 기준 고도를 옮긴다(10ft 씩)');
+  t.ok(r.boxSame, 'ALT 기준과 ALT.A 목표가 같으면 PFD 위 칸은 예전처럼 ALT 한 줄');
+  { const b = r.boxSplit; t.ok(b.alta === 5000 && b.alt && b.ref === 3020 && b.lblA && b.valA && b.valRef, `ALT 가 걸린 채 ALT.A 를 5,000 으로 고르면 PFD 위 칸에 ALT.A 5000 · ALT 3020 이 함께 보인다 (${JSON.stringify(b)})`); }
   t.ok(r.vsPre.sel === -500 && !r.vsPre.on && r.vsOn && r.fmaDn && r.desc && r.vsOff, `VS — 반시계로 −500 을 고르고(아직 안 걸림) 누르면 계속 강하 · 다시 누르면 푼다 (${JSON.stringify(r.vsPre)})`);
 }
