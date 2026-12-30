@@ -594,7 +594,15 @@ function drawAltTape(x, y, w, h) {
   // Active when ALT hold is engaged; dim otherwise. Tappable for selAlt edit.
   const on = altHoldOn || (typeof altArmed !== 'undefined' && altArmed);
   // 위 칸 — ALT 가 걸려 있으면 그 기준, 아니면 ALT.A 로 고른 목표 고도
-  const altBoxV = altHoldOn ? selAlt : altaSelGet();
+  //   ALT 가 걸린 채 ALT.A 노브로 다른 목표를 고르면(50ft 넘게 다르면) 둘 다 보인다 —
+  //   첫 줄 ALT.A 목표(흰 글 · 테이프에 속 빈 표지) · 둘째 줄 ALT 기준(VS 줄 대신)
+  const altaV = altaSelGet(), altaSplit = altHoldOn && Math.abs(altaV - selAlt) >= 50;
+  const altBoxV = altHoldOn && !altaSplit ? selAlt : altaV;
+  if (altaSplit) {   // ALT.A 목표 표지 — 테이프 왼쪽 속 빈 하늘색 삼각형(테이프 밖이면 위 · 아래 끝에)
+    const ty = clamp(cy - (altaV - altI) * pp100 / 100, tapeY + 6, tapeY + tapeH - 6);
+    ctx.strokeStyle = '#00cfff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x + 1, ty); ctx.lineTo(x + 7, ty - 5); ctx.lineTo(x + 7, ty + 5); ctx.closePath(); ctx.stroke();
+  }
   ctx.fillStyle = '#000';
   ctx.fillRect(x + 1, y + 1, w - 2, HEAD_H - 2);
   ctx.strokeStyle = on ? '#00cfff' : '#333';
@@ -602,11 +610,18 @@ function drawAltTape(x, y, w, h) {
   ctx.strokeRect(x + 1, y + 1, w - 2, HEAD_H - 2);
 
   // Line 1: "ALT" label + selAlt value
-  ctx.font      = `bold ${Math.max(9, w * 0.14)}px Helvetica Neue, Arial, sans-serif`;
+  const valFont = `bold ${Math.max(10, w * 0.16)}px Helvetica Neue, Arial, sans-serif`;
+  let lblPx = Math.max(9, w * 0.14);
+  if (altaSplit) {   // 'ALT.A' 가 값과 겹치지 않게 — 남는 너비에 맞춰 글자를 줄인다
+    ctx.font = valFont; const room = w - 11 - ctx.measureText(String(Math.round(altBoxV * acv))).width;
+    ctx.font = `bold ${lblPx}px Helvetica Neue, Arial, sans-serif`; const lw = ctx.measureText('ALT.A').width;
+    if (lw > room) lblPx = Math.max(6, lblPx * room / lw);
+  }
+  ctx.font      = `bold ${lblPx}px Helvetica Neue, Arial, sans-serif`;
   ctx.textAlign = 'left';
   ctx.fillStyle = on ? '#00cfff' : '#666';
-  ctx.fillText('ALT ' + A_LBL(), x + 4, y + 11);
-  ctx.font      = `bold ${Math.max(10, w * 0.16)}px Helvetica Neue, Arial, sans-serif`;
+  ctx.fillText(altaSplit ? 'ALT.A' : 'ALT ' + A_LBL(), x + 4, y + 11);
+  ctx.font      = valFont;
   ctx.textAlign = 'right';
   ctx.fillStyle = on ? '#fff' : '#777';
   ctx.fillText(Math.round(altBoxV * acv), x + w - 4, y + 11);
@@ -626,11 +641,11 @@ function drawAltTape(x, y, w, h) {
   }
   ctx.font      = `${Math.max(8, w * 0.13)}px Helvetica Neue, Arial, sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillStyle = on ? '#ffaa44' : '#665533';
-  ctx.fillText('VS', x + 4, y + 22);
+  ctx.fillStyle = altaSplit ? '#00cfff' : on ? '#ffaa44' : '#665533';
+  ctx.fillText(altaSplit ? 'ALT' : 'VS', x + 4, y + 22);
   ctx.textAlign = 'right';
-  ctx.fillStyle = on ? '#ffaa44' : '#665533';
-  ctx.fillText(vsStr, x + w - 4, y + 22);
+  ctx.fillStyle = altaSplit ? '#00cfff' : on ? '#ffaa44' : '#665533';
+  ctx.fillText(altaSplit ? String(Math.round(selAlt * acv)) : vsStr, x + w - 4, y + 22);   // ALT 기준(지금 지키는 고도)
 
   // Altitude trend vector (magenta, 6-second VS extrapolation)
   if (Math.abs(vsiSmoothed()) > 10) {
